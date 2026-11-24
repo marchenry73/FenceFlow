@@ -172,7 +172,39 @@ would take it:
    a false all-zeros console. That also settles the website audit's open
    question S5.
 
-   **The rest of `SECURITY_AUDIT.md` (A2, A3, A5, A6, A7) is still unreviewed.** It is committed with a
+   **A3 confirmed, and worse than reported — fix written, unapplied.** `anon`
+   reads **five** `companies` columns that `authenticated` is denied, not the
+   three the audit said: `admin_notes`, `leads_token`, `stripe_account_id`,
+   `stripe_customer_id`, `stripe_subscription_id`. `leads_token` is a bearer
+   credential — whoever holds it can post leads into that company. Contained
+   today only because `companies_read` is `id = current_company_id()`, NULL for
+   anon, so an anon read returns 0 of 13 rows: **one RLS policy is the whole
+   defence.** `supabase_r77_anon_column_grants.sql` is written, placed and
+   PENDING; `tests/a225` is red until it is applied.
+   It revokes the five **columns**, not the table, on purpose: a table-level
+   revoke turns today's "zero rows" into a 401, and this project has already
+   had a revoke turn working tables into 401s. Every browser read of
+   `companies` was checked and all are signed-in; the two public pages reach it
+   only through `lead-intake` and `quote-view` on the service role.
+
+   **A5 is real and needs a design decision, not a patch.** `quote-map`'s
+   `paidAllowed` gate compares the caller's bearer token against the
+   *publishable* anon key — which is served to every visitor in
+   `website/config.js`. So presenting it is free, and it is the only thing
+   gating `GOOGLE_MAPS_TILES_KEY` and `MAPBOX_TOKEN`. The function's own comment
+   claims that gate "is NOT what protects the money — `paidProvidersAllowed`
+   below is". It isn't; they are the same check. Its IP limiter is already
+   documented as measured and ineffective (600 requests, not one refusal). This
+   is a billing-abuse exposure, not a data breach, and a real fix means tying
+   the call to the quote's own token rather than to a public string — a change
+   to how homeowners are authenticated on that endpoint. Not attempted here.
+
+   **A2, A6, A7 read but NOT independently re-verified** — I am reporting the
+   audit's claims, not my own measurement: any signed-in user of any company can
+   write unbounded rows into the platform-wide `app_errors` table (P2); two
+   `auth.uid() is null` escape hatches of the shape this project has been bitten
+   by, both currently latent (P2); `jobs.quote_token` has no unique constraint
+   (P3). Treat each as a lead to confirm. It is committed with a
    caveat because the run that wrote it was cut short and I did not review it.
    Its headline — `TRUNCATE` granted to `anon` and `authenticated` on nearly
    every table — would be a P1 if it holds, and it is a one-line `REVOKE` if so.
