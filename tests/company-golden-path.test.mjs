@@ -40,6 +40,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROJECT = "newcrgafcptspmapacrx";
@@ -81,7 +82,7 @@ function runSql(sql) {
   const dir = mkdtempSync(join(tmpdir(), "company-golden-"));
   const file = join(dir, "q.sql");
   writeFileSync(file, sql, "utf8");
-  const r = spawnSync("npx", ["--no-install", "supabase@2.115.0", "db", "query",
+  const r = spawnSync(CLI_CMD, [...CLI_PREFIX, "db", "query",
     "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
     { encoding: "utf8", shell: process.platform === "win32", timeout: 180_000 });
   if (r.status !== 0) {

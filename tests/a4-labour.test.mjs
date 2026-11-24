@@ -34,6 +34,7 @@ import { writeFileSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { priceJob, PRICING_ENGINE_VERSION } from "../supabase/functions/_shared/pricing/index.ts";
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {
@@ -52,7 +53,7 @@ function runSql(sql) {
   const dir = mkdtempSync(join(tmpdir(), "a4-labour-"));
   const file = join(dir, "q.sql");
   writeFileSync(file, sql, "utf8");
-  const r = spawnSync("npx", ["--no-install", "supabase@2.115.0", "db", "query",
+  const r = spawnSync(CLI_CMD, [...CLI_PREFIX, "db", "query",
     "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
     { encoding: "utf8", shell: process.platform === "win32", timeout: 180_000 });
   // Read the RAW output before trusting any parse of it -- a JSON parser that

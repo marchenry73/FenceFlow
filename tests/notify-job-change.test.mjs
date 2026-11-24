@@ -35,6 +35,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
   ROLE_PERMISSIONS,
   SEES_ALL_JOBS_PERMISSIONS,
   jobPushAudience,
@@ -402,7 +403,7 @@ function runSql(sql) {
   const dir = mkdtempSync(join(tmpdir(), 'notify-job-change-'));
   const file = join(dir, 'q.sql');
   writeFileSync(file, sql, 'utf8');
-  const r = spawnSync('npx', ['--no-install', 'supabase@2.115.0', 'db', 'query',
+  const r = spawnSync(CLI_CMD, [...CLI_PREFIX, 'db', 'query',
     '--linked', '--project-ref', PROJECT, '-f', file, '--output', 'json'],
     { encoding: 'utf8', shell: process.platform === 'win32', timeout: 180_000 });
   if (r.status !== 0) throw new Error(`supabase db query failed: ${r.stderr || r.stdout}`);

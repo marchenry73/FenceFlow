@@ -36,6 +36,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { MAIN_SOURCES, REST_ERRORS, ROOT, TEST_CLASS, TEST_FILE, runTests, toolchain } from "./a28-capture-harness.mjs";
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
 
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 const KT = "app/src/main/java/com/fenceestimator/app/";
@@ -776,7 +777,7 @@ function liveRows(sql) {
   writeFileSync(f, sql);
   let last = "";
   for (let attempt = 0; attempt < 3; attempt++) {
-    const r = spawnSync("npx", ["--no-install", "supabase@2.115.0", "db", "query", "--linked", "--project-ref", PROJECT, "-f", f, "--output", "json"], { cwd: ROOT, encoding: "utf8", shell: process.platform === "win32", timeout: 280_000, maxBuffer: 32 * 1024 * 1024 });
+    const r = spawnSync(CLI_CMD, [...CLI_PREFIX, "db", "query", "--linked", "--project-ref", PROJECT, "-f", f, "--output", "json"], { cwd: ROOT, encoding: "utf8", shell: process.platform === "win32", timeout: 280_000, maxBuffer: 32 * 1024 * 1024 });
     last = (r.stdout || "") + (r.stderr || "");
     if (r.status === 0 && !/ERROR/.test(r.stdout || "")) { rmSync(dir, { recursive: true, force: true }); return JSON.parse(r.stdout).rows; }
   }

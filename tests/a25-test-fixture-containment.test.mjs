@@ -42,6 +42,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
 
 const PROJECT = "newcrgafcptspmapacrx";
 const ROOT = process.cwd();
@@ -285,7 +286,7 @@ function runSql(sql, label) {
   writeFileSync(file, sql, "utf8");
   let last = "";
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const r = spawnSync("npx", ["--no-install", "supabase@2.115.0", "db", "query", "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
+    const r = spawnSync(CLI_CMD, [...CLI_PREFIX, "db", "query", "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
       { encoding: "utf8", shell: process.platform === "win32", timeout: 300_000, maxBuffer: 64 * 1024 * 1024 });
     const err = `${r.stderr ?? ""}${r.stdout ?? ""}`;
     if (/Failed to run sql query|ERROR:/.test(err) && !/"rows"/.test(r.stdout ?? "")) {

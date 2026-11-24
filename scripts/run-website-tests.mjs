@@ -28,7 +28,22 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PER_TEST_MS = Number(process.env.TEST_TIMEOUT_MS || 180_000);
+// 180_000 until 24 Nov 2026, when four live tests -- a165 (the cancellation
+// figure a customer is told), a167 (the customer-facing email mirror), a173 and
+// a174 -- all hit it and reported TIMEOUT.
+//
+// None of them was broken. Each shells out to the Supabase CLI once per query,
+// and `npx --no-install supabase@2.115.0` cost 18-71 s per invocation that day
+// against 5-9 s for the cached binary (measured interleaved). tests/
+// _supabase-cli.mjs now calls the binary and a165 finishes in 110 s -- but 110 s
+// of a 180 s budget is no margin at all once the network wanders, and the
+// failure mode is the bad kind: a TIMEOUT proves nothing while looking like a
+// result, so the guarantee goes unchecked with nothing red to show for it.
+//
+// 300 s is therefore the budget for a suite whose slow members are honest. A
+// genuinely hung test now takes 5 minutes to say so, which is the right trade:
+// waiting longer for the truth beats a fast answer that is merely absent.
+const PER_TEST_MS = Number(process.env.TEST_TIMEOUT_MS || 300_000);
 const SLOW_MS = 10_000;
 
 const tests = readdirSync(join(ROOT, "tests"))

@@ -53,6 +53,7 @@ import * as inviteEmail from "../supabase/functions/_shared/invite-crew-email.ts
 // fenceflowFrom() does, so the business name reaches the reader (a145).
 import * as mimeBuild from "../supabase/functions/_shared/mail/mime-build.ts";
 import * as sandboxGuard from "../supabase/functions/_shared/sandbox.ts";
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
 
 const PROJECT = "newcrgafcptspmapacrx";
 const LIVE = process.env.A26_LIVE === "1";
@@ -450,7 +451,7 @@ function runSql(text, label) {
   writeFileSync(file, text, "utf8");
   let last = "";
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const r = spawnSync("npx", ["--no-install", "supabase@2.115.0", "db", "query", "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
+    const r = spawnSync(CLI_CMD, [...CLI_PREFIX, "db", "query", "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
       { encoding: "utf8", shell: process.platform === "win32", timeout: 300_000, maxBuffer: 64 * 1024 * 1024 });
     const err = `${r.stderr ?? ""}${r.stdout ?? ""}`;
     // A SQL error is an answer, not a flake: never retried, never read as "no rows".

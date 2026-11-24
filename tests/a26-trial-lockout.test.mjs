@@ -42,6 +42,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import * as recordPayment from "../supabase/functions/_shared/record-payment.ts";
 import * as pushRecipients from "../supabase/functions/_shared/push-recipients.ts";
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
 
 const PROJECT = "newcrgafcptspmapacrx";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -437,7 +438,7 @@ function runSql(sql, label) {
   writeFileSync(file, sql, "utf8");
   let last = "";
   for (let attempt = 1; attempt <= 4; attempt++) {
-    const r = spawnSync("npx", ["--no-install", "supabase@2.115.0", "db", "query", "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
+    const r = spawnSync(CLI_CMD, [...CLI_PREFIX, "db", "query", "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
       { encoding: "utf8", shell: process.platform === "win32", timeout: 240_000 });
     const out = r.stdout || "";
     if (r.status === 0 && out.trim()) {

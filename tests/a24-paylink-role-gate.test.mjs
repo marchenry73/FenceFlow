@@ -82,6 +82,7 @@ import { writeFileSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {
@@ -352,7 +353,7 @@ function runSql(sql, { retries = 4 } = {}) {
   writeFileSync(file, sql, "utf8");
   let lastErr = "";
   for (let attempt = 1; attempt <= retries; attempt++) {
-    const r = spawnSync("npx", ["--no-install", "supabase@2.115.0", "db", "query",
+    const r = spawnSync(CLI_CMD, [...CLI_PREFIX, "db", "query",
       "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
       { encoding: "utf8", shell: process.platform === "win32", timeout: 180_000 });
     const stdout = r.stdout || "";

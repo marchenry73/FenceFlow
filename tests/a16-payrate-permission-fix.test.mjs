@@ -54,6 +54,7 @@ import { writeFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
 
 const PROJECT = "newcrgafcptspmapacrx";
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -224,7 +225,7 @@ function runSql(sql, { retries = 4, label = "probe" } = {}) {
   writeFileSync(file, sql, "utf8");
   let lastErr = "";
   for (let attempt = 1; attempt <= retries; attempt++) {
-    const r = spawnSync("npx", ["--no-install", "supabase@2.115.0", "db", "query",
+    const r = spawnSync(CLI_CMD, [...CLI_PREFIX, "db", "query",
       "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
       { encoding: "utf8", shell: process.platform === "win32", timeout: 180_000 });
     const stdout = r.stdout || "";

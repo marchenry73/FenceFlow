@@ -67,6 +67,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { buildPricingInput } from "../supabase/functions/_shared/pricing/load.ts";
 import { PRICING_ENGINE_VERSION, priceJob } from "../supabase/functions/_shared/pricing/index.ts";
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
@@ -1286,7 +1287,7 @@ function runLive(sql) {
   writeFileSync(file, sql, "utf8");
   let last = "";
   for (let attempt = 1; attempt <= 5; attempt++) {
-    const r = spawnSync("npx", ["--no-install", "supabase@2.115.0", "db", "query", "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
+    const r = spawnSync(CLI_CMD, [...CLI_PREFIX, "db", "query", "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
       { cwd: ROOT, encoding: "utf8", shell: process.platform === "win32", timeout: 280_000 });
     const out = r.stdout || "";
     const err = (r.stderr || "").replace(/Initialising login role\.\.\./g, "");

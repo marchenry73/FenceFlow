@@ -34,12 +34,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
 
 const PROJECT = "newcrgafcptspmapacrx";
 const PROBE = "supabase_a4_deposit_pin_probe_live.sql";
 
 function runProbe(file) {
-  const r = spawnSync("npx", ["--no-install", "supabase@2.115.0", "db", "query",
+  const r = spawnSync(CLI_CMD, [...CLI_PREFIX, "db", "query",
     "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
     { encoding: "utf8", shell: process.platform === "win32", timeout: 180_000 });
   if (r.status !== 0) throw new Error(`${file} failed (${r.status}): ${r.stderr || r.stdout}`);

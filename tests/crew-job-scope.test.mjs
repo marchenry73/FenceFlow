@@ -30,6 +30,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
 
 const PROJECT = "newcrgafcptspmapacrx";
 const ROOT = process.cwd();
@@ -197,7 +198,7 @@ function runSql(sql) {
   const dir = mkdtempSync(join(tmpdir(), "crew-job-scope-"));
   const file = join(dir, "q.sql");
   writeFileSync(file, sql, "utf8");
-  const r = spawnSync("npx", ["--no-install", "supabase@2.115.0", "db", "query",
+  const r = spawnSync(CLI_CMD, [...CLI_PREFIX, "db", "query",
     "--linked", "--project-ref", PROJECT, "-f", file, "--output", "json"],
     { encoding: "utf8", shell: process.platform === "win32", timeout: 180_000 });
   if (r.status !== 0) throw new Error(`supabase db query failed: ${r.stderr || r.stdout}`);
