@@ -994,6 +994,31 @@ fun SurveyDrawScreen(
                     // never a tool in hand whose taps go nowhere.
                     if (editable) {
                         add(SurveyMode.DRAW to R.string.mode_draw)
+                        /* Curve. Built on 6 Oct 2026 and never reachable until
+                           24 Nov: the geometry (geometry/CurvedRun.kt, with
+                           CurvedRunTest.kt), the three-tap handling
+                           (SurveyViewModel.curveTaps / addCurveTap, the branch
+                           at the tap site below), the dashed preview, the
+                           half-curve discard at the top of this file and four
+                           localized strings all landed together -- and this
+                           line, the only way into the mode, did not. `git log
+                           -S"SurveyMode.CURVE to"` returns nothing: it has
+                           never existed.
+
+                           Every other conditional mode here names the flag that
+                           gates it (JOIN_STORAGE_READY, WHOLE_DRAWING_MOVE_READY,
+                           canDeleteHere). CURVE had no flag, no comment and no
+                           mention, and the commit that built it ends "This is
+                           the last of the seven he asked for" -- so it was an
+                           omission, not a hold. The owner asked for curved
+                           fences and has had 177 commits' worth of reason to
+                           think they shipped.
+
+                           NOT YET SEEN ON A SCREEN. The arithmetic is tested;
+                           the interaction is not, and draw_curve_hint_start /
+                           _through / _end still have no display site, so the
+                           mode gives no on-screen guidance yet. */
+                        add(SurveyMode.CURVE to R.string.mode_curve)
                         // No Calibrate on the grid. The grid already knows its own
                         // scale, so the step asked people to solve a problem they did
                         // not have -- it was the single most confusing thing here.

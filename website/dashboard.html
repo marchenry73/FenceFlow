@@ -4431,6 +4431,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     jobAccessWaiting:'Asking to see this job',
     jobCrewNoLogin:'No app login linked — they will not see this job on their phone. Link one in Crew.',
     jobAssignNeedsPerm:'Only someone who can assign and schedule work can change the crew or the date.',
+    jobPayStatusNeedsPerm:'Only someone who can record money received can change the payment status.',
     crewNoLoginBadge:'No login linked',
     crewNoLoginTitle:'This person has no app login linked, so jobs assigned to them reach no phone. Open them and pick their Linked login.',
     jobCrewAdded:'%s is now on this job.',
@@ -6310,6 +6311,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobAccessWaiting:'Piden ver este trabajo',
     jobCrewNoLogin:'Sin acceso a la app vinculado — no verá este trabajo en su teléfono. Vincule uno en Cuadrilla.',
     jobAssignNeedsPerm:'Solo quien puede asignar y programar trabajos puede cambiar la cuadrilla o la fecha.',
+    jobPayStatusNeedsPerm:'Solo quien puede registrar el dinero recibido puede cambiar el estado del pago.',
     crewNoLoginBadge:'Sin acceso vinculado',
     crewNoLoginTitle:'Esta persona no tiene un acceso a la app vinculado, así que los trabajos que se le asignan no llegan a ningún teléfono. Ábrala y elija su acceso vinculado.',
     jobCrewAdded:'%s ya está en este trabajo.',
@@ -8159,6 +8161,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     jobAccessWaiting:'Demandent à voir ce travail',
     jobCrewNoLogin:'Aucun accès à l’appli lié — ce travail n’apparaîtra pas sur son téléphone. Liez-en un dans Équipe.',
     jobAssignNeedsPerm:'Seule une personne autorisée à assigner et planifier le travail peut changer l’équipe ou la date.',
+    jobPayStatusNeedsPerm:'Seule une personne autorisée à enregistrer les paiements reçus peut changer le statut du paiement.',
     crewNoLoginBadge:'Aucun accès lié',
     crewNoLoginTitle:'Cette personne n’a aucun accès à l’appli lié, donc les travaux qui lui sont assignés n’arrivent sur aucun téléphone. Ouvrez sa fiche et choisissez son accès lié.',
     jobCrewAdded:'%s est maintenant sur ce travail.',
@@ -9863,7 +9866,17 @@ const ROLE_PERMISSIONS = {
             'REQUEST_PAYMENT','RECORD_FIELD_WORK','SEE_CUSTOMER_CONTACT','SEE_REPORTS',
             'APPROVE_TIME','APPROVE_PLAN_CHANGES'],
   SALES: ['SEE_MONEY','EDIT_JOBS','SEE_CUSTOMER_CONTACT'],
-  ACCOUNTANT: ['SEE_MONEY','SEE_PAY','REQUEST_PAYMENT','RECORD_REFUNDS','SEE_CUSTOMER_CONTACT','SEE_REPORTS'],
+  /* RECORD_MONEY added 24 Nov 2026. The 20 Nov split of "may see money" from
+     "may declare money received" landed in Permissions.kt and in SQL and never
+     reached this table, so the office did not know the permission existed:
+     `grep -rn RECORD_MONEY website/` gave zero hits. Because
+     hold_money_columns() REVERTS payment_status / amount_paid / tip_amount
+     instead of refusing, the save returned 200 -- a manager set "Paid in full",
+     Save succeeded, and the figure was UNPAID on the next read, with nothing
+     said. Kotlin is authoritative here: accountant yes, manager and sales
+     deliberately no. a219 holds this table to Permissions.kt, which a180 could
+     not do because it never opened this file. */
+  ACCOUNTANT: ['SEE_MONEY','SEE_PAY','REQUEST_PAYMENT','RECORD_REFUNDS','RECORD_MONEY','SEE_CUSTOMER_CONTACT','SEE_REPORTS'],
   FOREMAN: ['SCHEDULE_AND_ASSIGN','RECORD_FIELD_WORK','SEE_CUSTOMER_CONTACT','APPROVE_TIME','APPROVE_PLAN_CHANGES'],
   CREW: ['RECORD_FIELD_WORK']
 };
@@ -25399,6 +25412,21 @@ async function showJob(id){
     el.disabled = assignLocked;
     el.title = assignLocked ? tr('jobAssignNeedsPerm') : '';
   });
+  /* The payment status is a money WRITE, not a money view. hold_money_columns()
+     reverts payment_status for a caller without RECORD_MONEY and returns 200,
+     so an unlocked control here reports a save that did not happen -- the
+     manager sees "Paid in full", the next read says UNPAID, and nothing
+     explains it. Locked with the reason on hover, the same shape as the
+     assignment controls above, and left OUT of the patch below rather than
+     sent "unchanged". */
+  const payStatusLocked = !(canEdit() && hasPerm('RECORD_MONEY'));
+  {
+    const payEl = $('j_payment_status');
+    if (payEl) {
+      payEl.disabled = payStatusLocked;
+      payEl.title = payStatusLocked ? tr('jobPayStatusNeedsPerm') : '';
+    }
+  }
   // The lead's login note follows the picker before Save, not after it.
   sel.onchange = renderJobCrewAccess;
   renderJobCrewAccess();
@@ -25552,7 +25580,12 @@ async function saveJob(){
       : null;
   }
   J_NUM.forEach(k=>{const el=$('j_'+k); if(el) patch[k]=num(el.value);});
-  J_SEL.forEach(k=>{const el=$('j_'+k); if(el) patch[k]=el.value;});
+  // `!el.disabled` for the same reason the date and the lead are left out
+  // below: a locked control must not be sent. #j_payment_status is locked for
+  // anyone without RECORD_MONEY, and hold_money_columns() reverts that column
+  // while returning 200 -- so sending it makes the office report a save the
+  // database threw away.
+  J_SEL.forEach(k=>{const el=$('j_'+k); if(el && !el.disabled) patch[k]=el.value;});
   // A locked control is not sent. showJob locks the date and the lead for
   // anyone without SCHEDULE_AND_ASSIGN (assignLocked), and
   // guard_job_assignment() refuses the WHOLE update (42501) when either one
