@@ -127,3 +127,49 @@ and better in another: almost nothing was *deleted*, but several things were
 - Agents own disjoint files. Nothing is committed with `git add -A`.
 - An empty answer is never rendered as good news — that is the house bug class
   and most of the P1 list above is an instance of it.
+
+---
+
+## Where this stopped — 24 Nov 2026, usage limit
+
+Baseline was `208f0f8` (build 927). HEAD is now **build 938**, twelve commits on.
+Working tree is clean apart from the three customer files and the CLI's own
+version cache, all deliberately untouched.
+
+**Resume here.** Everything below is unstarted or unreviewed, in the order I
+would take it:
+
+1. **Read `SECURITY_AUDIT.md` and confirm its findings.** It is committed with a
+   caveat because the run that wrote it was cut short and I did not review it.
+   Its headline — `TRUNCATE` granted to `anon` and `authenticated` on nearly
+   every table — would be a P1 if it holds, and it is a one-line `REVOKE` if so.
+   Confirm against the live database before acting.
+2. **The owner decisions, items 26 to 36c above.** Two of them gate a launch and
+   neither is a code question: whether Stripe is in live or test mode, and
+   whether the 30-day free month colliding with Stripe's 14-day trial is
+   acceptable. Nothing else in this list matters if nobody can subscribe.
+3. **Items 53 to 61** — the things built and never wired (the pull sheet, the
+   Square receipt, the wiped-account notice, the four settings with no switch,
+   the Reset-scale button), and the 104 unplaced migrations.
+4. **Phases not begun at all**: brand and design (3), the remaining UX work (5),
+   financial accuracy with independent known-answer vectors rather than
+   engine-vs-engine (6), offline and sync against real device scenarios (8),
+   performance at volume (11), SEO and conversion (13). `COMPETITOR_RESEARCH.md`
+   and `COMPETITIVE_FEATURE_MATRIX.md` are done and are the input to (3) and the
+   pricing questions.
+5. **The deliverable documents still owed**: `FULL_BUG_AUDIT.md`,
+   `FINANCIAL_ACCURACY_AUDIT.md`, `UX_AND_PRODUCT_IMPROVEMENTS.md`,
+   `PERFORMANCE_AUDIT.md`, `GO_LIVE_CHECKLIST.md`, `TEST_RESULTS.md`,
+   `FINAL_LAUNCH_REPORT.md`, `BRAND_AND_DESIGN_RECOMMENDATION.md`. The findings
+   for several of them are already in this file and in the commit messages.
+
+**Launch verdict as it stands: NOT READY.** Not because of the code fixed this
+session — that is in better shape than it was — but because two commercial
+questions are unanswered (Stripe's mode, the trial collision), the Terms still
+say `State of [STATE]` while contractors are signed up, the shipped contract
+still prints `[REPLACE THIS BLOCK BEFORE USING THIS CONTRACT]`, and no Room
+migration past V46 is tested at all while the live database is at version 59.
+
+**Nothing was pushed.** The website deploys from `main` on push, so a push is a
+production deploy and is the owner's call. `price-job` is in `053b35d` as source
+and must be deployed BEFORE any new phone build.
