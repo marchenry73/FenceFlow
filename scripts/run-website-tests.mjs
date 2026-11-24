@@ -73,12 +73,24 @@ const out = join(tmpdir(), "website-test-report.txt");
 writeFileSync(out, report.join("\n") + "\n");
 console.log(`\npass=${pass} fail=${fail} timeout=${timeout} of ${tests.length}`);
 console.log(`full timings: ${out}`);
-// TWO files are red ON PURPOSE, so a clean run is every file but these two:
+// NOTHING here is red on purpose any more. A clean run means every file passed.
 //
-//   a32-join-posts, a32-join-transition -- spec tests for joining work that
-//     has not landed, one of them marked as needing the owner's decision.
-//     Both print their own "Red on purpose:" line, so a run that does not
-//     say that about them is a different failure wearing the same name.
+// This note used to say two files were red ON PURPOSE -- a32-join-posts and
+// a32-join-transition, "spec tests for joining work that has not landed" --
+// and told the reader that a run which did not report them red was "a
+// different failure wearing the same name". Checked on 24 Nov 2026, both
+// halves of that were wrong:
+//
+//   * a32-join-posts is fully GREEN and self-reports the opposite: "Joining
+//     has landed and every guard has a live control" (16 baseline ok, 19
+//     landed, 8 guards, 0 vacuous).
+//   * a32-join-transition DOES NOT EXIST. `ls tests/ | grep a32` returns
+//     a32-join-posts and a32-panel-choice-ignores-height, and nothing else.
+//
+// So anyone using this note to read a clean run was being told to expect two
+// reds that cannot come -- and, worse, to distrust a green run that was
+// correct. A stale instruction about how to interpret results is more harmful
+// than a stale comment about code: it mistrains the reader.
 //
 // a4-labour used to be the third. It is GREEN now: it was red because
 // can_see_pay() asked for SEE_MONEY rather than SEE_PAY, and that was fixed in
