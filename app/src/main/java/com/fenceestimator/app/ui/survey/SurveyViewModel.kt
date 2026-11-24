@@ -1371,6 +1371,15 @@ class SurveyViewModel(
      * snapshot.
      */
     fun clearPoints() {
+        // CLEAR IS A DELETE, and the funnel it goes through is not. editRun
+        // refuses a GUEST, which is a different question from "may this person
+        // delete records" -- so this took every point and every gate off a
+        // priced side on a crew phone, which is the drawing the takeoff, the
+        // post count, the material order and the price are all built from.
+        // Checked here as well as on the screen, because this view model stays
+        // alive across a role change the office pushes down while the drawing
+        // is open.
+        if (!viewerMayDelete()) return
         editRun(_selectedRunId.value) { run ->
             // One Undo step brings the whole run back -- every point and gate
             // Clear took, which is what makes a mistaken Clear recoverable.
@@ -2413,6 +2422,16 @@ class SurveyViewModel(
 
     fun deleteSiteMarker(marker: SiteMarker) {
         if (viewerIsGuestDemo()) return
+        // AND the delete permission, checked here and not only where the X is
+        // drawn. The guest refusal above answers "is this a visitor"; it says
+        // nothing about a crew member, and for a long time it was the only
+        // guard this had -- so the marker X in the picker deleted records off a
+        // crew phone, against the one rule the owner has restated twice.
+        //
+        // The guest check stays FIRST: the guest demo deliberately carries
+        // capabilities a real crew member does not, so asking "may I delete"
+        // first could let a visitor through. Same ordering as setTeardownCharge.
+        if (!viewerMayDelete()) return
         viewModelScope.launch { repository.deleteSiteMarker(marker) }
     }
 

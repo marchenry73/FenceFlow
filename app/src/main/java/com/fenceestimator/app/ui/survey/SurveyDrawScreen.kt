@@ -2705,6 +2705,11 @@ fun SurveyDrawScreen(
                         // restricting visibleModes to Move View alone does not
                         // reach them. Guarded here for the same reason.
                         editable = editable,
+                        // Clear is a delete -- every point and gate on the
+                        // selected side -- so it takes the delete permission as
+                        // well, read from the live session like the toolbar's
+                        // run delete and the Remove tool do.
+                        canDelete = session.canDelete,
                         scaleNote = scaleNote
                     )
 
@@ -3101,6 +3106,9 @@ fun SurveyDrawScreen(
                 markerDialogPoint = null
             },
             onDelete = { marker -> viewModel.deleteSiteMarker(marker) },
+            // The live session's answer, read here and re-read inside the
+            // dialog when the question is answered.
+            canDelete = session.canDelete,
             onDismiss = { markerDialogPoint = null }
         )
     }
@@ -3200,9 +3208,26 @@ private fun SiteMarkerDialog(
     // back two of them is a dialog whose fields do nothing.
     onConfirm: (SiteMarkerKind, String, Float, Float, Float) -> Unit,
     onDelete: (SiteMarker) -> Unit,
+    /**
+     * Whether the person on this phone may delete records -- read from the
+     * live session by the caller, never assumed here.
+     *
+     * The owner's standing rule is that crew never delete anything, and it is
+     * already enforced on the run-delete icon, on the Remove tool and on the
+     * gate-removal question. The X beside each marker in the list below was
+     * the one way through: its only guard was the GUEST check inside
+     * [SurveyViewModel.deleteSiteMarker], which refuses a visitor and says
+     * nothing at all about a crew member.
+     */
+    canDelete: Boolean,
     onDismiss: () -> Unit
 ) {
     var kind by remember { mutableStateOf(SiteMarkerKind.OBSTACLE) }
+    // The marker whose X was tapped, waiting on an answer. A marker is priced
+    // from nothing, but the fear when tapping near the house is that the fence
+    // goes with it -- which is why the tap-to-remove path for the same marker
+    // asks, and why this one does now too.
+    var pendingMarkerDelete by remember { mutableStateOf<SiteMarker?>(null) }
     var label by remember { mutableStateOf("") }
     // Typed in FEET. Blank means no box, which is every marker that is not a
     // building: a tree does not have a width worth drawing.
@@ -3298,8 +3323,15 @@ private fun SiteMarkerDialog(
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium
                             )
-                            IconButton(onClick = { onDelete(marker) }) {
-                                Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.misc_survey_remove_marker))
+                            // Hidden, not greyed out -- the convention the
+                            // run-delete icon and the Remove tool both follow
+                            // on this screen. A disabled delete invites a crew
+                            // member to ask the office to switch on something
+                            // that was never meant to be theirs to press.
+                            if (canDelete) {
+                                IconButton(onClick = { pendingMarkerDelete = marker }) {
+                                    Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.misc_survey_remove_marker))
+                                }
                             }
                         }
                     }
@@ -3316,6 +3348,54 @@ private fun SiteMarkerDialog(
         }) { Text(stringResource(R.string.draw_add_marker)) } },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
+
+    // THE QUESTION, asked in the same shape as the gate-removal one.
+    //
+    // Composed after the dialog above, deliberately: a Dialog opened later
+    // sits on top, so the question is readable over the picker it was asked
+    // from rather than behind it.
+    //
+    // Both checks are made AGAIN here, when the answer arrives, and not only
+    // when the X was drawn. A permission read once further up a screen and
+    // acted on further down survives a recomposition with a different session
+    // -- a sign-out, or a role change the office pushes down while the drawing
+    // is open -- and this screen stays open all day on a crew phone. Re-finding
+    // the marker is the other half: one that went while the question was up
+    // must not be answered for.
+    pendingMarkerDelete?.let { marker ->
+        if (!canDelete || existing.none { it.id == marker.id }) {
+            pendingMarkerDelete = null
+        } else {
+            val markerName = marker.label.takeIf { it.isNotBlank() }
+                ?: stringResource(markerShortLabelRes(marker.kind))
+            AlertDialog(
+                onDismissRequest = { pendingMarkerDelete = null },
+                title = { Text(stringResource(R.string.draw_remove_marker_title)) },
+                text = { Text(stringResource(R.string.draw_remove_marker_body, markerName)) },
+                confirmButton = {
+                    // Red, for the same reason the tap-to-remove confirmation
+                    // is: a marker is NOT in the per-run Undo history --
+                    // deleteSiteMarker writes straight through -- so this
+                    // cannot be taken back here.
+                    Button(
+                        onClick = {
+                            onDelete(marker)
+                            pendingMarkerDelete = null
+                        },
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    ) { Text(stringResource(R.string.draw_remove)) }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = { pendingMarkerDelete = null }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            )
+        }
+    }
 }
 
 /**
@@ -3730,6 +3810,15 @@ private fun PropertyInfoPanel(
     onClear: () -> Unit,
     editable: Boolean = true,
     /**
+     * Whether the person on this phone may delete records -- the gate on Clear,
+     * which takes every point and every gate off the selected run.
+     *
+     * No default. The one this panel's `editable` carries is `true`, and a
+     * delete permission that defaults to "yes" is how a crew phone briefly
+     * becomes an owner: a caller that forgets to pass it should not compile.
+     */
+    canDelete: Boolean,
+    /**
      * What stands behind the scale while a survey photo is showing -- measured
      * against a known length, or not -- one line, always visible, so a number
      * that was fitted by eye is never read as one that was measured. Null on
@@ -3873,9 +3962,21 @@ private fun PropertyInfoPanel(
                 // Clear invites asking the office to switch on something that
                 // was never meant to be theirs to press.
                 if (editable) {
-                    OutlinedButton(onClick = onClear, modifier = Modifier.align(Alignment.End)) {
-                        Icon(Icons.Filled.Clear, contentDescription = null)
-                        Text(" " + stringResource(R.string.draw_clear))
+                    // TWO QUESTIONS, NOT ONE, which is why these are nested
+                    // rather than `&&`-ed together. `editable` asks "is this a
+                    // visitor in the demo"; canDelete asks "may this person
+                    // delete records". Clear needs BOTH, and it had only the
+                    // first: a crew phone could wipe every point and every gate
+                    // off a priced side -- the drawing the takeoff, the post
+                    // count, the material order and the price are all built
+                    // from -- against the owner's standing rule that crew never
+                    // delete anything. Hidden rather than disabled, like the
+                    // run-delete icon and the Remove tool above.
+                    if (canDelete) {
+                        OutlinedButton(onClick = onClear, modifier = Modifier.align(Alignment.End)) {
+                            Icon(Icons.Filled.Clear, contentDescription = null)
+                            Text(" " + stringResource(R.string.draw_clear))
+                        }
                     }
                 }
             }
