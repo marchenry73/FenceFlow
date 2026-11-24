@@ -139,7 +139,22 @@ version cache, all deliberately untouched.
 **Resume here.** Everything below is unstarted or unreviewed, in the order I
 would take it:
 
-1. **Read `SECURITY_AUDIT.md` and confirm its findings.** It is committed with a
+1. **A1 of the security audit is CONFIRMED and the fix is written, unapplied.**
+   `TRUNCATE` really is granted to `anon` on **48 of 69** public tables and to
+   `authenticated` on **49** -- measured live, with a positive control proving
+   the probe can say no (21 tables answer false) and yes (service_role holds it
+   on all 69). RLS does not filter TRUNCATE, and `audit_log` is on the list, so
+   the record would go with the event. No reachable caller exists today:
+   PostgREST has no TRUNCATE verb, `anon`/`authenticated` are not login roles,
+   and the one SECURITY INVOKER function doing dynamic SQL checks its table name
+   against an allow-list before interpolating. That is a fact about today's
+   code, not about the grant.
+   **`supabase_r76_revoke_truncate.sql` is written, placed in apply-order.txt,
+   and PENDING.** It carries its own self-test with a positive control.
+   `tests/a223-truncate-is-not-granted.test.mjs` is RED until you apply it --
+   deliberately, because an open hole should look open. It is a live test, so CI
+   skips it and it cannot block a deploy.
+   **The rest of `SECURITY_AUDIT.md` (A2 onward) is still unreviewed.** It is committed with a
    caveat because the run that wrote it was cut short and I did not review it.
    Its headline — `TRUNCATE` granted to `anon` and `authenticated` on nearly
    every table — would be a P1 if it holds, and it is a one-line `REVOKE` if so.
