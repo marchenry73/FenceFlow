@@ -3,6 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- NOT FOR SEARCHERS. This page needs the ?c=<company> token from the link a
+     company sent: without it there is no company to file the enquiry against
+     and the form is not even shown (see the guard at the foot of this file).
+     A stranger who arrived from a search result therefore arrives at a
+     refusal, and sitemap.xml's comment records what that cost -- a homeowner
+     typed their name, phone and address, pressed the button and lost the
+     enquiry, while the owner never knew they had tried.
+
+     The meta rather than a robots.txt rule, deliberately: the rule travels
+     with the file, so the dev copy at /dev/lead.html and any future copy are
+     covered without anybody remembering them. Guarded by tests/a203, which
+     also asserts the sitemap still agrees. No canonical: a page that asks not
+     to be indexed has no index entry to point anywhere. -->
+<meta name="robots" content="noindex, nofollow">
 <title>Get a Fence Quote</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,7 +76,9 @@
     <div class="msg err" id="err"></div>
   </form>
   <p class="foot" style="display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap">
-    <span>Powered by <b>Fence<span>Flow</span></b></span>
+    <!-- Same tag-split wordmark the 58df9f9 rename sweep could not see; see
+         the note on welcome.html's masthead and tests/a204. -->
+    <span>Powered by <b>Fence<span>Flow</span>App</b></span>
     <span id="langPick" style="opacity:.75"></span>
   </p>
 </div>
@@ -180,6 +196,20 @@ const token=new URLSearchParams(location.search).get('c')||'';
 // The test is deliberately the SAME one the function applies, loose as it is:
 // a page stricter than the server would refuse a link the server would have
 // accepted, which is a worse failure than this one.
+// WHAT A HOMEOWNER IS ALLOWED TO READ.
+//
+// This handler used to end `catch(ex){ err.textContent = ex.message; }`. A
+// dropped connection -- a phone that loses signal mid-tap, a blocked request
+// -- arrives here as a TypeError whose message is literally "Failed to
+// fetch", so that is what the last screen of this page said. It is not a
+// sentence, it does not say to try again, and it is identical in Spanish and
+// French. Same approach as website/quote.html's friendly(): a TypeError
+// becomes the translated sendError line, and anything else keeps its own
+// message, because the only message worth more than ours is one the server
+// actually wrote (lead-intake's "That link is not valid." is thrown below
+// with exactly that intent). Guarded by tests/a202, which runs this helper.
+const friendly = e => (e instanceof TypeError) ? tr('sendError') : (e && e.message) || tr('sendError');
+
 const TOKEN_SHAPE=/^[0-9a-f-]{36}$/;
 const hasToken=TOKEN_SHAPE.test(token);
 if(!hasToken){
@@ -207,7 +237,7 @@ $('form').addEventListener('submit', async e=>{
     $('done').style.display='block';
     $('done').textContent=tr('thanks')+(j.company||tr('team'))+tr('thanksTail');
     if(j.company) $('coName').textContent=j.company;
-  }catch(ex){ err.textContent=ex.message; err.classList.add('on'); $('go').disabled=false; }
+  }catch(ex){ err.textContent=friendly(ex); err.classList.add('on'); $('go').disabled=false; }
 });
 </script>
 </body>

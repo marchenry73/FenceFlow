@@ -111,7 +111,14 @@
 <body>
 
 <header style="justify-content:space-between;display:flex;align-items:center;padding-right:22px">
-  <a class="logo" href="index.html" title="Back to the FenceFlowApp home page">Fence<span>Flow</span></a>
+  <!-- THE NAME IS FenceFlowApp, and the orange accent stays on "Flow".
+       The rename sweep (58df9f9) matched "FenceFlow not followed by a letter",
+       which cannot see a name a tag has cut in half -- so this masthead kept
+       the short name after the rename was reported complete. The short name
+       is not available: there is a live USPTO application in these classes.
+       Guarded by tests/a204, which strips the tags and reads what a person
+       actually sees. -->
+  <a class="logo" href="index.html" title="Back to the FenceFlowApp home page">Fence<span>Flow</span>App</a>
   <span id="langPick" style="font-size:13px;color:#96A2B4"></span>
 </header>
 
@@ -139,10 +146,25 @@
   </div>
 
   <div id="flow" style="display:none">
-    <div class="steps">
+    <div class="steps" id="stepsRow">
       <div class="step" id="stepDetails"><b data-t="step1Label">Step 1</b><span data-t="stepBusiness">Your business</span></div>
       <div class="step" id="stepAgreement"><b data-t="step2Label">Step 2</b><span data-t="stepAgreementLabel">Service agreement</span></div>
       <div class="step" id="stepPlan"><b data-t="step3Label">Step 3</b><span data-t="stepChoosePlan">Choose a plan</span></div>
+    </div>
+
+    <!-- 0. THE ANSWER WE DID NOT GET.
+         Shown INSTEAD of every step card when my_onboarding could not be read.
+         Three false flags and a confident screen built on them is how a paying
+         owner was asked to sign up again; see the long note on read() below. -->
+    <div class="card" id="cardUnconfirmed" style="display:none">
+      <h2 data-t="couldNotConfirmHead">We could not confirm your account</h2>
+      <p class="sub" id="confirmWhy" data-t="couldNotConfirmSub">
+        This page could not read your account just now, so it is not going to guess at what is
+        already set up. Nothing has been changed. Try again in a moment.
+      </p>
+      <p class="sub" id="confirmDetail" style="margin-top:-4px"></p>
+      <div style="margin-top:16px"><button class="btn" id="retryConfirm" data-t="retryConfirm">Try again</button></div>
+      <div class="msg" id="confirmMsg"></div>
     </div>
 
     <!-- 1. details -->
@@ -200,11 +222,27 @@
     </div>
 
     <!-- 3. plan -->
+    <!-- THIS STEP IS NOT A GATE, and the text is index.html's text.
+         It read "14 days free. We take card details now..." -- the retired
+         Stripe-Checkout-only offer -- while the pricing page the same prospect
+         had just left promised a free first month with no card and nothing to
+         cancel. The code grants the pricing page's version
+         (supabase_r75_first_month_free.sql: trial_ends_at = now() + 30 days,
+         subscription_plan = 'crew', no Stripe customer), so this page was both
+         wrong and demanding the one thing that had just been promised away.
+         One prospect refused over exactly that on 17 Nov.
+         Say no more than index.html says, in every language, and let a man
+         whose month is free walk past it. Guarded by tests/a200, which reads
+         BOTH pages so they cannot drift apart again. -->
     <div class="card" id="cardPlan" style="display:none">
       <h2 data-t="planHead">Choose your plan</h2>
-      <p class="sub" data-t="planSub">14 days free. We take card details now so nothing stops on day 15 — the
-        first charge is 14 days from today, and cancelling before then costs nothing.</p>
+      <p class="sub" data-t="planSub">Your first month is free — no card, and nothing to cancel. You are on
+        the Crew plan for the whole month, you plus five logins. The prices below are what it costs after
+        that, and you can pick one whenever you are ready: when the free month ends it simply stops and you
+        owe nothing.</p>
       <div class="plans" id="planCards"></div>
+      <p class="sub" data-t="planPayNote">Picking a plan now opens a secure payment page with Stripe.</p>
+      <div style="margin-top:4px"><button class="btn ghost" id="skipPlan" data-t="skipPlan">Not now — my free month is running</button></div>
       <div class="msg" id="planMsg"></div>
     </div>
 
@@ -275,7 +313,9 @@ const L = {
     term6P: 'You can stop at any time. We may end an account for non-payment or misuse, and will always say which, in writing, before doing so.',
     labelSignName: 'Type your full name to sign', signAgreement: 'Sign agreement',
     planHead: 'Choose your plan',
-    planSub: '14 days free. We take card details now so nothing stops on day 15 — the first charge is 14 days from today, and cancelling before then costs nothing.',
+    planSub: 'Your first month is free — no card, and nothing to cancel. You are on the Crew plan for the whole month, you plus five logins. The prices below are what it costs after that, and you can pick one whenever you are ready: when the free month ends it simply stops and you owe nothing.',
+    planPayNote: 'Picking a plan now opens a secure payment page with Stripe.',
+    skipPlan: 'Not now — my free month is running',
     doneHead: 'You’re all set',
     doneInstall: 'Install FenceFlowApp on your phone and sign in with this same email. Everything you set up here is already waiting.',
     openDashboard: 'Open my dashboard',
@@ -285,11 +325,18 @@ const L = {
     featCrew4: 'Pipeline board', featCrew5: 'Card payments by link',
     featPro1: 'Everything in Crew', featPro2: 'Unlimited logins', featPro3: 'Profit & margin analytics',
     featPro4: 'AR aging & Monday digest', featPro5: 'Priority support',
-    startPlanBtn: 'Start %s — card details next',
+    startPlanBtn: 'Choose %s',
     openingCheckout: 'Opening secure checkout…', couldNotStartCheckout: 'Could not start checkout.',
     noPaymentTaken: 'No payment was taken. Pick a plan whenever you are ready.',
     doneNoteText: 'Your business is set up, the agreement is signed, and your plan is running.',
+    doneNoteFree: 'Your business is set up and the agreement is signed. Your first month is free and already running — pick a plan whenever you are ready, and if you never do, your data stays yours and stays put.',
     confirmingPayment: 'Confirming your payment with Stripe…',
+    couldNotConfirmHead: 'We could not confirm your account',
+    couldNotConfirmSub: 'This page could not read your account just now, so it is not going to guess at what is already set up. Nothing has been changed. Try again in a moment.',
+    retryConfirm: 'Try again',
+    checkingAgain: 'Checking…',
+    stillCannotConfirm: 'Still could not read your account. Nothing has been changed and nothing has been charged. If this keeps happening, email support@fenceflowapp.com.',
+    paidNotConfirmed: 'Your payment went through, but your plan has not appeared on this account yet. That usually takes a few seconds. Press Try again — and do not pay a second time.',
     typeEmailInvite: 'Type the email your invitation went to.',
     sending: 'Sending…',
     sentCheckDevice: 'Sent. Open it from the same device if you can — that keeps everything in one place.',
@@ -337,7 +384,9 @@ const L = {
     term6P: 'Puede darse de baja en cualquier momento. Podemos cerrar una cuenta por falta de pago o mal uso, y siempre diremos cuál, por escrito, antes de hacerlo.',
     labelSignName: 'Escriba su nombre completo para firmar', signAgreement: 'Firmar contrato',
     planHead: 'Elija su plan',
-    planSub: '14 días gratis. Pedimos los datos de la tarjeta ahora para que nada se detenga el día 15 — el primer cobro es a los 14 días desde hoy, y cancelar antes no cuesta nada.',
+    planSub: 'Su primer mes es gratis — sin tarjeta y sin nada que cancelar. Durante todo el mes tiene el plan Crew, usted más cinco cuentas. Los precios de abajo son lo que cuesta después de eso, y puede elegir uno cuando quiera: cuando termina el mes gratis simplemente se detiene y no debe nada.',
+    planPayNote: 'Elegir un plan ahora abre una página de pago segura con Stripe.',
+    skipPlan: 'Ahora no — mi mes gratis está en marcha',
     doneHead: 'Todo listo',
     doneInstall: 'Instale FenceFlowApp en su teléfono e inicie sesión con este mismo correo. Todo lo que configuró aquí ya le está esperando.',
     openDashboard: 'Abrir mi panel',
@@ -347,11 +396,18 @@ const L = {
     featCrew4: 'Tablero de flujo de trabajo', featCrew5: 'Pagos con tarjeta por enlace',
     featPro1: 'Todo lo de Crew', featPro2: 'Inicios de sesión ilimitados', featPro3: 'Análisis de ganancia y margen',
     featPro4: 'Antigüedad de cobros y resumen de los lunes', featPro5: 'Soporte prioritario',
-    startPlanBtn: 'Comenzar %s — datos de la tarjeta a continuación',
+    startPlanBtn: 'Elegir %s',
     openingCheckout: 'Abriendo pago seguro…', couldNotStartCheckout: 'No se pudo iniciar el pago.',
     noPaymentTaken: 'No se realizó ningún cobro. Elija un plan cuando esté listo.',
     doneNoteText: 'Su empresa está configurada, el contrato está firmado y su plan está activo.',
+    doneNoteFree: 'Su empresa está configurada y el contrato está firmado. Su primer mes es gratis y ya está en marcha — elija un plan cuando quiera, y si nunca lo hace, sus datos siguen siendo suyos y quedan donde están.',
     confirmingPayment: 'Confirmando su pago con Stripe…',
+    couldNotConfirmHead: 'No pudimos confirmar su cuenta',
+    couldNotConfirmSub: 'Esta página no pudo leer su cuenta en este momento, así que no va a adivinar lo que ya está configurado. No se ha cambiado nada. Inténtelo de nuevo en un momento.',
+    retryConfirm: 'Intentar de nuevo',
+    checkingAgain: 'Comprobando…',
+    stillCannotConfirm: 'Todavía no se pudo leer su cuenta. No se ha cambiado nada ni se ha cobrado nada. Si sigue ocurriendo, escriba a support@fenceflowapp.com.',
+    paidNotConfirmed: 'Su pago se realizó, pero su plan aún no aparece en esta cuenta. Normalmente tarda unos segundos. Pulse Intentar de nuevo — y no pague una segunda vez.',
     typeEmailInvite: 'Escriba el correo al que llegó su invitación.',
     sending: 'Enviando…',
     sentCheckDevice: 'Enviado. Ábralo desde el mismo dispositivo si puede — así todo queda en un solo lugar.',
@@ -399,7 +455,9 @@ const L = {
     term6P: 'Vous pouvez arrêter à tout moment. Nous pouvons clore un compte pour non-paiement ou usage abusif, et nous préciserons toujours lequel, par écrit, avant de le faire.',
     labelSignName: 'Saisissez votre nom complet pour signer', signAgreement: 'Signer le contrat',
     planHead: 'Choisissez votre forfait',
-    planSub: '14 jours gratuits. Nous prenons les coordonnées de la carte maintenant pour que rien ne s’arrête au jour 15 — le premier prélèvement a lieu 14 jours après aujourd’hui, et annuler avant ne coûte rien.',
+    planSub: 'Votre premier mois est gratuit — sans carte, et rien à résilier. Pendant tout le mois vous avez le forfait Crew, vous plus cinq comptes. Les prix ci-dessous sont ce que cela coûte après, et vous pouvez en choisir un quand vous voulez : à la fin du mois gratuit, cela s’arrête simplement et vous ne devez rien.',
+    planPayNote: 'Choisir un forfait maintenant ouvre une page de paiement sécurisée avec Stripe.',
+    skipPlan: 'Pas maintenant — mon mois gratuit est en cours',
     doneHead: 'C’est prêt',
     doneInstall: 'Installez FenceFlowApp sur votre téléphone et connectez-vous avec ce même e-mail. Tout ce que vous avez configuré ici vous attend déjà.',
     openDashboard: 'Ouvrir mon tableau de bord',
@@ -409,11 +467,18 @@ const L = {
     featCrew4: 'Tableau de pipeline', featCrew5: 'Paiements par carte via un lien',
     featPro1: 'Tout ce qu’il y a dans Crew', featPro2: 'Identifiants illimités', featPro3: 'Analyse de rentabilité et de marge',
     featPro4: 'Antériorité des créances et point du lundi', featPro5: 'Support prioritaire',
-    startPlanBtn: 'Démarrer %s — coordonnées de carte ensuite',
+    startPlanBtn: 'Choisir %s',
     openingCheckout: 'Ouverture du paiement sécurisé…', couldNotStartCheckout: 'Impossible de démarrer le paiement.',
     noPaymentTaken: 'Aucun paiement n’a été prélevé. Choisissez un forfait quand vous serez prêt.',
     doneNoteText: 'Votre entreprise est configurée, le contrat est signé et votre forfait est actif.',
+    doneNoteFree: 'Votre entreprise est configurée et le contrat est signé. Votre premier mois est gratuit et déjà en cours — choisissez un forfait quand vous voulez, et si vous ne le faites jamais, vos données restent à vous et restent en place.',
     confirmingPayment: 'Confirmation de votre paiement avec Stripe…',
+    couldNotConfirmHead: 'Nous n’avons pas pu confirmer votre compte',
+    couldNotConfirmSub: 'Cette page n’a pas pu lire votre compte à l’instant, elle ne va donc pas deviner ce qui est déjà configuré. Rien n’a été modifié. Réessayez dans un instant.',
+    retryConfirm: 'Réessayer',
+    checkingAgain: 'Vérification…',
+    stillCannotConfirm: 'Impossible de lire votre compte, toujours. Rien n’a été modifié et rien n’a été prélevé. Si cela persiste, écrivez à support@fenceflowapp.com.',
+    paidNotConfirmed: 'Votre paiement est passé, mais votre forfait n’apparaît pas encore sur ce compte. Cela prend normalement quelques secondes. Appuyez sur Réessayer — et ne payez pas une deuxième fois.',
     typeEmailInvite: 'Saisissez l’e-mail auquel votre invitation a été envoyée.',
     sending: 'Envoi…',
     sentCheckDevice: 'Envoyé. Ouvrez-le depuis le même appareil si possible — tout reste ainsi au même endroit.',
@@ -493,7 +558,51 @@ const PLANS = [
     features:[tr('featPro1'),tr('featPro2'),tr('featPro3'),tr('featPro4'),tr('featPro5')] }
 ];
 
-let state = { details:false, agreement:false, plan:false };
+/* `known` is not a convenience: it is the difference between "this company
+   has set nothing up" and "we could not find out". Both used to render as
+   the first one -- see read() below -- so it starts out false and only a
+   successful read sets it. */
+let state = { known:false, why:'', detail:'', details:false, agreement:false, plan:false };
+
+/* THE FREE MONTH MUST NOT HAVE A PAID GATE ACROSS IT.
+   Kept on the device as well as in memory so a refresh does not park an owner
+   back on the plan cards during a month he was told was free. Nothing is
+   recorded on the server: he has not chosen anything, and the next visit to
+   the office still offers the plans. */
+let planLater = false;
+try { planLater = localStorage.getItem('ff_plan_later') === '1'; } catch (e) { /* private window */ }
+
+/* AN UNREAD ANSWER IS NOT AN ANSWER.
+ *
+ * The three onboarding flags were read as `const { data } = await
+ * db.rpc('my_onboarding')` with the error thrown away, and then
+ * `!!r?.details_done` and its two siblings -- which for a failed request are
+ * `!!undefined` three times, which is three falses, which render() reads as a
+ * company that has set nothing up. One dropped request therefore asked a
+ * PAYING owner to retype his business, RE-SIGN the service agreement, and
+ * finally offered him three plan cards whose buttons are three live Stripe
+ * checkouts: a second subscription, on a company that already had one. (The
+ * note in boot() used to claim that harm was fixed. What had been fixed was
+ * only the billing=success poll, which gives up after ten tries and fell
+ * through to those same three buttons.)
+ *
+ * So this reports WHETHER it knows separately from WHAT it knows, and nothing
+ * downstream is allowed to guess. At module scope, not inside boot(), because
+ * the retry on the could-not-confirm card asks the same question again.
+ * Guarded by tests/a201.
+ */
+const read = async () => {
+  const { data, error } = await db.rpc('my_onboarding');
+  const blank = { known:false, why:tr('couldNotConfirmSub'), detail:'',
+                  details:false, agreement:false, plan:false };
+  if (error) return { ...blank, detail: error.message };
+  const r = Array.isArray(data) ? data[0] : data;
+  // No row is not an empty row. my_onboarding returning nothing means the
+  // question was not answered, not that the answer is no.
+  if (r === null || r === undefined) return blank;
+  return { known:true, why:'', detail:'',
+           details: !!r.details_done, agreement: !!r.agreement_done, plan: !!r.plan_done };
+};
 
 /* An invitation link arrives with the session in the URL fragment. Supabase
    picks it up itself, but it needs a moment, and landing on "please sign in"
@@ -625,19 +734,29 @@ async function boot() {
   // my_onboarding once meant a company that had just paid was shown the plan
   // step again, with the same three buttons -- pressing one opened a second
   // checkout. It waits, and says what it is waiting for.
+  //
+  // THE WAIT WAS ONLY HALF THE FIX, and this comment used to stop here as
+  // though it were the whole one. Two holes remained, and both ended on those
+  // same three buttons: a FAILED read (see read(), above), and this loop
+  // simply RUNNING OUT after ten tries. Neither is allowed to render the plan
+  // cards any more.
   const returned = new URLSearchParams(location.search).get('billing');
-  const read = async () => {
-    const { data } = await db.rpc('my_onboarding');
-    const r = Array.isArray(data) ? data[0] : data;
-    return { details: !!r?.details_done, agreement: !!r?.agreement_done, plan: !!r?.plan_done };
-  };
+
   state = await read();
-  if (returned === 'success' && !state.plan) {
+  if (returned === 'success' && state.known && !state.plan) {
     $('loadingNote').textContent = tr('confirmingPayment');
     for (let i = 0; i < 10 && !state.plan; i++) {
       await new Promise(r => setTimeout(r, 2000));
-      state = await read();
+      const again = await read();
+      // A poll that failed must not erase what the first read established.
+      if (again.known) state = again;
     }
+    // AND GIVING UP MUST NOT MEAN ASKING FOR THE MONEY AGAIN. The webhook can
+    // be slower than twenty seconds. Falling through to the plan cards here
+    // shows three live checkouts to a man who has just paid, which is the
+    // whole defect, twenty seconds later. He is told what is true -- the
+    // payment went through, the plan has not landed yet -- and given a retry.
+    if (!state.plan) state = { ...state, known:false, why:tr('paidNotConfirmed'), detail:'' };
   }
   // Off the address bar, so a refresh does not run this again.
   if (returned) history.replaceState({}, '', location.pathname);
@@ -667,7 +786,30 @@ async function boot() {
 }
 
 function render() {
-  const stage = !state.details ? 'details' : !state.agreement ? 'agreement' : !state.plan ? 'plan' : 'done';
+  /* NOTHING IS DRAWN FROM AN ANSWER WE DID NOT GET. An empty or failed answer
+     must never render as a confident fact; here the "fact" would be that this
+     company has done nothing, and the screen it produces asks a paying owner
+     to sign up again. Every step card is hidden on this path, the plan cards
+     among them, and the only control offered is a retry. */
+  if (!state.known) {
+    $('stepsRow').style.display = 'none';
+    for (const id of ['cardDetails','cardAgreement','cardPlan','cardDone']) $(id).style.display = 'none';
+    $('cardUnconfirmed').style.display = 'block';
+    $('confirmWhy').textContent = state.why || tr('couldNotConfirmSub');
+    // Whatever the server itself said, kept separate from our own sentence:
+    // it is often the only thing that explains the day, and rewriting it in
+    // friendlier words has erased real messages in this project before.
+    $('confirmDetail').textContent = state.detail || '';
+    return;
+  }
+  $('stepsRow').style.display = '';
+  $('cardUnconfirmed').style.display = 'none';
+
+  // planLater: the plan step is skippable while the first month is free. See
+  // the note on the card itself -- a month he was told is free cannot have a
+  // paid gate across it.
+  const stage = !state.details ? 'details' : !state.agreement ? 'agreement'
+              : (!state.plan && !planLater) ? 'plan' : 'done';
 
   for (const [key, el] of [['details','stepDetails'],['agreement','stepAgreement'],['plan','stepPlan']]) {
     $(el).className = 'step' + (state[key] ? ' done' : (stage === key ? ' on' : ''));
@@ -682,9 +824,35 @@ function render() {
     say('planMsg', tr('noPaymentTaken'), 'info');
   }
   if (stage === 'done') {
-    $('doneNote').textContent = tr('doneNoteText');
+    // Only a plan that is actually recorded may be called a running plan.
+    $('doneNote').textContent = state.plan ? tr('doneNoteText') : tr('doneNoteFree');
   }
 }
+
+/* The retry on the could-not-confirm card: it asks the same question again
+   rather than reloading, so a session that is fine is not thrown away, and it
+   says so plainly when the answer is still missing. A reason with no remedy is
+   a dead end; this is the remedy. */
+$('retryConfirm').addEventListener('click', async () => {
+  say('confirmMsg', tr('checkingAgain'));
+  const again = await read();
+  if (!again.known) {
+    state = { ...again, why: state.why || again.why };
+    say('confirmMsg', tr('stillCannotConfirm'), 'err');
+    render();
+    return;
+  }
+  state = again;
+  say('confirmMsg', '');
+  render();
+});
+
+$('skipPlan').addEventListener('click', () => {
+  planLater = true;
+  try { localStorage.setItem('ff_plan_later', '1'); } catch (e) { /* private window */ }
+  say('planMsg', '');
+  render();
+});
 
 function renderPlans() {
   $('planCards').innerHTML = PLANS.map((p, i) => `
