@@ -136,7 +136,12 @@ Deno.serve(async (req) => {
       console.error("invite-crew: company_allowed", allowedError.message);
       return json({ error: "Could not check your FenceFlowApp account." }, 500);
     }
-    if (allowed === false) {
+    /* `!== true`, not `=== false`. The error above is handled, which is the
+       half this caller always had right -- but company_allowed is a bare
+       scalar subquery, so a company id matching no row answers NULL with no
+       error at all, and NULL is not false. A profile whose company row has
+       gone could still invite crew into it. Demand the yes. */
+    if (allowed !== true) {
       return json({ error: "This FenceFlowApp account is not active. Check the Billing tab." }, 403);
     }
 

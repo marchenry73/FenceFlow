@@ -186,6 +186,26 @@ jobs:
       - name: Gate - and those render tests catch a runtime break
         run: node tests/a90-mutate.mjs
 
+      # These two sat BELOW actions/deploy-pages until 24 Nov 2026, which made
+      # them not gates at all: if either went red the site was already
+      # published, and the owner got a red X on a workflow whose broken page
+      # was live. Confirmed in the run's own step order, not just read off this
+      # file -- steps 27/28/29 of run 45320703201 were deploy-pages, a96, a97.
+      # Both guard faults he reported himself, which is the whole reason they
+      # exist. a216 now refuses any test step placed after the deploy.
+
+      # The owner reported he could not see which plan he was on. #billState
+      # carried a data-t, so applyStaticText put the placeholder back on every
+      # language change, nothing repainted it, and loadBilling ran only at
+      # first page load. Three things, one invisible plan.
+      - name: Gate - the plan stays on the screen
+        run: node --test tests/a96-billing-plan-visible.test.mjs
+
+      # Five filing folders that all showed the Inbox, and a Drafts branch that
+      # could never run. The server had supported all of it the whole time.
+      - name: Gate - every mail folder is reachable
+        run: node --test tests/a97-mail-folders-reachable.test.mjs
+
       # The dev office, served at /dev/. GENERATED here and never committed:
       # a second copy of dashboard.html in the repo is 2.1 MB that drifts the
       # first time somebody edits one and not the other, and a dev office that
@@ -246,15 +266,3 @@ jobs:
 
       - id: deployment
         uses: actions/deploy-pages@v5
-
-      # The owner reported he could not see which plan he was on. #billState
-      # carried a data-t, so applyStaticText put the placeholder back on every
-      # language change, nothing repainted it, and loadBilling ran only at
-      # first page load. Three things, one invisible plan.
-      - name: Gate - the plan stays on the screen
-        run: node --test tests/a96-billing-plan-visible.test.mjs
-
-      # Five filing folders that all showed the Inbox, and a Drafts branch that
-      # could never run. The server had supported all of it the whole time.
-      - name: Gate - every mail folder is reachable
-        run: node --test tests/a97-mail-folders-reachable.test.mjs
