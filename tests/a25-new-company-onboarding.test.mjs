@@ -733,9 +733,17 @@ test("FIXED: the customer/job import keeps a zero, and still applies the default
   // minimum_labor_charge included for the same reason as the wizard above: this
   // row is copied onto EVERY imported job, so the inverted floors were applied
   // to all of them at once and nothing here looked at the one that was wrong.
+  // minimum_job_charge was pinned at 0 here until 24 Nov 2026, and that 0 was
+  // the defect rather than the rule. The wizard's own save defaults it to 200;
+  // only the IMPORT row -- copied onto every imported job -- defaulted it to 0,
+  // under a comment still giving the pre-r66 reason ("the floor is on LABOUR").
+  // supabase_r66_both_minimum_floors.sql records the owner's decision as "do
+  // both for the $200", so an imported job was priced by a different rule than
+  // one typed in. The 6 Nov re-aim reached the phone-defaults test below but
+  // not this line, so this held the superseded pairing.
   assert.deepEqual([blank.tax_rate_percent, blank.markup_percent, blank.labor_rate_per_ft,
                     blank.minimum_job_charge, blank.minimum_labor_charge],
-    [7, 15, 8, 0, 200], "control: an empty field still takes the default");
+    [7, 15, 8, 200, 200], "control: an empty field still takes the default");
   // CANARY: the same row with the old fallbacks must lose the zero.
   const oldLiteral = literal.replace(/numOr\((.+?),\s*(-?[0-9.]+)\)/g, "num($1)||$2");
   assert.notEqual(oldLiteral, literal, "canary: the pre-fix rewrite changed nothing");

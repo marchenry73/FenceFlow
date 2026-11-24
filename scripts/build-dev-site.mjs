@@ -168,6 +168,27 @@ window.FENCEFLOW_CONFIG = {
 
 ${liveConfig.slice(liveConfig.indexOf("if (window.FENCEFLOW_CONFIG.ENV !== 'prod')"))}`;
 
+/**
+ * NOT COPIED INTO /dev/.
+ *
+ * admin.html is the platform console: its subject is the platform itself, so
+ * there is no sandbox version of it. In the same-database mode /dev/ carries
+ * the LIVE url and key, and REQUIRE_SANDBOX is a restriction the OFFICE can
+ * honour (one company, one is_sandbox flag to check) and the console cannot.
+ * Shipped into /dev/ it was a fully armed console -- suspend a real company,
+ * remove one into the bin, grant open access, apply a special, mail a real
+ * inbox -- under a red bar reading "nothing here reaches a real customer".
+ *
+ * admin.html now refuses to open under REQUIRE_SANDBOX by itself; this leaves
+ * it out of the dev copy as well, so there is nothing at /dev/admin.html to
+ * open in the first place. Belt and braces, because the page is also served
+ * from the live site, where that guard is the only one there is.
+ *
+ * Paths are relative to website/, with forward slashes.
+ */
+const DEV_EXCLUDE = new Set(["admin.html"]);
+const excluded = (rel) => DEV_EXCLUDE.has(rel.split("\\").join("/"));
+
 function walk(dir, acc = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -187,17 +208,36 @@ for (const src of files) {
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, readFileSync(src));
 }
+const devOmitted = [];
 for (const src of devFiles) {
-  const dest = join(OUT, "dev", relative(DEV_SITE, src));
+  const rel = relative(DEV_SITE, src);
+  if (excluded(rel)) { devOmitted.push(rel); continue; }
+  const dest = join(OUT, "dev", rel);
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, readFileSync(src));
 }
 writeFileSync(join(OUT, "dev", "config.js"), devConfig, "utf8");
 
+// Said rather than assumed: a page that is deliberately missing from /dev/
+// should be named by the build that left it out, or the next person to look
+// for it reads the gap as a broken copy.
+for (const rel of DEV_EXCLUDE) {
+  if (existsSync(join(OUT, "dev", rel))) {
+    console.error(`${rel} must not be published under /dev/, and it is.`);
+    process.exit(2);
+  }
+}
+if (devOmitted.length) {
+  console.log(`left out of /dev/ deliberately: ${devOmitted.join(", ")}`);
+}
+
 // What differs between the two copies.
 const differing = [];
 for (const src of files) {
   const rel = relative(SITE, src);
+  // A file DEV_EXCLUDE left out is not a drift between the two copies; it is
+  // the point. Counting it would break the "config.js alone" guarantee below.
+  if (excluded(rel)) continue;
   const devCopy = join(OUT, "dev", rel);
   if (!existsSync(devCopy) || !readFileSync(join(OUT, rel)).equals(readFileSync(devCopy))) {
     differing.push(rel);
@@ -205,6 +245,7 @@ for (const src of files) {
 }
 const onlyInDev = devFiles
   .map((f) => relative(DEV_SITE, f))
+  .filter((rel) => !excluded(rel))
   .filter((rel) => !files.some((f) => relative(SITE, f) === rel));
 
 if (!DEV_FROM) {
@@ -229,7 +270,7 @@ if (!DEV_FROM) {
   if (onlyInDev.length) console.log(`  ${onlyInDev.length} file(s) exist only on dev: ${onlyInDev.slice(0, 8).join(", ")}`);
 }
 
-console.log(`built ${files.length} page(s) into ${relative(ROOT, OUT) || OUT}/ and ${devFiles.length} under /dev/`);
+console.log(`built ${files.length} page(s) into ${relative(ROOT, OUT) || OUT}/ and ${devFiles.length - devOmitted.length} under /dev/`);
 if (!DEV_FROM) console.log(`differing in config.js alone.`);
 console.log(separate
   ? `/dev/ points at the separate dev project ${url}.`

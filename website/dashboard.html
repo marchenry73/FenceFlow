@@ -1146,7 +1146,7 @@
        link beside it, so both are reachable and neither is a surprise. -->
   <a class="logo" href="#" id="brandHome" data-t-title="brandHomeTitle"
      title="Back to your dashboard"
-     >Fence<span>Flow</span> <span style="font-weight:400;font-size:13px;color:#8A93A3">Office</span></a>
+     >Fence<span>Flow</span>App <span style="font-weight:400;font-size:13px;color:#8A93A3">Office</span></a>
   <!-- THE COMPANY'S OWN LOGO, beside the product's name rather than instead of
        it: this is FenceFlowApp, and it is THEIR office. Hidden until there is one
        to show, so a company that has not uploaded a logo gets exactly the
@@ -3112,15 +3112,22 @@
            material change lands on an approved job (see
            docs/REAPPROVAL_RULE.md). There is no office button that clears
            it -- only a fresh customer approval does -- so this banner is
-           read-only except for the resend action, which just re-shares the
-           same unchanged link. -->
+           read-only except for the copy-link action, which puts the same
+           unchanged link back on the clipboard and sends nothing. -->
       <div id="q_reapproval" style="display:none;margin-bottom:9px;padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg)">
         <div style="font-weight:700"><span class="pill warn" id="q_reapproval_badge" style="margin-right:6px"></span></div>
         <div class="sub" id="q_reapproval_why" style="margin-top:4px"></div>
         <div class="sub" id="q_reapproval_money" style="margin-top:2px"></div>
-        <button class="btn btn-sm" id="q_reapproval_resend" style="margin-top:8px" data-t="reapprovalResendBtn">Send the quote again</button>
-        <!-- The letter that says WHY the approval went away. Resending the
-             quote above shares the same link again and says nothing; this
+        <!-- THE LABEL IS WHAT THIS DOES: it copies the quote link. It was
+             "Send the quote again" and sent nothing (CHECK_LIST_2026-10-05) --
+             the handler is navigator.clipboard.writeText() and a flash. The
+             element id is left as q_reapproval_resend so the handler and this
+             button stay paired; the data-t key was renamed with the text,
+             because a key called resend is the next reader's reason to
+             believe it sends. Making it actually send is the owner's call. -->
+        <button class="btn btn-sm" id="q_reapproval_resend" style="margin-top:8px" data-t="reapprovalCopyLinkBtn">Copy the quote link again</button>
+        <!-- The letter that says WHY the approval went away. Copying the
+             link above hands over the same link and says nothing; this
              explains the change, names the day it landed, and tells her the
              money already paid is safe. Until she re-approves, the billing
              cap refuses to charge the new price at all. -->
@@ -4529,7 +4536,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     jobCopyLinkBtn:'Copy link', jobPreviewBtn:'Preview it',
     badgeNeedsReapproval:'Needs approval again',
     reapprovalWhy:'The drawing changed on %s. The customer has to approve the quote again.',
-    reapprovalResendBtn:'Send the quote again', jobLinkCopiedBtn:'Copied',
+    reapprovalCopyLinkBtn:'Copy the quote link again', jobLinkCopiedBtn:'Copied',
     reapprovalMoneySafe:'Payments already taken are not affected.',
     reapprovalHistoryTitle:'Withdrawn approvals',
     jobSecChanges:'Changes on this job',
@@ -4638,7 +4645,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     opStaysWithYou:'Stays with you',
     opStaysWithYouNote:'Crew wages and profit come out of what stays with you.',
     opDepositAsked:'Deposit asked',
-    opRoundedUpNote:'The total is rounded up from %s to the next $10 (and never below the minimum job charge). A quote of $15,991.06 kept coming in short once material prices moved a cent.',
+    opMinChargeNote:'The lines come to %s. The minimum charge for a job is %s, which is higher, so that is the total above.',
+    opCentRoundingNote:'The lines come to %s. The total above is the same figure to the cent — every line is rounded on its own, so the column can read a cent or two out.',
     opPricingWorking:'Pricing… the first call of the day can take a couple of seconds.',
     opKeepBtn:'Keep this price', opSavingWorking:'Saving the office price…', opReloadBtn:'Reload this job',
     opPricedMsg:'Priced at the office — %s.',
@@ -6407,7 +6415,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobCopyLinkBtn:'Copiar enlace', jobPreviewBtn:'Vista previa',
     badgeNeedsReapproval:'Necesita aprobación de nuevo',
     reapprovalWhy:'El plano cambió el %s. El cliente debe aprobar el presupuesto de nuevo.',
-    reapprovalResendBtn:'Enviar el presupuesto de nuevo', jobLinkCopiedBtn:'Copiado',
+    reapprovalCopyLinkBtn:'Copiar de nuevo el enlace del presupuesto', jobLinkCopiedBtn:'Copiado',
     reapprovalMoneySafe:'Los pagos ya recibidos no se ven afectados.',
     reapprovalHistoryTitle:'Aprobaciones retiradas',
     jobSecChanges:'Cambios en este trabajo',
@@ -6516,7 +6524,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     opStaysWithYou:'Le queda a usted',
     opStaysWithYouNote:'Los salarios de la cuadrilla y la ganancia salen de lo que le queda.',
     opDepositAsked:'Depósito solicitado',
-    opRoundedUpNote:'El total se redondea hacia arriba desde %s a la siguiente decena de dólares (y nunca baja del cargo mínimo). Un presupuesto de $15,991.06 quedaba corto cada vez que el precio de los materiales se movía un centavo.',
+    opMinChargeNote:'Las líneas suman %s. El cargo mínimo por trabajo es %s, que es mayor, así que ese es el total de arriba.',
+    opCentRoundingNote:'Las líneas suman %s. El total de arriba es esa misma cifra al centavo: cada línea se redondea por separado, así que la columna puede quedar uno o dos centavos distinta.',
     opPricingWorking:'Calculando el precio… la primera consulta del día puede tardar unos segundos.',
     opKeepBtn:'Conservar este precio', opSavingWorking:'Guardando el precio de la oficina…', opReloadBtn:'Recargar este trabajo',
     opPricedMsg:'Precio calculado en la oficina: %s.',
@@ -8255,7 +8264,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     jobCopyLinkBtn:'Copier le lien', jobPreviewBtn:'Aperçu',
     badgeNeedsReapproval:'Nouvelle approbation requise',
     reapprovalWhy:'Le plan a changé le %s. Le client doit approuver le devis à nouveau.',
-    reapprovalResendBtn:'Renvoyer le devis', jobLinkCopiedBtn:'Copié',
+    reapprovalCopyLinkBtn:'Copier à nouveau le lien du devis', jobLinkCopiedBtn:'Copié',
     reapprovalMoneySafe:'Les paiements déjà reçus ne sont pas affectés.',
     reapprovalHistoryTitle:'Approbations retirées',
     jobSecChanges:'Changements sur ce chantier',
@@ -8364,7 +8373,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     opStaysWithYou:'Il vous reste',
     opStaysWithYouNote:'Les salaires de l’équipe et le bénéfice sortent de ce qu’il vous reste.',
     opDepositAsked:'Acompte demandé',
-    opRoundedUpNote:'Le total est arrondi vers le haut depuis %s à la dizaine de dollars supérieure (et jamais sous le montant minimum). Un devis de 15 991,06 $ se retrouvait court dès que le prix des matériaux bougeait d’un cent.',
+    opMinChargeNote:'Les lignes totalisent %s. Le montant minimum par chantier est de %s, plus élevé, donc c’est le total ci-dessus.',
+    opCentRoundingNote:'Les lignes totalisent %s. Le total ci-dessus est ce même montant au cent près : chaque ligne est arrondie séparément, la colonne peut donc différer d’un ou deux cents.',
     opPricingWorking:'Chiffrage… le premier appel de la journée peut prendre quelques secondes.',
     opKeepBtn:'Garder ce prix', opSavingWorking:'Enregistrement du prix du bureau…', opReloadBtn:'Recharger ce chantier',
     opPricedMsg:'Chiffré au bureau : %s.',
@@ -17118,10 +17128,31 @@ function perFootByWeek(credits){
   return m;
 }
 
+/** THE ONE DEFINITION OF A PAYABLE SHIFT, for every office surface that turns
+    shifts into money. Ended, signed off, and not turned down.
+
+    There were two definitions before this: the Pay tab paid everything that
+    had ENDED, and the payroll CSV paid everything APPROVED. So the table on
+    the screen and the file he hands the bookkeeper disagreed about the same
+    week -- the table counted shifts nobody had signed off and shifts the
+    office had REJECTED as money owed. One predicate, called by both, is the
+    only arrangement in which they cannot drift apart again.
+
+    `!t.rejected_at` is deliberately kept as its own test rather than folded
+    into the approval one. approve_time_entry() nulls rejected_at when it
+    approves (supabase_p3_approve_time_entry.sql ~284), so on any row the
+    server wrote the two can never both be set -- but a row that arrives with
+    both set is not an approval, and this must not pay it. */
+function isPayableShift(t){
+  return !!(t && t.ended_at && t.approved_at && !t.rejected_at);
+}
+
 function renderPay(ot){
   if (!$('payWeekRows')) return;
   // Whole weeks, same reason as renderTimesheet above.
-  const done = timesInWholeWeeks().filter(t => t.ended_at);
+  // Payable, not merely ended: see isPayableShift above. The payroll CSV runs
+  // the same predicate, so the table and the export always agree.
+  const done = timesInWholeWeeks().filter(t => isPayableShift(t));
   const buckets = new Map();
   for (const t of done) {
     const who = shiftWhoName(t);
@@ -24552,17 +24583,37 @@ function renderOfficePricingResult(output, job){
 
   // Why the bottom line is not subtotal + markup - discount.
   //
-  // The grand total is rounded UP to the next ten and then floored at the
-  // minimum job charge. Both are deliberate, and both make the column stop
-  // adding up -- which is the complaint a subtotal row invites, because anyone
-  // who can now check the arithmetic will, and finding it out by a few dollars
-  // reads as broken pricing. So the difference is named rather than left to be
-  // discovered. The teardown row above is netted against the haul fee for the
-  // same reason: teardown_cost already contains it, so printing both in full
-  // made the visible column exceed the subtotal by exactly the haul fee.
+  // THE TOTAL IS NOT ROUNDED UP TO ANY STEP, and this comment used to say it
+  // was. Both engines end on roundToCents(max(afterDiscount,
+  // minimumJobCharge)) -- EstimateEngine.kt ~1941 and
+  // supabase/functions/_shared/pricing/totals.ts ~238 -- with no ceil to a ten
+  // anywhere; that step was removed on 1 Oct 2026. So exactly two things can
+  // make the column stop adding up to the bottom line: the MINIMUM JOB CHARGE
+  // lifting the total above the lines, and the cent rounding each line already
+  // carries. The difference is named rather than left to be discovered,
+  // because anyone who can check the arithmetic will, and a column out by a
+  // few dollars reads as broken pricing -- but it has to be named CORRECTLY,
+  // and being told a ten-dollar step that does not exist put this on
+  // CHECK_LIST_2026-10-05 and again on CHECK_LIST_FROM_1.578.
+  //
+  // The teardown row above is netted against the haul fee for the same reason:
+  // teardown_cost already contains it, so printing both in full made the
+  // visible column exceed the subtotal by exactly the haul fee.
   const beforeRounding = (subtotal||0) + (totals.markup_amount||0) - (totals.discount_amount||0);
-  const roundingNote = Math.abs((totals.grand_total||0) - beforeRounding) > 0.005
-    ? `<p class="sub" style="margin:2px 0 0">${esc(tr('opRoundedUpNote', money(beforeRounding)))}</p>`
+  const grandNow = totals.grand_total||0;
+  const beforeDiff = grandNow - beforeRounding;
+  // WHICH of the two it was, decided rather than guessed. The floor lifts the
+  // total to EXACTLY the minimum job charge, so a grand total sitting on that
+  // figure while the lines come to less is the floor; anything else is the
+  // cent. He can act on "your minimum is $200"; he cannot act on a cent, so
+  // telling him the wrong one of the two is the whole complaint.
+  const minChargeNow = Number((job && job.minimum_job_charge) || 0);
+  const flooredAtMinimum = minChargeNow > 0 && beforeDiff > 0.005
+    && Math.abs(grandNow - minChargeNow) < 0.005;
+  const roundingNote = Math.abs(beforeDiff) > 0.005
+    ? `<p class="sub" style="margin:2px 0 0">${esc(flooredAtMinimum
+        ? tr('opMinChargeNote', money(beforeRounding), money(minChargeNow))
+        : tr('opCentRoundingNote', money(beforeRounding)))}</p>`
     : '';
 
   return `
@@ -26250,16 +26301,16 @@ async function wizSaveWho(){
       // numOr, not num(x)||dflt: a typed 0 is an answer, not a blank. See numOr.
       tax_rate_percent: numOr($('s_tax').value, 7), markup_percent: numOr($('s_markup').value, 15),
       labor_rate_per_ft: numOr($('s_labor').value, 8),
-      // THE FLOOR IS ON LABOUR, NOT ON THE JOB -- and these were the
-      // wrong way round. The decided rule is a $200 labour floor, which is
-      // what the phone's BusinessProfile declares (defaultMinimumJobCharge
-      // 0.0, defaultMinimumLaborCharge 200.0). The office blanked them the
-      // other way, so a company set up from here got a $200 floor on the
-      // whole job and none on labour, on every job it ever quoted.
+      // BOTH FLOORS ARE $200 -- r66, 6 Nov 2026, March: "do both for the
+      // $200" (supabase_r66_both_minimum_floors.sql). A $200 floor under the
+      // LABOUR and a $200 floor under the JOB TOTAL, which is what the
+      // phone's BusinessProfile now declares as well (SettingsStore.kt
+      // defaultMinimumJobCharge 200.0, defaultMinimumLaborCharge 200.0).
       //
-      // The same inversion was found in SettingsStore.profileFrom on
-      // 30 Oct 2026 and fixed in ba6b37f; that fix could not reach this,
-      // because the office writes the row itself.
+      // The pair was (job 0, labour 200) before r66, and this block carried
+      // that reason in its comment long after the figures here were right.
+      // The import path below copies the same two fields onto every imported
+      // job and must stay equal to these.
       minimum_job_charge: numOr($('s_min').value, 200),
       minimum_labor_charge: numOr($('s_min_labor').value, 200),
       gate_rate_per_ft: numOr(gateRate, 20), waste_percent: numOr(waste, 0),
@@ -29729,11 +29780,22 @@ async function runImport(){
     // imported job, so a zero misread here is misread on all of them at once.
     tax_rate_percent:numOr($('s_tax').value, 7), markup_percent:numOr($('s_markup').value, 15),
     labor_rate_per_ft:numOr($('s_labor').value, 8),
-    // Same correction as the wizard above, and for the same reason: the
-    // floor is on LABOUR. This path copies the row onto every imported
-    // job, so leaving it would hold the old inversion for exactly the
-    // companies that arrive with work already on the books.
-    minimum_job_charge:numOr($('s_min').value, 0),
+    // BOTH FLOORS ARE $200. r66, 6 Nov 2026 -- March: "do both for the $200"
+    // (supabase_r66_both_minimum_floors.sql). The phone declares the pair at
+    // 200.0/200.0 (SettingsStore.kt defaultMinimumJobCharge and
+    // defaultMinimumLaborCharge) and the office's own job save above writes
+    // 200/200. This path was still writing the PRE-r66 job floor of 0, with
+    // the retired labour-only reason beside it, and it copies the row
+    // onto every imported job -- so a company that arrived with work already
+    // on the books got no job floor on any of it, which is the exact inversion
+    // r66 ended. It takes the same figure as the job save, from the same
+    // field, or an imported job is priced by a different rule than a typed one.
+    //
+    // THIS CHANGES MONEY, forwards only: an imported job whose lines come to
+    // less than $200 is now quoted at $200. No job already in the database
+    // moves -- the engine prices from the job's own stored copy, and this
+    // default only ever fills a blank at insert time.
+    minimum_job_charge:numOr($('s_min').value, 200),
     minimum_labor_charge:numOr($('s_min_labor').value, 200),
     referral_source:'Imported'
   };
@@ -33982,7 +34044,7 @@ $('q_reapproval_resend').addEventListener('click', async ()=>{
   // is the field that says "waiting again", and quote_sent_at already marks
   // the original send.
   $('q_reapproval_resend').textContent = tr('jobLinkCopiedBtn');
-  setTimeout(()=>{ $('q_reapproval_resend').textContent = tr('reapprovalResendBtn'); }, 1400);
+  setTimeout(()=>{ $('q_reapproval_resend').textContent = tr('reapprovalCopyLinkBtn'); }, 1400);
 });
 
 // The 3D quote page can only stand the fence on the real yard when the
@@ -34210,7 +34272,9 @@ buildRepTabs();
 // hours into pay, and this export is the reason that rule exists. Grouped by
 // the person who clocked them, with their own rate on every line.
 $('exportPayroll').addEventListener('click',()=>{
-  const approved=(window._repExport?.times||[]).filter(t=>t.approved_at);
+  // isPayableShift() -- the SAME predicate the Pay tab's table runs, so the
+  // figure on the screen and the figure in this file are the same figure.
+  const approved=(window._repExport?.times||[]).filter(t=>isPayableShift(t));
   // An empty file downloaded silently is worse than no file: it reads as "no
   // hours were worked" rather than "nothing has been approved yet".
   if (!approved.length) {
@@ -34222,6 +34286,11 @@ $('exportPayroll').addEventListener('click',()=>{
   // that is the point of approving -- but an export that silently drops
   // four unapproved shifts looks exactly like an export that had nothing
   // to drop, and the difference is somebody's week.
+  // LEFT AS THE LITERAL RULE, not as !isPayableShift(t): this count is what
+  // tests/a115-time-tab-filtered.test.mjs pins by its exact text, and the two
+  // forms select the same rows anyway -- approve_time_entry() nulls
+  // rejected_at when it approves, so ended-and-not-approved and
+  // ended-and-not-payable differ only on a row no server path can produce.
   const skipped = (window._repExport?.times||[]).filter(t => t.ended_at && !t.approved_at).length;
   $('payrollNote').textContent = skipped ? tr('payrollExcludedLine', skipped) : '';
   const byWho={};

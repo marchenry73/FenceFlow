@@ -283,7 +283,7 @@
 <body>
 
 <header>
-  <a class="logo" href="index.html" title="Back to the FenceFlowApp home page">Fence<span>Flow</span><small>Admin</small></a>
+  <a class="logo" href="index.html" title="Back to the FenceFlowApp home page">Fence<span>FlowApp</span><small>Admin</small></a>
   <div class="search-wrap" id="searchWrap" style="display:none">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
     <input id="search" type="search" data-t="searchPh" placeholder="Search companies — name, email, plan, status">
@@ -1321,6 +1321,19 @@ const TL = {
     copyNoUnusedCode:'No unused setup code on file -- invite by email instead, or add a company again.',
     copySetupCodeCopied:'Setup code copied.', copyCodeFallback:'Code: %s',
     copyIdCopied:'Copied', copyIdFailed:'Copy failed',
+
+    adminFlagButNoAccess:'This account is marked as platform staff, but the server still refuses the platform data. is_platform_admin() also requires the one address it names and a second factor that is still fresh on the server, so the console is NOT opened: every panel behind it would read zero rather than say it could not see. Signed in as %s.',
+    platformBlindNotVisible:'This account cannot see the platform data. No company came back AND is_platform_admin() answers no on the server, so this is not "no customers" -- it is "nothing is being shown to you". Nothing on this page is a count of anything.',
+    platformBlindProbeFailed:'No company came back, and whether this account may see the platform could not be checked: %s. So nothing on this page is a count of anything.',
+    adminNoDevCopy:'This is the /dev/ copy of the platform console, and it points at the LIVE database -- there is one Supabase project. The dev office limits itself to sandbox companies; this console cannot, because the platform itself is what it administers. It refuses to open here. Use the live console.',
+    emNothingSent:'Nothing was sent. Your subject and message have been left exactly as they are and the send id is kept, so you can send again once the reason below is dealt with.',
+    emSandboxSkipped:'%s of the ticked company(s) are sandbox companies and were deliberately not mailed.',
+    driftLoadError:'The drift table could not be read, so this panel cannot tell you whether anything disagreed. Read the note above as unanswered, not as "nothing": %s',
+    releaseAudienceUnread:'which companies could not be read',
+    crashLoadError:'The crash summary could not be read, so this is not "no crashes" -- it is no answer at all: %s',
+    unverifiedDroppedUnread:'What the flood guard discarded could not be read (%s), so this panel is not saying nothing was dropped -- it is saying nothing.',
+    crashMarkSeenDidNothing:'Nothing changed. This crash is still unhandled, so Mark seen did not take effect -- most likely this account no longer satisfies is_platform_admin() on the server. It has NOT been marked.',
+    crashMarkSeenUnconfirmed:'That may or may not have been marked: re-reading the crash rows did not answer, so treat this one as still open until the list shows it handled.',
   },
   es: {
     searchPh:'Buscar empresas — nombre, correo, plan, estado',
@@ -1656,6 +1669,19 @@ const TL = {
     copyNoUnusedCode:'No hay ningún código de configuración sin usar registrado — invite por correo en su lugar, o agregue la empresa de nuevo.',
     copySetupCodeCopied:'Código de configuración copiado.', copyCodeFallback:'Código: %s',
     copyIdCopied:'Copiado', copyIdFailed:'No se pudo copiar',
+
+    adminFlagButNoAccess:'Esta cuenta está marcada como personal de la plataforma, pero el servidor sigue negando los datos de la plataforma. is_platform_admin() también exige la única dirección que nombra y un segundo factor aún reciente en el servidor, así que la consola NO se abre: cada panel detrás de ella mostraría cero en lugar de decir que no podía ver. Sesión de %s.',
+    platformBlindNotVisible:'Esta cuenta no puede ver los datos de la plataforma. No volvió ninguna empresa Y is_platform_admin() responde no en el servidor, así que esto no es «sin clientes», es «no se le está mostrando nada». Nada en esta página es el recuento de nada.',
+    platformBlindProbeFailed:'No volvió ninguna empresa, y no se pudo comprobar si esta cuenta puede ver la plataforma: %s. Así que nada en esta página es el recuento de nada.',
+    adminNoDevCopy:'Esta es la copia /dev/ de la consola de plataforma, y apunta a la base de datos REAL: hay un solo proyecto de Supabase. La oficina de dev se limita a empresas de prueba; esta consola no puede, porque administra la plataforma misma. Se niega a abrirse aquí. Use la consola real.',
+    emNothingSent:'No se envió nada. Su asunto y su mensaje quedaron exactamente como estaban y se conserva el identificador de envío, así que puede enviar de nuevo cuando resuelva el motivo indicado abajo.',
+    emSandboxSkipped:'%s de la(s) empresa(s) marcada(s) son empresas de prueba y deliberadamente no recibieron correo.',
+    driftLoadError:'No se pudo leer la tabla de desacuerdos, así que este panel no puede decirle si algo discrepó. Lea la nota de arriba como sin respuesta, no como «nada»: %s',
+    releaseAudienceUnread:'no se pudo leer qué empresas',
+    crashLoadError:'No se pudo leer el resumen de fallos, así que esto no es «sin fallos», es ninguna respuesta: %s',
+    unverifiedDroppedUnread:'No se pudo leer lo que descartó el límite contra avalanchas (%s), así que este panel no dice que no se descartó nada: no dice nada.',
+    crashMarkSeenDidNothing:'Nada cambió. Este fallo sigue sin atender, así que «Marcar visto» no tuvo efecto; lo más probable es que esta cuenta ya no cumpla is_platform_admin() en el servidor. NO se ha marcado.',
+    crashMarkSeenUnconfirmed:'Puede que se haya marcado o no: volver a leer las filas de fallos no dio respuesta, así que trate este como abierto hasta que la lista lo muestre atendido.',
   },
   fr: {
     navEmail:'Courriel aux clients',
@@ -1991,6 +2017,19 @@ const TL = {
     copyNoUnusedCode:'Aucun code de configuration inutilisé enregistré — invitez par courriel à la place, ou ajoutez l\'entreprise de nouveau.',
     copySetupCodeCopied:'Code de configuration copié.', copyCodeFallback:'Code : %s',
     copyIdCopied:'Copié', copyIdFailed:'Échec de la copie',
+
+    adminFlagButNoAccess:'Ce compte est marqué comme personnel de la plateforme, mais le serveur refuse toujours les données de la plateforme. is_platform_admin() exige aussi la seule adresse qu\'elle nomme et un second facteur encore récent côté serveur : la console n\'est donc PAS ouverte, car chaque panneau derrière elle afficherait zéro au lieu de dire qu\'il ne pouvait pas voir. Session de %s.',
+    platformBlindNotVisible:'Ce compte ne peut pas voir les données de la plateforme. Aucune entreprise n\'est revenue ET is_platform_admin() répond non côté serveur : ce n\'est donc pas « aucun client », c\'est « on ne vous montre rien ». Rien sur cette page n\'est le compte de quoi que ce soit.',
+    platformBlindProbeFailed:'Aucune entreprise n\'est revenue, et il a été impossible de vérifier si ce compte peut voir la plateforme : %s. Rien sur cette page n\'est donc le compte de quoi que ce soit.',
+    adminNoDevCopy:'Ceci est la copie /dev/ de la console de plateforme, et elle pointe vers la base de données RÉELLE : il n\'y a qu\'un projet Supabase. Le bureau de dev se limite aux entreprises de test ; cette console ne peut pas, puisque c\'est la plateforme elle-même qu\'elle administre. Elle refuse de s\'ouvrir ici. Utilisez la console réelle.',
+    emNothingSent:'Rien n\'a été envoyé. Votre objet et votre message sont restés exactement tels quels et l\'identifiant d\'envoi est conservé : vous pouvez renvoyer dès que la raison ci-dessous est réglée.',
+    emSandboxSkipped:'%s des entreprises cochées sont des entreprises de test et n\'ont délibérément pas été contactées.',
+    driftLoadError:'La table des écarts n\'a pas pu être lue : ce panneau ne peut donc pas vous dire si quelque chose a divergé. Lisez la note ci-dessus comme sans réponse, et non comme « rien » : %s',
+    releaseAudienceUnread:'impossible de lire quelles entreprises',
+    crashLoadError:'Le résumé des plantages n\'a pas pu être lu : ce n\'est donc pas « aucun plantage », c\'est aucune réponse : %s',
+    unverifiedDroppedUnread:'Ce que le garde-fou anti-afflux a écarté n\'a pas pu être lu (%s) : ce panneau ne dit donc pas que rien n\'a été écarté, il ne dit rien.',
+    crashMarkSeenDidNothing:'Rien n\'a changé. Ce plantage est toujours non traité : « Marquer vu » n\'a donc pas pris effet -- le plus probable est que ce compte ne satisfait plus is_platform_admin() côté serveur. Il n\'a PAS été marqué.',
+    crashMarkSeenUnconfirmed:'Cela a pu être marqué ou non : la relecture des lignes de plantage n\'a pas répondu. Traitez celui-ci comme encore ouvert jusqu\'à ce que la liste le montre traité.',
   },
 };
 
@@ -2062,7 +2101,14 @@ let clients = [];
 // checked; in both cases the page must look exactly as it always has.
 let companiesTruncated = null;
 let crashes = [];
+// A failed or filtered read of admin_error_summary is NOT a quiet fortnight.
+// The sibling panels on this page capture releaseError, signIns.eventsError
+// and mfaListError exactly this way; the crash tiles were the ones with no
+// such guard, so a refused read printed a bold 0 and "No crashes in the last
+// 14 days". See tests/a207-could-not-tell-is-not-nothing.test.mjs.
+let crashesError = '';
 let crashes7d = [];
+let crashes7dError = '';
 // One row per report for the same 14 days (loadCrashRows), for the one thing
 // the grouped summary cannot say: which BUILDS a problem came from. Null when
 // that read failed; the page then goes by each group's newest report.
@@ -2073,7 +2119,20 @@ let crashCurrentOnly = storeGet('localStorage', 'ff-admin-crash-current') === '1
 let releases = [];
 let releaseError = '';
 let releaseAudience = [];
+// Which companies a limited release goes to. Unread is not "nobody": a live
+// staged rollout drawn as reaching no one is the opposite of the truth.
+let releaseAudienceError = '';
+/* THE ROWS AND WHETHER THE QUESTION WAS ANSWERED TRAVEL TOGETHER, as
+   drift.loadError. A separate variable can be read by a caller that has the
+   rows and not the outcome, which is how "no disagreement has ever been
+   recorded" came to be printed for a read that never answered. Having the
+   rows now means having the answer. */
 let drift = [];
+/* Set when this console cannot see the platform at all -- no company came back
+   AND db.rpc('is_platform_admin') did not say yes. Every count then reads as
+   an em dash rather than a zero, because a zero here is a claim about the
+   business and this page is in no position to make one. */
+let platformBlind = '';
 let editing = null;
 let pendingFactorId = null;
 let mfaFactor = null;
@@ -2454,22 +2513,77 @@ async function describeChallenge(session) {
 }
 
 async function afterSignedIn(session) {
-  // The policy decides. An ordinary company owner signing in here sees their
-  // own row and nothing else, which is exactly what should happen -- but it
-  // would be confusing, so say plainly that this page is not for them.
-  const { data: me, error: meErr } = await db.from('profiles')
-    .select('is_platform_admin').eq('id', session.user.id).maybeSingle();
+  // NOT FROM /dev/. This page IS the platform console, and the dev copy of it
+  // points at the LIVE database.
+  //
+  // scripts/build-dev-site.mjs generates /dev/'s config with ENV 'dev',
+  // REQUIRE_SANDBOX true and the LIVE url and key, because there is one
+  // Supabase project and a second is not free. REQUIRE_SANDBOX was enforced in
+  // exactly ONE place on the whole site -- dashboard.html, which refuses any
+  // company that is not a sandbox and fails closed when it cannot tell. This
+  // page never read it, only SUPABASE_URL and SUPABASE_KEY. So under a red bar
+  // reading "nothing here reaches a real customer" the dev copy could suspend
+  // a real company, remove one into the recycle bin, grant open access, apply
+  // a special, and send a real invitation to a real inbox.
+  //
+  // There is no sandbox version of this console: the platform itself is its
+  // subject, so it refuses outright rather than filtering. The build script
+  // now also leaves admin.html out of /dev/ entirely; this stays regardless,
+  // because the page can be opened from anywhere. See
+  // tests/a209-dev-admin-refuses-and-says-its-name.test.mjs.
+  if (window.FENCEFLOW_CONFIG && window.FENCEFLOW_CONFIG.REQUIRE_SANDBOX) {
+    showGate('signInPanel');
+    $('gateMsg').textContent = tr('adminNoDevCopy');
+    return;
+  }
+
+  // THE DOOR AND THE DATA MUST ASK ONE QUESTION.
+  //
+  // This gate used to read the COLUMN profiles.is_platform_admin. Every read
+  // behind it is authorised by the FUNCTION is_platform_admin(), which demands
+  // strictly more: the flag, AND lower(email) = the one address the function
+  // names, AND admin_second_factor_ok(). Those are not the same question, and
+  // admin_companies() FILTERS rather than raises -- `where is_platform_admin()`
+  // sits inside the query -- so a caller who passed the column and failed the
+  // function got zero rows with error: null, and a fully working console
+  // reading Companies 0, On trial 0, Paying 0, MRR $0, "No crashes in the last
+  // 14 days", an empty recycle bin and an empty audit log. Indistinguishable
+  // from a platform with no customers. The most concrete way in: a SECOND
+  // profile carrying is_platform_admin on another address.
+  //
+  // admin_companies_count() is no use as a control -- it is
+  // `where is_platform_admin()` too and answers 0 for the same caller. But
+  // db.rpc('is_platform_admin') is callable by `authenticated` and hands back
+  // the boolean itself, so the door asks exactly what the data asks.
+  // See tests/a205-admin-door-and-data-ask-one-question.test.mjs.
+  const probe = await db.rpc('is_platform_admin');
 
   // A lookup that failed is not an answer. Treating it as "not staff" would
   // sign the real admin out -- password and code again -- over a network
   // blip; say what happened and leave the session alone instead.
-  if (meErr) {
+  if (probe.error) {
     showGate('signInPanel');
-    $('gateMsg').textContent = tr('staffCheckFailed', meErr.message || String(meErr));
+    $('gateMsg').textContent = tr('staffCheckFailed', probe.error.message || String(probe.error));
     return;
   }
 
-  if (!me?.is_platform_admin) {
+  if (probe.data !== true) {
+    // WHICH of the two shapes is this? The column answers that and only that:
+    // it decides the wording, never the gate.
+    const { data: me } = await db.from('profiles')
+      .select('is_platform_admin').eq('id', session.user.id).maybeSingle();
+
+    if (me && me.is_platform_admin === true) {
+      // Flagged as staff, and the server still refuses the platform data.
+      // Signing out here would be wrong -- this IS a staff account, and the
+      // likeliest cause is a second factor that went stale server-side -- and
+      // opening the console would be worse, because every panel would read
+      // zero. So say which half failed, and leave the session alone.
+      showGate('signInPanel');
+      $('gateMsg').textContent = tr('adminFlagButNoAccess', session.user.email || '');
+      return;
+    }
+
     // Shown the door, and this page's own session goes with them.
     //
     // It used to be left signed in, because it was the same session the
@@ -2493,6 +2607,25 @@ async function afterSignedIn(session) {
   $('who').textContent = session.user.email || '';
   $('signOut').style.display = '';
   await loadAll();
+}
+
+/**
+ * Says, in each panel that would otherwise read zero, that this console cannot
+ * see the platform data.
+ *
+ * Deliberately not a single banner: the panels are what get believed. The KPI
+ * tiles and the companies table are repainted by their own renderers (both of
+ * which read platformBlind), and loadAll() returns before the crash, release
+ * and drift reads it would otherwise paint as empty.
+ */
+function paintPlatformBlind(text) {
+  $('msg').textContent = text;
+  $('errRows').innerHTML = '';
+  $('errNote').textContent = text;
+  $('releaseRows').innerHTML = '';
+  $('releaseNote').textContent = text;
+  $('driftRows').innerHTML =
+    '<tr><td colspan="6" style="color:var(--muted)">' + esc(text) + '</td></tr>';
 }
 
 /* ------------------------------------------------------- recycle bin ---- */
@@ -2709,8 +2842,34 @@ async function sendClientEmail() {
     emRenderResults(data);
     const sent = Number(data && data.sent) || 0;
     const failed = Number(data && data.failed) || 0;
-    if (failed === 0) {
-      msg('emMsg', tr('emAllSent', String(sent)), 'ok');
+    const skipped = Number(data && data.skipped) || 0;
+    const sandboxSkipped = Number(data && data.sandbox_skipped) || 0;
+    // Everything the answer knows about why fewer letters went out than were
+    // ticked. Said in the status line, not only in the per-row list, because
+    // the status line is the sentence that gets read.
+    const why = [];
+    if (sandboxSkipped > 0) why.push(tr('emSandboxSkipped', String(sandboxSkipped)));
+    if (skipped > 0) why.push(tr('emSkippedNote', String(skipped)));
+    const line = (first) => [first].concat(why).join(' ');
+
+    if (sent === 0) {
+      // NOTHING SENT IS NOT A SUCCESS, and it needs nothing to have gone
+      // wrong. This branch used to be `failed === 0`, which {sent: 0,
+      // failed: 0} satisfies: the page said "Sent to 0." in the OK colour,
+      // wiped the subject and the body and minted a fresh client_send_id. The
+      // letter was gone and he had been told it went.
+      //
+      // Reachable for real: admin_email_recipients offers a company unless its
+      // NAME is like 'ZZ TEST%', while admin-mail-send separately refuses every
+      // company whose is_sandbox is true -- so a sandbox company called
+      // anything else is offered as mailable and then not mailed. The fields
+      // are left exactly as typed and the send id is KEPT, so the same letter
+      // can go out once the reason is dealt with. See
+      // tests/a206-sent-to-zero-is-not-a-success.test.mjs.
+      msg('emMsg', line(tr('emNothingSent')), 'err');
+    } else if (failed === 0) {
+      // Something really went. Anything left out is still named.
+      msg('emMsg', line(tr('emAllSent', String(sent))), why.length ? 'info' : 'ok');
       // Through cleanly: the next letter is a new letter, so a new id.
       $('emSubject').value = '';
       $('emBody').value = '';
@@ -2719,7 +2878,7 @@ async function sendClientEmail() {
       // The id is KEPT. Anything already claimed will answer "already sent"
       // and send nothing; anything whose address was refused had its claim
       // released and can go out once it is corrected.
-      msg('emMsg', tr('emSomeFailed', String(sent), String(failed)), 'err');
+      msg('emMsg', line(tr('emSomeFailed', String(sent), String(failed))), 'err');
     }
     await loadEmailLog();
   } catch (e) {
@@ -2942,6 +3101,29 @@ async function loadAll() {
   clients = data || [];
   $('msg').textContent = '';
 
+  // BELT AS WELL AS BRACES, for the hazard afterSignedIn() now closes at the
+  // door: admin_companies() FILTERS on is_platform_admin() rather than
+  // raising, so zero rows with no error is also what a caller who fails that
+  // predicate gets. The gate above asks the same function, so this should
+  // never fire -- but an empty list is the one reading on this page that is
+  // indistinguishable from a refusal, and the page's other mitigation (the
+  // is_sandbox batch read below, whose comment names "an empty array with NO
+  // error") derives its ids from `clients` and so never runs when clients is
+  // empty. One extra round trip, only when there is nothing to show.
+  platformBlind = '';
+  if (!clients.length) {
+    const probe = await db.rpc('is_platform_admin');
+    if (probe.error || probe.data !== true) {
+      platformBlind = probe.error
+        ? tr('platformBlindProbeFailed', probe.error.message || String(probe.error))
+        : tr('platformBlindNotVisible');
+      paintPlatformBlind(platformBlind);
+      renderKpis();
+      renderCompaniesTable();
+      return;
+    }
+  }
+
   // is_sandbox is not a column admin_companies() returns, and the badge on
   // each row needs it. A platform admin may SELECT every companies row
   // (companies_platform_admin_read) and the column is granted to
@@ -2995,10 +3177,16 @@ async function loadAll() {
 
   // A failure here must not blank the companies table: crash reporting is a
   // convenience, and the billing view is the reason this page exists.
+  //
+  // admin_error_summary also FILTERS rather than raises, so the error is
+  // captured and rendered: "nobody could ask" must not come out as "nothing
+  // happened" on the one panel the owner finds out about crashes from.
   const errs14 = await db.rpc('admin_error_summary', { days: 14 });
   crashes = errs14.error ? [] : (errs14.data || []);
+  crashesError = errs14.error ? (errs14.error.message || String(errs14.error)) : '';
   const errs7 = await db.rpc('admin_error_summary', { days: 7 });
   crashes7d = errs7.error ? [] : (errs7.data || []);
+  crashes7dError = errs7.error ? (errs7.error.message || String(errs7.error)) : '';
   crashRows = await loadCrashRows(14);
 
   // admin_releases() rather than the table. app_releases_read is the PHONE's
@@ -3024,8 +3212,13 @@ async function loadAll() {
   // policy is admin-only) and everything to an admin -- exactly the shape
   // this page needs, and the same reason admin_companies() exists instead of
   // reading companies straight.
+  //
+  // Captured for the same reason releaseError is on the line above: an unread
+  // audience rendered as an empty list of names reads as "visible to nobody",
+  // which is what a staged rollout must never be mistaken for.
   const aud = await db.from('admin_release_audience').select('*');
   releaseAudience = aud.error ? [] : (aud.data || []);
+  releaseAudienceError = aud.error ? (aud.error.message || String(aud.error)) : '';
 
   await loadDrift();
   await loadMfaStatus();
@@ -3176,6 +3369,9 @@ async function loadDrift() {
     .is('seen_at', null)
     .order('noted_at', { ascending: false });
   drift = error ? [] : (data || []);
+  // A failed read is not "no disagreement has ever been recorded" -- which is
+  // precisely what the note above this table promises an empty table means.
+  drift.loadError = error ? (error.message || String(error)) : '';
 }
 
 let mfaListError = '';
@@ -3199,7 +3395,7 @@ const AUTH_EVENT_LABELS = {
 };
 /* Loaded once per loadAll(), rendered by renderRecentSignIns() so a language
    switch can redraw it without asking the server again. */
-const signIns = { myId: null, events: [], eventsError: '', groups: [], groupsError: '', dropped: 0 };
+const signIns = { myId: null, events: [], eventsError: '', groups: [], groupsError: '', dropped: 0, droppedError: '' };
 const UNVERIFIED_DAYS = 7;
 const UNVERIFIED_GROUPS = 10;
 
@@ -3231,6 +3427,10 @@ async function loadRecentSignIns() {
   const sp = await db.from('auth_events_suppressed')
     .select('suppressed').gte('bucket', since).limit(1000);
   signIns.dropped = sp.error ? 0 : (sp.data || []).reduce((s, r) => s + Number(r.suppressed || 0), 0);
+  // Captured like eventsError and groupsError above it. A 0 here read as "the
+  // flood guard dropped nothing" on the one panel whose own text calls a flood
+  // "a sign of an attack" -- the worst place on the page to be silent.
+  signIns.droppedError = sp.error ? (sp.error.message || String(sp.error)) : '';
 
   renderRecentSignIns();
 }
@@ -3291,7 +3491,8 @@ function renderRecentSignIns() {
     const total = Number(signIns.groups[0].total_groups || signIns.groups.length);
     if (total > signIns.groups.length) notes.push(tr('unverifiedMore', (total - signIns.groups.length).toLocaleString(LANG)));
   }
-  if (signIns.dropped > 0) notes.push(tr('unverifiedDropped', signIns.dropped.toLocaleString(LANG)));
+  if (signIns.droppedError) notes.push(tr('unverifiedDroppedUnread', signIns.droppedError));
+  else if (signIns.dropped > 0) notes.push(tr('unverifiedDropped', signIns.dropped.toLocaleString(LANG)));
   $('unverifiedMsg').textContent = notes.join('\n');
 }
 
@@ -3340,6 +3541,14 @@ function renderKpis() {
 
   const crashCount7 = crashes7d.reduce((s, c) => s + Number(c.occurrences || 0), 0);
 
+  // A COUNT NOBODY COULD READ IS NOT ZERO. The health tile above and the
+  // versions tile below already make this choice for themselves ('—' rather
+  // than a bold 0); these two had no such guard, so a console that could not
+  // see the platform at all, or could not read admin_error_summary, printed
+  // Companies 0 / MRR $0 / Crashes 0 as though they were facts.
+  const num = v => platformBlind ? '—' : String(v);
+  const crashTile = (platformBlind || crashes7dError) ? '—' : String(crashCount7);
+
   // admin_companies() hands back the oldest and newest version NAME seen on
   // each company's phones -- it does not hand back a raw list of every
   // profiles.app_version_code, because no policy lets this admin read every
@@ -3367,18 +3576,18 @@ function renderKpis() {
   }
 
   $('stats').innerHTML = `
-    <div class="stat"><b>${clients.length}${floorMark}</b><span>${esc(tr('kpiCompanies'))}</span></div>
-    <div class="stat"><b>${trialing.length}${floorMark}</b><span>${esc(tr('kpiOnTrial'))}</span></div>
-    <div class="stat"><b>${paying.length}${floorMark}</b><span>${esc(tr('kpiPaying'))}</span></div>
-    <div class="stat"><b>${suspended.length}${floorMark}</b><span>${esc(tr('kpiSuspended'))}</span></div>
-    <div class="stat"><b>${money(mrr)}${floorMark}</b><span>${esc(tr('kpiMrrListPrice'))}</span>${
-      unpriced ? `<span class="note">${esc(tr('kpiUnpricedNote', unpriced))}</span>` : ''
+    <div class="stat"><b>${num(clients.length)}${floorMark}</b><span>${esc(tr('kpiCompanies'))}</span></div>
+    <div class="stat"><b>${num(trialing.length)}${floorMark}</b><span>${esc(tr('kpiOnTrial'))}</span></div>
+    <div class="stat"><b>${num(paying.length)}${floorMark}</b><span>${esc(tr('kpiPaying'))}</span></div>
+    <div class="stat"><b>${num(suspended.length)}${floorMark}</b><span>${esc(tr('kpiSuspended'))}</span></div>
+    <div class="stat"><b>${platformBlind ? '—' : money(mrr)}${floorMark}</b><span>${esc(tr('kpiMrrListPrice'))}</span>${
+      unpriced && !platformBlind ? `<span class="note">${esc(tr('kpiUnpricedNote', unpriced))}</span>` : ''
     }</div>
-    <div class="stat"><b>${healthKnown ? usingIt + floorMark : '—'}</b><span>${
+    <div class="stat"><b>${!platformBlind && healthKnown ? usingIt + floorMark : '—'}</b><span>${
       esc(tr('kpiUsingIt'))}</span>${
-      healthKnown && dormant ? `<span class="note">${esc(tr('kpiDormantNote', dormant))}</span>` : ''
+      !platformBlind && healthKnown && dormant ? `<span class="note">${esc(tr('kpiDormantNote', dormant))}</span>` : ''
     }</div>
-    <div class="stat"><b>${crashCount7}</b><span>${esc(tr('kpiCrashes7d'))}</span></div>
+    <div class="stat"><b>${crashTile}</b><span>${esc(tr('kpiCrashes7d'))}</span></div>
     <div class="stat"><b>${versions.size || '—'}</b><span>${esc(tr('kpiAppVersionsField'))}</span></div>`;
 }
 
@@ -3677,7 +3886,10 @@ function renderCompaniesTable() {
   filtered.sort(compareClients);
 
   $('empty').style.display = filtered.length ? 'none' : 'block';
-  $('empty').textContent = q ? tr('companiesEmptyFiltered', $('search').value.trim()) : tr('companiesEmpty');
+  // "No companies yet" is a statement about the business. It is only allowed
+  // when the platform was actually readable -- see platformBlind in loadAll().
+  $('empty').textContent = platformBlind ? platformBlind
+    : q ? tr('companiesEmptyFiltered', $('search').value.trim()) : tr('companiesEmpty');
 
   // c.subscription_plan is rendered raw a few lines down -- the stored plan
   // string itself, not a label -- exactly like c.name and c.email above it.
@@ -4287,6 +4499,81 @@ async function markCrashGroupSeen(g, btn) {
 }
 
 /**
+ * Did admin_mark_errors_seen actually mark these rows?
+ *
+ * true  -- every row for every (message, screen) pair came back seen.
+ * false -- at least one is still unseen, so the call changed nothing.
+ * null  -- could not tell: the re-read failed, or answered with no rows at
+ *          all, or the pair cannot be asked about.
+ *
+ * NO ROWS IS 'COULD NOT TELL', NEVER 'MARKED'. The same is_platform_admin()
+ * predicate that silently matches zero rows inside the deployed function's
+ * UPDATE also governs the SELECT policy on app_errors, so a verification that
+ * concluded "no unseen rows found, therefore it worked" would be the identical
+ * bug one layer down -- an empty answer reading as good news. The row we just
+ * wrote to must still be there, so its absence is a refused read.
+ */
+async function markSeenConfirmed(members) {
+  const pairs = (members || []).filter(m =>
+    m && m.message !== null && m.message !== undefined &&
+    m.where_at !== null && m.where_at !== undefined);
+  if (!pairs.length) return null;
+  for (const m of pairs) {
+    const res = await db.from('app_errors')
+      .select('id, seen')
+      .eq('message', m.message)
+      .eq('where_at', m.where_at)
+      .limit(200);
+    if (res.error) return null;
+    const rows = res.data || [];
+    if (!rows.length) return null;
+    if (rows.some(r => r.seen !== true)) return false;
+  }
+  return true;
+}
+
+/**
+ * The Crashes panel's "Mark seen" button, judged on what it CHANGED.
+ *
+ * THE DEFECT: admin_mark_errors_seen(msg, wh) as deployed puts its
+ * platform-admin check inside the UPDATE's WHERE clause and returns void, so a
+ * caller who fails is_platform_admin() -- most concretely an admin whose second
+ * factor has gone stale server-side -- gets { error: null } with zero rows
+ * changed, which is indistinguishable from a real success. The button cleared,
+ * loadAll() ran, and the crash row came back still unhandled with nothing said.
+ *
+ * THE REAL FIX IS SERVER-SIDE AND IS NOT APPLIED:
+ * supabase_admin_mark_errors_seen_fix.sql raises instead of matching zero rows
+ * silently, like every other admin_* RPC in this database. Until the owner runs
+ * it, no error exists for markCrashGroupSeen() or adminAction() to report -- so
+ * this wrapper re-reads the rows and reports what it finds instead of trusting
+ * the silence. It stays useful afterwards as the check that the write landed.
+ *
+ * markCrashGroupSeen() itself is deliberately untouched:
+ * tests/a14-admin-mark-errors-seen-honest.test.mjs runs that exact function and
+ * proves a refusal that DOES come back survives the reload that follows it.
+ * See tests/a208-mark-seen-is-verified-not-trusted.test.mjs.
+ */
+async function markCrashGroupSeenVerified(g, btn) {
+  const open = (g.members || []).filter(m => m.any_unseen);
+  const ran = await markCrashGroupSeen(g, btn);
+  // Already reported by the call itself (a refusal, or a stale second factor
+  // that reloaded the page). Re-reading now would only overwrite that message.
+  if (!ran) return false;
+
+  const confirmed = await markSeenConfirmed(open.length ? open : (g.members || []).slice(0, 1));
+  if (confirmed === false) {
+    $('msg').textContent = tr('crashMarkSeenDidNothing');
+    return false;
+  }
+  if (confirmed === null) {
+    $('msg').textContent = tr('crashMarkSeenUnconfirmed');
+    return false;
+  }
+  return true;
+}
+
+/**
  * One row per distinct bug, not per crash. Twenty copies of one broken screen
  * is one thing to fix, and a flat list would bury every other bug under it.
  *
@@ -4298,15 +4585,33 @@ async function markCrashGroupSeen(g, btn) {
 function renderCrashes() {
   const cur = currentBuild();
   const groups = crashGroups(cur);
+  // Which builds each problem came from, when loadCrashRows() could not read
+  // app_errors at all. This note used to be appended ONLY inside `if (cur)`,
+  // and cur is null until a release is published -- so with no published
+  // release a failed read was never mentioned anywhere on the page. It goes to
+  // the summary when there is a build to compare with, and to the panel's own
+  // note when there is not.
+  const noRows = crashRows ? '' : tr('crashSummaryNoRows');
+  const say = (...parts) => parts.filter(Boolean).join(' ');
   // Needs something to compare with: with no release published the filter
   // is hidden rather than offered and silently matching nothing.
   $('crashControls').style.display = groups.length && cur ? '' : 'none';
   if (cur) {
     $('crashCurrentLabel').textContent = tr('crashCurrentOnly', cur.name);
     $('crashCurrentOnly').checked = crashCurrentOnly;
-    $('crashSummary').textContent =
-      tr('crashSummary', groups.filter(g => g.onCurrent).length, groups.length, cur.name) +
-      (crashRows ? '' : ' ' + tr('crashSummaryNoRows'));
+    $('crashSummary').textContent = say(
+      tr('crashSummary', groups.filter(g => g.onCurrent).length, groups.length, cur.name),
+      noRows);
+  }
+
+  // A SUMMARY THAT NEVER ANSWERED IS NOT A QUIET FORTNIGHT. crashes is []
+  // either way, so without this the branch below prints "No crashes in the
+  // last 14 days" for a refusal -- on the one panel the owner finds out about
+  // crashes from, because nobody reports a crash, they just stop using the app.
+  if (crashesError) {
+    $('errRows').innerHTML = '';
+    $('errNote').textContent = say(tr('crashLoadError', crashesError), noRows);
+    return;
   }
   // An office error has no build, so it can never satisfy "still happening
   // on 1.708" -- and hiding it behind that box would hide the only record
@@ -4317,10 +4622,12 @@ function renderCrashes() {
     : groups;
   if (!shown.length) {
     $('errRows').innerHTML = '';
-    $('errNote').textContent = groups.length && cur ? tr('crashNoneCurrent', cur.name) : tr('crashNoneLast14');
+    $('errNote').textContent = say(
+      groups.length && cur ? tr('crashNoneCurrent', cur.name) : tr('crashNoneLast14'),
+      cur ? '' : noRows);
     return;
   }
-  $('errNote').textContent = '';
+  $('errNote').textContent = cur ? '' : noRows;
 
   $('errRows').innerHTML = shown.map((c, i) => {
     const open = c.any_unseen;
@@ -4363,7 +4670,7 @@ function renderCrashes() {
     }));
 
   document.querySelectorAll('[data-seen]').forEach(b =>
-    b.addEventListener('click', () => markCrashGroupSeen(shown[b.dataset.seen], b)));
+    b.addEventListener('click', () => markCrashGroupSeenVerified(shown[b.dataset.seen], b)));
 }
 
 /* --------------------------------------------------------- releases ---- */
@@ -4397,7 +4704,10 @@ function renderReleases() {
       : `<span class="pill bad">${esc(tr('releaseLimited'))}</span><br>` +
         // names are stored company names -- passed through esc() untranslated,
         // exactly like every other company name on this page.
-        `<span style="color:var(--muted);font-size:11.5px">${names.length ? esc(names.join(', ')) : esc(tr('releaseNoCompaniesNamed'))}</span>`)
+        `<span style="color:var(--muted);font-size:11.5px">${
+          names.length ? esc(names.join(', '))
+          : releaseAudienceError ? esc(tr('releaseAudienceUnread'))
+          : esc(tr('releaseNoCompaniesNamed'))}</span>`)
       + (pending ? `<br><span class="pill warn">${esc(tr('releaseNotYetVisible', day(r.available_from)))}</span>` : '');
     return `
     <tr>
@@ -4448,8 +4758,18 @@ function renderDrift() {
     '<code>pricing_drift_admin_read</code>', '<code>using (is_platform_admin())</code>',
     '<code>priced_by = APP</code>', '<code>pricing_drift_update</code>');
 
+  // The note above says, in so many words, that an empty table means no
+  // disagreement has ever been recorded and NOT that one is being hidden.
+  // That promise is only true when the read answered, so a read that did not
+  // must not be drawn as an empty table.
+  if (drift.loadError) {
+    $('driftRows').innerHTML =
+      `<tr><td colspan="6" style="color:var(--bad,#ff8f9e)">${esc(tr('driftLoadError', drift.loadError))}</td></tr>`;
+    return;
+  }
+
   if (!drift.length) {
-    $('driftRows').innerHTML = `<tr><td colspan="7" style="color:var(--muted)">${esc(tr('driftNoneVisible'))}</td></tr>`;
+    $('driftRows').innerHTML = `<tr><td colspan="6" style="color:var(--muted)">${esc(tr('driftNoneVisible'))}</td></tr>`;
     return;
   }
   /* The gap, not the totals.

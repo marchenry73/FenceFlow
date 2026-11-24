@@ -15,10 +15,26 @@ Disallow: /admin.html
 Disallow: /admin
 Disallow: /welcome.html
 
+# lead.html was `Allow` here until 24 Nov 2026, while sitemap.xml carried a
+# comment explaining at length why it must NOT be found: the page only works
+# with a ?c=<company> token, so "a stranger could land on it from a search,
+# fill the form in and be told the link was invalid, losing their enquiry".
+# One file in this deployment was inviting crawlers to the exact page the other
+# had deliberately withheld. The page now also carries its own noindex, which
+# is the half that actually prevents listing; this is the belt.
+Disallow: /lead.html
+
+# The whole dev deployment. scripts/build-dev-site.mjs copies every page in
+# website/ into dist/dev/, so /dev/quote.html, /dev/admin.html and the rest are
+# served from this domain. The individual rules above name bare paths and so
+# never covered the prefix. The dev copies of quote/dashboard/admin/welcome are
+# saved by their own noindex metas and the others by hardcoded canonicals, but
+# neither of those is a reason to let a crawler walk the tree.
+Disallow: /dev/
+
 # The marketing pages are meant to be found.
 Allow: /
 Allow: /index.html
-Allow: /lead.html
 Allow: /privacy.html
 Allow: /terms.html
 

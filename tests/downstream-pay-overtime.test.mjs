@@ -88,6 +88,13 @@ function withRenderPay(shifts, employees, ot = { otAfter: 40, otMult: 1.5 }) {
     grabFn("perFootCredits"),
     grabFn("isPerFootShift"),
     grabFn("perFootByWeek"),
+    // renderPay now asks ONE shared predicate whether a shift is payable,
+    // rather than testing t.ended_at itself -- the Pay tab and the payroll CSV
+    // had two different ideas of "payable" and the tab was paying shifts that
+    // had been turned down. Lifted from the page for the same reason as the
+    // break helpers: a stub here would let the real rule drift while this kept
+    // passing.
+    grabFn("isPayableShift"),
     grabFn("renderPay"),
   ].join("\n\n");
   // renderPay renders its labels through the page translator, which lives far
@@ -133,10 +140,22 @@ const ok = (label, cond, detail = "") => {
 const EMP = [{ sync_id: "e1", name: "Alex" }];
 // A single week (Sun-Sat), one employee, 46 hours worked at $20/hr across
 // two shifts so the rate-weighting logic also runs.
+/* approved_at added 24 Nov 2026, and it is not cosmetic.
+   These fixtures carried only started_at/ended_at, which was enough while
+   renderPay tested `t.ended_at` alone -- the bug that let the Pay tab pay a
+   shift nobody had signed off. Now that it asks the shared payable predicate,
+   an unapproved fixture renders nothing and this file's whole purpose (the
+   40-hour threshold and the 1.5x multiplier) would silently stop being
+   exercised: every expectation would read $0.00 and agree with itself.
+   So these are APPROVED shifts, which is what a Pay tab fixture must be, and
+   the assertion below proves the fixture really has that property rather than
+   trusting this comment. Turning down a shift is covered by a195. */
 const shift = (startIso, hours, rate) => ({
   employee_sync_id: "e1",
   started_at: startIso,
   ended_at: new Date(new Date(startIso).getTime() + hours * 3600000).toISOString(),
+  approved_at: "2026-09-14T12:00:00.000Z",
+  rejected_at: null,
   hourly_rate: rate,
 });
 
@@ -215,13 +234,16 @@ console.log("\n4. Canaries -- plant a wrong OT rule and watch it misfire:");
 
 console.log(`\n${pass} of ${pass + fail} checks passed`);
 console.log(
-  "\nFINDING (not fixed here, per scope): there is no overtime concept anywhere in the " +
-  "app -- CrewPay.kt pays hours * rate with no weekly threshold or multiplier. The " +
-  "office's 'estimated pay' card can show overtime the phone's own pay screen never " +
-  "will for the same shift. This may be intentional (the office card is explicitly " +
-  "labelled an estimate the app makes no claim about), but it means 'pay' is not a " +
-  "figure with one true answer across the two halves the way price, tax and deposit " +
-  "are -- worth confirming with the person who owns crew pay before treating any " +
-  "future app-side payroll feature as a two-line port."
+  "\nCLOSED 24 Nov 2026. This line used to read: 'FINDING: there is no overtime " +
+  "concept anywhere in the app -- CrewPay.kt pays hours * rate with no weekly " +
+  "threshold or multiplier.' That stopped being true and the note stayed, which " +
+  "makes it worse than no note: it tells the reader a money rule is missing when " +
+  "it is built. CrewPay.kt:26-27 declares AFTER_HOURS = 40.0 and MULTIPLIER = 1.5, " +
+  "its header says it mirrors dashboard.html's OT_AFTER_HOURS / OT_MULTIPLIER, " +
+  "and both sides read the same ot_after_hours / ot_multiplier company settings. " +
+  "\nWhat IS still worth knowing: the two halves agreed on overtime and then " +
+  "disagreed about the unpaid break instead -- the phone paid raw clock hours " +
+  "while the office subtracted a recorded break -- which is what a190 now pins. " +
+  "Check the break and the overtime rule together; they are one figure."
 );
 if (fail) process.exit(1);
