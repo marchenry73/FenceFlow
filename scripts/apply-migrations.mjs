@@ -175,9 +175,40 @@ if (unplaced.length) {
   for (const u of unplaced) console.log(`  ${u}`);
 }
 
+/* WHICH of the unplaced files would change the schema if they ran.
+ *
+ * This distinction is the whole point: an unplaced read-only probe costs
+ * nothing, while an unplaced `create table` means a rebuild from this repo
+ * produces a different database from production. Until 24 Nov 2026 this script
+ * printed the count above and exited 0, so a rebuild path 143 files short
+ * reported as fine -- and apply-order.txt's own history records the same
+ * silence once already, at 43 files behind: "the rebuild path had quietly
+ * stopped working and nothing would have said so".
+ *
+ * A warning that does not change the exit code is a warning nobody is ever
+ * stopped by. */
+const DECLARES_SCHEMA =
+  /create\s+(or\s+replace\s+)?(table|function|policy|view|trigger|index|type)|alter\s+table|^\s*grant\s|^\s*revoke\s/im;
+const unplacedSchema = unplaced.filter((f) => {
+  try { return DECLARES_SCHEMA.test(readFileSync(join(ROOT, f), "utf8")); }
+  catch { return true; }   // unreadable counts against us, never for us
+});
+
+if (unplacedSchema.length) {
+  console.error(`\nTHE REBUILD PATH IS INCOMPLETE. ${unplacedSchema.length} of the ${unplaced.length} unplaced`);
+  console.error(`file(s) above declare schema -- create table/function/policy/view/trigger,`);
+  console.error(`alter table, grant or revoke. Rebuilding this database from the repo would`);
+  console.error(`produce something different from production, and nothing else would say so.`);
+  console.error(`\nPlacing them is deliberate work: the ORDER matters, and a wrong order fails`);
+  console.error(`in a more confusing way than refusing to start. Place them as you decide.`);
+}
+
 if (!DO_ADOPT && !DO_APPLY) {
   console.log("\nRead-only. --adopt --yes to record pending without running; --apply --yes to run them.");
-  process.exit(0);
+  // Exit 3 (not 1) so a caller can tell "the rebuild path is short" from
+  // "this run failed". Applying the files the owner DID place stays allowed
+  // below: refusing that would punish the wrong action.
+  process.exit(unplacedSchema.length ? 3 : 0);
 }
 if (changed.length) {
   console.error("\nRefusing to write while a recorded file's checksum has changed.");
