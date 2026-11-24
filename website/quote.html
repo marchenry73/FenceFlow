@@ -268,6 +268,9 @@ const L = {
     posFromHouse: 'Placed from the house on the plan · turn it to match your yard',
     posApprox: 'Position is approximate · slide the fence into place',
     slideIn: 'Slide into place',
+    /* The hint under the 3D view while sliding is on -- the running mate of
+       slideIn, which the button beside it already used. */
+    slideHint: 'Drag to slide the fence into place',
     topView: 'Top view',
     groundView: 'Ground view',
     walkIt: 'Walk it',
@@ -275,6 +278,16 @@ const L = {
     walkHint: 'Walking the fence line — drag to take over',
     topHint: 'Looking straight down — drag to look around',
     scopeSoon: 'Full details of the work to follow.',
+    /* One scope row, in three holes rather than four fragments glued together.
+       %s is the fence type as the office typed it ("Wood", "Chain Link") --
+       a stored value, not a phrase, so it is not translated here; the words
+       AROUND it are. The whole phrase is one key per language because word
+       order is not ours to assume: Spanish says "cerca de X", French puts the
+       type after the noun, and a height is "6 ft tall" in one language and
+       "6 pies de alto" in another. */
+    scopeFenceType: '%s fence',
+    scopeRemoveFence: 'Remove old %s fence',
+    scopeHeight: '%s ft tall',
     total: 'Total',
     depositToBegin: 'Deposit to begin',
     depositPaidSoFar: '%s of it is already paid — %s left before we start.',
@@ -289,6 +302,9 @@ const L = {
     balanceDue: 'Left to pay',
     nothingLeftToPay: 'Nothing left to pay',
     totalLength: '%s ft total',
+    /* A length on its own, in the unit each language uses. totalLength above
+       already said "pies" / "pi"; the per-row figure said "ft" to everybody. */
+    ftShort: '%s ft',
     nextStepsPending: 'Next: once your deposit is received, the contractor will be in touch to schedule the work.',
     nextStepsPaid: 'Your deposit has been received. Next, the contractor will be in touch to confirm a schedule.',
     nextStepsReady: 'Next, the contractor will be in touch to schedule the work.',
@@ -352,6 +368,20 @@ const L = {
     pmPayLink: 'Pay online',
     pmPayLinkHow: 'Opens your contractor’s secure payment page.',
     pmZelleHow: 'For Zelle, open your own banking app and send to the address above.',
+    /* WE COULD NOT LOOK, which is not the same as HE SET NOTHING UP.
+       quote-view leaves the paymentMethods key out altogether when its read of
+       the company's settings failed, and sends it empty when the contractor
+       really has configured nothing. Both used to draw no panel at all, so a
+       homeowner who had been told on the phone to pay another way found
+       nothing and no reason. This is the whole of what the page may honestly say: it
+       does not know what he takes, so it names no method and promises none --
+       it points her at the one person who does know.
+
+       No claim about WHY, and none about how long: "we could not load this
+       just now" would be a promise that it is temporary, and the key is also
+       absent from an older quote-view, where nothing is broken and nothing
+       will change by reloading. "Could not show" is true of every case. */
+    pmAskOther: 'We could not show any other ways to pay — ask your contractor if you would like to pay another way.',
     pmZelle: 'Zelle',
     pmWire: 'Wire transfer',
     pmCash: 'Cash',
@@ -380,6 +410,7 @@ const L = {
     posFromHouse: 'Ubicada según la casa del plano · gírela para que coincida con su jardín',
     posApprox: 'La posición es aproximada · deslice la cerca a su lugar',
     slideIn: 'Colocar en su sitio',
+    slideHint: 'Arrastre para deslizar la cerca a su lugar',
     topView: 'Vista desde arriba',
     groundView: 'Vista a pie de obra',
     walkIt: 'Recorrerla',
@@ -387,6 +418,9 @@ const L = {
     walkHint: 'Recorriendo la línea de la cerca — arrastre para tomar el control',
     topHint: 'Vista cenital — arrastre para mirar alrededor',
     scopeSoon: 'El detalle completo del trabajo se enviará a continuación.',
+    scopeFenceType: 'Cerca de %s',
+    scopeRemoveFence: 'Quitar la cerca vieja de %s',
+    scopeHeight: '%s pies de alto',
     total: 'Total',
     depositToBegin: 'Depósito para empezar',
     depositPaidSoFar: 'Ya se pagó %s — faltan %s antes de empezar.',
@@ -395,6 +429,7 @@ const L = {
     balanceDue: 'Queda por pagar',
     nothingLeftToPay: 'Nada pendiente de pago',
     totalLength: '%s pies en total',
+    ftShort: '%s pies',
     nextStepsPending: 'Siguiente paso: en cuanto se reciba su depósito, el contratista se pondrá en contacto para programar el trabajo.',
     nextStepsPaid: 'Se recibió su depósito. Siguiente paso: el contratista se pondrá en contacto para confirmar una fecha.',
     nextStepsReady: 'Siguiente paso: el contratista se pondrá en contacto para programar el trabajo.',
@@ -456,6 +491,7 @@ const L = {
     pmPayLink: 'Pagar en línea',
     pmPayLinkHow: 'Abre la página de pago segura de su contratista.',
     pmZelleHow: 'Para Zelle, abra la aplicación de su banco y envíe a la dirección de arriba.',
+    pmAskOther: 'No pudimos mostrar otras formas de pago — pregunte a su contratista si desea pagar de otra manera.',
     pmZelle: 'Zelle',
     pmWire: 'Transferencia bancaria',
     pmCash: 'Efectivo',
@@ -482,6 +518,7 @@ const L = {
     posFromHouse: 'Placée d’après la maison du plan · faites-la pivoter selon votre terrain',
     posApprox: 'La position est approximative · faites glisser la clôture à sa place',
     slideIn: 'Mettre en place',
+    slideHint: 'Faites glisser pour mettre la clôture en place',
     topView: 'Vue de dessus',
     groundView: 'Vue au sol',
     walkIt: 'La parcourir',
@@ -489,6 +526,9 @@ const L = {
     walkHint: 'Parcours le long de la clôture — faites glisser pour reprendre la main',
     topHint: 'Vue plongeante — faites glisser pour regarder autour',
     scopeSoon: 'Le détail complet des travaux suivra.',
+    scopeFenceType: 'Clôture %s',
+    scopeRemoveFence: 'Retirer l’ancienne clôture %s',
+    scopeHeight: '%s pi de haut',
     total: 'Total',
     depositToBegin: 'Acompte pour démarrer',
     depositPaidSoFar: '%s déjà versé — il reste %s avant de commencer.',
@@ -497,6 +537,7 @@ const L = {
     balanceDue: 'Reste à payer',
     nothingLeftToPay: 'Rien à payer',
     totalLength: '%s pi au total',
+    ftShort: '%s pi',
     nextStepsPending: 'Prochaine étape : dès réception de votre acompte, l’entreprise vous contactera pour planifier les travaux.',
     nextStepsPaid: 'Votre acompte a été reçu. Prochaine étape : l’entreprise vous contactera pour confirmer une date.',
     nextStepsReady: 'Prochaine étape : l’entreprise vous contactera pour planifier les travaux.',
@@ -558,6 +599,7 @@ const L = {
     pmPayLink: 'Payer en ligne',
     pmPayLinkHow: 'Ouvre la page de paiement sécurisée de votre entreprise.',
     pmZelleHow: 'Pour Zelle, ouvrez l’application de votre banque et envoyez à l’adresse ci-dessus.',
+    pmAskOther: 'Nous n’avons pas pu afficher d’autres moyens de paiement — demandez à votre entreprise si vous souhaitez payer autrement.',
     pmZelle: 'Zelle',
     pmWire: 'Virement bancaire',
     pmCash: 'Espèces',
@@ -687,12 +729,19 @@ function setLang(code) {
               data-t="downloadCopy">Download a copy</button>
     </div>
 
-    <!-- Only ever shown when the contractor has typed at least one way of
-         paying (render() decides). It restates no figure: the amounts are the
-         ones in the Pricing panel above, so the two can never drift apart. -->
+    <!-- Shown when the contractor has typed at least one way of paying, and
+         also when quote-view could not look his settings up at all -- those
+         are different answers and the page says different things (see
+         payHowModel's askOther). It restates no figure: the amounts are the
+         ones in the Pricing panel above, so the two can never drift apart.
+         The lead sits in a wrapper with an id because renderHowToPay takes it
+         down in the could-not-look case: "any of these works" over an empty
+         list is a sentence about nothing. The id is on the WRAPPER and not on
+         the <p> so that the paragraph itself stays exactly as
+         tests/a38-quote-pay-section.test.mjs pins it. -->
     <div class="panel" id="payHow" style="display:none">
       <h2 data-t="howToPayHead">How to pay</h2>
-      <p class="sub" data-t="howToPayLead">Any of these works. Use the amounts shown above.</p>
+      <div id="payLead"><p class="sub" data-t="howToPayLead">Any of these works. Use the amounts shown above.</p></div>
       <div class="paym" id="payMethods"></div>
       <div id="payNotes"></div>
     </div>
@@ -753,7 +802,13 @@ function setLang(code) {
   </div>
 
   <p class="foot" style="display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap">
-    <span>Powered by <b>Fence<span>Flow</span></b></span>
+    <!-- The name is FenceFlowApp. The sweep that renamed it everywhere else
+         matched "FenceFlow not followed by a letter", and the </span> between
+         "Flow" and what follows made this one invisible to that rule -- so the
+         page title and the copy below said FenceFlowApp while the logo said
+         FenceFlow. Same markup as website/lead.html's footer: "App" sits in
+         the <b> and outside the coloured inner span. -->
+    <span>Powered by <b>Fence<span>Flow</span>App</b></span>
     <span id="langPick" style="opacity:.75"></span>
   </p>
 </div>
@@ -923,13 +978,26 @@ function render(){
           // and the two values on either side of it were already escaped --
           // one unescaped string in a row of escaped ones is a mistake
           // waiting for the day the value stops being controlled.
-          +'<span><strong>'+(r.teardown?'Remove old ':'')+esc(label(r.type))+' fence</strong>'
+          //
+          // AND TRANSLATED like its neighbours. This row used to glue English
+          // fragments ('Remove old ', ' fence', ' ft tall') either side of an
+          // already-translated gate count, so a Spanish reader got
+          // "Remove old Wood fence, White - 6 ft tall · 1 portón" on one line.
+          // Each phrase is now one whole key with the value dropped into it,
+          // because word order and the position of the unit are the
+          // translator's to decide, not this expression's.
+          +'<span><strong>'
+          +(r.teardown ? tr('scopeRemoveFence', esc(label(r.type)))
+                       : tr('scopeFenceType', esc(label(r.type))))
+          +'</strong>'
           +(r.finish?', '+esc(r.finish):'')
-          +' — '+esc(r.heightFt)+' ft tall'
+          +' — '+tr('scopeHeight', esc(r.heightFt))
           +(gates?' · '+gates+' '+(gates===1?tr('gate'):tr('gates')):'')
           +(r.label?'<span class="sub" style="display:block">'+esc(r.label)+'</span>':'')
           +'</span>'
-          +'<span class="num" style="white-space:nowrap">'+(ft?Math.round(ft)+' ft':'')+'</span>'
+          // The unit too: the summary chip above this already said "pies" /
+          // "pi" (totalLength), while the figure on every row said "ft".
+          +'<span class="num" style="white-space:nowrap">'+(ft?tr('ftShort', Math.round(ft)):'')+'</span>'
           +'</div>';
       }).join('')
     : '<p class="sub">'+tr('scopeSoon')+'</p>';
@@ -1283,22 +1351,55 @@ function payMethodsFrom(q){
   return out;
 }
 
+/** WE COULD NOT LOOK, as opposed to HE SET NOTHING UP.
+ *
+ * quote-view spells the difference out on the wire on purpose:
+ *     ...(paymentMethods ? { paymentMethods } : {}),
+ * The key is MISSING when its read of company_settings failed (readPaymentMethods
+ * returns null and says why in its own comment), and PRESENT with every method
+ * empty when the contractor really has configured nothing. An older deploy of
+ * quote-view also sends no key -- which is the same honest answer: this page
+ * does not know.
+ *
+ * The page used to collapse both into "draw nothing", so a homeowner who had
+ * been told on the phone to pay by Zelle found no panel and no reason. Present
+ * is present, even when the value is rubbish: we asked and got an answer we
+ * could not use, which is not the same as not being able to ask.
+ *
+ * The test is INLINE in payHowModel below rather than a helper of its own:
+ * tests/a38-quote-pay-section.test.mjs lifts that one function out of this
+ * file and runs it standalone, so a helper beside it would be an undefined
+ * name there -- the way a split silently takes a function out of its tests'
+ * reach. */
+
 /** Whether to show the section at all, and what goes in it. cardOffered is
  * whether the card button exists (dueNow() > 0), so the card row is there
- * exactly when the button it points at is. */
+ * exactly when the button it points at is.
+ *
+ * askOther is the could-not-look case above: one plain line, no method named,
+ * nothing promised. */
 function payHowModel(q, balance, cardOffered){
   const methods=payMethodsFrom(q);
-  // Nothing typed: the page is exactly what it was before this section.
-  if(!methods.length) return { show:false, methods:[], card:false, skipCard:false, nameNote:false };
+  const askOther = !!q && typeof q==='object' && !('paymentMethods' in q);
+  const silent={ show:false, methods:[], card:false, skipCard:false, nameNote:false, askOther:false };
+  // Nothing typed AND nothing to apologise for: the page is exactly what it
+  // was before this section. (A failed lookup falls through -- it has a line
+  // of its own to say, even with no methods to list.)
+  if(!methods.length && !askOther) return silent;
   // Nothing left to pay (paid in full, or no price yet): a list of ways to pay
-  // under a thank-you is noise, and under a zero it is worse.
-  if(!(Number(balance)>0.005)) return { show:false, methods:[], card:false, skipCard:false, nameNote:false };
+  // under a thank-you is noise, and under a zero it is worse. So is telling
+  // her to ask about other ways to pay a bill she does not have.
+  if(!(Number(balance)>0.005)) return silent;
   return {
     show:true,
     methods,
-    card:!!cardOffered,
+    askOther,
+    // The card row and the sentence about skipping the card checkout both
+    // describe a LIST; with nothing read there is no list, and the card button
+    // below the panel is untouched either way.
+    card:!!cardOffered && methods.length>0,
     // Only worth saying when there is a card option to contrast with.
-    skipCard:!!cardOffered,
+    skipCard:!!cardOffered && methods.length>0,
     // "Put your name in the note" makes no sense for handing over cash -- nor
     // on a hosted payment page, which has no note box and already knows which
     // job it is for.
@@ -1357,6 +1458,11 @@ function renderHowToPay(q, balance){
     return;
   }
   payList=m.methods;
+  // "Any of these works. Use the amounts shown above." belongs over a LIST.
+  // In the could-not-look case there is no list, only the one line below, so
+  // the lead comes down rather than introducing nothing.
+  const lead=$('payLead');
+  if(lead) lead.style.display = m.methods.length ? '' : 'none';
   let html='';
   if(m.card){
     html+='<div class="pm"><div class="pm-name">'+esc(tr('pmCard'))+'</div>'
@@ -1422,6 +1528,10 @@ function renderHowToPay(q, balance){
   // anything, so there is no button for it and this says why. Shown only when
   // Zelle is actually offered.
   if(m.methods.some(p=>p.key==='zelle')) notes+='<p class="sub paynote">'+esc(tr('pmZelleHow'))+'</p>';
+  // The could-not-look line, last: whatever did arrive is listed above it, and
+  // this says only that the rest could not be read and who to ask. It names no
+  // method, because the page does not know of one.
+  if(m.askOther) notes+='<p class="sub paynote">'+esc(tr('pmAskOther'))+'</p>';
   $('payNotes').innerHTML=notes;
   $('payHow').style.display='';
 }
@@ -1879,7 +1989,16 @@ async function doApprove(thenPay){
       // quote_changed instead of recording a price the homeowner never saw.
       // signatureDataUrl rides in this SAME request -- there is no second
       // approval route for a drawn signature (item C3).
+      // AND THE LANGUAGE SHE IS ACTUALLY READING. quote-view passes `lang`
+      // to the contract email and falls back to the accept-language HEADER
+      // when it is missing -- and the header on a phone bought here says
+      // en-US however this page is being read, so a Spanish reader who
+      // approved a Spanish page got her contract in English. The page is the
+      // only thing that knows: LANG is the ?lang / ff_lang / browser pick
+      // made at the top of this file, and it is one of en|es|fr, which is
+      // exactly what quote-approval-email's pickLang accepts.
       body:JSON.stringify({action:'approve',name,phone4,total:quote?quote.total:undefined,
+        lang:LANG,
         ...(signatureDataUrl?{signatureDataUrl}:{})})});
     const j=await r.json().catch(()=>({}));
     if(r.status===409 && j.code==='quote_changed') throw new Error(tr('quoteChanged'));
@@ -3572,8 +3691,10 @@ function build3D(runs,attempt){
     slideBtn.addEventListener('click',()=>{
       slideMode=!slideMode;
       slideBtn.style.background=slideMode?'var(--orange)':'transparent';
+      // The button beside this already read tr('slideIn'); its hint was the
+      // one line on the page still written in English only.
       hintEl.textContent=slideMode
-        ? 'Drag to slide the fence into place'
+        ? tr('slideHint')
         : defaultHint;
     });
     panLimit=sideFt*0.48;

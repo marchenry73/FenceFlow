@@ -32,9 +32,9 @@ Baseline: `208f0f8`, build 927. Last updated: 24 Nov 2026, cycle 1.
 
 | # | Task | Status | Owner |
 |---|---|---|---|
-| 8 | **P0** phone pays the unpaid break, office does not (raised on 5 dates) | IN PROGRESS | Kotlin agent |
-| 9 | **P1** money owed vanishes from Reports behind a date filter | IN PROGRESS | Kotlin agent |
-| 10 | **P0** crew can delete the site-marker X and "Clear" | IN PROGRESS | Kotlin agent |
+| 8 | **P0** phone pays the unpaid break, office does not (raised on 5 dates) | **VERIFIED** — `252a691` | a190 10/10, and the office's own `paidHoursOf` extracted from dashboard.html and executed against the ported phone rule over 8 vectors, agreeing on all. Teeth proved independently: reverting `payableHours` to the raw-clock form turned test 2 red with its real message; restoring gave 10/10 |
+| 9 | **P1** money owed vanishes from Reports behind a date filter | **VERIFIED** — `252a691` | a191 8/8; window pinned in both directions for the 15 figures it does belong to |
+| 10 | **P0** crew can delete the site-marker X and "Clear" | **VERIFIED** — `252a691` | a192 11/11; both gates re-checked in the view model, not only on the screen |
 | 11 | **P0** Pay tab pays rejected shifts | IN PROGRESS | dashboard agent |
 | 12 | **P1** "rounded up to the next $10" is no longer true (reported twice) | IN PROGRESS | dashboard agent |
 | 13 | **P1** $200 minimum job charge dropped on the import path | IN PROGRESS | dashboard agent |
@@ -56,6 +56,7 @@ Baseline: `208f0f8`, build 927. Last updated: 24 Nov 2026, cycle 1.
 | # | Item | Why it is yours |
 |---|---|---|
 | 26 | **Is Stripe in live or test mode?** | `welcome.html` and `dashboard.html` carry the same price ids, and a comment calls them "the same test-mode price ids". Either the secret is live and every checkout 400s "No such price" (nobody can subscribe), or both are test and no real money has ever been collected. Check the prefix of `STRIPE_SECRET_KEY`. **This is the single biggest launch blocker and it cannot be answered from the repo.** |
+| 26a | **P0 — the free month and Stripe's trial collide, and the customer pays for days he was promised free** | `supabase_r75_first_month_free.sql` grants **30 days** free (`trial_ends_at = now() + interval '30 days'`, plan `crew`, no Stripe customer). `create-checkout-session/index.ts:335` separately sends `subscription_data[trial_period_days]=14` for any company that never had a subscription. So an owner who picks a plan on **day 1** of his free month is charged by Stripe on **day 15** — **sixteen days before the month he was promised free has ended.** Three ways out, all yours: set `trial_period_days` to the days remaining on the free month; refuse checkout until the free month ends; or accept it and say so plainly on the page. Billing behaviour is not mine to change. The new signup wording states the mechanism and promises no charge date, so it does not paper over this. |
 | 27 | **Does `support@fenceflowapp.com` receive mail?** | It is the only contact on the homepage, in the privacy policy, the terms, every crew invite and four billing refusals — and Pro at $349 advertises "Priority support". `CHECK_LIST_2026-10-05.md:191` is the item that would prove it and is still unticked. |
 | 28 | **Terms clause 14 is a placeholder** | `terms.html:253` says `State of [STATE]`, `:255` `[COUNTY, STATE]`, unfilled in all three languages, and other companies are already signed up. A governing-law clause is a legal decision; I will not invent one. |
 | 29 | **The shipped contract still prints `[REPLACE THIS BLOCK BEFORE USING THIS CONTRACT]`** | `ContractTemplate.kt:121`. The code detects and warns; only you can type the terms. |
@@ -66,6 +67,9 @@ Baseline: `208f0f8`, build 927. Last updated: 24 Nov 2026, cycle 1.
 | 34 | **Room CASCADE destroys unsynced crew hours when a job is deleted** | The migration to `SET NULL` was written and never run. Needs a schema change at Room 59 and, by my reading, a tested migration — which this project has no harness for (see 36). |
 | 35 | **B2** — the empty money list on a second phone | Instrumentation is live; needs one occurrence. When it happens: close and reopen the app once (the reason uploads one launch late), and do not clear data or reinstall. |
 | 36 | **Deploy order if any of this ships** | `price-job` is in `053b35d` as source. It must be deployed BEFORE a new phone build, or a newer phone overwrites an older office. Nothing has been deployed. |
+| 36a | **The office's crew scorecard disagrees with its own pay maths** | `dashboard.html` (~20207) builds each crew member's per-job cost from **raw** hours over **all** shifts, approved or not, while the same file's timesheet and `renderPay` use break-subtracted, approved-only hours. The two already disagreed; fixing the break widened the gap. Correcting it changes a money figure on a screen you read, so it is your call. |
+| 36b | **"Still owed" now ignores the date range, and nothing on screen says so** | Correct behaviour (money owed is a state, not a period) but a user who set the range to "March" has no label telling them this one card is all-time. Needs wording from you for `rep_still_owed`. |
+| 36c | **"Works out per hr" pairs raw hours with break-subtracted cost** | `ReportsScreen.kt:545` divides one by the other, so the rate shown shifts slightly. Left alone **deliberately**: it matches the office exactly (`dashboard.html:16945-16949` pairs raw hours with paid cost), so "fixing" it would break parity rather than restore it. Flagging because the number moved. |
 
 ## Not started — later cycles
 

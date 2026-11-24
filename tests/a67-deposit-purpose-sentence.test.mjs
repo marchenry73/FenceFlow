@@ -498,8 +498,16 @@ const payHalves = new Function(
 )();
 
 test("payment methods: nothing filled in means no panel on the page and no section in the file", () => {
+  /* `{}` was in this list until 24 Nov 2026. It is no longer an "empty": a
+     quote object with NO `paymentMethods` key means the lookup FAILED, and the
+     page now says so in one line instead of rendering that identically to a
+     contractor who filled nothing in. quote-view makes the two different on
+     the wire on purpose, and the deployed copy was checked (:1718) before this
+     list was changed. `undefined` -- no quote at all -- still means silence.
+     The present-but-empty shapes below are the real emptiness and still must
+     show nothing. */
   const empties = [
-    undefined, {}, { paymentMethods: {} },
+    undefined, { paymentMethods: {} },
     { paymentMethods: { cashApp: "", zelle: "   ", wire: "\n\t ", cash: false } },
     { paymentMethods: { cashApp: null, zelle: 0, wire: undefined, cash: "true" } },
   ];

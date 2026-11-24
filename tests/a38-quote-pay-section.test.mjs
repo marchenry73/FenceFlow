@@ -162,14 +162,48 @@ test('only his own text is shown: surrounding whitespace is trimmed, the middle 
   assert.equal(wire[0].value, 'Bank A\n\nAccount   123');
 });
 
-test('an old quote-view (no payment field at all) leaves the page exactly as it was', () => {
+/* REWRITTEN 24 Nov 2026. This test used to be called "an old quote-view (no
+   payment field at all) leaves the page exactly as it was", and it asserted
+   that an ANSWER WITH NO `paymentMethods` KEY hid the panel.
+
+   That assertion encoded the defect, and it was the reason the defect lasted:
+   quote-view goes to deliberate trouble to make the two cases different on the
+   wire -- `...(paymentMethods ? { paymentMethods } : {})`, with a comment
+   saying why -- and the page threw the distinction away, so "we could not look
+   up how else to pay" and "he set nothing up" rendered identically. A homeowner
+   told on the phone to pay by Zelle found no panel and nothing saying anything
+   was missing.
+
+   The old title's premise was checked rather than assumed before this was
+   touched: the DEPLOYED quote-view was downloaded on 24 Nov 2026 and carries
+   that same line at :1718, so there is no live server that omits the key for
+   the innocent reason the old name supposed. Absent means the lookup failed.
+
+   What stays: `payMethodsFrom` must still return [] for every one of these
+   shapes. That half was always right and is asserted below unchanged. */
+test('a failed lookup is not a contractor who set nothing up', () => {
   const p = page({ dueNow: 100 });
   for (const old of [{ total: 1000, deposit: 100 }, { paymentMethods: null }, { paymentMethods: 'oops' }, {}, null, undefined]) {
     assert.deepEqual(p.payMethodsFrom(old), []);
   }
+
+  // Key ABSENT -- the lookup failed. The panel appears carrying one line and
+  // no methods, so the homeowner is told something is missing.
   p.renderHowToPay({ total: 1000, deposit: 100 }, 900);
-  assert.equal(p.els.payHow.style.display, 'none');
-  assert.equal(p.els.payMethods.innerHTML, '');
+  assert.notEqual(p.els.payHow.style.display, 'none',
+    'a failed lookup still hides the panel: the homeowner is told nothing');
+  assert.equal(p.els.payMethods.innerHTML, '',
+    'no method may be invented when none was read');
+
+  // Key PRESENT and empty -- he genuinely set nothing up. Silence is correct.
+  const q = page({ dueNow: 100 });
+  q.renderHowToPay({ total: 1000, deposit: 100, paymentMethods: {} }, 900);
+  assert.equal(q.els.payHow.style.display, 'none',
+    'an empty-but-present answer must stay silent');
+
+  // And the two must not look the same, which is the whole bug.
+  assert.notEqual(p.els.payHow.style.display, q.els.payHow.style.display,
+    'absent and empty render identically again');
 });
 
 test('PLANTED FAILURE: a field nobody listed is ignored, never rendered', () => {
@@ -488,7 +522,11 @@ const NEW_KEYS = ['howToPayHead', 'howToPayLead', 'pmCard', 'pmCardHow', 'pmCash
   'pmZelleHow',
   // His own payment link for the job, added when it stopped travelling on its
   // own: 'I still need the link, but i need to be able to sent it with the quote'.
-  'pmPayLink', 'pmPayLinkHow', 'pmPayLinkIn'];
+  'pmPayLink', 'pmPayLinkHow', 'pmPayLinkIn',
+  // The one line shown when the OTHER ways to pay could not be read at all --
+  // see the absent-vs-empty test below for why that is a different thing from
+  // a contractor who filled nothing in.
+  'pmAskOther'];
 // Proper nouns that are legitimately identical in every language. Everything
 // else must actually be translated -- compared by KEY, never by looking for a
 // particular word inside the text.
