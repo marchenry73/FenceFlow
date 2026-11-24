@@ -154,7 +154,25 @@ would take it:
    `tests/a223-truncate-is-not-granted.test.mjs` is RED until you apply it --
    deliberately, because an open hole should look open. It is a live test, so CI
    skips it and it cannot block a deploy.
-   **The rest of `SECURITY_AUDIT.md` (A2 onward) is still unreviewed.** It is committed with a
+   **A4 verified too, and it is enforced today — but by accident, not by rule.**
+   `admin_second_factor_ok()` opens if the admin has NO verified factor
+   (`not exists (... status = 'verified') or aal2 ...`). Live: there is exactly
+   one verified factor and it belongs to the platform admin, so aal2 really is
+   required right now. Unenrol it, or lose the phone and re-enrol later, and the
+   second factor silently becomes nothing — on the account that reads all 13
+   companies, removes a company and emails every client. **Your call, and the
+   audit's "require aal2 unconditionally" is not free:** lose your factor and
+   you lock yourself out of your own console. The only break-glass is the
+   Supabase SQL editor as `service_role`. Not written as a migration for that
+   reason — the decision is the hard part, not the SQL.
+
+   **One piece of good news, measured:** there is exactly **one**
+   `is_platform_admin` profile, on the expected address. So the door-vs-data
+   defect fixed in item 50 was **latent, not live** — nobody has been looking at
+   a false all-zeros console. That also settles the website audit's open
+   question S5.
+
+   **The rest of `SECURITY_AUDIT.md` (A2, A3, A5, A6, A7) is still unreviewed.** It is committed with a
    caveat because the run that wrote it was cut short and I did not review it.
    Its headline — `TRUNCATE` granted to `anon` and `authenticated` on nearly
    every table — would be a P1 if it holds, and it is a one-line `REVOKE` if so.
