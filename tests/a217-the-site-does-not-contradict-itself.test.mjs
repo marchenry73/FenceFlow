@@ -111,10 +111,29 @@ for (const page of ['website/terms.html', 'website/privacy.html']) {
   ok(`${page} — git could answer when it last changed`, !!lastCommit,
      'git log failed; staleness is unproven, which is not the same as fine');
   if (lastCommit) {
-    ok(`${page} last-updated is not older than its newest change`,
-       iso >= lastCommit,
-       `page says ${iso}, but it was last changed ${lastCommit}. A contractor ` +
-       `reading this is told the disclosures predate the stated date.`);
+    /* A TOLERANCE, and the reason for it.
+
+       The first version of this assertion was `iso >= lastCommit` -- the stated
+       date must not predate the newest commit touching the page. It was red
+       within the hour, against correct code: the commit that FIXED the date
+       became the newest commit, so a page stating 23 Nov and last touched on
+       24 Nov failed. Any later edit -- a typo, a comment, the wordmark -- would
+       do the same. An assertion that goes red because the file was touched
+       punishes maintenance and gets deleted.
+
+       What actually went wrong was not a day's drift: the pages claimed
+       17 August while carrying changes from six commits over three months,
+       including the one that added Square to the legal text. That is what a
+       reader is misled by, and 30 days is comfortably inside it while leaving
+       room for ordinary edits. The exact-match check above still pins the
+       machine-readable date to the words beside it, with no tolerance at all. */
+    const DAYS = 30;
+    const drift = (new Date(lastCommit) - new Date(iso)) / 86_400_000;
+    ok(`${page} last-updated is not badly stale`,
+       drift <= DAYS,
+       `page says ${iso}, last changed ${lastCommit} -- ${Math.round(drift)} days ` +
+       `later. A contractor reading this is told the disclosures predate the ` +
+       `stated date. (Tolerance is ${DAYS} days; the real fault was three months.)`);
   }
 }
 

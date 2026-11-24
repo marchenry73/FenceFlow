@@ -1,0 +1,80 @@
+# Runs the offline half of tests/ on every push, so the suite actually protects
+# something.
+#
+# WHY THIS FILE EXISTS. There are 333 files in tests/ and CI ran NINETEEN of
+# them: pages.yml names a handful and the publish gate runs only check-parity
+# plus the Kotlin suite. So 314 tests existed, mostly passed, and stopped
+# nobody. A suite that does not run is documentation, and this repo has already
+# paid for that twice -- three of these files were sitting on real bugs for
+# weeks (the Jobs tab's "Blocked" view reading a column the page never
+# selected; can_see_pay() asking for SEE_MONEY instead of SEE_PAY), which is
+# the reason run-website-tests.mjs was written in the first place.
+#
+# WHY IT IS SEPARATE FROM pages.yml, AND DOES NOT BLOCK THE DEPLOY.
+# pages.yml's gates are a chosen, blocking subset: each one guards something a
+# contractor or a homeowner sees, and each is placed before configure-pages so
+# a red check costs seconds and never touches the deployment. Putting 228 tests
+# in front of the site would change that bargain -- the site would stop
+# publishing because of a test with no bearing on the page being deployed, and
+# the first time that happened at an inconvenient moment the gate would be
+# switched off for good. So this reports; pages.yml still decides.
+#
+# WHY ONLY THE OFFLINE HALF. scripts/run-website-tests.mjs runs everything,
+# including the ~105 files that query the live database through the Supabase
+# CLI. Those need credentials, take over an hour, and fail for reasons that
+# have nothing to do with the commit -- a rate limit, a slow pooler, a network
+# wobble. A gate that goes red for unrelated reasons teaches people to ignore
+# it. The live half stays a deliberate hand-run.
+name: Tests
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  # So the owner can run it against any branch without pushing.
+  workflow_dispatch:
+
+permissions:
+  # A whitelist: every scope not named here becomes `none`. This job only reads
+  # the tree -- it publishes nothing and needs nothing else. (pages.yml learned
+  # that the hard way when its deploy step could not read the Actions API to
+  # find its own artifact.)
+  contents: read
+
+concurrency:
+  # A newer push supersedes an in-flight run on the same ref. The full offline
+  # suite takes minutes, and a queue of stale runs tells nobody anything.
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    # Generous but finite. The suite is minutes, not an hour; an hour means
+    # something is hanging and the run should say so rather than sit there.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # 24 to match pages.yml and the rest of the repo's .mjs tooling. These are
+      # plain node with no dependencies, so there is nothing to install and no
+      # lockfile to cache.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # Classification first, as its own step. It prints which files are being
+      # skipped and WHY, so the exclusion list cannot quietly grow back toward
+      # nineteen -- and if it ever classifies everything as live, the next step
+      # exits 2 rather than reporting a clean run of nothing.
+      - name: Which tests can run without the world
+        run: node scripts/run-offline-tests.mjs --list
+
+      - name: The offline suite
+        run: node scripts/run-offline-tests.mjs
+
+      # The classifier itself, last: it is the one thing above that could fail
+      # silently by being too eager, and a221 holds it to known-answer cases in
+      # both directions.
+      - name: Gate - the offline/live split is honest
+        run: node tests/a221-the-offline-suite-is-honest.test.mjs

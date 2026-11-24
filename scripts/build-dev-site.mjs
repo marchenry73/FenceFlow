@@ -203,7 +203,37 @@ const devFiles = DEV_FROM ? walk(DEV_SITE) : files;
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
-for (const src of files) {
+/* STRAY FILES ARE NEVER PUBLISHED.
+ *
+ * This build copies every file under website/, which is right for pages and
+ * assets and wrong for the debris that collects beside them. Sitting in
+ * website/ on 24 Nov 2026: `dashboard.html.bak-office-recipient`, 1.75 MB,
+ * dated 2 Oct -- a complete, superseded copy of the contractor's office page.
+ * It is untracked, so it is not on the live site today; it would have been the
+ * moment anyone committed it, served at a guessable URL, with that day's
+ * office code and whatever it had wired up.
+ *
+ * That is the shape this project has already shipped once: a publish that
+ * carried the wrong artifact because nothing refused it. So the refusal lives
+ * here, in the one place every file passes through, rather than relying on
+ * nobody ever running `git add` on a backup.
+ *
+ * Skipped and NAMED, not silently dropped -- a build that quietly omits files
+ * is how a missing page gets diagnosed for an hour. */
+const STRAY = /(\.bak[^/\\]*|\.orig|\.rej|\.swp|\.swo|~|\.tmp|\.old|\.save)$/i;
+const strays = [];
+const publishable = files.filter((src) => {
+  const rel = relative(SITE, src);
+  if (STRAY.test(rel)) { strays.push(rel); return false; }
+  return true;
+});
+if (strays.length) {
+  console.log(`left out of the site as stray files (${strays.length}):`);
+  for (const s of strays) console.log(`  ${s}`);
+  console.log('  -- move them out of website/ if you want them kept anywhere else.');
+}
+
+for (const src of publishable) {
   const dest = join(OUT, relative(SITE, src));
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, readFileSync(src));
@@ -211,6 +241,7 @@ for (const src of files) {
 const devOmitted = [];
 for (const src of devFiles) {
   const rel = relative(DEV_SITE, src);
+  if (STRAY.test(rel)) continue;
   if (excluded(rel)) { devOmitted.push(rel); continue; }
   const dest = join(OUT, "dev", rel);
   mkdirSync(dirname(dest), { recursive: true });
@@ -238,6 +269,14 @@ for (const src of files) {
   // A file DEV_EXCLUDE left out is not a drift between the two copies; it is
   // the point. Counting it would break the "config.js alone" guarantee below.
   if (excluded(rel)) continue;
+  // Nor is a stray, for the same reason: it is in NEITHER copy by design, so
+  // the dev copy is correctly missing and that is not drift. Without this the
+  // build refuses itself -- and it already did: `dashboard.html.bak-office-
+  // recipient` has sat in website/ since 2 Oct, so a local
+  // `node scripts/build-dev-site.mjs` exited 1 on "Expected exactly one
+  // difference" and the dev office could not be built at all. CI never saw it,
+  // because the stray is untracked.
+  if (STRAY.test(rel)) continue;
   const devCopy = join(OUT, "dev", rel);
   if (!existsSync(devCopy) || !readFileSync(join(OUT, rel)).equals(readFileSync(devCopy))) {
     differing.push(rel);
