@@ -85,8 +85,40 @@ ok("1c", `${VM} read, and it declares the gesture's gates`,
 
 console.log("\n2. THE ENGINE CARRIES THE FIGURE, so there is something for the sheet to print");
 ok("2a", "PostCounts declares postsSharedAtJoints", /val\s+postsSharedAtJoints/.test(CODE.engine));
-ok("2b", "it is SET from the join adjustment, not left at its default",
-  /postsSharedAtJoints\s*=\s*-\s*joinAdjustment\.totalPostsDelta/.test(CODE.engine));
+/* 2b asks what its name says -- that the figure is SET rather than left at its
+   default -- and it used to ask that by pinning one spelling,
+   `postsSharedAtJoints = -joinAdjustment.totalPostsDelta`. That spelling
+   changed on 24 Nov 2026 when the join apply was clamped at zero: the figure is
+   now read off what actually came off the total,
+   `(counts.totalPosts - joinedTotal).coerceAtLeast(0)`, because with a clamp in
+   play the requested delta and the real reduction can differ, and reporting the
+   request would have the estimate explain a change that did not happen.
+
+   Identical for every real join -- the clamp cannot fire on one -- so nothing
+   this test exists to protect moved. What moved was the text. Pinned to the
+   text, it went red on a strictly better implementation, which is how a guard
+   earns a reputation for crying wolf and then gets deleted.
+
+   So it now asks the requirement: the field is assigned inside the apply, from
+   something, and that something is not the zero it defaults to. Either
+   spelling satisfies it; a removal or a hardcoded 0 does not. */
+{
+  /* EVERY assignment, not the first. PostCounts declares the field with
+     `val postsSharedAtJoints: Int = 0`, so the first match in the file is the
+     DEFAULT -- which is exactly what 2b exists to rule out. Taking the first
+     match made this test report "left at its default" while the real
+     assignment sat further down, a false accusation from reading the wrong
+     occurrence. */
+  const all = [...CODE.engine.matchAll(/postsSharedAtJoints\s*=\s*([^\n,)]+)/g)]
+    .map((m) => m[1].trim());
+  const real = all.filter((rhs) => !/^0+$/.test(rhs)
+    && (/joinAdjustment/.test(rhs) || /totalPosts/.test(rhs)));
+  ok("2b", "it is SET from the join adjustment, not left at its default",
+    real.length > 0,
+    all.length
+      ? `assignments found: ${all.map((r) => JSON.stringify(r)).join(", ")} -- none derived from the adjustment`
+      : "no assignment to postsSharedAtJoints at all");
+}
 ok("2c", "and explainPosts copies it onto PostWorkings, which is what the sheet is handed",
   /postsSharedAtJoints\s*=\s*c\.postsSharedAtJoints/.test(CODE.engine));
 ok("2d-canary", "canary: that probe can fail -- a name the engine does not use is not found",

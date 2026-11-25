@@ -576,7 +576,17 @@ section("7. THE WIRING IS ACTUALLY THERE, on both engines");
     /fun joinAdjustments\(runs: List<FenceRun>, pixelsPerFoot: Float\)/.test(kt)
     && /RunJoinArithmetic\.adjust\(/.test(kt)
     && /joinAdjustment: RunPostAdjustment\? = null/.test(kt)
-    && /postsSharedAtJoints = -joinAdjustment\.totalPostsDelta/.test(kt));
+    /* The fourth clause is not one of the three pieces this check is named
+       for; it was pinning the literal
+       `postsSharedAtJoints = -joinAdjustment.totalPostsDelta`. That spelling
+       changed on 24 Nov 2026 when the join apply was clamped at zero -- the
+       figure is now read off what actually came off the total, because with a
+       clamp the requested delta and the real reduction can differ and
+       reporting the request would explain a change that did not happen. The
+       values are identical for every real join. Asked as the requirement, so
+       it survives the next refactor too: the field is assigned from something
+       that is not its default. */
+    && /postsSharedAtJoints\s*=\s*(?!0[\s,)])/.test(kt));
   ok("7g", "the phone's engine validates a stored joint id before using it",
     /private fun usableJointId\(stored: String\)/.test(kt) && /stored\.length == 36/.test(kt));
 
