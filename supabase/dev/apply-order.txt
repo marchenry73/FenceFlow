@@ -273,3 +273,11 @@ supabase_a4_deposit_is_pinned_after_approval.sql
 supabase_r76_revoke_truncate.sql
 supabase_r77_anon_column_grants.sql
 supabase_r78_trusted_backend_not_null_uid.sql
+
+# r79 is DELIBERATELY NOT LISTED above, and this comment is here so nobody
+# spends an afternoon working out why. It hoists a policy helper on job_steps,
+# which is correct practice -- but EXPLAIN says the planner already hoists it
+# (One-Time Filter, 0.753 ms), so it is expected to change nothing. It exists
+# to SETTLE that question on one table, not to be applied as a fix.
+# See PERFORMANCE_AUDIT.md section 1.3.
+#   supabase_r79_hoist_policy_helper_pilot.sql
