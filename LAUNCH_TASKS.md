@@ -88,16 +88,53 @@ and better in another: almost nothing was *deleted*, but several things were
 | 52 | **`can_clock_in` was reset to `true` by every roster pull.** `phone`, `email`, `notes` and `profileId` are each guarded `if (rosterRow) existing.X else row.X`; `canClockIn` was not, and `CloudEmployee` defaults that field to `true`. You switched someone's clock-in off, the next roster pull on any crew phone turned it back on, and you got hours from someone you had stopped. | **VERIFIED** | same test; the insert path was correctly left alone (nothing to preserve there) |
 | 53 | **The pull sheet — 1,348 lines across four files, no route.** Deliberately held on 5 Oct ("the screen exists but isn't hooked up. Don't tell crew it exists"). The hold is now 53 days old and `FIELD_FEEDBACK` records you wanting it. `InventoryScreen` is not a substitute — it is a hand-entered checklist, not a takeoff-derived quantity sheet. | **BLOCKED — OWNER ACTION REQUIRED** | one `composable(Routes.PULL_SHEET, …)` plus one button, same shape as the live INVENTORY route. Say the word and it is a short job. |
 | 54 | **Crew email invitations are broken one way or the other, and which one matters.** `invite-crew` fails closed with HTTP 500 when `crew_join_code_for_invite` is missing — and that RPC exists only inside a **block comment** in `supabase_r18_join_door.sql`, whose header says NOT APPLIED. Either crew email invites have 500'd since 1 Oct, **or** r18 is unapplied and the "any signed-in stranger can join as CREW" hole is still open. `a26-join-door` stayed green because it *mocks* the RPC as present. | **BLOCKED — OWNER ACTION REQUIRED** | one live call settles it; meanwhile `AccountScreen` still shares `profile.companyId` as the team code, which post-r18 `join_company` refuses |
-| 55 | **Square payments send no customer receipt.** `config.toml` says `payment-receipt` is "Called by stripe-webhook (and square-webhook)". `stripe-webhook` calls it; `square-webhook` contains the string "receipt" **zero** times in 619 lines. A customer who pays by Square gets nothing. | NOT STARTED | mirror `stripe-webhook/index.ts:736-770` |
+| 55 | **Square payments send no customer receipt.** `config.toml` says `payment-receipt` is "Called by stripe-webhook (and square-webhook)". `stripe-webhook` calls it; `square-webhook` contains the string "receipt" **zero** times in 619 lines. A customer who pays by Square gets nothing. | **FIXED — `b39ff95`, "A customer who paid by Square was emailed no receipt".** Checked on 25 Nov against the code, not against this row: `square-webhook/index.ts` is now 695 lines, says "receipt" 17 times, and calls `askForReceipt(markedPaid[0].id)` at :623 on a COMPLETED payment, mirroring the Stripe path. **This row said NOT STARTED for a job already done** — see the note below the table | — |
 | 56 | **"Your data was wiped for a new account" — a flag with no reader.** `SessionManager` declares it, sets it, and nothing collects the flow. The person whose jobs vanish is never told why. | NOT STARTED | collect the flow in `AccountScreen`, show a dismissible banner |
 | 57 | **Four more settings with no switch or no reader** | NOT STARTED | mail fallback provider (`admin_set_mail_fallback` has no caller, so "if one mail service refuses, try the other" never fires); `SEE_REPORTS` (in three role tables, read by no layer); per-mailbox access (`mail_account_access` has no writer, `can_use_mailbox` no caller — every manager with company mail can open `billing@`); `graceEndsAt` decoded and never shown, so a past-due customer is never told how long they have |
 | 58 | **The "Reset scale" button was deleted by a commit about something else** | NOT STARTED | `resetGridCalibration()` has no callers; the effect survives only by re-tapping the already-selected grid chip, which nobody would guess |
 | 59 | **The rebuild path reported "fine" while 143 files short.** `apply-order.txt` lists 228 of 371 `supabase_*.sql`; measured here, **104 of the 143 unplaced files declare schema** (the audit's estimate of 78 was low). `apply-migrations.mjs` printed the count and **exited 0**, and the order file's own history records the same silence once before, at 43 behind. | **VERIFIED (the alarm)** — `a220` 10/10, watched failing at exit 0 first. Read-only now exits **3** with a plain statement of what it costs; `--apply` still works, because refusing that would punish the wrong action. **Placing the 143 is still yours** — see 62. |
 | 62 | **Three migrations are PENDING, and one of them is the server half of a fix in this cycle** | **BLOCKED — OWNER ACTION REQUIRED.** `supabase_a4_record_money_is_a_write_permission.sql`, `supabase_a4_record_money_follows_the_ledger.sql`, `supabase_a4_deposit_is_pinned_after_approval.sql` are in the order and not recorded as applied. The first is what makes `has_permission('RECORD_MONEY')` and `hold_money_columns()` real server-side. My office fix (item 50) is right either way — it stops the office reporting a save the database would discard — but **until that file is applied the server is not enforcing RECORD_MONEY at all.** Also note `supabase_a92_can_see_pay_checks_see_pay.sql` is a tombstone reading "SUPERSEDED. DO NOT RUN. The fix already existed: r11" while **r11 has never been applied** — so that reads as fixed and may not be. |
 | 63 | **Placing the 104 unplaced schema files in apply-order.txt** | **BLOCKED — OWNER ACTION REQUIRED.** Deliberately not done here: the ORDER decides whether a rebuild works, a wrong order fails more confusingly than not starting, and nothing in this environment can rehearse a rebuild (no Docker, no disposable database). `git log --diff-filter=A` gives a chronological candidate order to start from. |
-| 60 | **287 of 307 node tests have no automatic trigger.** CI runs 20 named files; the publish gate runs only `check-parity` and `testDebugUnitTest`. | NOT STARTED | the suite exists and mostly does not run |
+| 60 | **287 of 307 node tests have no automatic trigger.** CI runs 20 named files; the publish gate runs only `check-parity` and `testDebugUnitTest`. | **OVERTAKEN — the premise is no longer true.** `.github/workflows/tests.yml` runs `scripts/run-offline-tests.mjs` itself, not a list of named files, so **313 node tests run on every push** to main and dev, plus a221 as its own step. What is actually left of this item is two things, both stated elsewhere: the **35** tests that genuinely need the database (item 53), and the **Kotlin suite, which no workflow runs at all** — it is gated at publish by `publish-release.mjs:443`. The 20 named gates still exist, but in `pages.yml`, where their job is to block the *deploy* | — |
 | 61 | **`dist/` is 19 days behind `website/`** and `dashboard.html.bak-office-recipient` still sits beside the file it backs up — the shape that ships the wrong artifact | **PART DONE.** `dist/` is gitignored and built fresh by the Pages workflow, so nothing stale deploys from it — that half was a false alarm. The stray `.bak` is closed at the funnel instead: `build-dev-site.mjs` now refuses to publish stray files (`a222`), so a committed backup of the office page can never be served. The file itself is left alone — it is yours. |
 | 64 | **P1 — a joined zero-length run put a NEGATIVE post count on a quote** | **VERIFIED — fixed in both engines.** `POST_CAP` is priced off `totalPosts` and the line concrete off `totalPosts − gatePosts`. A double-tap on the drawing makes a run with two coincident points: two END vertices and **zero feet** — documented in `takeoff.ts` as reproduced from the field on 5 Oct. `computePostCounts` forces `endPosts` to 0 when there is no fence line; `isLive` admits the run anyway (`!isTeardown && endCount >= 2`, never length); the join then takes an end post it does not have → `endPosts −1`, `totalPosts −1` → **a negative quantity, i.e. money off the customer's price for posts that were never in the ground.** What kept it was a comment asserting the clamp "cannot fire… endPosts IS that end count" — true everywhere except the one case that reaches it. Both engines now clamp, in one commit, because a clamp on one only is a price disagreement. A real join still gives up its post (14 → 13), and `postsSharedAtJoints` now reports what actually came off rather than what was asked for. `a228` 120/120, watched failing on six assertions first. |
+
+### This list was audited against the code on 25 Nov, and it was wrong twice
+
+Every `NOT STARTED` and `BLOCKED` row above was checked against the code rather
+than read. Two were stale:
+
+- **55, the Square receipt** — fixed in `b39ff95`. The row described a customer
+  who pays by Square getting nothing; `square-webhook` has called
+  `payment-receipt` since that commit.
+- **60, "287 of 307 node tests have no automatic trigger"** — overtaken by
+  cycles 3 and 4. `tests.yml` runs the whole offline suite, so 313 run on every
+  push.
+
+Five were confirmed still open, by looking for the thing each one claims is
+missing: `resetGridCalibration()` has no callers (58); `admin_set_mail_fallback`
+and `can_use_mailbox` have none either, `graceEndsAt` is declared in
+`ServiceGate.kt` and read nowhere, and `canSeeReports` exists in
+`SessionManager` while every apparent use of `SEE_REPORTS` elsewhere turns out
+to be a comment or a role table (57); nothing collects the wiped-account flow
+(56).
+
+**Why this matters more than two wrong rows.** This file says of itself that it
+is the resume point — the next session starts by reading it. A row that says
+NOT STARTED for finished work sends that session to redo it, and a row whose
+premise expired sends it to solve a problem that no longer exists. It is the
+same failure as the test suite's: a document that reports work remaining when
+there is none reads exactly like a document that is correct. The fix is the
+same too — check the claim against the code, not against the previous
+paragraph.
+
+**One hazard left in place deliberately:** the numbers 49–57 appear in *two*
+tables in this file with *different meanings* (55 is the Square receipt in one
+and the skipped-test audit in the other; 57 is four dead settings in one and a
+list of five loose ends in the other). Renumbering would invalidate every
+reference to an item in the commit history and in the other eleven documents,
+which is worse. Quote the row's words, not its number.
+
 
 ## Not started — later cycles
 
@@ -292,7 +329,7 @@ and must be deployed BEFORE any new phone build.
 | ~~38~~ | ~~Dark checks: PaymentLinkGateTest, EstimateEngineTest self-comparison, CachedIdentityContractTest tautology, SignOutDecisionTest, LogoCropTest NaN, RealRowsParityCheck permanently skipped~~ — **done, Cycle 5.** All six repaired, each watched failing against a deliberate break. Two further defects fell out of the work (B-34 dead-code tests, B-35 a hidden test class) | 8 |
 | 40 | `website/dashboard.html` — 34,425 lines, still the largest unaudited surface. §1 of `UX_AND_PRODUCT_IMPROVEMENTS.md` says what to expect to find in it | 6 |
 | 44 | Offline and sync audit against real device scenarios | 8 |
-| 46 | SEO and conversion; `/dev/` not in robots.txt; `lead.html` indexable | 13 |
+| 46 | SEO and conversion. **The two named issues are already fixed and were verified on 25 Nov:** `robots.txt` disallows `/dev/` and `/lead.html` (both with the reasoning written beside them), `legacy/index.html` carries `noindex`, is absent from the sitemap and no longer publishes the retired 14-day offer, and `a217` guards all of it — with three of its own checks repaired this cycle. What is genuinely left is the rest of the item: page titles and meta descriptions, keyword targeting, structured data, and the conversion path itself. None of that has been looked at | 13 |
 | 52 | Volume testing — hundreds of customers, thousands of jobs, large photos, repeated sync. Every performance number so far comes from 13 companies and 45 jobs | 11 |
 | 53 | The **35** live tests (was 109 — Cycle 4 measured it; the other 74 now run offline), CREW audience first — the audit's biggest hole, and the audience that touches pay | 7, 14 |
 | 54 | An instrumented test that actually executes a Room migration, at DB version 59 | 14 |
@@ -344,7 +381,30 @@ The split was proved to have moved nothing by its per-class counts: 17 / 10 /
 7 / 5 before, 17 / 10 / 7 / 5 after, with no duplicate or stale classes left
 behind.
 
-Where that guard actually fires, checked rather than assumed: **no GitHub
+### Then the same question of the node suite
+
+Having repaired six Kotlin checks that could not fail, the obvious next move was
+to ask whether the node suite had any. `a217-the-site-does-not-contradict-itself`
+had three, detailed in `FULL_BUG_AUDIT.md` §3c as D-7/D-8/D-9: its robots teeth
+read `['/lead.html'].includes('/lead.html')`, its date teeth read
+`'2026-08-17' < '2026-11-23'`, and its no-git fallback decided "is this a file"
+using the **arity of the `readdirSync` function**. All three repaired, each
+watched failing; a217 goes 22 checks to 28, and the fallback is now held to
+git's own answer on every run instead of being tried for the first time on the
+day git breaks.
+
+A sweep for the same four shapes across all 358 `.mjs` files under `tests/`
+found no others: 16 candidates, 14 false positives of the shape, 2 legitimate
+reporting idioms. The sweep's own patterns were proved on planted bait first,
+and that check immediately caught a bug in one of the four — which is the only
+reason I trust the result. Its recall limit is written down in
+`FULL_BUG_AUDIT.md` §3c rather than left for a reader to assume.
+
+One worry of mine checked and found **wrong**, recorded so nobody re-audits it:
+`git ls-files "website/*.html"` *does* match subdirectories, so the
+retired-offer scan has always covered `website/legacy/index.html`.
+
+Where that Kotlin guard actually fires, checked rather than assumed: **no GitHub
 workflow runs the Kotlin suite at all** — `tests.yml` runs the node suite on
 push and nothing else does — but `scripts/publish-release.mjs:443` runs
 `testDebugUnitTest` and refuses to publish on red. So the Kotlin suite, and

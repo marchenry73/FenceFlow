@@ -169,6 +169,37 @@ deliberate break of the thing it guards.
 | B-35 | **A second test class hides inside a file named after the first.** `LogoCropTest.kt` declares `LogoCropTest` (the crop rectangle) *and* `LogoAdjustTest` (the colour matrix). `--tests "*LogoCropTest*"` runs 17 tests, reports success, and silently skips the other class's 10. This was found the only way it could be: a canary that should have bitten did not, and the reason was that the test had never run. The full suite does run both, so nothing was unguarded — but every targeted run anyone has done on this file, mine included, measured half of it | the day the second class was added | **documented, not renamed.** Renaming a test class is how a guard pinned to a name rots; what this needs is the habit of filtering on the class, not the file |
 | B-36 | **A diagnostic tool that had never run.** `RealRowsParityCheck` exists for the day the office and a phone disagree about a customer's money: export the rows, price them on the server, point the test at the file, read the first divergent stage. It was `assumeTrue`-gated on a fixture that by design is never committed, so Gradle counted it as not-failed and it sat untested from the day it was written. A tool that crashes when it is finally reached for looks exactly like two engines agreeing | the day it was written | **fixed.** The replay is a function, driven on every build by synthetic fixtures; one proves a clean replay, one proves a $1,000 discrepancy is *caught* and names the stage, one proves a fixture from another engine version is refused |
 
+### And the same shape in the JavaScript suite, found by looking for it
+
+Having repaired six Kotlin checks that could not fail, the obvious question was
+whether the node suite had any. `a217-the-site-does-not-contradict-itself` --
+the guard on robots.txt, the sitemap, the retired trial offer and the wordmark
+-- had three:
+
+| # | what | now |
+|---|---|---|
+| D-7 | its teeth for the robots/sitemap check read `['/lead.html'].includes('/lead.html')` — a literal array tested for the literal inside it. It proved that `Array.prototype.includes` works, and would have passed had the real parse of `robots.txt` stopped finding `Allow:` lines altogether | the parse is a function, and the teeth run **that** function over a bait `robots.txt` containing `Allow: /lead.html`. Watched failing with the Allow parse stubbed to `[]` |
+| D-8 | its teeth for the staleness check read `'2026-08-17' < '2026-11-23'` — two literals, proving that JavaScript compares strings | the drift arithmetic is a function, and the teeth run it over the real historical fault (pages stating 17 Aug while carrying 23 Nov commits) and over an ordinary one-day edit, which must *not* fire. Watched failing with the drift stubbed to `0` |
+| D-9 | its no-git fallback decided "is this a file" with `readdirSync.length && e.includes('.')`. The first half is the **arity of the `readdirSync` function** — a constant 2 — not anything about the directory. A directory named `v1.2` would have been skipped as a file; and the fallback had never run, because it only runs when `git ls-files` fails | asks `statSync(p).isDirectory()`, and is now held to git's own answer on every run, so the day it is needed is not the day it is first tried. Watched failing with the descent removed |
+
+One thing checked and found **clean**, so it is recorded rather than left to be
+re-audited: `git ls-files "website/*.html"` does match subdirectories — git's
+pathspec `*` crosses `/` — so the retired-offer scan has always covered
+`website/legacy/index.html`, the page it was written for. The worry that it had
+not was mine, and it was wrong.
+
+A sweep for the same four shapes across all 358 `.mjs` files under `tests/`
+returned 16 candidates, of which 14 are false positives of the shape (a
+variable subscript that looks like an array literal, a `.every` whose callback
+reads outer state, the string `"11 !== 12"` inside a test's *name*) and two are
+`a226`/`a26` reporting idioms where the condition is computed on the line above
+or where the test's own name says it asserts nothing. **Recall limit, stated
+rather than implied:** that sweep finds four shapes on a single line, so a
+constant condition spread over several lines, or built from a variable that
+only ever holds a literal, would not be found by it. Its own patterns were
+proved to fire on planted bait first — and that check earned its keep
+immediately by catching a bug in one of the four.
+
 Severity, stated plainly: **none of the six was a bug a customer could see, and
 none of the three B-items either.** What they were is six places where the
 suite's own count was overstated — 1,672 tests, 0 failures, with six of them

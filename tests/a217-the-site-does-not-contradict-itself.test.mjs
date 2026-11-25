@@ -30,7 +30,7 @@
  *
  *   node tests/a217-the-site-does-not-contradict-itself.test.mjs
  */
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 
@@ -41,6 +41,13 @@ const ok = (name, cond, extra = '') => {
 };
 const read = (p) => readFileSync(p, 'utf8');
 
+// How far the newest commit touching a page postdates the date the page states.
+// A function for the same reason as parseDirectives: the teeth below ran
+// `'2026-08-17' < '2026-11-23'`, which compares two literals and proves that
+// JavaScript compares strings.
+const driftDays = (stated, lastCommit) =>
+  (new Date(lastCommit) - new Date(stated)) / 86_400_000;
+
 // ------------------------------------------- 1. robots.txt vs sitemap.xml ---
 
 const robots = read('website/robots.txt');
@@ -48,11 +55,26 @@ const sitemap = read('website/sitemap.xml');
 
 // Directives only: the file's own prose explains the belt-and-braces design and
 // mentions page names in passing.
-const directives = robots.split(/\r?\n/).filter(l => /^\s*(Allow|Disallow)\s*:/i.test(l));
-ok('robots.txt still has directives', directives.length > 3, `${directives.length}`);
+// Parsed by a FUNCTION rather than inline, so that the teeth at the foot of
+// this file can run the same parse over a deliberately broken robots.txt.
+// Those teeth used to read:
+//
+//     ok('the robots/sitemap check would catch an Allow on a withheld page',
+//        ['/lead.html'].includes('/lead.html'));
+//
+// which is a literal array tested for the literal inside it: true for every
+// input, every robots.txt, and every possible version of the parse below it.
+// It proved that Array.prototype.includes works.
+function parseDirectives(text) {
+  const lines = text.split(/\r?\n/).filter(l => /^\s*(Allow|Disallow)\s*:/i.test(l));
+  const of = (kind) => lines
+    .filter(l => new RegExp('^\\s*' + kind + '\\s*:', 'i').test(l))
+    .map(l => l.split(':')[1].trim());
+  return { directives: lines, allows: of('Allow'), disallows: of('Disallow') };
+}
 
-const allows = directives.filter(l => /^\s*Allow\s*:/i.test(l)).map(l => l.split(':')[1].trim());
-const disallows = directives.filter(l => /^\s*Disallow\s*:/i.test(l)).map(l => l.split(':')[1].trim());
+const { directives, allows, disallows } = parseDirectives(robots);
+ok('robots.txt still has directives', directives.length > 3, `${directives.length}`);
 
 // sitemap.xml is the record of what SHOULD be found. A page it deliberately
 // withholds must not be invited by robots.txt.
@@ -128,7 +150,7 @@ for (const page of ['website/terms.html', 'website/privacy.html']) {
        room for ordinary edits. The exact-match check above still pins the
        machine-readable date to the words beside it, with no tolerance at all. */
     const DAYS = 30;
-    const drift = (new Date(lastCommit) - new Date(iso)) / 86_400_000;
+    const drift = driftDays(iso, lastCommit);
     ok(`${page} last-updated is not badly stale`,
        drift <= DAYS,
        `page says ${iso}, last changed ${lastCommit} -- ${Math.round(drift)} days ` +
@@ -153,11 +175,17 @@ const RETIRED = [
 function pages(dir, out = []) {
   for (const e of readdirSync(dir)) {
     const p = join(dir, e);
-    if (existsSync(p) && readdirSync.length && e.includes('.')) {
-      if (p.endsWith('.html')) out.push(p);
-    } else {
-      try { pages(p, out); } catch { /* not a directory */ }
-    }
+    // `readdirSync.length && e.includes('.')` stood here, and the first half of
+    // that is the arity of the readdirSync FUNCTION -- a constant 2 -- not
+    // anything about this directory. So "is it a file" was decided purely by
+    // whether the name contains a dot: a directory called `v1.2` would have
+    // been treated as a file and never descended into, and a file with no
+    // extension recursed into until the try/catch swallowed it. Ask the
+    // filesystem instead.
+    let isDir = false;
+    try { isDir = statSync(p).isDirectory(); } catch { isDir = false; }
+    if (isDir) pages(p, out);
+    else if (p.endsWith('.html')) out.push(p);
   }
   return out;
 }
@@ -172,6 +200,26 @@ const htmlPages = (() => {
 })();
 
 ok('found the shipped pages', htmlPages.length >= 8, `${htmlPages.length} pages`);
+
+// `pages()` is the fallback for when `git ls-files` cannot run, which means it
+// has never run here -- and a fallback nobody exercises is a fallback nobody
+// knows is broken. It contained `readdirSync.length && e.includes('.')` as its
+// is-this-a-file test, the first half of which is the arity of a function.
+// Checked against git's answer on every run instead, so the day it is needed is
+// not the day it is first tried.
+{
+  const walked = pages('website')
+    .map(p => p.split(/[\\/]/).join('/'))
+    .filter(p => p.endsWith('.html'))
+    .sort();
+  const fromGit = [...htmlPages].sort();
+  ok('the no-git fallback finds the same pages git does',
+     JSON.stringify(walked) === JSON.stringify(fromGit),
+     `walked ${walked.length}: ${walked.join(' ')}\n       git    ${fromGit.length}: ${fromGit.join(' ')}`);
+  ok('and that is more than the top-level pages, so subdirectories are reached',
+     walked.some(p => p.split('/').length > 2),
+     `nothing below website/ was found: ${walked.join(' ')}`);
+}
 
 const offenders = [];
 for (const p of htmlPages) {
@@ -233,10 +281,36 @@ ok('the retired-offer scan ignores a comment that quotes it',
        .replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '));
      return !RETIRED.some(re => re.test(s));
    })());
-ok('the robots/sitemap check would catch an Allow on a withheld page',
-   ['/lead.html'].includes('/lead.html'));
-ok('the date check would catch a stale page',
-   '2026-08-17' < '2026-11-23');
+// The real parse, over a robots.txt that makes the mistake this file exists to
+// catch. If parseDirectives stops finding Allow lines -- a changed separator, a
+// case-sensitivity slip, a different split -- the check above goes quiet and
+// this goes red.
+const BAIT_ROBOTS = [
+  '# a comment mentioning Disallow: /lead.html in passing',
+  'User-agent: *',
+  'Allow: /lead.html',
+  'Disallow: /dev/',
+].join('\n');
+const bait = parseDirectives(BAIT_ROBOTS);
+ok('the robots parse finds an Allow on a withheld page',
+   bait.allows.includes('/lead.html'),
+   `allows parsed from the bait: ${JSON.stringify(bait.allows)}`);
+ok('the robots parse reads prose as prose, not as a directive',
+   !bait.disallows.includes('/lead.html'),
+   `a commented mention was parsed as a real Disallow: ${JSON.stringify(bait.disallows)}`);
+ok('the robots parse still finds the /dev/ rule in the bait',
+   bait.disallows.includes('/dev/'));
+
+// The real staleness arithmetic, over the real historical fault: pages stating
+// 17 August while carrying commits from 23 November.
+ok('the date check would catch the three-month drift it was written for',
+   driftDays('2026-08-17', '2026-11-23') > 30,
+   `${Math.round(driftDays('2026-08-17', '2026-11-23'))} days`);
+ok('...and does not fire on an ordinary later edit',
+   driftDays('2026-11-23', '2026-11-24') <= 30,
+   `${driftDays('2026-11-23', '2026-11-24')} days`);
+ok('...and a page dated after the commit is not stale',
+   driftDays('2026-11-24', '2026-11-23') <= 30);
 
 console.log(`\n  ${pass} passed, ${fail} failed\n`);
 process.exit(fail ? 1 : 0);
