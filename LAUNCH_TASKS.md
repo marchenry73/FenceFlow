@@ -90,7 +90,7 @@ and better in another: almost nothing was *deleted*, but several things were
 | 54 | **Crew email invitations are broken one way or the other, and which one matters.** `invite-crew` fails closed with HTTP 500 when `crew_join_code_for_invite` is missing — and that RPC exists only inside a **block comment** in `supabase_r18_join_door.sql`, whose header says NOT APPLIED. Either crew email invites have 500'd since 1 Oct, **or** r18 is unapplied and the "any signed-in stranger can join as CREW" hole is still open. `a26-join-door` stayed green because it *mocks* the RPC as present. | **BLOCKED — OWNER ACTION REQUIRED** | one live call settles it; meanwhile `AccountScreen` still shares `profile.companyId` as the team code, which post-r18 `join_company` refuses |
 | 55 | **Square payments send no customer receipt.** `config.toml` says `payment-receipt` is "Called by stripe-webhook (and square-webhook)". `stripe-webhook` calls it; `square-webhook` contains the string "receipt" **zero** times in 619 lines. A customer who pays by Square gets nothing. | **FIXED — `b39ff95`, "A customer who paid by Square was emailed no receipt".** Checked on 25 Nov against the code, not against this row: `square-webhook/index.ts` is now 695 lines, says "receipt" 17 times, and calls `askForReceipt(markedPaid[0].id)` at :623 on a COMPLETED payment, mirroring the Stripe path. **This row said NOT STARTED for a job already done** — see the note below the table | — |
 | 56 | **"Your data was wiped for a new account" — a flag with no reader.** `SessionManager` declares it, sets it, and nothing collects the flow. The person whose jobs vanish is never told why. | **FIXED — NOT VERIFIED ON A SCREEN.** A dismissible banner above the nav host in `MainActivity`, localized in all three languages, with `acknowledgeWipe()` wired to the dismiss. `WipeNoticeHasAReaderTest` keeps the flag read and the wording true; three canaries, two of which caught defects in that test before it was trusted. See the cycle 5 note | NOT STARTED | collect the flow in `AccountScreen`, show a dismissible banner |
-| 57 | **Four more settings with no switch or no reader** | NOT STARTED | mail fallback provider — **confirmed 25 Nov, and the neighbour was worse.** `admin_set_mail_fallback` really has no caller anywhere, so nothing can configure a fallback; the send-side retry it feeds is fully built in both send functions. But `supabase_r21_mail_fallback.sql`, which adds `fallback_provider`, is **not in `apply-order.txt`**, and both send paths selected that column in the same breath as `sender_provider` — so on a database without r21 the whole select fails and the platform admin's **chosen sender was silently replaced by resend**, while the admin panel went on reporting the choice. Split into separate reads (source only, **needs deploying**); `tests/a237` holds the rule; `SEE_REPORTS` (in three role tables, read by no layer); per-mailbox access — **verified on 25 Nov and written up as `SECURITY_AUDIT.md` A13 (P1).** The read policy on `mail_accounts` carries no per-account clause, so every manager who passes `can_use_company_mail()` can open and send from `billing@`. `can_use_mailbox(uuid)` and `mail_account_access` exist in `supabase_m2_mail_drafts_and_mailbox_access.sql`, which has **zero callers, no writer for the table, and is not in `apply-order.txt`**. The fix has an order, and getting it wrong is an outage rather than a loose gate: `_shared/mail/caller.ts` refuses on an RPC *error* as well as a false answer, so a caller deployed before the migration is applied takes company mail down for every user. `tests/a236-a-caller-never-precedes-its-function.test.mjs` holds that ordering; ~~`graceEndsAt` decoded and never shown, so a past-due customer is never told how long they have~~ — **FIXED 25 Nov (not verified on a screen).** A warning banner above the trial banners in `MainActivity`, localized, driven by `GraceNotice` — pure, tested 8 ways, four canaries. What it cannot see is written down in that file: the gate also falls back to the paid-through date, and `my_service_status` sends the raw `grace_ends_at` rather than the effective one, so a company past due with no explicit grace is still told nothing. Closing that is a SQL change |
+| 57 | **Four more settings with no switch or no reader** | **ALL FOUR ADDRESSED, 25 Nov — and not all four fixed, which is the point.** `graceEndsAt` fixed (a banner). The mail fallback fixed **in source only** and needing a deploy that changes which service carries customer mail. `SEE_REPORTS`'s no-op switch hidden rather than wired, because wiring it would take Reports from SALES. Per-mailbox access written up as `SECURITY_AUDIT.md` A13 and left to the owner, because the fix has an order and getting it wrong is a mail outage. Two of the four were decisions, not code | mail fallback provider — **confirmed 25 Nov, and the neighbour was worse.** `admin_set_mail_fallback` really has no caller anywhere, so nothing can configure a fallback; the send-side retry it feeds is fully built in both send functions. But `supabase_r21_mail_fallback.sql`, which adds `fallback_provider`, is **not in `apply-order.txt`**, and both send paths selected that column in the same breath as `sender_provider` — so on a database without r21 the whole select fails and the platform admin's **chosen sender was silently replaced by resend**, while the admin panel went on reporting the choice. Split into separate reads (source only, **needs deploying**); `tests/a237` holds the rule; `SEE_REPORTS` — **confirmed 25 Nov and its switch is now hidden, which is as far as I should go.** In three role tables, `canSeeReports` on `SessionManager`, listed in `job-push.ts`, and read by **no layer**: what decides Reports is SEE_MONEY (`HomeAttention.kt:55`). Wiring it would take Reports away from SALES, which holds SEE_MONEY and not SEE_REPORTS — a real audience losing a screen, so the owner's call. Hiding the no-op toggle changes nobody's access; `PermissionsOfferedAreRealTest` holds the claim that nothing reads it; per-mailbox access — **verified on 25 Nov and written up as `SECURITY_AUDIT.md` A13 (P1).** The read policy on `mail_accounts` carries no per-account clause, so every manager who passes `can_use_company_mail()` can open and send from `billing@`. `can_use_mailbox(uuid)` and `mail_account_access` exist in `supabase_m2_mail_drafts_and_mailbox_access.sql`, which has **zero callers, no writer for the table, and is not in `apply-order.txt`**. The fix has an order, and getting it wrong is an outage rather than a loose gate: `_shared/mail/caller.ts` refuses on an RPC *error* as well as a false answer, so a caller deployed before the migration is applied takes company mail down for every user. `tests/a236-a-caller-never-precedes-its-function.test.mjs` holds that ordering; ~~`graceEndsAt` decoded and never shown, so a past-due customer is never told how long they have~~ — **FIXED 25 Nov (not verified on a screen).** A warning banner above the trial banners in `MainActivity`, localized, driven by `GraceNotice` — pure, tested 8 ways, four canaries. What it cannot see is written down in that file: the gate also falls back to the paid-through date, and `my_service_status` sends the raw `grace_ends_at` rather than the effective one, so a company past due with no explicit grace is still told nothing. Closing that is a SQL change |
 | 58 | **The "Reset scale" button was deleted by a commit about something else** | **FIXED — NOT VERIFIED ON A SCREEN.** Restored on 25 Nov, and **not as it was**: the predicate it used was wrong too. See the cycle 5 note | `resetGridCalibration()` had no callers from 14 Aug to 25 Nov; the effect survived only by re-tapping the already-selected grid chip, which nobody would guess. The arithmetic is tested 8 ways (`GridScaleIsCustomTest`, two canaries). No instrumented tests exist in this project, so the composable compiles and the rule is proven while the interaction is unseen — the same honest caveat as the curved-fence chip in row 49 |
 | 59 | **The rebuild path reported "fine" while 143 files short.** `apply-order.txt` lists 228 of 371 `supabase_*.sql`; measured here, **104 of the 143 unplaced files declare schema** (the audit's estimate of 78 was low). `apply-migrations.mjs` printed the count and **exited 0**, and the order file's own history records the same silence once before, at 43 behind. | **VERIFIED (the alarm)** — `a220` 10/10, watched failing at exit 0 first. Read-only now exits **3** with a plain statement of what it costs; `--apply` still works, because refusing that would punish the wrong action. **Placing the 143 is still yours** — see 62. |
 | 62 | **Three migrations are PENDING, and one of them is the server half of a fix in this cycle** | **BLOCKED — OWNER ACTION REQUIRED.** `supabase_a4_record_money_is_a_write_permission.sql`, `supabase_a4_record_money_follows_the_ledger.sql`, `supabase_a4_deposit_is_pinned_after_approval.sql` are in the order and not recorded as applied. The first is what makes `has_permission('RECORD_MONEY')` and `hold_money_columns()` real server-side. My office fix (item 50) is right either way — it stops the office reporting a save the database would discard — but **until that file is applied the server is not enforcing RECORD_MONEY at all.** Also note `supabase_a92_can_see_pay_checks_see_pay.sql` is a tombstone reading "SUPERSEDED. DO NOT RUN. The fix already existed: r11" while **r11 has never been applied** — so that reads as fixed and may not be. |
@@ -418,13 +418,14 @@ the owner's call, not a change to make quietly.
 
 | suite | result | read from |
 |---|---|---|
-| Kotlin `testDebugUnitTest` | **1,698 tests, 0 failures, 0 errors, 1 skipped** | all 174 result XMLs, every one written within 0.1 s of the others by that run -- checked, because a 25-minute staleness window had quietly accepted the previous run's files |
+| Kotlin `testDebugUnitTest` | **1,703 tests, 0 failures, 0 errors, 1 skipped** | all 175 result XMLs, every one written within 0.1 s of the others by that run -- checked, because a 25-minute staleness window had quietly accepted the previous run's files |
 
-1,672 + 26 = 1,698, and the twenty-six are accounted for one at a time in
-`TEST_RESULTS.md` §1 -- the figure moved four times in this cycle (+7 from the
-dark-check repairs, +8 from `GridScaleIsCustomTest`, +3 from
-`WipeNoticeHasAReaderTest`, +8 from `GraceNoticeTest`), and every part is
-itemised there rather than left as a number that grew. The single
+1,672 + 31 = 1,703, and the thirty-one are accounted for one at a time in
+`TEST_RESULTS.md` §1 -- the figure moved five times in this cycle (+7 from the
+dark-check repairs, +8 `GridScaleIsCustomTest`, +3 `WipeNoticeHasAReaderTest`,
++8 `GraceNoticeTest`, +5 `PermissionsOfferedAreRealTest`), and every part is
+itemised there rather than left as a number that grew. The node suite went 313
+to 315 over the same stretch: a236 and a237. The single
 skip is still `RealRowsParityCheck`'s real-rows test, which needs a fixture
 exported from a live job; its machinery is no longer gated with it.
 
@@ -647,6 +648,47 @@ owner's to deploy, not mine. Two things to decide together: place and apply
 r21, and whether a fallback should be configurable at all (if yes, it needs one
 control beside the sender picker that `AdminRepository.setMailSender` already
 drives).
+
+### A switch reporting a decision it never made
+
+Row 57's third clause, and it completes the row. `SEE_REPORTS` sits in all
+three role tables — MANAGER and ACCOUNTANT hold it by default, SALES does not
+— `SessionManager` exposes `canSeeReports`, `job-push.ts` lists it, and
+`AccessScreen` offers it as a per-person switch. **Nothing reads any of it.**
+What actually decides whether somebody sees Reports is SEE_MONEY:
+`HomeAttention.kt:55` sets `showMoney = Permission.SEE_MONEY in permissions`,
+and the Reports entry point sits inside `if (showMoney)`. So an owner revoking
+SEE_REPORTS from a manager changed nothing, and granting it to somebody without
+SEE_MONEY changed nothing either.
+
+**The fix was already designed; it just had not been applied to this
+permission.** `AccessScreen` carries a property called `grantableToday` whose
+KDoc states the rule in its own words: *"A toggle that changes nothing is worse
+than no toggle: it reads as a feature, it gets granted, and then nothing happens
+on the crew member's phone. That is the mismatch that has already produced a
+fake button here once."* It withholds `CAPTURE_ENQUIRY` for exactly this reason,
+listing the four things that must land first. `SEE_REPORTS` now joins it, with
+the same kind of note.
+
+**WHY WITHHELD RATHER THAN WIRED, and this is the part that is not mine to
+decide.** Gating Reports on SEE_REPORTS would take Reports away from **SALES**,
+which holds SEE_MONEY and not SEE_REPORTS — a real audience losing a screen
+they see today. Hiding the toggle changes nobody's access and stops the switch
+lying; wiring it changes somebody's access and needs a decision. The permission
+stays in the role tables so that decision stays open.
+
+`PermissionsOfferedAreRealTest` holds both halves: that nothing reads
+SEE_REPORTS (so the day something does, the switch has to come back), and that
+Reports is still reached through SEE_MONEY (so the reasoning cannot quietly go
+stale). Five checks. Its canary scans for SEE_MONEY and requires more than one
+reader, because "SEE_REPORTS has no readers" would otherwise pass on a scan
+that found nothing at all. A fifth check demands that every permission
+`grantableToday` withholds is named in the KDoc above it — a clause added
+without an explanation is how a capability disappears and nobody can say why.
+Watched failing with a reader planted in `app/src/main`.
+
+**What the owner sees change:** one switch disappears from the per-person
+access list. Nobody's access moves.
 
 ### Still the owner's, unchanged by this cycle
 

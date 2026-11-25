@@ -17,7 +17,7 @@ been recorded as a pass by anything reading `$?`.
 
 | suite | result | how it was read |
 |---|---|---|
-| **Kotlin unit tests** | **1,698 tests, 0 failures, 0 errors, 1 skipped** | parsed from all 174 `testDebugUnitTest/*.xml`, every one written within 0.1 s of the others by the run being reported — checked, because stale classes have faked a pass here before, and because a loose staleness window had quietly accepted a previous run's files |
+| **Kotlin unit tests** | **1,703 tests, 0 failures, 0 errors, 1 skipped** | parsed from all 175 `testDebugUnitTest/*.xml`, every one written within 0.1 s of the others by the run being reported — checked, because stale classes have faked a pass here before, and because a loose staleness window had quietly accepted a previous run's files |
 | **Node suite, stage 1** | **238 of 238 pass, 0 fail, 0 timeout** | the runner's own summary line, 25 Nov |
 | **Node suite, stage 2** (new) | **75 more pass with the network blocked** | the runner's stage-2 summary line, 25 Nov |
 | Android instrumentation | **nothing to run** | `app/src/androidTest` contains 0 files |
@@ -29,9 +29,10 @@ The Kotlin figure is from a run of this tree, not an earlier build. It was
 the check that holds its subject wired in (+1), `LogoAdjustTest` gained the
 non-finite case (+1), `TestClassesAreFindableTest` is new (+2),
 `GridScaleIsCustomTest` is new (+8), `WipeNoticeHasAReaderTest` is new (+3),
-and `GraceNoticeTest` is new (+8). 1,672 + 26 = **1,698**, which is stated
-because a test count that moves by an unexplained amount is the first sign of a
-class that stopped being collected.
+`GraceNoticeTest` is new (+8), and `PermissionsOfferedAreRealTest` is new
+(+5). 1,672 + 31 = **1,703**, which is stated because a test count that moves
+by an unexplained amount is the first sign of a class that stopped being
+collected.
 
 **The one skip is still one skip**, and it is the right one:
 `RealRowsParityCheck`'s real-rows test needs a fixture exported from a live job
@@ -122,6 +123,7 @@ marked ✗ caught a defect in my own first attempt at them.
 | a232 ✗ | the takeoff bills what it stands; its first teeth block collapsed to the literal `true` |
 | a233 ✗ | three pages fetching their auth client from a CDN; its first version falsely accused a hash-verified loader |
 | a235 | the sandbox cannot be talked out of it — 22 checks, including the named-import hole that had run two live-database tests before it was found |
+| `PermissionsOfferedAreRealTest` | that `SEE_REPORTS`, whose per-person switch is now hidden, is still read by nothing — and that Reports is still gated on SEE_MONEY, so the reasoning for hiding it cannot go stale. Its canary scans for SEE_MONEY and demands more than one reader, because "no readers" would otherwise pass on a scan that found nothing |
 | a237 | that no column whose migration is unplaced is selected beside one that is — because the whole select fails and the error arm's default replaces a value somebody configured on purpose. Found `sender_provider` being discarded that way. Ten checks, four canaries, prints the state it guards |
 | `GraceNoticeTest` | the countdown a past-due owner should have been seeing: the seven days `stripe-webhook` actually writes, a part-day rounding up rather than down, both spellings of a Postgres `timestamptz`, and silence once access has already stopped. Takes a fixed instant rather than the real clock, so it cannot start failing in March. Four canaries: always-null, a past date still warning, rounding down, and ignoring `allowed` |
 | `WipeNoticeHasAReaderTest` | that the wipe flag is read and acknowledged somewhere a person will see it, and that `onSignedIn` still refuses to wipe unsynced work — because the day that guard changes, the banner's "nothing was lost" becomes a lie. **Two of its three canaries found defects in the test itself**: a bare-name check satisfied by a local variable, and a fixed-size source window that ran into the next function's identical guard |

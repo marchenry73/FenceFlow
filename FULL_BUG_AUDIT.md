@@ -287,6 +287,8 @@ or B-37** — they are absent, inert or misdirected guards, and what makes them
 matter is that 1,672 tests / 0 failures was an overstatement that three rounds
 of audit used as evidence.
 
+| B-41 | **A permission switch that decided nothing.** `SEE_REPORTS` is in all three role tables, exposed as `canSeeReports`, listed in `job-push.ts`, and offered as a per-person switch on `AccessScreen` — and read by no layer. Reports is gated on SEE_MONEY (`HomeAttention.kt:55`). Revoking it from a manager changed nothing; granting it to somebody without SEE_MONEY changed nothing | the day it was added | **switch hidden, permission kept.** It joins `CAPTURE_ENQUIRY` behind `AccessScreen`'s own `grantableToday`, which exists for precisely this ("a toggle that changes nothing is worse than no toggle"). **Not wired, deliberately:** gating Reports on it would take Reports from SALES, which holds SEE_MONEY and not SEE_REPORTS — somebody's access, so the owner's call. `PermissionsOfferedAreRealTest` holds that nothing reads it and that Reports still runs off SEE_MONEY |
+
 **B-38, B-39 and B-40 are different, and this line used to say they were not.**
 Each is something the system knew and did not pass on: a phone cleared with no
 explanation (B-38), a seven-day deadline withheld (B-39), and a chosen mail
