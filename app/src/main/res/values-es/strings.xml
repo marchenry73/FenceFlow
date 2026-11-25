@@ -2374,4 +2374,5 @@
     <string name="draw_grid_scale_reset_note">Al restablecer se vuelve a medir lo ya dibujado con la escala propia de esta cuadrícula, por lo que la longitud y el precio pueden cambiar.</string>
     <string name="wipe_notice_body">Este teléfono se borró al iniciar sesión, porque los trabajos que tenía pertenecían a otra cuenta. No se perdió nada: solo se borra cuando el trabajo de esa cuenta ya está guardado, o cuando los datos eran la demostración.</string>
     <string name="wipe_notice_dismiss">Entendido</string>
+    <string name="grace_notice_days">Un pago no se procesó. FenceFlow seguirá funcionando %1$d día(s) más y luego se detendrá hasta que se arregle la tarjeta: consulta Facturación.</string>
 </resources>

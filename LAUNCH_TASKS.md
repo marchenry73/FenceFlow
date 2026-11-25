@@ -90,7 +90,7 @@ and better in another: almost nothing was *deleted*, but several things were
 | 54 | **Crew email invitations are broken one way or the other, and which one matters.** `invite-crew` fails closed with HTTP 500 when `crew_join_code_for_invite` is missing — and that RPC exists only inside a **block comment** in `supabase_r18_join_door.sql`, whose header says NOT APPLIED. Either crew email invites have 500'd since 1 Oct, **or** r18 is unapplied and the "any signed-in stranger can join as CREW" hole is still open. `a26-join-door` stayed green because it *mocks* the RPC as present. | **BLOCKED — OWNER ACTION REQUIRED** | one live call settles it; meanwhile `AccountScreen` still shares `profile.companyId` as the team code, which post-r18 `join_company` refuses |
 | 55 | **Square payments send no customer receipt.** `config.toml` says `payment-receipt` is "Called by stripe-webhook (and square-webhook)". `stripe-webhook` calls it; `square-webhook` contains the string "receipt" **zero** times in 619 lines. A customer who pays by Square gets nothing. | **FIXED — `b39ff95`, "A customer who paid by Square was emailed no receipt".** Checked on 25 Nov against the code, not against this row: `square-webhook/index.ts` is now 695 lines, says "receipt" 17 times, and calls `askForReceipt(markedPaid[0].id)` at :623 on a COMPLETED payment, mirroring the Stripe path. **This row said NOT STARTED for a job already done** — see the note below the table | — |
 | 56 | **"Your data was wiped for a new account" — a flag with no reader.** `SessionManager` declares it, sets it, and nothing collects the flow. The person whose jobs vanish is never told why. | **FIXED — NOT VERIFIED ON A SCREEN.** A dismissible banner above the nav host in `MainActivity`, localized in all three languages, with `acknowledgeWipe()` wired to the dismiss. `WipeNoticeHasAReaderTest` keeps the flag read and the wording true; three canaries, two of which caught defects in that test before it was trusted. See the cycle 5 note | NOT STARTED | collect the flow in `AccountScreen`, show a dismissible banner |
-| 57 | **Four more settings with no switch or no reader** | NOT STARTED | mail fallback provider (`admin_set_mail_fallback` has no caller, so "if one mail service refuses, try the other" never fires); `SEE_REPORTS` (in three role tables, read by no layer); per-mailbox access — **verified on 25 Nov and written up as `SECURITY_AUDIT.md` A13 (P1).** The read policy on `mail_accounts` carries no per-account clause, so every manager who passes `can_use_company_mail()` can open and send from `billing@`. `can_use_mailbox(uuid)` and `mail_account_access` exist in `supabase_m2_mail_drafts_and_mailbox_access.sql`, which has **zero callers, no writer for the table, and is not in `apply-order.txt`**. The fix has an order, and getting it wrong is an outage rather than a loose gate: `_shared/mail/caller.ts` refuses on an RPC *error* as well as a false answer, so a caller deployed before the migration is applied takes company mail down for every user. `tests/a236-a-caller-never-precedes-its-function.test.mjs` holds that ordering; `graceEndsAt` decoded and never shown, so a past-due customer is never told how long they have |
+| 57 | **Four more settings with no switch or no reader** | NOT STARTED | mail fallback provider (`admin_set_mail_fallback` has no caller, so "if one mail service refuses, try the other" never fires); `SEE_REPORTS` (in three role tables, read by no layer); per-mailbox access — **verified on 25 Nov and written up as `SECURITY_AUDIT.md` A13 (P1).** The read policy on `mail_accounts` carries no per-account clause, so every manager who passes `can_use_company_mail()` can open and send from `billing@`. `can_use_mailbox(uuid)` and `mail_account_access` exist in `supabase_m2_mail_drafts_and_mailbox_access.sql`, which has **zero callers, no writer for the table, and is not in `apply-order.txt`**. The fix has an order, and getting it wrong is an outage rather than a loose gate: `_shared/mail/caller.ts` refuses on an RPC *error* as well as a false answer, so a caller deployed before the migration is applied takes company mail down for every user. `tests/a236-a-caller-never-precedes-its-function.test.mjs` holds that ordering; ~~`graceEndsAt` decoded and never shown, so a past-due customer is never told how long they have~~ — **FIXED 25 Nov (not verified on a screen).** A warning banner above the trial banners in `MainActivity`, localized, driven by `GraceNotice` — pure, tested 8 ways, four canaries. What it cannot see is written down in that file: the gate also falls back to the paid-through date, and `my_service_status` sends the raw `grace_ends_at` rather than the effective one, so a company past due with no explicit grace is still told nothing. Closing that is a SQL change |
 | 58 | **The "Reset scale" button was deleted by a commit about something else** | **FIXED — NOT VERIFIED ON A SCREEN.** Restored on 25 Nov, and **not as it was**: the predicate it used was wrong too. See the cycle 5 note | `resetGridCalibration()` had no callers from 14 Aug to 25 Nov; the effect survived only by re-tapping the already-selected grid chip, which nobody would guess. The arithmetic is tested 8 ways (`GridScaleIsCustomTest`, two canaries). No instrumented tests exist in this project, so the composable compiles and the rule is proven while the interaction is unseen — the same honest caveat as the curved-fence chip in row 49 |
 | 59 | **The rebuild path reported "fine" while 143 files short.** `apply-order.txt` lists 228 of 371 `supabase_*.sql`; measured here, **104 of the 143 unplaced files declare schema** (the audit's estimate of 78 was low). `apply-migrations.mjs` printed the count and **exited 0**, and the order file's own history records the same silence once before, at 43 behind. | **VERIFIED (the alarm)** — `a220` 10/10, watched failing at exit 0 first. Read-only now exits **3** with a plain statement of what it costs; `--apply` still works, because refusing that would punish the wrong action. **Placing the 143 is still yours** — see 62. |
 | 62 | **Three migrations are PENDING, and one of them is the server half of a fix in this cycle** | **BLOCKED — OWNER ACTION REQUIRED.** `supabase_a4_record_money_is_a_write_permission.sql`, `supabase_a4_record_money_follows_the_ledger.sql`, `supabase_a4_deposit_is_pinned_after_approval.sql` are in the order and not recorded as applied. The first is what makes `has_permission('RECORD_MONEY')` and `hold_money_columns()` real server-side. My office fix (item 50) is right either way — it stops the office reporting a save the database would discard — but **until that file is applied the server is not enforcing RECORD_MONEY at all.** Also note `supabase_a92_can_see_pay_checks_see_pay.sql` is a tombstone reading "SUPERSEDED. DO NOT RUN. The fix already existed: r11" while **r11 has never been applied** — so that reads as fixed and may not be. |
@@ -418,13 +418,13 @@ the owner's call, not a change to make quietly.
 
 | suite | result | read from |
 |---|---|---|
-| Kotlin `testDebugUnitTest` | **1,690 tests, 0 failures, 0 errors, 1 skipped** | all 173 result XMLs, every one written within 0.1 s of the others by that run -- checked, because a 25-minute staleness window had quietly accepted the previous run's files |
+| Kotlin `testDebugUnitTest` | **1,698 tests, 0 failures, 0 errors, 1 skipped** | all 174 result XMLs, every one written within 0.1 s of the others by that run -- checked, because a 25-minute staleness window had quietly accepted the previous run's files |
 
-1,672 + 18 = 1,690, and the eighteen are accounted for one at a time in
-`TEST_RESULTS.md` §1 -- the figure moved three times in this cycle (+7 from the
+1,672 + 26 = 1,698, and the twenty-six are accounted for one at a time in
+`TEST_RESULTS.md` §1 -- the figure moved four times in this cycle (+7 from the
 dark-check repairs, +8 from `GridScaleIsCustomTest`, +3 from
-`WipeNoticeHasAReaderTest`), and every part is itemised there rather than left
-as a number that grew. The single
+`WipeNoticeHasAReaderTest`, +8 from `GraceNoticeTest`), and every part is
+itemised there rather than left as a number that grew. The single
 skip is still `RealRowsParityCheck`'s real-rows test, which needs a fixture
 exported from a live job; its machinery is no longer gated with it.
 
@@ -564,6 +564,40 @@ Two strings in all three languages. `StringResourceSanityTest` holds parity at
 2,278 each. The banner is the one thing in `MainActivity` that is localized:
 the guest and trial banners beside it are still hardcoded English, which is
 not this item's business but is worth somebody's.
+
+### And the countdown a past-due owner should have been seeing
+
+Row 57's last clause, and the most consequential of the four: `ServiceStatus`
+has decoded `graceEndsAt` off the wire since the field existed and **nothing
+read it**. `company_allowed` admits a `past_due` company only while
+`coalesce(grace_ends_at, subscription_ends_at, '-infinity') > now()`, and
+`stripe-webhook/index.ts:1499` writes a **seven-day** `grace_ends_at` the
+moment it marks a card failed. So there is a date, the server sends it, the
+owner carries on working — and then one morning the app stops. As
+`supabase_access_gate_patch.sql` puts it about the old infinite grace: *"the
+only place anyone was told was the Billing tab if they happened to open it."*
+
+There is now a warning banner above the trial banners, localized in all three
+languages. The rule is in `GraceNotice`, pure and taking its own clock, so it
+is held to known-answer cases rather than to a screenshot — and so the test
+does not read a real clock, because a date-sensitive test that passes today and
+fails in March is a test people delete. Eight cases, including the seven days
+the webhook actually writes, a part-day rounding **up** (telling somebody they
+have less time than they do is the safe direction when the deadline stops
+their business), both spellings of a Postgres `timestamptz`, and silence once
+access has already stopped — a countdown on top of the blocked screen would be
+contradicting the screen it sits above. Four canaries: always-null, a past date
+still warning, rounding down, and `shouldWarn` ignoring `allowed`. All four
+watched failing in the right places.
+
+**What it deliberately does not cover, written into `GraceNotice`'s own KDoc
+rather than left to be discovered:** the gate's `coalesce` falls back to
+`subscription_ends_at` when `grace_ends_at` is null, and `my_service_status`
+returns the raw column rather than that effective date. A company past due with
+no explicit grace but a future paid-through date therefore has a real deadline
+this banner cannot see, and will be told nothing. Sending the effective date
+from the RPC is a SQL change and the owner's to apply. Half the cases warned is
+better than none; saying which half is better than implying it is all of them.
 
 ### Still the owner's, unchanged by this cycle
 

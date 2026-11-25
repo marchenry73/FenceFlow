@@ -267,6 +267,13 @@ guard under test still found one; it is bounded at the next function now. Both
 are the same mistake in two forms: **a region or a name that is nearly right
 reads exactly like a check that passed.**
 
+| B-39 | **A card that failed gave seven days and said nothing.** `ServiceStatus.graceEndsAt` has been decoded off the wire since the field existed and read by nothing. `company_allowed` admits a `past_due` company only while `coalesce(grace_ends_at, subscription_ends_at, '-infinity') > now()`, and `stripe-webhook/index.ts:1499` writes a seven-day grace when it marks a card failed — so a contractor kept working and the app stopped one morning with no warning. `supabase_access_gate_patch.sql` says it plainly: the only place anyone was told was the Billing tab if they happened to open it | the day the field was added | **fixed.** A localized warning banner in `MainActivity`, driven by `GraceNotice` — pure, 8 tests, 4 canaries. **Partial, and the part it misses is documented in the source:** the RPC sends the raw `grace_ends_at`, not the effective deadline, so a past-due company with no explicit grace but a future paid-through date is still warned about nothing. That needs a SQL change |
+
+B-39 is the first item in this cycle a **customer could feel**: the others were
+absent or inert guards. This one is a paying contractor losing access to the
+job he is standing on, having been given a seven-day warning the app kept to
+itself.
+
 Severity, stated plainly: **none of the six was a bug a customer could see, and
 none of the three B-items either.** What they were is six places where the
 suite's own count was overstated — 1,672 tests, 0 failures, with six of them

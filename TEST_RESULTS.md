@@ -17,7 +17,7 @@ been recorded as a pass by anything reading `$?`.
 
 | suite | result | how it was read |
 |---|---|---|
-| **Kotlin unit tests** | **1,690 tests, 0 failures, 0 errors, 1 skipped** | parsed from all 173 `testDebugUnitTest/*.xml`, every one written within 0.1 s of the others by the run being reported — checked, because stale classes have faked a pass here before, and because a loose staleness window had quietly accepted a previous run's files |
+| **Kotlin unit tests** | **1,698 tests, 0 failures, 0 errors, 1 skipped** | parsed from all 174 `testDebugUnitTest/*.xml`, every one written within 0.1 s of the others by the run being reported — checked, because stale classes have faked a pass here before, and because a loose staleness window had quietly accepted a previous run's files |
 | **Node suite, stage 1** | **238 of 238 pass, 0 fail, 0 timeout** | the runner's own summary line, 25 Nov |
 | **Node suite, stage 2** (new) | **75 more pass with the network blocked** | the runner's stage-2 summary line, 25 Nov |
 | Android instrumentation | **nothing to run** | `app/src/androidTest` contains 0 files |
@@ -28,10 +28,10 @@ The Kotlin figure is from a run of this tree, not an earlier build. It was
 `RealRowsParityCheck` went from 1 test to 4 (+3), `SignOutDecisionTest` gained
 the check that holds its subject wired in (+1), `LogoAdjustTest` gained the
 non-finite case (+1), `TestClassesAreFindableTest` is new (+2),
-`GridScaleIsCustomTest` is new (+8), and `WipeNoticeHasAReaderTest` is new
-(+3). 1,672 + 18 = **1,690**, which is stated because a test count that moves
-by an unexplained amount is the first sign of a class that stopped being
-collected.
+`GridScaleIsCustomTest` is new (+8), `WipeNoticeHasAReaderTest` is new (+3),
+and `GraceNoticeTest` is new (+8). 1,672 + 26 = **1,698**, which is stated
+because a test count that moves by an unexplained amount is the first sign of a
+class that stopped being collected.
 
 **The one skip is still one skip**, and it is the right one:
 `RealRowsParityCheck`'s real-rows test needs a fixture exported from a live job
@@ -122,6 +122,7 @@ marked ✗ caught a defect in my own first attempt at them.
 | a232 ✗ | the takeoff bills what it stands; its first teeth block collapsed to the literal `true` |
 | a233 ✗ | three pages fetching their auth client from a CDN; its first version falsely accused a hash-verified loader |
 | a235 | the sandbox cannot be talked out of it — 22 checks, including the named-import hole that had run two live-database tests before it was found |
+| `GraceNoticeTest` | the countdown a past-due owner should have been seeing: the seven days `stripe-webhook` actually writes, a part-day rounding up rather than down, both spellings of a Postgres `timestamptz`, and silence once access has already stopped. Takes a fixed instant rather than the real clock, so it cannot start failing in March. Four canaries: always-null, a past date still warning, rounding down, and ignoring `allowed` |
 | `WipeNoticeHasAReaderTest` | that the wipe flag is read and acknowledged somewhere a person will see it, and that `onSignedIn` still refuses to wipe unsynced work — because the day that guard changes, the banner's "nothing was lost" becomes a lie. **Two of its three canaries found defects in the test itself**: a bare-name check satisfied by a local variable, and a fixed-size source window that ran into the next function's identical guard |
 | `GridScaleIsCustomTest` | when a grid job is on a scale that is not its grid's — and that the predicate the drawing screen used to ask (`!= PIXELS_PER_FOOT_GRID`, a flat 20) was wrong for every grid that is not 400 ft across. Two canaries: restoring the old comparison turns 4 red, making nothing custom turns 2 red |
 | a236 | that a `can_use_mailbox` caller can never ship ahead of the migration that defines it. Written because the gap it guards (`SECURITY_AUDIT.md` A13) has a fix whose *order* is the dangerous part: the mail path refuses on an RPC error, so the caller-first version of the fix is a company-wide mail outage. Prints the state it is guarding on a green run, so 13 passed is not read as "closed" |

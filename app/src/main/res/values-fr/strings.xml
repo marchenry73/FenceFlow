@@ -2374,4 +2374,5 @@
     <string name="draw_grid_scale_reset_note">La réinitialisation remesure ce qui est déjà dessiné à l’échelle propre de cette grille ; la longueur et le prix peuvent donc changer.</string>
     <string name="wipe_notice_body">Ce téléphone a été vidé à votre connexion, car les chantiers qu’il contenait appartenaient à un autre compte. Rien n’a été perdu : il ne se vide que lorsque le travail de ce compte est déjà enregistré, ou lorsqu’il s’agissait de la démonstration.</string>
     <string name="wipe_notice_dismiss">Compris</string>
+    <string name="grace_notice_days">Un paiement n’a pas abouti. FenceFlow fonctionne encore %1$d jour(s), puis s’arrêtera jusqu’à ce que la carte soit réglée — voir Facturation.</string>
 </resources>

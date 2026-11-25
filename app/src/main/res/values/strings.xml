@@ -2451,4 +2451,5 @@
     <string name="draw_grid_scale_reset_note">Resetting re-measures anything already drawn at this grid’s own scale, so the quoted length and the price can change.</string>
     <string name="wipe_notice_body">This phone was cleared when you signed in, because the jobs on it belonged to a different account. Nothing was lost: it only clears once that account’s work is already saved, or when the data was the demo.</string>
     <string name="wipe_notice_dismiss">Got it</string>
+    <string name="grace_notice_days">A payment did not go through. FenceFlow keeps working for %1$d more day(s), then stops until the card is sorted out — see Billing.</string>
 </resources>

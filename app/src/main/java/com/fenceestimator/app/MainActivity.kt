@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 // not: this app ships in three languages, and a message explaining why
 // somebody's jobs vanished is the last place to fall back to one of them.
 import androidx.compose.ui.res.stringResource
+import com.fenceestimator.app.cloud.GraceNotice
 import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.ThemeMode
 import androidx.navigation.NavHostController
@@ -608,6 +609,45 @@ class MainActivity : FragmentActivity() {
                                         // `service.plan` read afterwards.
                                         val svc = service
                                         val daysLeft = svc?.trialDaysLeft
+
+                                        // A CARD THAT FAILED GIVES SEVEN DAYS, AND
+                                        // NOBODY WAS TOLD. ServiceStatus.graceEndsAt
+                                        // has been decoded off the wire since the
+                                        // field existed and read by nothing: the
+                                        // owner carried on working and then one
+                                        // morning the app stopped. company_allowed
+                                        // admits a past_due company only while
+                                        // coalesce(grace_ends_at, subscription_ends_at,
+                                        // -infinity) > now(), and stripe-webhook
+                                        // writes a seven-day grace_ends_at the moment
+                                        // it marks a card failed -- so there is a
+                                        // date, the server sends it, and until now
+                                        // the only place it appeared was the Billing
+                                        // tab if somebody happened to open it.
+                                        //
+                                        // Above the trial banners because this one is
+                                        // about losing access rather than starting to
+                                        // pay for it, and it is styled as the warning
+                                        // it is. The rule lives in GraceNotice so it
+                                        // can be tested without a screen; what it
+                                        // cannot see is written down there.
+                                        val graceDays = GraceNotice
+                                            .daysLeft(svc?.graceEndsAt, System.currentTimeMillis())
+                                        if (GraceNotice.shouldWarn(svc, System.currentTimeMillis()) &&
+                                            graceDays != null
+                                        ) {
+                                            androidx.compose.material3.Surface(
+                                                color = MaterialTheme.colorScheme.errorContainer,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    stringResource(R.string.grace_notice_days, graceDays),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                                )
+                                            }
+                                        }
                                         if (svc?.subscribed == true && daysLeft != null && daysLeft in 0..7) {
                                             // Somebody who has already picked a plan
                                             // during their trial is not deciding
