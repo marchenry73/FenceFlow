@@ -64,16 +64,50 @@ function stripComments(src) {
     .replace(/^([ \t]*)\/\/.*$/gm, '$1');
 }
 
+/** THE ONE WAY OUT, and it is narrow on purpose.
+ *
+ *  A test that merely QUOTES a URL -- in a fixture, in a bait string, in a
+ *  list of hosts it refuses -- trips the `http` marker and is silently
+ *  excluded. That happened to a233, a deploy gate about third-party script
+ *  URLs: it was classified `http`, skipped, and the suite still printed a
+ *  clean 236 of 236. A check that never runs reports nothing, and nothing
+ *  reads as fine.
+ *
+ *  So a file may say, on one line:
+ *
+ *      // OFFLINE-BY-DECLARATION: <why this reaches no network>
+ *
+ *  It overrides the two markers that describe the SHAPE of a call -- `http`
+ *  and `supabase client`. It cannot override `supabase CLI`, `service key` or
+ *  `gh / network CLI`, which describe CREDENTIALS. The difference matters: a
+ *  wrong declaration on a shape marker fails loudly on a machine with no
+ *  network, which is recoverable; a wrong one on a credential marker produces
+ *  a failure nobody else can reproduce, or reaches live data.
+ *
+ *  Every declaration is printed below, so this stays something you can audit
+ *  rather than a quiet exemption. */
+const DECLARED = /^[ \t]*\/\/[ \t]*OFFLINE-BY-DECLARATION:[ \t]*(.+)$/m;
+const WAIVABLE = new Set(['http', 'supabase client']);
+
 const all = readdirSync(join(ROOT, 'tests'))
   .filter((f) => f.endsWith('.test.mjs'))
   .sort();
 
 const offline = [];
 const live = [];
+const declared = [];
 
 for (const f of all) {
-  const src = stripComments(readFileSync(join(ROOT, 'tests', f), 'utf8'));
-  const hit = LIVE_MARKERS.find(([, re]) => re.test(src));
+  const raw = readFileSync(join(ROOT, 'tests', f), 'utf8');
+  const src = stripComments(raw);
+  const decl = DECLARED.exec(raw);
+  let hit = LIVE_MARKERS.find(([, re]) => re.test(src));
+  if (hit && decl && WAIVABLE.has(hit[0])) {
+    // Ask again ignoring the waivable markers. A credential marker anywhere
+    // in the file still wins, declaration or not.
+    hit = LIVE_MARKERS.filter(([name]) => !WAIVABLE.has(name)).find(([, re]) => re.test(src));
+    if (!hit) declared.push({ file: f, why: decl[1].trim() });
+  }
   if (hit) live.push({ file: f, why: hit[0] });
   else offline.push(f);
 }
@@ -84,6 +118,11 @@ console.log(`  needs the world . ${live.length}  (skipped -- run scripts/run-web
 console.log('');
 for (const l of live) console.log(`  skip  ${l.file.padEnd(58)} ${l.why}`);
 console.log('');
+if (declared.length) {
+  console.log(`  ${declared.length} file(s) quote a URL and declare themselves offline:`);
+  for (const d of declared) console.log(`  decl  ${d.file.padEnd(58)} ${d.why}`);
+  console.log('');
+}
 
 if (!offline.length) {
   // A run that tests nothing must not look like a run that passed.

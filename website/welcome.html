@@ -261,7 +261,7 @@
 
 <script src="config.js"></script>
 <script type="module">
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.0';
+import { createClient } from './vendor/supabase-js.bundle.js';
 
 const SUPA_URL = window.FENCEFLOW_CONFIG.SUPABASE_URL;
 const db = createClient(SUPA_URL, window.FENCEFLOW_CONFIG.SUPABASE_KEY);

@@ -206,6 +206,26 @@ jobs:
       - name: Gate - every mail folder is reachable
         run: node --test tests/a97-mail-folders-reachable.test.mjs
 
+      # The office, the admin console and the signup page each fetched their
+      # Supabase client from a third-party CDN at run time -- the code that
+      # holds the session token and runs every database read, resolved from
+      # floating semver ranges, so the version pinned in our source was not
+      # the version that executed. Measured in a browser: 2.39.0 asked for,
+      # gotrue-js 2.119.2 served. Now vendored. This gate is here, on the
+      # deploy path, because the way that comes back is somebody adding one
+      # convenient import line to a page.
+      - name: Gate - no session page fetches its client from a third party
+        run: node tests/a233-no-third-party-client-on-session-pages.test.mjs
+
+      # NOT gated here: `build-vendor-supabase.mjs --check`, which rebuilds and
+      # compares bytes. It would go red on a day nobody touched this repository
+      # -- the moment upstream publishes gotrue-js 2.120.0, npm resolves it and
+      # the rebuild differs. A deploy gate that fails because a third party
+      # shipped a release is the kind of red that teaches people to ignore red.
+      # Run it by hand when you want to know whether an update is waiting. The
+      # gate above already proves the committed bundle is self-contained and
+      # exports what the pages import, which is what the deploy actually needs.
+
       # The dev office, served at /dev/. GENERATED here and never committed:
       # a second copy of dashboard.html in the repo is 2.1 MB that drifts the
       # first time somebody edits one and not the other, and a dev office that
