@@ -245,6 +245,28 @@ case still holds. The list and `docs/FOOTAGE_DRIFT.md` row 3 are updated, and
 be deleted silently a second time. Both directions watched: reverting the list
 turns 2 red, restoring it turns them green.
 
+| B-38 | **The person whose jobs vanished was told nothing.** `SessionManager.wipedForNewAccount` is raised when this phone's data is cleared because a different account signed in, and `acknowledgeWipe()` clears it. Nothing in `app/src/main` collected either, from the day they were written: a flag written for no reader. Signing in on a phone that held another company's jobs emptied the home screen in silence | the day it was written | **fixed.** A dismissible banner above the nav host in `MainActivity`, localized in all three languages. `WipeNoticeHasAReaderTest` keeps the flag read and the wording true |
+
+What the banner is allowed to say is decided by when the flag is raised, and
+that is worth spelling out because the careful-sounding wording would have been
+the false one. `DataOwnership.onSignedIn` returns true in exactly two cases:
+the previous owner was the guest demo, or it was a different company **and**
+`hasUnsyncedWork()` was false. When there is unsynced work the wipe is refused
+and `heldWork` is raised instead. So nothing recoverable has been lost by the
+time this banner appears, and it says so. Telling somebody their unsynced work
+is gone when it is not would be a false alarm about their own livelihood.
+
+**Two of that test's three canaries found defects in the test**, which is the
+only reason the third is worth reporting. The reader check asked whether the
+source contained `wipedForNewAccount` — and `val wipedForNewAccount = false`, a
+local variable reading nothing, satisfied it; it requires the qualified
+`.wipedForNewAccount` now. The wording check took a fixed 2,000-character
+window from `suspend fun onSignedIn(`, which runs into
+`onSignedInWithoutCompany` and its identically-shaped guard, so deleting the
+guard under test still found one; it is bounded at the next function now. Both
+are the same mistake in two forms: **a region or a name that is nearly right
+reads exactly like a check that passed.**
+
 Severity, stated plainly: **none of the six was a bug a customer could see, and
 none of the three B-items either.** What they were is six places where the
 suite's own count was overstated — 1,672 tests, 0 failures, with six of them

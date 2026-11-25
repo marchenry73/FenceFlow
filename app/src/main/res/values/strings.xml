@@ -2449,4 +2449,6 @@
     <string name="draw_grid_scale_custom">This job measures at %1$s units per foot. The standard for a %2$s ft grid is %3$s, so lengths and the price come from the first number.</string>
     <string name="draw_grid_scale_reset">Reset scale</string>
     <string name="draw_grid_scale_reset_note">Resetting re-measures anything already drawn at this grid’s own scale, so the quoted length and the price can change.</string>
+    <string name="wipe_notice_body">This phone was cleared when you signed in, because the jobs on it belonged to a different account. Nothing was lost: it only clears once that account’s work is already saved, or when the data was the demo.</string>
+    <string name="wipe_notice_dismiss">Got it</string>
 </resources>

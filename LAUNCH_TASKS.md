@@ -89,7 +89,7 @@ and better in another: almost nothing was *deleted*, but several things were
 | 53 | **The pull sheet — 1,348 lines across four files, no route.** Deliberately held on 5 Oct ("the screen exists but isn't hooked up. Don't tell crew it exists"). The hold is now 53 days old and `FIELD_FEEDBACK` records you wanting it. `InventoryScreen` is not a substitute — it is a hand-entered checklist, not a takeoff-derived quantity sheet. | **BLOCKED — OWNER ACTION REQUIRED** | one `composable(Routes.PULL_SHEET, …)` plus one button, same shape as the live INVENTORY route. Say the word and it is a short job. |
 | 54 | **Crew email invitations are broken one way or the other, and which one matters.** `invite-crew` fails closed with HTTP 500 when `crew_join_code_for_invite` is missing — and that RPC exists only inside a **block comment** in `supabase_r18_join_door.sql`, whose header says NOT APPLIED. Either crew email invites have 500'd since 1 Oct, **or** r18 is unapplied and the "any signed-in stranger can join as CREW" hole is still open. `a26-join-door` stayed green because it *mocks* the RPC as present. | **BLOCKED — OWNER ACTION REQUIRED** | one live call settles it; meanwhile `AccountScreen` still shares `profile.companyId` as the team code, which post-r18 `join_company` refuses |
 | 55 | **Square payments send no customer receipt.** `config.toml` says `payment-receipt` is "Called by stripe-webhook (and square-webhook)". `stripe-webhook` calls it; `square-webhook` contains the string "receipt" **zero** times in 619 lines. A customer who pays by Square gets nothing. | **FIXED — `b39ff95`, "A customer who paid by Square was emailed no receipt".** Checked on 25 Nov against the code, not against this row: `square-webhook/index.ts` is now 695 lines, says "receipt" 17 times, and calls `askForReceipt(markedPaid[0].id)` at :623 on a COMPLETED payment, mirroring the Stripe path. **This row said NOT STARTED for a job already done** — see the note below the table | — |
-| 56 | **"Your data was wiped for a new account" — a flag with no reader.** `SessionManager` declares it, sets it, and nothing collects the flow. The person whose jobs vanish is never told why. | NOT STARTED | collect the flow in `AccountScreen`, show a dismissible banner |
+| 56 | **"Your data was wiped for a new account" — a flag with no reader.** `SessionManager` declares it, sets it, and nothing collects the flow. The person whose jobs vanish is never told why. | **FIXED — NOT VERIFIED ON A SCREEN.** A dismissible banner above the nav host in `MainActivity`, localized in all three languages, with `acknowledgeWipe()` wired to the dismiss. `WipeNoticeHasAReaderTest` keeps the flag read and the wording true; three canaries, two of which caught defects in that test before it was trusted. See the cycle 5 note | NOT STARTED | collect the flow in `AccountScreen`, show a dismissible banner |
 | 57 | **Four more settings with no switch or no reader** | NOT STARTED | mail fallback provider (`admin_set_mail_fallback` has no caller, so "if one mail service refuses, try the other" never fires); `SEE_REPORTS` (in three role tables, read by no layer); per-mailbox access — **verified on 25 Nov and written up as `SECURITY_AUDIT.md` A13 (P1).** The read policy on `mail_accounts` carries no per-account clause, so every manager who passes `can_use_company_mail()` can open and send from `billing@`. `can_use_mailbox(uuid)` and `mail_account_access` exist in `supabase_m2_mail_drafts_and_mailbox_access.sql`, which has **zero callers, no writer for the table, and is not in `apply-order.txt`**. The fix has an order, and getting it wrong is an outage rather than a loose gate: `_shared/mail/caller.ts` refuses on an RPC *error* as well as a false answer, so a caller deployed before the migration is applied takes company mail down for every user. `tests/a236-a-caller-never-precedes-its-function.test.mjs` holds that ordering; `graceEndsAt` decoded and never shown, so a past-due customer is never told how long they have |
 | 58 | **The "Reset scale" button was deleted by a commit about something else** | **FIXED — NOT VERIFIED ON A SCREEN.** Restored on 25 Nov, and **not as it was**: the predicate it used was wrong too. See the cycle 5 note | `resetGridCalibration()` had no callers from 14 Aug to 25 Nov; the effect survived only by re-tapping the already-selected grid chip, which nobody would guess. The arithmetic is tested 8 ways (`GridScaleIsCustomTest`, two canaries). No instrumented tests exist in this project, so the composable compiles and the rule is proven while the interaction is unseen — the same honest caveat as the curved-fence chip in row 49 |
 | 59 | **The rebuild path reported "fine" while 143 files short.** `apply-order.txt` lists 228 of 371 `supabase_*.sql`; measured here, **104 of the 143 unplaced files declare schema** (the audit's estimate of 78 was low). `apply-migrations.mjs` printed the count and **exited 0**, and the order file's own history records the same silence once before, at 43 behind. | **VERIFIED (the alarm)** — `a220` 10/10, watched failing at exit 0 first. Read-only now exits **3** with a plain statement of what it costs; `--apply` still works, because refusing that would punish the wrong action. **Placing the 143 is still yours** — see 62. |
@@ -418,12 +418,13 @@ the owner's call, not a change to make quietly.
 
 | suite | result | read from |
 |---|---|---|
-| Kotlin `testDebugUnitTest` | **1,687 tests, 0 failures, 0 errors, 1 skipped** | all 172 result XMLs, every one written within 0.1 s of the others by that run -- checked, because a 25-minute staleness window had quietly accepted the previous run's files |
+| Kotlin `testDebugUnitTest` | **1,690 tests, 0 failures, 0 errors, 1 skipped** | all 173 result XMLs, every one written within 0.1 s of the others by that run -- checked, because a 25-minute staleness window had quietly accepted the previous run's files |
 
-1,672 + 15 = 1,687, and the fifteen are accounted for one at a time in
-`TEST_RESULTS.md` §1 -- the figure moved twice in this cycle (+7 from the
-dark-check repairs, +8 from `GridScaleIsCustomTest` further down), and both
-halves are itemised there rather than left as a number that grew. The single
+1,672 + 18 = 1,690, and the eighteen are accounted for one at a time in
+`TEST_RESULTS.md` §1 -- the figure moved three times in this cycle (+7 from the
+dark-check repairs, +8 from `GridScaleIsCustomTest`, +3 from
+`WipeNoticeHasAReaderTest`), and every part is itemised there rather than left
+as a number that grew. The single
 skip is still `RealRowsParityCheck`'s real-rows test, which needs a fixture
 exported from a live job; its machinery is no longer gated with it.
 
@@ -517,6 +518,52 @@ Two things stated plainly rather than glossed:
 Four strings added in all three languages — the deleted original was hardcoded
 English. `StringResourceSanityTest` 7/7 holds key and placeholder parity across
 `values`, `values-es` and `values-fr`, now 2,276 each.
+
+### And the flag nobody read
+
+Row 56. `SessionManager.wipedForNewAccount` has been raised since the day it
+was written, and `acknowledgeWipe()` has had no callers: a flag written for no
+reader. Somebody signed in, the home screen came up empty, and the app said
+nothing. There is now a dismissible banner above the nav host in
+`MainActivity` — the same place the guest and trial banners already live, so it
+is seen wherever the person lands rather than only if they open Account.
+
+**What it says is bounded by when it is raised, and that bound is the
+interesting part.** `DataOwnership.onSignedIn` returns true — which is what
+raises the flag — in exactly two cases: the previous owner was the guest demo
+(sample data, never real), or it was a different company **and**
+`hasUnsyncedWork()` was false, so the work was already in that company's cloud.
+When there *is* unsynced work the wipe is **refused** and `heldWork` is raised
+instead, which is a different screen entirely. So "nothing was lost" is true by
+construction, and the banner says so. Writing something vaguer to sound careful
+would have been its own harm: telling somebody their unsynced work is gone when
+it is not is not caution, it is a false alarm about their own livelihood.
+
+`WipeNoticeHasAReaderTest` holds both halves — that the flow is read and
+acknowledged somewhere, and that `onSignedIn` still refuses to wipe unsynced
+work, because the day that guard changes is the day the wording becomes a lie.
+It is deliberately **not** pinned to `MainActivity`: moving the notice to a
+better home is an improvement, and a guard that goes red for an improvement is
+a guard people delete.
+
+**Two of its three canaries found defects in the test itself**, which is the
+only reason the third is worth anything:
+
+- The reader check asked whether the source contained `wipedForNewAccount`.
+  The mutation `val wipedForNewAccount = false` — a local variable reading
+  nothing — left it green, because the bare name was still there. It now
+  requires `.wipedForNewAccount`, the qualified read, and the local-variable
+  case is a bait in the canary.
+- The wording check took a fixed 2,000-character window from
+  `suspend fun onSignedIn(`. That window runs past the end of the function and
+  into `onSignedInWithoutCompany`, which carries a guard of exactly the same
+  shape — so deleting the guard this test is about still found one, and it
+  stayed green. The region is bounded at the next function now.
+
+Two strings in all three languages. `StringResourceSanityTest` holds parity at
+2,278 each. The banner is the one thing in `MainActivity` that is localized:
+the guest and trial banners beside it are still hardcoded English, which is
+not this item's business but is worth somebody's.
 
 ### Still the owner's, unchanged by this cycle
 

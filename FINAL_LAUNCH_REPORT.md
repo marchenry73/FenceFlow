@@ -194,7 +194,7 @@ From `COMPETITOR_RESEARCH.md` and `COMPETITIVE_FEATURE_MATRIX.md`:
 
 | | result | read from |
 |---|---|---|
-| Kotlin unit tests | **1,687 tests, 0 failures, 0 errors, 1 skipped** | all 172 result XMLs, each written within 0.1 s of the others by the run being reported. Was 1,672 before cycle 5; the fifteen extra tests are accounted for individually in `TEST_RESULTS.md` §1 |
+| Kotlin unit tests | **1,690 tests, 0 failures, 0 errors, 1 skipped** | all 173 result XMLs, each written within 0.1 s of the others by the run being reported. Was 1,672 before cycle 5; the eighteen extra tests are accounted for individually in `TEST_RESULTS.md` §1 |
 | Node offline suite | **313 of 313, 0 fail, 0 timeout** | the runner's summary line, both stages |
 | `a221` (the suite's own honesty) | 28 of 28 | in the suite now — it had only ever been run by hand, because it was skipped by the classifier it tests |
 

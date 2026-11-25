@@ -2372,4 +2372,6 @@
     <string name="draw_grid_scale_custom">Este trabajo mide a %1$s unidades por pie. Lo estándar para una cuadrícula de %2$s ft es %3$s, por lo que las longitudes y el precio salen del primer número.</string>
     <string name="draw_grid_scale_reset">Restablecer la escala</string>
     <string name="draw_grid_scale_reset_note">Al restablecer se vuelve a medir lo ya dibujado con la escala propia de esta cuadrícula, por lo que la longitud y el precio pueden cambiar.</string>
+    <string name="wipe_notice_body">Este teléfono se borró al iniciar sesión, porque los trabajos que tenía pertenecían a otra cuenta. No se perdió nada: solo se borra cuando el trabajo de esa cuenta ya está guardado, o cuando los datos eran la demostración.</string>
+    <string name="wipe_notice_dismiss">Entendido</string>
 </resources>

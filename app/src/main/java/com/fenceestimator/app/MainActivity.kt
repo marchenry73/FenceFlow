@@ -36,6 +36,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+// The banners already in this file are hardcoded English. The wipe notice is
+// not: this app ships in three languages, and a message explaining why
+// somebody's jobs vanished is the last place to fall back to one of them.
+import androidx.compose.ui.res.stringResource
 import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.ThemeMode
 import androidx.navigation.NavHostController
@@ -116,6 +120,10 @@ class MainActivity : FragmentActivity() {
             val app = LocalContext.current.applicationContext as FenceEstimatorApp
             val profile by app.settingsStore.profile.collectAsState(initial = BusinessProfile())
             val appSession by app.session.state.collectAsState()
+            // SessionManager has raised this since the day it was written and
+            // nothing collected it: the person whose jobs vanished off the home
+            // screen was never told why. See the banner below.
+            val wipedForNewAccount by app.session.wipedForNewAccount.collectAsState()
             val darkTheme = when (profile.themeMode) {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
@@ -533,6 +541,51 @@ class MainActivity : FragmentActivity() {
                                     )
                                 } else {
                                     androidx.compose.foundation.layout.Column {
+                                        // WHY THE JOBS WENT. First, because it is the one
+                                        // thing on this screen the person did not choose
+                                        // and cannot otherwise explain.
+                                        //
+                                        // SessionManager.wipedForNewAccount has been set
+                                        // since it was written and collected by nothing,
+                                        // and acknowledgeWipe() had no callers: a flag
+                                        // written for no reader. Somebody signed in, the
+                                        // home screen came up empty, and the app said
+                                        // nothing at all.
+                                        //
+                                        // WHAT IT SAYS IS BOUNDED BY WHEN IT IS RAISED.
+                                        // DataOwnership.onSignedIn returns true in exactly
+                                        // two cases: the previous owner was the guest demo
+                                        // (sample data, never real), or it was a different
+                                        // company AND repository.hasUnsyncedWork() was
+                                        // false -- so the work was already in that
+                                        // company's cloud. When there IS unsynced work the
+                                        // wipe is REFUSED and heldWork is raised instead,
+                                        // which is a different screen. So "nothing was
+                                        // lost" is true by construction here, and this
+                                        // must not say the opposite to sound careful:
+                                        // telling someone their unsynced work is gone when
+                                        // it is not is its own kind of damage.
+                                        if (wipedForNewAccount) {
+                                            androidx.compose.material3.Surface(
+                                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                androidx.compose.foundation.layout.Row(
+                                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                                    modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                                                ) {
+                                                    Text(
+                                                        stringResource(R.string.wipe_notice_body),
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    androidx.compose.material3.TextButton(
+                                                        onClick = { app.session.acknowledgeWipe() }
+                                                    ) { Text(stringResource(R.string.wipe_notice_dismiss)) }
+                                                }
+                                            }
+                                        }
                                         // Always on, never dismissible, for as long as
                                         // the session runs -- the owner asked for the
                                         // countdown to be visible and honest, not a
