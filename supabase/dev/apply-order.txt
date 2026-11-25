@@ -272,3 +272,4 @@ supabase_a4_record_money_follows_the_ledger.sql
 supabase_a4_deposit_is_pinned_after_approval.sql
 supabase_r76_revoke_truncate.sql
 supabase_r77_anon_column_grants.sql
+supabase_r78_trusted_backend_not_null_uid.sql

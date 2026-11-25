@@ -200,7 +200,28 @@ would take it:
    the call to the quote's own token rather than to a public string — a change
    to how homeowners are authenticated on that endpoint. Not attempted here.
 
-   **A2, A6, A7 read but NOT independently re-verified** — I am reporting the
+   **A6 verified, and the audit's own fix would have broken every migration.**
+   Three triggers open a hatch on `auth.uid() is null`, and one says so in a
+   comment — "Service-role writes carry no user; they are the backend's own."
+   **`anon` carries no user either.** Measured: `uid is null` is true for a
+   direct `postgres` connection, for `service_role`, **and for `anon`**. So the
+   hatch is open to anonymous callers on the billing columns of `companies`, on
+   the `is_platform_admin` flag, and on held line-item identity. Latent only
+   because `anon` currently holds no INSERT/UPDATE there — "safe because of a
+   grant that is absent", and Supabase grants `anon` on new objects by default
+   in this project, which has already taken a feature down once.
+   **The audit said to swap in `is_service_role()`. That would raise on every
+   migration touching those three tables:** a direct connection carries no JWT,
+   so `is_service_role()` is `false`. Measured, not reasoned.
+   `supabase_r78_trusted_backend_not_null_uid.sql` adds
+   `public.is_trusted_backend()` — the backend's `service_role` JWT **or** no
+   JWT context at all — verified to allow `postgres` and `service_role` and
+   refuse `anon`, and rewrites the three **in place by substitution** rather
+   than by pasting 65 lines of security plpgsql into a migration, asserting the
+   needle matched exactly once (checked live: it does, in each). Written,
+   placed, PENDING. `tests/a231` is red until applied.
+
+   **A2 and A7 read but NOT independently re-verified** — I am reporting the
    audit's claims, not my own measurement: any signed-in user of any company can
    write unbounded rows into the platform-wide `app_errors` table (P2); two
    `auth.uid() is null` escape hatches of the shape this project has been bitten
