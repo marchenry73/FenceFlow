@@ -274,8 +274,26 @@ absent or inert guards. This one is a paying contractor losing access to the
 job he is standing on, having been given a seven-day warning the app kept to
 itself.
 
-Severity, stated plainly: **none of the six was a bug a customer could see, and
-none of the three B-items either.** What they were is six places where the
+| B-40 | **Asking for an unplaced column silently discarded the sender somebody chose.** `supabase_r21_mail_fallback.sql` adds `mail_platform_settings.fallback_provider` and is not in `apply-order.txt`. Both send paths selected it beside `sender_provider`, so on a database without r21 the whole select fails — and `mail-send`'s error arm returned `primary: "resend"` while `admin-mail-send` ignored `error` entirely. The platform admin's chosen sender was replaced by resend on every send, while the admin panel kept reporting the choice, because `admin_mail_sender()` reads that column on its own | the day the fallback was added to those selects | **fixed in source, NOT DEPLOYED.** Separate reads: the primary from a column that certainly exists, the fallback alone and allowed to be absent. `tests/a237` holds the rule for any unplaced column, with four canaries. **Deploying it changes which service carries real customer mail**, so that is the owner's |
+
+B-40 is the second item in this cycle a customer could feel, and it is the same
+shape as B-39: a value the system had was discarded on the way to the person
+who needed it. The difference is the direction of the silence — B-39 withheld a
+warning, B-40 withheld a setting and reported it anyway.
+
+Severity, stated plainly, and revised as this section grew: **none of the six
+dark checks was a bug a customer could see, and neither were B-34, B-35, B-36
+or B-37** — they are absent, inert or misdirected guards, and what makes them
+matter is that 1,672 tests / 0 failures was an overstatement that three rounds
+of audit used as evidence.
+
+**B-38, B-39 and B-40 are different, and this line used to say they were not.**
+Each is something the system knew and did not pass on: a phone cleared with no
+explanation (B-38), a seven-day deadline withheld (B-39), and a chosen mail
+sender discarded while the console kept reporting it (B-40). B-39 and B-40 are
+things a paying contractor could feel. Saying "none of these was
+customer-visible" of the whole section would be the same kind of silence the
+section is about. What they were is six places where the
 suite's own count was overstated — 1,672 tests, 0 failures, with six of them
 unable to fail. The reason that matters is the same one as in 3b: three rounds
 of audit used those counts as evidence.

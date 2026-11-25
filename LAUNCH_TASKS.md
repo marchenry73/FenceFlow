@@ -90,7 +90,7 @@ and better in another: almost nothing was *deleted*, but several things were
 | 54 | **Crew email invitations are broken one way or the other, and which one matters.** `invite-crew` fails closed with HTTP 500 when `crew_join_code_for_invite` is missing — and that RPC exists only inside a **block comment** in `supabase_r18_join_door.sql`, whose header says NOT APPLIED. Either crew email invites have 500'd since 1 Oct, **or** r18 is unapplied and the "any signed-in stranger can join as CREW" hole is still open. `a26-join-door` stayed green because it *mocks* the RPC as present. | **BLOCKED — OWNER ACTION REQUIRED** | one live call settles it; meanwhile `AccountScreen` still shares `profile.companyId` as the team code, which post-r18 `join_company` refuses |
 | 55 | **Square payments send no customer receipt.** `config.toml` says `payment-receipt` is "Called by stripe-webhook (and square-webhook)". `stripe-webhook` calls it; `square-webhook` contains the string "receipt" **zero** times in 619 lines. A customer who pays by Square gets nothing. | **FIXED — `b39ff95`, "A customer who paid by Square was emailed no receipt".** Checked on 25 Nov against the code, not against this row: `square-webhook/index.ts` is now 695 lines, says "receipt" 17 times, and calls `askForReceipt(markedPaid[0].id)` at :623 on a COMPLETED payment, mirroring the Stripe path. **This row said NOT STARTED for a job already done** — see the note below the table | — |
 | 56 | **"Your data was wiped for a new account" — a flag with no reader.** `SessionManager` declares it, sets it, and nothing collects the flow. The person whose jobs vanish is never told why. | **FIXED — NOT VERIFIED ON A SCREEN.** A dismissible banner above the nav host in `MainActivity`, localized in all three languages, with `acknowledgeWipe()` wired to the dismiss. `WipeNoticeHasAReaderTest` keeps the flag read and the wording true; three canaries, two of which caught defects in that test before it was trusted. See the cycle 5 note | NOT STARTED | collect the flow in `AccountScreen`, show a dismissible banner |
-| 57 | **Four more settings with no switch or no reader** | NOT STARTED | mail fallback provider (`admin_set_mail_fallback` has no caller, so "if one mail service refuses, try the other" never fires); `SEE_REPORTS` (in three role tables, read by no layer); per-mailbox access — **verified on 25 Nov and written up as `SECURITY_AUDIT.md` A13 (P1).** The read policy on `mail_accounts` carries no per-account clause, so every manager who passes `can_use_company_mail()` can open and send from `billing@`. `can_use_mailbox(uuid)` and `mail_account_access` exist in `supabase_m2_mail_drafts_and_mailbox_access.sql`, which has **zero callers, no writer for the table, and is not in `apply-order.txt`**. The fix has an order, and getting it wrong is an outage rather than a loose gate: `_shared/mail/caller.ts` refuses on an RPC *error* as well as a false answer, so a caller deployed before the migration is applied takes company mail down for every user. `tests/a236-a-caller-never-precedes-its-function.test.mjs` holds that ordering; ~~`graceEndsAt` decoded and never shown, so a past-due customer is never told how long they have~~ — **FIXED 25 Nov (not verified on a screen).** A warning banner above the trial banners in `MainActivity`, localized, driven by `GraceNotice` — pure, tested 8 ways, four canaries. What it cannot see is written down in that file: the gate also falls back to the paid-through date, and `my_service_status` sends the raw `grace_ends_at` rather than the effective one, so a company past due with no explicit grace is still told nothing. Closing that is a SQL change |
+| 57 | **Four more settings with no switch or no reader** | NOT STARTED | mail fallback provider — **confirmed 25 Nov, and the neighbour was worse.** `admin_set_mail_fallback` really has no caller anywhere, so nothing can configure a fallback; the send-side retry it feeds is fully built in both send functions. But `supabase_r21_mail_fallback.sql`, which adds `fallback_provider`, is **not in `apply-order.txt`**, and both send paths selected that column in the same breath as `sender_provider` — so on a database without r21 the whole select fails and the platform admin's **chosen sender was silently replaced by resend**, while the admin panel went on reporting the choice. Split into separate reads (source only, **needs deploying**); `tests/a237` holds the rule; `SEE_REPORTS` (in three role tables, read by no layer); per-mailbox access — **verified on 25 Nov and written up as `SECURITY_AUDIT.md` A13 (P1).** The read policy on `mail_accounts` carries no per-account clause, so every manager who passes `can_use_company_mail()` can open and send from `billing@`. `can_use_mailbox(uuid)` and `mail_account_access` exist in `supabase_m2_mail_drafts_and_mailbox_access.sql`, which has **zero callers, no writer for the table, and is not in `apply-order.txt`**. The fix has an order, and getting it wrong is an outage rather than a loose gate: `_shared/mail/caller.ts` refuses on an RPC *error* as well as a false answer, so a caller deployed before the migration is applied takes company mail down for every user. `tests/a236-a-caller-never-precedes-its-function.test.mjs` holds that ordering; ~~`graceEndsAt` decoded and never shown, so a past-due customer is never told how long they have~~ — **FIXED 25 Nov (not verified on a screen).** A warning banner above the trial banners in `MainActivity`, localized, driven by `GraceNotice` — pure, tested 8 ways, four canaries. What it cannot see is written down in that file: the gate also falls back to the paid-through date, and `my_service_status` sends the raw `grace_ends_at` rather than the effective one, so a company past due with no explicit grace is still told nothing. Closing that is a SQL change |
 | 58 | **The "Reset scale" button was deleted by a commit about something else** | **FIXED — NOT VERIFIED ON A SCREEN.** Restored on 25 Nov, and **not as it was**: the predicate it used was wrong too. See the cycle 5 note | `resetGridCalibration()` had no callers from 14 Aug to 25 Nov; the effect survived only by re-tapping the already-selected grid chip, which nobody would guess. The arithmetic is tested 8 ways (`GridScaleIsCustomTest`, two canaries). No instrumented tests exist in this project, so the composable compiles and the rule is proven while the interaction is unseen — the same honest caveat as the curved-fence chip in row 49 |
 | 59 | **The rebuild path reported "fine" while 143 files short.** `apply-order.txt` lists 228 of 371 `supabase_*.sql`; measured here, **104 of the 143 unplaced files declare schema** (the audit's estimate of 78 was low). `apply-migrations.mjs` printed the count and **exited 0**, and the order file's own history records the same silence once before, at 43 behind. | **VERIFIED (the alarm)** — `a220` 10/10, watched failing at exit 0 first. Read-only now exits **3** with a plain statement of what it costs; `--apply` still works, because refusing that would punish the wrong action. **Placing the 143 is still yours** — see 62. |
 | 62 | **Three migrations are PENDING, and one of them is the server half of a fix in this cycle** | **BLOCKED — OWNER ACTION REQUIRED.** `supabase_a4_record_money_is_a_write_permission.sql`, `supabase_a4_record_money_follows_the_ledger.sql`, `supabase_a4_deposit_is_pinned_after_approval.sql` are in the order and not recorded as applied. The first is what makes `has_permission('RECORD_MONEY')` and `hold_money_columns()` real server-side. My office fix (item 50) is right either way — it stops the office reporting a save the database would discard — but **until that file is applied the server is not enforcing RECORD_MONEY at all.** Also note `supabase_a92_can_see_pay_checks_see_pay.sql` is a tombstone reading "SUPERSEDED. DO NOT RUN. The fix already existed: r11" while **r11 has never been applied** — so that reads as fixed and may not be. |
@@ -598,6 +598,55 @@ no explicit grace but a future paid-through date therefore has a real deadline
 this banner cannot see, and will be told nothing. Sending the effective date
 from the RPC is a SQL change and the owner's to apply. Half the cases warned is
 better than none; saying which half is better than implying it is all of them.
+
+### The mail fallback has no switch, and asking for it broke its neighbour
+
+Row 57's second clause, confirmed: `admin_set_mail_fallback` has no caller in
+`app/src`, `website/`, `supabase/functions` or `scripts`, so there is no way to
+configure a fallback provider at all. The send-side half is fully built — both
+`mail-send` and `admin-mail-send` implement the retry, and
+`supabase_r21_mail_fallback.sql` documents carefully which failures may be
+retried and which may not ("a fallback that fires on *I don't know* is worse
+than no fallback").
+
+**The neighbour was the real finding.** r21 is **not in
+`supabase/dev/apply-order.txt`**, and both send paths read:
+
+```ts
+.select("sender_provider, fallback_provider").eq("id", 1).maybeSingle()
+```
+
+On a database without r21, PostgREST fails that select outright — *column does
+not exist* — for both columns. `mail-send`'s error arm returned
+`{ primary: "resend", fallback: null }`, and `admin-mail-send` never looked at
+`error` at all. So the platform admin's **chosen sender was silently replaced
+by resend**, while the admin panel — which reads `admin_mail_sender()`, and
+that function reads `sender_provider` on its own — went on reporting the
+choice. A console disagreeing with reality, caused by asking for a column that
+was not there yet.
+
+The comment that justified the default is half right and worth quoting,
+because the half that is wrong is the interesting half: *"a read that FAILS
+answers 'resend' for the same reason: the fallback has to be the provider that
+is already configured and already paid for."* Sound for a **missing row**. Not
+sound for a **malformed query**, and an unplaced migration produces the second.
+The two are separate reads now: the primary from a column that certainly
+exists (`admin_mail_sender()` has read it since r27), the fallback on its own
+and allowed to be absent, which is the same answer as "none configured".
+
+`tests/a237-an-unplaced-column-must-not-sink-its-neighbour` holds the **rule**
+rather than the instance: any column whose migration is unplaced must be read
+alone. Ten checks, four canaries, and it prints the state it is guarding on a
+green run. Watched failing with the combined select put back.
+
+**THIS NEEDS DEPLOYING AND IT CHANGES WHICH SERVICE CARRIES REAL MAIL.** If
+r21 is applied, nothing changes. If it is not, behaviour goes from "always
+resend" to "whatever the admin configured" — which is the intended behaviour
+and still a change to how customer mail leaves the building, so it is the
+owner's to deploy, not mine. Two things to decide together: place and apply
+r21, and whether a fallback should be configurable at all (if yes, it needs one
+control beside the sender picker that `AdminRepository.setMailSender` already
+drives).
 
 ### Still the owner's, unchanged by this cycle
 

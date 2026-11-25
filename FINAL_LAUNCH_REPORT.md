@@ -283,6 +283,17 @@ that document's §7.
    the caller first takes company mail down for everybody.
    `tests/a236-a-caller-never-precedes-its-function.test.mjs` fails if that
    happens by accident.
+8. **Place and apply `supabase_r21_mail_fallback.sql`, and then decide whether a
+   mail fallback should be configurable at all.** r21 is not in
+   `apply-order.txt`, and until 25 Nov both send paths asked for its column
+   beside `sender_provider` — so on a database without it, the sender you chose
+   was silently replaced by resend while the admin panel kept showing your
+   choice (`FULL_BUG_AUDIT.md` B-40). The reads are separated in source now,
+   **which needs deploying**, and deploying it changes which service carries
+   real customer mail: if r21 is applied nothing changes, and if it is not,
+   behaviour goes from "always resend" to "whatever you configured". That is
+   yours to deploy. `admin_set_mail_fallback` also still has no caller, so
+   nothing can configure a fallback even once r21 is in.
 
 ### SQL to apply, in this order
 
