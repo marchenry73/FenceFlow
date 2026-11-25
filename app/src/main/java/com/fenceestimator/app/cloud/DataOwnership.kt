@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.UnsyncedSummary
+import com.fenceestimator.app.reapproval.allowSignOut
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -271,10 +272,32 @@ class DataOwnership(
      * rest of this class now uses, so "signing out is safe" means the same
      * thing everywhere it is asked.
      *
+     * THE CONDITION ITSELF LIVES IN [allowSignOut], and is called from here
+     * rather than written out again. It was written out again -- `!force &&
+     * repository.hasUnsyncedWork()` -- while SignOutDecision.kt's own KDoc
+     * said it was "the pure half of the sign-out guard in
+     * DataOwnership.onSignedOut". It was not: nothing in app/src/main called
+     * it. Its five tests, including two deliberately planted failure cases,
+     * exercised a function no handset ever reached, so the rule they pin and
+     * the rule that ran were two different pieces of code that merely agreed.
+     * `!force && X` and `!(force || !X)` are the same predicate, so routing
+     * this through it changes no behaviour -- it changes which code the tests
+     * are about.
+     *
+     * The `!force` on the measurement is NOT the rule repeated: it is the
+     * short-circuit the old condition got for free from `&&`, kept
+     * deliberately. [Repository.hasUnsyncedWork] runs several reads, and a
+     * forced sign-out is the one path that must never fail -- it is the "sign
+     * out anyway" escape hatch, reached by someone already in a bad state.
+     * Asking a database it may no longer be able to read, purely to hand the
+     * answer to a predicate that ignores it, would be a new way for that
+     * escape hatch to throw.
+     *
      * @return true if the data was cleared, false if unsynced work blocked it.
      */
     suspend fun onSignedOut(force: Boolean = false): Boolean {
-        if (!force && repository.hasUnsyncedWork()) {
+        val unsynced = !force && repository.hasUnsyncedWork()
+        if (!allowSignOut(hasUnsyncedWork = unsynced, force = force)) {
             // Sign-out refusals used to leave no trace anywhere but a
             // Snackbar the person could easily miss (a fast double-tap past
             // the confirm dialog, or a screen recomposition swallowing it).

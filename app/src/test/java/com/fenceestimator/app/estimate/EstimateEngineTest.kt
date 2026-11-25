@@ -295,16 +295,51 @@ class EstimateEngineTest {
     }
 
     @Test
-    fun `no change orders leaves the total exactly as it was`() {
+    fun `no change orders prices the job at exactly its own parts`() {
+        // THIS TEST USED TO COMPARE THE ENGINE WITH ITSELF. It asserted that
+        //   computeTotals(job, items, 100f).grandTotal
+        // equalled
+        //   computeTotals(job, items, 100f, emptyList()).grandTotal
+        // -- and there is no three-argument overload. `changeOrders` defaults
+        // to emptyList(), so both sides were the identical call, and that was
+        // the test's only assertion. It could not fail for any engine, any
+        // input or any formula: deleting the whole change-order block, or
+        // doubling every price, left it green.
+        //
+        // Replaced with a figure computed by hand from the owner's stated
+        // rules, which is the only kind of expectation the engine cannot
+        // satisfy by agreeing with itself:
+        //
+        //   materials   10 x $50.00            =  $500.00
+        //   tax         7% (Job default) of it =   $35.00
+        //   labour      100 ft x $10.00/ft     = $1000.00
+        //   markup, discount, teardown, gates, minimums: all zero by default
+        //                                        ---------
+        //                                        $1535.00
         val job = Job(customerName = "Test", laborRatePerFt = 10.0)
         val items = listOf(
             EstimateLineItem(jobId = 1, description = "Panels", quantity = 10.0, unitPrice = 50.0)
         )
-        assertEquals(
-            EstimateEngine.computeTotals(job, items, 100f).grandTotal,
-            EstimateEngine.computeTotals(job, items, 100f, emptyList()).grandTotal,
-            0.001
+        val t = EstimateEngine.computeTotals(job, items, 100f)
+
+        assertEquals(500.0, t.materialsSubtotal, 0.001)
+        assertEquals(35.0, t.tax, 0.001)
+        assertEquals(1000.0, t.laborCost, 0.001)
+        assertEquals("the hand-computed total for this job is \$1535.00", 1535.0, t.grandTotal, 0.001)
+
+        // And the part the old assertion was reaching for: with no change
+        // orders, the change-order figures are zero and nothing is billed for
+        // them.
+        assertEquals(0.0, t.changeOrderCost, 0.001)
+        assertEquals(0.0, t.changeOrderFeet, 0.001)
+
+        // Teeth: a change order must move the total, or "no change orders
+        // leaves it alone" is a statement about a feature that does nothing.
+        val withOne = EstimateEngine.computeTotals(
+            job, items, 100f,
+            listOf(ChangeOrder(jobId = 1, description = "Extra run", additionalCost = 400.0, additionalFeet = 30.0))
         )
+        assertEquals(1535.0 + 400.0 + 300.0, withOne.grandTotal, 0.001)
     }
 
     @Test
