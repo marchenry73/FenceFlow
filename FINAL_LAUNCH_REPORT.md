@@ -116,10 +116,21 @@ fallback, and the first cold start in a yard is exactly this app's job.*
 Replacing that would be churn and would discard better reasoning than I could
 substitute. Evidence: `BRAND_AND_DESIGN_RECOMMENDATION.md`.
 
-What the site **does** need is three small things, found by opening it rather
-than by reading it: the hero demo shows `Concrete bags 0` and `$0`; a phone
-cannot reach Pricing from the header at all (the links are in the DOM, hidden
-by CSS, with no menu button); and the live wordmark still reads FENCEFLOW.
+One real thing was found by opening the site rather than reading it, and
+**fixed**: on a phone the header hid every section link with no menu button,
+so the one link that converts — Pricing — was in the DOM and painted
+nothing. Most visitors are on a phone. It is now one 64px row at 375px, with
+`a234` as a deploy gate. The live wordmark also still reads FENCEFLOW, fixed
+in the tree and not yet pushed.
+
+**And one finding I withdrew.** I reported the hero showing `Concrete bags 0`
+and `$0` and put it first on the list. It was my own instrument: those are
+count-up animations driven by `requestAnimationFrame`, and the Claude browser
+pane was hidden — a hidden pane is not composited, so rAF never runs, while
+`document.visibilityState` still reports `"visible"`. Measured 0 frames in a
+second hidden, 26 in four seconds shown; shown, every counter lands on 31, 2,
+2, 2, 34, 37 and **$9,840**. The hero is fine. The correction is recorded in
+`BRAND_AND_DESIGN_RECOMMENDATION.md` §2.1 rather than quietly removed.
 
 ---
 

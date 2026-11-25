@@ -70,14 +70,31 @@ commercial questions in `GO_LIVE_CHECKLIST.md` §0.
 
 ### Three things I can see that are worth changing
 
-**2.1 The hero demo shows two zeros.** The takeoff panel beside the headline
-reads `Concrete bags 0` and `248 ft priced from your catalog — $0`. The intent
-is clear once you know the product — prices come from *your* catalog, so there
-is nothing to show until you load one. To a contractor seeing it for the first
-time it reads as software that counted nothing, on the single screen he judges
-the product by. Put plausible figures in with a quiet "example" label, or drop
-the price row and let the counts carry it. The counts are the impressive part;
-the `$0` undercuts them.
+**2.1 ~~The hero demo shows two zeros.~~ WITHDRAWN — this was my instrument,
+not the site.**
+
+I reported that the takeoff panel read `Concrete bags 0` and
+`248 ft priced from your catalog — $0`, and recommended fixing it first.
+That was wrong, and it is left here rather than deleted because of how it
+went wrong.
+
+Those figures are a count-up animation (`data-count="31"`, `data-money="9840"`)
+driven by `requestAnimationFrame`. **The Claude browser pane was hidden**, and
+a hidden pane is not composited, so rAF never fires — while
+`document.visibilityState` still reports `"visible"` and `document.hidden` is
+`false`, so the page cannot tell it is frozen. Measured: **0 frames in one
+second** hidden, 26 in four seconds once shown.
+
+With the pane visible, every number lands:
+
+```
+Line posts 31 · Corner posts 2 · End posts 2 · Gate posts 2
+Panels 34 · Concrete bags 37 · 248 ft priced from your catalog  $9,840
+```
+
+The hero is fine. **Nothing to do here.** I had this exact trap written down
+and still walked into it, which is why the correction is this long: a page
+reporting itself visible is what makes the wrong reading convincing.
 
 **2.2 The header navigation disappears on a phone with nothing to replace it.**
 "What it does", "How a job runs" and "Pricing" are in the DOM at 375px
@@ -145,8 +162,9 @@ is a design gap I know about only because I wired the chip.
 
 1. **Do not redesign.** The system is coherent, reasoned and applied. Spend the
    effort on §0 and §1 of the go-live checklist instead.
-2. **Fix the hero's two zeros.** It is the highest-value visual change on the
-   site and it is small.
+2. ~~Fix the hero's two zeros.~~ **Withdrawn — see §2.1.** The counters work;
+   my browser pane was hidden, and `requestAnimationFrame` does not run in a
+   hidden pane.
 3. **Give the phone header a way to reach Pricing.**
 4. **Read the USPTO refusal before thinking about names.** Then decide once.
 5. **Align the three near-miss neutrals** to one source of truth — `--ink`

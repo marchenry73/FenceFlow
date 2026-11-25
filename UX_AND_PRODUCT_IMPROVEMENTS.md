@@ -54,27 +54,51 @@ CTA goes full width, and nothing scrolls sideways.
 
 Three things are wrong, and only looking found them.
 
-### 2.1 The hero shows two zeros — fix this first
+### 2.1 ~~The hero shows two zeros~~ — WITHDRAWN, this was my instrument
 
-The takeoff panel beside the headline reads `Concrete bags 0` and
-`248 ft priced from your catalog — $0`.
+I reported that the hero's takeoff panel read `Concrete bags 0` and `$0`, and
+put it first on the list. **It was wrong**, and it stays here struck through
+rather than deleted, because the way it was wrong is the useful part.
 
-The intent is obvious once you know the product: prices come from *your*
-catalog, so there is nothing to show until you load one. To a contractor
-seeing it for the first time it reads as software that counted nothing — on
-the single screen he judges you by. The counts are the impressive part; the
-`$0` undercuts them.
+The figures are a count-up animation driven by `requestAnimationFrame`. The
+Claude browser pane was **hidden**, and a hidden pane is not composited, so
+rAF never fires — while `document.visibilityState` still reports `"visible"`
+and `document.hidden` is `false`. The page cannot tell it is frozen, and
+neither could I. Measured: **0 frames in one second** hidden, 26 in four
+seconds once shown.
 
-Put plausible figures in with a quiet "example" label, or drop the price row
-and let the counts carry it.
+Shown, every counter lands: Line posts **31**, Corner posts **2**, End posts
+**2**, Gate posts **2**, Panels **34**, Concrete bags **37**, and
+**$9,840**. The hero is fine.
 
-### 2.2 A phone cannot reach Pricing from the header
+Worth saying plainly: I had this trap written down before I hit it. A visual
+check through an instrument needs the instrument checked first.
 
-"What it does", "How a job runs" and "Pricing" are in the DOM at 375px
-(`ref_7` resolves) but hidden by CSS, and **there is no menu button**. Most
-visitors are on a phone, and for them the header has no navigation at all.
+### 2.2 A phone could not reach Pricing from the header — **FIXED**
 
-Either show a compact menu, or keep Pricing visible beside Sign in.
+"What it does", "How a job runs" and "Pricing" were all in the DOM at 375px
+and hidden by CSS, with **no menu button**. Most visitors are on a phone, and
+for them the header had no navigation at all — including the one link that
+converts.
+
+Fixed by exempting Pricing from the phone hiding rule rather than building a
+menu: three links do not need one, and "What it does" and "How a job runs"
+are a scroll away. `a234` is now a deploy gate.
+
+**And the first attempt at it was worse than the bug.** Keeping Pricing made
+the header 90px tall, stacked EN/ES/FR down the right-hand side and wrapped
+"Sign in" onto two lines. It measured perfectly — *Pricing is visible, inside
+the viewport, no horizontal scroll* — and looked broken. One screenshot said
+no. The header is now one 64px row at 375px, measured and looked at:
+
+```
+FENCEFLOWAPP   Pricing   [ Sign in ]   EN · ES · FR
+```
+
+Honest remaining limit: below about 340px the wordmark and "Pricing" sit
+flush with no gap. Nothing overlaps and nothing scrolls sideways, but it is
+tight. The wordmark scales with `clamp(16px,5vw,21px)` rather than stepping,
+so it degrades smoothly rather than suddenly.
 
 ### 2.3 The live wordmark still reads FENCEFLOW
 

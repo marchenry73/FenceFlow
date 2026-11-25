@@ -289,9 +289,31 @@
   @media (max-width:620px){
     section{padding:60px 0}
     /* The section links go on a phone; the language links stay. They are
-       anchors too, so this used to hide ES and FR and leave "EN · ·". */
-    nav a:not(.btn-line):not([data-lang]){display:none}
-    nav{gap:14px}
+       anchors too, so this used to hide ES and FR and leave "EN · ·".
+       PRICING STAYS TOO. It used to go with the rest, and there is no menu
+       button to put it behind -- so on a phone, which is most visitors, the
+       header had no navigation at all and the one link that converts was
+       unreachable. Confirmed in a browser at 375px: the anchor was in the DOM
+       and painted nothing. "What it does" and "How a job runs" can go; they
+       are a scroll away. */
+    nav a:not(.btn-line):not([data-lang]):not(.nav-keep){display:none}
+    /* Keeping Pricing costs width, and the first attempt at it crowded the
+       logo, stacked EN/ES/FR down the side and wrapped "Sign in" onto two
+       lines -- a 90px header that measured as "Pricing is visible" and
+       looked broken. Nothing below changes what is SHOWN; it is all about
+       making the four things that are shown fit on one 64px row at 375px. */
+    /* Measured at 375px: logo 123 + nav 215 = 338 in a 327px content box,
+       so space-between had nothing to distribute and the wordmark and
+       "Pricing" sat flush against each other. These numbers buy back the
+       11px and a visible gap. */
+    nav{gap:10px}
+    /* Scales rather than stepping: at 320px a fixed size closed the gap
+       between the wordmark and Pricing again. clamp holds a gap from 320 to
+       the 620 breakpoint without a second media query. */
+    .logo{font-size:clamp(16px,5vw,21px)}
+    nav .btn-line{padding:8px 12px;font-size:14px}
+    nav a,#langPick{white-space:nowrap}
+    #langPick{font-size:12px}
     .bento{grid-template-columns:1fr}
     .steps{grid-template-columns:1fr}
     .tally{grid-template-columns:1fr}
@@ -306,7 +328,7 @@
     <nav>
       <a href="#what" data-t="navWhat">What it does</a>
       <a href="#how" data-t="navHow">How a job runs</a>
-      <a href="#pricing" data-t="navPricing">Pricing</a>
+      <a href="#pricing" class="nav-keep" data-t="navPricing">Pricing</a>
       <a href="dashboard.html" class="btn btn-line" data-t="navSignIn">Sign in</a>
       <span id="langPick" style="font-size:13px;color:#AFBACB"></span>
     </nav>

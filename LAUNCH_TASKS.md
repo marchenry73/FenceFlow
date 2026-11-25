@@ -280,8 +280,10 @@ and must be deployed BEFORE any new phone build.
   in-database explanation for the 45–105 ms calls is eliminated; the answer is
   in the instance or the pooler, which I cannot reach. This is the whole of
   the remaining performance work.
-- **Three small website fixes** found by looking at the live site: the hero's
-  two zeros, the phone header with no way to reach Pricing, the live wordmark.
+- **The live wordmark still reads FENCEFLOW** — fixed in the tree, not pushed.
+  (The phone header is fixed, `a234`. The hero "two zeros" finding was
+  withdrawn: my browser pane was hidden and `requestAnimationFrame` does not
+  run in one — the counters land on 31/2/2/2/34/37/$9,840 when it is shown.)
 
 ### Still not started
 

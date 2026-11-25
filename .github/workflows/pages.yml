@@ -217,6 +217,15 @@ jobs:
       - name: Gate - no session page fetches its client from a third party
         run: node tests/a233-no-third-party-client-on-session-pages.test.mjs
 
+      # On a phone the header hid every section link and there was no menu
+      # button, so the one link that converts -- Pricing -- was in the DOM
+      # and painted nothing. Found by opening the live site at 375px, not by
+      # reading the source. This guards the RULE; it cannot see the page, and
+      # the first attempt at the fix passed a check like this while making
+      # the header 90px tall with "Sign in" wrapped onto two lines.
+      - name: Gate - a phone can still reach Pricing
+        run: node tests/a234-a-phone-can-reach-pricing.test.mjs
+
       # NOT gated here: `build-vendor-supabase.mjs --check`, which rebuilds and
       # compares bytes. It would go red on a day nobody touched this repository
       # -- the moment upstream publishes gotrue-js 2.120.0, npm resolves it and
