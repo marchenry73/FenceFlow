@@ -108,7 +108,7 @@ and better in another: almost nothing was *deleted*, but several things were
 | 40 | `website/dashboard.html` — 34k lines, the largest unaudited surface; the silent-emptiness class almost certainly lives in it | 6 |
 | 41 | Brand and design recommendation; design system; Android and web visual work | 3, 5 |
 | 42 | Security audit: cross-company, anonymous, suspended, webhook replay, storage grants | 7 |
-| 43 | Financial accuracy: independent vectors with known answers, not engine-vs-engine | 6 |
+| 43 | Financial accuracy: independent vectors with known answers, not engine-vs-engine | **STARTED — `a226`, 33/33.** The server engine is now checked against arithmetic rather than against the phone: a subtotal is the sum of its lines, tax on nothing taxable is nothing, a floor floors, doubling the quantities doubles the materials, a discount cannot make a total negative, a higher labour rate cannot make a job cheaper, a change order must cost something, and the components reconcile to the charged figure. A hand-computed vector from your stated rules (1000 materials + 800 labour + 70 tax = 1870) agrees. Teeth proved by mutation: removing the taxable filter turns three red, including the shape of A1. **Still to do:** the Kotlin engine cannot be reached from node, so these properties are unproven on the phone — and the material-takeoff side (post counts, panels, concrete per fence type and height) is untouched by this file. |
 | 44 | Offline and sync audit against the real device scenarios | 8 |
 | 45 | Performance at volume; PostgREST 1000-row paging proofs | 11 |
 | 46 | SEO and conversion; `/dev/` not in robots.txt; `lead.html` indexable | 13 |
