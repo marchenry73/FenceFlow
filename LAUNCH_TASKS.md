@@ -260,3 +260,40 @@ migration past V46 is tested at all while the live database is at version 59.
 **Nothing was pushed.** The website deploys from `main` on push, so a push is a
 production deploy and is the owner's call. `price-job` is in `053b35d` as source
 and must be deployed BEFORE any new phone build.
+
+## Cycle 3 — 25 Nov 2026, build 960
+
+### Landed
+
+| # | What | Evidence |
+|---|---|---|
+| 49 | **The three session pages fetched their auth client from a third-party CDN.** `dashboard.html`, `admin.html`, `welcome.html` imported supabase-js from esm.sh at run time — 17 further requests, transitive packages resolved from semver *ranges*, so `2.39.0` in our source ran `gotrue-js@2.119.2`. Vendored with esbuild to the versions already running; 27 requests → 9, third-party → 0. | `11bca98`, `a233`, gate in `pages.yml` |
+| 50 | **`a233` was silently skipped by the offline runner** (classified `http` because it quotes URLs) while the suite printed a clean 236/236. Runner now honours one narrow declaration line, waiving only the two *shape* markers and never the three *credential* ones, printing every waiver. | `a221` 20/20, mutation-proved |
+| 51 | **Performance audit** — and the finding it withdrew. The query runs in 0.75 ms; five causes eliminated by measurement. | `PERFORMANCE_AUDIT.md`, `639e397` |
+| 41 | **Brand and design recommendation** — measured, and the recommendation is *not* to redesign. | `BRAND_AND_DESIGN_RECOMMENDATION.md` |
+| 48 | **All twelve deliverable documents written.** | see `FINAL_LAUNCH_REPORT.md` footer |
+
+### Now the owner's
+
+- The four launch blockers, all decisions or commands: `FINAL_LAUNCH_REPORT.md` §10.
+- **Open the Supabase dashboard** — CPU, connections, compute tier. Every
+  in-database explanation for the 45–105 ms calls is eliminated; the answer is
+  in the instance or the pooler, which I cannot reach. This is the whole of
+  the remaining performance work.
+- **Three small website fixes** found by looking at the live site: the hero's
+  two zeros, the phone header with no way to reach Pricing, the live wordmark.
+
+### Still not started
+
+| # | Task | Phase |
+|---|---|---|
+| 38 | Dark checks: PaymentLinkGateTest, EstimateEngineTest self-comparison, CachedIdentityContractTest tautology, SignOutDecisionTest, LogoCropTest NaN, RealRowsParityCheck permanently skipped | 8 |
+| 40 | `website/dashboard.html` — 34,425 lines, still the largest unaudited surface. §1 of `UX_AND_PRODUCT_IMPROVEMENTS.md` says what to expect to find in it | 6 |
+| 44 | Offline and sync audit against real device scenarios | 8 |
+| 46 | SEO and conversion; `/dev/` not in robots.txt; `lead.html` indexable | 13 |
+| 52 | Volume testing — hundreds of customers, thousands of jobs, large photos, repeated sync. Every performance number so far comes from 13 companies and 45 jobs | 11 |
+| 53 | The 109 live tests, CREW audience first — the audit's biggest hole, and the audience that touches pay | 7, 14 |
+| 54 | An instrumented test that actually executes a Room migration, at DB version 59 | 14 |
+| 55 | Audit the other 108 skipped tests for the same misclassification `a233` had | 14 |
+| 56 | A dependency review — neither the Gradle tree nor the web client has had one | 7 |
+| 57 | Pull sheet route, wiped-account notice, four settings with no switch, Reset scale button, curved-fence hints with no display site | 5, 9 |
