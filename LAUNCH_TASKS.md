@@ -302,7 +302,7 @@ and must be deployed BEFORE any new phone build.
 
 ---
 
-## Cycle 4 — 25 Nov 2026, build 963
+## Cycle 4 — 25 Nov 2026, from build 962 (`bdb6e94`, `b304279`)
 
 Started from item 55 and it turned out to be the largest hole in the audit.
 

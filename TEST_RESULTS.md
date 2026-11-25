@@ -1,6 +1,10 @@
 # Test results
 
-25 November 2026, build **956**.
+25 November 2026. The suite figures below were read from a run on
+`bdb6e94` (build 963); the Kotlin figures are from build 954, as section 1
+says. A build number naming the commit that contains it chases its own
+tail — two commits went on that earlier in this work — so these name a
+commit that already exists.
 
 Every figure here was read from an artefact — a result file, a summary line, a
 catalog — never from an exit code. That rule exists because a Gradle run in
