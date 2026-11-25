@@ -390,6 +390,34 @@ android {
     }
 }
 
+/* RECORD EACH VERSION'S SCHEMA, so a migration can ever be tested.
+ *
+ * The database is at version 59 with 55 migrations, and nothing executes any of
+ * them. The three tests that mention migrations (V44, V45, V46) assert by
+ * reflection and string-matching; no SQL runs. A bad migration therefore has
+ * one place left to be discovered, which is on a customer's phone -- Room
+ * throws from getInstance before anything is drawn, so the app does not open,
+ * and does not open again until a new build ships.
+ *
+ * The reason no real test exists is this flag. A migration test needs a
+ * database built at the OLD version to migrate from, Room's own
+ * MigrationTestHelper reads those from the exported JSON, and
+ * `exportSchema = false` meant there were none to read. The prerequisite was
+ * never switched on, so the test was never writable.
+ *
+ * This cannot recover v4..v58 -- those schemas were never emitted and the
+ * history is gone. From v59 on, each version is recorded here and a migration
+ * test becomes possible for every step after this commit. The JSON is a build
+ * output that SHOULD be committed: it is the record of what shipped, and a
+ * migration test compares against it.
+ *
+ * tests/a229 guards the part that is checkable without them -- that the chain
+ * has no gap and that a gap would still crash rather than silently wipe.
+ */
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 // auth-kt pulls androidx.browser for OAuth custom tabs. Recent versions of it require
 // AGP 8.9+/compileSdk 36; we only use email/password auth, so hold it at a version that
 // builds against this toolchain.

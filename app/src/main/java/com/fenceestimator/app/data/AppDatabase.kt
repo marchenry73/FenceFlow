@@ -22,7 +22,19 @@ import kotlinx.coroutines.withContext
         EnquiryCapture::class, EnquiryCapturePhoto::class, RunJoin::class
     ],
     version = 59,
-    exportSchema = false
+    /* true since 24 Nov 2026. This flag is the reason no migration in this
+     * file has ever been executed by a test: a migration test needs a database
+     * built at the OLD version to migrate from, Room's MigrationTestHelper
+     * reads those from the exported JSON, and with the flag off there were
+     * none to read. The prerequisite was missing, so the test was never
+     * writable -- which is a better explanation than "nobody got round to it"
+     * and a worse position to be in, at version 59 with 55 migrations.
+     *
+     * It cannot recover v4..v58; those schemas were never emitted. From here
+     * on each version is recorded under app/schemas (set by the ksp block in
+     * app/build.gradle.kts) and every later step can be tested properly.
+     * tests/a229 covers what is checkable without them. */
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
