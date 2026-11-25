@@ -144,6 +144,39 @@ rounds of audit had read its summary line as evidence.
 
 ---
 
+## 3c. The same disease in the Kotlin suite — 25 Nov, cycle 5
+
+Section 3b was the JavaScript suite skipping tests on a guess about their text.
+`PRE_LAUNCH_BASELINE.md` had already named six places where the **Kotlin**
+suite does something worse: the tests run, pass, and check nothing. Each was
+read, confirmed and repaired, and each repair was watched failing against a
+deliberate break of the thing it guards.
+
+| # | the check | what it actually asserted | now |
+|---|---|---|---|
+| D-1 | `PaymentLinkGateTest`'s canary on minting a payment link | `val permissionOnly = true`, asserted directly. No input and no production change could fail it, and the premise it existed to state — that `ACCOUNTANT` carries `REQUEST_PAYMENT`, which is what makes the role half of the gate load-bearing — was asserted nowhere in the repository | reads `UserRole.ACCOUNTANT.defaultPermissions`. Watched failing with that permission removed |
+| D-2 | `EstimateEngineTest`: "no change orders leaves the total exactly as it was" | `computeTotals(job, items, 100f)` vs `computeTotals(job, items, 100f, emptyList())`. There is no 3-arg overload — `changeOrders` defaults to `emptyList()`, so both sides were the identical call, and it was the test's only assertion. Doubling every price left it green | a total computed by hand from the owner's stated rules ($500 materials + $35 tax + $1,000 labour = $1,535), the change-order figures pinned at zero, and a change order proved to move the total. Watched failing with tax dropped from the sum |
+| D-3 | `CachedIdentityContractTest` on the role parse | the second disjunct was `src.contains("?: return null")` — true by construction, because the assertion above it requires a string that *contains* that substring. The guard on the role parse, which every `canSeeMoney` and `canDelete` decision on a crew handset rests on, could be deleted outright | anchored inside `load()` (see B-35) and requires the role parse itself to both catch and bail. Watched failing with the guard removed |
+| D-4 | `SignOutDecisionTest`, five tests including two planted failure cases | all five pinned `allowSignOut`, which **nothing in `app/src/main` called** — see B-34 | `DataOwnership.onSignedOut` now asks it, and a sixth test holds that wiring. Watched failing with the condition written out again |
+| D-5 | `LogoAdjustTest`: "the sliders cannot be pushed past what the matrix can take" | the NaN case was switched off in place: `Float.NaN.takeIf { false } ?: 2f` is always `2f`. The case the test is named for never ran — and would have failed, because `coerceIn` does not clamp NaN | the case runs, over both infinities too, and `LogoCrop.colorMatrix` maps non-finite input to no adjustment. Watched failing with that guard removed. **Not a bug a customer could hit**: both call sites take the value from a Compose slider over -0.5f..0.5f. It is a contract guard that makes the test's own name true |
+| D-6 | `RealRowsParityCheck`, the only phone-vs-server check against a real customer's rows | `assumeTrue`-gated on a fixture its own KDoc says is never committed, so it was the suite's single `skipped=1` and had **not executed a line since it was written** — see B-36 | the replay is extracted and driven by fixtures written in-process from the repository's own invented cases. 3 tests run every build; the real-rows test stays env-gated |
+
+### Two defects found by fixing those
+
+| # | what | since | state |
+|---|---|---|---|
+| B-34 | **The sign-out guard's tests were about dead code.** `SignOutDecision.kt`'s KDoc says it is "the pure half of the sign-out guard in `DataOwnership.onSignedOut`". It was not: `onSignedOut` wrote the condition out again as `!force && repository.hasUnsyncedWork()`, and nothing in `app/src/main` called `allowSignOut`. The two rules agreed by accident, so five tests — two of them deliberately planted failure cases — proved a function no handset reached, while nothing at all guarded the live condition losing its `!force`, which is "sign out anyway" silently doing nothing | the day it was written | **fixed.** `onSignedOut` delegates; the `!force` short-circuit on the measurement is kept on purpose, because a forced sign-out must not start failing on a database read |
+| B-35 | **A second test class hides inside a file named after the first.** `LogoCropTest.kt` declares `LogoCropTest` (the crop rectangle) *and* `LogoAdjustTest` (the colour matrix). `--tests "*LogoCropTest*"` runs 17 tests, reports success, and silently skips the other class's 10. This was found the only way it could be: a canary that should have bitten did not, and the reason was that the test had never run. The full suite does run both, so nothing was unguarded — but every targeted run anyone has done on this file, mine included, measured half of it | the day the second class was added | **documented, not renamed.** Renaming a test class is how a guard pinned to a name rots; what this needs is the habit of filtering on the class, not the file |
+| B-36 | **A diagnostic tool that had never run.** `RealRowsParityCheck` exists for the day the office and a phone disagree about a customer's money: export the rows, price them on the server, point the test at the file, read the first divergent stage. It was `assumeTrue`-gated on a fixture that by design is never committed, so Gradle counted it as not-failed and it sat untested from the day it was written. A tool that crashes when it is finally reached for looks exactly like two engines agreeing | the day it was written | **fixed.** The replay is a function, driven on every build by synthetic fixtures; one proves a clean replay, one proves a $1,000 discrepancy is *caught* and names the stage, one proves a fixture from another engine version is refused |
+
+Severity, stated plainly: **none of the six was a bug a customer could see, and
+none of the three B-items either.** What they were is six places where the
+suite's own count was overstated — 1,672 tests, 0 failures, with six of them
+unable to fail. The reason that matters is the same one as in 3b: three rounds
+of audit used those counts as evidence.
+
+---
+
 ## 4. Investigated and found clean — do not re-audit these
 
 Each of these looked like a bug and was not. They are listed so the next pass

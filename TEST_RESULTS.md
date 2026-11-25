@@ -17,16 +17,24 @@ been recorded as a pass by anything reading `$?`.
 
 | suite | result | how it was read |
 |---|---|---|
-| **Kotlin unit tests** | **1,672 tests, 0 failures, 0 errors, 1 skipped** | parsed from all 170 `testDebugUnitTest/*.xml`, written 24 Nov 20:01 |
+| **Kotlin unit tests** | **1,679 tests, 0 failures, 0 errors, 1 skipped** | parsed from all 171 `testDebugUnitTest/*.xml`, every one of them written by the run being reported — checked, because stale classes have faked a pass here before |
 | **Node suite, stage 1** | **238 of 238 pass, 0 fail, 0 timeout** | the runner's own summary line, 25 Nov |
 | **Node suite, stage 2** (new) | **75 more pass with the network blocked** | the runner's stage-2 summary line, 25 Nov |
 | Android instrumentation | **nothing to run** | `app/src/androidTest` contains 0 files |
 | Live-database tests | **not run** | 35 files, measured rather than guessed — see section 6 |
 
-The Kotlin figure is from build 954. `git diff --name-only 68e99f5 HEAD -- '*.kt'`
-returns nothing, so no Kotlin has changed since that run and the result still
-describes the current tree. That is stated rather than assumed because stale
-test classes have faked a pass in this project before.
+The Kotlin figure is from a run of this tree, not an earlier build. It was
+1,672 before cycle 5 and the extra seven are accounted for one at a time:
+`RealRowsParityCheck` went from 1 test to 4 (+3), `SignOutDecisionTest` gained
+the check that holds its subject wired in (+1), `LogoAdjustTest` gained the
+non-finite case (+1), and `TestClassesAreFindableTest` is new (+2). 1,672 + 7 =
+1,679, which is stated because a test count that moves by an unexplained amount
+is the first sign of a class that stopped being collected.
+
+**The one skip is still one skip**, and it is the right one:
+`RealRowsParityCheck`'s real-rows test needs a fixture exported from a live job
+and is gated on an environment variable. What changed in cycle 5 is that the
+machinery it depends on is no longer gated with it — see section 7.
 
 ---
 
@@ -217,7 +225,62 @@ because of mistakes made building it:
 
 ---
 
-## 7. The honest shape of this
+## 7. The Kotlin suite had the same disease, in a worse form
+
+Section 6 is a suite that **skipped** tests on a guess. This is a suite that
+**ran** them: six checks that executed, passed, and could not fail. They were
+named in `PRE_LAUNCH_BASELINE.md` §2 and are itemised in `FULL_BUG_AUDIT.md`
+§3c; the short version is three tautologies, one test of dead code, one case
+switched off in place, and one test that had never executed a line.
+
+Three of them are worth stating here because of what they were guarding:
+
+- **The canary on minting a payment link** asserted `val permissionOnly =
+  true`. Its real premise — that `ACCOUNTANT` carries `REQUEST_PAYMENT`, which
+  is the entire reason the gate checks the role and not just the permission —
+  was asserted nowhere in the repository.
+- **`EstimateEngineTest` compared the engine with itself.** `computeTotals(job,
+  items, 100f)` against `computeTotals(job, items, 100f, emptyList())`: there
+  is no three-argument overload, so both sides were the identical call, and it
+  was that test's only assertion. Doubling every price left it green. It now
+  pins a total computed by hand from the owner's stated rules.
+- **The only phone-vs-server check against a real customer's rows had never
+  run.** It is the tool for the day the office and a phone disagree about a
+  job's money, and it was `assumeTrue`-gated on a fixture that by design is
+  never committed, so Gradle counted it as not-failed from the day it was
+  written. A diagnostic that crashes when it is finally reached for looks
+  exactly like two engines agreeing.
+
+Each repair was watched failing against a deliberate break of the thing it
+guards — six breaks, six reds, each restored. That matters more than usual
+here, because five of the six checks had passed every run of their lives.
+
+### The canary that did not bite, and why it is the useful finding
+
+One of the six came back GREEN against a break that was definitely in place: I
+had removed the guard, and a probe printed the non-finite matrix to prove it.
+The test had not held. It had not run. `LogoCropTest.kt` declared two test
+classes, and `--tests "*LogoCropTest*"` runs the first, reports BUILD
+SUCCESSFUL, and silently skips the second. Gradle does not warn, because the
+filter matched something.
+
+The full suite always ran both, so nothing was unguarded. What was broken is
+the targeted run — which is what anybody uses while fixing something, and what
+every canary in this project is run with. Across the whole suite exactly **2 of
+170** classes were in that position; both are now in their own files, and
+`TestClassesAreFindableTest` fails on the next one, naming the file and the
+class. No exemption list, for the reason in section 6: a list drifts behind the
+thing it describes, and this rule needs none.
+
+The general lesson is narrower than "canaries are good" and more useful: **a
+canary proves nothing until you have seen the test it belongs to execute.** A
+GREEN canary has one more meaning than the three already written down in this
+project — missing test, inert guard, another code path — and the fourth is that
+the runner never reached it.
+
+---
+
+## 8. The honest shape of this
 
 313 and 1,672 are good numbers, and they are not the same thing as "the
 product works". What they mean precisely:

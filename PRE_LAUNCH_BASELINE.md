@@ -51,6 +51,15 @@ Everything else above was left exactly as found.
 **The green is less reassuring than it looks.** Proven dark checks in the Kotlin
 suite, each verified individually:
 
+> **All six were repaired on 25 Nov 2026 (cycle 5), and each repair was watched
+> failing against a deliberate break of the thing it guards. The list below is
+> left as written, because this file is the record of what the baseline was.
+> What was done about it is in `FULL_BUG_AUDIT.md` §3c and `TEST_RESULTS.md`
+> §7. Two further defects came out of the work: the sign-out guard's five tests
+> were about a function nothing called (B-34), and one of the six lived in a
+> test class that no targeted run on its file ever executed (B-35), which is
+> why its canary came back green.**
+
 - `PaymentLinkGateTest.kt:60` asserts a local `val permissionOnly = true`. No
   input and no production change can fail it. Its premise — that `ACCOUNTANT`
   carries `REQUEST_PAYMENT` — is asserted nowhere.

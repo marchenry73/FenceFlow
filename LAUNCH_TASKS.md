@@ -289,7 +289,7 @@ and must be deployed BEFORE any new phone build.
 
 | # | Task | Phase |
 |---|---|---|
-| 38 | Dark checks: PaymentLinkGateTest, EstimateEngineTest self-comparison, CachedIdentityContractTest tautology, SignOutDecisionTest, LogoCropTest NaN, RealRowsParityCheck permanently skipped | 8 |
+| ~~38~~ | ~~Dark checks: PaymentLinkGateTest, EstimateEngineTest self-comparison, CachedIdentityContractTest tautology, SignOutDecisionTest, LogoCropTest NaN, RealRowsParityCheck permanently skipped~~ — **done, Cycle 5.** All six repaired, each watched failing against a deliberate break. Two further defects fell out of the work (B-34 dead-code tests, B-35 a hidden test class) | 8 |
 | 40 | `website/dashboard.html` — 34,425 lines, still the largest unaudited surface. §1 of `UX_AND_PRODUCT_IMPROVEMENTS.md` says what to expect to find in it | 6 |
 | 44 | Offline and sync audit against real device scenarios | 8 |
 | 46 | SEO and conversion; `/dev/` not in robots.txt; `lead.html` indexable | 13 |
@@ -301,6 +301,79 @@ and must be deployed BEFORE any new phone build.
 | 57 | Pull sheet route, wiped-account notice, four settings with no switch, Reset scale button, ~~curved-fence hints with no display site~~ (**done, Cycle 4**) | 5, 9 |
 
 ---
+
+## Cycle 5 — 25 Nov 2026, from build 965 (`9b904b4`)
+
+Item 38. Cycle 4 found the JavaScript suite skipping tests on a guess about
+their text; item 38 named six places where the **Kotlin** suite does something
+worse — the tests run, pass, and cannot fail. All six are repaired and the
+details are in `FULL_BUG_AUDIT.md` §3c; what follows is only the shape of it.
+
+### Landed
+
+| what | where | how it was proved |
+|---|---|---|
+| The six dark checks named in `PRE_LAUNCH_BASELINE.md` §2 | `PaymentLinkGateTest`, `EstimateEngineTest`, `CachedIdentityContractTest`, `SignOutDecisionTest`, `LogoAdjustTest`, `RealRowsParityCheck` | each repaired check **watched failing** against a deliberate break of the thing it guards: `REQUEST_PAYMENT` removed from `ACCOUNTANT`; tax dropped out of the sum; the role parse's guard deleted; the sign-out condition written out again; the non-finite guard removed; the divergence comparison stubbed to `null`. 6 of 6 bit |
+| **B-34** — `allowSignOut` was dead code, and its five tests proved a function no handset reached | `DataOwnership.onSignedOut` now asks it | `!force && X` and `!(force \|\| !X)` are the same predicate, so no behaviour changed; a sixth test holds the wiring and was watched failing with the condition re-inlined |
+| **B-36** — the only phone-vs-server check against a real customer's rows had never executed a line | `RealRowsParityCheck` went from 1 test (always skipped) to 4 | the replay is extracted and driven by fixtures written in-process from the repository's own invented cases. One proves a clean replay; one alters a total by $1,000 and proves it is **caught** and the stage named; one proves a fixture from another engine version is refused |
+
+### Found by fixing them
+
+**B-35 — a canary that did not bite, and the reason was better than the fix.**
+`LogoCropTest.kt` declares two test classes: `LogoCropTest` and
+`LogoAdjustTest`. Running `--tests "*LogoCropTest*"` executes 17 tests, reports
+success, and silently skips the other class's 10 — so the NaN canary came back
+GREEN not because the guard was sound but because the test had never run. The
+full suite does run both, so nothing was unguarded; what was wrong is that
+every targeted run anyone has ever done on that file, mine included, measured
+half of it. Across the whole suite this happens in exactly **2 of 170** test
+classes, so the convention already holds everywhere else.
+
+Stated plainly: **none of the six dark checks, and none of B-34/B-35/B-36, was
+a bug a customer could see.** They are six places where 1,672 tests / 0
+failures was an overstatement, and three rounds of audit used that count as
+evidence.
+
+Both offenders are now in their own files -- `LogoAdjustTest.kt` and
+`DurationFirstEmissionTest.kt` -- and `TestClassesAreFindableTest` fails on the
+next one, naming the file and the class. It was watched failing against a
+planted hidden class. No exemption list, for the same reason as cycle 4's stage
+two: a list drifts behind the thing it describes, and this rule needs none.
+
+The split was proved to have moved nothing by its per-class counts: 17 / 10 /
+7 / 5 before, 17 / 10 / 7 / 5 after, with no duplicate or stale classes left
+behind.
+
+Where that guard actually fires, checked rather than assumed: **no GitHub
+workflow runs the Kotlin suite at all** — `tests.yml` runs the node suite on
+push and nothing else does — but `scripts/publish-release.mjs:443` runs
+`testDebugUnitTest` and refuses to publish on red. So the Kotlin suite, and
+this guard with it, is gated at **publish** time rather than on push. That is
+weaker than CI (a red Kotlin test can sit in `main` until somebody publishes)
+and stronger than nothing (it cannot reach an APK). Adding an Android job to CI
+means provisioning the SDK and roughly twelve minutes on every push, which is
+the owner's call, not a change to make quietly.
+
+### Measured after
+
+| suite | result | read from |
+|---|---|---|
+| Kotlin `testDebugUnitTest` | **1,679 tests, 0 failures, 0 errors, 1 skipped** | all 171 result XMLs, every one written within 0.1 s of the others by that run -- checked, because a 25-minute staleness window had quietly accepted the previous run's files |
+
+1,672 + 7 = 1,679, and the seven are accounted for one at a time in
+`TEST_RESULTS.md` §1. The single skip is still `RealRowsParityCheck`'s
+real-rows test, which needs a fixture exported from a live job; its machinery
+is no longer gated with it.
+
+### Still the owner's, unchanged by this cycle
+
+Nothing in cycle 5 touched money, a customer-facing screen, the database, or a
+deployment. The four launch blockers in `FINAL_LAUNCH_REPORT.md` §10 are
+exactly as they were: Stripe's mode, the free-month/`trial_period_days`
+collision, Terms clause 14's `[STATE]`, and the contract template's
+`[REPLACE THIS BLOCK BEFORE USING THIS CONTRACT]`.
+
+**Nothing was pushed, deployed or applied.**
 
 ## Cycle 4 — 25 Nov 2026, from build 962 (`bdb6e94`, `b304279`)
 
