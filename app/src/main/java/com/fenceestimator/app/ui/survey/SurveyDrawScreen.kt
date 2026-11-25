@@ -2588,6 +2588,27 @@ fun SurveyDrawScreen(
                                 }
                             )
                         }
+                        // CURVE wants three taps and, until now, said nothing
+                        // about which one it was waiting for. The three strings
+                        // were written when the mode was built and never got a
+                        // display site, so the first person to open a tool
+                        // nobody has ever used got no guidance at all -- on the
+                        // one mode where a tap does something different each
+                        // time. Same shape as Attach above, for the same
+                        // reason: a first tap that looks like nothing happened
+                        // is a tap people repeat.
+                        if (mode == SurveyMode.CURVE) {
+                            CanvasHint(
+                                modifier = Modifier.widthIn(max = 320.dp),
+                                text = stringResource(
+                                    when (curveTaps.size) {
+                                        0 -> R.string.draw_curve_hint_start
+                                        1 -> R.string.draw_curve_hint_through
+                                        else -> R.string.draw_curve_hint_end
+                                    }
+                                )
+                            )
+                        }
                         // A scale nobody measured against this photo -- carried from
                         // the drawing, or fitted by eye -- says so, in amber, for as
                         // long as the photo is on screen. A fit by eye and a

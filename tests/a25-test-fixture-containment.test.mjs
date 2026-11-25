@@ -201,7 +201,20 @@ test("STATIC: who reads which marker -- the consumer map matches the ledger (REC
   // The admin portal builds every tile from admin_companies() rows and applies no fixture test of its own.
   const admin = read("website/admin.html");
   assert.match(admin, /db\.rpc\('admin_companies'\)/);
-  assert.match(admin, /<b>\$\{clients\.length\}\$\{floorMark\}<\/b><span>\$\{esc\(tr\('kpiCompanies'\)\)\}/);
+  // The Companies tile shows the count of admin_companies() rows and carries
+  // the "at least" marker when the list was truncated.
+  //
+  // This used to pin the exact spelling `${clients.length}${floorMark}`. Commit
+  // 09ef631 -- "the admin console lied by zero" -- wrapped every KPI figure in
+  // num(), so the literal stopped matching and this assertion went red. Nobody
+  // saw it for the same reason the bug it guards was possible: the file is
+  // classified live and the offline suite skipped it. Assert the property, and
+  // allow a formatter around the count.
+  assert.match(admin, /<b>\$\{(?:[A-Za-z_$][\w$]*\()?clients\.length\)?\}\$\{floorMark\}<\/b><span>\$\{esc\(tr\('kpiCompanies'\)\)\}/);
+  // And the point of that commit: an unreadable figure is an em dash, never 0.
+  assert.match(admin, /const num = v => platformBlind \? '—' : String\(v\)/,
+    "the KPI figures must go through the platform-blind guard, or the console " +
+    "reports 0 companies when it cannot read the table -- the bug 09ef631 fixed");
   assert.match(admin, /const PLAN_PRICE = \{ solo: 99, crew: 199, pro: 349 \}/);
   assert.match(admin, /const activeNow = clients\.filter\(c => c\.subscription_status === 'active' && !c\.suspended\)/);
 });

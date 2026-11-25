@@ -14,9 +14,10 @@ been recorded as a pass by anything reading `$?`.
 | suite | result | how it was read |
 |---|---|---|
 | **Kotlin unit tests** | **1,672 tests, 0 failures, 0 errors, 1 skipped** | parsed from all 170 `testDebugUnitTest/*.xml`, written 24 Nov 20:01 |
-| **Node offline suite** | **237 of 237 pass, 0 fail, 0 timeout** | the runner's own summary line, 25 Nov |
+| **Node suite, stage 1** | **238 of 238 pass, 0 fail, 0 timeout** | the runner's own summary line, 25 Nov |
+| **Node suite, stage 2** (new) | **75 more pass with the network blocked** | the runner's stage-2 summary line, 25 Nov |
 | Android instrumentation | **nothing to run** | `app/src/androidTest` contains 0 files |
-| Live-database tests | **not run** | 109 files need credentials or the Supabase CLI |
+| Live-database tests | **not run** | 35 files, measured rather than guessed — see section 6 |
 
 The Kotlin figure is from build 954. `git diff --name-only 68e99f5 HEAD -- '*.kt'`
 returns nothing, so no Kotlin has changed since that run and the result still
@@ -50,6 +51,13 @@ workflow file. `a216` now refuses any test step placed after the deploy.
 ---
 
 ## 3. The 109 that did not run, grouped by why
+
+> **Superseded by section 6.** This grouping came from the text classifier,
+> and the classifier was measured afterwards: 74 of these 109 run perfectly
+> well with the network blocked. The 35 that genuinely need the world are the
+> real list. The grouping below is kept because the reasoning in it is what
+> was believed at the time, and because which patterns misfired is the useful
+> part.
 
 ```
   supabase CLI ....... needs the pinned CLI and a linked project
@@ -113,7 +121,9 @@ marked ✗ caught a defect in my own first attempt at them.
   Both engines got the same fix and the Kotlin compiles.
 - **No screen has been seen on a handset**, and the curved-fence tool became
   reachable in this work and has never been used by anyone.
-- **109 live tests** were not run.
+- **109 live tests** were not run — a figure section 6 corrects to **35**:
+  the other 74 run fine with the network blocked and were skipped on a
+  guess about their text.
 - **`SECURITY_AUDIT.md` A2 and A7** are the audit's claims, not measurements.
   A1, A3, A4, A5 and A6 were verified; two were worse than reported.
 - **No load testing.** Every measurement in `PERFORMANCE_AUDIT.md` comes from
@@ -121,9 +131,83 @@ marked ✗ caught a defect in my own first attempt at them.
 
 ---
 
-## 6. The honest shape of this
+## 6. The guess was measured, and it was wrong 74 times out of 111
 
-237 and 1,672 are good numbers, and they are not the same thing as "the
+Section 3 grouped the skipped tests "by why" using the runner's text
+classifier: a test was called live if it so much as mentioned a way out of the
+process. Deliberately over-eager, on the reasoning that over-eagerness costs
+only coverage the suite never had.
+
+That reasoning was wrong, and the way to find out was to stop reading the files
+and run them. Every skipped test now runs a second time inside
+`scripts/sandbox/`, where `fetch` and the outbound commands throw. Three
+outcomes: it passes (so it reached nothing), it is seen reaching out (so it
+genuinely needs the world, and the runner prints what it called), or it does
+neither — which is red.
+
+| | guessed | measured |
+|---|---|---|
+| run by the offline suite | 238 | **313** |
+| needs credentials or the network | 110 | **35** |
+
+**74 tests existed, passed, and protected nothing.** (The suite's own line
+reads 75: the seventy-fifth is `a235`, written in this work and classified live
+because it quotes the commands it blocks.) Three of the 74 were worse than
+merely idle:
+
+- **`a221-the-offline-suite-is-honest`** — the test written to stop precisely
+  this. It quotes the classifier's own regex as a literal, the classifier
+  matched its own pattern inside it, and the watchdog ended up behind the gate
+  it guards. Four checks added to it the day before had never once run in the
+  suite that printed 238 of 238. `OFFLINE-BY-DECLARATION` could not save it:
+  `supabase CLI` is a credential marker and deliberately unwaivable.
+- **`notify-job-change.test.mjs`** — not merely skipped, **unparseable**. Commit
+  `cfabfb4` inserted `import { CLI_CMD, CLI_PREFIX } ...` *inside another
+  import's brace list*. `node --check` has failed on it ever since. It is the
+  only unparseable file of the 389 `.mjs` files in the repo; fixed, and it now
+  reports 62 passing assertions and one that needs the database.
+- **`a25-test-fixture-containment.test.mjs`** — red since `09ef631`, the commit
+  that stopped the admin console reporting `0` companies when it cannot read
+  the table. That fix wrapped every KPI figure in `num()`; the test pinned the
+  old spelling `${clients.length}` and has failed on a formatting change ever
+  since. The assertion now checks the property and additionally pins the
+  platform-blind guard itself, so the em-dash-not-zero behaviour is what is
+  defended rather than a string.
+
+The pattern in all three is one sentence: **a check that does not run reports
+nothing, and nothing reads as fine.**
+
+### Why there is no exemption list
+
+The first design for stage 2 was a committed list of tests allowed to fail in
+the sandbox. It was dropped. A hardcoded list drifts behind the thing it
+describes — this repo has a backup script whose table list ran 13 tables
+behind — and the rule needs none: *passes* and *was seen reaching out* are both
+acceptable outcomes, and everything else is red. A test added tomorrow is
+covered the day it lands.
+
+### What guards the guard
+
+`tests/a235-the-sandbox-cannot-be-talked-out-of-it.test.mjs`, 22 checks. The
+sandbox is now load-bearing: one that quietly stopped blocking would mark every
+live test "offline" and run live-database tests in CI. Two of its checks exist
+because of mistakes made building it:
+
+- The first version monkeypatched `cp.spawnSync`. A **named** import binds to
+  the builtin's snapshotted export, so the patch missed exactly the tests that
+  matter — and two live-database tests had already run against the live
+  database before the hole was found. The block is a module resolve hook now,
+  and a235 pins that.
+- The second version proved it was "not too wide" by spawning `node -e 0`,
+  whose own preload ran the same check, which spawned another. It forked
+  without bound and had to be killed. The width probe spawns nothing now, and
+  a235 pins that too.
+
+---
+
+## 7. The honest shape of this
+
+313 and 1,672 are good numbers, and they are not the same thing as "the
 product works". What they mean precisely:
 
 - the **pure** layers — pricing arithmetic, takeoff geometry, parsers,
@@ -131,7 +215,10 @@ product works". What they mean precisely:
   money defects in this work;
 - the **impure** layers — a real database under real policies, a real phone
   under a real migration, a real browser with a real session — are covered by
-  the 109 that did not run and by nothing at all.
+  the 35 that still cannot run here and by nothing at all. That number was 109
+  until the guess was measured, which makes the hole smaller than it looked and
+  **much** sharper: those 35 are irreducibly about the world, not about text
+  that mentions it.
 
 Every defect found in this work was in the second group. That is not a
 coincidence, and it is the single most useful sentence in this document.

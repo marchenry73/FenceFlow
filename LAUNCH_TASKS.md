@@ -294,8 +294,42 @@ and must be deployed BEFORE any new phone build.
 | 44 | Offline and sync audit against real device scenarios | 8 |
 | 46 | SEO and conversion; `/dev/` not in robots.txt; `lead.html` indexable | 13 |
 | 52 | Volume testing — hundreds of customers, thousands of jobs, large photos, repeated sync. Every performance number so far comes from 13 companies and 45 jobs | 11 |
-| 53 | The 109 live tests, CREW audience first — the audit's biggest hole, and the audience that touches pay | 7, 14 |
+| 53 | The **35** live tests (was 109 — Cycle 4 measured it; the other 74 now run offline), CREW audience first — the audit's biggest hole, and the audience that touches pay | 7, 14 |
 | 54 | An instrumented test that actually executes a Room migration, at DB version 59 | 14 |
-| 55 | Audit the other 108 skipped tests for the same misclassification `a233` had | 14 |
+| ~~55~~ | ~~Audit the other 108 skipped tests for the same misclassification `a233` had~~ — **done, Cycle 4.** Measured, not read: 74 of 111 ran clean with the network blocked. Now a permanent second stage of the suite | 14 |
 | 56 | A dependency review — neither the Gradle tree nor the web client has had one | 7 |
-| 57 | Pull sheet route, wiped-account notice, four settings with no switch, Reset scale button, curved-fence hints with no display site | 5, 9 |
+| 57 | Pull sheet route, wiped-account notice, four settings with no switch, Reset scale button, ~~curved-fence hints with no display site~~ (**done, Cycle 4**) | 5, 9 |
+
+---
+
+## Cycle 4 — 25 Nov 2026, build 963
+
+Started from item 55 and it turned out to be the largest hole in the audit.
+
+### Landed
+
+| what | where | how it was proved |
+|---|---|---|
+| **The suite now measures which tests need the world instead of reading their text.** Stage 2 runs every skipped test with `fetch` and the outbound commands throwing. 74 pre-existing tests pass there: they existed, passed, and protected nothing. Suite total 238 → **313 of 313, 0 fail**, with 35 genuinely needing the world | `scripts/run-offline-tests.mjs`, `scripts/sandbox/` | planted a test that quotes a URL and fails without touching the network; stage 2 reported `FAIL (sandbox)`, printed its output, runner exited 2 |
+| **`a221-the-offline-suite-is-honest` was itself skipped** — it quotes the classifier's own regex, so the classifier matched its own pattern inside it. The watchdog was behind the gate it guards, and the four checks added to it the day before had never run | `tests/a221-...` | it now runs in stage 2 and immediately caught an unrelated change of mine, which is the proof it is live |
+| **`notify-job-change.test.mjs` was unparseable** since `cfabfb4`, which inserted an import *inside another import's brace list*. `node --check` fails on it. The only unparseable file of 389 `.mjs` in the repo | `tests/notify-job-change.test.mjs` | `node --check` clean; 62 assertions pass, 1 correctly needs the database |
+| **`a25-test-fixture-containment` had been red since `09ef631`** — the commit that stopped the admin console reporting `0` companies when it cannot read the table. It pinned the old spelling of the figure | `tests/a25-...` | removed the blind guard from `admin.html`, watched the new assertion go red, restored, watched it pass |
+| **The curved-fence hints have a display site.** Three strings, translated into Spanish and French, that no screen could show — on the one mode where each of three taps does something different | `SurveyDrawScreen.kt` | `:app:compileDebugKotlin` exit 0 **and** fresh class files timestamped after the edit |
+| **22 checks on the sandbox itself**, including the two mistakes made building it: a monkeypatch that a named import walked straight past, and a width probe that forked without bound | `tests/a235-...` | each assertion canaried |
+
+### What this cycle did NOT do
+
+- **Did not touch the 35 that genuinely need the world.** They are now a
+  measured list rather than a guess, which makes item 53 sharper, not done.
+- **Did not clean out the 70 orphan strings** (§3.5 of
+  `UX_AND_PRODUCT_IMPROVEMENTS.md`). Checked for backing code first: the big
+  clusters have none, so they are a plan written down and not built — clutter,
+  not missing features. A clean-out is a separate pass.
+- **Nothing pushed, deployed or applied.** Same four owner blockers as Cycle 3.
+
+### The rule this cycle adds
+
+> **A classification is a guess until something runs.** The runner had a
+> careful, well-argued, conservative text classifier and a comment explaining
+> why over-eagerness was the cheap direction. It was wrong 74 times out of
+> 111, and the single worst case was the test written to catch it.

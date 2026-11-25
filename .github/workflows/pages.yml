@@ -226,6 +226,19 @@ jobs:
       - name: Gate - a phone can still reach Pricing
         run: node tests/a234-a-phone-can-reach-pricing.test.mjs
 
+      # NOT gated here: the whole offline suite. I added a step for it and took
+      # it back out: `.github/workflows/tests.yml` already runs
+      # `scripts/run-offline-tests.mjs` on push to main and dev -- the same
+      # events as this workflow -- so a step here would run the same ~5 minutes
+      # of app, SQL and email tests a second time per deploy for no new
+      # coverage.
+      #
+      # The honest gap that leaves: tests.yml and this workflow are separate
+      # runs with no dependency between them, so a deploy can publish while
+      # tests.yml is going red. The named gates above are the website-critical
+      # subset, chosen to block the deploy itself. A website test added later
+      # is NOT automatically among them -- add it here as well as writing it.
+
       # NOT gated here: `build-vendor-supabase.mjs --check`, which rebuilds and
       # compares bytes. It would go red on a day nobody touched this repository
       # -- the moment upstream publishes gotrue-js 2.120.0, npm resolves it and

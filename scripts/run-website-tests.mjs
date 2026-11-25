@@ -50,23 +50,47 @@ const tests = readdirSync(join(ROOT, "tests"))
   .filter((f) => f.endsWith(".test.mjs")).sort();
 
 const report = [];
+const failures = [];
 let pass = 0, fail = 0, timeout = 0;
 for (const t of tests) {
   const started = process.hrtime.bigint();
   let state = "pass";
+  let why = "";
   try {
+    // "pipe", not "ignore". It was "ignore", and on 25 Nov 2026 that cost
+    // something real: tests/notify-job-change.test.mjs had been UNPARSEABLE
+    // since commit cfabfb4 -- an import inserted inside another import's
+    // brace list -- and every run of this script reported it as a bare FAIL
+    // line with no reason attached. A one-word fix, invisible for weeks,
+    // because the message that named it was thrown away.
     execFileSync(process.execPath, [join("tests", t)],
-      { cwd: ROOT, stdio: "ignore", timeout: PER_TEST_MS });
+      { cwd: ROOT, stdio: "pipe", timeout: PER_TEST_MS });
     pass++;
   } catch (e) {
     // A killed process is a hang, not a failing assertion, and the two want
     // very different responses -- so they are counted separately.
     if (e.killed || e.signal) { state = "TIMEOUT"; timeout++; } else { state = "FAIL"; fail++; }
+    why = `${e.stdout || ""}${e.stderr || ""}`.trim();
+    failures.push({ file: t, state, output: why.slice(-3000) });
   }
   const ms = Number((process.hrtime.bigint() - started) / 1000000n);
   const line = `${state.padEnd(8)} ${String(ms).padStart(6)}ms  ${t}`;
   if (state !== "pass" || ms > SLOW_MS) console.log(line);
+  // A SyntaxError is not a failing assertion -- it means the file never ran at
+  // all -- so it is called out as it happens rather than waiting for the tail.
+  if (/SyntaxError|Cannot find module|ERR_MODULE_NOT_FOUND/.test(why)) {
+    const first = why.split(/\r?\n/)
+      .find((l) => /SyntaxError|Cannot find module|ERR_MODULE/.test(l)) || "";
+    console.log(`         ^ this file did not RUN: ${first}`);
+  }
   report.push(line);
+}
+
+// The reason each failure gave, last, so it is what the log ends with.
+for (const f of failures) {
+  console.log("");
+  console.log(`===== ${f.state}: ${f.file} =====`);
+  console.log(f.output || "(no output)");
 }
 
 const out = join(tmpdir(), "website-test-report.txt");

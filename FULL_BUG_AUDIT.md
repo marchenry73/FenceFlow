@@ -121,6 +121,29 @@ These are not product bugs. They are the reason the product bugs survived.
 
 ---
 
+## 3b. P1/P2 — found on 25 Nov by running the tests nobody ran
+
+The machinery in section 3 was itself measured, and three defects were behind
+it. All three were invisible for the same reason: the file they live in was
+classified "needs the network" by reading its text, so the suite never ran it
+and printed a clean result.
+
+| # | what | since | state |
+|---|---|---|---|
+| B-31 | **`tests/notify-job-change.test.mjs` cannot be parsed.** Commit `cfabfb4` inserted `import { CLI_CMD, CLI_PREFIX } ...` **inside another import's brace list**. `node --check` has failed on it ever since. It is the only unparseable file among the 389 `.mjs` files in the repo, and it covers the job-push audience — who gets told a job changed | `cfabfb4` | **fixed.** 62 assertions pass; one correctly reports it needs the database |
+| B-32 | **`tests/a25-test-fixture-containment.test.mjs` has been failing.** It pinned `<b>${clients.length}${floorMark}</b>` in `admin.html`. Commit `09ef631` — *"the admin console lied by zero"* — wrapped every KPI figure in `num()`, which is the platform-blind guard that shows an em dash instead of `0` when the table cannot be read. The test went red on the formatting and stayed red | `09ef631` | **fixed**, and strengthened: it now also pins `num = v => platformBlind ? '—' : String(v)`, so what is defended is the em-dash-not-zero behaviour rather than a string |
+| B-33 | **`tests/a221-the-offline-suite-is-honest.test.mjs` had never run in the suite.** It quotes the classifier's own regex as a test fixture; the classifier matched its own pattern inside it and excluded the watchdog from the gate it guards. The `OFFLINE-BY-DECLARATION` hatch added the previous day could not save it, because `supabase CLI` is a credential marker and deliberately unwaivable | the day it was written | **fixed** by measuring instead of reading — and it proved itself live within minutes by catching an unrelated change of mine |
+
+Severity note, stated plainly: none of the three was a defect a customer could
+see. B-31 and B-33 were **absent guards**, and B-32 was a guard shouting at the
+wrong thing. What makes them P1/P2 rather than housekeeping is the count behind
+them: **74 tests** were in that condition, including every check on the
+money-facing email, deposit and payment-link builders. A suite that reports
+`238 of 238` while 74 of its members are inert is not a safety net, and three
+rounds of audit had read its summary line as evidence.
+
+---
+
 ## 4. Investigated and found clean — do not re-audit these
 
 Each of these looked like a bug and was not. They are listed so the next pass

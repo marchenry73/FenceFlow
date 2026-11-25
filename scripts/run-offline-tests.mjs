@@ -4,7 +4,7 @@
  *
  * ## Why this exists
  *
- * There are 333 files in tests/. CI ran **19** of them: the Pages workflow names
+ * There are 348 files in tests/. CI ran **19** of them: the Pages workflow names
  * a handful, and the publish gate runs only check-parity plus the Kotlin suite.
  * So 314 tests existed, mostly passed, and protected nothing -- nobody was ever
  * stopped by one. A suite that does not run is documentation.
@@ -20,24 +20,47 @@
  * So this runs the OFFLINE half, which needs no secrets and no network, and is
  * therefore honest about what it is testing: the code in the commit.
  *
- * ## The classification, and why it is conservative
+ * ## Two stages, because reading a file is a guess
  *
- * A test is treated as LIVE -- and skipped here -- if it so much as mentions a
- * way out of the process. That is deliberately over-eager: misclassifying an
- * offline test as live only loses coverage this suite never had, while
- * misclassifying a live test as offline puts a credential-dependent failure in
- * front of every push, which is how a gate gets switched off for good.
+ * STAGE 1 classifies by text and runs what looks offline. A test is treated as
+ * LIVE if it so much as mentions a way out of the process. That is
+ * deliberately over-eager, and the reasoning was that over-eagerness is the
+ * cheap direction: losing coverage the suite never had, versus putting a
+ * credential-dependent failure in front of every push.
  *
- * Every skip is PRINTED with the pattern that caused it. A silent exclusion
- * list is how a suite quietly shrinks back to 19 files.
+ * It was not cheap. On 25 Nov 2026 the guess was measured against 111 skipped
+ * files and was wrong 74 times. Among the 74:
+ *
+ *   * `a221-the-offline-suite-is-honest` -- the test written to stop exactly
+ *     this. It quotes the classifier's own regex, the classifier matched its
+ *     own pattern inside it, and the watchdog sat behind the gate it guards.
+ *     Four checks added to it the day before had never run.
+ *   * `notify-job-change` -- unparseable since commit cfabfb4, which inserted
+ *     an import INSIDE another import's brace list. A test file that cannot be
+ *     parsed, in a suite printing 238 of 238.
+ *   * `a25-test-fixture-containment` -- red since 09ef631, the commit that
+ *     stopped the admin console reporting 0 companies when it cannot read the
+ *     table. The test pinned the old spelling of the figure.
+ *
+ * STAGE 2 therefore MEASURES it. Every skipped test is run inside
+ * `scripts/sandbox/`, where fetch and the outbound commands throw. Three
+ * outcomes, and no exemption list to drift:
+ *
+ *   rc 0                 -> it reached nothing. Counted, and gated from now on.
+ *   NO-NETWORK, rc != 0  -> it genuinely needs the world. Skipped, by name,
+ *                           with what it tried to call.
+ *   anything else        -> broken. RED.
+ *
+ * Every skip is PRINTED with the call that caused it. A silent exclusion list
+ * is how a suite quietly shrinks back to 19 files.
  *
  *   node scripts/run-offline-tests.mjs
  *   node scripts/run-offline-tests.mjs --list     (classify, run nothing)
  */
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -159,7 +182,97 @@ for (const f of offline) {
   }
 }
 
-console.log(`\npass=${pass} fail=${fail} timeout=${timeout} of ${offline.length}`);
+console.log(`\nstage 1: pass=${pass} fail=${fail} timeout=${timeout} of ${offline.length}`);
+
+/* ======================================================================
+   STAGE 2 -- MEASURE, DO NOT GUESS, WHETHER A TEST NEEDS THE WORLD.
+
+   The classifier above reads text, and text is a guess. It was wrong 73
+   times out of 109: those tests pass with no network at all and were
+   skipped anyway. Among them:
+
+     * `a221-the-offline-suite-is-honest` -- the test written to stop this
+       exact thing. It quotes the classifier's own regex, so the classifier
+       matched its own pattern inside it and excluded the watchdog from the
+       gate it guards.
+     * `notify-job-change` -- unparseable since commit cfabfb4, which
+       inserted an import INSIDE another import's brace list. A test file
+       that cannot be parsed, in a suite that printed 238 of 238.
+     * `a25-test-fixture-containment` -- failing since 09ef631, the commit
+       that fixed the admin console reporting 0 companies when it cannot
+       read the table. The test pinned the old spelling of the figure.
+
+   So every skipped test is now RUN, inside `scripts/sandbox/`, where the
+   ways out of the process throw. Three outcomes, and no exemption list to
+   rot:
+
+     rc 0                -> it reached nothing. Counted, and gated from here on.
+     NO-NETWORK, rc != 0 -> it genuinely needs the world. Skipped, named.
+     anything else       -> broken. RED.
+
+   A list of "tests allowed to fail here" was the first design and was
+   dropped: a hardcoded list drifts behind the thing it describes, and this
+   rule needs none.
+   ====================================================================== */
+
+const SANDBOX = pathToFileURL(join(ROOT, 'scripts', 'sandbox', 'register.mjs')).href;
+const sandboxed = [];
+const needsWorld = [];
+let s2pass = 0, s2fail = 0;
+
+if (!existsSync(join(ROOT, 'scripts', 'sandbox', 'register.mjs'))) {
+  console.error('\nscripts/sandbox/register.mjs is missing. Stage 2 cannot run, and a ' +
+                'suite that silently drops a stage is the bug this stage exists to find.');
+  process.exit(3);
+}
+
+console.log(`\nstage 2: running the ${live.length} skipped test(s) where the network throws`);
+for (const l of live) {
+  const started = Date.now();
+  let rc = 0, out = '';
+  try {
+    out = execFileSync(process.execPath, ['--import', SANDBOX, join('tests', l.file)],
+      { cwd: ROOT, stdio: 'pipe', timeout: PER_TEST_MS, encoding: 'utf8' });
+  } catch (e) {
+    rc = e.killed || e.signal ? 'timeout' : (e.status ?? -1);
+    out = `${e.stdout || ''}${e.stderr || ''}`;
+  }
+  const ms = Date.now() - started;
+  const reached = /NO-NETWORK:(.*)/.exec(out);
+
+  if (String(rc) === '97') {
+    // The sandbox's own positive control failed. Every verdict in this stage
+    // would be worthless, so say so and stop rather than report them.
+    console.error(`\nThe sandbox refused to vouch for its run (${l.file}).`);
+    console.error(out.slice(-2000));
+    process.exit(4);
+  }
+  if (rc === 0) {
+    s2pass++;
+    sandboxed.push({ file: l.file, ms });
+    timings.push({ file: l.file, ms, state: 'sandbox' });
+    if (ms > 10_000) console.log(`sandbox  ${String(ms).padStart(7)}ms  ${l.file}`);
+  } else if (reached) {
+    needsWorld.push({ file: l.file, why: reached[1].trim().slice(0, 90) });
+    timings.push({ file: l.file, ms, state: 'live' });
+  } else {
+    s2fail++;
+    failures.push({ file: l.file, state: 'FAIL (sandbox)', output: out.slice(-4000) });
+    timings.push({ file: l.file, ms, state: 'FAIL' });
+    console.log(`FAIL     ${String(ms).padStart(7)}ms  ${l.file}  (rc=${rc}, and it never reached for the network)`);
+  }
+}
+
+console.log('');
+for (const n of needsWorld) console.log(`  world ${n.file.padEnd(58)} ${n.why}`);
+console.log(`\nstage 2: ${s2pass} ran offline after all, ${needsWorld.length} genuinely need the world, ${s2fail} broken`);
+
+// Everything that actually RAN, failures included: a denominator that
+// counts only the passes made "312 of 312" read as clean while two tests
+// were failing in the lines above it.
+const ranTotal = offline.length + s2pass + s2fail;
+console.log(`\npass=${pass + s2pass} fail=${fail + s2fail} timeout=${timeout} of ${ranTotal} run ` +
+            `(${offline.length} direct + ${s2pass} sandboxed; ${needsWorld.length} of ${all.length} need the world)`);
 
 // The failing output, last, so it is what a CI log ends with.
 for (const f of failures) {
@@ -173,4 +286,4 @@ writeFileSync(report,
   'utf8');
 console.log(`\nfull timings: ${report}`);
 
-process.exit(Math.min(255, fail + timeout));
+process.exit(Math.min(255, fail + s2fail + timeout));

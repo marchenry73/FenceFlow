@@ -34,8 +34,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
 import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
+import {
   ROLE_PERMISSIONS,
   SEES_ALL_JOBS_PERMISSIONS,
   jobPushAudience,

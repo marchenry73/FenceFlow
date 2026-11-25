@@ -124,9 +124,30 @@ ok('the runner refuses to report a run of nothing',
    /if \(!offline\.length\)/.test(runnerSrc) && /process\.exit\(2\)/.test(runnerSrc),
    'no guard on an empty offline set: a broken classifier would report success');
 
-ok('the runner exits non-zero when a test fails',
-   /process\.exit\(Math\.min\(255, fail \+ timeout\)\)/.test(runnerSrc),
-   'the runner must carry failures into its exit code');
+// This used to pin the exact expression `Math.min(255, fail + timeout)`. A
+// second stage was added, with its own `s2fail`, and the assertion went red
+// over a spelling while the property it cares about -- failures reach the exit
+// code -- had got MORE true. Same rot that had a25-test-fixture-containment
+// red for weeks. So: find every counter the runner increments whose name says
+// it counts something going wrong, and require each one in the exit
+// expression. A new stage with a new counter is then covered on the day it
+// lands, not the day somebody remembers this file.
+{
+  const exitExpr = (runnerSrc.match(/process\.exit\(Math\.min\(255,([^)]*)\)/) || [, ''])[1];
+  const counters = [...new Set(
+    [...runnerSrc.matchAll(/\b([A-Za-z_$][\w$]*)\s*\+\+/g)].map((m) => m[1])
+      .filter((n) => /fail|timeout|broke|error/i.test(n)),
+  )];
+  ok('the runner counts something going wrong at all', counters.length > 0,
+     'no failure counter found -- either the runner stopped counting failures ' +
+     'or this detector stopped seeing them, and both make the check below vacuous');
+  console.log(`     failure counters found: ${counters.join(', ')}`);
+  const missing = counters.filter((c) => !new RegExp(`\\b${c}\\b`).test(exitExpr));
+  ok('and every one of them reaches the exit code', missing.length === 0,
+     `${missing.join(', ')} is incremented on failure but does not appear in ` +
+     `process.exit(Math.min(255, ${exitExpr.trim()})) -- a stage can fail and ` +
+     `the gate still go green`);
+}
 
 ok('every skip is printed with its reason',
    /skip\s+\$\{|skip\s/.test(runnerSrc) && /l\.why/.test(runnerSrc),
@@ -162,6 +183,55 @@ ok('a declaration cannot waive a credential marker',
 ok('and every declaration is printed',
    /declare themselves offline/.test(runnerSrc) && /decl\s+\$\{/.test(runnerSrc),
    'an unprinted exemption is an exemption nobody audits');
+
+/* ------------------------------------------------------------ stage 2 ----
+   The classifier above is a guess about text. Stage 2 is the measurement:
+   every skipped test is RUN with the ways out blocked. It found 74 tests that
+   pass with no network and were skipped anyway -- this file among them, which
+   is why the four checks above had never once run in the suite. Guard the
+   measurement, not just the guess. */
+
+ok('the runner runs the skipped tests instead of only listing them',
+   /for \(const l of live\)/.test(runnerSrc) &&
+   /'--import', SANDBOX/.test(runnerSrc),
+   'stage 2 is gone: the suite is back to deciding "needs the world" by ' +
+   'reading text, which was wrong 74 times out of 111');
+
+ok('a skipped test that neither passes nor reaches for the network is RED',
+   /else \{\s*\n\s*s2fail\+\+;/.test(runnerSrc) &&
+   /never reached for the network/.test(runnerSrc),
+   'without this branch a broken test is filed as "needs the world" and the ' +
+   'gate stays green -- notify-job-change.test.mjs was unparseable for weeks ' +
+   'that way');
+
+ok('a test is only called live because it was SEEN reaching out',
+   /NO-NETWORK:\(\.\*\)/.test(runnerSrc) || /NO-NETWORK:/.test(runnerSrc),
+   'the live verdict must come from the sandbox saying what was called, not ' +
+   'from the file\'s text');
+
+ok('and what it reached for is printed',
+   /world \$\{|world \$/.test(runnerSrc) && /n\.why/.test(runnerSrc),
+   'a skip with no stated reason is the silent exclusion list again');
+
+ok('the runner stops if the sandbox cannot vouch for itself',
+   /'97'/.test(runnerSrc) && /refused to vouch/.test(runnerSrc),
+   'a sandbox whose blocks failed to register would report every live test ' +
+   'as offline, and the suite would go green on a lie');
+
+ok('and refuses to run at all with the sandbox missing',
+   /existsSync\(join\(ROOT, 'scripts', 'sandbox', 'register\.mjs'\)\)/.test(runnerSrc) &&
+   /process\.exit\(3\)/.test(runnerSrc),
+   'a dropped stage must not look like a stage that found nothing');
+
+{
+  // The denominator must count failures too. It did not, and the summary line
+  // read "312 of 312" with two tests failing three lines above it.
+  const total = (runnerSrc.match(/const ranTotal = ([^;]+);/) || [, ''])[1];
+  ok('the run total counts the failures as having run',
+     /s2fail/.test(total) && /s2pass/.test(total),
+     `ranTotal is "${total.trim()}" -- a denominator of passes only makes ` +
+     `"N of N" true by arithmetic no matter how many failed`);
+}
 
 console.log(`\n  ${pass} passed, ${fail} failed\n`);
 process.exit(fail ? 1 : 0);

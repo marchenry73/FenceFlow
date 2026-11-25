@@ -14,7 +14,7 @@ touched.** The live site and the live database are exactly as you left them.
 
 **And not because of the code.** The code is in materially better shape than
 it was: five P0 money-or-access defects fixed, each with a test that was
-watched failing first; CI coverage up from 19 test files to 237; the two
+watched failing first; CI coverage up from 19 test files to 313; the two
 deploy gates that ran *after* the deploy now run before it.
 
 It is not ready because of four things, **all of which are yours and none of
@@ -84,7 +84,7 @@ Plus:
 
 | | before | after |
 |---|---|---|
-| test files run by CI per push | 19 | **237** |
+| test files run by CI per push | 19 | **313** |
 | gates on the deploy path | 20, two below the deploy | 21, all above it |
 | Room migrations with an exported schema | 0 of 55 | v59 onward |
 | third-party code on the three session pages | the whole auth client | **none** |
@@ -195,8 +195,8 @@ From `COMPETITOR_RESEARCH.md` and `COMPETITIVE_FEATURE_MATRIX.md`:
 | | result | read from |
 |---|---|---|
 | Kotlin unit tests | **1,672 tests, 0 failures, 0 errors, 1 skipped** | all 170 result XMLs |
-| Node offline suite | **237 of 237, 0 fail, 0 timeout** | the runner's summary line |
-| `a221` (the suite's own honesty) | 20 of 20 | direct run |
+| Node offline suite | **313 of 313, 0 fail, 0 timeout** | the runner's summary line, both stages |
+| `a221` (the suite's own honesty) | 28 of 28 | in the suite now — it had only ever been run by hand, because it was skipped by the classifier it tests |
 
 Never from an exit code. A Gradle run in this work returned **127** — a shell
 error, nothing ran — and anything reading `$?` would have recorded it as a
@@ -221,9 +221,12 @@ One failure matters beyond the list: commit `bc0f684` broke the `a61` tests.
 
 Read these as *unknown*, not as fine.
 
-- **109 live-database tests did not run.** They need credentials or the
+- **35 live-database tests did not run.** They need credentials or the
   Supabase CLI. The **CREW audience** is among them — the one that touches
-  pay, and what `SECURITY_AUDIT.md` calls the audit's biggest hole.
+  pay, and what `SECURITY_AUDIT.md` calls the audit's biggest hole. That
+  figure was 109 until it was measured rather than read off the files: 74 of
+  those tests run perfectly well with the network blocked and had been skipped
+  on a guess about their text. See §6 of `TEST_RESULTS.md`.
 - **Nothing has ever executed a Room migration**, at database version 59 with
   55 migrations. `app/src/androidTest` has zero files.
 - **The phone's Kotlin pricing engine is not property-tested.** The 33
@@ -322,7 +325,7 @@ can finish.** A payment system nobody can confirm is collecting money, a
 contract that tells you to replace it, a Terms with a placeholder where the
 jurisdiction goes.
 
-**And the riskiest ground is the ground nobody has walked.** 109 live tests
+**And the riskiest ground is the ground nobody has walked.** 35 live tests
 unrun, no migration ever executed at version 59, the crew path untested
 against live policies, and no screen seen on a real handset. Every defect
 found in this work was in the impure layer — the real database, the real

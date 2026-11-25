@@ -112,14 +112,20 @@ is not diagnosed twice.
 Each of these is a structural claim that does not need a screenshot — but
 none of them is a judgement about how the screen *looks*.
 
-### 3.1 The curved-fence tool is new, not restored
+### 3.1 The curved-fence tool is new, not restored — **hints now wired**
 
 It was built, tested, and had no chip in the mode list, so nobody had ever
 used it. One line made it reachable (`5fd5787`).
 
-Its three hint strings **have no display site**, so the first person to open
-it gets no on-screen guidance for a tool nobody has ever used. That is the
-one app-side thing I would fix before anyone touches it.
+Its three hint strings had **no display site**, so the first person to open it
+got no guidance at all — on the one mode where each of three taps does
+something different. Now wired, in the same shape Attach uses: the hint names
+which tap it is waiting for, from `curveTaps.size`, in all three languages that
+were already translated.
+
+Still not seen on a screen. The strings resolve and the state they read is
+already collected in the composable, which is as far as code can establish;
+whether the strip sits where a thumb is about to tap needs the app in a hand.
 
 ### 3.2 A wizard step that only advances
 
@@ -142,7 +148,37 @@ that looks like a control and is not wired to anything. Either wire them or
 remove them — a half-wired setting is worse than an absent one, because
 somebody will set it and believe it took effect.
 
-### 3.5 A wiped account should say so
+### 3.5 Seventy strings nothing can show — and why that is mostly clutter
+
+`values/strings.xml` declares 2,273 names. **70 of them are referenced nowhere
+in `app/src`.** Translated into Spanish and French, in several cases, and
+unreachable.
+
+The alarming reading is 70 missing features. It is not the right one, and the
+test that separates them is whether any code stands behind the words:
+
+- `acct_trash_delete_for_good`, `_purge_warning`, `_select_all`,
+  `_delete_selected`, `vm_permanently_deleted` and nine more describe a bulk
+  permanent-delete flow in the Trash screen. Searched for the backing code:
+  there is **no** `permanentlyDelete`, `deleteForGood` or `purgeTrash` anywhere
+  in the app. So it is a plan that was written down and not built — not a built
+  feature with no door.
+- `jd_payment_sms_body`, `jd_payment_email_subject`, `jd_text_link`,
+  `jd_email_link` and four more describe texting or emailing a payment link.
+  Same answer: no backing code.
+- `status_draft` and `status_sent` are plain duplicates. The app shows
+  `home_status_draft` and `home_status_sent`.
+
+So: dead weight and translation cost, not absent features. Worth a clean-out,
+not worth a release. It is recorded here mainly so nobody diagnoses it twice
+and concludes the Trash screen lost its delete button.
+
+The distinction matters because the curved-fence hints in §3.1 were the other
+kind: the backing code existed, was reachable, and had working state — only the
+words never reached the screen. One is clutter; the other was a tool nobody
+could learn to use.
+
+### 3.6 A wiped account should say so
 
 When an account's data has been cleared, the app currently shows what an
 empty account shows. Those are different situations and the second one needs
