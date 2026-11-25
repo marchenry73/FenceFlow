@@ -157,10 +157,18 @@ merely idle:
 
 - **`a221-the-offline-suite-is-honest`** — the test written to stop precisely
   this. It quotes the classifier's own regex as a literal, the classifier
-  matched its own pattern inside it, and the watchdog ended up behind the gate
-  it guards. Four checks added to it the day before had never once run in the
-  suite that printed 238 of 238. `OFFLINE-BY-DECLARATION` could not save it:
-  `supabase CLI` is a credential marker and deliberately unwaivable.
+  matched its own pattern inside it, and so the watchdog was excluded from the
+  suite it watches. `OFFLINE-BY-DECLARATION` could not save it: `supabase CLI`
+  is a credential marker and deliberately unwaivable.
+
+  **Correction to my own first account of this.** I wrote that a221 "had never
+  run". It had: `.github/workflows/tests.yml` runs it as a named step of its
+  own, and I had run it by hand. What was true is narrower and more useful —
+  a221 checks the classifier's *shape* (its markers, its bait cases, its
+  exit code) and never its *results*, so it could not have found a single one
+  of the 74. A watchdog that runs and cannot see the thing it was pointed at
+  is a different failure from one that never runs, and the fix is the same:
+  measure the outcome. a221 now carries seven checks tying it to stage 2.
 - **`notify-job-change.test.mjs`** — not merely skipped, **unparseable**. Commit
   `cfabfb4` inserted `import { CLI_CMD, CLI_PREFIX } ...` *inside another
   import's brace list*. `node --check` has failed on it ever since. It is the

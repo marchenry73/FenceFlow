@@ -167,7 +167,16 @@ test that separates them is whether any code stands behind the words:
   `jd_email_link` and four more describe texting or emailing a payment link.
   Same answer: no backing code.
 - `status_draft` and `status_sent` are plain duplicates. The app shows
-  `home_status_draft` and `home_status_sent`.
+  `home_status_draft` and `home_status_sent`. Same for `survey_drag_point` and
+  `misc_survey_adjust_hint`, which duplicate the adjust hint that is wired.
+- `attach_gap` — *"These two ends are X apart. Attaching them moves neither
+  one"* — settles it. I nearly filed this one as a real miss: a message that
+  would explain a confusing state, with nowhere to appear. The code retired it
+  **on purpose** and says so at the site: *"Attaching now CLOSES the gap, so
+  the old wording ... became untrue the day that landed. `.attach_gap` ... is
+  retired here."* It was replaced by `attach_moves`, which names the side that
+  moves and what that does to its footage. The orphan is the old sentence, not
+  a missing screen.
 
 So: dead weight and translation cost, not absent features. Worth a clean-out,
 not worth a release. It is recorded here mainly so nobody diagnoses it twice
@@ -177,6 +186,12 @@ The distinction matters because the curved-fence hints in §3.1 were the other
 kind: the backing code existed, was reachable, and had working state — only the
 words never reached the screen. One is clutter; the other was a tool nobody
 could learn to use.
+
+Two modes still have no hint at all — **GATE** and **MARKER**, the other eight
+of ten have one. Neither has an orphan string waiting for it, and both are a
+single tap that produces something visible immediately, which is why they are
+listed here as a question rather than a defect: worth a look with the app in
+hand, not worth a change from reading the code.
 
 ### 3.6 A wiped account should say so
 

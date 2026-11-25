@@ -85,7 +85,7 @@ Plus:
 | | before | after |
 |---|---|---|
 | test files run by CI per push | 19 | **313** |
-| gates on the deploy path | 20, two below the deploy | 21, all above it |
+| gates on the deploy path | 20, two below the deploy | **22**, all above it |
 | Room migrations with an exported schema | 0 of 55 | v59 onward |
 | third-party code on the three session pages | the whole auth client | **none** |
 

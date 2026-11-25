@@ -33,8 +33,10 @@
  *
  *   * `a221-the-offline-suite-is-honest` -- the test written to stop exactly
  *     this. It quotes the classifier's own regex, the classifier matched its
- *     own pattern inside it, and the watchdog sat behind the gate it guards.
- *     Four checks added to it the day before had never run.
+ *     own pattern inside it, and so the watchdog was excluded from the suite
+ *     it watches. (It was still RUN: tests.yml names it as a step of its own.
+ *     Its checks all test this classifier's SHAPE and none its RESULTS, which
+ *     is why it could not have found one of the 74.)
  *   * `notify-job-change` -- unparseable since commit cfabfb4, which inserted
  *     an import INSIDE another import's brace list. A test file that cannot be
  *     parsed, in a suite printing 238 of 238.
