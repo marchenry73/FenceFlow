@@ -272,6 +272,17 @@ that document's §7.
 6. **The USPTO refusal.** Read it, then buy fifteen minutes of a trademark
    attorney's time. Changing the name is cheap today and expensive once quote
    links are bookmarked and an APK is signed under it.
+7. **Should a manager be able to send as `billing@`?** Today they can. The read
+   policy on `mail_accounts` has no per-account clause, so anyone who passes
+   `can_use_company_mail()` — every manager by default — can open and send from
+   every mailbox the company has. Written up as `SECURITY_AUDIT.md` **A13
+   (P1)**; it is a product decision before it is a code change, and it is not a
+   cross-company leak. **If the answer is no, the order matters more than the
+   fix:** the function it needs (`can_use_mailbox`) exists only in an unapplied
+   migration, and `_shared/mail/caller.ts` refuses on an RPC error, so shipping
+   the caller first takes company mail down for everybody.
+   `tests/a236-a-caller-never-precedes-its-function.test.mjs` fails if that
+   happens by accident.
 
 ### SQL to apply, in this order
 

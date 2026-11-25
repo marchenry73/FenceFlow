@@ -119,6 +119,8 @@ marked ✗ caught a defect in my own first attempt at them.
 | a231 ✗ | three `auth.uid() is null` hatches — and that `'%auth.uid() is n%null%'` cannot match "is null", so two assertions had passed over unfixed code |
 | a232 ✗ | the takeoff bills what it stands; its first teeth block collapsed to the literal `true` |
 | a233 ✗ | three pages fetching their auth client from a CDN; its first version falsely accused a hash-verified loader |
+| a235 | the sandbox cannot be talked out of it — 22 checks, including the named-import hole that had run two live-database tests before it was found |
+| a236 | that a `can_use_mailbox` caller can never ship ahead of the migration that defines it. Written because the gap it guards (`SECURITY_AUDIT.md` A13) has a fix whose *order* is the dangerous part: the mail path refuses on an RPC error, so the caller-first version of the fix is a company-wide mail outage. Prints the state it is guarding on a green run, so 13 passed is not read as "closed" |
 
 ---
 

@@ -737,7 +737,7 @@ authorisation is configured separately from table RLS.
 
 ---
 
-## Addendum — A12, found after this audit was written
+## Addendum — A12 and A13, found after this audit was written
 
 ### A12 — The three privileged pages fetched their auth client from a third party — **P1, now FIXED**
 
@@ -801,3 +801,70 @@ accident. **Neither surface has had a dependency review**, and nothing in this
 document should be read as covering one. The app loads nothing from a CDN
 (checked), but its Gradle dependency tree has not been looked at for known
 vulnerabilities.
+
+### A13 — Company mail is all-or-nothing, so a manager can open `billing@` — **P1, NOT fixed, and the fix has an order**
+
+Found on 25 Nov 2026 by checking a launch-list row rather than reading it. Not
+in this audit's findings because Phase 7 looked at cross-company isolation —
+whether company A can reach company B — and this is *within* one company.
+
+The read policy on the mailbox table carries no per-account clause:
+
+```sql
+create policy mail_accounts_read on public.mail_accounts
+    for select to authenticated
+    using (company_id = (select public.current_company_id())
+           and (select public.can_use_company_mail()));
+```
+
+`can_use_company_mail()` is true for a non-CREW member of an allowed company
+who holds `SEE_MONEY` and is **OWNER, or has `mail_access.allowed`, or is
+MANAGER with no `mail_access` row**. So by default every manager passes it, and
+once past it they can read every mailbox the company has. `loadAccountAsCaller()`
+does check the account through the caller's own client first — so RLS really is
+consulted — but RLS is the policy above, and it says yes to all of them.
+
+In plain terms: **a manager can open, read and send from `billing@`**, and
+nothing in the product distinguishes that mailbox from any other.
+
+The refinement exists and is called by nothing:
+`supabase_m2_mail_drafts_and_mailbox_access.sql` creates
+`public.mail_account_access` and `public.can_use_mailbox(uuid)`. Grepped across
+`supabase/functions`, `website`, `app/src/main` and `scripts`: **zero callers**.
+The table has no writer either, so there is no way to grant or deny per-mailbox
+access even if the function were called.
+
+**Why this is not fixed here, and why the order matters more than the fix.**
+Adding the call first looks like tightening a gate and is in fact a
+company-wide mail outage. `supabase/functions/_shared/mail/caller.ts:177`
+refuses on error as well as on a false answer — which is correct, and is the
+reason an unknown function is fatal rather than permissive:
+
+```ts
+const { data: allowed, error } = await userClient.rpc("can_use_company_mail");
+if (error) throw new MailError("server_error");
+if (allowed !== true) throw new MailError("mail_forbidden");
+```
+
+A deploy that ships a `can_use_mailbox` caller before the migration is applied
+therefore takes company mail down for every user, in the name of security,
+which is the hardest kind of change to get reverted quickly. And
+`supabase_m2` is **not in `supabase/dev/apply-order.txt`**, so a rebuild from
+the order file would not create the function either.
+
+The order is: place it in the order file; apply it; confirm the function exists
+in the live database; then deploy a caller; then build the UI that writes
+`mail_account_access`, because a gate with no way to grant access is an outage
+with extra steps. Applying SQL and deploying functions are both the owner's.
+
+`tests/a236-a-caller-never-precedes-its-function.test.mjs` holds that ordering:
+it fails if any source file calls `can_use_mailbox` while the migration is
+unplaced, and it prints the current state on a green run so "13 passed" is not
+read as "the gap is closed". Watched failing with a caller planted, and passing
+again once the migration was placed.
+
+**What this says about the audit's scope, in the same spirit as A12 below:**
+Phase 7 asked whether one company can reach another's data and answered it
+thoroughly. It did not ask what one *colleague* can reach inside a company
+beyond the role tables already checked. A13 is that question, found by
+accident, which means the question has not been asked systematically.

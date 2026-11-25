@@ -90,7 +90,7 @@ and better in another: almost nothing was *deleted*, but several things were
 | 54 | **Crew email invitations are broken one way or the other, and which one matters.** `invite-crew` fails closed with HTTP 500 when `crew_join_code_for_invite` is missing — and that RPC exists only inside a **block comment** in `supabase_r18_join_door.sql`, whose header says NOT APPLIED. Either crew email invites have 500'd since 1 Oct, **or** r18 is unapplied and the "any signed-in stranger can join as CREW" hole is still open. `a26-join-door` stayed green because it *mocks* the RPC as present. | **BLOCKED — OWNER ACTION REQUIRED** | one live call settles it; meanwhile `AccountScreen` still shares `profile.companyId` as the team code, which post-r18 `join_company` refuses |
 | 55 | **Square payments send no customer receipt.** `config.toml` says `payment-receipt` is "Called by stripe-webhook (and square-webhook)". `stripe-webhook` calls it; `square-webhook` contains the string "receipt" **zero** times in 619 lines. A customer who pays by Square gets nothing. | **FIXED — `b39ff95`, "A customer who paid by Square was emailed no receipt".** Checked on 25 Nov against the code, not against this row: `square-webhook/index.ts` is now 695 lines, says "receipt" 17 times, and calls `askForReceipt(markedPaid[0].id)` at :623 on a COMPLETED payment, mirroring the Stripe path. **This row said NOT STARTED for a job already done** — see the note below the table | — |
 | 56 | **"Your data was wiped for a new account" — a flag with no reader.** `SessionManager` declares it, sets it, and nothing collects the flow. The person whose jobs vanish is never told why. | NOT STARTED | collect the flow in `AccountScreen`, show a dismissible banner |
-| 57 | **Four more settings with no switch or no reader** | NOT STARTED | mail fallback provider (`admin_set_mail_fallback` has no caller, so "if one mail service refuses, try the other" never fires); `SEE_REPORTS` (in three role tables, read by no layer); per-mailbox access (`mail_account_access` has no writer, `can_use_mailbox` no caller — every manager with company mail can open `billing@`); `graceEndsAt` decoded and never shown, so a past-due customer is never told how long they have |
+| 57 | **Four more settings with no switch or no reader** | NOT STARTED | mail fallback provider (`admin_set_mail_fallback` has no caller, so "if one mail service refuses, try the other" never fires); `SEE_REPORTS` (in three role tables, read by no layer); per-mailbox access — **verified on 25 Nov and written up as `SECURITY_AUDIT.md` A13 (P1).** The read policy on `mail_accounts` carries no per-account clause, so every manager who passes `can_use_company_mail()` can open and send from `billing@`. `can_use_mailbox(uuid)` and `mail_account_access` exist in `supabase_m2_mail_drafts_and_mailbox_access.sql`, which has **zero callers, no writer for the table, and is not in `apply-order.txt`**. The fix has an order, and getting it wrong is an outage rather than a loose gate: `_shared/mail/caller.ts` refuses on an RPC *error* as well as a false answer, so a caller deployed before the migration is applied takes company mail down for every user. `tests/a236-a-caller-never-precedes-its-function.test.mjs` holds that ordering; `graceEndsAt` decoded and never shown, so a past-due customer is never told how long they have |
 | 58 | **The "Reset scale" button was deleted by a commit about something else** | NOT STARTED | `resetGridCalibration()` has no callers; the effect survives only by re-tapping the already-selected grid chip, which nobody would guess |
 | 59 | **The rebuild path reported "fine" while 143 files short.** `apply-order.txt` lists 228 of 371 `supabase_*.sql`; measured here, **104 of the 143 unplaced files declare schema** (the audit's estimate of 78 was low). `apply-migrations.mjs` printed the count and **exited 0**, and the order file's own history records the same silence once before, at 43 behind. | **VERIFIED (the alarm)** — `a220` 10/10, watched failing at exit 0 first. Read-only now exits **3** with a plain statement of what it costs; `--apply` still works, because refusing that would punish the wrong action. **Placing the 143 is still yours** — see 62. |
 | 62 | **Three migrations are PENDING, and one of them is the server half of a fix in this cycle** | **BLOCKED — OWNER ACTION REQUIRED.** `supabase_a4_record_money_is_a_write_permission.sql`, `supabase_a4_record_money_follows_the_ledger.sql`, `supabase_a4_deposit_is_pinned_after_approval.sql` are in the order and not recorded as applied. The first is what makes `has_permission('RECORD_MONEY')` and `hold_money_columns()` real server-side. My office fix (item 50) is right either way — it stops the office reporting a save the database would discard — but **until that file is applied the server is not enforcing RECORD_MONEY at all.** Also note `supabase_a92_can_see_pay_checks_see_pay.sql` is a tombstone reading "SUPERSEDED. DO NOT RUN. The fix already existed: r11" while **r11 has never been applied** — so that reads as fixed and may not be. |
@@ -424,6 +424,39 @@ the owner's call, not a change to make quietly.
 `TEST_RESULTS.md` §1. The single skip is still `RealRowsParityCheck`'s
 real-rows test, which needs a fixture exported from a live job; its machinery
 is no longer gated with it.
+
+### Then one of the still-open rows turned out to be a security finding
+
+Row 57's "per-mailbox access" clause was checked rather than read, and it is
+true. The read policy on `mail_accounts` has no per-account clause, so **every
+manager who passes `can_use_company_mail()` can open and send from the
+company's `billing@`**. Written up as `SECURITY_AUDIT.md` **A13 (P1)**, with
+the exposure, who it covers, and the reason this audit missed it: Phase 7 asked
+whether one company can reach another's data and answered that thoroughly; it
+never asked what one *colleague* can reach inside a company beyond the role
+tables.
+
+**Not fixed here, deliberately, and the reason is the order rather than the
+difficulty.** `can_use_mailbox(uuid)` and `mail_account_access` are already
+written in `supabase_m2_mail_drafts_and_mailbox_access.sql`. That file has zero
+callers, no writer for its table, and is not in `apply-order.txt`. And
+`_shared/mail/caller.ts` refuses on an RPC **error** as well as on a false
+answer — which is right, and which means a caller deployed before the migration
+is applied takes company mail down for every user, in the name of security.
+Applying SQL and deploying functions are the owner's.
+
+`tests/a236-a-caller-never-precedes-its-function.test.mjs` holds the ordering
+instead: 13 checks, red if any source file calls `can_use_mailbox` while the
+migration is unplaced, and it prints the state it is guarding on a green run so
+"13 passed" cannot be read as "the gap is closed". Watched failing with a
+caller planted in `scripts/`, and passing again once the migration was placed
+in the order file — both reverted.
+
+What the owner has to decide is not the code: it is whether a manager should be
+able to send as `billing@` at all. If the answer is no, the sequence is place →
+apply → confirm the function exists → deploy the caller → build the screen that
+writes `mail_account_access`, because a gate with no way to grant access is an
+outage with extra steps.
 
 ### Still the owner's, unchanged by this cycle
 
