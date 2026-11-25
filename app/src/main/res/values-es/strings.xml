@@ -2368,4 +2368,8 @@
     <string name="acct_faces_needs_password">Se necesita la contraseña</string>
     <string name="acct_faces_signing_in">Iniciando sesión...</string>
     <string name="acct_faces_remove">Quitar</string>
+    <string name="draw_grid_scale_standard">Usando la escala estándar para este tamaño de cuadrícula</string>
+    <string name="draw_grid_scale_custom">Este trabajo mide a %1$s unidades por pie. Lo estándar para una cuadrícula de %2$s ft es %3$s, por lo que las longitudes y el precio salen del primer número.</string>
+    <string name="draw_grid_scale_reset">Restablecer la escala</string>
+    <string name="draw_grid_scale_reset_note">Al restablecer se vuelve a medir lo ya dibujado con la escala propia de esta cuadrícula, por lo que la longitud y el precio pueden cambiar.</string>
 </resources>

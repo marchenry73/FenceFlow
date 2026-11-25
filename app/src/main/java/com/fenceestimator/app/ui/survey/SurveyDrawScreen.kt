@@ -3184,6 +3184,7 @@ fun SurveyDrawScreen(
             job2 = job,
             onSetGridExtent = { viewModel.setGridExtent(it) },
             onSetGridSpacing = { viewModel.setGridLineSpacingFt(it) },
+            onResetGridScale = { viewModel.resetGridCalibration() },
             onUploadPhoto = {
                 imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
@@ -4039,6 +4040,20 @@ private fun PropertyInfoPanel(
  * grid button -- just asked for instead of shown, plus the two new
  * show/hide switches for the fence and marker layers.
  */
+/**
+ * A scale figure for display beside localized text: 320.0 reads as "320",
+ * 26.666 as "26.7".
+ *
+ * Rounded first and then compared, rather than tested with `% 1f == 0f`:
+ * these numbers come out of GRID_CANVAS_SIZE / extentFt, and a division that
+ * lands a bit under a whole number would otherwise print "319.9".
+ */
+private fun formatFt(v: Float): String {
+    val rounded = kotlin.math.round(v * 10f) / 10f
+    return if (rounded == rounded.toInt().toFloat()) rounded.toInt().toString()
+    else "%.1f".format(rounded)
+}
+
 @Composable
 private fun LayersDialog(
     usingGrid: Boolean,
@@ -4049,6 +4064,8 @@ private fun LayersDialog(
     job2: com.fenceestimator.app.data.Job?,
     onSetGridExtent: (Float) -> Unit,
     onSetGridSpacing: (Float) -> Unit,
+    /** "Reset scale": put this grid job back on its grid's own scale. See [DrawingScale.gridScaleIsCustom]. */
+    onResetGridScale: () -> Unit,
     onUploadPhoto: () -> Unit,
     onUseGrid: () -> Unit,
     showFenceLayer: Boolean,
@@ -4247,6 +4264,63 @@ private fun LayersDialog(
                             enabled = editable,
                             modifier = Modifier.fillMaxWidth()
                         ) { onSetGridSpacing(it) }
+
+                        // WHAT SCALE THIS DRAWING IS ACTUALLY MEASURED AT, and
+                        // the way back when it is not the grid's own.
+                        //
+                        // This line and its button existed until 14 Aug 2026,
+                        // when `c2aac7b` -- a commit about Suggest Quantities
+                        // duplicating -- deleted them along with the Calibrate
+                        // step they sat beside. Dropping Calibrate from the grid
+                        // was right ("the grid already knows its own scale").
+                        // Dropping the only way back from a wrong calibration
+                        // was not: SurveyViewModel.resetGridCalibration() has
+                        // been reachable by nothing for three months, and a job
+                        // that carries a stale calibration -- the one that
+                        // prompted this has 20 units per foot on a 25 ft grid,
+                        // where the grid's own scale is 320 -- had no way to be
+                        // put right from inside the app.
+                        //
+                        // THE OLD PREDICATE WAS ALSO WRONG. It asked
+                        // `calibrationPixelsPerFoot != PIXELS_PER_FOOT_GRID`,
+                        // the flat 20, which is only correct on a 400 ft grid.
+                        // So it called every 100 ft or 25 ft job "your own
+                        // scale" when it was on the standard one. The test is
+                        // DrawingScale.gridScaleIsCustom now, against the
+                        // grid's own units per foot, and GridScaleIsCustomTest
+                        // holds it.
+                        val gridUnits = DrawingScale.unitsPerFoot(job2.gridExtentFt)
+                        if (DrawingScale.gridScaleIsCustom(job2)) {
+                            Text(
+                                stringResource(
+                                    R.string.draw_grid_scale_custom,
+                                    formatFt(job2.calibrationPixelsPerFoot ?: gridUnits),
+                                    formatFt(job2.gridExtentFt),
+                                    formatFt(gridUnits),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                            Text(
+                                stringResource(R.string.draw_grid_scale_reset_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                            )
+                            OutlinedButton(
+                                onClick = onResetGridScale,
+                                enabled = editable,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) { Text(stringResource(R.string.draw_grid_scale_reset)) }
+                        } else {
+                            Text(
+                                stringResource(R.string.draw_grid_scale_standard),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 } else if (usingGrid) {
                     // The job HAS a survey photo and the grid is the background.

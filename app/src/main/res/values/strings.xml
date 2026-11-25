@@ -2445,4 +2445,8 @@
     <string name="acct_faces_needs_password">Password needed</string>
     <string name="acct_faces_signing_in">Signing in...</string>
     <string name="acct_faces_remove">Remove</string>
+    <string name="draw_grid_scale_standard">Using the standard scale for this grid size</string>
+    <string name="draw_grid_scale_custom">This job measures at %1$s units per foot. The standard for a %2$s ft grid is %3$s, so lengths and the price come from the first number.</string>
+    <string name="draw_grid_scale_reset">Reset scale</string>
+    <string name="draw_grid_scale_reset_note">Resetting re-measures anything already drawn at this grid’s own scale, so the quoted length and the price can change.</string>
 </resources>

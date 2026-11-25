@@ -147,7 +147,7 @@ Not a claim of correctness — a list of what was actually run.
 
 | area | state | evidence |
 |---|---|---|
-| Kotlin suite | 1679 tests, 0 failures, 1 skipped | read from the 171 result XMLs, not the exit code (one run returned 127 and would have read as a pass). All 171 written within 0.1 s of each other by the run reported, because a loose staleness window would have accepted the previous run's files |
+| Kotlin suite | 1687 tests, 0 failures, 1 skipped | read from the 172 result XMLs, not the exit code (one run returned 127 and would have read as a pass). All 172 written within 0.1 s of each other by the run reported, because a loose staleness window would have accepted the previous run's files |
 | Offline node suite | 235 of 235 | `node scripts/run-offline-tests.mjs`, ~4 min, no credentials |
 | CI coverage | 19 → 235 files per push | `.github/workflows/tests.yml`, deliberately outside the deploy path |
 | Pages deploy | green | the two gates that ran *after* the deploy now run before it |

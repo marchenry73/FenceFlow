@@ -1067,7 +1067,21 @@ function scaleWriterProblems(vmSrc, screenSrc) {
   if (callers.join() !== "ensureSatelliteCalibration,resetGridCalibration") problems.push(`callers of setGridExtent are now: ${callers}`);
   const screen = stripComments(screenSrc);
   const calls = [...screen.matchAll(/viewModel\.(setGridExtent|resetGridCalibration|ensureGridCalibration|ensureSatelliteCalibration|applyCalibration|clearSurveyImage|fitSurvey)\(/g)].map((m) => m[1]).sort();
-  const want = ["applyCalibration", "clearSurveyImage", "ensureGridCalibration", "ensureSatelliteCalibration", "fitSurvey", "setGridExtent"];
+  // `resetGridCalibration` was NOT in this list from 14 Aug to 25 Nov 2026, and
+  // the list was right: `c2aac7b` had deleted the "Reset scale" button, so the
+  // screen genuinely stopped calling it. Which is worth saying plainly -- this
+  // guard pinned the ABSENCE of a capability as correct, and went green for
+  // three months over a deleted button. A list of "exactly these" records
+  // whatever the code did on the day it was written.
+  //
+  // The button is back (SurveyDrawScreen's LayersDialog), so the call is back.
+  // THE ONE THING THE DIAGNOSIS RULES OUT STILL HOLDS: this cannot run when a
+  // side is added. It is an OutlinedButton inside the layers DIALOG, reached by
+  // opening that dialog and tapping it; adding a side is a tap on the canvas,
+  // and a canvas tap is not a dialog button. 6e now doctors the call away and
+  // demands this test goes red, so the button cannot be deleted silently a
+  // second time.
+  const want = ["applyCalibration", "clearSurveyImage", "ensureGridCalibration", "ensureSatelliteCalibration", "fitSurvey", "resetGridCalibration", "setGridExtent"];
   if (calls.join() !== want.join()) problems.push(`the screen now calls the scale writers: ${calls}`);
   return problems;
 }
@@ -1111,6 +1125,15 @@ test("6e. CANARIES: each probe goes red on code that does the thing the diagnosi
   const autoFit = doctor(vm, /fun resetGridCalibration\(\)\s*\{/,
     "fun autoFit() { viewModelScope.launch { repository.updateJob(job.value!!.copy(gridExtentFt = 800f)) } }\n    fun resetGridCalibration() {");
   assert.notDeepEqual(scaleWriterProblems(autoFit, screen), []);
+  // The "Reset scale" button deleted again -- the August regression, replayed.
+  // Without this, the entry added to `want` above is a claim nothing tests: if
+  // the call vanished, 6d would fail with "the screen now calls" and that is
+  // the same red as any other drift, so this pins the direction too.
+  const noReset = doctor(screen, /viewModel\.resetGridCalibration\(\)/, "/* deleted */");
+  assert.notDeepEqual(scaleWriterProblems(vm, noReset), [],
+    "The Reset scale button could be deleted again without this test noticing. " +
+    "It was deleted once already, by c2aac7b, a commit about Suggest Quantities.");
+
   // And the same probes on the untouched files stay clean, so the reds above are the doctoring and nothing else.
   assert.deepEqual([...snapProblems(geom), ...addProblems(vm), ...tapProblems(screen), ...scaleWriterProblems(vm, screen)], []);
 });

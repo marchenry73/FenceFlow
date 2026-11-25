@@ -2368,4 +2368,8 @@
     <string name="acct_faces_needs_password">Mot de passe requis</string>
     <string name="acct_faces_signing_in">Connexion...</string>
     <string name="acct_faces_remove">Retirer</string>
+    <string name="draw_grid_scale_standard">Échelle standard pour cette taille de grille</string>
+    <string name="draw_grid_scale_custom">Ce chantier mesure à %1$s unités par pied. La valeur standard pour une grille de %2$s ft est %3$s : les longueurs et le prix proviennent du premier nombre.</string>
+    <string name="draw_grid_scale_reset">Réinitialiser l’échelle</string>
+    <string name="draw_grid_scale_reset_note">La réinitialisation remesure ce qui est déjà dessiné à l’échelle propre de cette grille ; la longueur et le prix peuvent donc changer.</string>
 </resources>

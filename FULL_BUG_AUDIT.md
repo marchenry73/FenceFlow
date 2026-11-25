@@ -200,6 +200,51 @@ only ever holds a literal, would not be found by it. Its own patterns were
 proved to fire on planted bait first — and that check earned its keep
 immediately by catching a bug in one of the four.
 
+### One restored capability, and the second bug inside it
+
+| # | what | since | state |
+|---|---|---|---|
+| B-37 | **"Reset scale" was deleted by a commit about something else, and its predicate was wrong anyway.** `c2aac7b` (14 Aug 2026, *"Stop Suggest Quantities duplicating"*) removed the button along with the Calibrate step beside it. Removing Calibrate from the grid was correct and the commit argues it well; removing the only way back from a wrong calibration was not, and it left `SurveyViewModel.resetGridCalibration()` reachable by nothing for three months. **The predicate it used was also wrong**: `calibrationPixelsPerFoot != PIXELS_PER_FOOT_GRID` compares against a flat `20f`, which is the grid's own scale only at a 400 ft extent (`GRID_CANVAS_SIZE / 20`). A 100 ft grid is 80 units per foot and a 25 ft grid is 320, so the line read "Using your own scale" to every owner whose grid is not 400 ft across — most of them — and offered to reset a scale that was already correct | `c2aac7b` | **fixed, and not restored as it was.** The question is now `DrawingScale.gridScaleIsCustom(job)`, against the grid's own units per foot with a 1% relative tolerance. `GridScaleIsCustomTest`, 8 tests, two canaries — one restoring the flat-20 comparison (4 reds), one making nothing custom (2 reds), both watched. Four strings added in all three languages; the deleted original was hardcoded English. **Not verified on a screen**: this project has no instrumented tests |
+
+Who B-37 is for, stated so the fix is not oversold: a **grid-only** job carrying
+a stale calibration. The one named in `resetGridCalibration`'s own KDoc has
+`grid_extent_ft 25` against `calibration_pixels_per_foot 20` — a 16x error, the
+same figure item 33 reports — and nothing is drawn on it, so no price has
+moved. The photo-then-grid path keeps the photo's calibration deliberately
+(`gridBackdropPlan` returns `seed = null` when the job already has one) and
+lands in a branch that offers no scale controls at all, on the stated grounds
+that "a photo job's scale is not the grid's to rewrite". That decision was left
+alone. And resetting **reprices**: it routes through `setGridExtent`, which
+rescales drawn geometry by the ratio, which is the point of it. The new status
+text says so before the button is tapped.
+
+**And the guard that should have caught the deletion had recorded it as
+correct.** `tests/a41-footage-existing-sides` enumerates every function that
+can move a job's scale and pins the screen's calls to an exact list:
+
+```js
+const want = ["applyCalibration", "clearSurveyImage", "ensureGridCalibration",
+              "ensureSatelliteCalibration", "fitSurvey", "setGridExtent"];
+```
+
+`resetGridCalibration` is absent from that list, and the list was **right** --
+after 14 Aug the screen genuinely no longer called it. So a41 went green for
+three months over a deleted button, because an exact list records whatever the
+code did on the day somebody wrote the list down. It is the same shape as a
+guard made of an absence: correct, and silent about the thing that made it
+correct.
+
+It did earn its keep in the other direction: wiring the button up turned a41 red
+within a minute, with the message its author left for exactly this moment -- *"A
+new way to change the scale appeared. Before updating docs/FOOTAGE_DRIFT.md and
+this list, confirm it cannot run when a side is added: that is the one thing the
+diagnosis rules out."* Confirmed: the button is an `OutlinedButton` inside the
+layers **dialog**, and adding a side is a tap on the canvas, so the one ruled-out
+case still holds. The list and `docs/FOOTAGE_DRIFT.md` row 3 are updated, and
+6e now doctors the call **away** and demands a41 goes red -- so the button cannot
+be deleted silently a second time. Both directions watched: reverting the list
+turns 2 red, restoring it turns them green.
+
 Severity, stated plainly: **none of the six was a bug a customer could see, and
 none of the three B-items either.** What they were is six places where the
 suite's own count was overstated — 1,672 tests, 0 failures, with six of them

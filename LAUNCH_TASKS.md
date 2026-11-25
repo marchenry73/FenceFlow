@@ -91,7 +91,7 @@ and better in another: almost nothing was *deleted*, but several things were
 | 55 | **Square payments send no customer receipt.** `config.toml` says `payment-receipt` is "Called by stripe-webhook (and square-webhook)". `stripe-webhook` calls it; `square-webhook` contains the string "receipt" **zero** times in 619 lines. A customer who pays by Square gets nothing. | **FIXED — `b39ff95`, "A customer who paid by Square was emailed no receipt".** Checked on 25 Nov against the code, not against this row: `square-webhook/index.ts` is now 695 lines, says "receipt" 17 times, and calls `askForReceipt(markedPaid[0].id)` at :623 on a COMPLETED payment, mirroring the Stripe path. **This row said NOT STARTED for a job already done** — see the note below the table | — |
 | 56 | **"Your data was wiped for a new account" — a flag with no reader.** `SessionManager` declares it, sets it, and nothing collects the flow. The person whose jobs vanish is never told why. | NOT STARTED | collect the flow in `AccountScreen`, show a dismissible banner |
 | 57 | **Four more settings with no switch or no reader** | NOT STARTED | mail fallback provider (`admin_set_mail_fallback` has no caller, so "if one mail service refuses, try the other" never fires); `SEE_REPORTS` (in three role tables, read by no layer); per-mailbox access — **verified on 25 Nov and written up as `SECURITY_AUDIT.md` A13 (P1).** The read policy on `mail_accounts` carries no per-account clause, so every manager who passes `can_use_company_mail()` can open and send from `billing@`. `can_use_mailbox(uuid)` and `mail_account_access` exist in `supabase_m2_mail_drafts_and_mailbox_access.sql`, which has **zero callers, no writer for the table, and is not in `apply-order.txt`**. The fix has an order, and getting it wrong is an outage rather than a loose gate: `_shared/mail/caller.ts` refuses on an RPC *error* as well as a false answer, so a caller deployed before the migration is applied takes company mail down for every user. `tests/a236-a-caller-never-precedes-its-function.test.mjs` holds that ordering; `graceEndsAt` decoded and never shown, so a past-due customer is never told how long they have |
-| 58 | **The "Reset scale" button was deleted by a commit about something else** | NOT STARTED | `resetGridCalibration()` has no callers; the effect survives only by re-tapping the already-selected grid chip, which nobody would guess |
+| 58 | **The "Reset scale" button was deleted by a commit about something else** | **FIXED — NOT VERIFIED ON A SCREEN.** Restored on 25 Nov, and **not as it was**: the predicate it used was wrong too. See the cycle 5 note | `resetGridCalibration()` had no callers from 14 Aug to 25 Nov; the effect survived only by re-tapping the already-selected grid chip, which nobody would guess. The arithmetic is tested 8 ways (`GridScaleIsCustomTest`, two canaries). No instrumented tests exist in this project, so the composable compiles and the rule is proven while the interaction is unseen — the same honest caveat as the curved-fence chip in row 49 |
 | 59 | **The rebuild path reported "fine" while 143 files short.** `apply-order.txt` lists 228 of 371 `supabase_*.sql`; measured here, **104 of the 143 unplaced files declare schema** (the audit's estimate of 78 was low). `apply-migrations.mjs` printed the count and **exited 0**, and the order file's own history records the same silence once before, at 43 behind. | **VERIFIED (the alarm)** — `a220` 10/10, watched failing at exit 0 first. Read-only now exits **3** with a plain statement of what it costs; `--apply` still works, because refusing that would punish the wrong action. **Placing the 143 is still yours** — see 62. |
 | 62 | **Three migrations are PENDING, and one of them is the server half of a fix in this cycle** | **BLOCKED — OWNER ACTION REQUIRED.** `supabase_a4_record_money_is_a_write_permission.sql`, `supabase_a4_record_money_follows_the_ledger.sql`, `supabase_a4_deposit_is_pinned_after_approval.sql` are in the order and not recorded as applied. The first is what makes `has_permission('RECORD_MONEY')` and `hold_money_columns()` real server-side. My office fix (item 50) is right either way — it stops the office reporting a save the database would discard — but **until that file is applied the server is not enforcing RECORD_MONEY at all.** Also note `supabase_a92_can_see_pay_checks_see_pay.sql` is a tombstone reading "SUPERSEDED. DO NOT RUN. The fix already existed: r11" while **r11 has never been applied** — so that reads as fixed and may not be. |
 | 63 | **Placing the 104 unplaced schema files in apply-order.txt** | **BLOCKED — OWNER ACTION REQUIRED.** Deliberately not done here: the ORDER decides whether a rebuild works, a wrong order fails more confusingly than not starting, and nothing in this environment can rehearse a rebuild (no Docker, no disposable database). `git log --diff-filter=A` gives a chronological candidate order to start from. |
@@ -414,16 +414,18 @@ and stronger than nothing (it cannot reach an APK). Adding an Android job to CI
 means provisioning the SDK and roughly twelve minutes on every push, which is
 the owner's call, not a change to make quietly.
 
-### Measured after
+### Measured at the end of the cycle
 
 | suite | result | read from |
 |---|---|---|
-| Kotlin `testDebugUnitTest` | **1,679 tests, 0 failures, 0 errors, 1 skipped** | all 171 result XMLs, every one written within 0.1 s of the others by that run -- checked, because a 25-minute staleness window had quietly accepted the previous run's files |
+| Kotlin `testDebugUnitTest` | **1,687 tests, 0 failures, 0 errors, 1 skipped** | all 172 result XMLs, every one written within 0.1 s of the others by that run -- checked, because a 25-minute staleness window had quietly accepted the previous run's files |
 
-1,672 + 7 = 1,679, and the seven are accounted for one at a time in
-`TEST_RESULTS.md` §1. The single skip is still `RealRowsParityCheck`'s
-real-rows test, which needs a fixture exported from a live job; its machinery
-is no longer gated with it.
+1,672 + 15 = 1,687, and the fifteen are accounted for one at a time in
+`TEST_RESULTS.md` §1 -- the figure moved twice in this cycle (+7 from the
+dark-check repairs, +8 from `GridScaleIsCustomTest` further down), and both
+halves are itemised there rather than left as a number that grew. The single
+skip is still `RealRowsParityCheck`'s real-rows test, which needs a fixture
+exported from a live job; its machinery is no longer gated with it.
 
 ### Then one of the still-open rows turned out to be a security finding
 
@@ -457,6 +459,64 @@ able to send as `billing@` at all. If the answer is no, the sequence is place �
 apply → confirm the function exists → deploy the caller → build the screen that
 writes `mail_account_access`, because a gate with no way to grant access is an
 outage with extra steps.
+
+### And the deleted button was worth restoring, but not as it was
+
+Row 58: `SurveyViewModel.resetGridCalibration()` had been reachable by nothing
+since **14 Aug 2026**, when `c2aac7b` — a commit about Suggest Quantities
+duplicating — deleted the "Reset scale" button along with the Calibrate step it
+sat beside. Dropping Calibrate from the grid was right, and the commit says why
+("the grid already knows its own scale, so the step asked people to solve a
+problem they did not have"). Dropping the only way back from a *wrong*
+calibration was not — and removing Calibrate made the Reset button more
+necessary, not less, because after it there is no other route back.
+
+**The interesting part is that restoring it verbatim would have shipped a
+second bug.** The deleted code decided "is this scale custom?" with
+
+```kotlin
+job2.calibrationPixelsPerFoot != SurveyViewModel.PIXELS_PER_FOOT_GRID
+```
+
+against the flat `20f`. But 20 is the correct scale for a **400 ft** grid and
+nothing else: the grid's own scale is `GRID_CANVAS_SIZE / extentFt`, so a 100 ft
+grid is 80 units per foot and a 25 ft grid is 320. That comparison was therefore
+true for every job whose grid is not 400 ft across — most of them — and the
+screen told those owners "Using your own scale" while they sat on the standard
+one for their grid size, offering to "reset" a scale that was already right.
+
+The question now lives in `DrawingScale.gridScaleIsCustom(job)`, against the
+grid's own units per foot with a 1% relative tolerance (these are floats from a
+division; 8000/300 does not round-trip). `GridScaleIsCustomTest` holds it with
+8 tests over the grid sizes a contractor actually picks, and two canaries: one
+restores the old flat-20 comparison and must disagree at every size except 400
+ft, the other makes nothing custom. **Both watched failing** — 4 reds and 2
+reds respectively, then restored.
+
+Who this is actually for: a grid-only job carrying a stale calibration. The one
+named in `resetGridCalibration`'s own KDoc has `grid_extent_ft 25` with
+`calibration_pixels_per_foot 20`, where the grid's scale is 320 — a **16x**
+error, and the same number item 33 reports. Nothing is drawn on that job, so no
+price moved; the function exists so it cannot be written again.
+
+Two things stated plainly rather than glossed:
+
+- **Resetting reprices.** `resetGridCalibration()` routes through
+  `setGridExtent(gridExtentFt)`, which rescales anything drawn by the ratio
+  back to its real-world length — deliberately, and unchanged by me. On a
+  16x-wrong job that is a 16x change in measured footage and therefore in the
+  quote. The new status text says so before the button is tapped. I added no
+  confirmation dialog; whether a one-tap reprice wants one is the owner's call.
+- **The photo-then-grid case is deliberately untouched.** Calibrate a survey
+  photo, then tap Use Grid, and `gridBackdropPlan` keeps the photo's
+  calibration (`of(job) != null` → `seed = null`). That job lands in the
+  `else if (usingGrid)` branch, which offers no scale controls at all because
+  "a photo job's scale is not the grid's to rewrite". I left that decision
+  alone; the button appears only on grid-only jobs.
+
+Four strings added in all three languages — the deleted original was hardcoded
+English. `StringResourceSanityTest` 7/7 holds key and placeholder parity across
+`values`, `values-es` and `values-fr`, now 2,276 each.
 
 ### Still the owner's, unchanged by this cycle
 
