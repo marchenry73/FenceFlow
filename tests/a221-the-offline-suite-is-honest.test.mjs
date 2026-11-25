@@ -132,5 +132,36 @@ ok('every skip is printed with its reason',
    /skip\s+\$\{|skip\s/.test(runnerSrc) && /l\.why/.test(runnerSrc),
    'a silent exclusion list is how a suite shrinks back to 19 files');
 
+// ------------------------------- the declaration escape hatch stays narrow --
+//
+// The runner lets a file say `// OFFLINE-BY-DECLARATION: <why>` and be run
+// despite quoting a URL. a233 needed that: it is a deploy gate ABOUT
+// third-party script URLs, so it quotes them, and it was classified `http`
+// and silently skipped while the suite still printed a clean 236 of 236.
+//
+// That hatch is the laxer direction, which is the dangerous one. It must
+// waive only the two markers describing the SHAPE of a call, never the three
+// describing CREDENTIALS -- a wrong declaration on a shape marker fails
+// loudly with no network, a wrong one on a credential marker produces a
+// failure nobody can reproduce or reaches live data.
+const WAIVABLE_LINE = /const WAIVABLE = new Set\(\[([^\]]*)\]\)/.exec(runnerSrc);
+ok('the waivable set is declared where it can be read', !!WAIVABLE_LINE,
+   'the runner no longer names which markers a declaration may waive');
+if (WAIVABLE_LINE) {
+  const waivable = [...WAIVABLE_LINE[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+  ok('and it waives exactly the two shape markers',
+     JSON.stringify(waivable) === JSON.stringify(['http', 'supabase client']),
+     `waivable is ${JSON.stringify(waivable)} -- a credential marker has been ` +
+     `added to it, so a test needing a key could declare itself offline`);
+}
+ok('a declaration cannot waive a credential marker',
+   /WAIVABLE\.has\(hit\[0\]\)/.test(runnerSrc) &&
+   /filter\(\(\[name\]\) => !WAIVABLE\.has\(name\)\)/.test(runnerSrc),
+   'the runner must re-ask the non-waivable markers after honouring a ' +
+   'declaration, or the declaration waives everything');
+ok('and every declaration is printed',
+   /declare themselves offline/.test(runnerSrc) && /decl\s+\$\{/.test(runnerSrc),
+   'an unprinted exemption is an exemption nobody audits');
+
 console.log(`\n  ${pass} passed, ${fail} failed\n`);
 process.exit(fail ? 1 : 0);

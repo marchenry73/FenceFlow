@@ -734,3 +734,70 @@ limits), Postgres roles other than `anon`/`authenticated`/`service_role`,
 `supabase/dev/`. Realtime deserves its own pass: `RealtimeWatcher.kt:256`
 subscribes to `job_assignments` and `job_access_requests`, and Realtime
 authorisation is configured separately from table RLS.
+
+---
+
+## Addendum — A12, found after this audit was written
+
+### A12 — The three privileged pages fetched their auth client from a third party — **P1, now FIXED**
+
+Found on 25 Nov 2026 while measuring page load, not by this audit. It was
+outside Phase 7's scope because Phase 7 looked at the backend, and this is on
+the client — which is exactly why it had not been seen.
+
+`dashboard.html`, `admin.html` and `welcome.html` each carried:
+
+```js
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.0';
+```
+
+Measured in a real browser against the live site: that line issued **seventeen
+further requests** to that CDN, and the packages underneath were resolved from
+**semver ranges** in the manifest, so the version pinned in our source was
+decorative:
+
+| our source says | the browser actually ran |
+|---|---|
+| `supabase-js@2.39.0` | `gotrue-js@2.119.2` (manifest `^2.56.0`) |
+| | `postgrest-js@1.21.4` (manifest `^1.8.6`) |
+| | `realtime-js@2.119.2`, `storage-js@2.119.2`, `functions-js@2.119.2` |
+| | plus `tslib`, `phoenix`, `iceberg-js`, `node/buffer.mjs` |
+
+Two separate problems:
+
+- **Integrity.** The code that holds the session token and performs every
+  database read arrived at run time from a host nobody here controls, with no
+  subresource integrity — a module graph cannot carry an SRI hash — and with
+  floating versions beneath it. It could change with no commit, no deploy and
+  no notice. The three pages affected are the owner's office, the platform
+  admin console and signup/checkout.
+- **Availability.** If that host is slow, blocked by a network, or down, then
+  nobody signs in, nobody is paid and nobody subscribes. A single point of
+  failure outside the project, with no status page anyone here watches.
+
+**Fixed in `11bca98`.** Vendored with esbuild into one self-contained file, the
+way this site already vendors DOMPurify and three.js. npm resolves exactly the
+versions that CDN serves today — checked package by package — so this freezes
+what was already running rather than upgrading it, and there is no behaviour
+change to re-test. Verified before wiring in: the bundle and the npm module,
+driven side by side against the live project, agreed on all seven observations,
+including `PGRST205` for a table that does not exist as the positive control.
+`tests/a233` is now a gate on the Pages deploy path.
+
+**One thing this audit should record in the other direction.** The first
+version of that check also accused the pdf.js loader on the same page. It was
+wrong: those two URLs each carry a pinned SHA-384, and `ppPdfFetchVerified`
+refuses bytes that do not hash to it before any of them runs — hand-written
+subresource integrity, because a dynamic import cannot carry the attribute.
+That path was **better defended than the auth client was**. The rule the test
+now enforces is "no third-party code runs unverified", not "no third-party
+URL".
+
+### What A12 says about the rest of this audit
+
+The audit's scope note said the Android app's dependency surface was not
+examined. A12 is the same class of gap on the web client, and it was found by
+accident. **Neither surface has had a dependency review**, and nothing in this
+document should be read as covering one. The app loads nothing from a CDN
+(checked), but its Gradle dependency tree has not been looked at for known
+vulnerabilities.
