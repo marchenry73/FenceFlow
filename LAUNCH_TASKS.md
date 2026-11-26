@@ -327,7 +327,7 @@ and must be deployed BEFORE any new phone build.
 | # | Task | Phase |
 |---|---|---|
 | ~~38~~ | ~~Dark checks: PaymentLinkGateTest, EstimateEngineTest self-comparison, CachedIdentityContractTest tautology, SignOutDecisionTest, LogoCropTest NaN, RealRowsParityCheck permanently skipped~~ — **done, Cycle 5.** All six repaired, each watched failing against a deliberate break. Two further defects fell out of the work (B-34 dead-code tests, B-35 a hidden test class) | 8 |
-| ~~40~~ | ~~`website/dashboard.html` — 34,425 lines, still the largest unaudited surface~~ — **audited, Cycle 6.** §1 of `UX_AND_PRODUCT_IMPROVEMENTS.md` said what to expect and it was there: **eight** instances of an empty answer rendered as good news, five of them money (B-42…B-49 in `FULL_BUG_AUDIT.md` §3d). All eight fixed, each watched failing. **One is deliberately left:** `loadAll`'s `employees = roster.error ? [] : ...`, which makes a company with crew show no crew — widest-reaching of the set, and every screen it touches has its own empty state to decide about | 6 |
+| ~~40~~ | ~~`website/dashboard.html` — 34,425 lines, still the largest unaudited surface~~ — **audited, Cycle 6.** §1 of `UX_AND_PRODUCT_IMPROVEMENTS.md` said what to expect and it was there: **nine** instances of an empty answer rendered as good news, five of them money (B-42…B-50 in `FULL_BUG_AUDIT.md` §3d). **Nine** fixed, each watched failing. The ninth, B-50 — `loadAll`'s `employees = roster.error ? [] : ...`, which showed a company with a full crew as having none — was held back from the first commit and done on its own, because `employees` is read in 96 places in this file | 6 |
 | 44 | Offline and sync audit against real device scenarios | 8 |
 | 46 | SEO and conversion. **The two named issues are already fixed and were verified on 25 Nov:** `robots.txt` disallows `/dev/` and `/lead.html` (both with the reasoning written beside them), `legacy/index.html` carries `noindex`, is absent from the sitemap and no longer publishes the retired 14-day offer, and `a217` guards all of it — with three of its own checks repaired this cycle. What is genuinely left is the rest of the item: page titles and meta descriptions, keyword targeting, structured data, and the conversion path itself. None of that has been looked at | 13 |
 | 52 | Volume testing — hundreds of customers, thousands of jobs, large photos, repeated sync. Every performance number so far comes from 13 companies and 45 jobs | 11 |
@@ -699,7 +699,7 @@ credentials nor a deployment. The brief for it was written in cycle 4 and was
 right: *"`dashboard.html` is 34,425 lines — the largest unaudited surface in
 the product, and the most likely place for more of these."*
 
-**Eight found, all fixed, five of them money.** `FULL_BUG_AUDIT.md` §3d has
+**Nine found, all fixed, five of them money.** `FULL_BUG_AUDIT.md` §3d has
 each one; the short version:
 
 | | What an owner saw | What was true |
@@ -712,6 +712,7 @@ each one; the short version:
 | B-47 | "No payment requests yet" | the payment list was refused |
 | B-48 | "No change orders on this job" | the change-order read failed |
 | B-49 | "0 of 3 seats used" | nobody counted them |
+| B-50 | "No crew members yet", and empty assignment pickers | the crew list could not be read |
 
 **What the fixes have in common.** None of them changes a single thing on a
 good read. Every one is about the sentence shown when a read did not happen,
@@ -755,12 +756,16 @@ re-run, having rolled its fixtures back correctly. Recorded because a live
 test's infrastructure failure is not a verdict about the code, in either
 direction.
 
-**What is left in this file, and it is the next thing to do.** `loadAll()`
-sets `employees = roster.error ? [] : ...`, so a failed `crew_roster()` makes
-a company with crew show **no crew** — the Time tab, the Pay tab and every
-assignment picker. Same shape as the eight above and probably the
-widest-reaching, left here rather than fixed in a hurry because each of those
-screens has its own empty state to decide about.
+**The ninth, done on its own.** B-50: `loadAll()` set `employees =
+roster.error ? [] : ...`, so a failed `crew_roster()` showed a company with a
+full crew as having **none** — "No crew members yet" on the Crew tab, and
+every assignment picker on every job empty with it. Held back from the first
+commit because `employees` is read in **96** places in this file and a hasty
+fix there is worse than the bug. What made a narrow one possible: only
+**one** of those 96 renders an empty state keyed on it. The fix also clears
+the flag on a read that works, because `loadAll()` runs again on a data
+reload and a stale warning over a healthy list is this same bug pointing the
+other way.
 
 ### Still the owner's, unchanged by this cycle
 

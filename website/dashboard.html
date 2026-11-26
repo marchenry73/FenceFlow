@@ -1722,6 +1722,9 @@
           <thead><tr><th data-t="crewColName">Name</th><th data-t="crewColRole">Role</th><th data-t="crewColPhone">Phone</th><th data-t="crewColEmail">Email</th><th data-t="crewColRate">Rate</th><th></th></tr></thead>
           <tbody id="empRows"></tbody></table></div>
         <div class="empty" id="empEmpty" style="display:none" data-t="crewEmptyMsg">No crew members yet.</div>
+        <!-- Only ever filled when the crew list could NOT be read. #empEmpty
+             above is the honest empty. -->
+        <div class="msg" id="empReadNote"></div>
         <!-- Result of the last invite-crew call: "Invite emailed to X", or,
              when MAIL_API_KEY isn't set yet, the code to hand over by hand
              with a Copy button. Same .msg/.msg.ok/.msg.err classes as every
@@ -5011,6 +5014,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     crewHead:'Crew & Employees', crewAddBtn:'+ Add',
     crewColName:'Name', crewColRole:'Role', crewColPhone:'Phone', crewColEmail:'Email', crewColRate:'Rate',
     crewEmptyMsg:'No crew members yet.',
+    crewUnreadMsg:'Your crew list could not be read just now, so this is NOT a sign that nobody is on it — and the assignment pickers on a job are empty for the same reason. Reload the page in a moment before you add anybody.',
     crewFreeHead:'Who\'s free this week',
     crewFreeBody:'Matched against each job\'s scheduled date and estimated duration — the same site-days the calendar counts.',
     crewColThisWeek:'This week',
@@ -6899,6 +6903,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     crewHead:'Cuadrilla y empleados', crewAddBtn:'+ Agregar',
     crewColName:'Nombre', crewColRole:'Puesto', crewColPhone:'Teléfono', crewColEmail:'Correo', crewColRate:'Tarifa',
     crewEmptyMsg:'Todavía no hay miembros de la cuadrilla.',
+    crewUnreadMsg:'No se pudo leer su lista de cuadrilla ahora mismo, por lo que esto NO significa que no haya nadie en ella — y los selectores de asignación de un trabajo están vacíos por el mismo motivo. Recargue la página en un momento antes de agregar a alguien.',
     crewFreeHead:'Quién está libre esta semana',
     crewFreeBody:'Comparado con la fecha programada y la duración estimada de cada trabajo — los mismos días de obra que cuenta el calendario.',
     crewColThisWeek:'Esta semana',
@@ -8757,6 +8762,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     crewHead:'Équipe et employés', crewAddBtn:'+ Ajouter',
     crewColName:'Nom', crewColRole:'Poste', crewColPhone:'Téléphone', crewColEmail:'Courriel', crewColRate:'Taux',
     crewEmptyMsg:'Pas encore de membre d\'équipe.',
+    crewUnreadMsg:'Votre liste d’équipe n’a pas pu être lue pour l’instant : cela ne signifie donc PAS que personne n’y figure, et les sélecteurs d’affectation d’un chantier sont vides pour la même raison. Rechargez la page dans un moment avant d’ajouter quelqu’un.',
     crewFreeHead:'Qui est libre cette semaine',
     crewFreeBody:'Comparé à la date prévue et à la durée estimée de chaque chantier — les mêmes jours de chantier que compte le calendrier.',
     crewColThisWeek:'Cette semaine',
@@ -9815,6 +9821,13 @@ let profile=null, jobs=[], employees=[], runs=[], items=[], expenses=[], punch=[
     // employees[].hourly_rate, so a missing rate reads as "not visible to
     // you" instead of as a real zero.
     employeesHavePay=true,
+    // Whether the crew list is EMPTY or merely UNREAD. The comment on the
+    // fallback in loadAll() already said a direct read coming back empty or
+    // erroring "isn't necessarily 'no crew' -- it's usually can't read this
+    // row", which is why crew_roster() exists. This carries the last step of
+    // that: when the fallback ITSELF fails, nothing is known, and the list
+    // must not say "No crew members yet."
+    crewReadFailed=false,
     // Which relation shift rows come from. time_entries now hides the whole
     // row from anyone without SEE_PAY (supabase_sec_time_entries_pay.sql) --
     // the same shape employees already had, and for the same reason: RLS
@@ -13171,10 +13184,17 @@ async function loadAll(){
   if (!e.error && (e.data || []).length) {
     employees = e.data;
     employeesHavePay = true;
+    // Cleared here, not only set below: loadAll() runs again on a reload of
+    // the data, and a stale `true` from an earlier failure would leave the
+    // warning sitting over a list that reads perfectly well now.
+    crewReadFailed = false;
   } else {
     const roster = await db.rpc('crew_roster');
     employees = roster.error ? [] : (roster.data || []);
     employeesHavePay = false;
+    // The fallback is the last thing that can answer. If it failed, the crew
+    // list is unknown rather than empty, and renderEmployees() says so.
+    crewReadFailed = !!roster.error;
   }
 
   // Drop anything hanging off a job that was deleted.
@@ -16481,7 +16501,16 @@ function workingNow(e){
 }
 
 function renderEmployees(){
-  $('empEmpty').style.display=employees.length?'none':'block';
+  // "No crew members yet" over a read that did not happen sends an owner off
+  // to re-add people who are already there -- and the pickers below are empty
+  // for the same wrong reason. Its own element, because #empEmpty carries a
+  // data-t key and a language switch would put the cheerful sentence back.
+  $('empEmpty').style.display=(employees.length||crewReadFailed)?'none':'block';
+  const crewNote=$('empReadNote');
+  if(crewNote){
+    crewNote.textContent = crewReadFailed ? tr('crewUnreadMsg') : '';
+    crewNote.className = crewReadFailed ? 'msg err' : 'msg';
+  }
   // Somebody marked inactive on the phone is off the crew there -- gone from
   // every list and every assignment picker. Here they were still listed with
   // no marker at all, so the office assigned next week's install to a person
@@ -31475,12 +31504,16 @@ function mailErrorText(body, status){
    the "tell the customer" button and sending from a job sheet. The tab still
    stays hidden for this paint, because offering a tab the server would
    refuse is the worse of the two, but the question gets asked again. */
-async function initMail(){
+async function initMail(isRetry){
   // Not awaited: the mailbox opening must not wait on a count.
   refreshMailAllowance();
   canUseMail = false;
   let accessUnknown = false;
   clearTimeout(mailAccessRetry);
+  // The three tries are per SIGN-IN, not per page. A fresh call -- a new
+  // sign-in, in the same page -- starts the budget over; the retry below
+  // passes true so it cannot refill its own.
+  if (!isRetry) mailAccessTries = 0;
   try {
     if (profile && profile.company_id && profile.role !== 'CREW') {
       const { data, error } = await db.rpc('can_use_company_mail');
@@ -31507,7 +31540,7 @@ async function initMail(){
     // exactly once, as before.
     if (accessUnknown && mailAccessTries < 3) {
       mailAccessTries++;
-      mailAccessRetry = setTimeout(() => { initMail(); }, 30000);
+      mailAccessRetry = setTimeout(() => { initMail(true); }, 30000);
     }
     return;
   }

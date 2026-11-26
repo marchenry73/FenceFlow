@@ -6,7 +6,7 @@
 // for more of these." Item 40 of LAUNCH_TASKS.md is that audit. This file
 // holds what it found, 26 Nov 2026.
 //
-// Five, in the order they can cost somebody something:
+// Nine. The first five, in the order they can cost somebody something:
 //
 //  1. THE WIZARD PRICED A GATE OFF A READ THAT HAD NOT HAPPENED.
 //     `companySetting(key, fallback)` destructured `data` on its own, so a
@@ -51,6 +51,22 @@
 //     hid the Mail tab plus the five other things canUseMail gates until the
 //     next sign-in. Still a no for that paint -- a tab the server would
 //     refuse is worse -- but now a no that asks again.
+//
+// FOUR MORE, found by sweeping the second shape -- `error ? [] : (data ||
+// [])`, sixteen of them in this file. Sections 7 and 7b below:
+//
+//  6. THE BILLING LIST SAID "No payment requests yet" over a refused read.
+//  7. "No change orders on this job" over a refused read -- money agreed
+//     AFTER the quote was signed, and the sibling read in the very same
+//     Promise.all already reported its own failure.
+//  8. A SEAT COUNT claimed from a read that did not happen: "0 of 3 used" is
+//     the figure an owner decides whether to buy a seat on.
+//  9. A COMPANY WITH A FULL CREW SHOWN AS HAVING NONE. The widest-reaching,
+//     and the one held back from this file's first commit: `loadAll` falls
+//     back to `crew_roster()` when the direct employee read is empty or
+//     refused -- and when the FALLBACK failed too, `employees` became `[]`.
+//     "No crew members yet" on the Crew tab, and every assignment picker on
+//     every job empty with it.
 //
 // NOT CHANGED, and listed so the next pass does not spend an hour on them:
 //  - refreshMailAllowance()'s blank on failure. Its comment makes the case
@@ -511,8 +527,13 @@ test("DEFECT: initMail tells a refused access read apart from a clean false", ()
   assert.match(body, /accessUnknown = true/, "and so must a thrown read");
   assert.match(body, /if \(accessUnknown && mailAccessTries < 3\)/,
     "a failed read must ask again; a clean false must not");
-  assert.match(body, /mailAccessRetry = setTimeout\(\(\) => \{ initMail\(\); \}, 30000\)/);
-  assert.match(body, /mailAccessTries = 0;/, "a successful read must reset the counter");
+  assert.match(body, /mailAccessRetry = setTimeout\(\(\) => \{ initMail\(true\); \}, 30000\)/,
+    "the retry must mark itself as one, or it refills its own budget and asks forever");
+  assert.match(body, /if \(!isRetry\) mailAccessTries = 0;/,
+    "the three tries are per sign-in: a FRESH call must start the budget over, " +
+    "or a second sign-in in the same page gets no retries at all");
+  assert.match(body, /mailAccessTries = 0;[\s\S]*mailAccessTries = 0;/,
+    "a successful read must reset the counter too");
   // Still hidden for THIS paint -- offering a tab the server would refuse is
   // the worse of the two, and that decision has not changed.
   assert.match(body, /tabBtn\.style\.display = canUseMail \? '' : 'none'/);
@@ -579,13 +600,76 @@ test("DEFECT: 'No change orders on this job' is not shown over a failed read", (
     "the panel must say which empty it is");
 });
 
+// =============================================================================
+// 7b -- the crew list, which this file first left alone
+// =============================================================================
+//
+// The widest-reaching of the set, and the hardest to be sure about, which is
+// why it was held back from the first commit of this audit and done on its
+// own. `loadAll` reads `employees` directly, and when that comes back empty
+// or erroring it falls back to `crew_roster()` -- the server function built
+// for exactly this, because RLS hides the whole employee row from anyone
+// without the pay permission. The comment there already said the right thing:
+// a direct read coming back empty "isn't necessarily 'no crew' -- it's
+// usually can't read this row". What it did not do was carry that one step
+// further: when the FALLBACK fails too, nothing is known, and `employees` was
+// set to `[]` -- so a company with a full crew saw "No crew members yet", and
+// every assignment picker on every job was empty with it.
+
+test("DEFECT: a failed crew_roster() is unknown, not 'no crew members yet'", () => {
+  const loader = code(src.slice(src.indexOf("const roster = await db.rpc('crew_roster');")));
+  assert.match(loader.slice(0, 400), /crewReadFailed = !!roster\.error/,
+    "the fallback is the last thing that can answer; its failure must be kept");
+  const render = code(grab("renderEmployees"));
+  assert.match(render, /\$\('empEmpty'\)\.style\.display=\(employees\.length\|\|crewReadFailed\)\?'none':'block'/,
+    "the cheerful empty must be suppressed when the READ is what was empty");
+  assert.match(render, /tr\('crewUnreadMsg'\)/, "and the real reason said");
+  assert.match(src, /id="empReadNote"/, "the note has nowhere to go");
+  // Same data-t trap as #payEmpty.
+  assert.match(src, /id="empEmpty"[^>]*data-t="crewEmptyMsg"/);
+  assert.doesNotMatch(render, /empEmpty'\)\.textContent/,
+    "do not write the failure into #empEmpty -- setLang would undo it");
+});
+
+test("the flag is CLEARED on a read that works, not only set on one that fails", () => {
+  // loadAll runs again on a data reload. A stale `true` would leave the
+  // warning sitting over a list that reads perfectly well now -- the mirror
+  // of the bug, and the reason renderOtReadNote clears itself too.
+  const direct = code(src.slice(src.indexOf("if (!e.error && (e.data || []).length) {")));
+  const branch = direct.slice(0, direct.indexOf("} else {"));
+  assert.match(branch, /crewReadFailed = false/,
+    "nothing resets the flag, so one failure warns for the life of the page");
+});
+
+test("none of the four new note elements carries a data-t key", () => {
+  // `setLang()` -> `applyStaticText()` rewrites every [data-t] element, and
+  // its own comment says what happens then: "where an element has BOTH a
+  // data-t and a renderer, the static text wins and silently replaces the
+  // more specific message the renderer had put there." Every note added by
+  // this audit is written only by a renderer, so none may carry a key --
+  // otherwise a language switch replaces "could not be read" with the
+  // cheerful default and the whole fix is undone by a dropdown.
+  for (const id of ["timesheetOtNote", "payOtNote", "payReadNote", "empReadNote"]) {
+    const tag = new RegExp("<[^>]*\\bid=\"" + id + "\"[^>]*>").exec(src);
+    assert.ok(tag, id + " is not in the page");
+    assert.doesNotMatch(tag[0], /data-t=/,
+      id + " carries a data-t key, so a language switch will overwrite the failure message");
+  }
+  // CANARY: the same read must SEE a data-t where there is one, or the loop
+  // above passes on a regex that matches nothing useful.
+  const withKey = /<[^>]*\bid="empEmpty"[^>]*>/.exec(src);
+  assert.ok(withKey && /data-t=/.test(withKey[0]),
+    "THE CANARY DID NOT FIRE: #empEmpty's own data-t was not seen, so the four checks " +
+    "above prove nothing about the attribute's absence");
+});
+
 test("all nine new keys exist in all three dictionaries", () => {
   // Two languages rendering the key name instead of a sentence is the other
   // way this class ships. office-language-parity.test.mjs holds the general
   // rule; these are named because they were added in this wave.
   for (const key of ["otRuleUnreadable", "wizMsgSettingsReadFailed", "mapGeocoderDownNote",
                      "mapSomeNotPlacedNote", "trashSomeUnread", "jobCoUnread",
-                     "billPayUnreadMsg", "seatCountUnread"]) {
+                     "billPayUnreadMsg", "seatCountUnread", "crewUnreadMsg"]) {
     const n = (src.match(new RegExp("\\b" + key + ":", "g")) || []).length;
     assert.equal(n, 3, key + " is in " + n + " dictionaries, not 3");
   }

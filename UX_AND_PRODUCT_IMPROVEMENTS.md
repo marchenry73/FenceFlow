@@ -39,7 +39,7 @@ one:
 
 The sentence above used to end *"`dashboard.html` is 34,425 lines — the
 largest unaudited surface in the product, and the most likely place for more
-of these."* It was. **Eight more**, five of them money:
+of these."* It was. **Nine more**, five of them money:
 
 | where | what the owner saw | what was true |
 |---|---|---|
@@ -51,8 +51,9 @@ of these."* It was. **Eight more**, five of them money:
 | Billing | "No payment requests yet" | the payment list was refused |
 | a job sheet | "No change orders on this job" | the change-order read failed |
 | App logins | "0 of 3 used" | nobody counted them |
+| the Crew tab | "No crew members yet" | the crew list could not be read |
 
-`FULL_BUG_AUDIT.md` §3d is the engineering record (B-42…B-49);
+`FULL_BUG_AUDIT.md` §3d is the engineering record (B-42…B-50);
 `tests/a238-the-dashboard-says-which-empty-it-is.test.mjs` holds the rule for
 each, running the real functions out of the page.
 
@@ -61,15 +62,17 @@ permanent `0,0` on the job, nothing in the product to undo it, nothing to
 retry, twenty-five jobs a batch. And the wizard's wrote a **made-up price**
 into a job that becomes a signed quote.
 
-**One is deliberately still there, and it is the widest-reaching.** `loadAll`
-sets `employees = roster.error ? [] : ...`, so a failed crew read shows a
-company with crew as having **no crew** — on the Time tab, the Pay tab and
-every assignment picker. It is left because each of those screens needs its
-own empty state decided, not a blanket one.
+**The crew one was the widest-reaching and was done last, on its own.**
+`loadAll` set `employees = roster.error ? [] : ...`, so a failed crew read
+showed a company with a full crew as having **none** — and every assignment
+picker on every job was empty with it, which is how an owner comes to re-add
+people who were already there. `employees` is read in 96 places in this file;
+only one of them renders an empty state keyed on it, which is what let the fix
+stay small.
 
 **Still recommended, and now with eight more reasons:** when you next open a
 panel for any other reason, make its empty state say which kind of empty it
-is. Not a sweep — a habit. The eight above all came from one afternoon of
+is. Not a sweep — a habit. The nine above all came from one afternoon of
 grepping two shapes: `catch` blocks that paint, and `error ? [] : (data ||
 [])`. Sixteen of the second shape exist in that file and most are deliberate
 and say so — which is what made the three that were not stand out.

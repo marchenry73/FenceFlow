@@ -309,7 +309,7 @@ largest unaudited surface in the product. Section 1 of
 `UX_AND_PRODUCT_IMPROVEMENTS.md` had already named the bug class and said
 where the rest of it would be -- "the most likely place for more of these" --
 so this went looking for exactly that: **an empty answer rendered as good
-news.** Eight, and five of them are money.
+news.** Nine, and five of them are money.
 
 | # | What it was | Since | Now |
 |---|---|---|---|
@@ -320,6 +320,7 @@ news.** Eight, and five of them are money.
 | B-46 | **A blip took Mail away for the whole session.** `initMail()` runs once per sign-in and treated an RPC error as a no. A clean `false` is a plan or a role and is settled; an error is not, and it hid the Mail tab plus the five other things `canUseMail` gates until the next sign-in | | still a no for that paint -- a tab the server would refuse is worse -- but a no that asks again, three times, thirty seconds apart |
 | B-47 | **The Billing list said "No payment requests yet" over a refused read.** `loadJobPayments()` turned an error into an empty list and showed the cheerful empty state under it. The owner's conclusion is that nobody has been asked to pay | | the empty state is suppressed on a failed read and the real reason is shown. Its own element, not a rewrite of `#payEmpty`, which carries a `data-t` key a language switch would undo |
 | B-48 | **"No change orders on this job" over a refused read.** Change orders are money agreed **after** the quote was signed, and the sibling read in the very same `Promise.all` already reported its own failure -- this one did not. That is how a job gets invoiced without the extra work on it | | `jobExtras.ordersUnread`, and the panel says which empty it is |
+| B-50 | **A company with a full crew shown as having none.** `loadAll` reads `employees` directly and falls back to `crew_roster()` when that comes back empty or erroring — the server function built for exactly this, because RLS hides the whole employee row from anyone without the pay permission. Its comment already said the right thing: a direct read coming back empty *"isn't necessarily 'no crew' — it's usually can't read this row"*. What it did not do was carry that one step further. When the **fallback itself** failed, `employees` became `[]`, so the Crew tab said "No crew members yet" and every assignment picker on every job was empty with it | the fallback's first day | `crewReadFailed`, set when the fallback errors and **cleared** on a read that works. The Crew tab says the list is unknown and names the pickers as empty for the same reason |
 | B-49 | **A seat count claimed from a read that did not happen.** `"0 of 3 used"` is the figure an owner decides whether to buy a seat on, and it was printed from `error ? [] : data` | | "seats could not be counted" |
 
 **The sweep, so the next pass knows what was covered.** 123 `catch` blocks
@@ -334,13 +335,13 @@ asserts nothing and its comment makes the case ("a number on a screen must
 not be able to delay or fail an email"); and `renderCompanyLogo`'s null,
 because the header keeps the name.
 
-**STILL UNSWEPT in this file, and it is the next thing to do.** `loadAll()`
-sets `employees = roster.error ? [] : ...`, so a failed `crew_roster()` read
-makes a company with crew show **no crew** -- on the Time tab, the Pay tab
-and every assignment picker. It is the same shape as the eight above and
-probably the widest-reaching of them, and it is left here rather than fixed
-in a hurry because every one of those screens has its own empty state to
-decide about.
+**B-50 was held back from the first commit of this audit and done on its
+own**, because it is the widest-reaching of the set and the hardest to be
+sure about: `employees` is read in 96 places in this file. Only one of them
+renders an empty state keyed on it (`#empEmpty` on the Crew tab), which is
+what made a narrow fix possible -- and the fix includes **clearing** the flag
+on a read that works, because `loadAll()` runs again on a data reload and a
+stale warning over a healthy list is the same bug pointing the other way.
 
 **Two defects in my own tests, caught by this work rather than by me.**
 `tests/a88` pinned the *spelling* of the call this fix renamed and went red
@@ -361,6 +362,30 @@ still caught.
 
 Each of these looked like a bug and was not. They are listed so the next pass
 does not spend the same hours.
+
+- **A language switch replacing a renderer's text (26 Nov 2026).** The sweep
+  that found B-42…B-50 turned up a second shape worth checking, because
+  `setLang()`'s own comment names it: `applyStaticText()` rewrites every
+  `[data-t]` element, so where an element has **both** a `data-t` and a
+  renderer that writes into it, the static text wins and replaces the more
+  specific message. **21 such sites exist in `dashboard.html`** (187 ids carry
+  a `data-t`). Checked all 21, and almost none of them can fire:
+  - the four auth labels (`authTitle`, `authSub`, `authToggle`, `signIn`)
+    looked like the worst case — switching language on the **sign-up** form
+    would relabel it "Sign in". It cannot happen: `#langPicker` lives inside
+    `#acctBox`, which is `display:none` until somebody is signed in, so there
+    is no language control on the auth screen at all.
+  - the dialog titles (`jobTitle`, `empTitle`, `catItemDialogTitle`,
+    `supDialogTitle`, `tierDialogTitle`, `tplDialogTitle`) are set as a dialog
+    opens, and those dialogs use `showModal()`, which traps focus — the
+    account menu holding the picker is not reachable while one is open.
+  - `renderFollowUps`, `renderAttention` and `renderBilling` are already
+    redrawn by `setLang` for exactly this reason, which covers `attention`.
+  **What is genuinely left is cosmetic and small:** `thisWeek`,
+  `briefingBody` and `chaseList` are dashboard panels that `setLang` does not
+  redraw, so switching language reverts them to their static placeholder until
+  the next render. Not fixed; recorded here with the three names so the next
+  pass does not re-derive the other eighteen.
 
 - **PostgREST's 1000-row cap.** 150 reads swept; nothing truncates. The
   catalog is the one to watch — 128 rows of headroom (`f3de9ff`).
