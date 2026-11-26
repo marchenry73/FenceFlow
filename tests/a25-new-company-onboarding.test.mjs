@@ -155,12 +155,24 @@ const numOr = (v, dflt) => {
   return Number.isFinite(n) ? n : dflt;
 };
 
+/** dashboard.html's REAL settingOr, lifted rather than transcribed. A helper
+ *  whose whole job is deciding when a stored value counts is the one thing
+ *  that can drift without either copy looking wrong (MEMORY.md
+ *  "Transcription test never read its source"). */
+const settingOrReal = new Function("return (" + grabFn(DASH, "settingOr") + ");")();
+
 /** Runs the office wizard's REAL "Next" on step 1 (wizSaveWho) against a stub page and
  *  a stub database, and returns the row it tried to insert. `dom` maps element ids to
- *  the value the field holds; `settings` is company_settings. */
-async function runWizSaveWho(fnSource, dom, settings = {}) {
+ *  the value the field holds; `settings` is company_settings, and `settingsOk:false`
+ *  is the settings row FAILING TO READ -- a different answer from an empty blob, and
+ *  the one the wizard used to treat as "this company has set nothing" (26 Nov 2026).
+ *
+ *  Both helper shapes are injected because WIZ_OLD, the pre-fix plant below, still
+ *  calls the single-key `companySetting(key, fallback)` it was written against. */
+async function runWizSaveWho(fnSource, dom, settings = {}, settingsOk = true) {
   let inserted = null;
-  const build = new Function("$", "db", "companySetting", "profile", "wiz", "msg", "tr", "jobs", "num", "numOr",
+  const build = new Function("$", "db", "companySetting", "companySettingsRow", "settingOr",
+    "profile", "wiz", "msg", "tr", "jobs", "num", "numOr",
     fnSource + "\nreturn wizSaveWho;");
   const fields = { wz_customer_name: "A. Homeowner", ...dom };
   const db = {
@@ -171,10 +183,17 @@ async function runWizSaveWho(fnSource, dom, settings = {}) {
       },
     }),
   };
-  const fn = build((id) => ({ value: fields[id] ?? "" }), db, async (k, fb) => (settings[k] ?? fb),
-    { company_id: "c-1" }, { job: null, revisit: false }, () => {}, (k) => k, [], num, numOr);
+  const msgs = [];
+  const fn = build((id) => ({ value: fields[id] ?? "" }), db,
+    async (k, fb) => (settings[k] ?? fb),
+    async () => (settingsOk
+      ? { ok: true, error: null, settings }
+      : { ok: false, error: { message: "could not read company_settings" }, settings: {} }),
+    settingOrReal,
+    { company_id: "c-1" }, { job: null, revisit: false },
+    (el, text, kind) => msgs.push({ el, text, kind }), (k) => k, [], num, numOr);
   const ok = await fn();
-  return { ok, row: inserted };
+  return { ok, row: inserted, msgs };
 }
 
 // ================================================ the real pricing engine ===

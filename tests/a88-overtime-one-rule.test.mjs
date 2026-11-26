@@ -109,10 +109,28 @@ test("2. both halves read the SAME company_settings keys", () => {
     assert.ok(DASH_CODE.includes(key),
       `the office no longer reads ${key}, so a company's own rule cannot reach the office`);
   }
-  assert.match(DASH_CODE, /companySetting\('ot_after_hours',\s*OT_AFTER_HOURS\)/,
+  // The SPELLING of these two calls changed on 26 Nov 2026 and this check
+  // went red over a fix. What it is for has not changed: the office must fall
+  // back to the SAME disclosed default the phone does. It used to read
+  // `companySetting(key, fallback)`, which took one round trip per key and
+  // destructured `data` alone -- so a failed read handed back the fallback as
+  // if the company had set nothing. `settingOr(row, ...)` only ever sees a row
+  // that READ (companySettingsRow().ok), and the fallback is unchanged.
+  //
+  // The lesson is MEMORY.md "Guards pinned to names rot": a red gate can mean
+  // the test forbids the right behaviour. Pinning the call's spelling was the
+  // only way to see the fallback in source, so the pin stays -- updated, not
+  // loosened, because a check that matches any fallback would not notice the
+  // office quietly defaulting to something the phone does not.
+  assert.match(DASH_CODE, /settingOr\(row,\s*'ot_after_hours',\s*OT_AFTER_HOURS\)/,
     "the office no longer falls back to its disclosed default for the threshold");
-  assert.match(DASH_CODE, /companySetting\('ot_multiplier',\s*OT_MULTIPLIER\)/,
+  assert.match(DASH_CODE, /settingOr\(row,\s*'ot_multiplier',\s*OT_MULTIPLIER\)/,
     "the office no longer falls back to its disclosed default for the multiplier");
+  // And the row those two read from must be one that admits a failed read.
+  assert.match(DASH_CODE, /async function companySettingsRow\(\)/,
+    "the one-read helper is gone; check nothing has gone back to swallowing the read error");
+  assert.match(DASH_CODE, /return \{ ok: false, error, settings: \{\} \}/,
+    "companySettingsRow no longer reports a failed read as a failure");
 });
 
 test("3. the phone APPLIES it -- the claim that it does not is what started this", () => {

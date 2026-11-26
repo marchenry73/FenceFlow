@@ -131,15 +131,47 @@ const EXEMPT = new Set([
   'a188-supabase-cli-helper.test.mjs',     // this file: names the forms it forbids
 ]);
 
+// A spawn whose command is npx and whose arguments mention supabase: either
+// unpinned, or pinned in a second place that can now drift from the helper.
+const SPAWN = /(spawnSync|execFileSync|exec|spawn)\s*\(\s*['"`]npx[^)]*supabase/s;
+
+/** Is the match at `at` sitting INSIDE a string literal on its own line?
+ *
+ *  A test that forbids a form has to be able to NAME it, and three of them do
+ *  -- as fixture strings handed to their own scanners. On 26 Nov 2026 this
+ *  check went red over two of mine, a221 and a235, whose offending text is a
+ *  quoted fixture and not a call: the same mistake as reading a comment as
+ *  code (MEMORY.md "My check matched my own comment").
+ *
+ *  Stripping string literals outright is not the fix -- the forbidden form IS
+ *  a pair of string arguments, so stripping them would stop this check
+ *  matching a REAL call as well, and the bait below would have caught that.
+ *  Nor is adding the two files to EXEMPT: exempting a file stops this check
+ *  looking at that file's real code too, which is the thing being protected.
+ *
+ *  So: count the quotes before the match on its own line. An odd number of
+ *  unescaped ' or ", or an opened `, means the match is inside a literal.
+ */
+const insideALiteral = (src, at) => {
+  const lineStart = src.lastIndexOf("\n", at) + 1;
+  const before = src.slice(lineStart, at);
+  const count = (ch) => (before.match(new RegExp("(?<!\\\\)" + ch, "g")) || []).length;
+  return count("'") % 2 === 1 || count('"') % 2 === 1 || count('`') % 2 === 1;
+};
+
 const offenders = [];
 for (const f of readdirSync('tests').filter(f => f.endsWith('.test.mjs'))) {
   if (EXEMPT.has(f)) continue;
   const src = strip(readFileSync(join('tests', f), 'utf8'));
-  // A spawn whose command is npx and whose arguments mention supabase: either
-  // unpinned, or pinned in a second place that can now drift from the helper.
-  if (/(spawnSync|execFileSync|exec|spawn)\s*\(\s*['"`]npx[^)]*supabase/s.test(src)) {
-    offenders.push(f);
+  let from = 0, hit = false;
+  for (;;) {
+    const m = SPAWN.exec(src.slice(from));
+    if (!m) break;
+    const at = from + m.index;
+    if (!insideALiteral(src, at)) { hit = true; break; }
+    from = at + 1;
   }
+  if (hit) offenders.push(f);
 }
 ok('no test shells out to the CLI outside the helper',
    offenders.length === 0, offenders.join(', '));
@@ -147,8 +179,26 @@ ok('no test shells out to the CLI outside the helper',
 // And prove that check has teeth, rather than trusting a zero: the pattern must
 // match the form it is meant to catch.
 const BAIT = `const r = spawnSync("npx", ["-y", "supabase", "db", "query"]);`;
-ok('the scan would catch an unpinned npx call',
-   /(spawnSync|execFileSync|exec|spawn)\s*\(\s*['"`]npx[^)]*supabase/s.test(strip(BAIT)));
+const scanFinds = (text) => {
+  const src = strip(text);
+  let from = 0;
+  for (;;) {
+    const m = SPAWN.exec(src.slice(from));
+    if (!m) return false;
+    const at = from + m.index;
+    if (!insideALiteral(src, at)) return true;
+    from = at + 1;
+  }
+};
+ok('the scan would catch an unpinned npx call', scanFinds(BAIT));
+// BOTH DIRECTIONS, or the literal-skip above could be skipping everything.
+const QUOTED_FIXTURE = "const bait = 'spawnSync(\"npx\", [\"supabase\", \"db\", \"query\"])';";
+ok('the scan would catch a REAL call that follows a quoted fixture on an earlier line',
+   scanFinds(QUOTED_FIXTURE + "\n" + BAIT));
+ok('a quoted fixture on its own is NOT an offence',
+   !scanFinds(QUOTED_FIXTURE + "\nconst x = 1;"));
+ok('a quoted fixture inside double quotes is not one either',
+   !scanFinds('const bait = "spawnSync(\'npx\', [\'supabase\', \'db\'])";\nconst x = 1;'));
 
 console.log(`\n  ${pass} passed, ${fail} failed\n`);
 process.exit(fail ? 1 : 0);

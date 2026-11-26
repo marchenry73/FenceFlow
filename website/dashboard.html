@@ -2002,6 +2002,8 @@
             <th data-t="timesheetColRegular">Regular</th><th data-t="timesheetColOvertime">Overtime</th><th data-t="timesheetColTotal">Total</th><th data-t="timesheetColFeet">Feet (by the foot)</th></tr></thead>
           <tbody id="timesheetRows"></tbody></table></div>
         <div class="empty" id="timesheetEmpty" style="display:none" data-t="timesheetEmptyMsg">No finished shifts yet.</div>
+        <!-- Same as #payOtNote: empty unless the overtime rule failed to read. -->
+        <div class="msg" id="timesheetOtNote"></div>
       </div>
 
       <div class="panel" data-tview="pay">
@@ -2015,6 +2017,9 @@
           <tbody id="payWeekRows"></tbody></table></div>
         <div class="empty" id="payWeekEmpty" style="display:none" data-t="timesheetEmptyMsg">No finished shifts yet.</div>
         <p class="sub" id="payAssumption" style="margin-top:10px"></p>
+        <!-- Only ever filled when the overtime rule could not be READ. Empty
+             is the normal state and means the rule above is the real one. -->
+        <div class="msg" id="payOtNote"></div>
       </div>
     </div>
 
@@ -2932,6 +2937,9 @@
           <thead><tr><th data-t="billColJob">Job</th><th data-t="billColType">Type</th><th data-t="billColAmount">Amount</th><th data-t="billColStatus">Status</th><th data-t="billColRequested">Requested</th></tr></thead>
           <tbody id="payRows"></tbody></table></div>
         <div class="empty" id="payEmpty" style="display:none" data-t="billPayEmptyMsg">No payment requests yet.</div>
+        <!-- Only ever filled when the payment list could NOT be read. Empty
+             is the normal state; #payEmpty above is the honest empty. -->
+        <div class="msg" id="payReadNote"></div>
       </div>
     </div>
   </div>
@@ -3974,6 +3982,7 @@ const TL = {
     trashLead:'Everything deleted on any device, newest first, with who deleted it and when. Deleting is a tombstone rather than a removal, which is why this list can exist at all \u2014 and why a mistake made on somebody else\u2019s phone is recoverable from here.',
     trashRestoreOnPhone:'Restore puts something back exactly as it was, here or in the app. Restoring a job also brings back the parts deleted with it \u2014 and only those, not anything you had deleted from it earlier.',
     trashEmpty:'Nothing has been deleted.', trashUnnamed:'(no name)',
+    trashSomeUnread:'This list is incomplete: %s could not be read just now, so anything deleted of that kind is not shown here. It has NOT been removed — open this tab again in a minute.',
     trashColWhat:'What', trashColKind:'Kind', trashColWhen:'Deleted', trashColWho:'By',
     trashKindJob:'Job', trashKindChangeOrder:'Change order', trashKindExpense:'Expense',
     trashKindCrew:'Crew member', trashKindCatalogItem:'Catalog item',
@@ -4315,6 +4324,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     bizLabourSub:'Finished shifts that started in this period, breaks deducted. Overtime is worked out week by week (Sunday to Saturday) past %s hours.',
     bizLabourXpHow:'This person\'s finished shifts in this period. Hours are clock time less recorded breaks; rejected shifts are kept apart. Overtime is each week\'s hours past %s.',
     bizLabourOtEdge:'A week cut by the start or end of the period only counts the hours inside it, so overtime near the edges can read low.',
+    otRuleUnreadable:'Your overtime rule could not be read, so these figures use the federal default of 40 hours at 1.5x. If you have set a different rule, the regular and overtime columns are wrong until this page can read it.',
     bizLabourPayHidden:'Pay figures are hidden: your role can\'t see pay.',
     bizCostUnknown:'Unknown: no rate for %s h',
     bizNoRate:'+ no rate for %s h',
@@ -4609,6 +4619,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     jobPunchNoRows:'That did not save \u2014 nothing was changed. Reload and try again.',
     jobCoBody:'Extra work agreed after the quote was signed. Raised and signed on the phone, in front of the customer \u2014 shown here so the office can see what a job has picked up and whether it has been added to what they owe.',
     jobCoNone:'No change orders on this job.',
+    jobCoUnread:'The change orders on this job could not be read just now, so this list is NOT proof there are none. Reopen the job in a moment before you invoice it.',
     jobCoNoDescription:'(no description)',
     jobCoSigned:'signed', jobCoUnsigned:'not signed yet',
     jobCoNotInTotal:'not in the agreed total',
@@ -4665,6 +4676,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     jobSavedPhonePriceNote:'Saved. The quote total is re-priced by the phone that holds this job’s estimate on its next sync, and the figure under Pricing updates once it has. (Office pricing did not run: %s)',
     mapHead:'Jobs on the map', mapPlacingJobs:'Placing jobs…',
     mapNoneNote:'No jobs could be placed yet — addresses need street, city and ZIP (use Verify address on a job).',
+    mapGeocoderDownNote:'The address lookup service did not answer, so no job could be placed. Your addresses have not been changed and nothing has been marked unplaceable — open this tab again in a few minutes.',
+    mapSomeNotPlacedNote:'%s more could not be looked up just now — the lookup service did not answer, so they are not on this map yet.',
     mapPinsSing:'%s job on the map — colours are pipeline stages, tap a pin to open the job.',
     mapPinsPlur:'%s jobs on the map — colours are pipeline stages, tap a pin to open the job.',
     calTodayBtn:'Today', calPrevTitle:'Previous month', calNextTitle:'Next month',
@@ -5164,6 +5177,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     catUniversalLabel:'Universal',
     catPlaceholderFlagTitle:'Unverified price — verify with your supplier',
     seatUsedOfCap:'%s of %s used', seatNoLimit:'%s in use — no limit on this plan',
+    seatCountUnread:'seats could not be counted',
     seatUnnamed:'Unnamed', seatRemovedOn:'— removed %s', seatLetBackInBtn:'Let them back in',
     seatRejoinOk:'They can join again with the same code. It does not use a seat until they do.',
     seatYou:'You', seatRemoveBtn:'Remove',
@@ -5292,6 +5306,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     billProcessorCashNote:'Take cash, a check or a card over the phone instead? Record it against the job in the app under Payment & Invoice — nothing here has to be connected for that.',
     billColJob:'Job', billColType:'Type', billColAmount:'Amount', billColStatus:'Status', billColRequested:'Requested',
     billPayEmptyMsg:'No payment requests yet.',
+    billPayUnreadMsg:'The payment list could not be read, so this table is empty for the wrong reason — it is NOT a sign that nobody has been asked to pay. Reload the page in a moment.',
     billLoadErrorMsg:'We couldn\'t load your subscription just now. Nothing has changed — try Refresh in a moment, and email support if it keeps happening.',
     billActiveLine:'Active%s%s.', billRenewsSuffix:', renews %s',
     billPlanPickedLine:'%s plan picked — it starts%s and your card is charged then. Until then everything is free.',
@@ -5735,6 +5750,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     // the seed catalog -- messages that used to be English on every screen.
     wizMsgNameRequired:'A customer name is required.',
     wizMsgTemplatesLoadFailed:'Could not load templates: %s',
+    wizMsgSettingsReadFailed:'Could not read your company settings, so this job was not created — its gate rate and waste percentage would have been guesses. Try Next again. %s',
     wizMsgPickTemplate:'Pick a starting template above — every field is still yours to change afterwards.',
     wizMsgTemplateSaveFailed:'Could not save the template: %s',
     wizMsgDefaultFailed:'Could not set the default: %s',
@@ -5858,6 +5874,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     trashLead:'Todo lo eliminado en cualquier dispositivo, lo m\u00e1s reciente primero, con qui\u00e9n lo elimin\u00f3 y cu\u00e1ndo. Eliminar deja una marca en lugar de borrar la fila, y por eso esta lista puede existir \u2014 y por eso un error cometido en el tel\u00e9fono de otra persona se puede recuperar desde aqu\u00ed.',
     trashRestoreOnPhone:'Restaurar devuelve algo tal como estaba, aqu\u00ed o en la aplicaci\u00f3n. Al restaurar un trabajo tambi\u00e9n vuelven las partes que se eliminaron con \u00e9l \u2014 y solo esas, no lo que hubiera eliminado antes.',
     trashEmpty:'No se ha eliminado nada.', trashUnnamed:'(sin nombre)',
+    trashSomeUnread:'Esta lista está incompleta: %s no se pudo leer ahora mismo, por lo que lo eliminado de ese tipo no aparece aquí. NO se ha eliminado definitivamente — abra esta pestaña de nuevo en un minuto.',
     trashColWhat:'Qu\u00e9', trashColKind:'Tipo', trashColWhen:'Eliminado', trashColWho:'Por',
     trashKindJob:'Trabajo', trashKindChangeOrder:'Orden de cambio', trashKindExpense:'Gasto',
     trashKindCrew:'Miembro del equipo', trashKindCatalogItem:'Art\u00edculo del cat\u00e1logo',
@@ -6195,6 +6212,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     bizLabourSub:'Turnos terminados que empezaron en este período, descontando descansos. Las horas extra se calculan semana a semana (de domingo a sábado) a partir de %s horas.',
     bizLabourXpHow:'Los turnos terminados de esta persona en este período. Las horas son el tiempo de reloj menos los descansos registrados; los turnos rechazados se muestran aparte. Las horas extra son las horas de cada semana por encima de %s.',
     bizLabourOtEdge:'Una semana cortada por el inicio o el final del período solo cuenta las horas dentro de él, así que las horas extra cerca de los bordes pueden verse bajas.',
+    otRuleUnreadable:'No se pudo leer su regla de horas extra, por lo que estas cifras usan el valor federal predeterminado de 40 horas a 1.5x. Si ha configurado otra regla, las columnas de horas normales y extra son incorrectas hasta que esta página pueda leerla.',
     bizLabourPayHidden:'Las cifras de pago están ocultas: su rol no puede ver pagos.',
     bizCostUnknown:'Desconocido: sin tarifa para %s h',
     bizNoRate:'+ sin tarifa para %s h',
@@ -6489,6 +6507,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobPunchNoRows:'No se guard\u00f3 \u2014 no se cambi\u00f3 nada. Recargue e int\u00e9ntelo de nuevo.',
     jobCoBody:'Trabajo adicional acordado despu\u00e9s de firmar la cotizaci\u00f3n. Se crea y se firma en el tel\u00e9fono, frente al cliente \u2014 aqu\u00ed se muestra para que la oficina vea qu\u00e9 ha sumado el trabajo y si ya se agreg\u00f3 a lo que deben.',
     jobCoNone:'Sin \u00f3rdenes de cambio en este trabajo.',
+    jobCoUnread:'No se pudieron leer las órdenes de cambio de este trabajo ahora mismo, por lo que esta lista NO prueba que no haya ninguna. Vuelva a abrir el trabajo en un momento antes de facturarlo.',
     jobCoNoDescription:'(sin descripci\u00f3n)',
     jobCoSigned:'firmada', jobCoUnsigned:'sin firmar todav\u00eda',
     jobCoNotInTotal:'no incluida en el total acordado',
@@ -6545,6 +6564,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobSavedPhonePriceNote:'Guardado. El teléfono que tiene la estimación de este trabajo recalcula el total en su próxima sincronización, y la cifra de Precios se actualiza entonces. (El cálculo en la oficina no se hizo: %s)',
     mapHead:'Trabajos en el mapa', mapPlacingJobs:'Ubicando trabajos…',
     mapNoneNote:'Todavía no se pudo ubicar ningún trabajo — las direcciones necesitan calle, ciudad y código postal (use Verificar dirección en un trabajo).',
+    mapGeocoderDownNote:'El servicio de búsqueda de direcciones no respondió, por lo que no se pudo ubicar ningún trabajo. Sus direcciones no se han modificado y nada se ha marcado como imposible de ubicar — abra esta pestaña de nuevo en unos minutos.',
+    mapSomeNotPlacedNote:'%s más no se pudieron buscar ahora mismo — el servicio de búsqueda no respondió, así que todavía no están en este mapa.',
     mapPinsSing:'%s trabajo en el mapa — los colores son las etapas del embudo, toque un punto para abrir el trabajo.',
     mapPinsPlur:'%s trabajos en el mapa — los colores son las etapas del embudo, toque un punto para abrir el trabajo.',
     calTodayBtn:'Hoy', calPrevTitle:'Mes anterior', calNextTitle:'Mes siguiente',
@@ -7044,6 +7065,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     catUniversalLabel:'Universal',
     catPlaceholderFlagTitle:'Precio de referencia — confirme con su proveedor',
     seatUsedOfCap:'%s de %s usados', seatNoLimit:'%s en uso — sin límite en este plan',
+    seatCountUnread:'no se pudieron contar los puestos',
     seatUnnamed:'Sin nombre', seatRemovedOn:'— quitado el %s', seatLetBackInBtn:'Dejarlo entrar de nuevo',
     seatRejoinOk:'Puede unirse otra vez con el mismo código. No usa un acceso hasta que lo haga.',
     seatYou:'Usted', seatRemoveBtn:'Quitar',
@@ -7172,6 +7194,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     billProcessorCashNote:'¿Prefiere cobrar efectivo, cheque o tarjeta por teléfono? Regístrelo contra el trabajo en la app bajo Pago y factura — nada aquí necesita estar conectado para eso.',
     billColJob:'Trabajo', billColType:'Tipo', billColAmount:'Monto', billColStatus:'Estado', billColRequested:'Solicitado',
     billPayEmptyMsg:'Todavía no hay solicitudes de pago.',
+    billPayUnreadMsg:'No se pudo leer la lista de pagos, por lo que esta tabla está vacía por el motivo equivocado: NO significa que no se haya pedido el pago a nadie. Recargue la página en un momento.',
     billLoadErrorMsg:'No pudimos cargar su suscripción en este momento. Nada ha cambiado — intente Actualizar en un momento, y escriba a soporte si sigue pasando.',
     billActiveLine:'Activo%s%s.', billRenewsSuffix:', se renueva %s',
     billPlanPickedLine:'Plan %s elegido — comienza%s y su tarjeta se cobra entonces. Hasta entonces todo es gratis.',
@@ -7585,6 +7608,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     briefTodayOne:'1 trabajo hoy, %s con turno abierto ahora', briefTodayMany:'%s trabajos hoy, %s con turno abierto ahora',
     wizMsgNameRequired:'El nombre del cliente es obligatorio.',
     wizMsgTemplatesLoadFailed:'No se pudieron cargar las plantillas: %s',
+    wizMsgSettingsReadFailed:'No se pudo leer la configuración de su empresa, por lo que este trabajo no se creó: su tarifa de puerta y porcentaje de desperdicio habrían sido conjeturas. Pulse Siguiente otra vez. %s',
     wizMsgPickTemplate:'Elija una plantilla de partida arriba — después puede cambiar cualquier campo.',
     wizMsgTemplateSaveFailed:'No se pudo guardar la plantilla: %s',
     wizMsgDefaultFailed:'No se pudo establecer la predeterminada: %s',
@@ -7708,6 +7732,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     trashLead:'Tout ce qui a \u00e9t\u00e9 supprim\u00e9 sur n\u2019importe quel appareil, du plus r\u00e9cent au plus ancien, avec qui l\u2019a supprim\u00e9 et quand. Une suppression laisse une trace au lieu d\u2019effacer la ligne : c\u2019est pour cela que cette liste existe \u2014 et qu\u2019une erreur faite sur le t\u00e9l\u00e9phone de quelqu\u2019un d\u2019autre est r\u00e9cup\u00e9rable ici.',
     trashRestoreOnPhone:'Restaurer remet un \u00e9l\u00e9ment tel qu\u2019il \u00e9tait, ici ou dans l\u2019application. Restaurer un chantier ram\u00e8ne aussi ce qui a \u00e9t\u00e9 supprim\u00e9 avec lui \u2014 et seulement cela, pas ce que vous en aviez supprim\u00e9 avant.',
     trashEmpty:'Rien n\u2019a \u00e9t\u00e9 supprim\u00e9.', trashUnnamed:'(sans nom)',
+    trashSomeUnread:'Cette liste est incomplète : %s n’a pas pu être lu pour l’instant, donc ce qui a été supprimé de ce type n’apparaît pas ici. Rien n’a été effacé définitivement — rouvrez cet onglet dans une minute.',
     trashColWhat:'Quoi', trashColKind:'Type', trashColWhen:'Supprim\u00e9', trashColWho:'Par',
     trashKindJob:'Chantier', trashKindChangeOrder:'Ordre de modification', trashKindExpense:'D\u00e9pense',
     trashKindCrew:'Membre de l\u2019\u00e9quipe', trashKindCatalogItem:'Article du catalogue',
@@ -8045,6 +8070,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     bizLabourSub:'Quarts terminés qui ont commencé dans cette période, pauses déduites. Les heures supplémentaires sont calculées semaine par semaine (du dimanche au samedi) au-delà de %s heures.',
     bizLabourXpHow:'Les quarts terminés de cette personne dans cette période. Les heures sont le temps pointé moins les pauses enregistrées ; les quarts refusés sont à part. Les heures sup. sont les heures de chaque semaine au-delà de %s.',
     bizLabourOtEdge:'Une semaine coupée par le début ou la fin de la période ne compte que ses heures à l’intérieur : les heures sup. près des bords peuvent donc paraître basses.',
+    otRuleUnreadable:'Votre règle d’heures supplémentaires n’a pas pu être lue : ces chiffres utilisent donc la valeur fédérale par défaut de 40 heures à 1,5x. Si vous avez défini une autre règle, les colonnes heures normales et heures sup. sont fausses jusqu’à ce que cette page puisse la lire.',
     bizLabourPayHidden:'Les montants de paie sont masqués : votre rôle ne peut pas voir la paie.',
     bizCostUnknown:'Inconnu : aucun taux pour %s h',
     bizNoRate:'+ aucun taux pour %s h',
@@ -8339,6 +8365,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     jobPunchNoRows:'Cela n\u2019a pas \u00e9t\u00e9 enregistr\u00e9 \u2014 rien n\u2019a chang\u00e9. Rechargez et r\u00e9essayez.',
     jobCoBody:'Travaux suppl\u00e9mentaires convenus apr\u00e8s la signature du devis. Cr\u00e9\u00e9s et sign\u00e9s sur le t\u00e9l\u00e9phone, devant le client \u2014 affich\u00e9s ici pour que le bureau voie ce que le chantier a pris et si cela a \u00e9t\u00e9 ajout\u00e9 \u00e0 ce qui est d\u00fb.',
     jobCoNone:'Aucun avenant sur ce chantier.',
+    jobCoUnread:'Les avenants de ce chantier n’ont pas pu être lus pour l’instant : cette liste ne prouve donc PAS qu’il n’y en a aucun. Rouvrez le chantier dans un moment avant de le facturer.',
     jobCoNoDescription:'(sans description)',
     jobCoSigned:'sign\u00e9', jobCoUnsigned:'pas encore sign\u00e9',
     jobCoNotInTotal:'pas dans le total convenu',
@@ -8395,6 +8422,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     jobSavedPhonePriceNote:'Enregistré. Le téléphone qui détient l’estimation de ce chantier recalcule le total à sa prochaine synchronisation, et le montant sous Tarification se met à jour ensuite. (Le chiffrage au bureau n’a pas eu lieu : %s)',
     mapHead:'Chantiers sur la carte', mapPlacingJobs:'Localisation des chantiers…',
     mapNoneNote:'Aucun chantier n’a pu être placé pour l’instant — les adresses ont besoin d’une rue, d’une ville et d’un code postal (utilisez Vérifier l’adresse sur un chantier).',
+    mapGeocoderDownNote:'Le service de recherche d’adresses n’a pas répondu : aucun chantier n’a donc pu être placé. Vos adresses n’ont pas été modifiées et rien n’a été marqué comme implaçable — rouvrez cet onglet dans quelques minutes.',
+    mapSomeNotPlacedNote:'%s autres n’ont pas pu être recherchés pour l’instant — le service de recherche n’a pas répondu, ils ne sont donc pas encore sur cette carte.',
     mapPinsSing:'%s chantier sur la carte — les couleurs sont les étapes du pipeline, touchez un point pour ouvrir le chantier.',
     mapPinsPlur:'%s chantiers sur la carte — les couleurs sont les étapes du pipeline, touchez un point pour ouvrir le chantier.',
     calTodayBtn:'Aujourd’hui', calPrevTitle:'Mois précédent', calNextTitle:'Mois suivant',
@@ -8894,6 +8923,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     catUniversalLabel:'Universel',
     catPlaceholderFlagTitle:'Prix de référence — à confirmer avec votre fournisseur',
     seatUsedOfCap:'%s sur %s utilisés', seatNoLimit:'%s en cours d\'utilisation — aucune limite sur ce forfait',
+    seatCountUnread:'impossible de compter les postes',
     seatUnnamed:'Sans nom', seatRemovedOn:'— retiré le %s', seatLetBackInBtn:'Le laisser revenir',
     seatRejoinOk:'Il peut revenir avec le même code. Cela n\'utilise pas de place tant qu\'il ne le fait pas.',
     seatYou:'Vous', seatRemoveBtn:'Retirer',
@@ -9022,6 +9052,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     billProcessorCashNote:'Vous préférez prendre de l\'argent comptant, un chèque ou une carte par téléphone ? Enregistrez-le sur le chantier dans l\'app sous Paiement et facture — rien ici n\'a besoin d\'être connecté pour cela.',
     billColJob:'Chantier', billColType:'Type', billColAmount:'Montant', billColStatus:'Statut', billColRequested:'Demandé',
     billPayEmptyMsg:'Aucune demande de paiement pour l\'instant.',
+    billPayUnreadMsg:'La liste des paiements n’a pas pu être lue : ce tableau est donc vide pour la mauvaise raison et ne signifie PAS que personne n’a été invité à payer. Rechargez la page dans un moment.',
     billLoadErrorMsg:'Nous n\'avons pas pu charger votre abonnement pour l\'instant. Rien n\'a changé — réessayez avec Actualiser dans un moment, et écrivez au support si cela continue.',
     billActiveLine:'Actif%s%s.', billRenewsSuffix:', renouvellement le %s',
     billPlanPickedLine:'Forfait %s choisi — il démarre%s et votre carte sera débitée à ce moment-là. D\'ici là, tout est gratuit.',
@@ -9435,6 +9466,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     briefTodayOne:'1 chantier aujourd’hui, %s en service maintenant', briefTodayMany:'%s chantiers aujourd’hui, %s en service maintenant',
     wizMsgNameRequired:'Le nom du client est obligatoire.',
     wizMsgTemplatesLoadFailed:'Impossible de charger les modèles : %s',
+    wizMsgSettingsReadFailed:'Impossible de lire les paramètres de votre entreprise : ce chantier n’a pas été créé, car son tarif de portail et son pourcentage de perte auraient été devinés. Réessayez Suivant. %s',
     wizMsgPickTemplate:'Choisissez un modèle de départ ci-dessus — vous pourrez modifier chaque champ ensuite.',
     wizMsgTemplateSaveFailed:'Impossible d’enregistrer le modèle : %s',
     wizMsgDefaultFailed:'Impossible de définir le modèle par défaut : %s',
@@ -13403,6 +13435,11 @@ const TRASH_TABLES = [
 ];
 
 let trashRows = [];
+// Which kinds could NOT be read this time. Kept rather than only logged: the
+// list below is then MISSING a kind of item, and an owner hunting for
+// something they deleted reads its absence as "it is gone for good" -- the one
+// conclusion this screen exists to prevent.
+let trashUnread = [];
 
 async function loadTrash(){
   const box = $('trashList');
@@ -13414,6 +13451,7 @@ async function loadTrash(){
   // indistinguishable from having nothing to recover. Same reasoning as
   // TrashBin.list, in the same words.
   const found = [];
+  const unread = [];
   for(const spec of TRASH_TABLES){
     try{
       // PAGED. The API caps a response at a thousand rows without saying so,
@@ -13441,19 +13479,31 @@ async function loadTrash(){
       }
     }catch(e){
       console.error('loadTrash ' + spec.table, e && e.message);
+      unread.push(spec.kind);
     }
   }
   found.sort((a,b)=> String(b.deletedAt||'').localeCompare(String(a.deletedAt||'')));
   trashRows = found;
+  trashUnread = unread;
   renderTrash();
 }
 
 function renderTrash(){
   const box = $('trashList');
   box.classList.remove('section-loading');
-  if(!trashRows.length){ box.textContent = tr('trashEmpty'); return; }
+  // Above the list and above the empty state both, because an empty Trash
+  // with an unread table is the most misleading screen in the product: it
+  // says "nothing to recover" when the honest answer is "I could not look".
+  const warn = trashUnread.length
+    ? '<div class="msg err">'
+      + esc(tr('trashSomeUnread', trashUnread.map(k=>tr(k)).join(', '))) + '</div>'
+    : '';
+  if(!trashRows.length){
+    if(warn){ box.innerHTML = warn + '<div class="empty">' + esc(tr('trashEmpty')) + '</div>'; return; }
+    box.textContent = tr('trashEmpty'); return;
+  }
 
-  box.innerHTML = '<div class="scroll"><table class="biz-table"><thead><tr>'
+  box.innerHTML = warn + '<div class="scroll"><table class="biz-table"><thead><tr>'
     + '<th>' + esc(tr('trashColWhat')) + '</th>'
     + '<th>' + esc(tr('trashColKind')) + '</th>'
     + '<th>' + esc(tr('trashColWhen')) + '</th>'
@@ -13683,9 +13733,13 @@ async function loadSeats(){
   const { data, error } = await db.rpc('company_members');
   const rows = error ? [] : (data || []);
 
-  $('seatCount').textContent = cap
-    ? tr('seatUsedOfCap', rows.length, cap)
-    : tr('seatNoLimit', rows.length);
+  // A SEAT COUNT IS A CLAIM. "0 of 3 seats used", from a read that did not
+  // happen, is a confident wrong answer where "I could not count them" is
+  // the true one -- and it is the figure an owner decides whether to buy a
+  // seat on. MEMORY.md "Confident false defeats the unknown".
+  $('seatCount').textContent = error
+    ? tr('seatCountUnread')
+    : (cap ? tr('seatUsedOfCap', rows.length, cap) : tr('seatNoLimit', rows.length));
 
   const me = profile?.id;
   const owner = profile?.role === 'OWNER';
@@ -13993,7 +14047,19 @@ async function loadJobPayments(){
   const { data, error } = await pagedRows(() => db.from('job_payments')
     .select('*').order('created_at',{ascending:false}));
   const rows = error ? [] : (data||[]);
-  $('payEmpty').style.display = rows.length ? 'none' : 'block';
+  // AN EMPTY LIST AND A REFUSED READ LOOK THE SAME HERE, and the sentence
+  // under the table is about money: "No payment requests yet" told an owner
+  // that nobody had been asked to pay, when the truth was that this page
+  // could not ask. Billing is the list that conclusion gets acted on. The
+  // note is its own element rather than a rewrite of #payEmpty, because
+  // #payEmpty carries a data-t key and a language switch would put the
+  // cheerful sentence straight back.
+  $('payEmpty').style.display = (rows.length || error) ? 'none' : 'block';
+  const payNote = $('payReadNote');
+  if(payNote){
+    payNote.textContent = error ? tr('billPayUnreadMsg') : '';
+    payNote.className = error ? 'msg err' : 'msg';
+  }
   $('payRows').innerHTML = rows.map(p=>{
     const j = jobBySync(p.job_sync_id);
     const paid = p.status === 'paid';
@@ -15776,34 +15842,65 @@ const mapMerc={
             y:(1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*n};},
 };
 
+/** Geocodes up to 25 jobs that have an address and no coordinates.
+ *
+ *  THE 0/0 MARK IS PERMANENT AND THERE IS NO UNDO, so only an ANSWER may
+ *  write it. The geocoder replying "I looked and there is no such place" is a
+ *  fact about the ADDRESS, and marking it keeps every later open from asking
+ *  again forever. A transport failure -- a 429 from a free geocoder, a 500, a
+ *  dropped connection, the function not deployed -- is a fact about the
+ *  SERVICE, and this used to write 0/0 for that too: a perfectly good address
+ *  retired from the map for the life of the job, nothing to undo it, nothing
+ *  said. One bad minute could take out 25 jobs at a time.
+ *
+ *  The satellite measuring tool further down already had this right -- on a
+ *  failed lookup it writes NOTHING and puts tr('satNotPlacedErr') on screen.
+ *  This is that behaviour, brought to the map.
+ *
+ *  `failed` is returned rather than swallowed because the caller's empty
+ *  state used to blame the owner's addresses for it. MEMORY.md "Rate limit is
+ *  not a break" and "Empty answer reads as good news" are both this bug.
+ */
 async function geocodeMissingJobs(){
   const missing=jobs.filter(j=>j.address&&j.address.trim().length>=8&&(j.site_lat==null));
-  let placed=0;
+  let placed=0, unmatched=0, failed=0;
   for(const j of missing.slice(0,25)){          // one batch per open; the rest next time
     try{
       const r=await fetch(SUPA_URL+'/functions/v1/quote-map?action=geocode&address='
         +encodeURIComponent(j.address.trim()));
-      const g=await r.json();
+      // A non-JSON body (an HTML gateway error, an empty 502) must not throw
+      // its way into the catch below and be read as the network being gone.
+      const g=await r.json().catch(()=>({}));
       if(r.ok&&g.lat){
         await db.from('jobs').update({site_lat:g.lat,site_lon:g.lon}).eq('id',j.id);
         j.site_lat=g.lat; j.site_lon=g.lon; placed++;
-      } else {
-        // Mark tried-and-failed with 0 so the next open does not retry forever.
+      } else if(r.ok){
+        // Answered, and found nothing. Mark tried-and-failed with 0 so the
+        // next open does not retry it forever.
         await db.from('jobs').update({site_lat:0,site_lon:0}).eq('id',j.id);
-        j.site_lat=0; j.site_lon=0;
+        j.site_lat=0; j.site_lon=0; unmatched++;
+      } else {
+        // Could not answer. NOTHING IS WRITTEN, so the next open asks again.
+        failed++;
       }
-    }catch(e){break;}
+    }catch(e){ failed++; break; }   // the network is gone: stop asking, and report it
   }
-  return placed;
+  return { placed, unmatched, failed, tried: missing.length };
 }
 
 async function renderJobsMap(){
   $('mapBox').style.display='';
   $('mapNote').textContent=tr('mapPlacingJobs');
-  await geocodeMissingJobs();
+  const geo=await geocodeMissingJobs();
   const pins=jobs.filter(j=>j.site_lat&&j.site_lon);
   if(!pins.length){
-    $('mapNote').textContent=tr('mapNoneNote');
+    // THREE DIFFERENT EMPTIES wear the same blank map: no job has an address
+    // worth looking up, every address was looked up and not matched, or the
+    // geocoder would not answer. The third used to read as the second --
+    // "addresses need street, city and ZIP" -- which sent the owner off to
+    // correct addresses that were already right, while the real cause was
+    // that the lookup service was down.
+    $('mapNote').textContent = geo.failed ? tr('mapGeocoderDownNote') : tr('mapNoneNote');
     return;
   }
   const lats=pins.map(p=>p.site_lat), lons=pins.map(p=>p.site_lon);
@@ -15852,7 +15949,11 @@ async function renderJobsMap(){
       if(d<bd){bd=d;best=p;}});
     if(best) showJob(best.id);
   };
-  $('mapNote').textContent=tr(pins.length===1?'mapPinsSing':'mapPinsPlur', pins.length);
+  // A map that drew SOME pins is still an incomplete map when the lookup
+  // failed partway. Saying so is the difference between "these are your jobs"
+  // and "these are the jobs I could place".
+  $('mapNote').textContent=tr(pins.length===1?'mapPinsSing':'mapPinsPlur', pins.length)
+    + (geo.failed ? ' ' + tr('mapSomeNotPlacedNote', geo.failed) : '');
   const used=[...new Set(pins.map(p=>stageOf(p)))];
   $('mapLegend').innerHTML=used.map(st=>
     '<span><i style="background:'+(CAL_STAGE[st]||'#8A93A3')+'"></i>'+esc(stageLabel(st))+'</span>').join('');
@@ -16982,18 +17083,23 @@ async function renderTime(){
 }
 
 /* Overtime is read from company_settings (keys ot_after_hours / ot_multiplier)
-   the same way companySetting() already does for gate_rate and waste -- see
-   that function's comment. There is no on-screen field to set these yet, so
-   in practice they only change if someone writes the row directly, but the
-   moment a settings screen for it exists this starts reading real numbers
-   instead of the hardcoded default. Falls back to the disclosed federal
-   default (40h / 1.5x) when the company has not set one. */
+   off the same row as gate_rate and waste -- see companySettingsRow()'s
+   comment. There is no on-screen field to set these yet, so in practice they
+   only change if someone writes the row directly, but the moment a settings
+   screen for it exists this starts reading real numbers instead of the
+   hardcoded default. Falls back to the disclosed federal default (40h / 1.5x)
+   when the company has not set one.
+
+   `ok` is passed on deliberately. A company that pays overtime after 8 hours
+   a day, which several states require, and a company that has set nothing at
+   all, are told apart by the stored value -- but a FAILED READ looks exactly
+   like the second one, and these two numbers decide what a crew member is
+   owed. The pay tables say so rather than quietly splitting the week at 40. */
 async function getOtSettings(){
-  const [otAfter, otMult] = await Promise.all([
-    companySetting('ot_after_hours', OT_AFTER_HOURS),
-    companySetting('ot_multiplier', OT_MULTIPLIER),
-  ]);
-  return { otAfter: Number(otAfter) || OT_AFTER_HOURS, otMult: Number(otMult) || OT_MULTIPLIER };
+  const row = await companySettingsRow();
+  const otAfter = settingOr(row, 'ot_after_hours', OT_AFTER_HOURS);
+  const otMult  = settingOr(row, 'ot_multiplier', OT_MULTIPLIER);
+  return { ok: row.ok, otAfter: Number(otAfter) || OT_AFTER_HOURS, otMult: Number(otMult) || OT_MULTIPLIER };
 }
 
 /* ---- weekly timesheet ---------------------------------------------------
@@ -17001,8 +17107,25 @@ async function getOtSettings(){
    wrong, which the Clock In/Out table (every shift, all time, one flat list)
    does not make easy once there are more than a handful of rows. This groups
    the same `times` array -- no separate read -- by person and by week. */
+/** Says, on the two tables that split hours into regular and overtime,
+ *  whether the rule they split by was actually READ.
+ *
+ *  Both tables are correct and complete when the company has set no rule:
+ *  40 hours at 1.5x is the federal default and the panels disclose it. What
+ *  they could not say before is "I do not know what your rule is" -- and that
+ *  is the sentence a company paying daily overtime needs, because the figures
+ *  are right-looking and wrong. Cleared on a good read so a blip that mends
+ *  itself does not leave a warning sitting on the screen. */
+function renderOtReadNote(elId, ot){
+  const el = $(elId);
+  if(!el) return;
+  if(ot && ot.ok === false){ el.textContent = tr('otRuleUnreadable'); el.className = 'msg err'; }
+  else { el.textContent = ''; el.className = 'msg'; }
+}
+
 function renderTimesheet(ot){
   if(!$('timesheetRows')) return;
+  renderOtReadNote('timesheetOtNote', ot);
   // Whole weeks, deliberately -- regular and overtime are split by the
   // week's total, so a half week would report an overtime figure that is
   // wrong rather than partial, and it is pay.
@@ -17162,6 +17285,7 @@ function isPayableShift(t){
 
 function renderPay(ot){
   if (!$('payWeekRows')) return;
+  renderOtReadNote('payOtNote', ot);
   // Whole weeks, same reason as renderTimesheet above.
   // Payable, not merely ended: see isPayableShift above. The payroll CSV runs
   // the same predicate, so the table and the export always agree.
@@ -21079,7 +21203,15 @@ async function renderReports(){
 let bizRenderSeq = 0;
 let bizProfitCache = { key: '', at: 0, data: null, failed: false };
 let bizFullHistory = false;
+// null means "not read yet, or the read failed" -- a successful read is the
+// only thing cached here, so a blip on the first render does not pin the
+// federal default to every report for the rest of the page's life.
 let bizOtAfter = null;
+let bizOtReadFailed = false;
+/** The overtime threshold the labour figures split by. The federal default
+    stands in while bizOtAfter is unknown, and `bizOtReadFailed` puts that in
+    words under the table rather than leaving a right-looking number. */
+function bizOt(){ return bizOtAfter == null ? OT_AFTER_HOURS : bizOtAfter; }
 const bizTableState = {};
 let bizSummaryLines = [];
 
@@ -21301,7 +21433,10 @@ async function bizRender(seq){
     if (seq !== bizRenderSeq) return;
   }
   if (bizOtAfter == null) {
-    try { bizOtAfter = (await getOtSettings()).otAfter; } catch (e) { bizOtAfter = OT_AFTER_HOURS; }
+    let otRead = null;
+    try { otRead = await getOtSettings(); } catch (e) { otRead = null; }
+    bizOtReadFailed = !(otRead && otRead.ok);
+    if (!bizOtReadFailed) bizOtAfter = otRead.otAfter;
     if (seq !== bizRenderSeq) return;
   }
 
@@ -21673,7 +21808,7 @@ async function bizRender(seq){
     const pfCredits = seePay ? perFootCredits(jobs, times, employees, runs) : [];
     const lab = labourByWorker(H.shiftsIn.concat(uShifts.filter(t => t.rejected_at && !t.approved_at && inWindow(t.started_at, from, to))), {
       ownerOf: t => { const e = shiftOwner(t); return e ? { key: e.sync_id, name: e.name || tr('crewUnnamed') } : { key: '', name: tr('repCrewNotAttributed') }; },
-      hoursOf: paidHoursOf, weekKey: iso => weekStart(iso).toISOString().slice(0, 10), otAfter: bizOtAfter,
+      hoursOf: paidHoursOf, weekKey: iso => weekStart(iso).toISOString().slice(0, 10), otAfter: bizOt(),
       seePay, isPerFoot: t => isPerFootShift(t), credits: pfCredits });
     const cols = [
       { k: 'who', label: tr('bizColWorker'), html: r => esc(r.name), csv: r => r.name, sort: r => r.name.toLowerCase() },
@@ -21693,7 +21828,7 @@ async function bizRender(seq){
     if (seePay) cols.push({ k: 'unr', label: tr('bizColUnrated'), num: true, html: r => r.unratedH.toFixed(1), csv: r => r.unratedH.toFixed(2), sort: r => r.unratedH });
     bizDrawTable('bizLabourTable', { cols, rows: lab, sort: 'hours', dir: -1, name: 'labour-by-worker.csv',
       empty: tr('repXpHoursEmpty'),
-      onRow: r => showExplain({ title: r.name, value: bizHrs(r.hours), how: tr('bizLabourXpHow', bizOtAfter),
+      onRow: r => showExplain({ title: r.name, value: bizHrs(r.hours), how: tr('bizLabourXpHow', bizOt()),
         math: [{ label: tr('bizColApproved'), value: bizHrs(r.approvedH) }, { label: tr('bizColPending'), value: bizHrs(r.pendingH) },
                { label: tr('bizColPaidHours'), value: bizHrs(r.hours), total: true },
                { label: tr('bizColRejected'), value: bizHrs(r.rejectedH) }, { label: tr('bizColOvertime'), value: bizHrs(r.overtimeH) }],
@@ -21702,7 +21837,8 @@ async function bizRender(seq){
           .sort((a, b) => d(b.started_at) - d(a.started_at)).map(t => ({ label: bizJobName(jobBySync(t.job_sync_id)),
             sub: d(t.started_at).toLocaleDateString() + (t.approved_at ? '' : ' · ' + tr('bizColPending').toLowerCase()),
             amount: paidHoursOf(t).toFixed(2) + ' h' })) }) });
-    $('bizLabourSub').textContent = tr('bizLabourSub', bizOtAfter);
+    $('bizLabourSub').textContent = tr('bizLabourSub', bizOt())
+      + (bizOtReadFailed ? ' ' + tr('otRuleUnreadable') : '');
     $('bizLabourNote').textContent = tr('bizLabourOtEdge') + (seePay ? '' : ' ' + tr('bizLabourPayHidden'));
   }
 
@@ -25180,6 +25316,12 @@ async function loadJobExtras(sid){
   if (!openJob || openJob.sync_id !== sid) return;
   if (p.error) msg('punchMsg', plainError(p.error.message || String(p.error)), 'err');
   jobExtras.punch = p.data || [];
+  // Its sibling in the same Promise.all says when it failed and this did not.
+  // CHANGE ORDERS ARE MONEY agreed after the quote was signed, so "No change
+  // orders" on a failed read is how a job gets invoiced without the extra
+  // work on it. The flag is read by the renderer below rather than shown
+  // here, because this runs before the panel is drawn.
+  jobExtras.ordersUnread = !!o.error;
   jobExtras.orders = o.error ? [] : (o.data || []);
   renderJobExtras();
 }
@@ -25219,7 +25361,7 @@ function renderJobExtras(){
           </span>
           <span>${money(Number(o.additional_cost) || 0)}</span>
         </div>`).join('') + `<p class="sub" style="margin-top:8px">${esc(tr('jobCoRaiseOnPhone'))}</p>`
-      : `<p class="sub">${esc(tr('jobCoNone'))}</p>`;
+      : `<p class="sub">${esc(tr(jobExtras.ordersUnread ? 'jobCoUnread' : 'jobCoNone'))}</p>`;
   }
 }
 
@@ -26094,14 +26236,48 @@ function wizLockedSpacing(fenceType){
   return ['VINYL','ALUMINUM','ORNAMENTAL_IRON'].includes(fenceType);
 }
 
-/** A company_settings key this page has no input for yet (gate_rate, waste --
-    see OFFICE_SETUP_PLAN.md's "Schema details"). Read straight off the row
-    rather than adding DOM fields nobody has asked to edit directly; the
-    wizard only needs the fallback once, at job creation. */
-async function companySetting(key, fallback){
-  const { data } = await db.from('company_settings').select('settings')
-    .eq('company_id', profile.company_id).maybeSingle();
-  const v = data && data.settings ? data.settings[key] : undefined;
+/** The company_settings blob, WITH THE READ FAILURE KEPT.
+ *
+ *  Keys this page has no input for yet (gate_rate, waste, ot_after_hours,
+ *  ot_multiplier -- see OFFICE_SETUP_PLAN.md's "Schema details") are read
+ *  straight off the row rather than through DOM fields nobody has asked to
+ *  edit directly.
+ *
+ *  `ok:false` means THE ROW COULD NOT BE READ, and no key's value is known.
+ *  That is never the same answer as "the company has not set one". The
+ *  function this replaced destructured `data` on its own, so a PostgREST
+ *  error -- an RLS change, a column not there yet, a dropped connection --
+ *  left `data` null and handed back the hardcoded fallback with nothing said.
+ *  Two of the four keys are money: `gate_rate` is a per-gate PRICE copied
+ *  onto every new job at creation, and `ot_after_hours`/`ot_multiplier` are
+ *  the OVERTIME RULE the pay tables split hours by. A failed read quietly
+ *  priced a gate at $20 for a company that charges $450, and paid overtime
+ *  after 40 hours for a company that pays it after 8.
+ *
+ *  `readStoredPaymentMethods()` in the Settings panel carries the same shape
+ *  for the same reason, and said so in its own one-line comment first. One
+ *  read and not one per key, too: all four live in this one row, and four
+ *  round trips were four chances to fail at it.
+ */
+async function companySettingsRow(){
+  try {
+    const { data, error } = await db.from('company_settings').select('settings')
+      .eq('company_id', profile.company_id).maybeSingle();
+    if (error) return { ok: false, error, settings: {} };
+    return { ok: true, error: null, settings: (data && data.settings) || {} };
+  } catch (error) {
+    return { ok: false, error, settings: {} };
+  }
+}
+
+/** A stored value, or `fallback` when the company has not set one.
+ *
+ *  Only meaningful on a row that READ. The caller handles `row.ok === false`
+ *  itself, because what to do about it differs -- the wizard refuses to
+ *  create a job on invented rates, the pay tables say the rule is unknown --
+ *  and no single default is honest for all of them. */
+function settingOr(row, key, fallback){
+  const v = row && row.settings ? row.settings[key] : undefined;
   return (v === undefined || v === null || v === '') ? fallback : v;
 }
 
@@ -26327,8 +26503,20 @@ async function wizSaveWho(){
     // on-screen setting yet so they come straight off company_settings, and
     // calibration is fixed at 20 px/ft because an office-made job has no
     // survey photo to calibrate against (OFFICE_SETUP_PLAN.md, step 1).
-    const gateRate = await companySetting('gate_rate', 20);
-    const waste = await companySetting('waste', 0);
+    const stored = await companySettingsRow();
+    if(!stored.ok){
+      // A per-gate PRICE and a waste percentage are about to be written onto
+      // this job, and they follow it into the quote the customer signs. $20
+      // and 0% are the right answer for a company that has set neither; they
+      // are not an answer to give a company whose settings row would not
+      // read. So nothing is inserted and Next does not advance -- the same
+      // shape wizLoadTemplates() uses a few functions below when its own
+      // read fails, rather than opening step 2 on invented numbers.
+      msg('wizMsg', tr('wizMsgSettingsReadFailed', stored.error?.message || ''), 'err');
+      return false;
+    }
+    const gateRate = settingOr(stored, 'gate_rate', 20);
+    const waste = settingOr(stored, 'waste', 0);
     Object.assign(patch, {
       company_id: profile.company_id, status: 'DRAFT', wizard_step: 2,
       // numOr, not num(x)||dflt: a typed 0 is an answer, not a blank. See numOr.
@@ -31202,6 +31390,10 @@ function applyPlanGates(){
      certain "failed" earns a fresh id; an answer that might mean "it went"
      keeps the old one, so pressing Send again can only report what happened. */
 let canUseMail = false;
+// A FAILED access read is not an answer. See initMail(): `false` is a plan or
+// a role and is settled, an error is a blip -- and this is asked once per
+// sign-in, so an error used to remove Mail for the whole session.
+let mailAccessTries = 0, mailAccessRetry = null;
 let mailStatus = null, mailStatusAt = 0, mailStatusErr = '';
 let mailUnreadTotal = 0;
 let mailUnreadByAccount = new Map();
@@ -31273,18 +31465,31 @@ function mailErrorText(body, status){
 
 /* Asked once per sign-in, before the first paint of anything mail-shaped.
    Only an exact `true` shows the tab: an error (the function not installed
-   yet, a network blip) is a no, and crew are not even asked. */
+   yet, a network blip) is a no, and crew are not even asked.
+
+   AN ERROR IS A NO THAT ASKS AGAIN, which it was not until 26 Nov 2026. A
+   clean `false` is a plan or a role: settled, and nothing will change it
+   until the owner does something. An error is none of those, and because
+   this runs ONCE per sign-in it took the Mail tab away for the rest of the
+   session -- along with the other five things canUseMail gates, among them
+   the "tell the customer" button and sending from a job sheet. The tab still
+   stays hidden for this paint, because offering a tab the server would
+   refuse is the worse of the two, but the question gets asked again. */
 async function initMail(){
   // Not awaited: the mailbox opening must not wait on a count.
   refreshMailAllowance();
   canUseMail = false;
+  let accessUnknown = false;
+  clearTimeout(mailAccessRetry);
   try {
     if (profile && profile.company_id && profile.role !== 'CREW') {
       const { data, error } = await db.rpc('can_use_company_mail');
       canUseMail = !error && data === true;
+      accessUnknown = !!error;
     }
   } catch (e) {
     canUseMail = false;
+    accessUnknown = true;
   }
   const tabBtn = document.querySelector('.tab[data-tab="mail"]');
   if (tabBtn) tabBtn.style.display = canUseMail ? '' : 'none';
@@ -31295,8 +31500,18 @@ async function initMail(){
   if (!canUseMail) {
     const on = document.querySelector('.tab.on');
     if (on && on.dataset.tab === 'mail') switchTab('dash');
+    // Three tries, thirty seconds apart: enough for a blip or a redeploy,
+    // and it stops rather than asking a function that is not there every
+    // half minute for as long as the page is open. A clean `false` never
+    // gets here with accessUnknown set, so a company without mail is asked
+    // exactly once, as before.
+    if (accessUnknown && mailAccessTries < 3) {
+      mailAccessTries++;
+      mailAccessRetry = setTimeout(() => { initMail(); }, 30000);
+    }
     return;
   }
+  mailAccessTries = 0;
   refreshMailBadge();
   mailBadgeTimer = setInterval(() => { if (!document.hidden) refreshMailBadge(); }, 5 * 60000);
 }

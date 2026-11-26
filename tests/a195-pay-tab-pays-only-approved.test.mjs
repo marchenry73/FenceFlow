@@ -143,7 +143,13 @@ function renderPayRows(shifts) {
     grabConst("OT_AFTER_HOURS"), grabConst("OT_MULTIPLIER"),
     ...["weekStart", "hoursOf", "breakRecorded", "breakHoursOf", "paidHoursOf", "shiftWhoName",
       "runBuiltFeet", "jobBuiltFeet", "shiftCountsForPay", "perFootShareFeet", "perFootPayForJob",
-      "perFootCredits", "isPayableShift", "isPerFootShift", "perFootByWeek", "renderPay"].map(grabFn),
+      // renderOtReadNote is new (26 Nov 2026): renderPay calls it to say
+      // when the OVERTIME RULE itself could not be read, which is a
+      // different sentence from "this company has not set one". Lifted
+      // rather than stubbed, so a stub cannot keep this test green while
+      // the real note stops appearing.
+      "perFootCredits", "isPayableShift", "isPerFootShift", "perFootByWeek",
+      "renderOtReadNote", "renderPay"].map(grabFn),
   ].join("\n\n");
   const fn = new Function("times", "employees", "d", "$", "esc", "money", "ot", "tr", "jobs", "runs",
     "timesInWholeWeeks",

@@ -95,6 +95,13 @@ function withRenderPay(shifts, employees, ot = { otAfter: 40, otMult: 1.5 }) {
     // break helpers: a stub here would let the real rule drift while this kept
     // passing.
     grabFn("isPayableShift"),
+    // renderPay calls this to say when the overtime RULE could not be read,
+    // as against the company not having set one (26 Nov 2026). Lifted, not
+    // stubbed: a stub would let the real note stop appearing with this still
+    // green. `ot.ok` is undefined in this harness's fixtures, which is the
+    // "read fine" case -- the note stays empty and the arithmetic below is
+    // untouched.
+    grabFn("renderOtReadNote"),
     grabFn("renderPay"),
   ].join("\n\n");
   // renderPay renders its labels through the page translator, which lives far
