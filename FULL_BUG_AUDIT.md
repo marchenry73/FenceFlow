@@ -358,6 +358,52 @@ still caught.
 
 ---
 
+## 3e. The dependency review -- 26 Nov, cycle 6
+
+Launch item 56. A separate section from 3d because it is a different bug class
+in a different half of the product, and folding it into that table made 3d's
+own opening sentence -- "nine, and five of them are money" -- untrue.
+
+`SECURITY_AUDIT.md` **A14** is the full result, including the two library
+decisions that are the owner's and the reason each is not taken here. The one
+defect it found:
+
+| # | What it was | Since | Now |
+|---|---|---|---|
+| B-51 | **The one place a stranger's file meets an old parser had no bound.** `InvoiceParser.extractText` parses a supplier's invoice chosen from the phone's file picker -- through `pdfbox-android` 2.0.27.0, and Bouncy Castle 1.72 beneath it for anything signed or encrypted -- with **no size cap, no page cap and no timeout**. And `CatalogViewModel.importPdf` caught `Exception`, which an `OutOfMemoryError` is **not**: the known problems at those versions are allocation bombs, so the one failure certain to arrive was the one certain to get past the catch | the import's first day | **bounded with the office's own numbers**, not new ones: a streaming byte cap (not a check on the size the content provider reports -- one may report none, or lie), a page cap checked before the text is stripped, their own two sentences so a size refusal is not reported as "that PDF could not be read", and an `OutOfMemoryError` catch. `PdfImportIsBoundedTest`, 13 checks, holds the two limits EQUAL to the office's |
+
+**The asymmetric sibling again, and it is the fourth time this cycle.** The
+office, reading the same kind of file from the same kind of source, has had all
+three bounds since its price-list import shipped -- `PP_MAX_BYTES` (5 MB, under
+the comment *"a price list is kilobytes; this is for the wrong file"*),
+`PP_PDF_MAX_PAGES` (40), `PP_MAX_ROWS` (3000), and separate refusals for
+locked / broken / too-long. Every sharp finding in cycle 6 took this shape: one
+read in a `Promise.all` reporting its failure while the one beside it did not;
+the satellite tool writing nothing on a failed geocode while the map wrote a
+permanent mark; and now one half of the product bounding a supplier's PDF while
+the other did not. **The correct behaviour was already in the codebase every
+time**, which is why the fix never had to invent a number.
+
+**A hole in my own test, found by the sweep rather than by me.** Nine mutations
+were planted in the shipped code; eight turned the suite red and one did not.
+The check asked whether `cat_import_too_big` appeared anywhere in
+`CatalogViewModel`, and a mutation that replaced it *inside the `TooBig` arm*
+with the generic "could not be read" sentence stayed green -- because the same
+string is used, correctly, by the `OutOfMemoryError` arm further down, and
+`contains` found that one. Scoped to the arm, it bites. That is MEMORY.md
+"Grep the region, not the body", for the third time in two cycles, and the
+reason a mutation sweep is worth its fifteen minutes: the hole was in the test,
+and nothing else would have shown it.
+
+**The harness refused before it lied, too.** The sweep's first run reported
+`BASELINE failures=None` and aborted. Gradle had left `testDebugUnitTest`
+UP-TO-DATE on the unchanged baseline, so no result XML was written -- and a
+harness that read "no new failures" off a stale file would have called an
+unmeasured baseline green. `--rerun` fixed it; the refusal is the part worth
+keeping.
+
+---
+
 ## 4. Investigated and found clean — do not re-audit these
 
 Each of these looked like a bug and was not. They are listed so the next pass

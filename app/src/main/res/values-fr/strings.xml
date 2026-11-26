@@ -53,6 +53,8 @@
     <string name="cat_delete_item_body">Supprime « %1$s ». Les devis qui l’utilisent déjà gardent leur prix, mais vous ne pourrez pas le rajouter tant que vous ne l’aurez pas restauré depuis Éléments supprimés, dans les paramètres du compte.</string>
     <string name="cat_this_item">cet article</string>
     <string name="cat_import_failed">Ce PDF n\'a pas pu être lu. Il s\'agit peut-être d\'un scan et non de texte, ou le fichier est endommagé. Vous pouvez toujours saisir les prix à la main.</string>
+    <string name="cat_import_too_big">Ce fichier est trop volumineux pour être une liste de prix (la limite est de 5 Mo). La facture d\'un fournisseur fait généralement quelques centaines de kilo-octets : vérifiez que vous avez choisi le bon fichier. Vous pouvez toujours saisir les prix à la main.</string>
+    <string name="cat_import_too_long">Ce PDF compte %1$d pages, alors qu\'une liste de prix ne devrait pas en avoir plus de 40. Vérifiez que vous avez choisi le bon fichier. Vous pouvez toujours saisir les prix à la main.</string>
     <string name="section_customer">Client</string>
     <string name="section_fence_runs">Sections de clôture</string>
     <string name="section_pricing">Tarifs</string>

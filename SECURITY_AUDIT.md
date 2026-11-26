@@ -737,7 +737,7 @@ authorisation is configured separately from table RLS.
 
 ---
 
-## Addendum — A12 and A13, found after this audit was written
+## Addendum — A12, A13 and A14, found after this audit was written
 
 ### A12 — The three privileged pages fetched their auth client from a third party — **P1, now FIXED**
 
@@ -868,3 +868,121 @@ Phase 7 asked whether one company can reach another's data and answered it
 thoroughly. It did not ask what one *colleague* can reach inside a company
 beyond the role tables already checked. A13 is that question, found by
 accident, which means the question has not been asked systematically.
+
+### A14 — The dependency review: one untrusted-input path, unbounded — **P2, the bound is FIXED, the library bump is yours**
+
+Launch item 56, done 26 November 2026. The item said *"neither the Gradle tree
+nor the web client has had one"*, and the useful part of the answer turned out
+not to be a list of version numbers.
+
+**The inventory.** The release runtime classpath resolves to **189 modules**
+(`gradlew app:dependencies --configuration releaseRuntimeClasspath`), from ~25
+direct dependencies in `app/build.gradle.kts`, every one explicitly versioned
+with no version catalog. The web client vendors exactly **three** libraries, in
+`website/vendor/`: DOMPurify 3.4.15, three.js r144 and the Supabase bundle
+(`supabase-js@2.39.0`, `gotrue-js@2.119.2`, `postgrest-js@1.21.4`,
+`realtime-js@2.119.2`, `storage-js@2.119.2`).
+
+**The question that mattered: where do untrusted bytes meet an old library?**
+Not "which version is behind" — almost everything is behind something — but
+which outdated parser a stranger's file actually reaches. There is one, and it
+is in the app:
+
+`InvoiceParser.extractText` parses a **supplier's invoice**, chosen from the
+phone's file picker: a file from outside the company whose contents nobody here
+chose. It goes through `pdfbox-android` **2.0.27.0** and, for anything signed or
+encrypted, **Bouncy Castle 1.72** underneath it — and Bouncy Castle arrives for
+exactly that reason and no other (`pdfbox-android` is its only path into the
+tree). That call had **no size cap, no page cap and no timeout**, and
+`CatalogViewModel.importPdf` caught `Exception` — which an `OutOfMemoryError`
+is not. The known problems at those versions are allocation bombs and
+infinite loops, so the one class of failure that was certain to arrive was the
+one certain to get past the catch.
+
+**The office, reading the same kind of file from the same kind of source, has
+had all three bounds since the day its price-list import shipped:**
+`PP_MAX_BYTES` (5 MB, under the comment *"a price list is kilobytes; this is
+for the wrong file"*), `PP_PDF_MAX_PAGES` (40), `PP_MAX_ROWS` (3000), and
+separate refusals for locked / broken / too-long. One half of the product
+bounded it and the other did not.
+
+**FIXED, with the office's own numbers rather than new ones.** A streaming byte
+cap (not a check on the size the content provider reports — a provider may
+report none, or lie), a page cap checked before the text is stripped, their own
+two sentences so a size refusal is not reported as "that PDF could not be
+read", and an `OutOfMemoryError` catch. `PdfImportIsBoundedTest`, 13 checks,
+holds the two limits **equal to the office's**, because two halves of one
+product bounding the same file at different numbers is its own kind of drift.
+
+**WHAT IS STILL UNBOUNDED, said plainly:** the time spent inside a single page.
+PDFBox's parse is blocking and not cancellable, so a `withTimeout` around it
+would report a timeout the parse never honoured — a guard that only looks like
+one. Bytes and pages bound the work in every case except a loop inside one
+page; closing that means moving the parse to a thread this can abandon.
+
+**THE LIBRARY BUMP IS THE OWNER'S, and here is why it is not done here.**
+
+- **`pdfbox-android` has no newer release.** 2.0.27.0 is the latest published
+  version of `com.tom-roush:pdfbox-android`; upstream looks dormant. There is
+  nothing to upgrade to, which is why the input bound is the fix rather than a
+  stopgap.
+- **Bouncy Castle 1.72 is behind, and the path exists but is unverifiable
+  here.** `bcprov-jdk15to18` and `bcpkix-jdk15to18` have releases well past
+  1.72 (1.78.1, and later), so Gradle could force one over the version
+  `pdfbox-android` pins. The reason I have not: PDFBox 2.0.x was built against
+  1.72, and the only way to find out whether a forced newer Bouncy Castle
+  still parses a real encrypted PDF is to run the import **on a device** —
+  which this work has none of. A forced bump that quietly broke PDF import
+  would be a worse outcome than the risk it closes, which is denial of service
+  on a path that is now bounded anyway.
+- Advisories consulted for 1.72: the fixes land in 1.73 (`CVE-2023-33201`,
+  `CVE-2023-33202`) and 1.78 (`CVE-2024-29857`, `CVE-2024-30171`,
+  `CVE-2024-34447`), plus an allocation advisory whose range covers 1.72.
+  Their impact class on this path is denial of service, not code execution.
+
+**The web client, checked and clear — and the scanner's severity was wrong.**
+DOMPurify 3.4.15 carries two open advisories, which a scanner reports against
+the version. Read properly, **neither is reachable here**:
+
+| advisory | precondition, in its own words | FenceFlow |
+|---|---|---|
+| GHSA-cg2g-xh64-v4q7 | *"the application must enable `SAFE_FOR_TEMPLATES` and a DOM-returning mode"* | sets neither |
+| GHSA-mrv2-3pqr-j5jr | `IN_PLACE` plus a hook that removes a parent or sibling | does not set `IN_PLACE` |
+
+The strings `IN_PLACE`, `SAFE_FOR_TEMPLATES` and `RETURN_DOM` appear **nowhere**
+in `website/` outside the vendored library, and there is exactly **one**
+`sanitize()` call site in the whole product (`mail-render.mjs:294`), through
+`purifyConfig()`. Both advisories are rated **Low, CVSS 2.3** on their own
+pages — a search summary reported the first as "critical", which is the
+library's worst case and not this application's. Upgrading to 3.4.17 is still
+worth doing on its own merits and is not a launch blocker.
+
+**And DOMPurify is not the only thing standing there**, which is what makes
+this answer robust rather than a reading of one config object. The sanitized
+HTML is rendered inside a frame carrying
+`sandbox="allow-popups allow-popups-to-escape-sandbox"` — **no
+`allow-scripts`**, so no script can run in it at all, bypass or no bypass —
+under its own `Content-Security-Policy` beginning `default-src 'none'`.
+`mailSandboxAttr()` is the one place that value is set, and
+`tests/mail-render.test.mjs` greps the page for it. So a DOMPurify escape
+would have to get past a frame that cannot execute script and a policy that
+refuses every fetch. Three independent controls, each tested; this is the one
+place in the product where a stranger's markup is rendered at all, and it is
+the one place that looks like it was built for that.
+
+three.js r144 is from 2022 and is used by `quote.html` alone, rendering the
+contractor's own fence geometry (`build3D(q.runs)`) — not a stranger's input.
+Its two known CVEs were both fixed before r144 and one has since been
+withdrawn.
+
+**Still unverified, and recorded as such:** `ktor` 3.0.1 is within the affected
+range of a reported client-side cookie-domain issue fixed in 3.6.1. Whether it
+is reachable depends on whether `supabase-kt` installs ktor's client cookie
+storage; the app's own code installs no `HttpCookies` plugin, but the library's
+internals were not read. Not a blocker, and named here rather than left as a
+version number with no verdict.
+
+**Not reviewed:** the transitive tree beyond the modules named above was
+inventoried (189 modules) but not advisory-checked one by one. That is the
+remaining work on item 56, and it is a different kind of task — a tool's job,
+not an afternoon's reading.

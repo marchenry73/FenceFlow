@@ -53,6 +53,8 @@
     <string name="cat_delete_item_body">Elimina “%1$s”. Los presupuestos que ya lo usan conservan su precio, pero no podrá agregarlo de nuevo hasta que lo restaure desde Elementos eliminados, en Ajustes de cuenta.</string>
     <string name="cat_this_item">este artículo</string>
     <string name="cat_import_failed">No se pudo leer ese PDF. Puede que sea un escaneo y no texto, o que el archivo esté dañado. Aún puede escribir los precios a mano.</string>
+    <string name="cat_import_too_big">Ese archivo es demasiado grande para ser una lista de precios (el límite es 5 MB). La factura de un proveedor suele tener unos cientos de kilobytes: compruebe que eligió el archivo correcto. Aún puede escribir los precios a mano.</string>
+    <string name="cat_import_too_long">Ese PDF tiene %1$d páginas, y una lista de precios no debería tener más de 40. Compruebe que eligió el archivo correcto. Aún puede escribir los precios a mano.</string>
     <string name="section_customer">Cliente</string>
     <string name="section_fence_runs">Tramos de cerca</string>
     <string name="section_pricing">Precios</string>

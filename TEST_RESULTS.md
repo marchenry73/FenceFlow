@@ -17,7 +17,7 @@ been recorded as a pass by anything reading `$?`.
 
 | suite | result | how it was read |
 |---|---|---|
-| **Kotlin unit tests** | **1,703 tests, 0 failures, 0 errors, 1 skipped** | parsed from all 175 `testDebugUnitTest/*.xml`, every one written within 0.1 s of the others by the run being reported — checked, because stale classes have faked a pass here before, and because a loose staleness window had quietly accepted a previous run's files |
+| **Kotlin unit tests** | **1,716 tests, 0 failures, 0 errors, 1 skipped** | parsed from all 176 `testDebugUnitTest/*.xml`, every one written within 0.1 s of the others by the run being reported — checked, because stale classes have faked a pass here before, and because a loose staleness window had quietly accepted a previous run's files |
 | **Node suite, stage 1** | **240 of 240 pass, 0 fail, 0 timeout** | the runner's own summary line, 26 Nov |
 | **Node suite, stage 2** | **76 more pass with the network blocked** | the runner's stage-2 summary line, 26 Nov. 240 + 76 = **316 of 316, 0 fail, 0 timeout**, with 35 of 351 genuinely needing the world |
 | Android instrumentation | **nothing to run** | `app/src/androidTest` contains 0 files |
@@ -30,9 +30,11 @@ the check that holds its subject wired in (+1), `LogoAdjustTest` gained the
 non-finite case (+1), `TestClassesAreFindableTest` is new (+2),
 `GridScaleIsCustomTest` is new (+8), `WipeNoticeHasAReaderTest` is new (+3),
 `GraceNoticeTest` is new (+8), and `PermissionsOfferedAreRealTest` is new
-(+5). 1,672 + 31 = **1,703**, which is stated because a test count that moves
-by an unexplained amount is the first sign of a class that stopped being
-collected.
+(+5). 1,672 + 31 = **1,703** at the end of cycle 5. Cycle 6 adds
+`PdfImportIsBoundedTest` (+13), the bounds on the one place a stranger's PDF
+is parsed: 1,703 + 13 = **1,716**, across 176 result XMLs. The figure is
+itemised every time because a test count that moves by an unexplained amount
+is the first sign of a class that stopped being collected.
 
 **The one skip is still one skip**, and it is the right one:
 `RealRowsParityCheck`'s real-rows test needs a fixture exported from a live job
@@ -292,7 +294,7 @@ the runner never reached it.
 
 ## 8. The honest shape of this
 
-316 and 1,703 are good numbers, and they are not the same thing as "the
+316 and 1,716 are good numbers, and they are not the same thing as "the
 product works". What they mean precisely:
 
 - the **pure** layers — pricing arithmetic, takeoff geometry, parsers,

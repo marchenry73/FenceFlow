@@ -91,6 +91,16 @@ class CatalogViewModel(private val repository: Repository) : ViewModel() {
                     _importError.value = context.getString(R.string.cat_import_no_items)
                 }
                 _importMatches.value = InvoiceParser.matchAgainstCatalog(parsed, catalog.value)
+            } catch (e: InvoiceParser.TooBig) {
+                // A SIZE REFUSAL IS NOT "could not read that file". Somebody who
+                // picked a 200 MB scan needs to know it was the size, or they
+                // try the same file again. The office says the same thing in
+                // its own words (ppTooBig).
+                android.util.Log.w("CatalogImport", "PDF import refused: too big", e)
+                _importError.value = context.getString(R.string.cat_import_too_big)
+            } catch (e: InvoiceParser.TooLong) {
+                android.util.Log.w("CatalogImport", "PDF import refused: too many pages", e)
+                _importError.value = context.getString(R.string.cat_import_too_long, e.pages)
             } catch (e: Exception) {
                 // Never the library's own words.
                 //
@@ -100,6 +110,16 @@ class CatalogViewModel(private val repository: Repository) : ViewModel() {
                 // trying another file, and that the manual path still exists.
                 android.util.Log.w("CatalogImport", "PDF import failed", e)
                 _importError.value = context.getString(R.string.cat_import_failed)
+            } catch (e: OutOfMemoryError) {
+                // AN ERROR IS NOT AN EXCEPTION, and this is the one that was
+                // getting through. The known bugs in pdfbox-android 2.0.27.0
+                // and Bouncy Castle 1.72 at this parse are allocation bombs,
+                // which arrive as OutOfMemoryError -- so `catch (e: Exception)`
+                // above let them past and the app died holding a supplier's
+                // invoice. Caught here because the document is already out of
+                // scope by now and the only state to drop is this import's.
+                android.util.Log.w("CatalogImport", "PDF import ran out of memory", e)
+                _importError.value = context.getString(R.string.cat_import_too_big)
             } finally {
                 _isImporting.value = false
             }
