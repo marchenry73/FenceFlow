@@ -33,13 +33,46 @@ one:
 > Zero, empty and blank are three different sentences and the user cannot
 > tell them apart unless the screen says which one it means.
 
-`a89` now enforces that for the follow-up panel specifically. Nothing
-enforces it generally, and `dashboard.html` is 34,425 lines — the largest
-unaudited surface in the product, and the most likely place for more of
-these.
+`a89` now enforces that for the follow-up panel specifically.
 
-**Recommended:** when you next open a panel for any other reason, make its
-empty state say which kind of empty it is. Not a sweep — a habit.
+### The dashboard was swept for it on 26 November, and this was right
+
+The sentence above used to end *"`dashboard.html` is 34,425 lines — the
+largest unaudited surface in the product, and the most likely place for more
+of these."* It was. **Eight more**, five of them money:
+
+| where | what the owner saw | what was true |
+|---|---|---|
+| the new-job wizard | a gate priced at $20/ft | the settings row had not been read |
+| the Jobs map | a job absent from the map, permanently | the geocoder returned 500, once |
+| the Jobs map's empty state | "addresses need street, city and ZIP" | the lookup service was down |
+| Trash | "Nothing has been deleted" | a table could not be read |
+| the Mail tab | gone, until the next sign-in | one RPC blipped |
+| Billing | "No payment requests yet" | the payment list was refused |
+| a job sheet | "No change orders on this job" | the change-order read failed |
+| App logins | "0 of 3 used" | nobody counted them |
+
+`FULL_BUG_AUDIT.md` §3d is the engineering record (B-42…B-49);
+`tests/a238-the-dashboard-says-which-empty-it-is.test.mjs` holds the rule for
+each, running the real functions out of the page.
+
+**Two of these were worse than a wrong sentence.** The map one **writes**: a
+permanent `0,0` on the job, nothing in the product to undo it, nothing to
+retry, twenty-five jobs a batch. And the wizard's wrote a **made-up price**
+into a job that becomes a signed quote.
+
+**One is deliberately still there, and it is the widest-reaching.** `loadAll`
+sets `employees = roster.error ? [] : ...`, so a failed crew read shows a
+company with crew as having **no crew** — on the Time tab, the Pay tab and
+every assignment picker. It is left because each of those screens needs its
+own empty state decided, not a blanket one.
+
+**Still recommended, and now with eight more reasons:** when you next open a
+panel for any other reason, make its empty state say which kind of empty it
+is. Not a sweep — a habit. The eight above all came from one afternoon of
+grepping two shapes: `catch` blocks that paint, and `error ? [] : (data ||
+[])`. Sixteen of the second shape exist in that file and most are deliberate
+and say so — which is what made the three that were not stand out.
 
 ---
 

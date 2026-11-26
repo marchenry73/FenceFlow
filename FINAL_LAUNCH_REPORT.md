@@ -14,7 +14,7 @@ touched.** The live site and the live database are exactly as you left them.
 
 **And not because of the code.** The code is in materially better shape than
 it was: five P0 money-or-access defects fixed, each with a test that was
-watched failing first; CI coverage up from 19 test files to 313; the two
+watched failing first; CI coverage up from 19 test files to 316; the two
 deploy gates that ran *after* the deploy now run before it.
 
 It is not ready because of four things, **all of which are yours and none of
@@ -84,7 +84,7 @@ Plus:
 
 | | before | after |
 |---|---|---|
-| test files run by CI per push | 19 | **313** |
+| test files run by CI per push | 19 | **316** |
 | gates on the deploy path | 20, two below the deploy | **22**, all above it |
 | Room migrations with an exported schema | 0 of 55 | v59 onward |
 | third-party code on the three session pages | the whole auth client | **none** |
@@ -195,7 +195,7 @@ From `COMPETITOR_RESEARCH.md` and `COMPETITIVE_FEATURE_MATRIX.md`:
 | | result | read from |
 |---|---|---|
 | Kotlin unit tests | **1,703 tests, 0 failures, 0 errors, 1 skipped** | all 175 result XMLs, each written within 0.1 s of the others by the run being reported. Was 1,672 before cycle 5; the thirty-one extra tests are accounted for individually in `TEST_RESULTS.md` §1 |
-| Node offline suite | **313 of 313, 0 fail, 0 timeout** | the runner's summary line, both stages |
+| Node offline suite | **316 of 316, 0 fail, 0 timeout** | the runner's summary line, both stages (240 direct + 76 sandboxed; 35 of 351 need the world) |
 | `a221` (the suite's own honesty) | 28 of 28 | in the suite now — it had only ever been run by hand, because it was skipped by the classifier it tests |
 
 Never from an exit code. A Gradle run in this work returned **127** — a shell

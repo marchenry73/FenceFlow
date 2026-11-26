@@ -108,7 +108,7 @@ than read. Two were stale:
   who pays by Square getting nothing; `square-webhook` has called
   `payment-receipt` since that commit.
 - **60, "287 of 307 node tests have no automatic trigger"** — overtaken by
-  cycles 3 and 4. `tests.yml` runs the whole offline suite, so 313 run on every
+  cycles 3 and 4. `tests.yml` runs the whole offline suite, so 316 run on every
   push.
 
 Five were confirmed still open, by looking for the thing each one claims is
@@ -327,7 +327,7 @@ and must be deployed BEFORE any new phone build.
 | # | Task | Phase |
 |---|---|---|
 | ~~38~~ | ~~Dark checks: PaymentLinkGateTest, EstimateEngineTest self-comparison, CachedIdentityContractTest tautology, SignOutDecisionTest, LogoCropTest NaN, RealRowsParityCheck permanently skipped~~ — **done, Cycle 5.** All six repaired, each watched failing against a deliberate break. Two further defects fell out of the work (B-34 dead-code tests, B-35 a hidden test class) | 8 |
-| 40 | `website/dashboard.html` — 34,425 lines, still the largest unaudited surface. §1 of `UX_AND_PRODUCT_IMPROVEMENTS.md` says what to expect to find in it | 6 |
+| ~~40~~ | ~~`website/dashboard.html` — 34,425 lines, still the largest unaudited surface~~ — **audited, Cycle 6.** §1 of `UX_AND_PRODUCT_IMPROVEMENTS.md` said what to expect and it was there: **eight** instances of an empty answer rendered as good news, five of them money (B-42…B-49 in `FULL_BUG_AUDIT.md` §3d). All eight fixed, each watched failing. **One is deliberately left:** `loadAll`'s `employees = roster.error ? [] : ...`, which makes a company with crew show no crew — widest-reaching of the set, and every screen it touches has its own empty state to decide about | 6 |
 | 44 | Offline and sync audit against real device scenarios | 8 |
 | 46 | SEO and conversion. **The two named issues are already fixed and were verified on 25 Nov:** `robots.txt` disallows `/dev/` and `/lead.html` (both with the reasoning written beside them), `legacy/index.html` carries `noindex`, is absent from the sitemap and no longer publishes the retired 14-day offer, and `a217` guards all of it — with three of its own checks repaired this cycle. What is genuinely left is the rest of the item: page titles and meta descriptions, keyword targeting, structured data, and the conversion path itself. None of that has been looked at | 13 |
 | 52 | Volume testing — hundreds of customers, thousands of jobs, large photos, repeated sync. Every performance number so far comes from 13 companies and 45 jobs | 11 |
@@ -425,7 +425,7 @@ the owner's call, not a change to make quietly.
 dark-check repairs, +8 `GridScaleIsCustomTest`, +3 `WipeNoticeHasAReaderTest`,
 +8 `GraceNoticeTest`, +5 `PermissionsOfferedAreRealTest`), and every part is
 itemised there rather than left as a number that grew. The node suite went 313
-to 315 over the same stretch: a236 and a237. The single
+to 315 over the same stretch (a236 and a237) and to **316** in cycle 6 (a238). The single
 skip is still `RealRowsParityCheck`'s real-rows test, which needs a fixture
 exported from a live job; its machinery is no longer gated with it.
 
@@ -689,6 +689,78 @@ Watched failing with a reader planted in `app/src/main`.
 
 **What the owner sees change:** one switch disappears from the per-person
 access list. Nobody's access moves.
+
+---
+
+## Cycle 6 — the dashboard audit, 26 November 2026
+
+Item 40, the one remaining engineering item that needed neither live
+credentials nor a deployment. The brief for it was written in cycle 4 and was
+right: *"`dashboard.html` is 34,425 lines — the largest unaudited surface in
+the product, and the most likely place for more of these."*
+
+**Eight found, all fixed, five of them money.** `FULL_BUG_AUDIT.md` §3d has
+each one; the short version:
+
+| | What an owner saw | What was true |
+|---|---|---|
+| B-42 | a gate priced at $20 | the settings row had not been read |
+| B-43 | a job missing from the map, forever | the geocoder returned 500 once |
+| B-44 | "addresses need street, city and ZIP" | the lookup service was down |
+| B-45 | "Nothing has been deleted" | a table could not be read |
+| B-46 | no Mail tab, until the next sign-in | one RPC blipped |
+| B-47 | "No payment requests yet" | the payment list was refused |
+| B-48 | "No change orders on this job" | the change-order read failed |
+| B-49 | "0 of 3 seats used" | nobody counted them |
+
+**What the fixes have in common.** None of them changes a single thing on a
+good read. Every one is about the sentence shown when a read did not happen,
+and in five cases that sentence was a number or a reassurance.
+
+**The one that could have cost real money is B-43**, because it is the only
+one that **writes**. A permanent `0,0` on a job's coordinates, from a
+geocoder that returned 500, with nothing in the product that undoes it and
+nothing that retries. Twenty-five jobs a batch. The fix is one `else if`, and
+the behaviour it should have had was already in this same file, two thousand
+lines down, in the satellite measuring tool.
+
+**B-42 is the one that reaches a customer.** The wizard now refuses to create
+a job when the settings row will not read, which is a visible change to the
+new-job flow — but only on a failed read, where the alternative was writing
+a made-up gate price into a quote. `wizLoadTemplates()`, a few functions
+below, already refused in exactly this shape for exactly this reason.
+
+**Proof.** `tests/a238-the-dashboard-says-which-empty-it-is.test.mjs`, 32
+checks, which **run the real functions** lifted out of the page —
+`companySettingsRow`, `settingOr`, `wizSaveWho`, `geocodeMissingJobs`,
+`renderOtReadNote`, `loadTrash` — against stub pages and databases, in the
+idiom of `a15` and `a25`. Thirteen mutations of the shipped code were planted
+one at a time and every one turned the suite red. One read "GREEN" on the
+first pass and was a **broken harness**, not a passing canary (a cp1252
+decode error swallowing the French strings), which is why the sweep reports
+`fail=None` separately from `fail=0`.
+
+**Two of my own tests were wrong, and this work is what found them.** `a88`
+pinned the spelling of a call this cycle renamed and went red over a correct
+fix — the third rotted name-pin, updated rather than loosened. `a188`'s CLI
+scanner had been reading the quoted bait fixtures in `a221` and `a235` as
+real shell-outs **since cycle 5**: a red gate, over two files I wrote, caused
+by my own scanner reading a string as code. It now ignores a match inside a
+string literal, and a planted real call in `a221` is still caught.
+
+**One live test failed and then passed.** `company-golden-path` stopped at
+`unexpected login role status 500: Failed to create login role` — a Supabase
+platform error, not a code failure — and returned 44 of 44 on an immediate
+re-run, having rolled its fixtures back correctly. Recorded because a live
+test's infrastructure failure is not a verdict about the code, in either
+direction.
+
+**What is left in this file, and it is the next thing to do.** `loadAll()`
+sets `employees = roster.error ? [] : ...`, so a failed `crew_roster()` makes
+a company with crew show **no crew** — the Time tab, the Pay tab and every
+assignment picker. Same shape as the eight above and probably the
+widest-reaching, left here rather than fixed in a hurry because each of those
+screens has its own empty state to decide about.
 
 ### Still the owner's, unchanged by this cycle
 

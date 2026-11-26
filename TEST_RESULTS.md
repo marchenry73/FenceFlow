@@ -18,8 +18,8 @@ been recorded as a pass by anything reading `$?`.
 | suite | result | how it was read |
 |---|---|---|
 | **Kotlin unit tests** | **1,703 tests, 0 failures, 0 errors, 1 skipped** | parsed from all 175 `testDebugUnitTest/*.xml`, every one written within 0.1 s of the others by the run being reported — checked, because stale classes have faked a pass here before, and because a loose staleness window had quietly accepted a previous run's files |
-| **Node suite, stage 1** | **238 of 238 pass, 0 fail, 0 timeout** | the runner's own summary line, 25 Nov |
-| **Node suite, stage 2** (new) | **75 more pass with the network blocked** | the runner's stage-2 summary line, 25 Nov |
+| **Node suite, stage 1** | **240 of 240 pass, 0 fail, 0 timeout** | the runner's own summary line, 26 Nov |
+| **Node suite, stage 2** | **76 more pass with the network blocked** | the runner's stage-2 summary line, 26 Nov. 240 + 76 = **316 of 316, 0 fail, 0 timeout**, with 35 of 351 genuinely needing the world |
 | Android instrumentation | **nothing to run** | `app/src/androidTest` contains 0 files |
 | Live-database tests | **not run** | 35 files, measured rather than guessed — see section 6 |
 
@@ -169,7 +169,7 @@ neither — which is red.
 
 | | guessed | measured |
 |---|---|---|
-| run by the offline suite | 238 | **313** |
+| run by the offline suite | 238 | **316** |
 | needs credentials or the network | 110 | **35** |
 
 **74 tests existed, passed, and protected nothing.** (The suite's own line
@@ -292,7 +292,7 @@ the runner never reached it.
 
 ## 8. The honest shape of this
 
-313 and 1,672 are good numbers, and they are not the same thing as "the
+316 and 1,703 are good numbers, and they are not the same thing as "the
 product works". What they mean precisely:
 
 - the **pure** layers — pricing arithmetic, takeoff geometry, parsers,

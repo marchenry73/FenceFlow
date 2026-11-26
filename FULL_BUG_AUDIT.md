@@ -302,6 +302,61 @@ of audit used those counts as evidence.
 
 ---
 
+## 3d. The dashboard audit -- 26 Nov, cycle 6
+
+Item 40 of the launch list: `website/dashboard.html`, 34,425 lines, the
+largest unaudited surface in the product. Section 1 of
+`UX_AND_PRODUCT_IMPROVEMENTS.md` had already named the bug class and said
+where the rest of it would be -- "the most likely place for more of these" --
+so this went looking for exactly that: **an empty answer rendered as good
+news.** Eight, and five of them are money.
+
+| # | What it was | Since | Now |
+|---|---|---|---|
+| B-42 | **The wizard priced a gate off a read that had not happened.** `companySetting(key, fallback)` destructured `data` alone, so any PostgREST error left `data` null and handed back the hardcoded fallback -- indistinguishable from a company that had set nothing. Four keys came through it: `gate_rate` ($20), `waste` (0%), `ot_after_hours` (40) and `ot_multiplier` (1.5x). The first is a **price** written onto every new job at creation and carried into the quote the customer signs; the last two are the **overtime rule** the pay tables split hours by. A company charging $450 a gate was quoted $20; a company paying overtime after 8 hours a day had it paid after 40 | the function's first day | `companySettingsRow()` keeps `ok`, one read for the whole row instead of four. The wizard **refuses to create the job** rather than invent a rate, and both pay tables say when the rule could not be read |
+| B-43 | **A geocoder outage retired good addresses from the map for good.** `geocodeMissingJobs()` wrote `site_lat:0, site_lon:0` -- a permanent mark, no undo, read by nothing as "try again" -- in one `else` covering both *the geocoder looked and there is no such place* (true about the address) and *the geocoder did not answer* (true about the service). A 429 from a free geocoder, a 500, a redeploy: **25 jobs at a time** silently off the map forever | | only an **answer** writes the mark. A transport failure writes nothing and is counted. The satellite tool in the same file already did this correctly; this is that behaviour brought to the map |
+| B-44 | **And then the empty map blamed the owner's addresses for it.** `mapNoneNote` reads *"addresses need street, city and ZIP (use Verify address on a job)"* -- right for a failed match, wrong for a service that never answered, and it sent the owner off correcting addresses that were already right | | three empties told apart: nothing to look up, looked up and not matched, or could not ask. A partial map says so too |
+| B-45 | **Trash said "Nothing has been deleted" with a table unread.** `loadTrash()` reads seven tables and deliberately lets one failure through rather than emptying the list -- correct, and its comment says why -- but the failure only reached `console.error`. An owner hunting for something they deleted read its absence as gone for good, which is the one conclusion a recovery screen exists to prevent | | the unread kinds are kept and named, above the list **and** above the empty state |
+| B-46 | **A blip took Mail away for the whole session.** `initMail()` runs once per sign-in and treated an RPC error as a no. A clean `false` is a plan or a role and is settled; an error is not, and it hid the Mail tab plus the five other things `canUseMail` gates until the next sign-in | | still a no for that paint -- a tab the server would refuse is worse -- but a no that asks again, three times, thirty seconds apart |
+| B-47 | **The Billing list said "No payment requests yet" over a refused read.** `loadJobPayments()` turned an error into an empty list and showed the cheerful empty state under it. The owner's conclusion is that nobody has been asked to pay | | the empty state is suppressed on a failed read and the real reason is shown. Its own element, not a rewrite of `#payEmpty`, which carries a `data-t` key a language switch would undo |
+| B-48 | **"No change orders on this job" over a refused read.** Change orders are money agreed **after** the quote was signed, and the sibling read in the very same `Promise.all` already reported its own failure -- this one did not. That is how a job gets invoiced without the extra work on it | | `jobExtras.ordersUnread`, and the panel says which empty it is |
+| B-49 | **A seat count claimed from a read that did not happen.** `"0 of 3 used"` is the figure an owner decides whether to buy a seat on, and it was printed from `error ? [] : data` | | "seats could not be counted" |
+
+**The sweep, so the next pass knows what was covered.** 123 `catch` blocks
+and 16 reads of the shape `error ? [] : (data || [])`. Most of both are
+deliberate and say so in their own words -- `audit_log` ("an error here is a
+permission answer, not a failure"), `ar_aging` ("only the function's real
+answer is: an error stays an empty list"), `readStoredPaymentMethods` (whose
+one-line comment states this whole rule and was the model for the fix to
+B-42). **Two were left alone on purpose and the test holds their reasons:**
+`refreshMailAllowance()`'s blank on failure, because a blank allowance
+asserts nothing and its comment makes the case ("a number on a screen must
+not be able to delay or fail an email"); and `renderCompanyLogo`'s null,
+because the header keeps the name.
+
+**STILL UNSWEPT in this file, and it is the next thing to do.** `loadAll()`
+sets `employees = roster.error ? [] : ...`, so a failed `crew_roster()` read
+makes a company with crew show **no crew** -- on the Time tab, the Pay tab
+and every assignment picker. It is the same shape as the eight above and
+probably the widest-reaching of them, and it is left here rather than fixed
+in a hurry because every one of those screens has its own empty state to
+decide about.
+
+**Two defects in my own tests, caught by this work rather than by me.**
+`tests/a88` pinned the *spelling* of the call this fix renamed and went red
+over a correct change -- the third time a guard pinned to a name has rotted
+(MEMORY.md "Guards pinned to names rot"), and it was updated rather than
+loosened. And `tests/a188`'s scanner, which forbids a test shelling out to
+an unpinned Supabase CLI, was reading the **quoted fixtures** in `a221` and
+`a235` as real calls: a false positive of my own making, red since cycle 5,
+over two files I wrote. Its `EXEMPT` list was the first answer to that and
+does not scale, because exempting a file stops the scan reading that file's
+real code. It now skips a match that sits inside a string literal, and the
+proof is in both directions: a planted real `spawnSync` in `a221` itself is
+still caught.
+
+---
+
 ## 4. Investigated and found clean — do not re-audit these
 
 Each of these looked like a bug and was not. They are listed so the next pass
