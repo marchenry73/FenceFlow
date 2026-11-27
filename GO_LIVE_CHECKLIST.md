@@ -167,7 +167,7 @@ Not a claim of correctness — a list of what was actually run.
 | area | state | evidence |
 |---|---|---|
 | Kotlin suite | **1716 tests, 0 failures, 1 skipped** | read from the 176 result XMLs, not the exit code (one run returned 127 and would have read as a pass). All 176 written within 0.08 s of each other by the run reported, because a loose staleness window would have accepted the previous run's files |
-| Offline node suite | **316 of 316, 0 fail, 0 timeout** | `node scripts/run-offline-tests.mjs`, ~10 min, no credentials. Read from the runner's own summary line, which states its composition: 240 direct + 76 sandboxed, and 35 of 351 genuinely needing the world. This row said "235 of 235" for three cycles after the figure moved, which is why it now records where the number comes from: quote the line the runner prints, not a number |
+| Offline node suite | **317 of 317, 0 fail, 0 timeout** | `node scripts/run-offline-tests.mjs`, ~10 min, no credentials. Read from the runner's own summary line, which states its composition: 240 direct + 77 sandboxed, and 35 of 352 genuinely needing the world. This row said "235 of 235" for three cycles after the figure moved, which is why it now records where the number comes from: quote the line the runner prints, not a number |
 | CI coverage | 19 → 235 files per push | `.github/workflows/tests.yml`, deliberately outside the deploy path |
 | Pages deploy | green | the two gates that ran *after* the deploy now run before it |
 | Pricing totals | 33 invariants | checked against arithmetic, not against the other engine |

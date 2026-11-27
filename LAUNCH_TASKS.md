@@ -108,7 +108,7 @@ than read. Two were stale:
   who pays by Square getting nothing; `square-webhook` has called
   `payment-receipt` since that commit.
 - **60, "287 of 307 node tests have no automatic trigger"** — overtaken by
-  cycles 3 and 4. `tests.yml` runs the whole offline suite, so 316 run on every
+  cycles 3 and 4. `tests.yml` runs the whole offline suite, so 317 run on every
   push.
 
 Five were confirmed still open, by looking for the thing each one claims is

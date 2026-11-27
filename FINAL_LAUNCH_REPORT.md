@@ -195,7 +195,7 @@ From `COMPETITOR_RESEARCH.md` and `COMPETITIVE_FEATURE_MATRIX.md`:
 | | result | read from |
 |---|---|---|
 | Kotlin unit tests | **1,716 tests, 0 failures, 0 errors, 1 skipped** | all 176 result XMLs, written within 0.08 s of each other by the run being reported. Was 1,672 before cycle 5 and 1,703 before cycle 6; every addition is accounted for individually in `TEST_RESULTS.md` §1 |
-| Node offline suite | **316 of 316, 0 fail, 0 timeout** | the runner's summary line, both stages (240 direct + 76 sandboxed; 35 of 351 need the world) |
+| Node offline suite | **317 of 317, 0 fail, 0 timeout** | the runner's summary line, both stages (240 direct + 77 sandboxed; 35 of 352 need the world) |
 | `a221` (the suite's own honesty) | 28 of 28 | in the suite now — it had only ever been run by hand, because it was skipped by the classifier it tests |
 
 Never from an exit code. A Gradle run in this work returned **127** — a shell
