@@ -4,12 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Terms of Service — FenceFlowApp</title>
+<!-- The app's own launcher icon, served from the site root so pages in
+     subdirectories and under /dev/ resolve it too. Until 27 Nov 2026 the only
+     page on this domain carrying an icon was legacy/index.html -- the retired
+     one, with the retired brand on it. See website/favicon.svg. -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="description" content="The terms for using FenceFlowApp: what the app is, your account and data, how estimates and material counts should be checked, subscription and billing, acceptable use, liability limits, and governing law.">
 <meta property="og:title" content="Terms of Service — FenceFlowApp">
 <meta property="og:description" content="The agreement covering FenceFlowApp accounts: estimates and measurements, permits and compliance, payments, subscription and billing, termination, and governing law.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://fenceflowapp.com/terms.html">
 <link rel="canonical" href="https://fenceflowapp.com/terms.html">
+<!-- THE SHARE CARD. Every unfurl of this page -- the outreach mail, a text
+     message, a paste into Slack -- was a bare line of text until this existed.
+     The card is NOT media/fenceflow-demo.jpg, the hero video's poster, though
+     that is the obvious 1280x720 image already in the repo: its wordmark reads
+     FENCEFLOW, and the name is FenceFlowApp. Putting it here would have
+     published the retired name to the most-copied place it appears.
+     media/share-card.jpg is generated from this page's own og:title,
+     og:description and colour tokens by scripts/build-share-card.mjs.
+     og:image alone is enough for Facebook, LinkedIn, iMessage, WhatsApp and
+     Slack; X shows the small square card without twitter:card, hence both. -->
+<meta property="og:site_name" content="FenceFlowApp">
+<meta property="og:image" content="https://fenceflowapp.com/media/share-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FenceFlowApp — built for fence work, not adapted to it">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;line-height:1.7;color:#12151A;max-width:760px;margin:0 auto;padding:40px 24px}
   header{background:#0F1826;color:#fff;margin:-40px -24px 32px;padding:20px 24px;

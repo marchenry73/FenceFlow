@@ -39,12 +39,33 @@
 })();
 </script>
 <title>FenceFlowApp — Fence Estimating &amp; Job Management</title>
+<!-- The app's own launcher icon, served from the site root so pages in
+     subdirectories and under /dev/ resolve it too. Until 27 Nov 2026 the only
+     page on this domain carrying an icon was legacy/index.html -- the retired
+     one, with the retired brand on it. See website/favicon.svg. -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="description" content="FenceFlowApp: draw the fence line, get the material list priced from your own supplier catalog. Estimating, crew, and payments for fence contractors. Built by one.">
 <meta property="og:title" content="FenceFlowApp — built for fence work, not adapted to it">
 <meta property="og:description" content="Draw the fence line or measure it off a satellite photo. Posts, panels, concrete and gate hardware counted and priced from your own supplier list.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://fenceflowapp.com/">
 <link rel="canonical" href="https://fenceflowapp.com/">
+<!-- THE SHARE CARD. Every unfurl of this page -- the outreach mail, a text
+     message, a paste into Slack -- was a bare line of text until this existed.
+     The card is NOT media/fenceflow-demo.jpg, the hero video's poster, though
+     that is the obvious 1280x720 image already in the repo: its wordmark reads
+     FENCEFLOW, and the name is FenceFlowApp. Putting it here would have
+     published the retired name to the most-copied place it appears.
+     media/share-card.jpg is generated from this page's own og:title,
+     og:description and colour tokens by scripts/build-share-card.mjs.
+     og:image alone is enough for Facebook, LinkedIn, iMessage, WhatsApp and
+     Slack; X shows the small square card without twitter:card, hence both. -->
+<meta property="og:site_name" content="FenceFlowApp">
+<meta property="og:image" content="https://fenceflowapp.com/media/share-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FenceFlowApp — built for fence work, not adapted to it">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">

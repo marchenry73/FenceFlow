@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="FenceFlowApp">
+  <!-- THE APP'S OWN ICON, NOT A NEW MARK.
+       The path data and both colours are copied verbatim from the Android
+       launcher icon that ships on the phone:
+         app/src/main/res/drawable/ic_launcher_foreground.xml  (#FF5A1F fence)
+         app/src/main/res/drawable/ic_launcher_background.xml  (#0F1826 ground)
+       #FF5A1F is also the site's own --orange and #0F1826 sits beside its
+       --ink (#0B1220), so nothing here was invented: the site and the app now
+       show the same mark. The only change is the 1.4x scale about the centre,
+       because an adaptive launcher icon is cropped and magnified by Android
+       while a favicon is not -- at 16px the unscaled 6-unit stroke renders
+       under a pixel wide and the fence turns to mush. -->
+  <rect width="108" height="108" rx="20" fill="#0F1826"/>
+  <g transform="translate(54,57) scale(1.4) translate(-54,-57)"
+     stroke="#FF5A1F" stroke-width="6" stroke-linecap="round" fill="none">
+    <path d="M24,30 L24,84 M24,30 L84,30 M40,30 L40,84 M40,50 L84,50 M56,30 L56,84 M72,30 L72,84 M24,84 L84,84"/>
+  </g>
+</svg>

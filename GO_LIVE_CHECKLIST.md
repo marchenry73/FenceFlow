@@ -70,7 +70,26 @@ invented one.
 `[REPLACE THIS BLOCK BEFORE USING THIS CONTRACT]`. The code detects it and
 warns; only you can type the terms.
 
-### 1.3 Does `support@fenceflowapp.com` receive mail? — **yours**
+### 1.3 The hero video still says FENCEFLOW — **yours**
+
+`website/media/fenceflow-demo.mp4` is 61 seconds long, it is the hero of
+`index.html`, and the wordmark in its top-left corner reads **FENCEFLOW** in
+every frame. So does `fenceflow-demo.jpg`, the poster, which is what loads
+before anyone presses play.
+
+Commit 58df9f9 settled that the name is FenceFlowApp, and `tests/a217` pins it
+across every page — but a217 reads text, and these words are pixels, so the
+sweep went round them. It is the same legal question as 1.1 and 1.2: there is a
+live USPTO application colliding on the shorter name, so which name the product
+displays is not a styling choice.
+
+Re-rendering it needs the source project, which is not in this repo, so this
+one is yours. Nothing is blocked meanwhile: the share card that now appears
+when the site is linked is generated separately and says FenceFlowApp, and
+`tests/a239` pins the poster's hash so the day it is re-rendered the suite says
+so and asks whether the video went with it.
+
+### 1.4 Does `support@fenceflowapp.com` receive mail? — **yours**
 
 It is the only contact on the homepage, in the privacy policy, in the terms, in
 every crew invitation and in four billing refusals — and Pro at $349 advertises
