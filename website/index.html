@@ -337,7 +337,38 @@
     #langPick{font-size:12px}
     .bento{grid-template-columns:1fr}
     .steps{grid-template-columns:1fr}
-    .tally{grid-template-columns:1fr}
+
+    /* -------------------------------------------------------------------
+       THE PROOF WAS BELOW THE FOLD. Measured in a browser at 375x812,
+       before this block: the drawing began at 784px and the first counted
+       figure -- "Line posts 31", which IS the pitch -- at 1007px, nearly
+       200px past the fold. A phone visitor met an eyebrow, a headline, a
+       six-line paragraph, two stacked buttons and three lines of small
+       grey note before any evidence that the product does anything.
+
+       Nothing below changes what the hero SAYS: not a word of copy, not a
+       button, not the headline size, and nothing outside this phone-only
+       media query -- the desktop hero is untouched. It is all vertical
+       rhythm. The measured result is recorded in
+       tests/a240-the-proof-is-on-the-first-screen.test.mjs, which fails if
+       the drawing slides back off the first screen.
+       ------------------------------------------------------------------- */
+    .hero{padding:32px 0 56px}
+    .hero .wrap{gap:24px}
+    .eyebrow{margin-bottom:12px}
+    .hero h1{margin-bottom:16px}
+    .hero .lede{font-size:17.5px;margin-bottom:22px}
+    .hero-note{font-size:13.5px;margin-top:14px}
+    .draw{padding:14px}
+
+    /* Two columns, not one. Stacked, the tally alone stood 250px tall and
+       carried its own total off the bottom of the panel; the point of the
+       panel is that the list is SHORT and complete. Two-up at 13px mono
+       halves it -- measured, the widest label ("Concrete bags") clears its
+       track at 375px with room over. */
+    .tally{grid-template-columns:1fr 1fr;gap:2px 12px;margin-top:12px}
+    .tally div{font-size:13px}
+    .tally .t-total{font-size:14.5px}
   }
 </style>
 </head>

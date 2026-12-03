@@ -226,6 +226,15 @@ jobs:
       - name: Gate - a phone can still reach Pricing
         run: node tests/a234-a-phone-can-reach-pricing.test.mjs
 
+      # Measured at 375x812: the drawing that explains the product began at
+      # 784px with the fold at 812, and the first counted figure at 1007 --
+      # so a phone visitor got the whole claim and none of the evidence. The
+      # fix is vertical rhythm inside the phone media query only; this guards
+      # that it stays there, that the desktop hero is untouched, and that the
+      # space was not bought by cutting the copy or shrinking the headline.
+      - name: Gate - the proof is still on a phone first screen
+        run: node tests/a240-the-proof-is-on-the-first-screen.test.mjs
+
       # NOT gated here: the whole offline suite. I added a step for it and took
       # it back out: `.github/workflows/tests.yml` already runs
       # `scripts/run-offline-tests.mjs` on push to main and dev -- the same
