@@ -260,7 +260,26 @@ console.log(`\nstage 1: pass=${pass} fail=${fail} timeout=${timeout} of ${offlin
 const SANDBOX = pathToFileURL(join(ROOT, 'scripts', 'sandbox', 'register.mjs')).href;
 const sandboxed = [];
 const needsWorld = [];
+const needsMachine = [];
 let s2pass = 0, s2fail = 0;
+
+/* THE ONE THING STAGE 2 CANNOT MEASURE.
+ *
+ * Its three outcomes all turn on the network: reached nothing, reached out,
+ * or broke. A file that needs a fixture living outside the repo breaks for a
+ * fourth reason, and stage 2 is right to call that red -- it did, on the
+ * first CI run after a45-pdf-real-files was declared:
+ *
+ *     FAIL  a45-pdf-real-files.test.mjs  (rc=1, and it never reached for
+ *                                         the network)
+ *     Error: the real supplier PDF is not on this machine
+ *
+ * Stage 1 had skipped it and stage 2 handed it straight back. A sandbox can
+ * withhold the network; it cannot conjure a supplier's PDF. So the
+ * declaration is honoured here too -- not as an exemption list, which this
+ * stage deliberately refuses, but as the same per-file statement stage 1
+ * reads, printed below with its reason like every other skip. */
+const MACHINE_REASON = /^this machine: /;
 
 if (!existsSync(join(ROOT, 'scripts', 'sandbox', 'register.mjs'))) {
   console.error('\nscripts/sandbox/register.mjs is missing. Stage 2 cannot run, and a ' +
@@ -270,6 +289,11 @@ if (!existsSync(join(ROOT, 'scripts', 'sandbox', 'register.mjs'))) {
 
 console.log(`\nstage 2: running the ${live.length} skipped test(s) where the network throws`);
 for (const l of live) {
+  if (MACHINE_REASON.test(l.why)) {
+    needsMachine.push(l);
+    timings.push({ file: l.file, ms: 0, state: 'machine' });
+    continue;
+  }
   const started = Date.now();
   let rc = 0, out = '';
   try {
@@ -307,14 +331,19 @@ for (const l of live) {
 
 console.log('');
 for (const n of needsWorld) console.log(`  world ${n.file.padEnd(58)} ${n.why}`);
-console.log(`\nstage 2: ${s2pass} ran offline after all, ${needsWorld.length} genuinely need the world, ${s2fail} broken`);
+// Named, every run. A file that opts out of both stages has to be visible,
+// or the opt-out becomes the quiet exemption list this stage refuses to keep.
+for (const n of needsMachine) console.log(`  machine ${n.file.padEnd(56)} ${n.why.replace(MACHINE_REASON, '')}`);
+console.log(`\nstage 2: ${s2pass} ran offline after all, ${needsWorld.length} genuinely need the world, ` +
+            `${needsMachine.length} need a fixture off this machine, ${s2fail} broken`);
 
 // Everything that actually RAN, failures included: a denominator that
 // counts only the passes made "312 of 312" read as clean while two tests
 // were failing in the lines above it.
 const ranTotal = offline.length + s2pass + s2fail;
 console.log(`\npass=${pass + s2pass} fail=${fail + s2fail} timeout=${timeout} of ${ranTotal} run ` +
-            `(${offline.length} direct + ${s2pass} sandboxed; ${needsWorld.length} of ${all.length} need the world)`);
+            `(${offline.length} direct + ${s2pass} sandboxed; ${needsWorld.length} of ${all.length} need the world, ` +
+            `${needsMachine.length} need a fixture off this machine)`);
 
 // The failing output, last, so it is what a CI log ends with.
 for (const f of failures) {

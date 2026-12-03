@@ -258,6 +258,26 @@ ok('the runner runs the skipped tests instead of only listing them',
    'stage 2 is gone: the suite is back to deciding "needs the world" by ' +
    'reading text, which was wrong 74 times out of 111');
 
+/* THE MACHINE OPT-OUT SKIPS BOTH STAGES, so it is the one way a file can
+   leave this suite entirely. It has to stay narrow and it has to stay loud.
+   Stage 2 handed a45-pdf-real-files straight back after stage 1 skipped it --
+   rightly, by its own rule, since it failed without reaching for the network
+   -- and a sandbox can withhold a network but cannot conjure a supplier's
+   PDF. */
+ok('stage 2 skips only what declared it needs this machine',
+   /if \(MACHINE_REASON\.test\(l\.why\)\) \{/.test(runnerSrc) &&
+   /const MACHINE_REASON = \/\^this machine: \//.test(runnerSrc),
+   'stage 2 either lost the machine declaration, or is skipping on something ' +
+   'broader than it -- which is the exemption list this stage refuses to keep');
+
+ok('and it names every one of them in the report',
+   /for \(const n of needsMachine\) console\.log/.test(runnerSrc),
+   'a file that opts out of BOTH stages and is not printed has left the suite silently');
+
+ok('and the run total says how many did that',
+   /need a fixture off this machine\)/.test(runnerSrc),
+   'the summary line does not mention them, so a growing opt-out would not show');
+
 ok('a skipped test that neither passes nor reaches for the network is RED',
    /else \{\s*\n\s*s2fail\+\+;/.test(runnerSrc) &&
    /never reached for the network/.test(runnerSrc),
