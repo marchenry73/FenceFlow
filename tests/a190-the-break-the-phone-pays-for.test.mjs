@@ -154,8 +154,13 @@ test("claimedCost -- the reviewer's figure -- is break-subtracted too", () => {
   assert.ok(!/val claimedCost: Double get\(\) = hours \* hourlyRate/.test(body),
     "claimedCost is back to raw `hours * hourlyRate`: the reviewer is shown a figure " +
     "higher than what approving will actually pay");
-  assert.match(body, /val claimedCost: Double get\(\) = paidHours \* hourlyRate/,
-    "claimedCost does not read paidHours");
+  // Both halves of the figure, in one pattern. It reads paidHours, so the
+  // break is already off the reviewer's prediction; and it is 0 for a
+  // rejected shift, because a shift the reviewer has just refused is not
+  // worth money and a screen that goes on pricing it invites the reviewer to
+  // reconsider a decision they already made.
+  assert.match(body, /val claimedCost: Double get\(\) = if \(isRejected\) 0\.0 else paidHours \* hourlyRate/,
+    "claimedCost no longer reads paidHours, or no longer excludes a rejected shift");
 });
 
 test("the HOURS the reviewer sees stay raw, so the break is visible as the gap", () => {

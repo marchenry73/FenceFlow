@@ -129,11 +129,27 @@ test("the two screens compute the same balance the same way", () => {
   // then subtract different things.
   assert.match(JOBS_CODE, /JobMoney\.stillOwed\(/,
     "JobsViewModel no longer nets off what has actually been paid");
-  assert.match(MONEY_CODE, /fun stillOwed\(job: Job, contractTotal: Double\): Double =\s*\n?\s*\(contractTotal - netPaid\(job\)\)\.coerceAtLeast\(0\.0\)/,
-    "JobMoney.stillOwed is no longer `contract - netPaid`, floored -- the two screens " +
-    "now subtract different things from the same contract");
-  assert.match(REPORTS_CODE, /val outstanding: Double get\(\) = \(contractTotal - paid\)\.coerceAtLeast\(0\.0\)/,
-    "OwedRow.outstanding is no longer `contract - paid`, floored, so it no longer matches stillOwed");
+  // There is now ONE flooring decision and both surfaces call it. That is a
+  // stronger guarantee than what this used to pin, which was two separately
+  // written copies of the same expression, asserted to be identical: they
+  // agreed by coincidence, and would have gone on passing right up until one
+  // of them moved -- which is the drift this whole file exists for, left
+  // standing in the guard against it.
+  //
+  // So the three assertions below pin the funnel instead: owedFrom holds the
+  // subtraction and the floor, stillOwed is that call, and OwedRow is that
+  // call. A second copy of the arithmetic cannot now be reintroduced on
+  // either screen without one of these failing, and the per-copy patterns are
+  // gone because there are no longer two copies to compare.
+  assert.match(MONEY_CODE, /fun owedFrom\(contractTotal: Double, netPaid: Double\): Double =\s*\n?\s*\(contractTotal - netPaid\)\.coerceAtLeast\(0\.0\)/,
+    "JobMoney.owedFrom is no longer `contract - netPaid`, floored -- the single " +
+    "definition both screens read has changed underneath them");
+  assert.match(MONEY_CODE, /fun stillOwed\(job: Job, contractTotal: Double\): Double =\s*\n?\s*owedFrom\(contractTotal, netPaid\(job\)\)/,
+    "JobMoney.stillOwed no longer goes through owedFrom, so the home screen has its " +
+    "own subtraction again");
+  assert.match(REPORTS_CODE, /val outstanding: Double get\(\) = JobMoney\.owedFrom\(contractTotal, paid\)/,
+    "OwedRow.outstanding no longer goes through JobMoney.owedFrom, so Reports has its " +
+    "own subtraction again -- exactly the drift this test exists to catch");
   // Both count exactly the won jobs. Neither may widen to all jobs -- a
   // declined quote with line items on it was never money anybody owed.
   assert.match(JOBS_CODE, /val won = allJobs\.filter \{ it\.status\.isWon \}/,

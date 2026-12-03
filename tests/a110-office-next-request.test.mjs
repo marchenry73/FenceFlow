@@ -81,8 +81,25 @@ const office = new Function(
 // depositStillDue, nextRequestAmount, nextRequestLabel, and cents against
 // EstimateEngine.roundToCents. They match, so what is pinned is a correct
 // copy and not a stale one made permanent.
+//
+// Moved 3 Dec 2026, 43f6fa9bc04acede -> 5587cf80dc488497, for the one-definition
+// change to stillOwed. git diff over JobMoney.kt reads 19 lines added and 1
+// REMOVED, and the single removed line is the body of stillOwed:
+// `(contractTotal - netPaid(job)).coerceAtLeast(0.0)` became
+// `owedFrom(contractTotal, netPaid(job))`. The only definition on an added line
+// is owedFrom(), whose body is that same expression -- the subtraction and the
+// floor, moved behind one name so ReportsViewModel's OwedRow could stop
+// spelling out its own copy of them. stillOwed therefore returns the same
+// figure for every input, which downstream-deposit-balance's own behavioural
+// half proves: netPaid, balance and stillOwed agreed in all eight money shapes
+// on the run that failed only this hash.
+//
+// None of the six helpers transcribed below is among them: netPaid,
+// depositAsked, depositStillDue, nextRequestAmount and nextRequestLabel are
+// untouched, and stillOwed is the one function the change went through. Every
+// amount-and-label case in this file passed on the run that failed this hash.
 // ---------------------------------------------------------------------------
-const JOB_MONEY_FINGERPRINT = "43f6fa9bc04acede";
+const JOB_MONEY_FINGERPRINT = "5587cf80dc488497";
 const jobMoneyNow = createHash("sha256")
   .update(readFileSync("app/src/main/java/com/fenceestimator/app/estimate/JobMoney.kt", "utf8")
     .split(String.fromCharCode(13)).join(""))

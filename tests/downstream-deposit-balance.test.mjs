@@ -132,7 +132,23 @@ const ok = (label, cond, detail = "") => {
 // again. It is pinned in DepositProvenanceTest.kt, with the shipped mistake as
 // a canary -- a question about WHO wrote a figure rather than about what the
 // figure is, which is why nothing in this file could have caught it.
-const JOB_MONEY_FINGERPRINT = "43f6fa9bc04acede";
+//
+// Moved 3 Dec 2026, 43f6fa9bc04acede -> 5587cf80dc488497, for the one-definition
+// change to stillOwed. git diff over JobMoney.kt reads 19 lines added and 1
+// REMOVED, and the single removed line is the body of stillOwed:
+// `(contractTotal - netPaid(job)).coerceAtLeast(0.0)` became
+// `owedFrom(contractTotal, netPaid(job))`. The only definition on an added line
+// is owedFrom(), whose body is that same expression -- the subtraction and the
+// floor, moved behind one name so ReportsViewModel's OwedRow could stop
+// spelling out its own copy of them. stillOwed therefore returns the same
+// figure for every input, which downstream-deposit-balance's own behavioural
+// half proves: netPaid, balance and stillOwed agreed in all eight money shapes
+// on the run that failed only this hash.
+//
+// Of the eight names this file transcribes, stillOwed is the only one the
+// change touched, and the agreement table below is what establishes that it
+// still means the same thing.
+const JOB_MONEY_FINGERPRINT = "5587cf80dc488497";
 const jobMoneyNow = createHash("sha256")
   .update(readFileSync("app/src/main/java/com/fenceestimator/app/estimate/JobMoney.kt", "utf8").split(String.fromCharCode(13)).join(""))
   .digest("hex").slice(0, 16);
