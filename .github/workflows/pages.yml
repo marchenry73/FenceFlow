@@ -235,6 +235,19 @@ jobs:
       - name: Gate - the proof is still on a phone first screen
         run: node tests/a240-the-proof-is-on-the-first-screen.test.mjs
 
+      # The 3 Dec 2026 restyle MOVED the brand anchor and the whole tab strip
+      # out of .wrap's first grid column and into the sidebar. A moved element
+      # that lands in the wrong place still works, so nothing else here would
+      # notice -- a84 proves every tab has its panel wherever it sits, and
+      # dashboard-syntax proves the page parses. This one proves the restyle's
+      # own claims: the exact palette, the three faces, that every tab really
+      # is inside the aside, that the sidebar CTA defers to the + New hook
+      # rather than carrying a second "make a job", that the drawer's position
+      # does not depend on a transition running, and that none of the office
+      # goes on a customer's printed quote.
+      - name: Gate - the web office shell is wired and nothing moved out of it
+        run: node tests/a241-the-office-shell-is-wired.test.mjs
+
       # NOT gated here: the whole offline suite. I added a step for it and took
       # it back out: `.github/workflows/tests.yml` already runs
       # `scripts/run-offline-tests.mjs` on push to main and dev -- the same

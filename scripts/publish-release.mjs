@@ -372,6 +372,46 @@ if (downloadUrl === null) {
   }
 }
 
+// ...and then the same question asked by CONTENT rather than by clock.
+//
+// The check above compares timestamps: was price-job deployed after the engine
+// last changed? That is the right question and it is not sufficient. On
+// 24 Nov 2026 the clamp that stops a joined zero-length run putting a NEGATIVE
+// post count on a quote landed in both engines, parity went green, and
+// production did not get it for nine days -- found on 3 Dec only because a
+// revert happened to touch the same lines. The redeploy trigger is a bump of
+// ENGINE_VERSION; the fix did not bump it. A clock cannot see that, and it
+// cannot see a deploy that came from a different tree either.
+//
+// So: download the live function and byte-diff it. Same verdict shape as
+// above, deliberately -- DRIFT refuses, "could not ask" warns loudly, because
+// blocking a release on a network blip teaches people to pass --skip flags.
+{
+  const content = spawnSync(process.execPath,
+    [join(REPO_ROOT, "scripts", "verify-deployed-engine.mjs")],
+    { cwd: REPO_ROOT, encoding: "utf8" });
+  const out = `${content.stdout ?? ""}${content.stderr ?? ""}`.trimEnd();
+  if (content.status === 1) {
+    console.error(out);
+    console.error("");
+    console.error("Refusing to publish: the live price-job is not the engine this release");
+    console.error("carries. The files that differ are listed above; deploy it, then publish.");
+    process.exit(1);
+  }
+  if (content.status !== 0) {
+    console.warn("");
+    console.warn("  ####################################################################");
+    console.warn("  # COULD NOT BYTE-DIFF THE LIVE ENGINE AGAINST THIS TREE.            #");
+    console.warn("  # This is not an all-clear. Check it by hand after publishing:      #");
+    console.warn("  #   node scripts/verify-deployed-engine.mjs                         #");
+    console.warn("  ####################################################################");
+    for (const line of out.split("\n")) console.warn(`  ${line}`);
+    console.warn("");
+  } else {
+    console.log(out.split("\n").filter(Boolean).pop());
+  }
+}
+
 // The pricing parity gate, before anything else happens -- before the dry
 // run, before the version check, before a byte is uploaded. The phone and
 // the server each carry a copy of the pricing engine, and a release of one

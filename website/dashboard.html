@@ -12,14 +12,25 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=DM+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
   :root{--graphite:#0F1826;--graphite2:#1E2A3D;
         /* Fixed in both themes: the header, sheet headers and hero bands are
            always this dark, and always carry white text. */
         --brand-ink:#0F1826;--brand-ink-2:#1E2A3D;--orange:#FF5A1F;--orange-dk:#B23800;
-        --teal:#0E8C7B;--paper:#F7F8FA;--line:#E3E7ED;--text:#12151A;--muted:#5A6472;--red:#E5484D;
-        --text-primary:#12151A;--text-secondary:#5A6472;--grid:#EDF0F4;
+        --teal:#0E8C7B;--paper:#F7F8FA;--line:#D7DEE8;--text:#0F1826;--muted:#5A6577;--red:#E5484D;
+        --text-primary:#0F1826;--text-secondary:#5A6577;--grid:#E7ECF2;
+        /* The sidebar's own three, fixed in both themes like --brand-ink
+           above: that column is always this dark, so its text cannot take
+           its colour from a token that flips. --divider is the hairline
+           BETWEEN table rows, a step lighter than --line, which is the
+           border AROUND a card -- they were one value and the tables
+           looked boxed because of it. */
+        --ink-deep:#090E17;--side-text:#B8C4D4;--side-muted:#8C98AA;
+        --divider:#E7ECF2;--row-hover:#F7F8FA;
+        --font-display:"Barlow Condensed","Arial Narrow",sans-serif;
+        --font-body:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+        --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
         --bg:#F7F8FA;--surface:#ffffff;--surface-2:#ffffff;
         --ok:#0B6B4F;--ok-bg:#E6F6F3;--ok-fg:#07473D;
         --warn:#8A5200;--warn-bg:#FFF4E5;--warn-fg:#7A4B00;
@@ -28,7 +39,7 @@
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
       --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
-      --line:#2B3646;--grid:#223044;
+      --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
       --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
       --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
       --ok:#4FD1B0;--ok-bg:#123029;--ok-fg:#8FE7D0;
@@ -39,7 +50,7 @@
   }
   :root[data-theme="dark"]{
     --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
-    --line:#2B3646;--grid:#223044;
+    --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
     --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
     --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
     --ok:#4FD1B0;--ok-bg:#123029;--ok-fg:#8FE7D0;
@@ -1122,6 +1133,218 @@
     .mail-back{display:inline-block}
     .mail-threads{max-height:none}
   }
+
+  /* =====================================================================
+     THE WEB OFFICE LOOK -- 3 Dec 2026
+     =====================================================================
+     This block comes LAST in the sheet and overrides by cascade order, not
+     by deletion. Every rule above it is still here and still reachable: a
+     restyle that removes the old rules cannot be undone by reverting one
+     block, and this file has taken the office down before.
+
+     Three faces, each doing one job:
+       display  Barlow Condensed  headings, section titles, KPI totals
+       body     DM Sans           everything you read as a sentence
+       mono     IBM Plex Mono     figures in a column -- money, LF, counts
+
+     The palette is Color.kt's, to the hex: graphite navy, safety orange,
+     steel teal. Flat single elevation -- one hairline border, 6px radius,
+     no shadows, no card inside a card, no thick accent bars.
+
+     ORDER IS LOAD-BEARING in two places. The base `header` rule must come
+     BEFORE the drawer's `header{padding-left}` or the shorthand wins and
+     the drawer button sits on top of the title. And the stacking order is
+     chosen, not inherited: header 30, sidebar 40, so the column paints over
+     a bar it never overlaps on desktop; .overlay is 50, so a job sheet
+     covers BOTH -- the top bar used to have no z-index at all, and giving
+     it 55 would have left modals opening underneath it.
+     ===================================================================== */
+
+  body{font-family:var(--font-body)}
+  h1,h2,h3,.nav-head,.stat-group-h,.ms-h3{font-family:var(--font-display)}
+  h2,.sheet-head b{letter-spacing:.04em}
+  /* Figures line up because they are monospaced AND tabular: proportional
+     digits in a right-aligned column still wander by a pixel a row. */
+  .num,.cal .dnum .hrs,.chip-n,.brief-n{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+  .num{font-size:13px}
+  /* The big totals stay in the display face -- a KPI is a headline, not a
+     column of figures, and Barlow Condensed carries the size better. */
+  .stat .n,.cal-sum b{font-family:var(--font-display);font-variant-numeric:tabular-nums}
+
+  /* ---- The fixed left sidebar ---------------------------------------- */
+  #officeSide{
+    position:fixed;left:0;top:0;bottom:0;width:240px;z-index:40;
+    display:flex;flex-direction:column;
+    background:var(--brand-ink);color:var(--side-text);
+    border-right:1px solid var(--ink-deep);
+  }
+  .side-brand{display:flex;align-items:center;gap:10px;padding:14px 16px}
+  .side-mark{flex:none;width:30px;height:30px;border-radius:6px;background:var(--orange);
+    color:#fff;font:700 14px/30px var(--font-display);text-align:center;letter-spacing:.06em}
+  #officeSide .logo{display:block;font:700 19px/1 var(--font-display);
+    letter-spacing:.03em;text-transform:uppercase;color:#fff;text-decoration:none}
+  #officeSide .logo .side-sub{display:block;margin-top:3px;
+    font:600 9.5px/1 var(--font-display);letter-spacing:.17em;color:var(--side-muted)}
+  #sideNewJob{display:block;width:calc(100% - 24px);margin:0 12px 14px;padding:10px 12px;
+    font-family:var(--font-display);font-size:15px;font-weight:700;letter-spacing:.05em;
+    text-transform:uppercase;border-radius:6px}
+
+  /* The nav list, at every width: the groups and their headings are the
+     column's structure, so they are blocks here even on a phone, where the
+     whole column is a drawer rather than the scrolling strip it used to be. */
+  #officeSide .tabs{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;
+    position:static;margin:0;padding:0 8px 10px;border:none}
+  #officeSide .nav-group{display:block;margin-bottom:11px}
+  #officeSide .nav-head{display:block;font:700 9.5px/1 var(--font-display);
+    letter-spacing:.17em;text-transform:uppercase;color:var(--side-muted);
+    padding:0 10px 7px;margin:0}
+  #officeSide .tab{display:flex;align-items:center;gap:9px;width:100%;text-align:left;
+    padding:8px 10px;margin:0 0 1px;border:none;border-radius:6px;background:none;
+    color:var(--side-text);font-family:var(--font-body);font-size:13.5px;font-weight:500;
+    letter-spacing:0}
+  /* The active row's marker: an orange bar in the slot an icon would use.
+     It is on EVERY row, transparent until the row is the one you are in, so
+     nothing shifts sideways when the selection moves. */
+  #officeSide .tab::before{content:"";flex:none;width:3px;height:15px;border-radius:2px;
+    background:transparent}
+  #officeSide .tab:hover{background:var(--brand-ink-2);color:#fff}
+  #officeSide .tab.on{background:var(--brand-ink-2);color:#fff}
+  #officeSide .tab.on::before{background:var(--orange)}
+  #officeSide .tab:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
+  #officeSide .tab .mail-badge{margin-left:auto}
+  .side-foot{flex:none;padding:12px 16px 14px;border-top:1px solid var(--ink-deep);
+    font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+  .side-co{font:600 14px/1.2 var(--font-display);letter-spacing:.04em;
+    text-transform:uppercase;color:#fff}
+  .side-co:empty{display:none}
+  .side-me{color:var(--side-muted);margin-top:3px}
+
+  /* ---- The top bar --------------------------------------------------- */
+  header{
+    position:sticky;top:0;z-index:30;
+    min-height:56px;padding:9px 18px;gap:12px;
+    background:var(--surface);color:var(--text);
+    border-top:none;border-bottom:1px solid var(--line);
+  }
+  .top-title{flex:0 1 auto;min-width:0;font:600 17px/1.3 var(--font-display);
+    letter-spacing:.06em;text-transform:uppercase;color:var(--text);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* The bar is white now, so its ghost buttons cannot be white-on-white. */
+  header .btn-ghost{background:var(--surface);border-color:var(--line);color:var(--text)}
+  header .btn-ghost:hover{background:var(--paper);border-color:var(--muted)}
+  header .who{color:var(--text-secondary)}
+
+  /* ---- The drawer, below the sidebar breakpoint ----------------------- */
+  #officeMenuBtn{position:fixed;top:9px;left:12px;z-index:41;
+    width:38px;height:38px;padding:0;border-radius:6px;
+    display:inline-flex;align-items:center;justify-content:center}
+  #officeMenuBtn .ico{width:19px;height:19px;fill:none;stroke:currentColor;
+    stroke-width:1.8;stroke-linecap:round}
+  #officeScrim{position:fixed;inset:0;z-index:64;background:rgba(9,14,23,.55);display:block}
+  #officeScrim[hidden]{display:none}
+
+  @media (max-width:1023.98px){
+    #officeSide{width:270px;z-index:65;transform:translateX(-100%);transition:transform .18s ease}
+    #officeSide.open{transform:none}
+    /* The slide is decoration; WHERE the drawer is, is not. Somebody who has
+       asked their system for less motion gets the same two positions with no
+       animation between them. */
+    @media (prefers-reduced-motion:reduce){#officeSide{transition:none}}
+    /* Room for the drawer button, which floats over the bar's left end. */
+    header{padding-left:62px}
+  }
+
+  @media (min-width:1024px){
+    /* The grid that used to put the strip in column one is replaced by a
+       plain offset: the column is fixed now, so the document just starts
+       240px in and .wrap's children go back to being a stack. */
+    body{padding-left:240px}
+    .wrap{display:block;max-width:1500px;padding:20px 26px 48px}
+    #officeMenuBtn{display:none}
+    #officeScrim{display:none}
+  }
+
+  /* ---- Cards, tiles and the KPI strip -------------------------------- */
+  .panel,.stat,.sheet,.cal-sum div,.ms-acct{border-radius:6px;box-shadow:none}
+  .panel{border-color:var(--line)}
+  .stat{border-color:var(--line);padding:13px 15px}
+  .stat .l{font-size:10.5px;letter-spacing:.09em;color:var(--text-secondary)}
+  .stat .n{font-size:29px}
+  .stat-group-h,.nav-head{letter-spacing:.14em}
+  /* Four across, which is what the dashboard's rows actually hold -- the
+     auto-fit grid above gave five on a wide monitor and the fifth tile was
+     always the odd one out. */
+  #tab-dash .stats-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  @media (max-width:1240px){#tab-dash .stats-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (max-width:560px){#tab-dash .stats-row{grid-template-columns:1fr}}
+
+  /* ---- High-density tables ------------------------------------------- */
+  th{background:var(--paper);font-size:11px;letter-spacing:.08em;
+     color:var(--text-secondary);padding:8px 10px;border-bottom:1px solid var(--line)}
+  td{padding:9px 10px;border-bottom:1px solid var(--divider);font-size:13.5px}
+  tbody tr.click:hover td{background:var(--row-hover)}
+
+  /* Status is METADATA, not an action: inline coloured words, no lozenge.
+     The five job/quote states keep the colours they had -- only the pill
+     around them goes. The dark-theme copies of those rules sit above this
+     block and outrank a bare .pill.DRAFT, so each is named here too; the
+     count badge on the Email tab stays a badge, because a number floating
+     beside a word is not a status. */
+  .pill.DRAFT,.pill.SENT,.pill.ACCEPTED,.pill.COMPLETED,.pill.DECLINED,
+  :root[data-theme="dark"] .pill.DRAFT,:root[data-theme="dark"] .pill.SENT,
+  :root[data-theme="dark"] .pill.ACCEPTED,:root[data-theme="dark"] .pill.COMPLETED,
+  :root[data-theme="dark"] .pill.DECLINED{
+    background:none;border-radius:0;padding:0;font-size:12.5px;font-weight:600}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) .pill.DRAFT,
+    :root:not([data-theme="light"]) .pill.SENT,
+    :root:not([data-theme="light"]) .pill.ACCEPTED,
+    :root:not([data-theme="light"]) .pill.COMPLETED,
+    :root:not([data-theme="light"]) .pill.DECLINED{
+      background:none;border-radius:0;padding:0;font-size:12.5px;font-weight:600}
+  }
+  .tab .mail-badge,.pill.mail-badge{background:var(--orange);color:#fff;
+    border-radius:20px;padding:1px 7px;font-size:11px}
+
+  /* ---- Segmented filters and search boxes ---------------------------- */
+  .chips{gap:4px}
+  .chip{border-radius:6px;padding:6px 12px;background:var(--paper);border-color:var(--line);
+    color:var(--text-secondary);font-family:var(--font-body);font-weight:600;font-size:12.5px}
+  .chip:hover{border-color:var(--muted);color:var(--text)}
+  .chip.on{background:var(--brand-ink-2);border-color:var(--brand-ink-2);color:#fff}
+  .jt .chip{padding:5px 11px;font-size:12px}
+  /* A field at rest is part of the page; a field you are typing in is paper
+     on top of it. The focus RING stays -- a border colour alone is not a
+     focus indicator for anyone navigating by keyboard. */
+  input,select,textarea{background:var(--paper);border-radius:6px}
+  input:focus-visible,select:focus-visible,textarea:focus-visible{
+    background:var(--surface);border-color:var(--brand-ink-2);
+    outline:2px solid var(--brand-ink-2);outline-offset:-2px}
+  .btn,.btn-sm{border-radius:6px}
+  /* The filter bar sticks UNDER the top bar, not behind it. */
+  .filters{top:57px}
+
+  /* ---- Printing a customer's paperwork ------------------------------- */
+  /* A quote or a proposal leaves this page as paper. None of the office goes
+     with it: no sidebar, no bar, no drawer, no sheet footer full of buttons,
+     and no card borders or shadows. White ground, black text. The open sheet
+     is laid flat so it prints as a document rather than as a modal that
+     happens to be scrolled somewhere. */
+  @media print{
+    #officeSide,#officeScrim,#officeMenuBtn,header,#serviceBanner,#sandboxStrip,
+    .tabs,.sheet-foot,.chips,.filters{display:none!important}
+    html,body{background:#fff!important;color:#000!important}
+    body{padding-left:0!important}
+    .wrap{display:block!important;max-width:none!important;padding:0!important}
+    .panel,.stat,.sheet,.cal-sum div,.ms-acct{
+      border:none!important;box-shadow:none!important;background:#fff!important}
+    .overlay{position:static!important;background:none!important;padding:0!important;
+      overflow:visible!important;inset:auto!important}
+    .sheet{max-width:none!important;margin:0!important}
+    .sheet-head{position:static!important}
+    th{background:#fff!important;border-bottom:1px solid #000!important}
+    td{border-bottom:1px solid #999!important}
+  }
 </style>
 </head>
 <body>
@@ -1143,15 +1366,17 @@
   })();
 </script>
 <header>
-  <!-- The name goes HOME inside the office, not off it.
-       It used to leave for the marketing site, which is the one place
-       somebody already working never wants to end up -- clicking the logo
-       in a workspace means "take me back to the start of this", not "log me
-       out of what I was doing". The way out to the public site is its own
-       link beside it, so both are reachable and neither is a surprise. -->
-  <a class="logo" href="#" id="brandHome" data-t-title="brandHomeTitle"
-     title="Back to your dashboard"
-     >Fence<span>Flow</span>App <span style="font-weight:400;font-size:13px;color:#8A93A3">Office</span></a>
+  <!-- WHERE YOU ARE, on the left of the bar.
+       The brand used to sit here; it has moved to the head of the sidebar --
+       the SAME anchor, with the same id, the same title key and the same
+       click handler, so "the name goes home" still holds. See #officeSide.
+       What is here instead is the name of the section you are standing in,
+       which a bar carrying a logo you already know could never tell you.
+       officeShell() fills it from the active tab rather than from a second
+       list of section names: the tab's own label is already translated, so
+       this follows the language picker for free and cannot drift from the
+       navigation. -->
+  <span class="top-title" id="topTitle" aria-live="polite"></span>
   <!-- THE COMPANY'S OWN LOGO, beside the product's name rather than instead of
        it: this is FenceFlowApp, and it is THEIR office. Hidden until there is one
        to show, so a company that has not uploaded a logo gets exactly the
@@ -1366,8 +1591,44 @@
 </dialog>
 
 <div id="app">
-  <div class="wrap">
-    <div id="loadWarnings"></div>
+  <!-- THE WEB OFFICE SHELL: a fixed dark column on the left, a thin white bar
+       along the top, and the work in the space that is left.
+
+       It is a MOVE, not a rewrite. The brand anchor, the tab strip, every
+       nav-group, every button's data-tab and every click handler are the ones
+       that were already here -- the strip used to be the first column of a
+       CSS grid inside .wrap and is now the middle of a flex column inside
+       this aside. switchTab, applyPlanGates, syncNewMenu and the remembered
+       tab all reach the tabs through document.querySelectorAll('.tab'), which
+       does not care where in the page they live.
+
+       Everything in here sits INSIDE #app on purpose. #app is display:none
+       until boot() has decided who is signed in, so the sidebar, the drawer
+       button and the company name cannot appear over the sign-in form -- and
+       nothing new had to be added to the lines that reveal the page. -->
+  <button type="button" id="officeMenuBtn" class="btn btn-grey"
+          aria-label="Sections" aria-expanded="false" aria-controls="officeSide">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <aside id="officeSide">
+    <div class="side-brand">
+      <span class="side-mark" aria-hidden="true">FF</span>
+      <!-- The name goes HOME inside the office, not off it.
+           It used to leave for the marketing site, which is the one place
+           somebody already working never wants to end up -- clicking the logo
+           in a workspace means "take me back to the start of this", not "log me
+           out of what I was doing". The way out to the public site is its own
+           link beside it, so both are reachable and neither is a surprise. -->
+      <a class="logo" href="#" id="brandHome" data-t-title="brandHomeTitle"
+         title="Back to your dashboard"
+         >Fence<span>Flow</span>App <span class="side-sub" data-t="officeSub">Web Office</span></a>
+    </div>
+    <!-- THE ONE LOUD BUTTON ON THE PAGE, and it defers to the control that
+         already exists: data-new="job" is the same hook the + New menu uses,
+         so this is handled by the same delegated listener AND hidden by the
+         same syncNewMenu() when the plan has no Jobs tab. A second copy of
+         "make a job" is two things to keep in step. -->
+    <button type="button" class="btn" id="sideNewJob" data-new="job" data-t="newJobCta">+ New Job</button>
     <div class="tabs">
       <!-- GROUPED AROUND THE JOB, not alphabetically and not by when each page
            was built. The order is the order the work happens in: a lead becomes
@@ -1430,9 +1691,22 @@
         <button class="tab" data-tab="trash" data-t="tabTrash">Deleted items</button>
       </div>
     </div>
+    <!-- WHOSE OFFICE THIS IS, at the foot of the column where a desk's
+         nameplate would be. Filled by officeShell(); silent if the read
+         fails, because a name in a sidebar is not worth an error banner. -->
+    <div class="side-foot">
+      <div class="side-co" id="sideCompany"></div>
+      <div class="side-me" id="sideWho"></div>
+    </div>
+  </aside>
+  <!-- Only ever visible behind the drawer, below the sidebar breakpoint. -->
+  <div id="officeScrim" hidden></div>
+
+  <div class="wrap">
+    <div id="loadWarnings"></div>
 
     <div id="tab-dash">
-      <div class="panel" id="setupPanel" style="display:none;border-left:3px solid var(--warn,#b26a00)">
+      <div class="panel" id="setupPanel" style="display:none;border-color:var(--warn,#b26a00)">
         <h2 style="margin-top:0" data-t="setupHead">Finish setting up before you quote</h2>
         <p class="sub" data-t="setupBody">A quote is built out of these numbers. Until they are yours, every
           estimate this company produces is built on blanks &mdash; and you will not find out
@@ -4169,6 +4443,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     repFunnelPaidHow:'Jobs whose payment status is Paid in full.',
     repFunnelJobsTitle:'The jobs', jobUnnamed:'Unnamed',
     publicSite:'Home page', brandHomeTitle:'Back to your dashboard',
+    officeSub:'Web Office', newJobCta:'+ New Job',
     setupHead:'Finish setting up before you quote',
     setupBody:'A quote is built out of these numbers. Until they are yours, every estimate this company produces is built on blanks — and you will not find out until the job is done.',
     briefingHead:'Daily briefing',
@@ -6058,6 +6333,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     repFunnelPaidHow:'Trabajos cuyo estado de pago es Pagado por completo.',
     repFunnelJobsTitle:'Los trabajos', jobUnnamed:'Sin nombre',
     publicSite:'Página principal', brandHomeTitle:'Volver a tu panel',
+    officeSub:'Oficina web', newJobCta:'+ Nuevo trabajo',
     setupHead:'Termine la configuración antes de cotizar',
     setupBody:'Un presupuesto se arma con estos datos. Hasta que sean los suyos, cada presupuesto que haga esta empresa se construye sobre huecos en blanco — y no lo va a notar hasta que el trabajo esté terminado.',
     briefingHead:'Resumen del día',
@@ -7917,6 +8193,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     repFunnelPaidHow:'Chantiers dont le paiement est Payé en entier.',
     repFunnelJobsTitle:'Les chantiers', jobUnnamed:'Sans nom',
     publicSite:'Page d’accueil', brandHomeTitle:'Retour à votre tableau de bord',
+    officeSub:'Bureau web', newJobCta:'+ Nouveau chantier',
     setupHead:'Terminez la configuration avant de faire un devis',
     setupBody:'Un devis se construit à partir de ces chiffres. Tant qu’ils ne sont pas les vôtres, chaque devis produit par cette entreprise repose sur des cases vides — et vous ne le saurez qu’une fois le chantier terminé.',
     briefingHead:'Point du jour',
@@ -14091,7 +14368,7 @@ async function loadJobPayments(){
     return `<tr>
       <td>${esc(j?.customer_name) || '—'}</td>
       <td>${esc(tr({ deposit:'jobHdrStepDeposit', balance:'jobHdrMoneyBalance', final:'jobProgStep7' }[String(p.kind||'').toLowerCase()] || 'payKindOther'))}</td>
-      <td>${money((p.amount_cents||0)/100)}</td>
+      <td class="num">${money((p.amount_cents||0)/100)}</td>
       <td>${paid ? stateChip('ready', tr('billPaidWord')) : stateChip('waiting', tr('billWaitingWord'))}</td>
       <td>${d(p.created_at).toLocaleDateString()}</td>
     </tr>`;
@@ -15686,8 +15963,8 @@ function renderJobs(){
         ${j.wizard_step ? '<span class="pill" style="background:var(--warn-bg);color:var(--warn-fg);margin-left:4px;white-space:nowrap">'+esc(tr('jobWizardBadge'))+'</span>' : ''}</td>
       <td><span class="pill na">${esc(stageLabel(stageOf(j)))}</span></td>
       <td>${j.scheduled_date?d(j.scheduled_date).toLocaleDateString():'—'}</td>
-      <td class="jobTotalCell"${seeMoneyHere?'':' style="display:none"'}>${seeMoneyHere?money(contractTotalOf(j)||0):''}</td>
-      <td>${money(netPaid(j))}</td></tr>`).join('');
+      <td class="jobTotalCell num"${seeMoneyHere?'':' style="display:none"'}>${seeMoneyHere?money(contractTotalOf(j)||0):''}</td>
+      <td class="num">${money(netPaid(j))}</td></tr>`).join('');
   document.querySelectorAll('#jobRows tr').forEach(tr=>
     tr.addEventListener('click',()=>showJob(tr.dataset.id)));
   // The tick is not a way into the job. Without this, selecting a row opened
@@ -16700,8 +16977,8 @@ function renderCrewProductivity(){
             + esc(tr(titleKey, v.estHours.toFixed(1), v.actualHours.toFixed(1), v.soloJobs))
             + '">' + text + '</span>'; })()
       : `<span class="sub" title="${esc(tr('crewVarianceNotEnoughTitle'))}">${esc(tr('crewVarianceNotEnough'))}</span>`;
-    return `<tr><td>${esc(r.e.name)||esc(tr('crewUnnamed'))}</td><td>${r.hours.toFixed(1)}</td>`
-      + `<td>${r.jobs}</td><td>${avgPerJob.toFixed(1)}</td><td>${vsEstimate}</td><td>${byFootCell(r.e)}</td></tr>`;
+    return `<tr><td>${esc(r.e.name)||esc(tr('crewUnnamed'))}</td><td class="num">${r.hours.toFixed(1)}</td>`
+      + `<td>${r.jobs}</td><td class="num">${avgPerJob.toFixed(1)}</td><td>${vsEstimate}</td><td>${byFootCell(r.e)}</td></tr>`;
   }).join('');
 
   // Whether a cost figure could ever have been honest here, stated instead
@@ -17062,7 +17339,7 @@ async function renderTime(){
       <td>${esc(j?.customer_name)||'—'}</td>
       <td>${d(t.started_at).toLocaleString()}${wasStart}</td>
       <td>${d(t.ended_at).toLocaleString()}${wasEnd}</td>
-      <td>${h.toFixed(2)}${brk}</td><td>${isPerFootShift(t)
+      <td class="num">${h.toFixed(2)}${brk}</td><td class="num">${isPerFootShift(t)
         ? `<span class="sub" title="${esc(tr('timePerFootCellTitle'))}">${esc(tr('timePerFootCell'))}</span>`
         : money(paidHoursOf(t)*(t.hourly_rate||0))}</td>
       <td>${(() => {
@@ -17237,9 +17514,9 @@ function renderTimesheet(ot){
       <td>${r.ws.toLocaleDateString()}</td>
       <td>${r.days}</td>
       <td>${r.dayList}</td>
-      <td>${r.reg.toFixed(2)}${breakLine}</td>
-      <td>${r.otHrs > 0 ? r.otHrs.toFixed(2) : '—'}</td>
-      <td>${r.total.toFixed(2)}</td>
+      <td class="num">${r.reg.toFixed(2)}${breakLine}</td>
+      <td class="num">${r.otHrs > 0 ? r.otHrs.toFixed(2) : '—'}</td>
+      <td class="num">${r.total.toFixed(2)}</td>
       <td>${pfCell(r)}</td>
     </tr>`;
   }).join('');
@@ -17377,8 +17654,8 @@ function renderPay(ot){
     return `<tr>
       <td>${esc(r.who)}${r.perFoot ? ` <span class="pill" style="font-size:11px">${esc(tr('empPayPerFoot'))}</span>` : ''}</td>
       <td>${r.ws.toLocaleDateString()}</td>
-      <td>${r.reg.toFixed(2)}</td>
-      <td>${r.ot > 0 ? r.ot.toFixed(2) : '—'}</td>
+      <td class="num">${r.reg.toFixed(2)}</td>
+      <td class="num">${r.ot > 0 ? r.ot.toFixed(2) : '—'}</td>
       <td>${rateCell}</td>
       <td>${grossCell}</td>
     </tr>`;
@@ -18392,8 +18669,8 @@ function catBulkBuildPlan(){
   // hundred is a preview of the wrong thing.
   const body = rows.map(r =>
     `<tr><td>${esc(r.item.name)}</td><td>${esc(catFenceTypeLabel(r.item.fence_type))}</td>` +
-    `<td style="text-align:right">${money(r.from)}</td>` +
-    `<td style="text-align:right">${money(r.to)}</td></tr>`).join('');
+    `<td class="num" style="text-align:right">${money(r.from)}</td>` +
+    `<td class="num" style="text-align:right">${money(r.to)}</td></tr>`).join('');
   $('catBulkPreviewBox').innerHTML = head +
     `<div class="scroll" style="max-height:320px"><table><thead><tr>` +
     `<th>${esc(tr('catColItem'))}</th><th>${esc(tr('catFilterType'))}</th>` +
@@ -19184,9 +19461,9 @@ function renderAging(){
     return `<tr>
       <td><b>${esc(r.customer_name || tr('jobUntitled'))}</b></td>
       <td>${r.status ? `<span class="pill ${esc(r.status)}">${esc(jobStatusLabel(r.status))}</span>` : ''}</td>
-      <td>${money(r.contract_total)}</td>
-      <td>${money(r.paid)}</td>
-      <td style="${late ? 'color:var(--bad,#b3261e);font-weight:600' : 'font-weight:600'}">${money(r.owed)}</td>
+      <td class="num">${money(r.contract_total)}</td>
+      <td class="num">${money(r.paid)}</td>
+      <td class="num" style="${late ? 'color:var(--bad,#b3261e);font-weight:600' : 'font-weight:600'}">${money(r.owed)}</td>
       <td style="${late ? 'color:var(--bad,#b3261e)' : ''}">${r.days_out}</td>
       <td>${chase}</td>
     </tr>`;
@@ -20187,13 +20464,13 @@ function renderCosting(){
     return `<tr>
       <td>${esc(r.customer_name || tr('jobUntitled'))}
           <br><span style="color:var(--muted);font-size:12px">${esc(r.status||'')}</span></td>
-      <td>${money(quoted)}</td>
-      <td>${money(r.collected)}</td>
-      <td title="${esc(tr('repCostingCostsTitle', money(r.material_cost), money(r.labour_cost), money(r.other_cost)))}">${money(r.total_cost)}${noMaterials ? ' †' : (sellCosts ? ' *' : '')}</td>
-      <td style="${tone}">${money(profit)}</td>
-      <td style="${tone}">${r.margin_percent == null ? '—' : Number(r.margin_percent).toFixed(0) + '%'}</td>
-      <td style="${cash < -0.005 ? 'color:var(--muted)' : ''}">${money(cash)}</td>
-      <td>${Number(r.hours_worked||0).toFixed(1)}</td>
+      <td class="num">${money(quoted)}</td>
+      <td class="num">${money(r.collected)}</td>
+      <td class="num" title="${esc(tr('repCostingCostsTitle', money(r.material_cost), money(r.labour_cost), money(r.other_cost)))}">${money(r.total_cost)}${noMaterials ? ' †' : (sellCosts ? ' *' : '')}</td>
+      <td class="num" style="${tone}">${money(profit)}</td>
+      <td class="num" style="${tone}">${r.margin_percent == null ? '—' : Number(r.margin_percent).toFixed(0) + '%'}</td>
+      <td class="num" style="${cash < -0.005 ? 'color:var(--muted)' : ''}">${money(cash)}</td>
+      <td class="num">${Number(r.hours_worked||0).toFixed(1)}</td>
       <td>${labourVsQuoted(r)}</td>
     </tr>`;
   }).join('');
@@ -21183,8 +21460,8 @@ async function renderReports(){
   const crewRows=Object.entries(byEmp);
   $('repCrew').innerHTML = crewRows.length
     ? crewRows.map(([n,v])=>`<tr><td>${esc(n)}</td><td>${v.jobs.size}</td>
-        <td>${v.hours.toFixed(1)}</td><td>${money(v.cost)}</td>
-        <td>${v.hours>0?money(v.cost/v.hours):'—'}</td></tr>`).join('')
+        <td class="num">${v.hours.toFixed(1)}</td><td class="num">${money(v.cost)}</td>
+        <td class="num">${v.hours>0?money(v.cost/v.hours):'—'}</td></tr>`).join('')
     : '<tr><td colspan="5" style="color:var(--muted)">No clocked time in this period.</td></tr>';
 
   // From ar_aging, the same source as "Who owes you" at the top of the tab.
@@ -21199,8 +21476,8 @@ async function renderReports(){
   $('repOwed').innerHTML = owed.length
     ? owed.map(r=>`<tr><td>${esc(r.customer_name)||'Untitled'}</td>
         <td style="color:var(--muted)">${esc(r.status||'')}</td>
-        <td>${money(r.contract_total)}</td><td>${money(r.paid)}</td>
-        <td><strong>${money(r.owed)}</strong></td>
+        <td class="num">${money(r.contract_total)}</td><td class="num">${money(r.paid)}</td>
+        <td class="num"><strong>${money(r.owed)}</strong></td>
         <td>${Number(r.days_out||0)}</td></tr>`).join('')
     : '<tr><td colspan="6" style="color:var(--muted)">Nothing outstanding.</td></tr>';
 
@@ -21211,7 +21488,7 @@ async function renderReports(){
           <td>${esc(j?.customer_name)||'—'}</td>
           <td>${d(t.started_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</td>
           <td>${d(t.ended_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</td>
-          <td>${h.toFixed(2)}</td><td>${money(h*(t.hourly_rate||0))}</td></tr>`;
+          <td class="num">${h.toFixed(2)}</td><td class="num">${money(h*(t.hourly_rate||0))}</td></tr>`;
       }).join('')
     : '<tr><td colspan="6" style="color:var(--muted)">No clocked time in this period.</td></tr>';
 
@@ -22079,7 +22356,7 @@ function tierRowHtml(t){
         + ' title="' + esc(tr('tierNeedsRatesTitle')) + '">'
         + esc(tr('tierNeedsRatesPill')) + '</span>'
       : ''}</td>
-    <td>${needs ? '<span style="color:var(--muted)">'+esc(tr('tierNotSet'))+'</span>' : money(t.labor_rate_per_ft)}</td>
+    <td class="num">${needs ? '<span style="color:var(--muted)">'+esc(tr('tierNotSet'))+'</span>' : money(t.labor_rate_per_ft)}</td>
     <td>${(t.markup_percent||0)}%</td>
     <td>${(t.discount_percent||0)}%</td>
     <td style="white-space:nowrap">${canEdit() ? `
@@ -27913,7 +28190,7 @@ function swWirePayments(){
 
 function swCrewHtml(){
   const rows = employees.map(e => `<tr><td>${esc(e.name)}</td><td>${esc(e.role||'')}</td>
-    <td>${employeesHavePay ? (e.pay_type==='PER_FOOT'
+    <td class="num">${employeesHavePay ? (e.pay_type==='PER_FOOT'
       ? (e.per_foot_rate?money(e.per_foot_rate)+'/ft':'')
       : (e.hourly_rate?money(e.hourly_rate)+'/hr':'')) : 'Not visible'}</td></tr>`).join('');
   return `<div class="panel"><h2>Crew</h2>
@@ -29944,7 +30221,7 @@ function previewImport(reuse){
     if(dupes) $('impCounts').textContent += ' ' + tr('impPricelistNoUpdate');
     $('impRows').innerHTML=shown.slice(0,200).map(p=>
       '<tr'+(p.skip?' style="opacity:.45"':'')+'><td>'+esc(p.name)+'</td>'
-      +'<td>'+money(p.price)+'</td><td>'+esc(p.unit||'')+'</td>'
+      +'<td class="num">'+money(p.price)+'</td><td>'+esc(p.unit||'')+'</td>'
       +'<td>'+esc([catFenceTypeLabel(p.fence_type), bizPretty(p.category)].filter(Boolean).join(' · '))+'</td>'
       +'<td>'+(p.skip?esc(p.skip):'')+'</td></tr>').join('');
   } else {
@@ -29967,8 +30244,8 @@ function previewImport(reuse){
         +(noName?' · '+noName+' skipped with no name':'');
       $('impRows').innerHTML=shown.slice(0,200).map(p=>
         '<tr'+(p.skip?' style="opacity:.45"':'')+'><td>'+esc(p.name)+'</td>'
-        +'<td>'+esc(p.address)+'</td><td>'+money(p.total)+'</td>'
-        +'<td>'+money(p.paid)+'</td><td>'+esc(impStatus(p.statusRaw))+'</td>'
+        +'<td>'+esc(p.address)+'</td><td class="num">'+money(p.total)+'</td>'
+        +'<td class="num">'+money(p.paid)+'</td><td>'+esc(impStatus(p.statusRaw))+'</td>'
         +'<td>'+(p.skip?esc(p.skip):'')+'</td></tr>').join('');
     } else {
       $('impHead').innerHTML='<tr><th>Name</th><th>Phone</th><th>Email</th>'
@@ -34671,6 +34948,93 @@ $('langPicker').addEventListener('change', e => setLang(e.target.value));
     loadAll();
   });
 }
+
+/* THE SHELL'S OWN THREE JOBS, and nothing else.
+ *
+ * Deliberately NOT wired into switchTab, applyStaticText, setLang or boot().
+ * Every one of those is on the money path or the gate path, and this is
+ * decoration -- a restyle is not worth reopening a function that can take the
+ * office down. So it reads the page instead of being told by it:
+ *
+ *   1. the drawer, below the sidebar breakpoint;
+ *   2. the section name in the top bar, taken from whichever tab carries
+ *      class "on" -- that label is already translated, so this follows the
+ *      language picker for free and cannot name a section the navigation
+ *      does not have;
+ *   3. the company name and the signed-in identity at the foot of the column.
+ *
+ * It runs at the end of the module, by which point the markup exists; the
+ * observers cover everything that happens afterwards.
+ */
+(function officeShell(){
+  const side  = document.getElementById('officeSide');
+  const tabs  = side && side.querySelector('.tabs');
+  if (!side || !tabs) return;
+  const scrim = document.getElementById('officeScrim');
+  const btn   = document.getElementById('officeMenuBtn');
+
+  const setDrawer = open => {
+    side.classList.toggle('open', open);
+    if (scrim) scrim.hidden = !open;
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  if (btn) btn.addEventListener('click', () => setDrawer(!side.classList.contains('open')));
+  if (scrim) scrim.addEventListener('click', () => setDrawer(false));
+  // Choosing a section is the end of the drawer's job. Capture, so it still
+  // closes if a handler further in stops the event.
+  tabs.addEventListener('click', e => { if (e.target.closest('.tab')) setDrawer(false); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setDrawer(false); });
+
+  /* The Email tab carries an unread count beside its label, and that count is
+     not part of the section's name -- so the [data-t] span is preferred over
+     the button's whole textContent, which would read "Email12". */
+  const title = document.getElementById('topTitle');
+  const syncTitle = () => {
+    if (!title) return;
+    const on = tabs.querySelector('.tab.on');
+    if (!on) return;
+    const lbl = on.querySelector('[data-t]') || on;
+    const t = (lbl.textContent || '').replace(/\s+/g, ' ').trim();
+    if (t && title.textContent !== t) title.textContent = t;
+  };
+  syncTitle();
+  new MutationObserver(syncTitle).observe(tabs, {
+    subtree: true, childList: true, characterData: true,
+    attributes: true, attributeFilter: ['class'],
+  });
+
+  /* The identity is mirrored from the header's own #who rather than read a
+     second time, so the two can never disagree about who is signed in. */
+  const me = document.getElementById('sideWho');
+  const who = document.getElementById('who');
+  if (me && who) {
+    const syncWho = () => { me.textContent = who.textContent || ''; };
+    syncWho();
+    new MutationObserver(syncWho).observe(who, { childList: true, characterData: true, subtree: true });
+  }
+
+  /* The company name, once, the first time the signed-in page is revealed.
+     quoteSendCompanyFacts() is the one place that documents the precedence --
+     the companies row first, the settings blob only when that column is blank
+     -- so this asks it rather than inventing a fourth reading of the same
+     two fields. It needs `profile`, which is set before #app is shown; if it
+     throws anyway (the no-company path, a network failure) the nameplate
+     simply stays empty, because :empty hides it. */
+  const co = document.getElementById('sideCompany');
+  const app = document.getElementById('app');
+  let asked = false;
+  const fillCompany = async () => {
+    if (asked || !co || !app) return;
+    if (getComputedStyle(app).display === 'none') return;
+    asked = true;
+    try {
+      const f = await quoteSendCompanyFacts();
+      if (f && f.companyName) co.textContent = f.companyName;
+    } catch (e) { /* a name in a sidebar is not worth an error banner */ }
+  };
+  fillCompany();
+  if (app) new MutationObserver(fillCompany).observe(app, { attributes: true, attributeFilter: ['style', 'class'] });
+})();
 
 boot();
 </script>
