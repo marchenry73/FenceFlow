@@ -73,7 +73,13 @@ const PER_TEST_MS = Number(process.env.OFFLINE_TEST_TIMEOUT_MS || 120_000);
 /** Ways a test can leave this process. Each is a reason to skip, with a name
  *  so the report says WHY rather than just excluding the file. */
 const LIVE_MARKERS = [
-  ['supabase CLI', /_supabase-cli\.mjs|supabase@\d|db\s+query/],
+  // apply-migrations.mjs is named here because it IS a CLI driver: it shells
+  // to `supabase db query` for every statement. a220 drives it as a
+  // subprocess and contains the word "supabase" nowhere, so it classified
+  // offline and failed its first CI run with
+  //     npx canceled due to missing packages and no YES option
+  // A test that reaches the CLI through a subprocess reaches the CLI.
+  ['supabase CLI', /_supabase-cli\.mjs|supabase@\d|db\s+query|apply-migrations\.mjs/],
   ['http', /\bfetch\s*\(|https?:\/\/(?!localhost|127\.0\.0\.1)/],
   ['supabase client', /createClient\s*\(|@supabase\/supabase-js/],
   ['service key', /SERVICE_ROLE|SUPABASE_KEY|SUPABASE_URL|ANON_KEY/],
@@ -114,6 +120,31 @@ function stripComments(src) {
 const DECLARED = /^[ \t]*\/\/[ \t]*OFFLINE-BY-DECLARATION:[ \t]*(.+)$/m;
 const WAIVABLE = new Set(['http', 'supabase client']);
 
+/** THE OPPOSITE DECLARATION, and it needs no waiver because it only ever
+ *  REMOVES a file from the offline set.
+ *
+ *  Every marker above describes something visible in the test's own text.
+ *  a45-pdf-real-files has none of them: it imports a helper whose PDF_DIR
+ *  defaults to `C:/Users/march/Downloads`, reads real supplier PDFs from
+ *  there, and treats a missing file as a FAILURE rather than a skip -- on
+ *  purpose, so a dropped fixture cannot pass quietly. On this machine that
+ *  is right. On the first machine that was not this one it printed
+ *
+ *      Error: the real supplier PDF is not on this machine
+ *
+ *  and took the whole run down with it.
+ *
+ *  Reading the imported helper was tried and thrown away: a27-pricelist-lib
+ *  is shared, so one machine-dependent constant in it dragged five perfectly
+ *  offline files out of the suite, four of them deploy gates. A property of
+ *  the helper is not a property of everything that imports it. So the file
+ *  that needs the machine says so itself, on one line:
+ *
+ *      // NEEDS-THIS-MACHINE: <what it needs, and where that lives>
+ *
+ *  It is printed in the report like every other skip, with its reason. */
+const NEEDS_MACHINE = /^[ \t]*\/\/[ \t]*NEEDS-THIS-MACHINE:[ \t]*(.+)$/m;
+
 const all = readdirSync(join(ROOT, 'tests'))
   .filter((f) => f.endsWith('.test.mjs'))
   .sort();
@@ -126,6 +157,15 @@ for (const f of all) {
   const raw = readFileSync(join(ROOT, 'tests', f), 'utf8');
   const src = stripComments(raw);
   const decl = DECLARED.exec(raw);
+
+  // A declaration beats a guess. This one is read from the RAW text, because
+  // it is a comment -- and it is checked first so no marker can disagree.
+  const machine = NEEDS_MACHINE.exec(raw);
+  if (machine) {
+    live.push({ file: f, why: `this machine: ${machine[1].trim()}` });
+    continue;
+  }
+
   let hit = LIVE_MARKERS.find(([, re]) => re.test(src));
   if (hit && decl && WAIVABLE.has(hit[0])) {
     // Ask again ignoring the waivable markers. A credential marker anywhere

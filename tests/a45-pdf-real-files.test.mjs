@@ -13,6 +13,17 @@
 //
 // Run:  node tests/a45-pdf-real-files.test.mjs
 //       A45_PDF_DIR=<folder holding the PDFs>  A45_PDFJS_DIR=<node_modules/pdfjs-dist/build>
+//
+// NEEDS-THIS-MACHINE: the three real supplier PDFs, which live outside the repo (A45_PDF_DIR, default C:/Users/march/Downloads)
+//
+// That line keeps this file out of the offline suite, which is not a
+// weakening: it treats a missing PDF as a FAILURE and not a skip, on purpose,
+// so that a fixture quietly disappearing cannot pass. On a machine that does
+// not have the files that is correct behaviour and a broken CI run at the
+// same time -- it took the first one down with "the real supplier PDF is not
+// on this machine". The files cannot be committed (they are a supplier's
+// priced quotes), so the honest answer is to say where they live and let the
+// runner skip this by name, with that reason printed.
 import { src, realPdf, loadPdfJs, loadPdfFns, pdfDialog, makeTr, grabConstLine, loadTL, runner } from "./a27-pricelist-lib.mjs";
 
 const t = runner();

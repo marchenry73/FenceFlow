@@ -78,7 +78,7 @@ ok('the live half is not empty (the detector still detects)', nLive > 20,
 /** Re-derive the classification the way the runner does, so the cases below
  *  test the RULE and not just the summary line. */
 const LIVE_MARKERS = [
-  /_supabase-cli\.mjs|supabase@\d|db\s+query/,
+  /_supabase-cli\.mjs|supabase@\d|db\s+query|apply-migrations\.mjs/,
   /\bfetch\s*\(|https?:\/\/(?!localhost|127\.0\.0\.1)/,
   /createClient\s*\(|@supabase\/supabase-js/,
   /SERVICE_ROLE|SUPABASE_KEY|SUPABASE_URL|ANON_KEY/,
@@ -88,6 +88,37 @@ const strip = (s) => s
   .replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, ' '))
   .replace(/^([ \t]*)\/\/.*$/gm, '$1');
 const isLive = (src) => LIVE_MARKERS.some((re) => re.test(strip(src)));
+
+/* THE MIRROR ABOVE IS A COPY, AND A COPY DRIFTS.
+ *
+ * Every case below asks the question of THIS list, not of the runner's. The
+ * first time the runner's list changed -- `apply-migrations.mjs` added to the
+ * CLI marker, because a220 drove the migration runner as a subprocess and
+ * said "supabase" nowhere -- this file stayed green while testing the old
+ * rule. Green, and about a classifier that no longer existed.
+ *
+ * So the copy is held to the original, character for character: same count,
+ * same source text, same order. If the runner's list moves, this fails and
+ * names the difference instead of quietly testing history. */
+{
+  const runnerSrc = readFileSync(RUNNER, 'utf8');
+  const block = runnerSrc.match(/const LIVE_MARKERS = \[([\s\S]*?)\n\];/);
+  ok('the runner still declares its markers where this can read them', !!block);
+  if (block) {
+    const theirs = [...block[1].matchAll(/^\s*\['[^']*',\s*(\/.*\/)\],\s*$/gm)].map((m) => m[1]);
+    const mine = LIVE_MARKERS.map((re) => re.toString());
+    ok('this file mirrors the runner marker for marker',
+       theirs.length === mine.length && theirs.every((t, i) => t === mine[i]),
+       `the runner has ${theirs.length}, this file has ${mine.length}\n` +
+       `       runner: ${theirs.join('\n               ')}\n` +
+       `       mirror: ${mine.join('\n               ')}\n` +
+       `       Every known-answer case below is asking the wrong list.`);
+    // And prove that comparison can fail: a deliberately wrong mirror must
+    // not match. Two identical empty lists would satisfy the check above.
+    ok('that comparison can tell two lists apart', theirs.length > 0 &&
+       !theirs.every((t, i) => t === ['/nope/'][i]));
+  }
+}
 
 // A file that drives the Supabase CLI MUST be live. a165 is one of the four
 // that timed out on 24 Nov for exactly that reason.
@@ -103,6 +134,36 @@ if (existsSync(pureFile)) {
   ok('a source-reading test is classified offline', !isLive(readFileSync(pureFile, 'utf8')),
      `${pureFile} is pure file reading and should run`);
 }
+
+// A test that drives scripts/apply-migrations.mjs reaches the Supabase CLI
+// through a subprocess, and nothing in its own text says "supabase". a220 is
+// the one that found this out, by failing in CI with
+// "npx canceled due to missing packages and no YES option".
+ok('a test that drives the migration runner is classified live',
+   isLive('const r = spawnSync("node", ["scripts/apply-migrations.mjs", "--only", f]);'),
+   'a test that shells to apply-migrations.mjs would run in CI with no CLI and no credentials');
+
+/* THE OPPOSITE DECLARATION. A file may say it needs a machine, and that must
+   take it out of the offline set whatever the markers think. Asserted against
+   the runner's real behaviour rather than a re-derived rule, because this one
+   is a `continue` in the loop and not a marker at all. */
+{
+  const machineSkips = [...out.matchAll(/^\s*skip\s+(\S+)\s+this machine: (.+)$/gm)];
+  ok('a file that declares it needs this machine is skipped, with its reason',
+     machineSkips.length > 0,
+     'no file was skipped for needing this machine. Either the declaration ' +
+     'mechanism is gone, or nothing uses it -- and a45-pdf-real-files reads ' +
+     'supplier PDFs out of a folder that exists on one computer.');
+  for (const [, file, why] of machineSkips) {
+    ok(`  ${file} says what it needs`, why.trim().length > 15, `reason was "${why}"`);
+  }
+}
+
+// ...and the control for it: declaring nothing leaves a pure test offline.
+// Without this, a runner that skipped EVERY file would satisfy the check above.
+ok('a file that declares nothing is not swept up by the machine rule',
+   !/^\s*skip\s+a217\S*\s+this machine:/m.test(out),
+   'a217 reads files and nothing else, and it was skipped as needing a machine');
 
 // Synthetic cases, so this does not depend on which files happen to exist.
 ok('bait: a fetch call is live', isLive('await fetch("https://example.com");'));
