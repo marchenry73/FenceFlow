@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Item 7 -->
+    <string name="gate_impact_heading">Lo que cambiaron las puertas</string>
+    <string name="gate_impact_gate">Puerta de %1$s pies</string>
+    <string name="gate_impact_fence">-%1$s pies de cerca</string>
+    <string name="gate_impact_posts">+%1$s postes</string>
+    <string name="gate_impact_add">+%1$s %2$s</string>
+
+    <!-- Item 6 -->
+    <string name="side_split_title">Precio por lado (reparto con el vecino)</string>
+    <string name="side_split_subtitle">Para repartir la cuenta con el vecino. El total del contrato no cambia.</string>
+    <string name="side_split_row">%1$s: %2$s</string>
+    <string name="side_split_detail">%1$s de sus propios materiales, %2$s de mano de obra, impuestos y lo demás</string>
+    <string name="side_split_sums">Esto suma exactamente el total del contrato.</string>
+    <string name="side_split_one_side">Solo hay un lado dibujado, así que todo el precio va en él.</string>
+    <string name="side_split_basis">Cada lado lleva su propio despiece y luego reparte la mano de obra, los impuestos, el margen y lo demás en la misma proporción.</string>
+
+    <!-- Item 8 -->
+    <string name="est2_height_chip">%1$s pies</string>
+    <string name="est2_height_quick">Alturas comunes</string>
+
+
+    <!-- Item 5 -->
+    <string name="jd_action_call">Llamar</string>
+    <string name="jd_action_navigate">Navegar</string>
+    <string name="jd_action_no_app">Nada en este teléfono puede abrir eso</string>
+
+</resources>

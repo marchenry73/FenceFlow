@@ -175,7 +175,7 @@ object IntentHelpers {
      * permission and leaves the last tap to the person, which is right for a
      * number an app decided to ring.
      */
-    fun dial(context: Context, phone: String) {
+    fun dial(context: Context, phone: String): Boolean =
         runCatching {
             context.startActivity(
                 android.content.Intent(
@@ -183,7 +183,29 @@ object IntentHelpers {
                     android.net.Uri.parse("tel:" + phone)
                 ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-        }
+        }.isSuccess
+
+    /**
+     * Opens an address in the phone's maps app. Returns whether it opened.
+     *
+     * geo: first, which is the intent form every maps app registers for and
+     * which lets the phone's own default win rather than this app choosing
+     * Google Maps on the user's behalf. The web URL is the fallback for a
+     * device with no maps app but a browser -- a tablet on the truck, which
+     * is the normal way to meet this.
+     *
+     * Returns false only when BOTH fail, which is a device that can open
+     * neither a map nor a web page. The caller says so rather than leaving a
+     * tap that appears to do nothing; [searchNearby] predates this and keeps
+     * its own shape because its callers have nothing useful to say on a
+     * failure.
+     */
+    fun navigateTo(context: Context, address: String): Boolean {
+        if (address.isBlank()) return false
+        val encoded = Uri.encode(address)
+        val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$encoded"))
+        if (runCatching { context.startActivity(geo) }.isSuccess) return true
+        return openWebLink(context, "https://www.google.com/maps/search/?api=1&query=$encoded")
     }
 
     /**

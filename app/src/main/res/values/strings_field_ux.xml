@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phase 2 of the field-speed brief: the gate readout (item 7), the price-by-side
+  readout (item 6) and the height chips (item 8).
+
+  Kept in a file of its own, as this app keeps a feature's strings, and held to
+  three-way parity by StringFileParityTest.
+-->
+<resources>
+
+    <!-- Item 7: what each gate did to the takeoff. Drawn on the estimate and
+         on the pull sheet, so no price appears in any of these. -->
+    <string name="gate_impact_heading">What the gates changed</string>
+    <!-- A gate, named by its width. %1$s is the width in feet, e.g. "5". -->
+    <string name="gate_impact_gate">%1$s ft gate</string>
+    <!-- Fence the opening took out. %1$s is feet. The minus sign is the point. -->
+    <string name="gate_impact_fence">-%1$s ft fence</string>
+    <!-- %1$s is a count. Line, end, corner and gate posts added together,
+         because the person at the opening is counting posts, not roles. -->
+    <string name="gate_impact_posts">+%1$s posts</string>
+    <!-- Everything else the gate added. %1$s is a count, %2$s a material name. -->
+    <string name="gate_impact_add">+%1$s %2$s</string>
+
+    <!-- Item 6: price by side, for a fence shared with a neighbour.
+         DISPLAY ONLY. It splits the contract total that is already on the
+         screen; it never changes it. -->
+    <string name="side_split_title">Price by side (neighbour split)</string>
+    <string name="side_split_subtitle">For splitting the bill with a neighbour. The contract total does not change.</string>
+    <!-- %1$s is the side's name, %2$s its share of the contract total. -->
+    <string name="side_split_row">%1$s: %2$s</string>
+    <!-- %1$s is the side's own materials, %2$s its share of everything else. -->
+    <string name="side_split_detail">%1$s of its own materials, %2$s share of labour, tax and the rest</string>
+    <string name="side_split_sums">These add up to the contract total exactly.</string>
+    <string name="side_split_one_side">There is only one side drawn, so the whole price is on it.</string>
+    <string name="side_split_basis">Each side carries its own takeoff, then shares labour, tax, markup and the rest in the same proportion.</string>
+
+    <!-- Item 8: one-tap heights. %1$s is the height in feet, e.g. "6". -->
+    <string name="est2_height_chip">%1$s ft</string>
+    <string name="est2_height_quick">Common heights</string>
+
+
+    <!-- Item 5: the one-tap customer row and the quick-action strip.
+         "Call" and "Navigate" are new; Text, Draw, Estimate, Send quote and
+         Pull sheet reuse strings this app already has (jd_text, mode_draw,
+         est_title, jd_send_quote_short, pull_sheet_open_button — the last of
+         which existed in all three languages and was referenced nowhere,
+         because the pull sheet was never wired to a button). -->
+    <string name="jd_action_call">Call</string>
+    <string name="jd_action_navigate">Navigate</string>
+    <!-- Shown when the phone has nothing registered to handle the tap. -->
+    <string name="jd_action_no_app">Nothing on this phone can open that</string>
+
+</resources>

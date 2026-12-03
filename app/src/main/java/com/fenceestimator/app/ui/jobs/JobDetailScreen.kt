@@ -173,6 +173,18 @@ fun JobDetailScreen(
     onOpenRun: (Long) -> Unit,
     onOpenInventory: (Long) -> Unit,
     onOpenCrewView: (Long) -> Unit,
+    /**
+     * The crew's pull sheet.
+     *
+     * PullSheetScreen, its view model, its logic file and its JavaScript
+     * mirror test all existed and were finished; Routes.PULL_SHEET existed;
+     * pull_sheet_open_button existed in all three languages. Nothing anywhere
+     * navigated to it, and no NavHost registered the route, so none of it
+     * could be reached from the running app. Wired here because 5(b) asks for
+     * a Pull sheet quick action, which is the button that string was written
+     * for.
+     */
+    onOpenPullSheet: (Long) -> Unit,
     onDeleted: () -> Unit
 ) {
     val app = currentApp()
@@ -292,9 +304,30 @@ fun JobDetailScreen(
     // The order of the sections below, in one place. Some are hidden from crew
     // accounts, so a hardcoded index would land on the wrong card for them.
     // Only needs to run as far as the last section anything scrolls to.
-    val sectionOrder = remember(session.canSeeMoney) {
+    //
+    // IT HAS TO LIST EVERY EMITTED ITEM, not just the ones anything scrolls
+    // to, because what scrollTo does with it is index into the LazyColumn by
+    // POSITION. It had drifted: four items that are always emitted were
+    // missing (the mail row, the saves-as-you-type notice, and the two quote
+    // rows), and "crew-view" and "inventory" were two entries for what is now
+    // a single item holding both buttons in one Row. Net three too few, so
+    // every one of the three "next thing to do" taps on the progress card
+    // landed three cards early -- Payment reached Locate, HOA reached
+    // Schedule, Schedule reached Pricing. The tap worked, the screen moved,
+    // and it moved to the wrong card, which is the shape of bug that survives
+    // because it looks like a scroll that did not go far enough.
+    //
+    // The two banners are above all of this and are both conditional, so they
+    // are the first thing the list has to agree with.
+    val sectionOrder = remember(session.canSeeMoney, currentJob.cancelledAt, currentJob.reapprovalRequiredAt) {
         buildList {
-            add(SECTION_PROGRESS); add("customer"); add("actions"); add("crew-view"); add("inventory"); add("runs")
+            if (currentJob.cancelledAt != null) add("cancelled-banner")
+            if (com.fenceestimator.app.reapproval.needsReapproval(currentJob.reapprovalRequiredAt)) {
+                add("reapproval-banner")
+            }
+            add(SECTION_PROGRESS); add("customer"); add("mail"); add("saved-notice"); add("actions")
+            if (session.canSeeMoney) { add(SECTION_SEND_QUOTE); add("email-quote") }
+            add("crew-and-inventory"); add("runs")
             if (session.canSeeMoney) { add("pricing"); add("tier"); add("teardown") }
             add(SECTION_SCHEDULE)
             if (session.canSeeMoney) add("order")
@@ -353,9 +386,21 @@ fun JobDetailScreen(
             )
         }
     ) { padding ->
+      // A Column so the strip can sit OUTSIDE the LazyColumn. Inside it, it
+      // would be item zero and would scroll away, which is the one thing it
+      // must not do: its whole value is being under the thumb at the punch
+      // list as much as at the top.
+      Column(modifier = Modifier.fillMaxWidth().padding(padding)) {
+        JobQuickActions(
+            canSeeMoney = session.canSeeMoney,
+            onDraw = { onOpenSurvey(jobId) },
+            onEstimate = { onOpenEstimate(jobId) },
+            onSendQuote = { scrollTo(SECTION_SEND_QUOTE) },
+            onPullSheet = { onOpenPullSheet(jobId) },
+        )
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxWidth().padding(padding),
+            modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(Space.screen),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -474,6 +519,15 @@ fun JobDetailScreen(
                         showContact = session.canSeeCustomerContact,
                         viewModel = viewModel
                     )
+                    // Call, text, navigate -- the three things done with a job
+                    // while standing outside it. Gated on the same
+                    // canSeeCustomerContact as the fields above, because they
+                    // use the same two values.
+                    Spacer(Modifier.height(Space.sm))
+                    CustomerActionRow(
+                        job = currentJob,
+                        showContact = session.canSeeCustomerContact,
+                    )
                 }
             }
             item { JobMailSection(currentJob.syncId) }
@@ -513,12 +567,16 @@ fun JobDetailScreen(
                     }
                 }
             }
+            // KEYED, because the quick-action strip scrolls here. Everything
+            // else in this list is keyed or counted by sectionOrder above; this
+            // one is named so the strip's Send quote cannot be moved off it by
+            // a later edit without the name moving too.
             // The sales moment happens in the driveway, not at the office desk.
             // This hands the customer their quote page -- the itemised quote,
             // their fence in 3D, and the Approve button -- through whatever
             // app they actually answer. Money-gated like the estimate: the
             // link shows sell prices, so crew do not get to send it.
-            if (session.canSeeMoney) item {
+            if (session.canSeeMoney) item(key = SECTION_SEND_QUOTE) {
                 // Snapshot the delegated property once; the coroutine below
                 // outlives this composition and must not race a null.
                 val j = job ?: return@item
@@ -1524,6 +1582,7 @@ fun JobDetailScreen(
                 }
             }
         }
+      }
     }
 
     if (cancelAsk) {
@@ -4872,6 +4931,8 @@ private const val SECTION_SCHEDULE = "schedule"
 private const val SECTION_HOA = "hoa"
 private const val SECTION_LOCATE = "locate"
 private const val SECTION_PAYMENT = "payment"
+/** The quote row, which the quick-action strip scrolls to rather than re-runs. */
+private const val SECTION_SEND_QUOTE = "send-quote"
 
 /**
  * Recording money handed back.
