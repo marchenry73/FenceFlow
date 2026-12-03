@@ -227,6 +227,21 @@ class EstimateViewModel(
     }
 
     /**
+     * What each gate on [run] added to the takeoff, for the gate readout.
+     *
+     * Empty when the job has no usable scale -- a drawing on an uncalibrated
+     * survey photo has no length to measure a gate against, and the rest of
+     * this screen already refuses to guess one (see [noteFor] and
+     * TakeoffRefresher.blockedByUncalibratedPhoto). A readout built on a
+     * made-up scale would be the one number on the page nobody could check.
+     */
+    fun gateImpactsFor(run: FenceRun): List<EstimateEngine.GateImpact> {
+        val currentJob = job.value ?: return emptyList()
+        val scale = DrawingScale.of(currentJob) ?: return emptyList()
+        return EstimateEngine.gateImpacts(run, scale)
+    }
+
+    /**
      * The arithmetic behind one run's post count, for the "why?" sheet.
      *
      * Null for a run [TakeoffRefresher.blockedByUncalibratedPhoto] blocks,

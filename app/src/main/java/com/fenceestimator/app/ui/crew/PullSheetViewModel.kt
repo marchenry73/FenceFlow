@@ -9,6 +9,8 @@ import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.MaterialItem
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.SiteMarker
+import com.fenceestimator.app.estimate.DrawingScale
+import com.fenceestimator.app.estimate.EstimateEngine
 import com.fenceestimator.app.estimate.PlanExtent
 import com.fenceestimator.app.estimate.TakeoffRefresher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,6 +112,24 @@ class PullSheetViewModel(
                 .orEmpty()
             ticks.substitutions(jobId, keys)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /**
+     * What each gate on this job added to the sheet above, from the engine's
+     * own per-gate rows (see [EstimateEngine.gateImpacts]).
+     *
+     * Every run on the job, not just the drawable ones, because a gate's own
+     * rows do not need a drawn fence line -- a standalone gate sale is a real
+     * job and its hardware is really on the truck. Empty when the job has no
+     * usable scale, for the reason EstimateViewModel.gateImpactsFor gives:
+     * nothing here should be built on a scale nobody calibrated.
+     *
+     * NO PRICES. This is the crew's screen.
+     */
+    fun gateImpactsFor(currentJob: Job?, all: List<FenceRun>): List<EstimateEngine.GateImpact> {
+        val j = currentJob ?: return emptyList()
+        val scale = DrawingScale.of(j) ?: return emptyList()
+        return all.flatMap { EstimateEngine.gateImpacts(it, scale) }
+    }
 
     fun setTicked(lineKey: String, isTicked: Boolean) {
         ticks.setTicked(jobId, lineKey, isTicked)

@@ -68,6 +68,7 @@ import com.fenceestimator.app.data.ChangeOrder
 import com.fenceestimator.app.estimate.JobMoney
 import com.fenceestimator.app.estimate.PdfExporter
 import com.fenceestimator.app.estimate.TakeoffLine
+import com.fenceestimator.app.ui.components.GateImpactBlock
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.label
 import com.fenceestimator.app.ui.components.Money
@@ -171,6 +172,7 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
                     linearFeet = viewModel.linearFeetFor(run),
                     items = itemsByRun[run.id].orEmpty(),
                     takeoff = takeoff[run.id].orEmpty(),
+                    gateImpacts = viewModel.gateImpactsFor(run),
                     takeoffNote = takeoffNotes[run.id] ?: EstimateViewModel.TakeoffNote.NONE,
                     editable = editable,
                     onRegenerate = { viewModel.regenerateSuggested(run) },
@@ -274,6 +276,8 @@ private fun RunSection(
     linearFeet: Float,
     items: List<EstimateLineItem>,
     takeoff: List<TakeoffLine>,
+    /** What each gate on this run added, from the engine's own per-gate rows. */
+    gateImpacts: List<EstimateEngine.GateImpact>,
     takeoffNote: EstimateViewModel.TakeoffNote,
     /** False in the guest demo: every field below reads, none of them write. */
     editable: Boolean,
@@ -420,6 +424,14 @@ private fun RunSection(
             if (takeoff.isNotEmpty()) {
                 Spacer(Modifier.height(Space.md))
                 TakeoffBlock(takeoff, takeoffNote, onExplainPosts)
+                // What each gate on this side did to the figures above it.
+                // Read-only, and read from the engine (see
+                // EstimateEngine.gateImpacts): the takeoff says "33 posts" and
+                // this says which of them the gate asked for.
+                if (gateImpacts.isNotEmpty()) {
+                    Spacer(Modifier.height(Space.sm))
+                    GateImpactBlock(gateImpacts)
+                }
             } else {
                 val summary = quantitySummary(items)
                 if (summary.isNotBlank()) {

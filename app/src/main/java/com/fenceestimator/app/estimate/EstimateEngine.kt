@@ -1140,6 +1140,60 @@ object EstimateEngine {
      * trim. Only the non-vinyl types, which never had a brace line to begin
      * with, see anything change.
      */
+    /**
+     * What ONE gate did to its run's takeoff, in the engine's own numbers.
+     *
+     * Every figure here is read, not recomputed. [entries] is literally what
+     * [gateEntries] handed [suggestQuantities] for this gate, and [widthFt] is
+     * the length [suggestQuantities] subtracts from the run to get its net
+     * feet. Deriving "a 5 ft gate takes two posts and two bags" from the
+     * width and the fence type in the UI would be a second copy of the rule,
+     * and the first time one of them moved -- a wall gate taking no concrete,
+     * a vinyl gate taking a stiffener, a gate over 8 ft taking a second brace
+     * and a heavier hinge set, all decisions already made in [gateAreaEntries]
+     * -- the explanation would contradict the quote it is explaining.
+     *
+     * WHAT THIS IS NOT: the final billed quantity. Two things happen to these
+     * rows afterwards, and both are properties of the RUN rather than of the
+     * gate: [applyWaste] adds the cut-and-waste allowance to the roles in
+     * [WASTE_ROLES], and [wholeBags] rounds concrete up to whole bags across
+     * the whole run. A gate's own share of a rounded-up bag is not a number
+     * that exists. So this answers "what did this gate add", which is the
+     * question a contractor standing at the opening is asking.
+     *
+     * Roles the run has switched off ([FenceRun.suppressedRoles]) are left
+     * out, because the gate did not add what the job is not buying.
+     */
+    data class GateImpact(
+        val widthFt: Float,
+        val mounting: GateMounting,
+        val entries: List<QtyEntry>,
+    )
+
+    /**
+     * [GateImpact] for every gate on [run], in the order they are stored.
+     *
+     * Empty for a run with no gates. [pixelsPerFoot] is only used to decide
+     * whether there is a fence LINE for a latch post to connect to, which is
+     * the one thing the gate's own rows depend on beyond its width and the
+     * fence type -- a standalone gate sale gets a blank post where a gate in
+     * a fence gets an end post.
+     */
+    fun gateImpacts(run: FenceRun, pixelsPerFoot: Float): List<GateImpact> {
+        val gates = FenceCodec.decodeGates(run.gatesEncoded)
+        if (gates.isEmpty()) return emptyList()
+        val geometry = resolveGeometry(run, pixelsPerFoot)
+        val hasFenceLine = geometry.totalLinearFeet > 0f
+        return gates.map { gate ->
+            GateImpact(
+                widthFt = gate.widthFt,
+                mounting = gate.mounting,
+                entries = gateEntries(run.fenceType, gate, hasFenceLine)
+                    .filter { it.role !in run.suppressedRoles },
+            )
+        }
+    }
+
     private fun gateEntries(fenceType: FenceType, gate: GateMarker, hasFenceLine: Boolean): List<QtyEntry> {
         val panelRole = if (fenceType in FRAME_KIT_GATE_TYPES) MaterialRole.GATE_FRAME_KIT else MaterialRole.GATE_PANEL
         val entries = mutableListOf(QtyEntry(panelRole, 1.0, preferCoversFt = gate.widthFt))
