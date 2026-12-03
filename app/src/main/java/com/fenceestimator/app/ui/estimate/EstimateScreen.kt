@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WarningAmber
@@ -213,6 +215,10 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
             }
 
             item { TotalsCard(totals, currentJob, changeOrders, viewModel::followPriceAgain) }
+            // Directly under the total it divides, and collapsed until asked
+            // for: most jobs are not shared with a neighbour, and a card that
+            // offers to split the price is a question nobody wanted on them.
+            item { SideSplitCard(runs, lineItems, totals) }
             if (warnings.isNotEmpty()) {
                 item { WarningsCard(warnings) }
             }
@@ -843,6 +849,98 @@ private fun TotalsCard(
                     stringResource(R.string.est2_minimum_labor_charge_applied, Money.format(job!!.minimumLaborCharge)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The contract total, divided between the sides, for splitting with a
+ * neighbour.
+ *
+ * A READOUT. Every figure is [EstimateEngine.splitByRun] dividing the total
+ * the card above it already shows; nothing here is stored, signed or billed,
+ * and the contract total does not move. SideSplitSumsTest holds the parts to
+ * summing to the whole exactly, which is the only reason this is safe to put
+ * in front of two neighbours at once.
+ *
+ * Collapsed by default, and absent entirely on a job with one side -- see
+ * splitByRun, which returns nothing to split rather than one side carrying
+ * all of it.
+ */
+@Composable
+private fun SideSplitCard(
+    runs: List<FenceRun>,
+    lineItems: List<EstimateLineItem>,
+    totals: EstimateEngine.Totals,
+) {
+    val shares = remember(runs, lineItems, totals.grandTotal) {
+        EstimateEngine.splitByRun(runs, lineItems, totals)
+    }
+    if (shares.isEmpty()) return
+    val byId = remember(runs) { runs.associateBy { it.id } }
+    var expanded by remember { mutableStateOf(false) }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(Space.card)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.side_split_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                )
+            }
+            if (expanded) {
+                Spacer(Modifier.height(Space.sm))
+                Text(
+                    stringResource(R.string.side_split_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(Space.sm))
+                shares.forEach { side ->
+                    val name = byId[side.runId]?.label?.ifBlank { null }
+                        ?: stringResource(R.string.est2_untitled_run)
+                    Text(
+                        stringResource(R.string.side_split_row, name, Money.format(side.share)),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        stringResource(
+                            R.string.side_split_detail,
+                            Money.format(side.ownMaterials),
+                            // Its share of everything that is not its own
+                            // materials: labour, tax, markup, teardown, gates
+                            // and the job-level lines. Shown as a figure
+                            // rather than a percentage because the percentage
+                            // is the thing nobody argues about and the dollars
+                            // are the thing they do.
+                            Money.format((side.share - side.ownMaterials).coerceAtLeast(0.0)),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(Space.xs))
+                }
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    stringResource(R.string.side_split_basis),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.side_split_sums),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

@@ -1980,6 +1980,111 @@ object EstimateEngine {
         )
     }
 
+    /**
+     * One side's share of the contract, for splitting a shared fence with a
+     * neighbour.
+     *
+     * [ownMaterials] is what this side's own takeoff came to -- the line items
+     * tagged with its run ([EstimateLineItem.fenceRunId]) -- and is shown as
+     * the reason the share is the size it is. [share] is the figure the
+     * neighbour is actually being asked for.
+     */
+    data class SideShare(
+        val runId: Long,
+        val ownMaterials: Double,
+        val share: Double,
+    )
+
+    /**
+     * [Totals.grandTotal] divided between the runs, in proportion to what each
+     * run's own materials came to.
+     *
+     * A READOUT, not a price. Nothing here is stored, signed or billed, and
+     * [computeTotals] neither calls it nor knows it exists -- the contract
+     * total is whatever it already said. The job this does is the conversation
+     * two neighbours have in the yard: the fence costs what it costs, and they
+     * want to know which half is whose.
+     *
+     * THE PARTS SUM TO THE WHOLE, TO THE CENT. That is not a rounding
+     * nicety, it is the entire reason the readout can be shown to anybody:
+     * two people are reading their own line off it against one contract, and
+     * a split that comes to a dollar less than the total they both signed is
+     * a split neither of them will trust again. So every side is rounded to
+     * cents, and the side with the largest share absorbs whatever the
+     * rounding left over, which is at most a cent or two and lands where it
+     * is least visible.
+     *
+     * "To the cent" is the exact claim, and not a weaker version of a bit-
+     * equality one. Three sides of a $2,898.68 job are 966.22, 966.23 and
+     * 966.23; adding those three doubles gives 2898.6800000000003, because
+     * none of them is representable in binary. Every figure here is a number
+     * of cents and is right as a number of cents, and SideSplitSumsTest
+     * compares them as integers for that reason -- it asserted bit equality
+     * first and caught exactly this dust, which is dust and not a missing
+     * cent.
+     *
+     * The whole total is allocated, rather than the directly-attributable
+     * materials being handed out and the remainder shared. Those come to the
+     * same thing on an ordinary job and come apart on a steeply discounted
+     * one: a discount can take the grand total BELOW the sum of the materials,
+     * and the subtract-then-share arrangement then hands a side a negative
+     * number. A proportion of a total that is itself never negative cannot do
+     * that.
+     *
+     * Proportion by each side's own materials, because that is the part of
+     * the price a side genuinely owns -- 40 ft of cedar privacy against 80 ft
+     * of chain link is not a split down the middle, and a contractor asked to
+     * defend the figure can point at the takeoff. Labour, tax, markup,
+     * teardown, gates and the job-level line items ride along in the same
+     * proportion; they are real costs of the whole job and there is no honest
+     * way to say which side a minimum labour charge belongs to.
+     *
+     * Empty for fewer than two runs: there is no split to show, and a single
+     * side carrying 100% of the price is a row that only invites the question
+     * of what the other side is.
+     *
+     * When no run has any materials yet -- a job drawn but not priced -- the
+     * sides share equally, which is the honest answer to "we don't know yet"
+     * rather than a zero that reads as free.
+     */
+    fun splitByRun(
+        runs: List<FenceRun>,
+        lineItems: List<EstimateLineItem>,
+        totals: Totals,
+    ): List<SideShare> {
+        if (runs.size < 2) return emptyList()
+        if (!totals.grandTotal.isFinite()) return emptyList()
+
+        val own = runs.associate { run ->
+            run.id to lineItems.filter { it.fenceRunId == run.id }.sumOf { it.lineTotal }
+        }
+        // Negative weights are not a thing a proportion can be taken on: a
+        // credit typed as a line item would otherwise pull a side's share
+        // below zero and push its neighbour's above the total.
+        val weights = runs.associate { it.id to (own[it.id] ?: 0.0).coerceAtLeast(0.0) }
+        val weightSum = weights.values.sum()
+        val equal = weightSum <= 0.0
+
+        val rounded = runs.map { run ->
+            val fraction = if (equal) 1.0 / runs.size else (weights[run.id] ?: 0.0) / weightSum
+            run.id to roundToCents(totals.grandTotal * fraction)
+        }.toMap()
+
+        // The residual, to the largest share. Rounding each side independently
+        // cannot be relied on to land on the total: three sides of a $100 job
+        // round to 33.33 each and leave a cent on the table.
+        val residual = roundToCents(totals.grandTotal - rounded.values.sum())
+        val absorbs = runs.maxByOrNull { rounded[it.id] ?: 0.0 }?.id
+
+        return runs.map { run ->
+            SideShare(
+                runId = run.id,
+                ownMaterials = own[run.id] ?: 0.0,
+                share = roundToCents((rounded[run.id] ?: 0.0) + if (run.id == absorbs) residual else 0.0),
+            )
+        }
+    }
+
     private val POST_ROLES = setOf(MaterialRole.LINE_POST, MaterialRole.CORNER_POST, MaterialRole.END_POST, MaterialRole.GATE_POST)
     private val GATE_HARDWARE_ROLES = setOf(MaterialRole.HINGE_SET, MaterialRole.LATCH, MaterialRole.GATE_PANEL, MaterialRole.GATE_FRAME_KIT)
     private const val LOW_KEPT_THRESHOLD_PERCENT = 35.0
