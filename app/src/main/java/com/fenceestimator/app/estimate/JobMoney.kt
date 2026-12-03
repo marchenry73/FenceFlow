@@ -49,7 +49,25 @@ object JobMoney {
      * say so.
      */
     fun stillOwed(job: Job, contractTotal: Double): Double =
-        (contractTotal - netPaid(job)).coerceAtLeast(0.0)
+        owedFrom(contractTotal, netPaid(job))
+
+    /**
+     * [stillOwed] for a caller that already holds the two figures.
+     *
+     * The same subtraction and the same floor, exposed so that NOTHING
+     * spells it out a second time. ReportsViewModel's OwedRow did -- `(
+     * contractTotal - paid).coerceAtLeast(0.0)`, which agreed with
+     * [stillOwed] on the day it was written. That is exactly how two copies
+     * of a money rule stay undetected: they are identical until one of them
+     * moves, and the floor is the half most likely to be the one that moves
+     * (an overpaid job reading as negative money owed, summed into a total).
+     *
+     * Not a widening of the rule, only a door into it: [stillOwed] is now
+     * this function, so there is one flooring decision in the app and both
+     * surfaces are on the near side of it.
+     */
+    fun owedFrom(contractTotal: Double, netPaid: Double): Double =
+        (contractTotal - netPaid).coerceAtLeast(0.0)
 
     /**
      * The balance as it really stands, negative when the money is owed the
