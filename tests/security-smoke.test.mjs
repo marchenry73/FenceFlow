@@ -42,12 +42,68 @@ async function main() {
   const privateTables = ["jobs", "customers", "employees", "companies",
                          "estimate_line_items", "material_items", "time_entries",
                          "payment_records", "audit_log"];
+  /* TWO WAYS FOR A TABLE TO GIVE NOTHING AWAY, and both are a pass:
+   *
+   *   []    the rows exist but RLS hands none of them over;
+   *   401   the role has no privilege to read the table at all, so
+   *         PostgREST refuses before RLS is ever consulted.
+   *
+   * This read used to insist on the first. r77 (3 Dec 2026) revoked anon's
+   * table-level SELECT on public.companies and granted back the 30 ordinary
+   * columns by name -- `select=*` expands to every column, including the
+   * credential ones that are no longer granted, so the answer became
+   *
+   *   401 {"code":"42501","message":"permission denied for table companies"}
+   *
+   * which is a STRONGER outcome than the empty array the check demanded, and
+   * it read as "unexpected body". Measured against the live project, not
+   * reasoned about: companies?select=* answers 401, companies?select=id,name
+   * answers 200 [].
+   *
+   * A refusal must not become a free pass, though. An error body is only
+   * accepted as proof when NO array of rows came with it -- and for a table
+   * answering 401 the loop asks the second question underneath: does the
+   * projection anon IS allowed to read also come back empty? Without that, a
+   * narrow select could be leaking rows while the `*` refusal made the table
+   * look sealed.
+   */
+  const noRows = (status, body) => {
+    if (Array.isArray(body)) return { ok: body.length === 0, why: `${body.length} rows came back` };
+    if (status >= 400) return { ok: true, why: `refused with ${status}` };
+    return { ok: false, why: `${status} and a body that is not an array of rows` };
+  };
+
   for (const t of privateTables) {
     const r = await fetch(`${API}/rest/v1/${t}?select=*&limit=5`, { headers: h });
-    let rows = [];
-    try { rows = await r.json(); } catch { /* an error body is also fine */ }
-    ok(`${t} is empty to anon`, Array.isArray(rows) && rows.length === 0,
-       Array.isArray(rows) ? `${rows.length} rows came back` : "unexpected body");
+    const body = await r.json().catch(() => null);
+    const v = noRows(r.status, body);
+    ok(`${t} gives anon no rows`, v.ok, v.why);
+
+    // The other question. A table that refused `*` is only sealed if the
+    // columns anon may legitimately read are empty too.
+    if (v.ok && !Array.isArray(body)) {
+      const n = await fetch(`${API}/rest/v1/${t}?select=id&limit=5`, { headers: h });
+      const narrow = await n.json().catch(() => null);
+      ok(`${t} gives anon no rows through the columns it MAY read either`,
+         Array.isArray(narrow) ? narrow.length === 0 : n.status >= 400,
+         Array.isArray(narrow) ? `${narrow.length} rows came back on select=id`
+                               : `select=id answered ${n.status}`);
+    }
+  }
+
+  /* CANARY for the branch above: prove `noRows` can still fail. A table that
+     handed over rows must not be called empty, and a 200 carrying something
+     that is neither rows nor a refusal must not pass as one. */
+  {
+    const planted = [
+      ['rows are not nothing', noRows(200, [{ id: 1 }]).ok === false],
+      ['a 200 with a non-array body is not a refusal', noRows(200, { id: 1 }).ok === false],
+      ['an empty array is nothing', noRows(200, []).ok === true],
+      ['a 401 is nothing', noRows(401, { code: '42501' }).ok === true],
+    ];
+    ok("CANARY: the empty/refused test can tell all four cases apart",
+       planted.every(([, good]) => good),
+       planted.filter(([, good]) => !good).map(([n]) => n).join('; '));
   }
 
   // The canary. Without it, every line above passes just as well when the key
