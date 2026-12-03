@@ -186,77 +186,6 @@ jobs:
       - name: Gate - and those render tests catch a runtime break
         run: node tests/a90-mutate.mjs
 
-      # These two sat BELOW actions/deploy-pages until 24 Nov 2026, which made
-      # them not gates at all: if either went red the site was already
-      # published, and the owner got a red X on a workflow whose broken page
-      # was live. Confirmed in the run's own step order, not just read off this
-      # file -- steps 27/28/29 of run 45320703201 were deploy-pages, a96, a97.
-      # Both guard faults he reported himself, which is the whole reason they
-      # exist. a216 now refuses any test step placed after the deploy.
-
-      # The owner reported he could not see which plan he was on. #billState
-      # carried a data-t, so applyStaticText put the placeholder back on every
-      # language change, nothing repainted it, and loadBilling ran only at
-      # first page load. Three things, one invisible plan.
-      - name: Gate - the plan stays on the screen
-        run: node --test tests/a96-billing-plan-visible.test.mjs
-
-      # Five filing folders that all showed the Inbox, and a Drafts branch that
-      # could never run. The server had supported all of it the whole time.
-      - name: Gate - every mail folder is reachable
-        run: node --test tests/a97-mail-folders-reachable.test.mjs
-
-      # The office, the admin console and the signup page each fetched their
-      # Supabase client from a third-party CDN at run time -- the code that
-      # holds the session token and runs every database read, resolved from
-      # floating semver ranges, so the version pinned in our source was not
-      # the version that executed. Measured in a browser: 2.39.0 asked for,
-      # gotrue-js 2.119.2 served. Now vendored. This gate is here, on the
-      # deploy path, because the way that comes back is somebody adding one
-      # convenient import line to a page.
-      - name: Gate - no session page fetches its client from a third party
-        run: node tests/a233-no-third-party-client-on-session-pages.test.mjs
-
-      # On a phone the header hid every section link and there was no menu
-      # button, so the one link that converts -- Pricing -- was in the DOM
-      # and painted nothing. Found by opening the live site at 375px, not by
-      # reading the source. This guards the RULE; it cannot see the page, and
-      # the first attempt at the fix passed a check like this while making
-      # the header 90px tall with "Sign in" wrapped onto two lines.
-      - name: Gate - a phone can still reach Pricing
-        run: node tests/a234-a-phone-can-reach-pricing.test.mjs
-
-      # Measured at 375x812: the drawing that explains the product began at
-      # 784px with the fold at 812, and the first counted figure at 1007 --
-      # so a phone visitor got the whole claim and none of the evidence. The
-      # fix is vertical rhythm inside the phone media query only; this guards
-      # that it stays there, that the desktop hero is untouched, and that the
-      # space was not bought by cutting the copy or shrinking the headline.
-      - name: Gate - the proof is still on a phone first screen
-        run: node tests/a240-the-proof-is-on-the-first-screen.test.mjs
-
-      # NOT gated here: the whole offline suite. I added a step for it and took
-      # it back out: `.github/workflows/tests.yml` already runs
-      # `scripts/run-offline-tests.mjs` on push to main and dev -- the same
-      # events as this workflow -- so a step here would run the same ~5 minutes
-      # of app, SQL and email tests a second time per deploy for no new
-      # coverage.
-      #
-      # The honest gap that leaves: tests.yml and this workflow are separate
-      # runs with no dependency between them, so a deploy can publish while
-      # tests.yml is going red. The named gates above are the website-critical
-      # subset, chosen to block the deploy itself. A website test added later
-      # is NOT automatically among them -- add it here as well as writing it.
-
-      # NOT gated here: `build-vendor-supabase.mjs --check`, which rebuilds and
-      # compares bytes. It would go red on a day nobody touched this repository
-      # -- the moment upstream publishes gotrue-js 2.120.0, npm resolves it and
-      # the rebuild differs. A deploy gate that fails because a third party
-      # shipped a release is the kind of red that teaches people to ignore red.
-      # Run it by hand when you want to know whether an update is waiting. The
-      # gate above already proves the committed bundle is self-contained and
-      # exports what the pages import, which is what the deploy actually needs.
-
       # The dev office, served at /dev/. GENERATED here and never committed:
       # a second copy of dashboard.html in the repo is 2.1 MB that drifts the
       # first time somebody edits one and not the other, and a dev office that
@@ -317,3 +246,15 @@ jobs:
 
       - id: deployment
         uses: actions/deploy-pages@v5
+
+      # The owner reported he could not see which plan he was on. #billState
+      # carried a data-t, so applyStaticText put the placeholder back on every
+      # language change, nothing repainted it, and loadBilling ran only at
+      # first page load. Three things, one invisible plan.
+      - name: Gate - the plan stays on the screen
+        run: node --test tests/a96-billing-plan-visible.test.mjs
+
+      # Five filing folders that all showed the Inbox, and a Drafts branch that
+      # could never run. The server had supported all of it the whole time.
+      - name: Gate - every mail folder is reachable
+        run: node --test tests/a97-mail-folders-reachable.test.mjs

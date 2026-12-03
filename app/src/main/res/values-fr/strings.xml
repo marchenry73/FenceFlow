@@ -53,8 +53,6 @@
     <string name="cat_delete_item_body">Supprime « %1$s ». Les devis qui l’utilisent déjà gardent leur prix, mais vous ne pourrez pas le rajouter tant que vous ne l’aurez pas restauré depuis Éléments supprimés, dans les paramètres du compte.</string>
     <string name="cat_this_item">cet article</string>
     <string name="cat_import_failed">Ce PDF n\'a pas pu être lu. Il s\'agit peut-être d\'un scan et non de texte, ou le fichier est endommagé. Vous pouvez toujours saisir les prix à la main.</string>
-    <string name="cat_import_too_big">Ce fichier est trop volumineux pour être une liste de prix (la limite est de 5 Mo). La facture d\'un fournisseur fait généralement quelques centaines de kilo-octets : vérifiez que vous avez choisi le bon fichier. Vous pouvez toujours saisir les prix à la main.</string>
-    <string name="cat_import_too_long">Ce PDF compte %1$d pages, alors qu\'une liste de prix ne devrait pas en avoir plus de 40. Vérifiez que vous avez choisi le bon fichier. Vous pouvez toujours saisir les prix à la main.</string>
     <string name="section_customer">Client</string>
     <string name="section_fence_runs">Sections de clôture</string>
     <string name="section_pricing">Tarifs</string>
@@ -2370,11 +2368,4 @@
     <string name="acct_faces_needs_password">Mot de passe requis</string>
     <string name="acct_faces_signing_in">Connexion...</string>
     <string name="acct_faces_remove">Retirer</string>
-    <string name="draw_grid_scale_standard">Échelle standard pour cette taille de grille</string>
-    <string name="draw_grid_scale_custom">Ce chantier mesure à %1$s unités par pied. La valeur standard pour une grille de %2$s ft est %3$s : les longueurs et le prix proviennent du premier nombre.</string>
-    <string name="draw_grid_scale_reset">Réinitialiser l’échelle</string>
-    <string name="draw_grid_scale_reset_note">La réinitialisation remesure ce qui est déjà dessiné à l’échelle propre de cette grille ; la longueur et le prix peuvent donc changer.</string>
-    <string name="wipe_notice_body">Ce téléphone a été vidé à votre connexion, car les chantiers qu’il contenait appartenaient à un autre compte. Rien n’a été perdu : il ne se vide que lorsque le travail de ce compte est déjà enregistré, ou lorsqu’il s’agissait de la démonstration.</string>
-    <string name="wipe_notice_dismiss">Compris</string>
-    <string name="grace_notice_days">Un paiement n’a pas abouti. FenceFlow fonctionne encore %1$d jour(s), puis s’arrêtera jusqu’à ce que la carte soit réglée — voir Facturation.</string>
 </resources>

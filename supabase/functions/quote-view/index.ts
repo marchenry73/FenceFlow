@@ -1158,30 +1158,8 @@ Deno.serve(async (req) => {
   // and pushing "Quote approved" to every phone on a company that was shut.
   // Same answer as a deleted job, on purpose: the homeowner is not the one
   // who needs to know why.
-  /* FAILS CLOSED, and this was the FOURTH copy of the same mistake.
-     create-payment-link's comment already called itself the third. The shape
-     here dropped the error and asked `=== false`, which is a narrower question
-     than "did this company say yes": company_allowed is a bare scalar
-     subquery, so an id matching no row answers NULL, and a failed rpc gives
-     undefined -- supabase-js does not throw. Neither is `false`, so both
-     walked through.
-
-     This was the worst place left for it, because it is the only one of the
-     copies a HOMEOWNER reaches with no login: a suspended company's quote
-     stayed viewable, approvable and signable, and "Quote approved" went on
-     pushing to the phones of a company that was shut off. The homeowner then
-     met a generic failure at the card step, AFTER approving.
-
-     a215 now asks this of every company_allowed gate at once, so a fifth copy
-     cannot be written quietly. */
-  const { data: allowed, error: allowedError } = await admin
-    .rpc("company_allowed", { cid: job.company_id });
-  if (allowedError || allowed !== true) {
-    if (allowedError) {
-      console.error("quote-view: company_allowed", job.company_id, allowedError.message);
-    }
-    return json({ error: "That quote is no longer available." }, 404);
-  }
+  const { data: allowed } = await admin.rpc("company_allowed", { cid: job.company_id });
+  if (allowed === false) return json({ error: "That quote is no longer available." }, 404);
 
   // ------------------------------------------------------------- approve ---
   if (req.method === "POST") {

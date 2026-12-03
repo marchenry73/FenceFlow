@@ -247,12 +247,7 @@ Deno.serve(async (req) => {
       console.error("price-job: company_allowed", allowedError.message);
       return json({ error: "Could not check your FenceFlowApp account." }, 500);
     }
-    /* `!== true`, not `=== false`. The error above is handled; NULL was not.
-       company_allowed is a bare scalar subquery, so an id matching no row
-       answers NULL with no error, and NULL is not false -- a profile pointing
-       at a company row that no longer exists went on getting jobs priced.
-       Demand the yes. */
-    if (allowed !== true) {
+    if (allowed === false) {
       return json({ error: "This FenceFlowApp account is not active. Check the Billing tab." }, 403);
     }
 

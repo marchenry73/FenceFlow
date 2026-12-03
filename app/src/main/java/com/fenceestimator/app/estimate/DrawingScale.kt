@@ -56,40 +56,6 @@ object DrawingScale {
         else GRID_CANVAS_SIZE / extentFt
 
     /**
-     * IS THIS GRID JOB MEASURED AT A SCALE THAT IS NOT ITS GRID'S OWN?
-     *
-     * Only true when the stored calibration genuinely disagrees with
-     * [unitsPerFoot] of the job's extent. A job with no calibration at all is
-     * not custom: it measures by the grid, which is the point of the grid.
-     *
-     * THIS IS NOT `calibrationPixelsPerFoot != PIXELS_PER_FOOT_GRID`, and the
-     * difference is the whole reason this function exists. The drawing screen
-     * used to carry a "Using your own scale" line and a "Reset scale" button
-     * behind exactly that comparison, against the flat 20. But 20 is only the
-     * correct scale for a 400 ft grid (GRID_CANVAS_SIZE / 20); a 100 ft grid
-     * is 80 units per foot and a 25 ft grid is 320. So that test was true for
-     * every job whose grid is not 400 ft across -- which is most of them --
-     * and the screen told those owners they were on "your own scale" while
-     * they were on the standard one for their grid size. The button was
-     * deleted on 14 Aug 2026 by `c2aac7b`, a commit about Suggest Quantities
-     * duplicating, along with the Calibrate step it sat beside. Removing
-     * Calibrate from the grid was right; removing the only way back from a
-     * wrong calibration was not, and the predicate was wrong anyway.
-     *
-     * A RELATIVE tolerance, because these are floats arrived at by division:
-     * 8000/300 is not exactly representable, and a job re-seeded at the same
-     * extent must not read as custom on the last bit. 1% is far below the
-     * errors this is for -- the job that prompted it carries 20 units per foot
-     * on a 25 ft grid, where the grid's own scale is 320, a 16x error.
-     */
-    fun gridScaleIsCustom(job: Job): Boolean {
-        val stored = job.calibrationPixelsPerFoot ?: return false
-        val expected = unitsPerFoot(job.gridExtentFt)
-        if (expected <= 0f) return false
-        return abs(stored - expected) > 0.01f * expected
-    }
-
-    /**
      * The scale a drawing is measured at, in canvas units per foot, or null
      * when it genuinely has none yet.
      *

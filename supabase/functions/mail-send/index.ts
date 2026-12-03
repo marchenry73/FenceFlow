@@ -1066,48 +1066,19 @@ async function senderProvider(caller: MailCaller): Promise<{ primary: Sender; fa
     const s = String(v ?? "").trim();
     return s === "brevo" ? "brevo" : s === "resend" ? "resend" : null;
   };
-  // TWO READS, NOT ONE, AND THE REASON IS NOT TIDINESS.
-  //
-  // This was a single select of "sender_provider, fallback_provider" whose
-  // error arm returned { primary: "resend", fallback: null }. The reasoning
-  // above is right about a MISSING ROW and wrong about a FAILED QUERY, and an
-  // unapplied migration produces the second: supabase_r21_mail_fallback.sql
-  // adds fallback_provider and is not in supabase/dev/apply-order.txt, so on a
-  // database without it PostgREST answers "column does not exist" -- and that
-  // error threw away the sender the platform admin had actually CHOSEN, along
-  // with the fallback it was asking about.
-  //
-  // The visible result was a disagreement nobody could explain: the admin
-  // panel reads admin_mail_sender(), which reads sender_provider on its own
-  // and so would still say "brevo", while every message went out through
-  // resend. "A read that fails answers resend" is a safe default for a column
-  // that might be unset; it is not a safe default for a column the query
-  // simply asked for wrongly.
-  //
-  // So the primary is read by itself, from a column that certainly exists
-  // (admin_mail_sender() has read it since r27), and the fallback is asked for
-  // separately and allowed to be absent. A database with r21 applied behaves
-  // exactly as before.
-  let primary: Sender = "resend";
   try {
     const { data, error } = await caller.admin
-      .from("mail_platform_settings").select("sender_provider").eq("id", 1).maybeSingle();
-    if (!error) primary = asSender((data as Row | null)?.sender_provider) ?? "resend";
-  } catch { /* leave the default */ }
-
-  let fallback: Sender | null = null;
-  try {
-    const { data, error } = await caller.admin
-      .from("mail_platform_settings").select("fallback_provider").eq("id", 1).maybeSingle();
-    // An error here means the column is not there yet, which is "no fallback
-    // configured" -- the same answer as a null, and NOT a reason to doubt the
-    // primary read above.
-    if (!error) fallback = asSender((data as Row | null)?.fallback_provider);
-  } catch { /* no fallback */ }
-
-  // A fallback equal to the primary is not a fallback; the table refuses it,
-  // and this refuses it again rather than retrying the same account.
-  return { primary, fallback: fallback && fallback !== primary ? fallback : null };
+      .from("mail_platform_settings").select("sender_provider, fallback_provider").eq("id", 1).maybeSingle();
+    if (error) return { primary: "resend", fallback: null };
+    const row = data as Row | null;
+    const primary = asSender(row?.sender_provider) ?? "resend";
+    const fallback = asSender(row?.fallback_provider);
+    // A fallback equal to the primary is not a fallback; the table refuses it,
+    // and this refuses it again rather than retrying the same account.
+    return { primary, fallback: fallback && fallback !== primary ? fallback : null };
+  } catch {
+    return { primary: "resend", fallback: null };
+  }
 }
 
 /** The key a provider sends with, or "" when it has none configured. */

@@ -53,8 +53,6 @@
     <string name="cat_delete_item_body">Elimina “%1$s”. Los presupuestos que ya lo usan conservan su precio, pero no podrá agregarlo de nuevo hasta que lo restaure desde Elementos eliminados, en Ajustes de cuenta.</string>
     <string name="cat_this_item">este artículo</string>
     <string name="cat_import_failed">No se pudo leer ese PDF. Puede que sea un escaneo y no texto, o que el archivo esté dañado. Aún puede escribir los precios a mano.</string>
-    <string name="cat_import_too_big">Ese archivo es demasiado grande para ser una lista de precios (el límite es 5 MB). La factura de un proveedor suele tener unos cientos de kilobytes: compruebe que eligió el archivo correcto. Aún puede escribir los precios a mano.</string>
-    <string name="cat_import_too_long">Ese PDF tiene %1$d páginas, y una lista de precios no debería tener más de 40. Compruebe que eligió el archivo correcto. Aún puede escribir los precios a mano.</string>
     <string name="section_customer">Cliente</string>
     <string name="section_fence_runs">Tramos de cerca</string>
     <string name="section_pricing">Precios</string>
@@ -2370,11 +2368,4 @@
     <string name="acct_faces_needs_password">Se necesita la contraseña</string>
     <string name="acct_faces_signing_in">Iniciando sesión...</string>
     <string name="acct_faces_remove">Quitar</string>
-    <string name="draw_grid_scale_standard">Usando la escala estándar para este tamaño de cuadrícula</string>
-    <string name="draw_grid_scale_custom">Este trabajo mide a %1$s unidades por pie. Lo estándar para una cuadrícula de %2$s ft es %3$s, por lo que las longitudes y el precio salen del primer número.</string>
-    <string name="draw_grid_scale_reset">Restablecer la escala</string>
-    <string name="draw_grid_scale_reset_note">Al restablecer se vuelve a medir lo ya dibujado con la escala propia de esta cuadrícula, por lo que la longitud y el precio pueden cambiar.</string>
-    <string name="wipe_notice_body">Este teléfono se borró al iniciar sesión, porque los trabajos que tenía pertenecían a otra cuenta. No se perdió nada: solo se borra cuando el trabajo de esa cuenta ya está guardado, o cuando los datos eran la demostración.</string>
-    <string name="wipe_notice_dismiss">Entendido</string>
-    <string name="grace_notice_days">Un pago no se procesó. FenceFlow seguirá funcionando %1$d día(s) más y luego se detendrá hasta que se arregle la tarjeta: consulta Facturación.</string>
 </resources>

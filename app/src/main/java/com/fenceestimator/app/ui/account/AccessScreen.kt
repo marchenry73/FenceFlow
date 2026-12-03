@@ -403,27 +403,8 @@ private fun PermissionRow(
  *   4. supabase_a28_crew_enquiry_capture.sql is NOT APPLIED, so the server has
  *      no crew_capture_enquiry function to take a capture at all.
  *
- * [Permission.SEE_REPORTS] is withheld for the same reason, found on
- * 25 Nov 2026. It is in THREE role tables -- MANAGER and ACCOUNTANT hold it by
- * default, SALES does not -- `SessionManager` exposes `canSeeReports`, and
- * `job-push.ts` lists it. **No layer reads any of that.** What actually decides
- * whether somebody sees Reports is SEE_MONEY: `HomeAttention.kt:55` sets
- * `showMoney = Permission.SEE_MONEY in permissions`, and the Reports entry
- * point is inside `if (showMoney)`. So an owner revoking SEE_REPORTS from a
- * manager changed nothing, and granting it to somebody without SEE_MONEY also
- * changed nothing. The switch has been reporting a decision it never made.
- *
- * WHY WITHHELD RATHER THAN WIRED, which is the owner's call and not mine:
- * gating Reports on SEE_REPORTS would take Reports away from SALES, which
- * holds SEE_MONEY and not SEE_REPORTS -- a real audience losing a screen they
- * see today. Hiding the toggle changes nobody's access and stops the lie;
- * wiring it changes somebody's access and needs a decision. `SEE_REPORTS` is
- * left in the role tables so that decision stays open, and
- * `PermissionsOfferedAreRealTest` holds the claim that nothing reads it, so the
- * day something does, this line has to come out.
- *
- * Delete the relevant clause and the two `grantableToday` filters above -- and
+ * Delete this property and the two `grantableToday` filters above -- and
  * nothing else -- once they have.
  */
 private val Permission.grantableToday: Boolean
-    get() = this != Permission.CAPTURE_ENQUIRY && this != Permission.SEE_REPORTS
+    get() = this != Permission.CAPTURE_ENQUIRY

@@ -172,13 +172,15 @@ object PushTokenStore {
 
     /** Asks Firebase for the current token, caches it, and pairs it with this install. */
     fun refresh(context: android.content.Context, onResult: (String?) -> Unit = {}) {
-        FirebaseMessaging.getInstance().token
-            .addOnSuccessListener { token ->
-                cache(context, token)
-                bindInstall(context)
-                onResult(token)
-            }
-            .addOnFailureListener { onResult(null) }
+        runCatching {
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { token ->
+                    cache(context, token)
+                    bindInstall(context)
+                    onResult(token)
+                }
+                .addOnFailureListener { onResult(null) }
+        }.onFailure { onResult(null) }
     }
 
     /**

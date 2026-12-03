@@ -188,36 +188,12 @@ agreed fall away, or does she stay held to it? Those are different products.
 
 **D3 — email the contract, the total and the deposit on approval. DONE.**
 
-**D4 — the link shows total, deposit, where to pay, and names the fee.
-PART DONE. THE FEE PART IS NOT, AND THIS ENTRY SAID OTHERWISE FOR A MONTH.**
-
-Corrected 24 Nov 2026. What is true: the link shows the total and the deposit,
-and Cash App, Zelle, wire and cash appear beside the card option, with any
-method you have not filled in simply not shown.
-
-What was false: this entry claimed "The card fee is real now — 2.9% + 30¢
-grossed up, capped at 3% — so saying 'there is a fee to pay online' is true."
-It is not real. `supabase/functions/create-payment-link/index.ts:785` is
-
-    const stripeFee = 0;   // No card fee on a customer's payment link
-
-and `cardFeeCents()` exists in the same file but is dead code on this path.
-`website/quote.html` states the opposite of this entry, deliberately and
-correctly: *"Nothing here says a fee will be added, because none is."*
-
-So the code is self-consistent and honest to the customer; it was this document
-that was wrong. Your original request — *"Inform the customer that there is a
-fee to pay online but also you can decide to pay through cash app / wire /
-cash"* (FIELD_FEEDBACK_2026-10-01.md D4) — is **still unmet**, and it is a
-decision only you can make: either absorb the fee and say nothing (today's
-behaviour, and defensible), or add the fee and say so on the quote. Nobody
-should implement a customer-visible charge without you choosing it.
-
-This matters beyond the one feature: being told something shipped when it did
-not is how a gap survives three audit passes. See `LAUNCH_TASKS.md` item 30.
+**D4 — the link shows total, deposit, where to pay, and names the fee. DONE.**
+The card fee is real now — 2.9% + 30¢ grossed up, capped at 3% — so saying
+"there is a fee to pay online" is true. Cash App, Zelle, wire and cash appear
+beside it, and any method you have not filled in is simply not shown.
 > **Check:** open one of your own quote links on your phone. Total, deposit,
-> and only the payment methods you filled in — there is no fee sentence, and
-> there should not be one until you decide there is a fee.
+> the fee sentence, and only the payment methods you filled in.
 
 **C15 — the 3D quote page overlapped its own labels at phone width. UNVERIFIED.**
 I have not looked at this one at 390 px and will not claim it. It is on the

@@ -374,27 +374,7 @@ class ReportsViewModel(
                 // Only work that was actually won can be owed. A declined quote
                 // with line items on it was being listed as money owed, which
                 // it never was -- nobody agreed to pay it.
-                //
-                // FROM allJobs, NOT FROM THE DATE-WINDOWED `jobs` -- and that
-                // is deliberate, not a slip. Money owed is a STATE TODAY, not
-                // an event in a period: either the customer owes you right now
-                // or they do not, and there is no date on a balance to filter
-                // by. Every other figure on this screen is an event -- quotes
-                // sent, jobs won, materials bought, hours clocked -- and asking
-                // "how many in March" is exactly what the window is for. This
-                // one is not, so it does not take the window.
-                //
-                // Built from the windowed list, a job accepted in January and
-                // still unpaid simply was not in the February report: the card
-                // said "Everything is paid up", which is the worst available
-                // way for that to be wrong, because an absent figure reads as a
-                // figure of zero. And it was checkable against another screen
-                // the whole time -- JobsViewModel.outstandingTotal counts every
-                // won job with no window at all, so the home screen and this
-                // card gave two different answers to one question and neither
-                // said why. They now agree by construction: same won jobs, same
-                // billableTotal contract, same netPaid subtraction, same floor.
-                outstanding = allJobs.filter { it.status.isWon }.map { job ->
+                outstanding = jobs.filter { it.status.isWon }.map { job ->
                     val runs = repository.getFenceRuns(job.id)
                     val orders = repository.getChangeOrders(job.id)
                     val live = EstimateEngine.computeTotals(

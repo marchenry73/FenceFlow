@@ -611,85 +611,9 @@ Deno.serve(async (req) => {
       liveMode: String(Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production",
     });
 
-    /* HER RECEIPT, last -- after the request was marked paid and after the
-       money was booked. A receipt is a statement about money that has been
-       recorded, so nothing sends one until the recording has happened. That is
-       the order stripe-webhook uses and the reason it gives.
-
-       Only when a request actually matched. With no row there is no
-       job_payments id to hand over, nothing for payment-receipt to read, and
-       markNote above already says so out loud in the answer. */
-    if (markedPaid && markedPaid.length) {
-      await askForReceipt(markedPaid[0].id);
-    }
-
     return new Response(outcome.reason + markNote);
   } catch (e) {
     // 500 so Square retries rather than dropping the event.
     return new Response(String(e), { status: 500 });
   }
 });
-
-/**
- * Ask payment-receipt to send the customer her receipt.
- *
- * WHY THIS LIVES HERE AT ALL. supabase/config.toml said of payment-receipt
- * "Called by stripe-webhook (and square-webhook)". The parenthetical was never
- * true: stripe-webhook calls it twice, and this file contained the string
- * "receipt" zero times. So a customer who paid by Stripe was emailed a receipt
- * and a customer who paid by Square was emailed nothing, while the config file
- * asserted they were treated the same -- which is why nobody looked.
- *
- * WHICH ID. payment-receipt reads `job_payments`, NOT the `payment_records`
- * ledger that recordClearedPayment writes. The caller therefore hands it the
- * job_payments row id -- the `markedPaid` row this handler selected two
- * statements earlier when it marked the request paid. Square's own
- * `payment.id` and a payment_records id would both find no row and send
- * nothing, silently, which is the failure this whole file is careful about
- * everywhere else.
- *
- * WHAT IS NOT DECIDED HERE: who it goes to, or whether to send at all.
- * payment-receipt reads the payment row itself, sends a live receipt to the
- * customer and a TEST one to the company's own address, and claims the send
- * atomically through public.claim_payment_receipt -- so a webhook Square
- * redelivers cannot send twice. This call carries a payment id and nothing
- * else: no amount, no address, no subject. The most a caller holding the
- * secret can cause is the one receipt for a payment that really cleared.
- *
- * NEVER FAILS THIS WEBHOOK. A refused or unanswered receipt must not make the
- * handler answer non-2xx: Square would retry the whole event for the sake of
- * an email, and the money is already booked by then. The failure is logged
- * where it happens.
- */
-async function askForReceipt(paymentId: unknown) {
-  const secret = Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "";
-  const base = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
-  if (!secret || !base) {
-    console.error("square-webhook: no receipt sent -- NOTIFY_TRIGGER_SECRET or SUPABASE_URL is not set");
-    return;
-  }
-  if (typeof paymentId !== "string" || !paymentId) return;
-  const call = (async () => {
-    try {
-      const res = await fetch(`${base}/functions/v1/payment-receipt`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-fenceflow-trigger": secret },
-        body: JSON.stringify({ payment_id: paymentId }),
-      });
-      if (!res.ok) {
-        console.error("square-webhook: payment-receipt answered", res.status,
-          (await res.text().catch(() => "")).slice(0, 200));
-      }
-    } catch (e) {
-      console.error("square-webhook: could not reach payment-receipt",
-        String((e as Error)?.message ?? e));
-    }
-  })();
-  // Kept alive after the 200 goes back to Square, so a slow send is not cut
-  // off with the response -- stripe-webhook and quote-view do the same.
-  try {
-    // deno-lint-ignore no-explicit-any
-    (globalThis as any).EdgeRuntime?.waitUntil?.(call);
-  } catch (_e) { /* no such runtime */ }
-  await call;
-}

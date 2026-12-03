@@ -460,44 +460,9 @@ export function adjustJoins(runs: readonly JoinableRun[]): JoinAdjustment {
  * every scenario, and a33's 6f does the same over 60 random jobs.
  */
 export function applyJoinAdjustment(base: PostCounts, adjustment: RunPostAdjustment): PostCounts {
-  /* CLAMPED AT ZERO since 24 Nov 2026, and the twin in
-     EstimateEngine.applyJoinAdjustment is clamped the same way in the same
-     commit -- a clamp that fires on one engine and not the other is a price
-     disagreement, which is why neither was clamped before.
-
-     What was actually wrong was the reason for leaving it off. EstimateEngine
-     said it "cannot fire: a run only reaches a joint when
-     RunJoinArithmetic.isLive finds geometry.endCount >= 2, endPosts IS that
-     end count, and a run has two ends -- so the most it can give up is the
-     two it has."
-
-     "endPosts IS that end count" is false exactly once. computePostCounts
-     forces endPosts to 0 when there is no fence line:
-
-         const endPosts = hasFenceLineForPosts ? geometry.endCount : 0;
-
-     and a double-tap on the drawing drops a point before the dialog opens, so
-     a run made that way has two coincident points -- two END vertices and zero
-     feet. takeoff.ts documents that run as reproduced from the field on
-     5 Oct 2026. isLive is `!isTeardown && endCount >= 2` and never looks at
-     length, so such a run DOES reach a joint, arrives with endPosts already
-     clamped to 0, and gives up an end post it does not have.
-
-     The result was endPosts -1 and totalPosts -1 -- and POST_CAP is priced off
-     totalPosts, with the line concrete off totalPosts - gatePosts. So a
-     negative count is a NEGATIVE QUANTITY on a customer's quote: money taken
-     off the price for posts that were never in the ground, on a run the
-     customer cannot see because it has no length.
-
-     The clamp cannot touch a real join: a 100 ft run giving up one of its two
-     end posts goes 2 -> 1, which is the saving a join exists for, and a228
-     pins that it still happens. Each part is clamped and the totals are then
-     derived from the clamped parts, so the reconciliation invariant holds
-     either way. */
-  const atLeastZero = (n: number) => (n < 0 ? 0 : n);
-  const linePosts = atLeastZero(base.linePosts + adjustment.linePostsDelta);
-  const cornerPosts = atLeastZero(base.cornerPosts + adjustment.cornerPostsDelta);
-  const endPosts = atLeastZero(base.endPosts + adjustment.endPostsDelta);
+  const linePosts = base.linePosts + adjustment.linePostsDelta;
+  const cornerPosts = base.cornerPosts + adjustment.cornerPostsDelta;
+  const endPosts = base.endPosts + adjustment.endPostsDelta;
   return {
     linePosts,
     cornerPosts,

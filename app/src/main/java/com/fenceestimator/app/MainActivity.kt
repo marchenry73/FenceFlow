@@ -36,11 +36,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-// The banners already in this file are hardcoded English. The wipe notice is
-// not: this app ships in three languages, and a message explaining why
-// somebody's jobs vanished is the last place to fall back to one of them.
-import androidx.compose.ui.res.stringResource
-import com.fenceestimator.app.cloud.GraceNotice
 import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.ThemeMode
 import androidx.navigation.NavHostController
@@ -121,10 +116,6 @@ class MainActivity : FragmentActivity() {
             val app = LocalContext.current.applicationContext as FenceEstimatorApp
             val profile by app.settingsStore.profile.collectAsState(initial = BusinessProfile())
             val appSession by app.session.state.collectAsState()
-            // SessionManager has raised this since the day it was written and
-            // nothing collected it: the person whose jobs vanished off the home
-            // screen was never told why. See the banner below.
-            val wipedForNewAccount by app.session.wipedForNewAccount.collectAsState()
             val darkTheme = when (profile.themeMode) {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
@@ -542,51 +533,6 @@ class MainActivity : FragmentActivity() {
                                     )
                                 } else {
                                     androidx.compose.foundation.layout.Column {
-                                        // WHY THE JOBS WENT. First, because it is the one
-                                        // thing on this screen the person did not choose
-                                        // and cannot otherwise explain.
-                                        //
-                                        // SessionManager.wipedForNewAccount has been set
-                                        // since it was written and collected by nothing,
-                                        // and acknowledgeWipe() had no callers: a flag
-                                        // written for no reader. Somebody signed in, the
-                                        // home screen came up empty, and the app said
-                                        // nothing at all.
-                                        //
-                                        // WHAT IT SAYS IS BOUNDED BY WHEN IT IS RAISED.
-                                        // DataOwnership.onSignedIn returns true in exactly
-                                        // two cases: the previous owner was the guest demo
-                                        // (sample data, never real), or it was a different
-                                        // company AND repository.hasUnsyncedWork() was
-                                        // false -- so the work was already in that
-                                        // company's cloud. When there IS unsynced work the
-                                        // wipe is REFUSED and heldWork is raised instead,
-                                        // which is a different screen. So "nothing was
-                                        // lost" is true by construction here, and this
-                                        // must not say the opposite to sound careful:
-                                        // telling someone their unsynced work is gone when
-                                        // it is not is its own kind of damage.
-                                        if (wipedForNewAccount) {
-                                            androidx.compose.material3.Surface(
-                                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                androidx.compose.foundation.layout.Row(
-                                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                                    modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
-                                                ) {
-                                                    Text(
-                                                        stringResource(R.string.wipe_notice_body),
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                        modifier = Modifier.weight(1f)
-                                                    )
-                                                    androidx.compose.material3.TextButton(
-                                                        onClick = { app.session.acknowledgeWipe() }
-                                                    ) { Text(stringResource(R.string.wipe_notice_dismiss)) }
-                                                }
-                                            }
-                                        }
                                         // Always on, never dismissible, for as long as
                                         // the session runs -- the owner asked for the
                                         // countdown to be visible and honest, not a
@@ -609,45 +555,6 @@ class MainActivity : FragmentActivity() {
                                         // `service.plan` read afterwards.
                                         val svc = service
                                         val daysLeft = svc?.trialDaysLeft
-
-                                        // A CARD THAT FAILED GIVES SEVEN DAYS, AND
-                                        // NOBODY WAS TOLD. ServiceStatus.graceEndsAt
-                                        // has been decoded off the wire since the
-                                        // field existed and read by nothing: the
-                                        // owner carried on working and then one
-                                        // morning the app stopped. company_allowed
-                                        // admits a past_due company only while
-                                        // coalesce(grace_ends_at, subscription_ends_at,
-                                        // -infinity) > now(), and stripe-webhook
-                                        // writes a seven-day grace_ends_at the moment
-                                        // it marks a card failed -- so there is a
-                                        // date, the server sends it, and until now
-                                        // the only place it appeared was the Billing
-                                        // tab if somebody happened to open it.
-                                        //
-                                        // Above the trial banners because this one is
-                                        // about losing access rather than starting to
-                                        // pay for it, and it is styled as the warning
-                                        // it is. The rule lives in GraceNotice so it
-                                        // can be tested without a screen; what it
-                                        // cannot see is written down there.
-                                        val graceDays = GraceNotice
-                                            .daysLeft(svc?.graceEndsAt, System.currentTimeMillis())
-                                        if (GraceNotice.shouldWarn(svc, System.currentTimeMillis()) &&
-                                            graceDays != null
-                                        ) {
-                                            androidx.compose.material3.Surface(
-                                                color = MaterialTheme.colorScheme.errorContainer,
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text(
-                                                    stringResource(R.string.grace_notice_days, graceDays),
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                                )
-                                            }
-                                        }
                                         if (svc?.subscribed == true && daysLeft != null && daysLeft in 0..7) {
                                             // Somebody who has already picked a plan
                                             // during their trial is not deciding

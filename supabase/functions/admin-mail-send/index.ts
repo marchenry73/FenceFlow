@@ -291,25 +291,11 @@ Deno.serve(async (req) => {
     return json({ error_code: "not_configured", message: "no FenceFlowApp sending address is set" }, 503);
   }
 
-  // TWO READS, for the reason written out at length in mail-send's
-  // senderProvider(): this was one select of both columns, and
-  // supabase_r21_mail_fallback.sql -- which adds fallback_provider -- is not in
-  // supabase/dev/apply-order.txt. On a database without it the whole select
-  // fails with "column does not exist", `settings` comes back null, and the
-  // platform admin's CHOSEN sender is silently replaced by resend. This one
-  // did not even look at `error`, so there was nothing to log.
-  //
-  // The primary comes from a column that certainly exists; the fallback is
-  // asked for separately and allowed to be missing, which is the same answer
-  // as "no fallback configured".
-  const { data: senderRow } = await asCaller
-    .from("mail_platform_settings").select("sender_provider").eq("id", 1)
+  const { data: settings } = await asCaller
+    .from("mail_platform_settings").select("sender_provider, fallback_provider").eq("id", 1)
     .maybeSingle();
-  const { data: fallbackRow } = await asCaller
-    .from("mail_platform_settings").select("fallback_provider").eq("id", 1)
-    .maybeSingle();
-  const primary = asSender(senderRow?.sender_provider) ?? "resend";
-  const fallback = asSender(fallbackRow?.fallback_provider);
+  const primary = asSender(settings?.sender_provider) ?? "resend";
+  const fallback = asSender(settings?.fallback_provider);
   const keyFor = (p: Sender) => (p === "brevo" ? env("BREVO_API_KEY") : env("MAIL_API_KEY"));
   if (!keyFor(primary)) {
     return json({

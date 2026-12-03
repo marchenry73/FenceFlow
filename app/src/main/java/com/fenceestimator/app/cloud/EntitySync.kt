@@ -1673,15 +1673,7 @@ object EntitySync {
                     }
                     .getOrNull()
 
-            // employeePayScope, NOT scope. pushEmployees' own guard exists
-            // because "its local copy may have come from the roster, which
-            // carries no rates" -- and what decides that is the PAY scope:
-            // pullEmployees decides it as "fromRoster = !maySeePay", where
-            // maySeePay = employeePayScope == ALLOWED. Handing it the job-money
-            // scope let a phone that may see job money but not employee pay
-            // push roster zeros over the office's rates: the 25-to-0 overwrite
-            // this guard was written to stop, walking through the guard.
-            step("employees")      { pushEmployees(repository, companyId, employeePayScope) }
+            step("employees")      { pushEmployees(repository, companyId, scope) }
             step("manufacturers")  { pushManufacturers(repository, companyId) }
             // The crew-door read collectJobChildRows made (null when it failed,
             // or was skipped on the promotion pass, which is ALLOWED anyway).
@@ -3865,14 +3857,7 @@ object EntitySync {
                     payType = runCatching { PayType.valueOf(row.payType) }
                         .getOrDefault(existing.payType),
                     perFootRate = row.perFootRate,
-                    // A roster row carries no can_clock_in, and CloudEmployee
-                    // declares that field with a default of true, so an
-                    // unguarded assignment wrote
-                    // the default back over the owner's decision: he switched
-                    // someone's clock-in off and the next roster pull on any
-                    // crew phone turned it on again. Guarded like phone/email/
-                    // notes above -- the same shape, for the same reason.
-                    canClockIn = if (rosterRow) existing.canClockIn else row.canClockIn,
+                    canClockIn = row.canClockIn,
                     // Someone let go on one phone has to be let go on all of
                     // them, and promptly -- that is half the point of the
                     // feature.

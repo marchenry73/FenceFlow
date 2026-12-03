@@ -1001,55 +1001,22 @@ object EstimateEngine {
         // end posts that met become one CORNER post, a different catalog row.
         // Nothing to apply on a job with no joint, which is every job today.
         if (joinAdjustment == null || joinAdjustment.isZero) return counts
-        // CLAMPED AT ZERO since 24 Nov 2026, and joins.ts applyJoinAdjustment
-        // is clamped the same way in the same commit -- a clamp that fires on
-        // one engine and not the other is a price disagreement, which is the
-        // right reason neither was clamped before.
-        //
-        // What this comment used to say was: "It cannot fire: a run only
-        // reaches a joint when RunJoinArithmetic.isLive finds
+        val joinedLine = linePosts + joinAdjustment.linePostsDelta
+        val joinedCorner = cornerPosts + joinAdjustment.cornerPostsDelta
+        val joinedEnd = endPosts + joinAdjustment.endPostsDelta
+        // Deliberately NOT clamped at zero, because joins.ts
+        // applyJoinAdjustment is not either and a clamp that fires on one
+        // engine and not the other is a price disagreement. It cannot fire:
+        // a run only reaches a joint when RunJoinArithmetic.isLive finds
         // geometry.endCount >= 2, endPosts IS that end count, and a run has
-        // two ends -- so the most it can give up is the two it has."
-        //
-        // "endPosts IS that end count" is false exactly once. computePostCounts
-        // forces endPosts to 0 when there is no fence line -- `if
-        // (hasFenceLineForPosts) geometry.endCount else 0` -- and a double-tap
-        // on the drawing drops a point before the dialog opens, so a run made
-        // that way has two coincident points: two END vertices and ZERO feet.
-        // That run is documented as reproduced from the field on 5 Oct 2026
-        // ("I put a gate on there and it showed 2 end posts and 2 blank
-        // ones"). isLive is `!isTeardown && endCount >= 2` and never looks at
-        // length, so such a run DOES reach a joint, arrives with endPosts
-        // already 0, and gives up an end post it does not have.
-        //
-        // That produced endPosts -1 and totalPosts -1. POST_CAP is priced off
-        // totalPosts and the line concrete off totalPosts - gatePosts, so a
-        // negative count is a NEGATIVE QUANTITY on a customer's quote: money
-        // off the price for posts that were never in the ground, on a run with
-        // no length for anyone to notice.
-        //
-        // The clamp cannot touch a real join. A 100 ft run giving up one of
-        // its two end posts goes 2 -> 1, which is the whole point of a join,
-        // and tests/a228 pins that it still does.
-        val joinedLine = (linePosts + joinAdjustment.linePostsDelta).coerceAtLeast(0)
-        val joinedCorner = (cornerPosts + joinAdjustment.cornerPostsDelta).coerceAtLeast(0)
-        val joinedEnd = (endPosts + joinAdjustment.endPostsDelta).coerceAtLeast(0)
-        val joinedTotal = joinedLine + joinedCorner + joinedEnd + gatePosts
+        // two ends -- so the most it can give up is the two it has.
         return counts.copy(
             linePosts = joinedLine,
             cornerPosts = joinedCorner,
             endPosts = joinedEnd,
             terminalPosts = joinedCorner + joinedEnd + gatePosts,
-            totalPosts = joinedTotal,
-            // What actually came off, not what the adjustment asked for. These
-            // are the same number for every real join -- the clamp above does
-            // not fire -- but on the zero-length run it does fire, and reading
-            // this off the delta would have the estimate say "1 post shared at
-            // joints" while the count it is standing beside did not move. A
-            // figure explaining a change that did not happen is the shape of
-            // defect this whole file keeps finding; it should not be
-            // introduced by the fix for one.
-            postsSharedAtJoints = (counts.totalPosts - joinedTotal).coerceAtLeast(0)
+            totalPosts = joinedLine + joinedCorner + joinedEnd + gatePosts,
+            postsSharedAtJoints = -joinAdjustment.totalPostsDelta
         )
     }
 

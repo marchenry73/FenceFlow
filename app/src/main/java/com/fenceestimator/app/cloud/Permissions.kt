@@ -198,17 +198,6 @@ val UserRole.defaultPermissions: Set<Permission>
         // server (supabase_a4_record_money_is_a_write_permission.sql), and
         // tests/a180-record-money-permission.test.mjs holds the two role
         // tables to each other so they cannot drift apart.
-        //
-        // THERE ARE THREE ROLE TABLES, NOT TWO, and that sentence above is why
-        // nobody noticed. a180 reads this file, the SQL, JobDetailScreen and
-        // SessionManager -- never website/dashboard.html. The office's table
-        // never gained RECORD_MONEY at all, and because hold_money_columns()
-        // reverts the column instead of refusing the write, a manager set
-        // "Paid in full", the save returned 200, and the figure was UNPAID on
-        // the next read with nothing said. Fixed 24 Nov 2026, and
-        // tests/a219-the-office-honours-record-money.test.mjs now holds the
-        // office table to this one. Any FOURTH place that decides this has to
-        // be added to a219.
         UserRole.ACCOUNTANT -> setOf(
             Permission.SEE_MONEY, Permission.SEE_PAY, Permission.REQUEST_PAYMENT, Permission.RECORD_REFUNDS,
             Permission.RECORD_MONEY,

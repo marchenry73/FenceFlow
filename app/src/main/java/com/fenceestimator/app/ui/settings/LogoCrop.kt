@@ -186,21 +186,8 @@ object LogoCrop {
      * stays transparent and the knockout below is not quietly undone.
      */
     fun colorMatrix(brightness: Float, contrast: Float): FloatArray {
-        // coerceIn DOES NOT CLAMP NaN. `NaN < min` and `NaN > max` are both
-        // false, so coerceIn hands NaN straight back, and every cell below
-        // then comes out non-finite -- a matrix Android will not draw with.
-        //
-        // No caller can reach that today: both call sites take the value from
-        // a Compose Slider over -0.5f..0.5f that starts at 0f. This is a
-        // guard on the contract of a shared function, not a bug being fixed,
-        // and it is here because LogoCropTest claims to prove "the sliders
-        // cannot be pushed past what the matrix can take" -- a claim about
-        // the matrix, which anyone may call. That test had the NaN case
-        // written and switched off (`Float.NaN.takeIf { false } ?: 2f`, which
-        // is always 2f), so the case it was named for never ran and the
-        // function would have failed it.
-        val b = brightness.finiteOrZero().coerceIn(-1f, 1f) * 255f
-        val scale = 1f + contrast.finiteOrZero().coerceIn(-1f, 1f)
+        val b = brightness.coerceIn(-1f, 1f) * 255f
+        val scale = 1f + contrast.coerceIn(-1f, 1f)
         val t = (1f - scale) * 128f + b
         return floatArrayOf(
             scale, 0f, 0f, 0f, t,
@@ -209,9 +196,6 @@ object LogoCrop {
             0f, 0f, 0f, 1f, 0f,
         )
     }
-
-    /** NaN and the infinities read as "no adjustment"; everything else passes through. */
-    private fun Float.finiteOrZero(): Float = if (isFinite()) this else 0f
 
     /** The default knockout threshold: how close to white counts as the paper. */
     const val WHITE_THRESHOLD = 236

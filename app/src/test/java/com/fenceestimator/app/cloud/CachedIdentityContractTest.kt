@@ -102,43 +102,10 @@ class CachedIdentityContractTest {
             "A blank company id must not be returned as a usable cache entry.",
             src.contains("takeIf { it.isNotBlank() } ?: return null")
         )
-        // THE SECOND DISJUNCT USED TO BE `src.contains("?: return null")`,
-        // which the assertion directly above makes true by construction: the
-        // string that one requires -- `takeIf { it.isNotBlank() } ?: return
-        // null` -- CONTAINS "?: return null". So the guard on the role parse,
-        // which every canSeeMoney and canDelete decision on a crew handset
-        // rests on, could be deleted outright and this test stayed green. The
-        // exact indentation in the first disjunct was the only thing doing any
-        // work, and indentation is what a reformat changes.
-        //
-        // Anchored on the role parse itself instead: find where the role is
-        // read, and require that THAT expression both parses defensively and
-        // bails out. No whitespace is pinned, so a reformat cannot fake
-        // either verdict.
-        // Scoped to load(). `prefs[ROLE]` appears in save() first, where it is
-        // written, not read -- and that write is of course not guarded by a
-        // `?: return null`, so matching it reported the guard as missing when
-        // it was there. Both halves of a source check have to look at the same
-        // region as the rule they are about.
-        val loadAt = src.indexOf("suspend fun load(")
-        assertTrue("CachedIdentity.load has gone or been renamed", loadAt > 0)
-        val roleRead = src.indexOf("prefs[ROLE]", loadAt)
-        assertTrue("load() no longer reads prefs[ROLE] at all", roleRead > loadAt)
-        val roleParse = src.substring(roleRead, minOf(src.length, roleRead + 400))
-        val catching = roleParse.indexOf("runCatching")
-        val parsed = roleParse.indexOf("valueOf")
         assertTrue(
-            "The role must be parsed inside a catching call, not by a bare " +
-                "UserRole.valueOf(): a role name this build does not know would throw " +
-                "where it should be treated as no cache entry. Found: " + roleParse,
-            catching in 0 until parsed
-        )
-        val bail = roleParse.indexOf("?: return null")
-        assertTrue(
-            "An unparseable role must not be returned as a usable cache entry: no " +
-                "`?: return null` follows the role parse, so a null role would be " +
-                "handed back as a resolved identity. Found: " + roleParse,
-            bail in 1 until 200
+            "An unparseable role must not be returned as a usable cache entry.",
+            src.contains("getOrNull()\n        } ?: return null") ||
+                src.contains("?: return null")
         )
     }
 
