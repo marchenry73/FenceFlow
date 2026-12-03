@@ -759,7 +759,7 @@
     <string name="jd_email_messages">%1$d messages</string>
     <string name="jd_sending">Envoi en cours…</string>
     <string name="jd_payment_emailed_to">Envoyé à %1$s depuis votre propre adresse.</string>
-    <string name="jd_tip_label">Pourboire ($) -- 100% pour le poseur</string>
+    <string name="jd_tip_label">Pourboire ($) -- tout va au poseur</string>
     <string name="jd_tip_recorded">Pourboire de %1$s $ enregistré. Il est suivi séparément du contrat et n\'est pas compté comme revenu de l\'entreprise dans les rapports.</string>
     <string name="jd_invoice_generated">La facture de ce chantier a été générée.</string>
     <string name="jd_invoice_hint">Utilisez « Générer et partager la facture » sur l\'écran Devis une fois le chantier terminé.</string>
@@ -972,7 +972,7 @@
     <string name="est2_measured_on_site">Mesuré sur place ? Cela règle l\'échelle du dessin d\'après cette section, pour que les autres sections, portails et distances du même plan soient justes aussi.</string>
     <string name="est2_item_types_removed_one">1 type d\'article retiré et exclu</string>
     <string name="est2_item_types_removed_many">%1$d types d\'article retirés et exclus</string>
-    <string name="est2_waste_explain">Commande du matériel en plus pour les coupes et la casse. À 10%, un métré de 17 panneaux en commande 19, car certains s\'abîment à la coupe. S\'applique seulement à ce que vous coupez ou cassez : panneaux, lattes, lisses, grillage, béton. Jamais aux poteaux, chapeaux ou quincaillerie, achetés à l\'unité exacte.</string>
+    <string name="est2_waste_explain">Commande du matériel en plus pour les coupes et la casse. À 10 pour cent, un métré de 17 panneaux en commande 19, car certains s\'abîment à la coupe. S\'applique seulement à ce que vous coupez ou cassez : panneaux, lattes, lisses, grillage, béton. Jamais aux poteaux, chapeaux ou quincaillerie, achetés à l\'unité exacte.</string>
     <string name="est2_waste_press_suggest">Appuyez sur Suggérer les quantités après ce changement : il ne s\'applique qu\'aux nouvelles quantités, pas aux lignes déjà sur le devis.</string>
     <string name="est2_none">Aucun</string>
     <string name="est2_percent">%1$d %%</string>
@@ -1166,7 +1166,7 @@
     <string name="rep_row_labor_cost">Main-d\'oeuvre (%1$s h pointées)</string>
     <string name="rep_line_other_expenses">Autres dépenses</string>
     <string name="rep_row_average_job">Chantier moyen</string>
-    <string name="rep_row_tips">Pourboires (100% aux installateurs)</string>
+    <string name="rep_row_tips">Pourboires (tout aux installateurs)</string>
     <string name="rep_cat_sales">Ventes</string>
     <string name="rep_chart_jobs_by_stage">Chantiers par étape</string>
     <string name="rep_empty_no_jobs">Aucun chantier sur cette période.</string>

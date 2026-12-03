@@ -759,7 +759,7 @@
     <string name="jd_email_messages">%1$d mensajes</string>
     <string name="jd_sending">Enviando…</string>
     <string name="jd_payment_emailed_to">Enviado a %1$s desde su propia dirección.</string>
-    <string name="jd_tip_label">Propina ($) -- va 100% al instalador</string>
+    <string name="jd_tip_label">Propina ($) -- todo va al instalador</string>
     <string name="jd_tip_recorded">Propina de $%1$s registrada. Se lleva aparte del contrato y no cuenta como ingreso de la empresa en los reportes.</string>
     <string name="jd_invoice_generated">Ya se generó la factura de este trabajo.</string>
     <string name="jd_invoice_hint">Usa “Generar y compartir factura” en la pantalla de Presupuesto cuando el trabajo esté terminado.</string>
@@ -972,7 +972,7 @@
     <string name="est2_measured_on_site">¿Lo mediste en el sitio? Esto ajusta la escala del dibujo a partir de este tramo, así los demás tramos, portones y distancias del mismo plano también salen bien.</string>
     <string name="est2_item_types_removed_one">1 tipo de artículo quitado y excluido</string>
     <string name="est2_item_types_removed_many">%1$d tipos de artículo quitados y excluidos</string>
-    <string name="est2_waste_explain">Pide material extra para cortes y roturas. Al 10%, un cálculo de 17 paneles pide 19, porque algunos se arruinan al cortarlos. Solo aplica a lo que cortas o rompes: paneles, tablas, rieles, malla, concreto. Nunca a postes, tapas o herrajes, que se compran por cantidad exacta.</string>
+    <string name="est2_waste_explain">Pide material extra para cortes y roturas. Al 10 por ciento, un cálculo de 17 paneles pide 19, porque algunos se arruinan al cortarlos. Solo aplica a lo que cortas o rompes: paneles, tablas, rieles, malla, concreto. Nunca a postes, tapas o herrajes, que se compran por cantidad exacta.</string>
     <string name="est2_waste_press_suggest">Pulsa Sugerir Cantidades después de cambiar esto: solo afecta a las cantidades nuevas, no a las líneas que ya están en el presupuesto.</string>
     <string name="est2_none">Ninguno</string>
     <string name="est2_percent">%1$d%%</string>
@@ -1166,7 +1166,7 @@
     <string name="rep_row_labor_cost">Mano de obra (%1$s h fichadas)</string>
     <string name="rep_line_other_expenses">Otros gastos</string>
     <string name="rep_row_average_job">Trabajo promedio</string>
-    <string name="rep_row_tips">Propinas (100% para los instaladores)</string>
+    <string name="rep_row_tips">Propinas (todo para los instaladores)</string>
     <string name="rep_cat_sales">Ventas</string>
     <string name="rep_chart_jobs_by_stage">Trabajos por etapa</string>
     <string name="rep_empty_no_jobs">No hay trabajos en este rango de fechas.</string>
