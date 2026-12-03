@@ -243,7 +243,19 @@ if (existsSync(GEN)) {
    this check goes red -- which is the point: that is the moment to ask whether
    the hero video was re-rendered too, and whether the poster can now be the
    share card after all. It is not asserting that the file is good. */
-const POSTER_SHA = '1770c96c'; // first 8 of sha256 of the poster as it stands
+/* RE-PINNED 3 Dec 2026, and the answers to the three questions above:
+   - The hero video WAS re-rendered: media/fenceflow-demo.mp4 is now a new
+     68s 1920x1080 cut with an audio track (was 61s, 1280x720, silent), and
+     this poster is a frame of it rather than of the retired one.
+   - The wordmark does NOT now read FenceFlowApp. It still reads FENCEFLOW,
+     burned in at the top left of the title card. So the owner item is not
+     closed by this change -- it moved into a new file. a204 cannot see it:
+     that check strips tags and reads the NAME A PERSON SEES in the HTML,
+     and a wordmark baked into video pixels is outside every gate here.
+   - og:image therefore must NOT become the poster. The share card stays
+     share-card.jpg, which is generated from the page and says FenceFlowApp.
+   Re-pinned so the next re-render announces itself the same way. */
+const POSTER_SHA = '3c89a01b'; // first 8 of sha256 of the poster as it stands
 if (existsSync(POSTER)) {
   const sha = createHash('sha256').update(readFileSync(POSTER)).digest('hex').slice(0, 8);
   ok('the hero poster is unchanged, so the retired wordmark is still the open item',
