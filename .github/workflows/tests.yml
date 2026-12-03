@@ -54,14 +54,52 @@ jobs:
     # something is hanging and the run should say so rather than sit there.
     timeout-minutes: 30
     steps:
+      # fetch-depth: 0, NOT the default 1. a65 proves its probes can fail by
+      # running them against the PRE-FIX copy of each file, which it fetches
+      # with `git show <introduced>^:<path>` after finding <introduced> with
+      # `git log -S<marker>`. A shallow checkout has exactly one commit, so
+      # both of those fail -- and on this workflow's first ever run they did,
+      # six times, reporting
+      #
+      #     fatal: invalid object name '<sha>^'
+      #     FAIL 10a the pre-fix copies of all five files were retrievable
+      #
+      # which reads as "the canary is broken" when the truth is "CI was not
+      # given the history to read". The file says so itself: it calls that a
+      # FAILURE rather than a skip, deliberately, because a canary that cannot
+      # fetch the old code proves nothing about the new.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      # 24 to match pages.yml and the rest of the repo's .mjs tooling. These are
-      # plain node with no dependencies, so there is nothing to install and no
-      # lockfile to cache.
+      # 24 to match pages.yml and the rest of the repo's .mjs tooling.
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+
+      # ONE dependency, and it is not optional. a45 and a27 parse real PDFs
+      # with PDF.js, and the office pins the version it will accept:
+      # dashboard.html refuses a library whose `lib.version` is not
+      # PP_PDFJS_VERSION, so a test running a different build is testing
+      # something the product would reject.
+      #
+      # The version is READ OUT of the page rather than written here. A second
+      # copy of "4.6.82" in this file would be right today and silently wrong
+      # the day the pin moves -- and the test would then fail with a version
+      # mismatch that looks like a code bug.
+      #
+      # Without this the suite still runs; a45-pdf-synthetic just throws
+      # "PDF.js 4.6.82 is not installed where the tests look", which is what
+      # happened on this workflow's first run. It passed locally only because
+      # that machine happens to have pdfjs-dist unpacked at C:/tmp -- a host
+      # dependency nothing in the repo declared.
+      - name: Install the PDF.js build the office pins
+        run: |
+          ver=$(grep -oP "PP_PDFJS_VERSION = '\K[0-9.]+" website/dashboard.html | head -1)
+          test -n "$ver" || { echo "could not read PP_PDFJS_VERSION from website/dashboard.html"; exit 1; }
+          echo "pinning pdfjs-dist@$ver"
+          npm install --no-save --no-audit --no-fund "pdfjs-dist@$ver"
+          test -d node_modules/pdfjs-dist/build || { echo "pdfjs-dist installed but build/ is missing"; exit 1; }
 
       # Classification first, as its own step. It prints which files are being
       # skipped and WHY, so the exclusion list cannot quietly grow back toward
