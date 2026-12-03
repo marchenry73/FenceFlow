@@ -1,0 +1,61 @@
+# LINE ENDINGS ARE DECIDED HERE, NOT BY EACH MACHINE'S core.autocrlf.
+#
+# Until 3 Dec 2026 this repo had no .gitattributes, and the clone on this
+# machine has core.autocrlf=true. Every committed blob is LF -- all 1600 of
+# them, measured -- but a fresh checkout on Windows therefore wrote CRLF into
+# the working tree, and 55 of the 354 tests failed on it.
+#
+# They failed because many gates read a shipped page as TEXT and slice it:
+# website/dashboard.html is one <script type="module">, and the only way to
+# test a function inside it is to cut the function out of the source. Those
+# cuts are anchored on "\n". Against CRLF the first one died with
+#   no terminator for: SET
+# which reads like a broken page, not like a line-ending problem. The suite
+# was green on Linux CI and green in a working tree whose files had been
+# written with LF and never checked out -- so the failure was invisible
+# exactly where it mattered: to anyone cloning the repo for the first time.
+#
+# eol=lf rather than eol=crlf because that is what the blobs already hold, so
+# this file changes no content: `git add --renormalize .` is a no-op, verified
+# before it was committed. It only fixes what checkout writes.
+* text=auto eol=lf
+
+# Binary files must never be touched by any of the above. text=auto already
+# detects most of them by their NUL bytes, but detection is a heuristic and
+# the cost of it being wrong is a corrupted font, keystore or video -- so the
+# ones this repo actually holds are named outright.
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.webp   binary
+*.ico    binary
+*.mp4    binary
+*.webm   binary
+*.pdf    binary
+*.zip    binary
+*.ttf    binary
+*.otf    binary
+*.woff   binary
+*.woff2  binary
+*.jar    binary
+*.apk    binary
+*.aab    binary
+*.jks    binary
+*.keystore binary
+
+# ONE FILE IS EXEMPT AND SHOULD STAY THAT WAY: tests/mail-errors.test.mjs
+# holds two real NUL bytes, on purpose -- they are the fixture for redact(),
+# which strips control characters. text=auto therefore classifies it as binary
+# and leaves it byte-for-byte alone. That is the correct outcome: forcing
+# `text` on a file whose test asserts on exact control bytes risks mangling
+# the very thing under test. Do not add an override for it.
+
+# Windows shell scripts are run by cmd.exe, which wants CRLF.
+*.cmd    text eol=crlf
+*.bat    text eol=crlf
+
+# Gradle's wrapper scripts ship with fixed endings; gradlew must stay LF or it
+# will not run on a Unix machine, and gradlew.bat must stay CRLF.
+gradlew      text eol=lf
+gradlew.bat  text eol=crlf
