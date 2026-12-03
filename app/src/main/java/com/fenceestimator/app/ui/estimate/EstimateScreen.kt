@@ -70,6 +70,8 @@ import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.label
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.currentApp
+import com.fenceestimator.app.ui.survey.SurveyViewModel
+import com.fenceestimator.app.ui.survey.numberRefusalMessage
 import com.fenceestimator.app.ui.theme.Radius
 import com.fenceestimator.app.ui.theme.semantic
 import com.fenceestimator.app.ui.theme.Space
@@ -1309,6 +1311,17 @@ private fun EditLineItemDialog(
     // the estimate was not using.
     var priceText by remember { mutableStateOf(item.effectiveUnitPrice.toString()) }
     var unit by remember { mutableStateOf(item.unit) }
+    // Read through the one door that refuses NaN and Infinity -- see
+    // SurveyViewModel.readFiniteAmount for what one of those reaching the
+    // engine does to a quote. Read HERE rather than inside onClick, because
+    // the refusal has to reach the fields and the Save button as well: the
+    // old code parsed inside the button and silently did nothing on a figure
+    // it could not use, which looks exactly like a dialog that has stopped
+    // working.
+    val qtyRead = SurveyViewModel.readFiniteAmount(qtyText)
+    val priceRead = SurveyViewModel.readFiniteAmount(priceText)
+    val qtyProblem = qtyRead.refusal?.takeIf { editable }
+    val priceProblem = priceRead.refusal?.takeIf { editable }
     // Delete used to sit right next to Save with nothing between a tap and
     // the line being gone. This one has no path back through Deleted Items --
     // the tombstone is written but the trash screen never lists estimate
@@ -1324,11 +1337,27 @@ private fun EditLineItemDialog(
                 OutlinedTextField(value = description, onValueChange = { description = it }, readOnly = !editable, label = { Text(stringResource(R.string.est_description)) }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(Space.sm))
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    OutlinedTextField(value = qtyText, onValueChange = { qtyText = it }, readOnly = !editable, label = { Text(stringResource(R.string.est_qty)) }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(
+                        value = qtyText, onValueChange = { qtyText = it }, readOnly = !editable,
+                        label = { Text(stringResource(R.string.est_qty)) },
+                        isError = qtyProblem != null,
+                        supportingText = if (qtyProblem != null) {
+                            { Text(stringResource(numberRefusalMessage(qtyProblem))) }
+                        } else null,
+                        modifier = Modifier.weight(1f)
+                    )
                     OutlinedTextField(value = unit, onValueChange = { unit = it }, readOnly = !editable, label = { Text(stringResource(R.string.est_unit)) }, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(Space.sm))
-                OutlinedTextField(value = priceText, onValueChange = { priceText = it }, readOnly = !editable, label = { Text(stringResource(R.string.est_unit_price)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = priceText, onValueChange = { priceText = it }, readOnly = !editable,
+                    label = { Text(stringResource(R.string.est_unit_price)) },
+                    isError = priceProblem != null,
+                    supportingText = if (priceProblem != null) {
+                        { Text(stringResource(numberRefusalMessage(priceProblem))) }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
@@ -1337,34 +1366,37 @@ private fun EditLineItemDialog(
             if (!editable) {
                 Button(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
             } else {
-                Button(onClick = {
-                    val qty = qtyText.replace(',', '.').toDoubleOrNull() ?: return@Button
-                    val price = priceText.replace(',', '.').toDoubleOrNull() ?: return@Button
-                    // A price typed by hand is the newest decision on this line, so
-                    // it has to win. The supplier figure outranks unitPrice
-                    // everywhere the total is worked out, so leaving it in place
-                    // made editing the price look like it did nothing at all.
-                    val supplierNowStale = item.supplierUnitPrice != null &&
-                        kotlin.math.abs(price - item.effectiveUnitPrice) > 0.005
-                    // Save with nothing changed is not an edit. It used to mark
-                    // the line hand-edited anyway -- and a hand-edited line no
-                    // longer follows the drawing, so opening a line and tapping
-                    // Save froze it for good.
-                    val nothingChanged = description == item.description &&
-                        qty == item.quantity && unit == item.unit &&
-                        kotlin.math.abs(price - item.effectiveUnitPrice) <= 0.005
-                    if (nothingChanged) {
-                        onDismiss()
-                        return@Button
-                    }
-                    onSave(
-                        item.copy(
-                            description = description, quantity = qty, unitPrice = price,
-                            unit = unit, isAutoGenerated = false,
-                            supplierUnitPrice = if (supplierNowStale) null else item.supplierUnitPrice
+                Button(
+                    enabled = qtyRead.refusal == null && priceRead.refusal == null,
+                    onClick = {
+                        val qty = qtyRead.value ?: return@Button
+                        val price = priceRead.value ?: return@Button
+                        // A price typed by hand is the newest decision on this line, so
+                        // it has to win. The supplier figure outranks unitPrice
+                        // everywhere the total is worked out, so leaving it in place
+                        // made editing the price look like it did nothing at all.
+                        val supplierNowStale = item.supplierUnitPrice != null &&
+                            kotlin.math.abs(price - item.effectiveUnitPrice) > 0.005
+                        // Save with nothing changed is not an edit. It used to mark
+                        // the line hand-edited anyway -- and a hand-edited line no
+                        // longer follows the drawing, so opening a line and tapping
+                        // Save froze it for good.
+                        val nothingChanged = description == item.description &&
+                            qty == item.quantity && unit == item.unit &&
+                            kotlin.math.abs(price - item.effectiveUnitPrice) <= 0.005
+                        if (nothingChanged) {
+                            onDismiss()
+                            return@Button
+                        }
+                        onSave(
+                            item.copy(
+                                description = description, quantity = qty, unitPrice = price,
+                                unit = unit, isAutoGenerated = false,
+                                supplierUnitPrice = if (supplierNowStale) null else item.supplierUnitPrice
+                            )
                         )
-                    )
-                }) { Text(stringResource(R.string.action_save)) }
+                    }
+                ) { Text(stringResource(R.string.action_save)) }
             }
         },
         dismissButton = {

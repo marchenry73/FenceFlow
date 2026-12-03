@@ -818,6 +818,18 @@ class SurveyViewModel(
      */
     data class NumberEntry(val value: Float?, val refusal: NumberRefusal?)
 
+    /**
+     * [NumberEntry] for money and quantities, which are Doubles.
+     *
+     * A separate type rather than a widening of [NumberEntry]: a price read
+     * through Float loses digits a price has -- Float carries about seven
+     * significant figures and $12,345.67 is already at the edge of that --
+     * and a money figure must not pass through a narrower type on its way to
+     * being validated. Exactly one of [value] and [refusal] is non-null, as
+     * above.
+     */
+    data class AmountEntry(val value: Double?, val refusal: NumberRefusal?)
+
     private val _importRefused = MutableSharedFlow<ImportRefusal>(extraBufferCapacity = 1)
     val importRefused: SharedFlow<ImportRefusal> = _importRefused
 
@@ -4217,6 +4229,39 @@ class SurveyViewModel(
             if (!parsed.isFinite()) return NumberEntry(null, NumberRefusal.NOT_FINITE)
             if (parsed <= 0f) return NumberEntry(null, NumberRefusal.NOT_POSITIVE)
             return NumberEntry(parsed, null)
+        }
+
+        /**
+         * [readPositiveMeasure] for a typed quantity or price, in Double, and
+         * WITHOUT the positivity rule.
+         *
+         * The same three refusals in the same order, for the reason given
+         * above: "0" and "" are different mistakes with different fixes, and
+         * so are "5ft" and "Infinity". What is deliberately NOT here is
+         * [NumberRefusal.NOT_POSITIVE] -- a zero on an estimate line item is
+         * a real answer (an included allowance, a line priced at nothing on
+         * purpose) in a way that a zero panel width never is, and refusing it
+         * would take away something the screen can do today.
+         *
+         * WHAT THIS CLOSES is the hole [NumberRefusal.NOT_FINITE] already
+         * names in its own words, still open on one screen: the estimate's
+         * line-item dialog read both of its fields with a bare
+         * `toDoubleOrNull()`, whose accepted grammar includes "NaN",
+         * "Infinity" and "-Infinity", and whose overflow turns "1e999" into
+         * Infinity without complaining. Any of those reaching a quantity or a
+         * unit price makes that line's total non-finite, and
+         * EstimateEngine.roundToCents passes a non-finite value straight
+         * through ON PURPOSE -- so it does not become a tidy $0.00 that
+         * somebody might notice, it becomes NaN, and it carries into the
+         * grand total, the deposit and the customer's own quote page.
+         */
+        fun readFiniteAmount(raw: String): AmountEntry {
+            val trimmed = raw.trim().replace(',', '.')
+            if (trimmed.isEmpty()) return AmountEntry(null, NumberRefusal.BLANK)
+            val parsed = trimmed.toDoubleOrNull()
+                ?: return AmountEntry(null, NumberRefusal.NOT_A_NUMBER)
+            if (!parsed.isFinite()) return AmountEntry(null, NumberRefusal.NOT_FINITE)
+            return AmountEntry(parsed, null)
         }
 
         /**

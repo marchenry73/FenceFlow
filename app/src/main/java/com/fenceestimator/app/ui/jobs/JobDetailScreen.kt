@@ -4014,6 +4014,7 @@ private fun AddExpenseDialog(onConfirm: (ExpenseCategory, String, Double) -> Uni
     var description by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
+    val amount = amountText.toDoubleOrNull() ?: 0.0
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -4048,7 +4049,15 @@ private fun AddExpenseDialog(onConfirm: (ExpenseCategory, String, Double) -> Uni
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(category, description, amountText.toDoubleOrNull() ?: 0.0) }) { Text(stringResource(R.string.action_add)) }
+            // Gated on a positive amount, the same way RefundControl below is
+            // (`enabled = amount > 0.0 && !tooMuch`). This button had no gate
+            // and a `?: 0.0` behind it, so a blank box, a half-typed "." or a
+            // stray letter all recorded a $0 expense -- a row on the job's
+            // costs that says a cost was entered and names no money.
+            Button(
+                enabled = amount > 0.0,
+                onClick = { onConfirm(category, description, amount) }
+            ) { Text(stringResource(R.string.action_add)) }
         },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
@@ -4454,7 +4463,11 @@ private fun AddChangeOrderDialog(
                         materials
                     )
                 },
-                enabled = description.isNotBlank()
+                // A description AND money. Gated on the description alone,
+                // this accepted a signed change order charging nothing: extra
+                // work authorised on the job, counted into the contract total
+                // at $0, and billed for nothing. Same gate as RefundControl.
+                enabled = description.isNotBlank() && cost > 0.0 && !materialsTooHigh
             ) { Text(stringResource(if (existing == null) R.string.action_add else R.string.action_save)) }
         },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
@@ -5030,6 +5043,27 @@ private fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Job
         val dayFormat = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US) }
         var dateText by remember { mutableStateOf(dayFormat.format(java.util.Date())) }
         val amount = amountText.toDoubleOrNull() ?: 0.0
+        // MORE THAN THE BALANCE.
+        //
+        // Pre-filling the outstanding figure is right -- retyping a number the
+        // app already knows is how typos get in -- but it also leaves the box
+        // as the only thing between a slipped keystroke and a job that reads
+        // as overpaid. $39,916.85 typed over a $3,991.68 balance posts, the
+        // job then shows $35,925 overpaid, and JobMoney.refundable offers that
+        // $35,925 back as money to hand over. It never arrived.
+        //
+        // NOT BLOCKED, deliberately: a customer paying ahead of the schedule
+        // is ordinary, and what was asked for was to stop a typo, not to
+        // refuse the payment. It asks once, in its own dialog, with the
+        // balance and the amount side by side so the person can see WHICH of
+        // the two is wrong -- the duplicate warning below only colours a
+        // sentence red, which is not enough for a figure nobody chose.
+        //
+        // Keyed on amountText, so editing the amount withdraws the answer:
+        // otherwise the second tap would authorise a figure that is no longer
+        // on screen.
+        val isOverpayment = amount > owed + 0.005
+        var overpayAcknowledged by remember(amountText) { mutableStateOf(false) }
         val parsedDate = remember(dateText) {
             runCatching { dayFormat.parse(dateText)?.time }.getOrNull()
         }
@@ -5121,8 +5155,16 @@ private fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Job
             },
             confirmButton = {
                 Button(
+                    // Still live for an overpayment -- it is confirmed, not
+                    // refused. The only two things that make this button dead
+                    // are a non-positive amount and an unreadable date, and
+                    // neither of those records anything meaningful at all.
                     enabled = amount > 0.0 && parsedDate != null,
                     onClick = {
+                        if (isOverpayment && !overpayAcknowledged) {
+                            overpayAcknowledged = true
+                            return@Button
+                        }
                         viewModel.recordPayment(
                             amount = amount,
                             method = method,
@@ -5136,6 +5178,46 @@ private fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Job
             },
             dismissButton = { OutlinedButton(onClick = { showDialog = false }) { Text(stringResource(R.string.action_cancel)) } }
         )
+
+        // Asked over the top of the payment dialog, so the amount and the
+        // balance are both still on screen behind it, and Cancel goes back to
+        // the box rather than throwing the whole entry away.
+        if (isOverpayment && overpayAcknowledged) {
+            AlertDialog(
+                onDismissRequest = { overpayAcknowledged = false },
+                title = { Text(stringResource(R.string.jd_overpay_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.jd_overpay_confirm,
+                            Money.format(owed).removePrefix("$"),
+                            Money.format(amount).removePrefix("$")
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.recordPayment(
+                                amount = amount,
+                                method = method,
+                                receivedAt = parsedDate ?: System.currentTimeMillis(),
+                                reference = reference.trim(),
+                                note = ""
+                            )
+                            overpayAcknowledged = false
+                            showDialog = false
+                        }
+                    ) { Text(stringResource(R.string.jd_overpay_anyway, Money.format(amount))) }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = { overpayAcknowledged = false }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            )
+        }
     }
 }
 
