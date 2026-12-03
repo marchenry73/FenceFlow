@@ -187,11 +187,11 @@ would take it:
    and the one SECURITY INVOKER function doing dynamic SQL checks its table name
    against an allow-list before interpolating. That is a fact about today's
    code, not about the grant.
-   **`supabase_r76_revoke_truncate.sql` is written, placed in apply-order.txt,
-   and PENDING.** It carries its own self-test with a positive control.
-   `tests/a223-truncate-is-not-granted.test.mjs` is RED until you apply it --
-   deliberately, because an open hole should look open. It is a live test, so CI
-   skips it and it cannot block a deploy.
+   **`supabase_r76_revoke_truncate.sql` APPLIED 3 Dec 2026** on March's
+   instruction. Verified from a live query afterwards, not from an exit code:
+   anon 0, authenticated 0, service_role 69 of 69 -- that last figure being the
+   positive control that proves the probe can still say yes.
+   `tests/a223-truncate-is-not-granted.test.mjs` is now GREEN, 5 of 5.
    **A4 verified too, and it is enforced today — but by accident, not by rule.**
    `admin_second_factor_ok()` opens if the admin has NO verified factor
    (`not exists (... status = 'verified') or aal2 ...`). Live: there is exactly
@@ -217,13 +217,28 @@ would take it:
    credential — whoever holds it can post leads into that company. Contained
    today only because `companies_read` is `id = current_company_id()`, NULL for
    anon, so an anon read returns 0 of 13 rows: **one RLS policy is the whole
-   defence.** `supabase_r77_anon_column_grants.sql` is written, placed and
-   PENDING; `tests/a225` is red until it is applied.
-   It revokes the five **columns**, not the table, on purpose: a table-level
-   revoke turns today's "zero rows" into a 401, and this project has already
-   had a revoke turn working tables into 401s. Every browser read of
-   `companies` was checked and all are signed-in; the two public pages reach it
-   only through `lead-intake` and `quote-view` on the service role.
+   defence.** `supabase_r77_anon_column_grants.sql` APPLIED 3 Dec 2026;
+   `tests/a225` is GREEN, 7 of 7. anon now reads 30 of 35 columns -- exactly
+   the set `authenticated` reads -- with `leads_token` closed and `name` still
+   open.
+
+   **The first version of the file was inert and refused itself.** It revoked
+   the five **columns**, not the table, on purpose: a bare table-level revoke
+   turns today's "zero rows" into a 401, and this project has already had a
+   revoke turn working tables into 401s. That reasoning was sound and it was
+   attached to a statement that cannot work -- in Postgres a column-level
+   revoke does not cut through a table-level grant, and `anon` held one. The
+   statement ran clean and changed nothing; the file's own self-test raised and
+   rolled the transaction back.
+
+   What shipped is the shape `authenticated` already had: revoke the table
+   grant, then grant the thirty ordinary columns back. That keeps the property
+   the original reasoning wanted -- an anon read of any ordinary column still
+   returns zero rows, not a 401 -- and only `select=*` or an explicit ask for
+   one of the five now 401s, which is the point. Checked before applying: no
+   read of `companies` anywhere in `website/` uses `select('*')`, every browser
+   read is signed-in, and the two public pages reach it only through
+   `lead-intake` and `quote-view` on the service role.
 
    **A5 is real and needs a design decision, not a patch.** `quote-map`'s
    `paidAllowed` gate compares the caller's bearer token against the
@@ -256,7 +271,10 @@ would take it:
    refuse `anon`, and rewrites the three **in place by substitution** rather
    than by pasting 65 lines of security plpgsql into a migration, asserting the
    needle matched exactly once (checked live: it does, in each). Written,
-   placed, PENDING. `tests/a231` is red until applied.
+   placed, APPLIED 3 Dec 2026. Verified live afterwards: 0 of the three
+   still test `auth.uid()` for null, 3 gate on `is_trusted_backend()`, all 3
+   triggers are still attached, and the predicate is true on a direct
+   connection. `tests/a231` is GREEN, 7 of 7.
 
    **A2 and A7 read but NOT independently re-verified** — I am reporting the
    audit's claims, not my own measurement: any signed-in user of any company can

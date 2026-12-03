@@ -99,24 +99,44 @@ confirm both that it lands and that a reply goes out.
 
 ---
 
-## 2. SQL to apply, in this order
+## 2. SQL — r76, r77 and r78 are APPLIED
 
-All three are written, placed in `supabase/dev/apply-order.txt`, and
-**unapplied**. Each carries its own self-test with positive controls in both
-directions, so a clean result cannot come from a check that sees nothing. Each
-runs inside `begin/commit` and raises rather than half-applying.
+**Applied live on 3 December 2026, on March's instruction, in this order.**
+Each carries its own self-test with positive controls in both directions, so a
+clean result cannot come from a check that sees nothing; each runs inside
+`begin/commit` and raises rather than half-applying. Every line of the
+"verified after" column below is a separate live query run after the apply, not
+the runner's exit code.
 
-Apply with:
+| order | file | what it closed | verified after, from the live database |
+|---|---|---|---|
+| 1 | `supabase_r76_revoke_truncate.sql` | `TRUNCATE` was granted to `anon` on **50 of 69** tables and to `authenticated` on 51 — `audit_log` among them, so the record would go with the event. RLS does not filter TRUNCATE. | anon **0**, authenticated **0**, service_role **69 of 69** (the positive control: the probe can still say yes) |
+| 2 | `supabase_r77_anon_column_grants.sql` | `anon` read **five** `companies` columns `authenticated` is denied, one of them `leads_token` — a bearer credential that lets its holder post leads into that company | anon reads **30 of 35**, the same set as `authenticated`; `leads_token` closed, `name` still open, service_role still reads all 35 |
+| 3 | `supabase_r78_trusted_backend_not_null_uid.sql` | Three triggers open for `auth.uid() is null`, which `anon` satisfies exactly as the backend does — billing columns, the platform-admin flag, held line-item identity | **0** of the three still test `auth.uid()` for null, **3** gate on `is_trusted_backend()`, **3** triggers still attached, and the predicate is true on a direct connection |
 
-```powershell
-node scripts/apply-migrations.mjs --apply --only supabase_r76_revoke_truncate.sql --yes
+**r77 refused itself on the first attempt, and that is the useful part.** Its
+original statement was a column-level `revoke select (admin_notes,
+leads_token, ...) on companies from anon`. In Postgres a column-level revoke
+does not cut through a **table-level** grant, and `anon` held one — so the
+statement ran without error and changed nothing. Its own self-test raised and
+the transaction rolled back:
+
+```
+ERROR: r77: anon still reads 5 column(s) authenticated is denied: ...
 ```
 
-| order | file | what it closes | measured |
-|---|---|---|---|
-| 1 | `supabase_r76_revoke_truncate.sql` | `TRUNCATE` is granted to `anon` on **48 of 69** tables and to `authenticated` on 49 — `audit_log` among them, so the record would go with the event. RLS does not filter TRUNCATE. | 48 / 49 / 69, with a probe proved able to say both yes and no |
-| 2 | `supabase_r77_anon_column_grants.sql` | `anon` reads **five** `companies` columns `authenticated` is denied, one of them `leads_token` — a bearer credential that lets its holder post leads into that company | five columns named; nothing leaks today only because one RLS policy returns zero rows |
-| 3 | `supabase_r78_trusted_backend_not_null_uid.sql` | Three triggers open for `auth.uid() is null`, which `anon` satisfies exactly as the backend does — billing columns, the platform-admin flag, held line-item identity | `uid is null` true for `postgres`, `service_role` **and** `anon` |
+The file was rewritten to the shape `authenticated` already had — revoke the
+table grant, then grant the thirty ordinary columns back — and `tests/a225`
+now asserts the **mechanism** (no table-level grant for `anon`) and the
+**other direction** (`anon` lost no column `authenticated` still reads), not
+only the leak count. Both of those new checks were watched failing on a
+mutated probe before being trusted.
+
+The command, for the files still pending:
+
+```powershell
+node scripts/apply-migrations.mjs --apply --only <file> --yes
+```
 
 **Note on r78:** the obvious fix (`is_service_role()`) would make every
 migration touching those three tables raise, because a direct connection
@@ -129,7 +149,7 @@ Also still pending from before this work, and **not mine to decide**:
 `supabase_a4_deposit_is_pinned_after_approval.sql`. The first is what makes
 `RECORD_MONEY` real server-side — until it runs, the server is not enforcing it.
 
-After applying, these turn green and tell you so:
+These were run after the apply and are green — 5, 7 and 7 checks, 0 failed:
 
 ```powershell
 node tests/a223-truncate-is-not-granted.test.mjs

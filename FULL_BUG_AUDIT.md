@@ -542,6 +542,27 @@ does not spend the same hours.
 
 ## 5. Defects in my own work, caught before they shipped
 
+**r77 was inert, 3 Dec 2026, and only its own self-test said so.** The file
+revoked five `companies` columns from `anon` and then asserted that no column
+disagreed with `authenticated`. Applied live, it raised and rolled back: in
+Postgres a **column-level revoke does not cut through a table-level grant**,
+and `anon` held the table grant that `authenticated` had had revoked years of
+commits ago. The statement ran clean, returned no error, and changed nothing
+observable.
+
+Two things kept this from shipping as a fix that fixed nothing. The self-test
+asked about the OUTCOME (`does anon still read what authenticated cannot`)
+rather than about the statement having run. And it sat inside `begin/commit`,
+so the useless revoke was never committed either.
+
+What it cost: the file's own reasoning section had argued carefully against a
+table-level revoke, on grounds that were sound for a bare revoke and simply
+did not apply to a revoke followed by re-granting the thirty ordinary columns.
+Good reasoning about the wrong statement. `tests/a225` now checks the
+mechanism directly — that `anon` holds no table-level SELECT — because the
+outcome checks would have passed just as happily if the file had done nothing
+and `authenticated` had happened to hold a table grant too.
+
 **Cycle 7, 27 Nov -- four, and three of them were the same mistake in different
 clothes.**
 
@@ -595,8 +616,10 @@ audit, it is a sales document.
 Everything here is either unapplied SQL or needs a decision. None of it is
 mine to close.
 
-1. **Three security fixes written and not applied** — r76, r77, r78, in that
-   order. `GO_LIVE_CHECKLIST.md` §2 has the commands.
+1. ~~**Three security fixes written and not applied** — r76, r77, r78.~~
+   **APPLIED 3 December 2026** on March's instruction, each verified from a
+   live query rather than from an exit code. `GO_LIVE_CHECKLIST.md` §2 records
+   what each one measured afterwards.
 2. **Three `a4` files from before this work**, also unapplied. The first is
    what makes `RECORD_MONEY` real server-side (§1.4).
 3. **The curved-fence tool has never been used** and its hints have no display
