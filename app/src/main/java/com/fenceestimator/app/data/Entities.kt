@@ -1499,18 +1499,69 @@ data class TimeEntry(
             .coerceAtLeast(0L) / 3_600_000.0
 
     /**
+     * The recorded unpaid break, in hours -- the office's `breakHoursOf(t)`
+     * (website/dashboard.html).
+     *
+     * Zero when nobody recorded a break, which is NOT the same claim as a
+     * recorded break of zero minutes. [hasRecordedBreak] is where that
+     * distinction lives and it is asked HERE, once, so that no pay path ever
+     * writes `breakMinutes ?: 0` -- that `?: 0` is the Kotlin spelling of the
+     * `||0` the office keeps out of its own call sites for exactly this
+     * reason: it would make every shift worked before the column existed
+     * assert that no break was taken.
+     */
+    val breakHours: Double get() = if (hasRecordedBreak) (breakMinutes ?: 0) / 60.0 else 0.0
+
+    /**
+     * Clock hours minus a recorded unpaid break -- the office's
+     * `paidHoursOf(t) = Math.max(0, hoursOf(t) - breakHoursOf(t))`.
+     *
+     * The one door both money figures below go through, rather than each
+     * spelling the subtraction out again: two copies of this arithmetic is two
+     * places for the floor or the null check to be dropped from.
+     *
+     * Floored at zero, as the office's `Math.max(0, ...)` is. A break typed in
+     * by hand that is longer than the shift -- or a shift whose end time was
+     * later corrected downwards past it -- must not produce NEGATIVE hours,
+     * which in a summed figure would quietly subtract from somebody else's pay.
+     */
+    val paidHours: Double get() = (hours - breakHours).coerceAtLeast(0.0)
+
+    /**
      * Hours that actually count -- towards pay and towards what this job cost.
      *
      * Unapproved time is deliberately zero rather than provisional. A job cost
      * built on hours nobody has checked reads as fact on the reports screen,
      * and the whole point of the review is that it might be wrong.
+     *
+     * Approved time is [paidHours], not [hours]. This read the raw clock, so a
+     * crew member who recorded a thirty-minute break saw 8.0 h x rate on their
+     * phone and was paid 7.5 h by the office -- one shift, two figures, and the
+     * phone's was the one the crew believed. The column was always arriving:
+     * [breakMinutes] and [hasRecordedBreak] were declared, synced and read by
+     * the office's pay math, and read by nothing on any pay path here. Raised
+     * five separate times before it was found.
      */
-    val payableHours: Double get() = if (isApproved) hours else 0.0
+    val payableHours: Double get() = if (isApproved) paidHours else 0.0
 
     val laborCost: Double get() = payableHours * hourlyRate
 
-    /** What the shift is worth if approved as it stands -- shown to the reviewer. */
-    val claimedCost: Double get() = hours * hourlyRate
+    /**
+     * What the shift is worth if approved as it stands -- shown to the reviewer.
+     *
+     * Break-subtracted, deliberately, for one reason: this is a PREDICTION of
+     * [laborCost], and the person reading it is deciding whether to make that
+     * prediction true. A claimed figure higher than what approving actually
+     * pays would mislead the only person in a position to catch a wrong shift.
+     * The office shows the same thing -- its time table prices every shift,
+     * approved or not, at `paidHoursOf(t) * rate`.
+     *
+     * The HOURS shown beside this on the review screen stay [hours], the raw
+     * clock, exactly as the office's own hours column does. The break is then
+     * visible as the gap between the two figures rather than hidden inside
+     * both of them.
+     */
+    val claimedCost: Double get() = paidHours * hourlyRate
 }
 
 @Entity(tableName = "employees")

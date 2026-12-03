@@ -28,42 +28,93 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PER_TEST_MS = Number(process.env.TEST_TIMEOUT_MS || 180_000);
+// 180_000 until 24 Nov 2026, when four live tests -- a165 (the cancellation
+// figure a customer is told), a167 (the customer-facing email mirror), a173 and
+// a174 -- all hit it and reported TIMEOUT.
+//
+// None of them was broken. Each shells out to the Supabase CLI once per query,
+// and `npx --no-install supabase@2.115.0` cost 18-71 s per invocation that day
+// against 5-9 s for the cached binary (measured interleaved). tests/
+// _supabase-cli.mjs now calls the binary and a165 finishes in 110 s -- but 110 s
+// of a 180 s budget is no margin at all once the network wanders, and the
+// failure mode is the bad kind: a TIMEOUT proves nothing while looking like a
+// result, so the guarantee goes unchecked with nothing red to show for it.
+//
+// 300 s is therefore the budget for a suite whose slow members are honest. A
+// genuinely hung test now takes 5 minutes to say so, which is the right trade:
+// waiting longer for the truth beats a fast answer that is merely absent.
+const PER_TEST_MS = Number(process.env.TEST_TIMEOUT_MS || 300_000);
 const SLOW_MS = 10_000;
 
 const tests = readdirSync(join(ROOT, "tests"))
   .filter((f) => f.endsWith(".test.mjs")).sort();
 
 const report = [];
+const failures = [];
 let pass = 0, fail = 0, timeout = 0;
 for (const t of tests) {
   const started = process.hrtime.bigint();
   let state = "pass";
+  let why = "";
   try {
+    // "pipe", not "ignore". It was "ignore", and on 25 Nov 2026 that cost
+    // something real: tests/notify-job-change.test.mjs had been UNPARSEABLE
+    // since commit cfabfb4 -- an import inserted inside another import's
+    // brace list -- and every run of this script reported it as a bare FAIL
+    // line with no reason attached. A one-word fix, invisible for weeks,
+    // because the message that named it was thrown away.
     execFileSync(process.execPath, [join("tests", t)],
-      { cwd: ROOT, stdio: "ignore", timeout: PER_TEST_MS });
+      { cwd: ROOT, stdio: "pipe", timeout: PER_TEST_MS });
     pass++;
   } catch (e) {
     // A killed process is a hang, not a failing assertion, and the two want
     // very different responses -- so they are counted separately.
     if (e.killed || e.signal) { state = "TIMEOUT"; timeout++; } else { state = "FAIL"; fail++; }
+    why = `${e.stdout || ""}${e.stderr || ""}`.trim();
+    failures.push({ file: t, state, output: why.slice(-3000) });
   }
   const ms = Number((process.hrtime.bigint() - started) / 1000000n);
   const line = `${state.padEnd(8)} ${String(ms).padStart(6)}ms  ${t}`;
   if (state !== "pass" || ms > SLOW_MS) console.log(line);
+  // A SyntaxError is not a failing assertion -- it means the file never ran at
+  // all -- so it is called out as it happens rather than waiting for the tail.
+  if (/SyntaxError|Cannot find module|ERR_MODULE_NOT_FOUND/.test(why)) {
+    const first = why.split(/\r?\n/)
+      .find((l) => /SyntaxError|Cannot find module|ERR_MODULE/.test(l)) || "";
+    console.log(`         ^ this file did not RUN: ${first}`);
+  }
   report.push(line);
+}
+
+// The reason each failure gave, last, so it is what the log ends with.
+for (const f of failures) {
+  console.log("");
+  console.log(`===== ${f.state}: ${f.file} =====`);
+  console.log(f.output || "(no output)");
 }
 
 const out = join(tmpdir(), "website-test-report.txt");
 writeFileSync(out, report.join("\n") + "\n");
 console.log(`\npass=${pass} fail=${fail} timeout=${timeout} of ${tests.length}`);
 console.log(`full timings: ${out}`);
-// TWO files are red ON PURPOSE, so a clean run is every file but these two:
+// NOTHING here is red on purpose any more. A clean run means every file passed.
 //
-//   a32-join-posts, a32-join-transition -- spec tests for joining work that
-//     has not landed, one of them marked as needing the owner's decision.
-//     Both print their own "Red on purpose:" line, so a run that does not
-//     say that about them is a different failure wearing the same name.
+// This note used to say two files were red ON PURPOSE -- a32-join-posts and
+// a32-join-transition, "spec tests for joining work that has not landed" --
+// and told the reader that a run which did not report them red was "a
+// different failure wearing the same name". Checked on 24 Nov 2026, both
+// halves of that were wrong:
+//
+//   * a32-join-posts is fully GREEN and self-reports the opposite: "Joining
+//     has landed and every guard has a live control" (16 baseline ok, 19
+//     landed, 8 guards, 0 vacuous).
+//   * a32-join-transition DOES NOT EXIST. `ls tests/ | grep a32` returns
+//     a32-join-posts and a32-panel-choice-ignores-height, and nothing else.
+//
+// So anyone using this note to read a clean run was being told to expect two
+// reds that cannot come -- and, worse, to distrust a green run that was
+// correct. A stale instruction about how to interpret results is more harmful
+// than a stale comment about code: it mistrains the reader.
 //
 // a4-labour used to be the third. It is GREEN now: it was red because
 // can_see_pay() asked for SEE_MONEY rather than SEE_PAY, and that was fixed in

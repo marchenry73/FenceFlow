@@ -994,6 +994,31 @@ fun SurveyDrawScreen(
                     // never a tool in hand whose taps go nowhere.
                     if (editable) {
                         add(SurveyMode.DRAW to R.string.mode_draw)
+                        /* Curve. Built on 6 Oct 2026 and never reachable until
+                           24 Nov: the geometry (geometry/CurvedRun.kt, with
+                           CurvedRunTest.kt), the three-tap handling
+                           (SurveyViewModel.curveTaps / addCurveTap, the branch
+                           at the tap site below), the dashed preview, the
+                           half-curve discard at the top of this file and four
+                           localized strings all landed together -- and this
+                           line, the only way into the mode, did not. `git log
+                           -S"SurveyMode.CURVE to"` returns nothing: it has
+                           never existed.
+
+                           Every other conditional mode here names the flag that
+                           gates it (JOIN_STORAGE_READY, WHOLE_DRAWING_MOVE_READY,
+                           canDeleteHere). CURVE had no flag, no comment and no
+                           mention, and the commit that built it ends "This is
+                           the last of the seven he asked for" -- so it was an
+                           omission, not a hold. The owner asked for curved
+                           fences and has had 177 commits' worth of reason to
+                           think they shipped.
+
+                           NOT YET SEEN ON A SCREEN. The arithmetic is tested;
+                           the interaction is not, and draw_curve_hint_start /
+                           _through / _end still have no display site, so the
+                           mode gives no on-screen guidance yet. */
+                        add(SurveyMode.CURVE to R.string.mode_curve)
                         // No Calibrate on the grid. The grid already knows its own
                         // scale, so the step asked people to solve a problem they did
                         // not have -- it was the single most confusing thing here.
@@ -2563,6 +2588,27 @@ fun SurveyDrawScreen(
                                 }
                             )
                         }
+                        // CURVE wants three taps and, until now, said nothing
+                        // about which one it was waiting for. The three strings
+                        // were written when the mode was built and never got a
+                        // display site, so the first person to open a tool
+                        // nobody has ever used got no guidance at all -- on the
+                        // one mode where a tap does something different each
+                        // time. Same shape as Attach above, for the same
+                        // reason: a first tap that looks like nothing happened
+                        // is a tap people repeat.
+                        if (mode == SurveyMode.CURVE) {
+                            CanvasHint(
+                                modifier = Modifier.widthIn(max = 320.dp),
+                                text = stringResource(
+                                    when (curveTaps.size) {
+                                        0 -> R.string.draw_curve_hint_start
+                                        1 -> R.string.draw_curve_hint_through
+                                        else -> R.string.draw_curve_hint_end
+                                    }
+                                )
+                            )
+                        }
                         // A scale nobody measured against this photo -- carried from
                         // the drawing, or fitted by eye -- says so, in amber, for as
                         // long as the photo is on screen. A fit by eye and a
@@ -2705,6 +2751,11 @@ fun SurveyDrawScreen(
                         // restricting visibleModes to Move View alone does not
                         // reach them. Guarded here for the same reason.
                         editable = editable,
+                        // Clear is a delete -- every point and gate on the
+                        // selected side -- so it takes the delete permission as
+                        // well, read from the live session like the toolbar's
+                        // run delete and the Remove tool do.
+                        canDelete = session.canDelete,
                         scaleNote = scaleNote
                     )
 
@@ -3101,6 +3152,9 @@ fun SurveyDrawScreen(
                 markerDialogPoint = null
             },
             onDelete = { marker -> viewModel.deleteSiteMarker(marker) },
+            // The live session's answer, read here and re-read inside the
+            // dialog when the question is answered.
+            canDelete = session.canDelete,
             onDismiss = { markerDialogPoint = null }
         )
     }
@@ -3130,6 +3184,7 @@ fun SurveyDrawScreen(
             job2 = job,
             onSetGridExtent = { viewModel.setGridExtent(it) },
             onSetGridSpacing = { viewModel.setGridLineSpacingFt(it) },
+            onResetGridScale = { viewModel.resetGridCalibration() },
             onUploadPhoto = {
                 imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
@@ -3200,9 +3255,26 @@ private fun SiteMarkerDialog(
     // back two of them is a dialog whose fields do nothing.
     onConfirm: (SiteMarkerKind, String, Float, Float, Float) -> Unit,
     onDelete: (SiteMarker) -> Unit,
+    /**
+     * Whether the person on this phone may delete records -- read from the
+     * live session by the caller, never assumed here.
+     *
+     * The owner's standing rule is that crew never delete anything, and it is
+     * already enforced on the run-delete icon, on the Remove tool and on the
+     * gate-removal question. The X beside each marker in the list below was
+     * the one way through: its only guard was the GUEST check inside
+     * [SurveyViewModel.deleteSiteMarker], which refuses a visitor and says
+     * nothing at all about a crew member.
+     */
+    canDelete: Boolean,
     onDismiss: () -> Unit
 ) {
     var kind by remember { mutableStateOf(SiteMarkerKind.OBSTACLE) }
+    // The marker whose X was tapped, waiting on an answer. A marker is priced
+    // from nothing, but the fear when tapping near the house is that the fence
+    // goes with it -- which is why the tap-to-remove path for the same marker
+    // asks, and why this one does now too.
+    var pendingMarkerDelete by remember { mutableStateOf<SiteMarker?>(null) }
     var label by remember { mutableStateOf("") }
     // Typed in FEET. Blank means no box, which is every marker that is not a
     // building: a tree does not have a width worth drawing.
@@ -3298,8 +3370,15 @@ private fun SiteMarkerDialog(
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium
                             )
-                            IconButton(onClick = { onDelete(marker) }) {
-                                Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.misc_survey_remove_marker))
+                            // Hidden, not greyed out -- the convention the
+                            // run-delete icon and the Remove tool both follow
+                            // on this screen. A disabled delete invites a crew
+                            // member to ask the office to switch on something
+                            // that was never meant to be theirs to press.
+                            if (canDelete) {
+                                IconButton(onClick = { pendingMarkerDelete = marker }) {
+                                    Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.misc_survey_remove_marker))
+                                }
                             }
                         }
                     }
@@ -3316,6 +3395,54 @@ private fun SiteMarkerDialog(
         }) { Text(stringResource(R.string.draw_add_marker)) } },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
+
+    // THE QUESTION, asked in the same shape as the gate-removal one.
+    //
+    // Composed after the dialog above, deliberately: a Dialog opened later
+    // sits on top, so the question is readable over the picker it was asked
+    // from rather than behind it.
+    //
+    // Both checks are made AGAIN here, when the answer arrives, and not only
+    // when the X was drawn. A permission read once further up a screen and
+    // acted on further down survives a recomposition with a different session
+    // -- a sign-out, or a role change the office pushes down while the drawing
+    // is open -- and this screen stays open all day on a crew phone. Re-finding
+    // the marker is the other half: one that went while the question was up
+    // must not be answered for.
+    pendingMarkerDelete?.let { marker ->
+        if (!canDelete || existing.none { it.id == marker.id }) {
+            pendingMarkerDelete = null
+        } else {
+            val markerName = marker.label.takeIf { it.isNotBlank() }
+                ?: stringResource(markerShortLabelRes(marker.kind))
+            AlertDialog(
+                onDismissRequest = { pendingMarkerDelete = null },
+                title = { Text(stringResource(R.string.draw_remove_marker_title)) },
+                text = { Text(stringResource(R.string.draw_remove_marker_body, markerName)) },
+                confirmButton = {
+                    // Red, for the same reason the tap-to-remove confirmation
+                    // is: a marker is NOT in the per-run Undo history --
+                    // deleteSiteMarker writes straight through -- so this
+                    // cannot be taken back here.
+                    Button(
+                        onClick = {
+                            onDelete(marker)
+                            pendingMarkerDelete = null
+                        },
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    ) { Text(stringResource(R.string.draw_remove)) }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = { pendingMarkerDelete = null }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            )
+        }
+    }
 }
 
 /**
@@ -3730,6 +3857,15 @@ private fun PropertyInfoPanel(
     onClear: () -> Unit,
     editable: Boolean = true,
     /**
+     * Whether the person on this phone may delete records -- the gate on Clear,
+     * which takes every point and every gate off the selected run.
+     *
+     * No default. The one this panel's `editable` carries is `true`, and a
+     * delete permission that defaults to "yes" is how a crew phone briefly
+     * becomes an owner: a caller that forgets to pass it should not compile.
+     */
+    canDelete: Boolean,
+    /**
      * What stands behind the scale while a survey photo is showing -- measured
      * against a known length, or not -- one line, always visible, so a number
      * that was fitted by eye is never read as one that was measured. Null on
@@ -3873,9 +4009,21 @@ private fun PropertyInfoPanel(
                 // Clear invites asking the office to switch on something that
                 // was never meant to be theirs to press.
                 if (editable) {
-                    OutlinedButton(onClick = onClear, modifier = Modifier.align(Alignment.End)) {
-                        Icon(Icons.Filled.Clear, contentDescription = null)
-                        Text(" " + stringResource(R.string.draw_clear))
+                    // TWO QUESTIONS, NOT ONE, which is why these are nested
+                    // rather than `&&`-ed together. `editable` asks "is this a
+                    // visitor in the demo"; canDelete asks "may this person
+                    // delete records". Clear needs BOTH, and it had only the
+                    // first: a crew phone could wipe every point and every gate
+                    // off a priced side -- the drawing the takeoff, the post
+                    // count, the material order and the price are all built
+                    // from -- against the owner's standing rule that crew never
+                    // delete anything. Hidden rather than disabled, like the
+                    // run-delete icon and the Remove tool above.
+                    if (canDelete) {
+                        OutlinedButton(onClick = onClear, modifier = Modifier.align(Alignment.End)) {
+                            Icon(Icons.Filled.Clear, contentDescription = null)
+                            Text(" " + stringResource(R.string.draw_clear))
+                        }
                     }
                 }
             }
@@ -3892,6 +4040,20 @@ private fun PropertyInfoPanel(
  * grid button -- just asked for instead of shown, plus the two new
  * show/hide switches for the fence and marker layers.
  */
+/**
+ * A scale figure for display beside localized text: 320.0 reads as "320",
+ * 26.666 as "26.7".
+ *
+ * Rounded first and then compared, rather than tested with `% 1f == 0f`:
+ * these numbers come out of GRID_CANVAS_SIZE / extentFt, and a division that
+ * lands a bit under a whole number would otherwise print "319.9".
+ */
+private fun formatFt(v: Float): String {
+    val rounded = kotlin.math.round(v * 10f) / 10f
+    return if (rounded == rounded.toInt().toFloat()) rounded.toInt().toString()
+    else "%.1f".format(rounded)
+}
+
 @Composable
 private fun LayersDialog(
     usingGrid: Boolean,
@@ -3902,6 +4064,8 @@ private fun LayersDialog(
     job2: com.fenceestimator.app.data.Job?,
     onSetGridExtent: (Float) -> Unit,
     onSetGridSpacing: (Float) -> Unit,
+    /** "Reset scale": put this grid job back on its grid's own scale. See [DrawingScale.gridScaleIsCustom]. */
+    onResetGridScale: () -> Unit,
     onUploadPhoto: () -> Unit,
     onUseGrid: () -> Unit,
     showFenceLayer: Boolean,
@@ -4100,6 +4264,63 @@ private fun LayersDialog(
                             enabled = editable,
                             modifier = Modifier.fillMaxWidth()
                         ) { onSetGridSpacing(it) }
+
+                        // WHAT SCALE THIS DRAWING IS ACTUALLY MEASURED AT, and
+                        // the way back when it is not the grid's own.
+                        //
+                        // This line and its button existed until 14 Aug 2026,
+                        // when `c2aac7b` -- a commit about Suggest Quantities
+                        // duplicating -- deleted them along with the Calibrate
+                        // step they sat beside. Dropping Calibrate from the grid
+                        // was right ("the grid already knows its own scale").
+                        // Dropping the only way back from a wrong calibration
+                        // was not: SurveyViewModel.resetGridCalibration() has
+                        // been reachable by nothing for three months, and a job
+                        // that carries a stale calibration -- the one that
+                        // prompted this has 20 units per foot on a 25 ft grid,
+                        // where the grid's own scale is 320 -- had no way to be
+                        // put right from inside the app.
+                        //
+                        // THE OLD PREDICATE WAS ALSO WRONG. It asked
+                        // `calibrationPixelsPerFoot != PIXELS_PER_FOOT_GRID`,
+                        // the flat 20, which is only correct on a 400 ft grid.
+                        // So it called every 100 ft or 25 ft job "your own
+                        // scale" when it was on the standard one. The test is
+                        // DrawingScale.gridScaleIsCustom now, against the
+                        // grid's own units per foot, and GridScaleIsCustomTest
+                        // holds it.
+                        val gridUnits = DrawingScale.unitsPerFoot(job2.gridExtentFt)
+                        if (DrawingScale.gridScaleIsCustom(job2)) {
+                            Text(
+                                stringResource(
+                                    R.string.draw_grid_scale_custom,
+                                    formatFt(job2.calibrationPixelsPerFoot ?: gridUnits),
+                                    formatFt(job2.gridExtentFt),
+                                    formatFt(gridUnits),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                            Text(
+                                stringResource(R.string.draw_grid_scale_reset_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                            )
+                            OutlinedButton(
+                                onClick = onResetGridScale,
+                                enabled = editable,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) { Text(stringResource(R.string.draw_grid_scale_reset)) }
+                        } else {
+                            Text(
+                                stringResource(R.string.draw_grid_scale_standard),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 } else if (usingGrid) {
                     // The job HAS a survey photo and the grid is the background.

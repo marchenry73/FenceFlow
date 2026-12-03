@@ -58,6 +58,8 @@
     <string name="cat_delete_item_body">Deletes “%1$s”. Any estimate already using it keeps its price, but you won’t be able to add it again until you restore it from Deleted Items in Account settings.</string>
     <string name="cat_this_item">this item</string>
     <string name="cat_import_failed">That PDF could not be read. It may be a scan rather than text, or the file may be damaged. You can still type prices in by hand.</string>
+    <string name="cat_import_too_big">That file is too large to be a price list (the limit is 5 MB). A supplier\'s invoice is usually a few hundred kilobytes — check you picked the right file. You can still type prices in by hand.</string>
+    <string name="cat_import_too_long">That PDF has %1$d pages, and a price list should have no more than 40. Check you picked the right file. You can still type prices in by hand.</string>
     <string name="section_customer">Customer</string>
     <string name="section_fence_runs">Fence Runs</string>
     <string name="section_pricing">Pricing</string>
@@ -2445,4 +2447,11 @@
     <string name="acct_faces_needs_password">Password needed</string>
     <string name="acct_faces_signing_in">Signing in...</string>
     <string name="acct_faces_remove">Remove</string>
+    <string name="draw_grid_scale_standard">Using the standard scale for this grid size</string>
+    <string name="draw_grid_scale_custom">This job measures at %1$s units per foot. The standard for a %2$s ft grid is %3$s, so lengths and the price come from the first number.</string>
+    <string name="draw_grid_scale_reset">Reset scale</string>
+    <string name="draw_grid_scale_reset_note">Resetting re-measures anything already drawn at this grid’s own scale, so the quoted length and the price can change.</string>
+    <string name="wipe_notice_body">This phone was cleared when you signed in, because the jobs on it belonged to a different account. Nothing was lost: it only clears once that account’s work is already saved, or when the data was the demo.</string>
+    <string name="wipe_notice_dismiss">Got it</string>
+    <string name="grace_notice_days">A payment did not go through. FenceFlow keeps working for %1$d more day(s), then stops until the card is sorted out — see Billing.</string>
 </resources>

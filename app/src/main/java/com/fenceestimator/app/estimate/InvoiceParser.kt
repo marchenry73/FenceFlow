@@ -41,8 +41,75 @@ object InvoiceParser {
     private val LINE_ITEM_REGEX =
         Regex("""^(.+?)\s+([\d,]+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})(T)?$""")
 
+    /**
+     * THE ONE PLACE UNTRUSTED BYTES MEET PDFBOX, so it is where the bounds go.
+     *
+     * The file is a supplier's invoice, picked from the phone's file picker: it
+     * comes from outside the company and nobody here chose its contents. It is
+     * parsed by `pdfbox-android` 2.0.27.0 and, for anything signed or
+     * encrypted, by Bouncy Castle 1.72 underneath it. Both carry known
+     * allocation and infinite-loop bugs at those versions (`SECURITY_AUDIT.md`
+     * A14), and this call had **no size cap, no page cap and no timeout** --
+     * while the office's own price-list import, reading the same kind of file
+     * from the same kind of source, has had all three since the day it
+     * shipped.
+     *
+     * The limits are not invented here. They are the ones already decided in
+     * `website/dashboard.html`: `PP_MAX_BYTES` (5 MB, with the comment "a
+     * price list is kilobytes; this is for the wrong file") and
+     * `PP_PDF_MAX_PAGES` (40). Two halves of one product bounding the same
+     * file at different numbers would be its own kind of drift.
+     *
+     * WHAT IS STILL UNBOUNDED, said plainly: the time spent inside a single
+     * page. PDFBox's parse is blocking and not cancellable, so a `withTimeout`
+     * around it would report a timeout the parse never honoured -- a guard
+     * that only looks like one. Bounding the bytes and the pages bounds the
+     * work in every case except a loop inside one page; closing that needs the
+     * parse moved to a thread this can abandon, which is a bigger change than
+     * this is.
+     */
+    const val MAX_BYTES: Long = 5L * 1024 * 1024
+    const val MAX_PAGES: Int = 40
+
+    /** The file is too big to be a price list. Carries the size seen so far. */
+    class TooBig(val bytesSeen: Long) : Exception("pdf larger than $MAX_BYTES bytes")
+
+    /** More pages than any price list has. Carries the real count. */
+    class TooLong(val pages: Int) : Exception("pdf has $pages pages, limit $MAX_PAGES")
+
+    /**
+     * Refuses past `limit` bytes WHILE READING.
+     *
+     * Deliberately not a check on the size the content provider reports: a
+     * provider may report none at all (`UNKNOWN_LENGTH`), and a hostile one
+     * may report whatever it likes. The office does the same thing for the
+     * same reason in its own streaming read, rather than trusting `file.size`
+     * alone -- see `ppZipRead`'s `total > maxBytes`.
+     */
+    internal class CappedStream(private val inner: InputStream, private val limit: Long) : InputStream() {
+        private var seen = 0L
+        private fun count(n: Int): Int {
+            if (n > 0) {
+                seen += n
+                if (seen > limit) throw TooBig(seen)
+            }
+            return n
+        }
+        override fun read(): Int {
+            val b = inner.read()
+            if (b >= 0) count(1)
+            return b
+        }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = count(inner.read(b, off, len))
+        override fun available(): Int = inner.available()
+        override fun close() = inner.close()
+    }
+
     fun extractText(input: InputStream): String {
-        PDDocument.load(input).use { doc ->
+        PDDocument.load(CappedStream(input, MAX_BYTES)).use { doc ->
+            // After load, because the page count is not known before it. The
+            // byte cap above is what protects the load itself.
+            if (doc.numberOfPages > MAX_PAGES) throw TooLong(doc.numberOfPages)
             return PDFTextStripper().getText(doc)
         }
     }
