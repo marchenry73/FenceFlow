@@ -248,6 +248,24 @@ jobs:
       - name: Gate - the web office shell is wired and nothing moved out of it
         run: node tests/a241-the-office-shell-is-wired.test.mjs
 
+      # The homepage is the only page a stranger reads, and every claim on it
+      # is checkable: seven fence systems, the crew money shield, three
+      # languages, Cash App and Zelle, pull sheets. This proves each one is
+      # named in the MARKUP and in the English table separately, because
+      # applyStaticText() overwrites textContent from the table -- a tile
+      # rewritten in the markup and left behind in the table reverts on load,
+      # which happened twice while this page was being written. It also pins
+      # the commercial's real running time by parsing the mp4's own mvhd
+      # atom, so the heading cannot drift from the file, and refuses the
+      # staff sign-in door in the public footer.
+      #
+      # Added to this list by hand, as the note at the bottom of this file
+      # requires: a website test is not a deploy gate until it is named here.
+      # Proven to be a real gate before it was added -- it exits 1 on a
+      # broken claim, not merely 0 with a FAIL printed.
+      - name: Gate - the homepage only claims what we have
+        run: node tests/a242-the-homepage-names-what-we-have.test.mjs
+
       # NOT gated here: the whole offline suite. I added a step for it and took
       # it back out: `.github/workflows/tests.yml` already runs
       # `scripts/run-offline-tests.mjs` on push to main and dev -- the same
