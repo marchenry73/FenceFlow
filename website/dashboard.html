@@ -31,7 +31,21 @@
         --font-display:"Barlow Condensed","Arial Narrow",sans-serif;
         --font-body:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
         --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-        --bg:#F7F8FA;--surface:#ffffff;--surface-2:#ffffff;
+        --bg:#F1F4F8;--surface:#ffffff;--surface-2:#ffffff;
+        /* The tile behind an uploaded logo is deliberately the SAME in
+           both themes. A customer logo is often a dark wordmark on a
+           transparent ground; on a dark tile it disappears, which is
+           why the two inline background:#fff were there. Tokenised so
+           there is one place to change it, not theme-aware. */
+        --logo-tile:#ffffff;
+        --elev:0 1px 2px rgba(15,24,38,.05);
+        /* THE SELECTED SURFACE, for a filter chip and a settings sub-tab
+           alike. It was --brand-ink-2, which is fixed dark navy in both
+           themes, so on the dark canvas a selected control was
+           navy-on-navy. A token rather than a dark override per
+           component: the second component had already copied the hex
+           twice before this was written. */
+        --sel-on-bg:#1E2A3D;--sel-on-line:#1E2A3D;
         --ok:#0B6B4F;--ok-bg:#E6F6F3;--ok-fg:#07473D;
         --warn:#8A5200;--warn-bg:#FFF4E5;--warn-fg:#7A4B00;
         --bad:#8C1114;--bad-bg:#FDECEC;--bad-fg:#8C1114;
@@ -39,6 +53,8 @@
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
       --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
+      --logo-tile:#ffffff;--elev:0 1px 2px rgba(0,0,0,.28);
+      --sel-on-bg:#263854;--sel-on-line:#FF7A45;
       --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
       --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
       --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
@@ -50,6 +66,8 @@
   }
   :root[data-theme="dark"]{
     --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
+      --logo-tile:#ffffff;--elev:0 1px 2px rgba(0,0,0,.28);
+      --sel-on-bg:#263854;--sel-on-line:#FF7A45;
     --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
     --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
     --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
@@ -1251,14 +1269,15 @@
        animation between them. */
     @media (prefers-reduced-motion:reduce){#officeSide{transition:none}}
     /* Room for the drawer button, which floats over the bar's left end. */
-    header{padding-left:62px}
+    body.signed-in header{padding-left:62px}
   }
 
   @media (min-width:1024px){
     /* The grid that used to put the strip in column one is replaced by a
        plain offset: the column is fixed now, so the document just starts
        240px in and .wrap's children go back to being a stack. */
-    body{padding-left:240px}
+    /* Only when there IS a sidebar. See the observer in officeShell(). */
+    body.signed-in{padding-left:240px}
     .wrap{display:block;max-width:1500px;padding:20px 26px 48px}
     #officeMenuBtn{display:none}
     #officeScrim{display:none}
@@ -1284,25 +1303,15 @@
   td{padding:9px 10px;border-bottom:1px solid var(--divider);font-size:13.5px}
   tbody tr.click:hover td{background:var(--row-hover)}
 
-  /* Status is METADATA, not an action: inline coloured words, no lozenge.
-     The five job/quote states keep the colours they had -- only the pill
-     around them goes. The dark-theme copies of those rules sit above this
-     block and outrank a bare .pill.DRAFT, so each is named here too; the
-     count badge on the Email tab stays a badge, because a number floating
-     beside a word is not a status. */
-  .pill.DRAFT,.pill.SENT,.pill.ACCEPTED,.pill.COMPLETED,.pill.DECLINED,
-  :root[data-theme="dark"] .pill.DRAFT,:root[data-theme="dark"] .pill.SENT,
-  :root[data-theme="dark"] .pill.ACCEPTED,:root[data-theme="dark"] .pill.COMPLETED,
-  :root[data-theme="dark"] .pill.DECLINED{
-    background:none;border-radius:0;padding:0;font-size:12.5px;font-weight:600}
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]) .pill.DRAFT,
-    :root:not([data-theme="light"]) .pill.SENT,
-    :root:not([data-theme="light"]) .pill.ACCEPTED,
-    :root:not([data-theme="light"]) .pill.COMPLETED,
-    :root:not([data-theme="light"]) .pill.DECLINED{
-      background:none;border-radius:0;padding:0;font-size:12.5px;font-weight:600}
-  }
+  /* STATUS IS METADATA, and the badge below says so quietly -- see the
+     compact tint and dot further down this sheet. What stood here until
+     3 Dec 2026 was the same claim taken one step too far: `background:none`
+     on all three theme forms, a bare coloured word. Removed rather than
+     overridden, because a later rule that does not mention `background`
+     cannot override it, and for a while this file said the lozenge was back
+     while the page still showed flat words.
+     The count badge on the Email tab stays a badge: a number floating beside
+     a word is not a status. */
   .tab .mail-badge,.pill.mail-badge{background:var(--orange);color:#fff;
     border-radius:20px;padding:1px 7px;font-size:11px}
 
@@ -1311,7 +1320,7 @@
   .chip{border-radius:6px;padding:6px 12px;background:var(--paper);border-color:var(--line);
     color:var(--text-secondary);font-family:var(--font-body);font-weight:600;font-size:12.5px}
   .chip:hover{border-color:var(--muted);color:var(--text)}
-  .chip.on{background:var(--brand-ink-2);border-color:var(--brand-ink-2);color:#fff}
+  .chip.on,.set-sub.on{background:var(--sel-on-bg);border-color:var(--sel-on-line);color:#fff}
   .jt .chip{padding:5px 11px;font-size:12px}
   /* A field at rest is part of the page; a field you are typing in is paper
      on top of it. The focus RING stays -- a border colour alone is not a
@@ -1323,6 +1332,232 @@
   .btn,.btn-sm{border-radius:6px}
   /* The filter bar sticks UNDER the top bar, not behind it. */
   .filters{top:57px}
+
+  /* ---- The bell, and the toast stack --------------------------------- */
+  .bell-btn{position:relative;padding:6px 9px}
+  .bell-btn .ti{width:16px;height:16px;stroke:currentColor;fill:none;
+    stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:block}
+  /* The count is a NUMBER, not a dot: "3 things" and "something" are
+     different pieces of news, and the dot version made people open it to
+     find out which. */
+  .bell-count{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;
+    padding:0 4px;border-radius:9px;background:var(--bad,#E5484D);color:#fff;
+    font:700 10.5px/17px var(--font-body);text-align:center}
+  .bell-count[hidden]{display:none}
+  .bell-pop{width:min(420px,calc(100vw - 24px));padding:0;max-height:min(72vh,560px);
+    display:flex;flex-direction:column}
+  .bell-pop[hidden]{display:none}
+  /* ON A PHONE THE BUTTON IS NOT THE RIGHT ANCHOR. .hmenu is
+     position:relative, so right:0 anchored this drawer to the 36px bell
+     BUTTON and put 104px of it off the left edge at 390px wide -- clipped,
+     with no page scroll to give it away.
+     Making the wrapper static below 640px hands the job to <header>, which
+     is already position:sticky and therefore already a containing block. The
+     drawer then spans the header's width less a gutter, and top:100% is the
+     header's own height whatever it turns out to be -- wrapped to two rows,
+     carrying the sandbox banner, or set in a language with longer words.
+     Worked out by the browser, so there is nothing here to go stale. */
+  @media (max-width:640px){
+    #bellBox{position:static}
+    .bell-pop{left:12px;right:12px;width:auto;top:calc(100% + 6px);max-height:72vh}
+  }
+  .bell-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:11px 12px 9px;border-bottom:1px solid var(--line)}
+  .bell-desk{padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px}
+  .bell-desk:empty{display:none}
+  .bell-filters{display:flex;flex-wrap:wrap;gap:4px;padding:9px 12px;
+    border-bottom:1px solid var(--line)}
+  .bell-filters .chip{font-size:11.5px;padding:4px 9px}
+  .bell-rows{overflow-y:auto;padding:4px}
+  .bell-row{display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;
+    background:none;border:none;color:var(--text);font:inherit;font-size:13px;
+    padding:8px 9px;border-radius:7px;cursor:pointer}
+  .bell-row:hover{background:var(--paper)}
+  .bell-row:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
+  .bell-row .brief-dot{margin-top:5px}
+  .bell-row .bell-txt{flex:1;min-width:0}
+  /* A read row stays in the list under All -- it has not stopped being true,
+     it has only stopped being news. */
+  .bell-row.read .bell-txt{color:var(--muted)}
+  .bell-snooze{flex:none;border:1px solid var(--line);background:none;border-radius:5px;
+    color:var(--muted);font:600 10.5px/1 var(--font-body);padding:4px 6px;cursor:pointer}
+  .bell-snooze:hover{border-color:var(--muted);color:var(--text)}
+  .bell-empty{padding:16px 12px;color:var(--muted);font-size:13px}
+
+  /* The stack: newest at the BOTTOM, nearest the corner the eye went to. */
+  .toasts{position:fixed;right:14px;bottom:14px;z-index:90;display:flex;
+    flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+  .toast{pointer-events:auto;max-width:min(380px,calc(100vw - 28px));
+    display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border-radius:8px;
+    background:var(--surface);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.18);
+    font-size:13px;line-height:1.4;animation:toastIn .16s ease-out}
+  @media (prefers-reduced-motion:reduce){ .toast{animation:none} }
+  @keyframes toastIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .toast.ok{border-left:3px solid var(--ok,#0B6B4F)}
+  .toast.err{border-left:3px solid var(--bad,#E5484D)}
+  .toast.info{border-left:3px solid var(--info,#14508F)}
+  .toast-x{flex:none;background:none;border:none;color:var(--muted);cursor:pointer;
+    font:700 15px/1 var(--font-body);padding:0 2px}
+  .toast-x:hover{color:var(--text)}
+  @media (max-width:760px){ .toasts{left:14px;right:14px;align-items:stretch} }
+
+  /* ---- Settings, in six questions ------------------------------------ */
+  .set-subs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 16px;
+    border-bottom:1px solid var(--line);padding-bottom:10px}
+  .set-sub{background:var(--paper);border:1px solid var(--line);border-radius:6px;
+    padding:7px 13px;font-family:var(--font-body);font-size:12.5px;font-weight:600;
+    color:var(--text-secondary);cursor:pointer}
+  .set-sub:hover{border-color:var(--muted);color:var(--text)}
+  /* .set-sub.on is painted by the shared rule further down, beside
+     .chip.on: both mean "this one is selected" and both take --sel-on-bg. */
+  .set-sub:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+  .set-note{color:var(--muted);font-size:13px;margin:0 0 12px}
+
+  /* ONE RULE PER GROUP, hiding the others -- never a rule that SHOWS the
+     active one. Four of these panels carry their own inline display:none
+     from a permission or plan gate, and an inline style outranks a
+     stylesheet: a "show" rule would have to be !important and would then
+     un-gate them. Hiding with !important is safe in the other direction,
+     because a hidden panel staying hidden is the same answer. */
+  #tab-settings[data-sub="brand"]  > .panel[data-set]:not([data-set="brand"]),
+  #tab-settings[data-sub="look"]   > .panel[data-set]:not([data-set="look"]),
+  #tab-settings[data-sub="est"]    > .panel[data-set]:not([data-set="est"]),
+  #tab-settings[data-sub="pay"]    > .panel[data-set]:not([data-set="pay"]),
+  #tab-settings[data-sub="mail"]   > .panel[data-set]:not([data-set="mail"]),
+  #tab-settings[data-sub="alerts"] > .panel[data-set]:not([data-set="alerts"]){
+    display:none!important}
+
+  /* The bar sits above the page's own bottom edge and below an open sheet. */
+  .set-dirty{position:sticky;bottom:0;z-index:30;display:flex;align-items:center;
+    gap:10px;margin:18px -26px -48px;padding:12px 26px;
+    background:var(--surface);border-top:1px solid var(--orange);
+    box-shadow:0 -2px 10px rgba(15,24,38,.08)}
+  .set-dirty[hidden]{display:none}
+  .set-dirty-t{font-weight:700;font-size:13.5px}
+  .set-dirty-sp{flex:1}
+  @media (max-width:760px){ .set-dirty{margin:18px -14px 0;padding:11px 14px} }
+
+  /* ---- Section glyphs, and the column as an icon rail ---------------- */
+  /* One 16-unit grid and one stroke weight for all fifteen, so the column
+     reads as a set. currentColor, so the active row's white and the resting
+     row's --side-text both come for free in either theme. */
+  #officeSide .tab .ti{flex:none;width:16px;height:16px;stroke:currentColor;fill:none;
+    stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.82}
+  #officeSide .tab.on .ti,#officeSide .tab:hover .ti{opacity:1}
+
+  .side-tools{display:flex;gap:6px;margin-top:10px}
+  .side-tool{flex:none;width:30px;height:30px;display:flex;align-items:center;
+    justify-content:center;background:none;border:1px solid var(--ink-deep);
+    border-radius:6px;color:var(--side-muted);cursor:pointer}
+  .side-tool:hover{background:var(--brand-ink-2);color:#fff}
+  .side-tool:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+  .side-tool .ti{width:15px;height:15px;stroke:currentColor;fill:none;
+    stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  /* Collapsing is a desktop idea: below 1024px the column is already a
+     drawer that is off screen until you ask for it. */
+  #sideCollapse{display:none}
+
+  @media (min-width:1024px){
+    #sideCollapse{display:flex}
+    /* The offset follows the column. Both are gated on .signed-in for the
+       same reason the 240px one is: there is no column on the sign-in page. */
+    body.signed-in.side-collapsed{padding-left:64px}
+    body.side-collapsed #officeSide{width:64px}
+    body.side-collapsed #officeSide .tabs{padding:0 6px 10px}
+    body.side-collapsed #officeSide .tab{justify-content:center;padding:9px 0;gap:0}
+    /* The 3px marker shared the row with the label; with no label the whole
+       row carries the mark instead. */
+    body.side-collapsed #officeSide .tab::before{display:none}
+    body.side-collapsed #officeSide .tab.on{box-shadow:inset 2px 0 0 var(--orange)}
+    body.side-collapsed #officeSide .tab .mail-badge{display:none!important}
+    /* THE LABELS LEAVE THE PICTURE, NOT THE DOCUMENT. display:none would
+       make the rail fifteen unnamed buttons to a screen reader, which is not
+       a smaller sidebar -- it is a broken one. */
+    body.side-collapsed #officeSide .tab > span:not(.mail-badge),
+    body.side-collapsed #officeSide .nav-head,
+    body.side-collapsed #officeSide .logo,
+    body.side-collapsed .side-foot .side-co,
+    body.side-collapsed .side-foot .side-me{
+      position:absolute!important;width:1px;height:1px;padding:0;margin:0;
+      overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    body.side-collapsed .side-brand{justify-content:center;padding:14px 0}
+    body.side-collapsed #officeSide .nav-group{margin-bottom:8px}
+    /* #sideNewJob keeps its own translated label -- a241 4d pins the key on
+       the button itself, and text-indent hides a label from the eye without
+       hiding it from the accessibility tree. */
+    body.side-collapsed #sideNewJob{position:relative;width:40px;margin:0 auto 14px;
+      padding:10px 0;text-indent:-999px;overflow:hidden}
+    body.side-collapsed #sideNewJob::after{content:"+";position:absolute;inset:0;
+      text-indent:0;display:flex;align-items:center;justify-content:center;
+      font-size:21px;line-height:1}
+    body.side-collapsed .side-foot{padding:10px 0 12px}
+    body.side-collapsed .side-tools{justify-content:center;flex-wrap:wrap;margin-top:0}
+  }
+
+  /* ---- The search box's keystroke ------------------------------------ */
+  .osearch-wrap input{padding-right:64px}
+  .osearch-kbd{position:absolute;right:9px;top:50%;transform:translateY(-50%);
+    pointer-events:none;font:500 10.5px/1 var(--font-mono);letter-spacing:.03em;
+    color:var(--muted);background:var(--surface);border:1px solid var(--line);
+    border-radius:4px;padding:4px 5px;transition:opacity .12s}
+  .osearch-wrap input:focus ~ .osearch-kbd,
+  .osearch-wrap.has-text .osearch-kbd{opacity:0}
+  .osearch-kbd:empty{display:none}
+
+  /* ---- Depth, status dots, and the dark theme's own contrast --------- */
+  /* 3 Dec 2026, from the owner's read of the restyled office. Three of the
+     choices below were made deliberately the same morning and are checked by
+     name in tests/a241; each of those assertions was rewritten to the new
+     claim rather than loosened, so the gate still has teeth. */
+
+  /* A card needs to look like a card. The canvas went one shade deeper
+     (--bg) and panels and tiles get a single hairline shadow. --paper stays
+     #F7F8FA, which now sits a step ABOVE the canvas, so table headers and
+     resting fields read as paper rather than as holes. */
+  .panel,.stat{box-shadow:var(--elev)}
+
+  /* Status is still metadata, not an action -- but a bare coloured word is
+     hard to find scanning thirty rows. A compact tint with a 6px dot in the
+     word's OWN colour: the five states keep the exact hexes they already
+     carry in both themes, and this adds no sixth hex to maintain. */
+  .pill.DRAFT,.pill.SENT,.pill.ACCEPTED,.pill.COMPLETED,.pill.DECLINED{
+    display:inline-flex;align-items:center;gap:6px;border-radius:5px;
+    padding:2px 8px;font-size:11.5px;font-weight:600;line-height:1.5}
+  .pill.DRAFT::before,.pill.SENT::before,.pill.ACCEPTED::before,
+  .pill.COMPLETED::before,.pill.DECLINED::before{
+    content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
+
+  /* TWO DARK-MODE BUGS, one cause. Both controls were given --brand-ink-2,
+     which is FIXED dark navy in BOTH themes because the header and sheet
+     bands need it to be. On the dark canvas that made an active filter chip
+     and a focused field navy-on-navy: the focus ring, the one thing a
+     keyboard user steers by, was the hardest thing on the page to see. */
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) input:focus-visible,
+    :root:not([data-theme="light"]) select:focus-visible,
+    :root:not([data-theme="light"]) textarea:focus-visible{
+      background:var(--surface);border-color:var(--orange);
+      outline:2px solid var(--orange);outline-offset:-2px}
+  }
+  :root[data-theme="dark"] input:focus-visible,
+  :root[data-theme="dark"] select:focus-visible,
+  :root[data-theme="dark"] textarea:focus-visible{
+    background:var(--surface);border-color:var(--orange);
+    outline:2px solid var(--orange);outline-offset:-2px}
+
+  /* ---- The sign-in screen -------------------------------------------- */
+  /* It is the first thing anyone sees of the office and it said nothing
+     about whose office it is. The badge and wordmark are markup, not an
+     image request, so the card paints with the page. */
+  .auth{box-shadow:var(--elev);margin:clamp(24px,8vh,80px) auto}
+  .auth-brand{display:flex;align-items:center;gap:11px;margin:0 0 18px}
+  .auth-badge{flex:none;width:38px;height:38px;border-radius:9px;background:var(--orange);
+    color:#fff;display:flex;align-items:center;justify-content:center;
+    font:700 17px/1 var(--font-display);letter-spacing:.02em}
+  .auth-name{display:block;font:700 19px/1.1 var(--font-display);
+    letter-spacing:.01em;color:var(--text)}
+  .auth-where{display:block;font-size:11.5px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--muted);margin-top:3px}
 
   /* ---- Printing a customer's paperwork ------------------------------- */
   /* A quote or a proposal leaves this page as paper. None of the office goes
@@ -1387,7 +1622,7 @@
        wordmark would be invisible here while printing perfectly on the PDF. -->
   <span id="hdrLogoWrap" style="display:none;align-items:center;gap:10px;margin-left:4px">
     <span aria-hidden="true" style="width:1px;height:22px;background:var(--line);display:inline-block"></span>
-    <span style="display:inline-flex;align-items:center;background:#fff;border-radius:6px;padding:3px 6px">
+    <span style="display:inline-flex;align-items:center;background:var(--logo-tile);border-radius:6px;padding:3px 6px">
       <img id="hdrLogo" alt="" style="max-height:26px;max-width:120px;width:auto;display:block;object-fit:contain">
     </span>
   </span>
@@ -1399,6 +1634,7 @@
     <input id="osearch" type="search" autocomplete="off" role="combobox" aria-expanded="false"
            aria-controls="osearchResults" aria-autocomplete="list"
            data-t-ph="searchPh" placeholder="Search customers, jobs, addresses, email">
+    <kbd class="osearch-kbd" id="osearchKbd" aria-hidden="true"></kbd>
     <div class="osearch-results" id="osearchResults" role="listbox" hidden></div>
   </div>
   <div style="display:flex;align-items:center;gap:10px">
@@ -1408,8 +1644,51 @@
          menu entry that opens nothing is worse than a shorter menu. Each one
          defers to the EXISTING button rather than reimplementing it, so there
          is one way to make a job and not two that can drift. -->
+    <!-- THE BELL. Hidden with the rest of the signed-in controls, and it
+         shows the SAME items as the Needs Attention panel because it reads
+         the same array -- see renderBell(). The count is unread only: an
+         item snoozed for three hours is not news. -->
+    <div class="hmenu" id="bellBox" style="display:none">
+      <button class="btn btn-sm btn-ghost bell-btn" id="bellBtn" type="button"
+              aria-haspopup="dialog" aria-expanded="false" aria-controls="bellPop"
+              data-t-title="bellTitle" title="Notifications">
+        <svg class="ti" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 1.6a4.1 4.1 0 00-4.1 4.1c0 3.2-1.3 4.3-1.3 4.3h10.8s-1.3-1.1-1.3-4.3A4.1 4.1 0 008 1.6zM6.6 12.4a1.6 1.6 0 002.8 0"/>
+        </svg>
+        <span class="bell-count" id="bellCount" hidden>0</span>
+      </button>
+      <div class="hmenu-pop bell-pop" id="bellPop" role="dialog"
+           aria-labelledby="bellHeadT" hidden>
+        <div class="bell-head">
+          <strong id="bellHeadT" data-t="bellHead">Needs attention</strong>
+          <button type="button" class="btn btn-sm btn-ghost" id="bellAllRead"
+                  data-t="bellAllRead">Mark all read</button>
+        </div>
+        <!-- The desktop-alerts switch lives HERE as well as in Settings,
+             because this drawer is where somebody first wishes the office
+             had told them. renderBell() fills it from the same three states
+             renderAlertPrefs() uses, so the two can never disagree. -->
+        <div class="bell-desk" id="bellDesk"></div>
+        <!-- No data-t-label here: applyStaticText only knows data-t and
+             data-t-title, so an invented attribute would have been an
+             untranslated label that no gate would notice. The five chips are
+             buttons with their own translated text. -->
+        <div class="bell-filters" id="bellFilters">
+          <button type="button" class="chip on" data-bell="all" data-t="bellAll">All</button>
+          <button type="button" class="chip" data-bell="unread" data-t="bellUnread">Unread</button>
+          <button type="button" class="chip" data-bell="money" data-t="bellMoney">Quotes &amp; money</button>
+          <button type="button" class="chip" data-bell="field" data-t="bellField">Crew &amp; field</button>
+          <button type="button" class="chip" data-bell="dig" data-t="bellDig">811 &amp; HOA</button>
+        </div>
+        <div class="bell-rows" id="bellRows"></div>
+      </div>
+    </div>
     <div class="hmenu" id="newBox" style="display:none">
-      <button class="btn btn-sm" id="newBtn" type="button" aria-haspopup="menu"
+      <!-- Ghost, not filled. Two orange buttons on one screen is two
+           primary actions, and the sidebar's is the one that should win.
+           This stays because it is the quick way to the same three things
+           from any tab -- it just stops shouting. -->
+      <button class="btn btn-sm btn-ghost" id="newBtn" type="button" aria-haspopup="menu"
               aria-expanded="false" aria-controls="newMenu" data-t="newBtn">+ New</button>
       <div class="hmenu-pop" id="newMenu" role="menu" hidden>
         <button type="button" class="hmenu-item" role="menuitem" data-new="job" data-t="newJobItem">Job</button>
@@ -1477,7 +1756,8 @@
      Its own element rather than the role strip below: a crew member in a
      sandbox has to be told both things, and one slot holds one message. -->
 <div id="sandboxStrip" style="display:none;padding:10px 14px;font-size:13px;line-height:1.4;
-     border-bottom:1px solid #8a6d00;background:#fff3cd;color:#5a4500;text-align:center"></div>
+     border-bottom:1px solid var(--warn);background:var(--warn-bg);
+     color:var(--warn-fg);text-align:center"></div>
 
 <!-- WHY YOU CANNOT EDIT, said once, across the whole width.
      The header has always shown `email - ROLE`, and under the Settings tab
@@ -1497,6 +1777,13 @@
 <div id="serviceBanner" style="display:none"></div>
 
 <div class="auth" id="auth">
+  <div class="auth-brand">
+    <span class="auth-badge" aria-hidden="true">FF</span>
+    <span>
+      <span class="auth-name">FenceFlowApp</span>
+      <span class="auth-where" data-t="officeSub">Web Office</span>
+    </span>
+  </div>
   <h1 style="font-size:20px;margin-bottom:6px" id="authTitle" data-t="authTitleSignin">Office sign in</h1>
   <p style="color:var(--muted);font-size:14px" id="authSub" data-t="authSubSignin">Same account as FenceFlowApp.</p>
   <div class="msg" id="authMsg"></div>
@@ -1647,48 +1934,48 @@
            is relabelled Schedule in the three translation tables and is still
            data-tab="cal". -->
       <div class="nav-group" data-group="home">
-        <button class="tab on" data-tab="dash" data-t="tabDash">Dashboard</button>
+        <button class="tab on" data-tab="dash"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg><span data-t="tabDash">Dashboard</span></button>
       </div>
 
       <div class="nav-group" data-group="sales">
         <div class="nav-head" data-t="navSales">Sales</div>
-        <button class="tab" data-tab="pipe" data-t="tabPipe">Pipeline</button>
+        <button class="tab" data-tab="pipe"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.5 5.2V14l-3-1.8V8.2z"/></svg><span data-t="tabPipe">Pipeline</span></button>
         <!-- Company email. Hidden until can_use_company_mail() answers exactly
              true (initMail); crew never sees it. The count sits OUTSIDE the
              data-t span, because applyStaticText replaces that span's text. -->
-        <button class="tab" data-tab="mail" style="display:none"><span data-t="tabMail">Email</span><span class="pill mail-badge" id="mailUnread" style="display:none"></span></button>
+        <button class="tab" data-tab="mail" style="display:none"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12v8H2zM2 4.4l6 4.2 6-4.2"/></svg><span data-t="tabMail">Email</span><span class="pill mail-badge" id="mailUnread" style="display:none"></span></button>
       </div>
 
       <div class="nav-group" data-group="work">
         <div class="nav-head" data-t="navWork">Work</div>
-        <button class="tab" data-tab="jobs" data-t="tabJobs">Jobs</button>
-        <button class="tab" data-tab="cal" data-t="tabCal">Schedule</button>
-        <button class="tab" data-tab="prod" data-t="tabProd">Production</button>
+        <button class="tab" data-tab="jobs"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h7v11h-7zM6.5 3V1.8h3V3M6.5 7h3M6.5 10h3"/></svg><span data-t="tabJobs">Jobs</span></button>
+        <button class="tab" data-tab="cal"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v10h-11zM2.5 7h11M5.5 2v2.5M10.5 2v2.5"/></svg><span data-t="tabCal">Schedule</span></button>
+        <button class="tab" data-tab="prod"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l5.5-5.5M8.5 7.5l1.6-1.6a2.6 2.6 0 103.4-3.4l-1.4 1.4-1.3-1.3 1.4-1.4a2.6 2.6 0 00-3.4 3.4z"/></svg><span data-t="tabProd">Production</span></button>
       </div>
 
       <div class="nav-group" data-group="ops">
         <div class="nav-head" data-t="navOps">Operations</div>
-        <button class="tab" data-tab="materials" data-t="tabMaterials">Materials</button>
-        <button class="tab" data-tab="catalog" data-t="tabCatalog">Catalog</button>
+        <button class="tab" data-tab="materials"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5L8 3l5.5 2.5L8 8zM2.5 5.5v5L8 13l5.5-2.5v-5M8 8v5"/></svg><span data-t="tabMaterials">Materials</span></button>
+        <button class="tab" data-tab="catalog"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.2C6.6 3 4.6 2.6 2.5 3v9.4c2.1-.4 4.1 0 5.5 1.2 1.4-1.2 3.4-1.6 5.5-1.2V3C11.4 2.6 9.4 3 8 4.2zM8 4.2v10.4"/></svg><span data-t="tabCatalog">Catalog</span></button>
       </div>
 
       <div class="nav-group" data-group="team">
         <div class="nav-head" data-t="navTeam">Team</div>
-        <button class="tab" data-tab="crew" data-t="tabCrew">Crew</button>
-        <button class="tab" data-tab="time" data-t="tabTime">Time</button>
+        <button class="tab" data-tab="crew"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 7.5a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6zM1.8 13.4c0-2.3 1.9-3.6 4.2-3.6s4.2 1.3 4.2 3.6M11 3.2a2.3 2.3 0 010 4.4M12 10.1c1.3.4 2.2 1.4 2.2 3.3"/></svg><span data-t="tabCrew">Crew</span></button>
+        <button class="tab" data-tab="time"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.2A6.2 6.2 0 108 1.8a6.2 6.2 0 000 12.4zM8 4.6V8l2.6 1.7"/></svg><span data-t="tabTime">Time</span></button>
       </div>
 
       <div class="nav-group" data-group="insights">
         <div class="nav-head" data-t="navInsights">Insights</div>
-        <button class="tab" data-tab="reports" data-t="tabReports">Reports</button>
-        <button class="tab" data-tab="automation" data-t="tabAutomation">Automation</button>
+        <button class="tab" data-tab="reports"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14h12M4.5 14V8.5M8 14V4M11.5 14v-7"/></svg><span data-t="tabReports">Reports</span></button>
+        <button class="tab" data-tab="automation"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8.8 1.8L3.4 9h3.6l-.6 5.2L12.6 7H9z"/></svg><span data-t="tabAutomation">Automation</span></button>
       </div>
 
       <div class="nav-group" data-group="admin">
         <div class="nav-head" data-t="navAdmin">Account</div>
-        <button class="tab" data-tab="settings" data-t="tabSettings">Settings</button>
-        <button class="tab" data-tab="billing" data-t="tabBilling">Billing</button>
-        <button class="tab" data-tab="trash" data-t="tabTrash">Deleted items</button>
+        <button class="tab" data-tab="settings"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10.1a2.1 2.1 0 100-4.2 2.1 2.1 0 000 4.2zM8 1.8v1.6M8 12.6v1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M1.8 8h1.6M12.6 8h1.6M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg><span data-t="tabSettings">Settings</span></button>
+        <button class="tab" data-tab="billing"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 4.4h12.4v7.2H1.8zM1.8 7h12.4M4.2 9.8h2.6"/></svg><span data-t="tabBilling">Billing</span></button>
+        <button class="tab" data-tab="trash"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.6h10M5.6 4.6V2.8h4.8v1.8M4.3 4.6l.7 9.2h6l.7-9.2M6.7 7v4.4M9.3 7v4.4"/></svg><span data-t="tabTrash">Deleted items</span></button>
       </div>
     </div>
     <!-- WHOSE OFFICE THIS IS, at the foot of the column where a desk's
@@ -1697,6 +1984,27 @@
     <div class="side-foot">
       <div class="side-co" id="sideCompany"></div>
       <div class="side-me" id="sideWho"></div>
+      <!-- Two things you touch from the column itself: how it looks, and how
+           much room it takes. Both are icon buttons with a real label behind
+           them, so the collapsed rail is not a row of unnamed squares to a
+           screen reader. Appearance also stays in the account menu, which is
+           the only place that can still choose "System" -- this one is a
+           light/dark flip, and says so. -->
+      <div class="side-tools">
+        <button type="button" class="side-tool" id="sideTheme"
+                data-t-title="themeTitle" title="Appearance" aria-label="Appearance">
+          <svg class="ti" viewBox="0 0 16 16" aria-hidden="true" id="sideThemeIcon">
+            <path d="M8 12.6a4.6 4.6 0 100-9.2 4.6 4.6 0 000 9.2zM8 .9v1.6M8 13.5v1.6M2.9 2.9l1.2 1.2M11.9 11.9l1.2 1.2M.9 8h1.6M13.5 8h1.6M2.9 13.1l1.2-1.2M11.9 4.1l1.2-1.2"/>
+          </svg>
+        </button>
+        <button type="button" class="side-tool" id="sideCollapse"
+                aria-expanded="true" aria-controls="officeSide"
+                data-t-title="sideCollapseTitle" title="Collapse the sidebar">
+          <svg class="ti" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 2.5h11v11h-11zM6.5 2.5v11M10.6 6.3L8.8 8l1.8 1.7"/>
+          </svg>
+        </button>
+      </div>
     </div>
   </aside>
   <!-- Only ever visible behind the drawer, below the sidebar breakpoint. -->
@@ -2851,8 +3159,52 @@
       </div>
     </div>
 
-    <div id="tab-settings" style="display:none">
-      <div class="panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <div id="tab-settings" style="display:none" data-sub="brand">
+      <!-- SEVENTEEN HEADINGS IN ONE SCROLL was the whole problem: everything
+           was findable and nothing was found. The six groups below are the
+           questions people actually arrive with, and the bar is a real
+           tablist so arrow keys work. A group whose every panel is gated off
+           for this plan or this role HIDES ITS OWN BUTTON -- see
+           syncSettingsSubtabs(); a tab that opens an empty page is the same
+           broken promise as a button that does nothing. -->
+      <div class="set-subs" id="setSubs" role="tablist" aria-label="Settings sections">
+        <button type="button" class="set-sub on" data-set-go="brand"  role="tab" aria-selected="true"  data-t="setSubBrand">Business &amp; Brand</button>
+        <button type="button" class="set-sub"    data-set-go="look"   role="tab" aria-selected="false" data-t="setSubLook">Appearance &amp; Language</button>
+        <button type="button" class="set-sub"    data-set-go="est"    role="tab" aria-selected="false" data-t="setSubEst">Estimating &amp; Templates</button>
+        <button type="button" class="set-sub"    data-set-go="pay"    role="tab" aria-selected="false" data-t="setSubPay">Payments</button>
+        <button type="button" class="set-sub"    data-set-go="mail"   role="tab" aria-selected="false" data-t="setSubMail">Email</button>
+        <button type="button" class="set-sub"    data-set-go="alerts" role="tab" aria-selected="false" data-t="setSubAlerts">Alerts &amp; Data</button>
+      </div>
+
+      <!-- APPEARANCE WAS ONLY EVER IN THE ACCOUNT MENU, behind the button
+           that says who you are -- which is where you go to sign out, not to
+           change how the page looks. Both controls are MIRRORS of the ones
+           that already exist: they write through the same setTheme() and
+           setLang(), and each pair keeps the other in step, so there is one
+           answer and two places to give it. -->
+      <div class="panel" data-set="look">
+        <h2 data-t="setLookHead">Appearance &amp; Language</h2>
+        <p class="set-note" data-t="setLookBody">These are yours alone, on this browser. Your crew and your customers are unaffected.</p>
+        <div class="row2">
+          <div>
+            <label for="s_themePicker" data-t="menuAppearance">Appearance</label>
+            <select id="s_themePicker">
+              <option value="system" data-t="themeSystem">System</option>
+              <option value="light" data-t="themeLight">Light</option>
+              <option value="dark" data-t="themeDark">Dark</option>
+            </select>
+          </div>
+          <div>
+            <label for="s_langPicker" data-t="menuLanguage">Language</label>
+            <select id="s_langPicker">
+              <option value="en">English</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="panel" data-set="brand" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
         <div>
           <h2 style="margin:0" data-t="setupAgainHead">Business setup</h2>
           <p class="sub" style="margin:4px 0 0" data-t="setupAgainSub">Business info, rates, your standard build, supplier
@@ -2872,7 +3224,7 @@
            to. Drawn by renderDismissedReminders(), and hidden entirely when
            there is nothing dismissed -- a restore button with an empty list is
            a control whose only possible outcome is no change. -->
-      <div class="panel" id="setupHiddenPanel" style="display:none">
+      <div class="panel" data-set="brand" id="setupHiddenPanel" style="display:none">
         <h2 style="margin:0 0 4px" data-t="setupHiddenHead">Reminders you dismissed</h2>
         <p class="sub" style="margin:0 0 10px" data-t="setupHiddenBody">Dismissing a setup reminder takes it off the Dashboard for good — for you, never for anyone else in the company. If you dismissed one by mistake, bring them all back here.</p>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -2880,7 +3232,7 @@
           <button class="btn btn-sm btn-grey" type="button" id="setupHiddenShowBtn" data-t="setupShowHiddenBtn">Show them</button>
         </div>
       </div>
-      <div class="panel">
+      <div class="panel" data-set="brand">
         <h2 data-t="leadPageHead">Your get-a-quote page</h2>
         <p class="sub" data-t="leadPageSub">A homeowner opens this link, asks for a fence and lands in
           your pipeline as a Website lead. Put it on your business card, your Facebook page or a QR
@@ -2956,7 +3308,7 @@
             <!-- A checkered-ish neutral tile behind it, so a white logo with a
                  transparent background is still visible here instead of
                  looking like a failed load. -->
-            <div id="s_logoBox" style="display:none;width:180px;height:70px;border:1px solid var(--line);border-radius:8px;background:#fff;align-items:center;justify-content:center;padding:6px">
+            <div id="s_logoBox" style="display:none;width:180px;height:70px;border:1px solid var(--line);border-radius:8px;background:var(--logo-tile);align-items:center;justify-content:center;padding:6px">
               <img id="s_logoImg" alt="" style="max-width:100%;max-height:100%;object-fit:contain">
             </div>
             <span id="s_logoNone" style="font-size:12px;color:var(--muted)" data-t="settingsLogoNone">No logo yet.</span>
@@ -2995,7 +3347,7 @@
            form stays locked until a read of what is stored has SUCCEEDED, so a
            failed load can never be saved over the real thing. Nothing is
            pre-filled: this app does not know anyone's Cash App tag. -->
-      <div class="panel" id="payMethodsPanel" style="display:none">
+      <div class="panel" data-set="pay" id="payMethodsPanel" style="display:none">
         <h2 data-t="payMethHead">How customers can pay you</h2>
         <p class="sub" data-t="payMethSub">Whatever you switch on and fill in appears on the quote link your customer opens. A method that is switched off, or left empty, is not shown to them at all.</p>
         <div class="msg" id="payMethMsg"></div>
@@ -3042,7 +3394,7 @@
            owner gets the connect form and the per-mailbox buttons, and
            mail-connect refuses everyone else anyway. The app password field
            is cleared the moment mail-connect answers, whatever it says. -->
-      <div class="panel" id="mailSettingsPanel" style="display:none">
+      <div class="panel" data-set="mail" id="mailSettingsPanel" style="display:none">
         <h2 data-t="setMailHead">Company email</h2>
         <p class="sub" data-t="setMailBody">Read and answer your business email in the Email tab, and send from your own address.</p>
         <div class="msg" id="ms_msg"></div>
@@ -3107,7 +3459,7 @@
         </div>
       </div>
 
-      <div class="panel">
+      <div class="panel" data-set="alerts">
         <h2 data-t="settingsAlertsHead">Your alerts</h2>
         <p class="sub" data-t="settingsAlertsBody">The "Needs attention" list on Home can get noisy if you don't own a
           particular part of the job (scheduling materials, say). Turn off what you don't need —
@@ -3118,9 +3470,26 @@
           at — there's no email alert yet; the mail key isn't configured, and a silent failure to send would be
           worse than none.</p>
         <div id="desktopAlertsRow" style="margin-top:6px"></div>
+        <label style="display:flex;gap:8px;align-items:center;cursor:pointer;margin-top:8px">
+          <input type="checkbox" id="toastSoundToggle">
+          <span data-t="toastSoundLabel">Play a short sound with on-screen messages</span>
+        </label>
       </div>
 
-      <div class="panel">
+      <div class="panel" data-set="alerts">
+        <h2 data-t="expHead">Export your data</h2>
+        <p class="sub" data-t="expBody">One ZIP of CSV files -- customers, jobs, quotes, materials, time,
+          payments, everything this account can read. The list of tables is read from the database
+          itself each time, so nothing is left out because a list went out of date, and a table this
+          account is not allowed to read is named in the manifest rather than quietly missing.</p>
+        <p class="sub" data-t="expScope">It contains exactly what you can see. Signed in as a crew member, the
+          export is a crew member's view -- money columns included. That is the database's doing, not
+          a setting here.</p>
+        <button class="btn btn-sm btn-grey" id="expRun" type="button" data-t="expBtn">Download everything (.zip)</button>
+        <div class="msg" id="expStatus" style="margin-top:8px"></div>
+      </div>
+
+      <div class="panel" data-set="est">
         <h2 data-t="settingsTplHead">Build Templates</h2>
         <p class="sub" data-t="settingsTplBody">What a new fence run starts as — post spacing, panel height, bags of
           concrete, rails, everything. The New client wizard's "What we're building" step
@@ -3148,7 +3517,7 @@
           editing a template never changes a job that already has runs.</p>
       </div>
 
-      <div class="panel">
+      <div class="panel" data-set="est">
         <h2 data-t="settingsTiersHead">Pricing Tiers</h2>
         <p class="sub" data-t="settingsTiersBody">The labour rate, markup and discount behind each quote — a repair rate,
           a full-install rate, a commercial rate, whatever tiers make sense for how you price.</p>
@@ -3169,13 +3538,29 @@
            switch. It used to be the very first thing on the page with no
            heading at all, which is why the owner reported he could not find
            it. -->
-      <div class="panel" id="showTestPanel" style="display:none">
+      <div class="panel" data-set="alerts" id="showTestPanel" style="display:none">
         <h2 data-t="showTestPanelHead">Test data</h2>
         <label style="display:flex;gap:8px;align-items:center;cursor:pointer">
           <input type="checkbox" id="showTestToggle">
           <strong data-t="showTestData">Show test data</strong>
         </label>
         <p class="sub" style="margin:4px 0 0" data-t="showTestDataNote">Test jobs used by automated checks are hidden everywhere in the office. Only you can show them.</p>
+      </div>
+
+      <!-- UNSAVED WORK SHOULD NOT BE QUIET. The Business Settings form has
+           one Save button and it is a long way down a long panel; typing a
+           new phone number and switching tabs lost it with nothing said.
+           Scoped deliberately to the fields saveSettings() actually writes
+           (the SET map) -- the alert toggles and payment methods below save
+           themselves on change, and a bar claiming they were unsaved would
+           be the wrong kind of true. Discard re-reads the server copy with
+           loadSettings(), so it discards to what is stored, not to what the
+           boxes held when the page opened. -->
+      <div class="set-dirty" id="setDirty" hidden role="status">
+        <span class="set-dirty-t" data-t="setDirtyMsg">Unsaved changes</span>
+        <span class="set-dirty-sp"></span>
+        <button type="button" class="btn btn-sm btn-ghost" id="setDirtyDiscard" data-t="setDirtyDiscard">Discard</button>
+        <button type="button" class="btn btn-sm" id="setDirtySave" data-t="settingsSaveBtn">Save Settings</button>
       </div>
     </div>
 
@@ -3226,6 +3611,12 @@
     </div>
   </div>
 </div>
+
+<!-- The toast stack. Last in the body and position:fixed, so no panel's
+     stacking context can trap it behind a sheet. aria-live="polite": a save
+     confirmation should be read out after whatever the person is doing, not
+     over the top of it. -->
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
 <!-- Job editor -->
 <div class="overlay" id="jobOverlay"><div class="sheet">
@@ -4434,6 +4825,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     jobMailLeaveBtn:'Leave without saving',
     signOut:'Sign out', refresh:'Refresh',
     themeTitle:'Appearance', themeSystem:'System', themeLight:'Light', themeDark:'Dark',
+    sideCollapseTitle:'Collapse the sidebar',
     showTestPanelHead:'Test data',
     showTestData:'Show test data', showTestDataNote:'Test jobs used by automated checks are hidden everywhere in the office. Only you can show them.',
     repFunnelAll:'All jobs', repFunnelQuoted:'Quoted', repFunnelWon:'Won', repFunnelPaid:'Paid in full',
@@ -5122,6 +5514,16 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     settingsLabelMinLaborCharge:'Minimum labor charge ($)',
     settingsLabelOrderTpl:'Order email template', settingsLabelHoaTpl:'HOA email template',
     settingsLabelReviewTpl:'Review request message', settingsSaveBtn:'Save Settings',
+    setSubBrand:'Business & Brand',
+    setSubLook:'Appearance & Language',
+    setSubEst:'Estimating & Templates',
+    setSubPay:'Payments',
+    setSubMail:'Email',
+    setSubAlerts:'Alerts & Data',
+    setLookHead:'Appearance & Language',
+    setLookBody:'These are yours alone, on this browser. Your crew and your customers are unaffected.',
+    setDirtyMsg:'Unsaved changes',
+    setDirtyDiscard:'Discard',
     settingsHelpIntro:'These are the starting values for every new job.',
     settingsHelpIntro2:'Changing them here does not re-price a job you have already created — open that job and change it there.',
     settingsHelpSaved:'Saved to your company account — phones pick these up on next sync.',
@@ -5961,7 +6363,35 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     settingsAlertsFootnote:'Seen hides that one item for 3 hours, even if the job changes in the meantime. After that it comes back if it is still true. Desktop alerts pop up in this browser while this tab is open but not the one you\'re looking at — there\'s no email alert yet; the mail key isn\'t configured, and a silent failure to send would be worse than none.',
 
     desktopAlertsUnsupported:'This browser does not support desktop notifications.',
-    alertsOnCount:'%s of %s on', alertsAllOn:'All on', alertsAllOff:'All off',
+    alertsOnCount:'%s of %s on',
+    bellTitle:'Notifications',
+    bellHead:'Needs attention',
+    bellAllRead:'Mark all read',
+    bellAll:'All',
+    bellUnread:'Unread',
+    bellMoney:'Quotes & money',
+    bellField:'Crew & field',
+    bellDig:'811 & HOA',
+    bellAria:'Notifications: %s unread',
+    bellSnooze:'Snooze',
+    bellSnoozeTitle:'Hide this for three hours',
+    bellEmptyAll:'Nothing is waiting on you right now.',
+    bellEmptyFiltered:'Nothing under this filter. Try All.',
+    toastDismiss:'Dismiss',
+    toastSoundLabel:'Play a short sound with on-screen messages',
+    expHead:'Export your data',
+    expBtn:'Download everything (.zip)',
+    expDiscovering:'Asking the database what it holds...',
+    expReading:'Reading %s of %s: %s',
+    expZipping:'Building the file...',
+    expDone:'%s tables exported, %s KB.',
+    expDoneRefused:'%s tables exported, %s KB. %s were refused -- see MANIFEST.txt.',
+    expNoList:'Could not read the table list, so nothing was exported: %s. A partial export filed as a backup is worse than none.',
+    expNoSession:'you are not signed in',
+    expNoSchema:'the database did not return a table list',
+    expEmpty:'Nothing was readable, so no file was made.',
+    expBody:'One ZIP of CSV files -- customers, jobs, quotes, materials, time, payments, everything this account can read. The list of tables is read from the database itself each time, so nothing is left out because a list went out of date, and a table this account is not allowed to read is named in the manifest rather than quietly missing.',
+    expScope:'It contains exactly what you can see. Signed in as a crew member, the export is a crew member’s view -- money columns included. That is the database’s doing, not a setting here.', alertsAllOn:'All on', alertsAllOff:'All off',
     alertPrefSaveFailed:'Not saved \u2014 this switch will come back at the next reload.',
     calMoveFailed:'That date was not saved: %s',
     calMoveRefused:'The server did not take that move, so the job is back where it was. Reload and try again.',
@@ -6324,6 +6754,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobMailLeaveBtn:'Salir sin guardar',
     signOut:'Cerrar sesión', refresh:'Actualizar',
     themeTitle:'Apariencia', themeSystem:'Del sistema', themeLight:'Claro', themeDark:'Oscuro',
+    sideCollapseTitle:'Contraer la barra lateral',
     showTestPanelHead:'Datos de prueba',
     showTestData:'Mostrar datos de prueba', showTestDataNote:'Los trabajos de prueba usados por las comprobaciones automáticas están ocultos en toda la oficina. Solo usted puede mostrarlos.',
     repFunnelAll:'Todos los trabajos', repFunnelQuoted:'Cotizados', repFunnelWon:'Ganados', repFunnelPaid:'Pagados por completo',
@@ -7012,6 +7443,16 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     settingsLabelMinLaborCharge:'Cargo mínimo de mano de obra ($)',
     settingsLabelOrderTpl:'Plantilla de correo de pedido', settingsLabelHoaTpl:'Plantilla de correo para la HOA',
     settingsLabelReviewTpl:'Mensaje para pedir reseñas', settingsSaveBtn:'Guardar ajustes',
+    setSubBrand:'Negocio y marca',
+    setSubLook:'Apariencia e idioma',
+    setSubEst:'Estimaciones y plantillas',
+    setSubPay:'Pagos',
+    setSubMail:'Correo',
+    setSubAlerts:'Alertas y datos',
+    setLookHead:'Apariencia e idioma',
+    setLookBody:'Son solo suyos, en este navegador. No afectan a su cuadrilla ni a sus clientes.',
+    setDirtyMsg:'Cambios sin guardar',
+    setDirtyDiscard:'Descartar',
     settingsHelpIntro:'Estos son los valores iniciales de cada trabajo nuevo.',
     settingsHelpIntro2:'Cambiarlos aquí no vuelve a calcular el precio de un trabajo que ya creó — abra ese trabajo y cámbielo ahí.',
     settingsHelpSaved:'Se guarda en la cuenta de la empresa — los celulares lo reciben en la próxima sincronización.',
@@ -7824,7 +8265,35 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     settingsAlertsFootnote:'«Visto» oculta ese elemento durante 3 horas, aunque el trabajo cambie mientras tanto. Después vuelve a aparecer si sigue siendo cierto. Las alertas de escritorio aparecen en este navegador mientras esta pestaña está abierta pero no es la que está mirando — todavía no hay alerta por correo; la clave de correo no está configurada, y una falla silenciosa al enviar sería peor que ninguna.',
 
     desktopAlertsUnsupported:'Este navegador no admite notificaciones de escritorio.',
-    alertsOnCount:'%s de %s activadas', alertsAllOn:'Todas', alertsAllOff:'Ninguna',
+    alertsOnCount:'%s de %s activadas',
+    bellTitle:'Notificaciones',
+    bellHead:'Requiere atención',
+    bellAllRead:'Marcar todo como leído',
+    bellAll:'Todo',
+    bellUnread:'Sin leer',
+    bellMoney:'Cotizaciones y dinero',
+    bellField:'Cuadrilla y campo',
+    bellDig:'811 y HOA',
+    bellAria:'Notificaciones: %s sin leer',
+    bellSnooze:'Posponer',
+    bellSnoozeTitle:'Ocultar esto por tres horas',
+    bellEmptyAll:'Nada espera por usted en este momento.',
+    bellEmptyFiltered:'Nada con este filtro. Pruebe Todo.',
+    toastDismiss:'Descartar',
+    toastSoundLabel:'Reproducir un sonido breve con los mensajes en pantalla',
+    expHead:'Exporte sus datos',
+    expBtn:'Descargar todo (.zip)',
+    expDiscovering:'Preguntando a la base de datos qué contiene...',
+    expReading:'Leyendo %s de %s: %s',
+    expZipping:'Creando el archivo...',
+    expDone:'%s tablas exportadas, %s KB.',
+    expDoneRefused:'%s tablas exportadas, %s KB. %s fueron rechazadas: vea MANIFEST.txt.',
+    expNoList:'No se pudo leer la lista de tablas, así que no se exportó nada: %s. Una exportación parcial guardada como respaldo es peor que ninguna.',
+    expNoSession:'no ha iniciado sesión',
+    expNoSchema:'la base de datos no devolvió una lista de tablas',
+    expEmpty:'No se pudo leer nada, así que no se creó ningún archivo.',
+    expBody:'Un ZIP de archivos CSV: clientes, trabajos, cotizaciones, materiales, horas, pagos, todo lo que esta cuenta puede leer. La lista de tablas se lee de la propia base de datos cada vez, así que nada se queda fuera porque una lista quedó vieja, y una tabla que esta cuenta no puede leer se nombra en el manifiesto en lugar de faltar sin aviso.',
+    expScope:'Contiene exactamente lo que usted puede ver. Con una sesión de cuadrilla, la exportación es la vista de la cuadrilla, columnas de dinero incluidas. Eso lo decide la base de datos, no un ajuste de aquí.', alertsAllOn:'Todas', alertsAllOff:'Ninguna',
     alertPrefSaveFailed:'No se guard\u00f3 \u2014 este interruptor volver\u00e1 al recargar.',
     calMoveFailed:'Esa fecha no se guard\u00f3: %s',
     calMoveRefused:'El servidor no acept\u00f3 ese cambio, as\u00ed que el trabajo volvi\u00f3 a donde estaba. Recargue e int\u00e9ntelo de nuevo.',
@@ -8184,6 +8653,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     jobMailLeaveBtn:'Quitter sans enregistrer',
     signOut:'Se déconnecter', refresh:'Actualiser',
     themeTitle:'Apparence', themeSystem:'Du système', themeLight:'Clair', themeDark:'Sombre',
+    sideCollapseTitle:'Réduire la barre latérale',
     showTestPanelHead:'Données de test',
     showTestData:'Afficher les données de test', showTestDataNote:'Les chantiers de test utilisés par les vérifications automatiques sont masqués partout au bureau. Vous seul pouvez les afficher.',
     repFunnelAll:'Tous les chantiers', repFunnelQuoted:'Devis faits', repFunnelWon:'Gagnés', repFunnelPaid:'Payés en entier',
@@ -8872,6 +9342,16 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     settingsLabelMinLaborCharge:'Charge minimale de main-d’œuvre ($)',
     settingsLabelOrderTpl:'Modèle de courriel de commande', settingsLabelHoaTpl:'Modèle de courriel pour la copropriété',
     settingsLabelReviewTpl:'Message de demande d’avis', settingsSaveBtn:'Enregistrer les paramètres',
+    setSubBrand:'Entreprise et marque',
+    setSubLook:'Apparence et langue',
+    setSubEst:'Estimations et modèles',
+    setSubPay:'Paiements',
+    setSubMail:'Courriel',
+    setSubAlerts:'Alertes et données',
+    setLookHead:'Apparence et langue',
+    setLookBody:'Ils ne concernent que vous, sur ce navigateur. Votre équipe et vos clients ne sont pas touchés.',
+    setDirtyMsg:'Modifications non enregistrées',
+    setDirtyDiscard:'Abandonner',
     settingsHelpIntro:'Ce sont les valeurs de départ pour chaque nouveau chantier.',
     settingsHelpIntro2:'Les modifier ici ne recalcule pas le prix d’un chantier déjà créé — ouvrez ce chantier et changez-le là.',
     settingsHelpSaved:'Enregistré dans le compte de l’entreprise — les téléphones le reçoivent à la prochaine synchronisation.',
@@ -9684,7 +10164,35 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     settingsAlertsFootnote:'« Vu » masque cet élément pendant 3 heures, même si le travail change entre-temps. Ensuite, il revient s\'il est toujours vrai. Les alertes de bureau apparaissent dans ce navigateur tant que cet onglet est ouvert mais pas celui que vous regardez — il n\'y a pas encore d\'alerte par courriel; la clé de messagerie n\'est pas configurée, et un échec d\'envoi silencieux serait pire que pas d\'alerte du tout.',
 
     desktopAlertsUnsupported:'Ce navigateur ne prend pas en charge les notifications de bureau.',
-    alertsOnCount:'%s sur %s activées', alertsAllOn:'Toutes', alertsAllOff:'Aucune',
+    alertsOnCount:'%s sur %s activées',
+    bellTitle:'Notifications',
+    bellHead:'Demande votre attention',
+    bellAllRead:'Tout marquer comme lu',
+    bellAll:'Tout',
+    bellUnread:'Non lus',
+    bellMoney:'Devis et argent',
+    bellField:'Équipe et chantier',
+    bellDig:'811 et HOA',
+    bellAria:'Notifications : %s non lus',
+    bellSnooze:'Reporter',
+    bellSnoozeTitle:'Masquer pendant trois heures',
+    bellEmptyAll:'Rien ne vous attend pour le moment.',
+    bellEmptyFiltered:'Rien sous ce filtre. Essayez Tout.',
+    toastDismiss:'Fermer',
+    toastSoundLabel:'Jouer un son bref avec les messages à l’écran',
+    expHead:'Exportez vos données',
+    expBtn:'Tout télécharger (.zip)',
+    expDiscovering:'On demande à la base ce qu’elle contient...',
+    expReading:'Lecture de %s sur %s : %s',
+    expZipping:'Création du fichier...',
+    expDone:'%s tables exportées, %s Ko.',
+    expDoneRefused:'%s tables exportées, %s Ko. %s ont été refusées : voir MANIFEST.txt.',
+    expNoList:'Impossible de lire la liste des tables, donc rien n’a été exporté : %s. Un export partiel classé comme sauvegarde est pire que rien.',
+    expNoSession:'vous n’êtes pas connecté',
+    expNoSchema:'la base n’a pas renvoyé de liste de tables',
+    expEmpty:'Rien n’était lisible, aucun fichier n’a été créé.',
+    expBody:'Un ZIP de fichiers CSV : clients, chantiers, devis, matériaux, heures, paiements, tout ce que ce compte peut lire. La liste des tables est lue dans la base elle-même à chaque fois, donc rien n’est oublié parce qu’une liste a vieilli, et une table que ce compte n’a pas le droit de lire est nommée dans le manifeste plutôt que d’être absente sans un mot.',
+    expScope:'Il contient exactement ce que vous pouvez voir. Connecté comme équipier, l’export est la vue d’un équipier, colonnes d’argent comprises. C’est la base qui le décide, pas un réglage d’ici.', alertsAllOn:'Toutes', alertsAllOff:'Aucune',
     alertPrefSaveFailed:'Non enregistr\u00e9 \u2014 cet interrupteur reviendra au prochain rechargement.',
     calMoveFailed:'Cette date n\u2019a pas \u00e9t\u00e9 enregistr\u00e9e : %s',
     calMoveRefused:'Le serveur n\u2019a pas accept\u00e9 ce d\u00e9placement, le chantier est revenu \u00e0 sa place. Rechargez et r\u00e9essayez.',
@@ -10579,6 +11087,207 @@ let notifiedAlertKeys = new Map();
 // is a display fold, not another layer of dismiss/seen state; those stay
 // exactly as they were, keyed per item as always.
 let attnInfoExpanded = false;
+/* ---- THE TOAST STACK ---------------------------------------------------
+ *
+ * One function, called from msg() below rather than from 343 call sites.
+ * Deliberately NOT a second place to write a message: everything it says was
+ * already being said somewhere on the page, and the only thing toasting adds
+ * is that it is said where the eye is when the place it was said is not.
+ */
+let TOAST_SOUND = (() => {
+  // Off unless asked. A page that beeps at somebody who did not ask for a
+  // beep is a page they turn the volume down on, after which it cannot make
+  // a sound when it matters.
+  try { return localStorage.getItem('ff_toast_sound') === '1'; } catch (e) { return false; }
+})();
+function setToastSound(on){
+  TOAST_SOUND = !!on;
+  try { localStorage.setItem('ff_toast_sound', on ? '1' : '0'); } catch (e) {}
+}
+function toastBeep(kind){
+  if (!TOAST_SOUND) return;
+  // Synthesised rather than a file: no asset to ship, no request to make,
+  // and nothing to 404 in a year. Two short tones, lower for an error.
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.value = kind === 'err' ? 320 : 660;
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.07, ctx.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+    o.connect(g).connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + 0.2);
+    setTimeout(() => { try { ctx.close(); } catch (e) {} }, 400);
+  } catch (e) { /* no audio on this device, or blocked before a gesture */ }
+}
+function showToast(text, kind){
+  const box = $('toasts');
+  if (!box || !text) return;
+  kind = (kind === 'ok' || kind === 'err') ? kind : 'info';
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  const t = document.createElement('span');
+  t.textContent = text;                     // never innerHTML: this carries
+  t.style.flex = '1';                       // database text and error strings
+  const x = document.createElement('button');
+  x.type = 'button'; x.className = 'toast-x'; x.textContent = '×';
+  x.setAttribute('aria-label', tr('toastDismiss'));
+  const kill = () => { if (el.parentNode) el.remove(); };
+  x.addEventListener('click', kill);
+  el.append(t, x);
+  box.append(el);
+  // Six is already more than anybody reads; the oldest goes.
+  while (box.children.length > 6) box.firstElementChild.remove();
+  // An error stays until it is dismissed. A success tidies itself away, the
+  // same 2.5s the inline message uses, so the two do not disagree.
+  if (kind !== 'err') setTimeout(kill, 2500);
+  toastBeep(kind);
+}
+
+/* ---- THE BELL ----------------------------------------------------------
+ *
+ * EVERY KEY IN ALERT_DEFS MUST APPEAR BELOW, and a241 asserts it. A filter
+ * built from a hand-written list quietly loses an alert the day a new
+ * detector is added -- the item still appears under All, so nothing looks
+ * broken, and the one filter somebody uses to find it no longer has it.
+ * 'punch' is here too: punch-list items are pushed onto the same array by
+ * renderDash() without an ALERT_DEFS entry.
+ */
+const ALERT_TOPIC = {
+  uncontacted_lead:'money', dispute_open:'money', unsigned_approved:'money',
+  approved_unverified:'money', stale_quote:'money', no_deposit:'money',
+  unverified_prices:'money', paid_then_declined:'money', payment_failed:'money',
+  needs_reapproval:'money', material_over_budget:'money', job_overrun:'money',
+  labour_over:'money', weekly_digest:'money',
+  clocked_in_long:'field', clocked_in_finished:'field', unassigned_scheduled:'field',
+  approved_unscheduled:'field', stage_stalled:'field', materials_missing:'field',
+  correction_awaiting_answer:'field', correction_disputed:'field',
+  scheduled_but_blocked:'field', job_overdue:'field', punch:'field',
+  hoa_missing:'dig', permit_missing:'dig', locate_never_requested:'dig',
+};
+const alertTopic = it => ALERT_TOPIC[String(it.key || '').split(':')[0]] || 'money';
+let bellFilter = 'all';
+
+function bellUnreadCount(){
+  return attentionItems.filter(it => !isAlertSeen(it)).length;
+}
+function renderBell(){
+  const btn = $('bellBtn'), count = $('bellCount'), rows = $('bellRows');
+  if (!btn || !count || !rows) return;
+  const unread = bellUnreadCount();
+  count.textContent = unread > 99 ? '99+' : String(unread);
+  count.hidden = unread === 0;
+  btn.setAttribute('aria-label', tr('bellAria', unread));
+
+  // The desktop-alerts switch, in the same three states renderAlertPrefs()
+  // uses -- read from the browser, not from a copy of what it said earlier.
+  const desk = $('bellDesk');
+  if (desk) {
+    if (!desktopAlertsSupported()) {
+      desk.textContent = tr('desktopAlertsUnsupported');
+    } else if (Notification.permission === 'denied') {
+      desk.textContent = tr('desktopAlertsBlocked');
+    } else if (desktopAlertsEnabled()) {
+      desk.textContent = tr('desktopAlertsOn');
+    } else {
+      desk.innerHTML = '';
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn btn-sm';
+      b.textContent = tr('desktopAlertsEnableBtn');
+      b.addEventListener('click', async () => { await enableDesktopAlerts(); renderBell(); });
+      desk.append(b);
+    }
+  }
+
+  const all = sortAttentionItems(attentionItems.slice());
+  const shown = all.filter(it => bellFilter === 'all' ? true
+    : bellFilter === 'unread' ? !isAlertSeen(it)
+    : alertTopic(it) === bellFilter);
+  rows.innerHTML = '';
+  if (!shown.length) {
+    const p = document.createElement('p');
+    p.className = 'bell-empty';
+    /* AN EMPTY LIST IS NOT ALWAYS GOOD NEWS, and under a filter it is
+       usually just a filter. The two are said differently. */
+    p.textContent = bellFilter === 'all' ? tr('bellEmptyAll') : tr('bellEmptyFiltered');
+    rows.append(p);
+    return;
+  }
+  shown.forEach(it => {
+    const seen = isAlertSeen(it);
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'bell-row' + (seen ? ' read' : '') + (it.urgent ? ' urgent' : '');
+    const dot = document.createElement('span');
+    dot.className = 'brief-dot';
+    dot.style.background = it.urgent ? SEV_DOT[it.severity] || SEV_DOT.info : 'transparent';
+    dot.style.borderColor = SEV_DOT[it.severity] || SEV_DOT.info;
+    const txt = document.createElement('span');
+    txt.className = 'bell-txt';
+    txt.textContent = it.text;
+    row.append(dot, txt);
+    if (it.id) row.addEventListener('click', () => { bellClose(); showJob(it.id); });
+    else row.addEventListener('click', bellClose);
+    const wrap = document.createElement('div');
+    wrap.style.display = 'flex';
+    wrap.style.alignItems = 'flex-start';
+    wrap.append(row);
+    if (!seen && it.key) {
+      const sn = document.createElement('button');
+      sn.type = 'button'; sn.className = 'bell-snooze';
+      sn.textContent = tr('bellSnooze');
+      sn.title = tr('bellSnoozeTitle');
+      sn.addEventListener('click', e => { e.stopPropagation(); dismissAlert(it.key, it.fp); });
+      wrap.append(sn);
+    }
+    rows.append(wrap);
+  });
+}
+function bellClose(){
+  const pop = $('bellPop'), btn = $('bellBtn');
+  if (pop) pop.hidden = true;
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+{
+  const btn = $('bellBtn'), pop = $('bellPop');
+  if (btn && pop) {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const open = pop.hidden;
+      // Shut the other two first, or the header carries two open popovers.
+      // Read before write: closeHeaderMenus() calls bellClose().
+      if (typeof closeHeaderMenus === 'function') closeHeaderMenus();
+      pop.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) renderBell();
+    });
+    document.addEventListener('click', e => {
+      if (!pop.hidden && !e.target.closest('#bellBox')) bellClose();
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') bellClose(); });
+    $('bellFilters')?.addEventListener('click', e => {
+      const c = e.target.closest('[data-bell]');
+      if (!c) return;
+      bellFilter = c.getAttribute('data-bell');
+      $('bellFilters').querySelectorAll('[data-bell]').forEach(
+        x => x.classList.toggle('on', x === c));
+      renderBell();
+    });
+    /* Mark all read is the SAME three-hour snooze as the per-row button,
+       applied to everything currently unread -- not a fourth state. It is
+       deliberately not "forever": every one of these items is a fact about
+       a job, and a fact does not stop being true because it was read. */
+    $('bellAllRead')?.addEventListener('click', async () => {
+      const unread = attentionItems.filter(it => !isAlertSeen(it) && it.key);
+      for (const it of unread) await dismissAlert(it.key, it.fp);
+      renderBell();
+    });
+  }
+}
+
 function notifyOfNewAlerts(items){
   if (!desktopAlertsEnabled() || document.visibilityState !== 'hidden') return;
   const fresh = items.filter(it => (it.severity === 'critical' || it.severity === 'warn')
@@ -10740,6 +11449,11 @@ function renderAlertPrefs(){
   const allOn = $('alertsAllOn'); if (allOn) allOn.addEventListener('click', () => setAllAlerts(true));
   const allOff = $('alertsAllOff'); if (allOff) allOff.addEventListener('click', () => setAllAlerts(false));
 
+  const snd = $('toastSoundToggle');
+  if (snd) {
+    snd.checked = TOAST_SOUND;
+    snd.onchange = () => setToastSound(snd.checked);
+  }
   const dEl = $('desktopAlertsRow');
   if (dEl) {
     if (!desktopAlertsSupported()) {
@@ -11367,9 +12081,20 @@ function msg(el,text,kind){
   // was reporting the problem before it could report it -- the caller's error
   // vanished and took the rest of the handler with it.
   if(!e){ console.warn('No element #'+el+' for message:', text); return; }
-  e.textContent = kind==='err' ? plainError(text) : text;
+  const shown = kind==='err' ? plainError(text) : text;
+  e.textContent = shown;
   e.className='msg '+(kind||'info');
   if(kind==='ok') setTimeout(()=>{e.className='msg';},2500);
+  /* AND SAY IT WHERE THE EYE IS. This element may be inside a sheet that is
+     closing, under a tab that is not open, or simply below the fold -- which
+     is how a failed send came to look like nothing happening at all.
+     Only 'ok' and 'err': an 'info' message is an instruction placed beside
+     the control it is about, and moving a copy of it to the corner would be
+     noise. Here rather than at the 343 call sites, so the 344th is covered
+     too. */
+  if (kind === 'ok' || kind === 'err') {
+    if (typeof showToast === 'function') showToast(shown, kind);
+  }
 }
 
 /* Database and network failures arrive in the library's own words -- "new
@@ -12068,6 +12793,9 @@ async function boot(){
   $('osearchBox').style.display = '';
   $('acctBox').style.display = '';
   $('newBox').style.display = '';
+  // Not plan-gated: the Needs Attention panel this reads from is not gated
+  // either, and a role that can open the office can be told what is waiting.
+  $('bellBox').style.display = '';
   if (profile.role === 'OWNER') {
     $('showTestPanel').style.display = '';
     $('showTestToggle').checked = showTestPref();
@@ -15098,6 +15826,10 @@ function renderDash(){
   attentionItems = items;
   dashSnapshot = { todaysJobs, onTheClock, soon, won, collected, owedTotal };
   notifyOfNewAlerts(items);
+  // The bell is a VIEW of the array just assigned above. Refreshed here,
+  // beside the desktop notification, so the drawer, the badge and the
+  // Needs Attention panel are all answering the same computation.
+  renderBell();
 
   // Severity first, then age within a tier -- see sortAttentionItems() above.
   // Ordering never drops or adds a detector; every alert that fired before
@@ -22319,7 +23051,10 @@ async function bizRender(seq){
 }
 
 /* Downloads a table as CSV. Values are quoted so commas in names survive. */
-function downloadCsv(name,header,rows){
+/* The quoting rule, lifted out of downloadCsv so the ZIP export below
+   cannot grow a second opinion about it. Extracted unchanged: every existing
+   caller gets the same bytes it got before, and a241 pins that. */
+function csvText(header,rows){
   const q=v=>{
     let t=String(v??'');
     // Neutralised, not stripped: the value still reads correctly to a person,
@@ -22330,8 +23065,10 @@ function downloadCsv(name,header,rows){
     if(/^[=+\-@\t\r]/.test(t) && !/^-\d+(\.\d+)?$/.test(t)) t="'"+t;
     return `"${t.replace(/"/g,'""')}"`;
   };
-  const csv=[header.map(q).join(','),...rows.map(r=>r.map(q).join(','))].join('\n');
-  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  return [header.map(q).join(','),...rows.map(r=>r.map(q).join(','))].join('\n');
+}
+function downloadCsv(name,header,rows){
+  const url=URL.createObjectURL(new Blob([csvText(header,rows)],{type:'text/csv'}));
   const a=document.createElement('a');
   a.href=url; a.download=name; a.click();
   URL.revokeObjectURL(url);
@@ -22344,6 +23081,239 @@ function downloadCsv(name,header,rows){
     enforced by RLS and the enforce_delete_permission trigger exactly the way
     deleteJob/deleteEmp already leave it -- shown here, refused there, with
     the server's own words surfacing through msg() if it happens. */
+/* ---- DATA EXPORT -------------------------------------------------------
+ *
+ * Everything this company's signed-in user can read, as one ZIP of CSVs.
+ *
+ * It goes through the SAME door as every other read on this page: the
+ * session the person already holds. No service role, no second key. So a
+ * crew login's export is a crew login's view -- its own scoped rows, with
+ * $0 where the money is, because that shield is in the database and this
+ * does not go round it. There is deliberately no new UI permission gate
+ * here: the server decides, and a gate the server does not enforce would be
+ * a claim this page cannot keep.
+ */
+
+/* CRC32, table built once. Stored-mode ZIP needs this and nothing else --
+ * no deflate, no library to pin, nothing to 404 in a year. */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes){
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+/* A stored (uncompressed) ZIP. Two fixed-layout records per file plus one
+ * end-of-directory record; all little-endian. Entries are named with ASCII
+ * only, so the UTF-8 filename flag is not in play. */
+function makeZip(files){
+  const enc = new TextEncoder();
+  const parts = [], dir = [];
+  let offset = 0;
+  const u16 = n => [n & 0xFF, (n >>> 8) & 0xFF];
+  const u32 = n => [n & 0xFF, (n >>> 8) & 0xFF, (n >>> 16) & 0xFF, (n >>> 24) & 0xFF];
+
+  for (const f of files) {
+    const name = enc.encode(f.name);
+    const body = enc.encode(f.text);
+    const crc = crc32(body);
+    const local = [
+      ...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0),
+      ...u16(0), ...u16(0),                      // no sane mtime without a clock
+      ...u32(crc), ...u32(body.length), ...u32(body.length),
+      ...u16(name.length), ...u16(0),
+    ];
+    parts.push(new Uint8Array(local), name, body);
+    dir.push({ name, crc, size: body.length, offset });
+    offset += local.length + name.length + body.length;
+  }
+
+  const central = [];
+  for (const e of dir) {
+    central.push(new Uint8Array([
+      ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(0),
+      ...u16(0), ...u16(0),
+      ...u32(e.crc), ...u32(e.size), ...u32(e.size),
+      ...u16(e.name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+      ...u32(0), ...u32(e.offset),
+    ]), e.name);
+  }
+  const centralSize = central.reduce((a, b) => a + b.length, 0);
+  const end = new Uint8Array([
+    ...u32(0x06054b50), ...u16(0), ...u16(0),
+    ...u16(dir.length), ...u16(dir.length),
+    ...u32(centralSize), ...u32(offset), ...u16(0),
+  ]);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+
+/* WHAT IS IN THE DATABASE, asked of the database.
+ *
+ * A hardcoded list is the failure this repo already had: one went thirteen
+ * tables behind and the backup it produced looked complete. PostgREST
+ * publishes its own schema at the REST root, so the list is read from there
+ * every time. If that read fails the export STOPS -- a guessed subset that
+ * looks like a backup is worse than no backup.
+ */
+async function discoverTables(){
+  const { data: sess } = await db.auth.getSession();
+  const token = sess?.session?.access_token;
+  if (!token) throw new Error(tr('expNoSession'));
+  const res = await fetch(`${SUPA_URL}/rest/v1/`, {
+    headers: {
+      apikey: window.FENCEFLOW_CONFIG.SUPABASE_KEY,
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/openapi+json',
+    },
+  });
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  const doc = await res.json();
+  const defs = doc && doc.definitions;
+  if (!defs || typeof defs !== 'object') throw new Error(tr('expNoSchema'));
+  /* Views and RPC shapes come back here too. Both are readable and both are
+     the person's own data, so both are exported; the manifest says which is
+     which only insofar as PostgREST does. */
+  const names = Object.keys(defs).filter(n => !n.startsWith('(') && !n.includes('.'));
+  if (!names.length) throw new Error(tr('expNoSchema'));
+  return names.sort();
+}
+
+/* PAST THE THOUSAND-ROW CAP. An unpaged PostgREST read returns at most 1000
+ * rows and does not say that it truncated. Keep asking until a short page
+ * comes back; the manifest records the count so a truncation that somehow
+ * survives this is still visible on the way out. */
+const EXPORT_PAGE = 1000;
+async function fetchAllRows(table){
+  const out = [];
+  for (let from = 0; ; from += EXPORT_PAGE) {
+    const { data, error } = await db.from(table)
+      .select('*').range(from, from + EXPORT_PAGE - 1);
+    if (error) return { rows: null, error };
+    out.push(...(data || []));
+    if (!data || data.length < EXPORT_PAGE) break;
+    if (out.length > 500000) return { rows: out, error: null, capped: true };
+  }
+  return { rows: out, error: null };
+}
+
+function exportRowsToCsv(rows){
+  /* Union of every row's keys, not the first row's: PostgREST omits nothing,
+     but a view can return a different shape per row and a header taken from
+     row 0 would drop the rest of the columns without a word. */
+  const cols = [];
+  const seen = new Set();
+  rows.forEach(r => Object.keys(r).forEach(k => {
+    if (!seen.has(k)) { seen.add(k); cols.push(k); }
+  }));
+  const body = rows.map(r => cols.map(c => {
+    const v = r[c];
+    if (v === null || v === undefined) return '';
+    return (typeof v === 'object') ? JSON.stringify(v) : v;
+  }));
+  return csvText(cols, body);
+}
+
+let exportRunning = false;
+async function runDataExport(){
+  if (exportRunning) return;
+  const btn = $('expRun'), out = $('expStatus');
+  if (!out) return;
+  exportRunning = true;
+  if (btn) btn.disabled = true;
+  const say = t => { out.textContent = t; };
+
+  try {
+    say(tr('expDiscovering'));
+    let tables;
+    try {
+      tables = await discoverTables();
+    } catch (e) {
+      /* STOP. Not "fall back to the tables we know about" -- that is how a
+         partial export comes to be filed as a backup. */
+      msg('expStatus', tr('expNoList', String(e.message || e)), 'err');
+      return;
+    }
+
+    const files = [], refused = [], counts = [];
+    for (let i = 0; i < tables.length; i++) {
+      const t = tables[i];
+      say(tr('expReading', String(i + 1), String(tables.length), t));
+      const { rows, error, capped } = await fetchAllRows(t);
+      if (error) {
+        /* NAMED, NOT DROPPED. A table RLS refuses is a fact about this
+           export and belongs in it. */
+        refused.push(`${t}: ${error.message || error.code || 'refused'}`);
+        continue;
+      }
+      counts.push(`${t},${rows.length}${capped ? ',CAPPED' : ''}`);
+      if (rows.length) files.push({ name: `${t}.csv`, text: exportRowsToCsv(rows) });
+    }
+
+    if (!files.length && !refused.length) { msg('expStatus', tr('expEmpty'), 'err'); return; }
+
+    /* THE MANIFEST IS PART OF THE EXPORT. Somebody opening this in a year
+       needs to know what it is, what was in it, and -- above all -- what was
+       NOT, and why. A ZIP that silently lacks a table is indistinguishable
+       from a company that never had one. */
+    const stamp = new Date().toISOString();
+    files.unshift({
+      name: 'MANIFEST.txt',
+      text: [
+        'FenceFlowApp data export',
+        `taken: ${stamp}`,
+        `by: ${(profile && profile.role) || 'unknown role'}`,
+        '',
+        'This export contains exactly what the account that took it is',
+        'permitted to read. It was taken with that account\'s own session,',
+        'so row-level security applied in full: a crew account\'s export',
+        'carries a crew account\'s view, money columns included.',
+        '',
+        `tables read: ${counts.length}`,
+        'table,rows',
+        ...counts,
+        '',
+        `tables refused: ${refused.length}`,
+        ...refused,
+        refused.length
+          ? '(these were NOT exported. They are listed so their absence is a'
+            + ' fact you can see rather than one you have to notice.)'
+          : '(none)',
+      ].join('\n'),
+    });
+
+    say(tr('expZipping'));
+    const blob = makeZip(files);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fenceflow-export-${stamp.slice(0, 10)}.zip`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+    const kb = Math.max(1, Math.round(blob.size / 1024));
+    msg('expStatus', refused.length
+      ? tr('expDoneRefused', String(files.length - 1), String(kb), String(refused.length))
+      : tr('expDone', String(files.length - 1), String(kb)), 'ok');
+  } catch (e) {
+    /* msg() already runs plainError() on an 'err', so this passes the raw
+       message: applying it twice would re-translate an already-plain
+       sentence. */
+    msg('expStatus', String((e && e.message) || e), 'err');
+  } finally {
+    exportRunning = false;
+    if (btn) btn.disabled = false;
+  }
+}
+$('expRun')?.addEventListener('click', runDataExport);
+
 function tierRowHtml(t){
   // A starter tier arrives with no rates on it. Showing that as $0.00 would
   // read as a real decision to charge nothing for labour, which is the one
@@ -30880,6 +31850,10 @@ async function loadSettings(){
       note.className='msg err';
     }
   }
+  // After BOTH paths. A failed load leaves the boxes holding whatever was
+  // there; snapshotting anyway means the bar says "unsaved" only about what
+  // the person has since typed, not about the failure.
+  if (typeof settingsMarkClean === 'function') settingsMarkClean();
 }
 
 async function saveSettings(){
@@ -33917,6 +34891,10 @@ function syncNewMenu(){
 }
 
 function closeHeaderMenus(){
+  /* The bell is a third popover in this header, so it closes with the other
+     two. It is listed separately because it is a dialog with its own
+     labelled button, not an .hmenu-pop whose button is its previousSibling. */
+  if (typeof bellClose === 'function') bellClose();
   ['newMenu', 'acctMenu'].forEach(id => {
     const m = $(id); if (!m) return;
     m.hidden = true;
@@ -34949,6 +35927,123 @@ $('langPicker').addEventListener('change', e => setLang(e.target.value));
   });
 }
 
+/* ---- SETTINGS: six sub-tabs, two mirrored pickers, one dirty bar --------
+ *
+ * Kept out of officeShell() on purpose: that function owns the sidebar and
+ * returns early if the sidebar is missing, and none of this depends on it.
+ */
+function syncSettingsSubtabs(){
+  const box = $('tab-settings');
+  const bar = $('setSubs');
+  if (!box || !bar) return;
+  /* A group is available if ANY of its panels is not switched off by its own
+     inline rule. Read from the inline style rather than the computed one,
+     because the computed answer is "none" for every panel of every group
+     that is not the open one -- which is this file's own doing. */
+  const live = g => [...box.children].some(
+    el => el.matches('.panel[data-set="' + g + '"]') && el.style.display !== 'none');
+  let active = box.getAttribute('data-sub');
+  let first = '';
+  bar.querySelectorAll('[data-set-go]').forEach(b => {
+    const g = b.getAttribute('data-set-go');
+    const ok = live(g);
+    b.hidden = !ok;
+    if (ok && !first) first = g;
+  });
+  // The open group can be gated away under you -- a plan change, a role
+  // change, a sign-in as somebody else. Fall back rather than show nothing.
+  if (!live(active) && first) { active = first; setSettingsSub(active); }
+}
+
+function setSettingsSub(g){
+  const box = $('tab-settings');
+  const bar = $('setSubs');
+  if (!box || !bar) return;
+  box.setAttribute('data-sub', g);
+  bar.querySelectorAll('[data-set-go]').forEach(b => {
+    const on = b.getAttribute('data-set-go') === g;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  try { localStorage.setItem('ff_set_sub', g); } catch (e) { /* blocked storage */ }
+}
+
+/* ---- The dirty bar -----------------------------------------------------
+ * SET is the exact list of fields saveSettings() writes, so the bar can
+ * never claim a field is unsaved that Save would not have sent -- and can
+ * never miss one that it would.
+ */
+let SET_CLEAN = null;
+function settingsSnapshot(){
+  const o = {};
+  Object.keys(SET).forEach(id => { const el = $(id); if (el) o[id] = el.value; });
+  return o;
+}
+function settingsMarkClean(){ SET_CLEAN = settingsSnapshot(); settingsDirtyPaint(); }
+function settingsDirtyPaint(){
+  const bar = $('setDirty');
+  if (!bar) return;
+  if (!SET_CLEAN) { bar.hidden = true; return; }
+  const now = settingsSnapshot();
+  const dirty = Object.keys(now).some(k => now[k] !== SET_CLEAN[k]);
+  bar.hidden = !dirty || !canEdit();
+}
+{
+  const box = $('tab-settings');
+  if (box) {
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-set-go]');
+      if (b) setSettingsSub(b.getAttribute('data-set-go'));
+    });
+    // Arrow keys across the tablist, which is what role="tablist" promises.
+    $('setSubs')?.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const vis = [...$('setSubs').querySelectorAll('[data-set-go]')].filter(b => !b.hidden);
+      const i = vis.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      const next = vis[(i + (e.key === 'ArrowRight' ? 1 : vis.length - 1)) % vis.length];
+      next.focus();
+      setSettingsSub(next.getAttribute('data-set-go'));
+    });
+    let stored = '';
+    try { stored = localStorage.getItem('ff_set_sub') || ''; } catch (e) {}
+    if (stored) setSettingsSub(stored);
+    /* A gate can switch a panel on or off long after this ran, so the bar is
+       kept honest by WATCHING the panels rather than by being told.
+       ONE observer with subtree:true, not one per panel: the per-panel form
+       was written first and a canary could not tell the two apart, which is
+       the smaller half of the problem -- the real half is that a panel added
+       to this tab next month would never have got an observer of its own,
+       and its group's button would then be wrong with nothing to say so. */
+    new MutationObserver(syncSettingsSubtabs).observe(box, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['style'],
+    });
+    syncSettingsSubtabs();
+
+    box.addEventListener('input', e => { if (e.target.id in SET) settingsDirtyPaint(); });
+    box.addEventListener('change', e => { if (e.target.id in SET) settingsDirtyPaint(); });
+  }
+  $('setDirtySave')?.addEventListener('click', () => $('saveSettings')?.click());
+  $('setDirtyDiscard')?.addEventListener('click', () => { loadSettings(); });
+
+  /* The two mirrors. Each writes through the function that already owns the
+     setting, then puts its twin in step -- so there is one answer, given in
+     whichever of the two places you happened to look. */
+  const st = $('s_themePicker'), ht = $('themePicker');
+  if (st && ht) {
+    st.value = ht.value;
+    st.addEventListener('change', () => { setTheme(st.value); ht.value = st.value; });
+    ht.addEventListener('change', () => { st.value = ht.value; });
+  }
+  const sl = $('s_langPicker'), hl = $('langPicker');
+  if (sl && hl) {
+    sl.value = hl.value;
+    sl.addEventListener('change', () => { setLang(sl.value); });
+    hl.addEventListener('change', () => { sl.value = hl.value; });
+  }
+}
+
 /* THE SHELL'S OWN THREE JOBS, and nothing else.
  *
  * Deliberately NOT wired into switchTab, applyStaticText, setLang or boot().
@@ -34967,6 +36062,31 @@ $('langPicker').addEventListener('change', e => setLang(e.target.value));
  * observers cover everything that happens afterwards.
  */
 (function officeShell(){
+  /* THE 240px DESKTOP OFFSET BELONGS TO A PAGE THAT HAS A SIDEBAR.
+     Until 3 Dec 2026 that rule sat on bare `body`, so the sign-in card --
+     drawn while #app is still display:none and no sidebar is on screen --
+     was pushed 240px right of centre on every desktop.
+     FIVE separate places set #app's inline display. The class is therefore
+     DERIVED by watching the element instead of being set at each of them, so
+     a sixth call site added next month cannot drift away from it.
+     The call is spelled out in prose here rather than quoted, because a241
+     counts those writes in the page text and a quotation in a comment is
+     indistinguishable from a sixth one -- it read 6 and was right to. Above the sidebar guard below on purpose: the offset is wrong
+     whether or not the sidebar was found.
+     Named appEl, not app: `app` is already declared further down this same
+     function scope, and a duplicate const there is a SyntaxError for the
+     WHOLE module rather than a bug in one feature -- the page did not run at
+     all, and only dashboard-syntax said so. */
+  const appEl = document.getElementById('app');
+  if (appEl) {
+    const syncSignedIn = () => document.body.classList.toggle(
+      'signed-in', getComputedStyle(appEl).display !== 'none');
+    syncSignedIn();
+    new MutationObserver(syncSignedIn).observe(appEl, {
+      attributes: true, attributeFilter: ['style', 'class', 'hidden'],
+    });
+  }
+
   const side  = document.getElementById('officeSide');
   const tabs  = side && side.querySelector('.tabs');
   if (!side || !tabs) return;
@@ -35002,6 +36122,70 @@ $('langPicker').addEventListener('change', e => setLang(e.target.value));
     subtree: true, childList: true, characterData: true,
     attributes: true, attributeFilter: ['class'],
   });
+
+
+  /* ---- The column's own two controls, and the search keystroke -------
+     Width is remembered because it is a workspace preference, not a mode:
+     somebody who wants the rail wants it tomorrow too. Read before the first
+     measurement so the page does not paint wide and then jump narrow. */
+  {
+    const KEY = 'ff_side_collapsed';
+    const btn2 = document.getElementById('sideCollapse');
+    let on = false;
+    try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* blocked storage */ }
+    const paint = () => {
+      document.body.classList.toggle('side-collapsed', on);
+      if (btn2) btn2.setAttribute('aria-expanded', on ? 'false' : 'true');
+    };
+    paint();
+    if (btn2) btn2.addEventListener('click', () => {
+      on = !on;
+      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
+      paint();
+    });
+  }
+
+  /* Appearance, in one click. setTheme() is the only writer of ff_theme, so
+     this calls it rather than touching the key -- and it puts the account
+     menu's picker in step, because a menu showing "System" while the page is
+     pinned to dark is worse than no picker. "System" stays reachable there;
+     a two-state button cannot offer three states and should not pretend to. */
+  {
+    const tbtn = document.getElementById('sideTheme');
+    if (tbtn && typeof setTheme === 'function') tbtn.addEventListener('click', () => {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark' ||
+        (!document.documentElement.hasAttribute('data-theme') &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const next = dark ? 'light' : 'dark';
+      setTheme(next);
+      const tp = document.getElementById('themePicker');
+      if (tp) tp.value = next;
+    });
+  }
+
+  /* Ctrl+K / Cmd+K. Guarded on the box being VISIBLE rather than present:
+     before sign-in there is nothing to search, and a shortcut that focuses a
+     hidden field swallows the browser's own Ctrl+K for nothing. */
+  {
+    const box = document.getElementById('osearchBox');
+    const inp = document.getElementById('osearch');
+    const kbd = document.getElementById('osearchKbd');
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+    if (kbd) kbd.textContent = mac ? '\u2318K' : 'Ctrl K';
+    if (box && inp) {
+      document.addEventListener('keydown', e => {
+        if (e.key !== 'k' && e.key !== 'K') return;
+        if (!(mac ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey) return;
+        if (getComputedStyle(box).display === 'none') return;
+        e.preventDefault();
+        inp.focus();
+        inp.select();
+      });
+      /* The hint gets out of the way of what you typed. Its own listener, so
+         the search's existing input handler is untouched. */
+      inp.addEventListener('input', () => box.classList.toggle('has-text', !!inp.value));
+    }
+  }
 
   /* The identity is mirrored from the header's own #who rather than read a
      second time, so the two can never disagree about who is signed in. */
