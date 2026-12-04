@@ -612,5 +612,228 @@ ok("21j and none of the thirty is the English copied over",
    count("setSubBrand:'Business & Brand'") === 1 &&
    count("setDirtyMsg:'Unsaved changes'") === 1);
 
+// ======================= 22. THE BELL IS A VIEW, NOT A SECOND FEED ==========
+
+/* The office already computes attentionItems, already knows which are seen,
+   already snoozes for three hours and already opens a job. A bell that
+   recomputed any of that would be a second answer to the same question and
+   would drift from the Needs Attention panel within a month. Every check
+   here is aimed at keeping it a VIEW. */
+
+ok("22a the bell reads the array the Needs Attention panel reads",
+   /function bellUnreadCount\(\)\{\n\s*return attentionItems\.filter\(it => !isAlertSeen\(it\)\)\.length;/.test(page) &&
+   /const all = sortAttentionItems\(attentionItems\.slice\(\)\);/.test(page),
+   "it is building its own list, which will disagree with the panel");
+
+/* One definition, two callers: the bell and the Needs Attention panel. It is
+   a const arrow, not a declaration -- the check asked for `function` first
+   and went red against correct code. */
+ok("22b it sorts with the page's own comparator rather than its own",
+   count("const sortAttentionItems = ") === 1 &&
+   (page.match(/sortAttentionItems\(/g) || []).length === 3 &&
+   count("sortAttentionItems(attentionItems.slice())") === 1,
+   "a second sort order means the bell and the panel rank the same items " +
+   "differently, and the reader cannot tell which is right. Expected one " +
+   "definition and two call sites (the bell's and renderAlerts'); found " +
+   `${(page.match(/sortAttentionItems\(/g) || []).length} occurrences.`);
+
+ok("22c snoozing is the existing three-hour dismiss, not a fourth state",
+   /dismissAlert\(/.test(page) && count("ALERT_SNOOZE_MS") >= 1 &&
+   !/BELL_SNOOZE|bellSnoozeMs/i.test(page),
+   "the bell invented its own snooze; there is already one");
+
+/* THE FILTER MUST NOT LOSE A DETECTOR. A hand-written topic list quietly
+   drops an alert the day a new detector is added: the item still shows under
+   All, so nothing looks broken, and the one filter somebody uses to find it
+   no longer has it. So compare the two lists rather than trusting the map. */
+{
+  const defsAt = page.indexOf("const ALERT_DEFS = [");
+  let i = page.indexOf("[", defsAt), d = 0, end = -1;
+  for (let j = i; j < page.length; j++) {
+    if (page[j] === "[") d++;
+    else if (page[j] === "]") { d--; if (d === 0) { end = j; break; } }
+  }
+  const defs = [...page.slice(i + 1, end).matchAll(/key\s*:\s*'([^']+)'/g)].map(m => m[1]);
+
+  const topAt = page.indexOf("const ALERT_TOPIC = {");
+  const topEnd = page.indexOf("};", topAt);
+  const topicSrc = page.slice(topAt, topEnd);
+  const topics = [...topicSrc.matchAll(/([A-Za-z0-9_]+)\s*:\s*'(money|field|dig)'/g)]
+    .map(m => m[1]);
+
+  ok("22d both lists were actually found",
+     defs.length > 20 && topics.length > 20,
+     `ALERT_DEFS=${defs.length} ALERT_TOPIC=${topics.length} -- 22e cannot fail`);
+
+  const unmapped = defs.filter(k => !topics.includes(k));
+  ok("22e every detector has a filter topic",
+     unmapped.length === 0,
+     `these appear under All and under no filter: ${unmapped.join(", ")}. ` +
+     `Add each to ALERT_TOPIC when you add the detector.`);
+
+  /* The other direction is a typo check: a topic for a detector that does not
+     exist is a line that can never match. 'punch' is the one deliberate
+     extra -- renderDash() pushes punch-list items onto the same array with
+     no ALERT_DEFS entry. */
+  const ghosts = topics.filter(k => !defs.includes(k) && k !== "punch");
+  ok("22f and no topic names a detector that does not exist",
+     ghosts.length === 0, `misspelled or removed: ${ghosts.join(", ")}`);
+}
+
+/* A CONTROL THAT IS NEVER SHOWN. #bellBox ships display:none like every
+   other header control, and the first cut of this patch never cleared it:
+   the markup, the handlers and the keys were all correct and the bell did
+   not exist on screen. Found by grepping for the READER of the flag. */
+ok("22g something actually un-hides the bell",
+   /\$\('bellBox'\)\.style\.display = '';/.test(page),
+   "#bellBox is display:none in the markup and nothing clears it, so none of " +
+   "the checks above describe anything a user can see");
+
+ok("22h and it is shown beside the other signed-in header controls",
+   /\$\('acctBox'\)\.style\.display = '';\n\s*\$\('newBox'\)\.style\.display = '';\n(?:\s*\/\/[^\n]*\n)*\s*\$\('bellBox'\)\.style\.display = '';/.test(page),
+   "shown from somewhere of its own, which will drift from the others");
+
+ok("22i the header's three popovers close each other",
+   /if \(typeof bellClose === 'function'\) bellClose\(\);\n\s*\['newMenu', 'acctMenu'\]/.test(page) &&
+   /if \(typeof closeHeaderMenus === 'function'\) closeHeaderMenus\(\);/.test(page),
+   "the bell and the New menu can be open at the same time");
+
+/* MEASURED AT 390px: the drawer ran 104px off the left edge, clipped, with
+   no page scroll to give it away. .hmenu is position:relative, so right:0
+   anchored it to the 36px bell BUTTON. Below 640px the wrapper goes static
+   and <header> -- already position:sticky, already a containing block --
+   takes over, so top:100% is the header's real height however it wraps.
+   The first fix measured the header in JS and kept it current with a
+   ResizeObserver; forcing the header to 180px showed --hdr-h stuck at 104,
+   because nothing held a reference to the observer. This version has no
+   moving part to hold. */
+ok("22m0 the phone rule exists at all",
+   /@media \(max-width:640px\)\{\n\s*#bellBox\{position:static\}/.test(page),
+   "without it the drawer hangs off a 36px button in the middle of a narrow " +
+   "header and a quarter of it is off-screen");
+
+ok("22m and it anchors to the header, with nothing to measure",
+   /#bellBox\{position:static\}\n\s*\.bell-pop\{left:12px;right:12px;width:auto;top:calc\(100% \+ 6px\)/.test(page) &&
+   !page.includes("--hdr-h") && !page.includes("syncHeaderHeight"),
+   "a measured offset and the observer that kept it current are both back; " +
+   "the observer was collectable and silently stopped firing");
+
+ok("22j an empty drawer says which empty it is",
+   /bellFilter === 'all' \? tr\('bellEmptyAll'\) : tr\('bellEmptyFiltered'\)/.test(page),
+   "'nothing here' under a filter is usually just the filter, and reads as " +
+   "good news when it is not");
+
+ok("22k the unread badge is hidden at zero rather than showing a 0",
+   /count\.hidden = unread === 0;/.test(page));
+
+/* SCOPED TO renderBell's OWN BODY, for the reason 23d had to be: the same
+   three-state block exists in renderAlertPrefs(), so a page-wide check was
+   satisfied by the Settings copy while the drawer's own had been gutted. */
+{
+  const at = page.indexOf("function renderBell(){");
+  let i = page.indexOf("{", at), d = 0, end = -1;
+  for (let j = i; j < page.length; j++) {
+    if (page[j] === "{") d++;
+    else if (page[j] === "}") { d--; if (d === 0) { end = j; break; } }
+  }
+  const bell = at < 0 ? "" : page.slice(i + 1, end);
+
+  ok("22l0 renderBell's body was found",
+     bell.length > 500 && bell.includes("bellRows"),
+     `body is ${bell.length} chars; 22l would pass over anything`);
+
+  ok("22l the drawer's desktop-alerts switch reads the browser, not a copy",
+     /if \(!desktopAlertsSupported\(\)\)/.test(bell) &&
+     /Notification\.permission === 'denied'/.test(bell) &&
+     /desktopAlertsEnabled\(\)/.test(bell),
+     "it caches a state the browser can change behind it, so the drawer and " +
+     "Settings would disagree about whether alerts are on");
+}
+
+// ============================ 23. THE TOAST IS WIRED AT THE FUNNEL ==========
+
+ok("23a the toast is raised inside msg(), not at the call sites",
+   /if \(kind === 'ok' \|\| kind === 'err'\) \{\n\s*if \(typeof showToast === 'function'\) showToast\(shown, kind\);/.test(page),
+   "a list of call sites is out of date the day after it is written -- msg() " +
+   "is how all of this page's reports are made");
+
+/* The point of the funnel is that it is the ONLY caller. A second call site
+   would mean some action toasts twice and the next one not at all. */
+{
+  const calls = (page.match(/showToast\(/g) || []).length;
+  ok("23b and showToast has exactly one caller plus its definition",
+     calls === 2,
+     `showToast( appears ${calls} times; expected 2 (the definition and the ` +
+     `one call inside msg). A second call site is a double toast.`);
+}
+
+ok("23c an 'info' message is not moved to the corner",
+   !/kind === 'info'[^\n]*showToast/.test(page) &&
+   /Only 'ok' and 'err'/.test(page),
+   "info messages are instructions placed beside the control they are about");
+
+/* SCOPED TO showToast's OWN BODY. The first version of this check asked the
+   whole page for /t\.textContent = text;/ and was satisfied by
+   `opt.textContent = text;` in an unrelated function 12,000 lines away --
+   so swapping the toast to innerHTML passed. The canary caught it. */
+{
+  const at = page.indexOf("function showToast(text, kind){");
+  let i = page.indexOf("{", at), d = 0, end = -1;
+  for (let j = i; j < page.length; j++) {
+    if (page[j] === "{") d++;
+    else if (page[j] === "}") { d--; if (d === 0) { end = j; break; } }
+  }
+  const raw = at < 0 ? "" : page.slice(i + 1, end);
+  /* COMMENTS OUT FIRST. The line beside t.textContent says "never innerHTML",
+     so a bare must-not-contain was satisfied by its own explanation and went
+     red against correct code. A scanner reads the code, not the note. */
+  const body = raw.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
+
+  ok("23d0 showToast's body was found and its comments stripped",
+     body.length > 300 && body.includes("createElement") &&
+     !body.includes("never innerHTML"),
+     `body is ${body.length} chars; the extractor or the stripper missed`);
+
+  ok("23d the toast carries text, never markup",
+     /\bt\.textContent = text;/.test(body) && !/innerHTML/.test(body),
+     "it carries database text and error strings straight from the server");
+}
+
+ok("23e an error waits to be dismissed; a success tidies itself",
+   /if \(kind !== 'err'\) setTimeout\(kill, 2500\);/.test(page),
+   "2500 is the same delay the inline message uses, so the two agree");
+
+ok("23f the stack is capped so it cannot grow without bound",
+   /while \(box\.children\.length > 6\) box\.firstElementChild\.remove\(\);/.test(page));
+
+ok("23g the sound is off until it is asked for",
+   /localStorage\.getItem\('ff_toast_sound'\) === '1'/.test(page) &&
+   /function setToastSound/.test(page),
+   "a page that beeps unasked is one the volume gets turned down on");
+
+ok("23h and the switch for it has a reader",
+   /snd\.onchange = \(\) => setToastSound\(snd\.checked\);/.test(page) &&
+   count('id="toastSoundToggle"') === 1,
+   "a preference nothing writes, or a writer nothing reads");
+
+ok("23i the stack is announced politely, not over the top of the reader",
+   /<div class="toasts" id="toasts" aria-live="polite"/.test(page));
+
+ok("23j the sixteen new keys are in all three languages",
+   ["bellTitle", "bellHead", "bellAllRead", "bellAll", "bellUnread", "bellMoney",
+    "bellField", "bellDig", "bellAria", "bellSnooze", "bellSnoozeTitle",
+    "bellEmptyAll", "bellEmptyFiltered", "toastDismiss", "toastSoundLabel"]
+     .every(k => count(`${k}:'`) === 3),
+   ["bellTitle", "bellHead", "bellAllRead", "bellAll", "bellUnread", "bellMoney",
+    "bellField", "bellDig", "bellAria", "bellSnooze", "bellSnoozeTitle",
+    "bellEmptyAll", "bellEmptyFiltered", "toastDismiss", "toastSoundLabel"]
+     .filter(k => count(`${k}:'`) !== 3).map(k => `${k}=${count(`${k}:'`)}`).join(", "));
+
+ok("23k and the count in the bell's label is interpolated, not glued on",
+   count("bellAria:'Notifications: %s unread'") === 1 &&
+   /tr\('bellAria', unread\)/.test(page),
+   "%s is this page's own interpolation token; a concatenated count cannot " +
+   "be reordered by a translator");
+
 console.log(`\n${fail === 0 ? "PASS" : "FAIL"}  ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
