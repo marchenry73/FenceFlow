@@ -518,12 +518,14 @@ console.log("\n20. SEVENTEEN HEADINGS BECOME SIX QUESTIONS");
   const close = page.indexOf('<div id="tab-billing"', open);
   const set = open > 0 && close > open ? page.slice(open, close) : "";
   const panels = [...set.matchAll(/<div class="panel"([^>]*)>/g)].map(m => m[1]);
-  /* TEN, and every one of them tagged. An untagged panel is not hidden by any
-     sub-tab, so it would appear under all six -- which looks like a layout bug
-     and reads like a feature. The count is asserted because the number is how
-     a panel added next month announces itself here. */
+  /* ELEVEN, and every one of them tagged. An untagged panel is not hidden by
+     any sub-tab, so it would appear under all six -- which looks like a layout
+     bug and reads like a feature. The count is asserted because the number is
+     how a panel added next month announces itself here, and it did exactly
+     that: it went red the moment the data-export panel landed. Was 10; the
+     eleventh is data-set="alerts", the "& Data" half of that tab's name. */
   ok("20a every settings panel is tagged with the group it belongs to",
-     panels.length === 10 && panels.every(a => /\bdata-set="(brand|look|est|pay|mail|alerts)"/.test(a)),
+     panels.length === 11 && panels.every(a => /\bdata-set="(brand|look|est|pay|mail|alerts)"/.test(a)),
      `${panels.filter(a => !/data-set=/.test(a)).length} untagged of ${panels.length}`);
   ok("20b all six groups exist and each has at least one panel",
      ["brand", "look", "est", "pay", "mail", "alerts"].every(g =>
@@ -834,6 +836,133 @@ ok("23k and the count in the bell's label is interpolated, not glued on",
    /tr\('bellAria', unread\)/.test(page),
    "%s is this page's own interpolation token; a concatenated count cannot " +
    "be reordered by a translator");
+
+// ================= 24. THE EXPORT IS A BACKUP OR IT IS NOTHING =============
+
+/* An export is filed and forgotten. Whatever is wrong with it is found in a
+   year, by somebody who needs it. So every check here is about the ways a
+   partial export can look like a complete one. */
+
+/* ONE QUOTING RULE. downloadCsv's formula-neutralising took thought -- a
+   plain negative number has to stay a number a spreadsheet can add up. The
+   ZIP must not grow a second opinion about it. */
+ok("24a the CSV quoting rule was extracted, not copied",
+   count("function csvText(header,rows)") === 1 &&
+   count("function downloadCsv(name,header,rows)") === 1 &&
+   /const url=URL\.createObjectURL\(new Blob\(\[csvText\(header,rows\)\]/.test(page),
+   "downloadCsv no longer defers to csvText, so there are two quoting rules " +
+   "and they will disagree about something");
+
+ok("24b and there is exactly one of it",
+   (page.match(/\^\[=\+\\-@\\t\\r\]/g) || []).length === 1,
+   "the formula-neutralising test appears more than once; a second copy is a " +
+   "second rule");
+
+/* NO HARDCODED TABLE LIST. One of those went thirteen tables behind and the
+   backup it produced looked complete. */
+/* SCOPED TO discoverTables' BODY, and asserting what it RETURNS rather than
+   what it contains. The first version only checked that the fetch existed --
+   so `if (true) return ['jobs','customers'];` inserted above it passed,
+   with the fetch sitting there unreached. The canary caught that. */
+{
+  const at = page.indexOf("async function discoverTables(){");
+  let i = page.indexOf("{", at), d = 0, end = -1;
+  for (let j = i; j < page.length; j++) {
+    if (page[j] === "{") d++;
+    else if (page[j] === "}") { d--; if (d === 0) { end = j; break; } }
+  }
+  const disc = at < 0 ? "" : page.slice(i + 1, end)
+    .replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
+
+  ok("24c0 discoverTables' body was found",
+     disc.length > 300 && disc.includes("rest/v1"),
+     `body is ${disc.length} chars; 24c would pass over anything`);
+
+  /* Every value this function can hand back, and there must be exactly one:
+     the names it read out of the schema document. */
+  const returns = [...disc.matchAll(/\breturn\b([^;]*);/g)].map(m => m[1].trim());
+  ok("24c the table list is asked of the database, and is the only thing returned",
+     /await fetch\(`\$\{SUPA_URL\}\/rest\/v1\/`/.test(disc) &&
+     /doc && doc\.definitions/.test(disc) &&
+     returns.length === 1 && returns[0] === "names.sort()",
+     `it can return ${returns.length} different things: [${returns.join(" | ")}]. ` +
+     `A literal list anywhere in here is already going stale, and one placed ` +
+     `above the fetch leaves the fetch sitting there unreached.`);
+}
+
+ok("24d a failed discovery STOPS the export",
+   /tables = await discoverTables\(\);\n\s*\} catch \(e\) \{/.test(page) &&
+   /expNoList/.test(page) &&
+   !/catch[\s\S]{0,400}?tables = \[/.test(page),
+   "it falls back to a guessed list. A partial export filed as a backup is " +
+   "worse than no backup, because nobody knows to take another one.");
+
+/* PAST THE CAP. An unpaged PostgREST read stops at 1000 rows and says
+   nothing about it. */
+ok("24e every table is paged rather than read once",
+   /const EXPORT_PAGE = 1000;/.test(page) &&
+   /\.range\(from, from \+ EXPORT_PAGE - 1\)/.test(page) &&
+   /if \(!data \|\| data\.length < EXPORT_PAGE\) break;/.test(page),
+   "a single unpaged select truncates at 1000 rows in silence");
+
+/* REFUSED, NOT DROPPED. */
+ok("24f a table RLS refuses is named, not skipped",
+   /refused\.push\(`\$\{t\}: \$\{error\.message \|\| error\.code \|\| 'refused'\}`\)/.test(page) &&
+   /tables refused: \$\{refused\.length\}/.test(page),
+   "a table that could not be read is simply absent from the ZIP, which is " +
+   "indistinguishable from a company that never had one");
+
+ok("24g and the on-screen summary says so too",
+   /expDoneRefused/.test(page) &&
+   /refused\.length\n\s*\? tr\('expDoneRefused'/.test(page),
+   "the manifest admits it and the screen says 'done'");
+
+/* THE SAME DOOR AS EVERY OTHER READ. */
+ok("24h the export uses the signed-in session and no other credential",
+   /const \{ data: sess \} = await db\.auth\.getSession\(\);/.test(page) &&
+   /Authorization: `Bearer \$\{token\}`/.test(page) &&
+   !/SERVICE_ROLE|service_role|SUPABASE_SERVICE/.test(page),
+   "a service key on this page would hand every company's data to whoever " +
+   "opened the file -- and would put one in public source");
+
+ok("24i it reads through db.from, so RLS applies unchanged",
+   /await db\.from\(table\)\n\s*\.select\('\*'\)\.range\(/.test(page),
+   "a raw fetch past the client is a second read path to keep in step");
+
+/* A VIEW CAN RETURN A DIFFERENT SHAPE PER ROW. */
+ok("24j the header is the union of every row's keys, not the first row's",
+   /rows\.forEach\(r => Object\.keys\(r\)\.forEach\(k => \{/.test(page),
+   "a header taken from row 0 drops later columns without a word");
+
+/* THE ZIP ITSELF. Proved outside this file by building one and opening it
+   with a real unzipper; these only hold the pieces in place. */
+ok("24k the archive is written here rather than pulled from a CDN",
+   /const CRC_TABLE = \(\(\) => \{/.test(page) &&
+   /0xEDB88320/.test(page) &&
+   /u32\(0x04034b50\)/.test(page) && /u32\(0x02014b50\)/.test(page) &&
+   /u32\(0x06054b50\)/.test(page),
+   "local header, central directory and end-of-directory signatures must all " +
+   "be present; a ZIP missing one opens in nothing");
+
+ok("24l the button cannot be set going twice at once",
+   /if \(exportRunning\) return;/.test(page) &&
+   /exportRunning = false;/.test(page),
+   "two overlapping exports would interleave their status lines and double " +
+   "the reads");
+
+ok("24m the thirteen new keys are in all three languages",
+   ["expHead", "expBody", "expScope", "expBtn", "expDiscovering", "expReading",
+    "expZipping", "expDone", "expDoneRefused", "expNoList", "expNoSession",
+    "expNoSchema", "expEmpty"].every(k => count(`${k}:'`) === 3),
+   ["expHead", "expBody", "expScope", "expBtn", "expDiscovering", "expReading",
+    "expZipping", "expDone", "expDoneRefused", "expNoList", "expNoSession",
+    "expNoSchema", "expEmpty"]
+     .filter(k => count(`${k}:'`) !== 3).map(k => `${k}=${count(`${k}:'`)}`).join(", "));
+
+ok("24n and the panel's prose matches its English key, so it is not rewritten on load",
+   /data-t="expScope">It contains exactly what you can see\./.test(page),
+   "applyStaticText() assigns textContent from the table, so markup that " +
+   "says something else is visible for one frame and then gone");
 
 console.log(`\n${fail === 0 ? "PASS" : "FAIL"}  ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

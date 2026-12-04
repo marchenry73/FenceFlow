@@ -3476,6 +3476,19 @@
         </label>
       </div>
 
+      <div class="panel" data-set="alerts">
+        <h2 data-t="expHead">Export your data</h2>
+        <p class="sub" data-t="expBody">One ZIP of CSV files -- customers, jobs, quotes, materials, time,
+          payments, everything this account can read. The list of tables is read from the database
+          itself each time, so nothing is left out because a list went out of date, and a table this
+          account is not allowed to read is named in the manifest rather than quietly missing.</p>
+        <p class="sub" data-t="expScope">It contains exactly what you can see. Signed in as a crew member, the
+          export is a crew member's view -- money columns included. That is the database's doing, not
+          a setting here.</p>
+        <button class="btn btn-sm btn-grey" id="expRun" type="button" data-t="expBtn">Download everything (.zip)</button>
+        <div class="msg" id="expStatus" style="margin-top:8px"></div>
+      </div>
+
       <div class="panel" data-set="est">
         <h2 data-t="settingsTplHead">Build Templates</h2>
         <p class="sub" data-t="settingsTplBody">What a new fence run starts as — post spacing, panel height, bags of
@@ -6365,7 +6378,20 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     bellEmptyAll:'Nothing is waiting on you right now.',
     bellEmptyFiltered:'Nothing under this filter. Try All.',
     toastDismiss:'Dismiss',
-    toastSoundLabel:'Play a short sound with on-screen messages', alertsAllOn:'All on', alertsAllOff:'All off',
+    toastSoundLabel:'Play a short sound with on-screen messages',
+    expHead:'Export your data',
+    expBtn:'Download everything (.zip)',
+    expDiscovering:'Asking the database what it holds...',
+    expReading:'Reading %s of %s: %s',
+    expZipping:'Building the file...',
+    expDone:'%s tables exported, %s KB.',
+    expDoneRefused:'%s tables exported, %s KB. %s were refused -- see MANIFEST.txt.',
+    expNoList:'Could not read the table list, so nothing was exported: %s. A partial export filed as a backup is worse than none.',
+    expNoSession:'you are not signed in',
+    expNoSchema:'the database did not return a table list',
+    expEmpty:'Nothing was readable, so no file was made.',
+    expBody:'One ZIP of CSV files -- customers, jobs, quotes, materials, time, payments, everything this account can read. The list of tables is read from the database itself each time, so nothing is left out because a list went out of date, and a table this account is not allowed to read is named in the manifest rather than quietly missing.',
+    expScope:'It contains exactly what you can see. Signed in as a crew member, the export is a crew member’s view -- money columns included. That is the database’s doing, not a setting here.', alertsAllOn:'All on', alertsAllOff:'All off',
     alertPrefSaveFailed:'Not saved \u2014 this switch will come back at the next reload.',
     calMoveFailed:'That date was not saved: %s',
     calMoveRefused:'The server did not take that move, so the job is back where it was. Reload and try again.',
@@ -8254,7 +8280,20 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     bellEmptyAll:'Nada espera por usted en este momento.',
     bellEmptyFiltered:'Nada con este filtro. Pruebe Todo.',
     toastDismiss:'Descartar',
-    toastSoundLabel:'Reproducir un sonido breve con los mensajes en pantalla', alertsAllOn:'Todas', alertsAllOff:'Ninguna',
+    toastSoundLabel:'Reproducir un sonido breve con los mensajes en pantalla',
+    expHead:'Exporte sus datos',
+    expBtn:'Descargar todo (.zip)',
+    expDiscovering:'Preguntando a la base de datos qué contiene...',
+    expReading:'Leyendo %s de %s: %s',
+    expZipping:'Creando el archivo...',
+    expDone:'%s tablas exportadas, %s KB.',
+    expDoneRefused:'%s tablas exportadas, %s KB. %s fueron rechazadas: vea MANIFEST.txt.',
+    expNoList:'No se pudo leer la lista de tablas, así que no se exportó nada: %s. Una exportación parcial guardada como respaldo es peor que ninguna.',
+    expNoSession:'no ha iniciado sesión',
+    expNoSchema:'la base de datos no devolvió una lista de tablas',
+    expEmpty:'No se pudo leer nada, así que no se creó ningún archivo.',
+    expBody:'Un ZIP de archivos CSV: clientes, trabajos, cotizaciones, materiales, horas, pagos, todo lo que esta cuenta puede leer. La lista de tablas se lee de la propia base de datos cada vez, así que nada se queda fuera porque una lista quedó vieja, y una tabla que esta cuenta no puede leer se nombra en el manifiesto en lugar de faltar sin aviso.',
+    expScope:'Contiene exactamente lo que usted puede ver. Con una sesión de cuadrilla, la exportación es la vista de la cuadrilla, columnas de dinero incluidas. Eso lo decide la base de datos, no un ajuste de aquí.', alertsAllOn:'Todas', alertsAllOff:'Ninguna',
     alertPrefSaveFailed:'No se guard\u00f3 \u2014 este interruptor volver\u00e1 al recargar.',
     calMoveFailed:'Esa fecha no se guard\u00f3: %s',
     calMoveRefused:'El servidor no acept\u00f3 ese cambio, as\u00ed que el trabajo volvi\u00f3 a donde estaba. Recargue e int\u00e9ntelo de nuevo.',
@@ -10140,7 +10179,20 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     bellEmptyAll:'Rien ne vous attend pour le moment.',
     bellEmptyFiltered:'Rien sous ce filtre. Essayez Tout.',
     toastDismiss:'Fermer',
-    toastSoundLabel:'Jouer un son bref avec les messages à l’écran', alertsAllOn:'Toutes', alertsAllOff:'Aucune',
+    toastSoundLabel:'Jouer un son bref avec les messages à l’écran',
+    expHead:'Exportez vos données',
+    expBtn:'Tout télécharger (.zip)',
+    expDiscovering:'On demande à la base ce qu’elle contient...',
+    expReading:'Lecture de %s sur %s : %s',
+    expZipping:'Création du fichier...',
+    expDone:'%s tables exportées, %s Ko.',
+    expDoneRefused:'%s tables exportées, %s Ko. %s ont été refusées : voir MANIFEST.txt.',
+    expNoList:'Impossible de lire la liste des tables, donc rien n’a été exporté : %s. Un export partiel classé comme sauvegarde est pire que rien.',
+    expNoSession:'vous n’êtes pas connecté',
+    expNoSchema:'la base n’a pas renvoyé de liste de tables',
+    expEmpty:'Rien n’était lisible, aucun fichier n’a été créé.',
+    expBody:'Un ZIP de fichiers CSV : clients, chantiers, devis, matériaux, heures, paiements, tout ce que ce compte peut lire. La liste des tables est lue dans la base elle-même à chaque fois, donc rien n’est oublié parce qu’une liste a vieilli, et une table que ce compte n’a pas le droit de lire est nommée dans le manifeste plutôt que d’être absente sans un mot.',
+    expScope:'Il contient exactement ce que vous pouvez voir. Connecté comme équipier, l’export est la vue d’un équipier, colonnes d’argent comprises. C’est la base qui le décide, pas un réglage d’ici.', alertsAllOn:'Toutes', alertsAllOff:'Aucune',
     alertPrefSaveFailed:'Non enregistr\u00e9 \u2014 cet interrupteur reviendra au prochain rechargement.',
     calMoveFailed:'Cette date n\u2019a pas \u00e9t\u00e9 enregistr\u00e9e : %s',
     calMoveRefused:'Le serveur n\u2019a pas accept\u00e9 ce d\u00e9placement, le chantier est revenu \u00e0 sa place. Rechargez et r\u00e9essayez.',
@@ -22999,7 +23051,10 @@ async function bizRender(seq){
 }
 
 /* Downloads a table as CSV. Values are quoted so commas in names survive. */
-function downloadCsv(name,header,rows){
+/* The quoting rule, lifted out of downloadCsv so the ZIP export below
+   cannot grow a second opinion about it. Extracted unchanged: every existing
+   caller gets the same bytes it got before, and a241 pins that. */
+function csvText(header,rows){
   const q=v=>{
     let t=String(v??'');
     // Neutralised, not stripped: the value still reads correctly to a person,
@@ -23010,8 +23065,10 @@ function downloadCsv(name,header,rows){
     if(/^[=+\-@\t\r]/.test(t) && !/^-\d+(\.\d+)?$/.test(t)) t="'"+t;
     return `"${t.replace(/"/g,'""')}"`;
   };
-  const csv=[header.map(q).join(','),...rows.map(r=>r.map(q).join(','))].join('\n');
-  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  return [header.map(q).join(','),...rows.map(r=>r.map(q).join(','))].join('\n');
+}
+function downloadCsv(name,header,rows){
+  const url=URL.createObjectURL(new Blob([csvText(header,rows)],{type:'text/csv'}));
   const a=document.createElement('a');
   a.href=url; a.download=name; a.click();
   URL.revokeObjectURL(url);
@@ -23024,6 +23081,239 @@ function downloadCsv(name,header,rows){
     enforced by RLS and the enforce_delete_permission trigger exactly the way
     deleteJob/deleteEmp already leave it -- shown here, refused there, with
     the server's own words surfacing through msg() if it happens. */
+/* ---- DATA EXPORT -------------------------------------------------------
+ *
+ * Everything this company's signed-in user can read, as one ZIP of CSVs.
+ *
+ * It goes through the SAME door as every other read on this page: the
+ * session the person already holds. No service role, no second key. So a
+ * crew login's export is a crew login's view -- its own scoped rows, with
+ * $0 where the money is, because that shield is in the database and this
+ * does not go round it. There is deliberately no new UI permission gate
+ * here: the server decides, and a gate the server does not enforce would be
+ * a claim this page cannot keep.
+ */
+
+/* CRC32, table built once. Stored-mode ZIP needs this and nothing else --
+ * no deflate, no library to pin, nothing to 404 in a year. */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes){
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+/* A stored (uncompressed) ZIP. Two fixed-layout records per file plus one
+ * end-of-directory record; all little-endian. Entries are named with ASCII
+ * only, so the UTF-8 filename flag is not in play. */
+function makeZip(files){
+  const enc = new TextEncoder();
+  const parts = [], dir = [];
+  let offset = 0;
+  const u16 = n => [n & 0xFF, (n >>> 8) & 0xFF];
+  const u32 = n => [n & 0xFF, (n >>> 8) & 0xFF, (n >>> 16) & 0xFF, (n >>> 24) & 0xFF];
+
+  for (const f of files) {
+    const name = enc.encode(f.name);
+    const body = enc.encode(f.text);
+    const crc = crc32(body);
+    const local = [
+      ...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0),
+      ...u16(0), ...u16(0),                      // no sane mtime without a clock
+      ...u32(crc), ...u32(body.length), ...u32(body.length),
+      ...u16(name.length), ...u16(0),
+    ];
+    parts.push(new Uint8Array(local), name, body);
+    dir.push({ name, crc, size: body.length, offset });
+    offset += local.length + name.length + body.length;
+  }
+
+  const central = [];
+  for (const e of dir) {
+    central.push(new Uint8Array([
+      ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(0),
+      ...u16(0), ...u16(0),
+      ...u32(e.crc), ...u32(e.size), ...u32(e.size),
+      ...u16(e.name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+      ...u32(0), ...u32(e.offset),
+    ]), e.name);
+  }
+  const centralSize = central.reduce((a, b) => a + b.length, 0);
+  const end = new Uint8Array([
+    ...u32(0x06054b50), ...u16(0), ...u16(0),
+    ...u16(dir.length), ...u16(dir.length),
+    ...u32(centralSize), ...u32(offset), ...u16(0),
+  ]);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+
+/* WHAT IS IN THE DATABASE, asked of the database.
+ *
+ * A hardcoded list is the failure this repo already had: one went thirteen
+ * tables behind and the backup it produced looked complete. PostgREST
+ * publishes its own schema at the REST root, so the list is read from there
+ * every time. If that read fails the export STOPS -- a guessed subset that
+ * looks like a backup is worse than no backup.
+ */
+async function discoverTables(){
+  const { data: sess } = await db.auth.getSession();
+  const token = sess?.session?.access_token;
+  if (!token) throw new Error(tr('expNoSession'));
+  const res = await fetch(`${SUPA_URL}/rest/v1/`, {
+    headers: {
+      apikey: window.FENCEFLOW_CONFIG.SUPABASE_KEY,
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/openapi+json',
+    },
+  });
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  const doc = await res.json();
+  const defs = doc && doc.definitions;
+  if (!defs || typeof defs !== 'object') throw new Error(tr('expNoSchema'));
+  /* Views and RPC shapes come back here too. Both are readable and both are
+     the person's own data, so both are exported; the manifest says which is
+     which only insofar as PostgREST does. */
+  const names = Object.keys(defs).filter(n => !n.startsWith('(') && !n.includes('.'));
+  if (!names.length) throw new Error(tr('expNoSchema'));
+  return names.sort();
+}
+
+/* PAST THE THOUSAND-ROW CAP. An unpaged PostgREST read returns at most 1000
+ * rows and does not say that it truncated. Keep asking until a short page
+ * comes back; the manifest records the count so a truncation that somehow
+ * survives this is still visible on the way out. */
+const EXPORT_PAGE = 1000;
+async function fetchAllRows(table){
+  const out = [];
+  for (let from = 0; ; from += EXPORT_PAGE) {
+    const { data, error } = await db.from(table)
+      .select('*').range(from, from + EXPORT_PAGE - 1);
+    if (error) return { rows: null, error };
+    out.push(...(data || []));
+    if (!data || data.length < EXPORT_PAGE) break;
+    if (out.length > 500000) return { rows: out, error: null, capped: true };
+  }
+  return { rows: out, error: null };
+}
+
+function exportRowsToCsv(rows){
+  /* Union of every row's keys, not the first row's: PostgREST omits nothing,
+     but a view can return a different shape per row and a header taken from
+     row 0 would drop the rest of the columns without a word. */
+  const cols = [];
+  const seen = new Set();
+  rows.forEach(r => Object.keys(r).forEach(k => {
+    if (!seen.has(k)) { seen.add(k); cols.push(k); }
+  }));
+  const body = rows.map(r => cols.map(c => {
+    const v = r[c];
+    if (v === null || v === undefined) return '';
+    return (typeof v === 'object') ? JSON.stringify(v) : v;
+  }));
+  return csvText(cols, body);
+}
+
+let exportRunning = false;
+async function runDataExport(){
+  if (exportRunning) return;
+  const btn = $('expRun'), out = $('expStatus');
+  if (!out) return;
+  exportRunning = true;
+  if (btn) btn.disabled = true;
+  const say = t => { out.textContent = t; };
+
+  try {
+    say(tr('expDiscovering'));
+    let tables;
+    try {
+      tables = await discoverTables();
+    } catch (e) {
+      /* STOP. Not "fall back to the tables we know about" -- that is how a
+         partial export comes to be filed as a backup. */
+      msg('expStatus', tr('expNoList', String(e.message || e)), 'err');
+      return;
+    }
+
+    const files = [], refused = [], counts = [];
+    for (let i = 0; i < tables.length; i++) {
+      const t = tables[i];
+      say(tr('expReading', String(i + 1), String(tables.length), t));
+      const { rows, error, capped } = await fetchAllRows(t);
+      if (error) {
+        /* NAMED, NOT DROPPED. A table RLS refuses is a fact about this
+           export and belongs in it. */
+        refused.push(`${t}: ${error.message || error.code || 'refused'}`);
+        continue;
+      }
+      counts.push(`${t},${rows.length}${capped ? ',CAPPED' : ''}`);
+      if (rows.length) files.push({ name: `${t}.csv`, text: exportRowsToCsv(rows) });
+    }
+
+    if (!files.length && !refused.length) { msg('expStatus', tr('expEmpty'), 'err'); return; }
+
+    /* THE MANIFEST IS PART OF THE EXPORT. Somebody opening this in a year
+       needs to know what it is, what was in it, and -- above all -- what was
+       NOT, and why. A ZIP that silently lacks a table is indistinguishable
+       from a company that never had one. */
+    const stamp = new Date().toISOString();
+    files.unshift({
+      name: 'MANIFEST.txt',
+      text: [
+        'FenceFlowApp data export',
+        `taken: ${stamp}`,
+        `by: ${(profile && profile.role) || 'unknown role'}`,
+        '',
+        'This export contains exactly what the account that took it is',
+        'permitted to read. It was taken with that account\'s own session,',
+        'so row-level security applied in full: a crew account\'s export',
+        'carries a crew account\'s view, money columns included.',
+        '',
+        `tables read: ${counts.length}`,
+        'table,rows',
+        ...counts,
+        '',
+        `tables refused: ${refused.length}`,
+        ...refused,
+        refused.length
+          ? '(these were NOT exported. They are listed so their absence is a'
+            + ' fact you can see rather than one you have to notice.)'
+          : '(none)',
+      ].join('\n'),
+    });
+
+    say(tr('expZipping'));
+    const blob = makeZip(files);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fenceflow-export-${stamp.slice(0, 10)}.zip`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+    const kb = Math.max(1, Math.round(blob.size / 1024));
+    msg('expStatus', refused.length
+      ? tr('expDoneRefused', String(files.length - 1), String(kb), String(refused.length))
+      : tr('expDone', String(files.length - 1), String(kb)), 'ok');
+  } catch (e) {
+    /* msg() already runs plainError() on an 'err', so this passes the raw
+       message: applying it twice would re-translate an already-plain
+       sentence. */
+    msg('expStatus', String((e && e.message) || e), 'err');
+  } finally {
+    exportRunning = false;
+    if (btn) btn.disabled = false;
+  }
+}
+$('expRun')?.addEventListener('click', runDataExport);
+
 function tierRowHtml(t){
   // A starter tier arrives with no rates on it. Showing that as $0.00 would
   // read as a real decision to charge nothing for labour, which is the one
