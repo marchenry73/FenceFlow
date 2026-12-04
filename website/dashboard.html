@@ -31,7 +31,14 @@
         --font-display:"Barlow Condensed","Arial Narrow",sans-serif;
         --font-body:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
         --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-        --bg:#F7F8FA;--surface:#ffffff;--surface-2:#ffffff;
+        --bg:#F1F4F8;--surface:#ffffff;--surface-2:#ffffff;
+        /* The tile behind an uploaded logo is deliberately the SAME in
+           both themes. A customer logo is often a dark wordmark on a
+           transparent ground; on a dark tile it disappears, which is
+           why the two inline background:#fff were there. Tokenised so
+           there is one place to change it, not theme-aware. */
+        --logo-tile:#ffffff;
+        --elev:0 1px 2px rgba(15,24,38,.05);
         --ok:#0B6B4F;--ok-bg:#E6F6F3;--ok-fg:#07473D;
         --warn:#8A5200;--warn-bg:#FFF4E5;--warn-fg:#7A4B00;
         --bad:#8C1114;--bad-bg:#FDECEC;--bad-fg:#8C1114;
@@ -39,6 +46,7 @@
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
       --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
+      --logo-tile:#ffffff;--elev:0 1px 2px rgba(0,0,0,.28);
       --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
       --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
       --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
@@ -50,6 +58,7 @@
   }
   :root[data-theme="dark"]{
     --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
+      --logo-tile:#ffffff;--elev:0 1px 2px rgba(0,0,0,.28);
     --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
     --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
     --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
@@ -1251,14 +1260,15 @@
        animation between them. */
     @media (prefers-reduced-motion:reduce){#officeSide{transition:none}}
     /* Room for the drawer button, which floats over the bar's left end. */
-    header{padding-left:62px}
+    body.signed-in header{padding-left:62px}
   }
 
   @media (min-width:1024px){
     /* The grid that used to put the strip in column one is replaced by a
        plain offset: the column is fixed now, so the document just starts
        240px in and .wrap's children go back to being a stack. */
-    body{padding-left:240px}
+    /* Only when there IS a sidebar. See the observer in officeShell(). */
+    body.signed-in{padding-left:240px}
     .wrap{display:block;max-width:1500px;padding:20px 26px 48px}
     #officeMenuBtn{display:none}
     #officeScrim{display:none}
@@ -1284,25 +1294,15 @@
   td{padding:9px 10px;border-bottom:1px solid var(--divider);font-size:13.5px}
   tbody tr.click:hover td{background:var(--row-hover)}
 
-  /* Status is METADATA, not an action: inline coloured words, no lozenge.
-     The five job/quote states keep the colours they had -- only the pill
-     around them goes. The dark-theme copies of those rules sit above this
-     block and outrank a bare .pill.DRAFT, so each is named here too; the
-     count badge on the Email tab stays a badge, because a number floating
-     beside a word is not a status. */
-  .pill.DRAFT,.pill.SENT,.pill.ACCEPTED,.pill.COMPLETED,.pill.DECLINED,
-  :root[data-theme="dark"] .pill.DRAFT,:root[data-theme="dark"] .pill.SENT,
-  :root[data-theme="dark"] .pill.ACCEPTED,:root[data-theme="dark"] .pill.COMPLETED,
-  :root[data-theme="dark"] .pill.DECLINED{
-    background:none;border-radius:0;padding:0;font-size:12.5px;font-weight:600}
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]) .pill.DRAFT,
-    :root:not([data-theme="light"]) .pill.SENT,
-    :root:not([data-theme="light"]) .pill.ACCEPTED,
-    :root:not([data-theme="light"]) .pill.COMPLETED,
-    :root:not([data-theme="light"]) .pill.DECLINED{
-      background:none;border-radius:0;padding:0;font-size:12.5px;font-weight:600}
-  }
+  /* STATUS IS METADATA, and the badge below says so quietly -- see the
+     compact tint and dot further down this sheet. What stood here until
+     3 Dec 2026 was the same claim taken one step too far: `background:none`
+     on all three theme forms, a bare coloured word. Removed rather than
+     overridden, because a later rule that does not mention `background`
+     cannot override it, and for a while this file said the lozenge was back
+     while the page still showed flat words.
+     The count badge on the Email tab stays a badge: a number floating beside
+     a word is not a status. */
   .tab .mail-badge,.pill.mail-badge{background:var(--orange);color:#fff;
     border-radius:20px;padding:1px 7px;font-size:11px}
 
@@ -1323,6 +1323,132 @@
   .btn,.btn-sm{border-radius:6px}
   /* The filter bar sticks UNDER the top bar, not behind it. */
   .filters{top:57px}
+
+  /* ---- Section glyphs, and the column as an icon rail ---------------- */
+  /* One 16-unit grid and one stroke weight for all fifteen, so the column
+     reads as a set. currentColor, so the active row's white and the resting
+     row's --side-text both come for free in either theme. */
+  #officeSide .tab .ti{flex:none;width:16px;height:16px;stroke:currentColor;fill:none;
+    stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.82}
+  #officeSide .tab.on .ti,#officeSide .tab:hover .ti{opacity:1}
+
+  .side-tools{display:flex;gap:6px;margin-top:10px}
+  .side-tool{flex:none;width:30px;height:30px;display:flex;align-items:center;
+    justify-content:center;background:none;border:1px solid var(--ink-deep);
+    border-radius:6px;color:var(--side-muted);cursor:pointer}
+  .side-tool:hover{background:var(--brand-ink-2);color:#fff}
+  .side-tool:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+  .side-tool .ti{width:15px;height:15px;stroke:currentColor;fill:none;
+    stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  /* Collapsing is a desktop idea: below 1024px the column is already a
+     drawer that is off screen until you ask for it. */
+  #sideCollapse{display:none}
+
+  @media (min-width:1024px){
+    #sideCollapse{display:flex}
+    /* The offset follows the column. Both are gated on .signed-in for the
+       same reason the 240px one is: there is no column on the sign-in page. */
+    body.signed-in.side-collapsed{padding-left:64px}
+    body.side-collapsed #officeSide{width:64px}
+    body.side-collapsed #officeSide .tabs{padding:0 6px 10px}
+    body.side-collapsed #officeSide .tab{justify-content:center;padding:9px 0;gap:0}
+    /* The 3px marker shared the row with the label; with no label the whole
+       row carries the mark instead. */
+    body.side-collapsed #officeSide .tab::before{display:none}
+    body.side-collapsed #officeSide .tab.on{box-shadow:inset 2px 0 0 var(--orange)}
+    body.side-collapsed #officeSide .tab .mail-badge{display:none!important}
+    /* THE LABELS LEAVE THE PICTURE, NOT THE DOCUMENT. display:none would
+       make the rail fifteen unnamed buttons to a screen reader, which is not
+       a smaller sidebar -- it is a broken one. */
+    body.side-collapsed #officeSide .tab > span:not(.mail-badge),
+    body.side-collapsed #officeSide .nav-head,
+    body.side-collapsed #officeSide .logo,
+    body.side-collapsed .side-foot .side-co,
+    body.side-collapsed .side-foot .side-me{
+      position:absolute!important;width:1px;height:1px;padding:0;margin:0;
+      overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    body.side-collapsed .side-brand{justify-content:center;padding:14px 0}
+    body.side-collapsed #officeSide .nav-group{margin-bottom:8px}
+    /* #sideNewJob keeps its own translated label -- a241 4d pins the key on
+       the button itself, and text-indent hides a label from the eye without
+       hiding it from the accessibility tree. */
+    body.side-collapsed #sideNewJob{position:relative;width:40px;margin:0 auto 14px;
+      padding:10px 0;text-indent:-999px;overflow:hidden}
+    body.side-collapsed #sideNewJob::after{content:"+";position:absolute;inset:0;
+      text-indent:0;display:flex;align-items:center;justify-content:center;
+      font-size:21px;line-height:1}
+    body.side-collapsed .side-foot{padding:10px 0 12px}
+    body.side-collapsed .side-tools{justify-content:center;flex-wrap:wrap;margin-top:0}
+  }
+
+  /* ---- The search box's keystroke ------------------------------------ */
+  .osearch-wrap input{padding-right:64px}
+  .osearch-kbd{position:absolute;right:9px;top:50%;transform:translateY(-50%);
+    pointer-events:none;font:500 10.5px/1 var(--font-mono);letter-spacing:.03em;
+    color:var(--muted);background:var(--surface);border:1px solid var(--line);
+    border-radius:4px;padding:4px 5px;transition:opacity .12s}
+  .osearch-wrap input:focus ~ .osearch-kbd,
+  .osearch-wrap.has-text .osearch-kbd{opacity:0}
+  .osearch-kbd:empty{display:none}
+
+  /* ---- Depth, status dots, and the dark theme's own contrast --------- */
+  /* 3 Dec 2026, from the owner's read of the restyled office. Three of the
+     choices below were made deliberately the same morning and are checked by
+     name in tests/a241; each of those assertions was rewritten to the new
+     claim rather than loosened, so the gate still has teeth. */
+
+  /* A card needs to look like a card. The canvas went one shade deeper
+     (--bg) and panels and tiles get a single hairline shadow. --paper stays
+     #F7F8FA, which now sits a step ABOVE the canvas, so table headers and
+     resting fields read as paper rather than as holes. */
+  .panel,.stat{box-shadow:var(--elev)}
+
+  /* Status is still metadata, not an action -- but a bare coloured word is
+     hard to find scanning thirty rows. A compact tint with a 6px dot in the
+     word's OWN colour: the five states keep the exact hexes they already
+     carry in both themes, and this adds no sixth hex to maintain. */
+  .pill.DRAFT,.pill.SENT,.pill.ACCEPTED,.pill.COMPLETED,.pill.DECLINED{
+    display:inline-flex;align-items:center;gap:6px;border-radius:5px;
+    padding:2px 8px;font-size:11.5px;font-weight:600;line-height:1.5}
+  .pill.DRAFT::before,.pill.SENT::before,.pill.ACCEPTED::before,
+  .pill.COMPLETED::before,.pill.DECLINED::before{
+    content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
+
+  /* TWO DARK-MODE BUGS, one cause. Both controls were given --brand-ink-2,
+     which is FIXED dark navy in BOTH themes because the header and sheet
+     bands need it to be. On the dark canvas that made an active filter chip
+     and a focused field navy-on-navy: the focus ring, the one thing a
+     keyboard user steers by, was the hardest thing on the page to see. */
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) .chip.on{
+      background:#263854;border-color:var(--orange);color:#fff}
+    :root:not([data-theme="light"]) input:focus-visible,
+    :root:not([data-theme="light"]) select:focus-visible,
+    :root:not([data-theme="light"]) textarea:focus-visible{
+      background:var(--surface);border-color:var(--orange);
+      outline:2px solid var(--orange);outline-offset:-2px}
+  }
+  :root[data-theme="dark"] .chip.on{
+    background:#263854;border-color:var(--orange);color:#fff}
+  :root[data-theme="dark"] input:focus-visible,
+  :root[data-theme="dark"] select:focus-visible,
+  :root[data-theme="dark"] textarea:focus-visible{
+    background:var(--surface);border-color:var(--orange);
+    outline:2px solid var(--orange);outline-offset:-2px}
+
+  /* ---- The sign-in screen -------------------------------------------- */
+  /* It is the first thing anyone sees of the office and it said nothing
+     about whose office it is. The badge and wordmark are markup, not an
+     image request, so the card paints with the page. */
+  .auth{box-shadow:var(--elev);margin:clamp(24px,8vh,80px) auto}
+  .auth-brand{display:flex;align-items:center;gap:11px;margin:0 0 18px}
+  .auth-badge{flex:none;width:38px;height:38px;border-radius:9px;background:var(--orange);
+    color:#fff;display:flex;align-items:center;justify-content:center;
+    font:700 17px/1 var(--font-display);letter-spacing:.02em}
+  .auth-name{display:block;font:700 19px/1.1 var(--font-display);
+    letter-spacing:.01em;color:var(--text)}
+  .auth-where{display:block;font-size:11.5px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--muted);margin-top:3px}
 
   /* ---- Printing a customer's paperwork ------------------------------- */
   /* A quote or a proposal leaves this page as paper. None of the office goes
@@ -1387,7 +1513,7 @@
        wordmark would be invisible here while printing perfectly on the PDF. -->
   <span id="hdrLogoWrap" style="display:none;align-items:center;gap:10px;margin-left:4px">
     <span aria-hidden="true" style="width:1px;height:22px;background:var(--line);display:inline-block"></span>
-    <span style="display:inline-flex;align-items:center;background:#fff;border-radius:6px;padding:3px 6px">
+    <span style="display:inline-flex;align-items:center;background:var(--logo-tile);border-radius:6px;padding:3px 6px">
       <img id="hdrLogo" alt="" style="max-height:26px;max-width:120px;width:auto;display:block;object-fit:contain">
     </span>
   </span>
@@ -1399,6 +1525,7 @@
     <input id="osearch" type="search" autocomplete="off" role="combobox" aria-expanded="false"
            aria-controls="osearchResults" aria-autocomplete="list"
            data-t-ph="searchPh" placeholder="Search customers, jobs, addresses, email">
+    <kbd class="osearch-kbd" id="osearchKbd" aria-hidden="true"></kbd>
     <div class="osearch-results" id="osearchResults" role="listbox" hidden></div>
   </div>
   <div style="display:flex;align-items:center;gap:10px">
@@ -1409,7 +1536,11 @@
          defers to the EXISTING button rather than reimplementing it, so there
          is one way to make a job and not two that can drift. -->
     <div class="hmenu" id="newBox" style="display:none">
-      <button class="btn btn-sm" id="newBtn" type="button" aria-haspopup="menu"
+      <!-- Ghost, not filled. Two orange buttons on one screen is two
+           primary actions, and the sidebar's is the one that should win.
+           This stays because it is the quick way to the same three things
+           from any tab -- it just stops shouting. -->
+      <button class="btn btn-sm btn-ghost" id="newBtn" type="button" aria-haspopup="menu"
               aria-expanded="false" aria-controls="newMenu" data-t="newBtn">+ New</button>
       <div class="hmenu-pop" id="newMenu" role="menu" hidden>
         <button type="button" class="hmenu-item" role="menuitem" data-new="job" data-t="newJobItem">Job</button>
@@ -1477,7 +1608,8 @@
      Its own element rather than the role strip below: a crew member in a
      sandbox has to be told both things, and one slot holds one message. -->
 <div id="sandboxStrip" style="display:none;padding:10px 14px;font-size:13px;line-height:1.4;
-     border-bottom:1px solid #8a6d00;background:#fff3cd;color:#5a4500;text-align:center"></div>
+     border-bottom:1px solid var(--warn);background:var(--warn-bg);
+     color:var(--warn-fg);text-align:center"></div>
 
 <!-- WHY YOU CANNOT EDIT, said once, across the whole width.
      The header has always shown `email - ROLE`, and under the Settings tab
@@ -1497,6 +1629,13 @@
 <div id="serviceBanner" style="display:none"></div>
 
 <div class="auth" id="auth">
+  <div class="auth-brand">
+    <span class="auth-badge" aria-hidden="true">FF</span>
+    <span>
+      <span class="auth-name">FenceFlowApp</span>
+      <span class="auth-where" data-t="officeSub">Web Office</span>
+    </span>
+  </div>
   <h1 style="font-size:20px;margin-bottom:6px" id="authTitle" data-t="authTitleSignin">Office sign in</h1>
   <p style="color:var(--muted);font-size:14px" id="authSub" data-t="authSubSignin">Same account as FenceFlowApp.</p>
   <div class="msg" id="authMsg"></div>
@@ -1647,48 +1786,48 @@
            is relabelled Schedule in the three translation tables and is still
            data-tab="cal". -->
       <div class="nav-group" data-group="home">
-        <button class="tab on" data-tab="dash" data-t="tabDash">Dashboard</button>
+        <button class="tab on" data-tab="dash"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg><span data-t="tabDash">Dashboard</span></button>
       </div>
 
       <div class="nav-group" data-group="sales">
         <div class="nav-head" data-t="navSales">Sales</div>
-        <button class="tab" data-tab="pipe" data-t="tabPipe">Pipeline</button>
+        <button class="tab" data-tab="pipe"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.5 5.2V14l-3-1.8V8.2z"/></svg><span data-t="tabPipe">Pipeline</span></button>
         <!-- Company email. Hidden until can_use_company_mail() answers exactly
              true (initMail); crew never sees it. The count sits OUTSIDE the
              data-t span, because applyStaticText replaces that span's text. -->
-        <button class="tab" data-tab="mail" style="display:none"><span data-t="tabMail">Email</span><span class="pill mail-badge" id="mailUnread" style="display:none"></span></button>
+        <button class="tab" data-tab="mail" style="display:none"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12v8H2zM2 4.4l6 4.2 6-4.2"/></svg><span data-t="tabMail">Email</span><span class="pill mail-badge" id="mailUnread" style="display:none"></span></button>
       </div>
 
       <div class="nav-group" data-group="work">
         <div class="nav-head" data-t="navWork">Work</div>
-        <button class="tab" data-tab="jobs" data-t="tabJobs">Jobs</button>
-        <button class="tab" data-tab="cal" data-t="tabCal">Schedule</button>
-        <button class="tab" data-tab="prod" data-t="tabProd">Production</button>
+        <button class="tab" data-tab="jobs"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h7v11h-7zM6.5 3V1.8h3V3M6.5 7h3M6.5 10h3"/></svg><span data-t="tabJobs">Jobs</span></button>
+        <button class="tab" data-tab="cal"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v10h-11zM2.5 7h11M5.5 2v2.5M10.5 2v2.5"/></svg><span data-t="tabCal">Schedule</span></button>
+        <button class="tab" data-tab="prod"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l5.5-5.5M8.5 7.5l1.6-1.6a2.6 2.6 0 103.4-3.4l-1.4 1.4-1.3-1.3 1.4-1.4a2.6 2.6 0 00-3.4 3.4z"/></svg><span data-t="tabProd">Production</span></button>
       </div>
 
       <div class="nav-group" data-group="ops">
         <div class="nav-head" data-t="navOps">Operations</div>
-        <button class="tab" data-tab="materials" data-t="tabMaterials">Materials</button>
-        <button class="tab" data-tab="catalog" data-t="tabCatalog">Catalog</button>
+        <button class="tab" data-tab="materials"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5L8 3l5.5 2.5L8 8zM2.5 5.5v5L8 13l5.5-2.5v-5M8 8v5"/></svg><span data-t="tabMaterials">Materials</span></button>
+        <button class="tab" data-tab="catalog"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.2C6.6 3 4.6 2.6 2.5 3v9.4c2.1-.4 4.1 0 5.5 1.2 1.4-1.2 3.4-1.6 5.5-1.2V3C11.4 2.6 9.4 3 8 4.2zM8 4.2v10.4"/></svg><span data-t="tabCatalog">Catalog</span></button>
       </div>
 
       <div class="nav-group" data-group="team">
         <div class="nav-head" data-t="navTeam">Team</div>
-        <button class="tab" data-tab="crew" data-t="tabCrew">Crew</button>
-        <button class="tab" data-tab="time" data-t="tabTime">Time</button>
+        <button class="tab" data-tab="crew"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 7.5a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6zM1.8 13.4c0-2.3 1.9-3.6 4.2-3.6s4.2 1.3 4.2 3.6M11 3.2a2.3 2.3 0 010 4.4M12 10.1c1.3.4 2.2 1.4 2.2 3.3"/></svg><span data-t="tabCrew">Crew</span></button>
+        <button class="tab" data-tab="time"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.2A6.2 6.2 0 108 1.8a6.2 6.2 0 000 12.4zM8 4.6V8l2.6 1.7"/></svg><span data-t="tabTime">Time</span></button>
       </div>
 
       <div class="nav-group" data-group="insights">
         <div class="nav-head" data-t="navInsights">Insights</div>
-        <button class="tab" data-tab="reports" data-t="tabReports">Reports</button>
-        <button class="tab" data-tab="automation" data-t="tabAutomation">Automation</button>
+        <button class="tab" data-tab="reports"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14h12M4.5 14V8.5M8 14V4M11.5 14v-7"/></svg><span data-t="tabReports">Reports</span></button>
+        <button class="tab" data-tab="automation"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8.8 1.8L3.4 9h3.6l-.6 5.2L12.6 7H9z"/></svg><span data-t="tabAutomation">Automation</span></button>
       </div>
 
       <div class="nav-group" data-group="admin">
         <div class="nav-head" data-t="navAdmin">Account</div>
-        <button class="tab" data-tab="settings" data-t="tabSettings">Settings</button>
-        <button class="tab" data-tab="billing" data-t="tabBilling">Billing</button>
-        <button class="tab" data-tab="trash" data-t="tabTrash">Deleted items</button>
+        <button class="tab" data-tab="settings"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10.1a2.1 2.1 0 100-4.2 2.1 2.1 0 000 4.2zM8 1.8v1.6M8 12.6v1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M1.8 8h1.6M12.6 8h1.6M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg><span data-t="tabSettings">Settings</span></button>
+        <button class="tab" data-tab="billing"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 4.4h12.4v7.2H1.8zM1.8 7h12.4M4.2 9.8h2.6"/></svg><span data-t="tabBilling">Billing</span></button>
+        <button class="tab" data-tab="trash"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.6h10M5.6 4.6V2.8h4.8v1.8M4.3 4.6l.7 9.2h6l.7-9.2M6.7 7v4.4M9.3 7v4.4"/></svg><span data-t="tabTrash">Deleted items</span></button>
       </div>
     </div>
     <!-- WHOSE OFFICE THIS IS, at the foot of the column where a desk's
@@ -1697,6 +1836,27 @@
     <div class="side-foot">
       <div class="side-co" id="sideCompany"></div>
       <div class="side-me" id="sideWho"></div>
+      <!-- Two things you touch from the column itself: how it looks, and how
+           much room it takes. Both are icon buttons with a real label behind
+           them, so the collapsed rail is not a row of unnamed squares to a
+           screen reader. Appearance also stays in the account menu, which is
+           the only place that can still choose "System" -- this one is a
+           light/dark flip, and says so. -->
+      <div class="side-tools">
+        <button type="button" class="side-tool" id="sideTheme"
+                data-t-title="themeTitle" title="Appearance" aria-label="Appearance">
+          <svg class="ti" viewBox="0 0 16 16" aria-hidden="true" id="sideThemeIcon">
+            <path d="M8 12.6a4.6 4.6 0 100-9.2 4.6 4.6 0 000 9.2zM8 .9v1.6M8 13.5v1.6M2.9 2.9l1.2 1.2M11.9 11.9l1.2 1.2M.9 8h1.6M13.5 8h1.6M2.9 13.1l1.2-1.2M11.9 4.1l1.2-1.2"/>
+          </svg>
+        </button>
+        <button type="button" class="side-tool" id="sideCollapse"
+                aria-expanded="true" aria-controls="officeSide"
+                data-t-title="sideCollapseTitle" title="Collapse the sidebar">
+          <svg class="ti" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 2.5h11v11h-11zM6.5 2.5v11M10.6 6.3L8.8 8l1.8 1.7"/>
+          </svg>
+        </button>
+      </div>
     </div>
   </aside>
   <!-- Only ever visible behind the drawer, below the sidebar breakpoint. -->
@@ -2956,7 +3116,7 @@
             <!-- A checkered-ish neutral tile behind it, so a white logo with a
                  transparent background is still visible here instead of
                  looking like a failed load. -->
-            <div id="s_logoBox" style="display:none;width:180px;height:70px;border:1px solid var(--line);border-radius:8px;background:#fff;align-items:center;justify-content:center;padding:6px">
+            <div id="s_logoBox" style="display:none;width:180px;height:70px;border:1px solid var(--line);border-radius:8px;background:var(--logo-tile);align-items:center;justify-content:center;padding:6px">
               <img id="s_logoImg" alt="" style="max-width:100%;max-height:100%;object-fit:contain">
             </div>
             <span id="s_logoNone" style="font-size:12px;color:var(--muted)" data-t="settingsLogoNone">No logo yet.</span>
@@ -4434,6 +4594,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     jobMailLeaveBtn:'Leave without saving',
     signOut:'Sign out', refresh:'Refresh',
     themeTitle:'Appearance', themeSystem:'System', themeLight:'Light', themeDark:'Dark',
+    sideCollapseTitle:'Collapse the sidebar',
     showTestPanelHead:'Test data',
     showTestData:'Show test data', showTestDataNote:'Test jobs used by automated checks are hidden everywhere in the office. Only you can show them.',
     repFunnelAll:'All jobs', repFunnelQuoted:'Quoted', repFunnelWon:'Won', repFunnelPaid:'Paid in full',
@@ -6324,6 +6485,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobMailLeaveBtn:'Salir sin guardar',
     signOut:'Cerrar sesión', refresh:'Actualizar',
     themeTitle:'Apariencia', themeSystem:'Del sistema', themeLight:'Claro', themeDark:'Oscuro',
+    sideCollapseTitle:'Contraer la barra lateral',
     showTestPanelHead:'Datos de prueba',
     showTestData:'Mostrar datos de prueba', showTestDataNote:'Los trabajos de prueba usados por las comprobaciones automáticas están ocultos en toda la oficina. Solo usted puede mostrarlos.',
     repFunnelAll:'Todos los trabajos', repFunnelQuoted:'Cotizados', repFunnelWon:'Ganados', repFunnelPaid:'Pagados por completo',
@@ -8184,6 +8346,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     jobMailLeaveBtn:'Quitter sans enregistrer',
     signOut:'Se déconnecter', refresh:'Actualiser',
     themeTitle:'Apparence', themeSystem:'Du système', themeLight:'Clair', themeDark:'Sombre',
+    sideCollapseTitle:'Réduire la barre latérale',
     showTestPanelHead:'Données de test',
     showTestData:'Afficher les données de test', showTestDataNote:'Les chantiers de test utilisés par les vérifications automatiques sont masqués partout au bureau. Vous seul pouvez les afficher.',
     repFunnelAll:'Tous les chantiers', repFunnelQuoted:'Devis faits', repFunnelWon:'Gagnés', repFunnelPaid:'Payés en entier',
@@ -34967,6 +35130,31 @@ $('langPicker').addEventListener('change', e => setLang(e.target.value));
  * observers cover everything that happens afterwards.
  */
 (function officeShell(){
+  /* THE 240px DESKTOP OFFSET BELONGS TO A PAGE THAT HAS A SIDEBAR.
+     Until 3 Dec 2026 that rule sat on bare `body`, so the sign-in card --
+     drawn while #app is still display:none and no sidebar is on screen --
+     was pushed 240px right of centre on every desktop.
+     FIVE separate places set #app's inline display. The class is therefore
+     DERIVED by watching the element instead of being set at each of them, so
+     a sixth call site added next month cannot drift away from it.
+     The call is spelled out in prose here rather than quoted, because a241
+     counts those writes in the page text and a quotation in a comment is
+     indistinguishable from a sixth one -- it read 6 and was right to. Above the sidebar guard below on purpose: the offset is wrong
+     whether or not the sidebar was found.
+     Named appEl, not app: `app` is already declared further down this same
+     function scope, and a duplicate const there is a SyntaxError for the
+     WHOLE module rather than a bug in one feature -- the page did not run at
+     all, and only dashboard-syntax said so. */
+  const appEl = document.getElementById('app');
+  if (appEl) {
+    const syncSignedIn = () => document.body.classList.toggle(
+      'signed-in', getComputedStyle(appEl).display !== 'none');
+    syncSignedIn();
+    new MutationObserver(syncSignedIn).observe(appEl, {
+      attributes: true, attributeFilter: ['style', 'class', 'hidden'],
+    });
+  }
+
   const side  = document.getElementById('officeSide');
   const tabs  = side && side.querySelector('.tabs');
   if (!side || !tabs) return;
@@ -35002,6 +35190,70 @@ $('langPicker').addEventListener('change', e => setLang(e.target.value));
     subtree: true, childList: true, characterData: true,
     attributes: true, attributeFilter: ['class'],
   });
+
+
+  /* ---- The column's own two controls, and the search keystroke -------
+     Width is remembered because it is a workspace preference, not a mode:
+     somebody who wants the rail wants it tomorrow too. Read before the first
+     measurement so the page does not paint wide and then jump narrow. */
+  {
+    const KEY = 'ff_side_collapsed';
+    const btn2 = document.getElementById('sideCollapse');
+    let on = false;
+    try { on = localStorage.getItem(KEY) === '1'; } catch (e) { /* blocked storage */ }
+    const paint = () => {
+      document.body.classList.toggle('side-collapsed', on);
+      if (btn2) btn2.setAttribute('aria-expanded', on ? 'false' : 'true');
+    };
+    paint();
+    if (btn2) btn2.addEventListener('click', () => {
+      on = !on;
+      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
+      paint();
+    });
+  }
+
+  /* Appearance, in one click. setTheme() is the only writer of ff_theme, so
+     this calls it rather than touching the key -- and it puts the account
+     menu's picker in step, because a menu showing "System" while the page is
+     pinned to dark is worse than no picker. "System" stays reachable there;
+     a two-state button cannot offer three states and should not pretend to. */
+  {
+    const tbtn = document.getElementById('sideTheme');
+    if (tbtn && typeof setTheme === 'function') tbtn.addEventListener('click', () => {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark' ||
+        (!document.documentElement.hasAttribute('data-theme') &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const next = dark ? 'light' : 'dark';
+      setTheme(next);
+      const tp = document.getElementById('themePicker');
+      if (tp) tp.value = next;
+    });
+  }
+
+  /* Ctrl+K / Cmd+K. Guarded on the box being VISIBLE rather than present:
+     before sign-in there is nothing to search, and a shortcut that focuses a
+     hidden field swallows the browser's own Ctrl+K for nothing. */
+  {
+    const box = document.getElementById('osearchBox');
+    const inp = document.getElementById('osearch');
+    const kbd = document.getElementById('osearchKbd');
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+    if (kbd) kbd.textContent = mac ? '\u2318K' : 'Ctrl K';
+    if (box && inp) {
+      document.addEventListener('keydown', e => {
+        if (e.key !== 'k' && e.key !== 'K') return;
+        if (!(mac ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey) return;
+        if (getComputedStyle(box).display === 'none') return;
+        e.preventDefault();
+        inp.focus();
+        inp.select();
+      });
+      /* The hint gets out of the way of what you typed. Its own listener, so
+         the search's existing input handler is untouched. */
+      inp.addEventListener('input', () => box.classList.toggle('has-text', !!inp.value));
+    }
+  }
 
   /* The identity is mirrored from the header's own #who rather than read a
      second time, so the two can never disagree about who is signed in. */

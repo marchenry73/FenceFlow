@@ -90,7 +90,10 @@ console.log("\n2. THE PALETTE IS THE APP'S, TO THE HEX");
     "orange hover":         "--orange-dk:#B23800",
     "steel teal":           "--teal:#0E8C7B",
     "error red":            "--red:#E5484D",
-    "canvas":               "--bg:#F7F8FA",
+    // Deepened from #F7F8FA on 3 Dec 2026: --paper (still #F7F8FA) now
+    // sits a step ABOVE the canvas, so table headers and resting fields
+    // read as paper instead of as holes in the page.
+    "canvas":               "--bg:#F1F4F8",
     "card border":          "--line:#D7DEE8",
     "primary ink":          "--text:#0F1826",
     "secondary ink":        "--muted:#5A6577",
@@ -202,22 +205,68 @@ console.log("\n7. THE SHELL IS INSIDE #app, SO IT CANNOT APPEAR OVER THE SIGN-IN
 }
 
 console.log("\n8. FLAT, SINGLE ELEVATION");
-ok("8a cards are a 6px radius with no shadow",
+/* Still ONE elevation -- it is just not zero for the two surfaces that
+   have to read as objects. The shared rule below is what makes it one:
+   sheets, calendar summaries and the mail-account rows stay flat, and
+   .panel/.stat take a single hairline shadow from --elev, which is the
+   only shadow value in the sheet. */
+ok("8a cards are a 6px radius and the shared rule still zeroes the shadow",
    /\.panel,\.stat,\.sheet,\.cal-sum div,\.ms-acct\{border-radius:6px;box-shadow:none\}/.test(css));
+ok("8a2 panels and KPI tiles then lift by exactly one token, defined in both themes",
+   /\.panel,\.stat\{box-shadow:var\(--elev\)\}/.test(css) &&
+   /--elev:0 1px 2px rgba\(15,24,38,\.05\)/.test(css) &&
+   (css.match(/--elev:/g) || []).length === 3,
+   `${(css.match(/--elev:/g) || []).length} --elev definitions, want 3 (light + two dark)`);
+/* First written as "no literal shadow anywhere in the sheet", which was
+   never true and never meant to be: the today marker, two menus, two
+   dropdowns and the toast are floating things, and a floating thing casts a
+   shadow. The claim that belongs here is about CARD surfaces -- the rules
+   that mention .panel, .stat, .sheet or .auth may only ever say `none` or
+   `var(--elev)`, so one token stays the only card elevation in the page. */
+{
+  /* Split on `}` rather than one big regex: a selector list cannot be matched
+     backwards past the previous rule's brace, and the first attempt here
+     found zero rules while reporting zero offenders -- an empty sweep reads
+     exactly like a clean one. The count is asserted for that reason. */
+  const cardRules = css.split("}")
+    .map(p => p.split("{"))
+    .filter(x => x.length >= 2)
+    .map(x => ({ sel: x[0].trim(), dec: x.slice(1).join("{") }))
+    .filter(r => r.dec.includes("box-shadow:") &&
+                 /(^|[\s,])\.(panel|stat|sheet|auth)\b/.test(r.sel));
+  const literal = cardRules.filter(r => !/box-shadow:(none|var\(--elev\))/.test(r.dec));
+  ok("8a3 CANARY: every card rule's shadow is none or --elev, and there are some",
+     cardRules.length === 4 && literal.length === 0,
+     `${cardRules.length} card rules (want 4), ${literal.length} with a literal shadow: ` +
+     literal.map(r => (r.sel + "{" + r.dec).slice(0, 70).replace(/\s+/g, " ")).join(" | "));
+}
 ok("8b no thick left accent bar is left on the setup panel",
    !/id="setupPanel" style="display:none;border-left:3px/.test(page));
 ok("8c table headers are a quiet uppercase 11px on the canvas colour",
    /th\{background:var\(--paper\);font-size:11px/.test(css));
 ok("8d rows are divided by the divider token, not the card border",
    /td\{[^}]*border-bottom:1px solid var\(--divider\)/.test(css));
-// Status is metadata. The dark-theme copies of those rules come EARLIER in
-// the sheet and outrank a bare .pill.DRAFT, so all three theme states have
-// to be named or the pills come back in dark mode only.
-ok("8e the five job/quote statuses lost their lozenge in the light theme",
-   /\.pill\.DRAFT,\.pill\.SENT,\.pill\.ACCEPTED,\.pill\.COMPLETED,\.pill\.DECLINED,/.test(css));
-ok("8f and in BOTH dark-theme forms, not just the light one",
-   /:root\[data-theme="dark"\] \.pill\.DECLINED\{\s*background:none/.test(css) &&
-   /:root:not\(\[data-theme="light"\]\) \.pill\.DECLINED\{\s*background:none/.test(css));
+/* STATUS IS STILL METADATA, and on 3 Dec 2026 it got its ground back.
+   The morning's restyle stripped the lozenge to a bare coloured word; the
+   owner read a thirty-row table and could not find a state in it. What
+   replaced it is a compact tint with a 6px dot -- and the dot is
+   currentColor, which is the point: the five states keep the exact hexes
+   they already carry in all three theme forms, so this adds no sixth
+   value that could drift, and the earlier dark-theme rules that used to
+   outrank a bare .pill.DRAFT no longer have to be fought at all --
+   nothing here touches background or color. */
+ok("8e the five statuses are one compact tinted badge rule, not five",
+   /\.pill\.DRAFT,\.pill\.SENT,\.pill\.ACCEPTED,\.pill\.COMPLETED,\.pill\.DECLINED\{\s*display:inline-flex;align-items:center;gap:6px;border-radius:5px;/.test(css));
+ok("8f each carries a 6px dot in its own text colour, so both themes follow",
+   /\.pill\.DECLINED::before\{\s*content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor\}/.test(css));
+ok("8f2 and the badge rule sets no colour of its own, so the tints survive",
+   !/\.pill\.DRAFT,\.pill\.SENT,\.pill\.ACCEPTED,\.pill\.COMPLETED,\.pill\.DECLINED\{[^}]*(background:(?!none)|[^-]color:)/.test(css));
+ok("8f3 the per-state tints are still there, all three theme forms",
+   /\.pill\.DECLINED\{background:#FBD3D4;color:#8C1114\}/.test(css) &&
+   /:root\[data-theme="dark"\] \.pill\.DECLINED\{background:#3E1A1A/.test(css) &&
+   /:root:not\(\[data-theme="light"\]\) \.pill\.DECLINED\{background:#3E1A1A/.test(css));
+ok("8f4 CANARY: the old flattening really is gone, not merely outranked",
+   !/\.pill\.DECLINED\{\s*background:none/.test(css) && !css.includes("background:none;border-radius:0;padding:0"));
 ok("8g while the Email tab's unread count stays a badge",
    /\.tab \.mail-badge,\.pill\.mail-badge\{background:var\(--orange\)/.test(css));
 /* MONEY IN A TABLE IS A COLUMN. `.num` already said so and already existed;
@@ -264,6 +313,190 @@ for (const k of ["officeSub", "newJobCta"])
      `${count(`${k}:'`)} definitions`);
 ok("10b and none of the three is the English copied over",
    count("officeSub:'Web Office'") === 1 && count("newJobCta:'+ New Job'") === 1);
+
+console.log("\n11. THE OFFSET BELONGS TO A PAGE THAT HAS A SIDEBAR");
+/* The bug this section exists for: the desktop rule was on bare `body`, so
+   the sign-in card -- drawn with #app still display:none and no sidebar on
+   screen -- sat 240px right of centre on every desktop. It had been that way
+   since the sidebar landed, and no gate here asked, because every check in
+   this file reads the SIGNED-IN page. */
+{
+  ok("11a the 240px offset is conditional, and nothing still sets it on bare body",
+     /body\.signed-in\{padding-left:240px\}/.test(css) &&
+     !/\n\s*body\{padding-left:240px\}/.test(css));
+  ok("11b the drawer button's gutter is conditional too, for the mobile sign-in",
+     /body\.signed-in header\{padding-left:62px\}/.test(css));
+  // Five places write $('app').style.display. The class must not be set at
+  // any of them -- that is the drift a sixth one would introduce.
+  /* Exactly five, and the number is asserted: the first run of this check
+     read SIX, because the observer's own comment quoted the call it was
+     describing and a quotation is indistinguishable from a call site. If a
+     real sixth writer appears this goes red, which is the point -- the class
+     must stay derived rather than gain a sixth place to be forgotten. */
+  const writers = (page.match(/\$\('app'\)\.style\.display/g) || []).length;
+  ok("11c the class is DERIVED by watching #app, not set at each display write",
+     writers === 5 &&
+     page.includes("new MutationObserver(syncSignedIn).observe(appEl,") &&
+     page.includes("getComputedStyle(appEl).display !== 'none'") &&
+     !/classList\.(add|toggle)\('signed-in'[^)]*\)\s*;?\s*\n[\s\S]{0,40}\$\('app'\)\.style/.test(page),
+     `${writers} writes of $('app').style.display`);
+  ok("11d and it is read from the computed style, so the CSS rule counts too",
+     /attributeFilter: \['style', 'class', 'hidden'\]/.test(page));
+  ok("11e CANARY: the sign-in card is still OUTSIDE #app, which is why it needed this",
+     page.indexOf('<div class="auth" id="auth">') < page.indexOf('<div id="app">'));
+}
+
+console.log("\n12. THE SIGN-IN CARD SAYS WHOSE OFFICE IT IS");
+ok("12a a badge and a wordmark, in markup rather than an image request",
+   /<span class="auth-badge" aria-hidden="true">FF<\/span>/.test(page) &&
+   /<span class="auth-name">FenceFlowApp<\/span>/.test(page));
+// Reusing officeSub rather than adding a key: it is already defined three
+// times (section 10), and applyStaticText uses querySelectorAll, so both
+// elements carrying the key are filled.
+ok("12b the subtitle borrows an EXISTING key, so no language gained a gap",
+   /<span class="auth-where" data-t="officeSub">/.test(page) &&
+   count("officeSub:'") === 3 &&
+   /document\.querySelectorAll\('\[data-t\]'\)/.test(page));
+ok("12c and nothing was put INSIDE a data-t element, which applyStaticText erases",
+   !/data-t="officeSub"[^>]*>\s*<[a-z]/.test(page));
+
+console.log("\n13. THE DARK THEME'S OWN CONTRAST");
+/* Both of these were given --brand-ink-2, which is FIXED dark navy in both
+   themes because the header and the sheet bands need it to be. On the dark
+   canvas that made an active filter chip and a focused field navy-on-navy --
+   the focus ring, the one thing a keyboard user steers by, was the hardest
+   thing on the page to see. Checked in BOTH dark forms: the system-dark one
+   and the explicit toggle, because a fix in one reads as done. */
+for (const [sel, label] of [['\\.chip\\.on', 'an active filter chip lifts off the dark canvas'],
+                            ['input:focus-visible', 'a focused field shows an orange ring']]) {
+  ok(`13a ${label} -- system dark`,
+     new RegExp(`:root:not\\(\\[data-theme="light"\\]\\) ${sel}`).test(css));
+  ok(`13b ${label} -- explicit toggle`,
+     new RegExp(`:root\\[data-theme="dark"\\] ${sel}`).test(css));
+}
+ok("13c the ring is the brand orange, not another new hex",
+   /:root\[data-theme="dark"\] input:focus-visible[\s\S]{0,200}outline:2px solid var\(--orange\)/.test(css));
+ok("13d the active chip's surface is a real step up from --surface, stated once",
+   (css.match(/background:#263854/g) || []).length === 2,
+   `${(css.match(/background:#263854/g) || []).length} uses, want 2 (one per dark form)`);
+ok("13e CANARY: the light theme still fills the chip navy -- this changed only dark",
+   /\.chip\.on\{background:var\(--brand-ink-2\);border-color:var\(--brand-ink-2\);color:#fff\}/.test(css));
+
+console.log("\n14. NO RAW HEX IS LEFT ON A BAND OR A TILE");
+ok("14a the sandbox strip takes the warn tokens, so it is readable in dark",
+   !page.includes("#fff3cd") && !page.includes("#5a4500") &&
+   /id="sandboxStrip"[\s\S]{0,220}background:var\(--warn-bg\)/.test(page));
+/* The logo tile is the ONE place that must not follow the theme: a customer
+   logo is often a dark wordmark on a transparent ground, and on a dark tile
+   it disappears. Tokenised so there is one place to change it -- and the
+   token is deliberately the same value in all three theme forms. */
+ok("14b both logo tiles read one token instead of an inline white",
+   (page.match(/background:var\(--logo-tile\)/g) || []).length === 2 &&
+   !/style="[^"]*background:#fff[;"]/.test(page),
+   `${(page.match(/background:var\(--logo-tile\)/g) || []).length} tiles`);
+ok("14c and that token is the same in every theme form, on purpose",
+   (css.match(/--logo-tile:#ffffff/g) || []).length === 3,
+   `${(css.match(/--logo-tile:#ffffff/g) || []).length} definitions, want 3`);
+
+console.log("\n15. A GLYPH PER SECTION, AND THE COLUMN AS A RAIL");
+{
+  const sideOpen = page.indexOf('<aside id="officeSide">');
+  const sideEnd = page.indexOf("</aside>");
+  const col = page.slice(sideOpen, sideEnd);
+  const tabBtns = [...col.matchAll(/<button class="tab[^"]*" data-tab="([a-z]+)"[^>]*>([\s\S]*?)<\/button>/g)];
+  ok("15a every tab in the column carries one 16px glyph",
+     tabBtns.length >= 15 &&
+     tabBtns.every(([, , inner]) => (inner.match(/<svg class="ti" viewBox="0 0 16 16"/g) || []).length === 1),
+     `${tabBtns.filter(([, , i]) => !i.includes('<svg class="ti"')).length} of ${tabBtns.length} without one`);
+
+  /* THE DEFECT THIS WHOLE SHAPE EXISTS TO AVOID, and it is silent:
+     applyStaticText() does `el.textContent = tr(k)` on every [data-t], so an
+     <svg> inside a [data-t] element is DESTROYED on load -- not at build, not
+     in a console, just an icon that is never there. Every label key therefore
+     has to sit on a span INSIDE the button, which is how the Email tab always
+     did it. A tab whose key went back onto the button would still render, and
+     would lose its icon the first time a language was applied. */
+  const keyOnButton = tabBtns.filter(([whole]) => /<button class="tab[^"]*" data-tab="[a-z]+"[^>]*\sdata-t="/.test(whole));
+  ok("15b and NO tab carries data-t on the button, where it would erase the glyph",
+     keyOnButton.length === 0,
+     keyOnButton.map(m => m[1]).join(", "));
+  ok("15c each still has its label key, on a span inside",
+     tabBtns.every(([, , inner]) => /<span data-t="tab[A-Za-z]+">/.test(inner)),
+     `${tabBtns.filter(([, , i]) => !/<span data-t="tab/.test(i)).length} without one`);
+  ok("15d CANARY: that sweep can tell the two shapes apart",
+     /<button class="tab[^"]*" data-tab="[a-z]+"[^>]*\sdata-t="/.test('<button class="tab" data-tab="x" data-t="k">L</button>') &&
+     !/<button class="tab[^"]*" data-tab="[a-z]+"[^>]*\sdata-t="/.test('<button class="tab" data-tab="x"><svg class="ti"/><span data-t="k">L</span></button>'));
+  // One grid and one stroke weight, or it is fifteen borrowed pictures.
+  ok("15e one stroke rule serves all of them, from currentColor",
+     /#officeSide \.tab \.ti\{flex:none;width:16px;height:16px;stroke:currentColor;fill:none;\s*stroke-width:1\.5/.test(css));
+}
+
+console.log("\n16. THE RAIL IS SMALLER, NOT QUIETER TO A SCREEN READER");
+ok("16a the labels are clipped out of the picture, never display:none",
+   /body\.side-collapsed #officeSide \.tab > span:not\(\.mail-badge\),[\s\S]{0,320}clip-path:inset\(50%\)/.test(css) &&
+   !/body\.side-collapsed[^{]*\{[^}]*display:none[^}]*\}[\s\S]{0,40}span/.test(css));
+ok("16b the column and the document's offset narrow together",
+   /body\.side-collapsed #officeSide\{width:64px\}/.test(css) &&
+   /body\.signed-in\.side-collapsed\{padding-left:64px\}/.test(css));
+ok("16c and that offset is STILL gated on signed-in, like the 240px one",
+   !/\n\s*body\.side-collapsed\{padding-left:64px\}/.test(css));
+ok("16d collapsing is desktop only -- below 1024px the column is already a drawer",
+   /#sideCollapse\{display:none\}/.test(css) &&
+   /@media \(min-width:1024px\)\{\s*#sideCollapse\{display:flex\}/.test(css));
+ok("16e the choice is remembered, and read before the first paint of the class",
+   page.includes("const KEY = 'ff_side_collapsed'") &&
+   /localStorage\.getItem\(KEY\) === '1'[\s\S]{0,260}paint\(\);/.test(page));
+ok("16f the button says whether the column is open",
+   /btn2\.setAttribute\('aria-expanded', on \? 'false' : 'true'\)/.test(page) &&
+   /id="sideCollapse"[\s\S]{0,160}aria-controls="officeSide"/.test(page));
+/* #sideNewJob keeps its translated label on the button itself -- section 4d
+   pins the key there -- so the rail hides it with text-indent, which the
+   accessibility tree still reads, and paints the + from CSS. */
+ok("16g the CTA shrinks without losing its translated name",
+   /id="sideNewJob"[^>]*data-t="newJobCta"/.test(page) &&
+   /body\.side-collapsed #sideNewJob\{[^}]*text-indent:-999px/.test(css) &&
+   /body\.side-collapsed #sideNewJob::after\{content:"\+"/.test(css));
+
+console.log("\n17. ONE PRIMARY BUTTON ON THE PAGE");
+ok("17a the header's quick-create is a ghost, and keeps its three items",
+   /id="newBtn"[^>]*class=|class="btn btn-sm btn-ghost" id="newBtn"/.test(page) &&
+   /class="btn btn-sm btn-ghost" id="newBtn"/.test(page) &&
+   count('data-new="job"') >= 2);
+ok("17b the sidebar's is the one that stays filled",
+   /<button type="button" class="btn" id="sideNewJob"/.test(page));
+ok("17c CANARY: and nothing else in the bar is a filled .btn",
+   !/class="btn btn-sm" id="(newBtn|refresh|acctBtn)"/.test(page));
+
+console.log("\n18. THE SEARCH KEYSTROKE");
+ok("18a Ctrl+K on Windows, Cmd+K on a Mac, from one handler",
+   /if \(!\(mac \? e\.metaKey : e\.ctrlKey\)/.test(page) &&
+   /e\.key !== 'k' && e\.key !== 'K'/.test(page));
+/* Guarded on the box being VISIBLE, not merely present: before sign-in there
+   is nothing to search, and a shortcut that focuses a hidden field has
+   swallowed the browser's own Ctrl+K for nothing. */
+ok("18b and it does nothing at all before sign-in",
+   /if \(getComputedStyle\(box\)\.display === 'none'\) return;/.test(page));
+ok("18c the hint is a picture of a keystroke, not a control in the way",
+   /<kbd class="osearch-kbd" id="osearchKbd" aria-hidden="true">/.test(page) &&
+   /\.osearch-kbd\{[^}]*pointer-events:none/.test(css) &&
+   /\.osearch-wrap input\{padding-right:64px\}/.test(css));
+ok("18d it gets out of the way of what you type, on its own listener",
+   /box\.classList\.toggle\('has-text', !!inp\.value\)/.test(page) &&
+   /\.osearch-wrap\.has-text \.osearch-kbd\{opacity:0\}/.test(css));
+
+console.log("\n19. APPEARANCE IN ONE CLICK, WITHOUT LYING TO THE MENU");
+ok("19a the toggle goes through setTheme, the only writer of ff_theme",
+   /tbtn\.addEventListener\('click'[\s\S]{0,420}setTheme\(next\);/.test(page) &&
+   count('localStorage.setItem("ff_theme"') === 1);
+ok("19b and puts the account menu's picker in step",
+   /setTheme\(next\);\s*\n\s*const tp = document\.getElementById\('themePicker'\);\s*\n\s*if \(tp\) tp\.value = next;/.test(page));
+ok("19c system is still reachable, in the picker that can offer three states",
+   /<option value="system" data-t="themeSystem">/.test(page));
+ok("19d the collapse tooltip is defined in all three languages",
+   count("sideCollapseTitle:'") === 3,
+   `${count("sideCollapseTitle:'")} definitions`);
+ok("19e and none of the three is the English copied over",
+   count("sideCollapseTitle:'Collapse the sidebar'") === 1);
 
 console.log(`\n${fail === 0 ? "PASS" : "FAIL"}  ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
