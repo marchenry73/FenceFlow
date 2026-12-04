@@ -14,12 +14,10 @@
     <string name="side_split_row">%1$s : %2$s</string>
     <string name="side_split_detail">%1$s de ses propres matériaux, %2$s de main-d\'œuvre, taxes et le reste</string>
     <string name="side_split_sums">Le tout donne exactement le total du contrat.</string>
-    <string name="side_split_one_side">Un seul côté est dessiné, donc tout le prix lui revient.</string>
     <string name="side_split_basis">Chaque côté porte son propre métré, puis partage la main-d\'œuvre, les taxes, la marge et le reste dans la même proportion.</string>
 
     <!-- Item 8 -->
     <string name="est2_height_chip">%1$s pi</string>
-    <string name="est2_height_quick">Hauteurs courantes</string>
 
 
     <!-- Item 5 -->

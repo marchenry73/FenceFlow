@@ -14,12 +14,10 @@
     <string name="side_split_row">%1$s: %2$s</string>
     <string name="side_split_detail">%1$s de sus propios materiales, %2$s de mano de obra, impuestos y lo demás</string>
     <string name="side_split_sums">Esto suma exactamente el total del contrato.</string>
-    <string name="side_split_one_side">Solo hay un lado dibujado, así que todo el precio va en él.</string>
     <string name="side_split_basis">Cada lado lleva su propio despiece y luego reparte la mano de obra, los impuestos, el margen y lo demás en la misma proporción.</string>
 
     <!-- Item 8 -->
     <string name="est2_height_chip">%1$s pies</string>
-    <string name="est2_height_quick">Alturas comunes</string>
 
 
     <!-- Item 5 -->

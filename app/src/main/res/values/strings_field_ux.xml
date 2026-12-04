@@ -31,12 +31,10 @@
     <!-- %1$s is the side's own materials, %2$s its share of everything else. -->
     <string name="side_split_detail">%1$s of its own materials, %2$s share of labour, tax and the rest</string>
     <string name="side_split_sums">These add up to the contract total exactly.</string>
-    <string name="side_split_one_side">There is only one side drawn, so the whole price is on it.</string>
     <string name="side_split_basis">Each side carries its own takeoff, then shares labour, tax, markup and the rest in the same proportion.</string>
 
     <!-- Item 8: one-tap heights. %1$s is the height in feet, e.g. "6". -->
     <string name="est2_height_chip">%1$s ft</string>
-    <string name="est2_height_quick">Common heights</string>
 
 
     <!-- Item 5: the one-tap customer row and the quick-action strip.
