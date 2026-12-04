@@ -289,8 +289,12 @@ ok("8g while the Email tab's unread count stays a badge",
        .every(([s, want]) => /class="[^"]*\bnum\b/.test(s) === want),
      `${moneyCells.length} money cells of ${cells.length} cells`);
 }
-ok("8j segmented filters fill dark navy when active",
-   /\.chip\.on\{background:var\(--brand-ink-2\);border-color:var\(--brand-ink-2\);color:#fff\}/.test(css));
+/* ONE RULE for "this one is selected", shared by the filter chips and the
+   Settings sub-tabs, reading two tokens. It began as a dark override per
+   component, and the second component had already copied the same hex twice
+   before anyone noticed -- which is how 13d below found it. */
+ok("8j a selected chip or sub-tab fills from the shared tokens",
+   /\.chip\.on,\.set-sub\.on\{background:var\(--sel-on-bg\);border-color:var\(--sel-on-line\);color:#fff\}/.test(css));
 ok("8k a field turns white with a navy border on focus, and keeps a focus ring",
    /input:focus-visible,select:focus-visible,textarea:focus-visible\{\s*background:var\(--surface\);border-color:var\(--brand-ink-2\);\s*outline:2px solid/.test(css));
 
@@ -367,8 +371,7 @@ console.log("\n13. THE DARK THEME'S OWN CONTRAST");
    the focus ring, the one thing a keyboard user steers by, was the hardest
    thing on the page to see. Checked in BOTH dark forms: the system-dark one
    and the explicit toggle, because a fix in one reads as done. */
-for (const [sel, label] of [['\\.chip\\.on', 'an active filter chip lifts off the dark canvas'],
-                            ['input:focus-visible', 'a focused field shows an orange ring']]) {
+for (const [sel, label] of [['input:focus-visible', 'a focused field shows an orange ring']]) {
   ok(`13a ${label} -- system dark`,
      new RegExp(`:root:not\\(\\[data-theme="light"\\]\\) ${sel}`).test(css));
   ok(`13b ${label} -- explicit toggle`,
@@ -376,11 +379,22 @@ for (const [sel, label] of [['\\.chip\\.on', 'an active filter chip lifts off th
 }
 ok("13c the ring is the brand orange, not another new hex",
    /:root\[data-theme="dark"\] input:focus-visible[\s\S]{0,200}outline:2px solid var\(--orange\)/.test(css));
-ok("13d the active chip's surface is a real step up from --surface, stated once",
-   (css.match(/background:#263854/g) || []).length === 2,
-   `${(css.match(/background:#263854/g) || []).length} uses, want 2 (one per dark form)`);
-ok("13e CANARY: the light theme still fills the chip navy -- this changed only dark",
-   /\.chip\.on\{background:var\(--brand-ink-2\);border-color:var\(--brand-ink-2\);color:#fff\}/.test(css));
+/* THE SELECTED SURFACE IS STATED ONCE PER THEME FORM, as a token, and
+   nowhere else. This check first asked for exactly two literal #263854 and
+   got FOUR: the Settings sub-tabs had copied the dark override instead of
+   sharing it, three days after the override was written. The duplication was
+   the finding; the token pair is the fix, and these two counts are what stop
+   a third component copying it again. */
+ok("13d the selected surface is a token, not a hex repeated per component",
+   (css.match(/--sel-on-bg:/g) || []).length === 3 &&
+   (css.match(/#263854/g) || []).length === 2,
+   `${(css.match(/--sel-on-bg:/g) || []).length} token definitions (want 3), ` +
+   `${(css.match(/#263854/g) || []).length} literal uses (want 2, both of them those definitions)`);
+ok("13e and in the light theme it is still the navy it always was",
+   /--sel-on-bg:#1E2A3D;--sel-on-line:#1E2A3D/.test(css));
+ok("13f CANARY: both dark forms give it the same value, not just one of them",
+   (css.match(/--sel-on-bg:#263854;--sel-on-line:#FF7A45/g) || []).length === 2,
+   `${(css.match(/--sel-on-bg:#263854;--sel-on-line:#FF7A45/g) || []).length} dark definitions`);
 
 console.log("\n14. NO RAW HEX IS LEFT ON A BAND OR A TILE");
 ok("14a the sandbox strip takes the warn tokens, so it is readable in dark",
@@ -497,6 +511,106 @@ ok("19d the collapse tooltip is defined in all three languages",
    `${count("sideCollapseTitle:'")} definitions`);
 ok("19e and none of the three is the English copied over",
    count("sideCollapseTitle:'Collapse the sidebar'") === 1);
+
+console.log("\n20. SEVENTEEN HEADINGS BECOME SIX QUESTIONS");
+{
+  const open = page.indexOf('<div id="tab-settings"');
+  const close = page.indexOf('<div id="tab-billing"', open);
+  const set = open > 0 && close > open ? page.slice(open, close) : "";
+  const panels = [...set.matchAll(/<div class="panel"([^>]*)>/g)].map(m => m[1]);
+  /* TEN, and every one of them tagged. An untagged panel is not hidden by any
+     sub-tab, so it would appear under all six -- which looks like a layout bug
+     and reads like a feature. The count is asserted because the number is how
+     a panel added next month announces itself here. */
+  ok("20a every settings panel is tagged with the group it belongs to",
+     panels.length === 10 && panels.every(a => /\bdata-set="(brand|look|est|pay|mail|alerts)"/.test(a)),
+     `${panels.filter(a => !/data-set=/.test(a)).length} untagged of ${panels.length}`);
+  ok("20b all six groups exist and each has at least one panel",
+     ["brand", "look", "est", "pay", "mail", "alerts"].every(g =>
+       panels.some(a => a.includes(`data-set="${g}"`)) &&
+       set.includes(`data-set-go="${g}"`)));
+
+  /* THE CHOICE THE WHOLE SECTION RESTS ON. Four of these panels carry their
+     own inline display:none from a permission or a plan gate. The sub-tab
+     HIDES THE OTHERS from the stylesheet and never SHOWS the active one, so
+     a gated panel's inline rule still has the last word. A "show" rule would
+     need !important and would un-gate all four -- payment methods, the
+     mailbox, the test-data switch and the dismissed reminders. */
+  ok("20c a sub-tab hides the other groups and never un-hides its own",
+     /#tab-settings\[data-sub="brand"\]  > \.panel\[data-set\]:not\(\[data-set="brand"\]\)/.test(css) &&
+     /\{\s*display:none!important\}/.test(css) &&
+     !/#tab-settings\[data-sub[^{]*\{[^}]*display:(block|revert|flex)/.test(css));
+  ok("20d CANARY: the four gated panels still carry their own inline rule",
+     ["payMethodsPanel", "mailSettingsPanel", "showTestPanel", "setupHiddenPanel"]
+       .every(id => new RegExp(`id="${id}"[^>]*style="display:none"`).test(set)),
+     ["payMethodsPanel", "mailSettingsPanel", "showTestPanel", "setupHiddenPanel"]
+       .filter(id => !new RegExp(`id="${id}"[^>]*style="display:none"`).test(set)).join(", "));
+
+  /* A tab that opens an empty page is the same broken promise as a button
+     that does nothing -- and it is the NORMAL case here, not an edge one:
+     Payments and Email each have exactly one panel and both are gated. */
+  ok("20e a group whose every panel is gated off hides its own button",
+     page.includes("b.hidden = !ok;") &&
+     page.includes("el.style.display !== 'none'"));
+  ok("20f and an open group gated away underneath you falls back, never blank",
+     /if \(!live\(active\) && first\) \{ active = first; setSettingsSub\(active\); \}/.test(page));
+  /* ONE observer, over the subtree. The first version used one per panel and
+     this check could not tell them apart -- a canary that disabled only the
+     container one still passed. Worse than the blind spot: a panel added to
+     this tab later would never have been given an observer, and its group's
+     button would have been wrong with nothing to say so. The count is
+     asserted so it cannot quietly become per-panel again. */
+  ok("20g which is kept true by watching the panels rather than being told",
+     (page.match(/new MutationObserver\(syncSettingsSubtabs\)/g) || []).length === 1 &&
+     /new MutationObserver\(syncSettingsSubtabs\)\.observe\(box, \{\s*childList: true, subtree: true, attributes: true, attributeFilter: \['style'\],\s*\}\)/.test(page),
+     `${(page.match(/new MutationObserver\(syncSettingsSubtabs\)/g) || []).length} observers, want 1`);
+  ok("20h the bar is a real tablist, with arrow keys and aria-selected",
+     /id="setSubs" role="tablist"/.test(page) &&
+     /e\.key !== 'ArrowRight' && e\.key !== 'ArrowLeft'/.test(page) &&
+     (set.match(/aria-selected=/g) || []).length === 6);
+  ok("20i the chosen group is remembered",
+     page.includes("localStorage.setItem('ff_set_sub', g)"));
+}
+
+console.log("\n21. APPEARANCE WHERE PEOPLE LOOK FOR IT, AND UNSAVED WORK SAID OUT LOUD");
+/* Both pickers are MIRRORS, not second implementations: each writes through
+   the function that already owns the setting and then puts its twin in step,
+   so there is one answer given in whichever of the two places you looked. */
+ok("21a the settings copies write through setTheme and setLang",
+   /st\.addEventListener\('change', \(\) => \{ setTheme\(st\.value\); ht\.value = st\.value; \}\)/.test(page) &&
+   /sl\.addEventListener\('change', \(\) => \{ setLang\(sl\.value\); \}\)/.test(page));
+ok("21b and the header's copies keep the settings ones in step the other way",
+   /ht\.addEventListener\('change', \(\) => \{ st\.value = ht\.value; \}\)/.test(page) &&
+   /hl\.addEventListener\('change', \(\) => \{ sl\.value = hl\.value; \}\)/.test(page));
+ok("21c there is still exactly one writer of ff_theme",
+   count('localStorage.setItem("ff_theme"') === 1);
+/* SCOPED TO THE SET MAP ON PURPOSE. Those are the exact fields saveSettings()
+   sends, so the bar cannot claim a field is unsaved that Save would not have
+   written, nor miss one that it would. The alert toggles and the payment
+   methods save themselves on change; a bar calling them unsaved would be the
+   wrong kind of true. */
+ok("21d the dirty check reads the same field list that Save writes",
+   /Object\.keys\(SET\)\.forEach\(id => \{ const el = \$\(id\); if \(el\) o\[id\] = el\.value; \}\)/.test(page) &&
+   /if \(e\.target\.id in SET\) settingsDirtyPaint\(\)/.test(page));
+ok("21e Discard re-reads the server copy, not the boxes' opening values",
+   /\$\('setDirtyDiscard'\)\?\.addEventListener\('click', \(\) => \{ loadSettings\(\); \}\)/.test(page));
+ok("21f Save defers to the button that already exists, so there is one save",
+   /\$\('setDirtySave'\)\?\.addEventListener\('click', \(\) => \$\('saveSettings'\)\?\.click\(\)\)/.test(page) &&
+   count('id="saveSettings"') === 1);
+ok("21g the snapshot is taken after BOTH paths of loadSettings",
+   /if \(typeof settingsMarkClean === 'function'\) settingsMarkClean\(\);\n\}\n\nasync function saveSettings/.test(page));
+ok("21h and the bar stays down for anyone who could not save anyway",
+   /bar\.hidden = !dirty \|\| !canEdit\(\)/.test(page));
+ok("21i the ten new keys are in all three languages",
+   ["setSubBrand", "setSubLook", "setSubEst", "setSubPay", "setSubMail", "setSubAlerts",
+    "setLookHead", "setLookBody", "setDirtyMsg", "setDirtyDiscard"]
+     .every(k => count(`${k}:'`) === 3),
+   ["setSubBrand", "setSubLook", "setSubEst", "setSubPay", "setSubMail", "setSubAlerts",
+    "setLookHead", "setLookBody", "setDirtyMsg", "setDirtyDiscard"]
+     .filter(k => count(`${k}:'`) !== 3).map(k => `${k}=${count(`${k}:'`)}`).join(", "));
+ok("21j and none of the thirty is the English copied over",
+   count("setSubBrand:'Business & Brand'") === 1 &&
+   count("setDirtyMsg:'Unsaved changes'") === 1);
 
 console.log(`\n${fail === 0 ? "PASS" : "FAIL"}  ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

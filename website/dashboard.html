@@ -39,6 +39,13 @@
            there is one place to change it, not theme-aware. */
         --logo-tile:#ffffff;
         --elev:0 1px 2px rgba(15,24,38,.05);
+        /* THE SELECTED SURFACE, for a filter chip and a settings sub-tab
+           alike. It was --brand-ink-2, which is fixed dark navy in both
+           themes, so on the dark canvas a selected control was
+           navy-on-navy. A token rather than a dark override per
+           component: the second component had already copied the hex
+           twice before this was written. */
+        --sel-on-bg:#1E2A3D;--sel-on-line:#1E2A3D;
         --ok:#0B6B4F;--ok-bg:#E6F6F3;--ok-fg:#07473D;
         --warn:#8A5200;--warn-bg:#FFF4E5;--warn-fg:#7A4B00;
         --bad:#8C1114;--bad-bg:#FDECEC;--bad-fg:#8C1114;
@@ -47,6 +54,7 @@
     :root:not([data-theme="light"]){
       --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
       --logo-tile:#ffffff;--elev:0 1px 2px rgba(0,0,0,.28);
+      --sel-on-bg:#263854;--sel-on-line:#FF7A45;
       --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
       --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
       --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
@@ -59,6 +67,7 @@
   :root[data-theme="dark"]{
     --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
       --logo-tile:#ffffff;--elev:0 1px 2px rgba(0,0,0,.28);
+      --sel-on-bg:#263854;--sel-on-line:#FF7A45;
     --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
     --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
     --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
@@ -1311,7 +1320,7 @@
   .chip{border-radius:6px;padding:6px 12px;background:var(--paper);border-color:var(--line);
     color:var(--text-secondary);font-family:var(--font-body);font-weight:600;font-size:12.5px}
   .chip:hover{border-color:var(--muted);color:var(--text)}
-  .chip.on{background:var(--brand-ink-2);border-color:var(--brand-ink-2);color:#fff}
+  .chip.on,.set-sub.on{background:var(--sel-on-bg);border-color:var(--sel-on-line);color:#fff}
   .jt .chip{padding:5px 11px;font-size:12px}
   /* A field at rest is part of the page; a field you are typing in is paper
      on top of it. The focus RING stays -- a border colour alone is not a
@@ -1323,6 +1332,42 @@
   .btn,.btn-sm{border-radius:6px}
   /* The filter bar sticks UNDER the top bar, not behind it. */
   .filters{top:57px}
+
+  /* ---- Settings, in six questions ------------------------------------ */
+  .set-subs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 16px;
+    border-bottom:1px solid var(--line);padding-bottom:10px}
+  .set-sub{background:var(--paper);border:1px solid var(--line);border-radius:6px;
+    padding:7px 13px;font-family:var(--font-body);font-size:12.5px;font-weight:600;
+    color:var(--text-secondary);cursor:pointer}
+  .set-sub:hover{border-color:var(--muted);color:var(--text)}
+  /* .set-sub.on is painted by the shared rule further down, beside
+     .chip.on: both mean "this one is selected" and both take --sel-on-bg. */
+  .set-sub:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+  .set-note{color:var(--muted);font-size:13px;margin:0 0 12px}
+
+  /* ONE RULE PER GROUP, hiding the others -- never a rule that SHOWS the
+     active one. Four of these panels carry their own inline display:none
+     from a permission or plan gate, and an inline style outranks a
+     stylesheet: a "show" rule would have to be !important and would then
+     un-gate them. Hiding with !important is safe in the other direction,
+     because a hidden panel staying hidden is the same answer. */
+  #tab-settings[data-sub="brand"]  > .panel[data-set]:not([data-set="brand"]),
+  #tab-settings[data-sub="look"]   > .panel[data-set]:not([data-set="look"]),
+  #tab-settings[data-sub="est"]    > .panel[data-set]:not([data-set="est"]),
+  #tab-settings[data-sub="pay"]    > .panel[data-set]:not([data-set="pay"]),
+  #tab-settings[data-sub="mail"]   > .panel[data-set]:not([data-set="mail"]),
+  #tab-settings[data-sub="alerts"] > .panel[data-set]:not([data-set="alerts"]){
+    display:none!important}
+
+  /* The bar sits above the page's own bottom edge and below an open sheet. */
+  .set-dirty{position:sticky;bottom:0;z-index:30;display:flex;align-items:center;
+    gap:10px;margin:18px -26px -48px;padding:12px 26px;
+    background:var(--surface);border-top:1px solid var(--orange);
+    box-shadow:0 -2px 10px rgba(15,24,38,.08)}
+  .set-dirty[hidden]{display:none}
+  .set-dirty-t{font-weight:700;font-size:13.5px}
+  .set-dirty-sp{flex:1}
+  @media (max-width:760px){ .set-dirty{margin:18px -14px 0;padding:11px 14px} }
 
   /* ---- Section glyphs, and the column as an icon rail ---------------- */
   /* One 16-unit grid and one stroke weight for all fifteen, so the column
@@ -1420,16 +1465,12 @@
      and a focused field navy-on-navy: the focus ring, the one thing a
      keyboard user steers by, was the hardest thing on the page to see. */
   @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]) .chip.on{
-      background:#263854;border-color:var(--orange);color:#fff}
     :root:not([data-theme="light"]) input:focus-visible,
     :root:not([data-theme="light"]) select:focus-visible,
     :root:not([data-theme="light"]) textarea:focus-visible{
       background:var(--surface);border-color:var(--orange);
       outline:2px solid var(--orange);outline-offset:-2px}
   }
-  :root[data-theme="dark"] .chip.on{
-    background:#263854;border-color:var(--orange);color:#fff}
   :root[data-theme="dark"] input:focus-visible,
   :root[data-theme="dark"] select:focus-visible,
   :root[data-theme="dark"] textarea:focus-visible{
@@ -3011,8 +3052,52 @@
       </div>
     </div>
 
-    <div id="tab-settings" style="display:none">
-      <div class="panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <div id="tab-settings" style="display:none" data-sub="brand">
+      <!-- SEVENTEEN HEADINGS IN ONE SCROLL was the whole problem: everything
+           was findable and nothing was found. The six groups below are the
+           questions people actually arrive with, and the bar is a real
+           tablist so arrow keys work. A group whose every panel is gated off
+           for this plan or this role HIDES ITS OWN BUTTON -- see
+           syncSettingsSubtabs(); a tab that opens an empty page is the same
+           broken promise as a button that does nothing. -->
+      <div class="set-subs" id="setSubs" role="tablist" aria-label="Settings sections">
+        <button type="button" class="set-sub on" data-set-go="brand"  role="tab" aria-selected="true"  data-t="setSubBrand">Business &amp; Brand</button>
+        <button type="button" class="set-sub"    data-set-go="look"   role="tab" aria-selected="false" data-t="setSubLook">Appearance &amp; Language</button>
+        <button type="button" class="set-sub"    data-set-go="est"    role="tab" aria-selected="false" data-t="setSubEst">Estimating &amp; Templates</button>
+        <button type="button" class="set-sub"    data-set-go="pay"    role="tab" aria-selected="false" data-t="setSubPay">Payments</button>
+        <button type="button" class="set-sub"    data-set-go="mail"   role="tab" aria-selected="false" data-t="setSubMail">Email</button>
+        <button type="button" class="set-sub"    data-set-go="alerts" role="tab" aria-selected="false" data-t="setSubAlerts">Alerts &amp; Data</button>
+      </div>
+
+      <!-- APPEARANCE WAS ONLY EVER IN THE ACCOUNT MENU, behind the button
+           that says who you are -- which is where you go to sign out, not to
+           change how the page looks. Both controls are MIRRORS of the ones
+           that already exist: they write through the same setTheme() and
+           setLang(), and each pair keeps the other in step, so there is one
+           answer and two places to give it. -->
+      <div class="panel" data-set="look">
+        <h2 data-t="setLookHead">Appearance &amp; Language</h2>
+        <p class="set-note" data-t="setLookBody">These are yours alone, on this browser. Your crew and your customers are unaffected.</p>
+        <div class="row2">
+          <div>
+            <label for="s_themePicker" data-t="menuAppearance">Appearance</label>
+            <select id="s_themePicker">
+              <option value="system" data-t="themeSystem">System</option>
+              <option value="light" data-t="themeLight">Light</option>
+              <option value="dark" data-t="themeDark">Dark</option>
+            </select>
+          </div>
+          <div>
+            <label for="s_langPicker" data-t="menuLanguage">Language</label>
+            <select id="s_langPicker">
+              <option value="en">English</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="panel" data-set="brand" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
         <div>
           <h2 style="margin:0" data-t="setupAgainHead">Business setup</h2>
           <p class="sub" style="margin:4px 0 0" data-t="setupAgainSub">Business info, rates, your standard build, supplier
@@ -3032,7 +3117,7 @@
            to. Drawn by renderDismissedReminders(), and hidden entirely when
            there is nothing dismissed -- a restore button with an empty list is
            a control whose only possible outcome is no change. -->
-      <div class="panel" id="setupHiddenPanel" style="display:none">
+      <div class="panel" data-set="brand" id="setupHiddenPanel" style="display:none">
         <h2 style="margin:0 0 4px" data-t="setupHiddenHead">Reminders you dismissed</h2>
         <p class="sub" style="margin:0 0 10px" data-t="setupHiddenBody">Dismissing a setup reminder takes it off the Dashboard for good — for you, never for anyone else in the company. If you dismissed one by mistake, bring them all back here.</p>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -3040,7 +3125,7 @@
           <button class="btn btn-sm btn-grey" type="button" id="setupHiddenShowBtn" data-t="setupShowHiddenBtn">Show them</button>
         </div>
       </div>
-      <div class="panel">
+      <div class="panel" data-set="brand">
         <h2 data-t="leadPageHead">Your get-a-quote page</h2>
         <p class="sub" data-t="leadPageSub">A homeowner opens this link, asks for a fence and lands in
           your pipeline as a Website lead. Put it on your business card, your Facebook page or a QR
@@ -3155,7 +3240,7 @@
            form stays locked until a read of what is stored has SUCCEEDED, so a
            failed load can never be saved over the real thing. Nothing is
            pre-filled: this app does not know anyone's Cash App tag. -->
-      <div class="panel" id="payMethodsPanel" style="display:none">
+      <div class="panel" data-set="pay" id="payMethodsPanel" style="display:none">
         <h2 data-t="payMethHead">How customers can pay you</h2>
         <p class="sub" data-t="payMethSub">Whatever you switch on and fill in appears on the quote link your customer opens. A method that is switched off, or left empty, is not shown to them at all.</p>
         <div class="msg" id="payMethMsg"></div>
@@ -3202,7 +3287,7 @@
            owner gets the connect form and the per-mailbox buttons, and
            mail-connect refuses everyone else anyway. The app password field
            is cleared the moment mail-connect answers, whatever it says. -->
-      <div class="panel" id="mailSettingsPanel" style="display:none">
+      <div class="panel" data-set="mail" id="mailSettingsPanel" style="display:none">
         <h2 data-t="setMailHead">Company email</h2>
         <p class="sub" data-t="setMailBody">Read and answer your business email in the Email tab, and send from your own address.</p>
         <div class="msg" id="ms_msg"></div>
@@ -3267,7 +3352,7 @@
         </div>
       </div>
 
-      <div class="panel">
+      <div class="panel" data-set="alerts">
         <h2 data-t="settingsAlertsHead">Your alerts</h2>
         <p class="sub" data-t="settingsAlertsBody">The "Needs attention" list on Home can get noisy if you don't own a
           particular part of the job (scheduling materials, say). Turn off what you don't need —
@@ -3280,7 +3365,7 @@
         <div id="desktopAlertsRow" style="margin-top:6px"></div>
       </div>
 
-      <div class="panel">
+      <div class="panel" data-set="est">
         <h2 data-t="settingsTplHead">Build Templates</h2>
         <p class="sub" data-t="settingsTplBody">What a new fence run starts as — post spacing, panel height, bags of
           concrete, rails, everything. The New client wizard's "What we're building" step
@@ -3308,7 +3393,7 @@
           editing a template never changes a job that already has runs.</p>
       </div>
 
-      <div class="panel">
+      <div class="panel" data-set="est">
         <h2 data-t="settingsTiersHead">Pricing Tiers</h2>
         <p class="sub" data-t="settingsTiersBody">The labour rate, markup and discount behind each quote — a repair rate,
           a full-install rate, a commercial rate, whatever tiers make sense for how you price.</p>
@@ -3329,13 +3414,29 @@
            switch. It used to be the very first thing on the page with no
            heading at all, which is why the owner reported he could not find
            it. -->
-      <div class="panel" id="showTestPanel" style="display:none">
+      <div class="panel" data-set="alerts" id="showTestPanel" style="display:none">
         <h2 data-t="showTestPanelHead">Test data</h2>
         <label style="display:flex;gap:8px;align-items:center;cursor:pointer">
           <input type="checkbox" id="showTestToggle">
           <strong data-t="showTestData">Show test data</strong>
         </label>
         <p class="sub" style="margin:4px 0 0" data-t="showTestDataNote">Test jobs used by automated checks are hidden everywhere in the office. Only you can show them.</p>
+      </div>
+
+      <!-- UNSAVED WORK SHOULD NOT BE QUIET. The Business Settings form has
+           one Save button and it is a long way down a long panel; typing a
+           new phone number and switching tabs lost it with nothing said.
+           Scoped deliberately to the fields saveSettings() actually writes
+           (the SET map) -- the alert toggles and payment methods below save
+           themselves on change, and a bar claiming they were unsaved would
+           be the wrong kind of true. Discard re-reads the server copy with
+           loadSettings(), so it discards to what is stored, not to what the
+           boxes held when the page opened. -->
+      <div class="set-dirty" id="setDirty" hidden role="status">
+        <span class="set-dirty-t" data-t="setDirtyMsg">Unsaved changes</span>
+        <span class="set-dirty-sp"></span>
+        <button type="button" class="btn btn-sm btn-ghost" id="setDirtyDiscard" data-t="setDirtyDiscard">Discard</button>
+        <button type="button" class="btn btn-sm" id="setDirtySave" data-t="settingsSaveBtn">Save Settings</button>
       </div>
     </div>
 
@@ -5283,6 +5384,16 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     settingsLabelMinLaborCharge:'Minimum labor charge ($)',
     settingsLabelOrderTpl:'Order email template', settingsLabelHoaTpl:'HOA email template',
     settingsLabelReviewTpl:'Review request message', settingsSaveBtn:'Save Settings',
+    setSubBrand:'Business & Brand',
+    setSubLook:'Appearance & Language',
+    setSubEst:'Estimating & Templates',
+    setSubPay:'Payments',
+    setSubMail:'Email',
+    setSubAlerts:'Alerts & Data',
+    setLookHead:'Appearance & Language',
+    setLookBody:'These are yours alone, on this browser. Your crew and your customers are unaffected.',
+    setDirtyMsg:'Unsaved changes',
+    setDirtyDiscard:'Discard',
     settingsHelpIntro:'These are the starting values for every new job.',
     settingsHelpIntro2:'Changing them here does not re-price a job you have already created — open that job and change it there.',
     settingsHelpSaved:'Saved to your company account — phones pick these up on next sync.',
@@ -7174,6 +7285,16 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     settingsLabelMinLaborCharge:'Cargo mínimo de mano de obra ($)',
     settingsLabelOrderTpl:'Plantilla de correo de pedido', settingsLabelHoaTpl:'Plantilla de correo para la HOA',
     settingsLabelReviewTpl:'Mensaje para pedir reseñas', settingsSaveBtn:'Guardar ajustes',
+    setSubBrand:'Negocio y marca',
+    setSubLook:'Apariencia e idioma',
+    setSubEst:'Estimaciones y plantillas',
+    setSubPay:'Pagos',
+    setSubMail:'Correo',
+    setSubAlerts:'Alertas y datos',
+    setLookHead:'Apariencia e idioma',
+    setLookBody:'Son solo suyos, en este navegador. No afectan a su cuadrilla ni a sus clientes.',
+    setDirtyMsg:'Cambios sin guardar',
+    setDirtyDiscard:'Descartar',
     settingsHelpIntro:'Estos son los valores iniciales de cada trabajo nuevo.',
     settingsHelpIntro2:'Cambiarlos aquí no vuelve a calcular el precio de un trabajo que ya creó — abra ese trabajo y cámbielo ahí.',
     settingsHelpSaved:'Se guarda en la cuenta de la empresa — los celulares lo reciben en la próxima sincronización.',
@@ -9035,6 +9156,16 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     settingsLabelMinLaborCharge:'Charge minimale de main-d’œuvre ($)',
     settingsLabelOrderTpl:'Modèle de courriel de commande', settingsLabelHoaTpl:'Modèle de courriel pour la copropriété',
     settingsLabelReviewTpl:'Message de demande d’avis', settingsSaveBtn:'Enregistrer les paramètres',
+    setSubBrand:'Entreprise et marque',
+    setSubLook:'Apparence et langue',
+    setSubEst:'Estimations et modèles',
+    setSubPay:'Paiements',
+    setSubMail:'Courriel',
+    setSubAlerts:'Alertes et données',
+    setLookHead:'Apparence et langue',
+    setLookBody:'Ils ne concernent que vous, sur ce navigateur. Votre équipe et vos clients ne sont pas touchés.',
+    setDirtyMsg:'Modifications non enregistrées',
+    setDirtyDiscard:'Abandonner',
     settingsHelpIntro:'Ce sont les valeurs de départ pour chaque nouveau chantier.',
     settingsHelpIntro2:'Les modifier ici ne recalcule pas le prix d’un chantier déjà créé — ouvrez ce chantier et changez-le là.',
     settingsHelpSaved:'Enregistré dans le compte de l’entreprise — les téléphones le reçoivent à la prochaine synchronisation.',
@@ -31043,6 +31174,10 @@ async function loadSettings(){
       note.className='msg err';
     }
   }
+  // After BOTH paths. A failed load leaves the boxes holding whatever was
+  // there; snapshotting anyway means the bar says "unsaved" only about what
+  // the person has since typed, not about the failure.
+  if (typeof settingsMarkClean === 'function') settingsMarkClean();
 }
 
 async function saveSettings(){
@@ -35110,6 +35245,123 @@ $('langPicker').addEventListener('change', e => setLang(e.target.value));
     try { localStorage.setItem('ff_show_test', st.checked ? '1' : '0'); } catch (e) {}
     loadAll();
   });
+}
+
+/* ---- SETTINGS: six sub-tabs, two mirrored pickers, one dirty bar --------
+ *
+ * Kept out of officeShell() on purpose: that function owns the sidebar and
+ * returns early if the sidebar is missing, and none of this depends on it.
+ */
+function syncSettingsSubtabs(){
+  const box = $('tab-settings');
+  const bar = $('setSubs');
+  if (!box || !bar) return;
+  /* A group is available if ANY of its panels is not switched off by its own
+     inline rule. Read from the inline style rather than the computed one,
+     because the computed answer is "none" for every panel of every group
+     that is not the open one -- which is this file's own doing. */
+  const live = g => [...box.children].some(
+    el => el.matches('.panel[data-set="' + g + '"]') && el.style.display !== 'none');
+  let active = box.getAttribute('data-sub');
+  let first = '';
+  bar.querySelectorAll('[data-set-go]').forEach(b => {
+    const g = b.getAttribute('data-set-go');
+    const ok = live(g);
+    b.hidden = !ok;
+    if (ok && !first) first = g;
+  });
+  // The open group can be gated away under you -- a plan change, a role
+  // change, a sign-in as somebody else. Fall back rather than show nothing.
+  if (!live(active) && first) { active = first; setSettingsSub(active); }
+}
+
+function setSettingsSub(g){
+  const box = $('tab-settings');
+  const bar = $('setSubs');
+  if (!box || !bar) return;
+  box.setAttribute('data-sub', g);
+  bar.querySelectorAll('[data-set-go]').forEach(b => {
+    const on = b.getAttribute('data-set-go') === g;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  try { localStorage.setItem('ff_set_sub', g); } catch (e) { /* blocked storage */ }
+}
+
+/* ---- The dirty bar -----------------------------------------------------
+ * SET is the exact list of fields saveSettings() writes, so the bar can
+ * never claim a field is unsaved that Save would not have sent -- and can
+ * never miss one that it would.
+ */
+let SET_CLEAN = null;
+function settingsSnapshot(){
+  const o = {};
+  Object.keys(SET).forEach(id => { const el = $(id); if (el) o[id] = el.value; });
+  return o;
+}
+function settingsMarkClean(){ SET_CLEAN = settingsSnapshot(); settingsDirtyPaint(); }
+function settingsDirtyPaint(){
+  const bar = $('setDirty');
+  if (!bar) return;
+  if (!SET_CLEAN) { bar.hidden = true; return; }
+  const now = settingsSnapshot();
+  const dirty = Object.keys(now).some(k => now[k] !== SET_CLEAN[k]);
+  bar.hidden = !dirty || !canEdit();
+}
+{
+  const box = $('tab-settings');
+  if (box) {
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-set-go]');
+      if (b) setSettingsSub(b.getAttribute('data-set-go'));
+    });
+    // Arrow keys across the tablist, which is what role="tablist" promises.
+    $('setSubs')?.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const vis = [...$('setSubs').querySelectorAll('[data-set-go]')].filter(b => !b.hidden);
+      const i = vis.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      const next = vis[(i + (e.key === 'ArrowRight' ? 1 : vis.length - 1)) % vis.length];
+      next.focus();
+      setSettingsSub(next.getAttribute('data-set-go'));
+    });
+    let stored = '';
+    try { stored = localStorage.getItem('ff_set_sub') || ''; } catch (e) {}
+    if (stored) setSettingsSub(stored);
+    /* A gate can switch a panel on or off long after this ran, so the bar is
+       kept honest by WATCHING the panels rather than by being told.
+       ONE observer with subtree:true, not one per panel: the per-panel form
+       was written first and a canary could not tell the two apart, which is
+       the smaller half of the problem -- the real half is that a panel added
+       to this tab next month would never have got an observer of its own,
+       and its group's button would then be wrong with nothing to say so. */
+    new MutationObserver(syncSettingsSubtabs).observe(box, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['style'],
+    });
+    syncSettingsSubtabs();
+
+    box.addEventListener('input', e => { if (e.target.id in SET) settingsDirtyPaint(); });
+    box.addEventListener('change', e => { if (e.target.id in SET) settingsDirtyPaint(); });
+  }
+  $('setDirtySave')?.addEventListener('click', () => $('saveSettings')?.click());
+  $('setDirtyDiscard')?.addEventListener('click', () => { loadSettings(); });
+
+  /* The two mirrors. Each writes through the function that already owns the
+     setting, then puts its twin in step -- so there is one answer, given in
+     whichever of the two places you happened to look. */
+  const st = $('s_themePicker'), ht = $('themePicker');
+  if (st && ht) {
+    st.value = ht.value;
+    st.addEventListener('change', () => { setTheme(st.value); ht.value = st.value; });
+    ht.addEventListener('change', () => { st.value = ht.value; });
+  }
+  const sl = $('s_langPicker'), hl = $('langPicker');
+  if (sl && hl) {
+    sl.value = hl.value;
+    sl.addEventListener('change', () => { setLang(sl.value); });
+    hl.addEventListener('change', () => { sl.value = hl.value; });
+  }
 }
 
 /* THE SHELL'S OWN THREE JOBS, and nothing else.
