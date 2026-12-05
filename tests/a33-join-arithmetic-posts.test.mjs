@@ -1056,8 +1056,18 @@ console.log("\n3. WHAT ELSE FOLLOWS THE POST COUNT -- checked on the real engine
   {
     const bend = one({ points: pts([0, 0], [300, 0], [300, 300]) });
     const straight = one({});
-    ok("3g", "PANEL count does not read the post counts: a 30 ft run with a bend (1 corner) and one without both ask for 5 panels",
-      entryOf(bend, "PANEL") === 5 && entryOf(straight, "PANEL") === 5 && post(bend).corner === 1 && post(straight).corner === 0);
+    // A PANEL DOES NOT BEND ROUND A CORNER, so the bend is two 15 ft legs
+    // and each takes its own three panels: six, where the straight 30 ft
+    // takes five. This check used to read 5 and 5 -- the artefact of
+    // counting the run as one length. Its point is unchanged and better
+    // evidenced: PANEL is not the post count, and neither run's panels equal
+    // its own post total.
+    ok("3g", "PANEL count is taken over the straight stretches, not read off the post count: a 30 ft run with a bend (1 corner) asks for 6 panels where the straight one asks for 5, and neither equals its own post total",
+      entryOf(bend, "PANEL") === 6 && entryOf(straight, "PANEL") === 5
+      && post(bend).corner === 1 && post(straight).corner === 0
+      && entryOf(bend, "PANEL") !== post(bend).total
+      && entryOf(straight, "PANEL") !== post(straight).total,
+      `bend ${entryOf(bend, "PANEL")} panels / ${post(bend).total} posts, straight ${entryOf(straight, "PANEL")} / ${post(straight).total}`);
     ok("3h", "labour is per foot, not per post: the bend changes the corner count and not labor_cost", bend.totals.labor_cost === straight.totals.labor_cost);
   }
   {

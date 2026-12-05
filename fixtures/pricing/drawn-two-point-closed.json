@@ -2,7 +2,7 @@
   "schema": 1,
   "engine": {
     "version": "2026.11.17",
-    "generated_at": "2026-12-05T05:24:41.452155700Z"
+    "generated_at": "2026-12-05T19:40:14.951079500Z"
   },
   "case": "drawn-two-point-closed",
   "note": "Two points with the loop box ticked: 35 ft of fence, not 70. Two points enclose nothing, so there is no closing side -- counting one doubled the footage and, by skipping the endpoint branch, classified both ends by their 180-degree turn, billing two corner posts and no end posts on top. Of the 9 closed-loop runs in this set before this case, 6 were drawn with 4 points and 3 were typed with none: nothing held the two engines to each other on the one shape where both were wrong. 700 px at the grid's 20 px/ft.",

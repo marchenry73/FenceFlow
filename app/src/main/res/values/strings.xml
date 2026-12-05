@@ -16,6 +16,7 @@
     <string name="posts_why_net">Fence to post</string>
     <string name="posts_why_spacing">At %1$s ft spacing</string>
     <string name="posts_why_bays">%1$d bays</string>
+    <string name="posts_why_sides">Counted a side at a time</string>
     <string name="posts_why_open_end">One more to finish an open run</string>
     <string name="posts_why_gate_split">One fewer per gate</string>
     <string name="posts_why_along_line">Posts along the line</string>

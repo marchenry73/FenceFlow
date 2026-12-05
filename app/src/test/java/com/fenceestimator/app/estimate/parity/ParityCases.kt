@@ -73,6 +73,33 @@ object ParityCases {
                 "shape where both were wrong. 700 px at the grid's 20 px/ft."
             run(FenceType.VINYL, points = pts(0 to 0, 700 to 0), closed = true)
         },
+        case(89, "drawn-l-panels-gate-on-one-leg") {
+            note = "A drawn L of 35 ft and 35 ft in 8 ft panels, with an 8 ft gate halfway along " +
+                "the near leg. A panel does not bend round a corner, so each leg takes its own " +
+                "whole panels -- the near leg has 27 ft of fence left and needs 4, the far leg " +
+                "needs 5, which is 9. Read as one 62 ft length it is 8, and the gate on the near " +
+                "leg has shortened the far one. The opening has to come out of the stretch the " +
+                "gate actually stands on, which is the only thing in either engine that asks " +
+                "which SIDE a gate is on."
+            run(
+                FenceType.VINYL, points = pts(0 to 0, 700 to 0, 700 to 700),
+                panelWidth = 8.0, colour = "White",
+                gates = gates(gate(350, 0, 8.0, GateMounting.LINE)),
+            )
+        },
+        case(90, "drawn-closed-loop-straight-first-point") {
+            note = "A closed square whose FIRST point sits partway along a side, not at a corner. " +
+                "Walking from it starts in the middle of a stretch and ends in the middle of the " +
+                "same one, so the walk writes that side down as two pieces -- 50 ft and 30 ft. " +
+                "They are one 80 ft side: counted as two it buys 7 + 4 = 11 panels where the side " +
+                "needs 10, and the yard comes to 41 panels instead of 40. Nothing else in the set " +
+                "has a loop that starts anywhere but a corner."
+            run(
+                FenceType.VINYL,
+                points = pts(600 to 0, 1600 to 0, 1600 to 1600, 0 to 1600, 0 to 0),
+                closed = true, panelWidth = 8.0, colour = "White",
+            )
+        },
         case(5, "drawn-uncalibrated") {
             note = "No calibration on the job, but this is a GRID job, not a survey photo: " +
                 "EstimateEngine.footageOf falls back to the grid's flat 20 px/ft for LABOUR exactly " +

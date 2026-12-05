@@ -2,7 +2,7 @@
   "schema": 1,
   "engine": {
     "version": "2026.11.17",
-    "generated_at": "2026-12-05T05:24:41.452155700Z"
+    "generated_at": "2026-12-05T19:40:14.951079500Z"
   },
   "case": "change-orders",
   "note": "Two change orders: feet billed at the labour rate, cost added dollar for dollar, both marked up.",

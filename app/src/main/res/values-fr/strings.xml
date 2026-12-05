@@ -14,6 +14,7 @@
     <string name="posts_why_net">Clôture à poteler</string>
     <string name="posts_why_spacing">À %1$s pi d\'écartement</string>
     <string name="posts_why_bays">%1$d travées</string>
+    <string name="posts_why_sides">Compté côté par côté</string>
     <string name="posts_why_open_end">Un de plus pour terminer une section ouverte</string>
     <string name="posts_why_gate_split">Un de moins par portail</string>
     <string name="posts_why_along_line">Poteaux le long de la ligne</string>

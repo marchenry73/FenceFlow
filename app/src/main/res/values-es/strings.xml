@@ -14,6 +14,7 @@
     <string name="posts_why_net">Cerca por postear</string>
     <string name="posts_why_spacing">A %1$s pies de separación</string>
     <string name="posts_why_bays">%1$d tramos</string>
+    <string name="posts_why_sides">Contado lado por lado</string>
     <string name="posts_why_open_end">Uno más para cerrar un tramo abierto</string>
     <string name="posts_why_gate_split">Uno menos por cada puerta</string>
     <string name="posts_why_along_line">Postes a lo largo de la línea</string>
