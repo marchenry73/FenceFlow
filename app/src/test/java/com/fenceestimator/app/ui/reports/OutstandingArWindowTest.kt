@@ -133,6 +133,40 @@ class OutstandingArWindowTest {
     }
 
     @Test
+    fun `an overpaid job owes zero, not a negative that credits the AR total`() {
+        // Added 4 Dec 2026 after a canary: deleting `.coerceAtLeast(0.0)` from
+        // JobMoney.owedFrom left all seven tests in this file GREEN.
+        //
+        // The overpaid case was already in the table above -- 3,620 contracted
+        // against 4,000 paid -- but that test asks whether the two surfaces
+        // AGREE, and since the change made them agree on -380.0 it passed. Two
+        // readings of one definition cannot catch the definition being wrong;
+        // only an absolute figure can. So this pins the number itself.
+        //
+        // What the floor is worth: a customer who overpays by $380 would
+        // otherwise carry -380 into the Outstanding card, SUBTRACTING from
+        // what every other customer owes. One overpaid job quietly shrinks the
+        // total the owner chases, and the figure still looks like a plausible
+        // amount of money, which is the kind of wrong nobody notices.
+        val overpaid = wonJob(daysAgo = 5, contractPaid = 4_000.0)
+        val row = OwedRow("Woody", JobStatus.ACCEPTED.name, 3_620.0, JobMoney.netPaid(overpaid))
+        assertEquals("an overpaid job owes nothing, and never less than nothing",
+            0.0, row.outstanding, 0.0)
+        assertEquals("the same floor on the figure the Jobs screen bills from",
+            0.0, JobMoney.stillOwed(overpaid, 3_620.0), 0.0)
+
+        // And the sum is not dragged down by it: one job owing 3,120 plus an
+        // overpaid one must total 3,120, not 2,740.
+        val owing = wonJob(daysAgo = 5, contractPaid = 500.0)
+        val total = listOf(
+            OwedRow("Owing", JobStatus.ACCEPTED.name, 3_620.0, JobMoney.netPaid(owing)),
+            row
+        ).sumOf { it.outstanding }
+        assertEquals("an overpaid customer must not pay down somebody else's balance",
+            3_120.0, total, 0.0)
+    }
+
+    @Test
     fun `OwedRow reads the shared definition rather than spelling it out again`() {
         val text = src("ui/reports/ReportsViewModel.kt")
         val row = text.substring(text.indexOf("data class OwedRow"))
