@@ -163,6 +163,32 @@ data class FenceGeometryResult(
 )
 
 /**
+ * Whether a run marked as a closed loop actually closes on anything.
+ *
+ * Two points cannot enclose a shape. The second side of a two-point "loop" is
+ * the first side walked backwards, so counting it measures, prices and draws
+ * the same fence twice: 35 ft of fence was quoted as 70 ft of fence, posts and
+ * labour. Skipping the endpoint branch for the same reason then classified
+ * both ends by turn angle, and the turn at an end of a two-point loop is 180
+ * degrees against a 15 degree threshold -- so the quote also carried two
+ * corner posts and no end posts. Three is the smallest point count that can
+ * enclose anything.
+ *
+ * Every count that branches on the flag reads it through here. There were ten
+ * such sites across six files, each computing `if (closedLoop) n else n - 1`
+ * for itself, and a takeoff that disagrees with the plan it was drawn from is
+ * a wrong quote whichever figure the customer is shown.
+ *
+ * Deliberately NOT an area test: three collinear points marked closed still
+ * measure the line twice. That is a drawing someone made, where two points is
+ * a shape nobody can draw. `>= 3` is also the rule SurveyViewModel,
+ * SurveyDrawScreen and the web office already apply, and the two pricing
+ * engines have to agree on one rule rather than on the better of two.
+ */
+fun enclosesLoop(pointCount: Int, closedLoop: Boolean): Boolean =
+    closedLoop && pointCount >= 3
+
+/**
  * Computes real-world lengths and classifies each interior vertex as a corner
  * (sharp direction change -> needs a corner post) or a straight line point
  * (needs only a standard line post), given a pixels-per-foot calibration.
@@ -183,7 +209,7 @@ object FenceGeometryEngine {
         if (points.size < 2) return 0f
         var total = 0f
         val n = points.size
-        val segmentCount = if (closedLoop) n else n - 1
+        val segmentCount = if (enclosesLoop(n, closedLoop)) n else n - 1
         for (i in 0 until segmentCount) {
             val a = points[i]
             val b = points[(i + 1) % n]
@@ -205,7 +231,7 @@ object FenceGeometryEngine {
         val segments = mutableListOf<SegmentResult>()
         var totalPixels = 0f
         val n = points.size
-        val segmentCount = if (closedLoop) n else n - 1
+        val segmentCount = if (enclosesLoop(n, closedLoop)) n else n - 1
         for (i in 0 until segmentCount) {
             val a = points[i]
             val b = points[(i + 1) % n]
@@ -219,7 +245,7 @@ object FenceGeometryEngine {
 
         val vertices = mutableListOf<ClassifiedVertex>()
         for (i in 0 until n) {
-            val isEndpoint = !closedLoop && (i == 0 || i == n - 1)
+            val isEndpoint = !enclosesLoop(n, closedLoop) && (i == 0 || i == n - 1)
             if (isEndpoint) {
                 vertices.add(ClassifiedVertex(i, points[i], VertexKind.END, 0f))
                 continue

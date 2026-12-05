@@ -120,6 +120,23 @@ export const CORNER_ANGLE_THRESHOLD_DEGREES = 15;
 const RADIANS_TO_DEGREES = 57.29577951308232;
 
 /**
+ * Whether a run marked as a closed loop actually closes on anything.
+ *
+ * Port of FenceGeometry.kt's enclosesLoop, and the reason is the same: two
+ * points cannot enclose a shape, so the second side of a two-point "loop" is
+ * the first side walked backwards. Counting it measured 35 ft of fence as
+ * 70 ft and, by skipping the endpoint branch, classified both ends by their
+ * 180 degree turn -- two corner posts and no end posts on top of double the
+ * footage. Three is the smallest point count that can enclose anything.
+ *
+ * NOT used by resolveGeometry's typed-footage branch, which has no points to
+ * count; see the comment there.
+ */
+export function enclosesLoop(pointCount: number, closedLoop: boolean): boolean {
+  return closedLoop && pointCount >= 3;
+}
+
+/**
  * Computes real-world lengths and classifies each interior vertex as a corner
  * (sharp direction change -> needs a corner post) or a straight line point
  * (needs only a standard line post), given a pixels-per-foot calibration.
@@ -145,7 +162,7 @@ export function analyze(points: readonly FencePoint[], pixelsPerFoot: number, cl
   const segments: SegmentResult[] = [];
   let totalPixels = 0;
   const n = points.length;
-  const segmentCount = closedLoop ? n : n - 1;
+  const segmentCount = enclosesLoop(n, closedLoop) ? n : n - 1;
   for (let i = 0; i < segmentCount; i++) {
     const a = points[i];
     const b = points[(i + 1) % n];
@@ -158,7 +175,7 @@ export function analyze(points: readonly FencePoint[], pixelsPerFoot: number, cl
 
   const vertices: ClassifiedVertex[] = [];
   for (let i = 0; i < n; i++) {
-    const isEndpoint = !closedLoop && (i === 0 || i === n - 1);
+    const isEndpoint = !enclosesLoop(n, closedLoop) && (i === 0 || i === n - 1);
     if (isEndpoint) {
       vertices.push({ index: i, point: points[i], kind: "END", turnDegrees: 0 });
       continue;

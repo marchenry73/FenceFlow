@@ -58,7 +58,7 @@ object GateGeometry {
         if (points.size < 2 || pixelsPerFoot <= 0f || gate.widthFt <= 0f) return null
 
         val n = points.size
-        val segmentCount = if (closedLoop) n else n - 1
+        val segmentCount = if (enclosesLoop(n, closedLoop)) n else n - 1
 
         var bestIndex = -1
         var bestPoint = FencePoint(gate.x, gate.y)
@@ -174,7 +174,7 @@ object GateGeometry {
         closedLoop: Boolean,
         spans: List<GateSpan>
     ): List<Pair<FencePoint, FencePoint>> {
-        val segmentCount = if (closedLoop) points.size else points.size - 1
+        val segmentCount = if (enclosesLoop(points.size, closedLoop)) points.size else points.size - 1
         val pieces = mutableListOf<Pair<FencePoint, FencePoint>>()
         for (i in 0 until max(0, segmentCount)) {
             val a = points[i]
