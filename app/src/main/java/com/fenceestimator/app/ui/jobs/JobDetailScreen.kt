@@ -96,6 +96,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -362,9 +363,40 @@ fun JobDetailScreen(
             if (session.canDelete) add("delete") else add("only-owner-deletes")
         }
     }
+    // WHICH TAB IS SHOWING. Keyed on the job, like the rest of this screen's
+    // per-job state, so opening another job starts on Quote rather than
+    // wherever the last one was left.
+    var selectedTab by remember(currentJob.syncId) { mutableStateOf(JobTab.QUOTE) }
+    val tabs = remember(sectionOrder) { tabsWorthShowing(sectionOrder) }
+    // A tab this account has nothing on is absent, so the remembered choice can
+    // name a tab that is not there -- a crew account on a job whose Money tab
+    // has gone. Fall back rather than show an empty list.
+    val activeTab = if (selectedTab in tabs) selectedTab else tabs.firstOrNull() ?: JobTab.QUOTE
+    val shownKeys = remember(sectionOrder, activeTab) { sectionsOnTab(sectionOrder, activeTab) }
+
+    // The one question each emitter below asks. It reads the same sectionOrder
+    // that scrollTo indexes into, so the list the screen draws and the list it
+    // counts positions in cannot be two different lists.
+    fun shows(key: String): Boolean = key in shownKeys
+
     fun scrollTo(key: String) {
-        val index = sectionOrder.indexOf(key)
-        if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
+        // The section may be on a tab that is not showing, which is the whole
+        // reason this cannot stay a plain indexOf: the index has to be taken
+        // within the tab the section actually lives on, and that tab has to be
+        // brought to the front first.
+        val tab = SECTION_TABS[key]
+        val target = tab ?: activeTab
+        val index = sectionsOnTab(sectionOrder, target).indexOf(key)
+        if (index < 0) return
+        if (tab != null && tab != activeTab) selectedTab = tab
+        scope.launch {
+            // Wait a frame before scrolling. When the line above has just
+            // changed tabs, the LazyColumn has not been rebuilt yet and still
+            // holds the old tab's items, so an immediate scroll is measured
+            // against the wrong list and clamps to its end.
+            withFrameNanos { }
+            listState.animateScrollToItem(index)
+        }
     }
 
     // The withdrawal history behind the drawing-change half of the merged
@@ -423,6 +455,22 @@ fun JobDetailScreen(
             onEstimate = { onOpenEstimate(jobId) },
             onSendQuote = { scrollTo(SECTION_SEND_QUOTE) },
             onPullSheet = { onOpenPullSheet(jobId) },
+        )
+        // Under the strip and outside the list, for the same reason the strip
+        // is: a tab row that scrolls away is a tab row you cannot get back to
+        // without scrolling up through the cards you were trying to skip.
+        JobDetailTabRow(
+            tabs = tabs,
+            selected = activeTab,
+            onSelect = { tab ->
+                selectedTab = tab
+                // Back to the top of the new tab. Carrying the old tab's scroll
+                // offset over lands you halfway down a list you have not seen.
+                scope.launch {
+                    withFrameNanos { }
+                    listState.scrollToItem(0)
+                }
+            },
         )
         LazyColumn(
             state = listState,
@@ -499,7 +547,7 @@ fun JobDetailScreen(
                     }
                 }
             }
-            item(key = SECTION_PROGRESS) {
+            if (shows(SECTION_PROGRESS)) item(key = SECTION_PROGRESS) {
                 SectionCard(
                     title = stringResource(R.string.section_progress),
                     icon = Icons.Filled.Timeline,
@@ -531,7 +579,7 @@ fun JobDetailScreen(
                     )
                 }
             }
-            item(key = "customer") {
+            if (shows("customer")) item(key = "customer") {
                 SectionCard(
                     title = stringResource(R.string.section_customer),
                     icon = Icons.Filled.Person,
@@ -556,8 +604,8 @@ fun JobDetailScreen(
                     )
                 }
             }
-            item(key = "mail") { JobMailSection(currentJob.syncId) }
-            item(key = "saved-notice") {
+            if (shows("mail")) item(key = "mail") { JobMailSection(currentJob.syncId) }
+            if (shows("saved-notice")) item(key = "saved-notice") {
                 // Everything already saves as you type -- this is here because
                 // an app with no Save button leaves people unsure whether their
                 // work is safe, and they leave the screen expecting to lose it.
@@ -573,7 +621,7 @@ fun JobDetailScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            item(key = "actions") {
+            if (shows("actions")) item(key = "actions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = { onOpenSurvey(jobId) },
@@ -602,7 +650,7 @@ fun JobDetailScreen(
             // their fence in 3D, and the Approve button -- through whatever
             // app they actually answer. Money-gated like the estimate: the
             // link shows sell prices, so crew do not get to send it.
-            if (session.canSeeMoney) item(key = SECTION_SEND_QUOTE) {
+            if (session.canSeeMoney && shows(SECTION_SEND_QUOTE)) item(key = SECTION_SEND_QUOTE) {
                 // Snapshot the delegated property once; the coroutine below
                 // outlives this composition and must not race a null.
                 val j = job ?: return@item
@@ -798,7 +846,7 @@ fun JobDetailScreen(
             // claim the screen could not support. Here the send is answered
             // for, so the stamp is a fact. On a failure nothing is stamped and
             // no mail app is quietly opened instead.
-            if (session.canSeeMoney) item(key = "email-quote") {
+            if (session.canSeeMoney && shows("email-quote")) item(key = "email-quote") {
                 val j = job ?: return@item
                 if (j.email.isNotBlank()) {
                     val shareFailed = stringResource(R.string.jd_quote_link_failed)
@@ -1201,7 +1249,7 @@ fun JobDetailScreen(
                     }
                 }
             }
-            item(key = "crew-and-inventory") {
+            if (shows("crew-and-inventory")) item(key = "crew-and-inventory") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = { onOpenCrewView(jobId) }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Construction, contentDescription = null)
@@ -1213,7 +1261,7 @@ fun JobDetailScreen(
                     }
                 }
             }
-            item(key = "runs") {
+            if (shows("runs")) item(key = "runs") {
                 SectionCard(
                     title = stringResource(R.string.section_fence_runs),
                     icon = Icons.Filled.Straighten,
@@ -1260,11 +1308,11 @@ fun JobDetailScreen(
                 // CustomerFields and HoaFields already draw, and it costs crew
                 // nothing: crew lacks SEE_MONEY too, so they never reached this
                 // section before and still don't.
-                item(key = "pricing") { SectionCard(title = stringResource(R.string.section_pricing), icon = Icons.Filled.AttachMoney) { PricingFields(currentJob, session.canEditJobs, viewModel) } }
-                item(key = "tier") { SectionCard(title = stringResource(R.string.jd_section_tier), icon = Icons.Filled.Sell) { TierFields(currentJob, pricingTiers, session.canEditJobs, viewModel) } }
-                item(key = "teardown") { SectionCard(title = stringResource(R.string.jd_section_teardown), icon = Icons.Filled.Construction) { TeardownFields(currentJob, runs, session.canEditJobs, viewModel) } }
+                if (shows("pricing")) item(key = "pricing") { SectionCard(title = stringResource(R.string.section_pricing), icon = Icons.Filled.AttachMoney) { PricingFields(currentJob, session.canEditJobs, viewModel) } }
+                if (shows("tier")) item(key = "tier") { SectionCard(title = stringResource(R.string.jd_section_tier), icon = Icons.Filled.Sell) { TierFields(currentJob, pricingTiers, session.canEditJobs, viewModel) } }
+                if (shows("teardown")) item(key = "teardown") { SectionCard(title = stringResource(R.string.jd_section_teardown), icon = Icons.Filled.Construction) { TeardownFields(currentJob, runs, session.canEditJobs, viewModel) } }
             }
-            item(key = SECTION_SCHEDULE) {
+            if (shows(SECTION_SCHEDULE)) item(key = SECTION_SCHEDULE) {
                 SectionCard(title = stringResource(R.string.section_schedule_crew), icon = Icons.Filled.Event) {
                     ScheduleFields(
                         job = currentJob,
@@ -1317,7 +1365,7 @@ fun JobDetailScreen(
                 }
             }
             if (session.canSeeMoney) {
-                item(key = "order") {
+                if (shows("order")) item(key = "order") {
                     SectionCard(title = stringResource(R.string.section_order_materials), icon = Icons.Filled.LocalShipping) {
                         OrderFields(currentJob, manufacturers, profile, runs, session.canEditJobs, viewModel)
                     }
@@ -1325,10 +1373,10 @@ fun JobDetailScreen(
             }
             // Directly above HOA and permits, because they are the same kind of
             // thing: the paperwork that has to be right before anyone starts.
-            item(key = SECTION_LOCATE) { LocateSection(currentJob, viewModel) }
-            item(key = SECTION_HOA) { SectionCard(title = stringResource(R.string.section_hoa_permits), icon = Icons.Filled.Gavel) { HoaFields(currentJob, runs, profile, editable = session.canEditJobs, viewModel = viewModel) } }
+            if (shows(SECTION_LOCATE)) item(key = SECTION_LOCATE) { LocateSection(currentJob, viewModel) }
+            if (shows(SECTION_HOA)) item(key = SECTION_HOA) { SectionCard(title = stringResource(R.string.section_hoa_permits), icon = Icons.Filled.Gavel) { HoaFields(currentJob, runs, profile, editable = session.canEditJobs, viewModel = viewModel) } }
             if (session.canSeeMoney) {
-                item(key = "change-orders") { SectionCard(
+                if (shows("change-orders")) item(key = "change-orders") { SectionCard(
                     title = stringResource(R.string.section_change_orders), icon = Icons.Filled.EditNote,
                     summary = if (changeOrders.isEmpty()) "" else changeOrders.size.toString()
                 ) { ChangeOrdersSection(changeOrders, session.canDelete, !session.isGuestDemo, viewModel) } }
@@ -1350,7 +1398,7 @@ fun JobDetailScreen(
                 // does own. See [JobDetailViewModel.rescheduleOtherJob] for the
                 // matching guard on the write itself.
                 if (!session.isGuestDemo) {
-                    item(key = "overrun") {
+                    if (shows("overrun")) item(key = "overrun") {
                         OverrunSection(
                             job = currentJob,
                             allJobs = allJobs,
@@ -1360,7 +1408,7 @@ fun JobDetailScreen(
                         )
                     }
                 }
-                item(key = SECTION_PAYMENT) {
+                if (shows(SECTION_PAYMENT)) item(key = SECTION_PAYMENT) {
                     SectionCard(
                         title = stringResource(R.string.section_payment),
                         icon = Icons.Filled.Payments,
@@ -1395,7 +1443,7 @@ fun JobDetailScreen(
                         PaymentFields(currentJob, profile, viewModel)
                     }
                 }
-                item(key = "expenses") { SectionCard(
+                if (shows("expenses")) item(key = "expenses") { SectionCard(
                     title = stringResource(R.string.section_expenses), icon = Icons.Filled.ReceiptLong,
                     summary = if (expenses.isEmpty()) "" else expenses.size.toString()
                 ) { ExpensesSection(expenses, session.canDelete, !session.isGuestDemo, viewModel) } }
@@ -1423,7 +1471,7 @@ fun JobDetailScreen(
             // [JobChangesSection]'s drawingNotice/hasDrawingRows -- so a job
             // with nothing to say about its drawing still says nothing about
             // it, just inside a card that is there anyway for field changes.
-            item(key = "job-changes") {
+            if (shows("job-changes")) item(key = "job-changes") {
                 val fieldChanges by viewModel.fieldChanges.collectAsState()
                 JobChangesSection(
                     history = drawingHistory,
@@ -1436,7 +1484,7 @@ fun JobDetailScreen(
                     viewModel = viewModel
                 )
             }
-            item(key = "held-up") {
+            if (shows("held-up")) item(key = "held-up") {
                 SectionCard(title = stringResource(R.string.jd_section_held_up), icon = Icons.Filled.Block) {
                     if (session.isGuestDemo) {
                         // JobBlockedSection's two free-text boxes look fully
@@ -1468,17 +1516,17 @@ fun JobDetailScreen(
                     }
                 }
             }
-            item(key = "punch-list") { SectionCard(
+            if (shows("punch-list")) item(key = "punch-list") { SectionCard(
                 title = stringResource(R.string.section_punch_list), icon = Icons.Filled.Checklist,
                 summary = if (punchList.isEmpty()) "" else punchList.size.toString()
             ) { PunchListSection(punchList, session.canDelete, !session.isGuestDemo, viewModel) } }
-            item(key = "photos") {
+            if (shows("photos")) item(key = "photos") {
                 SectionCard(title = stringResource(R.string.section_photos), icon = Icons.Filled.PhotoCamera) {
                     PhotosSection(photos, session.canDelete, !session.isGuestDemo, viewModel)
                 }
             }
-            item(key = "review") { SectionCard(title = stringResource(R.string.section_review), icon = Icons.Filled.StarRate) { ReviewRequestFields(currentJob, profile, viewModel) } }
-            item(key = "status") { StatusSelector(currentJob, fullControl = session.canEditJobs, editable = !session.isGuestDemo, viewModel = viewModel) }
+            if (shows("review")) item(key = "review") { SectionCard(title = stringResource(R.string.section_review), icon = Icons.Filled.StarRate) { ReviewRequestFields(currentJob, profile, viewModel) } }
+            if (shows("status")) item(key = "status") { StatusSelector(currentJob, fullControl = session.canEditJobs, editable = !session.isGuestDemo, viewModel = viewModel) }
 
             /* CANCELLING, with the arithmetic read first. Behind canSeeMoney
                because the figures ARE money -- and the database says the same
@@ -1490,7 +1538,7 @@ fun JobDetailScreen(
                the whole story, and a second Cancel button under it would
                invite a second cancellation that keeps a second fee. */
             if (session.canSeeMoney && currentJob.cancelledAt == null && !session.isGuestDemo) {
-                item(key = "cancel-job") {
+                if (shows("cancel-job")) item(key = "cancel-job") {
                     SectionCard(
                         title = stringResource(R.string.jd_cancel_title),
                         icon = Icons.Filled.Delete,
@@ -1586,7 +1634,7 @@ fun JobDetailScreen(
             // its signed change orders, its payment record and its photos with
             // it -- exactly the evidence you would need in a dispute.
             if (session.canDelete) {
-                item(key = "delete") {
+                if (shows("delete")) item(key = "delete") {
                     OutlinedButton(
                         onClick = { confirmDeleteJob = true },
                         modifier = Modifier.fillMaxWidth(),
@@ -1599,7 +1647,7 @@ fun JobDetailScreen(
                     }
                 }
             } else {
-                item(key = "only-owner-deletes") {
+                if (shows("only-owner-deletes")) item(key = "only-owner-deletes") {
                     Text(
                         stringResource(R.string.jd_only_owner_deletes),
                         style = MaterialTheme.typography.bodySmall,

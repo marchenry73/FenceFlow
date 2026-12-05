@@ -48,4 +48,11 @@
     <!-- Shown when the phone has nothing registered to handle the tap. -->
     <string name="jd_action_no_app">Nothing on this phone can open that</string>
 
+    <!-- Item 5(c): the four groups the job screen's 31 sections are shown in.
+         A grouping only. No section moves, and nothing here decides who may
+         see a section; the permission gates stay at each emitter. -->
+    <string name="jd_tab_quote">Quote</string>
+    <string name="jd_tab_build">Build</string>
+    <string name="jd_tab_money">Money</string>
+    <string name="jd_tab_more">More</string>
 </resources>

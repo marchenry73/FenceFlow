@@ -25,4 +25,9 @@
     <string name="jd_action_navigate">Navegar</string>
     <string name="jd_action_no_app">Nada en este teléfono puede abrir eso</string>
 
+    <!-- Item 5(c) -->
+    <string name="jd_tab_quote">Presupuesto</string>
+    <string name="jd_tab_build">Obra</string>
+    <string name="jd_tab_money">Dinero</string>
+    <string name="jd_tab_more">Más</string>
 </resources>
