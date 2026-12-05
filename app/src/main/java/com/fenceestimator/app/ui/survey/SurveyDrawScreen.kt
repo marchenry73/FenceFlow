@@ -416,6 +416,16 @@ fun SurveyDrawScreen(
     // Which segment's dimension is open for typing, if any. Lives out here
     // beside the other dialog state so the dialog itself can sit with them.
     var editingSegment by remember { mutableStateOf<Int?>(null) }
+    // Which corner has the typed-angle dialog open, by vertex index.
+    //
+    // Keyed on the selected run, like pendingGateRemoval and
+    // pendingClearPoints above and for the same reason: a bare index means
+    // "a vertex of the selected run", so switching runs with the dialog up
+    // would leave it pointing at whatever happens to sit at that index on
+    // the new one, and the typed angle would straighten the wrong corner of
+    // the wrong fence. Nothing here names a run other than the selection,
+    // which is what makes keying right here and wrong for pendingRunErase.
+    var editingCorner by remember(selectedRunId) { mutableStateOf<Int?>(null) }
     /**
      * Snapping, on by default.
      *
@@ -549,6 +559,34 @@ fun SurveyDrawScreen(
     val lengthRefusedMessage = stringResource(R.string.seg_len_refused)
     LaunchedEffect(Unit) {
         viewModel.lengthRefused.collect { snackbarHostState.showSnackbar(lengthRefusedMessage) }
+    }
+    // The same for a corner angle, and WHICH refusal it was -- "that is an
+    // end, not a corner" tells the person what to tap instead, where a bare
+    // shrug does not. All five resolved up front by hand, for the reason the
+    // calibration messages below are: the snackbar is shown from a suspend
+    // collect, which cannot call stringResource.
+    val cornerRefusedEnd = stringResource(R.string.corner_angle_refused_end)
+    val cornerRefusedLoop = stringResource(R.string.corner_angle_refused_loop)
+    val cornerRefusedHeading = stringResource(R.string.corner_angle_refused_heading)
+    val cornerRefusedRange = stringResource(R.string.corner_angle_refused_range)
+    val cornerRefusedNone = stringResource(R.string.corner_angle_refused_none)
+    LaunchedEffect(Unit) {
+        viewModel.cornerRefused.collect { why ->
+            snackbarHostState.showSnackbar(
+                when (why) {
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.AN_END_NOT_A_CORNER ->
+                        cornerRefusedEnd
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.CLOSED_LOOP ->
+                        cornerRefusedLoop
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.NO_HEADING ->
+                        cornerRefusedHeading
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.OUT_OF_RANGE ->
+                        cornerRefusedRange
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.NO_SUCH_VERTEX ->
+                        cornerRefusedNone
+                }
+            )
+        }
     }
     // A65: the calibration distance is the one number on this screen that can
     // price the WHOLE fence at zero on its own, because every side is measured
@@ -2775,7 +2813,20 @@ fun SurveyDrawScreen(
                                 val step = pxPerFt ?: SurveyViewModel.PIXELS_PER_FOOT_GRID
                                 viewModel.movePoint(idx, FencePoint(p.x + dx * step, p.y + dy * step))
                             },
-                            onDone = { selectedPoint = null }
+                            onDone = { selectedPoint = null },
+                            // Null for an end of a run, which has no
+                            // angle to set -- the pad then looks exactly
+                            // as it always has.
+                            cornerTurnDegrees = selectedPoint?.let { viewModel.cornerTurnDegrees(it) },
+                            onSquareCorner = {
+                                selectedPoint?.let {
+                                    viewModel.setCornerAngleDegrees(
+                                        it,
+                                        com.fenceestimator.app.geometry.CornerAngle.SQUARE_DEGREES
+                                    )
+                                }
+                            },
+                            onTypeCorner = { editingCorner = selectedPoint }
                         )
                     }
 
@@ -2834,6 +2885,24 @@ fun SurveyDrawScreen(
                     editingSegment = null
                 },
                 onDismiss = { editingSegment = null }
+            )
+        }
+    }
+
+    editingCorner?.let { index ->
+        val now = viewModel.cornerTurnDegrees(index)
+        if (now == null) {
+            // The run changed under the dialog -- a point removed, the run
+            // closed into a loop -- so there is no longer a corner here.
+            editingCorner = null
+        } else {
+            CornerAngleDialog(
+                currentDegrees = now,
+                onConfirm = { degrees ->
+                    viewModel.setCornerAngleDegrees(index, degrees)
+                    editingCorner = null
+                },
+                onDismiss = { editingCorner = null }
             )
         }
     }
@@ -5135,7 +5204,16 @@ private fun CanvasHint(
 private fun NudgePad(
     modifier: Modifier = Modifier,
     onNudge: (Float, Float) -> Unit,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    /**
+     * What the fence turns through at the selected vertex, as
+     * FenceGeometryEngine.analyze reads it, or null where there is no
+     * angle to set -- an end of an open run. Null hides the corner row
+     * entirely rather than offering a control that can only be refused.
+     */
+    cornerTurnDegrees: Float? = null,
+    onSquareCorner: () -> Unit = {},
+    onTypeCorner: () -> Unit = {},
 ) {
     Surface(
         modifier = modifier.padding(Space.sm),
@@ -5167,6 +5245,35 @@ private fun NudgePad(
             }
             IconButton(onClick = { onNudge(0f, 1f) }) {
                 Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.misc_nudge_down))
+            }
+
+            // THE CORNER ITSELF, not the point.
+            //
+            // Nudging moves a corner a foot at a time, which is the right
+            // tool for a corner in the wrong PLACE. It is the wrong tool for
+            // a corner at the wrong ANGLE: squaring a bend by eye with an
+            // arrow pad is arithmetic the person should not be doing, and the
+            // commonest correction on a real lot is "that one is meant to be
+            // square" or "the survey says 112 degrees".
+            //
+            // The current angle is shown because nobody can correct a number
+            // they cannot see, and it is the engine's own reading -- the one
+            // that decided whether this vertex is a corner post or a line
+            // post, which is what the price follows.
+            cornerTurnDegrees?.let { now ->
+                Text(
+                    stringResource(R.string.corner_angle_pad_title, now.roundToInt()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onSquareCorner) {
+                        Text(stringResource(R.string.corner_angle_square_short))
+                    }
+                    TextButton(onClick = onTypeCorner) {
+                        Text(stringResource(R.string.corner_angle_type_short))
+                    }
+                }
             }
         }
     }
@@ -5552,6 +5659,73 @@ private fun SegmentLengthDialog(
                     stringResource(
                         if (closingSide) R.string.seg_len_explains_closing else R.string.seg_len_explains
                     ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(enabled = valid, onClick = { parsed?.let(onConfirm) }) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
+    )
+}
+
+/**
+ * Typing a corner's angle in degrees.
+ *
+ * The sibling of [SegmentLengthDialog], and for the same reason: a surveyed
+ * lot line arrives as a number on a plat ("the back corner is 112 degrees"),
+ * and the only way to enter it until now was to drag the corner and watch a
+ * readout until it looked close.
+ *
+ * It says what the corner is NOW, so the person is correcting a number rather
+ * than guessing at one, and it says what will move -- because this is a price
+ * change when it crosses the 15-degree line between a line post and a corner
+ * post, and a control that changes a total silently is the defect this
+ * codebase keeps paying for.
+ */
+@Composable
+private fun CornerAngleDialog(
+    currentDegrees: Float,
+    onConfirm: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember { mutableStateOf(currentDegrees.roundToInt().toString()) }
+    val parsed = text.trim().toFloatOrNull()
+    // Refused rather than guessed at, and the bounds are the geometry's own:
+    // 180 degrees is the fence folding back along itself, which is not a
+    // corner at all. Anything outside is a typo, not an instruction.
+    val valid = parsed != null && parsed.isFinite() && parsed >= 0f &&
+        parsed < com.fenceestimator.app.geometry.CornerAngle.MAX_DEGREES
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.corner_angle_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Text(
+                    stringResource(R.string.corner_angle_current, currentDegrees.roundToInt()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    isError = text.isNotBlank() && !valid,
+                    label = { Text(stringResource(R.string.corner_angle_label)) },
+                    supportingText = {
+                        Text(
+                            if (text.isNotBlank() && !valid) stringResource(R.string.corner_angle_unreadable)
+                            else stringResource(R.string.corner_angle_hint)
+                        )
+                    }
+                )
+                Text(
+                    stringResource(R.string.corner_angle_explains),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

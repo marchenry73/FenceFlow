@@ -313,6 +313,21 @@
     <string name="seg_len_explains">The rest of the run moves with it, keeping its shape. Materials and price follow.</string>
     <string name="seg_len_explains_closing">This side closes the loop. Its last corner slides along it, and the side before that corner changes to meet it. Materials and price follow.</string>
     <string name="seg_len_refused">That side can\'t be set: its two corners sit on top of each other, so it has no direction to stretch along. Move one corner first.</string>
+    <!-- Setting a corner to an exact angle (CornerAngle / CornerAngleDialog). -->
+    <string name="corner_angle_pad_title">Corner %1$d°</string>
+    <string name="corner_angle_square_short">Square 90°</string>
+    <string name="corner_angle_type_short">Set angle…</string>
+    <string name="corner_angle_title">Set this corner</string>
+    <string name="corner_angle_current">Drawn at %1$d°</string>
+    <string name="corner_angle_label">Angle in degrees</string>
+    <string name="corner_angle_hint">Type it as the survey gives it: 90, or 112</string>
+    <string name="corner_angle_unreadable">Needs a number of degrees from 0 up to (not including) 180</string>
+    <string name="corner_angle_explains">The rest of the run swings round this corner, and every side keeps the length it has — so the footage doesn\'t change. Gates come with the sides they\'re on. A corner crossing 15° counts as a corner post instead of a line post, so the post count and the price can change.</string>
+    <string name="corner_angle_refused_end">That\'s an end of the run, not a corner — the fence doesn\'t turn there. Tap a corner between two sides.</string>
+    <string name="corner_angle_refused_loop">This run is a closed perimeter, so there\'s no loose end to swing round. Untick “Closed perimeter” first, or drag the corner by hand.</string>
+    <string name="corner_angle_refused_heading">That corner can\'t be set: a side next to it has no length, so there\'s no direction to turn from. Move a corner first.</string>
+    <string name="corner_angle_refused_range">A fence corner has to turn through less than 180°.</string>
+    <string name="corner_angle_refused_none">Tap a corner first.</string>
     <string name="draw_redo">Redo</string>
     <string name="draw_redo_nothing_to_redo">Nothing to redo on this run</string>
     <string name="draw_redo_drawing_changed">The drawing changed after the undo, so there is nothing to redo</string>

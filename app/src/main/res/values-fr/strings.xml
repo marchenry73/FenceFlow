@@ -285,6 +285,21 @@
     <string name="seg_len_explains">Le reste de la section suit en gardant sa forme. Les matériaux et le prix suivent.</string>
     <string name="seg_len_explains_closing">Cette section ferme le périmètre. Son dernier angle glisse le long de celle-ci, et la section qui précède cet angle change pour le rejoindre. Les matériaux et le prix suivent.</string>
     <string name="seg_len_refused">Impossible de fixer cette section : ses deux angles sont l\'un sur l\'autre, elle n\'a donc aucune direction dans laquelle s\'étirer. Déplacez d\'abord un angle.</string>
+    <!-- Definir un angle exact pour un angle de cloture (CornerAngle / CornerAngleDialog). -->
+    <string name="corner_angle_pad_title">Angle %1$d°</string>
+    <string name="corner_angle_square_short">Équerre 90°</string>
+    <string name="corner_angle_type_short">Définir l\'angle…</string>
+    <string name="corner_angle_title">Définir cet angle</string>
+    <string name="corner_angle_current">Dessiné à %1$d°</string>
+    <string name="corner_angle_label">Angle en degrés</string>
+    <string name="corner_angle_hint">Saisissez-le comme sur le plan : 90, ou 112</string>
+    <string name="corner_angle_unreadable">Il faut un nombre de degrés de 0 à 180 (exclu)</string>
+    <string name="corner_angle_explains">Le reste de la section pivote autour de cet angle et chaque côté garde sa longueur : le métrage ne change donc pas. Les portails suivent le côté sur lequel ils se trouvent. Un angle qui dépasse 15° compte comme poteau d\'angle plutôt que poteau de ligne, donc le nombre de poteaux et le prix peuvent changer.</string>
+    <string name="corner_angle_refused_end">C\'est une extrémité de la section, pas un angle : la clôture ne tourne pas là. Touchez un angle entre deux côtés.</string>
+    <string name="corner_angle_refused_loop">Cette section est un périmètre fermé, il n\'y a donc aucune extrémité libre à faire pivoter. Décochez d\'abord « Périmètre fermé », ou déplacez l\'angle à la main.</string>
+    <string name="corner_angle_refused_heading">Impossible de définir cet angle : un côté voisin n\'a aucune longueur, il n\'y a donc aucune direction depuis laquelle tourner. Déplacez d\'abord un angle.</string>
+    <string name="corner_angle_refused_range">Un angle de clôture doit tourner de moins de 180°.</string>
+    <string name="corner_angle_refused_none">Touchez d\'abord un angle.</string>
     <string name="draw_redo">Rétablir</string>
     <string name="draw_redo_nothing_to_redo">Rien à rétablir sur cette ligne</string>
     <string name="draw_redo_drawing_changed">Le dessin a changé après l\'annulation, il n\'y a donc rien à rétablir</string>

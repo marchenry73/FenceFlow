@@ -607,6 +607,24 @@ class SurveyViewModel(
      */
     val lengthRefused: SharedFlow<Unit> = _lengthRefused
 
+    private val _cornerRefused =
+        MutableSharedFlow<com.fenceestimator.app.geometry.CornerAngle.Refusal>(extraBufferCapacity = 1)
+
+    /**
+     * A corner angle that could not be applied, and WHICH of the reasons
+     * it was -- an end of the run rather than a corner, a closed
+     * perimeter with no loose tail to swing, a side with no heading, an
+     * angle a fence cannot turn through, or no corner picked.
+     *
+     * Said out loud for the reason [lengthRefused] is. A one-tap control
+     * that closes as though it worked and changed nothing is the failure
+     * this codebase keeps recording as the worse one, and the reason
+     * matters here: "that is an end, not a corner" tells the person what
+     * to tap instead, where a bare shrug does not.
+     */
+    val cornerRefused: SharedFlow<com.fenceestimator.app.geometry.CornerAngle.Refusal> =
+        _cornerRefused
+
     private fun FenceRun.drawingSnapshot() = DrawingSnapshot(pointsEncoded, gatesEncoded, closedLoop)
 
     /**
@@ -1201,6 +1219,89 @@ class SurveyViewModel(
         return com.fenceestimator.app.geometry.isClosingSide(
             FenceCodec.decodePoints(run.pointsEncoded).size, index, run.closedLoop
         )
+    }
+
+    /**
+     * What the fence turns through at vertex [index] of the selected run, in
+     * degrees -- or null where there is no angle to report: an end of an open
+     * run, or no such vertex.
+     *
+     * READ OFF THE ENGINE RATHER THAN MEASURED HERE. This is the very number
+     * FenceGeometryEngine.analyze classified that vertex by, so a readout
+     * saying 6 degrees sits beside a post count that called it a line post,
+     * and one saying 90 beside a corner post. A second measurement of my own
+     * would agree with the engine right up until the day it did not, and it
+     * is the engine the price follows.
+     *
+     * An END is reported as null rather than as its 0 degrees (which is what
+     * analyze stores for one): there is nothing to turn at the end of a run,
+     * and offering to square it would be offering a control that can only be
+     * refused.
+     */
+    fun cornerTurnDegrees(index: Int): Float? {
+        val run = selectedRun() ?: return null
+        val vertex = FenceGeometryEngine.analyze(
+            FenceCodec.decodePoints(run.pointsEncoded), editScale(), run.closedLoop
+        ).vertices.firstOrNull { it.index == index } ?: return null
+        if (vertex.kind == com.fenceestimator.app.geometry.VertexKind.END) return null
+        return vertex.turnDegrees
+    }
+
+    /**
+     * Sets the corner at vertex [index] to exactly [degrees] -- 90 for a
+     * square corner, or an angle read off a survey and typed in.
+     *
+     * A corner walked out by eye is a few degrees off, every time, and until
+     * now the only correction was to drag it and watch a number. This is the
+     * same bargain [setSegmentLengthFeet] makes for a side: the drawing is
+     * told the measurement instead of being asked to approximate it.
+     *
+     * The geometry is [com.fenceestimator.app.geometry.CornerAngle.setTurn],
+     * and it is the only place the arithmetic lives. It swings everything
+     * after the corner about it rigidly, so no side changes length and the
+     * footage is identical to the pixel -- but the post COUNT can change,
+     * because a bend of 15 degrees or more is a corner post and below it a
+     * line post. Squaring a lazy six-degree bend is therefore a price change,
+     * correctly: it is what the fence will actually be. The gates on the
+     * sides that swing come with them.
+     *
+     * Written through [writePoints] like every other drawing edit, so one tap
+     * is one Undo step and watchDrawingForRepricing sees the points change
+     * and re-prices. A request with no answer writes nothing and is reported
+     * through [cornerRefused].
+     */
+    fun setCornerAngleDegrees(index: Int, degrees: Float) {
+        editRun(
+            _selectedRunId.value,
+            onMissing = {
+                _cornerRefused.tryEmit(
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.NO_SUCH_VERTEX
+                )
+            }
+        ) { run ->
+            val outcome = com.fenceestimator.app.geometry.CornerAngle.setTurn(
+                points = FenceCodec.decodePoints(run.pointsEncoded),
+                index = index,
+                degrees = degrees,
+                closedLoop = run.closedLoop,
+                gates = FenceCodec.decodeGates(run.gatesEncoded),
+            )
+            when (outcome) {
+                is com.fenceestimator.app.geometry.CornerAngle.Outcome.Refused ->
+                    _cornerRefused.tryEmit(outcome.why)
+                is com.fenceestimator.app.geometry.CornerAngle.Outcome.Set ->
+                    writePoints(
+                        run, outcome.points,
+                        // Left byte-for-byte alone when no gate had to move,
+                        // so a corner before every gate does not rewrite them.
+                        gatesEncoded = if (outcome.gatesMoved) {
+                            FenceCodec.encodeGates(outcome.gates)
+                        } else {
+                            run.gatesEncoded
+                        }
+                    )
+            }
+        }
     }
 
     /**
