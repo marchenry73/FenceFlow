@@ -237,7 +237,7 @@ fun SurveyDrawScreen(
         val currentJob = job
         if (currentJob != null && !shownDrawingWarning &&
             com.fenceestimator.app.reapproval.shouldWarnBeforeEditingDrawing(
-                currentJob.quoteApprovedAt, currentJob.reapprovalRequiredAt
+                currentJob.quoteApprovedAt, currentJob.signedAt, currentJob.reapprovalRequiredAt
             )
         ) {
             showDrawingWarningDialog = true

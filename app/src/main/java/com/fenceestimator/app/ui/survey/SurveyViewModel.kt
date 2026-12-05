@@ -2261,7 +2261,7 @@ class SurveyViewModel(
     private fun approvalAtRisk(): Boolean {
         val current = job.value ?: return false
         return com.fenceestimator.app.reapproval.shouldWarnBeforeEditingDrawing(
-            current.quoteApprovedAt, current.reapprovalRequiredAt
+            current.quoteApprovedAt, current.signedAt, current.reapprovalRequiredAt
         )
     }
 
