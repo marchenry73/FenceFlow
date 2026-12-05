@@ -4556,7 +4556,7 @@
 <script type="module">
 import { createClient } from './vendor/supabase-js.bundle.js';
 import {
-  decodeRunPoints, runLengthFt, runBuiltFeet, jobBuiltFeet,
+  decodeRunPoints, effectiveClosedLoop, runLengthFt, runBuiltFeet, jobBuiltFeet,
   shiftCountsForPay, perFootShareFeet, perFootPayForJob, perFootCredits,
 } from './js/lib/pay.mjs';
 import {
@@ -25282,8 +25282,8 @@ async function satDraw(){
 }
 
 function satOverlayDraw(g){
-  const loop = $('satLoop').checked;
   const pts = SAT.pts;
+  const loop = effectiveClosedLoop(pts, $('satLoop').checked);
   if(pts.length){
     const xy = pts.map(satCanvasXY);
     if(xy.length > 1){
@@ -25408,7 +25408,7 @@ function nearestPointOnSegment(p, a, b){
     yet). */
 function nearestPointOnPolyline(p, pts, closedLoop){
   const n=(pts||[]).length;
-  const segCount = n<2 ? 0 : (closedLoop ? n : n-1);
+  const segCount = n<2 ? 0 : (effectiveClosedLoop(pts, closedLoop) ? n : n-1);
   let best=null;
   for(let i=0;i<segCount;i++){
     const a=pts[i], b=pts[(i+1)%n];
@@ -25708,7 +25708,7 @@ async function saveSatelliteRun(){
   // point as their origin, not one of their own.
   const gatesEncoded = encodeGateMarkers(satGatesToRunSpace(SAT.gates, SAT.pts[0], SAT.cLat, SAT.z, pxPerFt));
 
-  const loop = $('satLoop').checked;
+  const loop = effectiveClosedLoop(SAT.pts, $('satLoop').checked);
   const mine = runs.filter(r => r.job_sync_id === j.sync_id);
   const row = {
     company_id: profile.company_id,
@@ -26202,9 +26202,10 @@ function classifyRunVertices(points, closedLoop){
   const pts = points||[];
   const n = pts.length;
   const CORNER_DEG = 15;
+  const closed = effectiveClosedLoop(pts, closedLoop);
   const out = [];
   for(let i=0;i<n;i++){
-    const isEnd = !closedLoop && (i===0 || i===n-1);
+    const isEnd = !closed && (i===0 || i===n-1);
     if(isEnd || n<2){ out.push({index:i, kind:'END', turnDegrees:0}); continue; }
     const prev=pts[(i-1+n)%n], curr=pts[i], next=pts[(i+1)%n];
     const angleIn = Math.atan2(curr.y-prev.y, curr.x-prev.x);
@@ -26265,7 +26266,7 @@ function runFootageLabel(r, points, pxPerFoot){
   if((r.manual_linear_feet||0)>0 && (!points || points.length<2)){
     return Math.round(r.manual_linear_feet)+' ft (typed)';
   }
-  if(points && points.length>1) return Math.round(runLengthFt(points, !!r.closed_loop, pxPerFoot))+' ft measured';
+  if(points && points.length>1) return Math.round(runLengthFt(points, effectiveClosedLoop(points, r.closed_loop), pxPerFoot))+' ft measured';
   return 'No geometry yet';
 }
 
@@ -26293,7 +26294,7 @@ function drawRunCanvas(canvas, run, pxPerFoot){
   g.clearRect(0,0,W,H);
   const points = decodeRunPoints(run.points_encoded);
   const gates = decodeRunGates(run.gates_encoded);
-  const closed = !!run.closed_loop;
+  const closed = effectiveClosedLoop(points, run.closed_loop);
   const teardown = !!run.is_teardown;
 
   // Bounds include the gate positions too, so a gate near a corner is never
@@ -27433,7 +27434,7 @@ function encodeGateMarkers(gates){
     and two corners is unusual, not invalid. */
 function autoPlaceGateMarkers(points, closedLoop, gates){
   const segCount = (!points || points.length < 2) ? 0
-    : (closedLoop ? points.length : points.length - 1);
+    : (effectiveClosedLoop(points, closedLoop) ? points.length : points.length - 1);
   return (gates||[]).map(g => {
     if(segCount < 1) return { x:0, y:0, widthFt:g.widthFt, mounting:g.mounting, swing:g.swing };
     const seg = Math.min(gates.indexOf(g), segCount - 1);
@@ -28069,7 +28070,7 @@ async function wizSaveBuild(){
 function wizRunFeetFromPoints(){
   const pts = wiz.currentRun.points;
   if(!pts || pts.length<2) return 0;
-  const list = wiz.currentRun.closed_loop ? pts.concat([pts[0]]) : pts;
+  const list = effectiveClosedLoop(pts, wiz.currentRun.closed_loop) ? pts.concat([pts[0]]) : pts;
   let total=0;
   for(let i=1;i<list.length;i++) total += Math.hypot(list[i].x-list[i-1].x, list[i].y-list[i-1].y)/20;
   return total;
@@ -28266,7 +28267,7 @@ async function wizAddRun(){
   msg('wizRunMsg', tr('wizRunSaving'), 'working');
 
   let pointsEncoded='', gatesEncoded='', manualFeet=null, manualCorners=0;
-  const closedLoop = !!cr.closed_loop;
+  const closedLoop = effectiveClosedLoop(cr.points, cr.closed_loop);
   if(cr.points){
     pointsEncoded = encodePointsList(cr.points);
     // Gates already placed on the satellite trace (wizUseSatelliteTrace)

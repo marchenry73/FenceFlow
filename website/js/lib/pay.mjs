@@ -25,10 +25,33 @@ export function decodeRunPoints(raw){
 /** FenceGeometryEngine.pixelLength/analyze's own distance sum, divided by
     the calibration in effect -- 20 px/ft unless the job carries its own
     calibration_pixels_per_foot. Pure. */
+/** What the "closed loop" flag MEANS, asked in one place.
+
+    A closed loop is a fence that comes back round to where it started -- a
+    yard enclosed, last point joined to the first, no end post at either end.
+    That shape needs at least THREE points. With two there is nothing to
+    close: the only thing joining point 2 back to point 1 is the leg you
+    already walked, so counting it measures the run TWICE and classifies both
+    its ends as corners.
+
+    That is reachable. The wizard's "Closed loop" checkbox is disabled only
+    once points exist, so ticking it and then dropping two points -- one
+    straight side-yard run, the commonest drawing there is -- was measuring
+    35 ft of fence as 70, and paying a PER_FOOT crew member for both.
+
+    The flag on the row is left exactly as the office stored it; this is how
+    it is READ. website/quote.html's scene builder already guarded the same
+    way (`run.closed && P.length>2`); this is that rule, shared, so the
+    office, the pay helpers and the drawing cannot drift apart on it.
+    tests/a243-two-points-are-not-a-loop.test.mjs pins both directions. */
+export function effectiveClosedLoop(points, flag){
+  return !!flag && (points || []).length >= 3;
+}
+
 export function runLengthFt(points, closedLoop, pxPerFoot){
   const pts = points||[];
   if(pts.length<2 || !pxPerFoot) return 0;
-  const list = closedLoop ? pts.concat([pts[0]]) : pts;
+  const list = effectiveClosedLoop(pts, closedLoop) ? pts.concat([pts[0]]) : pts;
   let total=0;
   for(let i=1;i<list.length;i++) total += Math.hypot(list[i].x-list[i-1].x, list[i].y-list[i-1].y);
   return total/pxPerFoot;
