@@ -68,6 +68,7 @@ import com.fenceestimator.app.data.ChangeOrder
 import com.fenceestimator.app.estimate.JobMoney
 import com.fenceestimator.app.estimate.PdfExporter
 import com.fenceestimator.app.estimate.TakeoffLine
+import com.fenceestimator.app.estimate.TakeoffRefresher
 import com.fenceestimator.app.ui.components.GateImpactBlock
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.label
@@ -130,6 +131,13 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
     // on that would wave every write through with it.
     val session by app.session.state.collectAsState()
     val editable = !session.isGuestDemo
+    // WHO MAY RE-PRICE, which is a narrower question than who may look.
+    // Every control this gates rewrites priced lines, and the view model
+    // now refuses all six of them for anyone TakeoffRefresher.mayReprice
+    // says no to (an accountant: sees money, may not change jobs). Offering
+    // a control that will be refused is the worse bug of the two, because
+    // it looks like it worked -- so the same answer decides both.
+    val mayReprice = editable && TakeoffRefresher.mayReprice(session)
 
     var editingItem by remember { mutableStateOf<EstimateLineItem?>(null) }
     /** The run whose post count is being explained, if somebody asked. */
@@ -174,7 +182,7 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
                     takeoff = takeoff[run.id].orEmpty(),
                     gateImpacts = viewModel.gateImpactsFor(run),
                     takeoffNote = takeoffNotes[run.id] ?: EstimateViewModel.TakeoffNote.NONE,
-                    editable = editable,
+                    mayReprice = mayReprice,
                     onRegenerate = { viewModel.regenerateSuggested(run) },
                     onManualFeet = { feet, corners -> viewModel.setManualFeet(run, feet, corners) },
                     wasDrawn = viewModel.canRecalibrateFrom(run),
@@ -188,7 +196,7 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
             item {
                 WasteCard(
                     wastePercent = currentJob.wastePercent,
-                    editable = editable,
+                    mayReprice = mayReprice,
                     onChange = { viewModel.setWastePercent(it) }
                 )
             }
@@ -254,7 +262,7 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
             editable = editable,
             onSave = { viewModel.updateLineItem(it); editingItem = null },
             onDelete = { viewModel.deleteLineItem(item); editingItem = null },
-            onUseSuggested = if (editable && lineIsHandEditedTakeoff(item)) {
+            onUseSuggested = if (mayReprice && lineIsHandEditedTakeoff(item)) {
                 { viewModel.useSuggested(item); editingItem = null }
             } else null,
             onDismiss = { editingItem = null }
@@ -279,8 +287,14 @@ private fun RunSection(
     /** What each gate on this run added, from the engine's own per-gate rows. */
     gateImpacts: List<EstimateEngine.GateImpact>,
     takeoffNote: EstimateViewModel.TakeoffNote,
-    /** False in the guest demo: every field below reads, none of them write. */
-    editable: Boolean,
+    /**
+     * Whether this viewer may RE-PRICE, not merely whether they may look.
+     * Every control below rewrites priced lines -- the two typed-length
+     * fields, the match-drawing button, Suggest Quantities and Restore
+     * removed items -- and the view model refuses each one for anybody
+     * this is false for, so none of them is offered to them either.
+     */
+    mayReprice: Boolean,
     onRegenerate: () -> Unit,
     onManualFeet: (Float?, Int) -> Unit,
     /** True when this run has a drawn line the scale can be worked out from. */
@@ -363,7 +377,7 @@ private fun RunSection(
                     },
                     label = { Text(stringResource(R.string.est_total_feet)) },
                     singleLine = true,
-                    readOnly = !editable,
+                    readOnly = !mayReprice,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f)
                 )
@@ -375,7 +389,7 @@ private fun RunSection(
                     },
                     label = { Text(stringResource(R.string.est_corners)) },
                     singleLine = true,
-                    readOnly = !editable,
+                    readOnly = !mayReprice,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
                 )
@@ -393,7 +407,7 @@ private fun RunSection(
             // This goes the other way: it works the scale out from the line as
             // drawn, which corrects the whole plan at once.
             val typedFeet = feetText.replace(',', '.').toFloatOrNull()
-            if (editable && wasDrawn && typedFeet != null && typedFeet > 0f) {
+            if (mayReprice && wasDrawn && typedFeet != null && typedFeet > 0f) {
                 Spacer(Modifier.height(Space.sm))
                 OutlinedButton(
                     onClick = { onFixScaleFromFeet(typedFeet) },
@@ -413,7 +427,7 @@ private fun RunSection(
             // not what fills in the takeoff block below, which is a pure
             // derived figure and is already shown unconditionally. Nothing
             // read-only is lost by dropping the button for the demo.
-            if (editable) {
+            if (mayReprice) {
                 Spacer(Modifier.height(Space.row))
                 Button(onClick = onRegenerate, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.Refresh, contentDescription = null)
@@ -450,7 +464,7 @@ private fun RunSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
                     )
-                    if (editable) {
+                    if (mayReprice) {
                         OutlinedButton(onClick = onRestoreRemoved) { Text(stringResource(R.string.est_restore)) }
                     }
                 }
@@ -560,7 +574,7 @@ private fun TakeoffBlock(
 
 /** Cut-and-waste allowance, applied only to materials bought by length or count. */
 @Composable
-private fun WasteCard(wastePercent: Double, editable: Boolean, onChange: (Double) -> Unit) {
+private fun WasteCard(wastePercent: Double, mayReprice: Boolean, onChange: (Double) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.card)) {
             Text(stringResource(R.string.est_waste_allowance), style = MaterialTheme.typography.titleMedium)
@@ -582,7 +596,7 @@ private fun WasteCard(wastePercent: Double, editable: Boolean, onChange: (Double
                 listOf(0.0, 5.0, 10.0, 15.0).forEach { pct ->
                     androidx.compose.material3.FilterChip(
                         selected = wastePercent == pct,
-                        enabled = editable,
+                        enabled = mayReprice,
                         onClick = { onChange(pct) },
                         label = { Text(if (pct == 0.0) stringResource(R.string.est2_none) else stringResource(R.string.est2_percent, pct.toInt())) }
                     )

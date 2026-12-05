@@ -406,6 +406,20 @@ class EstimateViewModel(
 
     fun regenerateSuggested(run: FenceRun) {
         if (session.state.value.isGuestDemo) return
+        // AND ONLY SOMEBODY WHO MAY RE-PRICE. The estimate route is
+        // guarded by canSeeMoney alone (MainActivity, Routes.ESTIMATE) and
+        // this screen's `editable` is `!isGuestDemo`, while re-pricing
+        // needs canSeeMoney AND canEditJobs. An ACCOUNTANT -- "Invoices,
+        // payments, expenses and reports. Can't change jobs." -- holds the
+        // first and not the second, so they walked through both gates and
+        // rewrote the materials on a job they may not change.
+        //
+        // That is the first rule in TakeoffRefresher's own documentation,
+        // with its own incident recorded against it (161 quantity flips,
+        // 2026-09-17..21) and the accountant named in it. seedDepositIfUnset
+        // and followPriceAgain in this file already asked it; the five
+        // functions that actually re-price never did.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         if (!regenerating.add(run.id)) return
         viewModelScope.launch {
             try {
@@ -572,6 +586,9 @@ class EstimateViewModel(
      */
     fun restoreRemovedItems(run: FenceRun) {
         if (session.state.value.isGuestDemo) return
+        // Asked here too -- see regenerateSuggested: an accountant sees
+        // money and may not change jobs, and this writes to the job.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         if (run.suppressedRolesCsv.isBlank()) return
         viewModelScope.launch {
             repository.updateFenceRun(run.copy(suppressedRolesCsv = ""))
@@ -606,6 +623,9 @@ class EstimateViewModel(
      */
     fun setManualFeet(run: FenceRun, feet: Float?, corners: Int) {
         if (session.state.value.isGuestDemo) return
+        // Asked here too -- see regenerateSuggested: an accountant sees
+        // money and may not change jobs, and this writes to the job.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         if (run.manualLinearFeet == feet && run.manualCornerCount == corners) return
         viewModelScope.launch {
             repository.updateFenceRun(run.copy(manualLinearFeet = feet, manualCornerCount = corners))
@@ -652,6 +672,9 @@ class EstimateViewModel(
      */
     fun recalibrateFromRun(run: FenceRun, actualFeet: Float) {
         if (session.state.value.isGuestDemo) return
+        // Asked here too -- see regenerateSuggested: an accountant sees
+        // money and may not change jobs, and this writes to the job.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         val points = FenceCodec.decodePoints(run.pointsEncoded)
         val pixels = FenceGeometryEngine.pixelLength(points, run.closedLoop)
         val currentJob = job.value
@@ -720,6 +743,9 @@ class EstimateViewModel(
      */
     fun setWastePercent(percent: Double) {
         if (session.state.value.isGuestDemo) return
+        // Asked here too -- see regenerateSuggested: an accountant sees
+        // money and may not change jobs, and this writes to the job.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         val current = job.value ?: return
         // Pressing the chip that is already selected should not rebuild every
         // run's lines for an answer that cannot have changed.
@@ -755,6 +781,12 @@ class EstimateViewModel(
      */
     fun useSuggested(item: EstimateLineItem) {
         if (session.state.value.isGuestDemo) return
+        // Asked here too -- see regenerateSuggested. Before the re-price,
+        // not after it: this marks the line auto-generated and THEN
+        // rebuilds, so a refusal further down would leave the line
+        // rewritten and the price not, which is half applied and worse
+        // than either whole answer.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         val run = runs.value.firstOrNull { it.id == item.fenceRunId } ?: return
         if (item.role == com.fenceestimator.app.data.MaterialRole.NONE) return
         viewModelScope.launch {
