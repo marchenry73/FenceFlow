@@ -3700,6 +3700,7 @@
 
     <div class="panel" id="panelRuns"><h2 data-t="jobSecRuns">Fence Runs</h2>
       <button class="btn btn-sm btn-grey" id="openSat" data-t="jobMeasureSatBtn" style="margin-bottom:10px">Measure from satellite</button>
+      <div class="msg" id="jobRunsMsg"></div>
       <div id="jobRuns"></div></div>
     <div class="panel"><h2 data-t="jobSecPhotos">Photos &amp; Documents</h2>
       <p class="sub" data-t="jobPhotosBody" style="margin:0 0 8px">What the crew photographed on site, the signed
@@ -4073,6 +4074,52 @@
     <input id="mc_when" type="datetime-local" style="max-width:215px" aria-label="When to send">
     <button class="btn btn-sm btn-ghost" id="mc_later" type="button" data-t="mailLaterBtn">Send later</button>
     <button class="btn" id="mc_send" type="button" data-t="mailSendBtn">Send</button>
+  </div>
+</div></div>
+
+<!-- THE OFFICE RUN EDITOR. "That side is 38, not 35" used to mean redrawing
+     the run on a phone, because this page's run viewer was read-only. What it
+     corrects is deliberately narrow: a side's length, which gates there are
+     and which side each sits on, whether the run is a teardown, and which
+     other run each end joins to. It does NOT move points freely -- a
+     free-hand office drawing would be a second, worse version of the phone's
+     draw screen, and the office is correcting a measurement, not drawing a
+     fence.
+
+     Editing a drawing on an APPROVED job withdraws that approval. Not by
+     anything this sheet does: `reapproval_on_drawing_change` is a live
+     SECURITY DEFINER trigger on fence_runs, so the withdrawal is written by
+     the database for any client that changes the geometry -- this page, the
+     phone, or anything else. The sheet says so before it saves, because a
+     consequence the customer will see should not be a surprise to the person
+     causing it. -->
+<div class="overlay" id="runEditOverlay"><div class="sheet" style="max-width:720px">
+  <div class="sheet-head"><b data-t="reHead">Correct this run</b>
+    <button class="btn btn-sm btn-ghost" id="re_close" type="button" data-t="ciCloseBtn">Close</button></div>
+  <div class="sheet-body">
+    <div class="msg" id="re_msg"></div>
+    <p class="sub" id="re_warn" style="display:none;color:var(--orange-dk);font-weight:600"></p>
+    <canvas class="run-canvas" id="re_canvas" width="640" height="220"></canvas>
+    <div class="sub" id="re_total" style="margin:4px 0 10px"></div>
+    <label data-t="reSidesLbl">Sides, in feet</label>
+    <div id="re_sides"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:12px">
+      <input type="checkbox" id="re_teardown" style="width:auto">
+      <span data-t="reTeardownLbl">This run is an existing fence being torn out</span></label>
+    <label style="margin-top:12px" data-t="reGatesLbl">Gates</label>
+    <div id="re_gates"></div>
+    <button class="btn btn-sm btn-grey" id="re_addGate" type="button" style="margin-top:6px" data-t="reAddGateBtn">Add a gate</button>
+    <div class="row2" style="margin-top:12px">
+      <div><label for="re_startJoint" data-t="reStartJointLbl">Start of this run joins</label>
+        <select id="re_startJoint"></select></div>
+      <div><label for="re_endJoint" data-t="reEndJointLbl">End of this run joins</label>
+        <select id="re_endJoint"></select></div>
+    </div>
+    <p class="sub" data-t="reJointNote">Joining two ends bills the shared post once instead of twice.</p>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn btn-sm btn-ghost" id="re_cancel" type="button" data-t="reCancelBtn">Cancel</button>
+    <button class="btn" id="re_save" type="button" data-t="reSaveBtn">Save the correction</button>
   </div>
 </div></div>
 
@@ -4557,6 +4604,7 @@
 import { createClient } from './vendor/supabase-js.bundle.js';
 import {
   decodeRunPoints, effectiveClosedLoop, runLengthFt, runBuiltFeet, jobBuiltFeet,
+  runSideFeet, sideMidpoint, nearestSideIndex, resizeRunSide,
   shiftCountsForPay, perFootShareFeet, perFootPayForJob, perFootCredits,
 } from './js/lib/pay.mjs';
 import {
@@ -5339,6 +5387,35 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     opPricedMsg:'Priced at the office — %s.',
     opPricedAnchoredMsg:'Estimate re-priced at the office — %s. That does not change what they owe: they are billed %s, the price they accepted.',
     jobRunsEmpty:'No fence runs. Draw one in the phone app, or use Measure from satellite above.',
+    reEditBtn:'Correct this run',
+    reHead:'Correct this run',
+    reSidesLbl:'Sides, in feet',
+    reSideN:'Side %s',
+    reClosingLeg:'closes the loop \u2014 correct another side',
+    reNoSides:'Nothing measurable to correct.',
+    reTotalFt:'%s ft in all',
+    reTeardownLbl:'This run is an existing fence being torn out',
+    reGatesLbl:'Gates',
+    reNoGates:'No gates on this run.',
+    reAddGateBtn:'Add a gate',
+    reRemoveGate:'Remove',
+    reStartJointLbl:'Start of this run joins',
+    reEndJointLbl:'End of this run joins',
+    reJointNone:'Nothing',
+    reJointNote:'Joining two ends bills the shared post once instead of twice.',
+    reCancelBtn:'Cancel',
+    reSaveBtn:'Save the correction',
+    reRunGone:'That run is no longer on this job. Close the job and open it again.',
+    reTypedOnly:'This run has typed footage rather than a drawing, so there are no sides to correct. Change the typed length in the phone app.',
+    reApprovedWarn:'The customer has approved this quote. Changing the drawing withdraws that approval, and they will be asked to approve again.',
+    reSideRefused:'Side %s cannot be set from here: it closes the loop, so changing it would move the first corner and re-length the side before it. Correct one of the other sides instead.',
+    reGateWidthBad:'A gate needs a width in feet.',
+    reSaveAskTitle:'Save this correction?',
+    reSaveAskBody:'The run is re-measured and the job re-priced from it.',
+    reSaveAskApproved:'The run is re-measured and the job re-priced from it. The customer has already approved this quote, so that approval is withdrawn and they will be asked to approve again.',
+    reSaving:'Saving the correction\u2026',
+    reSaved:'Run corrected.',
+    reSaveFailed:'Could not save the correction: %s',
     jobPhotosEmpty:'Nothing here yet. Photos the crew takes in the app land here on their next sync.',
     jobPhotosErr:'Could not load the photos just now.', jobFilePhoto:'Photo', jobFileSignature:'Signature',
     jobFileSurvey:'Survey drawing', jobFileCoSignature:'Change order signature',
@@ -7268,6 +7345,35 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     opPricedMsg:'Precio calculado en la oficina: %s.',
     opPricedAnchoredMsg:'Estimación recalculada en la oficina: %s. Eso no cambia lo que debe: se le factura %s, el precio que aceptó.',
     jobRunsEmpty:'No hay tramos de cerca. Dibuje uno en la app del teléfono o use Medir desde satélite arriba.',
+    reEditBtn:'Corregir este tramo',
+    reHead:'Corregir este tramo',
+    reSidesLbl:'Lados, en pies',
+    reSideN:'Lado %s',
+    reClosingLeg:'cierra el circuito: corrija otro lado',
+    reNoSides:'No hay nada medible que corregir.',
+    reTotalFt:'%s pies en total',
+    reTeardownLbl:'Este tramo es una cerca existente que se va a retirar',
+    reGatesLbl:'Puertas',
+    reNoGates:'Este tramo no tiene puertas.',
+    reAddGateBtn:'Agregar una puerta',
+    reRemoveGate:'Quitar',
+    reStartJointLbl:'El inicio de este tramo se une a',
+    reEndJointLbl:'El final de este tramo se une a',
+    reJointNone:'Nada',
+    reJointNote:'Unir dos extremos cobra el poste compartido una vez en lugar de dos.',
+    reCancelBtn:'Cancelar',
+    reSaveBtn:'Guardar la correcci\u00f3n',
+    reRunGone:'Ese tramo ya no est\u00e1 en este trabajo. Cierre el trabajo y \u00e1bralo de nuevo.',
+    reTypedOnly:'Este tramo tiene la longitud escrita a mano y no un dibujo, as\u00ed que no hay lados que corregir. Cambie la longitud en la app del tel\u00e9fono.',
+    reApprovedWarn:'El cliente ya aprob\u00f3 este presupuesto. Cambiar el dibujo retira esa aprobaci\u00f3n y se le pedir\u00e1 aprobar de nuevo.',
+    reSideRefused:'El lado %s no se puede fijar aqu\u00ed: cierra el circuito, as\u00ed que cambiarlo mover\u00eda la primera esquina y cambiar\u00eda tambi\u00e9n el largo del lado anterior. Corrija otro lado.',
+    reGateWidthBad:'Una puerta necesita un ancho en pies.',
+    reSaveAskTitle:'\u00bfGuardar esta correcci\u00f3n?',
+    reSaveAskBody:'El tramo se vuelve a medir y el trabajo se vuelve a cotizar con esa medida.',
+    reSaveAskApproved:'El tramo se vuelve a medir y el trabajo se vuelve a cotizar con esa medida. El cliente ya aprob\u00f3 este presupuesto, as\u00ed que esa aprobaci\u00f3n se retira y se le pedir\u00e1 aprobar de nuevo.',
+    reSaving:'Guardando la correcci\u00f3n\u2026',
+    reSaved:'Tramo corregido.',
+    reSaveFailed:'No se pudo guardar la correcci\u00f3n: %s',
     jobPhotosEmpty:'Todavía no hay nada. Las fotos que la cuadrilla toma en la app aparecen aquí en su próxima sincronización.',
     jobPhotosErr:'No se pudieron cargar las fotos en este momento.', jobFilePhoto:'Foto', jobFileSignature:'Firma',
     jobFileSurvey:'Plano del levantamiento', jobFileCoSignature:'Firma de orden de cambio',
@@ -9167,6 +9273,35 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     opPricedMsg:'Chiffré au bureau : %s.',
     opPricedAnchoredMsg:'Estimation rechiffrée au bureau : %s. Cela ne change pas ce qu’il doit : il est facturé %s, le prix qu’il a accepté.',
     jobRunsEmpty:'Aucune section de clôture. Dessinez-en une dans l’app mobile, ou utilisez Mesurer par satellite ci-dessus.',
+    reEditBtn:'Corriger cette section',
+    reHead:'Corriger cette section',
+    reSidesLbl:'C\u00f4t\u00e9s, en pieds',
+    reSideN:'C\u00f4t\u00e9 %s',
+    reClosingLeg:'ferme la boucle \u2014 corrigez un autre c\u00f4t\u00e9',
+    reNoSides:'Rien de mesurable \u00e0 corriger.',
+    reTotalFt:'%s pieds en tout',
+    reTeardownLbl:'Cette section est une cl\u00f4ture existante \u00e0 enlever',
+    reGatesLbl:'Portails',
+    reNoGates:'Aucun portail sur cette section.',
+    reAddGateBtn:'Ajouter un portail',
+    reRemoveGate:'Retirer',
+    reStartJointLbl:'Le d\u00e9but de cette section rejoint',
+    reEndJointLbl:'La fin de cette section rejoint',
+    reJointNone:'Rien',
+    reJointNote:'Joindre deux extr\u00e9mit\u00e9s facture le poteau partag\u00e9 une fois au lieu de deux.',
+    reCancelBtn:'Annuler',
+    reSaveBtn:'Enregistrer la correction',
+    reRunGone:'Cette section n\u2019est plus sur ce chantier. Fermez le chantier et rouvrez-le.',
+    reTypedOnly:'Cette section a une longueur saisie \u00e0 la main et non un dessin, donc il n\u2019y a pas de c\u00f4t\u00e9s \u00e0 corriger. Modifiez la longueur dans l\u2019app mobile.',
+    reApprovedWarn:'Le client a approuv\u00e9 ce devis. Modifier le dessin retire cette approbation et il devra approuver \u00e0 nouveau.',
+    reSideRefused:'Le c\u00f4t\u00e9 %s ne peut pas \u00eatre fix\u00e9 ici : il ferme la boucle, donc le modifier d\u00e9placerait le premier coin et changerait aussi la longueur du c\u00f4t\u00e9 pr\u00e9c\u00e9dent. Corrigez un autre c\u00f4t\u00e9.',
+    reGateWidthBad:'Un portail a besoin d\u2019une largeur en pieds.',
+    reSaveAskTitle:'Enregistrer cette correction\u00a0?',
+    reSaveAskBody:'La section est remesur\u00e9e et le chantier est rechiffr\u00e9 \u00e0 partir de cette mesure.',
+    reSaveAskApproved:'La section est remesur\u00e9e et le chantier est rechiffr\u00e9 \u00e0 partir de cette mesure. Le client a d\u00e9j\u00e0 approuv\u00e9 ce devis, donc cette approbation est retir\u00e9e et il devra approuver \u00e0 nouveau.',
+    reSaving:'Enregistrement de la correction\u2026',
+    reSaved:'Section corrig\u00e9e.',
+    reSaveFailed:'Impossible d\u2019enregistrer la correction\u00a0: %s',
     jobPhotosEmpty:'Rien pour l’instant. Les photos prises par l’équipe dans l’app arrivent ici à leur prochaine synchronisation.',
     jobPhotosErr:'Impossible de charger les photos pour le moment.', jobFilePhoto:'Photo', jobFileSignature:'Signature',
     jobFileSurvey:'Plan de relevé', jobFileCoSignature:'Signature d’avenant',
@@ -26376,6 +26511,7 @@ function jobRunsHtml(jr, pxPerFoot){
       <div class="run-card-head">
         <strong>${esc(r.label)||esc(tr('opUntitledRun'))}</strong>
         <span class="sub">${esc(wizFenceTypeLabel(r.fence_type))}${r.is_teardown?' · '+esc(tr('opTeardownWord')):''}</span>
+        <button class="btn btn-sm btn-grey" type="button" data-runedit="${esc(r.sync_id)}">${esc(tr('reEditBtn'))}</button>
       </div>
       <canvas class="run-canvas" id="runCanvas_${i}" width="640" height="220"></canvas>
       <div class="sub">${esc(runFootageLabel(r, points, pxPerFoot))}${gates.length
@@ -26383,6 +26519,259 @@ function jobRunsHtml(jr, pxPerFoot){
     </div>`;
   }).join('');
 }
+
+/* =================== THE OFFICE RUN EDITOR ==================================
+
+   One sheet, one run, four corrections: a side's length, the gates, the
+   teardown flag, and which other run each end joins to. The geometry itself
+   is pure and lives in website/js/lib/pay.mjs (runSideFeet, resizeRunSide,
+   sideMidpoint, nearestSideIndex), pinned by
+   tests/a244-the-office-can-correct-a-side.test.mjs; this is the DOM and the
+   one write.
+
+   Two rules this code exists to keep:
+
+   1. EVERY EDIT GOES THROUGH THE SAME SAVE. The sheet edits a COPY of the
+      run's points and gates and writes once, at Save, so a half-finished
+      correction is never on the row and Cancel really does cancel. Nothing
+      here writes on keystroke.
+
+   2. A REFUSAL IS SHOWN, NOT SWALLOWED. resizeRunSide returns null for an
+      edit that cannot be done -- most often the closing leg of a loop, which
+      cannot be stretched without moving the first point and silently
+      re-lengthing the side before it. The input snaps back and says which
+      side to correct instead. An editor that quietly produced a
+      plausible-but-wrong length would be producing a PRICE.                */
+
+let runEdit = null;
+
+/** The sibling runs this one's ends can be joined to: every other live run on
+    the same job. Joining is a claim about two ends meeting in the yard, so a
+    run can never join itself. */
+function runEditSiblings(){
+  if (!runEdit || !openJob) return [];
+  return (runs || []).filter(r => r.job_sync_id === openJob.sync_id
+    && !r.deleted_at && r.sync_id !== runEdit.run.sync_id);
+}
+
+function runEditOpen(syncId){
+  const run = (runs || []).find(r => r.sync_id === syncId && !r.deleted_at);
+  if (!run) { msg('jobRunsMsg', tr('reRunGone'), 'err'); return; }
+  const points = decodeRunPoints(run.points_encoded);
+  if (points.length < 2) { msg('jobRunsMsg', tr('reTypedOnly'), 'err'); return; }
+  runEdit = {
+    run,
+    points,
+    gates: decodeRunGates(run.gates_encoded),
+    teardown: !!run.is_teardown,
+    startJoint: run.start_joint || '',
+    endJoint: run.end_joint || '',
+    pxPerFoot: jobDrawingScale(openJob) || 20,
+    dirty: false,
+  };
+  $('re_teardown').checked = runEdit.teardown;
+  msg('re_msg', '', 'info');
+  $('re_msg').textContent = '';
+  // The consequence, before anything is typed. quote_approved_at is the
+  // customer's own approval; the database withdraws it on a geometry change
+  // whatever client makes the change.
+  const approved = !!(openJob && openJob.quote_approved_at);
+  $('re_warn').style.display = approved ? '' : 'none';
+  $('re_warn').textContent = approved ? tr('reApprovedWarn') : '';
+  runEditRender();
+  $('runEditOverlay').classList.add('on');
+}
+
+function runEditClose(){
+  runEdit = null;
+  $('runEditOverlay').classList.remove('on');
+}
+
+function runEditRender(){
+  if (!runEdit) return;
+  const { points, gates, pxPerFoot } = runEdit;
+  const closed = effectiveClosedLoop(points, runEdit.run.closed_loop);
+  const sides = runSideFeet(points, runEdit.run.closed_loop, pxPerFoot);
+
+  // The drawing, from the edited copy rather than the stored row, so the
+  // canvas is what Save would write and not what is on the row now.
+  const preview = { ...runEdit.run,
+    points_encoded: encodePointsList(points),
+    gates_encoded: encodeGateMarkers(gates),
+    is_teardown: runEdit.teardown };
+  drawRunCanvas($('re_canvas'), preview, pxPerFoot);
+
+  const total = sides.reduce((a, b) => a + b, 0);
+  $('re_total').textContent = tr('reTotalFt', (Math.round(total * 2) / 2).toFixed(1));
+
+  $('re_sides').innerHTML = sides.map((ft, i) => {
+    // The closing leg is shown with its length and no input: it is a real
+    // side of the fence, it is simply not one this sheet can set directly.
+    const locked = closed && i === points.length - 1;
+    return '<div style="display:flex;align-items:center;gap:8px;margin:4px 0">'
+      + '<span class="sub" style="min-width:92px">' + esc(tr('reSideN', i + 1)) + '</span>'
+      + (locked
+        ? '<span>' + esc((Math.round(ft * 2) / 2).toFixed(1)) + ' ft</span>'
+          + '<span class="sub">' + esc(tr('reClosingLeg')) + '</span>'
+        : '<input type="number" step="0.5" min="0.5" style="max-width:110px" '
+          + 'data-reside="' + i + '" value="' + esc((Math.round(ft * 2) / 2).toFixed(1)) + '">'
+          + '<span class="sub">ft</span>')
+      + '</div>';
+  }).join('') || '<div class="sub">' + esc(tr('reNoSides')) + '</div>';
+
+  const sideCount = sides.length;
+  $('re_gates').innerHTML = gates.length ? gates.map((g, i) => {
+    const on = nearestSideIndex(points, g, runEdit.run.closed_loop);
+    const opts = Array.from({ length: sideCount }, (_, k) =>
+      '<option value="' + k + '"' + (k === on ? ' selected' : '') + '>'
+      + esc(tr('reSideN', k + 1)) + '</option>').join('');
+    return '<div style="display:flex;align-items:center;gap:8px;margin:4px 0">'
+      + '<input type="number" step="0.5" min="0.5" style="max-width:90px" data-regatew="' + i + '" value="'
+      + esc(String(g.widthFt)) + '"><span class="sub">ft</span>'
+      + '<select data-regates="' + i + '" style="max-width:130px">' + opts + '</select>'
+      + '<button class="btn btn-sm btn-ghost" type="button" data-regatedel="' + i + '">'
+      + esc(tr('reRemoveGate')) + '</button></div>';
+  }).join('') : '<div class="sub">' + esc(tr('reNoGates')) + '</div>';
+
+  const sibs = runEditSiblings();
+  const sel = (id, chosen) => {
+    const el = $(id);
+    el.innerHTML = '<option value="">' + esc(tr('reJointNone')) + '</option>'
+      + sibs.map(r => '<option value="' + esc(r.sync_id) + '"'
+        + (r.sync_id === chosen ? ' selected' : '') + '>'
+        + esc(r.label || tr('opUntitledRun')) + '</option>').join('');
+    el.disabled = sibs.length === 0;
+  };
+  sel('re_startJoint', runEdit.startJoint);
+  sel('re_endJoint', runEdit.endJoint);
+}
+
+/* All four controls on one delegated listener, because the rows are rebuilt
+   by runEditRender on every change and a listener bound to a row would be
+   bound to an element that no longer exists. */
+$('re_sides').addEventListener('change', (e) => {
+  const input = e.target.closest('[data-reside]');
+  if (!input || !runEdit) return;
+  const i = Number(input.dataset.reside);
+  const want = Number(input.value);
+  const next = resizeRunSide(runEdit.points, runEdit.gates, i, want,
+    runEdit.pxPerFoot, runEdit.run.closed_loop);
+  if (!next) {
+    // Named, not swallowed. The input snaps back so the figure on screen is
+    // always the figure that would be saved.
+    msg('re_msg', tr('reSideRefused', i + 1), 'err');
+    runEditRender();
+    return;
+  }
+  runEdit.points = next.points;
+  runEdit.gates = next.gates;
+  runEdit.dirty = true;
+  msg('re_msg', '', 'info');
+  $('re_msg').textContent = '';
+  runEditRender();
+});
+
+$('re_gates').addEventListener('change', (e) => {
+  if (!runEdit) return;
+  const w = e.target.closest('[data-regatew]');
+  if (w) {
+    const ft = Number(w.value);
+    if (!(ft > 0)) { msg('re_msg', tr('reGateWidthBad'), 'err'); runEditRender(); return; }
+    runEdit.gates = runEdit.gates.map((g, k) =>
+      k === Number(w.dataset.regatew) ? { ...g, widthFt: ft } : g);
+    runEdit.dirty = true;
+    runEditRender();
+    return;
+  }
+  const sideSel = e.target.closest('[data-regates]');
+  if (sideSel) {
+    const k = Number(sideSel.dataset.regates);
+    const mid = sideMidpoint(runEdit.points, Number(sideSel.value), runEdit.run.closed_loop);
+    if (!mid) { runEditRender(); return; }
+    runEdit.gates = runEdit.gates.map((g, i) => i === k ? { ...g, x: mid.x, y: mid.y } : g);
+    runEdit.dirty = true;
+    runEditRender();
+  }
+});
+
+$('re_gates').addEventListener('click', (e) => {
+  const del = e.target.closest('[data-regatedel]');
+  if (!del || !runEdit) return;
+  const k = Number(del.dataset.regatedel);
+  runEdit.gates = runEdit.gates.filter((_, i) => i !== k);
+  runEdit.dirty = true;
+  runEditRender();
+});
+
+$('re_addGate').addEventListener('click', () => {
+  if (!runEdit) return;
+  // On side 1 at its midpoint, 4 ft, LINE/IN -- the wizard's own defaults, so
+  // a gate added here and one added there are the same gate. Moved and
+  // re-sized from the row that appears.
+  const mid = sideMidpoint(runEdit.points, 0, runEdit.run.closed_loop);
+  if (!mid) { msg('re_msg', tr('reNoSides'), 'err'); return; }
+  runEdit.gates = runEdit.gates.concat([{ x: mid.x, y: mid.y, widthFt: 4, mounting: 'LINE', swing: 'IN' }]);
+  runEdit.dirty = true;
+  runEditRender();
+});
+
+$('re_teardown').addEventListener('change', () => {
+  if (!runEdit) return;
+  runEdit.teardown = $('re_teardown').checked;
+  runEdit.dirty = true;
+  runEditRender();
+});
+
+for (const id of ['re_startJoint', 're_endJoint']) {
+  $(id).addEventListener('change', () => {
+    if (!runEdit) return;
+    const v = $(id).value || '';
+    if (id === 're_startJoint') runEdit.startJoint = v; else runEdit.endJoint = v;
+    runEdit.dirty = true;
+  });
+}
+
+$('re_close').addEventListener('click', runEditClose);
+$('re_cancel').addEventListener('click', runEditClose);
+
+$('jobRuns').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-runedit]');
+  if (!btn) return;
+  runEditOpen(btn.dataset.runedit);
+});
+
+$('re_save').addEventListener('click', async () => {
+  if (!runEdit) return;
+  if (!runEdit.dirty) { runEditClose(); return; }
+  const approved = !!(openJob && openJob.quote_approved_at);
+  const ok = await ask({
+    title: tr('reSaveAskTitle'),
+    body: approved ? tr('reSaveAskApproved') : tr('reSaveAskBody'),
+    confirmLabel: tr('reSaveBtn'),
+    danger: approved,
+  });
+  if (!ok) return;
+  $('re_save').disabled = true;
+  msg('re_msg', tr('reSaving'), 'working');
+  const patch = {
+    points_encoded: encodePointsList(runEdit.points),
+    gates_encoded: encodeGateMarkers(runEdit.gates),
+    is_teardown: runEdit.teardown,
+    start_joint: runEdit.startJoint,
+    end_joint: runEdit.endJoint,
+  };
+  const wr = await db.from('fence_runs').update(patch).eq('id', runEdit.run.id);
+  $('re_save').disabled = false;
+  if (wr.error) { msg('re_msg', tr('reSaveFailed', wr.error.message), 'err'); return; }
+  const jobId = openJob ? openJob.id : null;
+  runEditClose();
+  msg('jobRunsMsg', tr('reSaved'), 'ok');
+  // Re-read rather than patch this page's copy: the trigger may have just
+  // withdrawn the approval and bumped the job's own columns, and the sheet
+  // must show what the row actually says now.
+  await loadAll();
+  if (jobId && $('jobOverlay').classList.contains('on')) showJob(jobId);
+});
 
 /* ---------- crew beyond the lead, on the job sheet and the Crew tab ----------
    "The manager, owner and higher levels should be able to assign the job to
