@@ -42,7 +42,7 @@ class MoneyDialogGuardsTest {
 
     @Test
     fun `Add Expense cannot confirm a non-positive amount`() {
-        val confirm = confirmButton(block(src("ui/jobs/JobDetailScreen.kt"), "private fun AddExpenseDialog("))
+        val confirm = confirmButton(block(jobsSrc(), "fun AddExpenseDialog("))
         assertTrue(
             "AddExpenseDialog's confirm button must be gated on a positive amount: $confirm",
             gatesOnPositiveAmount(confirm)
@@ -51,7 +51,7 @@ class MoneyDialogGuardsTest {
 
     @Test
     fun `Add Change Order cannot confirm a non-positive amount`() {
-        val confirm = confirmButton(block(src("ui/jobs/JobDetailScreen.kt"), "private fun AddChangeOrderDialog("))
+        val confirm = confirmButton(block(jobsSrc(), "fun AddChangeOrderDialog("))
         assertTrue(
             "AddChangeOrderDialog's confirm button must be gated on a positive amount: $confirm",
             gatesOnPositiveAmount(confirm)
@@ -85,7 +85,7 @@ class MoneyDialogGuardsTest {
     fun `the refund dialog this pattern came from still has the gate`() {
         // The gate above is copied from here. If this one ever loses it, the
         // other two are copies of nothing.
-        val confirm = confirmButton(block(src("ui/jobs/JobDetailScreen.kt"), "private fun RefundControl("))
+        val confirm = confirmButton(block(jobsSrc(), "fun RefundControl("))
         assertTrue(gatesOnPositiveAmount(confirm))
     }
 
@@ -93,7 +93,7 @@ class MoneyDialogGuardsTest {
 
     @Test
     fun `Record Payment asks again before recording more than is owed`() {
-        val control = block(src("ui/jobs/JobDetailScreen.kt"), "private fun RecordPaymentControl(")
+        val control = block(jobsSrc(), "fun RecordPaymentControl(")
         // It must notice at all...
         assertTrue(
             "RecordPaymentControl must compare the typed amount against what is owed",
@@ -197,6 +197,38 @@ class MoneyDialogGuardsTest {
     }
 
     // ---- reading the source --------------------------------------------
+
+    /**
+     * Every Kotlin source of the job screen, concatenated.
+     *
+     * Reading one named file was right while the job screen WAS one file. The
+     * tab split moved these declarations into sibling files and made them
+     * `internal`, and every check here that lifted one by name broke -- each
+     * as a missing-marker error, which looks like a broken test rather than a
+     * missing gate. The package is the unit that actually matters: a gate is
+     * a gate wherever in the job screen it sits.
+     *
+     * This is not a loosening. The names looked up through it are declarations
+     * that exist exactly once in the package, so the question is the same one;
+     * and [functionBody] and [block] still raise when the marker is gone, so a
+     * gate that is genuinely deleted still fails, and fails loudly.
+     */
+    private fun jobsSrc(): String {
+        val bases = listOf(
+            File("src/main/java/com/fenceestimator/app"),
+            File("app/src/main/java/com/fenceestimator/app"),
+        )
+        val base = bases.firstOrNull { it.isDirectory }
+            ?: error("could not locate sources from ${File(".").absolutePath}")
+        val dir = File(base, "ui/jobs")
+        val files = (dir.listFiles() ?: emptyArray())
+            .filter { it.isFile && it.name.endsWith(".kt") }
+            .sortedBy { it.name }
+        check(files.isNotEmpty()) { "no Kotlin sources under ${dir.absolutePath}" }
+        // Normalised, for the reason the single-file reader normalises: this
+        // worktree is CRLF and a text check must not depend on which it got.
+        return files.joinToString("\n") { it.readText().replace("\r\n", "\n") }
+    }
 
     private fun src(rel: String): String {
         val bases = listOf(
