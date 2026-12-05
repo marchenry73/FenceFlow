@@ -1,5 +1,5 @@
 /**
- * THE OVERTIME RULE, AND THREE OTHER KEYS THE OFFICE COULD NOT SET.
+ * THE OVERTIME RULE, AND FOUR OTHER KEYS THE OFFICE COULD NOT SET.
  *
  * Until 5 Dec 2026 the Estimated pay panel printed this sentence, in all three
  * languages, to anyone whose overtime rule was not the federal one:
@@ -12,7 +12,16 @@
  * wizard could set them once, and after that an office that wanted to change
  * the price it charges for a gate had to run setup again.
  *
- * This holds the four boxes that replaced that sentence, and the refusals that
+ * `feet_per_day` is the fifth box and it arrived a merge later, on the same
+ * day. It was deliberately left out of the first four: at that commit the key
+ * was in NEITHER company's settings row and `CloudSettings` had no field for
+ * it, so a box would have written a key nothing read. The app branch added
+ * both (SettingsSync.kt:79 and :293), and section 4c reads that reader out of
+ * its own source -- so if anybody ever takes the field away again, this test
+ * says to take the box away with it rather than leaving a control that looks
+ * like it works.
+ *
+ * This holds the five boxes that replaced that sentence, and the refusals that
  * make them safe to have. Two things are being pinned, and they are different
  * kinds of claim:
  *
@@ -71,13 +80,14 @@ const grabConst = (name) => {
   return page.slice(start, end + 1);
 };
 
-console.log("\n1. THE FOUR BOXES EXIST AND ARE WIRED TO THE RIGHT KEYS");
+console.log("\n1. THE FIVE BOXES EXIST AND ARE WIRED TO THE RIGHT KEYS");
 
 const BOXES = [
   ["s_gate_rate", "gate_rate"],
   ["s_waste", "waste"],
   ["s_ot_after", "ot_after_hours"],
   ["s_ot_mult", "ot_multiplier"],
+  ["s_feet_per_day", "feet_per_day"],
 ];
 const setSrc = grabConst("SET");
 const setNumSrc = grabConst("SET_NUM");
@@ -115,9 +125,11 @@ console.log("\n3. EVERY LABEL AND REFUSAL EXISTS IN ALL THREE LANGUAGES");
     "settingsLabelOtMult", "settingsPhOtMult",
     "settingsOtHalfMsg", "settingsOtAfterMsg", "settingsOtMultMsg",
     "settingsGateRateMsg", "settingsWasteMsg",
+    "settingsPaceHead", "settingsPaceNote", "settingsLabelFeetPerDay",
+    "settingsPhFeetPerDay", "settingsFeetPerDayMsg",
   ];
   const counts = keys.map((k) => [k, (page.match(new RegExp("\\s" + k + ":", "g")) || []).length]);
-  ok("all fifteen keys are in all three tables",
+  ok("all twenty keys are in all three tables",
      counts.every(([, n]) => n === 3), counts.filter(([, n]) => n !== 3).map(([k, n]) => `${k}=${n}`).join(", "));
   // The counter can see a missing key: a name nobody has defined scores 0.
   ok("the counter can tell a missing key from a present one -- positive control",
@@ -182,6 +194,58 @@ console.log("\n4b. THE GATE RATE REACHES OFFICE JOBS ONLY, AND THE PAGE SAYS SO"
   // "could be large": a 5 ft gate for a company charging $450/ft.
   ok("a 5 ft gate is $2,250 from the office and $100 from the field",
      5 * 450 === 2250 && 5 * 20 === 100);
+}
+
+console.log("\n4c. THE PACE BOX HAS A READER, WHICH IS WHY IT EXISTS AT ALL");
+
+{
+  /* The rule this whole file is about: no box without a reader. A control
+     that writes a key nothing reads is worse than a missing control, because
+     the page says "Saved" and the owner believes the figure took effect.
+
+     feet_per_day was held back for exactly that reason until the app branch
+     merged. These checks are the licence for the box: if the cloud field or
+     the merge goes, the box must go too, and whoever removes them lands here
+     first. */
+  const sync = readFileSync("app/src/main/java/com/fenceestimator/app/cloud/SettingsSync.kt", "utf8");
+
+  ok("CloudSettings carries the key the box writes",
+     /@SerialName\("feet_per_day"\)\s+val feetPerDay: Double\? = null/.test(sync),
+     "NO READER: remove #s_feet_per_day from the page and SET, or restore this field");
+  ok("and the merge takes the company figure only when it is above zero",
+     /feetPerDay = cloud\.feetPerDay\?\.takeIf \{ it > 0\.0 \} \?: feetPerDay/.test(sync),
+     "the refusal in saveSettings() is justified by THIS line");
+  // Positive control on the same file: a key the class really does not carry
+  // must read as absent, or the two checks above could be passing on nothing.
+  ok("the same search says gate_rate is NOT a cloud key -- positive control",
+     !/@SerialName\("gate_rate"\)/.test(sync),
+     "if gate_rate is a cloud key now, a25 and settingsGateRateNote are both stale");
+
+  const dur = readFileSync("app/src/main/java/com/fenceestimator/app/estimate/DurationEstimator.kt", "utf8");
+  ok("and something actually divides by it -- the schedule, not a price",
+     /runFeet \/ rates\.feetPerDay\.coerceAtLeast\(1\.0\)/.test(dur));
+  ok("the figure a blank box leaves in place is 125, as the placeholder says",
+     /val feetPerDay: Double = 125\.0/.test(
+       readFileSync("app/src/main/java/com/fenceestimator/app/data/SettingsStore.kt", "utf8")));
+
+  /* WHICH PHONES. A crew phone cannot read the company_settings row (hidden
+     without SEE_MONEY) and falls back to crew_settings(), whose allowlist was
+     read off the LIVE function on 5 Dec 2026 and does not include this key:
+     business_name, owner_name, phone, email, license_number, post_spacing,
+     concrete_bags, panel_width, panel_height, waste, tools_list,
+     order_template, hoa_template, review_template, default_build_template.
+     The live function is not a file this test can read, so what is pinned
+     here is the Kotlin half of the same fact -- CrewSettings has no field for
+     it, so even if that allowlist grew, a crew phone would still drop it --
+     and the note on the page claims only what both halves support. */
+  const at = sync.indexOf("private data class CrewSettings(");
+  const crewCls = sync.slice(at, sync.indexOf(")\n", at));
+  ok("the CrewSettings block was found", at > 0 && crewCls.includes("business_name"));
+  ok("it carries the overtime pair -- positive control for the search below",
+     /@SerialName\("ot_after_hours"\)/.test(crewCls));
+  ok("but no feet_per_day, so a crew phone keeps 125 and the page says so",
+     !/feet_per_day/.test(crewCls),
+     "A CREW PHONE NOW GETS IT: update settingsPaceNote in all three languages");
 }
 
 console.log("\n5. THE REAL saveSettings(), REFUSING AND ACCEPTING");
@@ -308,6 +372,42 @@ const refused = async (label, values, whyKey) => {
   r = await save({ s_gate_rate: "20" });
   ok("a blank waste box is left out of the payload entirely while gate_rate is written",
      r.saved && r.payload.gate_rate === 20 && !("waste" in r.payload), JSON.stringify(r.payload));
+
+  // The crew's pace. Its floor is 1 where the two above floor at 0, and that
+  // difference is the point: a stored 0 is skipped by the phone, so the save
+  // would succeed and change nothing.
+  r = await save({ s_feet_per_day: "175" });
+  ok("a real pace saves", r.saved && r.payload.feet_per_day === 175, JSON.stringify(r.payload));
+  r = await save({});
+  ok("a blank pace box writes no key, leaving every phone on what it had",
+     r.saved && !("feet_per_day" in r.payload), JSON.stringify(r.payload));
+  for (const edge of ["1", "5000"]) {
+    r = await save({ s_feet_per_day: edge });
+    ok(`${edge} ft/day is accepted at the edge`, r.saved && r.payload.feet_per_day === Number(edge));
+  }
+  await refused("0 ft/day is refused -- the phones ignore it, so saving it would change nothing",
+                { s_feet_per_day: "0" }, "settingsFeetPerDayMsg");
+  await refused("half a foot a day is refused too, and the box's own min says 1",
+                { s_feet_per_day: "0.5" }, "settingsFeetPerDayMsg");
+  await refused("a negative pace is refused", { s_feet_per_day: "-125" }, "settingsFeetPerDayMsg");
+  await refused("5001 is refused -- past a mile of fence in a day it is a slipped decimal",
+                { s_feet_per_day: "5001" }, "settingsFeetPerDayMsg");
+  await refused("letters are refused rather than read as 0",
+                { s_feet_per_day: "fast" }, "settingsFeetPerDayMsg");
+
+  // One save with all five boxes filled, because each refusal above was
+  // measured alone: a check that returns early can hide the one after it.
+  r = await save({ s_gate_rate: "450", s_waste: "7.5", s_ot_after: "8",
+                   s_ot_mult: "2", s_feet_per_day: "175" });
+  ok("all five keys reach the payload together",
+     r.saved && r.payload.gate_rate === 450 && r.payload.waste === 7.5 &&
+     r.payload.ot_after_hours === 8 && r.payload.ot_multiplier === 2 &&
+     r.payload.feet_per_day === 175, JSON.stringify(r.payload));
+  // ...and one bad box refuses the whole save, so a legal pace is not written
+  // beside an illegal rule.
+  r = await save({ s_feet_per_day: "175", s_ot_after: "0", s_ot_mult: "1.5" });
+  ok("a bad overtime rule refuses the save even though the pace was legal",
+     !r.saved && r.lastMsg.text === "settingsOtAfterMsg");
 }
 
 console.log("\n6. THE VALIDATED PATH IS THE ONLY WAY THE PAIR CAN BE WRITTEN");
@@ -324,10 +424,15 @@ console.log("\n6. THE VALIDATED PATH IS THE ONLY WAY THE PAIR CAN BE WRITTEN");
      /delete payload\.ot_after_hours;\s*delete payload\.ot_multiplier;/.test(fn));
   ok("and the stored figures are the ones the validator returned",
      /payload\.ot_after_hours = otRule\.after/.test(fn) && /payload\.ot_multiplier = otRule\.mult/.test(fn));
+  const code = fn.replace(/\/\*[\s\S]*?\*\//g, "");
   ok("the bounds are in the function, not only in its comment",
-     /a < 1 \|\| a > 168/.test(fn.replace(/\/\*[\s\S]*?\*\//g, "")) &&
-     /m < 1 \|\| m > 3/.test(fn.replace(/\/\*[\s\S]*?\*\//g, "")),
+     /a < 1 \|\| a > 168/.test(code) && /m < 1 \|\| m > 3/.test(code),
      "comments are stripped before this check, so my own prose cannot satisfy it");
+  ok("and so is the pace floor of 1, which is not the 0 the loop beside it uses",
+     /n < 1 \|\| n > 5000/.test(code) && /n < 0 \|\| \(cap !== null/.test(code),
+     "both floors must be present and different, or the pace joined the wrong loop");
+  ok("the pace refusal also returns before the save",
+     code.indexOf("settingsFeetPerDayMsg") < code.indexOf("db.rpc('save_company_settings'"));
 }
 
 console.log(`\n${fail === 0 ? "PASS" : "FAIL"}  ${pass} passed, ${fail} failed`);

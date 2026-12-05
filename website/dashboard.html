@@ -3344,6 +3344,41 @@
             <div><label data-t="settingsLabelOtMult">Overtime multiplier</label><input id="s_ot_mult" type="number" step="0.05" min="1" max="3" data-t="settingsPhOtMult"></div>
           </div>
         </div>
+        <!-- CREW PACE, which only exists as a box because the key finally has a
+             READER. Its own block for the overtime block's reason: the grid
+             above is headed as the starting values for a new job, and this is
+             not one. It reaches no quote and no wage.
+             DurationEstimator.kt:128 is its only reader, dividing a run's feet
+             by it -- through coerceAtLeast(1.0) -- to say how many days a job
+             takes.
+
+             WHY IT WAS NOT HERE ON 5 DEC. Until the app branch merged,
+             feet_per_day was in NEITHER company's settings row and
+             CloudSettings had no field for it, so a box here would have
+             written a key nothing read: a control that looks like it works.
+             SettingsSync.kt:79 and :293 are what changed, and :293 is also
+             why saveSettings() refuses a zero -- it pulls this through
+             `cloud.feetPerDay?.takeIf { it > 0.0 }`, so a stored 0 is skipped
+             and the phone keeps what it had. The page would say Saved and
+             nothing would move.
+
+             WHICH PHONES GET IT: an owner's or a manager's, which read the
+             company_settings row itself. A crew phone cannot -- the row is
+             hidden without SEE_MONEY -- and falls back to crew_settings(),
+             whose allowlist, read off the LIVE function on 5 Dec 2026, is
+             business_name, owner_name, phone, email, license_number,
+             post_spacing, concrete_bags, panel_width, panel_height, waste,
+             tools_list, order_template, hoa_template, review_template and
+             default_build_template. No feet_per_day, so a crew phone keeps
+             125. The note below says so rather than letting an owner discover
+             it from a schedule. -->
+        <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
+          <label data-t="settingsPaceHead">How fast your crew installs</label>
+          <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsPaceNote">A schedule, not a price. FenceFlowApp divides a job's fence feet by this to say how many days the work takes, and it reaches no quote and nobody's wage. Leave it empty and a phone uses 125 feet a day. It reaches an owner's or a manager's phone -- a crew member's phone stays on 125, because the short list of settings a crew phone is allowed to read does not include this one. Hours in a workday and break time stay on each phone.</p>
+          <div class="row2">
+            <div><label data-t="settingsLabelFeetPerDay">Feet per day</label><input id="s_feet_per_day" type="number" step="5" min="1" max="5000" data-t="settingsPhFeetPerDay"></div>
+          </div>
+        </div>
         <!-- THE COMPANY'S LOGO. Its own block rather than a box in the grid
              above, because it is not text and it does not save with the Save
              Settings button: an upload is finished the moment it lands, and a
@@ -5666,6 +5701,11 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     settingsOtMultMsg:'The overtime multiplier has to be between 1 and 3 — a 0 there would pay nothing for an overtime hour. Nothing was saved.',
     settingsGateRateMsg:'A gate rate cannot be negative — it is copied onto every new job. Nothing was saved.',
     settingsWasteMsg:'Waste has to be between 0 and 100 percent. Nothing was saved.',
+    settingsPaceHead:'How fast your crew installs',
+    settingsPaceNote:'A schedule, not a price. FenceFlowApp divides a job’s fence feet by this to say how many days the work takes, and it reaches no quote and nobody’s wage. Leave it empty and a phone uses 125 feet a day. It reaches an owner’s or a manager’s phone — a crew member’s phone stays on 125, because the short list of settings a crew phone is allowed to read does not include this one. Hours in a workday and break time stay on each phone.',
+    settingsLabelFeetPerDay:'Feet per day',
+    settingsPhFeetPerDay:'125 if you leave this empty',
+    settingsFeetPerDayMsg:'Feet per day has to be between 1 and 5000. A 0 is ignored by the phones, so saving one would change nothing. Nothing was saved.',
     settingsLabelOrderTpl:'Order email template', settingsLabelHoaTpl:'HOA email template',
     settingsLabelReviewTpl:'Review request message', settingsSaveBtn:'Save Settings',
     setSubBrand:'Business & Brand',
@@ -7640,6 +7680,11 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     settingsOtMultMsg:'El multiplicador de tiempo extra tiene que estar entre 1 y 3 — un 0 ahí no pagaría nada por una hora extra. No se guardó nada.',
     settingsGateRateMsg:'Una tarifa de puerta no puede ser negativa — se copia en cada trabajo nuevo. No se guardó nada.',
     settingsWasteMsg:'El desperdicio tiene que estar entre 0 y 100 por ciento. No se guardó nada.',
+    settingsPaceHead:'Qué tan rápido instala su cuadrilla',
+    settingsPaceNote:'Es un calendario, no un precio. FenceFlowApp divide los pies de cerca de un trabajo entre esta cifra para decir cuántos días toma la obra, y no llega a ninguna cotización ni al pago de nadie. Déjelo vacío y el teléfono usa 125 pies por día. Llega al teléfono de un dueño o de un gerente — el teléfono de un miembro de la cuadrilla se queda en 125, porque la lista corta de ajustes que un teléfono de cuadrilla puede leer no incluye este. Las horas del día de trabajo y el tiempo de descanso se quedan en cada teléfono.',
+    settingsLabelFeetPerDay:'Pies por día',
+    settingsPhFeetPerDay:'125 si deja esto vacío',
+    settingsFeetPerDayMsg:'Los pies por día tienen que estar entre 1 y 5000. Los teléfonos ignoran un 0, así que guardarlo no cambiaría nada. No se guardó nada.',
     settingsLabelOrderTpl:'Plantilla de correo de pedido', settingsLabelHoaTpl:'Plantilla de correo para la HOA',
     settingsLabelReviewTpl:'Mensaje para pedir reseñas', settingsSaveBtn:'Guardar ajustes',
     setSubBrand:'Negocio y marca',
@@ -9584,6 +9629,11 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     settingsOtMultMsg:'Le multiplicateur des heures supplémentaires doit être entre 1 et 3 — un 0 ne paierait rien pour une heure supplémentaire. Rien n’a été enregistré.',
     settingsGateRateMsg:'Un tarif de portail ne peut pas être négatif — il est copié sur chaque nouveau chantier. Rien n’a été enregistré.',
     settingsWasteMsg:'La perte doit être entre 0 et 100 pour cent. Rien n’a été enregistré.',
+    settingsPaceHead:'La vitesse de pose de votre équipe',
+    settingsPaceNote:'C’est un calendrier, pas un prix. FenceFlowApp divise les pieds de clôture d’un chantier par ce nombre pour dire combien de jours les travaux prennent, et cela n’atteint aucun devis ni la paie de personne. Laissez-le vide et le téléphone utilise 125 pieds par jour. Cela atteint le téléphone d’un propriétaire ou d’un gérant — le téléphone d’un membre de l’équipe reste à 125, parce que la courte liste de réglages qu’un téléphone d’équipe peut lire ne comprend pas celui-ci. Les heures de la journée de travail et le temps de pause restent sur chaque téléphone.',
+    settingsLabelFeetPerDay:'Pieds par jour',
+    settingsPhFeetPerDay:'125 si vous laissez vide',
+    settingsFeetPerDayMsg:'Les pieds par jour doivent être entre 1 et 5000. Les téléphones ignorent un 0, donc l’enregistrer ne changerait rien. Rien n’a été enregistré.',
     settingsLabelOrderTpl:'Modèle de courriel de commande', settingsLabelHoaTpl:'Modèle de courriel pour la copropriété',
     settingsLabelReviewTpl:'Message de demande d’avis', settingsSaveBtn:'Enregistrer les paramètres',
     setSubBrand:'Entreprise et marque',
@@ -32250,7 +32300,8 @@ const SET={s_businessName:'business_name',s_ownerName:'owner_name',s_phone:'phon
   s_license:'license_number',s_tax:'tax_rate',s_markup:'markup',s_labor:'labor_rate',
   s_spacing:'post_spacing',s_bags:'concrete_bags',s_pw:'panel_width',s_ph:'panel_height',
   s_min:'min_job_charge',s_min_labor:'min_labor_charge',
-  // Added 5 Dec 2026. In SET, not handled separately, so all four inherit the
+  // Added 5 Dec 2026 (s_feet_per_day once the app branch merged and gave the
+  // key a reader). In SET, not handled separately, so all five inherit the
   // three things this map already carries: loadSettings() fills the box from
   // the stored key, saveSettings() skips a BLANK numeric instead of writing a
   // zero over a real figure, and the unsaved-changes bar watches them (it
@@ -32259,6 +32310,7 @@ const SET={s_businessName:'business_name',s_ownerName:'owner_name',s_phone:'phon
   // below before the save, which is the only path allowed to write it.
   s_gate_rate:'gate_rate',s_waste:'waste',
   s_ot_after:'ot_after_hours',s_ot_mult:'ot_multiplier',
+  s_feet_per_day:'feet_per_day',
   s_order:'order_template',s_hoa:'hoa_template',s_review:'review_template',
   // The one colour on the letters FenceFlowApp sends for this company: the
   // button, a rule under the logo, and a light tint behind the card. An
@@ -32267,7 +32319,7 @@ const SET={s_businessName:'business_name',s_ownerName:'owner_name',s_phone:'phon
   // product's own blue rather than being repaired.
   s_brandColor:'brand_color'};
 const SET_NUM=['s_tax','s_markup','s_labor','s_spacing','s_bags','s_pw','s_ph','s_min','s_min_labor',
-  's_gate_rate','s_waste','s_ot_after','s_ot_mult'];
+  's_gate_rate','s_waste','s_ot_after','s_ot_mult','s_feet_per_day'];
 
 async function loadSettings(){
   // "the office does not have the business name, it's not synching" -- the
@@ -32480,6 +32532,30 @@ async function saveSettings(){
     if (raw === '') continue;
     const n = Number(raw);
     if (!Number.isFinite(n) || n < 0 || (cap !== null && n > cap)) return msg('setMsg', tr(whyKey), 'err');
+  }
+
+  /* CREW PACE, and the reason it is not in the loop above: its floor is 1
+     and theirs is 0. A gate rate of 0 and a waste of 0 are decisions, and
+     they travel. A pace of 0 does not travel at all --
+     SettingsSync.kt:293 pulls it through `takeIf { it > 0.0 }`, so a stored
+     zero is skipped and every phone keeps the figure it already had. The save
+     would succeed, the page would say Saved, and nothing would change: the
+     exact shape of fake control this whole panel exists to remove. Refusing
+     it here is the difference.
+
+     The bounds are 1 to 5,000 and they are a typo catch, not a rule: 5,000 ft
+     in a day is about a mile of fence, so anything past it is a slipped decimal
+     rather than a crew, and under a foot a day is not a pace either. They
+     cannot catch 1250 typed for 125, which is why the box shows the figure a
+     blank produces instead of pretending the bounds are the safety. The same
+     three numbers are on the input (min, max) and in the message, so the
+     browser's own spinner and this refusal cannot disagree. */
+  {
+    const raw = String($('s_feet_per_day')?.value ?? '').trim();
+    if (raw !== '') {
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 1 || n > 5000) return msg('setMsg', tr('settingsFeetPerDayMsg'), 'err');
+    }
   }
 
   const {error}=await db.rpc('save_company_settings',{new_settings:payload});
