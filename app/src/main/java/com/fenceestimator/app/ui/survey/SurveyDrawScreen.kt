@@ -124,6 +124,7 @@ import com.fenceestimator.app.estimate.ScaleBasis
 import com.fenceestimator.app.geometry.FenceCodec
 import com.fenceestimator.app.geometry.FenceGeometryEngine
 import com.fenceestimator.app.geometry.FencePoint
+import com.fenceestimator.app.geometry.enclosesLoop
 import com.fenceestimator.app.geometry.markerGrabDistance
 import com.fenceestimator.app.geometry.GateMarker
 import com.fenceestimator.app.geometry.GateMounting
@@ -1694,7 +1695,7 @@ fun SurveyDrawScreen(
                                                             canvasContentSize.first, canvasContentSize.second,
                                                             canvasSize, viewZoom, viewPan
                                                         )
-                                                        val segs = if (activeRun.closedLoop)
+                                                        val segs = if (enclosesLoop(committedPoints.size, activeRun.closedLoop))
                                                             committedPoints.size else committedPoints.size - 1
                                                         var best: Int? = null
                                                         var bestDist = SEGMENT_LABEL_HIT_RADIUS_PX
@@ -2216,7 +2217,7 @@ fun SurveyDrawScreen(
                         // "build this" without a legend, on this screen or the
                         // crew's copy of it.
                         val activeLineColor = if (activeRun.isTeardown) PlanColors.teardownLine else PlanColors.fenceLine
-                        val segCount = if (activeRun.closedLoop) points.size else points.size - 1
+                        val segCount = if (enclosesLoop(points.size, activeRun.closedLoop)) points.size else points.size - 1
                         // The fence is drawn as the pieces either side of each
                         // opening rather than one line with a symbol on top, so
                         // a gate reads as a way through. It also makes an
@@ -3964,7 +3965,12 @@ private fun PropertyInfoPanel(
                         }
                     }
                     Spacer(Modifier.height(Space.sm))
-                    if (closedLoop) {
+                    // enclosesLoop, not the raw flag: two points enclose
+                    // nothing, so there is no perimeter to report. The figure
+                    // itself is right either way now the engine is fixed; what
+                    // this stops is 35ft of straight fence being labelled as a
+                    // perimeter.
+                    if (enclosesLoop(committedPoints.size, closedLoop)) {
                         Text(
                             stringResource(
                                 R.string.misc_survey_perimeter_total,

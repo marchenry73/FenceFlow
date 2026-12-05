@@ -25,4 +25,9 @@
     <string name="jd_action_navigate">Itinéraire</string>
     <string name="jd_action_no_app">Rien sur ce téléphone ne peut ouvrir cela</string>
 
+    <!-- Item 5(c) -->
+    <string name="jd_tab_quote">Devis</string>
+    <string name="jd_tab_build">Chantier</string>
+    <string name="jd_tab_money">Argent</string>
+    <string name="jd_tab_more">Plus</string>
 </resources>

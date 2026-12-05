@@ -100,6 +100,23 @@ check("15.1 degree bend is CORNER", [bendCorner.cornerCount, bendCorner.endCount
 const square = analyze([{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 400 }, { x: 0, y: 400 }], 20, true);
 check("closed square: 4 corners, 80 ft", [square.cornerCount, square.endCount, square.totalLinearFeet], [4, 0, 80]);
 check("uncalibrated is nothing", analyze([{ x: 0, y: 0 }, { x: 400, y: 0 }], 0, false).totalLinearFeet, 0);
+// TWO POINTS CANNOT ENCLOSE ANYTHING, so the closed-loop flag is inert on
+// them. It was read raw -- `segmentCount = closedLoop ? n : n - 1` -- which
+// walked the one side twice: 35 ft of fence measured and priced as 70 ft. The
+// same arithmetic also skipped the endpoint branch, so each end was
+// classified by turn angle instead, and the turn at an end of a two-point
+// loop is 180 degrees against a 15 degree threshold. A two-point fence was
+// therefore quoted at double its footage with two corner posts and no end
+// posts.
+const twoPointLoop = analyze([{ x: 0, y: 0 }, { x: 700, y: 0 }], 20, true);
+check("2-point loop measures one side", [twoPointLoop.segments.length, twoPointLoop.totalLinearFeet], [1, 35]);
+check("2-point loop has two ends, no corners", [twoPointLoop.cornerCount, twoPointLoop.endCount, twoPointLoop.lineVertexCount], [0, 2, 0]);
+// THE BOUNDARY, and the control that must not move: three points is the
+// smallest count that can enclose anything, so all three sides stay. An
+// off-by-one in the guard would turn every triangular enclosure into an open
+// run and drop a side off the quote -- the same defect pointed the other way.
+const triangleLoop = analyze([{ x: 0, y: 0 }, { x: 600, y: 0 }, { x: 0, y: 800 }], 20, true);
+check("3-point loop keeps three sides", [triangleLoop.segments.length, triangleLoop.endCount, triangleLoop.totalLinearFeet], [3, 0, 120]);
 
 // ---------------------------------------------------------------------------
 // Whole-job cases

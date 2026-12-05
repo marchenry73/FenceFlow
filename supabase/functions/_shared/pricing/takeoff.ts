@@ -351,6 +351,15 @@ export function resolveGeometry(run: FenceRun, pixelsPerFoot: number): FenceGeom
       vertices: [],
       cornerCount: coerceAtLeast(run.manualCornerCount, 0),
       // A closed loop has no loose ends; an open run has two.
+      //
+      // THE RAW FLAG, ON PURPOSE. analyze() reads it through enclosesLoop
+      // because two points cannot enclose anything -- but there are no points
+      // on this branch. The footage was typed, `vertices` is empty, and
+      // decodePoints is never called. A run quoted at a typed 120 ft with the
+      // loop box ticked has nothing to count, and guarding this on a point
+      // count would buy it two end posts it has not got. smoke.ts case2 pins
+      // end_count 0 for this exact shape, so writing the guard here turns
+      // that check red rather than shipping quietly.
       endCount: run.closedLoop ? 0 : 2,
       lineVertexCount: 0,
     };

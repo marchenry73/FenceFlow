@@ -42,7 +42,7 @@ class MoneyDialogGuardsTest {
 
     @Test
     fun `Add Expense cannot confirm a non-positive amount`() {
-        val confirm = confirmButton(block(src("ui/jobs/JobDetailScreen.kt"), "private fun AddExpenseDialog("))
+        val confirm = confirmButton(block(jobsSrc(), "fun AddExpenseDialog("))
         assertTrue(
             "AddExpenseDialog's confirm button must be gated on a positive amount: $confirm",
             gatesOnPositiveAmount(confirm)
@@ -51,7 +51,7 @@ class MoneyDialogGuardsTest {
 
     @Test
     fun `Add Change Order cannot confirm a non-positive amount`() {
-        val confirm = confirmButton(block(src("ui/jobs/JobDetailScreen.kt"), "private fun AddChangeOrderDialog("))
+        val confirm = confirmButton(block(jobsSrc(), "fun AddChangeOrderDialog("))
         assertTrue(
             "AddChangeOrderDialog's confirm button must be gated on a positive amount: $confirm",
             gatesOnPositiveAmount(confirm)
@@ -82,10 +82,49 @@ class MoneyDialogGuardsTest {
     }
 
     @Test
+    fun `a comment quoting the gate does not satisfy the amount checker -- planted failure`() {
+        // THE SHAPE THAT MADE THE ADD-EXPENSE CHECK UNABLE TO FAIL. The real
+        // AddExpenseDialog has a comment above its confirm button explaining
+        // which gate it gained, and the comment quotes the gate. The checker
+        // took the FIRST `enabled = ...` in the button region, found the one
+        // inside the comment, and answered yes about code it had not read --
+        // so removing the real gate left the check green. Found by breaking
+        // the gate on purpose and watching nothing go red.
+        //
+        // The planted failures above did not catch it because they feed the
+        // checker synthetic snippets with no comments in them. A checker only
+        // ever shown clean input looks like it has teeth.
+        val gateInACommentOnly = """
+            confirmButton = {
+                // this button had no gate; the refund one has
+                // (`enabled = amount > 0.0 && !tooMuch`)
+                Button(
+                    enabled = true,
+                    onClick = { onConfirm(category, description, amount) }
+                ) { Text("Add") }
+            },
+        """.trimIndent()
+        assertFalse(
+            "a comment naming the gate must not count as the gate -- this is a $0 expense " +
+                "going in because a check read a sentence instead of the code",
+            gatesOnPositiveAmount(confirmButton(gateInACommentOnly))
+        )
+
+        // ...and the same region WITH a real gate must still pass, so the fix
+        // is not just "always answer no", which would pass the line above and
+        // silently stop defending all three dialogs.
+        val realGate = gateInACommentOnly.replace("enabled = true,", "enabled = amount > 0.0,")
+        assertTrue(
+            "a real gate must still be recognised once comments are ignored",
+            gatesOnPositiveAmount(confirmButton(realGate))
+        )
+    }
+
+    @Test
     fun `the refund dialog this pattern came from still has the gate`() {
         // The gate above is copied from here. If this one ever loses it, the
         // other two are copies of nothing.
-        val confirm = confirmButton(block(src("ui/jobs/JobDetailScreen.kt"), "private fun RefundControl("))
+        val confirm = confirmButton(block(jobsSrc(), "fun RefundControl("))
         assertTrue(gatesOnPositiveAmount(confirm))
     }
 
@@ -93,7 +132,7 @@ class MoneyDialogGuardsTest {
 
     @Test
     fun `Record Payment asks again before recording more than is owed`() {
-        val control = block(src("ui/jobs/JobDetailScreen.kt"), "private fun RecordPaymentControl(")
+        val control = block(jobsSrc(), "fun RecordPaymentControl(")
         // It must notice at all...
         assertTrue(
             "RecordPaymentControl must compare the typed amount against what is owed",
@@ -198,6 +237,38 @@ class MoneyDialogGuardsTest {
 
     // ---- reading the source --------------------------------------------
 
+    /**
+     * Every Kotlin source of the job screen, concatenated.
+     *
+     * Reading one named file was right while the job screen WAS one file. The
+     * tab split moved these declarations into sibling files and made them
+     * `internal`, and every check here that lifted one by name broke -- each
+     * as a missing-marker error, which looks like a broken test rather than a
+     * missing gate. The package is the unit that actually matters: a gate is
+     * a gate wherever in the job screen it sits.
+     *
+     * This is not a loosening. The names looked up through it are declarations
+     * that exist exactly once in the package, so the question is the same one;
+     * and [functionBody] and [block] still raise when the marker is gone, so a
+     * gate that is genuinely deleted still fails, and fails loudly.
+     */
+    private fun jobsSrc(): String {
+        val bases = listOf(
+            File("src/main/java/com/fenceestimator/app"),
+            File("app/src/main/java/com/fenceestimator/app"),
+        )
+        val base = bases.firstOrNull { it.isDirectory }
+            ?: error("could not locate sources from ${File(".").absolutePath}")
+        val dir = File(base, "ui/jobs")
+        val files = (dir.listFiles() ?: emptyArray())
+            .filter { it.isFile && it.name.endsWith(".kt") }
+            .sortedBy { it.name }
+        check(files.isNotEmpty()) { "no Kotlin sources under ${dir.absolutePath}" }
+        // Normalised, for the reason the single-file reader normalises: this
+        // worktree is CRLF and a text check must not depend on which it got.
+        return files.joinToString("\n") { it.readText().replace("\r\n", "\n") }
+    }
+
     private fun src(rel: String): String {
         val bases = listOf(
             File("src/main/java/com/fenceestimator/app"),
@@ -240,7 +311,37 @@ class MoneyDialogGuardsTest {
      * what AddChangeOrderDialog already had, and it is the thing being fixed.
      */
     private fun gatesOnPositiveAmount(confirm: String): Boolean {
-        val enabled = Regex("enabled\\s*=\\s*([^\\n]*)").find(confirm)?.groupValues?.get(1) ?: return false
+        // COMMENTS OFF FIRST, and this line is the whole check. Without it the
+        // first `enabled = ...` in the real AddExpenseDialog is the one inside
+        // the comment above the button -- which quotes the very gate this looks
+        // for -- so the answer came from a sentence rather than from the code,
+        // and deleting the real gate did not turn this red.
+        val code = confirm.split("\n").joinToString("\n") { withoutComments(it) }
+        val enabled = Regex("enabled\\s*=\\s*([^\\n]*)").find(code)?.groupValues?.get(1) ?: return false
         return Regex("\\b(amount|cost)\\b\\s*>\\s*0(\\.0)?").containsMatchIn(enabled)
+    }
+
+    /**
+     * [line] with any `//` comment removed, string literals left alone.
+     *
+     * The same helper SectionOrderMatchesEmissionTest uses, and deliberately
+     * the same one: a second, subtly different comment stripper in the same
+     * package is how the two drift apart. String-aware because a `//` inside a
+     * string literal is not a comment.
+     */
+    private fun withoutComments(line: String): String {
+        var i = 0
+        var inStr = false
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                inStr && c == '\\' -> i++
+                inStr && c == '"' -> inStr = false
+                !inStr && c == '"' -> inStr = true
+                !inStr && line.startsWith("//", i) -> return line.substring(0, i)
+            }
+            i++
+        }
+        return line
     }
 }
