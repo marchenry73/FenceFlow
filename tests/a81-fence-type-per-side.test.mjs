@@ -56,6 +56,10 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+// The job-detail screen is eight files since 5 Dec 2026; screenSource()
+// is what readFileSync(JobDetailScreen.kt) used to mean. See
+// tests/_job-detail-source.mjs for why this is discovered, not listed.
+import { screenSource } from "./_job-detail-source.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
@@ -470,7 +474,7 @@ eq("1g", "a job whose ONLY side is a teardown still falls back to VINYL, not to 
 
 // Where it is actually wired in. The job screen's dialog (allowed to edit),
 // and the drawing screen's quick-add (an anchored edit for the orchestrator).
-const jobDetail = read(JOBDETAIL);
+const jobDetail = screenSource();
 ok("1h", "the Add dialog opens on the inherited type, not a hardcoded VINYL",
   /initialType = com\.fenceestimator\.app\.ui\.runs\.RunTypeChange\.defaultTypeFor\(existingRuns\)/.test(jobDetail) &&
   /var type by remember \{ mutableStateOf\(initialType\) \}/.test(jobDetail));

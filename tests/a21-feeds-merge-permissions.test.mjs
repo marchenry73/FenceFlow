@@ -16,6 +16,10 @@
 // Run: node tests/a21-feeds-merge-permissions.test.mjs
 
 import { readFileSync } from "node:fs";
+// The job-detail screen is eight files since 5 Dec 2026; screenSource()
+// is what readFileSync(JobDetailScreen.kt) used to mean. See
+// tests/_job-detail-source.mjs for why this is discovered, not listed.
+import { screenSource, declIndex, declCount } from "./_job-detail-source.mjs";
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {
@@ -23,15 +27,11 @@ const ok = (label, cond, detail = "") => {
   else { fail++; console.log(`  FAIL  ${label}${detail ? " — " + detail : ""}`); }
 };
 
-const screenPath = new URL(
-  "../app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailScreen.kt",
-  import.meta.url,
-);
 const fieldCardPath = new URL(
   "../app/src/main/java/com/fenceestimator/app/ui/jobs/FieldChangesSection.kt",
   import.meta.url,
 );
-const screen = readFileSync(screenPath, "utf8");
+const screen = screenSource();
 const fieldCard = readFileSync(fieldCardPath, "utf8");
 
 const count = (haystack, needle) => haystack.split(needle).length - 1;
@@ -70,7 +70,7 @@ console.log("\n1. one section replaced two:");
   ok("the old field-changes card's own SectionCard title is gone (no standalone field card)",
     !screen.includes("SectionCard(title = stringResource(R.string.jd_section_field_changes)"));
   ok("JobChangesSection is defined exactly once",
-    count(screen, "private fun JobChangesSection(") === 1);
+    declCount(screen, "JobChangesSection") === 1);
   ok("JobChangesSection is called exactly once (definition + one call site = 2 total occurrences)",
     count(screen, "JobChangesSection(") === 2);
   ok("the old top-level FieldChangesSection wrapper composable is gone from its file",
@@ -79,8 +79,11 @@ console.log("\n1. one section replaced two:");
 
 // Slice out the merged composable's own body so the checks below are scoped
 // to it specifically, not to the whole 4000+ line screen file.
-const defStart = screen.indexOf("private fun JobChangesSection(");
-const nextDef = screen.indexOf("private fun DrawingChangeCard(", defStart);
+// Modifier-agnostic since the 5 Dec split: both composables moved to
+// JobDetailMoreSections.kt and became `internal`, so the old "private fun"
+// anchors returned -1 and this slice was the empty string.
+const defStart = declIndex(screen, "JobChangesSection");
+const nextDef = declIndex(screen, "DrawingChangeCard", defStart);
 ok("could locate the merged composable's body to scope the rest of this file's checks",
   defStart !== -1 && nextDef !== -1 && nextDef > defStart);
 const section = screen.slice(defStart, nextDef);
@@ -144,7 +147,21 @@ console.log("\n4. the two actions kept their own, different permissions:");
   // SessionState getters the server actually keys its own enforcement off of
   // (EDIT_JOBS for fence_runs writes being offered at all; APPROVE_PLAN_CHANGES
   // being the one the field_changes UPDATE RLS policy checks).
-  const callSite = screen.slice(screen.indexOf("JobChangesSection(", screen.indexOf("item {", screen.indexOf("val jobNeedsReapproval"))));
+  // The `item {` hop is matched as a pattern, not as a literal: the emitter
+  // gained a scroll key on 5 Dec (`item(key = "job-changes") {`), which moved
+  // no gate at all, but turned the literal search into a miss -- and a miss
+  // here slices from -1, so both checks below failed while the call site was
+  // perfectly correct. a72 was rewritten for this exact reason on 4 Dec; the
+  // argument list is none of this test's business.
+  const stateAt = screen.indexOf("val jobNeedsReapproval");
+  const itemRe = /item\s*(?:\([^)]*\)\s*)?\{/g;
+  itemRe.lastIndex = stateAt;
+  const itemHit = stateAt >= 0 ? itemRe.exec(screen) : null;
+  const callAt = itemHit ? screen.indexOf("JobChangesSection(", itemHit.index) : -1;
+  ok("the call site was located at all -- positive control for the two checks below",
+    stateAt >= 0 && itemHit !== null && callAt > 0,
+    `jobNeedsReapproval@${stateAt} item@${itemHit ? itemHit.index : -1} call@${callAt}`);
+  const callSite = callAt > 0 ? screen.slice(callAt) : "";
   ok("the call site wires the restore gate to session.canEditJobs",
     callSite.slice(0, 400).includes("canEditDrawing = session.canEditJobs"));
   ok("the call site wires the approve/reject gate to session.canApprovePlanChanges",

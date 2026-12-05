@@ -16,6 +16,10 @@
 // Run: node tests/a22-jobscreen-permissions-and-guest-gates.test.mjs
 
 import { readFileSync } from "node:fs";
+// The job-detail screen is eight files since 5 Dec 2026; screenSource()
+// is what readFileSync(JobDetailScreen.kt) used to mean. See
+// tests/_job-detail-source.mjs for why this is discovered, not listed.
+import { screenSource, declIndex } from "./_job-detail-source.mjs";
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {
@@ -23,10 +27,6 @@ const ok = (label, cond, detail = "") => {
   else { fail++; console.log(`  FAIL  ${label}${detail ? " — " + detail : ""}`); }
 };
 
-const screenPath = new URL(
-  "../app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailScreen.kt",
-  import.meta.url,
-);
 const vmPath = new URL(
   "../app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailViewModel.kt",
   import.meta.url,
@@ -35,7 +35,7 @@ const stringsPath = new URL(
   "../app/src/main/res/values/strings.xml",
   import.meta.url,
 );
-const screen = readFileSync(screenPath, "utf8");
+const screen = screenSource();
 const vm = readFileSync(vmPath, "utf8");
 const strings = readFileSync(stringsPath, "utf8");
 
@@ -62,8 +62,9 @@ console.log("\n0. positive controls:");
 
 // Slice out JobChangesSection's own body, the same way a21 does, so checks
 // below are scoped to it rather than to the whole 4000+ line screen file.
-const defStart = screen.indexOf("private fun JobChangesSection(");
-const nextDef = screen.indexOf("private fun DrawingChangeCard(", defStart);
+// Modifier-agnostic since the 5 Dec split; see a21 and _job-detail-source.mjs.
+const defStart = declIndex(screen, "JobChangesSection");
+const nextDef = declIndex(screen, "DrawingChangeCard", defStart);
 ok("could locate JobChangesSection's body to scope the checks below",
   defStart !== -1 && nextDef !== -1 && nextDef > defStart);
 const section = screen.slice(defStart, nextDef);
@@ -167,12 +168,12 @@ console.log("\n2b. rescheduleOtherJob refuses the guest demo in the view model t
 console.log("\n3. re-signing the contract is absent for the guest demo:");
 {
   ok("StaleSignatureBanner takes a canReSign: Boolean parameter",
-    /private fun StaleSignatureBanner\(\s*job: Job,\s*contractTotal: Double,\s*linearFeet: Float,[\s\S]{0,400}canReSign: Boolean,/.test(screen));
+    /(?:private|internal|public) fun StaleSignatureBanner\(\s*job: Job,\s*contractTotal: Double,\s*linearFeet: Float,[\s\S]{0,400}canReSign: Boolean,/.test(screen));
   ok("the Get New Signature button is wrapped in `if (canReSign)`",
     screen.includes("if (canReSign) {\n                Button(onClick = onGetNewSignature, modifier = Modifier.fillMaxWidth()) {"));
   ok("the informational stale-signature text (title + body) is NOT inside the canReSign branch",
     (() => {
-      const fnStart = screen.indexOf("private fun StaleSignatureBanner(");
+      const fnStart = declIndex(screen, "StaleSignatureBanner");
       const fnEnd = screen.indexOf("\n}\n", fnStart);
       const body = screen.slice(fnStart, fnEnd);
       const ifIdx = body.indexOf("if (canReSign)");

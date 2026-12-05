@@ -7,6 +7,10 @@ import { readFileSync } from "node:fs";
 
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+// The job-detail screen is eight files since 5 Dec 2026; screenSource()
+// is what readFileSync(JobDetailScreen.kt) used to mean. See
+// tests/_job-detail-source.mjs for why this is discovered, not listed.
+import { screenSource, declIndex, nextDeclIndex } from "./_job-detail-source.mjs";
 // Relative, so this runs wherever the repo is checked out -- the
 // scratchpad copy it grew up in had an absolute path.
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -22,21 +26,27 @@ function ok(name, cond) {
   else { fails.push(name); console.log("  FAIL  " + name); }
 }
 
-const screen = readFileSync(SCREEN_PATH, "utf8");
+const screen = screenSource();
 const engine = readFileSync(ENGINE_PATH, "utf8");
 const totalsTs = readFileSync(TOTALS_PATH, "utf8").replace(/\r\n/g, "\n");
 
 // ---- slice TeardownFields out of the file, not the file out of the repo ----
-const defStart = screen.indexOf("private fun TeardownFields(");
-const nextDef = screen.indexOf("\nprivate fun ", defStart + 10);
+// The modifier is not part of the anchor. The 5 Dec split moved TeardownFields
+// into JobDetailQuoteSections.kt and widened it from `private` to `internal`
+// so the screen next door could still call it -- which turned
+// indexOf("private fun TeardownFields(") into -1, and slice(-1, -1) into the
+// empty string. Every "still writes its field" check below then read nothing
+// and failed; worse, the two negative controls read nothing and PASSED.
+const defStart = declIndex(screen, "TeardownFields");
+const nextDef = nextDeclIndex(screen, defStart + 10);
 const region = screen.slice(defStart, nextDef);
 
 console.log("\n0. the slicer isolated the one function:");
 ok("positive control: the region contains TeardownFields' own switch", region.includes("jd_include_teardown"));
 ok("positive control: the region stops before the next top-level fun",
-  defStart > 0 && nextDef > defStart && region.indexOf("\nprivate fun ", 5) === -1);
+  defStart > 0 && nextDef > defStart && nextDeclIndex(region, 5) === -1);
 ok("negative control: the region does not run on into a neighbouring composable",
-  !region.includes("private fun ConfirmDeleteJobDialog(") && !region.includes("private fun MoneyLine("));
+  declIndex(region, "ConfirmDeleteJobDialog") === -1 && declIndex(region, "MoneyLine") === -1);
 
 // ---- D5's absolute: none of the five controls may be removed ----
 console.log("\n1. all five teardown controls are still present and still write their own job field:");

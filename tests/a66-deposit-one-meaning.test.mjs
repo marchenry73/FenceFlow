@@ -59,6 +59,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+// The job-detail screen is eight files since 5 Dec 2026; screenSource()
+// is what readFileSync(JobDetailScreen.kt) used to mean. See
+// tests/_job-detail-source.mjs for why this is discovered, not listed.
+import { screenSource } from "./_job-detail-source.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 // Line endings differ between a checkout and an edit, and a fingerprint that
@@ -679,7 +683,7 @@ test("the owner's job screen states the rule the button applies, in all three la
 });
 
 test("the capped label comes from the suggestion itself, not from the old $10 rounding", () => {
-  const screen = read(JOB_SCREEN);
+  const screen = screenSource();
   assert.match(screen, /val suggestionIsCapped = suggestion\.capped/);
   assert.ok(
     !/ceil\(\(materialCost - paidSoFar\) \/ 10\.0\)/.test(screen),
@@ -822,7 +826,7 @@ test("a deposit typed with cents is stored to the cent", () => {
     "PLANTED: the page's own figure carried the dust",
   );
   assert.match(
-    read(JOB_SCREEN),
+    screenSource(),
     /depositAmount = EstimateEngine\.roundToCents\(typed\.toDouble\(\)\)/,
     "the one write that stores a typed deposit has to round it",
   );
