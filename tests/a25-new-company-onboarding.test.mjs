@@ -716,8 +716,11 @@ test("FIXED: the office wizard keeps a company's zero tax and zero markup, and a
 });
 
 test("FIXED: a stored company setting of ZERO reaches the job as zero (gate rate and waste come off company_settings, not a field)", async () => {
-  // gate_rate and waste have no on-screen field, so they arrive from
-  // companySetting(key, fallback) -- which already answers the fallback for an
+  // gate_rate and waste arrive from companySetting(key, fallback), not from a
+  // DOM field, and still do now that the Settings tab has boxes for them: a
+  // job is created from what the company has STORED, not from whatever is
+  // sitting unsaved in a form on another tab. companySetting already answers
+  // the fallback for an
   // absent or blank value. num(x)||dflt then threw away a stored 0 a second
   // time, so a company that charges nothing extra for a gate was billed $20/ft.
   const stored = await runWizSaveWho(WIZ_SRC, chose({}), { gate_rate: 0, waste: 0 });
@@ -881,16 +884,37 @@ test("GAP (pinned): the phone's defaults are literals -- 7% tax, 0 markup, $8/ft
   assert.ok(!/setup|essential|companySetting|catalogCount|observeCatalog/i.test(create), "createJob asks nothing about setup or the catalog");
 });
 
-test("GAP (pinned): gate_rate has no field on the Settings tab or the phone -- only the setup wizard does (the checklist makes it essential: see the LIVE checklist test)", () => {
+/* HALF FIXED 5 Dec 2026, and the two halves are now different problems.
+ *
+ * The Settings-tab half is closed: gate_rate, waste, ot_after_hours and
+ * ot_multiplier all have boxes there, in the SET map, bounded in
+ * saveSettings(). tests/a245-the-overtime-rule-has-a-screen.test.mjs holds
+ * that panel; this test keeps watching the ONE assertion it owned that is
+ * still true, so the pin tracks the code instead of forbidding the fix.
+ *
+ * The phone half is still open, and is money: CloudSettings carries no
+ * gate_rate because the phone keeps it PER JOB (Entities.kt's Job.
+ * gateRatePerFt = 20.0), so a company figure set in the office reaches a job
+ * the office creates and not one started in the field -- $2,250 against $100
+ * on a 5 ft gate at $450/ft. Closing it changes what a new phone job costs,
+ * so it is written up in docs/WEB_BRIEF_2026-12-04.md for March rather than
+ * shipped, and the Settings tab says so on screen (settingsGateRateNote).
+ */
+test("FIXED (Settings tab) / GAP (phone): gate_rate has a field in the office now, and still none on the phone", () => {
   const SET = new Function(grabConst(DASH, "SET") + "; return SET;")();
   assert.ok(SET.s_tax && SET.s_labor && SET.s_min, "control: the Settings tab's map holds the other essentials");
-  assert.ok(!Object.values(SET).includes("gate_rate"), "the Settings tab writes no gate_rate");
+  assert.ok(Object.values(SET).includes("gate_rate"), "the Settings tab writes gate_rate");
+  for (const key of ["waste", "ot_after_hours", "ot_multiplier"]) {
+    assert.ok(Object.values(SET).includes(key), `the Settings tab writes ${key}`);
+  }
   const sync = stripKt(read("app/src/main/java/com/fenceestimator/app/cloud/SettingsSync.kt"));
   const cloud = sync.slice(sync.indexOf("data class CloudSettings("));
   const fields = cloud.slice(0, matchClose(cloud, cloud.indexOf("(")));
   assert.match(fields, /@SerialName\("labor_rate"\)/, "control: the phone syncs labour rate");
-  assert.ok(!/gate_rate/.test(fields), "the phone syncs no gate_rate");
-  assert.match(grabFn(DASH, "swRatesHtml"), /id="sw_gate_rate"/, "control: the setup wizard's Rates step has it");
+  assert.ok(!/gate_rate/.test(fields),
+    "the phone now syncs a gate_rate: the office's settingsGateRateNote says it does not, " +
+    "so update that note in all three languages and the section 4b block in a245");
+  assert.match(grabFn(DASH, "swRatesHtml"), /id="sw_gate_rate"/, "control: the setup wizard's Rates step still has it");
   assert.match(grabFn(DASH, "swSaveRates"), /gate_rate:/, "and saves it");
 });
 

@@ -3282,6 +3282,67 @@
           <div><label data-t="settingsLabelPanelH">Panel height (ft)</label><input id="s_ph" type="number" step="0.1"></div>
           <div><label data-t="settingsLabelMinCharge">Minimum job charge ($)</label><input id="s_min" type="number" step="1"></div>
           <div><label data-t="settingsLabelMinLaborCharge">Minimum labor charge ($)</label><input id="s_min_labor" type="number" step="1"></div>
+          <!-- GATE RATE AND WASTE, WHICH THE SETUP WIZARD COULD ALWAYS SET AND
+               THIS PANEL COULD NOT. Both are read by createJob/the New client
+               wizard off company_settings (settingOr(stored,'gate_rate',20)),
+               so until now a company that wanted to change either after setup
+               had to run the setup wizard again or write the row by hand.
+               Blank means "I did not set this": the placeholder names the
+               figure a blank actually produces, which is what the job gets. -->
+          <div><label data-t="settingsLabelGateRate">Gate rate ($/ft)</label><input id="s_gate_rate" type="number" step="0.5" min="0" data-t="settingsPhGateRate"></div>
+          <div><label data-t="settingsLabelWaste">Waste (%)</label><input id="s_waste" type="number" step="0.5" min="0" max="100" data-t="settingsPhWaste"></div>
+        </div>
+        <!-- WHICH JOBS THE GATE RATE AND WASTE ACTUALLY REACH.
+             The office copies both onto a job it creates (createJob reads
+             settingOr(stored,'gate_rate',20) off company_settings). A job
+             STARTED ON A PHONE does not: BusinessProfile has no company-level
+             copy of either, so JobsViewModel.createJob -- which carries tax,
+             markup, labour rate and both minimums across, and says in its own
+             comment that it carries "every pricing default" -- leaves
+             Job.gateRatePerFt and Job.wastePercent on the entity defaults of
+             20.0 and 0.0 (Entities.kt:234,240). EstimateEngine.kt:1966 then
+             charges the gate feet at that Kotlin field, so for a company that
+             charges $450/ft on gates a 5 ft gate is $2,250 from the office and
+             $100 from the field.
+
+             That divergence is older than this box -- the setup wizard could
+             already set the company key -- but a box here makes it reachable,
+             so the panel says so rather than letting the owner find out from a
+             quote. Closing it properly means a CloudSettings key, a
+             BusinessProfile field and a line in createJob, which changes what
+             a new phone job COSTS; that is March's call, written up in
+             docs/WEB_BRIEF_2026-12-04.md.
+             tests/a245 reads Entities.kt and JobsViewModel.kt and fails if the
+             phone ever starts carrying them, so this note cannot quietly go
+             stale in the direction of being too pessimistic. -->
+        <p style="font-size:11px;color:var(--muted);margin:-4px 0 10px" data-t="settingsGateRateNote">Gate rate and waste start every new job you create here in the office. A job started on a phone begins at $20/ft for gates and no waste allowance whatever this says, because the phones keep those two per job rather than per company -- so if you start a job in the field, set them on the job.</p>
+        <!-- THE OVERTIME RULE. Its own block rather than two more boxes in the
+             grid above, because the grid is headed "the starting values for
+             every new job" and these two are not that: they are CREW PAY, they
+             reach nobody's quote, and they change what a person is owed for a
+             week they have already worked.
+
+             Until this block existed the page told people to edit the database
+             by hand: payAssumptionCustomSuffix named both company_settings
+             keys and said to change them directly. A reason with no remedy.
+             Both suffixes are rewritten now and point here -- and a245
+             forbids either of them naming a key again, which is why this
+             comment describes that sentence instead of reproducing it.
+
+             The pair is read by getOtSettings() for the office's own Estimated
+             pay and Timesheet tables, and pulled by the phone through
+             SettingsSync's CloudSettings into BusinessProfile.
+             overtimeAfterHours / overtimeMultiplier, where CrewPay.kt splits
+             the week by it. So a figure typed here reaches both screens, which
+             is exactly why saveSettings() refuses a nonsense one rather than
+             letting it through to a wage. -->
+        <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
+          <label data-t="settingsOtHead">Overtime, as you pay it</label>
+          <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsOtNote">This is crew pay, not a price a customer sees. Leave both boxes empty and FenceFlowApp uses the federal rule -- over 40 hours in a week at one and a half times -- which is what the Estimated pay table says on screen. Several states start overtime after 8 hours in a day instead; if that is your rule, put it here so the office and your phones split a week the same way. The two numbers are one rule: fill in both, or neither.</p>
+          <div class="row2">
+            <div><label data-t="settingsLabelOtAfter">Overtime after (hours a week)</label><input id="s_ot_after" type="number" step="0.5" min="1" max="168" data-t="settingsPhOtAfter"></div>
+            <div><label data-t="settingsLabelOtMult">Overtime multiplier</label><input id="s_ot_mult" type="number" step="0.05" min="1" max="3" data-t="settingsPhOtMult"></div>
+          </div>
         </div>
         <!-- THE COMPANY'S LOGO. Its own block rather than a box in the grid
              above, because it is not text and it does not save with the Save
@@ -5503,8 +5564,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     payColOvertime:'Overtime', payColRate:'Rate', payColGross:'Estimated gross',
     payNoRateSet:'no rate set',
     payAssumptionMain:'Assumes overtime after %s hours in a week at %s× the rate',
-    payAssumptionDefaultSuffix:' (the federal default — there is no on-screen setting for this yet, so if your rule differs these figures do too).',
-    payAssumptionCustomSuffix:' (set in company settings, not the federal default — edit the ot_after_hours / ot_multiplier keys directly if this changes).',
+    payAssumptionDefaultSuffix:' (the federal default — you have not set your own. The Settings tab has the two boxes for it if your rule differs).',
+    payAssumptionCustomSuffix:' (your own rule, set on the Settings tab — not the federal default).',
     payAssumptionBreakNote:' Hours already have any recorded unpaid break taken out — see the timesheet above for how much.',
     payAssumptionNoRateSing:' %s week cannot be costed because that person has no hourly rate on file.',
     payAssumptionNoRatePlur:' %s weeks cannot be costed because that person has no hourly rate on file.',
@@ -5589,6 +5650,22 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     settingsLabelBags:'Concrete bags/post', settingsLabelPanelW:'Panel width (ft)',
     settingsLabelPanelH:'Panel height (ft)', settingsLabelMinCharge:'Minimum job charge ($)',
     settingsLabelMinLaborCharge:'Minimum labor charge ($)',
+    settingsLabelGateRate:'Gate rate ($/ft)',
+    settingsGateRateNote:'Gate rate and waste start every new job you create here in the office. A job started on a phone begins at $20/ft for gates and no waste allowance whatever this says, because the phones keep those two per job rather than per company — so if you start a job in the field, set them on the job.',
+    settingsPhGateRate:'20 if you leave this empty',
+    settingsLabelWaste:'Waste (%)',
+    settingsPhWaste:'0 if you leave this empty',
+    settingsOtHead:'Overtime, as you pay it',
+    settingsOtNote:'This is crew pay, not a price a customer sees. Leave both boxes empty and FenceFlowApp uses the federal rule — over 40 hours in a week at one and a half times — which is what the Estimated pay table says on screen. Several states start overtime after 8 hours in a day instead; if that is your rule, put it here so the office and your phones split a week the same way. The two numbers are one rule: fill in both, or neither.',
+    settingsLabelOtAfter:'Overtime after (hours a week)',
+    settingsPhOtAfter:'40 — the federal rule',
+    settingsLabelOtMult:'Overtime multiplier',
+    settingsPhOtMult:'1.5 — the federal rule',
+    settingsOtHalfMsg:'The overtime rule is two numbers and they save together. Fill in both the hours and the multiplier, or empty both to go back to the federal 40 hours at 1.5×. Nothing was saved.',
+    settingsOtAfterMsg:'Overtime has to start somewhere between 1 and 168 hours in a week — a 0 there would make every hour overtime. Nothing was saved.',
+    settingsOtMultMsg:'The overtime multiplier has to be between 1 and 3 — a 0 there would pay nothing for an overtime hour. Nothing was saved.',
+    settingsGateRateMsg:'A gate rate cannot be negative — it is copied onto every new job. Nothing was saved.',
+    settingsWasteMsg:'Waste has to be between 0 and 100 percent. Nothing was saved.',
     settingsLabelOrderTpl:'Order email template', settingsLabelHoaTpl:'HOA email template',
     settingsLabelReviewTpl:'Review request message', settingsSaveBtn:'Save Settings',
     setSubBrand:'Business & Brand',
@@ -7461,8 +7538,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     payColOvertime:'Extra', payColRate:'Tarifa', payColGross:'Bruto estimado',
     payNoRateSet:'sin tarifa fijada',
     payAssumptionMain:'Supone tiempo extra después de %s horas en una semana, pagado a %s× la tarifa',
-    payAssumptionDefaultSuffix:' (el valor federal por defecto — todavía no hay un ajuste en pantalla para esto, así que si su regla es distinta, estos números también lo son).',
-    payAssumptionCustomSuffix:' (fijado en los ajustes de la empresa, no el valor federal por defecto — edite las claves ot_after_hours / ot_multiplier directamente si esto cambia).',
+    payAssumptionDefaultSuffix:' (el valor federal por defecto — usted no ha fijado el suyo. La pestaña Ajustes tiene las dos casillas si su regla es distinta).',
+    payAssumptionCustomSuffix:' (su propia regla, fijada en la pestaña Ajustes — no el valor federal por defecto).',
     payAssumptionBreakNote:' A las horas ya se les descontó cualquier descanso sin pagar que esté registrado — vea la hoja de horas de arriba para saber cuánto.',
     payAssumptionNoRateSing:' %s semana no se puede calcular el costo porque esa persona no tiene tarifa por hora registrada.',
     payAssumptionNoRatePlur:' %s semanas no se pueden calcular el costo porque esa persona no tiene tarifa por hora registrada.',
@@ -7547,6 +7624,22 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     settingsLabelBags:'Bolsas de concreto por poste', settingsLabelPanelW:'Ancho del panel (pies)',
     settingsLabelPanelH:'Alto del panel (pies)', settingsLabelMinCharge:'Cargo mínimo por trabajo ($)',
     settingsLabelMinLaborCharge:'Cargo mínimo de mano de obra ($)',
+    settingsLabelGateRate:'Tarifa de puerta ($/pie)',
+    settingsGateRateNote:'La tarifa de puerta y el desperdicio inician cada trabajo nuevo que usted cree aquí en la oficina. Un trabajo iniciado en un teléfono empieza en $20/pie para puertas y sin margen de desperdicio, diga lo que diga esto, porque los teléfonos guardan esos dos por trabajo y no por empresa — así que si inicia un trabajo en el campo, fíjelos en el trabajo.',
+    settingsPhGateRate:'20 si deja esto vacío',
+    settingsLabelWaste:'Desperdicio (%)',
+    settingsPhWaste:'0 si deja esto vacío',
+    settingsOtHead:'Tiempo extra, como usted lo paga',
+    settingsOtNote:'Esto es pago de la cuadrilla, no un precio que vea el cliente. Deje ambas casillas vacías y FenceFlowApp usa la regla federal — más de 40 horas por semana a una vez y media — que es lo que dice en pantalla la tabla de pago estimado. Varios estados empiezan el tiempo extra después de 8 horas en un día; si esa es su regla, póngala aquí para que la oficina y sus teléfonos dividan la semana igual. Los dos números son una sola regla: llene ambos, o ninguno.',
+    settingsLabelOtAfter:'Tiempo extra después de (horas por semana)',
+    settingsPhOtAfter:'40 — la regla federal',
+    settingsLabelOtMult:'Multiplicador de tiempo extra',
+    settingsPhOtMult:'1.5 — la regla federal',
+    settingsOtHalfMsg:'La regla de tiempo extra son dos números y se guardan juntos. Llene las horas y el multiplicador, o vacíe los dos para volver a las 40 horas federales a 1.5×. No se guardó nada.',
+    settingsOtAfterMsg:'El tiempo extra tiene que empezar entre 1 y 168 horas por semana — un 0 ahí convertiría cada hora en tiempo extra. No se guardó nada.',
+    settingsOtMultMsg:'El multiplicador de tiempo extra tiene que estar entre 1 y 3 — un 0 ahí no pagaría nada por una hora extra. No se guardó nada.',
+    settingsGateRateMsg:'Una tarifa de puerta no puede ser negativa — se copia en cada trabajo nuevo. No se guardó nada.',
+    settingsWasteMsg:'El desperdicio tiene que estar entre 0 y 100 por ciento. No se guardó nada.',
     settingsLabelOrderTpl:'Plantilla de correo de pedido', settingsLabelHoaTpl:'Plantilla de correo para la HOA',
     settingsLabelReviewTpl:'Mensaje para pedir reseñas', settingsSaveBtn:'Guardar ajustes',
     setSubBrand:'Negocio y marca',
@@ -9389,8 +9482,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     payColOvertime:'Supplémentaires', payColRate:'Taux', payColGross:'Brut estimé',
     payNoRateSet:'aucun taux fixé',
     payAssumptionMain:'Suppose des heures supplémentaires après %s heures par semaine, payées %s× le taux',
-    payAssumptionDefaultSuffix:' (la valeur fédérale par défaut — il n’y a pas encore de réglage à l’écran pour ça, alors si votre règle est différente, ces chiffres le sont aussi).',
-    payAssumptionCustomSuffix:' (fixé dans les paramètres de l’entreprise, pas la valeur fédérale par défaut — modifiez directement les clés ot_after_hours / ot_multiplier si cela change).',
+    payAssumptionDefaultSuffix:' (la valeur fédérale par défaut — vous n’avez pas fixé la vôtre. L’onglet Paramètres contient les deux cases si votre règle est différente).',
+    payAssumptionCustomSuffix:' (votre propre règle, fixée dans l’onglet Paramètres — pas la valeur fédérale par défaut).',
     payAssumptionBreakNote:' Toute pause non payée déjà enregistrée est déjà déduite des heures — voir la feuille de temps ci-dessus pour le détail.',
     payAssumptionNoRateSing:' %s semaine ne peut pas être chiffrée, car cette personne n’a pas de taux horaire enregistré.',
     payAssumptionNoRatePlur:' %s semaines ne peuvent pas être chiffrées, car cette personne n’a pas de taux horaire enregistré.',
@@ -9475,6 +9568,22 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     settingsLabelBags:'Sacs de béton par poteau', settingsLabelPanelW:'Largeur du panneau (pi)',
     settingsLabelPanelH:'Hauteur du panneau (pi)', settingsLabelMinCharge:'Charge minimale par chantier ($)',
     settingsLabelMinLaborCharge:'Charge minimale de main-d’œuvre ($)',
+    settingsLabelGateRate:'Tarif de portail ($/pi)',
+    settingsGateRateNote:'Le tarif de portail et la perte démarrent chaque nouveau chantier que vous créez ici au bureau. Un chantier commencé sur un téléphone part à 20 $/pi pour les portails et sans marge de perte, quoi que dise cette page, parce que les téléphones gardent ces deux-là par chantier et non par entreprise — donc si vous commencez un chantier sur le terrain, fixez-les sur le chantier.',
+    settingsPhGateRate:'20 si vous laissez vide',
+    settingsLabelWaste:'Perte (%)',
+    settingsPhWaste:'0 si vous laissez vide',
+    settingsOtHead:'Les heures supplémentaires, comme vous les payez',
+    settingsOtNote:'Ceci est la paie de l’équipe, pas un prix que le client voit. Laissez les deux cases vides et FenceFlowApp applique la règle fédérale — au-delà de 40 heures par semaine à une fois et demie — c’est ce qu’affiche le tableau de paie estimée. Plusieurs États commencent les heures supplémentaires après 8 heures dans une journée; si c’est votre règle, mettez-la ici pour que le bureau et vos téléphones découpent la semaine de la même façon. Les deux nombres sont une seule règle : remplissez les deux, ou aucun.',
+    settingsLabelOtAfter:'Heures supplémentaires après (heures par semaine)',
+    settingsPhOtAfter:'40 — la règle fédérale',
+    settingsLabelOtMult:'Multiplicateur des heures supplémentaires',
+    settingsPhOtMult:'1.5 — la règle fédérale',
+    settingsOtHalfMsg:'La règle des heures supplémentaires, ce sont deux nombres et ils s’enregistrent ensemble. Remplissez les heures et le multiplicateur, ou videz les deux pour revenir aux 40 heures fédérales à 1.5×. Rien n’a été enregistré.',
+    settingsOtAfterMsg:'Les heures supplémentaires doivent commencer entre 1 et 168 heures par semaine — un 0 ferait de chaque heure une heure supplémentaire. Rien n’a été enregistré.',
+    settingsOtMultMsg:'Le multiplicateur des heures supplémentaires doit être entre 1 et 3 — un 0 ne paierait rien pour une heure supplémentaire. Rien n’a été enregistré.',
+    settingsGateRateMsg:'Un tarif de portail ne peut pas être négatif — il est copié sur chaque nouveau chantier. Rien n’a été enregistré.',
+    settingsWasteMsg:'La perte doit être entre 0 et 100 pour cent. Rien n’a été enregistré.',
     settingsLabelOrderTpl:'Modèle de courriel de commande', settingsLabelHoaTpl:'Modèle de courriel pour la copropriété',
     settingsLabelReviewTpl:'Message de demande d’avis', settingsSaveBtn:'Enregistrer les paramètres',
     setSubBrand:'Entreprise et marque',
@@ -18398,12 +18507,19 @@ function renderTimesheet(ot){
 
    Overtime IS a setting -- company_settings' ot_after_hours / ot_multiplier,
    read by getOtSettings() above and by the phone through SettingsSync into
-   BusinessProfile.overtimeAfterHours / overtimeMultiplier. What does not exist
-   is a FIELD to set it in: in practice the keys only change if somebody writes
-   the row directly. The numbers below are the DISCLOSED DEFAULT used when a
-   company has not set one -- over forty hours in a week at one and a half
-   times, the federal rule -- and the page says on screen that it is an
-   assumption. Guessing silently would be worse than guessing out loud.
+   BusinessProfile.overtimeAfterHours / overtimeMultiplier. There is a FIELD
+   to set it in as of 5 Dec 2026 -- two of them, on the Settings tab under
+   "Overtime, as you pay it", bounded to 1-168 hours and 1-3x in
+   saveSettings(). Until that day this comment ended by saying the pair could
+   be changed only by editing the database row by hand -- true at the time,
+   and the sentence tests/a88-overtime-one-rule.test.mjs used to hold here.
+   That test now refuses it, so this paragraph deliberately paraphrases the
+   old wording rather than quoting it: a must-not-contain check cannot tell
+   my prose about a sentence from the sentence.
+   The numbers below are the DISCLOSED DEFAULT used when a company has not
+   set one -- over forty hours in a week at one and a half times, the federal
+   rule -- and the page says on screen that it is an assumption. Guessing
+   silently would be worse than guessing out loud.
 
    An earlier version of this comment denied both of those facts. The cost was
    not theoretical: the publish
@@ -27909,10 +28025,12 @@ function wizLockedSpacing(fenceType){
 
 /** The company_settings blob, WITH THE READ FAILURE KEPT.
  *
- *  Keys this page has no input for yet (gate_rate, waste, ot_after_hours,
- *  ot_multiplier -- see OFFICE_SETUP_PLAN.md's "Schema details") are read
- *  straight off the row rather than through DOM fields nobody has asked to
- *  edit directly.
+ *  gate_rate, waste, ot_after_hours and ot_multiplier are read STRAIGHT OFF
+ *  THE ROW here, not out of the Settings tab's boxes. They have had boxes
+ *  since 5 Dec 2026 -- this comment used to say "keys this page has no input
+ *  for yet", which stopped being true that day -- and reading the row is
+ *  still right: a job is created from what the COMPANY has stored, which is
+ *  not the same as whatever is sitting unsaved in a form on another tab.
  *
  *  `ok:false` means THE ROW COULD NOT BE READ, and no key's value is known.
  *  That is never the same answer as "the company has not set one". The
@@ -32132,6 +32250,15 @@ const SET={s_businessName:'business_name',s_ownerName:'owner_name',s_phone:'phon
   s_license:'license_number',s_tax:'tax_rate',s_markup:'markup',s_labor:'labor_rate',
   s_spacing:'post_spacing',s_bags:'concrete_bags',s_pw:'panel_width',s_ph:'panel_height',
   s_min:'min_job_charge',s_min_labor:'min_labor_charge',
+  // Added 5 Dec 2026. In SET, not handled separately, so all four inherit the
+  // three things this map already carries: loadSettings() fills the box from
+  // the stored key, saveSettings() skips a BLANK numeric instead of writing a
+  // zero over a real figure, and the unsaved-changes bar watches them (it
+  // snapshots Object.keys(SET) and repaints on `e.target.id in SET` --
+  // tests/a241 holds that to the map). The overtime pair is then validated
+  // below before the save, which is the only path allowed to write it.
+  s_gate_rate:'gate_rate',s_waste:'waste',
+  s_ot_after:'ot_after_hours',s_ot_mult:'ot_multiplier',
   s_order:'order_template',s_hoa:'hoa_template',s_review:'review_template',
   // The one colour on the letters FenceFlowApp sends for this company: the
   // button, a rule under the logo, and a light tint behind the card. An
@@ -32139,7 +32266,8 @@ const SET={s_businessName:'business_name',s_ownerName:'owner_name',s_phone:'phon
   // refuses anything that is not, so a bad value falls back to the
   // product's own blue rather than being repaired.
   s_brandColor:'brand_color'};
-const SET_NUM=['s_tax','s_markup','s_labor','s_spacing','s_bags','s_pw','s_ph','s_min','s_min_labor'];
+const SET_NUM=['s_tax','s_markup','s_labor','s_spacing','s_bags','s_pw','s_ph','s_min','s_min_labor',
+  's_gate_rate','s_waste','s_ot_after','s_ot_mult'];
 
 async function loadSettings(){
   // "the office does not have the business name, it's not synching" -- the
@@ -32290,6 +32418,69 @@ async function saveSettings(){
      phone still prints from this key rather than from the companies row. */
   const blobEmail = profile.role === 'OWNER' ? ($('s_email')?.value.trim() ?? '') : '';
   if (isValidCompanyEmail(blobEmail)) payload.email = blobEmail;
+
+  /* THE OVERTIME RULE IS ONE RULE, AND IT IS SOMEBODY'S WAGE.
+     Nested here, not at module scope, for the same reason
+     isValidCompanyEmail above is: tests/a7, a10, a12, a24 and a92 lift this
+     whole function out with new Function() and run it over stand-ins, and a
+     module-scope helper would leave all five calling into a ReferenceError.
+
+     What the bounds are for. A 0 in either box is already caught DOWNSTREAM
+     and ignored -- the office's getOtSettings() has `Number(x) || DEFAULT`,
+     and CrewPay.kt's afterHoursOf/multiplierOf take the company's figure only
+     `takeIf { it > 0.0 && it.isFinite() }` -- so a stored zero pays the
+     federal rule on both screens while this box sits there showing a 0
+     nothing obeys. That is worth refusing on its own: a control displaying a
+     number the app ignores is the same fake control this panel exists to
+     remove.
+
+     The figures NEITHER side catches are the positive-but-nonsense ones, and
+     those are the money. For somebody on $25 an hour who worked 50 hours, the
+     federal rule pays $1,375:
+
+       0.5x          -- above zero and finite, so the office AND the phone
+                        both obey it: an overtime hour paid at HALF the
+                        regular rate. $1,125, and $250 of it is missing.
+       after 0.5 h   -- obeyed the same way, in the other direction: 49.5 of
+                        the 50 hours become overtime. $1,868.75.
+       one box only  -- half a rule nobody chose: a 2x multiplier over a
+                        threshold the company never set, or the reverse.
+
+     So the bounds are 1-168 hours and 1-3x, refused HERE because this is the
+     only screen that can ask a person to correct it.
+
+     Blank BOTH is not an error: it is "I have not set this", and the federal
+     40/1.5 the pay table discloses stays in effect. The two keys are deleted
+     from the payload in that case so this validated path is the only way they
+     can ever be written -- the generic SET loop above skips blanks already,
+     and this makes that a guarantee rather than a coincidence. */
+  function overtimeRuleFrom(afterRaw, multRaw){
+    const aBlank = String(afterRaw ?? '').trim() === '';
+    const mBlank = String(multRaw ?? '').trim() === '';
+    if (aBlank && mBlank) return { ok:true, set:false };
+    if (aBlank || mBlank) return { ok:false, why:'settingsOtHalfMsg' };
+    const a = Number(afterRaw), m = Number(multRaw);
+    if (!Number.isFinite(a) || a < 1 || a > 168) return { ok:false, why:'settingsOtAfterMsg' };
+    if (!Number.isFinite(m) || m < 1 || m > 3) return { ok:false, why:'settingsOtMultMsg' };
+    return { ok:true, set:true, after:a, mult:m };
+  }
+  const otRule = overtimeRuleFrom($('s_ot_after')?.value, $('s_ot_mult')?.value);
+  if (!otRule.ok) return msg('setMsg', tr(otRule.why), 'err');
+  if (otRule.set) { payload.ot_after_hours = otRule.after; payload.ot_multiplier = otRule.mult; }
+  else { delete payload.ot_after_hours; delete payload.ot_multiplier; }
+
+  /* A gate PRICE and a waste percentage, with the same treatment for the same
+     reason. gate_rate is copied onto every new job at creation, so a negative
+     one discounts every gate the company ever quotes again; waste over 100%
+     orders more than twice the material for a job. Blank is still "I did not
+     set this" and is left to the server. */
+  for (const [id, whyKey, cap] of [['s_gate_rate','settingsGateRateMsg',null],
+                                   ['s_waste','settingsWasteMsg',100]]) {
+    const raw = String($(id)?.value ?? '').trim();
+    if (raw === '') continue;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || (cap !== null && n > cap)) return msg('setMsg', tr(whyKey), 'err');
+  }
 
   const {error}=await db.rpc('save_company_settings',{new_settings:payload});
   if(error) return msg('setMsg',error.message,'err');
