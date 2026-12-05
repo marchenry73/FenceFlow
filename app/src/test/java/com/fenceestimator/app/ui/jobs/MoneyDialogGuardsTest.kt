@@ -82,6 +82,45 @@ class MoneyDialogGuardsTest {
     }
 
     @Test
+    fun `a comment quoting the gate does not satisfy the amount checker -- planted failure`() {
+        // THE SHAPE THAT MADE THE ADD-EXPENSE CHECK UNABLE TO FAIL. The real
+        // AddExpenseDialog has a comment above its confirm button explaining
+        // which gate it gained, and the comment quotes the gate. The checker
+        // took the FIRST `enabled = ...` in the button region, found the one
+        // inside the comment, and answered yes about code it had not read --
+        // so removing the real gate left the check green. Found by breaking
+        // the gate on purpose and watching nothing go red.
+        //
+        // The planted failures above did not catch it because they feed the
+        // checker synthetic snippets with no comments in them. A checker only
+        // ever shown clean input looks like it has teeth.
+        val gateInACommentOnly = """
+            confirmButton = {
+                // this button had no gate; the refund one has
+                // (`enabled = amount > 0.0 && !tooMuch`)
+                Button(
+                    enabled = true,
+                    onClick = { onConfirm(category, description, amount) }
+                ) { Text("Add") }
+            },
+        """.trimIndent()
+        assertFalse(
+            "a comment naming the gate must not count as the gate -- this is a $0 expense " +
+                "going in because a check read a sentence instead of the code",
+            gatesOnPositiveAmount(confirmButton(gateInACommentOnly))
+        )
+
+        // ...and the same region WITH a real gate must still pass, so the fix
+        // is not just "always answer no", which would pass the line above and
+        // silently stop defending all three dialogs.
+        val realGate = gateInACommentOnly.replace("enabled = true,", "enabled = amount > 0.0,")
+        assertTrue(
+            "a real gate must still be recognised once comments are ignored",
+            gatesOnPositiveAmount(confirmButton(realGate))
+        )
+    }
+
+    @Test
     fun `the refund dialog this pattern came from still has the gate`() {
         // The gate above is copied from here. If this one ever loses it, the
         // other two are copies of nothing.
@@ -272,7 +311,37 @@ class MoneyDialogGuardsTest {
      * what AddChangeOrderDialog already had, and it is the thing being fixed.
      */
     private fun gatesOnPositiveAmount(confirm: String): Boolean {
-        val enabled = Regex("enabled\\s*=\\s*([^\\n]*)").find(confirm)?.groupValues?.get(1) ?: return false
+        // COMMENTS OFF FIRST, and this line is the whole check. Without it the
+        // first `enabled = ...` in the real AddExpenseDialog is the one inside
+        // the comment above the button -- which quotes the very gate this looks
+        // for -- so the answer came from a sentence rather than from the code,
+        // and deleting the real gate did not turn this red.
+        val code = confirm.split("\n").joinToString("\n") { withoutComments(it) }
+        val enabled = Regex("enabled\\s*=\\s*([^\\n]*)").find(code)?.groupValues?.get(1) ?: return false
         return Regex("\\b(amount|cost)\\b\\s*>\\s*0(\\.0)?").containsMatchIn(enabled)
+    }
+
+    /**
+     * [line] with any `//` comment removed, string literals left alone.
+     *
+     * The same helper SectionOrderMatchesEmissionTest uses, and deliberately
+     * the same one: a second, subtly different comment stripper in the same
+     * package is how the two drift apart. String-aware because a `//` inside a
+     * string literal is not a comment.
+     */
+    private fun withoutComments(line: String): String {
+        var i = 0
+        var inStr = false
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                inStr && c == '\\' -> i++
+                inStr && c == '"' -> inStr = false
+                !inStr && c == '"' -> inStr = true
+                !inStr && line.startsWith("//", i) -> return line.substring(0, i)
+            }
+            i++
+        }
+        return line
     }
 }
