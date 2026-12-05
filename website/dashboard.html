@@ -1203,19 +1203,41 @@
     letter-spacing:.03em;text-transform:uppercase;color:#fff;text-decoration:none}
   #officeSide .logo .side-sub{display:block;margin-top:3px;
     font:600 9.5px/1 var(--font-display);letter-spacing:.17em;color:var(--side-muted)}
-  #sideNewJob{display:block;width:calc(100% - 24px);margin:0 12px 14px;padding:10px 12px;
-    font-family:var(--font-display);font-size:15px;font-weight:700;letter-spacing:.05em;
-    text-transform:uppercase;border-radius:6px}
-
   /* The nav list, at every width: the groups and their headings are the
      column's structure, so they are blocks here even on a phone, where the
      whole column is a drawer rather than the scrolling strip it used to be. */
-  #officeSide .tabs{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;
-    position:static;margin:0;padding:0 8px 10px;border:none}
+  #officeSide .tabs{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;
+    overflow-y:auto;position:static;margin:0;padding:0 8px 10px;border:none}
   #officeSide .nav-group{display:block;margin-bottom:11px}
+  /* Reports and Settings sit at the foot of the column, below whatever space
+     is left, because you reach for them between tasks rather than as a task.
+     margin-top:auto is why .tabs had to stop being display:block. */
+  #officeSide .nav-pinned{margin-top:auto;margin-bottom:0;padding-top:10px;
+    border-top:1px solid var(--ink-deep)}
   #officeSide .nav-head{display:block;font:700 9.5px/1 var(--font-display);
     letter-spacing:.17em;text-transform:uppercase;color:var(--side-muted);
     padding:0 10px 7px;margin:0}
+  /* The workspace view bar: a quiet row of views, not a second nav. One
+     underline marks where you are, in the one accent this page uses for
+     "active". No fill, no border, no card -- it sits under the page title as
+     a continuation of it. */
+  .vbar{display:flex;gap:2px;align-items:center;flex-wrap:wrap;
+        margin:0 0 16px;border-bottom:1px solid var(--line)}
+  /* display and width are stated, not inherited. Above 1024px there is a
+     global `.tab{display:block;width:100%}` that turns the strip into the
+     left column -- it is why these buttons stacked one per line the first
+     time they were drawn. Same for border-left and background, which that
+     media query's `.tab.on` uses for the column's active marker and which
+     would otherwise put a second marker on an underlined view. */
+  .vbar .vtab{appearance:none;display:inline-flex;align-items:center;width:auto;
+              background:none;border:0;border-left:0;border-bottom:2px solid transparent;
+              color:var(--muted);font:inherit;font-size:13px;font-weight:600;
+              padding:8px 12px;margin:0 0 -1px;cursor:pointer;border-radius:0;
+              text-align:center;white-space:nowrap}
+  .vbar .vtab:hover{color:var(--text);background:none}
+  .vbar .vtab.on{color:var(--text);background:none;
+                 border-left-color:transparent;border-bottom-color:var(--orange)}
+  .vbar .vtab:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
   #officeSide .tab{display:flex;align-items:center;gap:9px;width:100%;text-align:left;
     padding:8px 10px;margin:0 0 1px;border:none;border-radius:6px;background:none;
     color:var(--side-text);font-family:var(--font-body);font-size:13.5px;font-weight:500;
@@ -1482,14 +1504,6 @@
       overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     body.side-collapsed .side-brand{justify-content:center;padding:14px 0}
     body.side-collapsed #officeSide .nav-group{margin-bottom:8px}
-    /* #sideNewJob keeps its own translated label -- a241 4d pins the key on
-       the button itself, and text-indent hides a label from the eye without
-       hiding it from the accessibility tree. */
-    body.side-collapsed #sideNewJob{position:relative;width:40px;margin:0 auto 14px;
-      padding:10px 0;text-indent:-999px;overflow:hidden}
-    body.side-collapsed #sideNewJob::after{content:"+";position:absolute;inset:0;
-      text-indent:0;display:flex;align-items:center;justify-content:center;
-      font-size:21px;line-height:1}
     body.side-collapsed .side-foot{padding:10px 0 12px}
     body.side-collapsed .side-tools{justify-content:center;flex-wrap:wrap;margin-top:0}
   }
@@ -1684,11 +1698,15 @@
       </div>
     </div>
     <div class="hmenu" id="newBox" style="display:none">
-      <!-- Ghost, not filled. Two orange buttons on one screen is two
-           primary actions, and the sidebar's is the one that should win.
-           This stays because it is the quick way to the same three things
-           from any tab -- it just stops shouting. -->
-      <button class="btn btn-sm btn-ghost" id="newBtn" type="button" aria-haspopup="menu"
+      <!-- THE ONE FILLED BUTTON ON THE PAGE, as of 5 Dec 2026. It used to be
+           a ghost deferring to the sidebar's orange CTA; that CTA is gone and
+           this is where "make something" now lives. The rule it inherits is
+           the rule that mattered: ONE filled button, and nothing else in this
+           bar is one (a241 section 17). It still creates nothing itself --
+           every item routes through the control that already exists and is
+           already gated, which is why "+ New" and not "+ New Job": it makes a
+           job, a crew member or an email. -->
+      <button class="btn btn-sm" id="newBtn" type="button" aria-haspopup="menu"
               aria-expanded="false" aria-controls="newMenu" data-t="newBtn">+ New</button>
       <div class="hmenu-pop" id="newMenu" role="menu" hidden>
         <button type="button" class="hmenu-item" role="menuitem" data-new="job" data-t="newJobItem">Job</button>
@@ -1910,12 +1928,14 @@
          title="Back to your dashboard"
          >Fence<span>Flow</span>App <span class="side-sub" data-t="officeSub">Web Office</span></a>
     </div>
-    <!-- THE ONE LOUD BUTTON ON THE PAGE, and it defers to the control that
-         already exists: data-new="job" is the same hook the + New menu uses,
-         so this is handled by the same delegated listener AND hidden by the
-         same syncNewMenu() when the plan has no Jobs tab. A second copy of
-         "make a job" is two things to keep in step. -->
-    <button type="button" class="btn" id="sideNewJob" data-new="job" data-t="newJobCta">+ New Job</button>
+    <!-- THE ONE LOUD BUTTON USED TO LIVE HERE. It moved to the header bar on
+         5 Dec 2026, where every other product of this shape puts it and where
+         the eye already goes for "make something". What did NOT change is the
+         rule it was written for: there is still exactly ONE filled button on
+         the page, it is still the + New menu's own data-new hook rather than a
+         second copy of "make a job", and syncNewMenu() still hides it with the
+         rest when the plan has no Jobs tab. a241 section 17 pins the count and
+         now pins the location too. -->
     <div class="tabs">
       <!-- GROUPED AROUND THE JOB, not alphabetically and not by when each page
            was built. The order is the order the work happens in: a lead becomes
@@ -1933,49 +1953,38 @@
            renaming even one to match a new label would break all four. Calendar
            is relabelled Schedule in the three translation tables and is still
            data-tab="cal". -->
-      <div class="nav-group" data-group="home">
-        <button class="tab on" data-tab="dash"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg><span data-t="tabDash">Dashboard</span></button>
-      </div>
+      <!-- SEVEN PLACES TO BE, not fifteen. The fifteen destinations are all
+           still here and all still reachable; eight of them moved from this
+           column into the view bar of the workspace they belong to, because
+           "Catalog" and "Deleted items" are not peers of "Jobs" -- they are
+           things you do once you are somewhere.
 
-      <div class="nav-group" data-group="sales">
-        <div class="nav-head" data-t="navSales">Sales</div>
-        <button class="tab" data-tab="pipe"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12l-4.5 5.2V14l-3-1.8V8.2z"/></svg><span data-t="tabPipe">Pipeline</span></button>
+           WHAT MUST NOT CHANGE, and did not: every data-tab value. Each one
+           is a key into switchTab, a panel id (tab-<key>), applyPlanGates and
+           the saved tab, so a rename would break four things at once. The
+           labels moved; the keys did not.
+
+           Each button still carries its glyph and keeps its label key on a
+           span INSIDE it -- applyStaticText() does textContent = tr(k) on
+           every [data-t], so a key on the button itself would delete the
+           icon on the first language pass. -->
+      <div class="nav-group" data-group="main">
+        <button class="tab on" data-tab="dash"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg><span data-t="tabDash">Dashboard</span></button>
+        <button class="tab" data-tab="jobs"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h7v11h-7zM6.5 3V1.8h3V3M6.5 7h3M6.5 10h3"/></svg><span data-t="tabJobs">Jobs</span></button>
+        <button class="tab" data-tab="cal"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v10h-11zM2.5 7h11M5.5 2v2.5M10.5 2v2.5"/></svg><span data-t="tabCal">Schedule</span></button>
         <!-- Company email. Hidden until can_use_company_mail() answers exactly
              true (initMail); crew never sees it. The count sits OUTSIDE the
              data-t span, because applyStaticText replaces that span's text. -->
-        <button class="tab" data-tab="mail" style="display:none"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12v8H2zM2 4.4l6 4.2 6-4.2"/></svg><span data-t="tabMail">Email</span><span class="pill mail-badge" id="mailUnread" style="display:none"></span></button>
+        <button class="tab" data-tab="mail" style="display:none"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12v8H2zM2 4.4l6 4.2 6-4.2"/></svg><span data-t="tabMail">Inbox</span><span class="pill mail-badge" id="mailUnread" style="display:none"></span></button>
+        <button class="tab" data-tab="materials"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5L8 3l5.5 2.5L8 8zM2.5 5.5v5L8 13l5.5-2.5v-5M8 8v5"/></svg><span data-t="tabMaterialsWs">Materials</span></button>
+        <button class="tab" data-tab="crew"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 7.5a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6zM1.8 13.4c0-2.3 1.9-3.6 4.2-3.6s4.2 1.3 4.2 3.6M11 3.2a2.3 2.3 0 010 4.4M12 10.1c1.3.4 2.2 1.4 2.2 3.3"/></svg><span data-t="tabTeam">Team</span></button>
       </div>
 
-      <div class="nav-group" data-group="work">
-        <div class="nav-head" data-t="navWork">Work</div>
-        <button class="tab" data-tab="jobs"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h7v11h-7zM6.5 3V1.8h3V3M6.5 7h3M6.5 10h3"/></svg><span data-t="tabJobs">Jobs</span></button>
-        <button class="tab" data-tab="cal"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v10h-11zM2.5 7h11M5.5 2v2.5M10.5 2v2.5"/></svg><span data-t="tabCal">Schedule</span></button>
-        <button class="tab" data-tab="prod"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l5.5-5.5M8.5 7.5l1.6-1.6a2.6 2.6 0 103.4-3.4l-1.4 1.4-1.3-1.3 1.4-1.4a2.6 2.6 0 00-3.4 3.4z"/></svg><span data-t="tabProd">Production</span></button>
-      </div>
-
-      <div class="nav-group" data-group="ops">
-        <div class="nav-head" data-t="navOps">Operations</div>
-        <button class="tab" data-tab="materials"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5L8 3l5.5 2.5L8 8zM2.5 5.5v5L8 13l5.5-2.5v-5M8 8v5"/></svg><span data-t="tabMaterials">Materials</span></button>
-        <button class="tab" data-tab="catalog"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.2C6.6 3 4.6 2.6 2.5 3v9.4c2.1-.4 4.1 0 5.5 1.2 1.4-1.2 3.4-1.6 5.5-1.2V3C11.4 2.6 9.4 3 8 4.2zM8 4.2v10.4"/></svg><span data-t="tabCatalog">Catalog</span></button>
-      </div>
-
-      <div class="nav-group" data-group="team">
-        <div class="nav-head" data-t="navTeam">Team</div>
-        <button class="tab" data-tab="crew"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 7.5a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6zM1.8 13.4c0-2.3 1.9-3.6 4.2-3.6s4.2 1.3 4.2 3.6M11 3.2a2.3 2.3 0 010 4.4M12 10.1c1.3.4 2.2 1.4 2.2 3.3"/></svg><span data-t="tabCrew">Crew</span></button>
-        <button class="tab" data-tab="time"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.2A6.2 6.2 0 108 1.8a6.2 6.2 0 000 12.4zM8 4.6V8l2.6 1.7"/></svg><span data-t="tabTime">Time</span></button>
-      </div>
-
-      <div class="nav-group" data-group="insights">
-        <div class="nav-head" data-t="navInsights">Insights</div>
+      <!-- Pinned to the foot: the two you reach for between tasks rather than
+           as a task. -->
+      <div class="nav-group nav-pinned" data-group="pinned">
         <button class="tab" data-tab="reports"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14h12M4.5 14V8.5M8 14V4M11.5 14v-7"/></svg><span data-t="tabReports">Reports</span></button>
-        <button class="tab" data-tab="automation"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8.8 1.8L3.4 9h3.6l-.6 5.2L12.6 7H9z"/></svg><span data-t="tabAutomation">Automation</span></button>
-      </div>
-
-      <div class="nav-group" data-group="admin">
-        <div class="nav-head" data-t="navAdmin">Account</div>
         <button class="tab" data-tab="settings"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10.1a2.1 2.1 0 100-4.2 2.1 2.1 0 000 4.2zM8 1.8v1.6M8 12.6v1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M1.8 8h1.6M12.6 8h1.6M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg><span data-t="tabSettings">Settings</span></button>
-        <button class="tab" data-tab="billing"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 4.4h12.4v7.2H1.8zM1.8 7h12.4M4.2 9.8h2.6"/></svg><span data-t="tabBilling">Billing</span></button>
-        <button class="tab" data-tab="trash"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.6h10M5.6 4.6V2.8h4.8v1.8M4.3 4.6l.7 9.2h6l.7-9.2M6.7 7v4.4M9.3 7v4.4"/></svg><span data-t="tabTrash">Deleted items</span></button>
       </div>
     </div>
     <!-- WHOSE OFFICE THIS IS, at the foot of the column where a desk's
@@ -2011,6 +2020,50 @@
   <div id="officeScrim" hidden></div>
 
   <div class="wrap">
+
+    <!-- THE VIEW BARS. Eight destinations left the sidebar on 5 Dec 2026 and
+         live here instead, as views of the workspace they belong to.
+
+         WHY THEY SIT OUTSIDE THE PANELS. Jobs' bar has to stay on screen while
+         you are looking at Pipeline, and Pipeline is a different panel
+         (#tab-pipe). Putting the bar inside each panel would mean twelve
+         copies of four bars, kept in step by hand. One bar per workspace,
+         shown by switchTab, is the version that cannot drift.
+
+         WHY THE BUTTONS ARE STILL .tab. Three things already key off that
+         class and would quietly stop covering these eight otherwise:
+         applyPlanGates() hides a destination with
+         querySelector('.tab[data-tab=X]'), switchTab redirects to Dashboard
+         when the tab it was asked for is hidden by the plan, and one
+         listener is bound to every .tab at load, turning a click into
+         switchTab(dataset.tab). A new class would have left Pipeline and
+         Production reachable on a Solo plan that does not include them.
+         .vtab is styling only.
+
+         Map is the exception: it is a dialog, not a panel, so it carries no
+         data-tab and is wired to the same openMap handler its old button
+         used. It is NOT .tab -- the delegated listener would call
+         switchTab(undefined). -->
+    <div class="vbar" data-ws="jobs" style="display:none">
+      <button class="tab vtab" data-tab="jobs"><span data-t="vtabList">List</span></button>
+      <button class="tab vtab" data-tab="pipe"><span data-t="tabPipe">Pipeline</span></button>
+      <button class="tab vtab" data-tab="prod"><span data-t="tabProd">Production</span></button>
+      <button type="button" class="vtab" id="vtabMap"><span data-t="jobsMapBtn">Map</span></button>
+    </div>
+    <div class="vbar" data-ws="materials" style="display:none">
+      <button class="tab vtab" data-tab="materials"><span data-t="vtabOrders">Orders</span></button>
+      <button class="tab vtab" data-tab="catalog"><span data-t="tabCatalog">Catalog</span></button>
+    </div>
+    <div class="vbar" data-ws="crew" style="display:none">
+      <button class="tab vtab" data-tab="crew"><span data-t="tabCrew">Crew</span></button>
+      <button class="tab vtab" data-tab="time"><span data-t="tabTime">Time</span></button>
+    </div>
+    <div class="vbar" data-ws="settings" style="display:none">
+      <button class="tab vtab" data-tab="settings"><span data-t="vtabGeneral">General</span></button>
+      <button class="tab vtab" data-tab="billing"><span data-t="tabBilling">Billing</span></button>
+      <button class="tab vtab" data-tab="automation"><span data-t="tabAutomation">Automation</span></button>
+      <button class="tab vtab" data-tab="trash"><span data-t="tabTrash">Deleted items</span></button>
+    </div>
     <div id="loadWarnings"></div>
 
     <div id="tab-dash">
@@ -2070,10 +2123,14 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
           <h2 style="margin:0" data-t="jobsHead">Jobs</h2>
           <div style="display:flex;flex-wrap:wrap;gap:8px">
-            <button class="btn btn-sm btn-grey" id="openMap" data-t="jobsMapBtn">Map</button>
             <button class="btn btn-sm btn-grey" id="qboExport" data-t="jobsQboBtn">QuickBooks CSVs</button>
             <button class="btn btn-sm btn-grey" id="openImport" data-t="jobsImportBtn">Import their data</button>
-            <button class="btn btn-sm" id="newJob" data-t="jobsNewBtn">+ New Job</button>
+            <!-- Grey, not orange, since 5 Dec 2026: the filled create button
+                 is the header's. This one stays, and stays a button, because
+                 it is the control -- the header menu clicks this id, and the
+                 crew read-only sweep disables this id, so deleting it would
+                 quietly open the gate for a crew login. -->
+            <button class="btn btn-sm btn-grey" id="newJob" data-t="jobsNewBtn">+ New Job</button>
           </div>
         </div>
         <div class="msg" id="jobsMsg"></div>
@@ -4794,6 +4851,13 @@ const TL = {
     tabProd:'Production', tabMaterials:'To order', tabCrew:'Crew', tabTime:'Time',
     tabCatalog:'Catalog', tabReports:'Reports', tabAutomation:'Automation',
     tabSettings:'Settings', tabBilling:'Billing',
+    /* Workspace names, where the workspace is not its first view:
+       "Materials" holds To order and Catalog, "Team" holds Crew and
+       Time. Separate keys because applyStaticText writes the English
+       of whatever key is on the span, so reusing tabMaterials would
+       have relabelled the sidebar "To order" on the first pass. */
+    tabMaterialsWs:'Materials', tabTeam:'Team',
+    vtabList:'List', vtabOrders:'Orders', vtabGeneral:'General',
     tabTrash:'Deleted items',
     trashHead:'Deleted items', trashSignIn:'Sign in to see what has been deleted.',
     trashLead:'Everything deleted on any device, newest first, with who deleted it and when. Deleting is a tombstone rather than a removal, which is why this list can exist at all \u2014 and why a mistake made on somebody else\u2019s phone is recoverable from here.',
@@ -4812,7 +4876,7 @@ const TL = {
     // column). The mailErr* sentences are word for word the server's own
     // MESSAGES in supabase/functions/_shared/mail/errors.ts, which is how the
     // Settings panel knows a stored last_error adds nothing to them.
-    tabMail:'Email', mailUnreadTitle:'%s unread',
+    tabMail:'Inbox', mailUnreadTitle:'%s unread',
 jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnscheduled:'Unscheduled', jobViewBlocked:'Blocked',
     dashGroupToday:'Today', dashGroupSales:'Sales', dashGroupMoney:'Money',
     menuLanguage:'Language', menuAppearance:'Appearance',
@@ -6777,6 +6841,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     tabProd:'Producción', tabMaterials:'Por pedir', tabCrew:'Cuadrilla', tabTime:'Horas',
     tabCatalog:'Catálogo', tabReports:'Informes', tabAutomation:'Automatización',
     tabSettings:'Ajustes', tabBilling:'Facturación',
+    tabMaterialsWs:'Materiales', tabTeam:'Equipo',
+    vtabList:'Lista', vtabOrders:'Pedidos', vtabGeneral:'General',
     tabTrash:'Elementos eliminados',
     trashHead:'Elementos eliminados', trashSignIn:'Inicie sesi\u00f3n para ver lo que se ha eliminado.',
     trashLead:'Todo lo eliminado en cualquier dispositivo, lo m\u00e1s reciente primero, con qui\u00e9n lo elimin\u00f3 y cu\u00e1ndo. Eliminar deja una marca en lugar de borrar la fila, y por eso esta lista puede existir \u2014 y por eso un error cometido en el tel\u00e9fono de otra persona se puede recuperar desde aqu\u00ed.',
@@ -6791,7 +6857,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     trashPurgeBody:'\u00ab%s\u00bb y todo lo que contiene \u2014 el dibujo, el presupuesto, las fotos, las \u00f3rdenes de cambio, las notas \u2014 se destruyen en todos los dispositivos. No se puede deshacer. Un trabajo con un pago registrado ser\u00e1 rechazado: el dinero nunca se destruye.',
     trashPurged:'\u00ab%s\u00bb ya no existe.', trashPurgeFailed:'No se elimin\u00f3.',
     trashRestore:'Restaurar', trashRestored:'\u00ab%s\u00bb ha vuelto, tal como estaba.', trashRestoredWithParts:'\u00ab%s\u00bb ha vuelto, con %s parte(s) eliminada(s) junto con \u00e9l.', trashRestoreFailed:'No se restaur\u00f3.',
-    tabMail:'Correo', mailUnreadTitle:'%s sin leer',
+    tabMail:'Bandeja', mailUnreadTitle:'%s sin leer',
 jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnscheduled:'Sin programar', jobViewBlocked:'Bloqueados',
     dashGroupToday:'Hoy', dashGroupSales:'Ventas', dashGroupMoney:'Dinero',
     menuLanguage:'Idioma', menuAppearance:'Apariencia',
@@ -8726,6 +8792,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     tabProd:'Production', tabMaterials:'À commander', tabCrew:'Équipe', tabTime:'Heures',
     tabCatalog:'Catalogue', tabReports:'Rapports', tabAutomation:'Automatisation',
     tabSettings:'Paramètres', tabBilling:'Facturation',
+    tabMaterialsWs:'Matériaux', tabTeam:'Équipe',
+    vtabList:'Liste', vtabOrders:'Commandes', vtabGeneral:'Général',
     tabTrash:'\u00c9l\u00e9ments supprim\u00e9s',
     trashHead:'\u00c9l\u00e9ments supprim\u00e9s', trashSignIn:'Connectez-vous pour voir ce qui a \u00e9t\u00e9 supprim\u00e9.',
     trashLead:'Tout ce qui a \u00e9t\u00e9 supprim\u00e9 sur n\u2019importe quel appareil, du plus r\u00e9cent au plus ancien, avec qui l\u2019a supprim\u00e9 et quand. Une suppression laisse une trace au lieu d\u2019effacer la ligne : c\u2019est pour cela que cette liste existe \u2014 et qu\u2019une erreur faite sur le t\u00e9l\u00e9phone de quelqu\u2019un d\u2019autre est r\u00e9cup\u00e9rable ici.',
@@ -8740,7 +8808,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     trashPurgeBody:'\u00ab %s \u00bb et tout ce qu\u2019il contient \u2014 le dessin, le devis, les photos, les ordres de modification, les notes \u2014 sont d\u00e9truits sur tous les appareils. C\u2019est irr\u00e9versible. Un chantier avec un paiement enregistr\u00e9 sera refus\u00e9 : l\u2019argent n\u2019est jamais d\u00e9truit.',
     trashPurged:'\u00ab %s \u00bb n\u2019existe plus.', trashPurgeFailed:'Il n\u2019a pas \u00e9t\u00e9 supprim\u00e9.',
     trashRestore:'Restaurer', trashRestored:'\u00ab %s \u00bb est de retour, tel qu\u2019il \u00e9tait.', trashRestoredWithParts:'\u00ab %s \u00bb est de retour, avec %s \u00e9l\u00e9ment(s) supprim\u00e9(s) en m\u00eame temps.', trashRestoreFailed:'Il n\u2019a pas \u00e9t\u00e9 restaur\u00e9.',
-    tabMail:'E-mails', mailUnreadTitle:'%s non lus',
+    tabMail:'Boîte', mailUnreadTitle:'%s non lus',
 jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobViewUnscheduled:'Non planifiés', jobViewBlocked:'Bloqués',
     dashGroupToday:'Aujourdhui', dashGroupSales:'Ventes', dashGroupMoney:'Argent',
     menuLanguage:'Langue', menuAppearance:'Apparence',
@@ -35948,7 +36016,23 @@ function switchTab(name){
   // their plan had removed, with the nav showing nothing selected.
   const btn = document.querySelector(`.tab[data-tab="${name}"]`);
   if (btn && btn.style.display === 'none') name = 'dash';
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.tab===name));
+  /* WHICH WORKSPACE A DESTINATION BELONGS TO. Eight of the fifteen moved out
+     of the sidebar on 5 Dec 2026 into their workspace's view bar, so two
+     things are now marked instead of one: the sidebar shows WHERE YOU ARE
+     (Jobs), the view bar shows WHICH VIEW (Pipeline). A key missing from this
+     map is its own workspace, which is what the six that stayed want. */
+  const WS = {pipe:'jobs', prod:'jobs', catalog:'materials', time:'crew',
+              billing:'settings', automation:'settings', trash:'settings'};
+  const ws = WS[name] || name;
+  document.querySelectorAll('.tab').forEach(t=>{
+    // A sidebar button marks the workspace; a view button marks the view.
+    const want = t.closest('#officeSide') ? ws : name;
+    t.classList.toggle('on', t.dataset.tab === want);
+  });
+  // One bar visible at a time, and only for a workspace that has views.
+  document.querySelectorAll('.vbar').forEach(b=>{
+    b.style.display = b.dataset.ws === ws ? 'flex' : 'none';
+  });
   ['dash','jobs','mail','cal','pipe','prod','materials','crew','time','catalog','reports','automation','settings','billing','trash']
     .forEach(n=>$('tab-'+n).style.display=(n===name)?'block':'none');
   // Company email loads when opened and keeps checking while it stays open
@@ -36299,9 +36383,16 @@ try{
 // replaces the first pass through with.
 $('newJob').addEventListener('click',()=>openWizard(null));
 $('openImport').addEventListener('click',()=>{ $('impOverlay').classList.add('on'); });
-$('openMap').addEventListener('click',()=>{
+/* Map moved into the Jobs view bar on 5 Dec 2026. Same control, same
+   behaviour, one id: #vtabMap is not a .tab, because it opens a box inside
+   the Jobs panel rather than switching panels, and the delegated .tab
+   listener would call switchTab(undefined). The bar marks it active while
+   the box is open, which is the only reason this handler now touches a
+   class -- switchTab cannot do it, having no data-tab to go by. */
+$('vtabMap').addEventListener('click',()=>{
   const box=$('mapBox');
   if(box.style.display==='none'){ renderJobsMap(); } else { box.style.display='none'; }
+  $('vtabMap').classList.toggle('on', $('mapBox').style.display !== 'none');
 });
 $('qboExport').addEventListener('click',exportQuickBooks);
 $('copyLeadLink').addEventListener('click',async ()=>{

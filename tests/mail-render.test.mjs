@@ -583,7 +583,11 @@ test("the app password is sent once, never stored or logged, and its field is em
 function gateProblems(src) {
   const out = [];
   if (!/<button class="tab" data-tab="mail" style="display:none">/.test(src)) out.push("tab visible before the gate");
-  if (!/<span data-t="tabMail">Email<\/span><span class="pill mail-badge" id="mailUnread"/.test(src)) out.push("badge inside a data-t element");
+  // "Inbox" since 5 Dec 2026, in the markup AND in the key -- applyStaticText
+  // writes the key's English over the markup, so the two have to agree or the
+  // label is visible for one frame and then changes.
+  if (!/<span data-t="tabMail">Inbox<\/span><span class="pill mail-badge" id="mailUnread"/.test(src)) out.push("badge inside a data-t element");
+  if (!/tabMail:'Inbox'/.test(src)) out.push("key and markup disagree");
   const sec = mailSection(src);
   if (!/profile\.role !== 'CREW'/.test(sec)) out.push("crew asked");
   if (!/db\.rpc\('can_use_company_mail'\)/.test(sec)) out.push("gate not asked");
