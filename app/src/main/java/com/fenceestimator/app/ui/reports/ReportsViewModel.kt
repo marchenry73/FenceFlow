@@ -169,7 +169,17 @@ data class CrewRow(val name: String, val jobs: Int, val hours: Double, val cost:
  * uncollected.
  */
 data class OwedRow(val customer: String, val status: String, val contractTotal: Double, val paid: Double) {
-    val outstanding: Double get() = (contractTotal - paid).coerceAtLeast(0.0)
+    /**
+     * Read from [JobMoney.owedFrom], not worked out again here.
+     *
+     * This used to be its own `(contractTotal - paid).coerceAtLeast(0.0)`.
+     * It agreed with what the Jobs screen bills from -- JobsViewModel.
+     * outstandingTotal, through JobMoney.stillOwed -- and that agreement was
+     * a coincidence of two people writing the same line, with nothing
+     * holding them together. The window bug above is what the two screens
+     * disagreeing looks like from the outside; this is the other half of it.
+     */
+    val outstanding: Double get() = JobMoney.owedFrom(contractTotal, paid)
 }
 
 data class TimeRow(val date: Long, val job: String, val start: Long, val end: Long, val hours: Double, val cost: Double)

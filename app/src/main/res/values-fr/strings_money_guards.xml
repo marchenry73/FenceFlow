@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jd_overpay_title">Plus que ce que ce chantier doit</string>
+    <string name="jd_overpay_confirm">Reste dû : $%1$s\nVous allez enregistrer : $%2$s\n\nPayer d\'avance est normal, donc c\'est autorisé. La question est là uniquement pour qu\'une faute de frappe ne passe pas en silence.</string>
+    <string name="jd_overpay_anyway">Enregistrer %1$s</string>
+</resources>

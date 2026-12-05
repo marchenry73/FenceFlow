@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Confirmations on money a dialog is about to write down.
+
+    In their own file, as every other feature's strings are, and translated
+    into all three languages in the same change: a key present in values/ and
+    absent from values-es falls back to English on a Spanish phone, which is
+    how a half-translated warning ships without anything failing.
+-->
+<resources>
+    <!-- Recording more than the job still owes. Not an error: a customer
+         paying ahead is ordinary. It is confirmed rather than refused. -->
+    <string name="jd_overpay_title">More than this job owes</string>
+    <string name="jd_overpay_confirm">Still owed: $%1$s\nAbout to record: $%2$s\n\nPaying ahead is normal, so this is allowed. The question is only here so a slipped keystroke does not go in quietly.</string>
+    <string name="jd_overpay_anyway">Record %1$s</string>
+</resources>

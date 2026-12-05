@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WarningAmber
@@ -66,10 +68,13 @@ import com.fenceestimator.app.data.ChangeOrder
 import com.fenceestimator.app.estimate.JobMoney
 import com.fenceestimator.app.estimate.PdfExporter
 import com.fenceestimator.app.estimate.TakeoffLine
+import com.fenceestimator.app.ui.components.GateImpactBlock
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.label
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.currentApp
+import com.fenceestimator.app.ui.survey.SurveyViewModel
+import com.fenceestimator.app.ui.survey.numberRefusalMessage
 import com.fenceestimator.app.ui.theme.Radius
 import com.fenceestimator.app.ui.theme.semantic
 import com.fenceestimator.app.ui.theme.Space
@@ -167,6 +172,7 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
                     linearFeet = viewModel.linearFeetFor(run),
                     items = itemsByRun[run.id].orEmpty(),
                     takeoff = takeoff[run.id].orEmpty(),
+                    gateImpacts = viewModel.gateImpactsFor(run),
                     takeoffNote = takeoffNotes[run.id] ?: EstimateViewModel.TakeoffNote.NONE,
                     editable = editable,
                     onRegenerate = { viewModel.regenerateSuggested(run) },
@@ -211,6 +217,10 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
             }
 
             item { TotalsCard(totals, currentJob, changeOrders, viewModel::followPriceAgain) }
+            // Directly under the total it divides, and collapsed until asked
+            // for: most jobs are not shared with a neighbour, and a card that
+            // offers to split the price is a question nobody wanted on them.
+            item { SideSplitCard(runs, lineItems, totals) }
             if (warnings.isNotEmpty()) {
                 item { WarningsCard(warnings) }
             }
@@ -266,6 +276,8 @@ private fun RunSection(
     linearFeet: Float,
     items: List<EstimateLineItem>,
     takeoff: List<TakeoffLine>,
+    /** What each gate on this run added, from the engine's own per-gate rows. */
+    gateImpacts: List<EstimateEngine.GateImpact>,
     takeoffNote: EstimateViewModel.TakeoffNote,
     /** False in the guest demo: every field below reads, none of them write. */
     editable: Boolean,
@@ -412,6 +424,14 @@ private fun RunSection(
             if (takeoff.isNotEmpty()) {
                 Spacer(Modifier.height(Space.md))
                 TakeoffBlock(takeoff, takeoffNote, onExplainPosts)
+                // What each gate on this side did to the figures above it.
+                // Read-only, and read from the engine (see
+                // EstimateEngine.gateImpacts): the takeoff says "33 posts" and
+                // this says which of them the gate asked for.
+                if (gateImpacts.isNotEmpty()) {
+                    Spacer(Modifier.height(Space.sm))
+                    GateImpactBlock(gateImpacts)
+                }
             } else {
                 val summary = quantitySummary(items)
                 if (summary.isNotBlank()) {
@@ -841,6 +861,98 @@ private fun TotalsCard(
                     stringResource(R.string.est2_minimum_labor_charge_applied, Money.format(job!!.minimumLaborCharge)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The contract total, divided between the sides, for splitting with a
+ * neighbour.
+ *
+ * A READOUT. Every figure is [EstimateEngine.splitByRun] dividing the total
+ * the card above it already shows; nothing here is stored, signed or billed,
+ * and the contract total does not move. SideSplitSumsTest holds the parts to
+ * summing to the whole exactly, which is the only reason this is safe to put
+ * in front of two neighbours at once.
+ *
+ * Collapsed by default, and absent entirely on a job with one side -- see
+ * splitByRun, which returns nothing to split rather than one side carrying
+ * all of it.
+ */
+@Composable
+private fun SideSplitCard(
+    runs: List<FenceRun>,
+    lineItems: List<EstimateLineItem>,
+    totals: EstimateEngine.Totals,
+) {
+    val shares = remember(runs, lineItems, totals.grandTotal) {
+        EstimateEngine.splitByRun(runs, lineItems, totals)
+    }
+    if (shares.isEmpty()) return
+    val byId = remember(runs) { runs.associateBy { it.id } }
+    var expanded by remember { mutableStateOf(false) }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(Space.card)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.side_split_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                )
+            }
+            if (expanded) {
+                Spacer(Modifier.height(Space.sm))
+                Text(
+                    stringResource(R.string.side_split_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(Space.sm))
+                shares.forEach { side ->
+                    val name = byId[side.runId]?.label?.ifBlank { null }
+                        ?: stringResource(R.string.est2_untitled_run)
+                    Text(
+                        stringResource(R.string.side_split_row, name, Money.format(side.share)),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        stringResource(
+                            R.string.side_split_detail,
+                            Money.format(side.ownMaterials),
+                            // Its share of everything that is not its own
+                            // materials: labour, tax, markup, teardown, gates
+                            // and the job-level lines. Shown as a figure
+                            // rather than a percentage because the percentage
+                            // is the thing nobody argues about and the dollars
+                            // are the thing they do.
+                            Money.format((side.share - side.ownMaterials).coerceAtLeast(0.0)),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(Space.xs))
+                }
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    stringResource(R.string.side_split_basis),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.side_split_sums),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -1309,6 +1421,17 @@ private fun EditLineItemDialog(
     // the estimate was not using.
     var priceText by remember { mutableStateOf(item.effectiveUnitPrice.toString()) }
     var unit by remember { mutableStateOf(item.unit) }
+    // Read through the one door that refuses NaN and Infinity -- see
+    // SurveyViewModel.readFiniteAmount for what one of those reaching the
+    // engine does to a quote. Read HERE rather than inside onClick, because
+    // the refusal has to reach the fields and the Save button as well: the
+    // old code parsed inside the button and silently did nothing on a figure
+    // it could not use, which looks exactly like a dialog that has stopped
+    // working.
+    val qtyRead = SurveyViewModel.readFiniteAmount(qtyText)
+    val priceRead = SurveyViewModel.readFiniteAmount(priceText)
+    val qtyProblem = qtyRead.refusal?.takeIf { editable }
+    val priceProblem = priceRead.refusal?.takeIf { editable }
     // Delete used to sit right next to Save with nothing between a tap and
     // the line being gone. This one has no path back through Deleted Items --
     // the tombstone is written but the trash screen never lists estimate
@@ -1324,11 +1447,27 @@ private fun EditLineItemDialog(
                 OutlinedTextField(value = description, onValueChange = { description = it }, readOnly = !editable, label = { Text(stringResource(R.string.est_description)) }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(Space.sm))
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    OutlinedTextField(value = qtyText, onValueChange = { qtyText = it }, readOnly = !editable, label = { Text(stringResource(R.string.est_qty)) }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(
+                        value = qtyText, onValueChange = { qtyText = it }, readOnly = !editable,
+                        label = { Text(stringResource(R.string.est_qty)) },
+                        isError = qtyProblem != null,
+                        supportingText = if (qtyProblem != null) {
+                            { Text(stringResource(numberRefusalMessage(qtyProblem))) }
+                        } else null,
+                        modifier = Modifier.weight(1f)
+                    )
                     OutlinedTextField(value = unit, onValueChange = { unit = it }, readOnly = !editable, label = { Text(stringResource(R.string.est_unit)) }, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(Space.sm))
-                OutlinedTextField(value = priceText, onValueChange = { priceText = it }, readOnly = !editable, label = { Text(stringResource(R.string.est_unit_price)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = priceText, onValueChange = { priceText = it }, readOnly = !editable,
+                    label = { Text(stringResource(R.string.est_unit_price)) },
+                    isError = priceProblem != null,
+                    supportingText = if (priceProblem != null) {
+                        { Text(stringResource(numberRefusalMessage(priceProblem))) }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
@@ -1337,34 +1476,37 @@ private fun EditLineItemDialog(
             if (!editable) {
                 Button(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
             } else {
-                Button(onClick = {
-                    val qty = qtyText.replace(',', '.').toDoubleOrNull() ?: return@Button
-                    val price = priceText.replace(',', '.').toDoubleOrNull() ?: return@Button
-                    // A price typed by hand is the newest decision on this line, so
-                    // it has to win. The supplier figure outranks unitPrice
-                    // everywhere the total is worked out, so leaving it in place
-                    // made editing the price look like it did nothing at all.
-                    val supplierNowStale = item.supplierUnitPrice != null &&
-                        kotlin.math.abs(price - item.effectiveUnitPrice) > 0.005
-                    // Save with nothing changed is not an edit. It used to mark
-                    // the line hand-edited anyway -- and a hand-edited line no
-                    // longer follows the drawing, so opening a line and tapping
-                    // Save froze it for good.
-                    val nothingChanged = description == item.description &&
-                        qty == item.quantity && unit == item.unit &&
-                        kotlin.math.abs(price - item.effectiveUnitPrice) <= 0.005
-                    if (nothingChanged) {
-                        onDismiss()
-                        return@Button
-                    }
-                    onSave(
-                        item.copy(
-                            description = description, quantity = qty, unitPrice = price,
-                            unit = unit, isAutoGenerated = false,
-                            supplierUnitPrice = if (supplierNowStale) null else item.supplierUnitPrice
+                Button(
+                    enabled = qtyRead.refusal == null && priceRead.refusal == null,
+                    onClick = {
+                        val qty = qtyRead.value ?: return@Button
+                        val price = priceRead.value ?: return@Button
+                        // A price typed by hand is the newest decision on this line, so
+                        // it has to win. The supplier figure outranks unitPrice
+                        // everywhere the total is worked out, so leaving it in place
+                        // made editing the price look like it did nothing at all.
+                        val supplierNowStale = item.supplierUnitPrice != null &&
+                            kotlin.math.abs(price - item.effectiveUnitPrice) > 0.005
+                        // Save with nothing changed is not an edit. It used to mark
+                        // the line hand-edited anyway -- and a hand-edited line no
+                        // longer follows the drawing, so opening a line and tapping
+                        // Save froze it for good.
+                        val nothingChanged = description == item.description &&
+                            qty == item.quantity && unit == item.unit &&
+                            kotlin.math.abs(price - item.effectiveUnitPrice) <= 0.005
+                        if (nothingChanged) {
+                            onDismiss()
+                            return@Button
+                        }
+                        onSave(
+                            item.copy(
+                                description = description, quantity = qty, unitPrice = price,
+                                unit = unit, isAutoGenerated = false,
+                                supplierUnitPrice = if (supplierNowStale) null else item.supplierUnitPrice
+                            )
                         )
-                    )
-                }) { Text(stringResource(R.string.action_save)) }
+                    }
+                ) { Text(stringResource(R.string.action_save)) }
             }
         },
         dismissButton = {

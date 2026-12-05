@@ -82,10 +82,29 @@ object Notifications {
         // notification that quietly never fires is the hardest kind of bug to
         // hear about.
         if (!hasPermission(context)) return false
-        return runCatching {
+        // CAUGHT BY NAME, not by runCatching.
+        //
+        // The permission check above is real and is made twice, but it is a
+        // check at one moment: POST_NOTIFICATIONS is revocable, so the user
+        // can take it away in Settings between that line and this one, and
+        // notify() then throws. That race is the whole reason lint
+        // (MissingPermission) wants the exception handled explicitly as well
+        // as checked for, and it was right that this did not: `runCatching`
+        // catches Throwable, which is not the same promise. It also meant an
+        // OutOfMemoryError or a cancelled coroutine was being quietly
+        // reported as "the notification did not post".
+        //
+        // The second catch keeps what runCatching was there for -- an OEM
+        // notification manager failing in its own way must not take the sync
+        // down with it -- without also swallowing Error.
+        return try {
             NotificationManagerCompat.from(context).notify(id, notification)
             true
-        }.getOrDefault(false)
+        } catch (permissionRevoked: SecurityException) {
+            false
+        } catch (managerRefused: RuntimeException) {
+            false
+        }
     }
 
     fun hasPermission(context: Context): Boolean {

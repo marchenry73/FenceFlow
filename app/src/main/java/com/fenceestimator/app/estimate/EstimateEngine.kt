@@ -1140,6 +1140,60 @@ object EstimateEngine {
      * trim. Only the non-vinyl types, which never had a brace line to begin
      * with, see anything change.
      */
+    /**
+     * What ONE gate did to its run's takeoff, in the engine's own numbers.
+     *
+     * Every figure here is read, not recomputed. [entries] is literally what
+     * [gateEntries] handed [suggestQuantities] for this gate, and [widthFt] is
+     * the length [suggestQuantities] subtracts from the run to get its net
+     * feet. Deriving "a 5 ft gate takes two posts and two bags" from the
+     * width and the fence type in the UI would be a second copy of the rule,
+     * and the first time one of them moved -- a wall gate taking no concrete,
+     * a vinyl gate taking a stiffener, a gate over 8 ft taking a second brace
+     * and a heavier hinge set, all decisions already made in [gateAreaEntries]
+     * -- the explanation would contradict the quote it is explaining.
+     *
+     * WHAT THIS IS NOT: the final billed quantity. Two things happen to these
+     * rows afterwards, and both are properties of the RUN rather than of the
+     * gate: [applyWaste] adds the cut-and-waste allowance to the roles in
+     * [WASTE_ROLES], and [wholeBags] rounds concrete up to whole bags across
+     * the whole run. A gate's own share of a rounded-up bag is not a number
+     * that exists. So this answers "what did this gate add", which is the
+     * question a contractor standing at the opening is asking.
+     *
+     * Roles the run has switched off ([FenceRun.suppressedRoles]) are left
+     * out, because the gate did not add what the job is not buying.
+     */
+    data class GateImpact(
+        val widthFt: Float,
+        val mounting: GateMounting,
+        val entries: List<QtyEntry>,
+    )
+
+    /**
+     * [GateImpact] for every gate on [run], in the order they are stored.
+     *
+     * Empty for a run with no gates. [pixelsPerFoot] is only used to decide
+     * whether there is a fence LINE for a latch post to connect to, which is
+     * the one thing the gate's own rows depend on beyond its width and the
+     * fence type -- a standalone gate sale gets a blank post where a gate in
+     * a fence gets an end post.
+     */
+    fun gateImpacts(run: FenceRun, pixelsPerFoot: Float): List<GateImpact> {
+        val gates = FenceCodec.decodeGates(run.gatesEncoded)
+        if (gates.isEmpty()) return emptyList()
+        val geometry = resolveGeometry(run, pixelsPerFoot)
+        val hasFenceLine = geometry.totalLinearFeet > 0f
+        return gates.map { gate ->
+            GateImpact(
+                widthFt = gate.widthFt,
+                mounting = gate.mounting,
+                entries = gateEntries(run.fenceType, gate, hasFenceLine)
+                    .filter { it.role !in run.suppressedRoles },
+            )
+        }
+    }
+
     private fun gateEntries(fenceType: FenceType, gate: GateMarker, hasFenceLine: Boolean): List<QtyEntry> {
         val panelRole = if (fenceType in FRAME_KIT_GATE_TYPES) MaterialRole.GATE_FRAME_KIT else MaterialRole.GATE_PANEL
         val entries = mutableListOf(QtyEntry(panelRole, 1.0, preferCoversFt = gate.widthFt))
@@ -1978,6 +2032,111 @@ object EstimateEngine {
             markupAmount, discountAmount, grandTotal, changeOrderCost, changeOrderFeet,
             gateCharge, gateFeet, trashHaul, billableFeet.toFloat(), preMarkup
         )
+    }
+
+    /**
+     * One side's share of the contract, for splitting a shared fence with a
+     * neighbour.
+     *
+     * [ownMaterials] is what this side's own takeoff came to -- the line items
+     * tagged with its run ([EstimateLineItem.fenceRunId]) -- and is shown as
+     * the reason the share is the size it is. [share] is the figure the
+     * neighbour is actually being asked for.
+     */
+    data class SideShare(
+        val runId: Long,
+        val ownMaterials: Double,
+        val share: Double,
+    )
+
+    /**
+     * [Totals.grandTotal] divided between the runs, in proportion to what each
+     * run's own materials came to.
+     *
+     * A READOUT, not a price. Nothing here is stored, signed or billed, and
+     * [computeTotals] neither calls it nor knows it exists -- the contract
+     * total is whatever it already said. The job this does is the conversation
+     * two neighbours have in the yard: the fence costs what it costs, and they
+     * want to know which half is whose.
+     *
+     * THE PARTS SUM TO THE WHOLE, TO THE CENT. That is not a rounding
+     * nicety, it is the entire reason the readout can be shown to anybody:
+     * two people are reading their own line off it against one contract, and
+     * a split that comes to a dollar less than the total they both signed is
+     * a split neither of them will trust again. So every side is rounded to
+     * cents, and the side with the largest share absorbs whatever the
+     * rounding left over, which is at most a cent or two and lands where it
+     * is least visible.
+     *
+     * "To the cent" is the exact claim, and not a weaker version of a bit-
+     * equality one. Three sides of a $2,898.68 job are 966.22, 966.23 and
+     * 966.23; adding those three doubles gives 2898.6800000000003, because
+     * none of them is representable in binary. Every figure here is a number
+     * of cents and is right as a number of cents, and SideSplitSumsTest
+     * compares them as integers for that reason -- it asserted bit equality
+     * first and caught exactly this dust, which is dust and not a missing
+     * cent.
+     *
+     * The whole total is allocated, rather than the directly-attributable
+     * materials being handed out and the remainder shared. Those come to the
+     * same thing on an ordinary job and come apart on a steeply discounted
+     * one: a discount can take the grand total BELOW the sum of the materials,
+     * and the subtract-then-share arrangement then hands a side a negative
+     * number. A proportion of a total that is itself never negative cannot do
+     * that.
+     *
+     * Proportion by each side's own materials, because that is the part of
+     * the price a side genuinely owns -- 40 ft of cedar privacy against 80 ft
+     * of chain link is not a split down the middle, and a contractor asked to
+     * defend the figure can point at the takeoff. Labour, tax, markup,
+     * teardown, gates and the job-level line items ride along in the same
+     * proportion; they are real costs of the whole job and there is no honest
+     * way to say which side a minimum labour charge belongs to.
+     *
+     * Empty for fewer than two runs: there is no split to show, and a single
+     * side carrying 100% of the price is a row that only invites the question
+     * of what the other side is.
+     *
+     * When no run has any materials yet -- a job drawn but not priced -- the
+     * sides share equally, which is the honest answer to "we don't know yet"
+     * rather than a zero that reads as free.
+     */
+    fun splitByRun(
+        runs: List<FenceRun>,
+        lineItems: List<EstimateLineItem>,
+        totals: Totals,
+    ): List<SideShare> {
+        if (runs.size < 2) return emptyList()
+        if (!totals.grandTotal.isFinite()) return emptyList()
+
+        val own = runs.associate { run ->
+            run.id to lineItems.filter { it.fenceRunId == run.id }.sumOf { it.lineTotal }
+        }
+        // Negative weights are not a thing a proportion can be taken on: a
+        // credit typed as a line item would otherwise pull a side's share
+        // below zero and push its neighbour's above the total.
+        val weights = runs.associate { it.id to (own[it.id] ?: 0.0).coerceAtLeast(0.0) }
+        val weightSum = weights.values.sum()
+        val equal = weightSum <= 0.0
+
+        val rounded = runs.map { run ->
+            val fraction = if (equal) 1.0 / runs.size else (weights[run.id] ?: 0.0) / weightSum
+            run.id to roundToCents(totals.grandTotal * fraction)
+        }.toMap()
+
+        // The residual, to the largest share. Rounding each side independently
+        // cannot be relied on to land on the total: three sides of a $100 job
+        // round to 33.33 each and leave a cent on the table.
+        val residual = roundToCents(totals.grandTotal - rounded.values.sum())
+        val absorbs = runs.maxByOrNull { rounded[it.id] ?: 0.0 }?.id
+
+        return runs.map { run ->
+            SideShare(
+                runId = run.id,
+                ownMaterials = own[run.id] ?: 0.0,
+                share = roundToCents((rounded[run.id] ?: 0.0) + if (run.id == absorbs) residual else 0.0),
+            )
+        }
     }
 
     private val POST_ROLES = setOf(MaterialRole.LINE_POST, MaterialRole.CORNER_POST, MaterialRole.END_POST, MaterialRole.GATE_POST)

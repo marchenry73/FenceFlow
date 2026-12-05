@@ -276,6 +276,18 @@ test("the transcription is of the Kotlin that is actually in the tree", () => {
   //
   // Moved 23 Oct 2026, ef59d93ea2a44a3c -> 43f6fa9bc04acede.
   //
+  // Moved 3 Dec 2026, 43f6fa9bc04acede -> 5587cf80dc488497. git diff over
+  // JobMoney.kt reads 19 lines added and 1 REMOVED. The one removed line is
+  // stillOwed's body: `(contractTotal - netPaid(job)).coerceAtLeast(0.0)`
+  // became `owedFrom(contractTotal, netPaid(job))`, and the only definition on
+  // an added line is owedFrom(), whose body is that identical expression. It
+  // exists so ReportsViewModel's OwedRow could stop keeping a second copy of
+  // the same subtraction and floor. Of the ten functions transcribed above,
+  // nine are untouched and stillOwed returns the same figure for every input
+  // -- not inferred: on the run that failed this hash, every behavioural
+  // assertion in this file passed, and downstream-deposit-balance agreed on
+  // stillOwed across all eight money shapes.
+  //
   // IT HAD BEEN RED SINCE COMMIT #732 -- through 1.733, 1.734, 1.743 and
   // 1.745 -- so the one check that holds the phone, the server and the office
   // to a single meaning of "the deposit" was dark for four releases. That is
@@ -298,7 +310,7 @@ test("the transcription is of the Kotlin that is actually in the tree", () => {
   // COMMIT rather than to a day is what told the two apart -- by date they
   // looked like changes this pin had never seen.
   const pins = {
-    [JOB_MONEY]: "43f6fa9bc04acede",
+    [JOB_MONEY]: "5587cf80dc488497",
     [PROJECT_STATUS]: "1ccd57a4590503be",
   };
   for (const [path, want] of Object.entries(pins)) {

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Item 7 -->
+    <string name="gate_impact_heading">Ce que les portails ont changé</string>
+    <string name="gate_impact_gate">Portail de %1$s pi</string>
+    <string name="gate_impact_fence">-%1$s pi de clôture</string>
+    <string name="gate_impact_posts">+%1$s poteaux</string>
+    <string name="gate_impact_add">+%1$s %2$s</string>
+
+    <!-- Item 6 -->
+    <string name="side_split_title">Prix par côté (partage avec le voisin)</string>
+    <string name="side_split_subtitle">Pour partager la facture avec le voisin. Le total du contrat ne change pas.</string>
+    <string name="side_split_row">%1$s : %2$s</string>
+    <string name="side_split_detail">%1$s de ses propres matériaux, %2$s de main-d\'œuvre, taxes et le reste</string>
+    <string name="side_split_sums">Le tout donne exactement le total du contrat.</string>
+    <string name="side_split_basis">Chaque côté porte son propre métré, puis partage la main-d\'œuvre, les taxes, la marge et le reste dans la même proportion.</string>
+
+    <!-- Item 8 -->
+    <string name="est2_height_chip">%1$s pi</string>
+
+
+    <!-- Item 5 -->
+    <string name="jd_action_call">Appeler</string>
+    <string name="jd_action_navigate">Itinéraire</string>
+    <string name="jd_action_no_app">Rien sur ce téléphone ne peut ouvrir cela</string>
+
+</resources>

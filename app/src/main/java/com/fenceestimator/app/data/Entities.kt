@@ -1560,8 +1560,17 @@ data class TimeEntry(
      * clock, exactly as the office's own hours column does. The break is then
      * visible as the gap between the two figures rather than hidden inside
      * both of them.
+     *
+     * ZERO ON A SHIFT THAT HAS BEEN SENT BACK. The sentence above is the
+     * whole reason: this is a prediction of what approving it would pay, and
+     * a rejected shift is not awaiting that decision -- it has had one. It
+     * went on pricing a sent-back shift at full value, so the one figure on
+     * the review screen that is supposed to say "this is what it costs you
+     * to say yes" said it about a shift nobody was being asked to say yes
+     * to. [payableHours] has always gated on approval, so [laborCost] and
+     * CrewPay were never wrong; this figure was the gap.
      */
-    val claimedCost: Double get() = paidHours * hourlyRate
+    val claimedCost: Double get() = if (isRejected) 0.0 else paidHours * hourlyRate
 }
 
 @Entity(tableName = "employees")

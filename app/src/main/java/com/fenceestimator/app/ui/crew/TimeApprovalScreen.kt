@@ -521,7 +521,14 @@ private fun PendingShiftCard(
             )
             Text(
                 "%.2f hours".format(entry.hours) +
-                    if (entry.hourlyRate > 0.0) "  =  " + Money.format(entry.claimedCost) else "",
+                    // No figure at all on a shift that has been sent back --
+                    // claimedCost is zero for one (see TimeEntry.claimedCost),
+                    // and "8.00 hours  =  $0.00" reads as a pay error rather
+                    // than as the absence of a prediction nobody is being
+                    // asked to make.
+                    if (entry.hourlyRate > 0.0 && !entry.isRejected) {
+                        "  =  " + Money.format(entry.claimedCost)
+                    } else "",
                 style = MaterialTheme.typography.bodyMedium
             )
             if (suspiciouslyLong) {

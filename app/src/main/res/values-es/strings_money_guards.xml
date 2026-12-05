@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jd_overpay_title">Más de lo que debe este trabajo</string>
+    <string name="jd_overpay_confirm">Pendiente: $%1$s\nVa a registrar: $%2$s\n\nPagar por adelantado es normal, así que esto se permite. La pregunta está aquí solo para que una tecla mal pulsada no entre sin avisar.</string>
+    <string name="jd_overpay_anyway">Registrar %1$s</string>
+</resources>

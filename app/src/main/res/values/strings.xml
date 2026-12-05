@@ -796,7 +796,7 @@
     <string name="jd_email_messages">%1$d messages</string>
     <string name="jd_sending">Sending…</string>
     <string name="jd_payment_emailed_to">Emailed to %1$s from your own address.</string>
-    <string name="jd_tip_label">Tip ($) -- goes 100% to the installer</string>
+    <string name="jd_tip_label">Tip ($) -- all of it goes to the installer</string>
     <string name="jd_tip_recorded">$%1$s tip recorded. This is tracked separately from the contract and is not counted as company revenue in reports.</string>
     <string name="jd_invoice_generated">Invoice has been generated for this job.</string>
     <string name="jd_invoice_hint">Use “Generate &amp; Share Invoice” on the Estimate screen once the job is complete.</string>
@@ -1010,7 +1010,7 @@
     <string name="est2_measured_on_site">Measured it on site? This sets the drawing scale from this run, so every other run, gate and distance on the same plan comes out right too.</string>
     <string name="est2_item_types_removed_one">1 item type removed and kept off</string>
     <string name="est2_item_types_removed_many">%1$d item types removed and kept off</string>
-    <string name="est2_waste_explain">Orders extra material for cuts and breakage. At 10%, a takeoff of 17 panels orders 19 — because some get ruined being cut. Only applies to things you cut or break: panels, pickets, rails, fabric, concrete. Never to posts, caps or hardware, which you buy by exact count.</string>
+    <string name="est2_waste_explain">Orders extra material for cuts and breakage. At 10 percent, a takeoff of 17 panels orders 19 — because some get ruined being cut. Only applies to things you cut or break: panels, pickets, rails, fabric, concrete. Never to posts, caps or hardware, which you buy by exact count.</string>
     <string name="est2_waste_press_suggest">Press Suggest Quantities after changing this — it only affects newly generated quantities, not lines already on the estimate.</string>
     <string name="est2_none">None</string>
     <string name="est2_percent">%1$d%%</string>
@@ -1205,7 +1205,7 @@
     <string name="rep_row_labor_cost">Labor cost (%1$s clocked hrs)</string>
     <string name="rep_line_other_expenses">Other expenses</string>
     <string name="rep_row_average_job">Average job</string>
-    <string name="rep_row_tips">Tips (100% to installers)</string>
+    <string name="rep_row_tips">Tips (all to installers)</string>
     <string name="rep_cat_sales">Sales</string>
     <string name="rep_chart_jobs_by_stage">Jobs by stage</string>
     <string name="rep_empty_no_jobs">No jobs in this date range.</string>

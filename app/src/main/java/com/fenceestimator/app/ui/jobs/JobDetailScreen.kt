@@ -173,6 +173,18 @@ fun JobDetailScreen(
     onOpenRun: (Long) -> Unit,
     onOpenInventory: (Long) -> Unit,
     onOpenCrewView: (Long) -> Unit,
+    /**
+     * The crew's pull sheet.
+     *
+     * PullSheetScreen, its view model, its logic file and its JavaScript
+     * mirror test all existed and were finished; Routes.PULL_SHEET existed;
+     * pull_sheet_open_button existed in all three languages. Nothing anywhere
+     * navigated to it, and no NavHost registered the route, so none of it
+     * could be reached from the running app. Wired here because 5(b) asks for
+     * a Pull sheet quick action, which is the button that string was written
+     * for.
+     */
+    onOpenPullSheet: (Long) -> Unit,
     onDeleted: () -> Unit
 ) {
     val app = currentApp()
@@ -291,16 +303,63 @@ fun JobDetailScreen(
 
     // The order of the sections below, in one place. Some are hidden from crew
     // accounts, so a hardcoded index would land on the wrong card for them.
-    // Only needs to run as far as the last section anything scrolls to.
-    val sectionOrder = remember(session.canSeeMoney) {
+    //
+    // IT RUNS TO THE END OF THE LIST, not as far as the last section anything
+    // scrolls to, which is what it used to do. Stopping early is safe only
+    // while nobody adds a scroll target, and it leaves the list looking
+    // complete when it is not -- which is how the overrun card came to be
+    // missing from the middle of it. SectionOrderMatchesEmissionTest holds
+    // this list and the screen's own items to one table.
+    //
+    // IT HAS TO LIST EVERY EMITTED ITEM, not just the ones anything scrolls
+    // to, because what scrollTo does with it is index into the LazyColumn by
+    // POSITION. It had drifted: four items that are always emitted were
+    // missing (the mail row, the saves-as-you-type notice, and the two quote
+    // rows), and "crew-view" and "inventory" were two entries for what is now
+    // a single item holding both buttons in one Row. Net three too few, so
+    // every one of the three "next thing to do" taps on the progress card
+    // landed three cards early -- Payment reached Locate, HOA reached
+    // Schedule, Schedule reached Pricing. The tap worked, the screen moved,
+    // and it moved to the wrong card, which is the shape of bug that survives
+    // because it looks like a scroll that did not go far enough.
+    //
+    // The two banners are above all of this and are both conditional, so they
+    // are the first thing the list has to agree with.
+    val sectionOrder = remember(
+        session.canSeeMoney, session.isGuestDemo, session.canDelete,
+        currentJob.cancelledAt, currentJob.reapprovalRequiredAt,
+    ) {
         buildList {
-            add(SECTION_PROGRESS); add("customer"); add("actions"); add("crew-view"); add("inventory"); add("runs")
+            if (currentJob.cancelledAt != null) add("cancelled-banner")
+            if (com.fenceestimator.app.reapproval.needsReapproval(currentJob.reapprovalRequiredAt)) {
+                add("reapproval-banner")
+            }
+            add(SECTION_PROGRESS); add("customer"); add("mail"); add("saved-notice"); add("actions")
+            if (session.canSeeMoney) { add(SECTION_SEND_QUOTE); add("email-quote") }
+            add("crew-and-inventory"); add("runs")
             if (session.canSeeMoney) { add("pricing"); add("tier"); add("teardown") }
             add(SECTION_SCHEDULE)
             if (session.canSeeMoney) add("order")
             add(SECTION_LOCATE)
             add(SECTION_HOA)
-            if (session.canSeeMoney) { add("change-orders"); add(SECTION_PAYMENT) }
+            if (session.canSeeMoney) {
+                add("change-orders")
+                // THE BUG THIS LINE FIXES. The overrun card is emitted here and
+                // was not listed, so every later index was one too small and
+                // scrollTo(SECTION_PAYMENT) stopped on the overrun card. It is
+                // gated !isGuestDemo at its emitter, which is why the guest demo
+                // -- the configuration anybody looking at this screen is most
+                // likely to be in -- was the one that scrolled correctly.
+                if (!session.isGuestDemo) add("overrun")
+                add(SECTION_PAYMENT)
+                add("expenses")
+            }
+            add("job-changes"); add("held-up"); add("punch-list"); add("photos")
+            add("review"); add("status")
+            if (session.canSeeMoney && currentJob.cancelledAt == null && !session.isGuestDemo) {
+                add("cancel-job")
+            }
+            if (session.canDelete) add("delete") else add("only-owner-deletes")
         }
     }
     fun scrollTo(key: String) {
@@ -353,9 +412,21 @@ fun JobDetailScreen(
             )
         }
     ) { padding ->
+      // A Column so the strip can sit OUTSIDE the LazyColumn. Inside it, it
+      // would be item zero and would scroll away, which is the one thing it
+      // must not do: its whole value is being under the thumb at the punch
+      // list as much as at the top.
+      Column(modifier = Modifier.fillMaxWidth().padding(padding)) {
+        JobQuickActions(
+            canSeeMoney = session.canSeeMoney,
+            onDraw = { onOpenSurvey(jobId) },
+            onEstimate = { onOpenEstimate(jobId) },
+            onSendQuote = { scrollTo(SECTION_SEND_QUOTE) },
+            onPullSheet = { onOpenPullSheet(jobId) },
+        )
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxWidth().padding(padding),
+            modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(Space.screen),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -460,7 +531,7 @@ fun JobDetailScreen(
                     )
                 }
             }
-            item {
+            item(key = "customer") {
                 SectionCard(
                     title = stringResource(R.string.section_customer),
                     icon = Icons.Filled.Person,
@@ -474,10 +545,19 @@ fun JobDetailScreen(
                         showContact = session.canSeeCustomerContact,
                         viewModel = viewModel
                     )
+                    // Call, text, navigate -- the three things done with a job
+                    // while standing outside it. Gated on the same
+                    // canSeeCustomerContact as the fields above, because they
+                    // use the same two values.
+                    Spacer(Modifier.height(Space.sm))
+                    CustomerActionRow(
+                        job = currentJob,
+                        showContact = session.canSeeCustomerContact,
+                    )
                 }
             }
-            item { JobMailSection(currentJob.syncId) }
-            item {
+            item(key = "mail") { JobMailSection(currentJob.syncId) }
+            item(key = "saved-notice") {
                 // Everything already saves as you type -- this is here because
                 // an app with no Save button leaves people unsure whether their
                 // work is safe, and they leave the screen expecting to lose it.
@@ -493,7 +573,7 @@ fun JobDetailScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            item {
+            item(key = "actions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = { onOpenSurvey(jobId) },
@@ -513,12 +593,16 @@ fun JobDetailScreen(
                     }
                 }
             }
+            // KEYED, because the quick-action strip scrolls here. Everything
+            // else in this list is keyed or counted by sectionOrder above; this
+            // one is named so the strip's Send quote cannot be moved off it by
+            // a later edit without the name moving too.
             // The sales moment happens in the driveway, not at the office desk.
             // This hands the customer their quote page -- the itemised quote,
             // their fence in 3D, and the Approve button -- through whatever
             // app they actually answer. Money-gated like the estimate: the
             // link shows sell prices, so crew do not get to send it.
-            if (session.canSeeMoney) item {
+            if (session.canSeeMoney) item(key = SECTION_SEND_QUOTE) {
                 // Snapshot the delegated property once; the coroutine below
                 // outlives this composition and must not race a null.
                 val j = job ?: return@item
@@ -714,7 +798,7 @@ fun JobDetailScreen(
             // claim the screen could not support. Here the send is answered
             // for, so the stamp is a fact. On a failure nothing is stamped and
             // no mail app is quietly opened instead.
-            if (session.canSeeMoney) item {
+            if (session.canSeeMoney) item(key = "email-quote") {
                 val j = job ?: return@item
                 if (j.email.isNotBlank()) {
                     val shareFailed = stringResource(R.string.jd_quote_link_failed)
@@ -1117,7 +1201,7 @@ fun JobDetailScreen(
                     }
                 }
             }
-            item {
+            item(key = "crew-and-inventory") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = { onOpenCrewView(jobId) }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Construction, contentDescription = null)
@@ -1129,7 +1213,7 @@ fun JobDetailScreen(
                     }
                 }
             }
-            item {
+            item(key = "runs") {
                 SectionCard(
                     title = stringResource(R.string.section_fence_runs),
                     icon = Icons.Filled.Straighten,
@@ -1176,9 +1260,9 @@ fun JobDetailScreen(
                 // CustomerFields and HoaFields already draw, and it costs crew
                 // nothing: crew lacks SEE_MONEY too, so they never reached this
                 // section before and still don't.
-                item { SectionCard(title = stringResource(R.string.section_pricing), icon = Icons.Filled.AttachMoney) { PricingFields(currentJob, session.canEditJobs, viewModel) } }
-                item { SectionCard(title = stringResource(R.string.jd_section_tier), icon = Icons.Filled.Sell) { TierFields(currentJob, pricingTiers, session.canEditJobs, viewModel) } }
-                item { SectionCard(title = stringResource(R.string.jd_section_teardown), icon = Icons.Filled.Construction) { TeardownFields(currentJob, runs, session.canEditJobs, viewModel) } }
+                item(key = "pricing") { SectionCard(title = stringResource(R.string.section_pricing), icon = Icons.Filled.AttachMoney) { PricingFields(currentJob, session.canEditJobs, viewModel) } }
+                item(key = "tier") { SectionCard(title = stringResource(R.string.jd_section_tier), icon = Icons.Filled.Sell) { TierFields(currentJob, pricingTiers, session.canEditJobs, viewModel) } }
+                item(key = "teardown") { SectionCard(title = stringResource(R.string.jd_section_teardown), icon = Icons.Filled.Construction) { TeardownFields(currentJob, runs, session.canEditJobs, viewModel) } }
             }
             item(key = SECTION_SCHEDULE) {
                 SectionCard(title = stringResource(R.string.section_schedule_crew), icon = Icons.Filled.Event) {
@@ -1233,7 +1317,7 @@ fun JobDetailScreen(
                 }
             }
             if (session.canSeeMoney) {
-                item {
+                item(key = "order") {
                     SectionCard(title = stringResource(R.string.section_order_materials), icon = Icons.Filled.LocalShipping) {
                         OrderFields(currentJob, manufacturers, profile, runs, session.canEditJobs, viewModel)
                     }
@@ -1244,7 +1328,7 @@ fun JobDetailScreen(
             item(key = SECTION_LOCATE) { LocateSection(currentJob, viewModel) }
             item(key = SECTION_HOA) { SectionCard(title = stringResource(R.string.section_hoa_permits), icon = Icons.Filled.Gavel) { HoaFields(currentJob, runs, profile, editable = session.canEditJobs, viewModel = viewModel) } }
             if (session.canSeeMoney) {
-                item { SectionCard(
+                item(key = "change-orders") { SectionCard(
                     title = stringResource(R.string.section_change_orders), icon = Icons.Filled.EditNote,
                     summary = if (changeOrders.isEmpty()) "" else changeOrders.size.toString()
                 ) { ChangeOrdersSection(changeOrders, session.canDelete, !session.isGuestDemo, viewModel) } }
@@ -1311,7 +1395,7 @@ fun JobDetailScreen(
                         PaymentFields(currentJob, profile, viewModel)
                     }
                 }
-                item { SectionCard(
+                item(key = "expenses") { SectionCard(
                     title = stringResource(R.string.section_expenses), icon = Icons.Filled.ReceiptLong,
                     summary = if (expenses.isEmpty()) "" else expenses.size.toString()
                 ) { ExpensesSection(expenses, session.canDelete, !session.isGuestDemo, viewModel) } }
@@ -1339,7 +1423,7 @@ fun JobDetailScreen(
             // [JobChangesSection]'s drawingNotice/hasDrawingRows -- so a job
             // with nothing to say about its drawing still says nothing about
             // it, just inside a card that is there anyway for field changes.
-            item {
+            item(key = "job-changes") {
                 val fieldChanges by viewModel.fieldChanges.collectAsState()
                 JobChangesSection(
                     history = drawingHistory,
@@ -1352,7 +1436,7 @@ fun JobDetailScreen(
                     viewModel = viewModel
                 )
             }
-            item {
+            item(key = "held-up") {
                 SectionCard(title = stringResource(R.string.jd_section_held_up), icon = Icons.Filled.Block) {
                     if (session.isGuestDemo) {
                         // JobBlockedSection's two free-text boxes look fully
@@ -1384,17 +1468,17 @@ fun JobDetailScreen(
                     }
                 }
             }
-            item { SectionCard(
+            item(key = "punch-list") { SectionCard(
                 title = stringResource(R.string.section_punch_list), icon = Icons.Filled.Checklist,
                 summary = if (punchList.isEmpty()) "" else punchList.size.toString()
             ) { PunchListSection(punchList, session.canDelete, !session.isGuestDemo, viewModel) } }
-            item {
+            item(key = "photos") {
                 SectionCard(title = stringResource(R.string.section_photos), icon = Icons.Filled.PhotoCamera) {
                     PhotosSection(photos, session.canDelete, !session.isGuestDemo, viewModel)
                 }
             }
-            item { SectionCard(title = stringResource(R.string.section_review), icon = Icons.Filled.StarRate) { ReviewRequestFields(currentJob, profile, viewModel) } }
-            item { StatusSelector(currentJob, fullControl = session.canEditJobs, editable = !session.isGuestDemo, viewModel = viewModel) }
+            item(key = "review") { SectionCard(title = stringResource(R.string.section_review), icon = Icons.Filled.StarRate) { ReviewRequestFields(currentJob, profile, viewModel) } }
+            item(key = "status") { StatusSelector(currentJob, fullControl = session.canEditJobs, editable = !session.isGuestDemo, viewModel = viewModel) }
 
             /* CANCELLING, with the arithmetic read first. Behind canSeeMoney
                because the figures ARE money -- and the database says the same
@@ -1502,7 +1586,7 @@ fun JobDetailScreen(
             // its signed change orders, its payment record and its photos with
             // it -- exactly the evidence you would need in a dispute.
             if (session.canDelete) {
-                item {
+                item(key = "delete") {
                     OutlinedButton(
                         onClick = { confirmDeleteJob = true },
                         modifier = Modifier.fillMaxWidth(),
@@ -1515,7 +1599,7 @@ fun JobDetailScreen(
                     }
                 }
             } else {
-                item {
+                item(key = "only-owner-deletes") {
                     Text(
                         stringResource(R.string.jd_only_owner_deletes),
                         style = MaterialTheme.typography.bodySmall,
@@ -1524,6 +1608,7 @@ fun JobDetailScreen(
                 }
             }
         }
+      }
     }
 
     if (cancelAsk) {
@@ -4014,6 +4099,7 @@ private fun AddExpenseDialog(onConfirm: (ExpenseCategory, String, Double) -> Uni
     var description by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
+    val amount = amountText.toDoubleOrNull() ?: 0.0
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -4048,7 +4134,15 @@ private fun AddExpenseDialog(onConfirm: (ExpenseCategory, String, Double) -> Uni
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(category, description, amountText.toDoubleOrNull() ?: 0.0) }) { Text(stringResource(R.string.action_add)) }
+            // Gated on a positive amount, the same way RefundControl below is
+            // (`enabled = amount > 0.0 && !tooMuch`). This button had no gate
+            // and a `?: 0.0` behind it, so a blank box, a half-typed "." or a
+            // stray letter all recorded a $0 expense -- a row on the job's
+            // costs that says a cost was entered and names no money.
+            Button(
+                enabled = amount > 0.0,
+                onClick = { onConfirm(category, description, amount) }
+            ) { Text(stringResource(R.string.action_add)) }
         },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
@@ -4454,7 +4548,11 @@ private fun AddChangeOrderDialog(
                         materials
                     )
                 },
-                enabled = description.isNotBlank()
+                // A description AND money. Gated on the description alone,
+                // this accepted a signed change order charging nothing: extra
+                // work authorised on the job, counted into the contract total
+                // at $0, and billed for nothing. Same gate as RefundControl.
+                enabled = description.isNotBlank() && cost > 0.0 && !materialsTooHigh
             ) { Text(stringResource(if (existing == null) R.string.action_add else R.string.action_save)) }
         },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
@@ -4859,6 +4957,8 @@ private const val SECTION_SCHEDULE = "schedule"
 private const val SECTION_HOA = "hoa"
 private const val SECTION_LOCATE = "locate"
 private const val SECTION_PAYMENT = "payment"
+/** The quote row, which the quick-action strip scrolls to rather than re-runs. */
+private const val SECTION_SEND_QUOTE = "send-quote"
 
 /**
  * Recording money handed back.
@@ -5030,6 +5130,27 @@ private fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Job
         val dayFormat = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US) }
         var dateText by remember { mutableStateOf(dayFormat.format(java.util.Date())) }
         val amount = amountText.toDoubleOrNull() ?: 0.0
+        // MORE THAN THE BALANCE.
+        //
+        // Pre-filling the outstanding figure is right -- retyping a number the
+        // app already knows is how typos get in -- but it also leaves the box
+        // as the only thing between a slipped keystroke and a job that reads
+        // as overpaid. $39,916.85 typed over a $3,991.68 balance posts, the
+        // job then shows $35,925 overpaid, and JobMoney.refundable offers that
+        // $35,925 back as money to hand over. It never arrived.
+        //
+        // NOT BLOCKED, deliberately: a customer paying ahead of the schedule
+        // is ordinary, and what was asked for was to stop a typo, not to
+        // refuse the payment. It asks once, in its own dialog, with the
+        // balance and the amount side by side so the person can see WHICH of
+        // the two is wrong -- the duplicate warning below only colours a
+        // sentence red, which is not enough for a figure nobody chose.
+        //
+        // Keyed on amountText, so editing the amount withdraws the answer:
+        // otherwise the second tap would authorise a figure that is no longer
+        // on screen.
+        val isOverpayment = amount > owed + 0.005
+        var overpayAcknowledged by remember(amountText) { mutableStateOf(false) }
         val parsedDate = remember(dateText) {
             runCatching { dayFormat.parse(dateText)?.time }.getOrNull()
         }
@@ -5121,8 +5242,16 @@ private fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Job
             },
             confirmButton = {
                 Button(
+                    // Still live for an overpayment -- it is confirmed, not
+                    // refused. The only two things that make this button dead
+                    // are a non-positive amount and an unreadable date, and
+                    // neither of those records anything meaningful at all.
                     enabled = amount > 0.0 && parsedDate != null,
                     onClick = {
+                        if (isOverpayment && !overpayAcknowledged) {
+                            overpayAcknowledged = true
+                            return@Button
+                        }
                         viewModel.recordPayment(
                             amount = amount,
                             method = method,
@@ -5136,6 +5265,46 @@ private fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Job
             },
             dismissButton = { OutlinedButton(onClick = { showDialog = false }) { Text(stringResource(R.string.action_cancel)) } }
         )
+
+        // Asked over the top of the payment dialog, so the amount and the
+        // balance are both still on screen behind it, and Cancel goes back to
+        // the box rather than throwing the whole entry away.
+        if (isOverpayment && overpayAcknowledged) {
+            AlertDialog(
+                onDismissRequest = { overpayAcknowledged = false },
+                title = { Text(stringResource(R.string.jd_overpay_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.jd_overpay_confirm,
+                            Money.format(owed).removePrefix("$"),
+                            Money.format(amount).removePrefix("$")
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.recordPayment(
+                                amount = amount,
+                                method = method,
+                                receivedAt = parsedDate ?: System.currentTimeMillis(),
+                                reference = reference.trim(),
+                                note = ""
+                            )
+                            overpayAcknowledged = false
+                            showDialog = false
+                        }
+                    ) { Text(stringResource(R.string.jd_overpay_anyway, Money.format(amount))) }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = { overpayAcknowledged = false }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            )
+        }
     }
 }
 

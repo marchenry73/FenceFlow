@@ -40,6 +40,7 @@ import com.fenceestimator.app.R
 import com.fenceestimator.app.ui.components.EmptyState
 import com.fenceestimator.app.ui.components.FencePlanCanvas
 import com.fenceestimator.app.ui.components.FencePlanLegend
+import com.fenceestimator.app.ui.components.GateImpactBlock
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.label
@@ -284,6 +285,15 @@ fun PullSheetScreen(jobId: Long, onBack: () -> Unit) {
                                 onNote = { noteFor = line }
                             )
                         }
+                    }
+
+                    // What the gates did to the counts above. The crew is
+                    // the audience that most needs this -- they are the ones
+                    // at the opening wondering why the sheet asks for more
+                    // posts than the fence line looked like it needed.
+                    val gateImpacts = viewModel.gateImpactsFor(job, runs)
+                    if (gateImpacts.isNotEmpty()) {
+                        item { GateImpactBlock(gateImpacts) }
                     }
 
                     item {
