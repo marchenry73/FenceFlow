@@ -477,7 +477,7 @@ object PdfExporter {
                     add(run.fenceType.label)
                     if (run.colorOrFinish.isNotBlank()) add(run.colorOrFinish)
                     if (run.panelHeightFt > 0f) add("${"%.0f".format(run.panelHeightFt)} ft high")
-                    if (feet > 0f) add("${"%.0f".format(feet)} linear ft")
+                    if (feet > 0f) add("${displayFeet(feet)} linear ft")
                 }.joinToString(" · ")
                 canvas.drawText(spec, MARGIN + 12f, y, bodyPaint)
                 y += 20f
@@ -609,7 +609,7 @@ object PdfExporter {
         // the invoice both. A customer reading carefully asks about that, and
         // they are right to.
         val billedFeet = if (totals.billableLinearFeet > 0f) totals.billableLinearFeet else linearFeet
-        canvas.drawText("${labels.totalLinearFeet}: ${String.format(Locale.US, "%.1f", billedFeet)} ft", MARGIN, y, headerPaint)
+        canvas.drawText("${labels.totalLinearFeet}: ${displayFeet(billedFeet)} ft", MARGIN, y, headerPaint)
         y += 24f
 
         // The drawing, on the documents the customer reads.
