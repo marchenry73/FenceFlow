@@ -658,9 +658,33 @@ test("PLANTED: a FenceFlow mail reply always says its sender was not checked, lo
   // three languages (the parity test above checks the keys it finds).
   const sec = mailSection();
   const body = sec.slice(sec.indexOf("function renderMailBody("), sec.indexOf("async function mailAfterSeenChange("));
-  assert.match(body, /const warn = senderWarning\(m, mailOwnAddresses\(\), mailReplyDomains\(\)\);\s*if \(warn\) note\(tr\(warn === 'own_address' \? 'mailSenderOwnAddress' : 'mailSenderUnverified'\), warn === 'own_address'\);/);
+  assert.match(body, /const warn = senderWarning\(m, mailOwnAddresses\(\), mailReplyDomains\(\)\);/);
   assert.ok(body.indexOf("senderWarning(") < body.indexOf("note(tr('mailMaybeSent'))"), "the warning must come first");
-  for (const lang of ["en", "es", "fr"]) for (const k of ["mailSenderUnverified", "mailSenderOwnAddress"]) assert.ok(TL[lang][k], `${lang}.${k}`);
+  /* THE TWO CASES GO TO DIFFERENT PLACES, on purpose (5 Dec 2026).
+     own_address -- "this claims to be from YOUR address and came through
+     the relay" -- is the forged case and stays a loud note. The ordinary
+     unverified case joins the quiet bar with the hidden-pictures note,
+     which is the only one of the two that was ever stacked twice. */
+  assert.match(body, /if \(warn === 'own_address'\) note\(tr\('mailSenderOwnAddress'\), true\);/);
+  assert.match(body, /const relayWarn = warn === 'unverified';/);
+  assert.match(body, /if \(relayWarn\) parts\.push\(`<span>\$\{esc\(tr\('mailRelayBar'\)\)\}<\/span>`\);/);
+  for (const lang of ["en", "es", "fr"])
+    for (const k of ["mailSenderUnverified", "mailSenderOwnAddress", "mailRelayBar", "mailImagesHiddenShort"])
+      assert.ok(TL[lang][k], `${lang}.${k}`);
+  /* WHAT THE SHORTER BAR MAY NOT LOSE. The relay warning is there because
+     anyone can write to the FenceFlowApp reply address, so the From line
+     proves nothing. Trimming it to "verify the sender" would leave advice
+     with no reason and no stakes attached -- these pin that the sentence
+     still says FenceFlowApp cannot confirm the sender, and still names
+     money as the thing to stop for. */
+  for (const [lang, cannot, money] of [
+    ["en", /cannot confirm who sent/i, /payment or bank details/i],
+    ["es", /no puede confirmar qui/i,  /pagos o datos bancarios/i],
+    ["fr", /ne peut pas confirmer qui/i, /paiement ou des coordonn/i],
+  ]) {
+    assert.match(TL[lang].mailRelayBar, cannot, `${lang}: the bar must still say the sender cannot be confirmed`);
+    assert.match(TL[lang].mailRelayBar, money, `${lang}: the bar must still name money as the thing to stop for`);
+  }
   // PLANTED: a checker that looked at the wrong field would pass everything.
   assert.notEqual(senderWarning({ source: "resend_inbound", from_name: "office@acmefence.com", from_address: "x@evil.example" }, own), "own_address");
 });

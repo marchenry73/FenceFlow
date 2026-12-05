@@ -972,8 +972,30 @@
   .tpl-row{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
   .tpl-row:last-child{border-bottom:none}
   .tpl-row [data-tpl-edit]{flex:1;text-align:left;justify-content:flex-start}
-  .mr-assign{display:flex;align-items:center;gap:8px;margin:6px 0 0}
-  .mr-assign select{max-width:260px}
+  /* "Assigned: [name]" on one line, the label a quiet prefix rather than a
+     heading over a field of its own. */
+  .mr-assign{display:flex;align-items:baseline;gap:6px;margin:4px 0 0}
+  .mr-assign label{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  .mr-assign label::after{content:":"}
+  .mr-assign select{max-width:220px;font-size:13px;padding:3px 6px}
+  /* THE SLIM NOTICE BAR at the top of the Email tab. One line, an action at
+     one end and a way to put it away at the other. */
+  .mail-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+            background:var(--paper);border:1px solid var(--line);
+            border-radius:8px;padding:7px 10px;margin-bottom:10px;font-size:13px}
+  .mail-bar-acts{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .bar-x{appearance:none;background:none;border:0;color:var(--muted);
+         font-size:18px;line-height:1;cursor:pointer;padding:0 2px;border-radius:4px}
+  .bar-x:hover{color:var(--text)}
+  .bar-x:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+  /* The quiet bar the relay warning and the hidden-pictures note share.
+     Muted, not alarming -- it is on every relayed message and a red box on
+     every message is a red box nobody reads -- but it keeps the sentence
+     that says what to stop for. */
+  .mm-banner.mm-quiet{background:var(--paper);color:var(--muted);
+                      border:1px solid var(--line)}
+  .mm-quiet-t{flex:1;min-width:0}
+  .mm-dot{margin:0 6px;opacity:.6}
   /* Notes are the office talking to itself. Tinted and labelled so they can
      never be mistaken, at a glance, for something the customer wrote or will
      read. */
@@ -1132,7 +1154,12 @@
              border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:8px}
   .mm-body{margin-top:10px}
   .mail-frame{display:block;width:100%;height:60vh;min-height:320px;border:1px solid var(--line);border-radius:8px;background:#fff}
-  .mm-text{white-space:normal;overflow-wrap:anywhere;font-size:14px;line-height:1.5;border:1px solid var(--line);border-radius:8px;padding:12px;max-height:60vh;overflow:auto}
+  /* The message itself sits on the page's own quiet ground rather than
+     inside a hard-edged box: it is the thing being read, not an inset
+     panel within the card that already frames it. */
+  .mm-text{white-space:normal;overflow-wrap:anywhere;font-size:14px;line-height:1.5;
+           background:var(--paper);border:1px solid transparent;border-radius:10px;
+           padding:12px 14px;max-height:60vh;overflow:auto}
   /* A BUBBLE STACKS WHEN THE COLUMN IS NARROW. On one line the name takes up to
      40% and the time is fixed, so on a phone the snippet -- which in a
      conversation IS the message -- was cut to three words. Name and time on
@@ -3328,10 +3355,22 @@
          only inside a sandboxed frame (mailFrame). -->
     <div id="tab-mail" style="display:none">
       <div class="msg" id="mailMsg"></div>
-      <div class="panel" id="mailNoAccount" style="display:none">
-        <p id="mailNoAccountText" style="margin:0"></p>
-        <p class="sub" id="mailNoAccountFf" style="margin:6px 0 0;display:none"></p>
-        <button class="btn btn-sm" id="mailConnectGo" type="button" style="margin-top:10px;display:none" data-t="mailConnectBtn">Connect a mailbox</button>
+      <!-- A BAR, NOT A PANEL. "No mailbox connected" was a full card at the
+           top of the tab, shown on every visit to everyone who cannot do
+           anything about it -- only the owner sees the button. It is one
+           line now, and it can be put away.
+
+           Dismissal is per browser and per company, and it is NOT the same
+           as the problem going away: the bar comes back the moment a
+           different company is loaded, and the Settings panel says the same
+           thing permanently. -->
+      <div class="mail-bar" id="mailNoAccount" style="display:none">
+        <span id="mailNoAccountText"></span>
+        <span class="sub" id="mailNoAccountFf" style="display:none"></span>
+        <span class="mail-bar-acts">
+          <button class="btn btn-sm" id="mailConnectGo" type="button" style="display:none" data-t="mailConnectBtn">Connect a mailbox</button>
+          <button type="button" class="bar-x" id="mailNoAccountX" data-t-title="dismissTitle" title="Dismiss" aria-label="Dismiss">&times;</button>
+        </span>
       </div>
       <div class="mail-grid" id="mailGrid" data-view="list">
         <div class="mail-left">
@@ -3342,12 +3381,13 @@
             <button class="btn btn-sm" id="mailCompose" type="button" data-t="mailComposeBtn">Write an email</button>
           </div>
           <div class="mail-sync" id="mailSyncNote" role="status"></div>
-          <!-- How much sending is left today. Quiet until it is read, and
-               it only ever shows the provider actually in use. -->
-          <div class="sub" id="mailAllowance" style="margin-top:2px"></div>
+          <!-- The sending allowance and the "which mail you can see here"
+               note used to sit in this column, above the list. Both answer
+               questions nobody asks while reading their mail, and together
+               they were nine lines of text between the toolbar and the
+               first email. They live in Settings -> Company email now. -->
           <div class="mail-threads" id="mailThreads"></div>
           <button class="btn btn-sm btn-grey" id="mailMore" type="button" style="display:none;margin-top:8px" data-t="mailMoreBtn">Show older</button>
-          <p class="sub" style="margin-top:10px" data-t="mailWindowNote">FenceFlowApp shows mail from the 30 days before a mailbox was connected onward. Older mail stays in your mailbox. New mail is checked every minute while this tab is open, and every 5 minutes otherwise. Replies to mail you sent from FenceFlowApp arrive the moment they land.</p>
         </div>
         <div class="mail-reader panel" id="mailReader">
           <button class="btn btn-sm btn-grey mail-back" id="mailBack" type="button" data-t="mailBackBtn">Back</button>
@@ -3705,6 +3745,14 @@
       <div class="panel" data-set="mail" id="mailSettingsPanel" style="display:none">
         <h2 data-t="setMailHead">Company email</h2>
         <p class="sub" data-t="setMailBody">Read and answer your business email in the Email tab, and send from your own address.</p>
+        <!-- Moved here from the Email tab, where they sat above the message
+             list and were read past rather than read. Both are reference:
+             what you are allowed to send today, and which mail appears in
+             the tab at all. refreshMailAllowance fills the first whenever
+             this panel is opened, so the number is current and not whatever
+             it was when the Email tab last loaded. -->
+        <p class="sub" id="mailAllowance" style="margin-top:-4px"></p>
+        <p class="sub" data-t="mailWindowNote">FenceFlowApp shows mail from the 30 days before a mailbox was connected onward. Older mail stays in your mailbox. New mail is checked every minute while this tab is open, and every 5 minutes otherwise. Replies to mail you sent from FenceFlowApp arrive the moment they land.</p>
         <div class="msg" id="ms_msg"></div>
         <div id="ms_accounts"></div>
         <p class="sub" id="ms_ownerOnly" style="display:none" data-t="setMailOwnerOnly">Only the owner can connect or change the company mailbox.</p>
@@ -5039,7 +5087,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     searchPh:'Search customers, jobs, addresses, email', searchGroupCustomers:'Customers', searchGroupJobs:'Jobs', searchGroupMail:'Email', searchNone:'Nothing found for %s',
     navSales:'Sales', navWork:'Work', navOps:'Operations', navTeam:'Team', navInsights:'Insights', navAdmin:'Account',
     mailAllMailboxes:'All mailboxes', mailFolderInbox:'Inbox', mailFolderSent:'Sent', mailFenceflowFolder:'FenceFlowApp mail',
-    mailAssignLabel:'Who is answering', mailAssignNobody:'Nobody yet', mailSomeone:'Someone', mailNotesHead:'Internal notes', mailNotesNone:'No notes. Only your team sees these.', mailNotesAdd:'Add note', mailNotesPh:'A note for your team. The customer never sees this.',
+    mailAssignLabel:'Assigned', mailAssignNobody:'Nobody yet', mailSomeone:'Someone', mailNotesHead:'Internal notes', mailNotesNone:'No notes. Only your team sees these.', mailNotesAdd:'Add note', mailNotesPh:'A note for your team. The customer never sees this.',
     setLblHead:'Labels', setLblBody:'Your own filing. Put a label on a conversation from the email itself.', setLblPh:'New label', setLblAdd:'Add', setLblNone:'No labels yet.', setLblDelete:'Delete', setLblDeleteQ:'Delete this label?', setLblDeleteBody:'It comes off every conversation it is on. The emails themselves are not touched.', setLblDupe:'You already have a label with that name.', mailLabelAdd:'Add a label', mailLabelRemove:'Remove this label',
     setTplHead:'Email templates', setTplBody:'The emails you send over and over. Pick one while writing and FenceFlowApp fills in what it knows about the job.', setTplName:'Name', setTplSubject:'Subject', setTplBodyLabel:'Message', setTplSave:'Save template', setTplNew:'New template', setTplNone:'No templates yet.', setTplSaved:'Template saved.', setTplNeedName:'Give the template a name so you can find it later.', setTplDelete:'Delete', setTplDeleteQ:'Delete this template?', setTplDeleteBody:'Emails already sent with it are not affected.', setTplGone:'That template is no longer there.', setTplVars:'You can use: %s',
     mailTplLabel:'Use a template', mailTplNone:'No template', mailTplFilled:'Template filled in.', mailTplMissing:'Still to fill in: %s',
@@ -5059,11 +5107,12 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     mailNoAccountOwner:'Connect your company mailbox to read and answer your business email here.',
     mailNoAccountOther:'No company mailbox is connected yet. The owner can connect one in Settings.',
     mailNoAccountFenceflow:'Until then you can still send email as %s through FenceFlowApp.',
-    mailConnectBtn:'Connect a mailbox',
+    mailConnectBtn:'Connect a mailbox', dismissTitle:'Dismiss',
     mailWindowNote:'FenceFlowApp shows mail from the 30 days before a mailbox was connected onward. Older mail stays in your mailbox. New mail is checked every minute while this tab is open, and every 5 minutes otherwise. Replies to mail you sent from FenceFlowApp arrive the moment they land.',
     mailSelectThread:'Select an email to read it.', mailNoSubject:'(no subject)', mailToPrefix:'To:',
     mailUnreadLbl:'Unread', mailAttachmentLbl:'Has attachments', mailOpening:'Opening…', mailFrameTitle:'Email message',
-    mailImagesBlocked:'Pictures from the internet are hidden, so the sender cannot tell when you opened this.',
+    mailRelayBar:'Via the FenceFlowApp relay — FenceFlowApp cannot confirm who sent this. Check another way before acting on payment or bank details.',
+    mailImagesHiddenShort:'Pictures hidden',
     mailShowImagesBtn:'Show pictures', mailPlainTextBtn:'Show as plain text', mailHtmlBtn:'Show formatted',
     mailTooLarge:'This message is %s, too large to open here. Open it in %s.',
     mailProvZohoShort:'Zoho Mail', mailProvGmailShort:'Gmail', mailOpenInMailbox:'your mailbox',
@@ -7029,7 +7078,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     searchPh:'Buscar clientes, trabajos, direcciones, correo', searchGroupCustomers:'Clientes', searchGroupJobs:'Trabajos', searchGroupMail:'Correo', searchNone:'No se encontró nada para %s',
     navSales:'Ventas', navWork:'Trabajo', navOps:'Operaciones', navTeam:'Equipo', navInsights:'Análisis', navAdmin:'Cuenta',
     mailAllMailboxes:'Todos los buzones', mailFolderInbox:'Recibidos', mailFolderSent:'Enviados', mailFenceflowFolder:'Correo de FenceFlowApp',
-    mailAssignLabel:'Quién responde', mailAssignNobody:'Nadie todavía', mailSomeone:'Alguien', mailNotesHead:'Notas internas', mailNotesNone:'Sin notas. Solo las ve su equipo.', mailNotesAdd:'Agregar nota', mailNotesPh:'Una nota para su equipo. El cliente nunca la ve.',
+    mailAssignLabel:'Asignado a', mailAssignNobody:'Nadie todavía', mailSomeone:'Alguien', mailNotesHead:'Notas internas', mailNotesNone:'Sin notas. Solo las ve su equipo.', mailNotesAdd:'Agregar nota', mailNotesPh:'Una nota para su equipo. El cliente nunca la ve.',
     setLblHead:'Etiquetas', setLblBody:'Su propia organización. Ponga una etiqueta a una conversación desde el correo.', setLblPh:'Nueva etiqueta', setLblAdd:'Agregar', setLblNone:'Todavía no hay etiquetas.', setLblDelete:'Eliminar', setLblDeleteQ:'¿Eliminar esta etiqueta?', setLblDeleteBody:'Se quita de todas las conversaciones donde esté. Los correos no se tocan.', setLblDupe:'Ya tiene una etiqueta con ese nombre.', mailLabelAdd:'Agregar etiqueta', mailLabelRemove:'Quitar esta etiqueta',
     setTplHead:'Plantillas de correo', setTplBody:'Los correos que envía una y otra vez. Elija uno al escribir y FenceFlowApp completa lo que sabe del trabajo.', setTplName:'Nombre', setTplSubject:'Asunto', setTplBodyLabel:'Mensaje', setTplSave:'Guardar plantilla', setTplNew:'Plantilla nueva', setTplNone:'Todavía no hay plantillas.', setTplSaved:'Plantilla guardada.', setTplNeedName:'Póngale un nombre para poder encontrarla después.', setTplDelete:'Eliminar', setTplDeleteQ:'¿Eliminar esta plantilla?', setTplDeleteBody:'Los correos ya enviados con ella no cambian.', setTplGone:'Esa plantilla ya no está.', setTplVars:'Puede usar: %s',
     mailTplLabel:'Usar una plantilla', mailTplNone:'Sin plantilla', mailTplFilled:'Plantilla completada.', mailTplMissing:'Falta completar: %s',
@@ -7049,11 +7098,12 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     mailNoAccountOwner:'Conecte el buzón de su empresa para leer y responder aquí el correo del negocio.',
     mailNoAccountOther:'Todavía no hay ningún buzón de la empresa conectado. El propietario puede conectarlo en Ajustes.',
     mailNoAccountFenceflow:'Mientras tanto puede enviar correo como %s a través de FenceFlowApp.',
-    mailConnectBtn:'Conectar un buzón',
+    mailConnectBtn:'Conectar un buzón', dismissTitle:'Descartar',
     mailWindowNote:'FenceFlowApp muestra el correo desde 30 días antes de conectar cada buzón. El correo más antiguo sigue en su buzón. El correo nuevo se revisa cada minuto mientras esta pestaña está abierta, y cada 5 minutos el resto del tiempo. Las respuestas al correo que envió desde FenceFlowApp llegan al instante.',
     mailSelectThread:'Elija un correo para leerlo.', mailNoSubject:'(sin asunto)', mailToPrefix:'Para:',
     mailUnreadLbl:'Sin leer', mailAttachmentLbl:'Tiene adjuntos', mailOpening:'Abriendo…', mailFrameTitle:'Mensaje de correo',
-    mailImagesBlocked:'Las imágenes de internet están ocultas, para que el remitente no sepa cuándo abrió este mensaje.',
+    mailRelayBar:'Por el reenvío de FenceFlowApp — FenceFlowApp no puede confirmar quién lo envió. Verifíquelo por otra vía antes de actuar sobre pagos o datos bancarios.',
+    mailImagesHiddenShort:'Imágenes ocultas',
     mailShowImagesBtn:'Mostrar imágenes', mailPlainTextBtn:'Ver como texto sin formato', mailHtmlBtn:'Ver con formato',
     mailTooLarge:'Este mensaje ocupa %s, demasiado para abrirlo aquí. Ábralo en %s.',
     mailProvZohoShort:'Zoho Mail', mailProvGmailShort:'Gmail', mailOpenInMailbox:'su buzón',
@@ -8987,7 +9037,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     searchPh:'Rechercher clients, chantiers, adresses, courrier', searchGroupCustomers:'Clients', searchGroupJobs:'Chantiers', searchGroupMail:'Courrier', searchNone:'Rien trouvé pour %s',
     navSales:'Ventes', navWork:'Travaux', navOps:'Opérations', navTeam:'Équipe', navInsights:'Analyses', navAdmin:'Compte',
     mailAllMailboxes:'Toutes les boîtes', mailFolderInbox:'Réception', mailFolderSent:'Envoyés', mailFenceflowFolder:'E-mail FenceFlowApp',
-    mailAssignLabel:'Qui répond', mailAssignNobody:'Personne pour le moment', mailSomeone:'Quelquun', mailNotesHead:'Notes internes', mailNotesNone:'Aucune note. Seule votre équipe les voit.', mailNotesAdd:'Ajouter une note', mailNotesPh:'Une note pour votre équipe. Le client ne la voit jamais.',
+    mailAssignLabel:'Assigné à', mailAssignNobody:'Personne pour le moment', mailSomeone:'Quelquun', mailNotesHead:'Notes internes', mailNotesNone:'Aucune note. Seule votre équipe les voit.', mailNotesAdd:'Ajouter une note', mailNotesPh:'Une note pour votre équipe. Le client ne la voit jamais.',
     setLblHead:'Étiquettes', setLblBody:'Votre propre classement. Posez une étiquette sur une conversation depuis le courrier.', setLblPh:'Nouvelle étiquette', setLblAdd:'Ajouter', setLblNone:'Aucune étiquette pour le moment.', setLblDelete:'Supprimer', setLblDeleteQ:'Supprimer cette étiquette ?', setLblDeleteBody:'Elle est retirée de toutes les conversations concernées. Les courriers ne changent pas.', setLblDupe:'Vous avez déjà une étiquette de ce nom.', mailLabelAdd:'Ajouter une étiquette', mailLabelRemove:'Retirer cette étiquette',
     setTplHead:'Modèles de courrier', setTplBody:'Les e-mails que vous envoyez sans cesse. Choisissez-en un en écrivant et FenceFlowApp remplit ce qu il sait du chantier.', setTplName:'Nom', setTplSubject:'Objet', setTplBodyLabel:'Message', setTplSave:'Enregistrer le modèle', setTplNew:'Nouveau modèle', setTplNone:'Aucun modèle pour le moment.', setTplSaved:'Modèle enregistré.', setTplNeedName:'Donnez-lui un nom pour le retrouver ensuite.', setTplDelete:'Supprimer', setTplDeleteQ:'Supprimer ce modèle ?', setTplDeleteBody:'Les e-mails déjà envoyés avec ne changent pas.', setTplGone:'Ce modèle a disparu.', setTplVars:'Vous pouvez utiliser : %s',
     mailTplLabel:'Utiliser un modèle', mailTplNone:'Aucun modèle', mailTplFilled:'Modèle complété.', mailTplMissing:'Reste à compléter : %s',
@@ -9007,11 +9057,12 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     mailNoAccountOwner:'Connectez la boîte mail de votre entreprise pour lire et répondre ici au courrier professionnel.',
     mailNoAccountOther:'Aucune boîte mail de l’entreprise n’est encore connectée. Le propriétaire peut en connecter une dans Paramètres.',
     mailNoAccountFenceflow:'En attendant, vous pouvez envoyer des e-mails au nom de %s via FenceFlowApp.',
-    mailConnectBtn:'Connecter une boîte mail',
+    mailConnectBtn:'Connecter une boîte mail', dismissTitle:'Masquer',
     mailWindowNote:'FenceFlowApp affiche le courrier à partir des 30 jours précédant la connexion de chaque boîte. Le courrier plus ancien reste dans votre boîte. Le nouveau courrier est relevé chaque minute lorsque cet onglet est ouvert, et toutes les 5 minutes sinon. Les réponses au courrier envoyé depuis FenceFlowApp arrivent immédiatement.',
     mailSelectThread:'Choisissez un e-mail pour le lire.', mailNoSubject:'(sans objet)', mailToPrefix:'À :',
     mailUnreadLbl:'Non lu', mailAttachmentLbl:'Pièces jointes', mailOpening:'Ouverture…', mailFrameTitle:'Message e-mail',
-    mailImagesBlocked:'Les images venant d’internet sont masquées, pour que l’expéditeur ne sache pas quand vous avez ouvert ce message.',
+    mailRelayBar:'Par le relais FenceFlowApp — FenceFlowApp ne peut pas confirmer qui l’a envoyé. Vérifiez autrement avant d’agir sur un paiement ou des coordonnées bancaires.',
+    mailImagesHiddenShort:'Images masquées',
     mailShowImagesBtn:'Afficher les images', mailPlainTextBtn:'Afficher en texte brut', mailHtmlBtn:'Afficher la mise en forme',
     mailTooLarge:'Ce message fait %s, trop pour l’ouvrir ici. Ouvrez-le dans %s.',
     mailProvZohoShort:'Zoho Mail', mailProvGmailShort:'Gmail', mailOpenInMailbox:'votre boîte mail',
@@ -33932,6 +33983,38 @@ function mailJobNames(){
   return new Map((jobs || []).filter(j => j && j.sync_id)
     .map(j => [j.sync_id, j.customer_name || j.address || tr('jobUntitled')]));
 }
+/* THE LABEL ON EACH LINKED-JOB CHIP.
+   "Marco x  Marco x" -- two jobs for the SAME customer, linked to one
+   thread, each chip labelled with the customer's name and nothing else.
+
+   The fix is not to drop one of them. They are different jobs; the two x
+   buttons unlink different rows; hiding a chip would hide a real link and
+   leave the surviving x removing the wrong one. They are told apart
+   instead: a name shared by more than one linked job on THIS thread gets
+   that job's street line after it, and only then, so the ordinary
+   one-job-per-customer case is untouched.
+
+   The ids ARE deduplicated, which is a different thing: the same job id
+   twice is the same link twice, and the second says nothing.
+
+   A job with the shared name but no address keeps the bare name rather
+   than gaining a " · " with nothing after it.
+
+   Out here as its own function so it can be run in a test. Inline inside
+   the reader it could only ever be read. */
+function mailChipLabels(ids, names, jobList){
+  const seen = [...new Set(ids || [])].filter(id => names.has(id));
+  const count = new Map();
+  seen.forEach(id => count.set(names.get(id), (count.get(names.get(id)) || 0) + 1));
+  const byId = new Map((jobList || []).filter(j => j && j.sync_id).map(j => [j.sync_id, j]));
+  return seen.map(id => {
+    const nm = names.get(id);
+    if ((count.get(nm) || 0) < 2) return { id, label: nm };
+    const j = byId.get(id);
+    const where = j && j.address ? String(j.address).split(',')[0].trim() : '';
+    return { id, label: where ? nm + ' · ' + where : nm };
+  });
+}
 function mailTabOpen(){ const t = $('tab-mail'); return !!t && t.style.display === 'block'; }
 function mailFromName(m){ return cleanLine(m.from_name) || cleanLine(m.from_address) || '—'; }
 // received_at is the mail server's own clock; sent_at is whatever the
@@ -33974,7 +34057,12 @@ function renderMailNoAccount(){
     return;
   }
   const none = !(s.accounts || []).length;
-  box.style.display = none ? '' : 'none';
+  /* Dismissal applies ONLY to this bar -- "no mailbox connected", which is
+     a standing fact, not news. The error case above returns before here and
+     is never dismissible: a bar saying the mail server could not be reached
+     is about right now, and hiding it because of a click made last week
+     would be a silence. */
+  box.style.display = none && !mailBarDismissed() ? '' : 'none';
   if (!none) return;
   const owner = s.can_manage === true;
   $('mailNoAccountText').textContent = tr(owner ? 'mailNoAccountOwner' : 'mailNoAccountOther');
@@ -34243,9 +34331,9 @@ function renderMailReader(){
   const lastMsg = t.msgs[t.msgs.length - 1];
   const subject = cleanLine((row && row.subject) || (lastMsg && lastMsg.subject)) || tr('mailNoSubject');
   const names = mailJobNames();
-  const chips = t.links.filter(id => names.has(id)).map(id =>
-    `<span class="mail-chip"><button type="button" class="linkish" data-act="openjob" data-job="${esc(id)}">${esc(names.get(id))}</button>`
-    + `<button type="button" class="chip-x" data-act="unlink" data-job="${esc(id)}" title="${esc(tr('mailUnlinkBtn'))}" aria-label="${esc(tr('mailUnlinkBtn'))}">×</button></span>`).join('');
+  const chips = mailChipLabels(t.links, names, jobs).map(c =>
+    `<span class="mail-chip"><button type="button" class="linkish" data-act="openjob" data-job="${esc(c.id)}" title="${esc(c.label)}">${esc(c.label)}</button>`
+    + `<button type="button" class="chip-x" data-act="unlink" data-job="${esc(c.id)}" title="${esc(tr('mailUnlinkBtn'))}" aria-label="${esc(tr('mailUnlinkBtn'))}">×</button></span>`).join('');
   let linkBox = '';
   if (t.linking) {
     const opts = (jobs || []).filter(j => j && j.sync_id && !t.links.includes(j.sync_id)).map(j =>
@@ -34269,6 +34357,8 @@ function renderMailReader(){
       spare.map(l => `<option value="${esc(l.id)}">${esc(cleanLine(l.name))}</option>`).join('') + '</select>'
     : '';
   const assignee = mailThreadMeta && mailThreadMeta.assigned_to;
+  /* "WHO IS ANSWERING" was a heading over a dropdown, on its own row. It
+     is a field, not a section: one inline line, "Assigned: [name]". */
   const assignRow = `<div class="mr-assign"><label class="sub" for="masg_pick">${esc(tr('mailAssignLabel'))}</label>` +
     `<select id="masg_pick" data-role="assign"><option value="">${esc(tr('mailAssignNobody'))}</option>` +
     (companyMembers || []).map(m =>
@@ -34381,10 +34471,22 @@ function mailFrame(doc){
 function renderMailBody(el, m, ans){
   const notes = [];
   const note = (text, bad) => notes.push(`<div class="${bad ? 'ms-err' : 'note'}">${esc(text)}</div>`);
-  // A FenceFlowApp mail reply's From line is whatever its sender typed: nothing
-  // proves who wrote it, so the reader says so, first (mail-render senderWarning).
+  /* THE RELAY WARNING AND THE HIDDEN-PICTURES NOTE SHARE ONE BAR.
+     They were two stacked blocks of their own above every relayed message,
+     and together they pushed the message itself down the page.
+
+     What is NOT shortened is the instruction. This warning exists because
+     the FenceFlowApp reply address can be written to by anyone, so the From
+     line proves nothing -- "verify the sender" with no reason attached is
+     advice people skim. The explanatory first clause goes; the sentence
+     that tells you what to do before acting on money stays.
+
+     mailSenderOwnAddress -- "this claims to be from YOUR address and came
+     through the relay" -- is the forged case and keeps its own loud note
+     above, outside the quiet bar. */
   const warn = senderWarning(m, mailOwnAddresses(), mailReplyDomains());
-  if (warn) note(tr(warn === 'own_address' ? 'mailSenderOwnAddress' : 'mailSenderUnverified'), warn === 'own_address');
+  if (warn === 'own_address') note(tr('mailSenderOwnAddress'), true);
+  const relayWarn = warn === 'unverified';
   if (m.folder_role === 'sent' && m.send_state === 'sending') note(tr('mailMaybeSent'));
   if (m.folder_role === 'sent' && m.send_state === 'failed') {
     note(tr('mailNotSentNote') + (m.send_error ? ' ' + tr('mailServerSaid', cleanLine(m.send_error)) : ''), true);
@@ -34394,6 +34496,8 @@ function renderMailBody(el, m, ans){
   const bodyEl = el.querySelector('.mm-body');
   const attsEl = el.querySelector('.mm-atts');
   const btns = [];
+  // Set while the body is sanitised below, read when the bar is built after.
+  let imagesHidden = false;
   bodyEl.textContent = '';
   attsEl.textContent = '';
   if (ans.state === 'ok') {
@@ -34407,10 +34511,7 @@ function renderMailBody(el, m, ans){
       const purifier = typeof window.DOMPurify === 'function' ? window.DOMPurify(window) : null;
       const clean = sanitizeMailHtml(ans.html, { purify: purifier, images: prefs.images, inlineImages: ans.inline_images });
       if (clean) {
-        if (clean.blocked > 0 && !prefs.images) {
-          notes.push(`<div class="mm-banner"><span>${esc(tr('mailImagesBlocked'))}</span>`
-            + `<button type="button" class="btn btn-sm btn-grey" data-act="images" data-msg="${esc(m.id)}">${esc(tr('mailShowImagesBtn'))}</button></div>`);
-        }
+        if (clean.blocked > 0 && !prefs.images) imagesHidden = true;
         bodyEl.appendChild(mailFrame(buildSrcdoc(clean.html, { images: prefs.images })));
         shown = true;
       } else {
@@ -34448,6 +34549,21 @@ function renderMailBody(el, m, ans){
     bodyEl.appendChild(div);
     if (ans.state !== 'error') btns.push(['reply', 'mailReplyBtn'], ['replyall', 'mailReplyAllBtn']);
     if (ans.state === 'error' || ans.state === 'changed') btns.push(['retry', 'mailRetryBtn']);
+  }
+  /* ONE BAR for the two quiet notices, built here rather than where each
+     is discovered: the pictures are only known to be hidden once the body
+     has been sanitised, which happens after the relay check. A bar with
+     nothing in it is not drawn at all. */
+  if (relayWarn || imagesHidden) {
+    const parts = [];
+    if (relayWarn) parts.push(`<span>${esc(tr('mailRelayBar'))}</span>`);
+    if (imagesHidden) parts.push(`<span>${esc(tr('mailImagesHiddenShort'))}</span>`);
+    notes.push(`<div class="mm-banner mm-quiet">`
+      + `<span class="mm-quiet-t">${parts.join('<span class="mm-dot">·</span>')}</span>`
+      + (imagesHidden
+          ? `<button type="button" class="btn btn-sm btn-grey" data-act="images" data-msg="${esc(m.id)}">${esc(tr('mailShowImagesBtn'))}</button>`
+          : '')
+      + `</div>`);
   }
   el.querySelector('.mm-notes').innerHTML = notes.join('');
   el.querySelector('.mm-actions').innerHTML = btns.map(([act, key]) =>
@@ -36347,6 +36463,29 @@ $('ms_accounts').addEventListener('click', async e => {
 });
 
 /* ---------- nav ---------- */
+
+/* PUTTING THE "NO MAILBOX CONNECTED" BAR AWAY.
+   Deliberately OUTSIDE the Company email section above: that section may
+   not touch browser storage at all, because it handles app passwords and
+   message bodies, and mail-render enforces it. A blanket rule is worth more
+   than one with an exception carved for a UI preference, so the preference
+   lives out here with the theme and the calendar view instead.
+
+   Per browser and per company: the key carries the company id, so loading a
+   different company shows the bar again rather than inheriting a decision
+   made about someone else's mailbox. Storage can throw or come back empty
+   (a private window, cleared site data) and then the bar simply shows,
+   which is the safe direction. */
+function mailBarDismissKey(){ return 'ff-mailbar-' + ((profile && profile.company_id) || '?'); }
+function mailBarDismissed(){
+  try { return localStorage.getItem(mailBarDismissKey()) === '1'; }
+  catch (e) { return false; }
+}
+$('mailNoAccountX').addEventListener('click', () => {
+  $('mailNoAccount').style.display = 'none';
+  try { localStorage.setItem(mailBarDismissKey(), '1'); } catch (e) { /* nothing to remember it with */ }
+});
+
 // Clicking the name returns to the Dashboard tab rather than reloading the
 // page. A reload would throw away everything loadAll() fetched and make the
 // cheapest gesture on the page the most expensive one.
@@ -36390,6 +36529,11 @@ function switchTab(name){
   // way. Both only for someone initMail() found has mail.
   if(name==='mail') openMailTab();
   if(name==='settings' && canUseMail) loadMailSettings();
+  // The allowance line moved into that panel on 5 Dec 2026. initMail asks
+  // once per sign-in, which on a page left open all day is a number from
+  // this morning -- so the panel asks again whenever it is opened. Not
+  // awaited: a count must never delay a tab.
+  if(name==='settings' && canUseMail) refreshMailAllowance();
   // Needs the full time_entries history, not just the bounded first-load
   // slice, so it is fetched lazily on open rather than on every loadAll --
   // the same lazy-full-history pattern renderTime() uses for the Time tab.
