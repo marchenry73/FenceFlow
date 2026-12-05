@@ -416,6 +416,13 @@ fun SurveyDrawScreen(
     // Which segment's dimension is open for typing, if any. Lives out here
     // beside the other dialog state so the dialog itself can sit with them.
     var editingSegment by remember { mutableStateOf<Int?>(null) }
+    // True while the finished side's "Other..." name is being typed.
+    //
+    // Keyed on the finished run, so a question that is answered or
+    // withdrawn leaves nothing behind: without the key, a custom name
+    // abandoned by the side-finished state clearing underneath it would
+    // make the NEXT finished side open straight into the text field.
+    var namingCustomSide by remember(sideFinished?.runId) { mutableStateOf(false) }
     // Which corner has the typed-angle dialog open, by vertex index.
     //
     // Keyed on the selected run, like pendingGateRemoval and
@@ -2996,27 +3003,96 @@ fun SurveyDrawScreen(
     // that is what the drawing already shows: the side is still selected and
     // the next tap extends it, exactly as before this dialog existed.
     sideFinished?.let { finished ->
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissSideFinished() },
-            title = {
-                Text(
-                    stringResource(
-                        R.string.side_finished_title,
-                        FeetInches.formatCompact(finished.feet)
+        if (namingCustomSide) {
+            SideNameDialog(
+                current = runs.firstOrNull { it.id == finished.runId }?.label.orEmpty(),
+                onConfirm = { typed ->
+                    viewModel.nameFinishedSide(typed)
+                    namingCustomSide = false
+                },
+                onDismiss = { namingCustomSide = false }
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissSideFinished() },
+                title = {
+                    Text(
+                        stringResource(
+                            R.string.side_finished_title,
+                            FeetInches.formatCompact(finished.feet)
+                        )
                     )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.startNewSideAfterFinish(runDefaults) }) {
-                    Text(stringResource(R.string.side_finished_new))
+                },
+                // NAME IT NOW, WHILE SOMEBODY IS STANDING IN THE GARDEN.
+                //
+                // This label is what the run picker, the side list, the
+                // supplier pull sheet, the crew's "what you're building", the
+                // quote page and the contract all show. A four-sided job
+                // called "Side 1" to "Side 4" tells none of them which fence
+                // is which, and the moment the answer is cheapest to give is
+                // the moment the side is finished -- not in the office, from
+                // a drawing, three days later.
+                //
+                // A NAME CANNOT MOVE THE PRICE, and that is enforced rather
+                // than hoped for: TakeoffRefresher.pricingSignature blanks
+                // `label`, so the drawing watcher never sees a rename, and the
+                // label is outside the reapproval fingerprint too. That is
+                // exactly what makes a naming bar safe to put one tap away on
+                // a screen where most controls move money.
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        Text(
+                            stringResource(R.string.side_name_prompt),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        // WHAT IS STORED IS THE ENGLISH WORD, not the
+                        // translated chip text.
+                        //
+                        // This label is DATA, not interface: it travels to the
+                        // office and gets printed on the pull sheet, the quote
+                        // page and the contract. nextQuickRunLabel already
+                        // writes English stems ("Side 2", "Old fence 2")
+                        // whatever the phone's language, and a contract
+                        // labelled half in Spanish and half in English reads as
+                        // a mistake rather than as a choice. So the chip says
+                        // it in the installer's language and the document stays
+                        // in one. Raised with March as a wording call -- the
+                        // alternative, storing what was tapped, is defensible
+                        // and is his to pick, not mine.
+                        //
+                        // enabled rather than hidden, as the segment-length
+                        // chip in this file does: a guest sees the same screen
+                        // as everybody else and the control says it is not
+                        // theirs, instead of a chip that silently does nothing.
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            SideNameChip("Back", R.string.side_name_back, editable, viewModel)
+                            SideNameChip("Front", R.string.side_name_front, editable, viewModel)
+                            SideNameChip("Left", R.string.side_name_left, editable, viewModel)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            SideNameChip("Right", R.string.side_name_right, editable, viewModel)
+                            SideNameChip("Pool", R.string.side_name_pool, editable, viewModel)
+                            AssistChip(
+                                onClick = { namingCustomSide = true },
+                                enabled = editable,
+                                label = { Text(stringResource(R.string.side_name_custom)) }
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.startNewSideAfterFinish(runDefaults) }) {
+                        Text(stringResource(R.string.side_finished_new))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.dismissSideFinished() }) {
+                        Text(stringResource(R.string.side_finished_continue))
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissSideFinished() }) {
-                    Text(stringResource(R.string.side_finished_continue))
-                }
-            }
-        )
+            )
+        }
     }
 
     // Asked, not assumed -- and asked with what it costs spelled out, because
@@ -5666,6 +5742,65 @@ private fun SegmentLengthDialog(
         },
         confirmButton = {
             Button(enabled = valid, onClick = { parsed?.let(onConfirm) }) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
+    )
+}
+
+/**
+ * One name on the side-naming bar.
+ *
+ * [stored] is the English word written to the run's label; [labelRes] is what
+ * the chip says, in the installer's language. See the call site for why those
+ * are allowed to differ.
+ */
+@Composable
+private fun SideNameChip(
+    stored: String,
+    labelRes: Int,
+    enabled: Boolean,
+    viewModel: SurveyViewModel,
+) {
+    AssistChip(
+        onClick = { viewModel.nameFinishedSide(stored) },
+        enabled = enabled,
+        label = { Text(stringResource(labelRes)) }
+    )
+}
+
+/**
+ * Typing a side's name, for the fences that are not Back, Front, Left, Right
+ * or Pool -- "Dog run", "Neighbour's side", "By the shed".
+ *
+ * Opens on the name it already has rather than empty, so correcting a name is
+ * an edit and not a retype.
+ */
+@Composable
+private fun SideNameDialog(
+    current: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember { mutableStateOf(current) }
+    // Blank writes nothing (SurveyViewModel.nameFinishedSide ignores it), so
+    // Save is not offered for one: a button that does nothing reads as a bug.
+    val valid = text.trim().isNotEmpty()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.side_name_custom_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.side_name_custom_label)) }
+            )
+        },
+        confirmButton = {
+            Button(enabled = valid, onClick = { onConfirm(text) }) {
                 Text(stringResource(R.string.action_save))
             }
         },

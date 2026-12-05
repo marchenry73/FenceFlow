@@ -1946,6 +1946,49 @@ class SurveyViewModel(
     fun dismissSideFinished() { _sideFinished.value = null }
 
     /**
+     * Names the side he has just finished -- the one [sideFinished] is asking
+     * about -- and leaves that question up, so naming it and then choosing
+     * "continue this side" or "start a new one" is one uninterrupted move
+     * rather than a detour through the side list.
+     *
+     * WHY A NAME IS WORTH A TAP. Every surface that lists runs shows this
+     * label: the run picker on this screen, the side list, the supplier pull
+     * sheet, the crew's "what you're building", the quote page and the
+     * contract. A four-sided job called "Side 1" to "Side 4" tells nobody
+     * which fence is which, and the one person who can say is standing in the
+     * garden at the moment they finish walking it -- not the office three days
+     * later, from a drawing.
+     *
+     * A NAME IS NOT A PRICE, and that is enforced rather than hoped for.
+     * [TakeoffRefresher.pricingSignature] blanks `label` on purpose
+     * (`label = ""`), so the drawing watcher does not see a rename at all and
+     * naming a side cannot re-price it. The label is outside the re-approval
+     * fingerprint for the same reason, so naming a side on a job the customer
+     * has already approved does not go and ask them to approve it again. Both
+     * of those are the point: this is a label on the work, not a change to it.
+     *
+     * NOT AN UNDO STEP. [commitEdit] compares drawing snapshots and would
+     * return having written nothing for a label-only change, so this writes
+     * the row directly. Undo on this screen takes back drawing; a name is
+     * corrected by naming it again, which is cheaper than either.
+     *
+     * A blank name is ignored rather than written. Clearing a side's name back
+     * to nothing is what the side list is for; doing it from a one-tap bar
+     * would be a tap that looks like naming and un-names.
+     */
+    fun nameFinishedSide(label: String) {
+        val clean = label.trim()
+        if (clean.isEmpty()) return
+        val runId = _sideFinished.value?.runId ?: return
+        editRun(runId) { run ->
+            if (run.label == clean) return@editRun
+            // updatedAt is stamped by Repository.updateFenceRun, so the office
+            // picks the rename up on the next push.
+            repository.updateFenceRun(run.copy(label = clean))
+        }
+    }
+
+    /**
      * He wants the next thing he draws to be its OWN side, not a continuation.
      *
      * Goes through [addRun] so the new side inherits the job's type, spacing
