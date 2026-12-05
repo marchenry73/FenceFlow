@@ -229,15 +229,14 @@
   @media (min-width:1024px) and (max-width:1400px){
     .wrap{max-width:1340px}
   }
-  /* The dashboard's own stats are grouped; every OTHER .stats on the page (the
-     Reports tab has its own) keeps the plain auto-fit grid, which is why the
-     grouping styles hang off .stat-group rather than redefining .stats. */
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
-  #tab-dash .stats{display:block;margin-bottom:18px}
-  .stat-group + .stat-group{margin-top:14px}
-  .stat-group-h{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
-    color:var(--muted);margin-bottom:6px}
-  .stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+  /* Four across, and the dashboard says so rather than letting auto-fit
+     decide: four cards that answer four questions read as a row, and
+     auto-fit would make it five or three on an odd width. It was
+     display:block while the tiles lived inside .stat-group wrappers; those
+     wrappers went with the headings, so the grid comes back here. */
+  #tab-dash .stat{background:var(--surface);border:1px solid var(--line);
+    border-radius:12px;padding:15px}
   .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:15px}
   .stat.click{cursor:pointer}.stat.click:hover{border-color:var(--orange)}
   .stat .n{font:700 27px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;
@@ -1179,7 +1178,7 @@
      ===================================================================== */
 
   body{font-family:var(--font-body)}
-  h1,h2,h3,.nav-head,.stat-group-h,.ms-h3{font-family:var(--font-display)}
+  h1,h2,h3,.nav-head,.ms-h3{font-family:var(--font-display)}
   h2,.sheet-head b{letter-spacing:.04em}
   /* Figures line up because they are monospaced AND tabular: proportional
      digits in a right-aligned column still wander by a pixel a row. */
@@ -1229,15 +1228,39 @@
      time they were drawn. Same for border-left and background, which that
      media query's `.tab.on` uses for the column's active marker and which
      would otherwise put a second marker on an underlined view. */
-  .vbar .vtab{appearance:none;display:inline-flex;align-items:center;width:auto;
+  /* The action centre's tab strip wears the view bar's clothes -- same row of
+     quiet labels, same single underline -- without being a .vbar, which
+     switchTab owns. One rule serves both. */
+  .acbar{display:flex;gap:2px;align-items:center;flex-wrap:wrap}
+  .ac-head{display:flex;align-items:baseline;justify-content:space-between;
+           gap:14px;flex-wrap:wrap;margin:0 0 10px;
+           border-bottom:1px solid var(--line)}
+  .ac-head h2{margin:0;padding-bottom:8px}
+  .ac-n{margin-left:6px;font-variant-numeric:tabular-nums;color:var(--muted);
+        font-weight:600}
+  .acbar .vtab.on .ac-n{color:var(--text)}
+  /* Top five, then this. A list that stops at five and says how many more
+     there are is readable; eighteen rows is a wall nobody reads to the end
+     of, which is how an alert at row twelve goes unseen for a week. */
+  .ac-more{appearance:none;display:block;width:100%;margin:6px 0 0;padding:7px 8px;
+           background:none;border:1px dashed var(--line);border-radius:6px;
+           color:var(--muted);font:inherit;font-size:12px;font-weight:600;
+           cursor:pointer}
+  .ac-more:hover{color:var(--text);border-color:var(--muted)}
+  .ac-brief{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+  .ac-brief > summary{cursor:pointer;font:600 12px/1.4 var(--font-body);
+                      color:var(--muted);list-style:revert}
+  .ac-brief > summary:hover{color:var(--text)}
+  .ac-sum{margin:-2px 0 14px}
+  .vbar .vtab,.acbar .vtab{appearance:none;display:inline-flex;align-items:center;width:auto;
               background:none;border:0;border-left:0;border-bottom:2px solid transparent;
               color:var(--muted);font:inherit;font-size:13px;font-weight:600;
               padding:8px 12px;margin:0 0 -1px;cursor:pointer;border-radius:0;
               text-align:center;white-space:nowrap}
-  .vbar .vtab:hover{color:var(--text);background:none}
-  .vbar .vtab.on{color:var(--text);background:none;
+  .vbar .vtab:hover,.acbar .vtab:hover{color:var(--text);background:none}
+  .vbar .vtab.on,.acbar .vtab.on{color:var(--text);background:none;
                  border-left-color:transparent;border-bottom-color:var(--orange)}
-  .vbar .vtab:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
+  .vbar .vtab:focus-visible,.acbar .vtab:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
   #officeSide .tab{display:flex;align-items:center;gap:9px;width:100%;text-align:left;
     padding:8px 10px;margin:0 0 1px;border:none;border-radius:6px;background:none;
     color:var(--side-text);font-family:var(--font-body);font-size:13.5px;font-weight:500;
@@ -1311,13 +1334,23 @@
   .stat{border-color:var(--line);padding:13px 15px}
   .stat .l{font-size:10.5px;letter-spacing:.09em;color:var(--text-secondary)}
   .stat .n{font-size:29px}
-  .stat-group-h,.nav-head{letter-spacing:.14em}
+  .nav-head{letter-spacing:.14em}
   /* Four across, which is what the dashboard's rows actually hold -- the
      auto-fit grid above gave five on a wide monitor and the fifth tile was
      always the odd one out. */
-  #tab-dash .stats-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-  @media (max-width:1240px){#tab-dash .stats-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media (max-width:560px){#tab-dash .stats-row{grid-template-columns:1fr}}
+  #tab-dash .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  /* Four across down to 900px. The old 1240 breakpoint was set for four
+     tiles inside a group wrapper that had its own padding; without it
+     four 250px cards fit a 1100px content column comfortably, and
+     breaking to 2x2 on a 1200px laptop wasted half the row. */
+  @media (max-width:900px){#tab-dash .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (max-width:560px){#tab-dash .stats{grid-template-columns:1fr}}
+  /* The summary under the cards is a footnote to them, not a second row of
+     headlines: three across, smaller figures, no card. */
+  #tab-dash .stats.ac-sum{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media (max-width:560px){#tab-dash .stats.ac-sum{grid-template-columns:1fr}}
+  .ac-sum .stat{background:none;border:0;padding:0 2px}
+  .ac-sum .stat .n{font-size:19px}
 
   /* ---- High-density tables ------------------------------------------- */
   th{background:var(--paper);font-size:11px;letter-spacing:.08em;
@@ -2091,29 +2124,51 @@
           <button class="btn btn-sm btn-grey" type="button" id="dkPointerBtn" data-t="dkPointerBtn">Show me</button>
         </div>
       </div>
-      <div class="panel" id="briefingPanel">
-        <h2 style="margin-bottom:2px" data-t="briefingHead">Daily briefing</h2>
-        <p class="sub" style="margin-top:0" data-t="briefingBody">What changed in the last 24 hours, and what needs you today
-          &mdash; a summary of the alerts and totals below, not a new set of checks.</p>
-        <div id="briefingBody" class="section-loading" data-t="loadingSection">Loading…</div>
-      </div>
+      <!-- FOUR CARDS, then ONE card of things to do, then the week.
+
+           This used to be five panels: the briefing, the tiles, Follow-up
+           priority, Needs attention, This week -- each with a heading and
+           most with two lines of instructions under it. Three of them were
+           asking the same question in three shapes ("what should I do now"),
+           and the eighteen-row alert list answered it last, at the bottom.
+
+           WHAT IS NOT NEW HERE: no alert, no ranking and no total changed.
+           The detectors all still run, the chase ranking is the same score,
+           and the briefing still says what changed in 24 hours -- it is just
+           folded shut, because it was a summary of the lists beside it. -->
       <div class="stats" id="stats"><span class="section-loading" data-t="loadingSection">Loading…</span></div>
-      <div class="panel">
-        <h2 style="margin-bottom:2px" data-t="chaseHead">Follow-up priority</h2>
-        <p class="sub" style="margin-top:0" data-t="chaseBody">Every open lead, sent quote and unpaid approval, ranked by
-          what it is worth times how long it has been waiting &mdash; so a big job that has gone quiet
-          outranks a small one from this morning. Click the bar to see the math.</p>
-        <!-- THE PEOPLE BEFORE THE TOTALS. The aggregates used to sit above the
-             list, so the first thing this panel said was how much is in play --
-             a number you can do nothing about -- and the names you could
-             actually ring were below it. The ranking was always the point;
-             the totals are the footnote, and they now read as one. -->
+      <div class="stats ac-sum" id="chaseStats"></div>
+
+      <div class="panel" id="actionCenter">
+        <div class="ac-head">
+          <h2 style="margin:0" data-t="acHead">Action center</h2>
+          <!-- NOT .vbar, though it borrows its look: switchTab shows and hides
+               every .vbar by workspace, so a strip with no data-ws would be
+               hidden the first time any tab was clicked. -->
+          <div class="acbar" id="acTabs">
+            <button class="vtab on" type="button" data-ac="follow"><span data-t="acTabFollow">Follow-ups</span><span class="ac-n" id="acNfollow"></span></button>
+            <button class="vtab" type="button" data-ac="money"><span data-t="acTabMoney">Deposits &amp; risks</span><span class="ac-n" id="acNmoney"></span></button>
+            <button class="vtab" type="button" data-ac="prod"><span data-t="acTabProd">Production</span><span class="ac-n" id="acNprod"></span></button>
+            <button class="vtab" type="button" data-ac="all"><span data-t="acTabAll">All</span><span class="ac-n" id="acNall"></span></button>
+          </div>
+        </div>
         <div id="chaseList" class="section-loading" data-t="loadingSection">Loading…</div>
-        <div class="stats" id="chaseStats" style="margin-top:14px"></div>
+        <div id="attention" class="section-loading" data-t="loadingSection" style="display:none">Loading…</div>
+        <!-- Shut by default and still rendered, because "what changed since
+             yesterday" is a different question from "what needs doing" and
+             the answer is worth having without it being the first thing on
+             the page. renderBriefing() is untouched. -->
+        <details class="ac-brief" id="briefingPanel">
+          <summary data-t="briefingHead">Daily briefing</summary>
+          <div id="briefingBody" class="section-loading" data-t="loadingSection">Loading…</div>
+        </details>
       </div>
-      <div class="panel" id="attentionPanel"><h2 data-t="attentionHead">Needs attention</h2><div id="attention" class="section-loading" data-t="loadingSection">Loading…</div></div>
-      <div class="panel"><h2 data-t="thisWeekHead">This week</h2>
-        <p class="sub" data-t="thisWeekBody">The next seven days. Click a job to open it.</p>
+
+      <div class="panel" id="thisWeekPanel">
+        <!-- The count sits OUTSIDE the data-t span: applyStaticText() writes
+             textContent over that span, and a count inside it would vanish on
+             the first language pass. Same shape as the Email tab's badge. -->
+        <h2 style="margin:0 0 10px"><span data-t="thisWeekHead">This week</span><span class="ac-n" id="thisWeekN"></span></h2>
         <div id="thisWeek" class="section-loading" data-t="loadingSection">Loading…</div>
       </div>
     </div>
@@ -5049,6 +5104,13 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     briefingHead:'Daily briefing',
     briefingBody:'What changed in the last 24 hours, and what needs you today — a summary of the alerts and totals below, not a new set of checks.',
     chaseHead:'Follow-up priority',
+    /* The action centre: one card where the briefing, the follow-up list and
+       the eighteen-row alert list used to be three. */
+    acHead:'Action center', acTabFollow:'Follow-ups', acTabMoney:'Deposits & risks',
+    acTabProd:'Production', acTabAll:'All',
+    acShowAll:'Show all (%s)', acShowLess:'Show fewer',
+    acNoneInTab:'Nothing in this list. Other tabs have items.',
+    dashNext7Short:'%s in the next 7 days',
     chaseBody:'Every open lead, sent quote and unpaid approval, ranked by what it is worth times how long it has been waiting — so a big job that has gone quiet outranks a small one from this morning. Click the bar to see the math.',
     chaseActNoEmail:'No email on file - call them',
     chaseActSendQuote:'Send the quote', chaseActContact:'Contact them', chaseActDeposit:'Collect deposit',
@@ -7030,6 +7092,11 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     briefingHead:'Resumen del día',
     briefingBody:'Lo que cambió en las últimas 24 horas y lo que necesita su atención hoy — un resumen de las alertas y totales de abajo, no una lista nueva de revisiones.',
     chaseHead:'Prioridad de seguimiento',
+    acHead:'Centro de acciones', acTabFollow:'Seguimientos', acTabMoney:'Dep\u00f3sitos y riesgos',
+    acTabProd:'Producci\u00f3n', acTabAll:'Todo',
+    acShowAll:'Ver todo (%s)', acShowLess:'Ver menos',
+    acNoneInTab:'Nada en esta lista. Hay elementos en otras pesta\u00f1as.',
+    dashNext7Short:'%s en los pr\u00f3ximos 7 d\u00edas',
     chaseBody:'Cada lead abierto, presupuesto enviado y aprobación sin pagar, ordenados por su valor multiplicado por cuánto llevan esperando — así un trabajo grande que se quedó callado pasa por delante de uno chico de esta mañana. Toque la barra para ver el cálculo.',
     chaseActNoEmail:'Sin correo en el archivo - llámalos',
     chaseActSendQuote:'Enviar el presupuesto', chaseActContact:'Contactarlos', chaseActDeposit:'Cobrar el depósito',
@@ -8980,7 +9047,12 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     setupBody:'Un devis se construit à partir de ces chiffres. Tant qu’ils ne sont pas les vôtres, chaque devis produit par cette entreprise repose sur des cases vides — et vous ne le saurez qu’une fois le chantier terminé.',
     briefingHead:'Point du jour',
     briefingBody:'Ce qui a changé dans les dernières 24 heures, et ce qui demande votre attention aujourd’hui — un résumé des alertes et totaux ci-dessous, pas une nouvelle liste de vérifications.',
-    chaseHead:'Priorité de relance',
+    chaseHead:'Priorit\u00e9 de relance',
+    acHead:'Centre d\u2019actions', acTabFollow:'Relances', acTabMoney:'Acomptes et risques',
+    acTabProd:'Production', acTabAll:'Tout',
+    acShowAll:'Tout afficher (%s)', acShowLess:'Afficher moins',
+    acNoneInTab:'Rien dans cette liste. D\u2019autres onglets en contiennent.',
+    dashNext7Short:'%s dans les 7 prochains jours',
     chaseBody:'Chaque piste ouverte, devis envoyé et approbation non payée, classés selon leur valeur multipliée par le temps d’attente — un gros chantier devenu silencieux passe ainsi devant un petit datant de ce matin. Cliquez sur la barre pour voir le calcul.',
     chaseActNoEmail:'Aucun courriel au dossier - appelez',
     chaseActSendQuote:'Envoyer le devis', chaseActContact:'Les contacter', chaseActDeposit:'Encaisser l’acompte',
@@ -15617,8 +15689,8 @@ function renderDash(){
   // going rather than just where they sit -- a count alone answers nothing;
   // it only means something beside the month before it.
   const prevM=new Date(m); prevM.setMonth(prevM.getMonth()-1);
-  const wonPrev=jobs.filter(j=>(j.status==='ACCEPTED'||j.status==='COMPLETED')
-    && d(j.scheduled_date||j.created_at)>=prevM && d(j.scheduled_date||j.created_at)<m).length;
+  // wonPrev went with the tile it drew the arrow for. `won` stays: it is
+  // dashSnapshot's, and the daily briefing reads it.
   const collectedPrev=payments.filter(p=>d(p.received_at)>=prevM && d(p.received_at)<m)
     .reduce((s,p)=>s+(p.amount||0),0);
   const monthDelta = (now, prev) => {
@@ -15682,24 +15754,32 @@ function renderDash(){
   // layout rather than for him, which is the thing this spec calls inventing
   // data. One number under Sales is an honest answer to a question with one
   // number behind it.
-  const statGroup = (label, body) =>
-    `<div class="stat-group"><div class="stat-group-h">${esc(label)}</div>` +
-    `<div class="stats-row">${body}</div></div>`;
+  /* FOUR CARDS, not six under three headings. The four a manager opens this
+     page for: what is on today, who is on the clock, what came in this
+     month, what is still outstanding.
+
+     THE TWO THAT LEFT ARE NOT DELETED FIGURES, because a number with nowhere
+     to go is a number somebody loses:
+       - "Scheduled next 7 days" counted the same `soon` array the This week
+         panel lists, so it is now that panel's own count rather than a tile
+         repeating it one screen above.
+       - "Jobs won this month" lives on Reports, which has Jobs won over a
+         range, and the summary line under these cards still carries what was
+         won this week in money. `won` itself is still computed, because
+         dashSnapshot hands it to the daily briefing. */
   $('stats').innerHTML=
-    statGroup(tr('dashGroupToday'),
       tile('cal', todaysJobs.length, esc(tr(todaysJobs.length === 1 ? 'dashTileJobToday' : 'dashTileJobsToday'))) +
       tile('time', onTheClock.length, esc(tr('dashTileOnClock'))) +
-      tile('cal', soon.length, esc(tr('dashTileNext7')))) +
-    statGroup(tr('dashGroupSales'),
-      tile('pipe', won, esc(tr('dashTileWon')), monthDelta(won, wonPrev))) +
-    statGroup(tr('dashGroupMoney'),
       tile('reports', money(collected), esc(tr('dashTileCollected')), monthDelta(collected, collectedPrev), 'collected') +
     // Reports, not Jobs. It DID open something -- the whole Jobs tab -- which is
     // this spec's complaint in a single example: the number led somewhere, but
     // not to the records responsible for it. The Money owed table IS those
     // records, already built, already exporting to CSV, and nothing on the
     // dashboard pointed at it.
-    tile('reports', money(owedTotal), esc(tr('dashTileOwed')), null, 'owed'));
+    tile('reports', money(owedTotal), esc(tr('dashTileOwed')), null, 'owed');
+  // The seven-day count, where the seven days are listed.
+  const twn = $('thisWeekN');
+  if (twn) twn.textContent = soon.length ? ' · ' + tr('dashNext7Short', soon.length) : '';
   document.querySelectorAll('.stat.click').forEach(s=>
     s.addEventListener('click',()=>{
       switchTab(s.dataset.go);
@@ -16200,14 +16280,16 @@ function renderDash(){
   const seenCount = items.length - visible.length;
   // A Seen snooze lasts three hours; repaint when the next one runs out.
   scheduleSnoozeWake(items);
-  // Quiet items (info: worth knowing, nothing on fire) collapse behind a
-  // count once there are more than a few, so a Money or Risks item that
-  // actually costs something is not diluted by a run of housekeeping rows
-  // beneath it. Loud items (critical, warn) never collapse.
-  const INFO_COLLAPSE_ABOVE = 3;
-  const loud = visible.filter(it => it.severity !== 'info');
-  const quiet = visible.filter(it => it.severity === 'info');
-  const collapseInfo = quiet.length > INFO_COLLAPSE_ABOVE && !attnInfoExpanded;
+  /* The info-collapse that used to live here is gone, and the top-five cut
+     below replaces it. Both existed to stop a housekeeping row burying a
+     money row; one of them also hid rows by SEVERITY, which meant a quiet
+     item could be two clicks away while a loud one three tabs over was one.
+     The cut is the same for every row in every tab, so "what is not shown"
+     is one rule rather than two that interact. */
+  acCounts.money = visible.filter(it => acBucketOf(it) === 'money').length;
+  acCounts.prod  = visible.filter(it => acBucketOf(it) === 'prod').length;
+  acCounts.all   = visible.length;
+  const inTab = acTab === 'all' ? visible : visible.filter(it => acBucketOf(it) === acTab);
   const idxOf = it => visible.indexOf(it);
   // "Alerts need to look better and does not need that much space, need to
   // be simpler and better." Every alert here still fires exactly as before
@@ -16248,27 +16330,16 @@ function renderDash(){
                style="padding:3px 8px;font-size:11px;flex:none" title="${esc(tr('alertSeenTooltip'))}">${esc(tr('alertSeenBtn'))}</button>` : ''}
          </div>`;
   };
-  const infoToggleHtml = collapseInfo
-    ? `<div class="att-row att-info-toggle" data-att-toggle-info="1" role="button" tabindex="0"
-           aria-label="${esc(tr('alertInfoCollapsedMsg', quiet.length))}"
-           style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;
-                  cursor:pointer;color:var(--muted);font-size:12px;border-left:3px solid ${SEV_DOT.info}">
-         <span aria-hidden="true" style="display:flex">${uiIcon(SEV_META.info.icon)}</span>
-         <span>${esc(tr('alertInfoCollapsedMsg', quiet.length))}</span>
-       </div>`
-    : (quiet.length > INFO_COLLAPSE_ABOVE
-        ? `<div class="att-row att-info-toggle" data-att-toggle-info="0" role="button" tabindex="0"
-               aria-label="${esc(tr('alertInfoHideMsg'))}"
-               style="display:flex;align-items:center;gap:8px;padding:4px 8px;cursor:pointer;color:var(--muted);font-size:12px">
-             <span>${esc(tr('alertInfoHideMsg'))}</span>
-           </div>`
-        : '');
-  $('attention').innerHTML = (visible.length
-    ? loud.map(rowHtml).join('')
-      + infoToggleHtml
-      + (collapseInfo ? '' : quiet.map(rowHtml).join(''))
-    : `<div class="empty">${esc(tr('alertAllClearMsg'))}</div>`)
+  const cut = acCut(inTab, acTab);
+  /* EMPTY IN THIS TAB AND EMPTY EVERYWHERE ARE DIFFERENT SENTENCES, and
+     saying "all clear" for the first one is this page's oldest bug class:
+     an empty answer read as good news. */
+  $('attention').innerHTML = (inTab.length
+    ? cut.shown.map(rowHtml).join('') + cut.more
+    : `<div class="empty">${esc(visible.length ? tr('acNoneInTab') : tr('alertAllClearMsg'))}</div>`)
     + (seenCount ? `<div class="empty" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px">${esc(tr('alertSeenCountMsg', seenCount))}</div>` : '');
+  acPaintTabs();
+  acWireMore($('attention'));
 
   // Nothing waiting, nothing dismissed to mention: the whole panel goes, heading
   // and all. "Only show when there is something to show" -- a headed box that
@@ -16278,18 +16349,16 @@ function renderDash(){
   //
   // The seen count still counts as something to show: it is the only way back to
   // an alert that was dismissed today.
-  const attPanel = $('attentionPanel');
-  if (attPanel) attPanel.style.display = (visible.length || seenCount) ? '' : 'none';
-  document.querySelectorAll('.att-row:not(.att-info-toggle)').forEach(el=>{
+  /* The Needs attention panel used to hide itself when there was nothing in
+     it. The action centre does not: it is where the follow-up list lives
+     too, and a card that disappears takes the tabs with it. "All clear" is
+     now one line inside a card that stays. */
+  document.querySelectorAll('.att-row').forEach(el=>{
     el.querySelectorAll('.att-open').forEach(span=>span.addEventListener('click',()=>{
       if (el.dataset.attId) showJob(el.dataset.attId);
       else if (el.dataset.attGo) switchTab(el.dataset.attGo);
     }));
   });
-  document.querySelectorAll('[data-att-toggle-info]').forEach(el=>el.addEventListener('click', () => {
-    attnInfoExpanded = el.dataset.attToggleInfo === '1';
-    renderDash();
-  }));
   // Keyed by (key, fp) via the item itself, exactly as before -- data-att-idx
   // only locates which entry of THIS render's `visible` array to read; the
   // identity dismissAlert() actually stores is it.key + it.fp, so dismissing
@@ -16364,6 +16433,67 @@ function renderDash(){
 // keeps behind SEE_MONEY-restricted data (jobCosting, failedJobPayments,
 // netPaid/deposit_amount), so hiding the section here is a display nicety on
 // top of protection RLS already provides, not the only guard.
+/* ---------- the action centre ------------------------------------------
+   Three lists and one union, and they are ONE list filtered three ways.
+
+   The buckets are DERIVED from BRIEFING_SECTION_BY_KEY below rather than
+   written out again: a second table of the same 31 keys is a second table to
+   forget to update, and the two would then file the same alert under
+   different headings on the same screen. Six sections fold into three:
+
+     sales                      -> Follow-ups
+     money, risks               -> Deposits & risks
+     production, materials, crews -> Production
+
+   A key the map does not list falls to 'risks', which is the briefing's own
+   fallback, so an unlisted detector lands under Deposits & risks -- loudly
+   mis-filed rather than quietly dropped. The All tab is the union of
+   everything visible, so no filter can hide an alert outright.             */
+const AC_TAB_OF_SECTION = { sales:'follow', money:'money', risks:'money',
+                            production:'prod', materials:'prod', crews:'prod' };
+const AC_TOP = 5;
+let acTab = 'follow';
+const acExpanded = { follow:false, money:false, prod:false, all:false };
+const acCounts   = { follow:0, money:0, prod:0, all:0 };
+const acBucketOf = it => AC_TAB_OF_SECTION[
+  BRIEFING_SECTION_BY_KEY[String(it.key || '').split(':')[0]] || 'risks'];
+
+function acPaintTabs(){
+  ['follow','money','prod','all'].forEach(k => {
+    const el = $('acN' + k);
+    if (el) el.textContent = acCounts[k] ? String(acCounts[k]) : '';
+  });
+  document.querySelectorAll('#acTabs .vtab').forEach(b =>
+    b.classList.toggle('on', b.dataset.ac === acTab));
+  // Follow-ups is the ranked chase list; the other three are the alert list.
+  // One of the two is on screen at a time, never both and never neither.
+  const chase = $('chaseList'), att = $('attention');
+  if (chase) chase.style.display = acTab === 'follow' ? '' : 'none';
+  if (att)   att.style.display   = acTab === 'follow' ? 'none' : '';
+}
+
+/* Cuts a list to the top five and hands back the row that says so. Shared by
+   both lists, so "Show all" cannot come to mean two different things. */
+function acCut(list, tab){
+  const open = acExpanded[tab];
+  const shown = open ? list : list.slice(0, AC_TOP);
+  const more = !open && list.length > AC_TOP
+    ? `<button type="button" class="ac-more" data-ac-more="1">${esc(tr('acShowAll', list.length))}</button>`
+    : (open && list.length > AC_TOP
+        ? `<button type="button" class="ac-more" data-ac-more="0">${esc(tr('acShowLess'))}</button>`
+        : '');
+  return { shown, more };
+}
+
+function acWireMore(root){
+  (root || document).querySelectorAll('[data-ac-more]').forEach(b =>
+    b.addEventListener('click', () => {
+      acExpanded[acTab] = b.dataset.acMore === '1';
+      renderDash();
+      renderChase();
+    }));
+}
+
 const BRIEFING_SECTION_BY_KEY = {
   uncontacted_lead:'sales', stale_quote:'sales', unverified_prices:'sales',
   approved_unscheduled:'sales', draft_stale:'sales',
@@ -16378,6 +16508,11 @@ const BRIEFING_SECTION_BY_KEY = {
   hoa_missing:'risks', permit_missing:'risks', locate_never_requested:'risks',
   locate_expired:'risks', dispute_open:'risks', paid_then_declined:'risks',
   correction_disputed:'risks', needs_reapproval:'risks', unsigned_approved:'risks',
+  // Was reaching 'risks' through the fallback, which is the right section
+  // but the wrong route: the fallback is for a detector nobody has filed
+  // yet, and a241's sibling test now asserts every detector IS filed, so
+  // an unfiled one is a red test rather than a quiet default.
+  approved_unverified:'risks',
 };
 // The second column is the section name's translation key, read through
 // tr() when the briefing is drawn, so it follows the language picker.
@@ -16670,7 +16805,7 @@ async function renderChase(){
   // paint happened to carry for these jobs' line items.
   await ensureItemsForJobs(open.map(j => j.sync_id));
 
-  const rows = open.map(j => {
+  let rows = open.map(j => {
     const stage = stageOf(j);
     let waitFrom, action;
     // Trimmed, because an address of " " is not an address. Same test the
@@ -16763,6 +16898,10 @@ async function renderChase(){
      <div class="stat"><div class="n">${money(wonThisWeekValue)}</div><div class="l">${esc(tr('chaseStatWon', wonThisWeek.length))}</div></div>
      <div class="stat"><div class="n">${money(lostValue)}</div><div class="l">${esc(tr('chaseStatLost', lost.length))}</div></div>`;
 
+  // The Follow-ups tab's count, set here because this is the only place that
+  // knows how many there are. The other three are counted by renderDash.
+  acCounts.follow = rows.length;
+  acPaintTabs();
   if (!rows.length) {
     $('chaseList').innerHTML = `<div class="empty">${esc(tr('chaseEmpty'))}</div>`;
     return;
@@ -16774,6 +16913,13 @@ async function renderChase(){
   const maxScore = Math.max(1, ...rows.filter(r => !r.unpriced).map(r => r.score));
   const maxUnpricedAge = Math.max(1, ...rows.filter(r => r.unpriced).map(r => r.ageDays));
   const stageColor = { 'New Lead':'var(--orange-dk)', 'Quote Sent':'var(--orange)', 'Approved':'var(--bad)' };
+
+  // Top five, then "Show all (N)" -- the same cut, by the same rule, as the
+  // alert list in the other three tabs. maxScore above is still taken from
+  // EVERY priced row, not just the five shown, so the bars do not rescale
+  // when the list is opened.
+  const chaseCut = acCut(rows, 'follow');
+  rows = chaseCut.shown;
 
   $('chaseList').innerHTML = rows.map((r,i) => {
     const j = r.j;
@@ -16818,7 +16964,8 @@ async function renderChase(){
       </div>
       <div class="chase-act">${actionHtml}</div>
     </div>`;
-  }).join('');
+  }).join('') + chaseCut.more;
+  acWireMore($('chaseList'));
 
   $('chaseList').querySelectorAll('[data-chase-open]').forEach(el =>
     el.addEventListener('click', () => showJob(el.dataset.chaseOpen)));
@@ -36067,6 +36214,20 @@ function switchTab(name){
 }
 document.querySelectorAll('.tab').forEach(t=>
   t.addEventListener('click',()=>switchTab(t.dataset.tab)));
+
+/* The action centre's tabs. Bound once at load, like the nav above: these
+   four buttons exist in the markup, they are never rebuilt, and rebinding
+   them on every repaint is how a list ends up with four copies of one
+   listener. Switching tab resets nothing -- each tab remembers whether it
+   was opened past five, because collapsing a list the reader just expanded
+   because they looked somewhere else is the opposite of helpful. */
+document.querySelectorAll('#acTabs .vtab').forEach(b =>
+  b.addEventListener('click', () => {
+    acTab = b.dataset.ac;
+    acPaintTabs();
+    renderDash();
+    renderChase();
+  }));
 
 $('signIn').addEventListener('click',signIn);
 // Pre-filled with the last address used on this browser (rememberEmail), so a
