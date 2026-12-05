@@ -1286,6 +1286,36 @@
                       color:var(--muted);list-style:revert}
   .ac-brief > summary:hover{color:var(--text)}
   .ac-sum{margin:-2px 0 14px}
+  /* THE CALENDAR AND ITS DRAWER, SIDE BY SIDE. flex rather than grid so that
+     hiding the drawer -- which renderUnscheduled does whenever there is
+     nothing undated -- gives the whole width back to the grid instead of
+     leaving an empty column reserved for it. */
+  .cal-layout{display:flex;align-items:flex-start;gap:16px}
+  .cal-main{flex:1 1 auto;min-width:0}
+  .cal-side{flex:0 0 232px;max-width:232px}
+  .cal-drawer{border:1px solid var(--line);border-radius:10px;
+              background:var(--paper);padding:10px 12px}
+  .cal-drawer > summary{cursor:pointer;list-style:revert;
+              font:600 12px/1.4 var(--font-body);letter-spacing:.3px;
+              text-transform:uppercase;color:var(--muted)}
+  .cal-drawer > summary:hover{color:var(--text)}
+  .cal-drawer[open] > summary{margin-bottom:8px}
+  /* One per line: a 232px column cannot hold two names side by side without
+     cutting both of them in half. */
+  .cal-side .chips{flex-direction:column;gap:5px;margin-bottom:0}
+  .cal-side .chip{width:100%;text-align:left;white-space:nowrap;
+                  overflow:hidden;text-overflow:ellipsis;display:block}
+  /* Below this the two columns stack, drawer last, as it was before -- a
+     phone has no room for a column beside a month grid. */
+  @media(max-width:900px){
+    .cal-layout{display:block}
+    .cal-side{max-width:none;margin-top:14px}
+    /* Stacked, the drawer is as wide as the page, so the one-per-line rule
+       above would give each name a 739px row of its own. Back to wrapping
+       pills, which is what that width is for. */
+    .cal-side .chips{flex-direction:row;flex-wrap:wrap;gap:6px}
+    .cal-side .chip{width:auto;display:inline-block}
+  }
   /* A WHOLE PANEL THAT STARTS SHUT. Its summary wears the heading it
      replaced, so the tab reads the same when closed as it did when the
      table was always open. */
@@ -2281,6 +2311,8 @@
         </div>
         <div class="cal-legend" id="mapLegend"></div>
       </div>
+      <div class="cal-layout">
+        <div class="cal-main">
       <div class="cal-head">
           <h2 id="calTitle" style="margin:0"></h2>
           <div class="nav">
@@ -2300,6 +2332,8 @@
              which reads as the drag not working. -->
         <div class="msg" id="calMsg"></div>
         <div class="cal" id="cal"></div>
+        <p style="font-size:12px;color:var(--muted);margin-top:10px" data-t="calFooterNote">Click a job to open it.</p>
+        </div>
 
         <!-- WHAT HAS NO DATE AT ALL.
              A month grid can only show work that has been scheduled, so a
@@ -2308,10 +2342,25 @@
              undated visits with a count, Housecall Pro a bubble, ServiceTitan
              an Unassigned tray -- all three keep it NEXT TO the calendar and
              none of them bury it inside the grid.
+
+             It used to sit UNDER the grid, which on a month view is below
+             the fold: the one list on this tab that nobody has acted on was
+             the one thing you had to scroll to find. Now it is a column
+             beside the calendar, and it can be shut when it is in the way.
+
+             The count sits OUTSIDE the data-t span: applyStaticText writes
+             textContent over every translated element, so a number inside
+             that span would be wiped on the first language pass.
+
              Oldest first, as Jobber sorts it: the one sold longest ago with
              still no date is the one that has been forgotten. -->
-        <div id="calUnsched" style="margin-top:14px"></div>
-        <p style="font-size:12px;color:var(--muted);margin-top:10px" data-t="calFooterNote">Click a job to open it.</p>
+        <aside class="cal-side" id="calSide" style="display:none">
+          <details class="cal-drawer" id="calUnschedDrawer" open>
+            <summary><span data-t="calUnschedTitle">Sold, no date yet</span><span class="ac-n" id="calUnschedN"></span></summary>
+            <div id="calUnsched"></div>
+          </details>
+        </aside>
+      </div>
       </div>
     </div>
 
@@ -5709,7 +5758,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     mapPinsPlur:'%s jobs on the map — colours are pipeline stages, tap a pin to open the job.',
     calTodayBtn:'Today', calPrevTitle:'Previous month', calNextTitle:'Next month',
     calWeekBtn:'Week', calMonthBtn:'Month',
-    calUnschedHead:'%s sold with no date yet',
+    calUnschedTitle:'Sold, no date yet',
     calUnschedBody:'These are not on the calendar because nobody has given them a day. Oldest first. Click one to open it and set a date.',
     askCancelBtn:'Cancel', askConfirmBtn:'Confirm',
     calSumScheduledSing:'job scheduled', calSumScheduledPlur:'jobs scheduled',
@@ -7697,7 +7746,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     mapPinsPlur:'%s trabajos en el mapa — los colores son las etapas del embudo, toque un punto para abrir el trabajo.',
     calTodayBtn:'Hoy', calPrevTitle:'Mes anterior', calNextTitle:'Mes siguiente',
     calWeekBtn:'Semana', calMonthBtn:'Mes',
-    calUnschedHead:'%s vendidos sin fecha todavía',
+    calUnschedTitle:'Vendidos, sin fecha',
     calUnschedBody:'No están en el calendario porque nadie les ha dado un día. Más antiguos primero. Haga clic en uno para abrirlo y poner la fecha.',
     askCancelBtn:'Cancelar', askConfirmBtn:'Confirmar',
     calSumScheduledSing:'trabajo programado', calSumScheduledPlur:'trabajos programados',
@@ -9655,7 +9704,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     mapPinsPlur:'%s chantiers sur la carte — les couleurs sont les étapes du pipeline, touchez un point pour ouvrir le chantier.',
     calTodayBtn:'Aujourd’hui', calPrevTitle:'Mois précédent', calNextTitle:'Mois suivant',
     calWeekBtn:'Semaine', calMonthBtn:'Mois',
-    calUnschedHead:'%s vendus sans date pour l’instant',
+    calUnschedTitle:'Vendus, sans date',
     calUnschedBody:'Ils ne sont pas au calendrier parce que personne ne leur a donné de jour. Les plus anciens d’abord. Cliquez pour ouvrir et fixer une date.',
     askCancelBtn:'Annuler', askConfirmBtn:'Confirmer',
     calSumScheduledSing:'chantier prévu', calSumScheduledPlur:'chantiers prévus',
@@ -17646,21 +17695,31 @@ async function rescheduleJobToDate(jobId, iso){
 function renderUnscheduled(){
   const host = $('calUnsched');
   if (!host) return;
+  const side = $('calSide');
+  const n = $('calUnschedN');
   const list = jobs
     .filter(j => (j.status === 'ACCEPTED' || j.status === 'COMPLETED') && !j.scheduled_date)
     .slice()
     .sort((a, b) => d(a.quote_approved_at || a.created_at) - d(b.quote_approved_at || b.created_at));
+  if (n) n.textContent = list.length ? ' ' + list.length : '';
   if (!list.length) {
-    // Nothing to say rather than an empty box. A zero here is genuinely
-    // good news -- unlike most empty answers in this product.
+    // The whole column goes, not just its contents: an empty drawer beside
+    // the calendar is a box asking to be opened for nothing. A zero here is
+    // genuinely good news -- unlike most empty answers in this product --
+    // and the calendar takes the width back.
     host.innerHTML = '';
+    if (side) side.style.display = 'none';
     return;
   }
+  if (side) side.style.display = '';
   host.innerHTML =
-    `<h2 style="margin:0 0 2px;font-size:15px">${esc(tr('calUnschedHead', list.length))}</h2>` +
     `<p class="sub" style="margin:0 0 8px">${esc(tr('calUnschedBody'))}</p>` +
     '<div class="chips">' + list.map(j =>
-      `<button type="button" class="chip" data-unsched="${esc(String(j.id))}">` +
+      /* The column is 232px and a chip is one line, so a long name with an
+         address after it is cut off. The title carries the whole of it --
+         without that, the clipped half is simply gone. */
+      `<button type="button" class="chip" data-unsched="${esc(String(j.id))}"` +
+      ` title="${esc((j.customer_name || tr('jobUntitled')) + (j.address ? ' \u00b7 ' + j.address : ''))}">` +
       `${esc(j.customer_name || tr('jobUntitled'))}` +
       (j.address ? `<span style="color:var(--muted)"> \u00b7 ${esc(String(j.address).split(',')[0])}</span>` : '') +
       '</button>').join('') + '</div>';

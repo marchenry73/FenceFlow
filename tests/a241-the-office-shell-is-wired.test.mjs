@@ -118,10 +118,15 @@ console.log("\n2. THE PALETTE IS THE APP'S, TO THE HEX");
 console.log("\n3. THE MOVE DROPPED NOTHING");
 {
   const open = page.indexOf('<aside id="officeSide">');
-  const close = page.indexOf("</aside>");
+  // The FIRST close after the sidebar opens, not the page's only one: the
+  // Schedule tab has an aside of its own now, and counting </aside> over the
+  // whole page said "two sidebars" about a page with one. The real statement
+  // is that this aside closes before anything else opens one.
+  const close = page.indexOf("</aside>", open);
   const aside = open > 0 && close > open ? page.slice(open, close) : "";
   ok("3a there is exactly one sidebar and it closes",
-     count('<aside id="officeSide">') === 1 && count("</aside>") === 1 && aside.length > 500,
+     count('<aside id="officeSide">') === 1 && close > open && aside.length > 500 &&
+     aside.indexOf("<aside", 1) < 0,   // the slice opens with the tag itself
      `${aside.length} bytes between the tags`);
 
   ok("3b the brand anchor moved INTO it, same id and same title key",
