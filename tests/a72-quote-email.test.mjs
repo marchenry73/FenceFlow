@@ -741,8 +741,28 @@ test("CREW CANNOT REACH THE QUOTE EMAIL, and it is not this feature's own gate",
   const kt = read(JOBSCREEN);
   const at = kt.indexOf("val quoteEmailBody:");
   assert.ok(at > 0);
-  const before = kt.slice(kt.lastIndexOf("if (session.canSeeMoney) item {", at), at);
-  assert.ok(before.length > 0, "the phone's quote-email button is no longer inside a canSeeMoney item");
+  // Rewritten 4 Dec 2026. This searched for the literal
+  //   "if (session.canSeeMoney) item {"
+  // and went red when the emitter gained a scroll key --
+  // `if (session.canSeeMoney) item(key = "email-quote") {` -- which moved no
+  // gate at all. `lastIndexOf` returned -1, slice(-1, at) came back empty, and
+  // the failure read as a removed money gate on the crew shield. The rule is
+  // that the nearest enclosing `item` before the button is money-gated; the
+  // argument list is none of this test's business.
+  const gate = /if \(session\.canSeeMoney(?:\s*&&[^)]*)?\) item\s*(?:\([^)]*\)\s*)?\{/g;
+  let lastGate = -1;
+  for (let m = gate.exec(kt); m && m.index < at; m = gate.exec(kt)) lastGate = m.index;
+  assert.ok(lastGate >= 0, "the phone's quote-email button is no longer inside a canSeeMoney item");
+  // POSITIVE CONTROL: the same search over a source whose gates have been
+  // opened must find nothing, or the regex above would pass on a screen that
+  // shows the quote email -- and its sell prices -- to a crew account.
+  // A fresh regex, not `gate`: that one is /g and carries lastIndex out of the
+  // loop above, so reusing it here could answer from where it left off and
+  // make this control pass without looking at anything.
+  const gateAgain = /if \(session\.canSeeMoney(?:\s*&&[^)]*)?\) item\s*(?:\([^)]*\)\s*)?\{/;
+  const ungated = kt.split("if (session.canSeeMoney)").join("if (true)");
+  assert.ok(!gateAgain.test(ungated.slice(0, at)),
+    "PLANTED: the gate search still matches once canSeeMoney is gone from the source");
 });
 
 test("mail-send is reused rather than a second sender written", () => {

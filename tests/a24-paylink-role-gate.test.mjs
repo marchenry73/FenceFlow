@@ -108,6 +108,35 @@ const edgeFnPath = new URL(
 );
 const screen = readFileSync(screenPath, "utf8");
 const vm = readFileSync(vmPath, "utf8");
+
+/**
+ * Every `if (session.canSeeMoney) { ... }` block in the source, brace-matched
+ * to its own closing brace.
+ *
+ * Line comments are stripped first and string literals are NOT, because the
+ * needles below are string literals (`add("change-orders")`) and a comment is
+ * the likelier place for a lone brace to sit.
+ */
+const moneyBlocks = (src) => {
+  const bare = src.replace(/(^|[^:'"`\\])\/\/[^\n]*/g, "$1 ");
+  const gate = "if (session.canSeeMoney) {";
+  const out = [];
+  for (let i = bare.indexOf(gate); i >= 0; i = bare.indexOf(gate, i + 1)) {
+    let depth = 0;
+    for (let j = bare.indexOf("{", i); j >= 0 && j < bare.length; j++) {
+      if (bare[j] === "{") depth++;
+      else if (bare[j] === "}" && --depth === 0) {
+        out.push(bare.slice(i, j + 1));
+        break;
+      }
+    }
+  }
+  return out;
+};
+
+/** True when ONE canSeeMoney block contains all of `needles`. */
+const moneyBlockAdds = (src, needles) =>
+  moneyBlocks(src).some((b) => needles.every((n) => b.includes(n)));
 const strings = readFileSync(stringsPath, "utf8");
 const edgeFn = readFileSync(edgeFnPath, "utf8");
 
@@ -258,10 +287,31 @@ console.log("\n2. seeing the money and seeing an existing link survive losing th
 
   // And the money summary card above PaymentFields (contract total / paid /
   // still owed) was never inside PaymentFields, let alone inside this gate --
-  // pin that it's still keyed off canSeeMoney alone, unchanged, at the
-  // section call site.
-  ok("the payment section is still offered to everyone holding canSeeMoney (unchanged call site)",
-    screen.includes('if (session.canSeeMoney) { add("change-orders"); add(SECTION_PAYMENT) }'));
+  // pin that it's still keyed off canSeeMoney alone at the section call site.
+  //
+  // Rewritten 4 Dec 2026. This read
+  //   screen.includes('if (session.canSeeMoney) { add("change-orders"); add(SECTION_PAYMENT) }')
+  // which is one line of source, and it went red the moment that block was
+  // split across lines to list the overrun card between the two adds. The gate
+  // was never removed -- the test was pinning a SPELLING, and the rule it
+  // meant to pin is that both sections are added inside a canSeeMoney block.
+  // So match the block by its braces and ask what is in it. That holds whether
+  // the block is one line or twenty, and section 2d below proves it still
+  // bites when the gate itself goes.
+  ok("the payment section is still offered to everyone holding canSeeMoney (at the call site)",
+    moneyBlockAdds(screen, ['add("change-orders")', "add(SECTION_PAYMENT)"]));
+
+  // POSITIVE CONTROL, because a brace-matcher that found nothing would pass
+  // the line above by vacuous truth in the other direction, and because the
+  // check it replaces was a literal that could only ever have been right by
+  // luck. Spelling-agnostic on purpose: the gate is swapped for `if (true)`
+  // wherever it appears, so this reads the same on a one-line block and a
+  // twenty-line one.
+  ok("positive control: there are real canSeeMoney blocks in the screen to find",
+    moneyBlocks(screen).length >= 3);
+  const ungated = screen.split("if (session.canSeeMoney) {").join("if (true) {");
+  ok("PLANTED: with the money gate opened, the call-site check goes red",
+    !moneyBlockAdds(ungated, ['add("change-orders")', "add(SECTION_PAYMENT)"]));
 }
 
 console.log("\n2b. the refusal path is shown, not swallowed (checked, not assumed):");
