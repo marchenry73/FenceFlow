@@ -69,7 +69,11 @@ async function chaseHtmlFor(j) {
     acCounts: { follow: 0, money: 0, prod: 0, all: 0 },
     document: { querySelectorAll: () => [] },
   };
-  const P = load(["renderChase", "acCut", "acPaintTabs", "acWireMore"], scope);
+  /* stageWaitFrom is loaded, not stubbed: it is the one definition of when
+     a job's clock started, shared with the pipeline board, and the ranking
+     asserted below is computed from what it returns. A stub here would let
+     the two drift apart with this file still green. */
+  const P = load(["renderChase", "stageWaitFrom", "acCut", "acPaintTabs", "acWireMore"], scope);
   await P.renderChase();               // a throw here is a throw in his browser
   lastCounts = scope.acCounts;
   return els.chaseList.innerHTML;

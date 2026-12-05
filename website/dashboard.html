@@ -371,11 +371,45 @@
      wide screen the break is one row down, which is a smaller price than a
      stage nobody can see. align-items:flex-start keeps a tall column from
      stretching its neighbours. */
-  .pipe{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;padding-bottom:8px}
-  .col{min-width:230px;flex:1 1 230px;max-width:340px}
-  .col h3{font-size:13px;font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between}
+  /* ONE ROW THAT SCROLLS, not eight columns that wrap.
+     It used to wrap, on the reasoning that a stage you cannot see is worse
+     than a second row. The second row turned out to be the worse half of
+     that trade: column eight landed under column one, where it reads as a
+     different section rather than as the far end of the same board, and the
+     left-to-right order -- which is the only thing a pipeline means -- was
+     gone. Every board people already use scrolls. This one does too, and
+     the columns are a fixed width so the eye can count them. */
+  .pipe{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:12px;
+        overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity;
+        overscroll-behavior-x:contain}
+  .col{flex:0 0 256px;width:256px;scroll-snap-align:start}
+  @media(max-width:560px){.col{flex-basis:84vw;width:84vw}}
+  /* Banded, so the eye finds the top of each column across a wide board.
+     NOT sticky: .pipe is the scroll box and it only ever scrolls sideways,
+     so a sticky heading would be inert here and the comment saying it
+     followed you down the page would be a lie. */
+  .col h3{background:var(--paper);
+          font-size:13px;font-weight:700;margin:0 0 8px;padding:6px 8px;
+          border-radius:6px;display:flex;align-items:baseline;
+          justify-content:space-between;gap:8px}
+  .col-n{color:var(--orange);font-variant-numeric:tabular-nums}
+  /* What the column is worth, under its name rather than beside the count:
+     the count answers "how many" and the money answers "how much", and side
+     by side in one line the eye reads them as one figure. */
+  .col-v{display:block;font-size:11px;font-weight:600;color:var(--muted);
+         font-variant-numeric:tabular-nums;margin-top:2px}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:7px;cursor:pointer;font-size:13px}
   .card:hover{border-color:var(--orange)}
+  .card-v{font-variant-numeric:tabular-nums;font-weight:600;font-size:12px;
+          margin-top:1px}
+  .card-a{color:var(--muted);font-size:12px;white-space:nowrap;
+          overflow:hidden;text-overflow:ellipsis}
+  /* How long this card has been where it is. A pill rather than a line of
+     text, because it is the one thing on the card you scan for. */
+  .wpill{display:inline-block;margin-top:5px;padding:1px 7px;border-radius:20px;
+         font-size:11px;font-weight:600;background:var(--paper);
+         color:var(--muted);border:1px solid var(--line)}
+  .wpill.slow{color:var(--warn,#9a6b00);border-color:currentColor}
   @media(max-width:700px){.row2,.row3{grid-template-columns:1fr}.cal .day{min-height:64px}}
 
   /* ---- Reports ---- */
@@ -1252,6 +1286,14 @@
                       color:var(--muted);list-style:revert}
   .ac-brief > summary:hover{color:var(--text)}
   .ac-sum{margin:-2px 0 14px}
+  /* A WHOLE PANEL THAT STARTS SHUT. Its summary wears the heading it
+     replaced, so the tab reads the same when closed as it did when the
+     table was always open. */
+  .foldp > summary{cursor:pointer;list-style:revert;
+                   font:600 16px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;
+                   letter-spacing:.02em;text-transform:uppercase;color:var(--text)}
+  .foldp > summary:hover{color:var(--orange)}
+  .foldp[open] > summary{margin-bottom:8px}
   .vbar .vtab,.acbar .vtab{appearance:none;display:inline-flex;align-items:center;width:auto;
               background:none;border:0;border-left:0;border-bottom:2px solid transparent;
               color:var(--muted);font:inherit;font-size:13px;font-weight:600;
@@ -1842,7 +1884,12 @@
     <label data-t="authYourName">Your name</label><input type="text" id="suName" autocomplete="name">
     <label data-t="authCompanyName">Company name</label><input type="text" id="suCompany" autocomplete="organization">
     <div id="setupCodeField" style="display:none">
-      <label data-t="authSetupCodeLabel">Setup code <span style="color:var(--muted);font-weight:400" data-t="authSetupCodeHint">— if FenceFlowApp sent you one</span></label>
+      <!-- BOTH keys sit on their own span. The label used to carry
+           authSetupCodeLabel itself while holding the hint span inside it,
+           and applyStaticText does textContent = tr(k) on every [data-t] in
+           document order -- so the label was rewritten first and the hint
+           was deleted with it, on every load, in every language. -->
+      <label><span data-t="authSetupCodeLabel">Setup code</span> <span style="color:var(--muted);font-weight:400" data-t="authSetupCodeHint">— if FenceFlowApp sent you one</span></label>
       <input type="text" id="suSetupCode" autocomplete="off" data-t="authSetupCodePlaceholder" placeholder="Leave blank if you don't have one"
              style="text-transform:uppercase">
       <p style="font-size:12px;color:var(--muted);margin:4px 0 0" data-t="authSetupCodeBody">
@@ -2278,13 +2325,17 @@
         <div class="msg" id="prodMsg"></div>
         <div class="pipe" id="prodBoard"></div>
       </div>
-      <div class="panel">
-        <h2 style="margin-bottom:2px" data-t="prodTimeHead">Time in stage</h2>
+      <!-- A REFERENCE TABLE, NOT A THING TO DO. Eight rows of averages sat
+           open under the board and were read perhaps once a month; the board
+           above them is what the tab is for. Shut by default, one click from
+           open, and still rendered every time so opening it costs nothing. -->
+      <details class="panel foldp" id="prodTimePanel">
+        <summary><span data-t="prodTimeHead">Time in stage</span></summary>
         <p class="sub" style="margin-top:0" id="prodTimeNote"></p>
         <div class="scroll"><table>
           <thead><tr><th data-t="prodTimeColStage">Stage</th><th data-t="prodTimeColCount">Jobs there now</th><th data-t="prodTimeColAvg">Average time to move on</th></tr></thead>
           <tbody id="prodTimeRows"></tbody></table></div>
-      </div>
+      </details>
     </div>
 
     <div id="tab-materials" style="display:none">
@@ -5120,6 +5171,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     chaseBarUnpriced:'Not priced yet, so there is no value to rank it by. Ranked by how long it has waited, and put first: an unanswered enquiry is the most time-sensitive thing here. Waiting %s days.',
     chaseBarScore:'Priority score %s = %s value multiplied by %s days waiting',
     chaseCall:'Call', chaseText:'Text', chaseMarkContacted:'Mark contacted', chaseWaiting:'waiting %s',
+    boardWaiting:'waiting %sd',
+    boardValuePartialTitle:'%s of these could not be totalled just now, so this figure is lower than the real one.',
     chaseDateWrong:'Date looks wrong',
     chaseDateWrongTitle:'This job’s date is in the future, so how long it has waited cannot be worked out. Check the date on the job.',
     loadingSection:'Loading…', bootLoadingMsg:'Loading your office…',
@@ -7106,6 +7159,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     chaseBarUnpriced:'Todavía sin precio, así que no hay valor con el cual ordenarlo. Se ordena por cuánto lleva esperando y va primero: una consulta sin respuesta es lo más urgente aquí. Esperando %s días.',
     chaseBarScore:'Puntaje de prioridad %s = valor de %s multiplicado por %s días de espera',
     chaseCall:'Llamar', chaseText:'Mensaje', chaseMarkContacted:'Marcar como contactado', chaseWaiting:'esperando %s',
+    boardWaiting:'esperando %s d',
+    boardValuePartialTitle:'No se pudo sumar %s de estos ahora mismo, así que esta cifra es menor que la real.',
     chaseDateWrong:'La fecha parece errónea',
     chaseDateWrongTitle:'La fecha de este trabajo está en el futuro, así que no se puede calcular cuánto lleva esperando. Revise la fecha del trabajo.',
     loadingSection:'Cargando…', bootLoadingMsg:'Cargando su oficina…',
@@ -9062,6 +9117,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     chaseBarUnpriced:'Pas encore chiffré, donc aucune valeur pour le classer. Classé selon son temps d’attente et placé en tête : une demande sans réponse est ce qu’il y a de plus urgent ici. En attente depuis %s jours.',
     chaseBarScore:'Score de priorité %s = valeur de %s multipliée par %s jours d’attente',
     chaseCall:'Appeler', chaseText:'SMS', chaseMarkContacted:'Marquer comme contacté', chaseWaiting:'en attente depuis %s',
+    boardWaiting:'en attente %s j',
+    boardValuePartialTitle:'%s de ces travaux n’ont pas pu être totalisés, donc ce chiffre est inférieur au vrai.',
     chaseDateWrong:'La date semble erronée',
     chaseDateWrongTitle:'La date de ce chantier est dans le futur, on ne peut donc pas calculer depuis combien de temps il attend. Vérifiez la date du chantier.',
     loadingSection:'Chargement…', bootLoadingMsg:'Chargement de votre bureau…',
@@ -16794,6 +16851,39 @@ async function renderProcurement(){
    alerts above already key off of for how long each has been waiting. This
    does not invent a second notion of any of those three things -- it only
    puts them in one ranked list with a next action attached. */
+/* WHEN THE CLOCK STARTED on a job sitting in a sales stage.
+   One definition, read by the follow-up ranking below AND by the pipeline
+   board, so the two cannot disagree about how long somebody has been
+   waiting. Each field is the same one the matching alert keys off:
+   uncontacted_lead reads created_at, stale_quote reads quote_sent_at,
+   no_deposit reads quote_approved_at.
+
+   Past Approved it returns null, and that is the honest answer rather than
+   a missing feature: there is no stamp on the job saying when it entered
+   Deposit Paid or Scheduled, and updated_at is a SYNC timestamp -- this
+   page has been bitten by reading it as a business event before. A column
+   with no clock shows no pill. */
+function stageWaitFrom(j, stage){
+  if (stage === 'New Lead')   return j.created_at;
+  if (stage === 'Quote Sent') return j.quote_sent_at || j.created_at;
+  if (stage === 'Approved')   return j.quote_approved_at || j.created_at;
+  return null;
+}
+
+/* Days waited, or null when nothing says when the wait began. */
+function waitDaysOf(j, stage, nowMs){
+  const from = stageWaitFrom(j, stage);
+  if (!from) return null;
+  return Math.max(0, (nowMs - d(from).getTime()) / 864e5);
+}
+
+/* The street line only. A board column is 256px wide and the city, state and
+   zip are the same on nearly every card -- they cost the line and tell the
+   reader nothing. The full address is on the job sheet one click away. */
+function shortAddress(a){
+  return String(a || '').split(',')[0].trim();
+}
+
 async function renderChase(){
   if (!$('chaseList')) return;
   const nowMs = Date.now();
@@ -16812,14 +16902,14 @@ async function renderChase(){
     // follow-up sender and the contract email both apply before giving up.
     const hasEmail = !!String(j.email || '').trim();
     if (stage === 'New Lead') {
-      waitFrom = j.created_at;
+      waitFrom = stageWaitFrom(j, stage);
       action = j.first_contact_at
         ? { kind:'open', label:tr('chaseActSendQuote') }
         : { kind:'contact', label:tr('chaseActContact') };
     } else if (stage === 'Quote Sent') {
       // Same field the stale_quote alert reads; falls back to created_at
       // only for a legacy row that somehow reached SENT with no timestamp.
-      waitFrom = j.quote_sent_at || j.created_at;
+      waitFrom = stageWaitFrom(j, stage);
       // A sent quote is one of three situations, and this list used to show
       // all three identically as "Follow up":
       //
@@ -16841,7 +16931,7 @@ async function renderChase(){
         : { kind:'follow',
             label: tr(j.quote_viewed_at ? 'chaseActFollowOpened' : 'chaseActFollowUnopened') };
     } else { // Approved, no deposit -- same fields the no_deposit alert reads
-      waitFrom = j.quote_approved_at || j.created_at;
+      waitFrom = stageWaitFrom(j, stage);
       action = { kind:'deposit', label:tr('chaseActDeposit') };
     }
     const rawDays = (nowMs - d(waitFrom).getTime()) / 864e5;
@@ -17819,14 +17909,57 @@ const STAGE_KEYS = {
   'Paid in Full':'calStagePaidFull', 'Lost':'calStageLost',
 };
 function stageLabel(s){ return STAGE_KEYS[s] ? tr(STAGE_KEYS[s]) : s; }
-function renderPipe(){
+/* A COLUMN HEADING THAT SAYS WHAT THE COLUMN IS WORTH.
+   Shared by both boards so the two cannot drift apart. `unsure` is the count
+   of jobs in the column whose total could not be read -- a sum that quietly
+   leaves those out is a smaller number presented as a complete one, which is
+   the failure this page keeps re-learning. Money is hidden entirely from a
+   login that may not see it, exactly as the Jobs table's Total column is. */
+function colHead(label, list, unsure, seeMoney){
+  const sum = seeMoney ? list.reduce((s,j)=>s+contractTotalOf(j), 0) : 0;
+  // An empty column writes no money line at all. "$0.00" under a stage with
+  // nothing in it is a figure where there is no figure, and the 0 beside it
+  // has already said so.
+  const value = (!seeMoney || !list.length) ? ''
+    : `<span class="col-v">${esc(money(sum))}${unsure
+        ? ` <span title="${esc(tr('boardValuePartialTitle', unsure))}">?</span>` : ''}</span>`;
+  return `<h3><span>${esc(label)}${value}</span>` +
+         `<span class="col-n">${list.length}</span></h3>`;
+}
+
+/* A card: who, what it is worth, where, and how long it has been sitting. */
+function boardCard(j, seeMoney, pill){
+  const addr = shortAddress(j.address);
+  return `<div class="card" data-id="${j.id}">
+    <strong>${esc(j.customer_name)||esc(tr('jobUntitled'))}</strong>
+    ${seeMoney ? `<div class="card-v">${esc(money(contractTotalOf(j)))}</div>` : ''}
+    ${addr ? `<div class="card-a" title="${esc(j.address||'')}">${esc(addr)}</div>` : ''}
+    ${pill || ''}</div>`;
+}
+
+async function renderPipe(){
   const stages=['New Lead','Quote Sent','Approved','Deposit Paid','Scheduled','Installed','Paid in Full','Lost'];
+  const seeMoney = canSeeMoney();
+  const nowMs = Date.now();
+  /* A total stated on a board is a claim about the whole column, so the line
+     items it may be summed from have to be loaded first -- the same await
+     the follow-up list does before it states a value. failedIds is what
+     turns an unreadable job into a "?" beside the total instead of a
+     silently smaller number. */
+  const { failedIds } = seeMoney
+    ? await ensureItemsForJobs(jobs.map(j => j.sync_id))
+    : { failedIds: new Set() };
+  const unsureIn = list => list.filter(j =>
+    failedIds.has(j.sync_id) && billableTotalOf(j, anchorOrdersOf(j)) == null).length;
   $('pipe').innerHTML=stages.map(s=>{
     const list=jobs.filter(j=>stageOf(j)===s);
-    return `<div class="col"><h3><span>${esc(stageLabel(s))}</span><span style="color:var(--orange)">${list.length}</span></h3>
-      ${list.map(j=>`<div class="card" data-id="${j.id}">
-        <strong>${esc(j.customer_name)||esc(tr('jobUntitled'))}</strong>
-        <div style="color:var(--muted);font-size:12px">${esc(j.address)||''}</div></div>`).join('')
+    return `<div class="col">${colHead(stageLabel(s), list, unsureIn(list), seeMoney)}
+      ${list.map(j=>{
+        const days = waitDaysOf(j, s, nowMs);
+        const pill = days === null ? ''
+          : `<span class="wpill">${esc(tr('boardWaiting', Math.floor(days)))}</span>`;
+        return boardCard(j, seeMoney, pill);
+      }).join('')
         || '<div style="color:var(--muted);font-size:12px">—</div>'}</div>`;
   }).join('');
   document.querySelectorAll('#pipe .card').forEach(c=>
@@ -17873,7 +18006,7 @@ function stageEventsByJob(){
   return byJob;
 }
 
-function renderProduction(){
+async function renderProduction(){
   // Sold, same test "won" uses everywhere else on this page: ACCEPTED or
   // COMPLETED. A DRAFT or SENT job is quote work, not production -- the
   // server refuses to start production on one anyway, so the board does not
@@ -17910,6 +18043,14 @@ function renderProduction(){
   })();
 
   const cols=[{key:null,label:tr('prodStageNotStarted')}, ...PROD_STAGES.map(s=>({key:s,label:prodStageLabel(s)}))];
+  // Same await, same reason, as the pipeline board: a total written at the
+  // head of a column is a claim about the whole column.
+  const seeMoney = canSeeMoney();
+  const { failedIds } = seeMoney
+    ? await ensureItemsForJobs(soldJobs.map(j => j.sync_id))
+    : { failedIds: new Set() };
+  const unsureIn = list => list.filter(j =>
+    failedIds.has(j.sync_id) && billableTotalOf(j, anchorOrdersOf(j)) == null).length;
   $('prodBoard').innerHTML = cols.map(col=>{
     // LONGEST-WAITING FIRST. The card that needs a phone call was wherever
     // the job list happened to put it; now it is at the top of its column.
@@ -17922,7 +18063,7 @@ function renderProduction(){
     };
     const list = soldJobs.filter(j=>(j.production_stage||null)===col.key)
       .slice().sort((a, b) => ageOf(b) - ageOf(a));
-    return `<div class="col"><h3><span>${esc(col.label)}</span><span style="color:var(--orange)">${list.length}</span></h3>
+    return `<div class="col">${colHead(col.label, list, unsureIn(list), seeMoney)}
       ${list.map(j=>{
         const events = byJobEvents.get(j.sync_id)||[];
         const last = events[events.length-1];
@@ -17932,14 +18073,17 @@ function renderProduction(){
         // only once there are three completed passes to take a median from.
         const med = col.key ? stageMedian.get(col.key) : undefined;
         const slow = hours !== null && med !== undefined && hours > med;
-        return `<div class="card" data-id="${j.id}">
-          <strong>${esc(j.customer_name)||esc(tr('jobUntitled'))}</strong>
-          <div style="color:var(--muted);font-size:12px">${esc(j.address)||''}</div>
-          ${since ? `<div style="font-size:11px;margin-top:3px;color:${slow ? 'var(--warn,#9a6b00)' : 'var(--muted)'};font-weight:${slow ? '600' : '400'}" title="${slow ? esc(tr('prodSlowTitle', fmtDuration(med))) : ''}">${esc(tr('prodInStage', since))}${slow ? ' \u00b7 ' + esc(tr('prodSlowTag')) : ''}</div>` : ''}
-          <select class="prod-move" data-sid="${j.sync_id}" style="margin-top:6px;width:100%;font-size:12px" aria-label="${esc(tr('prodMoveAria', j.customer_name||tr('jobUntitled')))}">
+        /* The same pill the pipeline board wears, saying the same kind of
+           thing -- how long this card has been where it is -- counted here
+           from the stage event rather than from a sales stamp, which is what
+           "in this stage" means on this board. */
+        const pill = since
+          ? `<span class="wpill${slow ? ' slow' : ''}" title="${slow ? esc(tr('prodSlowTitle', fmtDuration(med))) : ''}">${esc(tr('prodInStage', since))}${slow ? ' · ' + esc(tr('prodSlowTag')) : ''}</span>`
+          : '';
+        const move = `<select class="prod-move" data-sid="${j.sync_id}" style="margin-top:6px;width:100%;font-size:12px" aria-label="${esc(tr('prodMoveAria', j.customer_name||tr('jobUntitled')))}">
             ${PROD_STAGES.map(s=>`<option value="${s}"${s===col.key?' selected':''}>${esc(prodStageLabel(s))}</option>`).join('')}
-          </select>
-        </div>`;
+          </select>`;
+        return boardCard(j, seeMoney, pill + move);
       }).join('') || '<div style="color:var(--muted);font-size:12px">—</div>'}</div>`;
   }).join('');
 
