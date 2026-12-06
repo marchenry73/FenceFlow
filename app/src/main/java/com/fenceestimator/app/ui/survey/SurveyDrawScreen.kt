@@ -2668,25 +2668,50 @@ fun SurveyDrawScreen(
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = Space.sm),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        ModeToolGroup(
-                            visibleModes = visibleModes,
-                            mode = mode,
-                            onSelect = { viewModel.setMode(it) }
-                        )
-                        // Undo/Redo, under the mode switcher.
+                        // ONE BAR: the mode switcher, Undo and Redo, side by
+                        // side. They were two stacked rows, and the second one
+                        // cost the drawing a 48dp row plus its gap on every
+                        // phone, in every mode -- at the TOP of the canvas,
+                        // which is where the next point goes.
                         //
-                        // This band is the only place on the canvas nothing
-                        // else can reach: the bottom band belongs to
-                        // PropertyInfoPanel, which is an opaque Surface up to
-                        // 360dp wide and, expanded, tall -- that is what used
-                        // to paint over these two at BOTTOM-START, reported as
-                        // "the undo setting or forward one is hidden under the
-                        // draw the fence line". The right edge is the view
-                        // controls above and NudgePad below. So they sit here,
-                        // costing this column one 48dp row and nothing else,
-                        // and they cannot be covered in any orientation or at
-                        // any panel state rather than merely usually not.
-                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        // Undo/Redo stay in THIS band because it is the only
+                        // place on the canvas nothing else can reach: the
+                        // bottom band belongs to PropertyInfoPanel, which is an
+                        // opaque Surface up to 360dp wide and, expanded, tall
+                        // -- that is what used to paint over these two at
+                        // BOTTOM-START, reported as "the undo setting or
+                        // forward one is hidden under the draw the fence
+                        // line". The right edge is the view controls above and
+                        // NudgePad below. So they cannot be covered in any
+                        // orientation or at any panel state rather than merely
+                        // usually not.
+                        //
+                        // THE TRADE, because it is one and not a free win: the
+                        // bar now has to hold two 48dp buttons as well, so on a
+                        // 360dp phone the mode group sees about 248dp instead
+                        // of the full width and shows fewer tools before it
+                        // scrolls. weight(fill = false) means that is paid only
+                        // where it buys something -- on a wide screen the group
+                        // takes its natural width and the buttons sit beside
+                        // it, exactly as before.
+                        //
+                        // The buttons are OUTSIDE ModeToolGroup's scroll on
+                        // purpose. Dropping them into the scrolling row is the
+                        // obvious way to fit them and it looks right on a
+                        // tablet; on a phone it puts the control that takes
+                        // back a mistake off the end of a scroll nobody knows
+                        // is there.
+                        Row(
+                            modifier = Modifier.padding(horizontal = Space.sm),
+                            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ModeToolGroup(
+                                modifier = Modifier.weight(1f, fill = false),
+                                visibleModes = visibleModes,
+                                mode = mode,
+                                onSelect = { viewModel.setMode(it) }
+                            )
                             ToolIconButton(
                                 icon = Icons.Filled.Undo,
                                 contentDescription = stringResource(R.string.draw_undo),
@@ -4077,15 +4102,27 @@ private fun SnapStrip(
  * narrow to show all six never has to shrink one to fit -- there is more
  * room to scroll than there ever was to squeeze labels into one screen
  * width.
+ *
+ * It SHARES A BAR with Undo and Redo rather than owning a row, which is why
+ * it takes a [modifier]: the caller hands it the width left over once those
+ * two 48dp buttons have theirs. The scroll stays in here, inside this
+ * Surface, and deliberately does not wrap the buttons -- a scrolling row
+ * that contains Undo can carry it off the end on a narrow phone. See
+ * a243-the-drawing-chrome-is-one-bar, which pins exactly that.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModeToolGroup(
     visibleModes: List<Pair<SurveyMode, Int>>,
     mode: SurveyMode,
-    onSelect: (SurveyMode) -> Unit
+    onSelect: (SurveyMode) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(tonalElevation = 4.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(Radius.md)) {
+    Surface(
+        modifier = modifier,
+        tonalElevation = 4.dp,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(Radius.md)
+    ) {
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier.horizontalScroll(rememberScrollState()).padding(Space.xs)
         ) {
