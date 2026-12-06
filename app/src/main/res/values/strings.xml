@@ -426,6 +426,8 @@
     <!-- Placeholder printed in place of a pay figure (crew.csv, hours.csv) when this account may not see employee pay. -->
     <string name="export_pay_hidden">Hidden</string>
     <string name="set_security">Security</string>
+    <string name="set_scope_this_phone">This Phone</string>
+    <string name="set_scope_company">Company (Synced)</string>
     <string name="set_security_explain">Locks the app after a period of inactivity. Useful on crew phones that get left in trucks.</string>
     <string name="set_auto_lock_after">Auto-lock after</string>
     <string name="set_auto_lock_never">Never</string>

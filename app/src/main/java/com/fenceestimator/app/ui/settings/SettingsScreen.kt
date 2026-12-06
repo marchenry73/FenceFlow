@@ -266,7 +266,7 @@ fun SettingsScreen(
         ) {
             item { GroupHeading(stringResource(R.string.set_group_business)) }
             item {
-                SectionCard(stringResource(R.string.settings_business_profile), icon = Icons.Filled.Storefront) {
+                SectionCard(stringResource(R.string.settings_business_profile), icon = Icons.Filled.Storefront, scope = SettingScope.COMPANY) {
                     // Refused rather than let through and cleaned up after: this
                     // write lands in SettingsStore (DataStore), a different store
                     // from the sample jobs -- no GuestWriteGuard covers it (that
@@ -353,7 +353,8 @@ fun SettingsScreen(
                     // worth the scroll.
                     startExpanded = false,
                     alert = termsNeedReview,
-                    icon = Icons.Filled.Gavel
+                    icon = Icons.Filled.Gavel,
+                    scope = SettingScope.THIS_PHONE
                 ) {
                     if (termsNeedReview) {
                         // Said at the top of the editor, because whoever gets
@@ -558,7 +559,7 @@ fun SettingsScreen(
                 PaymentMethodsCard(editable = editable)
             }
             item {
-                SectionCard(stringResource(R.string.set_pricing_tiers), icon = Icons.Filled.Sell) {
+                SectionCard(stringResource(R.string.set_pricing_tiers), icon = Icons.Filled.Sell, scope = SettingScope.COMPANY) {
                     Text(
                         stringResource(R.string.set_pricing_tiers_explain),
                         style = MaterialTheme.typography.bodyMedium,
@@ -632,7 +633,7 @@ fun SettingsScreen(
             }
             item { GroupHeading(stringResource(R.string.set_group_estimating)) }
             item {
-                SectionCard(stringResource(R.string.set_defaults_new_jobs), icon = Icons.Filled.Tune) {
+                SectionCard(stringResource(R.string.set_defaults_new_jobs), icon = Icons.Filled.Tune, scope = SettingScope.COMPANY) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         DraftNumberField(stableKey = "tax", label = stringResource(R.string.set_tax_rate), initialValue = local.defaultTaxRatePercent.toFloat(), modifier = Modifier.weight(1f)) {
                             local = local.copy(defaultTaxRatePercent = it.toDouble())
@@ -681,7 +682,7 @@ fun SettingsScreen(
                 }
             }
             item {
-                SectionCard(stringResource(R.string.set_tools_materials), icon = Icons.Filled.Handyman) {
+                SectionCard(stringResource(R.string.set_tools_materials), icon = Icons.Filled.Handyman, scope = SettingScope.COMPANY) {
                     Text(
                         stringResource(R.string.set_tools_explain),
                         style = MaterialTheme.typography.bodyMedium,
@@ -748,7 +749,7 @@ fun SettingsScreen(
 
             }
             item {
-                SectionCard(stringResource(R.string.set_crew_speed), icon = Icons.Filled.Speed) {
+                SectionCard(stringResource(R.string.set_crew_speed), icon = Icons.Filled.Speed, scope = SettingScope.COMPANY) {
                     Text(
                         stringResource(R.string.set_crew_speed_explain),
                         style = MaterialTheme.typography.bodyMedium,
@@ -805,7 +806,7 @@ fun SettingsScreen(
                 }
             }
             item {
-                SectionCard(stringResource(R.string.set_ordering), icon = Icons.Filled.LocalShipping) {
+                SectionCard(stringResource(R.string.set_ordering), icon = Icons.Filled.LocalShipping, scope = SettingScope.COMPANY) {
                     Text(stringResource(R.string.set_ordering_explain), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val selectedManufacturer = manufacturers.firstOrNull { it.id == local.preferredManufacturerId }
                     ExposedDropdownMenuBox(expanded = manufacturerMenuExpanded, onExpandedChange = { manufacturerMenuExpanded = it }) {
@@ -844,7 +845,7 @@ fun SettingsScreen(
             }
             item { GroupHeading(stringResource(R.string.set_group_app)) }
             item {
-                SectionCard(stringResource(R.string.settings_appearance), icon = Icons.Filled.Palette) {
+                SectionCard(stringResource(R.string.settings_appearance), icon = Icons.Filled.Palette, scope = SettingScope.THIS_PHONE) {
                     val themeLabels = mapOf(
                         ThemeMode.SYSTEM to stringResource(R.string.set_theme_system),
                         ThemeMode.LIGHT to stringResource(R.string.set_theme_light),
@@ -909,7 +910,7 @@ fun SettingsScreen(
                 // A dashboard showing everything shows nothing -- the number
                 // somebody checks every morning differs by business, and a fixed
                 // set means most of it becomes scenery they look past.
-                SectionCard(stringResource(R.string.set_home_screen), icon = Icons.Filled.Dashboard) {
+                SectionCard(stringResource(R.string.set_home_screen), icon = Icons.Filled.Dashboard, scope = SettingScope.THIS_PHONE) {
                     Text(
                         stringResource(R.string.set_home_explain),
                         style = MaterialTheme.typography.bodyMedium,
@@ -943,7 +944,7 @@ fun SettingsScreen(
                 }
             }
             item {
-                SectionCard(stringResource(R.string.set_security), icon = Icons.Filled.Lock) {
+                SectionCard(stringResource(R.string.set_security), icon = Icons.Filled.Lock, scope = SettingScope.THIS_PHONE) {
                     Text(
                         stringResource(R.string.set_security_explain),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -987,7 +988,7 @@ fun SettingsScreen(
                 }
             }
             item {
-                SectionCard(stringResource(R.string.set_review_requests), icon = Icons.Filled.Star) {
+                SectionCard(stringResource(R.string.set_review_requests), icon = Icons.Filled.Star, scope = SettingScope.COMPANY) {
                     DraftTextField(
                         stableKey = "review_tmpl", initialValue = local.reviewRequestTemplate,
                         label = stringResource(R.string.set_review_template), minLines = 3, modifier = Modifier.fillMaxWidth()
@@ -1212,12 +1213,87 @@ fun SettingsScreen(
  * the same pieces -- two settings screens that looked different would read as
  * two different apps. The same goes for the three helpers further down.
  */
+/**
+ * WHERE A SETTING LIVES: on the handset in somebody's hand, or in the company
+ * account every phone on the business shares.
+ *
+ * Settings is two kinds of thing wearing one coat, and nothing on screen said
+ * which was which. Business name, tax rate, labour rate, the tools list and
+ * the order template follow the COMPANY -- save them and a second phone or a
+ * reinstall gets them. Theme, language, auto-lock, biometric unlock, the home
+ * screen's cards and the contract terms belong to THIS PHONE and are
+ * deliberately never pushed: SettingsSync's own header says so of theme and
+ * language, and the sync has no field at all for the rest.
+ *
+ * Both directions of the confusion cost something. Change the theme on the
+ * owner's phone, find the foreman's unchanged, and sync looks broken. Type
+ * contract terms on one phone and assume every phone has them, and a contract
+ * goes out from the second phone with the shipped placeholder wording still
+ * in it -- which is why the contract-terms card already said this in a
+ * sentence of its own before there was a badge to say it in two words.
+ *
+ * THIS IS A STATEMENT OF SCOPE, NOT OF SYNC HEALTH. Whether the last push
+ * actually reached the company is a different question, and the save already
+ * answers it: SettingsViewModel.save asks the Result that SettingsSync.push
+ * hands back and says "saved on this phone only" when it failed. The badge
+ * says where the setting belongs; the snackbar says what happened to it.
+ *
+ * Pinned by tests/a242-every-settings-section-says-where-it-lives.test.mjs,
+ * which also holds the badges to CloudSettings' real field list -- so adding
+ * a field to the sync without moving its badge goes red.
+ */
+internal enum class SettingScope { THIS_PHONE, COMPANY }
+
+/**
+ * The badge itself: two words under the section title, quiet enough to be
+ * ignored by somebody who already knows and present every time for somebody
+ * who does not.
+ *
+ * Under the title rather than beside it, so a long title in Spanish or French
+ * cannot push it off the row, and shown whether the card is open or shut --
+ * the question "will this follow me to the other phone?" is asked while
+ * looking at the list, not only once the card is open.
+ */
+@Composable
+private fun ScopeBadge(scope: SettingScope) {
+    val company = scope == SettingScope.COMPANY
+    Text(
+        stringResource(
+            if (company) R.string.set_scope_company else R.string.set_scope_this_phone
+        ),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Medium,
+        // Colour helps the eye group them down a long list, but it is never
+        // the only difference -- the two read differently in words, so this
+        // still works for anyone who cannot tell the two colours apart.
+        color = if (company) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .background(
+                MaterialTheme.colorScheme.surfaceVariant,
+                androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
+            )
+            .padding(horizontal = 6.dp, vertical = 1.dp)
+    )
+}
+
 @Composable
 internal fun SectionCard(
     title: String,
     subtitle: String = "",
     startExpanded: Boolean = false,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    /**
+     * Whether what is inside this card stays on this phone or follows the
+     * company account. See [SettingScope].
+     *
+     * Null means the card holds no setting to place -- an action like Export
+     * or Backup, a link out to Help, or a row that only says where a control
+     * has moved to. A badge on one of those would promise a preference that
+     * is not there. a242 keeps the list of those honest: every null is named
+     * in its EXEMPT map with a reason.
+     */
+    scope: SettingScope? = null,
     /**
      * Something in this card wants attention. The card stays SHUT and says so
      * in red on its own header -- the tile and the subtitle both.
@@ -1279,6 +1355,10 @@ internal fun SectionCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
+                    if (scope != null) {
+                        Spacer(Modifier.height(3.dp))
+                        ScopeBadge(scope)
+                    }
                     // The subtitle is the alarm, so it is shown while the card
                     // is SHUT -- which is the only state it can be seen in.
                     if (!expanded && subtitle.isNotBlank()) {
