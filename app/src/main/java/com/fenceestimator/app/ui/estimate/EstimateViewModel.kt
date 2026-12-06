@@ -882,6 +882,38 @@ class EstimateViewModel(
         }
     }
 
+    /**
+     * THE PLAN ON ITS OWN SHEET, with no money on it.
+     *
+     * Deliberately not routed through [exportDocument]: that builds a
+     * JobDocument, and every JobDocument carries either a price or a
+     * quantity. This one carries neither, which is the only reason it can be
+     * handed to an HOA, a permit counter or a crew member without handing
+     * over the customer's figures at the same time.
+     *
+     * It therefore needs none of the gates the priced documents need -- no
+     * signature, no pre-send check, no change-order reconciliation -- because
+     * there is no figure on it that could be wrong in front of a customer.
+     */
+    fun exportSitePlan(
+        context: Context,
+        business: BusinessProfile,
+        onReady: (File) -> Unit
+    ) {
+        val currentJob = job.value ?: return
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                PdfExporter.exportSitePlan(
+                    context = context,
+                    job = currentJob,
+                    business = business,
+                    runs = runs.value,
+                )
+            }
+            onReady(file)
+        }
+    }
+
     fun exportDocument(
         context: Context,
         business: BusinessProfile,

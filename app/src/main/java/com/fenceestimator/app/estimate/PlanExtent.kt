@@ -74,4 +74,63 @@ object PlanExtent {
         )
         return box.takeIf { it.maxX > it.minX || it.maxY > it.minY }
     }
+
+    /**
+     * A plan fitted into a box of [maxW] by [maxH], padded so the drawing is
+     * not flush against its own border.
+     *
+     * @property minX the padded left edge, in the plan's own units.
+     * @property minY the padded top edge.
+     * @property scale units to points. One figure for both axes: a plan drawn
+     *   with two is a plan of a different lot.
+     * @property drawnW how wide the result is, in points.
+     * @property drawnH how tall.
+     */
+    data class Fit(
+        val minX: Float,
+        val minY: Float,
+        val scale: Float,
+        val drawnW: Float,
+        val drawnH: Float,
+    )
+
+    fun fit(
+        fitted: List<FencePoint>,
+        standalone: List<GateSpan>,
+        maxW: Float,
+        maxH: Float,
+    ): Fit? {
+        val box = bounds(fitted, standalone) ?: return null
+        if (maxW <= 0f || maxH <= 0f) return null
+
+        // ONE PAD, FROM THE LARGER EXTENT, ON BOTH AXES.
+        //
+        // Padding each axis by its own extent is the tidier thing to write
+        // and it is wrong. A dead-straight fence -- one side of a yard, the
+        // commonest shape there is -- has no height at all, so its vertical
+        // pad would be nothing and the plan would be fitted into a box zero
+        // points tall: a contract going out with the fence drawn as a line of
+        // nothing. It also draws every other lot at the wrong size, because
+        // the ratio of the padded box is what sets the scale.
+        //
+        // The 1f floor is for a box smaller than a single unit, which bounds()
+        // already refuses as nothing to draw; it is kept so this function
+        // cannot divide by zero on its own if that ever loosens.
+        val pad = PAD_FRACTION * maxOf(box.maxX - box.minX, box.maxY - box.minY, 1f)
+
+        val minX = box.minX - pad
+        val minY = box.minY - pad
+        val w = (box.maxX + pad) - minX
+        val h = (box.maxY + pad) - minY
+
+        val sx = if (w > 0f) maxW / w else Float.POSITIVE_INFINITY
+        val sy = if (h > 0f) maxH / h else Float.POSITIVE_INFINITY
+        val scale = minOf(sx, sy)
+        if (!scale.isFinite() || scale <= 0f) return null
+
+        return Fit(minX = minX, minY = minY, scale = scale, drawnW = w * scale, drawnH = h * scale)
+    }
+
+    /** How much of the plan's own size is added as breathing room, per side. */
+    private const val PAD_FRACTION = 0.06f
 }

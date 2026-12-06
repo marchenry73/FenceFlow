@@ -427,6 +427,8 @@
     <string name="export_pay_hidden">Hidden</string>
     <string name="set_security">Security</string>
     <string name="set_scope_this_phone">This Phone</string>
+    <string name="est_send_site_plan">Send site plan</string>
+    <string name="est_site_plan_hint">The drawing on its own, with no prices on it — for an HOA, a permit office or the crew.</string>
     <string name="set_scope_company">Company (Synced)</string>
     <string name="set_security_explain">Locks the app after a period of inactivity. Useful on crew phones that get left in trucks.</string>
     <string name="set_auto_lock_after">Auto-lock after</string>

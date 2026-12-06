@@ -393,6 +393,8 @@
     <string name="export_pay_hidden">Masqué</string>
     <string name="set_security">Sécurité</string>
     <string name="set_scope_this_phone">Ce téléphone</string>
+    <string name="est_send_site_plan">Envoyer le plan du site</string>
+    <string name="est_site_plan_hint">Le dessin seul, sans prix — pour l\'association, la mairie ou l\'équipe.</string>
     <string name="set_scope_company">Entreprise (synchronisé)</string>
     <string name="set_security_explain">Verrouille l\'application après une période d\'inactivité. Utile sur les téléphones de l\'équipe laissés dans les camions.</string>
     <string name="set_auto_lock_after">Verrouillage automatique après</string>

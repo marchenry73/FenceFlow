@@ -1413,6 +1413,46 @@ private fun ExportSection(
             Icon(Icons.Filled.Share, contentDescription = null)
             Text("  " + stringResource(R.string.est_send_material_list))
         }
+        Spacer(Modifier.height(Space.sm))
+
+        // THE DRAWING ON ITS OWN, and the one document here with no figure on
+        // it anywhere.
+        //
+        // The plan only ever existed inside the contract and the invoice, so
+        // anybody who needed just the layout -- an HOA packet, a permit
+        // counter, a crew member who wants the gate positions without the
+        // customer's price on his phone -- had nothing to hand over but a
+        // priced document. The workaround is a screenshot of the drawing
+        // screen, which loses the scale, the gate widths and the heights.
+        //
+        // Behind none of the send blockers above, and that is not an
+        // oversight: a signature gate and a pre-send price check exist to stop
+        // a WRONG FIGURE reaching a customer, and there is no figure on this
+        // sheet to be wrong.
+        OutlinedButton(
+            onClick = {
+                viewModel.exportSitePlan(context, profile) { file ->
+                    val uri = PdfExporter.shareUri(context, file)
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/pdf"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(
+                        Intent.createChooser(intent, context.getString(R.string.est_send_site_plan))
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Filled.Share, contentDescription = null)
+            Text("  " + stringResource(R.string.est_send_site_plan))
+        }
+        Text(
+            stringResource(R.string.est_site_plan_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Text(
             stringResource(R.string.est2_material_list_hint),
             style = MaterialTheme.typography.bodySmall,

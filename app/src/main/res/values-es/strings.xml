@@ -393,6 +393,8 @@
     <string name="export_pay_hidden">Oculto</string>
     <string name="set_security">Seguridad</string>
     <string name="set_scope_this_phone">Este teléfono</string>
+    <string name="est_send_site_plan">Enviar plano del sitio</string>
+    <string name="est_site_plan_hint">Solo el dibujo, sin precios: para la asociación de vecinos, el ayuntamiento o la cuadrilla.</string>
     <string name="set_scope_company">Empresa (sincronizado)</string>
     <string name="set_security_explain">Bloquea la app tras un tiempo sin usarla. Útil en los teléfonos de la cuadrilla que se quedan en las camionetas.</string>
     <string name="set_auto_lock_after">Bloqueo automático después de</string>
