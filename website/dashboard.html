@@ -1964,6 +1964,27 @@
     <label data-t="authPasswordLabel">Password</label><input type="password" id="password" autocomplete="current-password">
   </div>
   <div style="margin-top:14px"><button class="btn" id="signIn" style="width:100%" data-t="authSignInBtn">Sign in</button></div>
+  <!-- ANOTHER WAY IN, AND ONLY WHEN IT EXISTS.
+       Put on the page only when config.js says GOOGLE_SIGNIN is true, which
+       stays false until the Google provider is actually enabled in Supabase
+       -- see the comment there for why a dead sign-in button is worse than a
+       missing one.
+
+       btn-grey rather than btn: the orange is the primary action on this
+       panel, and there is one of those. This is the alternative route, which
+       is what the calm colour is for.
+
+       Hidden in "One last step" mode as well. Google is a way IN; by the time
+       somebody is on that screen they are already signed in and the only
+       question left is which business they belong to. -->
+  <div id="googleRow" style="display:none">
+    <div style="display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em">
+      <span style="flex:1;height:1px;background:var(--line)"></span>
+      <span data-t="authGoogleOr">or</span>
+      <span style="flex:1;height:1px;background:var(--line)"></span>
+    </div>
+    <button class="btn btn-grey" id="googleSignIn" style="width:100%" data-t="authGoogleBtn">Continue with Google</button>
+  </div>
   <p style="margin-top:12px;text-align:center;font-size:13px">
     <a href="#" id="forgotLink" data-t="authForgotLink">Forgot your password?</a>
   </p>
@@ -5000,6 +5021,12 @@ const db = createClient(
   window.FENCEFLOW_CONFIG.SUPABASE_KEY
 );
 
+/* Is "Continue with Google" offered at all? config.js is the switch; this is
+   its only reader. Defaults to off if the key is missing entirely, so an
+   older config.js on a dev copy hides the button rather than showing a broken
+   one. */
+const GOOGLE_ON = !!(window.FENCEFLOW_CONFIG && window.FENCEFLOW_CONFIG.GOOGLE_SIGNIN);
+
 const $ = id => document.getElementById(id);
 
 /* ---------------------------------------------------------------------
@@ -5030,8 +5057,27 @@ let inRecovery = /(?:^|[#&])type=recovery\b/.test(AUTH_HASH);
    #error=access_denied&error_code=otp_expired with no session at all. Without
    noticing it, that lands on a bare sign-in form with nothing on screen
    saying why the password step never appeared. */
-const recoveryLinkFailed = !inRecovery &&
-  /(?:^|[#&])error[a-z_]*=/.test(AUTH_HASH);
+const OAUTH_TRY_KEY = 'ff_oauth_try';
+/* THE SAME HASH MEANS TWO DIFFERENT THINGS.
+   A refused or abandoned Google sign-in comes back here as
+   #error=access_denied&error_code=... -- the same shape an expired reset link
+   has. Read as a reset failure it tells somebody who never asked for a reset
+   that their reset link expired, which is a true-sounding sentence about the
+   wrong thing and leaves them no idea what to do next.
+   What tells them apart is whether WE sent this tab to a provider: the button
+   leaves a mark in sessionStorage first, which survives exactly one redirect.
+   Cleared unconditionally here, success or failure, so it can never explain a
+   later error it had nothing to do with. If storage is refused the mark
+   cannot be read, we genuinely cannot tell, and the reset sentence stays --
+   which is what this page said before Google was an option at all. */
+let oauthReturnFailed = false;
+const authHashHasError = /(?:^|[#&])error[a-z_]*=/.test(AUTH_HASH);
+try {
+  const started = Number(sessionStorage.getItem(OAUTH_TRY_KEY) || 0);
+  oauthReturnFailed = authHashHasError && started > 0 && Date.now() - started < 600000;
+  sessionStorage.removeItem(OAUTH_TRY_KEY);
+} catch (e) {}
+const recoveryLinkFailed = !inRecovery && !oauthReturnFailed && authHashHasError;
 if (inRecovery) showRecoveryPanel(); // declared below; hoisted, and it reads no translation
 
 /* ---------------------------------------------------------------------
@@ -6120,6 +6166,9 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     authEmailLabel:'Email', authPasswordLabel:'Password',
     authSignInBtn:'Sign in', authBtnSignup:'Create account', authBtnCompany:'Create my company',
     authForgotLink:'Forgot your password?',
+    authGoogleOr:'or', authGoogleBtn:'Continue with Google',
+    authGoogleStarting:'Taking you to Google…',
+    authErrGoogleFailed:'Google sign-in did not finish. Try again, or sign in with your email and password.',
     authToggleSignup:'New company? Start your free month', authToggleSignin:'Already have an account? Sign in',
     authSignOutLink:'Sign in as someone else',
     authBackToSite:'Back to site', authStaffSignin:'FenceFlowApp staff sign-in',
@@ -8111,6 +8160,9 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     authEmailLabel:'Correo electrónico', authPasswordLabel:'Contraseña',
     authSignInBtn:'Iniciar sesión', authBtnSignup:'Crear cuenta', authBtnCompany:'Crear mi empresa',
     authForgotLink:'¿Olvidaste tu contraseña?',
+    authGoogleOr:'o', authGoogleBtn:'Continuar con Google',
+    authGoogleStarting:'Te llevamos a Google…',
+    authErrGoogleFailed:'No se completó el inicio de sesión con Google. Inténtalo de nuevo o inicia sesión con tu correo y contraseña.',
     authToggleSignup:'¿Empresa nueva? Comience su mes gratis', authToggleSignin:'¿Ya tienes una cuenta? Inicia sesión',
     authSignOutLink:'Iniciar sesión como otra persona',
     authBackToSite:'Volver al sitio', authStaffSignin:'Inicio de sesión del personal de FenceFlowApp',
@@ -10072,6 +10124,9 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     authEmailLabel:'Courriel', authPasswordLabel:'Mot de passe',
     authSignInBtn:'Se connecter', authBtnSignup:'Créer un compte', authBtnCompany:'Créer mon entreprise',
     authForgotLink:'Mot de passe oublié ?',
+    authGoogleOr:'ou', authGoogleBtn:'Continuer avec Google',
+    authGoogleStarting:'Redirection vers Google…',
+    authErrGoogleFailed:'La connexion avec Google n’a pas abouti. Réessayez ou connectez-vous avec votre e-mail et votre mot de passe.',
     authToggleSignup:'Nouvelle entreprise ? Commencez votre mois gratuit', authToggleSignin:'Déjà un compte ? Se connecter',
     authSignOutLink:'Se connecter en tant qu’une autre personne',
     authBackToSite:'Retour au site', authStaffSignin:'Connexion du personnel FenceFlowApp',
@@ -13031,6 +13086,19 @@ let authMode='signin';
    product had lost all their work. */
 let signedInEmail = '';
 
+/* IS "CONTINUE WITH GOOGLE" ON THE PAGE RIGHT NOW?
+   Two different routes put the sign-in panel in front of somebody --
+   setAuthMode(), and boot() when there is no session at all, which shows
+   #auth itself and never calls setAuthMode. The row starts hidden in the
+   markup, so writing this rule only inside setAuthMode left the button
+   invisible on the commonest screen there is: signed out, first load, flag
+   on. One function, called from both, rather than the same line written
+   twice in two places that then disagree.
+   Hidden in 'company' mode because by then they are already signed in. */
+function paintGoogleRow(){
+  $('googleRow').style.display = (GOOGLE_ON && authMode !== 'company') ? 'block' : 'none';
+}
+
 function setAuthMode(m){
   authMode=m;
   // Showing the panel is part of switching to it. #auth starts hidden so a
@@ -13042,6 +13110,7 @@ function setAuthMode(m){
   const su = m==='signup', co = m==='company';
   $('signupFields').style.display = (su||co) ? 'block' : 'none';
   $('loginFields').style.display  = co ? 'none' : 'block';
+  paintGoogleRow();
   $('authTitle').textContent = co ? tr('authTitleCompany') : su ? tr('authTitleSignup') : tr('authTitleSignin');
   // The signed-in email is substituted into the translated sentence with %s,
   // never re-rendered on top of it -- the address itself is data, not text to
@@ -13129,6 +13198,52 @@ async function signIn(){
   // "Signing in…" is finished either way; if boot() left this panel up (a
   // login with no business yet), it must not still claim to be signing in.
   if ($('authMsg').classList.contains('working')) { $('authMsg').className = 'msg'; $('authMsg').textContent = ''; }
+}
+
+async function signInWithGoogle(){
+  // One attempt at a time, exactly as signIn() does it: a second click while
+  // the first is still being set up races it, and the loser's error paints
+  // over the winner.
+  if($('googleSignIn').disabled) return;
+  $('googleSignIn').disabled = true;
+  msg('authMsg',tr('authGoogleStarting'),'working');
+
+  // The mark that lets the return trip tell a refusal from an expired reset
+  // link. Set BEFORE the redirect, because after it this page is gone.
+  try { sessionStorage.setItem(OAUTH_TRY_KEY, String(Date.now())); } catch (e) {}
+
+  let error;
+  try {
+    ({error} = await db.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        // No hash and no query: the address the provider sends them back to
+        // has to match what is on Supabase's allow-list, and the live office
+        // and a dev copy are different paths. Anything already in the URL --
+        // a leftover #signup, a reset link's own fragment -- must not become
+        // part of it.
+        redirectTo: location.origin + location.pathname,
+        // An office machine is shared. Without this, Google silently reuses
+        // whichever account that browser is already signed into, so the crew
+        // member who sits down second gets signed in as the first one.
+        queryParams: { prompt: 'select_account' },
+      },
+    }));
+  } catch (e) { error = e; }
+
+  // Only reached when the redirect did NOT happen -- on success the browser
+  // has already left this page.
+  if(error){
+    try { sessionStorage.removeItem(OAUTH_TRY_KEY); } catch (e) {}
+    $('googleSignIn').disabled = false;
+    // Our sentence says what to do; the provider's own words are kept after
+    // it because they are the only thing that knows why. "provider is not
+    // enabled" is the difference between a setup that was never finished and
+    // a person who typed something wrong, and rewriting it away has cost this
+    // project real time before.
+    const raw = String(error.message || '').trim();
+    return msg('authMsg', tr('authErrGoogleFailed') + (raw ? ' (' + raw + ')' : ''), 'err');
+  }
 }
 
 async function signUp(){
@@ -13267,11 +13382,16 @@ async function boot(){
   $('booting').style.display='none';
   if(!user){
     $('auth').style.display='block';
+    // This route never goes through setAuthMode, so it has to ask the same
+    // question itself -- see paintGoogleRow().
+    paintGoogleRow();
     // An expired or already-used reset link lands back here with no session at
     // all, so this is the only place it can be explained. Silence here reads
     // as "the reset did nothing", which is what sent people round the loop a
     // second time.
     if(recoveryLinkFailed) msg('authMsg',tr('recoveryErrLinkExpired'),'err');
+    // Same hash, different cause -- see OAUTH_TRY_KEY at the top of the module.
+    else if(oauthReturnFailed) msg('authMsg',tr('authErrGoogleFailed'),'err');
     // The remembered address is already in the email box, so the cursor
     // starts where the typing does.
     if(authMode==='signin') { try { ($('email').value ? $('password') : $('email')).focus(); } catch (e) {} }
@@ -36683,6 +36803,7 @@ $('authToggle').addEventListener('click',e=>{
   e.preventDefault();
   setAuthMode(authMode==='signup' ? 'signin' : 'signup');
 });
+$('googleSignIn').addEventListener('click',signInWithGoogle);
 // index.html's "Start free trial" buttons land here ready to sign up.
 if (location.hash === '#signup') setAuthMode('signup');
 // Local scope, not the SDK's default of global. Global revokes every refresh
