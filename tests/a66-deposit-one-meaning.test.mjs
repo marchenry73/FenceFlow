@@ -288,6 +288,23 @@ test("the transcription is of the Kotlin that is actually in the tree", () => {
   // assertion in this file passed, and downstream-deposit-balance agreed on
   // stillOwed across all eight money shapes.
   //
+  // Moved 5 Dec 2026, 5587cf80dc488497 -> 853062d3374aff3f. git diff over
+  // JobMoney.kt reads 89 lines added and ZERO REMOVED -- checked with
+  // --numstat and again with `git diff -U0 | grep '^-'`, which printed
+  // nothing -- so nothing was changed in place and no transcribed body can
+  // have moved under this file. The only definitions on an added line are
+  // LOW_KEPT_THRESHOLD_PERCENT, KEPT_PRICE_FLOOR, the KeptMargin data class
+  // and keptMargin(): the thin-margin rule, pulled out of EstimateEngine and
+  // EstimateScreen, which each held their own copy of the 35% threshold and
+  // their own transcription of the arithmetic with nothing comparing them.
+  // Grepping every added non-comment line for all ten functions transcribed
+  // above -- netPaid, stillOwed, ruleDeposit, depositAsked,
+  // depositPrintedRaw, nextRequestAmount, depositSuggestion, depositReceived,
+  // suggestionIsCapped, owedFrom -- matched nothing, so the new rule neither
+  // redefines nor reads any of them. It is about the margin, not the deposit:
+  // it takes a grand total, a tax figure and a materials subtotal, and no
+  // payment, deposit or balance is an input to it.
+  //
   // IT HAD BEEN RED SINCE COMMIT #732 -- through 1.733, 1.734, 1.743 and
   // 1.745 -- so the one check that holds the phone, the server and the office
   // to a single meaning of "the deposit" was dark for four releases. That is
@@ -310,7 +327,7 @@ test("the transcription is of the Kotlin that is actually in the tree", () => {
   // COMMIT rather than to a day is what told the two apart -- by date they
   // looked like changes this pin had never seen.
   const pins = {
-    [JOB_MONEY]: "5587cf80dc488497",
+    [JOB_MONEY]: "853062d3374aff3f",
     [PROJECT_STATUS]: "1ccd57a4590503be",
   };
   for (const [path, want] of Object.entries(pins)) {

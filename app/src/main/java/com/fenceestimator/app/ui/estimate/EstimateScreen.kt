@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -38,12 +39,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -155,6 +158,15 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
         }
     }
 
+    // Whether the full totals card is on screen decides whether the strip
+    // above the list is needed; see MoneyStrip.
+    val listState = rememberLazyListState()
+    val totalsOnScreen by remember {
+        derivedStateOf {
+            listState.layoutInfo.visibleItemsInfo.any { it.key == TOTALS_ITEM_KEY }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -164,8 +176,33 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
+      Column(Modifier.fillMaxSize().padding(padding)) {
+        // THE THREE FIGURES THAT DECIDE WHETHER TO SEND THE QUOTE, KEPT ON
+        // SCREEN WHILE THE LINE ITEMS SCROLL PAST.
+        //
+        // The estimate is a long list -- every run with its takeoff, then the
+        // other items -- and the price, the materials and what is kept are at
+        // the bottom of it. So the figures somebody is editing TOWARDS are the
+        // ones they cannot see while editing: change a line item halfway up
+        // and the only way to find out what it did to the margin is to scroll
+        // to the end and back. On a phone that is the whole screen twice.
+        //
+        // It yields to the totals card rather than sitting on top of it. Once
+        // the card itself is on screen the same three figures are there in
+        // full, with the footnote about wages still to come out of what is
+        // kept, and two copies of one number a few inches apart invite the
+        // reader to check whether they match. There is no flicker at the
+        // boundary: hiding the strip gives the list MORE height, so a totals
+        // card that has just come into view stays in view.
+        //
+        // Behind canSeeMoney like every other money figure on this screen, and
+        // silent on a job with no price yet rather than reading "0%".
+        if (session.canSeeMoney && !totalsOnScreen) {
+            MoneyStrip(totals)
+        }
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            state = listState,
+            modifier = Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(Space.screen),
             verticalArrangement = Arrangement.spacedBy(Space.row)
         ) {
@@ -224,7 +261,7 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
                 LineItemRow(item, onClick = { editingItem = item })
             }
 
-            item { TotalsCard(totals, currentJob, changeOrders, viewModel::followPriceAgain) }
+            item(key = TOTALS_ITEM_KEY) { TotalsCard(totals, currentJob, changeOrders, viewModel::followPriceAgain) }
             // Directly under the total it divides, and collapsed until asked
             // for: most jobs are not shared with a neighbour, and a card that
             // offers to split the price is a question nobody wanted on them.
@@ -234,6 +271,7 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
             }
             item { ExportSection(viewModel, profile, currentJob, onOpenSupplierPrices, editable) }
         }
+      }
     }
 
     explainingRun?.let { run ->
@@ -267,6 +305,113 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
             } else null,
             onDismiss = { editingItem = null }
         )
+    }
+}
+
+/**
+ * The key the totals card's row carries, so the sticky strip can ask whether
+ * that card is on screen. A plain string rather than an index: the list above
+ * it grows and shrinks with the runs on the job.
+ */
+private const val TOTALS_ITEM_KEY = "totals-card"
+
+/**
+ * CUSTOMER PRICE / MATERIALS / KEPT, COMPACT AND ALWAYS THERE.
+ *
+ * Deliberately the same three labels, the same formatting and the same amber
+ * as the totals card at the bottom of the list, and deliberately the same
+ * source for the judgement -- [JobMoney.keptMargin] -- so it is the card's
+ * figures brought up to where somebody is working rather than a second
+ * opinion about them.
+ *
+ * Reads only. Nothing here writes a line item, a price or a job.
+ */
+@Composable
+private fun MoneyStrip(totals: EstimateEngine.Totals) {
+    val margin = JobMoney.keptMargin(
+        grandTotal = totals.grandTotal,
+        tax = totals.tax,
+        materialsSubtotal = totals.materialsSubtotal,
+    )
+    if (!margin.worthShowing) return
+
+    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().padding(
+                    horizontal = Space.screen,
+                    vertical = Space.sm,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(Space.sm)
+            ) {
+                StripFigure(
+                    label = stringResource(R.string.est_headline_price),
+                    value = Money.format(totals.grandTotal),
+                    modifier = Modifier.weight(1f),
+                )
+                StripFigure(
+                    label = stringResource(R.string.est_headline_materials),
+                    value = Money.format(totals.materialsSubtotal),
+                    modifier = Modifier.weight(1f),
+                )
+                StripFigure(
+                    label = stringResource(R.string.est_headline_kept),
+                    value = Money.format(margin.kept),
+                    // The percentage is what makes a thin margin legible --
+                    // $900 kept is healthy on a $3k job and thin on a $30k
+                    // one -- so it rides along with the figure here as it
+                    // does on the card.
+                    footnote = "%.0f%%".format(margin.percent),
+                    tint = if (margin.thin) MaterialTheme.semantic.warning else null,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Divider()
+        }
+    }
+}
+
+/**
+ * One figure in the sticky strip: smaller than the totals card's
+ * [HeadlineFigure], because this one has to leave the list the room to be
+ * read.
+ */
+@Composable
+private fun StripFigure(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    footnote: String? = null,
+    tint: androidx.compose.ui.graphics.Color? = null,
+) {
+    Column(modifier) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                value,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFeatureSettings = "tnum"
+                ),
+                color = tint ?: MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            if (footnote != null) {
+                Spacer(Modifier.width(Space.xs))
+                Text(
+                    footnote,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = tint ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        }
     }
 }
 
@@ -676,12 +821,19 @@ private fun TotalsCard(
             // contractor's own work, which is why what is left over still has
             // wages to pay out of it -- said plainly under the figure rather
             // than left for somebody to discover on payday.
-            val priceExTax = totals.grandTotal - totals.tax
-            val kept = priceExTax - totals.materialsSubtotal
-            val keptPct = if (priceExTax > 0.005) kept / priceExTax * 100.0 else 0.0
-            val thin = keptPct < 35.0
+            //
+            // The threshold and the arithmetic are JobMoney's, not this
+            // screen's. They used to be copied here -- a bare 35.0 and the
+            // division written out again -- beside a second copy in
+            // EstimateEngine that raises the matching warning, with nothing
+            // comparing the two. See JobMoney.keptMargin.
+            val margin = JobMoney.keptMargin(
+                grandTotal = totals.grandTotal,
+                tax = totals.tax,
+                materialsSubtotal = totals.materialsSubtotal,
+            )
 
-            if (session.canSeeMoney && priceExTax > 0.005) {
+            if (session.canSeeMoney && margin.worthShowing) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Space.sm)
@@ -698,19 +850,19 @@ private fun TotalsCard(
                     )
                     HeadlineFigure(
                         label = stringResource(R.string.est_headline_kept),
-                        value = Money.format(kept),
+                        value = Money.format(margin.kept),
                         // The only colour on the strip, and only when it means
                         // something. A margin that is fine says so by being
                         // the same colour as everything else.
-                        tint = if (thin) MaterialTheme.semantic.warning else null,
-                        footnote = "%.0f%%".format(keptPct),
+                        tint = if (margin.thin) MaterialTheme.semantic.warning else null,
+                        footnote = "%.0f%%".format(margin.percent),
                         modifier = Modifier.weight(1f)
                     )
                 }
                 Text(
                     stringResource(R.string.est_headline_kept_note),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (thin) MaterialTheme.semantic.warning
+                    color = if (margin.thin) MaterialTheme.semantic.warning
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = Space.sm)
                 )

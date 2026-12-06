@@ -2249,8 +2249,6 @@ object EstimateEngine {
 
     private val POST_ROLES = setOf(MaterialRole.LINE_POST, MaterialRole.CORNER_POST, MaterialRole.END_POST, MaterialRole.GATE_POST)
     private val GATE_HARDWARE_ROLES = setOf(MaterialRole.HINGE_SET, MaterialRole.LATCH, MaterialRole.GATE_PANEL, MaterialRole.GATE_FRAME_KIT)
-    private const val LOW_KEPT_THRESHOLD_PERCENT = 35.0
-
     /**
      * Whether this job's price reads as zero (or near it) for a reason a
      * contractor cannot see anywhere on the screen: real work is drawn --
@@ -2399,16 +2397,23 @@ object EstimateEngine {
         // labor and teardown are the contractor's own charges -- crew wages
         // come out of them, and so does the profit. The honest estimate-time
         // figure is how much of the price is not spent on materials.
-        val priceExTax = totals.grandTotal - totals.tax
-        if (priceExTax > 0.0) {
-            val kept = priceExTax - totals.materialsSubtotal
-            val keptPercent = kept / priceExTax * 100.0
-            if (keptPercent < LOW_KEPT_THRESHOLD_PERCENT) {
-                warnings += EstimateWarning(
-                    R.string.warn_low_kept,
-                    listOf(keptPercent.roundToInt().toString(), "%.0f".format(java.util.Locale.US, kept))
+        //
+        // The threshold and the arithmetic both live in JobMoney.keptMargin,
+        // which the totals card and the sticky money strip ask too, so this
+        // warning cannot disagree with the figure it is about.
+        val margin = JobMoney.keptMargin(
+            grandTotal = totals.grandTotal,
+            tax = totals.tax,
+            materialsSubtotal = totals.materialsSubtotal,
+        )
+        if (margin.thin) {
+            warnings += EstimateWarning(
+                R.string.warn_low_kept,
+                listOf(
+                    margin.percent.roundToInt().toString(),
+                    "%.0f".format(java.util.Locale.US, margin.kept),
                 )
-            }
+            )
         }
 
         // An old fence drawn but not charged for.
