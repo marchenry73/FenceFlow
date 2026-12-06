@@ -931,6 +931,27 @@ fun SurveyDrawScreen(
                                     viewModel.addRun(runDefaults, isTeardown = true)
                                 }
                             )
+                            // A THIRD CHOICE BEHIND THE SAME BUTTON, because
+                            // a copy is another way of asking for another
+                            // side. No new control on the canvas: vertical
+                            // space on a phone is the scarce thing here.
+                            //
+                            // Greyed rather than hidden when there is
+                            // nothing to copy -- the same answer the
+                            // permission chips give -- so the choice does
+                            // not appear and disappear as sides are
+                            // selected. copySelectedRun refuses an empty
+                            // side anyway; this is so the menu says why
+                            // before it is tapped.
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.draw_add_run_copy)) },
+                                enabled = runs.firstOrNull { it.id == selectedRunId }
+                                    ?.pointsEncoded?.isNotBlank() == true,
+                                onClick = {
+                                    addRunMenuExpanded = false
+                                    viewModel.copySelectedRun()
+                                }
+                            )
                         }
                     }
                     // Taking a run off the drawing, where the run is chosen.

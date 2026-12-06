@@ -2092,6 +2092,7 @@
     <!-- Wave 2: teardown runs, the signing shortcut, and crew shift status. -->
     <string name="draw_add_run_new">Nouveau tronçon de clôture</string>
     <string name="draw_add_run_teardown">Ancienne clôture (démolition)</string>
+    <string name="draw_add_run_copy">Copier ce côté</string>
     <string name="draw_run_teardown_badge">Démolition</string>
     <string name="draw_teardown_charge">Facturer la démolition</string>
     <string name="draw_teardown_charge_on">Chiffré aux tarifs de démolition de la fiche de chantier, le long de l\'ancienne clôture dessinée ici, sauf si une longueur de démolition y est saisie.</string>

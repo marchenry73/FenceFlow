@@ -2772,6 +2772,65 @@ class SurveyViewModel(
     }
 
     /**
+     * COPIES THE SELECTED SIDE -- SHAPE, GATES AND SPEC -- BESIDE ITSELF.
+     *
+     * A yard often has two or three sides built identically, and tracing
+     * each one again by hand is slower and less faithful than copying the
+     * first. The geometry is [com.fenceestimator.app.geometry.RunCopy.beside],
+     * pure and tested; what is here is the part that has to be got right
+     * about a ROW.
+     *
+     * THE COPY NEEDS ITS OWN CLOUD IDENTITY AND NO BORROWED JOINTS, and
+     * neither is cosmetic. FenceRunListViewModel.duplicateRun carries the
+     * whole paragraph; the short version is that `copy()` does not
+     * re-evaluate a default, so the sync id comes straight across, and two
+     * rows on one cloud identity means deleting the copy deletes the
+     * ORIGINAL on every phone, while a push can overwrite the original's
+     * row with the copy's. The joints go for a money reason: the copy is
+     * not standing at the original's shared post, and an inherited joint id
+     * makes the engine deduct a post for a corner the copy does not have.
+     *
+     * AND IT HAS TO BE PRICED HERE. A row created with its points already
+     * on it is one [watchDrawingForRepricing] can never see -- see
+     * [priceNewRun], which exists because the far half of a split shipped
+     * unpriced for exactly this reason. A copy is a whole side of fence, so
+     * an unpriced one is a drawing the quote bills nothing for.
+     *
+     * The copy is SELECTED, because the next thing anybody does is drag it
+     * where it goes, and leaving the original selected would mean dragging
+     * the side they had just finished getting right.
+     *
+     * Undo does not cover it, the same as the split in [eraseSegment]: the
+     * timeline records edits to a drawing, and this makes a new row rather
+     * than editing one. Taking the copy off again is a long-press erase.
+     */
+    fun copySelectedRun() {
+        editRun(_selectedRunId.value) { run ->
+            // Null for a side with nothing drawn on it: copying an empty
+            // row puts a second empty row on the job for no benefit.
+            val copied = com.fenceestimator.app.geometry.RunCopy.beside(
+                points = FenceCodec.decodePoints(run.pointsEncoded),
+                gates = FenceCodec.decodeGates(run.gatesEncoded),
+            ) ?: return@editRun
+
+            val siblings = repository.getFenceRuns(jobId)
+            val copy = run.copy(
+                id = 0,
+                syncId = java.util.UUID.randomUUID().toString(),
+                label = com.fenceestimator.app.geometry.RunCopy.copyLabel(run.label, siblings.map { it.label }),
+                sortOrder = (siblings.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+                startJoint = "",
+                endJoint = "",
+                pointsEncoded = FenceCodec.encodePoints(copied.points),
+                gatesEncoded = FenceCodec.encodeGates(copied.gates),
+            )
+            val id = repository.createFenceRun(copy)
+            priceNewRun(copy.copy(id = id))
+            _selectedRunId.value = id
+        }
+    }
+
+    /**
      * Turns the teardown charge on or off for this job.
      *
      * The same job field the job screen's teardown section writes, through the

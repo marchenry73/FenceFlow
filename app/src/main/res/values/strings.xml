@@ -2167,6 +2167,7 @@
     <!-- Wave 2: teardown runs, the signing shortcut, and crew shift status. -->
     <string name="draw_add_run_new">New fence run</string>
     <string name="draw_add_run_teardown">Old fence (teardown)</string>
+    <string name="draw_add_run_copy">Copy this side</string>
     <string name="draw_run_teardown_badge">Teardown</string>
     <string name="draw_teardown_charge">Charge for the teardown</string>
     <string name="draw_teardown_charge_on">Priced at the teardown rates on the job sheet, along the old fence drawn here unless a teardown length is typed there.</string>

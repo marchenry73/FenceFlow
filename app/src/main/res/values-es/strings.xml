@@ -2092,6 +2092,7 @@
     <!-- Wave 2: teardown runs, the signing shortcut, and crew shift status. -->
     <string name="draw_add_run_new">Nuevo tramo de cerca</string>
     <string name="draw_add_run_teardown">Cerca vieja (retiro)</string>
+    <string name="draw_add_run_copy">Copiar este lado</string>
     <string name="draw_run_teardown_badge">Retiro</string>
     <string name="draw_teardown_charge">Cobrar por el retiro</string>
     <string name="draw_teardown_charge_on">Se calcula con las tarifas de retiro de la hoja del trabajo, a lo largo de la cerca vieja dibujada aquí, salvo que allí se haya escrito una longitud de retiro.</string>
