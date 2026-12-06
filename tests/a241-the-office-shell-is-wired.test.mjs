@@ -450,16 +450,25 @@ ok("13c the ring is the brand orange, not another new hex",
    sharing it, three days after the override was written. The duplication was
    the finding; the token pair is the fix, and these two counts are what stop
    a third component copying it again. */
+/* It asks the stylesheet what the dark value IS, rather than naming it.
+   Written as the literal #263854, this check went red the day that colour
+   was measured at 1.32:1 against an unselected chip and replaced -- not
+   because a component had copied the hex again, which is the whole
+   finding, but because the palette had legitimately moved. A guard that
+   fails on the fix it was meant to allow gets loosened by whoever is
+   holding the fix. */
+const darkSel = (css.match(/--sel-on-bg:(#[0-9A-Fa-f]{3,8});--sel-on-line:#FF7A45/) || [])[1];
+const litUses = darkSel ? (css.match(new RegExp(darkSel, "g")) || []).length : -1;
 ok("13d the selected surface is a token, not a hex repeated per component",
-   (css.match(/--sel-on-bg:/g) || []).length === 3 &&
-   (css.match(/#263854/g) || []).length === 2,
+   (css.match(/--sel-on-bg:/g) || []).length === 3 && litUses === 2,
    `${(css.match(/--sel-on-bg:/g) || []).length} token definitions (want 3), ` +
-   `${(css.match(/#263854/g) || []).length} literal uses (want 2, both of them those definitions)`);
+   `dark value ${darkSel}, ${litUses} literal uses (want 2, both of them those definitions)`);
 ok("13e and in the light theme it is still the navy it always was",
    /--sel-on-bg:#1E2A3D;--sel-on-line:#1E2A3D/.test(css));
 ok("13f CANARY: both dark forms give it the same value, not just one of them",
-   (css.match(/--sel-on-bg:#263854;--sel-on-line:#FF7A45/g) || []).length === 2,
-   `${(css.match(/--sel-on-bg:#263854;--sel-on-line:#FF7A45/g) || []).length} dark definitions`);
+   !!darkSel &&
+   (css.match(new RegExp(`--sel-on-bg:${darkSel};--sel-on-line:#FF7A45`, "g")) || []).length === 2,
+   `${darkSel}: ${darkSel ? (css.match(new RegExp(`--sel-on-bg:${darkSel};--sel-on-line:#FF7A45`, "g")) || []).length : 0} dark definitions`);
 
 console.log("\n14. NO RAW HEX IS LEFT ON A BAND OR A TILE");
 ok("14a the sandbox strip takes the warn tokens, so it is readable in dark",
@@ -843,11 +852,29 @@ ok("23a the toast is raised inside msg(), not at the call sites",
 /* The point of the funnel is that it is the ONLY caller. A second call site
    would mean some action toasts twice and the next one not at all. */
 {
-  const calls = (page.match(/showToast\(/g) || []).length;
+  /* COUNTED IN CODE, NOT IN PROSE. This asked the whole file and so counted
+     a comment that merely NAMED showToast( -- one written, as it happens,
+     to explain why the code beside it calls msg() instead. A check that a
+     correct explanation can turn red is a check that teaches people to
+     stop writing explanations. */
+  const codeOnly = page.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const calls = (codeOnly.match(/showToast\(/g) || []).length;
   ok("23b and showToast has exactly one caller plus its definition",
      calls === 2,
-     `showToast( appears ${calls} times; expected 2 (the definition and the ` +
-     `one call inside msg). A second call site is a double toast.`);
+     `showToast( appears ${calls} times in code; expected 2 (the definition ` +
+     `and the one call inside msg). A second call site is a double toast.`);
+  /* CANARY, planted rather than observed: a stripper that removed nothing,
+     or that ate the whole file, would both leave this check looking fine.
+     Two mentions are added, one in each comment form, and neither may
+     reach the count -- while the real definition must survive. */
+  const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const planted = strip(page + "\n/* showToast( named in prose */\n// and showToast( again\n");
+  ok("23b-canary the stripper drops comments and keeps the code",
+     (planted.match(/showToast\(/g) || []).length === calls &&
+     codeOnly.includes("function showToast(text, kind){") &&
+     codeOnly.length > page.length * 0.5,
+     `planted ${(planted.match(/showToast\(/g) || []).length} vs ${calls}; ` +
+     `${codeOnly.length} of ${page.length} chars left`);
 }
 
 ok("23c an 'info' message is not moved to the corner",

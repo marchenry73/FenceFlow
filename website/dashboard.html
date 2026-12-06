@@ -54,7 +54,7 @@
     :root:not([data-theme="light"]){
       --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
       --logo-tile:#ffffff;--elev:0 1px 2px rgba(0,0,0,.28);
-      --sel-on-bg:#263854;--sel-on-line:#FF7A45;
+      --sel-on-bg:#54739F;--sel-on-line:#FF7A45;
       --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
       --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
       --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
@@ -67,7 +67,7 @@
   :root[data-theme="dark"]{
     --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
       --logo-tile:#ffffff;--elev:0 1px 2px rgba(0,0,0,.28);
-      --sel-on-bg:#263854;--sel-on-line:#FF7A45;
+      --sel-on-bg:#54739F;--sel-on-line:#FF7A45;
     --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
     --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
     --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
@@ -238,7 +238,7 @@
   #tab-dash .stat{background:var(--surface);border:1px solid var(--line);
     border-radius:12px;padding:15px}
   .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:15px}
-  .stat.click{cursor:pointer}.stat.click:hover{border-color:var(--orange)}
+  .stat.click{cursor:pointer}.stat.click:hover{border-color:var(--muted)}
   .stat .n{font:700 27px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;
            font-variant-numeric:tabular-nums;letter-spacing:.01em}
   .stat .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
@@ -392,14 +392,14 @@
           font-size:13px;font-weight:700;margin:0 0 8px;padding:6px 8px;
           border-radius:6px;display:flex;align-items:baseline;
           justify-content:space-between;gap:8px}
-  .col-n{color:var(--orange);font-variant-numeric:tabular-nums}
+  .col-n{color:var(--text);font-variant-numeric:tabular-nums}
   /* What the column is worth, under its name rather than beside the count:
      the count answers "how many" and the money answers "how much", and side
      by side in one line the eye reads them as one figure. */
   .col-v{display:block;font-size:11px;font-weight:600;color:var(--muted);
          font-variant-numeric:tabular-nums;margin-top:2px}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:7px;cursor:pointer;font-size:13px}
-  .card:hover{border-color:var(--orange)}
+  .card:hover{border-color:var(--muted)}
   .card-v{font-variant-numeric:tabular-nums;font-weight:600;font-size:12px;
           margin-top:1px}
   .card-a{color:var(--muted);font-size:12px;white-space:nowrap;
@@ -427,7 +427,7 @@
   .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
   .chip{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:6px 13px;
         font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;font-family:inherit}
-  .chip:hover{border-color:var(--orange)}
+  .chip:hover{border-color:var(--muted)}
   .chip.on{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff}
   .range{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 
@@ -540,7 +540,7 @@
   .attn{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:18px}
   .attn .a{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--orange);
            border-radius:10px;padding:12px 14px;cursor:pointer;transition:border-color .1s}
-  .attn .a:hover{border-color:var(--orange)}
+  .attn .a:hover{border-color:var(--muted)}
   .attn .a b{font:700 21px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;
              font-variant-numeric:tabular-nums;display:block}
   .attn .a span{font-size:12.5px;color:var(--text)}
@@ -590,7 +590,7 @@
   .cat-head{width:100%;text-align:left;background:none;border:none;padding:10px 2px;
             font-size:17px;font-weight:700;color:var(--text-primary);cursor:pointer;
             font-family:inherit;display:flex;align-items:baseline;gap:8px}
-  .cat-head:hover{color:var(--orange)}
+  .cat-head:hover{color:var(--text)}
   .cat-sub{font-size:12px;font-weight:400;color:var(--muted)}
   .caret{display:inline-block;transition:transform .15s;font-size:13px;color:var(--muted)}
   .cat.closed .caret{transform:rotate(-90deg)}
@@ -659,7 +659,7 @@
   .mcat-head{width:100%;text-align:left;background:var(--surface);border:none;padding:12px 14px;
              font-size:15px;font-weight:700;color:var(--text);cursor:pointer;font-family:inherit;
              display:flex;align-items:baseline;gap:8px}
-  .mcat-head:hover{color:var(--orange)}
+  .mcat-head:hover{color:var(--text)}
   .mcat-head .caret{transition:transform .15s}
   .mcat.closed .mcat-head .caret{transform:rotate(-90deg)}
   .mcat.closed .mcat-body{display:none}
@@ -698,7 +698,7 @@
   .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px}
   .person{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 14px;
           cursor:pointer;text-align:left;font-family:inherit;transition:border-color .12s,box-shadow .12s}
-  .person:hover{border-color:var(--orange)}
+  .person:hover{border-color:var(--muted)}
   .person.on{border-color:var(--graphite);box-shadow:inset 0 0 0 1px var(--graphite)}
   .person .nm{font-weight:700;font-size:15px;color:var(--text);display:flex;align-items:center;gap:7px}
   .person .rl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-top:2px}
@@ -795,7 +795,7 @@
             font:inherit;text-align:left}
   .jh-check .n{font-size:12.5px;font-weight:600}
   button.jh-check{cursor:pointer;transition:border-color .1s}
-  button.jh-check:hover{border-color:var(--orange)}
+  button.jh-check:hover{border-color:var(--muted)}
   .jh-blockers{margin-top:16px;border-top:1px solid var(--line)}
   .jh-blockers:empty{display:none}
   .jh-blocker{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
@@ -867,7 +867,7 @@
   .askable{cursor:pointer}
   .chart .pick{cursor:pointer}
   .chart .pick:hover .bar,.chart .pick:hover path,.chart .pick:hover rect{opacity:.72}
-  .stat.askable:hover,.person:hover{border-color:var(--orange)}
+  .stat.askable:hover,.person:hover{border-color:var(--muted)}
   .hint{font-size:11px;color:var(--muted);margin-top:6px}
   .xp-how{background:var(--info-bg);border-radius:10px;padding:13px 15px;font-size:14px;line-height:1.5}
   .xp-math{margin:14px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
@@ -1153,6 +1153,10 @@
   .mm-banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;background:var(--info-bg);color:var(--info-fg);
              border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:8px}
   .mm-body{margin-top:10px}
+  /* #fff ON PURPOSE, and not var(--surface). This frame renders the
+     SENDER'S own HTML, written for a white page by someone who has never
+     heard of this app's dark theme. Tokenising it would put a dark ground
+     behind black text and make half the mail unreadable. */
   .mail-frame{display:block;width:100%;height:60vh;min-height:320px;border:1px solid var(--line);border-radius:8px;background:#fff}
   /* The message itself sits on the page's own quiet ground rather than
      inside a hard-edged box: it is the thing being read, not an inset
@@ -1177,7 +1181,7 @@
   .mm-text a{color:var(--info)}
   .mm-atts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .mail-att{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12.5px;cursor:pointer;color:var(--text);font-family:inherit}
-  .mail-att:hover{border-color:var(--orange)}
+  .mail-att:hover{border-color:var(--muted)}
   .mail-att.off{cursor:default;color:var(--muted)}
   .mail-att.off:hover{border-color:var(--line)}
   .mm-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -1349,7 +1353,7 @@
   .foldp > summary{cursor:pointer;list-style:revert;
                    font:600 16px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;
                    letter-spacing:.02em;text-transform:uppercase;color:var(--text)}
-  .foldp > summary:hover{color:var(--orange)}
+  .foldp > summary:hover{color:var(--text)}
   .foldp[open] > summary{margin-bottom:8px}
   .vbar .vtab,.acbar .vtab{appearance:none;display:inline-flex;align-items:center;width:auto;
               background:none;border:0;border-left:0;border-bottom:2px solid transparent;
@@ -4296,7 +4300,7 @@
     <!-- The extras and the snags. Both existed only on the phone until
          22 October 2026, which is the whole reason neither had ever been
          used: the office could not see them. -->
-    <div class="panel" id="panelPunch"><h2 data-t="jobSecPunch">Snag list</h2>
+    <div class="panel" id="panelPunch"><h2 data-t="jobSecPunch">Punch List</h2>
       <p class="sub" style="margin-top:0" data-t="jobPunchBody">What is still outstanding on this job. The crew
         add these from the phone as they find them; tick one off when it is done.</p>
       <div id="punchRows"></div>
@@ -5641,6 +5645,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     qStatusViewed:'Viewed %s, not approved yet.', qStatusSent:'Sent %s, not opened yet.', qStatusNotSent:'Not sent yet.',
     jobQuotePageBody:'A link for the homeowner: the quote, their fence in 3D, and an Approve button that signs with their name. No app, no account — the link is the key, so only send it to them.',
     jobCopyLinkBtn:'Copy link', jobPreviewBtn:'Preview it',
+    jobLinkCopiedMsg:'Link copied.',
+    jobLinkCopyFailedMsg:'Could not copy the link \u2014 select it on screen and copy it yourself.',
     badgeNeedsReapproval:'Needs approval again',
     reapprovalWhy:'The drawing changed on %s. The customer has to approve the quote again.',
     reapprovalCopyLinkBtn:'Copy the quote link again', jobLinkCopiedBtn:'Copied',
@@ -5706,7 +5712,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     jobDeliveryMiscBody:'The yard\'s delivery fee, a permit run, anything that does not fit a catalog line. Logged here so it reaches this job\'s cost report — never the customer\'s price, which is computed separately and does not read this.',
     jobOptDelivery:'Delivery', jobOptMisc:'Misc', jobCostDescPh:'What it was',
     jobCostAmountPh:'Amount ($)', jobAddCostBtn:'Add cost',
-    jobSecPunch:'Snag list', jobSecChangeOrders:'Change orders',
+    jobSecChangeOrders:'Change orders',
     jobPunchBody:'What is still outstanding on this job. The crew add these from the phone as they find them; tick one off when it is done.',
     jobPunchPh:'What still needs doing', jobPunchAddBtn:'Add',
     jobPunchDoneBtn:'Done', jobPunchReopenBtn:'Reopen',
@@ -6103,9 +6109,9 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     tplDefaultTemplateName:'this template',
     tplRetireConfirmBody:'Jobs already built from it keep their own copy of the spec — retiring a template never changes a run that already exists.',
     tplRetireGoneMsg:'That template was already retired — there is nothing left to undo.',
-    fenceTypeWood:'Wood', fenceTypeVinyl:'Vinyl', fenceTypeChainLink:'Chain link',
-    fenceTypeAluminum:'Aluminum', fenceTypeOrnamentalIron:'Ornamental iron',
-    fenceTypeSplitRail:'Split rail', fenceTypeComposite:'Composite',
+    
+    
+    
     authTitleSignin:'Office sign in', authSubSignin:'Same account as FenceFlowApp.',
     authTitleSignup:'Start your free month', authSubSignup:'Your first month is free, with no card. Works with FenceFlowApp too.',
     authTitleCompany:'Start a new business',
@@ -7630,6 +7636,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     qStatusViewed:'Visto el %s, todavía sin aprobar.', qStatusSent:'Enviado el %s, todavía sin abrir.', qStatusNotSent:'Todavía no se ha enviado.',
     jobQuotePageBody:'Un enlace para el propietario: el presupuesto, su cerca en 3D y un botón de Aprobar que firma con su nombre. Sin app, sin cuenta — el enlace es la llave, así que envíeselo solo a él.',
     jobCopyLinkBtn:'Copiar enlace', jobPreviewBtn:'Vista previa',
+    jobLinkCopiedMsg:'Enlace copiado.',
+    jobLinkCopyFailedMsg:'No se pudo copiar el enlace \u2014 selecci\u00f3nelo en la pantalla y c\u00f3pielo usted.',
     badgeNeedsReapproval:'Necesita aprobación de nuevo',
     reapprovalWhy:'El plano cambió el %s. El cliente debe aprobar el presupuesto de nuevo.',
     reapprovalCopyLinkBtn:'Copiar de nuevo el enlace del presupuesto', jobLinkCopiedBtn:'Copiado',
@@ -7695,7 +7703,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobDeliveryMiscBody:'El flete del depósito, un trámite de permiso, cualquier cosa que no encaje en una línea del catálogo. Se registra aquí para que llegue al reporte de costos de este trabajo — nunca al precio del cliente, que se calcula por separado y no lee esto.',
     jobOptDelivery:'Entrega', jobOptMisc:'Varios', jobCostDescPh:'Qué fue',
     jobCostAmountPh:'Monto ($)', jobAddCostBtn:'Agregar costo',
-    jobSecPunch:'Pendientes', jobSecChangeOrders:'\u00d3rdenes de cambio',
+    jobSecChangeOrders:'\u00d3rdenes de cambio',
     jobPunchBody:'Lo que queda pendiente en este trabajo. La cuadrilla los agrega desde el tel\u00e9fono seg\u00fan los encuentra; m\u00e1rquelo cuando est\u00e9 hecho.',
     jobPunchPh:'Qu\u00e9 falta por hacer', jobPunchAddBtn:'Agregar',
     jobPunchDoneBtn:'Hecho', jobPunchReopenBtn:'Reabrir',
@@ -8092,9 +8100,9 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     tplDefaultTemplateName:'esta plantilla',
     tplRetireConfirmBody:'Los trabajos que ya se construyeron con ella conservan su propia copia de la especificación — retirar una plantilla nunca cambia un tramo que ya existe.',
     tplRetireGoneMsg:'Esa plantilla ya estaba retirada — no queda nada que deshacer.',
-    fenceTypeWood:'Madera', fenceTypeVinyl:'Vinilo', fenceTypeChainLink:'Malla ciclónica',
-    fenceTypeAluminum:'Aluminio', fenceTypeOrnamentalIron:'Hierro ornamental',
-    fenceTypeSplitRail:'Rieles rústicos', fenceTypeComposite:'Compuesto',
+    
+    
+    
     authTitleSignin:'Inicio de sesión de oficina', authSubSignin:'La misma cuenta que FenceFlowApp.',
     authTitleSignup:'Comience su mes gratis', authSubSignup:'Su primer mes es gratis, sin tarjeta. También funciona con FenceFlowApp.',
     authTitleCompany:'Crear una nueva empresa',
@@ -9589,6 +9597,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     qStatusViewed:'Consulté le %s, pas encore approuvé.', qStatusSent:'Envoyé le %s, pas encore ouvert.', qStatusNotSent:'Pas encore envoyé.',
     jobQuotePageBody:'Un lien pour le client : le devis, sa clôture en 3D et un bouton Approuver qui signe avec son nom. Sans app, sans compte — le lien fait office de clé, alors ne l’envoyez qu’à lui.',
     jobCopyLinkBtn:'Copier le lien', jobPreviewBtn:'Aperçu',
+    jobLinkCopiedMsg:'Lien copi\u00e9.',
+    jobLinkCopyFailedMsg:'Impossible de copier le lien \u2014 s\u00e9lectionnez-le \u00e0 l\u2019\u00e9cran et copiez-le vous-m\u00eame.',
     badgeNeedsReapproval:'Nouvelle approbation requise',
     reapprovalWhy:'Le plan a changé le %s. Le client doit approuver le devis à nouveau.',
     reapprovalCopyLinkBtn:'Copier à nouveau le lien du devis', jobLinkCopiedBtn:'Copié',
@@ -9654,7 +9664,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     jobDeliveryMiscBody:'Les frais de livraison de la cour, une démarche de permis, tout ce qui ne correspond pas à une ligne du catalogue. Noté ici pour figurer au rapport de coûts de ce chantier — jamais dans le prix du client, qui est calculé séparément et ne lit pas ceci.',
     jobOptDelivery:'Livraison', jobOptMisc:'Divers', jobCostDescPh:'De quoi il s’agissait',
     jobCostAmountPh:'Montant ($)', jobAddCostBtn:'Ajouter un coût',
-    jobSecPunch:'Points \u00e0 finir', jobSecChangeOrders:'Avenants',
+    jobSecChangeOrders:'Avenants',
     jobPunchBody:'Ce qui reste \u00e0 faire sur ce chantier. L\u2019\u00e9quipe les ajoute depuis le t\u00e9l\u00e9phone au fur et \u00e0 mesure; cochez quand c\u2019est fait.',
     jobPunchPh:'Ce qu\u2019il reste \u00e0 faire', jobPunchAddBtn:'Ajouter',
     jobPunchDoneBtn:'Fait', jobPunchReopenBtn:'Rouvrir',
@@ -10051,9 +10061,9 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     tplDefaultTemplateName:'ce modèle',
     tplRetireConfirmBody:'Les chantiers déjà construits à partir de celui-ci gardent leur propre copie de la spécification — retirer un modèle ne change jamais une section qui existe déjà.',
     tplRetireGoneMsg:'Ce modèle était déjà retiré — il n\'y a plus rien à annuler.',
-    fenceTypeWood:'Bois', fenceTypeVinyl:'Vinyle', fenceTypeChainLink:'Mailles losangées',
-    fenceTypeAluminum:'Aluminium', fenceTypeOrnamentalIron:'Fer ornemental',
-    fenceTypeSplitRail:'Clôture à lisses rustiques', fenceTypeComposite:'Composite',
+    
+    
+    
     authTitleSignin:'Connexion au bureau', authSubSignin:'Le même compte que FenceFlowApp.',
     authTitleSignup:'Commencez votre mois gratuit', authSubSignup:'Votre premier mois est gratuit, sans carte. Fonctionne aussi avec FenceFlowApp.',
     authTitleCompany:'Créer une nouvelle entreprise',
@@ -11714,6 +11724,35 @@ function toastBeep(kind){
     setTimeout(() => { try { ctx.close(); } catch (e) {} }, 400);
   } catch (e) { /* no audio on this device, or blocked before a gesture */ }
 }
+/* COPY A LINK, AND SAY WHICH WAY IT WENT.
+   navigator.clipboard.writeText is refused on an insecure origin, by
+   permission, and by browsers that do not have it at all. Every caller
+   used to swallow that and then claim success, which is the worst of the
+   three outcomes: the person pastes and gets whatever was on the clipboard
+   before. Returns true only when the write actually resolved.
+
+   The failure message does not apologise, it says what to do instead --
+   every one of these buttons sits beside a readout of the same link that
+   can be selected by hand.
+
+   Reported through msg(), not showToast(), because msg() IS the funnel:
+   it writes the line into the sheet the person is looking at and raises
+   the toast itself. A second direct caller of showToast is how one action
+   comes to toast twice and the next one not at all. `el` is that sheet's
+   own message element -- msg() warns to the console and says nothing at
+   all when the id does not exist, so the two in use are pinned by a
+   test. */
+async function copyLinkOrSay(link, el){
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+    await navigator.clipboard.writeText(link);
+    msg(el, tr('jobLinkCopiedMsg'), 'ok');
+    return true;
+  } catch (e) {
+    msg(el, tr('jobLinkCopyFailedMsg'), 'err');
+    return false;
+  }
+}
 function showToast(text, kind){
   const box = $('toasts');
   if (!box || !text) return;
@@ -11820,7 +11859,15 @@ function renderBell(){
     txt.className = 'bell-txt';
     txt.textContent = it.text;
     row.append(dot, txt);
-    if (it.id) row.addEventListener('click', () => { bellClose(); showJob(it.id); });
+    /* Opening the job marks the row read. "Read" here means what it means
+       in the snooze beside it -- seen, and back in three hours if it is
+       still true -- not fixed, which is why it comes back at all. A row
+       with no key cannot be marked and simply opens. */
+    if (it.id) row.addEventListener('click', () => {
+      if (it.key) dismissAlert(it.key, it.fp);
+      bellClose();
+      showJob(it.id);
+    });
     else row.addEventListener('click', bellClose);
     const wrap = document.createElement('div');
     wrap.style.display = 'flex';
@@ -29673,7 +29720,7 @@ function wizStepSendHtml(){
       <div class="readout" id="wz_q_link" style="user-select:all;overflow-wrap:anywhere">${esc(quoteLinkFor(j))}</div>
       ${zeroQuote ? `<div class="msg err" id="wz_q_block" style="margin-top:9px">${esc(tr('qBlockZero'))}</div>` : ''}
       <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
-        <button class="btn btn-sm" id="wz_q_copy" type="button" ${zeroQuote?'disabled':''} style="${zeroQuote?'opacity:.5':''}" title="${zeroQuote?esc(tr('qBlockZeroBtnTitle')):''}">Copy link</button>
+        <button class="btn btn-sm" id="wz_q_copy" type="button" ${zeroQuote?'disabled':''} style="${zeroQuote?'opacity:.5':''}" title="${zeroQuote?esc(tr('qBlockZeroBtnTitle')):''}">${esc(tr('jobCopyLinkBtn'))}</button>
         <button class="btn btn-sm btn-grey" id="wz_q_open" type="button" ${zeroQuote?'disabled':''} style="${zeroQuote?'opacity:.5':''}" title="${zeroQuote?esc(tr('qBlockZeroBtnTitle')):''}">Preview it</button>
         <!-- Gated on the same zeroQuote this step already computes for wz_q_copy and
              wz_q_open above: marking a $0 quote sent stamps quote_sent_at, and JobSync
@@ -29694,9 +29741,23 @@ function wizStepSendHtml(){
 
 function wizWireSend(){
   $('wz_q_copy').addEventListener('click', async ()=>{
-    try{ await navigator.clipboard.writeText(quoteLinkFor(wiz.job)); }catch(e){ /* the readout is select-all as the fallback */ }
-    $('wz_q_copy').textContent='Copied';
-    setTimeout(()=>{ if($('wz_q_copy')) $('wz_q_copy').textContent='Copy link'; }, 1400);
+    /* THE BUTTON SAID "Copied" WHETHER OR NOT IT HAD. writeText is refused
+       on an insecure origin, by permission, and by older browsers, and the
+       catch here swallowed all three -- so the label changed, nothing was
+       on the clipboard, and the next paste produced something else
+       entirely. It says which of the two happened now, and on a failure it
+       points at the readout, which is still selectable.
+       The label is restored from the key, not from the English word it
+       used to hardcode: a Spanish user who pressed this once was left with
+       an English button until the next language pass. */
+    const copied = await copyLinkOrSay(quoteLinkFor(wiz.job), 'wizMsg');
+    const btn = $('wz_q_copy');
+    if (btn && copied) {
+      btn.textContent = tr('jobLinkCopiedBtn');
+      setTimeout(()=>{ if($('wz_q_copy')) $('wz_q_copy').textContent = tr('jobCopyLinkBtn'); }, 1400);
+    }
+    // Handing the link over is sending it, copied or read off the screen:
+    // the stamp follows the intent, which is why it is outside the branch.
     if(!wiz.job.quote_sent_at) await wizMarkSent(false);
   });
   $('wz_q_open').addEventListener('click', ()=> window.open(quoteLinkFor(wiz.job), '_blank'));
@@ -36647,10 +36708,14 @@ $('cancelTerms').addEventListener('click',loadCancellationTerms);
 $('confirmCancel').addEventListener('click',cancelJob);
 $('q_copy').addEventListener('click', async ()=>{
   if(!openJob) return;
-  try{ await navigator.clipboard.writeText(quoteLinkFor(openJob)); }
-  catch(e){ /* the readout is select-all as the fallback */ }
-  $('q_copy').textContent='Copied';
-  setTimeout(()=>{ $('q_copy').textContent='Copy link'; }, 1400);
+  const copied = await copyLinkOrSay(quoteLinkFor(openJob), 'jobMsg');
+  if (copied) {
+    $('q_copy').textContent = tr('jobLinkCopiedBtn');
+    // tr(), not the English word it used to write back: this button carries
+    // data-t="jobCopyLinkBtn", and hardcoding the restore left a Spanish
+    // page with an English button after a single press.
+    setTimeout(()=>{ $('q_copy').textContent = tr('jobCopyLinkBtn'); }, 1400);
+  }
   // Copying is sending, as far as the record cares. First copy stamps it.
   if(!openJob.quote_sent_at){
     const now=new Date().toISOString();
@@ -36827,8 +36892,7 @@ $('q_reapproval_tell').addEventListener('click', offerReapprovalEmail);
 
 $('q_reapproval_resend').addEventListener('click', async ()=>{
   if(!openJob) return;
-  try{ await navigator.clipboard.writeText(quoteLinkFor(openJob)); }
-  catch(e){ /* the readout above is select-all as the fallback */ }
+  await copyLinkOrSay(quoteLinkFor(openJob), 'jobMsg');
   // The token does not change -- this is the same link, just handed to the
   // customer again. quote_sent_at is not restamped: reapproval_required_at
   // is the field that says "waiting again", and quote_sent_at already marks
