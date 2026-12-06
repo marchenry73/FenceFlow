@@ -316,6 +316,95 @@ object JobMoney {
         else -> liveGrandTotal
     }
 
+    // ---- the kept-margin rule ----
+    //
+    // ONE RULE IN ONE PLACE, because it used to be in two and nothing
+    // compared them. EstimateEngine held a LOW_KEPT_THRESHOLD_PERCENT of 35
+    // and raised warn_low_kept below it; EstimateScreen held a bare 35.0 and
+    // tinted the kept figure amber below it; each had its own transcription of
+    // the kept arithmetic. They agreed by coincidence. Move one and the
+    // estimate either shows an amber figure with no warning beside it, or a
+    // warning beside a figure in the ordinary colour -- and the contractor is
+    // left to guess which of the two the app means.
+    //
+    // Pinned by tests/a241-one-thin-margin-threshold.test.mjs.
+
+    /**
+     * Below this share of the price the job's kept margin counts as thin.
+     *
+     * Not an engine figure and not a price: nothing here changes what a
+     * customer is charged. It decides when the app says out loud that a job
+     * is not keeping much.
+     */
+    const val LOW_KEPT_THRESHOLD_PERCENT = 35.0
+
+    /**
+     * Below this much money, net of tax, there is no margin worth reporting:
+     * the job has not been priced yet. A figure this small cannot be a real
+     * price -- totals are exact to the cent -- so it is float dust left by a
+     * nominal zero, and dividing by it produced the nonsense percentages
+     * described on [keptMargin].
+     */
+    private const val KEPT_PRICE_FLOOR = 0.005
+
+    /**
+     * What this job keeps after materials, and whether that is thin.
+     *
+     * @property priceExTax the price with tax taken off. Tax is a
+     *   passthrough -- it is not the contractor's money on either side of the
+     *   subtraction -- so it comes off the price and off nothing else.
+     * @property kept the price, net of tax, that is not spent on materials.
+     *   NOT the markup: labour and teardown are the contractor's own charges,
+     *   crew wages come out of them and so does the profit, so counting them
+     *   as costs is what used to make a 1%-markup job read "2% profit margin"
+     *   forever.
+     * @property percent [kept] as a share of [priceExTax], or zero when there
+     *   is no price worth dividing by.
+     * @property thin whether [percent] is under [LOW_KEPT_THRESHOLD_PERCENT].
+     *   False on an unpriced job: no price is not a thin margin.
+     * @property worthShowing whether there is enough money on the job to put
+     *   these figures in front of somebody at all.
+     */
+    data class KeptMargin(
+        val priceExTax: Double,
+        val kept: Double,
+        val percent: Double,
+        val thin: Boolean,
+        val worthShowing: Boolean,
+    )
+
+    /**
+     * The one kept-margin calculation. The estimate's warning, the totals
+     * card's amber tint and the sticky money strip all ask this, so the three
+     * cannot disagree about the same job.
+     *
+     * THE FLOOR IS DELIBERATE, and it is a fix rather than a transcription.
+     * The engine's own guard was `priceExTax > 0.0`, which on a job whose
+     * price is a nominal zero carrying float dust divided by that dust and
+     * warned "Only -2147483648% kept"; the screen's guard was 0.005 and
+     * showed nothing. Both are now the screen's, so an unpriced job is
+     * reported as unpriced on both halves instead of one of them inventing a
+     * percentage. Jobs with real money on them are unaffected: totals are
+     * exact to the cent, so no genuine price lands under half a cent.
+     */
+    fun keptMargin(
+        grandTotal: Double,
+        tax: Double,
+        materialsSubtotal: Double,
+    ): KeptMargin {
+        val priceExTax = grandTotal - tax
+        val worthShowing = priceExTax > KEPT_PRICE_FLOOR
+        val kept = priceExTax - materialsSubtotal
+        val percent = if (worthShowing) kept / priceExTax * 100.0 else 0.0
+        return KeptMargin(
+            priceExTax = priceExTax,
+            kept = kept,
+            percent = percent,
+            thin = worthShowing && percent < LOW_KEPT_THRESHOLD_PERCENT,
+            worthShowing = worthShowing,
+        )
+    }
+
     // ---- the deposit rule ----
     //
     // One rule, defined once per language: this object for the phone and

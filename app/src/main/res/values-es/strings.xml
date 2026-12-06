@@ -14,6 +14,7 @@
     <string name="posts_why_net">Cerca por postear</string>
     <string name="posts_why_spacing">A %1$s pies de separación</string>
     <string name="posts_why_bays">%1$d tramos</string>
+    <string name="posts_why_sides">Contado lado por lado</string>
     <string name="posts_why_open_end">Uno más para cerrar un tramo abierto</string>
     <string name="posts_why_gate_split">Uno menos por cada puerta</string>
     <string name="posts_why_along_line">Postes a lo largo de la línea</string>
@@ -284,6 +285,21 @@
     <string name="seg_len_explains">El resto del tramo se mueve con él y mantiene su forma. Los materiales y el precio se ajustan.</string>
     <string name="seg_len_explains_closing">Este tramo cierra el perímetro. Su última esquina se desliza a lo largo de él y el tramo anterior a esa esquina cambia para encontrarla. Los materiales y el precio se ajustan.</string>
     <string name="seg_len_refused">No se puede fijar ese tramo: sus dos esquinas están una encima de la otra, así que no tiene dirección en la que estirarse. Mueva primero una esquina.</string>
+    <!-- Fijar una esquina a un angulo exacto (CornerAngle / CornerAngleDialog). -->
+    <string name="corner_angle_pad_title">Esquina %1$d°</string>
+    <string name="corner_angle_square_short">Escuadra 90°</string>
+    <string name="corner_angle_type_short">Fijar ángulo…</string>
+    <string name="corner_angle_title">Fijar esta esquina</string>
+    <string name="corner_angle_current">Dibujada a %1$d°</string>
+    <string name="corner_angle_label">Ángulo en grados</string>
+    <string name="corner_angle_hint">Escríbalo como lo da el plano: 90, o 112</string>
+    <string name="corner_angle_unreadable">Hace falta un número de grados desde 0 hasta 180 (sin incluirlo)</string>
+    <string name="corner_angle_explains">El resto del tramo gira alrededor de esta esquina y cada lado conserva su longitud, así que los pies lineales no cambian. Las puertas van con el lado en el que están. Una esquina que pasa de 15° cuenta como poste de esquina en vez de poste de línea, por lo que el número de postes y el precio pueden cambiar.</string>
+    <string name="corner_angle_refused_end">Ese es un extremo del tramo, no una esquina: la cerca no gira ahí. Toque una esquina entre dos lados.</string>
+    <string name="corner_angle_refused_loop">Este tramo es un perímetro cerrado, así que no hay extremo libre que girar. Desmarque primero «Perímetro cerrado», o mueva la esquina a mano.</string>
+    <string name="corner_angle_refused_heading">No se puede fijar esa esquina: un lado contiguo no tiene longitud, así que no hay dirección desde la que girar. Mueva primero una esquina.</string>
+    <string name="corner_angle_refused_range">Una esquina de cerca tiene que girar menos de 180°.</string>
+    <string name="corner_angle_refused_none">Toque primero una esquina.</string>
     <string name="draw_redo">Rehacer</string>
     <string name="draw_redo_nothing_to_redo">Nada que rehacer en esta línea</string>
     <string name="draw_redo_drawing_changed">El dibujo cambió después de deshacer, así que no hay nada que rehacer</string>
@@ -376,6 +392,10 @@
     <string name="set_data_exported">Tus datos se exportaron</string>
     <string name="export_pay_hidden">Oculto</string>
     <string name="set_security">Seguridad</string>
+    <string name="set_scope_this_phone">Este teléfono</string>
+    <string name="est_send_site_plan">Enviar plano del sitio</string>
+    <string name="est_site_plan_hint">Solo el dibujo, sin precios: para la asociación de vecinos, el ayuntamiento o la cuadrilla.</string>
+    <string name="set_scope_company">Empresa (sincronizado)</string>
     <string name="set_security_explain">Bloquea la app tras un tiempo sin usarla. Útil en los teléfonos de la cuadrilla que se quedan en las camionetas.</string>
     <string name="set_auto_lock_after">Bloqueo automático después de</string>
     <string name="set_auto_lock_never">Nunca</string>
@@ -2076,6 +2096,7 @@
     <!-- Wave 2: teardown runs, the signing shortcut, and crew shift status. -->
     <string name="draw_add_run_new">Nuevo tramo de cerca</string>
     <string name="draw_add_run_teardown">Cerca vieja (retiro)</string>
+    <string name="draw_add_run_copy">Copiar este lado</string>
     <string name="draw_run_teardown_badge">Retiro</string>
     <string name="draw_teardown_charge">Cobrar por el retiro</string>
     <string name="draw_teardown_charge_on">Se calcula con las tarifas de retiro de la hoja del trabajo, a lo largo de la cerca vieja dibujada aquí, salvo que allí se haya escrito una longitud de retiro.</string>

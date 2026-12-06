@@ -176,7 +176,8 @@ fun PersonalSettingsScreen(
                 SectionCard(
                     stringResource(R.string.settings_appearance),
                     startExpanded = true,
-                    icon = Icons.Filled.Palette
+                    icon = Icons.Filled.Palette,
+                    scope = SettingScope.THIS_PHONE
                 ) {
                     val themeLabels = mapOf(
                         ThemeMode.SYSTEM to stringResource(R.string.set_theme_system),
@@ -209,7 +210,8 @@ fun PersonalSettingsScreen(
                 SectionCard(
                     stringResource(R.string.set_security),
                     startExpanded = true,
-                    icon = Icons.Filled.Lock
+                    icon = Icons.Filled.Lock,
+                    scope = SettingScope.THIS_PHONE
                 ) {
                     Text(
                         stringResource(R.string.set_security_explain),

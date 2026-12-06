@@ -148,7 +148,27 @@ const ok = (label, cond, detail = "") => {
 // Of the eight names this file transcribes, stillOwed is the only one the
 // change touched, and the agreement table below is what establishes that it
 // still means the same thing.
-const JOB_MONEY_FINGERPRINT = "5587cf80dc488497";
+// Moved 5 Dec 2026, 5587cf80dc488497 -> 853062d3374aff3f, for the thin-margin
+// rule moving into JobMoney. git diff over JobMoney.kt reads 89 lines added
+// and ZERO REMOVED -- --numstat says so and `git diff -U0 | grep '^-'` prints
+// nothing -- so nothing was changed in place and no transcribed body can have
+// moved under this file. The only definitions on an added line are
+// LOW_KEPT_THRESHOLD_PERCENT, KEPT_PRICE_FLOOR, the KeptMargin data class and
+// keptMargin(). They exist because EstimateEngine and EstimateScreen each
+// held their own copy of the 35 percent threshold and their own copy of the
+// kept arithmetic with nothing comparing them, so the estimate could show an
+// amber figure with no warning beside it.
+//
+// NONE OF THE NAMES THIS FILE TRANSCRIBES IS AMONG THEM, and grepping every
+// added non-comment line for the eight names transcribed below matched
+// nothing -- so the new rule neither redefines nor reads any of them. It
+// cannot: its inputs are a grand total, a tax figure and a materials
+// subtotal, and no payment, deposit, refund or balance is an input to it.
+// The agreement table below passed in full on the run that
+// failed only this hash -- netPaid, balance and stillOwed in every money
+// shape.
+//
+const JOB_MONEY_FINGERPRINT = "853062d3374aff3f";
 const jobMoneyNow = createHash("sha256")
   .update(readFileSync("app/src/main/java/com/fenceestimator/app/estimate/JobMoney.kt", "utf8").split(String.fromCharCode(13)).join(""))
   .digest("hex").slice(0, 16);

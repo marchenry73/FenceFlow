@@ -18,12 +18,20 @@ class ReapprovalRulesTest {
 
     @Test
     fun `warn before editing an approved job with no outstanding reapproval`() {
-        assertTrue(shouldWarnBeforeEditingDrawing(quoteApprovedAt = 1L, reapprovalRequiredAt = null))
+        assertTrue(
+            shouldWarnBeforeEditingDrawing(
+                quoteApprovedAt = 1L, signedAt = null, reapprovalRequiredAt = null
+            )
+        )
     }
 
     @Test
     fun `never approved job needs no warning`() {
-        assertFalse(shouldWarnBeforeEditingDrawing(quoteApprovedAt = null, reapprovalRequiredAt = null))
+        assertFalse(
+            shouldWarnBeforeEditingDrawing(
+                quoteApprovedAt = null, signedAt = null, reapprovalRequiredAt = null
+            )
+        )
     }
 
     // Planted-failure case: a job that already needs reapproval must not warn
@@ -32,6 +40,59 @@ class ReapprovalRulesTest {
     // check, this starts failing.
     @Test
     fun `job already needing reapproval does not warn again`() {
-        assertFalse(shouldWarnBeforeEditingDrawing(quoteApprovedAt = 1L, reapprovalRequiredAt = 2L))
+        assertFalse(
+            shouldWarnBeforeEditingDrawing(
+                quoteApprovedAt = 1L, signedAt = null, reapprovalRequiredAt = 2L
+            )
+        )
+    }
+
+    // ----------------------------------------------------------------
+    // THE SECOND WAY A CUSTOMER ACCEPTS: a signature on the installer's
+    // phone, which is how a job is ordinarily closed in the field.
+    //
+    // JobMoney.isAccepted has always counted both --
+    // `job.signedAt != null || job.quoteApprovedAt != null` -- and the
+    // documentation on Job.acceptedTotal lists them as "Two writers, one
+    // per way of accepting". This predicate counted only the online one,
+    // so a customer who signed in person got no warning before the
+    // drawing their signature covers was redrawn, while a customer who
+    // clicked approve in an email got one.
+    // ----------------------------------------------------------------
+
+    @Test
+    fun `warn before editing a job the customer signed on the phone`() {
+        assertTrue(
+            shouldWarnBeforeEditingDrawing(
+                quoteApprovedAt = null, signedAt = 1L, reapprovalRequiredAt = null
+            )
+        )
+    }
+
+    @Test
+    fun `a signed job that already needs reapproval does not warn again`() {
+        assertFalse(
+            shouldWarnBeforeEditingDrawing(
+                quoteApprovedAt = null, signedAt = 1L, reapprovalRequiredAt = 2L
+            )
+        )
+    }
+
+    @Test
+    fun `a job both signed and approved online still warns`() {
+        assertTrue(
+            shouldWarnBeforeEditingDrawing(
+                quoteApprovedAt = 1L, signedAt = 2L, reapprovalRequiredAt = null
+            )
+        )
+    }
+
+    @Test
+    fun `a job neither signed nor approved needs no warning`() {
+        assertFalse(
+            shouldWarnBeforeEditingDrawing(
+                quoteApprovedAt = null, signedAt = null, reapprovalRequiredAt = null
+            )
+        )
     }
 }

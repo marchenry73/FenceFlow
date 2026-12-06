@@ -17,6 +17,7 @@ import com.fenceestimator.app.geometry.JoinAdjustment
 import com.fenceestimator.app.geometry.JoinableRun
 import com.fenceestimator.app.geometry.RunJoinArithmetic
 import com.fenceestimator.app.geometry.RunPostAdjustment
+import com.fenceestimator.app.geometry.StraightStretch
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -34,7 +35,20 @@ data class QtyEntry(
      * different width than the run was spec'd for. The true footage does not
      * have that problem.
      */
-    val coversLinearFt: Float? = null
+    val coversLinearFt: Float? = null,
+    /**
+     * The straight stretches [coversLinearFt] divides into, when the run was
+     * drawn and this is a fence built from rigid pieces.
+     *
+     * Null for everything counted over the run as one length -- typed
+     * footage, and every type that is not panel-built. Carried for the same
+     * reason as [coversLinearFt]: [EstimateEngine.buildLineItems] re-counts
+     * PANEL at the width the catalog actually stocks, and a re-count over one
+     * length would quietly undo the per-stretch count the takeoff was built
+     * from. Right in the takeoff and wrong on the bill is worse than wrong in
+     * both.
+     */
+    val coversSpansFt: List<Float>? = null
 )
 
 data class EstimateSuggestions(
@@ -59,6 +73,17 @@ data class PostWorkings(
     val netFeet: Float,
     val spacingFt: Float,
     val bays: Int,
+    /**
+     * How many straight stretches those bays were counted over: 1 for a run
+     * counted as one length, which is every run that is not a drawn panel
+     * fence.
+     *
+     * Shown so the sheet's arithmetic still adds up on a panel fence with a
+     * corner. "175 ft at 6 ft spacing = 30 bays" is a sum the contractor can
+     * do on the spot and get a different answer to, because the count is
+     * taken a side at a time.
+     */
+    val stretchCount: Int = 1,
     /** An open run needs a post to finish on; a closed loop lands back on its first. */
     val openRun: Boolean,
     val gateCount: Int,
@@ -505,12 +530,13 @@ object EstimateEngine {
         val geometry = resolveGeometry(run, pixelsPerFoot)
         val gateWidthTotal = gates.sumOf { it.widthFt.toDouble() }.toFloat()
         val netFt = (geometry.totalLinearFeet - gateWidthTotal).coerceAtLeast(0f)
+        val countSpans = countSpansFor(run, geometry, gates, netFt)
 
-        val postCounts = computePostCounts(geometry, gates, run.postSpacingFt, netFt, joinAdjustment)
+        val postCounts = computePostCounts(geometry, gates, run.postSpacingFt, countSpans, joinAdjustment)
 
         val entries = mutableListOf<QtyEntry>()
         when (run.fenceType) {
-            FenceType.VINYL, FenceType.ALUMINUM, FenceType.ORNAMENTAL_IRON -> entries += panelBasedEntries(run, netFt, postCounts)
+            FenceType.VINYL, FenceType.ALUMINUM, FenceType.ORNAMENTAL_IRON -> entries += panelBasedEntries(run, countSpans, netFt, postCounts)
             FenceType.WOOD, FenceType.COMPOSITE -> entries += picketAndRailEntries(run, netFt, postCounts)
             FenceType.CHAIN_LINK -> entries += chainLinkEntries(run, netFt, postCounts)
             FenceType.SPLIT_RAIL -> entries += splitRailEntries(run, netFt, postCounts)
@@ -636,6 +662,54 @@ object EstimateEngine {
         if (job.calibrationPixelsPerFoot == null && DrawingScale.isPhotoJob(job)) return 0.0
         val pixelsPerFoot = job.calibrationPixelsPerFoot ?: DrawingScale.PIXELS_PER_FOOT_GRID
         return resolveGeometry(run, pixelsPerFoot).totalLinearFeet.toDouble()
+    }
+
+    /**
+     * The spans each count of whole pieces is taken over.
+     *
+     * ONE LIST, used by the panel count and by the bays the post count comes
+     * out of, so the two cannot divide the same run differently. One entry is
+     * "count it over the run as one length", which is what every count did
+     * before and what every count still does outside the panel types.
+     *
+     * A PANEL FENCE IS COUNTED STRETCH BY STRETCH, because a panel does not
+     * bend round a corner. 35 ft and 35 ft in 8 ft panels is five a leg, ten,
+     * where the 70 ft read as one length is nine -- and the same L drawn as
+     * two joined runs always said ten, so the app answered one question two
+     * ways depending on how it happened to be drawn. For these three types
+     * the post spacing IS the panel width (a post at every panel edge, kept
+     * so by RunEditScreen), so the posts divide with them and the L stands on
+     * eleven.
+     *
+     * NOT EXTENDED TO THE OTHER TYPES, deliberately and not because they are
+     * right. A rail does not bend round a corner either, so the same
+     * arithmetic would take a wood, composite, chain-link or split-rail L up
+     * by a post and its rails with it -- a repricing of every job of those
+     * types that has a corner. That is a decision for the owner, not a
+     * side-effect of this one; LShapePanelCountTest pins what they do today
+     * so it cannot move by accident.
+     *
+     * TYPED FOOTAGE FALLS BACK to the whole run. A typed 70 ft with "one
+     * corner" says there is a corner but not where, and splitting it into two
+     * equal legs would be inventing the drawing.
+     *
+     * The `when` is exhaustive on purpose: a new fence type will not compile
+     * until somebody has said which way it counts.
+     */
+    private fun countSpansFor(
+        run: FenceRun,
+        geometry: FenceGeometryResult,
+        gates: List<GateMarker>,
+        netFt: Float
+    ): List<Float> = when (run.fenceType) {
+        FenceType.VINYL, FenceType.ALUMINUM, FenceType.ORNAMENTAL_IRON -> {
+            val stretches = StraightStretch.netOfGates(
+                geometry, gates, FenceCodec.decodePoints(run.pointsEncoded), run.closedLoop
+            )
+            if (stretches.isEmpty()) listOf(netFt) else stretches
+        }
+        FenceType.WOOD, FenceType.COMPOSITE, FenceType.CHAIN_LINK,
+        FenceType.SPLIT_RAIL, FenceType.UNIVERSAL -> listOf(netFt)
     }
 
     /**
@@ -789,13 +863,18 @@ object EstimateEngine {
         val geometry = resolveGeometry(run, pixelsPerFoot)
         val gateWidthTotal = gates.sumOf { it.widthFt.toDouble() }.toFloat()
         val netFt = (geometry.totalLinearFeet - gateWidthTotal).coerceAtLeast(0f)
-        val c = computePostCounts(geometry, gates, run.postSpacingFt, netFt, joinAdjustment)
+        // The SAME spans the takeoff is counted over ([countSpansFor]), not a
+        // second reading of the same rule: an explanation that can drift from
+        // the number it explains teaches a formula the product does not use.
+        val countSpans = countSpansFor(run, geometry, gates, netFt)
+        val c = computePostCounts(geometry, gates, run.postSpacingFt, countSpans, joinAdjustment)
         return PostWorkings(
             fenceFeet = geometry.totalLinearFeet,
             gateFeet = gateWidthTotal,
             netFeet = netFt,
             spacingFt = run.postSpacingFt,
             bays = c.bays,
+            stretchCount = countSpans.size,
             openRun = c.endPosts > 0,
             gateCount = gates.size,
             standardEstimate = c.standardEstimate,
@@ -902,7 +981,7 @@ object EstimateEngine {
         geometry: FenceGeometryResult,
         gates: List<GateMarker>,
         postSpacingFt: Float,
-        netFt: Float,
+        countSpans: List<Float>,
         joinAdjustment: RunPostAdjustment? = null
     ): PostCounts {
         val gateCount = gates.size
@@ -971,7 +1050,12 @@ object EstimateEngine {
 
         // A closed loop needs no closing post -- the last bay lands back on the
         // first one -- so only an open run gets the extra post on the end.
-        val bays = unitsToCover(netFt, postSpacingFt, COUNT_TOLERANCE_FT)
+        // A BAY DOES NOT BEND ROUND A CORNER either, so this is a count per
+        // straight stretch rather than one over the whole run. [countSpansFor]
+        // hands over a single span -- the net footage -- for everything that
+        // still counts as one length, and that case is arithmetic for
+        // arithmetic with what was here before.
+        val bays = countSpans.sumOf { unitsToCover(it, postSpacingFt, COUNT_TOLERANCE_FT) }
         // Each gate splits the fence, and the two posts either side of the
         // opening ARE posts of that fence line -- they are not extra. Counting
         // the line as unbroken and then adding two posts per gate on top
@@ -1054,12 +1138,20 @@ object EstimateEngine {
     }
 
     /** Vinyl, aluminum, ornamental iron: fence built from discrete panels. */
-    private fun panelBasedEntries(run: FenceRun, netFt: Float, posts: PostCounts): List<QtyEntry> {
-        val panelCount = unitsToCover(netFt, run.panelWidthFt, COUNT_TOLERANCE_FT)
+    private fun panelBasedEntries(
+        run: FenceRun,
+        countSpans: List<Float>,
+        netFt: Float,
+        posts: PostCounts
+    ): List<QtyEntry> {
+        // Stretch by stretch: see [countSpansFor]. A straight run and a typed
+        // run arrive as one span and count exactly as they did before.
+        val panelCount = countSpans.sumOf { unitsToCover(it, run.panelWidthFt, COUNT_TOLERANCE_FT) }
         return listOf(
             QtyEntry(
                 MaterialRole.PANEL, panelCount.toDouble(),
-                preferCoversFt = run.panelWidthFt, coversLinearFt = netFt
+                preferCoversFt = run.panelWidthFt, coversLinearFt = netFt,
+                coversSpansFt = countSpans
             ),
             QtyEntry(MaterialRole.LINE_POST, posts.linePosts.toDouble()),
             QtyEntry(MaterialRole.CORNER_POST, posts.cornerPosts.toDouble()),
@@ -1618,7 +1710,12 @@ object EstimateEngine {
                     key.first,
                     group.sumOf { it.quantity },
                     key.second,
-                    group.mapNotNull { it.coversLinearFt }.takeIf { it.isNotEmpty() }?.sum()
+                    group.mapNotNull { it.coversLinearFt }.takeIf { it.isNotEmpty() }?.sum(),
+                    // Concatenated, not summed: two merged entries are two
+                    // lots of fence to cover, and whole pieces are counted
+                    // over each of them. Summing would be the one-length
+                    // count again under another name.
+                    group.mapNotNull { it.coversSpansFt }.flatten().takeIf { it.isNotEmpty() }
                 )
             }
 
@@ -1812,10 +1909,21 @@ object EstimateEngine {
                 if (actualCoverage > 0f && kotlin.math.abs(actualCoverage - preferred) > 0.01f) {
                     // The same slack as every other count. Double here,
                     // because this arithmetic is Double on both engines.
-                    val span = feetToCover.toDouble()
                     val tol = COUNT_TOLERANCE_FT.toDouble()
-                    val measured = if (span > tol) span - tol else span
-                    quantity = ceil(measured / actualCoverage.toDouble())
+                    // OVER THE SAME STRETCHES THE COUNT WAS TAKEN OVER. This
+                    // re-count used to read the run as one length, so on a
+                    // drawn panel run with a corner it handed back the
+                    // one-length answer the takeoff had just stopped giving --
+                    // wherever the catalog stocks a width the run was not
+                    // spec'd at, which is exactly when it runs. A run counted
+                    // as one length has one span here and the arithmetic is
+                    // unchanged.
+                    val spans = entry.coversSpansFt?.takeIf { it.isNotEmpty() } ?: listOf(feetToCover)
+                    quantity = spans.sumOf { stretch ->
+                        val span = stretch.toDouble()
+                        val measured = if (span > tol) span - tol else span
+                        ceil(measured / actualCoverage.toDouble())
+                    }
                 }
             }
 
@@ -2141,8 +2249,6 @@ object EstimateEngine {
 
     private val POST_ROLES = setOf(MaterialRole.LINE_POST, MaterialRole.CORNER_POST, MaterialRole.END_POST, MaterialRole.GATE_POST)
     private val GATE_HARDWARE_ROLES = setOf(MaterialRole.HINGE_SET, MaterialRole.LATCH, MaterialRole.GATE_PANEL, MaterialRole.GATE_FRAME_KIT)
-    private const val LOW_KEPT_THRESHOLD_PERCENT = 35.0
-
     /**
      * Whether this job's price reads as zero (or near it) for a reason a
      * contractor cannot see anywhere on the screen: real work is drawn --
@@ -2291,16 +2397,23 @@ object EstimateEngine {
         // labor and teardown are the contractor's own charges -- crew wages
         // come out of them, and so does the profit. The honest estimate-time
         // figure is how much of the price is not spent on materials.
-        val priceExTax = totals.grandTotal - totals.tax
-        if (priceExTax > 0.0) {
-            val kept = priceExTax - totals.materialsSubtotal
-            val keptPercent = kept / priceExTax * 100.0
-            if (keptPercent < LOW_KEPT_THRESHOLD_PERCENT) {
-                warnings += EstimateWarning(
-                    R.string.warn_low_kept,
-                    listOf(keptPercent.roundToInt().toString(), "%.0f".format(java.util.Locale.US, kept))
+        //
+        // The threshold and the arithmetic both live in JobMoney.keptMargin,
+        // which the totals card and the sticky money strip ask too, so this
+        // warning cannot disagree with the figure it is about.
+        val margin = JobMoney.keptMargin(
+            grandTotal = totals.grandTotal,
+            tax = totals.tax,
+            materialsSubtotal = totals.materialsSubtotal,
+        )
+        if (margin.thin) {
+            warnings += EstimateWarning(
+                R.string.warn_low_kept,
+                listOf(
+                    margin.percent.roundToInt().toString(),
+                    "%.0f".format(java.util.Locale.US, margin.kept),
                 )
-            }
+            )
         }
 
         // An old fence drawn but not charged for.

@@ -106,6 +106,12 @@ private class PdfLabels(language: AppLanguage) {
     val signedOn = pick("Signed on", "Firmado el", "Signé le")
     val scopeOfWork = pick("WORK TO BE DONE", "TRABAJO A REALIZAR", "TRAVAUX À RÉALISER")
     val thePlan = pick("THE PLAN", "EL PLANO", "LE PLAN")
+    val docTitleSitePlan = pick("SITE PLAN", "PLANO DEL SITIO", "PLAN DU SITE")
+    val sitePlanNoPrices = pick(
+        "Site plan only -- no pricing on this sheet.",
+        "Solo plano del sitio: esta hoja no lleva precios.",
+        "Plan du site seulement -- aucun prix sur cette feuille."
+    )
     val jobReference = pick("JOB REFERENCE", "REFERENCIA DEL TRABAJO", "RÉFÉRENCE DU CHANTIER")
     val minimumCharge = pick("Minimum job charge", "Cargo mínimo del trabajo", "Forfait minimum de chantier")
     val warrantyPeriod = pick("one year", "un año", "un an")
@@ -477,7 +483,7 @@ object PdfExporter {
                     add(run.fenceType.label)
                     if (run.colorOrFinish.isNotBlank()) add(run.colorOrFinish)
                     if (run.panelHeightFt > 0f) add("${"%.0f".format(run.panelHeightFt)} ft high")
-                    if (feet > 0f) add("${"%.0f".format(feet)} linear ft")
+                    if (feet > 0f) add("${displayFeet(feet)} linear ft")
                 }.joinToString(" · ")
                 canvas.drawText(spec, MARGIN + 12f, y, bodyPaint)
                 y += 20f
@@ -609,7 +615,7 @@ object PdfExporter {
         // the invoice both. A customer reading carefully asks about that, and
         // they are right to.
         val billedFeet = if (totals.billableLinearFeet > 0f) totals.billableLinearFeet else linearFeet
-        canvas.drawText("${labels.totalLinearFeet}: ${String.format(Locale.US, "%.1f", billedFeet)} ft", MARGIN, y, headerPaint)
+        canvas.drawText("${labels.totalLinearFeet}: ${displayFeet(billedFeet)} ft", MARGIN, y, headerPaint)
         y += 24f
 
         // The drawing, on the documents the customer reads.
@@ -624,60 +630,16 @@ object PdfExporter {
         // jobs), the geometry is drawn on its own, so those contracts stop
         // shipping with no plan whatsoever.
         if (docKind.isExternal && !docKind.showsQuantitiesOnly) {
-            val maxW = rightX - MARGIN
-            val plan = job.surveyImagePath?.let { p -> runCatching { BitmapFactory.decodeFile(p) }.getOrNull() }
-            val drawableRuns = runs.filter { PlanExtent.hasSomethingToDraw(it) }
-            // A gate standing on its own, at the width it was sold at -- laid
-            // level where it was placed, the way the drawing screen lays it.
-            // Empty on every plan whose gates all sit on a fence line.
-            val standaloneGates = PlanExtent.standaloneGateSpans(drawableRuns, DrawingScale.of(job))
-            if (plan != null && plan.width > 0 && plan.height > 0) {
-                val maxH = 260f
-                val scale = minOf(maxW / plan.width, maxH / plan.height)
-                val w = plan.width * scale
-                val h = plan.height * scale
-                newPageIfNeeded(h + 40f)
+            // Measured first, drawn second, so the page break can be asked
+            // for before anything is put on the page -- and asked for in the
+            // same figure as always. See PlannedPlan.reserveH.
+            val planned = planPlan(job, runs, rightX - MARGIN, PLAN_PHOTO_MAX_H, PLAN_DRAWN_MAX_H)
+            if (planned != null) {
+                newPageIfNeeded(planned.reserveH + 40f)
                 canvas.drawText(labels.thePlan, MARGIN, y, sectionPaint)
                 y += 14f
-                canvas.drawBitmap(plan, null, android.graphics.RectF(MARGIN, y, MARGIN + w, y + h), null)
-                // Points are stored in the image's own pixel space, so the
-                // same scale that placed the photo places the fence on it.
-                drawRunGeometry(canvas, drawableRuns, standaloneGates, { MARGIN + it * scale }, { y + it * scale })
-                y += h + 18f
-            } else if (drawableRuns.isNotEmpty()) {
-                // Fitted to every corner and every gate marker, as it always
-                // was, and to both posts of a gate standing on its own. A plan
-                // that is one such gate is one point otherwise -- a box with
-                // no size, which the check below refused, so a gate-only
-                // contract went out with no plan at all.
-                val box = PlanExtent.bounds(
-                    fitted = drawableRuns.flatMap { run ->
-                        com.fenceestimator.app.geometry.FenceCodec.decodePoints(run.pointsEncoded) +
-                            com.fenceestimator.app.geometry.FenceCodec.decodeGates(run.gatesEncoded)
-                                .map { com.fenceestimator.app.geometry.FencePoint(it.x, it.y) }
-                    },
-                    standalone = standaloneGates.map { it.second }
-                )
-                if (box != null) {
-                    var minX = box.minX; var minY = box.minY
-                    var maxX = box.maxX; var maxYv = box.maxY
-                    val pad = 0.06f * maxOf(maxX - minX, maxYv - minY, 1f)
-                    minX -= pad; minY -= pad; maxX += pad; maxYv += pad
-                    val h = 220f
-                    val scale = minOf(maxW / (maxX - minX), h / (maxYv - minY))
-                    val w = (maxX - minX) * scale
-                    newPageIfNeeded(h + 40f)
-                    canvas.drawText(labels.thePlan, MARGIN, y, sectionPaint)
-                    y += 14f
-                    val bg = Paint().apply { color = 0xFFF7F8FA.toInt() }
-                    val border = Paint().apply { color = 0xFFD7DEE8.toInt(); style = Paint.Style.STROKE; strokeWidth = 1.5f }
-                    canvas.drawRect(MARGIN, y, MARGIN + w, y + (maxYv - minY) * scale, bg)
-                    canvas.drawRect(MARGIN, y, MARGIN + w, y + (maxYv - minY) * scale, border)
-                    val yTop = y
-                    drawRunGeometry(canvas, drawableRuns, standaloneGates,
-                        { MARGIN + (it - minX) * scale }, { yTop + (it - minY) * scale })
-                    y += (maxYv - minY) * scale + 18f
-                }
+                drawPlanned(canvas, planned, MARGIN, y)
+                y += planned.drawnH + 18f
             }
         }
 
@@ -779,6 +741,204 @@ object PdfExporter {
         val safeName = job.customerName.ifBlank { "customer" }
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
         val outFile = File(pdfDir, "${fileLabel}_${estimateNumber}_${safeName}.pdf")
+        FileOutputStream(outFile).use { document.writeTo(it) }
+        document.close()
+        return outFile
+    }
+
+    /**
+     * How much height the plan may take on a document that has other things
+     * on it. The two differ, and they are the figures the contract has always
+     * used: a photograph carries its own aspect ratio and is given a little
+     * more room, while the drawn-from-scratch plan is boxed slightly tighter.
+     */
+    private const val PLAN_PHOTO_MAX_H = 260f
+    private const val PLAN_DRAWN_MAX_H = 220f
+
+    /**
+     * A job's plan, measured but not yet drawn.
+     *
+     * ONE ROUTINE FOR TWO DOCUMENTS. The contract the customer signs and the
+     * standalone site-plan sheet both want the plan, and the choice between
+     * "the photo with the fence drawn on it" and "the fence on its own" used
+     * to be inline in [export] where nothing else could reach it. A second
+     * copy would have drifted, and a plan drawn two ways is two different
+     * claims about the same lot.
+     *
+     * @property drawnH how tall the plan actually comes out.
+     * @property reserveH how much room to ask the page for first. NOT the
+     *   same number, and deliberately so: the contract's drawn-plan branch has
+     *   always reserved the full box height rather than the height it ended up
+     *   using, so a plan landing near the bottom of a page breaks today
+     *   exactly where it broke before this was pulled apart.
+     */
+    private class PlannedPlan(
+        val photo: android.graphics.Bitmap?,
+        val runs: List<FenceRun>,
+        val gates: List<Pair<com.fenceestimator.app.geometry.GateMarker, com.fenceestimator.app.geometry.GateSpan>>,
+        val fit: PlanExtent.Fit?,
+        val drawnW: Float,
+        val drawnH: Float,
+        val reserveH: Float,
+    )
+
+    /**
+     * Works out how the plan will sit in a box [maxW] wide, or null when the
+     * job has nothing to draw -- no photo and no run with any geometry on it.
+     */
+    private fun planPlan(
+        job: Job,
+        runs: List<FenceRun>,
+        maxW: Float,
+        photoMaxH: Float,
+        planMaxH: Float,
+    ): PlannedPlan? {
+        val photo = job.surveyImagePath?.let { p ->
+            runCatching { BitmapFactory.decodeFile(p) }.getOrNull()
+        }
+        val drawableRuns = runs.filter { PlanExtent.hasSomethingToDraw(it) }
+        // A gate standing on its own, at the width it was sold at -- laid
+        // level where it was placed, the way the drawing screen lays it.
+        // Empty on every plan whose gates all sit on a fence line.
+        val standaloneGates = PlanExtent.standaloneGateSpans(drawableRuns, DrawingScale.of(job))
+
+        if (photo != null && photo.width > 0 && photo.height > 0) {
+            val scale = minOf(maxW / photo.width, photoMaxH / photo.height)
+            val h = photo.height * scale
+            return PlannedPlan(
+                photo = photo, runs = drawableRuns, gates = standaloneGates, fit = null,
+                drawnW = photo.width * scale, drawnH = h, reserveH = h,
+            )
+        }
+
+        if (drawableRuns.isEmpty()) return null
+        // Fitted to every corner and every gate marker, and to both posts of
+        // a gate standing on its own. A plan that is one such gate is one
+        // point otherwise -- a box with no size, which PlanExtent.bounds
+        // refuses, so a gate-only contract went out with no plan at all.
+        val fit = PlanExtent.fit(
+            fitted = drawableRuns.flatMap { run ->
+                com.fenceestimator.app.geometry.FenceCodec.decodePoints(run.pointsEncoded) +
+                    com.fenceestimator.app.geometry.FenceCodec.decodeGates(run.gatesEncoded)
+                        .map { com.fenceestimator.app.geometry.FencePoint(it.x, it.y) }
+            },
+            standalone = standaloneGates.map { it.second },
+            maxW = maxW,
+            maxH = planMaxH,
+        ) ?: return null
+
+        return PlannedPlan(
+            photo = null, runs = drawableRuns, gates = standaloneGates, fit = fit,
+            drawnW = fit.drawnW, drawnH = fit.drawnH, reserveH = planMaxH,
+        )
+    }
+
+    /** Puts a [PlannedPlan] on the page with its top-left corner at [left], [top]. */
+    private fun drawPlanned(
+        canvas: android.graphics.Canvas,
+        planned: PlannedPlan,
+        left: Float,
+        top: Float,
+    ) {
+        val photo = planned.photo
+        if (photo != null) {
+            canvas.drawBitmap(
+                photo, null,
+                android.graphics.RectF(left, top, left + planned.drawnW, top + planned.drawnH),
+                null
+            )
+            // Points are stored in the image's own pixel space, so the same
+            // scale that placed the photo places the fence on it.
+            val scale = planned.drawnW / photo.width
+            drawRunGeometry(canvas, planned.runs, planned.gates,
+                { left + it * scale }, { top + it * scale })
+            return
+        }
+
+        val fit = planned.fit ?: return
+        val bg = Paint().apply { color = 0xFFF7F8FA.toInt() }
+        val border = Paint().apply {
+            color = 0xFFD7DEE8.toInt(); style = Paint.Style.STROKE; strokeWidth = 1.5f
+        }
+        canvas.drawRect(left, top, left + fit.drawnW, top + fit.drawnH, bg)
+        canvas.drawRect(left, top, left + fit.drawnW, top + fit.drawnH, border)
+        drawRunGeometry(canvas, planned.runs, planned.gates,
+            { left + (it - fit.minX) * fit.scale }, { top + (it - fit.minY) * fit.scale })
+    }
+
+    /**
+     * THE PLAN ON ITS OWN SHEET, with no money anywhere on it.
+     *
+     * The plan only existed inside the contract and the invoice, and those
+     * carry the price. So every time somebody needed just the drawing -- an
+     * HOA packet, a permit counter, a crew member who wants the layout
+     * without the customer's figures on his phone -- the only thing to hand
+     * them was a document with the price on it. People work around that by
+     * screenshotting the drawing screen, which loses the scale, the gate
+     * widths and the heights.
+     *
+     * One page, always: the plan is fitted to the room available rather than
+     * flowed, so there is nothing to break across pages. Returns the file.
+     */
+    fun exportSitePlan(
+        context: Context,
+        job: Job,
+        business: BusinessProfile,
+        runs: List<FenceRun>,
+    ): File {
+        val labels = PdfLabels(business.language)
+        val dateFormat = dateFormatFor(business.language)
+        val document = PdfDocument()
+        val pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, 1).create()
+        val page = document.startPage(pageInfo)
+        val canvas = page.canvas
+        var y = MARGIN
+
+        val titlePaint = Paint().apply {
+            textSize = 22f; typeface = Typeface.DEFAULT_BOLD; color = 0xFF1E2A3D.toInt()
+        }
+        val headerPaint = Paint().apply { textSize = 11f; color = 0xFF444444.toInt() }
+        val labelPaint = Paint().apply { textSize = 10f; color = 0xFF888888.toInt() }
+
+        canvas.drawText(labels.docTitleSitePlan, MARGIN, y + 18f, titlePaint)
+        y += 34f
+        if (business.businessName.isNotBlank()) {
+            canvas.drawText(business.businessName, MARGIN, y, headerPaint)
+            y += 15f
+        }
+        val who = job.customerName.ifBlank { "" }
+        if (who.isNotBlank()) {
+            canvas.drawText(who, MARGIN, y, headerPaint)
+            y += 15f
+        }
+        if (job.address.isNotBlank()) {
+            canvas.drawText(job.address, MARGIN, y, headerPaint)
+            y += 15f
+        }
+        canvas.drawText(dateFormat.format(java.util.Date()), MARGIN, y, labelPaint)
+        y += 20f
+
+        // Said on the sheet, not just meant by it. Somebody handing this to an
+        // HOA should be able to see at a glance that they are not handing over
+        // their pricing.
+        canvas.drawText(labels.sitePlanNoPrices, MARGIN, y, labelPaint)
+        y += 18f
+
+        // Every point left on the page goes to the drawing, which is the whole
+        // purpose of the sheet -- the contract's 220 would waste two thirds of
+        // it.
+        val maxW = PAGE_WIDTH - 2 * MARGIN
+        val maxH = PAGE_HEIGHT - MARGIN - y
+        val planned = planPlan(job, runs, maxW, maxH, maxH)
+        if (planned != null) drawPlanned(canvas, planned, MARGIN, y)
+        else canvas.drawText(labels.thePlan, MARGIN, y, labelPaint)
+
+        document.finishPage(page)
+
+        val pdfDir = File(context.cacheDir, "pdfs").apply { mkdirs() }
+        val safeName = job.customerName.ifBlank { "customer" }
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val outFile = File(pdfDir, "SitePlan_${safeName}.pdf")
         FileOutputStream(outFile).use { document.writeTo(it) }
         document.close()
         return outFile
