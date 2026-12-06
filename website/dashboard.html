@@ -11957,6 +11957,20 @@ function bellClose(){
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open) renderBell();
     });
+    /* THE PANEL STAYS PUT WHILE YOU ARE USING IT.
+       The guard directly below asks where the click landed before closing.
+       A SECOND handler on document does not: closeHeaderMenus() shuts all
+       three header popovers unconditionally, so a filter chip, "Mark all
+       read" or the desktop-alerts button closed this drawer out from under
+       the very thing it had just done -- you pick a category and the list
+       you picked it for is gone.
+       The snooze button was the one control that survived, because it stops
+       its own click. This does that once for the whole panel instead of
+       button by button, so a control added in here later inherits it rather
+       than having to remember. Anything inside that SHOULD close the panel
+       says so out loud by calling bellClose() -- a row does, right before
+       it opens the job. */
+    pop.addEventListener('click', e => { e.stopPropagation(); });
     document.addEventListener('click', e => {
       if (!pop.hidden && !e.target.closest('#bellBox')) bellClose();
     });
