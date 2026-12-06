@@ -2094,6 +2094,30 @@ fun SurveyDrawScreen(
                             )
                         }
 
+                        // A SCALE WHERE THE GRID IS NOT.
+                        //
+                        // drawSurveyBackground paints the reference grid only
+                        // when there is no photo, so over a site photo or
+                        // satellite imagery nothing on screen says how big
+                        // anything is -- and that is the ordinary case on a
+                        // real lot. The side labels give each side its own
+                        // length and say nothing about the gap between two
+                        // fences or the depth of a garden.
+                        //
+                        // Deliberately NOT drawn over the plain grid
+                        // background, which is already a ruler and carries
+                        // its own distance labels, nor while a fit is in hand
+                        // -- the fitting grid just above is up for exactly
+                        // this purpose, and a second scale over it would be
+                        // two rulers disagreeing by a pixel.
+                        if (fitting == null && (bmp != null || satelliteOn) &&
+                            pxPerFt != null && pxPerFt > 0f
+                        ) {
+                            drawEdgeRuler(
+                                transform, canvasContentSize.first, canvasContentSize.second, pxPerFt
+                            )
+                        }
+
                         // A gate at its real width, hung on real posts, drawn
                         // the same way whichever run it belongs to -- see the
                         // active run's gates further down for why it looks the
@@ -5103,6 +5127,94 @@ private const val MAX_GRID_LINES_PER_AXIS = 200
  * is always a labelled one.
  */
 private const val FIT_GRID_MIN_SQUARE_PX = 64f
+
+/**
+ * The closest two edge-ruler ticks may sit on screen, in pixels. Small
+ * enough that the ticks read as a ruler rather than as a handful of marks,
+ * wide enough that they never merge into a grey band.
+ */
+private const val EDGE_RULER_MIN_GAP_PX = 12f
+
+/** How long a tick is, on screen, and how long every fifth one is. */
+private const val EDGE_RULER_TICK_PX = 6f
+private const val EDGE_RULER_MAJOR_TICK_PX = 12f
+
+/**
+ * SUBTLE TICKS DOWN TWO EDGES OF THE DRAWING, in real feet.
+ *
+ * [drawGrid] paints the reference grid only where there is no photo, so the
+ * moment a fence is traced over a site photo or satellite imagery -- which is
+ * the ordinary case on a real lot -- there is nothing on screen saying how
+ * big anything is. The dimension labels on each side give that side's own
+ * length. They say nothing about the gap between two fences, the depth of a
+ * garden, or how far a run sits off the house, and those are the distances
+ * somebody eyeballs while deciding whether the drawing is right.
+ *
+ * TICKS RATHER THAN A GRID, along the top and left edges only: over a photo a
+ * full lattice hides the very thing being traced. Short, thin and
+ * semi-transparent, with every fifth tick longer so they count in fives
+ * without having to be read.
+ *
+ * THE INTERVAL IS NOT CHOSEN HERE. [DrawingFit.edgeRulerStepUnits] picks it,
+ * from [DrawingFit.niceGridStepFt] -- the same function the fitting grid uses
+ * -- so the ruler and that grid can never drift apart, and the bound on how
+ * many ticks may be asked for lives there with its own tests. A null answer
+ * means there is no sane ruler to draw (no scale yet, or nothing to draw on)
+ * and nothing is painted: a ruler with no scale behind it is worse than no
+ * ruler, because it invites somebody to count it.
+ *
+ * Purely cosmetic. Nothing here writes a point, a scale or a price.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEdgeRuler(
+    transform: FitTransform,
+    contentW: Int,
+    contentH: Int,
+    pxPerFt: Float,
+) {
+    val step = DrawingFit.edgeRulerStepUnits(
+        contentW = contentW,
+        pxPerFt = pxPerFt,
+        scale = transform.scale,
+        minGapPx = EDGE_RULER_MIN_GAP_PX,
+        maxTicks = MAX_GRID_LINES_PER_AXIS,
+    ) ?: return
+
+    // Shared with the grid via PlanColors, so a tick and a gridline are the
+    // same colour on either background and on the crew's copy of this plan.
+    val color = PlanColors.gridMajor
+
+    var index = 0
+    var x = 0f
+    while (x <= contentW) {
+        val cx = x * transform.scale + transform.offsetX
+        val major = index % 5 == 0
+        drawLine(
+            color.copy(alpha = color.alpha * if (major) 0.55f else 0.3f),
+            Offset(cx, transform.offsetY),
+            // Tick lengths are screen pixels, deliberately not scaled: a ruler
+            // mark that grew with the zoom would become a gridline.
+            Offset(cx, transform.offsetY + if (major) EDGE_RULER_MAJOR_TICK_PX else EDGE_RULER_TICK_PX),
+            strokeWidth = if (major) 1.5f else 0.75f
+        )
+        x += step
+        index++
+    }
+
+    index = 0
+    var y = 0f
+    while (y <= contentH) {
+        val cy = y * transform.scale + transform.offsetY
+        val major = index % 5 == 0
+        drawLine(
+            color.copy(alpha = color.alpha * if (major) 0.55f else 0.3f),
+            Offset(transform.offsetX, cy),
+            Offset(transform.offsetX + if (major) EDGE_RULER_MAJOR_TICK_PX else EDGE_RULER_TICK_PX, cy),
+            strokeWidth = if (major) 1.5f else 0.75f
+        )
+        y += step
+        index++
+    }
+}
 
 /**
  * Draws the no-photo grid: the background rectangle, then vertical and
