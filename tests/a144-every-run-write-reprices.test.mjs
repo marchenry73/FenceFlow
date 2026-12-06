@@ -45,9 +45,16 @@ const read = (p) => readFileSync(p, "utf8").split("\r\n").join("\n");
 const code = (src) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-/** Anything that actually rebuilds a run's priced lines. */
+/**
+ * Anything that actually rebuilds a run's priced lines.
+ *
+ * priceNewRun is the drawing screen's own wrapper for a row it has just
+ * created with points on it, which the watcher cannot reach. A name on this
+ * list is a claim that the function behind it prices, so the test below
+ * checks that one -- a marker naming an empty function is a hole.
+ */
 const REPRICES =
-  /regenerateSuggested\s*\(|regenerateAll\s*\(|TakeoffRefresher\.refreshRun\s*\(|TakeoffRefresher\.refreshAfterTypeChange\s*\(/;
+  /regenerateSuggested\s*\(|regenerateAll\s*\(|TakeoffRefresher\.refreshRun\s*\(|TakeoffRefresher\.refreshAfterTypeChange\s*\(|priceNewRun\s*\(/;
 
 /**
  * Writes that deliberately do not re-price, each with the reason it is right.
@@ -72,6 +79,25 @@ const EXEMPT = {
     "decision with a reapproval fingerprint behind it (docs/JOINING_RUNS.md), " +
     "not a thing to change while fixing a readout. Raised with the owner; this " +
     "entry is the record that it is known and unresolved, not that it is right.",
+};
+
+/**
+ * Creates that deliberately do not price the new run, each with its reason.
+ *
+ * A run created BLANK has no geometry to price, and pricing it would invent a
+ * bill of materials for a side nobody has drawn yet. Checked for staleness
+ * exactly like EXEMPT, for the same reason.
+ */
+const CREATE_EXEMPT = {
+  "ui/runs/FenceRunListViewModel.kt#addRun":
+    "Creates an empty side from the spec defaults -- no points, so there is " +
+    "nothing to measure and nothing to price until somebody draws it.",
+  "ui/runs/FenceRunListViewModel.kt#duplicateRun":
+    "Copies the SPEC and deliberately clears the drawing, so the copy has no " +
+    "geometry to price either. The cleared points are its own guard's business.",
+  "ui/survey/SurveyViewModel.kt#createBlankRun":
+    "The drawing screen's own empty side, created before the first point is " +
+    "put down. The watcher prices it the moment points land on it.",
 };
 
 /** Every SurveyViewModel write is covered by one watcher; asserted below. */
@@ -122,6 +148,32 @@ function writeSites() {
       // never re-price (a pull writing prices would fight the other phone).
       if (/fun\s+$/.test(before)) continue;
       if (/FromCloud\s*\($/.test(src.slice(m.index - 20, m.index + 1))) continue;
+      const { name, body } = enclosing(src, m.index);
+      sites.push({ rel, fn: name, body });
+    }
+  }
+  return sites;
+}
+
+/**
+ * Every place that CREATES a fence run, outside the cloud pull.
+ *
+ * Kept apart from writeSites because the answer differs: an update to a run
+ * on the drawing screen is covered by the watcher, and a create is not.
+ */
+function createSites() {
+  const sites = [];
+  for (const file of kotlinFiles(APP)) {
+    const rel = relative(APP, file).split("\\").join("/");
+    const src = code(read(file));
+    // createFenceRunFromCloud does not match this: the name runs on past the
+    // paren, so the cloud pull is excluded by construction rather than by a
+    // filter that could be edited away.
+    const re = /createFenceRun\s*\(/g;
+    let m;
+    while ((m = re.exec(src)) !== null) {
+      const before = src.slice(Math.max(0, m.index - 40), m.index);
+      if (/fun\s+$/.test(before)) continue; // the repository's own declaration
       const { name, body } = enclosing(src, m.index);
       sites.push({ rel, fn: name, body });
     }
@@ -198,4 +250,104 @@ test("POSITIVE CONTROL: the scan finds real sites and the checker can fail", () 
   const { name, body } = enclosing(fake, fake.indexOf("updateFenceRun"));
   assert.equal(name, "writesAndForgets");
   assert.doesNotMatch(body, REPRICES, "the marker list matches a function that does not re-price");
+});
+
+test("a run created with a drawing already on it gets priced, or is exempt with a reason", () => {
+  // THE CASE THIS CATCHES. A side split in two on the drawing screen keeps its
+  // own row for the near half and gets a NEW row for the far half, points and
+  // all. The near half is re-priced -- its row changed, so the watcher sees it.
+  // The far half is a row the watcher has never seen, and refreshRun's own
+  // `takeoffLines.isEmpty()` guard then keeps an unpriced run unpriced. So the
+  // drawing shows a fence, the footage counts it, and the quote bills nothing
+  // for it until somebody presses Suggest Quantities by hand.
+  const sites = createSites();
+  assert.ok(
+    sites.length >= 4,
+    `only ${sites.length} create sites found -- the scan has stopped working`,
+  );
+
+  const offenders = [];
+  for (const { rel, fn, body } of sites) {
+    if (REPRICES.test(body)) continue;
+    const key = `${rel}#${fn}`;
+    if (Object.hasOwn(CREATE_EXEMPT, key)) continue;
+    offenders.push(key);
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    "these create a fence run and never price it. If the new row carries a drawing " +
+      "-- a split, a copy -- then the canvas shows fence the quote bills nothing " +
+      "for, and no watcher will ever catch up with it: " + offenders.join(", "),
+  );
+});
+
+test("the watcher cannot price a row it has never seen, which is why no create is exempt by file", () => {
+  // SurveyViewModel is exempt as a FILE for UPDATES because one watcher covers
+  // every one of them. That reasoning does not reach a CREATE, and this is the
+  // line that decides it: a run whose id was absent from the previous snapshot
+  // is skipped.
+  //
+  // A side drawn by hand is unaffected -- it is created blank, so its id is
+  // already known by the time points land on it, and the change in its
+  // signature is what prices it. A row created with its points ALREADY ON IT is
+  // never seen changing at all.
+  //
+  // If this condition is ever dropped so that new ids are covered too, come back
+  // and revisit CREATE_EXEMPT. Not before.
+  const src = code(read(join(APP, WATCHED_FILE)));
+  assert.match(
+    src,
+    /previous\[id\]\s*!=\s*null\s*&&/,
+    "the watcher no longer skips ids it has not seen -- re-read CREATE_EXEMPT, " +
+      "because a create may now be covered by the watcher after all",
+  );
+});
+
+test("no create exemption has gone stale, and the create scan can fail", () => {
+  const sites = createSites();
+  const present = new Set(sites.map((s) => `${s.rel}#${s.fn}`));
+  const stale = Object.keys(CREATE_EXEMPT).filter((k) => !present.has(k));
+  assert.deepEqual(stale, [], "exempted but no longer a create site: " + stale.join(", "));
+
+  // The known-good one: the side screen's own split, which does price the piece
+  // it breaks off -- and carries the paragraph saying why.
+  const good = sites.find((s) => s.rel === "ui/runs/RunEditViewModel.kt" && s.fn === "splitAt");
+  assert.ok(good, "the scan no longer finds RunEditViewModel.splitAt");
+  assert.match(good.body, REPRICES, "splitAt stopped pricing the piece it split off");
+
+  // And a forgetful create really is caught.
+  const fake = "\n    fun splitsAndForgets() {\n        repository.createFenceRun(far)\n    }\n";
+  const { name, body } = enclosing(fake, fake.indexOf("createFenceRun"));
+  assert.equal(name, "splitsAndForgets");
+  assert.doesNotMatch(body, REPRICES, "the marker list matches a create that does not price");
+});
+
+test("the wrapper the marker list vouches for really does price", () => {
+  // eraseSegment satisfies the scan above by calling priceNewRun, so that name
+  // is now part of the rule rather than an implementation detail. Emptied or
+  // narrowed, it would take the guard with it and say nothing.
+  const src = code(read(join(APP, WATCHED_FILE)));
+  const { body } = enclosing(src, src.indexOf("fun priceNewRun"));
+  assert.match(
+    body,
+    /TakeoffRefresher\.refreshRun/,
+    "priceNewRun no longer prices anything, and every create that trusts it is " +
+      "now unguarded",
+  );
+  // priceUnpriced is the whole point: a row created with its drawing on it has
+  // no lines yet, and refreshRun leaves such a row alone without this.
+  assert.match(
+    body,
+    /priceUnpriced\s*=\s*true/,
+    "priceNewRun stopped asking for an unpriced row to be priced, which is the " +
+      "only thing it was for",
+  );
+  // And the crew shield, which every re-price on this screen answers to.
+  assert.match(
+    body,
+    /repriceOnDrawingChange\s*\|\|\s*!viewerMayReprice\(\)/,
+    "priceNewRun prices without asking whether this phone may -- a crew phone " +
+      "would start writing money",
+  );
 });

@@ -2395,6 +2395,50 @@ class SurveyViewModel(
     }
 
     /**
+     * Prices a run this screen has just CREATED with a drawing already on it.
+     *
+     * [watchDrawingForRepricing] CANNOT, and that is not an oversight in it: it
+     * re-prices the rows whose pricing signature changed, and a row it has
+     * never seen has no earlier signature to differ from -- hence the
+     * `previous[id] != null` in it. A side drawn by hand is covered, because it
+     * is created blank and the points then land on an id the watcher already
+     * knows. A side created with its points ALREADY ON IT is never seen
+     * changing at all, and [TakeoffRefresher.refreshRun]'s own
+     * `takeoffLines.isEmpty()` guard then keeps a run with no lines unpriced
+     * for good.
+     *
+     * So without this, the far half of a split showed fence on the canvas, was
+     * counted in the job's footage, and was billed at nothing on the quote
+     * until somebody happened to press Suggest Quantities by hand. The near
+     * half was priced, which is what made it quiet: the total moved, so it
+     * looked like the split had been taken account of.
+     *
+     * priceUnpriced = true -- the same answer the watcher gives the OTHER half
+     * of the same cut. On this screen, putting a side on the drawing is asking
+     * for it to be priced, and any other answer prices one half of a split and
+     * not the other.
+     *
+     * Same gate, same failure banner and same reporting as [repriceEveryRun]:
+     * a crew phone still may not re-price, and a failure still says so on the
+     * canvas rather than leaving the materials quietly behind the drawing.
+     */
+    private suspend fun priceNewRun(run: FenceRun) {
+        if (!repriceOnDrawingChange || !viewerMayReprice()) return
+        withContext(Dispatchers.IO) {
+            runCatching {
+                TakeoffRefresher.refreshRun(
+                    repository, run, mayReprice = true, priceUnpriced = true,
+                )
+            }
+                .onSuccess { _repriceFailed.value = false }
+                .onFailure { e ->
+                    CrashReporter.report(appContext, "survey-reprice", e)
+                    _repriceFailed.value = true
+                }
+        }
+    }
+
+    /**
      * Whether this job has a customer approval that an attachment would
      * withdraw -- the same predicate the drawing screen's edit warning uses,
      * so the two cannot come to disagree.
@@ -2919,20 +2963,27 @@ class SurveyViewModel(
                     // and two rows sharing one cloud identity is how deleting
                     // one kills the other on every phone.
                     val siblings = repository.getFenceRuns(jobId)
-                    repository.createFenceRun(
-                        run.copy(
-                            id = 0,
-                            syncId = java.util.UUID.randomUUID().toString(),
-                            label = nextQuickRunLabel(siblings.map { it.label }, run.isTeardown),
-                            sortOrder = (siblings.maxOfOrNull { it.sortOrder } ?: -1) + 1,
-                            // The cut end is free; the far end keeps whatever
-                            // the original was attached to.
-                            startJoint = "",
-                            endJoint = run.endJoint,
-                            pointsEncoded = FenceCodec.encodePoints(plan.split),
-                            gatesEncoded = FenceCodec.encodeGates(plan.splitGates),
-                        )
+                    val far = run.copy(
+                        id = 0,
+                        syncId = java.util.UUID.randomUUID().toString(),
+                        label = nextQuickRunLabel(siblings.map { it.label }, run.isTeardown),
+                        sortOrder = (siblings.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+                        // The cut end is free; the far end keeps whatever
+                        // the original was attached to.
+                        startJoint = "",
+                        endJoint = run.endJoint,
+                        pointsEncoded = FenceCodec.encodePoints(plan.split),
+                        gatesEncoded = FenceCodec.encodeGates(plan.splitGates),
                     )
+                    val farId = repository.createFenceRun(far)
+
+                    // AND PRICE IT, because nothing else ever will. The near
+                    // half above went through commitEdit, so its row changed
+                    // and the watcher re-prices it; this one is a row the
+                    // watcher has never seen. See [priceNewRun] -- without it
+                    // the canvas showed this fence, the footage counted it,
+                    // and the quote billed nothing for it.
+                    priceNewRun(far.copy(id = farId))
                 }
             }
         }
