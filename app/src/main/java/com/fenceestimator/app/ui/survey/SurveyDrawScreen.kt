@@ -1281,6 +1281,25 @@ fun SurveyDrawScreen(
                 // closed, typed or turned into a teardown, is ignored by the
                 // price and is therefore not drawn as attached either.
                 val jointMarkers = remember(runs, job2) { viewModel.jointMarkers() }
+                // WHICH OF THOSE JOINTS CHANGES HEIGHT, and to what.
+                //
+                // A run has ONE height -- RunSplit cuts a run in two by
+                // distance precisely so each half can have its own -- so a
+                // height change is always a joint between two runs, never a
+                // vertex inside one. The markers already know which ends
+                // meet where; this reads the heights off them.
+                //
+                // It does NOT work out which side is billed for the shared
+                // post. That rule lives in the engine, it is written down in
+                // three places already, and a fourth opinion on it here
+                // could disagree with the price while looking authoritative.
+                val heightSplits = remember(runs, jointMarkers) {
+                    val heightOf = runs.associate { it.syncId to it.panelHeightFt }
+                    jointMarkers.mapNotNull { m ->
+                        com.fenceestimator.app.geometry.FenceHeights.splitAt(m.ends) { heightOf[it] }
+                            ?.let { m.jointId to it }
+                    }.toMap()
+                }
                 val attachTargets = remember(runs, job2, mode) {
                     if (mode == SurveyMode.JOIN) viewModel.attachableEnds() else emptyList()
                 }
@@ -2272,6 +2291,18 @@ fun SurveyDrawScreen(
                                 .forEach { (from, to) ->
                                     drawLine(otherColor, transform.toCanvas(from), transform.toCanvas(to), strokeWidth = 4f)
                                 }
+                            // THE OTHER SIDES GET THEIR HEIGHT TOO. Seeing
+                            // the 6ft boundary against the 4ft pool side in
+                            // one glance is the whole point; a label only on
+                            // the selected run would mean selecting each one
+                            // in turn to compare them. Faded with the line
+                            // it belongs to, so it reads as that side's.
+                            if (showDimensionsLayer) {
+                                drawRunHeightLabel(
+                                    other.run.panelHeightFt, other.points, other.run.closedLoop,
+                                    transform, otherColor, otherRunAlpha(viewZoom),
+                                )
+                            }
                         }
                         // Gates after every line, so one run's line can never be
                         // drawn across another run's gate. Gate colour on every
@@ -2379,6 +2410,15 @@ fun SurveyDrawScreen(
                             }
                         }
 
+                        // Its height, beside the longest wall. Same layer
+                        // toggle as the lengths: a height is a dimension.
+                        if (showDimensionsLayer) {
+                            drawRunHeightLabel(
+                                activeRun.panelHeightFt, points, activeRun.closedLoop,
+                                transform, activeLineColor, 1f,
+                            )
+                        }
+
                         val vertexRadius = if (mode == SurveyMode.ADJUST) 14f else 11f
                         geometry.vertices.forEach { v ->
                             val c = transform.toCanvas(v.point)
@@ -2450,6 +2490,54 @@ fun SurveyDrawScreen(
                                     isFakeBoldText = true
                                 }
                             )
+
+                            // A STEP IN THE FENCE IS MARKED AS ONE.
+                            //
+                            // Where two heights meet, the post is the tall
+                            // one's and the panel on the short side is cut
+                            // down, so this is the joint somebody checks
+                            // before pricing -- and the one a wrong spec
+                            // hides at. The two heights are written beside
+                            // it rather than inside the disc, which already
+                            // carries how many ends meet here.
+                            //
+                            // Only ever drawn for a joint where they
+                            // genuinely differ: marking every joint would
+                            // make the one that matters invisible, which is
+                            // the reason splitAt answers null for a joint
+                            // whose sides agree.
+                            val split = heightSplits[marker.jointId]
+                            // The TEXT is the mark, with no second ring: the
+                            // disc already carries a white stroke and an
+                            // amber one when the two ends have drifted
+                            // apart, and a third ring just outside those
+                            // would be one more circle to tell from the
+                            // others rather than information.
+                            if (split != null) {
+                                val lo = com.fenceestimator.app.geometry.FenceHeights.label(split.first())
+                                val hi = com.fenceestimator.app.geometry.FenceHeights.label(split.last())
+                                if (lo != null && hi != null) {
+                                    val text = "$lo/$hi"
+                                    val p = android.graphics.Paint().apply {
+                                        textSize = 24f
+                                        textAlign = android.graphics.Paint.Align.CENTER
+                                        isAntiAlias = true
+                                        isFakeBoldText = true
+                                    }
+                                    val hw = p.measureText(text) / 2f + 6f
+                                    drawContext.canvas.nativeCanvas.drawRoundRect(
+                                        c.x - hw, c.y + 30f, c.x + hw, c.y + 57f, 7f, 7f,
+                                        android.graphics.Paint().apply {
+                                            color = android.graphics.Color.argb(214, 255, 255, 255)
+                                            isAntiAlias = true
+                                        }
+                                    )
+                                    drawContext.canvas.nativeCanvas.drawText(
+                                        text, c.x, c.y + 50f,
+                                        p.apply { color = SteelTeal20.toArgb() }
+                                    )
+                                }
+                            }
                         }
 
                         // While the Attach tool is in hand: a target on every
@@ -5334,6 +5422,86 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGrid(
         y += stepUnits
         lineIndex++
     }
+}
+
+/**
+ * HOW TALL THIS SIDE IS, ON THE SIDE ITSELF.
+ *
+ * A job with a 6 ft boundary and a 4 ft pool side is the ordinary case, and
+ * the height is not a detail: it decides the panel, the post length, the rail
+ * count and the concrete, and at a joint between two heights it decides which
+ * side is billed for the shared post. Until now the drawing said nothing
+ * about it -- the height lived on the side's spec screen -- so the one
+ * picture anybody checks before pricing could not be checked for the
+ * commonest spec mistake there is.
+ *
+ * ON EVERY RUN, not just the selected one, because the comparison between
+ * two sides is the thing worth seeing. On the longest wall of the run, so
+ * there is room for it, and offset on the OPPOSITE side of the line from the
+ * length label so the two never sit on each other.
+ *
+ * The wording is [FenceHeights.label]'s, which is also what decides that a
+ * height with no sensible value is not drawn at all.
+ *
+ * Purely cosmetic: nothing here writes a point, a height or a price.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRunHeightLabel(
+    heightFt: Float,
+    points: List<FencePoint>,
+    closedLoop: Boolean,
+    transform: FitTransform,
+    color: Color,
+    alpha: Float,
+) {
+    val label = com.fenceestimator.app.geometry.FenceHeights.label(heightFt) ?: return
+    if (points.size < 2) return
+
+    // The longest wall on screen, so the text has somewhere to go. Includes
+    // a closed loop's closing side, the same spans the dimensions use.
+    val segCount = if (closedLoop && points.size > 2) points.size else points.size - 1
+    var bestLen = 0f
+    var bestA = transform.toCanvas(points[0])
+    var bestB = transform.toCanvas(points[1])
+    for (i in 0 until segCount) {
+        val a = transform.toCanvas(points[i])
+        val b = transform.toCanvas(points[(i + 1) % points.size])
+        val len = kotlin.math.hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble()).toFloat()
+        if (len > bestLen) {
+            bestLen = len; bestA = a; bestB = b
+        }
+    }
+    // No room anywhere on this run at this zoom: nothing, rather than text
+    // lying across the fence it is describing.
+    if (bestLen < 44f) return
+
+    val mx = (bestA.x + bestB.x) / 2f
+    val my = (bestA.y + bestB.y) / 2f
+    // The normal, NEGATED: the length label takes the other side.
+    val nx = -(-(bestB.y - bestA.y) / bestLen)
+    val ny = -((bestB.x - bestA.x) / bestLen)
+    val lx = mx + nx * 22f
+    val ly = my + ny * 22f
+
+    val paint = android.graphics.Paint().apply {
+        textSize = 25f
+        textAlign = android.graphics.Paint.Align.CENTER
+        isAntiAlias = true
+        isFakeBoldText = true
+    }
+    // A disc behind it for the same reason the length labels have one: this
+    // text lands on satellite imagery of grass, driveway and roof.
+    val halfWidth = paint.measureText(label) / 2f + 6f
+    drawContext.canvas.nativeCanvas.drawRoundRect(
+        lx - halfWidth, ly - 19f, lx + halfWidth, ly + 8f, 7f, 7f,
+        android.graphics.Paint().apply {
+            this.color = android.graphics.Color.argb((214 * alpha).toInt().coerceIn(0, 255), 255, 255, 255)
+            isAntiAlias = true
+        }
+    )
+    drawContext.canvas.nativeCanvas.drawText(
+        label, lx, ly,
+        paint.apply { this.color = color.copy(alpha = alpha).toArgb() }
+    )
 }
 
 /**
