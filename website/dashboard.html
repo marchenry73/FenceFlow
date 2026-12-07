@@ -3570,29 +3570,43 @@
           <div><label data-t="settingsLabelWaste">Waste (%)</label><input id="s_waste" type="number" step="0.5" min="0" max="100" data-t="settingsPhWaste"></div>
         </div>
         <!-- WHICH JOBS THE GATE RATE AND WASTE ACTUALLY REACH.
-             The office copies both onto a job it creates (createJob reads
-             settingOr(stored,'gate_rate',20) off company_settings). A job
-             STARTED ON A PHONE does not: BusinessProfile has no company-level
-             copy of either, so JobsViewModel.createJob -- which carries tax,
-             markup, labour rate and both minimums across, and says in its own
-             comment that it carries "every pricing default" -- leaves
-             Job.gateRatePerFt and Job.wastePercent on the entity defaults of
-             20.0 and 0.0 (Entities.kt:234,240). EstimateEngine.kt:1966 then
-             charges the gate feet at that Kotlin field, so for a company that
-             charges $450/ft on gates a 5 ft gate is $2,250 from the office and
-             $100 from the field.
+             THE GATE RATE HALF IS CLOSED, 7 Dec 2026, on the owner's
+             instruction. CloudSettings now carries `gate_rate`
+             (SettingsSync.kt), it merges into BusinessProfile as
+             `defaultGateRatePerFt = cloud.gateRate ?: defaultGateRatePerFt`,
+             and JobsViewModel.createJob passes it to the new Job. So an
+             office figure now reaches a job started on an OWNER'S or a
+             MANAGER'S phone. Before that, every phone-started job began at
+             Job.gateRatePerFt = 20.0 and EstimateEngine.kt charged the gate
+             feet at it -- for a company charging $450/ft, a 5 ft gate was
+             $2,250 from the office and $100 from the field.
 
-             That divergence is older than this box -- the setup wizard could
-             already set the company key -- but a box here makes it reachable,
-             so the panel says so rather than letting the owner find out from a
-             quote. Closing it properly means a CloudSettings key, a
-             BusinessProfile field and a line in createJob, which changes what
-             a new phone job COSTS; that is March's call, written up in
-             docs/WEB_BRIEF_2026-12-04.md.
-             tests/a245 reads Entities.kt and JobsViewModel.kt and fails if the
-             phone ever starts carrying them, so this note cannot quietly go
-             stale in the direction of being too pessimistic. -->
-        <p style="font-size:11px;color:var(--muted);margin:-4px 0 10px" data-t="settingsGateRateNote">Gate rate and waste start every new job you create here in the office. A job started on a phone begins at $20/ft for gates and no waste allowance whatever this says, because the phones keep those two per job rather than per company -- so if you start a job in the field, set them on the job.</p>
+             TWO THINGS THE NOTE STILL HAS TO SAY, both measured rather than
+             assumed:
+               - A CREW phone does not get it. CrewSettings declares 13 keys
+                 and no gate or waste field at all, so the crew door cannot
+                 carry a money figure even if crew_settings() starts returning
+                 one. a252 pins that by TYPE.
+               - WASTE reaches no phone whatsoever. CloudSettings has 21 keys
+                 and `waste` is not among them, and neither is it in
+                 CrewSettings. A job started on any phone still begins with no
+                 waste allowance.
+             Existing jobs keep the figures they were created with: this is a
+             default for NEW jobs, not a reprice.
+
+             AND THE REASON THIS COMMENT IS BEING REWRITTEN BY HAND.
+             The previous version promised "tests/a245 reads Entities.kt and
+             JobsViewModel.kt and fails if the phone ever starts carrying
+             them". Half of that promise was a DARK CHECK. a245 sliced
+             JobsViewModel with `jobsVm.slice(at, at + 1200)`; the line that
+             closed this gap landed at offset 1278, 78 characters past the end
+             of the window, so "it carries no gate rate" went on passing
+             because its target had fallen OUT OF the text being searched. Its
+             positive control sat at offset 483 -- inside, reassuring, and
+             covering none of the ground the absence was claimed over. The
+             slice is brace-matched now and the control asserts the block
+             reaches past what the absence is claimed about. -->
+        <p style="font-size:11px;color:var(--muted);margin:-4px 0 10px" data-t="settingsGateRateNote">Gate rate starts every new job -- in the office, and on your own or a manager's phone. A crew member's phone still starts a job at $20/ft, because the crew settings carry no money figures. Waste reaches no phone at all, so a job started on any phone begins with no waste allowance: set that one on the job. Jobs that already exist keep the figures they were created with.</p>
         <!-- THE OVERTIME RULE. Its own block rather than two more boxes in the
              grid above, because the grid is headed "the starting values for
              every new job" and these two are not that: they are CREW PAY, they
@@ -6018,7 +6032,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     settingsLabelPanelH:'Panel height (ft)', settingsLabelMinCharge:'Minimum job charge ($)',
     settingsLabelMinLaborCharge:'Minimum labor charge ($)',
     settingsLabelGateRate:'Gate rate ($/ft)',
-    settingsGateRateNote:'Gate rate and waste start every new job you create here in the office. A job started on a phone begins at $20/ft for gates and no waste allowance whatever this says, because the phones keep those two per job rather than per company — so if you start a job in the field, set them on the job.',
+    settingsGateRateNote:'Gate rate starts every new job — in the office, and on your own or a manager\'s phone. A crew member\'s phone still starts a job at $20/ft, because the crew settings carry no money figures. Waste reaches no phone at all, so a job started on any phone begins with no waste allowance: set that one on the job. Jobs that already exist keep the figures they were created with.',
     settingsPhGateRate:'20 if you leave this empty',
     settingsLabelWaste:'Waste (%)',
     settingsPhWaste:'0 if you leave this empty',
@@ -8015,7 +8029,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     settingsLabelPanelH:'Alto del panel (pies)', settingsLabelMinCharge:'Cargo mínimo por trabajo ($)',
     settingsLabelMinLaborCharge:'Cargo mínimo de mano de obra ($)',
     settingsLabelGateRate:'Tarifa de puerta ($/pie)',
-    settingsGateRateNote:'La tarifa de puerta y el desperdicio inician cada trabajo nuevo que usted cree aquí en la oficina. Un trabajo iniciado en un teléfono empieza en $20/pie para puertas y sin margen de desperdicio, diga lo que diga esto, porque los teléfonos guardan esos dos por trabajo y no por empresa — así que si inicia un trabajo en el campo, fíjelos en el trabajo.',
+    settingsGateRateNote:'La tarifa de puerta inicia cada trabajo nuevo — en la oficina y en su teléfono o el de un gerente. El teléfono de un miembro de la cuadrilla sigue iniciando el trabajo en $20/pie, porque los ajustes de cuadrilla no llevan cifras de dinero. El desperdicio no llega a ningún teléfono, así que un trabajo iniciado en cualquier teléfono empieza sin margen de desperdicio: ese fíjelo en el trabajo. Los trabajos que ya existen conservan las cifras con las que fueron creados.',
     settingsPhGateRate:'20 si deja esto vacío',
     settingsLabelWaste:'Desperdicio (%)',
     settingsPhWaste:'0 si deja esto vacío',
@@ -9982,7 +9996,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     settingsLabelPanelH:'Hauteur du panneau (pi)', settingsLabelMinCharge:'Charge minimale par chantier ($)',
     settingsLabelMinLaborCharge:'Charge minimale de main-d’œuvre ($)',
     settingsLabelGateRate:'Tarif de portail ($/pi)',
-    settingsGateRateNote:'Le tarif de portail et la perte démarrent chaque nouveau chantier que vous créez ici au bureau. Un chantier commencé sur un téléphone part à 20 $/pi pour les portails et sans marge de perte, quoi que dise cette page, parce que les téléphones gardent ces deux-là par chantier et non par entreprise — donc si vous commencez un chantier sur le terrain, fixez-les sur le chantier.',
+    settingsGateRateNote:'Le tarif de portail démarre chaque nouveau chantier — au bureau et sur votre téléphone ou celui d’un responsable. Le téléphone d’un membre de l’équipe commence encore à 20 $/pi, parce que les réglages d’équipe ne transportent aucun montant. La perte n’atteint aucun téléphone : un chantier commencé sur un téléphone part sans marge de perte, fixez celle-là sur le chantier. Les chantiers déjà existants gardent les chiffres avec lesquels ils ont été créés.',
     settingsPhGateRate:'20 si vous laissez vide',
     settingsLabelWaste:'Perte (%)',
     settingsPhWaste:'0 si vous laissez vide',

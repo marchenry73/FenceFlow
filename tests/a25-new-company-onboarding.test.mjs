@@ -52,7 +52,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync, statSync, writeFileSync, mkdtempSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync, mkdtempSync, existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -64,7 +64,19 @@ const PROJECT = "newcrgafcptspmapacrx";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const LIVE = process.env.A25_ONBOARD_LIVE === "1";
 const SKIP_LIVE = LIVE ? false : "set A25_ONBOARD_LIVE=1 to run against the production catalogue (read-only)";
-const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
+// A25_ROOT lets a canary sweep aim ONE file at a broken copy without touching
+// the tree: a file present under it wins, everything else still comes from the
+// repo. Without it the only way to prove the CloudSettings assertions below
+// can fail is to edit the real Kotlin sources, which belong to the app
+// session -- so the guards would stay unproven.
+const A25_ROOT = process.env.A25_ROOT || "";
+const read = (rel) => {
+  if (A25_ROOT) {
+    const alt = join(A25_ROOT, rel);
+    if (existsSync(alt)) return readFileSync(alt, "utf8");
+  }
+  return readFileSync(join(ROOT, rel), "utf8");
+};
 
 // ============================================================ extractors ====
 
@@ -884,23 +896,30 @@ test("GAP (pinned): the phone's defaults are literals -- 7% tax, 0 markup, $8/ft
   assert.ok(!/setup|essential|companySetting|catalogCount|observeCatalog/i.test(create), "createJob asks nothing about setup or the catalog");
 });
 
-/* HALF FIXED 5 Dec 2026, and the two halves are now different problems.
+/* THE GATE-RATE HALF CLOSED 7 Dec 2026 (merge 8e80cd50). This test was
+ * REVERSED, not deleted, and the reason is the point.
  *
- * The Settings-tab half is closed: gate_rate, waste, ot_after_hours and
- * ot_multiplier all have boxes there, in the SET map, bounded in
- * saveSettings(). tests/a245-the-overtime-rule-has-a-screen.test.mjs holds
- * that panel; this test keeps watching the ONE assertion it owned that is
- * still true, so the pin tracks the code instead of forbidding the fix.
+ * It used to assert that CloudSettings carries NO gate_rate -- a pin on a
+ * known money gap: the phone kept the figure per job (Entities.kt's Job.
+ * gateRatePerFt = 20.0), so a company rate set in the office reached a job
+ * the office created and not one started in the field -- $2,250 against $100
+ * on a 5 ft gate at $450/ft.
  *
- * The phone half is still open, and is money: CloudSettings carries no
- * gate_rate because the phone keeps it PER JOB (Entities.kt's Job.
- * gateRatePerFt = 20.0), so a company figure set in the office reaches a job
- * the office creates and not one started in the field -- $2,250 against $100
- * on a 5 ft gate at $450/ft. Closing it changes what a new phone job costs,
- * so it is written up in docs/WEB_BRIEF_2026-12-04.md for March rather than
- * shipped, and the Settings tab says so on screen (settingsGateRateNote).
+ * The app session closed it. The moment it did, this assertion started
+ * FORBIDDING the fix: a stale pin does not fail quietly, it fails as though
+ * the repair were the regression. Its own message said so, naming the note
+ * and the a245 block to update -- which is how the whole repair was found.
+ *
+ * So the assertion is now inverted and still owned here: gate_rate MUST be a
+ * cloud key, and if it ever leaves again a field-started job silently returns
+ * to a flat $20/ft.
+ *
+ * ONE HALF IS STILL OPEN and keeps its pin below rather than being dropped
+ * with the fixed one: `waste` reaches no phone at all, office or crew, so a
+ * job started on any phone begins with no waste allowance whatever the office
+ * set. settingsGateRateNote says that on screen, in three languages.
  */
-test("FIXED (Settings tab) / GAP (phone): gate_rate has a field in the office now, and still none on the phone", () => {
+test("FIXED: gate_rate now reaches the phone too / GAP: waste still reaches no phone", () => {
   const SET = new Function(grabConst(DASH, "SET") + "; return SET;")();
   assert.ok(SET.s_tax && SET.s_labor && SET.s_min, "control: the Settings tab's map holds the other essentials");
   assert.ok(Object.values(SET).includes("gate_rate"), "the Settings tab writes gate_rate");
@@ -911,9 +930,14 @@ test("FIXED (Settings tab) / GAP (phone): gate_rate has a field in the office no
   const cloud = sync.slice(sync.indexOf("data class CloudSettings("));
   const fields = cloud.slice(0, matchClose(cloud, cloud.indexOf("(")));
   assert.match(fields, /@SerialName\("labor_rate"\)/, "control: the phone syncs labour rate");
-  assert.ok(!/gate_rate/.test(fields),
-    "the phone now syncs a gate_rate: the office's settingsGateRateNote says it does not, " +
-    "so update that note in all three languages and the section 4b block in a245");
+  // REVERSED 7 Dec 2026. Present, not absent -- see the block above.
+  assert.match(fields, /@SerialName\("gate_rate"\)/,
+    "the phone has STOPPED syncing gate_rate, so a field-started job is back to a flat $20/ft " +
+    "while settingsGateRateNote and a245's section 4b both say otherwise");
+  // The half still open, kept as a live pin: waste is on no phone at all.
+  assert.ok(!/waste/.test(fields),
+    "the phone now syncs waste: settingsGateRateNote still tells the owner it does not, " +
+    "so update that note in all three languages and the section 4c control in a245");
   assert.match(grabFn(DASH, "swRatesHtml"), /id="sw_gate_rate"/, "control: the setup wizard's Rates step still has it");
   assert.match(grabFn(DASH, "swSaveRates"), /gate_rate:/, "and saves it");
 });
