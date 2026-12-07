@@ -137,6 +137,19 @@ data class BusinessProfile(
      */
     /** "He charges a minimum for turning up to a job." Materials do not count toward it. */
     val defaultMinimumLaborCharge: Double = 200.0,
+    /**
+     * The company's gate rate, per foot of gate OPENING rather than per gate.
+     *
+     * 20.0 is the same default `Job.gateRatePerFt` already carries, and that
+     * agreement is the point: a company that has never set a gate rate prices
+     * exactly as it did before this field existed. A different literal here
+     * would have repriced every new job at the moment this shipped.
+     *
+     * Reaches a job in ONE place, `JobsViewModel.createJob`, and only for a
+     * new one. No sync, merge or migration path reads it onto a job that has
+     * already been priced.
+     */
+    val defaultGateRatePerFt: Double = 20.0,
     val defaultToolsListCsv: String = "Post hole digger,4' level,Drill/driver,Circular saw,Tape measure,Post level,Wheelbarrow,Safety glasses,Gloves,String line",
 
     // ---- Overtime, as THIS company has it ----
@@ -717,6 +730,7 @@ class SettingsStore(private val context: Context) {
             prefs[Keys.POST_SPACING] = profile.defaultPostSpacingFt
             prefs[Keys.CONCRETE_BAGS] = profile.defaultConcreteBagsPerPost
             prefs[Keys.LABOR_RATE] = profile.defaultLaborRatePerFt
+            prefs[Keys.GATE_RATE] = profile.defaultGateRatePerFt
             prefs[Keys.FEET_PER_DAY] = profile.feetPerDay
             prefs[Keys.WORKDAY_HOURS] = profile.workdayHours
             prefs[Keys.BREAK_HOURS] = profile.breakHoursPerDay
@@ -764,6 +778,7 @@ class SettingsStore(private val context: Context) {
         val POST_SPACING = floatPreferencesKey("post_spacing")
         val CONCRETE_BAGS = floatPreferencesKey("concrete_bags")
         val LABOR_RATE = doublePreferencesKey("labor_rate")
+        val GATE_RATE = doublePreferencesKey("gate_rate")
         val PANEL_WIDTH = floatPreferencesKey("panel_width")
         val PANEL_HEIGHT = floatPreferencesKey("panel_height")
         val MIN_JOB_CHARGE = doublePreferencesKey("min_job_charge")
@@ -848,6 +863,7 @@ class SettingsStore(private val context: Context) {
             defaultPostSpacingFt = prefs[Keys.POST_SPACING] ?: 6f,
             defaultConcreteBagsPerPost = prefs[Keys.CONCRETE_BAGS] ?: 1f,
             defaultLaborRatePerFt = prefs[Keys.LABOR_RATE] ?: 8.0,
+            defaultGateRatePerFt = prefs[Keys.GATE_RATE] ?: 20.0,
             feetPerDay = prefs[Keys.FEET_PER_DAY] ?: 125.0,
             workdayHours = prefs[Keys.WORKDAY_HOURS] ?: 8.0,
             breakHoursPerDay = prefs[Keys.BREAK_HOURS] ?: 1.0,

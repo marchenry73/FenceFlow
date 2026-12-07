@@ -235,6 +235,15 @@ class JobsViewModel(
                 laborRatePerFt = defaults.defaultLaborRatePerFt,
                 minimumJobCharge = defaults.defaultMinimumJobCharge,
                 minimumLaborCharge = defaults.defaultMinimumLaborCharge,
+                // Gates were the one pricing default this function did not
+                // carry, and the comment above already promised "every
+                // pricing default". Without this line a field-started job
+                // charged Job.gateRatePerFt's 20.0 however much the office
+                // had set, so the same 5 ft gate was $100 here and $2,250
+                // from the office. Jobs that already exist keep their own
+                // stored rate: this is the only place the company figure
+                // reaches a Job, and it runs once, at creation.
+                gateRatePerFt = defaults.defaultGateRatePerFt,
                 preferredManufacturerId = defaults.preferredManufacturerId.takeIf { it != 0L }
             )
             // Start on the standard residential tier rather than "Custom" -- that's

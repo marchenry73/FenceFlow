@@ -134,6 +134,70 @@ class SettingsMergeTest {
         )
     }
 
+    // ------------------------------------------------------------- gate rate
+
+    @Test
+    fun `a gate rate from the office reaches the phone`() {
+        // 35.0 locally and 450.0 from the cloud: neither is 20.0, the default
+        // both BusinessProfile and Job carry. A fixture using 20 could not
+        // tell "took the office figure" from "fell back to the default",
+        // which is the only question worth asking here.
+        val mine = local.copy(defaultGateRatePerFt = 35.0)
+        assertEquals(
+            450.0,
+            mine.mergedWith(decode("""{"gate_rate":450}""")).defaultGateRatePerFt,
+            0.0
+        )
+    }
+
+    @Test
+    fun `a gate rate the cloud did not send leaves the local one alone`() {
+        // PASSES VACUOUSLY WITHOUT THE FEATURE, and is kept anyway. cloudJson
+        // sets ignoreUnknownKeys, so an undeclared key and an absent one are
+        // the same thing to the decoder: the local value survives either way.
+        // The planted failure that does have teeth is the descriptor test
+        // below -- this one only guards against a later `?: 20.0` literal
+        // creeping into the merge line.
+        val mine = local.copy(defaultGateRatePerFt = 35.0)
+        assertEquals(35.0, mine.mergedWith(decode(wizardBlob)).defaultGateRatePerFt, 0.0)
+        assertEquals(35.0, mine.mergedWith(decode("{}")).defaultGateRatePerFt, 0.0)
+    }
+
+    @Test
+    fun `a real zero gate rate travels, because folding gates into the per-foot price is a decision`() {
+        // The plain `?:`, NOT the `takeIf { it > 0.0 }` reading feetPerDay
+        // uses two tests up. The difference is deliberate: nobody installs
+        // zero feet a day, but a company may genuinely decide not to charge
+        // extra per foot of gate and price it inside the fence rate -- the
+        // same reason `markup: 0` has to travel. The office's own box agrees:
+        // a245 pins "zero is a legitimate answer for both" while refusing a
+        // NEGATIVE gate rate at the point of entry.
+        val mine = local.copy(defaultGateRatePerFt = 35.0)
+        assertEquals(0.0, mine.mergedWith(decode("""{"gate_rate":0}""")).defaultGateRatePerFt, 0.0)
+    }
+
+    // PLANTED FAILURE for the three above, and the one with real teeth. Asked
+    // of the serializer's descriptor rather than of a decoded object, for the
+    // reason the feet_per_day pair states: `decode(...).gateRate` would not
+    // compile while the field is missing, and a compile error is not a test
+    // going red.
+    //
+    // This check was watched failing before the field existed -- as was the
+    // whole of tests/a252, which holds the parts a unit test cannot reach:
+    // that createJob carries the figure, that DataStore keeps it, and the two
+    // refusals (not pushed back, not on the crew door).
+    @Test
+    fun `gate rate is a declared cloud key -- planted failure`() {
+        val descriptor = CloudSettings.serializer().descriptor
+        val declared = (0 until descriptor.elementsCount).map { descriptor.getElementName(it) }
+        assertTrue(
+            "gate_rate is not declared on CloudSettings, so the office's gate-rate box " +
+                "writes a key the phone never reads and a field-started job keeps charging " +
+                "20/ft. Declared keys: " + declared.joinToString(", "),
+            "gate_rate" in declared
+        )
+    }
+
     // ---------------------------------------------------------------- absent
 
     @Test
