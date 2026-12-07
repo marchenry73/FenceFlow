@@ -97,6 +97,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.Alignment
@@ -2738,6 +2739,25 @@ fun SurveyDrawScreen(
                                 onClick = { lastSnap = null; viewModel.redo() }
                             )
                         }
+                        // What the tool in hand does, in one sentence,
+                        // under the bar that selected it. Driven by the
+                        // SELECTION rather than by a press: March asked for
+                        // help and said "no press", so there is no hold
+                        // gesture here -- which also keeps this clear of the
+                        // row's horizontalScroll, where a long-press would
+                        // have competed with the scroll.
+                        //
+                        // One line that wraps, with no reserved height: this
+                        // bar's whole design was to stop taking a fixed strip
+                        // the drawing never gets back, so the sentence is kept
+                        // short enough to sit on one line on a 360dp phone and
+                        // is allowed to wrap rather than to grow.
+                        Text(
+                            text = stringResource(modeHelpRes(mode)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = Space.sm)
+                        )
                         // Angle lock, where it is used: a one-tap switch to
                         // draw freely, and what the last point was locked
                         // to. Both used to live only inside the property
@@ -2757,12 +2777,21 @@ fun SurveyDrawScreen(
                         // clicks can't fall through to whatever is behind it,
                         // which used to eat every tap along the strip these
                         // hints sat on.
-                        if (mode == SurveyMode.PAN) {
-                            CanvasHint(text = stringResource(R.string.survey_drag_to_move))
-                        }
-                        if (mode == SurveyMode.ADJUST && selectedPoint == null) {
-                            CanvasHint(text = stringResource(R.string.misc_survey_adjust_canvas_hint))
-                        }
+                        // PAN's and ADJUST's hints used to live here. The
+                        // help line above now says the same thing for the same
+                        // modes, so keeping these would have put two lines of
+                        // one meaning under the bar. PAN's old wording ("Drag
+                        // to move the view") did not say the drawing is safe,
+                        // which is the one thing that matters next to Move
+                        // Fence; its replacement does. ADJUST now shows
+                        // misc_survey_adjust_hint, which is better written and
+                        // was displayed nowhere.
+                        //
+                        // What is lost, and it is small: the old ADJUST line
+                        // mentioned nudging a selected point "with the
+                        // arrows". The arrows (NudgePad) appear as soon as a
+                        // point is selected, so the affordance is on screen
+                        // when it applies.
                         // MOVE FENCE sits next to MOVE VIEW in the picker and
                         // the gesture is the same drag, so the hint has to say
                         // which one is in hand -- and, in the same breath, that
@@ -4116,6 +4145,46 @@ private fun SnapStrip(
  * a243-the-drawing-chrome-is-one-bar, which pins exactly that.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+
+/**
+ * The one sentence that says what a draw tool does, for the tool in hand.
+ *
+ * ONE function with an exhaustive `when`, which is the point of it. Six of the
+ * ten modes already had a line under the bar, as separate `if (mode == ...)`
+ * blocks, and four -- Draw, Calibrate, Gate and Mark Site -- had none, with
+ * nothing to notice the omission. A mode added to `visibleModes` now does not
+ * compile until somebody writes the sentence for it.
+ *
+ * REUSES the resource where the copy was already right, rather than writing a
+ * second sentence that can drift from it: [R.string.draw_move_all_hint] and
+ * [R.string.draw_remove_hint] are the strings those two modes were already
+ * showing, and ADJUST gets [R.string.misc_survey_adjust_hint] -- which was
+ * written, translated into all three languages, and never displayed anywhere.
+ * `grep` for it returned the resource and no call site, the same way the Curve
+ * hints sat unused until they were given a display.
+ *
+ * MOVE_ALL and PAN are the pair worth being careful about: one word apart in a
+ * scrolling row, and one of them moves a priced drawing. With the labels
+ * deliberately left alone, these two sentences are the only thing between
+ * them, so each says plainly whether the drawing changes. a253 holds that.
+ *
+ * CURVE and JOIN keep their own canvas hints ON TOP of this, deliberately:
+ * those say which tap comes next, which a description of the tool cannot.
+ */
+@Suppress("KotlinConstantConditions")
+internal fun modeHelpRes(mode: SurveyMode): Int = when (mode) {
+    SurveyMode.DRAW -> R.string.mode_help_draw
+    SurveyMode.CALIBRATE -> R.string.mode_help_calibrate
+    SurveyMode.GATE -> R.string.mode_help_gate
+    SurveyMode.MARKER -> R.string.mode_help_mark_site
+    SurveyMode.ADJUST -> R.string.misc_survey_adjust_hint
+    SurveyMode.JOIN -> R.string.mode_help_attach
+    SurveyMode.PAN -> R.string.mode_help_move_view
+    SurveyMode.CURVE -> R.string.mode_help_curve
+    SurveyMode.MOVE_ALL -> R.string.draw_move_all_hint
+    SurveyMode.ERASE -> R.string.draw_remove_hint
+}
+
 @Composable
 private fun ModeToolGroup(
     visibleModes: List<Pair<SurveyMode, Int>>,
@@ -4132,11 +4201,21 @@ private fun ModeToolGroup(
             modifier = Modifier.horizontalScroll(rememberScrollState()).padding(Space.xs)
         ) {
             visibleModes.forEachIndexed { index, (m, label) ->
+                // The label is one word; the description is the sentence.
+                // Without this a screen reader gets "Adjust" and nothing
+                // else, which is the same problem a sighted user had before
+                // the help line -- so both are fixed from one string.
+                // Both resolved OUT HERE, not inside the semantics lambda:
+                // stringResource is @Composable and that lambda is not, so
+                // reading them in there does not compile.
+                val labelText = stringResource(label)
+                val description = labelText + ". " + stringResource(modeHelpRes(m))
                 SegmentedButton(
+                    modifier = Modifier.semantics { contentDescription = description },
                     selected = mode == m,
                     onClick = { onSelect(m) },
                     shape = SegmentedButtonDefaults.itemShape(index, visibleModes.size)
-                ) { Text(stringResource(label)) }
+                ) { Text(labelText) }
             }
         }
     }
