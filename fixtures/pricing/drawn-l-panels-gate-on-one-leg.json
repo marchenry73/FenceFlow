@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "engine": {
-    "version": "2026.11.17",
-    "generated_at": "2026-12-05T19:40:14.951079500Z"
+    "version": "2026.12.7",
+    "generated_at": "2026-12-07T06:58:14.247124900Z"
   },
   "case": "drawn-l-panels-gate-on-one-leg",
   "note": "A drawn L of 35 ft and 35 ft in 8 ft panels, with an 8 ft gate halfway along the near leg. A panel does not bend round a corner, so each leg takes its own whole panels -- the near leg has 27 ft of fence left and needs 4, the far leg needs 5, which is 9. Read as one 62 ft length it is 8, and the gate on the near leg has shortened the far one. The opening has to come out of the stretch the gate actually stands on, which is the only thing in either engine that asks which SIDE a gate is on.",
   "input": {
-    "engine_version": "2026.11.17",
+    "engine_version": "2026.12.7",
     "pixels_per_foot": 20.0,
     "job": {
       "calibration_pixels_per_foot": 20.0,
@@ -380,7 +380,7 @@
     "existing_items": []
   },
   "expected": {
-    "engine_version": "2026.11.17",
+    "engine_version": "2026.12.7",
     "linear_feet": 70.0,
     "teardown_linear_feet": 0.0,
     "billable_linear_feet": 70.0,

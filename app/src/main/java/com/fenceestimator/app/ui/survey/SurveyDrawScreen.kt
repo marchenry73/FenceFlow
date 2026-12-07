@@ -1081,10 +1081,15 @@ fun SurveyDrawScreen(
                            fences and has had 177 commits' worth of reason to
                            think they shipped.
 
-                           NOT YET SEEN ON A SCREEN. The arithmetic is tested;
-                           the interaction is not, and draw_curve_hint_start /
-                           _through / _end still have no display site, so the
-                           mode gives no on-screen guidance yet. */
+                           BOTH HALVES ARE ON A SCREEN NOW, and held there.
+                           The arithmetic has CurvedRunTest; the three-tap
+                           guidance has a display site further down this file
+                           (search `mode == SurveyMode.CURVE`), added once the
+                           mode became reachable. CurveHintIsWiredTest pins
+                           the pieces no compiler can see: the mode is in the
+                           list, all three hint strings are read by code and
+                           not merely named in a comment, they are read in tap
+                           order, and every language still has them. */
                         add(SurveyMode.CURVE to R.string.mode_curve)
                         // No Calibrate on the grid. The grid already knows its own
                         // scale, so the step asked people to solve a problem they did
