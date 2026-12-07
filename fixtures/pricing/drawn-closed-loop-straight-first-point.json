@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "engine": {
-    "version": "2026.11.17",
-    "generated_at": "2026-12-05T19:40:14.951079500Z"
+    "version": "2026.12.7",
+    "generated_at": "2026-12-07T06:58:14.247124900Z"
   },
   "case": "drawn-closed-loop-straight-first-point",
   "note": "A closed square whose FIRST point sits partway along a side, not at a corner. Walking from it starts in the middle of a stretch and ends in the middle of the same one, so the walk writes that side down as two pieces -- 50 ft and 30 ft. They are one 80 ft side: counted as two it buys 7 + 4 = 11 panels where the side needs 10, and the yard comes to 41 panels instead of 40. Nothing else in the set has a loop that starts anywhere but a corner.",
   "input": {
-    "engine_version": "2026.11.17",
+    "engine_version": "2026.12.7",
     "pixels_per_foot": 20.0,
     "job": {
       "calibration_pixels_per_foot": 20.0,
@@ -380,7 +380,7 @@
     "existing_items": []
   },
   "expected": {
-    "engine_version": "2026.11.17",
+    "engine_version": "2026.12.7",
     "linear_feet": 320.0,
     "teardown_linear_feet": 0.0,
     "billable_linear_feet": 320.0,
