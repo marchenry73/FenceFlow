@@ -45,6 +45,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
 import { STRINGS_FILES, stringsXmlFor, resourcesFor } from "./a72-quote-email-strings.mjs";
+// The job-detail screen is eight files since 5 Dec 2026; screenSource()
+// is what readFileSync(JobDetailScreen.kt) used to mean. See
+// tests/_job-detail-source.mjs for why this is discovered, not listed.
+import { screenSource } from "./_job-detail-source.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => readFileSync(path.join(ROOT, rel), "utf8");
@@ -436,7 +440,7 @@ test("the phone formats those resources with the arguments they declare", () => 
   // Source check, because Kotlin cannot be compiled here (Gradle is off limits
   // in this session) and a String.format with the wrong number of arguments is
   // a crash in the yard, not a compile error.
-  const kt = read(JOBSCREEN);
+  const kt = screenSource();
   const words = server.QUOTE_SEND_WORDS.en;
   for (const r of resourcesFor(words)) {
     assert.ok(kt.includes(`R.string.${r.name}`), `JobDetailScreen.kt never reads ${r.name}`);
@@ -484,7 +488,7 @@ test("the phone marks the quote sent ONLY where mail-send confirmed it", () => {
   // to "(String) -> String", this slicer and the two after it went blind the
   // day the builder took a second argument, and all three reported "the block
   // is gone" instead of anything about the rules they exist to defend.
-  const kt = read(JOBSCREEN);
+  const kt = screenSource();
   const start = kt.indexOf("val quoteEmailBody:");
   assert.ok(start > 0, "the phone's quote-email block is gone");
   const end = kt.indexOf("R.string.field_email", start);
@@ -527,7 +531,7 @@ test("the phone marks the quote sent ONLY where mail-send confirmed it", () => {
 test("CANARY: a stamp moved into the phone's Failed branch turns that check red", () => {
   // Teeth for the test above, on a copy of the source -- the same canary the
   // office's half of this file carries.
-  const kt = read(JOBSCREEN);
+  const kt = screenSource();
   const start = kt.indexOf("val quoteEmailBody:");
   const end = kt.indexOf("R.string.field_email", start);
   const block = kt.slice(start, end);
@@ -738,11 +742,58 @@ test("CREW CANNOT REACH THE QUOTE EMAIL, and it is not this feature's own gate",
   assert.ok(/if \(!canUseMail/.test(handler), "jobQuoteMailCompose() no longer checks canUseMail");
 
   // The phone's side is money-gated too: the quote link shows sell prices.
-  const kt = read(JOBSCREEN);
+  const kt = screenSource();
   const at = kt.indexOf("val quoteEmailBody:");
   assert.ok(at > 0);
-  const before = kt.slice(kt.lastIndexOf("if (session.canSeeMoney) item {", at), at);
-  assert.ok(before.length > 0, "the phone's quote-email button is no longer inside a canSeeMoney item");
+  // Rewritten 4 Dec 2026. This searched for the literal
+  //   "if (session.canSeeMoney) item {"
+  // and went red when the emitter gained a scroll key --
+  // `if (session.canSeeMoney) item(key = "email-quote") {` -- which moved no
+  // gate at all. `lastIndexOf` returned -1, slice(-1, at) came back empty, and
+  // the failure read as a removed money gate on the crew shield. The rule is
+  // that the nearest enclosing `item` before the button is money-gated; the
+  // argument list is none of this test's business.
+  // Widened 5 Dec 2026, for the third time and the same reason: the condition
+  // gained a nested call. The tab split made it
+  // `if (session.canSeeMoney && shows("email-quote")) item(key = "email-quote") {`,
+  // and the old `&&[^)]*` stopped dead at the `)` of shows(...), so the search
+  // found NO gate and the failure read as a removed money gate on the crew
+  // shield. The condition is matched as "the rest of the line": what this test
+  // is entitled to insist on is that the nearest enclosing `item` is gated on
+  // canSeeMoney, not how that condition is spelled.
+  // Rewritten 5 Dec 2026, and this time with teeth. The old form asked
+  // whether ANY `if (session.canSeeMoney) item {` appeared anywhere before
+  // the button, which the screen satisfies a dozen times over -- a canary
+  // that deleted the gate from the quote-email item itself left this GREEN,
+  // because an earlier money-gated item further up the file answered for it.
+  // What it is supposed to prove is that the item ENCLOSING this button is
+  // money-gated, so that is what it now reads: the last emitter before the
+  // body, and whether that one carries the gate.
+  const emitter = /^[^\n]*\bitem\s*(?:\([^)]*\)\s*)?\{/gm;
+  let enclosing = null;
+  for (let m = emitter.exec(kt); m && m.index < at; m = emitter.exec(kt)) enclosing = m;
+  assert.ok(enclosing, "no lazy-list item at all before the quote-email body");
+  assert.ok(enclosing[0].includes("session.canSeeMoney"),
+    "the item enclosing the phone's quote-email button is not money-gated: " + enclosing[0].trim());
+  const lastGate = enclosing.index;
+  // POSITIVE CONTROL: the same search over a source whose gates have been
+  // opened must find nothing, or the regex above would pass on a screen that
+  // shows the quote email -- and its sell prices -- to a crew account.
+  // A fresh regex, not `gate`: that one is /g and carries lastIndex out of the
+  // loop above, so reusing it here could answer from where it left off and
+  // make this control pass without looking at anything.
+  // The substitution opens the gate in BOTH spellings. It used to replace the
+  // bare `if (session.canSeeMoney)`, which no longer appears at this call
+  // site now that the condition also tests shows(...) -- so the control would
+  // have been neutralising nothing and passing on its own emptiness.
+  const ungated = kt.split("session.canSeeMoney").join("true");
+  const emitterAgain = /^[^\n]*\bitem\s*(?:\([^)]*\)\s*)?\{/gm;
+  let ungatedEnclosing = null;
+  for (let m = emitterAgain.exec(ungated); m && m.index < at; m = emitterAgain.exec(ungated)) {
+    ungatedEnclosing = m;
+  }
+  assert.ok(ungatedEnclosing && !ungatedEnclosing[0].includes("session.canSeeMoney"),
+    "PLANTED: the enclosing-item check still sees a gate once canSeeMoney is gone from the source");
 });
 
 test("mail-send is reused rather than a second sender written", () => {

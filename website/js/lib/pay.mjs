@@ -25,10 +25,33 @@ export function decodeRunPoints(raw){
 /** FenceGeometryEngine.pixelLength/analyze's own distance sum, divided by
     the calibration in effect -- 20 px/ft unless the job carries its own
     calibration_pixels_per_foot. Pure. */
+/** What the "closed loop" flag MEANS, asked in one place.
+
+    A closed loop is a fence that comes back round to where it started -- a
+    yard enclosed, last point joined to the first, no end post at either end.
+    That shape needs at least THREE points. With two there is nothing to
+    close: the only thing joining point 2 back to point 1 is the leg you
+    already walked, so counting it measures the run TWICE and classifies both
+    its ends as corners.
+
+    That is reachable. The wizard's "Closed loop" checkbox is disabled only
+    once points exist, so ticking it and then dropping two points -- one
+    straight side-yard run, the commonest drawing there is -- was measuring
+    35 ft of fence as 70, and paying a PER_FOOT crew member for both.
+
+    The flag on the row is left exactly as the office stored it; this is how
+    it is READ. website/quote.html's scene builder already guarded the same
+    way (`run.closed && P.length>2`); this is that rule, shared, so the
+    office, the pay helpers and the drawing cannot drift apart on it.
+    tests/a243-two-points-are-not-a-loop.test.mjs pins both directions. */
+export function effectiveClosedLoop(points, flag){
+  return !!flag && (points || []).length >= 3;
+}
+
 export function runLengthFt(points, closedLoop, pxPerFoot){
   const pts = points||[];
   if(pts.length<2 || !pxPerFoot) return 0;
-  const list = closedLoop ? pts.concat([pts[0]]) : pts;
+  const list = effectiveClosedLoop(pts, closedLoop) ? pts.concat([pts[0]]) : pts;
   let total=0;
   for(let i=1;i<list.length;i++) total += Math.hypot(list[i].x-list[i-1].x, list[i].y-list[i-1].y);
   return total/pxPerFoot;
@@ -94,4 +117,143 @@ export function perFootCredits(jobsIn, shifts, emps, allRuns){
     });
   });
   return out;
+}
+
+/* ===================== THE OFFICE RUN EDITOR'S GEOMETRY =====================
+
+   An office manager takes the call: "that side's 38, not 35." Until now the
+   only answer was to redraw the run on a phone, because the office's run
+   viewer was read-only. These are the pure pieces the editor is built from;
+   the DOM and the save live in dashboard.html, and
+   tests/a244-the-office-can-correct-a-side.test.mjs pins every rule below.
+
+   What makes this money code rather than drawing code: a run's points ARE its
+   footage, and its footage is its price. So two things are deliberate.
+
+   First, every function here REFUSES rather than guesses. A degenerate
+   segment has no direction to grow along, a closing leg cannot be stretched
+   without tearing the loop open, and a zero scale is not a length. Each of
+   those returns null, and the caller shows the reason -- an editor that
+   silently produced a plausible-but-wrong number would be the worst available
+   outcome, because the number it produced is a price.
+
+   Second, GATES MOVE WITH THE FENCE. A gate is stored as an absolute point,
+   not as an offset along a segment, so stretching side 1 of a four-sided run
+   and leaving the gates where they were would leave a gate hanging in the
+   garden. Every function that moves points moves the gates that sit beyond
+   the edit by the same vector.                                              */
+
+/** The run's sides, in order, in feet -- one entry per segment, so a closed
+    four-point yard has four and an open one has three. The segment count is
+    [effectiveClosedLoop]'s answer, never the raw flag, so a two-point run has
+    one side however it is ticked. Empty when there is nothing to measure. */
+export function runSideFeet(points, closedLoop, pxPerFoot){
+  const pts = points || [];
+  const n = pts.length;
+  if (n < 2 || !(pxPerFoot > 0)) return [];
+  const segs = effectiveClosedLoop(pts, closedLoop) ? n : n - 1;
+  const out = [];
+  for (let i = 0; i < segs; i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
+    out.push(Math.hypot(b.x - a.x, b.y - a.y) / pxPerFoot);
+  }
+  return out;
+}
+
+/** The midpoint of one side, where a gate with no position of its own is
+    placed -- the same rule autoPlaceGateMarkers uses, so a gate dropped by
+    the editor and one auto-placed by the wizard land in the same spot.
+    Null when that side does not exist. */
+export function sideMidpoint(points, segIndex, closedLoop){
+  const pts = points || [];
+  const n = pts.length;
+  if (n < 2) return null;
+  const segs = effectiveClosedLoop(pts, closedLoop) ? n : n - 1;
+  if (!(segIndex >= 0) || segIndex >= segs) return null;
+  const a = pts[segIndex], b = pts[(segIndex + 1) % n];
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+/** Which side a point sits nearest to, by perpendicular distance to the
+    segment (not to its endpoints), so a gate near a corner belongs to the
+    side it is actually on. -1 when there are no sides. Used to decide which
+    gates are "beyond" an edit. */
+export function nearestSideIndex(points, p, closedLoop){
+  const pts = points || [];
+  const n = pts.length;
+  if (n < 2 || !p) return -1;
+  const segs = effectiveClosedLoop(pts, closedLoop) ? n : n - 1;
+  let best = -1, bestD = Infinity;
+  for (let i = 0; i < segs; i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    // A zero-length side has no interior; fall back to its own endpoint, so a
+    // duplicated point cannot make every gate homeless.
+    const t = len2 > 0
+      ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+      : 0;
+    const d = Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+/**
+ * Correct one side's length, keeping every other side exactly as drawn.
+ *
+ * The side grows or shrinks ALONG ITS OWN DIRECTION, and everything after it
+ * -- later points, and the gates sitting on later sides -- is carried by the
+ * same vector. So the corner angles, the other sides' lengths and the gates'
+ * positions relative to their own sides all survive the edit; only the one
+ * side the office was told about changes.
+ *
+ * Returns `{ points, gates, deltaFt }`, or `null` with nothing changed when
+ * the edit is not a thing that can be done:
+ *
+ *   - fewer than two points, no calibration, or a side that does not exist;
+ *   - a target that is not a positive, finite length;
+ *   - a side of zero length, which has no direction to grow along. (Redraw
+ *     it; there is no information here to preserve.)
+ *   - THE CLOSING LEG OF A LOOP. Stretching the side that joins the last
+ *     point back to the first cannot be absorbed by moving later points,
+ *     because there are none -- it would have to move the first point, which
+ *     silently re-lengths the side before it too. The office is told to
+ *     correct one of the other sides, or open the loop first.
+ *
+ * Pure: the arrays passed in are never written to.
+ */
+export function resizeRunSide(points, gates, segIndex, targetFt, pxPerFoot, closedLoop){
+  const pts = points || [];
+  const gs = gates || [];
+  const n = pts.length;
+  if (n < 2 || !(pxPerFoot > 0)) return null;
+  if (!Number.isFinite(targetFt) || !(targetFt > 0)) return null;
+
+  const closed = effectiveClosedLoop(pts, closedLoop);
+  const segs = closed ? n : n - 1;
+  if (!(segIndex >= 0) || segIndex >= segs) return null;
+  // The closing leg: see the doc comment. Refused, not approximated.
+  if (closed && segIndex === n - 1) return null;
+
+  // (segIndex + 1) % n, not segIndex + 1: the closing leg of a loop runs from
+  // the last point back to the FIRST, and reading pts[n] there gives
+  // undefined -- which made the explicit refusal above unreachable, because
+  // the zero-length check below caught it by accident instead. A canary on 4
+  // Dec 2026 deleted that refusal and the tests stayed green, which is the
+  // only way to find a guard that was never doing anything.
+  const a = pts[segIndex], b = pts[(segIndex + 1) % n];
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (!(len > 0)) return null;
+
+  const targetPx = targetFt * pxPerFoot;
+  const scale = (targetPx - len) / len;
+  const dx = (b.x - a.x) * scale, dy = (b.y - a.y) * scale;
+
+  const outPts = pts.map((q, i) => (i > segIndex ? { ...q, x: q.x + dx, y: q.y + dy } : { ...q }));
+  const outGates = gs.map((g) => {
+    const side = nearestSideIndex(pts, g, closedLoop);
+    return side > segIndex ? { ...g, x: g.x + dx, y: g.y + dy } : { ...g };
+  });
+  return { points: outPts, gates: outGates, deltaFt: (targetPx - len) / pxPerFoot };
 }

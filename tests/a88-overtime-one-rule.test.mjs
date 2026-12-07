@@ -176,7 +176,13 @@ test("5. the comment above the office's constants no longer contradicts them", (
     "the comment says the setting does not exist; getOtSettings() reads it");
   assert.match(block, /ot_after_hours/,
     "the comment no longer names the keys, which is what makes it checkable");
-  // Still says the honest part: there is no field to set it in.
-  assert.match(block, /FIELD|field/,
-    "the comment no longer records that what is missing is a field, not the setting");
+  // Until 5 Dec 2026 this held the comment to saying that what was missing
+  // was a FIELD, not the setting. The field was built that day, so holding
+  // the old sentence here would be a test forbidding the fix. It now holds
+  // the comment to naming where the field IS -- which is the sentence that
+  // can go stale next, and the one a reader of this function needs.
+  assert.match(block, /Settings tab/i,
+    "the comment no longer says where the two boxes are");
+  assert.doesNotMatch(block, /only change if somebody writes\s+the row directly/,
+    "the comment still says the keys can only be changed by writing the row");
 });

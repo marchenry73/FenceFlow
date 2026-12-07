@@ -53,7 +53,7 @@ const code = [
     'wizFenceTypeLabel', 'catFenceTypeLabel',
     'catalogSeedCounts', 'catalogExpectedRoles', 'catalogMissingRoles',
     'catalogGroupByType', 'catalogFilterItems', 'catalogSeedRowsToAdd', 'catalogItemPayload',
-    'decodeRunPoints', 'decodeRunGates', 'classifyRunVertices',
+    'decodeRunPoints', 'decodeRunGates', 'classifyRunVertices', 'effectiveClosedLoop',
     'runLengthFt', 'runBoundsFit', 'runScaleBarFeet', 'runFootageLabel',
     'satWorld', 'satFeetPerPx',
     'nearestPointOnSegment', 'nearestPointOnPolyline', 'snapPointToPrev', 'satGatesToRunSpace',

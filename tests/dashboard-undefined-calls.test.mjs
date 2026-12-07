@@ -27,6 +27,11 @@ const PROVIDED = new Set([
   "parseInt", "parseFloat", "isNaN", "isFinite", "structuredClone",
   "encodeURIComponent", "decodeURIComponent", "encodeURI", "decodeURI",
   "Uint8Array", "Int8Array", "Float32Array", "Float64Array", "ArrayBuffer", "DataView",
+  // Added 3 December 2026 with the data export. Its CRC32 table is a
+  // Uint32Array -- the sibling of Uint8Array, which was already here, and
+  // missed only because nothing on these pages had needed 32-bit words
+  // before. This check caught it, which is the check working.
+  "Uint32Array", "Int32Array", "Uint16Array", "Int16Array",
   // browser
   "setTimeout", "setInterval", "clearTimeout", "clearInterval", "queueMicrotask",
   "requestAnimationFrame", "cancelAnimationFrame", "fetch", "alert", "confirm",

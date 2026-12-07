@@ -107,9 +107,16 @@ test("the flash shown after the click is about copying, in all three languages",
 
 const SENDS = [/send-quote/i, /sendQuote/, /offerReapprovalEmail/, /\bfetch\(/, /functions\/v1/, /quote_sent_at\s*:/];
 
+/* COPYING IS NOW A SHARED HELPER. The three quote-link buttons each used to
+   call navigator.clipboard.writeText and each swallowed its refusal, so all
+   three said "Copied" when nothing had been copied; copyLinkOrSay does the
+   write once and reports which way it went. This check is about what the
+   button DOES -- copy the link, send nothing -- so it takes either route,
+   and the helper is held to the clipboard separately below. */
+const COPIES = /(?:navigator\.clipboard\.writeText|copyLinkOrSay)\(quoteLinkFor\(openJob\)/;
+
 const handlerOnlyCopies = (h) => {
-  assert.match(h, /navigator\.clipboard\.writeText\(quoteLinkFor\(openJob\)\)/,
-    "the handler no longer copies the quote link");
+  assert.match(h, COPIES, "the handler no longer copies the quote link");
   for (const re of SENDS) {
     assert.doesNotMatch(h, re,
       `the button now does ${re} -- if it sends, the label must say send, and that is the owner's decision, not this rename`);
@@ -120,6 +127,15 @@ test("the handler copies and does nothing else -- the rename is still the honest
   handlerOnlyCopies(stripComments(region("$('q_reapproval_resend').addEventListener", "\n});")));
 });
 
+/* The route the handler takes must end at the clipboard. Without this,
+   COPIES above would be satisfied by a copyLinkOrSay that had quietly
+   stopped copying -- the guard would pass while the button did nothing. */
+test("and the helper it copies through really writes to the clipboard", () => {
+  const helper = stripComments(region("async function copyLinkOrSay(", "\n}"));
+  assert.match(helper, /await navigator\.clipboard\.writeText\(link\)/,
+    "copyLinkOrSay no longer writes the link to the clipboard");
+});
+
 test("...and that check has teeth: it rejects a handler that sends", () => {
   // This assertion and the next one pass on the unfixed file too -- they are
   // guards, not canaries -- so each is proved against a mutation here. An
@@ -128,7 +144,7 @@ test("...and that check has teeth: it rejects a handler that sends", () => {
   const live = stripComments(region("$('q_reapproval_resend').addEventListener", "\n});"));
   for (const bad of [
     live + "\n  await fetch(`${SUPA_URL}/functions/v1/send-quote`, {});",
-    live.replace(/navigator\.clipboard\.writeText\([^)]*\)/, "offerReapprovalEmail()"),
+    live.replace(COPIES, "offerReapprovalEmail("),
   ]) {
     assert.throws(() => handlerOnlyCopies(bad), /AssertionError/,
       `a handler that sends slipped past the guard:\n${bad.slice(-120)}`);

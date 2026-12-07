@@ -1,5 +1,20 @@
 # Two places where FenceFlow shows two different money numbers for the same thing
 
+> **BOTH OF THESE WERE FIXED AFTER THIS WAS WRITTEN. Read the rest as a record
+> of what was found, not as the state of the code — its line numbers and its
+> claims about CrewPay.kt are stale, and a stale audit that still reads as
+> current is how a wrong premise gets believed twice.**
+>
+> - The overtime half: `CrewPay.kt` now has `object CrewOvertime` — a weekly
+>   threshold and a multiplier, both pulled from `company_settings` through
+>   `SettingsSync`. The sentence quoted below, "there is no on-screen setting
+>   for this yet", was true until **5 Dec 2026**, when the office got the two
+>   boxes (Settings tab, "Overtime, as you pay it") and that sentence was
+>   rewritten in all three languages. `tests/a88-overtime-one-rule.test.mjs`
+>   and `tests/a245-the-overtime-rule-has-a-screen.test.mjs` hold both halves.
+> - The deposit half: see `supabase/functions/_shared/quote-deposit.ts`, which
+>   is now the one definition both sides read.
+
 Both of these are real, in the code today, confirmed by reading the actual files (not
 described from memory). Neither is a pricing bug — the 77-fixture pricing engine, the
 tax, the concrete and waste math are untouched and not in question here. These are two

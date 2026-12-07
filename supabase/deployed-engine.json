@@ -1,0 +1,20 @@
+{
+  "comment": "Written by scripts/verify-deployed-engine.mjs after it byte-diffed the LIVE price-job against this tree. a94 checks these hashes against the source, so editing an engine file without re-verifying turns CI red. Hashes are sha256-16 of newline-normalized UTF-8. Do not hand-edit.",
+  "project_ref": "newcrgafcptspmapacrx",
+  "entry": "supabase/functions/price-job/index.ts",
+  "observed_utc": "2026-12-06T22:21:41Z",
+  "files": {
+    "supabase/functions/_shared/pricing/f32.ts": "d427ea28aa03e218",
+    "supabase/functions/_shared/pricing/geometry.ts": "33cf5a3cf130aa35",
+    "supabase/functions/_shared/pricing/index.ts": "42aa2f5ddb5b9bd8",
+    "supabase/functions/_shared/pricing/joins.ts": "ec55db03009dd1f6",
+    "supabase/functions/_shared/pricing/kotlin-text.ts": "cfc04152c3a3a6b2",
+    "supabase/functions/_shared/pricing/line-items.ts": "97cae1a38889e17e",
+    "supabase/functions/_shared/pricing/load.ts": "fe326987893db6b5",
+    "supabase/functions/_shared/pricing/takeoff.ts": "54bbaece1d27d929",
+    "supabase/functions/_shared/pricing/totals.ts": "c698683a77d4b53e",
+    "supabase/functions/_shared/pricing/types.ts": "899dc3ae725e9657",
+    "supabase/functions/_shared/pricing/uuid3.ts": "d224ce0b7fd57bad",
+    "supabase/functions/price-job/index.ts": "c8141f2290185844"
+  }
+}

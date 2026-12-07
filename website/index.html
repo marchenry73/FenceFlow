@@ -68,22 +68,28 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@400;500;700&display=swap">
 <style>
   /* The palette is the job site: graphite like a truck box, safety orange,
      and a paper that is very slightly warm rather than the default grey
      every SaaS page ships with. */
   :root{
-    --ink:#0B1220; --ink-2:#16213A; --ink-3:#1F2E4A;
+    /* --brand-ink is dashboard.html's own token name and value, so the
+       marketing page and the office are one colour and not two that look
+       alike. --ink reads from it rather than repeating it: every existing
+       var(--ink) keeps working and there is one place to change it. */
+    --brand-ink:#0F1826; --ink:var(--brand-ink);
+    --ink-2:#16213A; --ink-3:#1F2E4A;
     --orange:#FF5A1F; --orange-hot:#FF7A45; --teal:#0E8C7B;
     --paper:#F6F7F5; --line:#E1E5E1; --text:#11151C; --muted:#5C6672;
     --mono:"IBM Plex Mono",ui-monospace,monospace;
     --display:"Barlow Condensed","Arial Narrow",sans-serif;
+    --sans:"DM Sans","Segoe UI",system-ui,sans-serif;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html{scroll-behavior:smooth}
   body{
-    font:400 17px/1.65 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+    font:400 17px/1.65 var(--sans);
     color:var(--text); background:#fff; -webkit-font-smoothing:antialiased;
   }
   .wrap{max-width:1140px;margin:0 auto;padding:0 24px}
@@ -190,10 +196,10 @@
      market reports about generalist software, said plainly. */
   .problem{display:grid;grid-template-columns:1fr 1fr;gap:38px;align-items:center}
   .problem .quote{
-    font:600 clamp(21px,2.4vw,27px)/1.35 "IBM Plex Sans",sans-serif;
+    font:600 clamp(21px,2.4vw,27px)/1.35 var(--sans);
     color:#fff;border-left:3px solid var(--orange);padding-left:22px;text-wrap:balance;
   }
-  .problem .quote small{display:block;font:400 15px/1.5 "IBM Plex Sans",sans-serif;
+  .problem .quote small{display:block;font:400 15px/1.5 var(--sans);
                         color:#8B97A9;margin-top:14px}
   .versus{display:grid;gap:10px}
   .versus div{display:grid;grid-template-columns:26px 1fr;gap:12px;align-items:start;
@@ -219,7 +225,7 @@
               border-color:#CDD4CD}
   .tile.wide{grid-column:span 3}
   .tile.big{grid-column:span 4}
-  .tile h3{font:600 20px/1.25 "IBM Plex Sans",sans-serif;margin:12px 0 8px}
+  .tile h3{font:600 20px/1.25 var(--sans);margin:12px 0 8px}
   .tile p{color:var(--muted);font-size:15.5px;line-height:1.6}
   .kicker{font:500 11.5px/1 var(--mono);letter-spacing:.13em;text-transform:uppercase;
           color:var(--orange)}
@@ -239,7 +245,7 @@
   .stepc::after{content:"";position:absolute;top:6px;left:34px;right:-10px;height:1px;
                 background:var(--line)}
   .stepc:last-child::after{display:none}
-  .stepc h3{font:600 17.5px/1.3 "IBM Plex Sans",sans-serif;margin-bottom:7px}
+  .stepc h3{font:600 17.5px/1.3 var(--sans);margin-bottom:7px}
   .stepc p{color:var(--muted);font-size:15px;line-height:1.55}
 
   /* ---------------------------------------------------------- pricing -- */
@@ -253,7 +259,7 @@
   .price h3{font:700 26px/1 var(--display);text-transform:uppercase;letter-spacing:.02em}
   .price .who{color:var(--muted);font-size:15px;margin:6px 0 18px;min-height:44px}
   .amount{font:700 48px/1 var(--display);letter-spacing:-.01em}
-  .amount small{font:400 15px/1 "IBM Plex Sans",sans-serif;color:var(--muted)}
+  .amount small{font:400 15px/1 var(--sans);color:var(--muted)}
   .price ul{list-style:none;margin:22px 0 26px}
   .price li{padding:7px 0 7px 26px;color:var(--muted);font-size:15.5px;position:relative}
   .price li::before{content:"";position:absolute;left:2px;top:15px;width:11px;height:2px;
@@ -459,10 +465,17 @@
 <!-- ---------------------------------------------------------- the demo -- -->
 <section class="demo" id="demo">
   <div class="wrap">
-    <h2 id="demoHead" data-t="demoHead">See FenceFlowApp in 60 seconds</h2>
-    <p class="sub" data-t="demoSub">From the first measurement to the deposit in your account — no sound needed.</p>
-    <video controls muted playsinline preload="metadata" poster="media/fenceflow-demo.jpg"
-           width="1280" height="720" aria-labelledby="demoHead">
+    <h2 id="demoHead" data-t="demoHead">See FenceFlowApp in 68 seconds</h2>
+    <p class="sub" data-t="demoSub">From the first measurement to the deposit in your account. Sound on.</p>
+    <!-- NOT muted. This video is only ever started by a click (there is no
+         autoplay on this page), so nothing speaks to a reader who did not
+         ask for it -- and the new cut has a voice track that the old
+         silent one did not, which is what `muted` was there for.
+         The poster stays media/fenceflow-demo.jpg: it is a frame of THIS
+         cut, regenerated when the video was swapped, and its hash is
+         pinned in tests/a239 so the next re-render announces itself. -->
+    <video controls playsinline preload="metadata" poster="media/fenceflow-demo.jpg"
+           width="1920" height="1080" aria-labelledby="demoHead">
       <source src="media/fenceflow-demo.mp4" type="video/mp4">
     </video>
   </div>
@@ -550,17 +563,49 @@
 
       <div class="tile">
         <div class="kicker" data-t="kMoney">Money</div>
-        <h3 data-t="h1CardsDeposits">Cards, deposits, invoices</h3>
-        <p data-t="pCardsDeposits">Your own Stripe or Square account. The money goes to you — FenceFlowApp
-          only records that it arrived and closes the balance.</p>
+        <h3 data-t="h1CardsDeposits">Cards, Cash App, Zelle, cash</h3>
+        <p data-t="pCardsDeposits">Your own Stripe or Square account for cards, and your Cash App tag, Zelle
+          address, wire details or plain cash on the quote beside them. The money goes to
+          you — FenceFlowApp only records that it arrived and closes the balance.</p>
       </div>
-
+      <div class="tile wide">
+        <div class="kicker" data-t="kProtection">Protection</div>
+        <h3 data-t="h1MoneyShield">Your crew never sees your prices</h3>
+        <p data-t="pMoneyShield">A crew phone shows the job, the materials and the work — and $0 where the money
+          would be. Not hidden by the app: the database itself refuses to hand those
+          columns to a crew login, so a lost phone, a curious employee and a second app
+          all get the same answer.</p>
+      </div>
       <div class="tile wide">
         <div class="kicker" data-t="kPaperwork">Paperwork Florida actually needs</div>
         <h3 data-t="h1Permits">Permits, HOA and 811 on the job</h3>
         <p data-t="pPermits">Permit number and status, HOA approval with a pre-filled request email, and the
           811 locate with its expiry — attached to the job, not remembered.</p>
       </div>
+
+      <div class="tile">
+        <div class="kicker" data-t="kEstimating">Estimating</div>
+        <h3 data-t="h1Systems">Seven fence systems, not one</h3>
+        <p data-t="pSystems">Vinyl, wood, chain link, aluminum, ornamental iron, split rail and composite —
+          each counted by its own rules, because a split rail is not a picket fence with
+          different parts.</p>
+      </div>
+
+
+      <div class="tile">
+        <div class="kicker" data-t="kCrew">Crew</div>
+        <h3 data-t="h1PullSheet">A pull sheet for the yard</h3>
+        <p data-t="pPullSheet">What to load, grouped the way the supply yard stacks it, from the same takeoff
+          that priced the job. Tick it off at the counter.</p>
+      </div>
+
+      <div class="tile">
+        <div class="kicker" data-t="kCrew">Crew</div>
+        <h3 data-t="h1Languages">English, Español, Français</h3>
+        <p data-t="pLanguages">Every screen, both on the phone and in the office — not a translated menu over an
+          English app. Each person picks their own; the job stays the same job.</p>
+      </div>
+
 
       <div class="tile">
         <div class="kicker"><span data-t="kGettingWork">Getting work</span> <span class="new" data-t="badgeNew">New</span></div>
@@ -627,8 +672,18 @@
   <div class="wrap">
     <div class="rise">
       <h2 data-t="pricingHead">Priced per company, not per person</h2>
-      <p class="sub" data-t="pricingSub">Every plan includes the phone app, the office, unlimited jobs and
-        unlimited estimates. Add a crew member and the bill does not move.</p>
+      <p class="sub" data-t="pricingSub">Every plan includes the Android phone app, the web office,
+        unlimited jobs and unlimited estimates. Add a crew member and the bill does not move.</p>
+      <!-- WHICH PHONE, said before anybody pays. The site has always promised
+           a phone app that "works with no signal" without once naming the
+           platform, and it offers no download link, so a contractor whose
+           crew carries iPhones could read the whole page, subscribe, and only
+           then find out. The office is a web page and reaches any phone, so
+           the honest version of this is two facts, not an apology. Checked by
+           tests/a242-the-homepage-names-what-we-have.test.mjs, which also
+           refuses an App Store or Play Store claim we cannot back. -->
+      <p class="sub" data-t="pricingPlatform">The phone app is Android for now &mdash; there is no iPhone app yet.
+        The office runs in any browser, so a phone of any kind can reach it.</p>
     </div>
     <!-- THE OFFER SITS ABOVE THE PRICES, deliberately. A contractor who reads
          "$99 a month" before he reads "your first month is free" has already
@@ -654,8 +709,10 @@
           <li data-t="liSolo3">Drawing takeoff &amp; materials</li>
           <li data-t="liSolo4">Scheduling and calendar</li>
           <li data-t="liSolo5">Invoices &amp; branded PDF quotes</li>
-          <li data-t="liSolo6">Cash and check payments</li>
+          <li data-t="liSolo6">Cash, check, Cash App and Zelle</li>
           <li data-t="liSolo7">Works offline</li>
+          <li data-t="liSolo8">All seven fence systems</li>
+          <li data-t="liSolo9">English, Español and Français</li>
         </ul>
         <a href="dashboard.html#signup" class="btn" data-t="btnStartFreeTrial">Start your free month</a>
       </div>
@@ -673,6 +730,8 @@
           <li data-t="liCrew5">Pipeline board</li>
           <li data-t="liCrew6">Money basics: collected &amp; owed</li>
           <li data-t="liCrew7">Card payments by link</li>
+          <li data-t="liCrew8">$0 pricing on crew phones</li>
+          <li data-t="liCrew9">Supply-yard pull sheets</li>
         </ul>
         <a href="dashboard.html#signup" class="btn" data-t="btnStartFreeTrial">Start your free month</a>
       </div>
@@ -736,7 +795,13 @@
       </div>
     </div>
     <div class="rule"></div>
-    <a href="admin.html" data-t="footStaff">FenceFlowApp staff sign-in</a>
+    <!-- The platform console used to be linked from here. It is not a
+         customer door: admin.html is where FenceFlowApp staff look at other
+         people's companies, and advertising it on the marketing page is an
+         invitation to try the handle. The page is unchanged and reachable by
+         its address; only the sign that pointed at it is gone. The footStaff
+         key is left in all three tables rather than deleted -- removing it is
+         a second change, and this one is about the link. -->
     <a href="privacy.html" data-t="footPrivacy">Privacy</a>
     <a href="terms.html" data-t="footTerms">Terms</a>
     <a href="mailto:support@fenceflowapp.com">support@fenceflowapp.com</a>
@@ -757,7 +822,19 @@
    whoever it reaches next. */
 const L = {
   en: {
-    demoHead: 'See FenceFlowApp in 60 seconds', demoSub: 'From the first measurement to the deposit in your account — no sound needed.',
+    demoHead: 'See FenceFlowApp in 68 seconds',
+    h1Systems: 'Seven fence systems, not one',
+    pSystems: 'Vinyl, wood, chain link, aluminum, ornamental iron, split rail and composite — each counted by its own rules, because a split rail is not a picket fence with different parts.',
+    h1MoneyShield: 'Your crew never sees your prices',
+    pMoneyShield: 'A crew phone shows the job, the materials and the work — and $0 where the money would be. Not hidden by the app: the database itself refuses to hand those columns to a crew login, so a lost phone, a curious employee and a second app all get the same answer.',
+    h1PullSheet: 'A pull sheet for the yard',
+    pPullSheet: 'What to load, grouped the way the supply yard stacks it, from the same takeoff that priced the job. Tick it off at the counter.',
+    h1Languages: 'English, Español, Français',
+    pLanguages: 'Every screen, both on the phone and in the office — not a translated menu over an English app. Each person picks their own; the job stays the same job.',
+    liSolo8: 'All seven fence systems',
+    liSolo9: 'English, Español and Français',
+    liCrew8: '$0 pricing on crew phones',
+    liCrew9: 'Supply-yard pull sheets', demoSub: 'From the first measurement to the deposit in your account. Sound on.',
     navWhat: 'What it does', navHow: 'How a job runs', navPricing: 'Pricing', navSignIn: 'Sign in',
     eyebrowContractors: 'For fence contractors',
     heroLine1: 'Draw the fence.', heroLine2: 'Get the material list.',
@@ -798,8 +875,8 @@ const L = {
     pTruckKnows: 'Address, what is being built, the walkthrough, the checklist, and before-and-after photos that upload themselves.',
     h1HoursCosting: 'Hours that become job costing',
     pHoursCosting: 'Clock in against the job. Profit reports use the hours actually worked, not the ones you hoped for when quoting.',
-    h1CardsDeposits: 'Cards, deposits, invoices',
-    pCardsDeposits: 'Your own Stripe or Square account. The money goes to you — FenceFlowApp only records that it arrived and closes the balance.',
+    h1CardsDeposits: 'Cards, Cash App, Zelle, cash',
+    pCardsDeposits: 'Your own Stripe or Square account for cards, and your Cash App tag, Zelle address, wire details or plain cash on the quote beside them. The money goes to you — FenceFlowApp only records that it arrived and closes the balance.',
     h1Permits: 'Permits, HOA and 811 on the job',
     pPermits: 'Permit number and status, HOA approval with a pre-filled request email, and the 811 locate with its expiry — attached to the job, not remembered.',
     h1QuoteLink: 'A get-a-quote link',
@@ -815,11 +892,12 @@ const L = {
     step4H: 'Run the install', step4P: 'Assign the crew, block out the days, work the checklist, photograph the finish.',
     step5H: 'Get paid', step5P: 'Deposit up front, balance on completion, and what the job actually made.',
     pricingHead: 'Priced per company, not per person',
-    pricingSub: 'Every plan includes the phone app, the office, unlimited jobs and unlimited estimates. Add a crew member and the bill does not move.',
+    pricingSub: 'Every plan includes the Android phone app, the web office, unlimited jobs and unlimited estimates. Add a crew member and the bill does not move.',
+    pricingPlatform: 'The phone app is Android for now — there is no iPhone app yet. The office runs in any browser, so a phone of any kind can reach it.',
     whoSolo: 'One person running the whole business.',
     liSolo1: 'One login', liSolo2: 'Unlimited jobs & estimates', liSolo3: 'Drawing takeoff & materials',
     liSolo4: 'Scheduling and calendar', liSolo5: 'Invoices & branded PDF quotes',
-    liSolo6: 'Cash and check payments', liSolo7: 'Works offline',
+    liSolo6: 'Cash, check, Cash App and Zelle', liSolo7: 'Works offline',
     flagCrew: 'Most fence companies', whoCrew: 'You and a crew, all on the same page.',
     liCrew1: 'You plus 5 crew', liCrew2: 'Everything in Solo', liCrew3: 'Time clock & crew pay',
     liCrew4: 'Crew roles & permissions', liCrew5: 'Pipeline board',
@@ -839,7 +917,19 @@ const L = {
     footPrivacy: 'Privacy', footTerms: 'Terms',
   },
   es: {
-    demoHead: 'Conozca FenceFlowApp en 60 segundos', demoSub: 'De la primera medida al depósito en su cuenta — sin necesidad de sonido. Video en inglés.',
+    demoHead: 'Conozca FenceFlowApp en 68 segundos',
+    h1Systems: 'Siete sistemas de cerca, no uno',
+    pSystems: 'Vinilo, madera, malla ciclónica, aluminio, hierro ornamental, riel partido y compuesto — cada uno calculado con sus propias reglas, porque un riel partido no es una cerca de estacas con otras piezas.',
+    h1MoneyShield: 'Su cuadrilla nunca ve sus precios',
+    pMoneyShield: 'El celular de la cuadrilla muestra el trabajo, los materiales y la obra — y $0 donde iría el dinero. No lo oculta la aplicación: la base de datos misma se niega a entregar esas columnas a un acceso de cuadrilla, así que un celular perdido, un empleado curioso y otra aplicación reciben la misma respuesta.',
+    h1PullSheet: 'Una lista de retiro para el depósito',
+    pPullSheet: 'Qué cargar, agrupado como lo apila el depósito de materiales, desde la misma medición que cotizó el trabajo. Márquelo en el mostrador.',
+    h1Languages: 'English, Español, Français',
+    pLanguages: 'Todas las pantallas, en el celular y en la oficina — no un menú traducido sobre una aplicación en inglés. Cada persona elige la suya; el trabajo sigue siendo el mismo.',
+    liSolo8: 'Los siete sistemas de cerca',
+    liSolo9: 'English, Español y Français',
+    liCrew8: 'Precios en $0 en los celulares de la cuadrilla',
+    liCrew9: 'Listas de retiro para el depósito', demoSub: 'De la primera medida al depósito en su cuenta. Con sonido, en inglés.',
     navWhat: 'Qué hace', navHow: 'Cómo se lleva un trabajo', navPricing: 'Precios', navSignIn: 'Iniciar sesión',
     eyebrowContractors: 'Para instaladores de cercas',
     heroLine1: 'Dibuje la cerca.', heroLine2: 'Reciba la lista de materiales.',
@@ -880,8 +970,8 @@ const L = {
     pTruckKnows: 'Dirección, qué se va a construir, el recorrido inicial, la lista de tareas, y fotos de antes y después que se suben solas.',
     h1HoursCosting: 'Las horas se convierten en costo del trabajo',
     pHoursCosting: 'Marque entrada contra el trabajo. Los reportes de ganancia usan las horas realmente trabajadas, no las que esperaba al cotizar.',
-    h1CardsDeposits: 'Tarjetas, depósitos, facturas',
-    pCardsDeposits: 'Su propia cuenta de Stripe o Square. El dinero llega a usted — FenceFlowApp solo registra que llegó y cierra el saldo.',
+    h1CardsDeposits: 'Tarjetas, Cash App, Zelle, efectivo',
+    pCardsDeposits: 'Su propia cuenta de Stripe o Square para tarjetas, y su etiqueta de Cash App, su dirección de Zelle, sus datos de transferencia o simple efectivo en la cotización junto a ellas. El dinero llega a usted — FenceFlowApp solo registra que llegó y cierra el saldo.',
     h1Permits: 'Permisos, HOA y 811 en el trabajo',
     pPermits: 'Número y estado del permiso, aprobación de la HOA con un correo de solicitud ya redactado, y la localización 811 con su vencimiento — todo adjunto al trabajo, no en la memoria de nadie.',
     h1QuoteLink: 'Un enlace para pedir presupuesto',
@@ -897,11 +987,12 @@ const L = {
     step4H: 'Realice la instalación', step4P: 'Asigne la cuadrilla, reserve los días, siga la lista de tareas, fotografíe el resultado.',
     step5H: 'Cobre', step5P: 'Depósito por adelantado, saldo al terminar, y lo que el trabajo realmente dejó de ganancia.',
     pricingHead: 'Precio por empresa, no por persona',
-    pricingSub: 'Todos los planes incluyen la app del teléfono, la oficina, trabajos ilimitados y presupuestos ilimitados. Agregar un miembro de la cuadrilla no mueve la factura.',
+    pricingSub: 'Todos los planes incluyen la app de Android, la oficina web, trabajos ilimitados y presupuestos ilimitados. Agregar un miembro de la cuadrilla no mueve la factura.',
+    pricingPlatform: 'La app del teléfono es para Android por ahora: todavía no hay app para iPhone. La oficina funciona en cualquier navegador, así que cualquier teléfono puede abrirla.',
     whoSolo: 'Una persona llevando todo el negocio.',
     liSolo1: 'Un inicio de sesión', liSolo2: 'Trabajos y presupuestos ilimitados', liSolo3: 'Conteo de materiales por dibujo',
     liSolo4: 'Programación y calendario', liSolo5: 'Facturas y presupuestos en PDF con su marca',
-    liSolo6: 'Pagos en efectivo y cheque', liSolo7: 'Funciona sin conexión',
+    liSolo6: 'Efectivo, cheque, Cash App y Zelle', liSolo7: 'Funciona sin conexión',
     flagCrew: 'La mayoría de las empresas de cercas', whoCrew: 'Usted y su cuadrilla, todos en la misma página.',
     liCrew1: 'Usted más 5 miembros de cuadrilla', liCrew2: 'Todo lo de Solo', liCrew3: 'Reloj de horas y pago de cuadrilla',
     liCrew4: 'Roles y permisos de cuadrilla', liCrew5: 'Tablero de flujo de trabajo',
@@ -921,7 +1012,19 @@ const L = {
     footPrivacy: 'Privacidad', footTerms: 'Términos',
   },
   fr: {
-    demoHead: 'Découvrez FenceFlowApp en 60 secondes', demoSub: 'De la première mesure à l’acompte sur votre compte — sans le son. Vidéo en anglais.',
+    demoHead: 'Découvrez FenceFlowApp en 68 secondes',
+    h1Systems: 'Sept systèmes de clôture, pas un',
+    pSystems: 'Vinyle, bois, grillage, aluminium, fer ornemental, perche fendue et composite — chacun calculé selon ses propres règles, car une clôture en perche fendue n’est pas une palissade avec d’autres pièces.',
+    h1MoneyShield: 'Votre équipe ne voit jamais vos prix',
+    pMoneyShield: 'Le téléphone de l’équipe montre le chantier, les matériaux et le travail — et 0 $ là où serait l’argent. Ce n’est pas l’application qui le cache : la base de données elle-même refuse de livrer ces colonnes à un accès d’équipe, donc un téléphone perdu, un employé curieux et une autre application obtiennent la même réponse.',
+    h1PullSheet: 'Une liste de prélèvement pour le dépôt',
+    pPullSheet: 'Quoi charger, regroupé comme le dépôt l’empile, à partir du même métré qui a chiffré le chantier. Cochez au comptoir.',
+    h1Languages: 'English, Español, Français',
+    pLanguages: 'Tous les écrans, sur le téléphone comme au bureau — pas un menu traduit par-dessus une application anglaise. Chacun choisit la sienne ; le chantier reste le même.',
+    liSolo8: 'Les sept systèmes de clôture',
+    liSolo9: 'English, Español et Français',
+    liCrew8: 'Prix à 0 $ sur les téléphones de l’équipe',
+    liCrew9: 'Listes de prélèvement pour le dépôt', demoSub: 'De la première mesure à l’acompte sur votre compte. Avec le son, en anglais.',
     navWhat: 'Ce que ça fait', navHow: 'Le déroulé d’un chantier', navPricing: 'Tarifs', navSignIn: 'Connexion',
     eyebrowContractors: 'Pour les poseurs de clôtures',
     heroLine1: 'Dessinez la clôture.', heroLine2: 'Obtenez la liste de matériaux.',
@@ -962,8 +1065,8 @@ const L = {
     pTruckKnows: 'Adresse, ce qui doit être construit, la visite initiale, la liste de contrôle, et des photos avant-après qui se téléversent toutes seules.',
     h1HoursCosting: 'Les heures deviennent du coût de chantier',
     pHoursCosting: 'Pointez sur le chantier. Les rapports de rentabilité utilisent les heures réellement travaillées, pas celles espérées au moment du devis.',
-    h1CardsDeposits: 'Cartes, acomptes, factures',
-    pCardsDeposits: 'Votre propre compte Stripe ou Square. L’argent va directement à vous — FenceFlowApp ne fait qu’enregistrer son arrivée et solder le compte.',
+    h1CardsDeposits: 'Cartes, Cash App, Zelle, espèces',
+    pCardsDeposits: 'Votre propre compte Stripe ou Square pour les cartes, et votre identifiant Cash App, votre adresse Zelle, vos coordonnées bancaires ou simplement des espèces sur le devis à côté. L’argent va directement à vous — FenceFlowApp ne fait qu’enregistrer son arrivée et solder le compte.',
     h1Permits: 'Permis, copropriété et repérage des réseaux sur le chantier',
     pPermits: 'Numéro et statut du permis, accord de copropriété avec un e-mail de demande pré-rempli, et le repérage des réseaux avec sa date d’expiration — rattachés au chantier, pas gardés en mémoire.',
     h1QuoteLink: 'Un lien pour demander un devis',
@@ -979,11 +1082,12 @@ const L = {
     step4H: 'Réaliser la pose', step4P: 'Affectez l’équipe, bloquez les jours, suivez la liste de contrôle, photographiez le résultat.',
     step5H: 'Être payé', step5P: 'Acompte au départ, solde à la fin, et ce que le chantier a vraiment rapporté.',
     pricingHead: 'Tarifé par entreprise, pas par personne',
-    pricingSub: 'Chaque forfait inclut l’appli mobile, le bureau, des chantiers et des devis illimités. Ajouter un membre d’équipe ne change pas la facture.',
+    pricingSub: 'Chaque forfait inclut l’appli Android, le bureau web, des chantiers et des devis illimités. Ajouter un membre d’équipe ne change pas la facture.',
+    pricingPlatform: 'L’appli mobile est pour Android pour l’instant — il n’y a pas encore d’appli iPhone. Le bureau fonctionne dans n’importe quel navigateur, donc n’importe quel téléphone peut l’ouvrir.',
     whoSolo: 'Une seule personne qui dirige toute l’entreprise.',
     liSolo1: 'Un seul identifiant', liSolo2: 'Chantiers et devis illimités', liSolo3: 'Métré et matériaux par dessin',
     liSolo4: 'Planning et calendrier', liSolo5: 'Factures et devis PDF à votre nom',
-    liSolo6: 'Paiements en espèces et par chèque', liSolo7: 'Fonctionne hors ligne',
+    liSolo6: 'Espèces, chèque, Cash App et Zelle', liSolo7: 'Fonctionne hors ligne',
     flagCrew: 'La plupart des entreprises de clôture', whoCrew: 'Vous et une équipe, tous sur la même page.',
     liCrew1: 'Vous plus 5 membres d’équipe', liCrew2: 'Tout ce qu’il y a dans Solo', liCrew3: 'Pointeuse et paie d’équipe',
     liCrew4: 'Rôles et permissions d’équipe', liCrew5: 'Tableau de pipeline',

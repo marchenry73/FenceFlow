@@ -43,12 +43,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+// The job-detail screen is eight files since 5 Dec 2026; screenSource()
+// is what readFileSync(JobDetailScreen.kt) used to mean. See
+// tests/_job-detail-source.mjs for why this is discovered, not listed.
+import { screenSource } from "./_job-detail-source.mjs";
 
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 
 const KOTLIN = read("app/src/main/java/com/fenceestimator/app/cloud/Permissions.kt");
 const SQL = read("supabase_a4_record_money_is_a_write_permission.sql");
-const SCREEN = read("app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailScreen.kt");
+const SCREEN = screenSource();
 const SESSION = read("app/src/main/java/com/fenceestimator/app/cloud/SessionManager.kt");
 
 /** Kotlin and SQL alike are read with comments stripped, so a name that
