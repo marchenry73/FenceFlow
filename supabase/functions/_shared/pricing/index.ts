@@ -333,7 +333,14 @@ export {
  * stiffener count is unchanged -- one per hinge post, and every modelled gate
  * has exactly one. Anchored (signed/sent) totals do not move regardless.
  */
-export const PRICING_ENGINE_VERSION = "2026.11.17";
+/**
+ * Bumped 2026.11.17 -> 2026.12.7: NOT a new formula change of its own. It is the
+ * bump ad30d865's leg-by-leg panel count should have carried on 5 Dec and did
+ * not, which left the phone and the office comparing as equal engines while they
+ * priced cornered runs differently. The twin note in EstimateEngine.kt has the
+ * whole story; tests/a249 is the guard that was missing.
+ */
+export const PRICING_ENGINE_VERSION = "2026.12.7";
 
 // ---------------------------------------------------------------------------
 // Contract shapes (docs/PRICING_CONTRACT.md). Column names, never invented.

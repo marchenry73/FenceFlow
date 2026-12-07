@@ -8,9 +8,9 @@
 //   its own header: "the redeploy trigger is a bump of ENGINE_VERSION, the fix
 //   did not bump it, and nothing checked." Nine days of negative posts.
 //
-//   6 Dec 2026. ad30d865 "A panel does not bend round a corner, so count it
+//   5 Dec 2026. ad30d865 "A panel does not bend round a corner, so count it
 //   leg by leg" changed 134 lines of EstimateEngine.kt and did not bump the
-//   version either. That one reached production on 7 Dec, and because the
+//   version either. That one reached main on 7 Dec, and because the
 //   version did not move, JobSync's skew guard cannot tell a phone carrying
 //   the old rule from one carrying the new: engineVersionIsNewer returns false
 //   on equal versions (JobSync.kt:2309), so the office is not seen as newer,
@@ -23,14 +23,18 @@
 // changed identically in both passes it. Nothing anywhere asked the one
 // question this file asks: the math moved, so did the version move with it?
 //
-// WHAT THIS DOES NOT CLAIM, and it matters. The record below was seeded on
-// 7 Dec 2026, at a tree that ALREADY CONTAINS ad30d865's unbumped change. So a
-// green run here is NOT evidence that PRICING_ENGINE_VERSION is correct today
-// -- it is not, and side-session-notes/ANDROID_engine_version_was_not_bumped.md
-// is the write-up. This file catches the NEXT one. Fixing the current state
-// means bumping the version in both engines and regenerating the 77 fixtures
-// that ParityFixtureCheck pins the version against, which is a deliberate
-// change for a person to make and review.
+// THE STATE THIS FILE WAS BORN INTO IS NOW FIXED. The record was first seeded
+// at a tree that still carried ad30d865's unbumped change; on the owner's
+// instruction the same day, the version was bumped on both engines to 2026.12.7
+// and all 94 fixtures regenerated, so a green run here now means what it says.
+// This file catches the NEXT one.
+//
+// THE VERSION IS EXCLUDED FROM THE FINGERPRINT (blankVersion, below), and that
+// is not a detail. Hashed with the constant in it, every bump moved the hash as
+// well, so "both moved" was the only outcome a bump could ever produce and the
+// "version moved, the math did not" branch could not fire -- which is precisely
+// the case this bump was: the math had already shipped, only the version was
+// missing. Excluding it made that branch reachable, and it fired.
 //
 // COMMENTS ARE STRIPPED BEFORE HASHING. A fingerprint that moves when somebody
 // improves a comment is noise, and this repo's own tests.yml says what happens
@@ -64,10 +68,16 @@ const TS_ENGINE = "supabase/functions/_shared/pricing/index.ts";
 //     think it is. Look again before updating the hash alone.
 // ---------------------------------------------------------------------------
 const RECORD = {
-  version: "2026.11.17",
-  // sha256-16 of the comment-stripped, newline-normalised engine sources,
-  // concatenated in sorted path order. Seeded 7 Dec 2026.
-  hash: "25010f0b48ae06c1",
+  // Bumped from 2026.11.17 on 7 Dec 2026 to cover ad30d865's leg-by-leg panel
+  // count, which changed the math on 5 Dec and reached main on 7 Dec with the
+  // version standing still. The fingerprint below did NOT move with it, and that is
+  // correct: the code change was already in the tree when the hash was seeded,
+  // so this commit moved the version alone. The next engine change must move
+  // both.
+  version: "2026.12.7",
+  // sha256-16 of the comment-stripped, version-blanked, newline-normalised
+  // engine sources, concatenated in sorted path order. Seeded 7 Dec 2026.
+  hash: "c666bbc3444dce88",
 };
 
 // ---------------------------------------------------------------------------
@@ -132,10 +142,25 @@ function engineFiles() {
   return [...new Set([...ts, KOTLIN_ENGINE])].sort();
 }
 
+/**
+ * The version declaration is BLANKED before hashing, so that the fingerprint
+ * and the version are independent signals.
+ *
+ * Without this the constant is part of the hashed code, so a bump moves the
+ * hash too -- every bump then looks like "both moved", and the case of a
+ * version moving with no change in the math could never be reported. Blanked
+ * rather than deleted so that a file which stops declaring it at all still
+ * changes the hash.
+ */
+const blankVersion = (text) =>
+  text.replace(/PRICING_ENGINE_VERSION\s*=\s*"[^"]*"/g, 'PRICING_ENGINE_VERSION = "<excluded>"');
+
 function fingerprint() {
   const files = engineFiles();
   const h = createHash("sha256");
-  for (const rel of files) h.update(rel + "\u0000" + stripComments(read(rel)) + "\u0000");
+  for (const rel of files) {
+    h.update(rel + "\u0000" + blankVersion(stripComments(read(rel))) + "\u0000");
+  }
   return { hash: h.digest("hex").slice(0, 16), files };
 }
 
@@ -245,6 +270,40 @@ test("CANARY: a one-character code change moves the hash", () => {
     createHash("sha256").update(code).digest("hex"),
     createHash("sha256").update(changed).digest("hex"),
     "the hash does not distinguish a changed constant, so it cannot detect a math change"
+  );
+});
+
+test("CANARY: the version is really excluded from the hash, on the real sources", () => {
+  // The exclusion is only worth having if it fires on the files actually
+  // hashed. A regex that matched nothing would leave the version inside the
+  // fingerprint and nothing would say so.
+  for (const rel of [KOTLIN_ENGINE, TS_ENGINE]) {
+    const stripped = stripComments(read(rel));
+    assert.ok(
+      /PRICING_ENGINE_VERSION\s*=\s*"[^"]*"/.test(stripped),
+      `${rel} does not declare PRICING_ENGINE_VERSION in the form blankVersion looks ` +
+        "for, so the exclusion is a no-op there and a bump would move the fingerprint"
+    );
+    assert.ok(
+      !blankVersion(stripped).includes(declaredVersion(rel, /PRICING_ENGINE_VERSION\s*=\s*"([^"]+)"/)),
+      `the version string survives blanking in ${rel}, so a pure bump would move the ` +
+        "fingerprint and 'version moved, engine did not' could never be reported"
+    );
+  }
+
+  // And the two signals are independent in the direction that matters: change
+  // only the version text, and the hashed text is identical.
+  const before = blankVersion(stripComments('const PRICING_ENGINE_VERSION = "2026.01.1"; fun f() { return panels }'));
+  const after = blankVersion(stripComments('const PRICING_ENGINE_VERSION = "2099.12.31"; fun f() { return panels }'));
+  assert.equal(before, after, "a version-only change still moves the hashed text");
+
+  // But dropping the declaration is a real change and must still be visible.
+  const dropped = blankVersion(stripComments('fun f() { return panels }'));
+  assert.notEqual(
+    before,
+    dropped,
+    "a file that stops declaring PRICING_ENGINE_VERSION hashes the same as one that " +
+      "declares it, so the engine could lose its version entirely without this noticing"
   );
 });
 

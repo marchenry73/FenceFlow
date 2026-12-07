@@ -402,7 +402,34 @@ object EstimateEngine {
      * on today's catalogs -- the owner's vinyl gate and end post rows cost the
      * same at every height -- only the row a gate post is named after.
      */
-    const val PRICING_ENGINE_VERSION = "2026.11.17"
+    /**
+     * Bumped 2026.11.17 -> 2026.12.7: NOT a new formula change of its own. This
+     * is the bump ad30d865 ("A panel does not bend round a corner, so count it
+     * leg by leg", 5 Dec) should have carried and did not. That change moved 134
+     * lines of this file and reached main on 7 Dec with the version standing
+     * still, so JobSync could not tell a phone on the old rule from one
+     * on the new: engineVersionIsNewer returns false on equal versions
+     * (JobSync.kt:2301), and branch (b) at JobSync.kt:1172-1196 then lets a
+     * stale phone push its own total over the office's correct one on any job
+     * whose quote has not been sent. With the office on 2026.12.7 that same
+     * phone takes branch (a) at JobSync.kt:1155 instead: it files an app_errors
+     * row and leaves the office total alone.
+     *
+     * fixtures/pricing/ was regenerated here because ParityFixtureCheck pins
+     * the manifest version against this constant. READING THAT DIFF FOUND NO
+     * NUMBER MOVED, which is the expected answer and not a null result: the
+     * fixtures were last written AT ad30d865, so they already carry its
+     * arithmetic. What was stale was only the label on it.
+     *
+     * Worth knowing, and not fixed here: NO parity case draws a polyline with a
+     * corner on a panel fence, so the leg-by-leg count ad30d865 corrected is
+     * not pinned by any fixture at all. ad30d865 covered the Kotlin side with
+     * LShapePanelCountTest; nothing compares the two engines on that shape.
+     *
+     * tests/a249 is the guard that was missing; it now holds the version and
+     * the engine's fingerprint as independent signals.
+     */
+    const val PRICING_ENGINE_VERSION = "2026.12.7"
     /**
      * A thousandth of a foot, which is a hundredth of an inch: the slack every
      * count of bays, panels and pickets allows before it rounds up.
