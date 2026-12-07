@@ -419,12 +419,10 @@ object EstimateEngine {
      * the manifest version against this constant. READING THAT DIFF FOUND NO
      * NUMBER MOVED, which is the expected answer and not a null result: the
      * fixtures were last written AT ad30d865, so they already carry its
-     * arithmetic. What was stale was only the label on it.
-     *
-     * Worth knowing, and not fixed here: NO parity case draws a polyline with a
-     * corner on a panel fence, so the leg-by-leg count ad30d865 corrected is
-     * not pinned by any fixture at all. ad30d865 covered the Kotlin side with
-     * LShapePanelCountTest; nothing compares the two engines on that shape.
+     * arithmetic -- corner-15-1-degrees and vinyl-drawn-closed moved then, by
+     * the panels a corner forces. Twelve parity runs draw a panel fence with a
+     * corner, drawn-l-panels-gate-on-one-leg among them, so the leg-by-leg
+     * count is pinned on both engines. What was stale was only the label.
      *
      * tests/a249 is the guard that was missing; it now holds the version and
      * the engine's fingerprint as independent signals.
