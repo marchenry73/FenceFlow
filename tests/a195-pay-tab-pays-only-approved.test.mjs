@@ -20,7 +20,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const src = readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8");
+/* The office page, or the file A27_PAGE names -- the same convention the
+   a27-* tests use, and the only way a canary sweep can point these checks at
+   a scratch copy with one guard removed and watch them fail. Added 7 Dec 2026
+   because the last test in this file had been green for months over a claim
+   that was false, and nothing had ever made it go red. */
+const src = readFileSync(process.env.A27_PAGE
+  || new URL("../website/dashboard.html", import.meta.url), "utf8");
 
 function region(from, to) {
   const i = src.indexOf(from);
@@ -149,6 +155,12 @@ function renderPayRows(shifts) {
       // rather than stubbed, so a stub cannot keep this test green while
       // the real note stops appearing.
       "perFootCredits", "isPayableShift", "isPerFootShift", "perFootByWeek",
+      // payWeekRows is where renderPay's arithmetic moved (7 Dec 2026), so
+      // that the payroll CSV could run the SAME arithmetic and not merely the
+      // same row predicate -- see the last test in this file. Lifted rather
+      // than stubbed for the reason every other helper here is: a stub would
+      // keep this green while the real figures drifted.
+      "payWeekRows",
       "renderOtReadNote", "renderPay"].map(grabFn),
   ].join("\n\n");
   const fn = new Function("times", "employees", "d", "$", "esc", "money", "ot", "tr", "jobs", "runs",
@@ -201,10 +213,25 @@ test("an approved shift beside a rejected one pays only the approved hours", () 
   assert.doesNotMatch(rows, /\$400\.00/, `the rejected ten hours were paid too: ${rows}`);
 });
 
-test("the two surfaces name the same predicate, so they cannot disagree", () => {
-  const pay = stripComments(region("function renderPay(ot)", "const buckets"));
+/* This test used to be titled "...name the same predicate, so they cannot
+   disagree", and the second half of that was false. Naming the same predicate
+   made the two surfaces select the same ROWS; they then did DIFFERENT
+   arithmetic on them. Until 7 Dec 2026 the export multiplied clock hours by
+   the hourly rate -- no overtime premium, no unpaid-break deduction, and no
+   per-foot pay at all, so a PER_FOOT crew member's 200 ft week left the file
+   as $0.00 in a column headed "Pay". This test was green throughout, because
+   what it checked was true and what its title claimed was not.
+   Both halves are now asserted. The money itself is compared, by running both
+   callers, in tests/a250-one-pay-arithmetic.test.mjs.
+   The end landmark is $('payWeekEmpty') rather than `const buckets`: the
+   buckets moved into payWeekRows, which sits ABOVE renderPay, so the old
+   anchor silently widened this region to the next `const buckets` anywhere
+   further down the page. */
+test("the two surfaces share the predicate AND the arithmetic, so they cannot disagree", () => {
+  const pay = stripComments(region("function renderPay(ot)", "$('payWeekEmpty')"));
   const csv = stripComments(region("$('exportPayroll').addEventListener", "downloadCsv('payroll.csv'"));
-  const nameOf = (s) => (s.match(/(\w+)\s*\(\s*t\s*\)\s*\)/) || [])[1];
-  assert.ok(/isPayableShift\s*\(\s*t\s*\)/.test(pay) && /isPayableShift\s*\(\s*t\s*\)/.test(csv),
-    `the Pay tab calls ${nameOf(pay)} and the export calls ${nameOf(csv)}`);
+  assert.match(pay, /isPayableShift\s*\(\s*t\s*\)/, "the Pay tab does not ask isPayableShift(t)");
+  assert.match(csv, /isPayableShift\s*\(\s*t\s*\)/, "the export does not ask isPayableShift(t)");
+  assert.match(pay, /payWeekRows\s*\(/, "the Pay tab has its own arithmetic again");
+  assert.match(csv, /payWeekRows\s*\(/, "the export has its own arithmetic again");
 });

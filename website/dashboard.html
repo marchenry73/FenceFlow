@@ -5908,6 +5908,9 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     timeFlagLong:'%s over 14 hours', timeFlagCorrected:'%s corrected',
     timeFlagWaiting:'%s waiting for approval',
     payrollExcludedLine:'%s finished shifts were left out \u2014 they are not approved yet.',
+    payrollWholeWeeks:'Whole weeks only, starting %s \u2014 overtime is a weekly rule, so part of a week cannot be paid out of it.',
+    payrollBlankRate:'Anyone with no rate on file has a blank rate and a blank pay cell, not $0.00.',
+    payrollEstimateNote:'These are estimates from the approved hours in FenceFlowApp. Nothing is filed and nobody is paid from this file.',
     timesheetHead:'Weekly timesheet',
     timesheetBody1a:'Who worked what, by week, so a shift that looks wrong is easy to spot. A day marked ',
     timesheetBodyCorrectedWord:'corrected',
@@ -7902,6 +7905,9 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     timeFlagLong:'%s de m\u00e1s de 14 horas', timeFlagCorrected:'%s corregidos',
     timeFlagWaiting:'%s esperando aprobaci\u00f3n',
     payrollExcludedLine:'%s turnos terminados quedaron fuera \u2014 todav\u00eda no est\u00e1n aprobados.',
+    payrollWholeWeeks:'Solo semanas completas, desde el %s \u2014 el tiempo extra es una regla semanal, as\u00ed que no se puede pagar parte de una semana.',
+    payrollBlankRate:'Quien no tenga tarifa registrada queda con la tarifa y el pago en blanco, no en $0.00.',
+    payrollEstimateNote:'Son estimados a partir de las horas aprobadas en FenceFlowApp. No se declara nada y a nadie se le paga desde este archivo.',
     timesheetHead:'Hoja de horas semanal',
     timesheetBody1a:'Quién trabajó qué, por semana, para que un turno que se ve raro sea fácil de detectar. Un día marcado ',
     timesheetBodyCorrectedWord:'corregido',
@@ -9866,6 +9872,9 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     timeFlagLong:'%s de plus de 14 heures', timeFlagCorrected:'%s corrig\u00e9s',
     timeFlagWaiting:'%s en attente d\u2019approbation',
     payrollExcludedLine:'%s quarts termin\u00e9s ont \u00e9t\u00e9 exclus \u2014 ils ne sont pas encore approuv\u00e9s.',
+    payrollWholeWeeks:'Semaines compl\u00e8tes seulement, \u00e0 partir du %s \u2014 les heures suppl\u00e9mentaires sont une r\u00e8gle hebdomadaire, donc une partie de semaine ne peut pas en \u00eatre pay\u00e9e.',
+    payrollBlankRate:'Une personne sans taux enregistr\u00e9 a un taux et une paie vides, pas 0,00 $.',
+    payrollEstimateNote:'Ce sont des estimations \u00e0 partir des heures approuv\u00e9es dans FenceFlowApp. Rien n\u2019est d\u00e9clar\u00e9 et personne n\u2019est pay\u00e9 \u00e0 partir de ce fichier.',
     timesheetHead:'Feuille de temps hebdomadaire',
     timesheetBody1a:'Qui a travaillé quoi, par semaine, pour repérer facilement un quart qui semble anormal. Un jour marqué ',
     timesheetBodyCorrectedWord:'corrigé',
@@ -19277,41 +19286,60 @@ function isPayableShift(t){
   return !!(t && t.ended_at && t.approved_at && !t.rejected_at);
 }
 
-function renderPay(ot){
-  if (!$('payWeekRows')) return;
-  renderOtReadNote('payOtNote', ot);
-  // Whole weeks, same reason as renderTimesheet above.
-  // Payable, not merely ended: see isPayableShift above. The payroll CSV runs
-  // the same predicate, so the table and the export always agree.
-  const done = timesInWholeWeeks().filter(t => isPayableShift(t));
+/** THE ONE PIECE OF ARITHMETIC THAT TURNS SHIFTS INTO MONEY, so the Pay tab
+    and the payroll file handed to a bookkeeper cannot say different numbers
+    about the same week.
+
+    They did. isPayableShift() unified which ROWS each one counts, and
+    a195-pay-tab-pays-only-approved.test.mjs pins that -- but the arithmetic
+    was never shared, and the export's single line,
+    `hoursOf(t) * (t.hourly_rate||0)`, differed from this one in three ways at
+    once: no overtime premium, no unpaid-break deduction (clock hours instead
+    of paid hours), and no per-foot pay at all.
+
+    The per-foot case was the stark one. A PER_FOOT crew member legitimately
+    has hourly_rate 0 -- the office's own crew screen says as much -- so a
+    200 ft job at $8/ft left the file as $0.00, in a column headed "Pay". And
+    a195 stayed green the whole time, because what it checks is that both
+    regions name isPayableShift, which they did.
+
+    Per person per WEEK, because a week is the granularity overtime is
+    defined at: one figure for "the last 90 days" cannot carry a weekly
+    threshold, and half a week carries one that is wrong rather than partial.
+    Callers hand in whole weeks; both of them do it the same way.
+
+    tests/a250-one-pay-arithmetic.test.mjs runs this against both callers. */
+function payWeekRows(shifts, pfWeeks, ot){
   const buckets = new Map();
-  for (const t of done) {
+  for (const t of shifts || []) {
     const who = shiftWhoName(t);
     const ws  = weekStart(t.started_at);
     const key = who + '|' + ws.toISOString().slice(0,10);
-    const b = buckets.get(key) || { who, ws, hours: 0, rate: 0, rated: 0 };
+    const b = buckets.get(key) || { who, ws, hours: 0, rate: 0, rated: 0, shifts: 0 };
     // Estimated pay is what an unpaid break shouldn't be counted in --
     // paidHoursOf(), not hoursOf(), is the whole point of this task.
     const h = paidHoursOf(t);
     b.hours += h;
+    // Counted here rather than by the caller, so the file's "Approved shifts"
+    // column counts the same rows this pay figure was built from.
+    b.shifts++;
     // Rate can differ between shifts. Weight it by hours rather than taking
     // the last one, so a single short shift at a different rate cannot swing
     // the whole week.
     // A per-foot shift is still counted as hours, but earns nothing by the
-    // hour -- its pay comes from perFootCredits below.
+    // hour -- its pay comes from the per-foot credits instead.
     if (isPerFootShift(t)) b.perFoot = true;
     else if (t.hourly_rate) { b.rated += h; b.rate += h * Number(t.hourly_rate); }
     buckets.set(key, b);
   }
   // Per-foot pay lands in the week the worker's last shift on the finished
   // job fell in. A credit with no shift that week still gets its own row.
-  const pfWeeks = perFootByWeek(perFootCredits(jobs, times, employees, runs));
-  pfWeeks.forEach((c, key) => {
-    const b = buckets.get(key) || { who: c.who, ws: c.ws, hours: 0, rate: 0, rated: 0 };
+  (pfWeeks || new Map()).forEach((c, key) => {
+    const b = buckets.get(key) || { who: c.who, ws: c.ws, hours: 0, rate: 0, rated: 0, shifts: 0 };
     b.perFoot = true; b.pf = c;
     buckets.set(key, b);
   });
-  const rows = [...buckets.values()]
+  return [...buckets.values()]
     .map(b => {
       const reg  = Math.min(b.hours, ot.otAfter);
       const otHrs = Math.max(0, b.hours - ot.otAfter);
@@ -19325,6 +19353,17 @@ function renderPay(ot){
       return { ...b, rate, reg, ot: otHrs, gross: reg * rate + otHrs * rate * ot.otMult };
     })
     .sort((a, b) => b.ws - a.ws || a.who.localeCompare(b.who));
+}
+
+function renderPay(ot){
+  if (!$('payWeekRows')) return;
+  renderOtReadNote('payOtNote', ot);
+  // Whole weeks, same reason as renderTimesheet above.
+  // Payable, not merely ended: see isPayableShift above. The payroll CSV runs
+  // the same predicate AND the same arithmetic -- payWeekRows() is the one
+  // copy of it -- so the table and the export cannot disagree.
+  const done = timesInWholeWeeks().filter(t => isPayableShift(t));
+  const rows = payWeekRows(done, perFootByWeek(perFootCredits(jobs, times, employees, runs)), ot);
 
   $('payWeekEmpty').style.display = rows.length ? 'none' : 'block';
   $('payWeekRows').innerHTML = rows.map(r => {
@@ -37267,13 +37306,15 @@ buildRepTabs();
 // Payroll pays approved hours only -- approving is what turns a claim about
 // hours into pay, and this export is the reason that rule exists. Grouped by
 // the person who clocked them, with their own rate on every line.
-$('exportPayroll').addEventListener('click',()=>{
-  // isPayableShift() -- the SAME predicate the Pay tab's table runs, so the
-  // figure on the screen and the figure in this file are the same figure.
-  const approved=(window._repExport?.times||[]).filter(t=>isPayableShift(t));
+$('exportPayroll').addEventListener('click',async ()=>{
+  // isPayableShift() AND payWeekRows() -- the same predicate and the same
+  // arithmetic the Pay tab's table runs, so the figure on the screen and the
+  // figure in this file are the same figure. Sharing only the predicate is
+  // exactly what let them drift; payWeekRows' own comment has the numbers.
+  const inWindow=(window._repExport?.times||[]).filter(t=>isPayableShift(t));
   // An empty file downloaded silently is worse than no file: it reads as "no
   // hours were worked" rather than "nothing has been approved yet".
-  if (!approved.length) {
+  if (!inWindow.length) {
     $('payrollNote').textContent = 'No approved shifts in this period, so there is nothing to pay '
       + 'yet. Approve the shifts in the phone app under Time, then export again.';
     return;
@@ -37288,20 +37329,66 @@ $('exportPayroll').addEventListener('click',()=>{
   // rejected_at when it approves, so ended-and-not-approved and
   // ended-and-not-payable differ only on a row no server path can produce.
   const skipped = (window._repExport?.times||[]).filter(t => t.ended_at && !t.approved_at).length;
-  $('payrollNote').textContent = skipped ? tr('payrollExcludedLine', skipped) : '';
-  const byWho={};
-  approved.forEach(t=>{
-    const emp=employees.find(e=>e.sync_id===t.employee_sync_id);
-    const key=emp?(emp.name||'Unnamed'):'Unassigned';
-    byWho[key]=byWho[key]||{shifts:0,hours:0,pay:0};
-    byWho[key].shifts++;
-    byWho[key].hours+=hoursOf(t);
-    byWho[key].pay+=hoursOf(t)*(t.hourly_rate||0);
-  });
+  // WHOLE WEEKS, for the reason payWeekRows gives: overtime is a weekly
+  // threshold, so a week this report window happens to cut in half would be
+  // exported with an overtime figure that is wrong rather than partial -- and
+  // it is pay. Every week the window touches is taken whole, out of every
+  // payable shift there is, which is what timesInWholeWeeks() does for the
+  // screen. The note below says which Sunday the file starts from, so a
+  // figure that covers more than the dates on the picker is never a surprise.
+  const wk = t => weekStart(t).toISOString().slice(0,10);
+  const weeks = new Set(inWindow.map(t => wk(t.started_at)));
+  const approved = (times||[]).filter(t => isPayableShift(t) && weeks.has(wk(t.started_at)));
+  // Per-foot pay for the jobs finished in those same weeks. Without this a
+  // PER_FOOT crew member exports as nothing: their hourly_rate really is 0,
+  // and multiplying hours by it is how this file used to pay them $0.00.
+  const credits = perFootCredits(jobs, times, employees, runs)
+    .filter(c => c.finishedAt && weeks.has(wk(c.finishedAt)));
+  // Overtime comes from company_settings, so this handler has to wait for it.
+  // ot.ok === false means the read FAILED, which is not the same fact as "the
+  // company has set nothing" -- the note says so rather than quietly
+  // splitting the week at the federal default.
+  const ot = await getOtSettings();
+  const rows = payWeekRows(approved, perFootByWeek(credits), ot);
+  const notes = [];
+  if (ot.ok === false) notes.push(tr('otRuleUnreadable'));
+  if (skipped) notes.push(tr('payrollExcludedLine', skipped));
+  if (rows.length) notes.push(tr('payrollWholeWeeks',
+    localDayStr(new Date(Math.min(...rows.map(r => +r.ws))))));
+  if (rows.some(r => !r.rate)) notes.push(tr('payrollBlankRate'));
+  // The disclaimer the Pay tab carries (payBody) travels with the file by
+  // sitting beside the button that makes it, because it cannot travel INSIDE
+  // the file: see below.
+  notes.push(tr('payrollEstimateNote'));
+  $('payrollNote').textContent = notes.join(' ');
+  // DELIBERATELY NO note row, total row or blank spacer inside the file.
+  // This is the one export that gets imported, and a text row with empty
+  // number columns arrives in the bookkeeper's software as a crew member
+  // named "Note:" who earned nothing. Every caveat goes on the screen, where
+  // the person pressing the button is.
   downloadCsv('payroll.csv',
-    ['Crew member','Approved shifts','Hours','Pay'],
-    Object.entries(byWho).map(([name,v])=>
-      [name,v.shifts,v.hours.toFixed(2),v.pay.toFixed(2)]));
+    ['Crew member','Week beginning','Pay type','Approved shifts','Paid hours',
+     'Rate','Overtime hours','Pay'],
+    rows.map(r=>[
+      r.who,
+      // The LOCAL day. toISOString() is right for a bucket key, where only
+      // consistency matters, and wrong here: east of UTC a local midnight
+      // becomes 23:00 the previous day, and the file would date the week to
+      // the Saturday before it.
+      localDayStr(r.ws),
+      r.perFoot ? 'PER_FOOT' : 'HOURLY',
+      r.shifts,
+      // Paid hours, so the heading says paid hours. The old file's "Hours"
+      // were clock hours and its pay was computed from them, which paid for
+      // unpaid breaks.
+      r.hours.toFixed(2),
+      // A BLANK is "nobody has set a rate", which is a different fact from a
+      // rate of zero -- and a blank pay cell cannot be read as "earned
+      // nothing", which is the misreading this whole fix is about. The Pay
+      // tab draws an em dash in the same case for the same reason.
+      r.rate ? r.rate.toFixed(2) : '',
+      r.ot > 0 ? r.ot.toFixed(2) : '',
+      r.rate ? r.gross.toFixed(2) : '']));
 });
 $('exportCrew').addEventListener('click',()=>downloadCsv('crew-report.csv',
   ['Installer','Jobs','Hours','Labor cost','Avg per hour'],
