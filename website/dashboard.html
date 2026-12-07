@@ -2443,8 +2443,7 @@
     <div id="tab-prod" style="display:none">
       <div class="panel">
         <h2 style="margin-bottom:2px" data-t="prodHead">Production</h2>
-        <p class="sub" style="margin-top:0" data-t="prodBody">Every sold job, where it is right now. Materials, dig,
-          set, build, punch, done &mdash; a job with no stage yet has not started.</p>
+        <p class="sub" style="margin-top:0" data-t="prodBody">Every sold job and its stage. No stage means not started.</p>
         <div class="msg" id="prodMsg"></div>
         <div class="pipe" id="prodBoard"></div>
       </div>
@@ -2466,10 +2465,8 @@
         <h2 style="margin-bottom:2px" data-t="matBuyHead">What to buy</h2>
         <!-- The one line that answers "what is this tab even for". Two tabs
              carried the word materials and neither said which was which. -->
-        <p class="sub" style="margin:2px 0 6px;font-style:italic" data-t="matNotCatalogLine">This is the ordering list, not the price list. What a post COSTS lives on the Catalog tab; what is still needed for a job you have already sold is here.</p>
-        <p class="sub" style="margin-top:0" data-t="matBuyBody">Every sold job that still needs materials ordered or received,
-          rolled up into one buy list. Quantities come straight from each job's line items &mdash; no lead
-          times or delivery dates are shown here because this database does not record any.</p>
+        <p class="sub" style="margin:2px 0 6px;font-style:italic" data-t="matNotCatalogLine">Ordering list, not prices.</p>
+        <p class="sub" style="margin-top:0" data-t="matBuyBody">What sold jobs still need. No lead times -- none are recorded.</p>
         <div class="msg" id="materialsMsg"></div>
         <div class="scroll"><table>
           <thead><tr><th data-t="matColItem">Item</th><th data-t="matColUnit">Unit</th><th data-t="matColQty">Total quantity</th><th data-t="matColNeededBy">Needed by</th><th data-t="matColJobs">Jobs</th></tr></thead>
@@ -2478,8 +2475,7 @@
       </div>
       <div class="panel">
         <h2 style="margin-bottom:2px" data-t="matByJobHead">By job</h2>
-        <p class="sub" style="margin-top:0" data-t="matByJobBody">Same jobs, one row each, so you can see what is blocking a
-          specific truck roll.</p>
+        <p class="sub" style="margin-top:0" data-t="matByJobBody">One row per job.</p>
         <div class="scroll"><table>
           <thead><tr><th data-t="matColJob">Job</th><th data-t="matColScheduled">Scheduled</th><th data-t="matColMatStatus">Materials status</th><th data-t="matColLineItems">Line items</th></tr></thead>
           <tbody id="materialsJobRows"></tbody></table></div>
@@ -2904,11 +2900,8 @@
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
           <div>
             <h2 style="margin:0" data-t="catCatalogHead">Materials Catalog</h2>
-            <p class="sub" style="margin:2px 0 0;font-style:italic" data-t="catNotBuyLine">This is the price list. What still has to be ordered for a sold job is on the To order tab.</p>
-            <p class="sub" style="margin:4px 0 0" data-t="catCatalogBody">One part list per fence type, so there's no
-              confusion about which panel, post or gate belongs to which build. Edit here or in
-              the phone app under Catalog — both write the same list and sync to each other
-              within a minute of either one going online.</p>
+            <p class="sub" style="margin:2px 0 0;font-style:italic" data-t="catNotBuyLine">Price list, not the order list.</p>
+            <p class="sub" style="margin:4px 0 0" data-t="catCatalogBody">One part list per fence type. Edits here and on the phone sync both ways.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-sm" type="button" id="catPriceList" data-t="ppOpenBtn" style="display:none">Update prices from a price list</button>
@@ -2920,9 +2913,7 @@
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
             <div>
               <h2 style="margin:0" data-t="catSuppliersHead">Suppliers</h2>
-              <p class="sub" style="margin:4px 0 0" data-t="catSuppliersBody">Who a catalog item comes from — the same list
-                the phone app's Manufacturers screen edits. Pick one on a catalog item so whoever
-                is on the phone with the yard already knows who to call.</p>
+              <p class="sub" style="margin:4px 0 0" data-t="catSuppliersBody">Where parts come from -- the phone’s Manufacturers list.</p>
             </div>
             <button class="btn btn-sm btn-grey" type="button" id="supAdd" data-t="catSupAddBtn">Add supplier</button>
           </div>
@@ -5940,7 +5931,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     calStageDepositPaid:'Part paid', calStageScheduled:'Scheduled',
     calStageInstalled:'Installed', calStagePaidFull:'Paid in Full', calStageLost:'Lost',
     prodHead:'Production',
-    prodBody:'Every sold job, where it is right now. Materials, dig, set, build, punch, done — a job with no stage yet has not started.',
+    prodBody:'Every sold job and its stage. No stage means not started.',
     prodTimeHead:'Time in stage',
     prodTimeColStage:'Stage', prodTimeColCount:'Jobs there now', prodTimeColAvg:'Average time to move on',
     prodStageNotStarted:'Not started', prodStageMaterials:'Materials', prodStageDig:'Dig',
@@ -6281,12 +6272,12 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     recoveryErrLinkExpired:'That password-reset link has expired or was already used. Send yourself a new one below.',
     authSigningOut:'Signing out…',
     matBuyHead:'What to buy',
-    matNotCatalogLine:'This is the ordering list, not the price list. What a post COSTS lives on the Catalog tab; what is still needed for a job you have already sold is here.',
-    matBuyBody:'Every sold job that still needs materials ordered or received, rolled up into one buy list. Quantities come straight from each job\'s line items — no lead times or delivery dates are shown here because this database does not record any.',
+    matNotCatalogLine:'Ordering list, not prices.',
+    matBuyBody:'What sold jobs still need. No lead times -- none are recorded.',
     matColItem:'Item', matColUnit:'Unit', matColQty:'Total quantity', matColNeededBy:'Needed by', matColJobs:'Jobs',
     matBuyEmptyMsg:'Nothing to buy right now.',
     matByJobHead:'By job',
-    matByJobBody:'Same jobs, one row each, so you can see what is blocking a specific truck roll.',
+    matByJobBody:'One row per job.',
     matColJob:'Job', matColScheduled:'Scheduled', matColMatStatus:'Materials status', matColLineItems:'Line items',
     matUntitledJob:'Untitled job', matUnnamedItem:'(unnamed item)',
     matNotScheduled:'not scheduled', matOverdueSuffix:' (overdue)',
@@ -6320,8 +6311,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     crewRemovedHead:'People you have removed',
     crewRemovedBody:'They cannot get back in with the old code. Everything they recorded is still here. If you removed somebody by mistake, let them back in and they can use the same code again.',
     catCatalogHead:'Materials Catalog',
-    catNotBuyLine:'This is the price list. What still has to be ordered for a sold job is on the To order tab.',
-    catCatalogBody:'One part list per fence type, so there\'s no confusion about which panel, post or gate belongs to which build. Edit here or in the phone app under Catalog — both write the same list and sync to each other within a minute of either one going online.',
+    catNotBuyLine:'Price list, not the order list.',
+    catCatalogBody:'One part list per fence type. Edits here and on the phone sync both ways.',
     catStartSeedBtn:'Start from FenceFlowApp\'s catalog',
     ppOpenBtn:'Update prices from a price list',
     ppTitle:'Update prices from a supplier’s price list',
@@ -6434,7 +6425,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     ppNeedPrice:'More than one column looks like a price (%s). Choose the one that is the price you pay, and the preview will appear.',
     impPricelistNoUpdate:'Prices on items already in the catalog were not changed. To update those from a supplier’s list, use Catalog, then Update prices from a price list.',
     catSuppliersHead:'Suppliers',
-    catSuppliersBody:'Who a catalog item comes from — the same list the phone app\'s Manufacturers screen edits. Pick one on a catalog item so whoever is on the phone with the yard already knows who to call.',
+    catSuppliersBody:'Where parts come from -- the phone’s Manufacturers list.',
     catSupAddBtn:'Add supplier',
     catSupEmptyMsg:'No suppliers yet.',
     catColSupName:'Name', catColSupPhone:'Phone', catColSupEmail:'Email', catColSupHours:'Hours',
@@ -7945,7 +7936,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     calStageDepositPaid:'Pago parcial', calStageScheduled:'Programado',
     calStageInstalled:'Instalado', calStagePaidFull:'Pagado por completo', calStageLost:'Perdido',
     prodHead:'Producción',
-    prodBody:'Cada trabajo vendido, dónde está ahora mismo. Materiales, excavar, plantar, construir, retoques, terminado — un trabajo sin etapa todavía no ha comenzado.',
+    prodBody:'Cada trabajo vendido y su etapa. Sin etapa significa que no ha empezado.',
     prodTimeHead:'Tiempo en cada etapa',
     prodTimeColStage:'Etapa', prodTimeColCount:'Trabajos ahí ahora', prodTimeColAvg:'Tiempo promedio para avanzar',
     prodStageNotStarted:'Sin comenzar', prodStageMaterials:'Materiales', prodStageDig:'Excavar',
@@ -8286,12 +8277,12 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     recoveryErrLinkExpired:'Ese enlace para restablecer la contraseña venció o ya se usó. Envíate uno nuevo abajo.',
     authSigningOut:'Cerrando sesión…',
     matBuyHead:'Qué comprar',
-    matNotCatalogLine:'Esta es la lista de pedidos, no la lista de precios. Lo que CUESTA un poste está en la pestaña Catálogo; lo que todavía hace falta para un trabajo ya vendido está aquí.',
-    matBuyBody:'Cada trabajo vendido que todavía necesita materiales pedidos o recibidos, junto en una sola lista de compra. Las cantidades salen directo de las partidas de cada trabajo — no se muestran tiempos de entrega ni fechas de envío porque esta base de datos no registra ninguno de los dos.',
+    matNotCatalogLine:'Lista de pedidos, no de precios.',
+    matBuyBody:'Lo que aún necesitan los trabajos vendidos. Sin plazos de entrega: no se registran.',
     matColItem:'Artículo', matColUnit:'Unidad', matColQty:'Cantidad total', matColNeededBy:'Se necesita para', matColJobs:'Trabajos',
     matBuyEmptyMsg:'No hay nada que comprar por ahora.',
     matByJobHead:'Por trabajo',
-    matByJobBody:'Los mismos trabajos, una fila cada uno, para ver qué está deteniendo una salida de camión en particular.',
+    matByJobBody:'Una fila por trabajo.',
     matColJob:'Trabajo', matColScheduled:'Programado', matColMatStatus:'Estado de materiales', matColLineItems:'Partidas',
     matUntitledJob:'Trabajo sin nombre', matUnnamedItem:'(artículo sin nombre)',
     matNotScheduled:'sin programar', matOverdueSuffix:' (atrasado)',
@@ -8325,8 +8316,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     crewRemovedHead:'Personas que ha quitado',
     crewRemovedBody:'No pueden volver a entrar con el código anterior. Todo lo que registraron sigue aquí. Si quitó a alguien por error, déjelo entrar de nuevo y puede usar el mismo código otra vez.',
     catCatalogHead:'Catálogo de materiales',
-    catNotBuyLine:'Esta es la lista de precios. Lo que todavía hay que pedir para un trabajo vendido está en la pestaña Por pedir.',
-    catCatalogBody:'Una lista de partes por tipo de cerca, para que no haya confusión sobre qué panel, poste o portón corresponde a cuál construcción. Edite aquí o en la app del teléfono en Catálogo — ambos escriben la misma lista y se sincronizan entre sí dentro de un minuto de que cualquiera de los dos esté en línea.',
+    catNotBuyLine:'Lista de precios, no de pedidos.',
+    catCatalogBody:'Una lista de piezas por tipo de cerca. Los cambios aquí y en el teléfono se sincronizan en ambos sentidos.',
     catStartSeedBtn:'Empezar con el catálogo de FenceFlowApp',
     ppOpenBtn:'Actualizar precios desde una lista de precios',
     ppTitle:'Actualizar precios desde la lista de precios de un proveedor',
@@ -8439,7 +8430,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     ppNeedPrice:'Más de una columna parece un precio (%s). Elija la que es el precio que usted paga y aparecerá la vista previa.',
     impPricelistNoUpdate:'Los precios de los artículos que ya están en el catálogo no se cambiaron. Para actualizarlos desde la lista de un proveedor, use Catálogo y luego Actualizar precios desde una lista de precios.',
     catSuppliersHead:'Proveedores',
-    catSuppliersBody:'De dónde viene un artículo del catálogo — la misma lista que edita la pantalla de Fabricantes de la app del teléfono. Elija uno en un artículo del catálogo para que quien esté al teléfono con el patio ya sepa a quién llamar.',
+    catSuppliersBody:'De dónde vienen las piezas: la lista de Fabricantes del teléfono.',
     catSupAddBtn:'Agregar proveedor',
     catSupEmptyMsg:'Todavía no hay proveedores.',
     catColSupName:'Nombre', catColSupPhone:'Teléfono', catColSupEmail:'Correo', catColSupHours:'Horario',
@@ -9920,7 +9911,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     calStageDepositPaid:'Paiement partiel', calStageScheduled:'Planifié',
     calStageInstalled:'Installé', calStagePaidFull:'Payé en entier', calStageLost:'Perdu',
     prodHead:'Production',
-    prodBody:'Chaque chantier vendu, où il en est en ce moment. Matériaux, creuser, planter, monter, retouches, terminé — un chantier sans étape n’a pas encore commencé.',
+    prodBody:'Chaque chantier vendu et son étape. Sans étape, il n’a pas commencé.',
     prodTimeHead:'Temps par étape',
     prodTimeColStage:'Étape', prodTimeColCount:'Chantiers là en ce moment', prodTimeColAvg:'Temps moyen avant de passer à la suite',
     prodStageNotStarted:'Pas commencé', prodStageMaterials:'Matériaux', prodStageDig:'Creuser',
@@ -10261,12 +10252,12 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     recoveryErrLinkExpired:'Ce lien de réinitialisation a expiré ou a déjà été utilisé. Envoyez-vous-en un nouveau ci-dessous.',
     authSigningOut:'Déconnexion…',
     matBuyHead:'À acheter',
-    matNotCatalogLine:'Ceci est la liste de commandes, pas la liste de prix. Ce qu’un poteau COÛTE se trouve dans l’onglet Catalogue; ce qui manque encore pour un chantier déjà vendu est ici.',
-    matBuyBody:'Chaque chantier vendu qui attend encore des matériaux commandés ou reçus, regroupé en une seule liste d\'achat. Les quantités viennent directement des lignes de chaque chantier — aucun délai de livraison ni date de livraison n\'est affiché ici, car cette base de données n\'en enregistre aucun.',
+    matNotCatalogLine:'Liste de commandes, pas de prix.',
+    matBuyBody:'Ce qu’il reste à commander pour les chantiers vendus. Aucun délai : rien n’est enregistré.',
     matColItem:'Article', matColUnit:'Unité', matColQty:'Quantité totale', matColNeededBy:'Requis pour', matColJobs:'Chantiers',
     matBuyEmptyMsg:'Rien à acheter pour le moment.',
     matByJobHead:'Par chantier',
-    matByJobBody:'Les mêmes chantiers, une ligne chacun, pour voir ce qui bloque un envoi de camion en particulier.',
+    matByJobBody:'Une ligne par chantier.',
     matColJob:'Chantier', matColScheduled:'Prévu', matColMatStatus:'État des matériaux', matColLineItems:'Lignes',
     matUntitledJob:'Chantier sans titre', matUnnamedItem:'(article sans nom)',
     matNotScheduled:'non prévu', matOverdueSuffix:' (en retard)',
@@ -10300,8 +10291,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     crewRemovedHead:'Personnes retirées',
     crewRemovedBody:'Elles ne peuvent plus entrer avec l\'ancien code. Tout ce qu\'elles ont enregistré est encore là. Si vous avez retiré quelqu\'un par erreur, laissez-le revenir et il pourra réutiliser le même code.',
     catCatalogHead:'Catalogue de matériaux',
-    catNotBuyLine:'Ceci est la liste de prix. Ce qui reste à commander pour un chantier vendu se trouve dans l’onglet À commander.',
-    catCatalogBody:'Une liste de pièces par type de clôture, pour qu\'il n\'y ait pas de confusion sur quel panneau, poteau ou portail va avec quelle construction. Modifiez ici ou dans l\'appli du téléphone sous Catalogue — les deux écrivent la même liste et se synchronisent dans la minute suivant la connexion de l\'un ou l\'autre.',
+    catNotBuyLine:'Liste de prix, pas de commandes.',
+    catCatalogBody:'Une liste de pièces par type de clôture. Les modifications ici et sur le téléphone se synchronisent dans les deux sens.',
     catStartSeedBtn:'Partir du catalogue de FenceFlowApp',
     ppOpenBtn:'Mettre à jour les prix depuis une liste de prix',
     ppTitle:'Mettre à jour les prix depuis la liste de prix d’un fournisseur',
@@ -10414,7 +10405,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     ppNeedPrice:'Plus d’une colonne ressemble à un prix (%s). Choisissez celle qui est le prix que vous payez et l’aperçu apparaîtra.',
     impPricelistNoUpdate:'Les prix des articles déjà dans le catalogue n’ont pas été modifiés. Pour les mettre à jour depuis la liste d’un fournisseur, utilisez Catalogue, puis Mettre à jour les prix depuis une liste de prix.',
     catSuppliersHead:'Fournisseurs',
-    catSuppliersBody:'D\'où vient un article du catalogue — la même liste que modifie l\'écran Fabricants de l\'appli du téléphone. Choisissez-en un sur un article du catalogue pour que la personne au téléphone avec la cour sache déjà qui appeler.',
+    catSuppliersBody:'D’où viennent les pièces : la liste Fabricants du téléphone.',
     catSupAddBtn:'Ajouter un fournisseur',
     catSupEmptyMsg:'Pas encore de fournisseur.',
     catColSupName:'Nom', catColSupPhone:'Téléphone', catColSupEmail:'Courriel', catColSupHours:'Heures',
