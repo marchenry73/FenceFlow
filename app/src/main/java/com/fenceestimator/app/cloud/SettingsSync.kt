@@ -60,6 +60,20 @@ data class CloudSettings(
     @SerialName("labor_rate") val laborRate: Double? = null,
     @SerialName("min_job_charge") val minJobCharge: Double? = null,
     @SerialName("min_labor_charge") val minLaborCharge: Double? = null,
+    /**
+     * The gate rate, and it is money: EstimateEngine charges
+     * `gateFeet * job.gateRatePerFt`. Declared here late because the phone
+     * kept this PER JOB -- `Job.gateRatePerFt` defaults to 20.0 -- so a
+     * figure set in the office reached a job the office created and not one
+     * started in the field. For a company charging $450/ft that is $2,250
+     * against $100 on the same 5 ft gate, decided by which device happened
+     * to open the job.
+     *
+     * Deliberately absent from TWO places, both of them tested rather than
+     * remembered (tests/a252): [CrewSettings], which is the no-money struct,
+     * and `toCloud()`. The reason for the second is on the merge line.
+     */
+    @SerialName("gate_rate") val gateRate: Double? = null,
     // Measurements, which reach a price through the material counts: posts per
     // run, bags per post, panels per run. A wrong 6 is a wrong quote.
     @SerialName("post_spacing") val postSpacing: Float? = null,
@@ -283,6 +297,23 @@ internal fun BusinessProfile.mergedWith(cloud: CloudSettings) = copy(
     defaultPanelHeightFt = cloud.panelHeight ?: defaultPanelHeightFt,
     defaultMinimumJobCharge = cloud.minJobCharge ?: defaultMinimumJobCharge,
     defaultMinimumLaborCharge = cloud.minLaborCharge ?: defaultMinimumLaborCharge,
+    // Plain `?:`, like the four money numbers above and unlike feetPerDay
+    // below. A gate rate of 0 is a decision a company is allowed to make --
+    // gate cost folded into the per-foot price -- exactly as `markup: 0` is,
+    // so a real zero must travel. The right-hand side is this phone's own
+    // value and never a literal, the rule this function states about itself.
+    //
+    // PULLED BUT NOT PUSHED, which makes it the only key here that travels
+    // one way, so the asymmetry is written down rather than left to be
+    // "tidied up" later. There is no screen on this phone for a COMPANY gate
+    // rate -- the box in JobDetailQuoteSections edits ONE job's rate -- so
+    // the only value a phone could ever push is its own default. The Json in
+    // toCloud sets encodeDefaults = true and save_company_settings merges by
+    // presence, so one owner phone pushing before it had ever pulled would
+    // replace a $450 company figure with 20.0 for every job created after
+    // that. Pushing it has no matching upside, because nothing on the phone
+    // can set the company figure in the first place.
+    defaultGateRatePerFt = cloud.gateRate ?: defaultGateRatePerFt,
     // `takeIf { it > 0.0 }`, not the plain `?:` the numbers above use. A
     // markup of 0 is a decision and must travel; no company installs zero
     // feet a day. DurationEstimator divides by this through
