@@ -76,9 +76,26 @@ export function runBuiltFeet(r, pxPerFoot){
   const pts = decodeRunPoints(r.points_encoded);
   return pts.length > 1 ? runLengthFt(pts, !!r.closed_loop, pxPerFoot) : 0;
 }
+/** The job's BUILT footage -- the fence that went in, which is what a
+    per-foot crew is paid for.
+
+    A TEARDOWN RUN IS NOT BUILT FENCE. `is_teardown` marks the old fence
+    coming OUT (supabase_teardown_run_patch.sql): the pricing engine takes it
+    out of linearFeet and charges it as teardown instead, so the customer is
+    never billed install price for it. The rest of this office already counts
+    footage that way everywhere it counts footage -- the installed-feet tally,
+    the fence-type breakdown and the per-job feet column in dashboard.html
+    all filter it out. This one place did not, and this one place is pay.
+
+    On a replacement job -- 200 ft of old fence out, 200 ft of new fence in,
+    the commonest teardown job there is -- it measured 400 ft and paid a
+    per-foot crew member $3,200 where the phone paid $1,600. CrewPay.kt:221
+    has filtered teardown runs since that exact bug bit on the phone once;
+    its comment says so. This is the same rule, on this side.
+    tests/a249-teardown-is-not-built-fence.test.mjs pins both directions. */
 export function jobBuiltFeet(job, allRuns){
   const px = Number(job.calibration_pixels_per_foot) || 20;
-  return (allRuns || []).filter(r => r.job_sync_id === job.sync_id && !r.deleted_at)
+  return (allRuns || []).filter(r => r.job_sync_id === job.sync_id && !r.deleted_at && !r.is_teardown)
     .reduce((s, r) => s + runBuiltFeet(r, px), 0);
 }
 export function shiftCountsForPay(t){

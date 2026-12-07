@@ -19,7 +19,12 @@ const ok = (label, cond, detail = "") => {
   else { fail++; console.log(`  FAIL  ${label}${detail ? " -- " + detail : ""}`); }
 };
 
-const src = readFileSync("website/dashboard.html", "utf8");
+/* The office page, or whatever A27_PAGE names -- the convention the a27-*
+   tests use. This is the guard that stands behind every translated string on
+   the page, and until 7 Dec 2026 it read a fixed path, so no canary sweep
+   could point it at a copy with one locale's key removed and watch it go red.
+   A guard nobody can make fail is a guard nobody has measured. */
+const src = readFileSync(process.env.A27_PAGE || "website/dashboard.html", "utf8");
 
 // The table is extracted and evaluated rather than counted with a regex. A
 // regex would miscount any key whose value contains a brace or an apostrophe,

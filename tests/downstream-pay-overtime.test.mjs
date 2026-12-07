@@ -24,12 +24,17 @@
 //   npx tsx tests/downstream-pay-overtime.test.mjs
 import { readFileSync } from "node:fs";
 
-const src = readFileSync("website/dashboard.html", "utf8");
+/* The office page and the pay library, or whatever A27_PAGE / A249_PAY name
+   -- the same convention the a27-* tests use, so a canary sweep can point
+   these checks at a scratch copy with the overtime premium removed and watch
+   them go red. Added 7 Dec 2026: this file read fixed paths, so a sweep
+   against a broken copy of the page reported it green and told me nothing. */
+const src = readFileSync(process.env.A27_PAGE || "website/dashboard.html", "utf8");
 // runBuiltFeet, jobBuiltFeet, shiftCountsForPay, perFootShareFeet,
 // perFootPayForJob and perFootCredits now live in website/js/lib/pay.mjs (the
 // first slice of the split -- see docs/OFFICE_SPLIT_PLAN.md), exported there
 // instead of declared as a bare `function name(...)`, so both are searched.
-const moduleSrc = readFileSync("website/js/lib/pay.mjs", "utf8");
+const moduleSrc = readFileSync(process.env.A249_PAY || "website/js/lib/pay.mjs", "utf8");
 
 const grabFn = (name) => {
   for (const [text, prefix] of [[src, "function "], [moduleSrc, "export function "]]) {
@@ -88,6 +93,12 @@ function withRenderPay(shifts, employees, ot = { otAfter: 40, otMult: 1.5 }) {
     grabFn("perFootCredits"),
     grabFn("isPerFootShift"),
     grabFn("perFootByWeek"),
+    // The arithmetic renderPay used to hold inline moved into payWeekRows on
+    // 7 Dec 2026, so that the payroll CSV could run the same arithmetic
+    // instead of only the same row predicate. Lifted, not stubbed, for the
+    // same reason as everything else in this list: the figures this file
+    // checks are produced in there now.
+    grabFn("payWeekRows"),
     // renderPay now asks ONE shared predicate whether a shift is payable,
     // rather than testing t.ended_at itself -- the Pay tab and the payroll CSV
     // had two different ideas of "payable" and the tab was paying shifts that
