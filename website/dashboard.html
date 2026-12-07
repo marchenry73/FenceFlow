@@ -38,6 +38,11 @@
            why the two inline background:#fff were there. Tokenised so
            there is one place to change it, not theme-aware. */
         --logo-tile:#ffffff;
+        /* Email paper. Light in BOTH themes on purpose: the frame renders
+           the sender's own HTML, which assumes a light ground and sets
+           black text on it. The dark override below dims the paper and
+           darkens the mat instead of inverting either. */
+        --mail-paper:#ffffff;--mail-mat:#eef2f7;
         --elev:0 1px 2px rgba(15,24,38,.05);
         /* THE SELECTED SURFACE, for a filter chip and a settings sub-tab
            alike. It was --brand-ink-2, which is fixed dark navy in both
@@ -54,6 +59,10 @@
     :root:not([data-theme="light"]){
       --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
       --logo-tile:#ffffff;--elev:0 1px 2px rgba(0,0,0,.28);
+      /* Dimmer than #fff so a letter is not a slab of glare on a dark
+         page, and a darker mat so the paper's edge reads. Still light:
+         see the note in the light block. */
+      --mail-paper:#f8fafc;--mail-mat:#0F1724;
       --sel-on-bg:#54739F;--sel-on-line:#FF7A45;
       --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
       --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
@@ -67,6 +76,10 @@
   :root[data-theme="dark"]{
     --bg:#0B111C;--paper:#1A2433;--surface:#131C2B;--surface-2:#1A2433;
       --logo-tile:#ffffff;--elev:0 1px 2px rgba(0,0,0,.28);
+      /* Dimmer than #fff so a letter is not a slab of glare on a dark
+         page, and a darker mat so the paper's edge reads. Still light:
+         see the note in the light block. */
+      --mail-paper:#f8fafc;--mail-mat:#0F1724;
       --sel-on-bg:#54739F;--sel-on-line:#FF7A45;
     --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
     --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
@@ -1157,7 +1170,16 @@
      SENDER'S own HTML, written for a white page by someone who has never
      heard of this app's dark theme. Tokenising it would put a dark ground
      behind black text and make half the mail unreadable. */
-  .mail-frame{display:block;width:100%;height:60vh;min-height:320px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .mail-frame{display:block;width:100%;height:60vh;min-height:320px;border:1px solid var(--line);
+    border-radius:10px;background:var(--mail-paper);
+    /* Padding on an iframe paints the frame's own background around the
+       document, which is what turns a hard-edged white rectangle into a
+       sheet of paper with a margin. box-sizing keeps 60vh the outer height,
+       so the reader does not grow by 20px. */
+    padding:10px;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+  /* The mat the sheet sits on. Only in dark mode does it do anything: in
+     light mode it matches the card it is already on. */
+  .mail-mat{background:var(--mail-mat);border-radius:12px;padding:8px}
   /* The message itself sits on the page's own quiet ground rather than
      inside a hard-edged box: it is the thing being read, not an inset
      panel within the card that already frames it. */
@@ -3708,6 +3730,31 @@
         <label data-t="settingsLabelOrderTpl">Order email template</label><textarea id="s_order"></textarea>
         <label data-t="settingsLabelHoaTpl">HOA email template</label><textarea id="s_hoa"></textarea>
         <label data-t="settingsLabelReviewTpl">Review request message</label><textarea id="s_review"></textarea>
+        <!-- THE TRUCK TOOLS LIST. Beside the three templates because it is the
+             fourth piece of text a phone pulls down, and because it shares
+             their one unusual property: it reaches a CREW phone as well as an
+             owner's or a manager's. gate_rate, waste and feet_per_day do not.
+             SettingsSync.kt:83 is the owner/manager path, :127 the crew path,
+             and both land on BusinessProfile.defaultToolsListCsv.
+
+             WHY BLANK IS NOT "CLEAR THE LIST". Both readers are
+                 cloud.toolsList?.ifBlank { defaultToolsListCsv }
+             so an empty value is DISCARDED and the phone keeps the list it
+             already had. saveSettings writes text keys even when blank, so
+             without s_tools_list in SET_BLANK_KEEPS this box would store '',
+             the page would say Saved, and the tool list on every phone would
+             be unchanged -- a control that looks like it works. It is in that
+             list, so a blank box is left out of the payload entirely and the
+             note below says what blank means.
+
+             COMMAS SEPARATE, so a tool whose name contains one would arrive on
+             the phone as two tools. The note says that rather than silently
+             mangling it: the phone splits on comma and there is no escape. -->
+        <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
+          <label data-t="settingsToolsHead">Tools to load on the truck</label>
+          <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsToolsNote">One line per tool, or separate them with commas. This is the checklist a phone shows before a crew leaves, and it reaches every phone -- an owner's, a manager's and a crew member's. Leave it empty and each phone keeps the list it already has, so emptying this box does not clear anybody's list. Avoid commas inside a tool's name: a comma starts a new tool.</p>
+          <textarea id="s_tools_list" rows="4" data-t="settingsPhToolsList"></textarea>
+        </div>
         <div style="margin-top:14px"><button class="btn" id="saveSettings" data-t="settingsSaveBtn">Save Settings</button></div>
         <p style="font-size:12px;color:var(--muted);margin-top:10px">
           <strong data-t="settingsHelpIntro">These are the starting values for every new job.</strong> <span data-t="settingsHelpIntro2">Changing them here does not
@@ -3880,7 +3927,17 @@
         <p class="sub" data-t="expScope">It contains exactly what you can see. Signed in as a crew member, the
           export is a crew member's view -- money columns included. That is the database's doing, not
           a setting here.</p>
-        <button class="btn btn-sm btn-grey" id="expRun" type="button" data-t="expBtn">Download everything (.zip)</button>
+        <!-- TWO FORMATS, ONE SET OF DATA. The ZIP is for reading in a
+             spreadsheet; the JSON is the one to keep, because CSV has a
+             single type and a backup needs the types the database gave it.
+             runJsonBackup's own comment has the full reasoning. Both share
+             expStatus and the exportRunning flag, so neither can be started
+             while the other is reading. -->
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button class="btn btn-sm btn-grey" id="expRun" type="button" data-t="expBtn">Download everything (.zip)</button>
+          <button class="btn btn-sm btn-grey" id="expRunJson" type="button" data-t="expJsonBtn">Full backup (.json)</button>
+        </div>
+        <p class="sub" style="margin:8px 0 0" data-t="expJsonNote">The ZIP is for looking at your data in a spreadsheet. The JSON is the one to keep: it holds every value exactly as the database stores it, so nothing is guessed at if it ever has to be put back. Both contain the same records and both list any table they could not read.</p>
         <div class="msg" id="expStatus" style="margin-top:8px"></div>
       </div>
 
@@ -6054,6 +6111,9 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     settingsFeetPerDayMsg:'Feet per day has to be between 1 and 5000. A 0 is ignored by the phones, so saving one would change nothing. Nothing was saved.',
     settingsLabelOrderTpl:'Order email template', settingsLabelHoaTpl:'HOA email template',
     settingsLabelReviewTpl:'Review request message', settingsSaveBtn:'Save Settings',
+    settingsToolsHead:'Tools to load on the truck',
+    settingsToolsNote:'One line per tool, or separate them with commas. This is the checklist a phone shows before a crew leaves, and it reaches every phone -- an owner\'s, a manager\'s and a crew member\'s. Leave it empty and each phone keeps the list it already has, so emptying this box does not clear anybody\'s list. Avoid commas inside a tool\'s name: a comma starts a new tool.',
+    settingsPhToolsList:'Post hole digger, 4\' level, Drill/driver, Tape measure',
     setSubBrand:'Business & Brand',
     setSubLook:'Appearance & Language',
     setSubEst:'Estimating & Templates',
@@ -6924,6 +6984,11 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     toastSoundLabel:'Play a short sound with on-screen messages',
     expHead:'Export your data',
     expBtn:'Download everything (.zip)',
+    expJsonBtn:'Full backup (.json)',
+    expJsonNote:'The ZIP is for looking at your data in a spreadsheet. The JSON is the one to keep: it holds every value exactly as the database stores it, so nothing is guessed at if it ever has to be put back. Both contain the same records and both list any table they could not read.',
+    expBuildingJson:'Building the backup file...',
+    expJsonDone:'Backup saved: %s tables, %s KB.',
+    expJsonDoneRefused:'Backup saved: %s tables, %s KB. %s table(s) could not be read and are named inside the file.',
     expDiscovering:'Asking the database what it holds...',
     expReading:'Reading %s of %s: %s',
     expZipping:'Building the file...',
@@ -8051,6 +8116,9 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     settingsFeetPerDayMsg:'Los pies por día tienen que estar entre 1 y 5000. Los teléfonos ignoran un 0, así que guardarlo no cambiaría nada. No se guardó nada.',
     settingsLabelOrderTpl:'Plantilla de correo de pedido', settingsLabelHoaTpl:'Plantilla de correo para la HOA',
     settingsLabelReviewTpl:'Mensaje para pedir reseñas', settingsSaveBtn:'Guardar ajustes',
+    settingsToolsHead:'Herramientas para cargar en la camioneta',
+    settingsToolsNote:'Una herramienta por línea, o sepárelas con comas. Es la lista que el teléfono muestra antes de que salga la cuadrilla, y llega a todos los teléfonos: el del dueño, el del encargado y el de la cuadrilla. Si lo deja vacío, cada teléfono conserva la lista que ya tiene, así que vaciar esta casilla no borra la lista de nadie. Evite las comas dentro del nombre de una herramienta: una coma empieza otra.',
+    settingsPhToolsList:'Ahoyadora, Nivel de 4 pies, Taladro, Cinta métrica',
     setSubBrand:'Negocio y marca',
     setSubLook:'Apariencia e idioma',
     setSubEst:'Estimaciones y plantillas',
@@ -8894,6 +8962,11 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     toastSoundLabel:'Reproducir un sonido breve con los mensajes en pantalla',
     expHead:'Exporte sus datos',
     expBtn:'Descargar todo (.zip)',
+    expJsonBtn:'Copia de seguridad completa (.json)',
+    expJsonNote:'El ZIP es para ver sus datos en una hoja de cálculo. El JSON es el que conviene guardar: conserva cada valor tal como lo almacena la base de datos, así no se adivina nada si alguna vez hay que restaurarlo. Ambos contienen los mismos registros y ambos enumeran cualquier tabla que no se pudo leer.',
+    expBuildingJson:'Creando el archivo de copia de seguridad...',
+    expJsonDone:'Copia guardada: %s tablas, %s KB.',
+    expJsonDoneRefused:'Copia guardada: %s tablas, %s KB. No se pudieron leer %s tabla(s), y se nombran dentro del archivo.',
     expDiscovering:'Preguntando a la base de datos qué contiene...',
     expReading:'Leyendo %s de %s: %s',
     expZipping:'Creando el archivo...',
@@ -10018,6 +10091,9 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     settingsFeetPerDayMsg:'Les pieds par jour doivent être entre 1 et 5000. Les téléphones ignorent un 0, donc l’enregistrer ne changerait rien. Rien n’a été enregistré.',
     settingsLabelOrderTpl:'Modèle de courriel de commande', settingsLabelHoaTpl:'Modèle de courriel pour la copropriété',
     settingsLabelReviewTpl:'Message de demande d’avis', settingsSaveBtn:'Enregistrer les paramètres',
+    settingsToolsHead:'Outils à charger dans le camion',
+    settingsToolsNote:'Un outil par ligne, ou séparez-les par des virgules. C’est la liste que le téléphone affiche avant le départ de l’équipe, et elle arrive sur tous les téléphones : celui du propriétaire, celui du gérant et celui de l’équipe. Si vous le laissez vide, chaque téléphone garde la liste qu’il a déjà ; vider cette case n’efface donc la liste de personne. Évitez les virgules dans le nom d’un outil : une virgule en commence un autre.',
+    settingsPhToolsList:'Tarière, Niveau de 4 pi, Perceuse, Mètre ruban',
     setSubBrand:'Entreprise et marque',
     setSubLook:'Apparence et langue',
     setSubEst:'Estimations et modèles',
@@ -10861,6 +10937,11 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     toastSoundLabel:'Jouer un son bref avec les messages à l’écran',
     expHead:'Exportez vos données',
     expBtn:'Tout télécharger (.zip)',
+    expJsonBtn:'Sauvegarde complète (.json)',
+    expJsonNote:'Le ZIP sert à consulter vos données dans un tableur. Le JSON est celui à conserver : il garde chaque valeur exactement comme la base de données la stocke, donc rien n’est deviné s’il faut un jour la restaurer. Les deux contiennent les mêmes enregistrements et les deux énumèrent toute table qui n’a pas pu être lue.',
+    expBuildingJson:'Création du fichier de sauvegarde...',
+    expJsonDone:'Sauvegarde enregistrée : %s tables, %s Ko.',
+    expJsonDoneRefused:'Sauvegarde enregistrée : %s tables, %s Ko. %s table(s) n’ont pas pu être lues et sont nommées dans le fichier.',
     expDiscovering:'On demande à la base ce qu’elle contient...',
     expReading:'Lecture de %s sur %s : %s',
     expZipping:'Création du fichier...',
@@ -24225,6 +24306,36 @@ function exportRowsToCsv(rows){
   return csvText(cols, body);
 }
 
+/* THE ONE ROW-READING LOOP, used by both the ZIP and the JSON backup.
+ *
+ * Shared rather than copied: the two exports must never disagree about what
+ * was read, what was refused, or where the 1000-row paging stops. A second
+ * copy of this loop is a second place for a fix to be applied to only one of
+ * them -- and the one that missed it would still produce a file called a
+ * backup.
+ *
+ * Discovery is deliberately NOT in here. Each export calls discoverTables()
+ * itself and stops on its own, because stopping is the behaviour that matters
+ * and burying it one level down is how it comes to be caught and shrugged off.
+ */
+async function fetchTablesRows(tables, say){
+  const perTable = [], refused = [], counts = [];
+  for (let i = 0; i < tables.length; i++) {
+    const t = tables[i];
+    say(tr('expReading', String(i + 1), String(tables.length), t));
+    const { rows, error, capped } = await fetchAllRows(t);
+    if (error) {
+      /* NAMED, NOT DROPPED. A table RLS refuses is a fact about this
+         export and belongs in it. */
+      refused.push(`${t}: ${error.message || error.code || 'refused'}`);
+      continue;
+    }
+    counts.push(`${t},${rows.length}${capped ? ',CAPPED' : ''}`);
+    perTable.push({ table: t, rows, capped: !!capped });
+  }
+  return { perTable, refused, counts };
+}
+
 let exportRunning = false;
 async function runDataExport(){
   if (exportRunning) return;
@@ -24246,19 +24357,10 @@ async function runDataExport(){
       return;
     }
 
-    const files = [], refused = [], counts = [];
-    for (let i = 0; i < tables.length; i++) {
-      const t = tables[i];
-      say(tr('expReading', String(i + 1), String(tables.length), t));
-      const { rows, error, capped } = await fetchAllRows(t);
-      if (error) {
-        /* NAMED, NOT DROPPED. A table RLS refuses is a fact about this
-           export and belongs in it. */
-        refused.push(`${t}: ${error.message || error.code || 'refused'}`);
-        continue;
-      }
-      counts.push(`${t},${rows.length}${capped ? ',CAPPED' : ''}`);
-      if (rows.length) files.push({ name: `${t}.csv`, text: exportRowsToCsv(rows) });
+    const files = [];
+    const { perTable, refused, counts } = await fetchTablesRows(tables, say);
+    for (const { table, rows } of perTable) {
+      if (rows.length) files.push({ name: `${table}.csv`, text: exportRowsToCsv(rows) });
     }
 
     if (!files.length && !refused.length) { msg('expStatus', tr('expEmpty'), 'err'); return; }
@@ -24317,6 +24419,102 @@ async function runDataExport(){
   }
 }
 $('expRun')?.addEventListener('click', runDataExport);
+
+/* ---- THE SAME DATA, WITH ITS TYPES STILL ON IT ------------------------
+ *
+ * WHY A SECOND FORMAT RATHER THAN A SECOND BUTTON FOR THE SAME ONE.
+ *
+ * The ZIP above is for reading: open a CSV in a spreadsheet and look at your
+ * customers. It is a poor thing to restore FROM, because CSV has one type.
+ * exportRowsToCsv stringifies every value, so on the way back in:
+ *   - null and the empty string are the same two characters,
+ *   - the number 0, the string "0" and false are indistinguishable,
+ *   - a jsonb column arrives as a quoted blob that has to be re-parsed, and
+ *     one that happened to contain a comma or a newline has already been
+ *     through CSV quoting.
+ * A takeoff, a settings blob or a drawing's points survive that trip looking
+ * fine and come back subtly different. JSON keeps the types the database
+ * handed over, verbatim, which is what a backup is for.
+ *
+ * It reuses discoverTables() and fetchTablesRows() -- the same door, the same
+ * paging, the same refusals named out loud -- and stops on a failed discovery
+ * for the same reason the ZIP does: a partial file called a backup is worse
+ * than no backup, because nobody knows to take another one.
+ */
+async function runJsonBackup(){
+  if (exportRunning) return;
+  const btn = $('expRunJson'), out = $('expStatus');
+  if (!out) return;
+  exportRunning = true;
+  if (btn) btn.disabled = true;
+  const zipBtn = $('expRun');
+  if (zipBtn) zipBtn.disabled = true;
+  const say = t => { out.textContent = t; };
+
+  try {
+    say(tr('expDiscovering'));
+    let tables;
+    try {
+      tables = await discoverTables();
+    } catch (e) {
+      /* STOP, exactly as the ZIP does. */
+      msg('expStatus', tr('expNoList', String(e.message || e)), 'err');
+      return;
+    }
+
+    const { perTable, refused, counts } = await fetchTablesRows(tables, say);
+    if (!perTable.length && !refused.length) { msg('expStatus', tr('expEmpty'), 'err'); return; }
+
+    say(tr('expBuildingJson'));
+    const stamp = new Date().toISOString();
+    const rowCounts = {}, capped = [], data = {};
+    for (const { table, rows, capped: c } of perTable) {
+      rowCounts[table] = rows.length;
+      if (c) capped.push(table);
+      data[table] = rows;
+    }
+    /* THE MANIFEST IS PART OF THE FILE, as it is in the ZIP. What was NOT
+       read is the half somebody opening this in a year cannot reconstruct:
+       a table missing from `tables` is otherwise indistinguishable from a
+       company that never had one. */
+    const doc = {
+      format: 'fenceflow-backup',
+      version: 1,
+      taken: stamp,
+      by_role: (profile && profile.role) || 'unknown role',
+      scope: 'Exactly what the account that took it is permitted to read. '
+           + 'Taken with that account\'s own session, so row-level security '
+           + 'applied in full -- a crew account\'s backup carries a crew '
+           + 'account\'s view, money columns included.',
+      tables_read: counts.length,
+      row_counts: rowCounts,
+      tables_capped: capped,
+      tables_refused: refused,
+      tables: data,
+    };
+
+    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fenceflow-backup-${stamp.slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+    const kb = Math.max(1, Math.round(blob.size / 1024));
+    msg('expStatus', refused.length
+      ? tr('expJsonDoneRefused', String(counts.length), String(kb), String(refused.length))
+      : tr('expJsonDone', String(counts.length), String(kb)), 'ok');
+  } catch (e) {
+    msg('expStatus', String((e && e.message) || e), 'err');
+  } finally {
+    exportRunning = false;
+    if (btn) btn.disabled = false;
+    const zb = $('expRun');
+    if (zb) zb.disabled = false;
+  }
+}
+$('expRunJson')?.addEventListener('click', runJsonBackup);
 
 function tierRowHtml(t){
   // A starter tier arrives with no rates on it. Showing that as $0.00 would
@@ -33029,6 +33227,10 @@ const SET={s_businessName:'business_name',s_ownerName:'owner_name',s_phone:'phon
   s_ot_after:'ot_after_hours',s_ot_mult:'ot_multiplier',
   s_feet_per_day:'feet_per_day',
   s_order:'order_template',s_hoa:'hoa_template',s_review:'review_template',
+  // Added 7 Dec 2026. In SET so it inherits loadSettings(), saveSettings()
+  // and the unsaved-changes bar; in SET_BLANK_KEEPS below because its two
+  // readers discard a blank, so writing one would be a silent no-op.
+  s_tools_list:'tools_list',
   // The one colour on the letters FenceFlowApp sends for this company: the
   // button, a rule under the logo, and a light tint behind the card. An
   // <input type=color> can only ever produce #rrggbb, and composeBody
@@ -33037,6 +33239,13 @@ const SET={s_businessName:'business_name',s_ownerName:'owner_name',s_phone:'phon
   s_brandColor:'brand_color'};
 const SET_NUM=['s_tax','s_markup','s_labor','s_spacing','s_bags','s_pw','s_ph','s_min','s_min_labor',
   's_gate_rate','s_waste','s_ot_after','s_ot_mult','s_feet_per_day'];
+/* The TEXT keys where blank also means "I did not set this" are declared
+   INSIDE saveSettings, not here beside SET_NUM where they belong on looks.
+   Six test harnesses lift saveSettings out of this page with new Function()
+   and hand it a named list of the constants it uses -- SET and SET_NUM, by
+   name. A third one declared here is not in that list, so the lifted
+   function throws ReferenceError and six unrelated tests go red pointing at
+   nothing. Declared in the function, it travels with the function. */
 
 async function loadSettings(){
   // "the office does not have the business name, it's not synching" -- the
@@ -33151,12 +33360,22 @@ async function saveSettings(){
   // figure -- a blank minimum charge became no minimum at all. Blank numerics
   // are simply left out, and the server keeps whatever is already there.
   const payload={};
+  /* Blank TEXT keys that mean "unchanged" rather than "empty".
+     A blank numeric was already skipped above; a blank text key was written
+     as ''. For tools_list that is not merely useless, it is misleading: both
+     phone readers are `cloud.toolsList?.ifBlank { default }`, so '' is thrown
+     away and the list on every phone stays as it was while this page reports
+     Saved. Skipping it keeps the screen and the phone telling the same story.
+     Declared here rather than beside SET_NUM -- see the note there. */
+  const SET_BLANK_KEEPS=['s_tools_list'];
   Object.entries(SET).forEach(([el,key])=>{
     const raw=$(el)?.value??'';
     if(SET_NUM.includes(el)){
       if(String(raw).trim()==='') return;
       payload[key]=num(raw);
     } else {
+      // See SET_BLANK_KEEPS: a blank here is "unchanged", not "empty".
+      if(SET_BLANK_KEEPS.includes(el) && String(raw).trim()==='') return;
       payload[key]=raw;
     }
   });
@@ -34760,7 +34979,15 @@ function renderMailBody(el, m, ans){
       const clean = sanitizeMailHtml(ans.html, { purify: purifier, images: prefs.images, inlineImages: ans.inline_images });
       if (clean) {
         if (clean.blocked > 0 && !prefs.images) imagesHidden = true;
-        bodyEl.appendChild(mailFrame(buildSrcdoc(clean.html, { images: prefs.images })));
+        // The sheet goes on a mat rather than straight onto the card. In
+        // light mode the mat matches what is behind it and does nothing; in
+        // dark mode it is what stops a letter being a rectangle of glare.
+        // Wrapped HERE and not inside mailFrame(), which stays the one place
+        // a sandboxed frame is built and keeps returning the frame itself.
+        const mat = document.createElement('div');
+        mat.className = 'mail-mat';
+        mat.appendChild(mailFrame(buildSrcdoc(clean.html, { images: prefs.images })));
+        bodyEl.appendChild(mat);
         shown = true;
       } else {
         note(tr('mailNoSanitizer'));
