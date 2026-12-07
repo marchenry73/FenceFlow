@@ -27,6 +27,11 @@ const job = (over) => ({
   contract_total: 5000, ...over,
 });
 
+/* What the last run reported to the Follow-ups tab. The tab's number comes
+   from here and nowhere else, so a renderChase that stops setting it leaves
+   the tab reading nothing while the list under it has rows. */
+let lastCounts = null;
+
 /** Runs the real renderChase over one job (or several) and returns what it wrote. */
 async function chaseHtmlFor(j) {
   const list = Array.isArray(j) ? j : [j];
@@ -54,9 +59,23 @@ async function chaseHtmlFor(j) {
     jobRowClass: () => "",
     fmtDate: (x) => String(x),
     jobGoneLabel: "",
+    /* The action centre's state, which renderChase now writes its count into
+       and reads its top-five cut from. acCut, acPaintTabs and acWireMore are
+       loaded from the page rather than stubbed, so a break in the cut shows
+       up here as a wrong list rather than as a stub quietly agreeing. */
+    acTab: "follow",
+    AC_TOP: 5,
+    acExpanded: { follow: false, money: false, prod: false, all: false },
+    acCounts: { follow: 0, money: 0, prod: 0, all: 0 },
+    document: { querySelectorAll: () => [] },
   };
-  const P = load(["renderChase"], scope);
+  /* stageWaitFrom is loaded, not stubbed: it is the one definition of when
+     a job's clock started, shared with the pipeline board, and the ranking
+     asserted below is computed from what it returns. A stub here would let
+     the two drift apart with this file still green. */
+  const P = load(["renderChase", "stageWaitFrom", "acCut", "acPaintTabs", "acWireMore"], scope);
   await P.renderChase();               // a throw here is a throw in his browser
+  lastCounts = scope.acCounts;
   return els.chaseList.innerHTML;
 }
 
@@ -125,6 +144,30 @@ const run = async () => {
       order.filter((i) => i >= 0).length === 3);
     ok("2b", "and the old generic label is gone from the output entirely",
       !h.includes("chaseActFollow'") && !/chaseActFollow[^OU]/.test(h));
+  }
+
+  console.log("\n3. THE FOLLOW-UPS TAB'S NUMBER COMES FROM HERE");
+  {
+    /* The action centre's tab says how many are waiting, and renderChase is
+       the only thing that knows. It must report EVERY row, not the five it
+       draws -- a tab that reads 5 over a list of fourteen is a tab that says
+       the work is done. */
+    const many = Array.from({ length: 9 }, (_, i) =>
+      job({ id: "j" + i, sync_id: "j" + i, customer_name: "Person" + i,
+            contract_total: 1000 + i * 100 }));
+    const h = await chaseHtmlFor(many);
+    ok("3a", "the count is the whole list, not the five rows drawn",
+      lastCounts && lastCounts.follow === 9, "follow=" + (lastCounts && lastCounts.follow));
+    // One .chase-act block per row; data-chase-open appears twice in each.
+    const drawn = (h.match(/class="chase-act"/g) || []).length;
+    ok("3b", "and only five are drawn, with a way to the rest",
+      drawn === 5 && h.includes("acShowAll"), drawn + " rows drawn");
+    /* Ranked by value times time waiting and all nine are the same age, so
+       Person8 (the dearest) is first and Person0 (the cheapest) is the one
+       the cut drops. Naming the row that SHOULD be missing is what makes 3b
+       a cut rather than a list that was short to begin with. */
+    ok("3c", "CANARY: nine were ranked and the cut dropped the bottom of them",
+      lastCounts.follow === 9 && h.includes("Person8") && !h.includes("Person0"));
   }
 
   console.log(`\n${failed === 0 ? "PASS" : "FAIL"}  ${passed} passed, ${failed} failed`);

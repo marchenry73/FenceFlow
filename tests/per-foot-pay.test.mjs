@@ -26,7 +26,7 @@ const grab = (name) => {
   throw new Error('not found: ' + name);
 };
 
-const names = ['decodeRunPoints', 'runLengthFt', 'runBuiltFeet', 'jobBuiltFeet',
+const names = ['decodeRunPoints', 'effectiveClosedLoop', 'runLengthFt', 'runBuiltFeet', 'jobBuiltFeet',
   'shiftCountsForPay', 'perFootShareFeet', 'perFootPayForJob', 'perFootCredits'];
 const lib = new Function(names.map(grab).join('\n') + '\nreturn {' + names.join(',') + '};')();
 const { perFootShareFeet, perFootPayForJob, perFootCredits, jobBuiltFeet } = lib;

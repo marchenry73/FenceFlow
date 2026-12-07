@@ -75,6 +75,65 @@ class SettingsMergeTest {
     private fun decode(blob: String): CloudSettings =
         cloudJson.decodeFromString(CloudSettings.serializer(), blob)
 
+    // ----------------------------------------------------------- feet per day
+
+    @Test
+    fun `a blob with no feet per day leaves the phone's own pace alone`() {
+        // 140 is neither the local default (125) nor the office value used in
+        // the test below, so this cannot pass by coincidence or by the merge
+        // doing nothing to some other field.
+        val mine = local.copy(feetPerDay = 140.0)
+        assertEquals(140.0, mine.mergedWith(decode("{}")).feetPerDay, 0.0)
+        assertEquals(140.0, mine.mergedWith(decode(wizardBlob)).feetPerDay, 0.0)
+    }
+
+    @Test
+    fun `a feet per day from the office reaches the phone`() {
+        val mine = local.copy(feetPerDay = 140.0)
+        assertEquals(
+            180.0,
+            mine.mergedWith(decode("""{"feet_per_day":180}""")).feetPerDay,
+            0.0
+        )
+    }
+
+    @Test
+    fun `a stored zero or negative feet per day is not a pace`() {
+        // NOT the plain `?:` the money numbers use, and deliberately so.
+        // `markup: 0` is a decision a company can make, so it must travel. No
+        // company installs zero feet a day. DurationEstimator divides by this
+        // through `coerceAtLeast(1.0)`, so a stored 0 would not crash -- it
+        // would quietly produce a schedule of one foot per day, which is worse
+        // than an error because it looks like an answer. Refused here, the
+        // same reading CrewOvertime.afterHoursOf already applies to
+        // ot_after_hours for the same reason.
+        val mine = local.copy(feetPerDay = 140.0)
+        assertEquals(140.0, mine.mergedWith(decode("""{"feet_per_day":0}""")).feetPerDay, 0.0)
+        assertEquals(140.0, mine.mergedWith(decode("""{"feet_per_day":-20}""")).feetPerDay, 0.0)
+    }
+
+    // PLANTED FAILURE for the three above. cloudJson sets ignoreUnknownKeys,
+    // so an UNDECLARED feet_per_day decodes exactly like an absent one: the
+    // first and third tests above pass just as well when the key does not
+    // exist, because the local value survives either way.
+    //
+    // Asked of the SERIALIZER'S DESCRIPTOR rather than of a decoded object on
+    // purpose. `decode(...).feetPerDay` would not compile while the field is
+    // missing, and a compile error is not a test going red -- it would mean
+    // never watching this particular check fail and then pass. The descriptor
+    // compiles either way and answers the real question: is the key declared?
+    @Test
+    fun `feet per day is a declared cloud key -- planted failure`() {
+        val descriptor = CloudSettings.serializer().descriptor
+        val declared = (0 until descriptor.elementsCount).map { descriptor.getElementName(it) }
+        assertTrue(
+            "feet_per_day is not declared on CloudSettings, so an office box for it " +
+                "would write a key the phone never reads. Declared keys: " +
+                declared.joinToString(", "),
+            "feet_per_day" in declared
+        )
+    }
+
     // ---------------------------------------------------------------- absent
 
     @Test

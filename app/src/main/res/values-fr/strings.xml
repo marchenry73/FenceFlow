@@ -14,6 +14,7 @@
     <string name="posts_why_net">Clôture à poteler</string>
     <string name="posts_why_spacing">À %1$s pi d\'écartement</string>
     <string name="posts_why_bays">%1$d travées</string>
+    <string name="posts_why_sides">Compté côté par côté</string>
     <string name="posts_why_open_end">Un de plus pour terminer une section ouverte</string>
     <string name="posts_why_gate_split">Un de moins par portail</string>
     <string name="posts_why_along_line">Poteaux le long de la ligne</string>
@@ -284,6 +285,21 @@
     <string name="seg_len_explains">Le reste de la section suit en gardant sa forme. Les matériaux et le prix suivent.</string>
     <string name="seg_len_explains_closing">Cette section ferme le périmètre. Son dernier angle glisse le long de celle-ci, et la section qui précède cet angle change pour le rejoindre. Les matériaux et le prix suivent.</string>
     <string name="seg_len_refused">Impossible de fixer cette section : ses deux angles sont l\'un sur l\'autre, elle n\'a donc aucune direction dans laquelle s\'étirer. Déplacez d\'abord un angle.</string>
+    <!-- Definir un angle exact pour un angle de cloture (CornerAngle / CornerAngleDialog). -->
+    <string name="corner_angle_pad_title">Angle %1$d°</string>
+    <string name="corner_angle_square_short">Équerre 90°</string>
+    <string name="corner_angle_type_short">Définir l\'angle…</string>
+    <string name="corner_angle_title">Définir cet angle</string>
+    <string name="corner_angle_current">Dessiné à %1$d°</string>
+    <string name="corner_angle_label">Angle en degrés</string>
+    <string name="corner_angle_hint">Saisissez-le comme sur le plan : 90, ou 112</string>
+    <string name="corner_angle_unreadable">Il faut un nombre de degrés de 0 à 180 (exclu)</string>
+    <string name="corner_angle_explains">Le reste de la section pivote autour de cet angle et chaque côté garde sa longueur : le métrage ne change donc pas. Les portails suivent le côté sur lequel ils se trouvent. Un angle qui dépasse 15° compte comme poteau d\'angle plutôt que poteau de ligne, donc le nombre de poteaux et le prix peuvent changer.</string>
+    <string name="corner_angle_refused_end">C\'est une extrémité de la section, pas un angle : la clôture ne tourne pas là. Touchez un angle entre deux côtés.</string>
+    <string name="corner_angle_refused_loop">Cette section est un périmètre fermé, il n\'y a donc aucune extrémité libre à faire pivoter. Décochez d\'abord « Périmètre fermé », ou déplacez l\'angle à la main.</string>
+    <string name="corner_angle_refused_heading">Impossible de définir cet angle : un côté voisin n\'a aucune longueur, il n\'y a donc aucune direction depuis laquelle tourner. Déplacez d\'abord un angle.</string>
+    <string name="corner_angle_refused_range">Un angle de clôture doit tourner de moins de 180°.</string>
+    <string name="corner_angle_refused_none">Touchez d\'abord un angle.</string>
     <string name="draw_redo">Rétablir</string>
     <string name="draw_redo_nothing_to_redo">Rien à rétablir sur cette ligne</string>
     <string name="draw_redo_drawing_changed">Le dessin a changé après l\'annulation, il n\'y a donc rien à rétablir</string>
@@ -376,6 +392,10 @@
     <string name="set_data_exported">Vos données ont été exportées</string>
     <string name="export_pay_hidden">Masqué</string>
     <string name="set_security">Sécurité</string>
+    <string name="set_scope_this_phone">Ce téléphone</string>
+    <string name="est_send_site_plan">Envoyer le plan du site</string>
+    <string name="est_site_plan_hint">Le dessin seul, sans prix — pour l\'association, la mairie ou l\'équipe.</string>
+    <string name="set_scope_company">Entreprise (synchronisé)</string>
     <string name="set_security_explain">Verrouille l\'application après une période d\'inactivité. Utile sur les téléphones de l\'équipe laissés dans les camions.</string>
     <string name="set_auto_lock_after">Verrouillage automatique après</string>
     <string name="set_auto_lock_never">Jamais</string>
@@ -759,7 +779,7 @@
     <string name="jd_email_messages">%1$d messages</string>
     <string name="jd_sending">Envoi en cours…</string>
     <string name="jd_payment_emailed_to">Envoyé à %1$s depuis votre propre adresse.</string>
-    <string name="jd_tip_label">Pourboire ($) -- 100% pour le poseur</string>
+    <string name="jd_tip_label">Pourboire ($) -- tout va au poseur</string>
     <string name="jd_tip_recorded">Pourboire de %1$s $ enregistré. Il est suivi séparément du contrat et n\'est pas compté comme revenu de l\'entreprise dans les rapports.</string>
     <string name="jd_invoice_generated">La facture de ce chantier a été générée.</string>
     <string name="jd_invoice_hint">Utilisez « Générer et partager la facture » sur l\'écran Devis une fois le chantier terminé.</string>
@@ -972,7 +992,7 @@
     <string name="est2_measured_on_site">Mesuré sur place ? Cela règle l\'échelle du dessin d\'après cette section, pour que les autres sections, portails et distances du même plan soient justes aussi.</string>
     <string name="est2_item_types_removed_one">1 type d\'article retiré et exclu</string>
     <string name="est2_item_types_removed_many">%1$d types d\'article retirés et exclus</string>
-    <string name="est2_waste_explain">Commande du matériel en plus pour les coupes et la casse. À 10%, un métré de 17 panneaux en commande 19, car certains s\'abîment à la coupe. S\'applique seulement à ce que vous coupez ou cassez : panneaux, lattes, lisses, grillage, béton. Jamais aux poteaux, chapeaux ou quincaillerie, achetés à l\'unité exacte.</string>
+    <string name="est2_waste_explain">Commande du matériel en plus pour les coupes et la casse. À 10 pour cent, un métré de 17 panneaux en commande 19, car certains s\'abîment à la coupe. S\'applique seulement à ce que vous coupez ou cassez : panneaux, lattes, lisses, grillage, béton. Jamais aux poteaux, chapeaux ou quincaillerie, achetés à l\'unité exacte.</string>
     <string name="est2_waste_press_suggest">Appuyez sur Suggérer les quantités après ce changement : il ne s\'applique qu\'aux nouvelles quantités, pas aux lignes déjà sur le devis.</string>
     <string name="est2_none">Aucun</string>
     <string name="est2_percent">%1$d %%</string>
@@ -1166,7 +1186,7 @@
     <string name="rep_row_labor_cost">Main-d\'oeuvre (%1$s h pointées)</string>
     <string name="rep_line_other_expenses">Autres dépenses</string>
     <string name="rep_row_average_job">Chantier moyen</string>
-    <string name="rep_row_tips">Pourboires (100% aux installateurs)</string>
+    <string name="rep_row_tips">Pourboires (tout aux installateurs)</string>
     <string name="rep_cat_sales">Ventes</string>
     <string name="rep_chart_jobs_by_stage">Chantiers par étape</string>
     <string name="rep_empty_no_jobs">Aucun chantier sur cette période.</string>
@@ -2076,6 +2096,7 @@
     <!-- Wave 2: teardown runs, the signing shortcut, and crew shift status. -->
     <string name="draw_add_run_new">Nouveau tronçon de clôture</string>
     <string name="draw_add_run_teardown">Ancienne clôture (démolition)</string>
+    <string name="draw_add_run_copy">Copier ce côté</string>
     <string name="draw_run_teardown_badge">Démolition</string>
     <string name="draw_teardown_charge">Facturer la démolition</string>
     <string name="draw_teardown_charge_on">Chiffré aux tarifs de démolition de la fiche de chantier, le long de l\'ancienne clôture dessinée ici, sauf si une longueur de démolition y est saisie.</string>

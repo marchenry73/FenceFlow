@@ -210,7 +210,16 @@ object CrewPay {
         // building" tally uses the same manual-length fallback for the same
         // reason; this has to match it or the two figures on one screen
         // would disagree about how much fence exists.
-        val feet = runs.sumOf { run -> builtFeet(run, pixelsPerFoot) }
+        //
+        // AND A TEARDOWN RUN IS NOT BUILT FENCE. `isTeardown` marks the
+        // fence coming OUT: EstimateEngine.linearFeet excludes it and
+        // teardownLinearFeet takes it instead, so the customer is never
+        // charged install price for it. Paying a per-foot crew on it
+        // doubled their pay on the commonest teardown job there is -- the
+        // one that replaces a fence with another the same length -- and
+        // paid install rate for work the teardown line already covers.
+        val feet = runs.filterNot { it.isTeardown }
+            .sumOf { run -> builtFeet(run, pixelsPerFoot) }
 
         if (employee == null) {
             return Earnings(PayType.HOURLY, hours, feet, 0.0, 0.0, awaitingApproval)

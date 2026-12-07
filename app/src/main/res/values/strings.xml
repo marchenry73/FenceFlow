@@ -16,6 +16,7 @@
     <string name="posts_why_net">Fence to post</string>
     <string name="posts_why_spacing">At %1$s ft spacing</string>
     <string name="posts_why_bays">%1$d bays</string>
+    <string name="posts_why_sides">Counted a side at a time</string>
     <string name="posts_why_open_end">One more to finish an open run</string>
     <string name="posts_why_gate_split">One fewer per gate</string>
     <string name="posts_why_along_line">Posts along the line</string>
@@ -312,6 +313,21 @@
     <string name="seg_len_explains">The rest of the run moves with it, keeping its shape. Materials and price follow.</string>
     <string name="seg_len_explains_closing">This side closes the loop. Its last corner slides along it, and the side before that corner changes to meet it. Materials and price follow.</string>
     <string name="seg_len_refused">That side can\'t be set: its two corners sit on top of each other, so it has no direction to stretch along. Move one corner first.</string>
+    <!-- Setting a corner to an exact angle (CornerAngle / CornerAngleDialog). -->
+    <string name="corner_angle_pad_title">Corner %1$d°</string>
+    <string name="corner_angle_square_short">Square 90°</string>
+    <string name="corner_angle_type_short">Set angle…</string>
+    <string name="corner_angle_title">Set this corner</string>
+    <string name="corner_angle_current">Drawn at %1$d°</string>
+    <string name="corner_angle_label">Angle in degrees</string>
+    <string name="corner_angle_hint">Type it as the survey gives it: 90, or 112</string>
+    <string name="corner_angle_unreadable">Needs a number of degrees from 0 up to (not including) 180</string>
+    <string name="corner_angle_explains">The rest of the run swings round this corner, and every side keeps the length it has — so the footage doesn\'t change. Gates come with the sides they\'re on. A corner crossing 15° counts as a corner post instead of a line post, so the post count and the price can change.</string>
+    <string name="corner_angle_refused_end">That\'s an end of the run, not a corner — the fence doesn\'t turn there. Tap a corner between two sides.</string>
+    <string name="corner_angle_refused_loop">This run is a closed perimeter, so there\'s no loose end to swing round. Untick “Closed perimeter” first, or drag the corner by hand.</string>
+    <string name="corner_angle_refused_heading">That corner can\'t be set: a side next to it has no length, so there\'s no direction to turn from. Move a corner first.</string>
+    <string name="corner_angle_refused_range">A fence corner has to turn through less than 180°.</string>
+    <string name="corner_angle_refused_none">Tap a corner first.</string>
     <string name="draw_redo">Redo</string>
     <string name="draw_redo_nothing_to_redo">Nothing to redo on this run</string>
     <string name="draw_redo_drawing_changed">The drawing changed after the undo, so there is nothing to redo</string>
@@ -410,6 +426,10 @@
     <!-- Placeholder printed in place of a pay figure (crew.csv, hours.csv) when this account may not see employee pay. -->
     <string name="export_pay_hidden">Hidden</string>
     <string name="set_security">Security</string>
+    <string name="set_scope_this_phone">This Phone</string>
+    <string name="est_send_site_plan">Send site plan</string>
+    <string name="est_site_plan_hint">The drawing on its own, with no prices on it — for an HOA, a permit office or the crew.</string>
+    <string name="set_scope_company">Company (Synced)</string>
     <string name="set_security_explain">Locks the app after a period of inactivity. Useful on crew phones that get left in trucks.</string>
     <string name="set_auto_lock_after">Auto-lock after</string>
     <string name="set_auto_lock_never">Never</string>
@@ -796,7 +816,7 @@
     <string name="jd_email_messages">%1$d messages</string>
     <string name="jd_sending">Sending…</string>
     <string name="jd_payment_emailed_to">Emailed to %1$s from your own address.</string>
-    <string name="jd_tip_label">Tip ($) -- goes 100% to the installer</string>
+    <string name="jd_tip_label">Tip ($) -- all of it goes to the installer</string>
     <string name="jd_tip_recorded">$%1$s tip recorded. This is tracked separately from the contract and is not counted as company revenue in reports.</string>
     <string name="jd_invoice_generated">Invoice has been generated for this job.</string>
     <string name="jd_invoice_hint">Use “Generate &amp; Share Invoice” on the Estimate screen once the job is complete.</string>
@@ -1010,7 +1030,7 @@
     <string name="est2_measured_on_site">Measured it on site? This sets the drawing scale from this run, so every other run, gate and distance on the same plan comes out right too.</string>
     <string name="est2_item_types_removed_one">1 item type removed and kept off</string>
     <string name="est2_item_types_removed_many">%1$d item types removed and kept off</string>
-    <string name="est2_waste_explain">Orders extra material for cuts and breakage. At 10%, a takeoff of 17 panels orders 19 — because some get ruined being cut. Only applies to things you cut or break: panels, pickets, rails, fabric, concrete. Never to posts, caps or hardware, which you buy by exact count.</string>
+    <string name="est2_waste_explain">Orders extra material for cuts and breakage. At 10 percent, a takeoff of 17 panels orders 19 — because some get ruined being cut. Only applies to things you cut or break: panels, pickets, rails, fabric, concrete. Never to posts, caps or hardware, which you buy by exact count.</string>
     <string name="est2_waste_press_suggest">Press Suggest Quantities after changing this — it only affects newly generated quantities, not lines already on the estimate.</string>
     <string name="est2_none">None</string>
     <string name="est2_percent">%1$d%%</string>
@@ -1205,7 +1225,7 @@
     <string name="rep_row_labor_cost">Labor cost (%1$s clocked hrs)</string>
     <string name="rep_line_other_expenses">Other expenses</string>
     <string name="rep_row_average_job">Average job</string>
-    <string name="rep_row_tips">Tips (100% to installers)</string>
+    <string name="rep_row_tips">Tips (all to installers)</string>
     <string name="rep_cat_sales">Sales</string>
     <string name="rep_chart_jobs_by_stage">Jobs by stage</string>
     <string name="rep_empty_no_jobs">No jobs in this date range.</string>
@@ -2151,6 +2171,7 @@
     <!-- Wave 2: teardown runs, the signing shortcut, and crew shift status. -->
     <string name="draw_add_run_new">New fence run</string>
     <string name="draw_add_run_teardown">Old fence (teardown)</string>
+    <string name="draw_add_run_copy">Copy this side</string>
     <string name="draw_run_teardown_badge">Teardown</string>
     <string name="draw_teardown_charge">Charge for the teardown</string>
     <string name="draw_teardown_charge_on">Priced at the teardown rates on the job sheet, along the old fence drawn here unless a teardown length is typed there.</string>

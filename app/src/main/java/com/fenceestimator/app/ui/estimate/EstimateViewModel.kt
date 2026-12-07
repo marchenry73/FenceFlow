@@ -227,6 +227,21 @@ class EstimateViewModel(
     }
 
     /**
+     * What each gate on [run] added to the takeoff, for the gate readout.
+     *
+     * Empty when the job has no usable scale -- a drawing on an uncalibrated
+     * survey photo has no length to measure a gate against, and the rest of
+     * this screen already refuses to guess one (see [noteFor] and
+     * TakeoffRefresher.blockedByUncalibratedPhoto). A readout built on a
+     * made-up scale would be the one number on the page nobody could check.
+     */
+    fun gateImpactsFor(run: FenceRun): List<EstimateEngine.GateImpact> {
+        val currentJob = job.value ?: return emptyList()
+        val scale = DrawingScale.of(currentJob) ?: return emptyList()
+        return EstimateEngine.gateImpacts(run, scale)
+    }
+
+    /**
      * The arithmetic behind one run's post count, for the "why?" sheet.
      *
      * Null for a run [TakeoffRefresher.blockedByUncalibratedPhoto] blocks,
@@ -391,6 +406,20 @@ class EstimateViewModel(
 
     fun regenerateSuggested(run: FenceRun) {
         if (session.state.value.isGuestDemo) return
+        // AND ONLY SOMEBODY WHO MAY RE-PRICE. The estimate route is
+        // guarded by canSeeMoney alone (MainActivity, Routes.ESTIMATE) and
+        // this screen's `editable` is `!isGuestDemo`, while re-pricing
+        // needs canSeeMoney AND canEditJobs. An ACCOUNTANT -- "Invoices,
+        // payments, expenses and reports. Can't change jobs." -- holds the
+        // first and not the second, so they walked through both gates and
+        // rewrote the materials on a job they may not change.
+        //
+        // That is the first rule in TakeoffRefresher's own documentation,
+        // with its own incident recorded against it (161 quantity flips,
+        // 2026-09-17..21) and the accountant named in it. seedDepositIfUnset
+        // and followPriceAgain in this file already asked it; the five
+        // functions that actually re-price never did.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         if (!regenerating.add(run.id)) return
         viewModelScope.launch {
             try {
@@ -557,6 +586,9 @@ class EstimateViewModel(
      */
     fun restoreRemovedItems(run: FenceRun) {
         if (session.state.value.isGuestDemo) return
+        // Asked here too -- see regenerateSuggested: an accountant sees
+        // money and may not change jobs, and this writes to the job.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         if (run.suppressedRolesCsv.isBlank()) return
         viewModelScope.launch {
             repository.updateFenceRun(run.copy(suppressedRolesCsv = ""))
@@ -591,6 +623,9 @@ class EstimateViewModel(
      */
     fun setManualFeet(run: FenceRun, feet: Float?, corners: Int) {
         if (session.state.value.isGuestDemo) return
+        // Asked here too -- see regenerateSuggested: an accountant sees
+        // money and may not change jobs, and this writes to the job.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         if (run.manualLinearFeet == feet && run.manualCornerCount == corners) return
         viewModelScope.launch {
             repository.updateFenceRun(run.copy(manualLinearFeet = feet, manualCornerCount = corners))
@@ -637,6 +672,9 @@ class EstimateViewModel(
      */
     fun recalibrateFromRun(run: FenceRun, actualFeet: Float) {
         if (session.state.value.isGuestDemo) return
+        // Asked here too -- see regenerateSuggested: an accountant sees
+        // money and may not change jobs, and this writes to the job.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         val points = FenceCodec.decodePoints(run.pointsEncoded)
         val pixels = FenceGeometryEngine.pixelLength(points, run.closedLoop)
         val currentJob = job.value
@@ -705,6 +743,9 @@ class EstimateViewModel(
      */
     fun setWastePercent(percent: Double) {
         if (session.state.value.isGuestDemo) return
+        // Asked here too -- see regenerateSuggested: an accountant sees
+        // money and may not change jobs, and this writes to the job.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         val current = job.value ?: return
         // Pressing the chip that is already selected should not rebuild every
         // run's lines for an answer that cannot have changed.
@@ -740,6 +781,12 @@ class EstimateViewModel(
      */
     fun useSuggested(item: EstimateLineItem) {
         if (session.state.value.isGuestDemo) return
+        // Asked here too -- see regenerateSuggested. Before the re-price,
+        // not after it: this marks the line auto-generated and THEN
+        // rebuilds, so a refusal further down would leave the line
+        // rewritten and the price not, which is half applied and worse
+        // than either whole answer.
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return
         val run = runs.value.firstOrNull { it.id == item.fenceRunId } ?: return
         if (item.role == com.fenceestimator.app.data.MaterialRole.NONE) return
         viewModelScope.launch {
@@ -832,6 +879,38 @@ class EstimateViewModel(
                     com.fenceestimator.app.ui.components.UiMessage(R.string.evm_supplier_saved_real)
                 else com.fenceestimator.app.ui.components.UiMessage(R.string.evm_saved_some_catalog)
             )
+        }
+    }
+
+    /**
+     * THE PLAN ON ITS OWN SHEET, with no money on it.
+     *
+     * Deliberately not routed through [exportDocument]: that builds a
+     * JobDocument, and every JobDocument carries either a price or a
+     * quantity. This one carries neither, which is the only reason it can be
+     * handed to an HOA, a permit counter or a crew member without handing
+     * over the customer's figures at the same time.
+     *
+     * It therefore needs none of the gates the priced documents need -- no
+     * signature, no pre-send check, no change-order reconciliation -- because
+     * there is no figure on it that could be wrong in front of a customer.
+     */
+    fun exportSitePlan(
+        context: Context,
+        business: BusinessProfile,
+        onReady: (File) -> Unit
+    ) {
+        val currentJob = job.value ?: return
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                PdfExporter.exportSitePlan(
+                    context = context,
+                    job = currentJob,
+                    business = business,
+                    runs = runs.value,
+                )
+            }
+            onReady(file)
         }
     }
 

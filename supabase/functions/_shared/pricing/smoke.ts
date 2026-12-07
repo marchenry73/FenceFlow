@@ -100,6 +100,23 @@ check("15.1 degree bend is CORNER", [bendCorner.cornerCount, bendCorner.endCount
 const square = analyze([{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 400 }, { x: 0, y: 400 }], 20, true);
 check("closed square: 4 corners, 80 ft", [square.cornerCount, square.endCount, square.totalLinearFeet], [4, 0, 80]);
 check("uncalibrated is nothing", analyze([{ x: 0, y: 0 }, { x: 400, y: 0 }], 0, false).totalLinearFeet, 0);
+// TWO POINTS CANNOT ENCLOSE ANYTHING, so the closed-loop flag is inert on
+// them. It was read raw -- `segmentCount = closedLoop ? n : n - 1` -- which
+// walked the one side twice: 35 ft of fence measured and priced as 70 ft. The
+// same arithmetic also skipped the endpoint branch, so each end was
+// classified by turn angle instead, and the turn at an end of a two-point
+// loop is 180 degrees against a 15 degree threshold. A two-point fence was
+// therefore quoted at double its footage with two corner posts and no end
+// posts.
+const twoPointLoop = analyze([{ x: 0, y: 0 }, { x: 700, y: 0 }], 20, true);
+check("2-point loop measures one side", [twoPointLoop.segments.length, twoPointLoop.totalLinearFeet], [1, 35]);
+check("2-point loop has two ends, no corners", [twoPointLoop.cornerCount, twoPointLoop.endCount, twoPointLoop.lineVertexCount], [0, 2, 0]);
+// THE BOUNDARY, and the control that must not move: three points is the
+// smallest count that can enclose anything, so all three sides stay. An
+// off-by-one in the guard would turn every triangular enclosure into an open
+// run and drop a side off the quote -- the same defect pointed the other way.
+const triangleLoop = analyze([{ x: 0, y: 0 }, { x: 600, y: 0 }, { x: 0, y: 800 }], 20, true);
+check("3-point loop keeps three sides", [triangleLoop.segments.length, triangleLoop.endCount, triangleLoop.totalLinearFeet], [3, 0, 120]);
 
 // ---------------------------------------------------------------------------
 // Whole-job cases
@@ -564,6 +581,95 @@ const itemsOf = (out: ReturnType<typeof priceJob>) => out.items.map((i) => [i.so
     [lump("at", 450)],
   ));
   check("case7 exactly at the minimum: still exactly the minimum", atIt.totals.grand_total, 450);
+}
+
+// Case 8: a drawn L, 35 ft and 35 ft, vinyl in 8 ft panels on 8 ft spacing.
+//   A PANEL DOES NOT BEND ROUND A CORNER. Each leg takes its own whole
+//   panels: ceil(35/8) = 5 and 5, which is ten. Read as one 70 ft length it
+//   is ceil(70/8) = 9, and the ninth panel leaves the crew 5 ft short on the
+//   day. Ten bays plus one post to finish an open run is eleven posts: one
+//   corner, two ends, eight line. The same L drawn as two joined runs always
+//   said ten and eleven, so this is the drawing agreeing with itself.
+{
+  const L = run("run-8", {
+    points_encoded: "0:0,700:0,700:700", color_or_finish: "White",
+    panel_width_ft: 8, post_spacing_ft: 8,
+  });
+  const out = priceJob(input(job({ calibration_pixels_per_foot: 20 }), [L]));
+  check("case8 feet", [out.runs[0].gross_feet, out.runs[0].gate_feet, out.runs[0].net_feet], [70, 0, 70]);
+  check("case8 one corner, two ends", [out.runs[0].geometry.corner_count, out.runs[0].geometry.end_count], [1, 2]);
+  check("case8 posts", out.runs[0].posts, { line: 8, corner: 1, end: 2, gate: 0, terminal: 3, total: 11 });
+  check("case8 ten panels, not nine", entriesOf(out)[0], ["PANEL", 10, 8, 70]);
+  check("case8 caps and bags follow the posts", [
+    out.runs[0].entries.find((e) => e.role === "POST_CAP")?.quantity,
+    out.runs[0].entries.find((e) => e.role === "CONCRETE_BAG")?.quantity,
+  ], [11, 11]);
+  const materials = 10 * 71.40 + 8 * 16.56 + 1 * 16.56 + 2 * 16.56 + 11 * 0.74 + 11 * 4.75;
+  check("case8 materials", out.totals.materials_subtotal, materials);
+  check("case8 labor", out.totals.labor_cost, 70 * 8);
+}
+
+// Case 9: the same L in Tan, where the catalog stocks ONE Tan panel and it is
+//   not the width the run is spec'd at.
+//   Legs of 50 ft, spec'd at 8 ft: ceil(50/8) = 7 a leg, FOURTEEN panels
+//   where the 100 ft read as one length is thirteen, and fifteen posts. The
+//   only Tan panel is 6 ft, so the line is then re-counted at the width
+//   actually being bought -- ceil(50/6) = 9 a leg, EIGHTEEN. Over the 100 ft
+//   as one length that re-count gives ceil(100/6) = 17: right in the takeoff
+//   and one panel short on the bill, which is the worse of the two.
+{
+  const L = run("run-9", {
+    points_encoded: "0:0,1000:0,1000:1000", color_or_finish: "Tan",
+    panel_width_ft: 8, post_spacing_ft: 8,
+  });
+  const out = priceJob(input(job({ calibration_pixels_per_foot: 20 }), [L]));
+  check("case9 feet", out.runs[0].net_feet, 100);
+  check("case9 fourteen panels at the spec width", entriesOf(out)[0], ["PANEL", 14, 8, 100]);
+  check("case9 posts", out.runs[0].posts, { line: 12, corner: 1, end: 2, gate: 0, terminal: 3, total: 15 });
+  const panelLine = out.items.find((i) => i.role === "PANEL");
+  check("case9 re-counted at the 6 ft the catalog stocks", [panelLine?.description, panelLine?.quantity], ["Panel 6 Tan", 18]);
+}
+
+// Case 10: the same 35 + 35 L with an 8 ft gate halfway along the near leg.
+//   The opening comes out of the leg it stands on: that leg has 27 ft of
+//   fence left and takes ceil(27/8) = 4 panels, the far leg is untouched at
+//   5, so nine. Taken off the run as one total instead -- which is all the
+//   net footage can do -- 62 ft comes to ceil(62/8) = 8, and the gate on the
+//   near leg has shortened the far one.
+//   Posts: 4 + 5 = 9 bays, one more to finish the open run, one fewer for the
+//   gate that splits it = 9 along the line (1 corner, 2 ends, 6 line), plus
+//   the gate's own two = 11.
+{
+  const L = run("run-10", {
+    points_encoded: "0:0,700:0,700:700", gates_encoded: "350:0:8:LINE",
+    color_or_finish: "White", panel_width_ft: 8, post_spacing_ft: 8,
+  });
+  const out = priceJob(input(job({ calibration_pixels_per_foot: 20 }), [L]));
+  check("case10 feet", [out.runs[0].gross_feet, out.runs[0].gate_feet, out.runs[0].net_feet], [70, 8, 62]);
+  check("case10 nine panels", entriesOf(out)[0], ["PANEL", 9, 8, 62]);
+  check("case10 posts", out.runs[0].posts, { line: 6, corner: 1, end: 2, gate: 2, terminal: 5, total: 11 });
+}
+
+// Case 11: a closed 80 ft square whose FIRST point sits partway along a side.
+//   Walking from it starts in the middle of a side and ends in the middle of
+//   the same one, so the sides come out as 50, 80, 80, 80 and 30 -- and the
+//   50 and the 30 are one 80 ft side. Counted as one: 10 panels, 40 for the
+//   yard. Counted as two: ceil(50/8) + ceil(30/8) = 7 + 4 = 11, and the yard
+//   buys 41 panels and stands on 41 posts for a shape with four sides.
+{
+  const ring = run("run-11", {
+    points_encoded: "600:0,1600:0,1600:1600,0:1600,0:0", closed_loop: true,
+    color_or_finish: "White", panel_width_ft: 8, post_spacing_ft: 8,
+  });
+  const out = priceJob(input(job({ calibration_pixels_per_foot: 20 }), [ring]));
+  check("case11 feet", out.runs[0].net_feet, 320);
+  check("case11 four corners, one straight-through point, no ends", [
+    out.runs[0].geometry.corner_count,
+    out.runs[0].geometry.line_vertex_count,
+    out.runs[0].geometry.end_count,
+  ], [4, 1, 0]);
+  check("case11 forty panels, not forty-one", entriesOf(out)[0], ["PANEL", 40, 8, 320]);
+  check("case11 posts", out.runs[0].posts, { line: 36, corner: 4, end: 0, gate: 0, terminal: 4, total: 40 });
 }
 
 console.log(`smoke: ${checks - failures} of ${checks} checks passed (engine ${PRICING_ENGINE_VERSION})`);

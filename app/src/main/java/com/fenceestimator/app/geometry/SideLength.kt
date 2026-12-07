@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  */
 fun sideCount(pointCount: Int, closedLoop: Boolean): Int = when {
     pointCount < 2 -> 0
-    closedLoop -> pointCount
+    enclosesLoop(pointCount, closedLoop) -> pointCount
     else -> pointCount - 1
 }
 
@@ -34,7 +34,7 @@ fun sideLengthFeet(points: List<FencePoint>, index: Int, pxPerFt: Float, closedL
 
 /** True when side [index] of a closed run is the one that closes the loop. */
 fun isClosingSide(pointCount: Int, index: Int, closedLoop: Boolean): Boolean =
-    closedLoop && pointCount >= 2 && index == pointCount - 1
+    enclosesLoop(pointCount, closedLoop) && index == pointCount - 1
 
 /** A drawing after one side has been set to a typed length. */
 data class SideLengthEdit(

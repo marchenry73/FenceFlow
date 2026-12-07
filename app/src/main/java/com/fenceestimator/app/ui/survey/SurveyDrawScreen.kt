@@ -124,6 +124,7 @@ import com.fenceestimator.app.estimate.ScaleBasis
 import com.fenceestimator.app.geometry.FenceCodec
 import com.fenceestimator.app.geometry.FenceGeometryEngine
 import com.fenceestimator.app.geometry.FencePoint
+import com.fenceestimator.app.geometry.enclosesLoop
 import com.fenceestimator.app.geometry.markerGrabDistance
 import com.fenceestimator.app.geometry.GateMarker
 import com.fenceestimator.app.geometry.GateMounting
@@ -236,7 +237,7 @@ fun SurveyDrawScreen(
         val currentJob = job
         if (currentJob != null && !shownDrawingWarning &&
             com.fenceestimator.app.reapproval.shouldWarnBeforeEditingDrawing(
-                currentJob.quoteApprovedAt, currentJob.reapprovalRequiredAt
+                currentJob.quoteApprovedAt, currentJob.signedAt, currentJob.reapprovalRequiredAt
             )
         ) {
             showDrawingWarningDialog = true
@@ -415,6 +416,23 @@ fun SurveyDrawScreen(
     // Which segment's dimension is open for typing, if any. Lives out here
     // beside the other dialog state so the dialog itself can sit with them.
     var editingSegment by remember { mutableStateOf<Int?>(null) }
+    // True while the finished side's "Other..." name is being typed.
+    //
+    // Keyed on the finished run, so a question that is answered or
+    // withdrawn leaves nothing behind: without the key, a custom name
+    // abandoned by the side-finished state clearing underneath it would
+    // make the NEXT finished side open straight into the text field.
+    var namingCustomSide by remember(sideFinished?.runId) { mutableStateOf(false) }
+    // Which corner has the typed-angle dialog open, by vertex index.
+    //
+    // Keyed on the selected run, like pendingGateRemoval and
+    // pendingClearPoints above and for the same reason: a bare index means
+    // "a vertex of the selected run", so switching runs with the dialog up
+    // would leave it pointing at whatever happens to sit at that index on
+    // the new one, and the typed angle would straighten the wrong corner of
+    // the wrong fence. Nothing here names a run other than the selection,
+    // which is what makes keying right here and wrong for pendingRunErase.
+    var editingCorner by remember(selectedRunId) { mutableStateOf<Int?>(null) }
     /**
      * Snapping, on by default.
      *
@@ -548,6 +566,34 @@ fun SurveyDrawScreen(
     val lengthRefusedMessage = stringResource(R.string.seg_len_refused)
     LaunchedEffect(Unit) {
         viewModel.lengthRefused.collect { snackbarHostState.showSnackbar(lengthRefusedMessage) }
+    }
+    // The same for a corner angle, and WHICH refusal it was -- "that is an
+    // end, not a corner" tells the person what to tap instead, where a bare
+    // shrug does not. All five resolved up front by hand, for the reason the
+    // calibration messages below are: the snackbar is shown from a suspend
+    // collect, which cannot call stringResource.
+    val cornerRefusedEnd = stringResource(R.string.corner_angle_refused_end)
+    val cornerRefusedLoop = stringResource(R.string.corner_angle_refused_loop)
+    val cornerRefusedHeading = stringResource(R.string.corner_angle_refused_heading)
+    val cornerRefusedRange = stringResource(R.string.corner_angle_refused_range)
+    val cornerRefusedNone = stringResource(R.string.corner_angle_refused_none)
+    LaunchedEffect(Unit) {
+        viewModel.cornerRefused.collect { why ->
+            snackbarHostState.showSnackbar(
+                when (why) {
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.AN_END_NOT_A_CORNER ->
+                        cornerRefusedEnd
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.CLOSED_LOOP ->
+                        cornerRefusedLoop
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.NO_HEADING ->
+                        cornerRefusedHeading
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.OUT_OF_RANGE ->
+                        cornerRefusedRange
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.NO_SUCH_VERTEX ->
+                        cornerRefusedNone
+                }
+            )
+        }
     }
     // A65: the calibration distance is the one number on this screen that can
     // price the WHOLE fence at zero on its own, because every side is measured
@@ -885,6 +931,27 @@ fun SurveyDrawScreen(
                                     viewModel.addRun(runDefaults, isTeardown = true)
                                 }
                             )
+                            // A THIRD CHOICE BEHIND THE SAME BUTTON, because
+                            // a copy is another way of asking for another
+                            // side. No new control on the canvas: vertical
+                            // space on a phone is the scarce thing here.
+                            //
+                            // Greyed rather than hidden when there is
+                            // nothing to copy -- the same answer the
+                            // permission chips give -- so the choice does
+                            // not appear and disappear as sides are
+                            // selected. copySelectedRun refuses an empty
+                            // side anyway; this is so the menu says why
+                            // before it is tapped.
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.draw_add_run_copy)) },
+                                enabled = runs.firstOrNull { it.id == selectedRunId }
+                                    ?.pointsEncoded?.isNotBlank() == true,
+                                onClick = {
+                                    addRunMenuExpanded = false
+                                    viewModel.copySelectedRun()
+                                }
+                            )
                         }
                     }
                     // Taking a run off the drawing, where the run is chosen.
@@ -1214,6 +1281,25 @@ fun SurveyDrawScreen(
                 // closed, typed or turned into a teardown, is ignored by the
                 // price and is therefore not drawn as attached either.
                 val jointMarkers = remember(runs, job2) { viewModel.jointMarkers() }
+                // WHICH OF THOSE JOINTS CHANGES HEIGHT, and to what.
+                //
+                // A run has ONE height -- RunSplit cuts a run in two by
+                // distance precisely so each half can have its own -- so a
+                // height change is always a joint between two runs, never a
+                // vertex inside one. The markers already know which ends
+                // meet where; this reads the heights off them.
+                //
+                // It does NOT work out which side is billed for the shared
+                // post. That rule lives in the engine, it is written down in
+                // three places already, and a fourth opinion on it here
+                // could disagree with the price while looking authoritative.
+                val heightSplits = remember(runs, jointMarkers) {
+                    val heightOf = runs.associate { it.syncId to it.panelHeightFt }
+                    jointMarkers.mapNotNull { m ->
+                        com.fenceestimator.app.geometry.FenceHeights.splitAt(m.ends) { heightOf[it] }
+                            ?.let { m.jointId to it }
+                    }.toMap()
+                }
                 val attachTargets = remember(runs, job2, mode) {
                     if (mode == SurveyMode.JOIN) viewModel.attachableEnds() else emptyList()
                 }
@@ -1694,7 +1780,7 @@ fun SurveyDrawScreen(
                                                             canvasContentSize.first, canvasContentSize.second,
                                                             canvasSize, viewZoom, viewPan
                                                         )
-                                                        val segs = if (activeRun.closedLoop)
+                                                        val segs = if (enclosesLoop(committedPoints.size, activeRun.closedLoop))
                                                             committedPoints.size else committedPoints.size - 1
                                                         var best: Int? = null
                                                         var bestDist = SEGMENT_LABEL_HIT_RADIUS_PX
@@ -2048,6 +2134,30 @@ fun SurveyDrawScreen(
                             )
                         }
 
+                        // A SCALE WHERE THE GRID IS NOT.
+                        //
+                        // drawSurveyBackground paints the reference grid only
+                        // when there is no photo, so over a site photo or
+                        // satellite imagery nothing on screen says how big
+                        // anything is -- and that is the ordinary case on a
+                        // real lot. The side labels give each side its own
+                        // length and say nothing about the gap between two
+                        // fences or the depth of a garden.
+                        //
+                        // Deliberately NOT drawn over the plain grid
+                        // background, which is already a ruler and carries
+                        // its own distance labels, nor while a fit is in hand
+                        // -- the fitting grid just above is up for exactly
+                        // this purpose, and a second scale over it would be
+                        // two rulers disagreeing by a pixel.
+                        if (fitting == null && (bmp != null || satelliteOn) &&
+                            pxPerFt != null && pxPerFt > 0f
+                        ) {
+                            drawEdgeRuler(
+                                transform, canvasContentSize.first, canvasContentSize.second, pxPerFt
+                            )
+                        }
+
                         // A gate at its real width, hung on real posts, drawn
                         // the same way whichever run it belongs to -- see the
                         // active run's gates further down for why it looks the
@@ -2181,6 +2291,18 @@ fun SurveyDrawScreen(
                                 .forEach { (from, to) ->
                                     drawLine(otherColor, transform.toCanvas(from), transform.toCanvas(to), strokeWidth = 4f)
                                 }
+                            // THE OTHER SIDES GET THEIR HEIGHT TOO. Seeing
+                            // the 6ft boundary against the 4ft pool side in
+                            // one glance is the whole point; a label only on
+                            // the selected run would mean selecting each one
+                            // in turn to compare them. Faded with the line
+                            // it belongs to, so it reads as that side's.
+                            if (showDimensionsLayer) {
+                                drawRunHeightLabel(
+                                    other.run.panelHeightFt, other.points, other.run.closedLoop,
+                                    transform, otherColor, otherRunAlpha(viewZoom),
+                                )
+                            }
                         }
                         // Gates after every line, so one run's line can never be
                         // drawn across another run's gate. Gate colour on every
@@ -2216,7 +2338,7 @@ fun SurveyDrawScreen(
                         // "build this" without a legend, on this screen or the
                         // crew's copy of it.
                         val activeLineColor = if (activeRun.isTeardown) PlanColors.teardownLine else PlanColors.fenceLine
-                        val segCount = if (activeRun.closedLoop) points.size else points.size - 1
+                        val segCount = if (enclosesLoop(points.size, activeRun.closedLoop)) points.size else points.size - 1
                         // The fence is drawn as the pieces either side of each
                         // opening rather than one line with a symbol on top, so
                         // a gate reads as a way through. It also makes an
@@ -2286,6 +2408,15 @@ fun SurveyDrawScreen(
                                     paint.apply { color = activeLineColor.toArgb() }
                                 )
                             }
+                        }
+
+                        // Its height, beside the longest wall. Same layer
+                        // toggle as the lengths: a height is a dimension.
+                        if (showDimensionsLayer) {
+                            drawRunHeightLabel(
+                                activeRun.panelHeightFt, points, activeRun.closedLoop,
+                                transform, activeLineColor, 1f,
+                            )
                         }
 
                         val vertexRadius = if (mode == SurveyMode.ADJUST) 14f else 11f
@@ -2359,6 +2490,54 @@ fun SurveyDrawScreen(
                                     isFakeBoldText = true
                                 }
                             )
+
+                            // A STEP IN THE FENCE IS MARKED AS ONE.
+                            //
+                            // Where two heights meet, the post is the tall
+                            // one's and the panel on the short side is cut
+                            // down, so this is the joint somebody checks
+                            // before pricing -- and the one a wrong spec
+                            // hides at. The two heights are written beside
+                            // it rather than inside the disc, which already
+                            // carries how many ends meet here.
+                            //
+                            // Only ever drawn for a joint where they
+                            // genuinely differ: marking every joint would
+                            // make the one that matters invisible, which is
+                            // the reason splitAt answers null for a joint
+                            // whose sides agree.
+                            val split = heightSplits[marker.jointId]
+                            // The TEXT is the mark, with no second ring: the
+                            // disc already carries a white stroke and an
+                            // amber one when the two ends have drifted
+                            // apart, and a third ring just outside those
+                            // would be one more circle to tell from the
+                            // others rather than information.
+                            if (split != null) {
+                                val lo = com.fenceestimator.app.geometry.FenceHeights.label(split.first())
+                                val hi = com.fenceestimator.app.geometry.FenceHeights.label(split.last())
+                                if (lo != null && hi != null) {
+                                    val text = "$lo/$hi"
+                                    val p = android.graphics.Paint().apply {
+                                        textSize = 24f
+                                        textAlign = android.graphics.Paint.Align.CENTER
+                                        isAntiAlias = true
+                                        isFakeBoldText = true
+                                    }
+                                    val hw = p.measureText(text) / 2f + 6f
+                                    drawContext.canvas.nativeCanvas.drawRoundRect(
+                                        c.x - hw, c.y + 30f, c.x + hw, c.y + 57f, 7f, 7f,
+                                        android.graphics.Paint().apply {
+                                            color = android.graphics.Color.argb(214, 255, 255, 255)
+                                            isAntiAlias = true
+                                        }
+                                    )
+                                    drawContext.canvas.nativeCanvas.drawText(
+                                        text, c.x, c.y + 50f,
+                                        p.apply { color = SteelTeal20.toArgb() }
+                                    )
+                                }
+                            }
                         }
 
                         // While the Attach tool is in hand: a target on every
@@ -2489,25 +2668,50 @@ fun SurveyDrawScreen(
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = Space.sm),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        ModeToolGroup(
-                            visibleModes = visibleModes,
-                            mode = mode,
-                            onSelect = { viewModel.setMode(it) }
-                        )
-                        // Undo/Redo, under the mode switcher.
+                        // ONE BAR: the mode switcher, Undo and Redo, side by
+                        // side. They were two stacked rows, and the second one
+                        // cost the drawing a 48dp row plus its gap on every
+                        // phone, in every mode -- at the TOP of the canvas,
+                        // which is where the next point goes.
                         //
-                        // This band is the only place on the canvas nothing
-                        // else can reach: the bottom band belongs to
-                        // PropertyInfoPanel, which is an opaque Surface up to
-                        // 360dp wide and, expanded, tall -- that is what used
-                        // to paint over these two at BOTTOM-START, reported as
-                        // "the undo setting or forward one is hidden under the
-                        // draw the fence line". The right edge is the view
-                        // controls above and NudgePad below. So they sit here,
-                        // costing this column one 48dp row and nothing else,
-                        // and they cannot be covered in any orientation or at
-                        // any panel state rather than merely usually not.
-                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        // Undo/Redo stay in THIS band because it is the only
+                        // place on the canvas nothing else can reach: the
+                        // bottom band belongs to PropertyInfoPanel, which is an
+                        // opaque Surface up to 360dp wide and, expanded, tall
+                        // -- that is what used to paint over these two at
+                        // BOTTOM-START, reported as "the undo setting or
+                        // forward one is hidden under the draw the fence
+                        // line". The right edge is the view controls above and
+                        // NudgePad below. So they cannot be covered in any
+                        // orientation or at any panel state rather than merely
+                        // usually not.
+                        //
+                        // THE TRADE, because it is one and not a free win: the
+                        // bar now has to hold two 48dp buttons as well, so on a
+                        // 360dp phone the mode group sees about 248dp instead
+                        // of the full width and shows fewer tools before it
+                        // scrolls. weight(fill = false) means that is paid only
+                        // where it buys something -- on a wide screen the group
+                        // takes its natural width and the buttons sit beside
+                        // it, exactly as before.
+                        //
+                        // The buttons are OUTSIDE ModeToolGroup's scroll on
+                        // purpose. Dropping them into the scrolling row is the
+                        // obvious way to fit them and it looks right on a
+                        // tablet; on a phone it puts the control that takes
+                        // back a mistake off the end of a scroll nobody knows
+                        // is there.
+                        Row(
+                            modifier = Modifier.padding(horizontal = Space.sm),
+                            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ModeToolGroup(
+                                modifier = Modifier.weight(1f, fill = false),
+                                visibleModes = visibleModes,
+                                mode = mode,
+                                onSelect = { viewModel.setMode(it) }
+                            )
                             ToolIconButton(
                                 icon = Icons.Filled.Undo,
                                 contentDescription = stringResource(R.string.draw_undo),
@@ -2774,7 +2978,20 @@ fun SurveyDrawScreen(
                                 val step = pxPerFt ?: SurveyViewModel.PIXELS_PER_FOOT_GRID
                                 viewModel.movePoint(idx, FencePoint(p.x + dx * step, p.y + dy * step))
                             },
-                            onDone = { selectedPoint = null }
+                            onDone = { selectedPoint = null },
+                            // Null for an end of a run, which has no
+                            // angle to set -- the pad then looks exactly
+                            // as it always has.
+                            cornerTurnDegrees = selectedPoint?.let { viewModel.cornerTurnDegrees(it) },
+                            onSquareCorner = {
+                                selectedPoint?.let {
+                                    viewModel.setCornerAngleDegrees(
+                                        it,
+                                        com.fenceestimator.app.geometry.CornerAngle.SQUARE_DEGREES
+                                    )
+                                }
+                            },
+                            onTypeCorner = { editingCorner = selectedPoint }
                         )
                     }
 
@@ -2833,6 +3050,24 @@ fun SurveyDrawScreen(
                     editingSegment = null
                 },
                 onDismiss = { editingSegment = null }
+            )
+        }
+    }
+
+    editingCorner?.let { index ->
+        val now = viewModel.cornerTurnDegrees(index)
+        if (now == null) {
+            // The run changed under the dialog -- a point removed, the run
+            // closed into a loop -- so there is no longer a corner here.
+            editingCorner = null
+        } else {
+            CornerAngleDialog(
+                currentDegrees = now,
+                onConfirm = { degrees ->
+                    viewModel.setCornerAngleDegrees(index, degrees)
+                    editingCorner = null
+                },
+                onDismiss = { editingCorner = null }
             )
         }
     }
@@ -2926,27 +3161,96 @@ fun SurveyDrawScreen(
     // that is what the drawing already shows: the side is still selected and
     // the next tap extends it, exactly as before this dialog existed.
     sideFinished?.let { finished ->
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissSideFinished() },
-            title = {
-                Text(
-                    stringResource(
-                        R.string.side_finished_title,
-                        FeetInches.formatCompact(finished.feet)
+        if (namingCustomSide) {
+            SideNameDialog(
+                current = runs.firstOrNull { it.id == finished.runId }?.label.orEmpty(),
+                onConfirm = { typed ->
+                    viewModel.nameFinishedSide(typed)
+                    namingCustomSide = false
+                },
+                onDismiss = { namingCustomSide = false }
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissSideFinished() },
+                title = {
+                    Text(
+                        stringResource(
+                            R.string.side_finished_title,
+                            FeetInches.formatCompact(finished.feet)
+                        )
                     )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.startNewSideAfterFinish(runDefaults) }) {
-                    Text(stringResource(R.string.side_finished_new))
+                },
+                // NAME IT NOW, WHILE SOMEBODY IS STANDING IN THE GARDEN.
+                //
+                // This label is what the run picker, the side list, the
+                // supplier pull sheet, the crew's "what you're building", the
+                // quote page and the contract all show. A four-sided job
+                // called "Side 1" to "Side 4" tells none of them which fence
+                // is which, and the moment the answer is cheapest to give is
+                // the moment the side is finished -- not in the office, from
+                // a drawing, three days later.
+                //
+                // A NAME CANNOT MOVE THE PRICE, and that is enforced rather
+                // than hoped for: TakeoffRefresher.pricingSignature blanks
+                // `label`, so the drawing watcher never sees a rename, and the
+                // label is outside the reapproval fingerprint too. That is
+                // exactly what makes a naming bar safe to put one tap away on
+                // a screen where most controls move money.
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        Text(
+                            stringResource(R.string.side_name_prompt),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        // WHAT IS STORED IS THE ENGLISH WORD, not the
+                        // translated chip text.
+                        //
+                        // This label is DATA, not interface: it travels to the
+                        // office and gets printed on the pull sheet, the quote
+                        // page and the contract. nextQuickRunLabel already
+                        // writes English stems ("Side 2", "Old fence 2")
+                        // whatever the phone's language, and a contract
+                        // labelled half in Spanish and half in English reads as
+                        // a mistake rather than as a choice. So the chip says
+                        // it in the installer's language and the document stays
+                        // in one. Raised with March as a wording call -- the
+                        // alternative, storing what was tapped, is defensible
+                        // and is his to pick, not mine.
+                        //
+                        // enabled rather than hidden, as the segment-length
+                        // chip in this file does: a guest sees the same screen
+                        // as everybody else and the control says it is not
+                        // theirs, instead of a chip that silently does nothing.
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            SideNameChip("Back", R.string.side_name_back, editable, viewModel)
+                            SideNameChip("Front", R.string.side_name_front, editable, viewModel)
+                            SideNameChip("Left", R.string.side_name_left, editable, viewModel)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            SideNameChip("Right", R.string.side_name_right, editable, viewModel)
+                            SideNameChip("Pool", R.string.side_name_pool, editable, viewModel)
+                            AssistChip(
+                                onClick = { namingCustomSide = true },
+                                enabled = editable,
+                                label = { Text(stringResource(R.string.side_name_custom)) }
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.startNewSideAfterFinish(runDefaults) }) {
+                        Text(stringResource(R.string.side_finished_new))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.dismissSideFinished() }) {
+                        Text(stringResource(R.string.side_finished_continue))
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissSideFinished() }) {
-                    Text(stringResource(R.string.side_finished_continue))
-                }
-            }
-        )
+            )
+        }
     }
 
     // Asked, not assumed -- and asked with what it costs spelled out, because
@@ -3798,15 +4102,27 @@ private fun SnapStrip(
  * narrow to show all six never has to shrink one to fit -- there is more
  * room to scroll than there ever was to squeeze labels into one screen
  * width.
+ *
+ * It SHARES A BAR with Undo and Redo rather than owning a row, which is why
+ * it takes a [modifier]: the caller hands it the width left over once those
+ * two 48dp buttons have theirs. The scroll stays in here, inside this
+ * Surface, and deliberately does not wrap the buttons -- a scrolling row
+ * that contains Undo can carry it off the end on a narrow phone. See
+ * a243-the-drawing-chrome-is-one-bar, which pins exactly that.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModeToolGroup(
     visibleModes: List<Pair<SurveyMode, Int>>,
     mode: SurveyMode,
-    onSelect: (SurveyMode) -> Unit
+    onSelect: (SurveyMode) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(tonalElevation = 4.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(Radius.md)) {
+    Surface(
+        modifier = modifier,
+        tonalElevation = 4.dp,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(Radius.md)
+    ) {
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier.horizontalScroll(rememberScrollState()).padding(Space.xs)
         ) {
@@ -3964,7 +4280,12 @@ private fun PropertyInfoPanel(
                         }
                     }
                     Spacer(Modifier.height(Space.sm))
-                    if (closedLoop) {
+                    // enclosesLoop, not the raw flag: two points enclose
+                    // nothing, so there is no perimeter to report. The figure
+                    // itself is right either way now the engine is fixed; what
+                    // this stops is 35ft of straight fence being labelled as a
+                    // perimeter.
+                    if (enclosesLoop(committedPoints.size, closedLoop)) {
                         Text(
                             stringResource(
                                 R.string.misc_survey_perimeter_total,
@@ -4954,6 +5275,94 @@ private const val MAX_GRID_LINES_PER_AXIS = 200
 private const val FIT_GRID_MIN_SQUARE_PX = 64f
 
 /**
+ * The closest two edge-ruler ticks may sit on screen, in pixels. Small
+ * enough that the ticks read as a ruler rather than as a handful of marks,
+ * wide enough that they never merge into a grey band.
+ */
+private const val EDGE_RULER_MIN_GAP_PX = 12f
+
+/** How long a tick is, on screen, and how long every fifth one is. */
+private const val EDGE_RULER_TICK_PX = 6f
+private const val EDGE_RULER_MAJOR_TICK_PX = 12f
+
+/**
+ * SUBTLE TICKS DOWN TWO EDGES OF THE DRAWING, in real feet.
+ *
+ * [drawGrid] paints the reference grid only where there is no photo, so the
+ * moment a fence is traced over a site photo or satellite imagery -- which is
+ * the ordinary case on a real lot -- there is nothing on screen saying how
+ * big anything is. The dimension labels on each side give that side's own
+ * length. They say nothing about the gap between two fences, the depth of a
+ * garden, or how far a run sits off the house, and those are the distances
+ * somebody eyeballs while deciding whether the drawing is right.
+ *
+ * TICKS RATHER THAN A GRID, along the top and left edges only: over a photo a
+ * full lattice hides the very thing being traced. Short, thin and
+ * semi-transparent, with every fifth tick longer so they count in fives
+ * without having to be read.
+ *
+ * THE INTERVAL IS NOT CHOSEN HERE. [DrawingFit.edgeRulerStepUnits] picks it,
+ * from [DrawingFit.niceGridStepFt] -- the same function the fitting grid uses
+ * -- so the ruler and that grid can never drift apart, and the bound on how
+ * many ticks may be asked for lives there with its own tests. A null answer
+ * means there is no sane ruler to draw (no scale yet, or nothing to draw on)
+ * and nothing is painted: a ruler with no scale behind it is worse than no
+ * ruler, because it invites somebody to count it.
+ *
+ * Purely cosmetic. Nothing here writes a point, a scale or a price.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEdgeRuler(
+    transform: FitTransform,
+    contentW: Int,
+    contentH: Int,
+    pxPerFt: Float,
+) {
+    val step = DrawingFit.edgeRulerStepUnits(
+        contentW = contentW,
+        pxPerFt = pxPerFt,
+        scale = transform.scale,
+        minGapPx = EDGE_RULER_MIN_GAP_PX,
+        maxTicks = MAX_GRID_LINES_PER_AXIS,
+    ) ?: return
+
+    // Shared with the grid via PlanColors, so a tick and a gridline are the
+    // same colour on either background and on the crew's copy of this plan.
+    val color = PlanColors.gridMajor
+
+    var index = 0
+    var x = 0f
+    while (x <= contentW) {
+        val cx = x * transform.scale + transform.offsetX
+        val major = index % 5 == 0
+        drawLine(
+            color.copy(alpha = color.alpha * if (major) 0.55f else 0.3f),
+            Offset(cx, transform.offsetY),
+            // Tick lengths are screen pixels, deliberately not scaled: a ruler
+            // mark that grew with the zoom would become a gridline.
+            Offset(cx, transform.offsetY + if (major) EDGE_RULER_MAJOR_TICK_PX else EDGE_RULER_TICK_PX),
+            strokeWidth = if (major) 1.5f else 0.75f
+        )
+        x += step
+        index++
+    }
+
+    index = 0
+    var y = 0f
+    while (y <= contentH) {
+        val cy = y * transform.scale + transform.offsetY
+        val major = index % 5 == 0
+        drawLine(
+            color.copy(alpha = color.alpha * if (major) 0.55f else 0.3f),
+            Offset(transform.offsetX, cy),
+            Offset(transform.offsetX + if (major) EDGE_RULER_MAJOR_TICK_PX else EDGE_RULER_TICK_PX, cy),
+            strokeWidth = if (major) 1.5f else 0.75f
+        )
+        y += step
+        index++
+    }
+}
+
+/**
  * Draws the no-photo grid: the background rectangle, then vertical and
  * horizontal lines every [gridLineSpacingFt] feet (every fifth one heavier,
  * matching [PlanColors.gridMajor]'s doc), labelled with their distance from
@@ -5053,6 +5462,86 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGrid(
 }
 
 /**
+ * HOW TALL THIS SIDE IS, ON THE SIDE ITSELF.
+ *
+ * A job with a 6 ft boundary and a 4 ft pool side is the ordinary case, and
+ * the height is not a detail: it decides the panel, the post length, the rail
+ * count and the concrete, and at a joint between two heights it decides which
+ * side is billed for the shared post. Until now the drawing said nothing
+ * about it -- the height lived on the side's spec screen -- so the one
+ * picture anybody checks before pricing could not be checked for the
+ * commonest spec mistake there is.
+ *
+ * ON EVERY RUN, not just the selected one, because the comparison between
+ * two sides is the thing worth seeing. On the longest wall of the run, so
+ * there is room for it, and offset on the OPPOSITE side of the line from the
+ * length label so the two never sit on each other.
+ *
+ * The wording is [FenceHeights.label]'s, which is also what decides that a
+ * height with no sensible value is not drawn at all.
+ *
+ * Purely cosmetic: nothing here writes a point, a height or a price.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRunHeightLabel(
+    heightFt: Float,
+    points: List<FencePoint>,
+    closedLoop: Boolean,
+    transform: FitTransform,
+    color: Color,
+    alpha: Float,
+) {
+    val label = com.fenceestimator.app.geometry.FenceHeights.label(heightFt) ?: return
+    if (points.size < 2) return
+
+    // The longest wall on screen, so the text has somewhere to go. Includes
+    // a closed loop's closing side, the same spans the dimensions use.
+    val segCount = if (closedLoop && points.size > 2) points.size else points.size - 1
+    var bestLen = 0f
+    var bestA = transform.toCanvas(points[0])
+    var bestB = transform.toCanvas(points[1])
+    for (i in 0 until segCount) {
+        val a = transform.toCanvas(points[i])
+        val b = transform.toCanvas(points[(i + 1) % points.size])
+        val len = kotlin.math.hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble()).toFloat()
+        if (len > bestLen) {
+            bestLen = len; bestA = a; bestB = b
+        }
+    }
+    // No room anywhere on this run at this zoom: nothing, rather than text
+    // lying across the fence it is describing.
+    if (bestLen < 44f) return
+
+    val mx = (bestA.x + bestB.x) / 2f
+    val my = (bestA.y + bestB.y) / 2f
+    // The normal, NEGATED: the length label takes the other side.
+    val nx = -(-(bestB.y - bestA.y) / bestLen)
+    val ny = -((bestB.x - bestA.x) / bestLen)
+    val lx = mx + nx * 22f
+    val ly = my + ny * 22f
+
+    val paint = android.graphics.Paint().apply {
+        textSize = 25f
+        textAlign = android.graphics.Paint.Align.CENTER
+        isAntiAlias = true
+        isFakeBoldText = true
+    }
+    // A disc behind it for the same reason the length labels have one: this
+    // text lands on satellite imagery of grass, driveway and roof.
+    val halfWidth = paint.measureText(label) / 2f + 6f
+    drawContext.canvas.nativeCanvas.drawRoundRect(
+        lx - halfWidth, ly - 19f, lx + halfWidth, ly + 8f, 7f, 7f,
+        android.graphics.Paint().apply {
+            this.color = android.graphics.Color.argb((214 * alpha).toInt().coerceIn(0, 255), 255, 255, 255)
+            isAntiAlias = true
+        }
+    )
+    drawContext.canvas.nativeCanvas.drawText(
+        label, lx, ly,
+        paint.apply { this.color = color.copy(alpha = alpha).toArgb() }
+    )
+}
+
+/**
  * A small distance readout beside a major gridline -- "1,000 ft" -- so a
  * zoomed-out grid reads as a ruler instead of an unlabelled lattice where
  * nobody can tell a square's real size by eye any more. Distance is from the
@@ -5129,7 +5618,16 @@ private fun CanvasHint(
 private fun NudgePad(
     modifier: Modifier = Modifier,
     onNudge: (Float, Float) -> Unit,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    /**
+     * What the fence turns through at the selected vertex, as
+     * FenceGeometryEngine.analyze reads it, or null where there is no
+     * angle to set -- an end of an open run. Null hides the corner row
+     * entirely rather than offering a control that can only be refused.
+     */
+    cornerTurnDegrees: Float? = null,
+    onSquareCorner: () -> Unit = {},
+    onTypeCorner: () -> Unit = {},
 ) {
     Surface(
         modifier = modifier.padding(Space.sm),
@@ -5161,6 +5659,35 @@ private fun NudgePad(
             }
             IconButton(onClick = { onNudge(0f, 1f) }) {
                 Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.misc_nudge_down))
+            }
+
+            // THE CORNER ITSELF, not the point.
+            //
+            // Nudging moves a corner a foot at a time, which is the right
+            // tool for a corner in the wrong PLACE. It is the wrong tool for
+            // a corner at the wrong ANGLE: squaring a bend by eye with an
+            // arrow pad is arithmetic the person should not be doing, and the
+            // commonest correction on a real lot is "that one is meant to be
+            // square" or "the survey says 112 degrees".
+            //
+            // The current angle is shown because nobody can correct a number
+            // they cannot see, and it is the engine's own reading -- the one
+            // that decided whether this vertex is a corner post or a line
+            // post, which is what the price follows.
+            cornerTurnDegrees?.let { now ->
+                Text(
+                    stringResource(R.string.corner_angle_pad_title, now.roundToInt()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onSquareCorner) {
+                        Text(stringResource(R.string.corner_angle_square_short))
+                    }
+                    TextButton(onClick = onTypeCorner) {
+                        Text(stringResource(R.string.corner_angle_type_short))
+                    }
+                }
             }
         }
     }
@@ -5546,6 +6073,132 @@ private fun SegmentLengthDialog(
                     stringResource(
                         if (closingSide) R.string.seg_len_explains_closing else R.string.seg_len_explains
                     ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(enabled = valid, onClick = { parsed?.let(onConfirm) }) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
+    )
+}
+
+/**
+ * One name on the side-naming bar.
+ *
+ * [stored] is the English word written to the run's label; [labelRes] is what
+ * the chip says, in the installer's language. See the call site for why those
+ * are allowed to differ.
+ */
+@Composable
+private fun SideNameChip(
+    stored: String,
+    labelRes: Int,
+    enabled: Boolean,
+    viewModel: SurveyViewModel,
+) {
+    AssistChip(
+        onClick = { viewModel.nameFinishedSide(stored) },
+        enabled = enabled,
+        label = { Text(stringResource(labelRes)) }
+    )
+}
+
+/**
+ * Typing a side's name, for the fences that are not Back, Front, Left, Right
+ * or Pool -- "Dog run", "Neighbour's side", "By the shed".
+ *
+ * Opens on the name it already has rather than empty, so correcting a name is
+ * an edit and not a retype.
+ */
+@Composable
+private fun SideNameDialog(
+    current: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember { mutableStateOf(current) }
+    // Blank writes nothing (SurveyViewModel.nameFinishedSide ignores it), so
+    // Save is not offered for one: a button that does nothing reads as a bug.
+    val valid = text.trim().isNotEmpty()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.side_name_custom_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.side_name_custom_label)) }
+            )
+        },
+        confirmButton = {
+            Button(enabled = valid, onClick = { onConfirm(text) }) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
+    )
+}
+
+/**
+ * Typing a corner's angle in degrees.
+ *
+ * The sibling of [SegmentLengthDialog], and for the same reason: a surveyed
+ * lot line arrives as a number on a plat ("the back corner is 112 degrees"),
+ * and the only way to enter it until now was to drag the corner and watch a
+ * readout until it looked close.
+ *
+ * It says what the corner is NOW, so the person is correcting a number rather
+ * than guessing at one, and it says what will move -- because this is a price
+ * change when it crosses the 15-degree line between a line post and a corner
+ * post, and a control that changes a total silently is the defect this
+ * codebase keeps paying for.
+ */
+@Composable
+private fun CornerAngleDialog(
+    currentDegrees: Float,
+    onConfirm: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember { mutableStateOf(currentDegrees.roundToInt().toString()) }
+    val parsed = text.trim().toFloatOrNull()
+    // Refused rather than guessed at, and the bounds are the geometry's own:
+    // 180 degrees is the fence folding back along itself, which is not a
+    // corner at all. Anything outside is a typo, not an instruction.
+    val valid = parsed != null && parsed.isFinite() && parsed >= 0f &&
+        parsed < com.fenceestimator.app.geometry.CornerAngle.MAX_DEGREES
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.corner_angle_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Text(
+                    stringResource(R.string.corner_angle_current, currentDegrees.roundToInt()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    isError = text.isNotBlank() && !valid,
+                    label = { Text(stringResource(R.string.corner_angle_label)) },
+                    supportingText = {
+                        Text(
+                            if (text.isNotBlank() && !valid) stringResource(R.string.corner_angle_unreadable)
+                            else stringResource(R.string.corner_angle_hint)
+                        )
+                    }
+                )
+                Text(
+                    stringResource(R.string.corner_angle_explains),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

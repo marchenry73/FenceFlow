@@ -247,7 +247,10 @@ test("the office tab is wired to a loader, and the panel exists", () => {
   // The label key moved to an inner <span> on 3 Dec 2026, when every tab
   // gained a 16px glyph: applyStaticText() does textContent = tr(k), so an
   // <svg> inside a [data-t] element is erased on load. Same claim, new shape.
-  assert.match(dash, /<button class="tab" data-tab="trash">[\s\S]{0,200}?data-t="tabTrash"/,
+  // On 5 Dec 2026 it moved again, out of the sidebar into the Settings view
+  // bar, where it carries "tab vtab" -- so the class is matched loosely and
+  // data-tab, which is the key into switchTab and the panel id, exactly.
+  assert.match(dash, /<button class="tab(?: [a-z]+)*" data-tab="trash">[\s\S]{0,200}?data-t="tabTrash"/,
                "no nav button");
   assert.match(dash, /<div id="tab-trash" style="display:none">/, "no panel");
   // In the display list, or the panel never shows.

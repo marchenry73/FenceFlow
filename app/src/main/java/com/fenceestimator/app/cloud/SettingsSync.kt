@@ -70,6 +70,13 @@ data class CloudSettings(
     @SerialName("order_template") val orderTemplate: String? = null,
     @SerialName("hoa_template") val hoaTemplate: String? = null,
     @SerialName("review_template") val reviewTemplate: String? = null,
+    // Neither money nor a measurement that reaches money: this reaches a
+    // SCHEDULE and stops. DurationEstimator is its only reader, and neither
+    // CrewPay nor EstimateEngine touches DurationEstimator, so a wrong value
+    // here slips a schedule rather than mispricing a job. Declared so that a
+    // company's own pace is the company's, instead of every phone keeping a
+    // private copy of a number the office cannot see or set.
+    @SerialName("feet_per_day") val feetPerDay: Double? = null,
     @SerialName("prices_reviewed") val pricesReviewed: Boolean? = null
 )
 
@@ -222,6 +229,13 @@ private fun BusinessProfile.toCloud() = CloudSettings(
     panelHeight = defaultPanelHeightFt,
     minJobCharge = defaultMinimumJobCharge,
     minLaborCharge = defaultMinimumLaborCharge,
+    // Pushed for the same reason as the overtime pair above: sending this
+    // phone's copy keeps the two in step. Note the consequence -- the Json
+    // here sets encodeDefaults = true, so the first push from an owner phone
+    // writes feet_per_day as 125.0 for a company that never chose 125, which
+    // is how ot_after_hours came to read 40.0 on a company that never picked
+    // 40. 125 is at least a documented benchmark rather than an invented one.
+    feetPerDay = feetPerDay,
     toolsList = defaultToolsListCsv,
     orderTemplate = orderEmailTemplate,
     hoaTemplate = hoaEmailTemplate,
@@ -269,6 +283,14 @@ internal fun BusinessProfile.mergedWith(cloud: CloudSettings) = copy(
     defaultPanelHeightFt = cloud.panelHeight ?: defaultPanelHeightFt,
     defaultMinimumJobCharge = cloud.minJobCharge ?: defaultMinimumJobCharge,
     defaultMinimumLaborCharge = cloud.minLaborCharge ?: defaultMinimumLaborCharge,
+    // `takeIf { it > 0.0 }`, not the plain `?:` the numbers above use. A
+    // markup of 0 is a decision and must travel; no company installs zero
+    // feet a day. DurationEstimator divides by this through
+    // `coerceAtLeast(1.0)`, so a stored 0 would not fail -- it would quietly
+    // produce a schedule of one foot per day, which reads like an answer. The
+    // same reading afterHoursOf applies to ot_after_hours above. The
+    // right-hand side is still the local value, never a literal.
+    feetPerDay = cloud.feetPerDay?.takeIf { it > 0.0 } ?: feetPerDay,
     defaultToolsListCsv = cloud.toolsList?.ifBlank { defaultToolsListCsv } ?: defaultToolsListCsv,
     orderEmailTemplate = cloud.orderTemplate?.ifBlank { orderEmailTemplate } ?: orderEmailTemplate,
     hoaEmailTemplate = cloud.hoaTemplate?.ifBlank { hoaEmailTemplate } ?: hoaEmailTemplate,

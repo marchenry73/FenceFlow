@@ -81,6 +81,38 @@ class GuestReadOnlyTest {
     // Reading source and resource files off disk.
     // =====================================================================
 
+    /**
+     * Every Kotlin source of the job screen, concatenated.
+     *
+     * Reading one named file was right while the job screen WAS one file. The
+     * tab split moved these declarations into sibling files and made them
+     * `internal`, and every check here that lifted one by name broke -- each
+     * as a missing-marker error, which looks like a broken test rather than a
+     * missing gate. The package is the unit that actually matters: a gate is
+     * a gate wherever in the job screen it sits.
+     *
+     * This is not a loosening. The names looked up through it are declarations
+     * that exist exactly once in the package, so the question is the same one;
+     * and [functionBody] and [block] still raise when the marker is gone, so a
+     * gate that is genuinely deleted still fails, and fails loudly.
+     */
+    private fun jobsSrc(): String {
+        val bases = listOf(
+            File("src/main/java/com/fenceestimator/app"),
+            File("app/src/main/java/com/fenceestimator/app"),
+        )
+        val base = bases.firstOrNull { it.isDirectory }
+            ?: error("could not locate sources from ${File(".").absolutePath}")
+        val dir = File(base, "ui/jobs")
+        val files = (dir.listFiles() ?: emptyArray())
+            .filter { it.isFile && it.name.endsWith(".kt") }
+            .sortedBy { it.name }
+        check(files.isNotEmpty()) { "no Kotlin sources under ${dir.absolutePath}" }
+        // Normalised, for the reason the single-file reader normalises: this
+        // worktree is CRLF and a text check must not depend on which it got.
+        return files.joinToString("\n") { it.readText().replace("\r\n", "\n") }
+    }
+
     private fun src(rel: String): String {
         val bases = listOf(
             File("src/main/java/com/fenceestimator/app"),
@@ -968,7 +1000,7 @@ class GuestReadOnlyTest {
 
     @Test
     fun `PhotosSection hides Camera and Gallery for a guest but still shows existing photos`() {
-        val body = functionBody(src("ui/jobs/JobDetailScreen.kt"), "PhotosSection")
+        val body = functionBody(jobsSrc(), "PhotosSection")
         val addGate = block(body, "if (editable) {", "the Camera/Gallery gate inside PhotosSection")
         assertTrue("the Camera button must be inside the editable gate", addGate.contains("R.string.jd_camera"))
         assertTrue("the Gallery button must be inside the editable gate", addGate.contains("R.string.jd_gallery"))
@@ -1023,7 +1055,7 @@ class GuestReadOnlyTest {
         // rather than matching the condition's exact old spelling -- a check
         // that would otherwise be broken by the very fix it is meant to
         // confirm.
-        val body = functionBody(src("ui/jobs/JobDetailScreen.kt"), "PaymentFields")
+        val body = functionBody(jobsSrc(), "PaymentFields")
         assertTrue(
             "expected editable to be computed from the guest flag inside PaymentFields",
             body.contains("val editable = !session.isGuestDemo")
@@ -1100,7 +1132,7 @@ class GuestReadOnlyTest {
         )
 
         // ...and the real file, unmutated, must still carry both.
-        val body = functionBody(src("ui/jobs/JobDetailScreen.kt"), "PaymentFields")
+        val body = functionBody(jobsSrc(), "PaymentFields")
         val realGateStart = body.lastIndexOf("if (editable) {", body.indexOf("RecordPaymentControl("))
         val realEditableGate = block(body, "if (editable) {", "sanity: the real guest exclusion", from = realGateStart)
         assertEquals(
@@ -1598,7 +1630,11 @@ class GuestReadOnlyTest {
     @Test
     fun `the approve-reject buttons are gated on canApprovePlanChanges through the canApprove parameter`() {
         val section = src("ui/jobs/FieldChangesSection.kt")
-        val screen = src("ui/jobs/JobDetailScreen.kt")
+        // The package, not the screen file: the call site moved to
+        // JobDetailMoreSections.kt in the tab split while the binding it
+        // is fed from stayed in JobDetailScreen.kt, so this wiring now
+        // spans two files and neither alone can answer for it.
+        val screen = jobsSrc()
 
         // The gate inside the card: the buttons that call decidePlanChange are
         // composed only when canApprove is true.
@@ -1622,7 +1658,7 @@ class GuestReadOnlyTest {
 
         // ...and the binding that makes that parameter mean the permission.
         assertTrue(
-            "JobDetailScreen must still pass canApprovePlanChanges as PlanRequestCard's gate",
+            "the job screen must still pass canApprovePlanChanges as PlanRequestCard's gate",
             screen.contains("PlanRequestCard(request, canApprovePlanChanges, viewModel)")
         )
         assertTrue(

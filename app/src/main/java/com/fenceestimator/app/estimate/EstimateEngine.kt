@@ -17,6 +17,7 @@ import com.fenceestimator.app.geometry.JoinAdjustment
 import com.fenceestimator.app.geometry.JoinableRun
 import com.fenceestimator.app.geometry.RunJoinArithmetic
 import com.fenceestimator.app.geometry.RunPostAdjustment
+import com.fenceestimator.app.geometry.StraightStretch
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -34,7 +35,20 @@ data class QtyEntry(
      * different width than the run was spec'd for. The true footage does not
      * have that problem.
      */
-    val coversLinearFt: Float? = null
+    val coversLinearFt: Float? = null,
+    /**
+     * The straight stretches [coversLinearFt] divides into, when the run was
+     * drawn and this is a fence built from rigid pieces.
+     *
+     * Null for everything counted over the run as one length -- typed
+     * footage, and every type that is not panel-built. Carried for the same
+     * reason as [coversLinearFt]: [EstimateEngine.buildLineItems] re-counts
+     * PANEL at the width the catalog actually stocks, and a re-count over one
+     * length would quietly undo the per-stretch count the takeoff was built
+     * from. Right in the takeoff and wrong on the bill is worse than wrong in
+     * both.
+     */
+    val coversSpansFt: List<Float>? = null
 )
 
 data class EstimateSuggestions(
@@ -59,6 +73,17 @@ data class PostWorkings(
     val netFeet: Float,
     val spacingFt: Float,
     val bays: Int,
+    /**
+     * How many straight stretches those bays were counted over: 1 for a run
+     * counted as one length, which is every run that is not a drawn panel
+     * fence.
+     *
+     * Shown so the sheet's arithmetic still adds up on a panel fence with a
+     * corner. "175 ft at 6 ft spacing = 30 bays" is a sum the contractor can
+     * do on the spot and get a different answer to, because the count is
+     * taken a side at a time.
+     */
+    val stretchCount: Int = 1,
     /** An open run needs a post to finish on; a closed loop lands back on its first. */
     val openRun: Boolean,
     val gateCount: Int,
@@ -505,12 +530,13 @@ object EstimateEngine {
         val geometry = resolveGeometry(run, pixelsPerFoot)
         val gateWidthTotal = gates.sumOf { it.widthFt.toDouble() }.toFloat()
         val netFt = (geometry.totalLinearFeet - gateWidthTotal).coerceAtLeast(0f)
+        val countSpans = countSpansFor(run, geometry, gates, netFt)
 
-        val postCounts = computePostCounts(geometry, gates, run.postSpacingFt, netFt, joinAdjustment)
+        val postCounts = computePostCounts(geometry, gates, run.postSpacingFt, countSpans, joinAdjustment)
 
         val entries = mutableListOf<QtyEntry>()
         when (run.fenceType) {
-            FenceType.VINYL, FenceType.ALUMINUM, FenceType.ORNAMENTAL_IRON -> entries += panelBasedEntries(run, netFt, postCounts)
+            FenceType.VINYL, FenceType.ALUMINUM, FenceType.ORNAMENTAL_IRON -> entries += panelBasedEntries(run, countSpans, netFt, postCounts)
             FenceType.WOOD, FenceType.COMPOSITE -> entries += picketAndRailEntries(run, netFt, postCounts)
             FenceType.CHAIN_LINK -> entries += chainLinkEntries(run, netFt, postCounts)
             FenceType.SPLIT_RAIL -> entries += splitRailEntries(run, netFt, postCounts)
@@ -636,6 +662,54 @@ object EstimateEngine {
         if (job.calibrationPixelsPerFoot == null && DrawingScale.isPhotoJob(job)) return 0.0
         val pixelsPerFoot = job.calibrationPixelsPerFoot ?: DrawingScale.PIXELS_PER_FOOT_GRID
         return resolveGeometry(run, pixelsPerFoot).totalLinearFeet.toDouble()
+    }
+
+    /**
+     * The spans each count of whole pieces is taken over.
+     *
+     * ONE LIST, used by the panel count and by the bays the post count comes
+     * out of, so the two cannot divide the same run differently. One entry is
+     * "count it over the run as one length", which is what every count did
+     * before and what every count still does outside the panel types.
+     *
+     * A PANEL FENCE IS COUNTED STRETCH BY STRETCH, because a panel does not
+     * bend round a corner. 35 ft and 35 ft in 8 ft panels is five a leg, ten,
+     * where the 70 ft read as one length is nine -- and the same L drawn as
+     * two joined runs always said ten, so the app answered one question two
+     * ways depending on how it happened to be drawn. For these three types
+     * the post spacing IS the panel width (a post at every panel edge, kept
+     * so by RunEditScreen), so the posts divide with them and the L stands on
+     * eleven.
+     *
+     * NOT EXTENDED TO THE OTHER TYPES, deliberately and not because they are
+     * right. A rail does not bend round a corner either, so the same
+     * arithmetic would take a wood, composite, chain-link or split-rail L up
+     * by a post and its rails with it -- a repricing of every job of those
+     * types that has a corner. That is a decision for the owner, not a
+     * side-effect of this one; LShapePanelCountTest pins what they do today
+     * so it cannot move by accident.
+     *
+     * TYPED FOOTAGE FALLS BACK to the whole run. A typed 70 ft with "one
+     * corner" says there is a corner but not where, and splitting it into two
+     * equal legs would be inventing the drawing.
+     *
+     * The `when` is exhaustive on purpose: a new fence type will not compile
+     * until somebody has said which way it counts.
+     */
+    private fun countSpansFor(
+        run: FenceRun,
+        geometry: FenceGeometryResult,
+        gates: List<GateMarker>,
+        netFt: Float
+    ): List<Float> = when (run.fenceType) {
+        FenceType.VINYL, FenceType.ALUMINUM, FenceType.ORNAMENTAL_IRON -> {
+            val stretches = StraightStretch.netOfGates(
+                geometry, gates, FenceCodec.decodePoints(run.pointsEncoded), run.closedLoop
+            )
+            if (stretches.isEmpty()) listOf(netFt) else stretches
+        }
+        FenceType.WOOD, FenceType.COMPOSITE, FenceType.CHAIN_LINK,
+        FenceType.SPLIT_RAIL, FenceType.UNIVERSAL -> listOf(netFt)
     }
 
     /**
@@ -789,13 +863,18 @@ object EstimateEngine {
         val geometry = resolveGeometry(run, pixelsPerFoot)
         val gateWidthTotal = gates.sumOf { it.widthFt.toDouble() }.toFloat()
         val netFt = (geometry.totalLinearFeet - gateWidthTotal).coerceAtLeast(0f)
-        val c = computePostCounts(geometry, gates, run.postSpacingFt, netFt, joinAdjustment)
+        // The SAME spans the takeoff is counted over ([countSpansFor]), not a
+        // second reading of the same rule: an explanation that can drift from
+        // the number it explains teaches a formula the product does not use.
+        val countSpans = countSpansFor(run, geometry, gates, netFt)
+        val c = computePostCounts(geometry, gates, run.postSpacingFt, countSpans, joinAdjustment)
         return PostWorkings(
             fenceFeet = geometry.totalLinearFeet,
             gateFeet = gateWidthTotal,
             netFeet = netFt,
             spacingFt = run.postSpacingFt,
             bays = c.bays,
+            stretchCount = countSpans.size,
             openRun = c.endPosts > 0,
             gateCount = gates.size,
             standardEstimate = c.standardEstimate,
@@ -902,7 +981,7 @@ object EstimateEngine {
         geometry: FenceGeometryResult,
         gates: List<GateMarker>,
         postSpacingFt: Float,
-        netFt: Float,
+        countSpans: List<Float>,
         joinAdjustment: RunPostAdjustment? = null
     ): PostCounts {
         val gateCount = gates.size
@@ -971,7 +1050,12 @@ object EstimateEngine {
 
         // A closed loop needs no closing post -- the last bay lands back on the
         // first one -- so only an open run gets the extra post on the end.
-        val bays = unitsToCover(netFt, postSpacingFt, COUNT_TOLERANCE_FT)
+        // A BAY DOES NOT BEND ROUND A CORNER either, so this is a count per
+        // straight stretch rather than one over the whole run. [countSpansFor]
+        // hands over a single span -- the net footage -- for everything that
+        // still counts as one length, and that case is arithmetic for
+        // arithmetic with what was here before.
+        val bays = countSpans.sumOf { unitsToCover(it, postSpacingFt, COUNT_TOLERANCE_FT) }
         // Each gate splits the fence, and the two posts either side of the
         // opening ARE posts of that fence line -- they are not extra. Counting
         // the line as unbroken and then adding two posts per gate on top
@@ -1054,12 +1138,20 @@ object EstimateEngine {
     }
 
     /** Vinyl, aluminum, ornamental iron: fence built from discrete panels. */
-    private fun panelBasedEntries(run: FenceRun, netFt: Float, posts: PostCounts): List<QtyEntry> {
-        val panelCount = unitsToCover(netFt, run.panelWidthFt, COUNT_TOLERANCE_FT)
+    private fun panelBasedEntries(
+        run: FenceRun,
+        countSpans: List<Float>,
+        netFt: Float,
+        posts: PostCounts
+    ): List<QtyEntry> {
+        // Stretch by stretch: see [countSpansFor]. A straight run and a typed
+        // run arrive as one span and count exactly as they did before.
+        val panelCount = countSpans.sumOf { unitsToCover(it, run.panelWidthFt, COUNT_TOLERANCE_FT) }
         return listOf(
             QtyEntry(
                 MaterialRole.PANEL, panelCount.toDouble(),
-                preferCoversFt = run.panelWidthFt, coversLinearFt = netFt
+                preferCoversFt = run.panelWidthFt, coversLinearFt = netFt,
+                coversSpansFt = countSpans
             ),
             QtyEntry(MaterialRole.LINE_POST, posts.linePosts.toDouble()),
             QtyEntry(MaterialRole.CORNER_POST, posts.cornerPosts.toDouble()),
@@ -1140,6 +1232,60 @@ object EstimateEngine {
      * trim. Only the non-vinyl types, which never had a brace line to begin
      * with, see anything change.
      */
+    /**
+     * What ONE gate did to its run's takeoff, in the engine's own numbers.
+     *
+     * Every figure here is read, not recomputed. [entries] is literally what
+     * [gateEntries] handed [suggestQuantities] for this gate, and [widthFt] is
+     * the length [suggestQuantities] subtracts from the run to get its net
+     * feet. Deriving "a 5 ft gate takes two posts and two bags" from the
+     * width and the fence type in the UI would be a second copy of the rule,
+     * and the first time one of them moved -- a wall gate taking no concrete,
+     * a vinyl gate taking a stiffener, a gate over 8 ft taking a second brace
+     * and a heavier hinge set, all decisions already made in [gateAreaEntries]
+     * -- the explanation would contradict the quote it is explaining.
+     *
+     * WHAT THIS IS NOT: the final billed quantity. Two things happen to these
+     * rows afterwards, and both are properties of the RUN rather than of the
+     * gate: [applyWaste] adds the cut-and-waste allowance to the roles in
+     * [WASTE_ROLES], and [wholeBags] rounds concrete up to whole bags across
+     * the whole run. A gate's own share of a rounded-up bag is not a number
+     * that exists. So this answers "what did this gate add", which is the
+     * question a contractor standing at the opening is asking.
+     *
+     * Roles the run has switched off ([FenceRun.suppressedRoles]) are left
+     * out, because the gate did not add what the job is not buying.
+     */
+    data class GateImpact(
+        val widthFt: Float,
+        val mounting: GateMounting,
+        val entries: List<QtyEntry>,
+    )
+
+    /**
+     * [GateImpact] for every gate on [run], in the order they are stored.
+     *
+     * Empty for a run with no gates. [pixelsPerFoot] is only used to decide
+     * whether there is a fence LINE for a latch post to connect to, which is
+     * the one thing the gate's own rows depend on beyond its width and the
+     * fence type -- a standalone gate sale gets a blank post where a gate in
+     * a fence gets an end post.
+     */
+    fun gateImpacts(run: FenceRun, pixelsPerFoot: Float): List<GateImpact> {
+        val gates = FenceCodec.decodeGates(run.gatesEncoded)
+        if (gates.isEmpty()) return emptyList()
+        val geometry = resolveGeometry(run, pixelsPerFoot)
+        val hasFenceLine = geometry.totalLinearFeet > 0f
+        return gates.map { gate ->
+            GateImpact(
+                widthFt = gate.widthFt,
+                mounting = gate.mounting,
+                entries = gateEntries(run.fenceType, gate, hasFenceLine)
+                    .filter { it.role !in run.suppressedRoles },
+            )
+        }
+    }
+
     private fun gateEntries(fenceType: FenceType, gate: GateMarker, hasFenceLine: Boolean): List<QtyEntry> {
         val panelRole = if (fenceType in FRAME_KIT_GATE_TYPES) MaterialRole.GATE_FRAME_KIT else MaterialRole.GATE_PANEL
         val entries = mutableListOf(QtyEntry(panelRole, 1.0, preferCoversFt = gate.widthFt))
@@ -1564,7 +1710,12 @@ object EstimateEngine {
                     key.first,
                     group.sumOf { it.quantity },
                     key.second,
-                    group.mapNotNull { it.coversLinearFt }.takeIf { it.isNotEmpty() }?.sum()
+                    group.mapNotNull { it.coversLinearFt }.takeIf { it.isNotEmpty() }?.sum(),
+                    // Concatenated, not summed: two merged entries are two
+                    // lots of fence to cover, and whole pieces are counted
+                    // over each of them. Summing would be the one-length
+                    // count again under another name.
+                    group.mapNotNull { it.coversSpansFt }.flatten().takeIf { it.isNotEmpty() }
                 )
             }
 
@@ -1758,10 +1909,21 @@ object EstimateEngine {
                 if (actualCoverage > 0f && kotlin.math.abs(actualCoverage - preferred) > 0.01f) {
                     // The same slack as every other count. Double here,
                     // because this arithmetic is Double on both engines.
-                    val span = feetToCover.toDouble()
                     val tol = COUNT_TOLERANCE_FT.toDouble()
-                    val measured = if (span > tol) span - tol else span
-                    quantity = ceil(measured / actualCoverage.toDouble())
+                    // OVER THE SAME STRETCHES THE COUNT WAS TAKEN OVER. This
+                    // re-count used to read the run as one length, so on a
+                    // drawn panel run with a corner it handed back the
+                    // one-length answer the takeoff had just stopped giving --
+                    // wherever the catalog stocks a width the run was not
+                    // spec'd at, which is exactly when it runs. A run counted
+                    // as one length has one span here and the arithmetic is
+                    // unchanged.
+                    val spans = entry.coversSpansFt?.takeIf { it.isNotEmpty() } ?: listOf(feetToCover)
+                    quantity = spans.sumOf { stretch ->
+                        val span = stretch.toDouble()
+                        val measured = if (span > tol) span - tol else span
+                        ceil(measured / actualCoverage.toDouble())
+                    }
                 }
             }
 
@@ -1980,10 +2142,113 @@ object EstimateEngine {
         )
     }
 
+    /**
+     * One side's share of the contract, for splitting a shared fence with a
+     * neighbour.
+     *
+     * [ownMaterials] is what this side's own takeoff came to -- the line items
+     * tagged with its run ([EstimateLineItem.fenceRunId]) -- and is shown as
+     * the reason the share is the size it is. [share] is the figure the
+     * neighbour is actually being asked for.
+     */
+    data class SideShare(
+        val runId: Long,
+        val ownMaterials: Double,
+        val share: Double,
+    )
+
+    /**
+     * [Totals.grandTotal] divided between the runs, in proportion to what each
+     * run's own materials came to.
+     *
+     * A READOUT, not a price. Nothing here is stored, signed or billed, and
+     * [computeTotals] neither calls it nor knows it exists -- the contract
+     * total is whatever it already said. The job this does is the conversation
+     * two neighbours have in the yard: the fence costs what it costs, and they
+     * want to know which half is whose.
+     *
+     * THE PARTS SUM TO THE WHOLE, TO THE CENT. That is not a rounding
+     * nicety, it is the entire reason the readout can be shown to anybody:
+     * two people are reading their own line off it against one contract, and
+     * a split that comes to a dollar less than the total they both signed is
+     * a split neither of them will trust again. So every side is rounded to
+     * cents, and the side with the largest share absorbs whatever the
+     * rounding left over, which is at most a cent or two and lands where it
+     * is least visible.
+     *
+     * "To the cent" is the exact claim, and not a weaker version of a bit-
+     * equality one. Three sides of a $2,898.68 job are 966.22, 966.23 and
+     * 966.23; adding those three doubles gives 2898.6800000000003, because
+     * none of them is representable in binary. Every figure here is a number
+     * of cents and is right as a number of cents, and SideSplitSumsTest
+     * compares them as integers for that reason -- it asserted bit equality
+     * first and caught exactly this dust, which is dust and not a missing
+     * cent.
+     *
+     * The whole total is allocated, rather than the directly-attributable
+     * materials being handed out and the remainder shared. Those come to the
+     * same thing on an ordinary job and come apart on a steeply discounted
+     * one: a discount can take the grand total BELOW the sum of the materials,
+     * and the subtract-then-share arrangement then hands a side a negative
+     * number. A proportion of a total that is itself never negative cannot do
+     * that.
+     *
+     * Proportion by each side's own materials, because that is the part of
+     * the price a side genuinely owns -- 40 ft of cedar privacy against 80 ft
+     * of chain link is not a split down the middle, and a contractor asked to
+     * defend the figure can point at the takeoff. Labour, tax, markup,
+     * teardown, gates and the job-level line items ride along in the same
+     * proportion; they are real costs of the whole job and there is no honest
+     * way to say which side a minimum labour charge belongs to.
+     *
+     * Empty for fewer than two runs: there is no split to show, and a single
+     * side carrying 100% of the price is a row that only invites the question
+     * of what the other side is.
+     *
+     * When no run has any materials yet -- a job drawn but not priced -- the
+     * sides share equally, which is the honest answer to "we don't know yet"
+     * rather than a zero that reads as free.
+     */
+    fun splitByRun(
+        runs: List<FenceRun>,
+        lineItems: List<EstimateLineItem>,
+        totals: Totals,
+    ): List<SideShare> {
+        if (runs.size < 2) return emptyList()
+        if (!totals.grandTotal.isFinite()) return emptyList()
+
+        val own = runs.associate { run ->
+            run.id to lineItems.filter { it.fenceRunId == run.id }.sumOf { it.lineTotal }
+        }
+        // Negative weights are not a thing a proportion can be taken on: a
+        // credit typed as a line item would otherwise pull a side's share
+        // below zero and push its neighbour's above the total.
+        val weights = runs.associate { it.id to (own[it.id] ?: 0.0).coerceAtLeast(0.0) }
+        val weightSum = weights.values.sum()
+        val equal = weightSum <= 0.0
+
+        val rounded = runs.map { run ->
+            val fraction = if (equal) 1.0 / runs.size else (weights[run.id] ?: 0.0) / weightSum
+            run.id to roundToCents(totals.grandTotal * fraction)
+        }.toMap()
+
+        // The residual, to the largest share. Rounding each side independently
+        // cannot be relied on to land on the total: three sides of a $100 job
+        // round to 33.33 each and leave a cent on the table.
+        val residual = roundToCents(totals.grandTotal - rounded.values.sum())
+        val absorbs = runs.maxByOrNull { rounded[it.id] ?: 0.0 }?.id
+
+        return runs.map { run ->
+            SideShare(
+                runId = run.id,
+                ownMaterials = own[run.id] ?: 0.0,
+                share = roundToCents((rounded[run.id] ?: 0.0) + if (run.id == absorbs) residual else 0.0),
+            )
+        }
+    }
+
     private val POST_ROLES = setOf(MaterialRole.LINE_POST, MaterialRole.CORNER_POST, MaterialRole.END_POST, MaterialRole.GATE_POST)
     private val GATE_HARDWARE_ROLES = setOf(MaterialRole.HINGE_SET, MaterialRole.LATCH, MaterialRole.GATE_PANEL, MaterialRole.GATE_FRAME_KIT)
-    private const val LOW_KEPT_THRESHOLD_PERCENT = 35.0
-
     /**
      * Whether this job's price reads as zero (or near it) for a reason a
      * contractor cannot see anywhere on the screen: real work is drawn --
@@ -2132,16 +2397,23 @@ object EstimateEngine {
         // labor and teardown are the contractor's own charges -- crew wages
         // come out of them, and so does the profit. The honest estimate-time
         // figure is how much of the price is not spent on materials.
-        val priceExTax = totals.grandTotal - totals.tax
-        if (priceExTax > 0.0) {
-            val kept = priceExTax - totals.materialsSubtotal
-            val keptPercent = kept / priceExTax * 100.0
-            if (keptPercent < LOW_KEPT_THRESHOLD_PERCENT) {
-                warnings += EstimateWarning(
-                    R.string.warn_low_kept,
-                    listOf(keptPercent.roundToInt().toString(), "%.0f".format(java.util.Locale.US, kept))
+        //
+        // The threshold and the arithmetic both live in JobMoney.keptMargin,
+        // which the totals card and the sticky money strip ask too, so this
+        // warning cannot disagree with the figure it is about.
+        val margin = JobMoney.keptMargin(
+            grandTotal = totals.grandTotal,
+            tax = totals.tax,
+            materialsSubtotal = totals.materialsSubtotal,
+        )
+        if (margin.thin) {
+            warnings += EstimateWarning(
+                R.string.warn_low_kept,
+                listOf(
+                    margin.percent.roundToInt().toString(),
+                    "%.0f".format(java.util.Locale.US, margin.kept),
                 )
-            }
+            )
         }
 
         // An old fence drawn but not charged for.

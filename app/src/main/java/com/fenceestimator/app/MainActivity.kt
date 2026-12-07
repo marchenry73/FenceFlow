@@ -868,7 +868,21 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenRun = { runId -> navController.navigate(Routes.runEdit(runId)) },
                 onOpenInventory = { id -> navController.navigate(Routes.inventory(id)) },
                 onOpenCrewView = { id -> navController.navigate(Routes.crewJob(id)) },
+                onOpenPullSheet = { id -> navController.navigate(Routes.pullSheet(id)) },
                 onDeleted = { navController.popBackStack(Routes.JOBS, inclusive = false) }
+            )
+        }
+        // The pull sheet. Built, tested and unreachable until now: the route
+        // constant and the button's three translations were here, and no
+        // NavHost had ever registered it.
+        composable(
+            Routes.PULL_SHEET,
+            arguments = listOf(navArgument("jobId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val jobId = backStackEntry.arguments?.getLong("jobId") ?: 0L
+            com.fenceestimator.app.ui.crew.PullSheetScreen(
+                jobId = jobId,
+                onBack = { navController.popBackStack() }
             )
         }
         composable(

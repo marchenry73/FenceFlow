@@ -132,7 +132,43 @@ const ok = (label, cond, detail = "") => {
 // again. It is pinned in DepositProvenanceTest.kt, with the shipped mistake as
 // a canary -- a question about WHO wrote a figure rather than about what the
 // figure is, which is why nothing in this file could have caught it.
-const JOB_MONEY_FINGERPRINT = "43f6fa9bc04acede";
+//
+// Moved 3 Dec 2026, 43f6fa9bc04acede -> 5587cf80dc488497, for the one-definition
+// change to stillOwed. git diff over JobMoney.kt reads 19 lines added and 1
+// REMOVED, and the single removed line is the body of stillOwed:
+// `(contractTotal - netPaid(job)).coerceAtLeast(0.0)` became
+// `owedFrom(contractTotal, netPaid(job))`. The only definition on an added line
+// is owedFrom(), whose body is that same expression -- the subtraction and the
+// floor, moved behind one name so ReportsViewModel's OwedRow could stop
+// spelling out its own copy of them. stillOwed therefore returns the same
+// figure for every input, which downstream-deposit-balance's own behavioural
+// half proves: netPaid, balance and stillOwed agreed in all eight money shapes
+// on the run that failed only this hash.
+//
+// Of the eight names this file transcribes, stillOwed is the only one the
+// change touched, and the agreement table below is what establishes that it
+// still means the same thing.
+// Moved 5 Dec 2026, 5587cf80dc488497 -> 853062d3374aff3f, for the thin-margin
+// rule moving into JobMoney. git diff over JobMoney.kt reads 89 lines added
+// and ZERO REMOVED -- --numstat says so and `git diff -U0 | grep '^-'` prints
+// nothing -- so nothing was changed in place and no transcribed body can have
+// moved under this file. The only definitions on an added line are
+// LOW_KEPT_THRESHOLD_PERCENT, KEPT_PRICE_FLOOR, the KeptMargin data class and
+// keptMargin(). They exist because EstimateEngine and EstimateScreen each
+// held their own copy of the 35 percent threshold and their own copy of the
+// kept arithmetic with nothing comparing them, so the estimate could show an
+// amber figure with no warning beside it.
+//
+// NONE OF THE NAMES THIS FILE TRANSCRIBES IS AMONG THEM, and grepping every
+// added non-comment line for the eight names transcribed below matched
+// nothing -- so the new rule neither redefines nor reads any of them. It
+// cannot: its inputs are a grand total, a tax figure and a materials
+// subtotal, and no payment, deposit, refund or balance is an input to it.
+// The agreement table below passed in full on the run that
+// failed only this hash -- netPaid, balance and stillOwed in every money
+// shape.
+//
+const JOB_MONEY_FINGERPRINT = "853062d3374aff3f";
 const jobMoneyNow = createHash("sha256")
   .update(readFileSync("app/src/main/java/com/fenceestimator/app/estimate/JobMoney.kt", "utf8").split(String.fromCharCode(13)).join(""))
   .digest("hex").slice(0, 16);

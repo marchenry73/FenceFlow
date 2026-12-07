@@ -607,6 +607,24 @@ class SurveyViewModel(
      */
     val lengthRefused: SharedFlow<Unit> = _lengthRefused
 
+    private val _cornerRefused =
+        MutableSharedFlow<com.fenceestimator.app.geometry.CornerAngle.Refusal>(extraBufferCapacity = 1)
+
+    /**
+     * A corner angle that could not be applied, and WHICH of the reasons
+     * it was -- an end of the run rather than a corner, a closed
+     * perimeter with no loose tail to swing, a side with no heading, an
+     * angle a fence cannot turn through, or no corner picked.
+     *
+     * Said out loud for the reason [lengthRefused] is. A one-tap control
+     * that closes as though it worked and changed nothing is the failure
+     * this codebase keeps recording as the worse one, and the reason
+     * matters here: "that is an end, not a corner" tells the person what
+     * to tap instead, where a bare shrug does not.
+     */
+    val cornerRefused: SharedFlow<com.fenceestimator.app.geometry.CornerAngle.Refusal> =
+        _cornerRefused
+
     private fun FenceRun.drawingSnapshot() = DrawingSnapshot(pointsEncoded, gatesEncoded, closedLoop)
 
     /**
@@ -817,6 +835,18 @@ class SurveyViewModel(
      * one of [value] and [refusal] is non-null.
      */
     data class NumberEntry(val value: Float?, val refusal: NumberRefusal?)
+
+    /**
+     * [NumberEntry] for money and quantities, which are Doubles.
+     *
+     * A separate type rather than a widening of [NumberEntry]: a price read
+     * through Float loses digits a price has -- Float carries about seven
+     * significant figures and $12,345.67 is already at the edge of that --
+     * and a money figure must not pass through a narrower type on its way to
+     * being validated. Exactly one of [value] and [refusal] is non-null, as
+     * above.
+     */
+    data class AmountEntry(val value: Double?, val refusal: NumberRefusal?)
 
     private val _importRefused = MutableSharedFlow<ImportRefusal>(extraBufferCapacity = 1)
     val importRefused: SharedFlow<ImportRefusal> = _importRefused
@@ -1189,6 +1219,89 @@ class SurveyViewModel(
         return com.fenceestimator.app.geometry.isClosingSide(
             FenceCodec.decodePoints(run.pointsEncoded).size, index, run.closedLoop
         )
+    }
+
+    /**
+     * What the fence turns through at vertex [index] of the selected run, in
+     * degrees -- or null where there is no angle to report: an end of an open
+     * run, or no such vertex.
+     *
+     * READ OFF THE ENGINE RATHER THAN MEASURED HERE. This is the very number
+     * FenceGeometryEngine.analyze classified that vertex by, so a readout
+     * saying 6 degrees sits beside a post count that called it a line post,
+     * and one saying 90 beside a corner post. A second measurement of my own
+     * would agree with the engine right up until the day it did not, and it
+     * is the engine the price follows.
+     *
+     * An END is reported as null rather than as its 0 degrees (which is what
+     * analyze stores for one): there is nothing to turn at the end of a run,
+     * and offering to square it would be offering a control that can only be
+     * refused.
+     */
+    fun cornerTurnDegrees(index: Int): Float? {
+        val run = selectedRun() ?: return null
+        val vertex = FenceGeometryEngine.analyze(
+            FenceCodec.decodePoints(run.pointsEncoded), editScale(), run.closedLoop
+        ).vertices.firstOrNull { it.index == index } ?: return null
+        if (vertex.kind == com.fenceestimator.app.geometry.VertexKind.END) return null
+        return vertex.turnDegrees
+    }
+
+    /**
+     * Sets the corner at vertex [index] to exactly [degrees] -- 90 for a
+     * square corner, or an angle read off a survey and typed in.
+     *
+     * A corner walked out by eye is a few degrees off, every time, and until
+     * now the only correction was to drag it and watch a number. This is the
+     * same bargain [setSegmentLengthFeet] makes for a side: the drawing is
+     * told the measurement instead of being asked to approximate it.
+     *
+     * The geometry is [com.fenceestimator.app.geometry.CornerAngle.setTurn],
+     * and it is the only place the arithmetic lives. It swings everything
+     * after the corner about it rigidly, so no side changes length and the
+     * footage is identical to the pixel -- but the post COUNT can change,
+     * because a bend of 15 degrees or more is a corner post and below it a
+     * line post. Squaring a lazy six-degree bend is therefore a price change,
+     * correctly: it is what the fence will actually be. The gates on the
+     * sides that swing come with them.
+     *
+     * Written through [writePoints] like every other drawing edit, so one tap
+     * is one Undo step and watchDrawingForRepricing sees the points change
+     * and re-prices. A request with no answer writes nothing and is reported
+     * through [cornerRefused].
+     */
+    fun setCornerAngleDegrees(index: Int, degrees: Float) {
+        editRun(
+            _selectedRunId.value,
+            onMissing = {
+                _cornerRefused.tryEmit(
+                    com.fenceestimator.app.geometry.CornerAngle.Refusal.NO_SUCH_VERTEX
+                )
+            }
+        ) { run ->
+            val outcome = com.fenceestimator.app.geometry.CornerAngle.setTurn(
+                points = FenceCodec.decodePoints(run.pointsEncoded),
+                index = index,
+                degrees = degrees,
+                closedLoop = run.closedLoop,
+                gates = FenceCodec.decodeGates(run.gatesEncoded),
+            )
+            when (outcome) {
+                is com.fenceestimator.app.geometry.CornerAngle.Outcome.Refused ->
+                    _cornerRefused.tryEmit(outcome.why)
+                is com.fenceestimator.app.geometry.CornerAngle.Outcome.Set ->
+                    writePoints(
+                        run, outcome.points,
+                        // Left byte-for-byte alone when no gate had to move,
+                        // so a corner before every gate does not rewrite them.
+                        gatesEncoded = if (outcome.gatesMoved) {
+                            FenceCodec.encodeGates(outcome.gates)
+                        } else {
+                            run.gatesEncoded
+                        }
+                    )
+            }
+        }
     }
 
     /**
@@ -1833,6 +1946,49 @@ class SurveyViewModel(
     fun dismissSideFinished() { _sideFinished.value = null }
 
     /**
+     * Names the side he has just finished -- the one [sideFinished] is asking
+     * about -- and leaves that question up, so naming it and then choosing
+     * "continue this side" or "start a new one" is one uninterrupted move
+     * rather than a detour through the side list.
+     *
+     * WHY A NAME IS WORTH A TAP. Every surface that lists runs shows this
+     * label: the run picker on this screen, the side list, the supplier pull
+     * sheet, the crew's "what you're building", the quote page and the
+     * contract. A four-sided job called "Side 1" to "Side 4" tells nobody
+     * which fence is which, and the one person who can say is standing in the
+     * garden at the moment they finish walking it -- not the office three days
+     * later, from a drawing.
+     *
+     * A NAME IS NOT A PRICE, and that is enforced rather than hoped for.
+     * [TakeoffRefresher.pricingSignature] blanks `label` on purpose
+     * (`label = ""`), so the drawing watcher does not see a rename at all and
+     * naming a side cannot re-price it. The label is outside the re-approval
+     * fingerprint for the same reason, so naming a side on a job the customer
+     * has already approved does not go and ask them to approve it again. Both
+     * of those are the point: this is a label on the work, not a change to it.
+     *
+     * NOT AN UNDO STEP. [commitEdit] compares drawing snapshots and would
+     * return having written nothing for a label-only change, so this writes
+     * the row directly. Undo on this screen takes back drawing; a name is
+     * corrected by naming it again, which is cheaper than either.
+     *
+     * A blank name is ignored rather than written. Clearing a side's name back
+     * to nothing is what the side list is for; doing it from a one-tap bar
+     * would be a tap that looks like naming and un-names.
+     */
+    fun nameFinishedSide(label: String) {
+        val clean = label.trim()
+        if (clean.isEmpty()) return
+        val runId = _sideFinished.value?.runId ?: return
+        editRun(runId) { run ->
+            if (run.label == clean) return@editRun
+            // updatedAt is stamped by Repository.updateFenceRun, so the office
+            // picks the rename up on the next push.
+            repository.updateFenceRun(run.copy(label = clean))
+        }
+    }
+
+    /**
      * He wants the next thing he draws to be its OWN side, not a continuation.
      *
      * Goes through [addRun] so the new side inherits the job's type, spacing
@@ -2239,6 +2395,50 @@ class SurveyViewModel(
     }
 
     /**
+     * Prices a run this screen has just CREATED with a drawing already on it.
+     *
+     * [watchDrawingForRepricing] CANNOT, and that is not an oversight in it: it
+     * re-prices the rows whose pricing signature changed, and a row it has
+     * never seen has no earlier signature to differ from -- hence the
+     * `previous[id] != null` in it. A side drawn by hand is covered, because it
+     * is created blank and the points then land on an id the watcher already
+     * knows. A side created with its points ALREADY ON IT is never seen
+     * changing at all, and [TakeoffRefresher.refreshRun]'s own
+     * `takeoffLines.isEmpty()` guard then keeps a run with no lines unpriced
+     * for good.
+     *
+     * So without this, the far half of a split showed fence on the canvas, was
+     * counted in the job's footage, and was billed at nothing on the quote
+     * until somebody happened to press Suggest Quantities by hand. The near
+     * half was priced, which is what made it quiet: the total moved, so it
+     * looked like the split had been taken account of.
+     *
+     * priceUnpriced = true -- the same answer the watcher gives the OTHER half
+     * of the same cut. On this screen, putting a side on the drawing is asking
+     * for it to be priced, and any other answer prices one half of a split and
+     * not the other.
+     *
+     * Same gate, same failure banner and same reporting as [repriceEveryRun]:
+     * a crew phone still may not re-price, and a failure still says so on the
+     * canvas rather than leaving the materials quietly behind the drawing.
+     */
+    private suspend fun priceNewRun(run: FenceRun) {
+        if (!repriceOnDrawingChange || !viewerMayReprice()) return
+        withContext(Dispatchers.IO) {
+            runCatching {
+                TakeoffRefresher.refreshRun(
+                    repository, run, mayReprice = true, priceUnpriced = true,
+                )
+            }
+                .onSuccess { _repriceFailed.value = false }
+                .onFailure { e ->
+                    CrashReporter.report(appContext, "survey-reprice", e)
+                    _repriceFailed.value = true
+                }
+        }
+    }
+
+    /**
      * Whether this job has a customer approval that an attachment would
      * withdraw -- the same predicate the drawing screen's edit warning uses,
      * so the two cannot come to disagree.
@@ -2249,7 +2449,7 @@ class SurveyViewModel(
     private fun approvalAtRisk(): Boolean {
         val current = job.value ?: return false
         return com.fenceestimator.app.reapproval.shouldWarnBeforeEditingDrawing(
-            current.quoteApprovedAt, current.reapprovalRequiredAt
+            current.quoteApprovedAt, current.signedAt, current.reapprovalRequiredAt
         )
     }
 
@@ -2572,6 +2772,65 @@ class SurveyViewModel(
     }
 
     /**
+     * COPIES THE SELECTED SIDE -- SHAPE, GATES AND SPEC -- BESIDE ITSELF.
+     *
+     * A yard often has two or three sides built identically, and tracing
+     * each one again by hand is slower and less faithful than copying the
+     * first. The geometry is [com.fenceestimator.app.geometry.RunCopy.beside],
+     * pure and tested; what is here is the part that has to be got right
+     * about a ROW.
+     *
+     * THE COPY NEEDS ITS OWN CLOUD IDENTITY AND NO BORROWED JOINTS, and
+     * neither is cosmetic. FenceRunListViewModel.duplicateRun carries the
+     * whole paragraph; the short version is that `copy()` does not
+     * re-evaluate a default, so the sync id comes straight across, and two
+     * rows on one cloud identity means deleting the copy deletes the
+     * ORIGINAL on every phone, while a push can overwrite the original's
+     * row with the copy's. The joints go for a money reason: the copy is
+     * not standing at the original's shared post, and an inherited joint id
+     * makes the engine deduct a post for a corner the copy does not have.
+     *
+     * AND IT HAS TO BE PRICED HERE. A row created with its points already
+     * on it is one [watchDrawingForRepricing] can never see -- see
+     * [priceNewRun], which exists because the far half of a split shipped
+     * unpriced for exactly this reason. A copy is a whole side of fence, so
+     * an unpriced one is a drawing the quote bills nothing for.
+     *
+     * The copy is SELECTED, because the next thing anybody does is drag it
+     * where it goes, and leaving the original selected would mean dragging
+     * the side they had just finished getting right.
+     *
+     * Undo does not cover it, the same as the split in [eraseSegment]: the
+     * timeline records edits to a drawing, and this makes a new row rather
+     * than editing one. Taking the copy off again is a long-press erase.
+     */
+    fun copySelectedRun() {
+        editRun(_selectedRunId.value) { run ->
+            // Null for a side with nothing drawn on it: copying an empty
+            // row puts a second empty row on the job for no benefit.
+            val copied = com.fenceestimator.app.geometry.RunCopy.beside(
+                points = FenceCodec.decodePoints(run.pointsEncoded),
+                gates = FenceCodec.decodeGates(run.gatesEncoded),
+            ) ?: return@editRun
+
+            val siblings = repository.getFenceRuns(jobId)
+            val copy = run.copy(
+                id = 0,
+                syncId = java.util.UUID.randomUUID().toString(),
+                label = com.fenceestimator.app.geometry.RunCopy.copyLabel(run.label, siblings.map { it.label }),
+                sortOrder = (siblings.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+                startJoint = "",
+                endJoint = "",
+                pointsEncoded = FenceCodec.encodePoints(copied.points),
+                gatesEncoded = FenceCodec.encodeGates(copied.gates),
+            )
+            val id = repository.createFenceRun(copy)
+            priceNewRun(copy.copy(id = id))
+            _selectedRunId.value = id
+        }
+    }
+
+    /**
      * Turns the teardown charge on or off for this job.
      *
      * The same job field the job screen's teardown section writes, through the
@@ -2763,20 +3022,27 @@ class SurveyViewModel(
                     // and two rows sharing one cloud identity is how deleting
                     // one kills the other on every phone.
                     val siblings = repository.getFenceRuns(jobId)
-                    repository.createFenceRun(
-                        run.copy(
-                            id = 0,
-                            syncId = java.util.UUID.randomUUID().toString(),
-                            label = nextQuickRunLabel(siblings.map { it.label }, run.isTeardown),
-                            sortOrder = (siblings.maxOfOrNull { it.sortOrder } ?: -1) + 1,
-                            // The cut end is free; the far end keeps whatever
-                            // the original was attached to.
-                            startJoint = "",
-                            endJoint = run.endJoint,
-                            pointsEncoded = FenceCodec.encodePoints(plan.split),
-                            gatesEncoded = FenceCodec.encodeGates(plan.splitGates),
-                        )
+                    val far = run.copy(
+                        id = 0,
+                        syncId = java.util.UUID.randomUUID().toString(),
+                        label = nextQuickRunLabel(siblings.map { it.label }, run.isTeardown),
+                        sortOrder = (siblings.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+                        // The cut end is free; the far end keeps whatever
+                        // the original was attached to.
+                        startJoint = "",
+                        endJoint = run.endJoint,
+                        pointsEncoded = FenceCodec.encodePoints(plan.split),
+                        gatesEncoded = FenceCodec.encodeGates(plan.splitGates),
                     )
+                    val farId = repository.createFenceRun(far)
+
+                    // AND PRICE IT, because nothing else ever will. The near
+                    // half above went through commitEdit, so its row changed
+                    // and the watcher re-prices it; this one is a row the
+                    // watcher has never seen. See [priceNewRun] -- without it
+                    // the canvas showed this fence, the footage counted it,
+                    // and the quote billed nothing for it.
+                    priceNewRun(far.copy(id = farId))
                 }
             }
         }
@@ -4217,6 +4483,39 @@ class SurveyViewModel(
             if (!parsed.isFinite()) return NumberEntry(null, NumberRefusal.NOT_FINITE)
             if (parsed <= 0f) return NumberEntry(null, NumberRefusal.NOT_POSITIVE)
             return NumberEntry(parsed, null)
+        }
+
+        /**
+         * [readPositiveMeasure] for a typed quantity or price, in Double, and
+         * WITHOUT the positivity rule.
+         *
+         * The same three refusals in the same order, for the reason given
+         * above: "0" and "" are different mistakes with different fixes, and
+         * so are "5ft" and "Infinity". What is deliberately NOT here is
+         * [NumberRefusal.NOT_POSITIVE] -- a zero on an estimate line item is
+         * a real answer (an included allowance, a line priced at nothing on
+         * purpose) in a way that a zero panel width never is, and refusing it
+         * would take away something the screen can do today.
+         *
+         * WHAT THIS CLOSES is the hole [NumberRefusal.NOT_FINITE] already
+         * names in its own words, still open on one screen: the estimate's
+         * line-item dialog read both of its fields with a bare
+         * `toDoubleOrNull()`, whose accepted grammar includes "NaN",
+         * "Infinity" and "-Infinity", and whose overflow turns "1e999" into
+         * Infinity without complaining. Any of those reaching a quantity or a
+         * unit price makes that line's total non-finite, and
+         * EstimateEngine.roundToCents passes a non-finite value straight
+         * through ON PURPOSE -- so it does not become a tidy $0.00 that
+         * somebody might notice, it becomes NaN, and it carries into the
+         * grand total, the deposit and the customer's own quote page.
+         */
+        fun readFiniteAmount(raw: String): AmountEntry {
+            val trimmed = raw.trim().replace(',', '.')
+            if (trimmed.isEmpty()) return AmountEntry(null, NumberRefusal.BLANK)
+            val parsed = trimmed.toDoubleOrNull()
+                ?: return AmountEntry(null, NumberRefusal.NOT_A_NUMBER)
+            if (!parsed.isFinite()) return AmountEntry(null, NumberRefusal.NOT_FINITE)
+            return AmountEntry(parsed, null)
         }
 
         /**

@@ -24,7 +24,9 @@
 // Kotlin is section 1: the real Kotlin was compiled standalone (kotlinc 2.0.21, no Gradle -- the files
 // FenceGeometry.kt, SideLength.kt, GateSpan.kt and DrawingScale.kt UNEDITED, plus a stub of the Room
 // Job entity carrying only the five fields DrawingScale reads) and run over the same 360 scenarios on
-// 2026-10-01; its output is frozen in KOTLIN_GOLDEN and the transcription must reproduce every line,
+// 2026-10-01, and RE-RUN on 2026-12-06 because ad9993ae changed the rule the golden had captured --
+// what moved and how it was checked is set out directly above KOTLIN_GOLDEN. Its output is frozen in
+// KOTLIN_GOLDEN and the transcription must reproduce every line,
 // bit for bit. The golden is a SNAPSHOT: this test does not re-run the Kotlin. A later edit to
 // snapDrawPoint, landSide or DrawingScale is caught here only by the source checks in section 6 until
 // someone re-runs the harness (recipe at the bottom of this file).
@@ -344,6 +346,28 @@ const ALL = Array.from({ length: 360 }, (_, i) => i);
 
 // =============================================================================
 // KOTLIN_GOLDEN -- the real Kotlin's answers (see the header). Hex of Float bits.
+//
+// RE-RECORDED 2026-12-06, by the recipe at the bottom of this file (kotlinc 2.0.21 embeddable, JDK 17,
+// the four sources UNEDITED). The first recording, 2026-10-01, predates ad9993ae "Two points cannot
+// enclose anything, so the loop box does nothing on them", which stopped a two-point run with the
+// closed-loop box ticked from being measured twice. The Kotlin and the TypeScript engine were both
+// fixed there; this golden was the one copy of the old rule left, so section 1 had been red since.
+//
+// WHAT MOVED, AND WHY THAT IS THE RIGHT SET. 9 of the 432 lines changed, all of them field 6 of an A
+// line (the active run's total BEFORE the add): scenarios 35, 65, 100, 105, 175, 245, 250, 280, 315.
+// The harness was run a second time with one extra line printing each scenario's active-run point
+// count, which gives the discriminating counts: of 360 scenarios, 72 are closed, 44 have a two-point
+// active run, and exactly 9 are both -- the same 9. The 35 that are two-point but OPEN did not move,
+// and nor did the 63 that are closed with three or more points, which is what a change confined to
+// `enclosesLoop(pointCount, closedLoop)` must look like.
+// Every one of the 9 moved by EXACTLY one exponent step down -- old bits minus new bits is
+// 0x00800000 in all nine, mantissa untouched -- so each is precisely half of what it was, which is
+// the doubling being removed and not a figure recomputed some other way. Field 7 (the total AFTER
+// the add) is unchanged in all nine, as it must be: the add makes the run three points, where the
+// loop already enclosed under the old rule too.
+// The fold from the harness's output to this hex form was checked by the change itself: 423 of the
+// 432 folded lines reproduced the previous golden byte for byte.
+//
 //   A|scenario|snapKind|newX|newY|existingSidesUnchanged|runTotalBefore|runTotalAfter
 //   D|scenarios in which a pre-existing side changed
 //   C|before/after|per-side lengths of the closed-loop example|total
@@ -386,7 +410,7 @@ A|31|ANGLE|45a2eefe|45fa2c07|1|42bc0000|42deeb12
 A|32|ANGLE|44cd20e8|2acf7241|1|424580c6|4299a91f
 A|33|LENGTH|45ef4e68|44977938|1|42cdff96|4311ffcb
 A|34|ANGLE|45cc6369|45ac4fd0|1|43358afa|43652f77
-A|35|NONE|4575e9a9|455044e4|1|42c3ffff|43494658
+A|35|NONE|4575e9a9|455044e4|1|4243ffff|43494658
 A|36|ANGLE_AND_LENGTH|45968829|c1c79000|1|41c2ec04|42457602
 A|37|ANGLE_AND_LENGTH|45f09b8b|45de41d0|1|41400000|420c0000
 A|38|ANGLE_AND_LENGTH|45a08bdb|45f12012|1|42376e2f|4295b717
@@ -416,7 +440,7 @@ A|61|LENGTH|45d95f3c|452629db|1|428c0000|42d80000
 A|62|NONE|45fa0000|45407a06|1|41ffffff|4276204b
 A|63|LENGTH|3f107e75|450e6e62|1|4274baf0|42b45d78
 A|64|NONE|4587baec|451b55db|1|419bbc30|42902294
-A|65|NONE|44c9c29b|45381f9c|1|42b40000|434c71c6
+A|65|NONE|44c9c29b|45381f9c|1|42340000|434c71c6
 A|66|ANGLE_AND_LENGTH|45f42c89|45f76956|1|41400000|42140000
 A|67|LENGTH|bf7ca320|446183b0|1|429b2dde|42b52dde
 A|68|LENGTH|45925038|443699b0|1|422da619|42e6d30d
@@ -451,12 +475,12 @@ A|96|LENGTH|45c07908|c2bce782|1|42027d82|423a7d82
 A|97|ANGLE|45fa0000|45dd3671|1|427de170|427f1d10
 A|98|LENGTH|454c77e3|4569cfee|1|4282d519|4290d519
 A|99|LENGTH|4552711d|453fcfef|1|42029923|42329923
-A|100|ANGLE|45dcb799|45367a05|1|429a0c32|42dbe036
+A|100|ANGLE|45dcb799|45367a05|1|421a0c32|42dbe036
 A|101|NONE|454ebb42|45652ff9|1|40ebfa28|41e60d7d
 A|102|ANGLE_AND_LENGTH|43579260|45f8e70c|1|42400000|42900000
 A|103|LENGTH|43dd61b9|4542baf9|1|42440000|42a00000
 A|104|ANGLE_AND_LENGTH|45c09afe|45fa0000|1|41fbbc2e|4286ef0b
-A|105|LENGTH|458da7f6|45d632dc|1|41e7d310|42d4038b
+A|105|LENGTH|458da7f6|45d632dc|1|4167d310|42d4038b
 A|106|ANGLE|456a8c48|4567373d|1|42cc0793|43138e8a
 A|107|NONE|45e8bffa|4593249a|1|4243fffe|42c6bf73
 A|108|ANGLE|45fa4e6e|45f42887|1|41e3c276|420837e9
@@ -526,7 +550,7 @@ A|171|NONE|433de8ad|4541a886|1|424c4e93|4272c750
 A|172|ANGLE|45819b3a|4589d1b4|1|419cd0c6|42083503
 A|173|LENGTH|443f60db|45886cc4|1|4235db7f|4280edc0
 A|174|ANGLE|45efc895|448291e4|1|42840000|42af2a96
-A|175|ANGLE_AND_LENGTH|458d4109|45323ed9|1|427482e0|427482e0
+A|175|ANGLE_AND_LENGTH|458d4109|45323ed9|1|41f482e0|427482e0
 A|176|ANGLE_AND_LENGTH|458ffce6|454adcfb|1|42892151|42cd2151
 A|177|ANGLE|452af0e6|44e2329a|1|42ce0000|430d9c0a
 A|178|NONE|452bfc28|45198a1c|1|4310c910|433c3a15
@@ -596,12 +620,12 @@ A|241|LENGTH|4539846f|41b558d0|1|420d6df2|4298b6fa
 A|242|LENGTH|459f121d|45f9b157|1|42340000|42400000
 A|243|ANGLE|45a0dffc|45849bd4|1|42000000|421e11d0
 A|244|ANGLE_AND_LENGTH|4472412b|459d26ef|1|42680000|428c0000
-A|245|LENGTH|45a225f2|45aedbb3|1|42546f5e|42914a5d
+A|245|LENGTH|45a225f2|45aedbb3|1|41d46f5e|42914a5d
 A|246|NONE|45fa0000|45fa0000|1|413802d2|413802d2
 A|247|ANGLE_AND_LENGTH|418a5080|45fa0000|1|42da0dee|42ee0dee
 A|248|LENGTH|45d6bdea|458db30f|1|42836afc|42c36afc
 A|249|NONE|45732525|452bb42c|1|41880000|42560933
-A|250|LENGTH|44a772ff|45404aee|1|42000000|42b81ae6
+A|250|LENGTH|44a772ff|45404aee|1|41800000|42b81ae6
 A|251|ANGLE_AND_LENGTH|449c44c6|4595bc8d|1|4207433f|429fa19f
 A|252|ANGLE_AND_LENGTH|45f80ede|423407bf|1|41f00000|42820000
 A|253|ANGLE_AND_LENGTH|45df5050|4601c691|1|42200000|42bc0000
@@ -631,7 +655,7 @@ A|276|ANGLE|ab171327|00000000|1|4200f44d|4223630a
 A|277|LENGTH|45f852ad|45eb5487|1|421219fb|424619fb
 A|278|ANGLE|454b3fd4|45d3bc8f|1|42140000|42934533
 A|279|NONE|45a689b0|45996db5|1|424c0000|42b8ef26
-A|280|LENGTH|4577839a|45a8a1f9|1|42200000|42d35985
+A|280|LENGTH|4577839a|45a8a1f9|1|41a00000|42d35985
 A|281|ANGLE_AND_LENGTH|45e8f6b4|45af5e24|1|43291b6c|435c1b69
 A|282|VERTEX|2a3e042c|45fa0000|1|41b00000|42321ffd
 A|283|ANGLE_AND_LENGTH|44480000|80000006|1|42761260|42df0930
@@ -666,7 +690,7 @@ A|311|ANGLE_AND_LENGTH|458a4300|4549affc|1|428cbc1f|42fcbc1c
 A|312|ANGLE_AND_LENGTH|45f8346d|c2ade440|1|42100000|42180000
 A|313|NONE|45d67641|45fa0000|1|41f00000|42af33b2
 A|314|LENGTH|be95687d|45c4b15b|1|42831045|42a71044
-A|315|ANGLE|451d42b6|45b2e14b|1|41cffff8|41e2d5ba
+A|315|ANGLE|451d42b6|45b2e14b|1|414ffff8|41e2d5ba
 A|316|LENGTH|45bef33e|45b4c24b|1|421c0000|4243ffff
 A|317|LENGTH|450f58f0|45c45ffb|1|42e8185b|43030c2d
 A|318|ANGLE|bc380000|b6e00000|1|42593ec6|42595e80

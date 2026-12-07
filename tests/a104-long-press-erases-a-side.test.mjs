@@ -153,3 +153,41 @@ test("a duplicated run gets its own cloud identity", () => {
   assert.match(dup.slice(0, 2600), /startJoint = ""/, "a copy is not standing at the original's shared post");
   assert.match(dup.slice(0, 2600), /endJoint = ""/);
 });
+
+test("and so does a side copied on the drawing screen", () => {
+  // THE SECOND COPY PATH. Copy Side on the drawing screen carries exactly the
+  // hazard the test above was written for, so the rule lives beside it rather
+  // than in a file of its own: a third copy path anywhere means a third block
+  // here.
+  //
+  // This one was built with the rule already in it, so unlike most of this
+  // file it was never seen failing against real code. It is here to stop the
+  // rule being lost later, and its teeth were checked by mutation instead.
+  const i = VM.indexOf("fun copySelectedRun()");
+  assert.ok(i > 0, "copySelectedRun is gone -- if Copy Side moved, move this with it");
+  const copy = VM.slice(i, i + 2200);
+
+  assert.match(
+    copy,
+    /syncId = java\.util\.UUID\.randomUUID\(\)\.toString\(\)/,
+    "a copied side must get a fresh syncId, or deleting the copy kills the " +
+      "original on every phone",
+  );
+  assert.match(
+    copy,
+    /startJoint = ""/,
+    "an inherited start joint makes the engine deduct a post for a corner the " +
+      "copy does not have",
+  );
+  assert.match(copy, /endJoint = ""/, "the same for the far end");
+
+  // And it goes through the guarded edit path rather than writing straight to
+  // the repository: that is where the guest-demo refusal, the drawing lock and
+  // the fresh re-read of the row come from.
+  assert.match(
+    copy,
+    /editRun\(_selectedRunId\.value\)/,
+    "copySelectedRun writes outside editRun, so it has lost the guest refusal " +
+      "and the drawing lock",
+  );
+});

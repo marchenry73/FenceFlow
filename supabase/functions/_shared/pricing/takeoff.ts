@@ -46,7 +46,7 @@ function unitsToCover(span: number, size: number, tolerance: number): number {
   const measured = span > tolerance ? f32(span - tolerance) : span;
   return ceilRoundToInt(f32(measured / size));
 }
-import { analyze, decodeGates, decodePoints } from "./geometry.ts";
+import { analyze, decodeGates, decodePoints, stretchesNetOfGates } from "./geometry.ts";
 import type { FenceGeometryResult, GateMarker } from "./geometry.ts";
 import { applyJoinAdjustment } from "./joins.ts";
 import type { RunPostAdjustment } from "./joins.ts";
@@ -69,10 +69,27 @@ export interface QtyEntry {
    * have that problem. Float.
    */
   coversLinearFt: number | null;
+  /**
+   * The straight stretches coversLinearFt divides into, when the run was
+   * drawn and this is a fence built from rigid pieces. Floats.
+   *
+   * Null for everything counted over the run as one length. Carried for the
+   * same reason as coversLinearFt: line-items.ts re-counts PANEL at the width
+   * the catalog actually stocks, and a re-count over one length would quietly
+   * undo the per-stretch count the takeoff was built from -- right in the
+   * takeoff and wrong on the bill.
+   */
+  coversSpansFt?: number[] | null;
 }
 
-function qty(role: MaterialRole, quantity: number, preferCoversFt: number | null = null, coversLinearFt: number | null = null): QtyEntry {
-  return { role, quantity, preferCoversFt, coversLinearFt };
+function qty(
+  role: MaterialRole,
+  quantity: number,
+  preferCoversFt: number | null = null,
+  coversLinearFt: number | null = null,
+  coversSpansFt: number[] | null = null,
+): QtyEntry {
+  return { role, quantity, preferCoversFt, coversLinearFt, coversSpansFt };
 }
 
 export interface PostCounts {
@@ -231,15 +248,16 @@ export function suggestQuantities(
   // sumOf { it.widthFt.toDouble() }.toFloat()
   const gateWidthTotal = f32(doubleSum(gates.map((g) => g.widthFt)));
   const netFt = coerceAtLeast(f32(geometry.totalLinearFeet - gateWidthTotal), 0);
+  const countSpans = countSpansFor(run, geometry, gates, netFt);
 
-  const postCounts = computePostCounts(geometry, gates, run.postSpacingFt, netFt, joinAdjustment);
+  const postCounts = computePostCounts(geometry, gates, run.postSpacingFt, countSpans, joinAdjustment);
 
   let entries: QtyEntry[] = [];
   switch (run.fenceType) {
     case "VINYL":
     case "ALUMINUM":
     case "ORNAMENTAL_IRON":
-      entries = entries.concat(panelBasedEntries(run, netFt, postCounts));
+      entries = entries.concat(panelBasedEntries(run, countSpans, netFt, postCounts));
       break;
     case "WOOD":
     case "COMPOSITE":
@@ -351,6 +369,15 @@ export function resolveGeometry(run: FenceRun, pixelsPerFoot: number): FenceGeom
       vertices: [],
       cornerCount: coerceAtLeast(run.manualCornerCount, 0),
       // A closed loop has no loose ends; an open run has two.
+      //
+      // THE RAW FLAG, ON PURPOSE. analyze() reads it through enclosesLoop
+      // because two points cannot enclose anything -- but there are no points
+      // on this branch. The footage was typed, `vertices` is empty, and
+      // decodePoints is never called. A run quoted at a typed 120 ft with the
+      // loop box ticked has nothing to count, and guarding this on a point
+      // count would buy it two end posts it has not got. smoke.ts case2 pins
+      // end_count 0 for this exact shape, so writing the guard here turns
+      // that check red rather than shipping quietly.
       endCount: run.closedLoop ? 0 : 2,
       lineVertexCount: 0,
     };
@@ -402,9 +429,22 @@ export function computePostCounts(
   geometry: FenceGeometryResult,
   gates: readonly GateMarker[],
   postSpacingFt: number,
-  netFt: number,
+  /**
+   * The spans the bays are counted over (takeoff.ts countSpansFor), or the
+   * net footage on its own.
+   *
+   * A BARE NUMBER IS ONE SPAN -- the whole run -- which is what every caller
+   * outside this file means by it and what the phone passes as
+   * `listOf(netFt)`. Five test files call this directly with the net
+   * footage to hold the post count to their own reckoning of it; taking
+   * both shapes leaves those checks exactly as they were rather than
+   * rewriting them to suit a signature. The phone's own function is private
+   * and takes the list only.
+   */
+  countSpans: number | readonly number[],
   joinAdjustment: RunPostAdjustment | null = null,
 ): PostCounts {
+  const spans: readonly number[] = typeof countSpans === "number" ? [countSpans] : countSpans;
   const gateCount = gates.length;
   // Two end posts per gate, except LINE_TO_WALL, which ends the fence line a
   // SECOND time -- gateAreaEntries adds a third END_POST for that mounting
@@ -448,7 +488,13 @@ export function computePostCounts(
 
   // A closed loop needs no closing post -- the last bay lands back on the
   // first one -- so only an open run gets the extra post on the end.
-  const bays = unitsToCover(netFt, postSpacingFt, COUNT_TOLERANCE_FT);
+  // A BAY DOES NOT BEND ROUND A CORNER either, so this is a count per
+  // straight stretch rather than one over the whole run. countSpansFor hands
+  // over a single span -- the net footage -- for everything that still counts
+  // as one length, and that case is arithmetic for arithmetic with what was
+  // here before. Int sum; no f32, because these are counts.
+  let bays = 0;
+  for (const span of spans) bays += unitsToCover(span, postSpacingFt, COUNT_TOLERANCE_FT);
   // Each gate splits the fence, and the two posts either side of the
   // opening ARE posts of that fence line -- they are not extra. Counting
   // the line as unbroken and then adding two posts per gate on top
@@ -482,11 +528,69 @@ export function computePostCounts(
   return joinAdjustment === null ? counts : applyJoinAdjustment(counts, joinAdjustment);
 }
 
+/**
+ * The spans each count of whole pieces is taken over.
+ *
+ * Port of EstimateEngine.countSpansFor. ONE list, used by the panel count and
+ * by the bays the post count comes out of, so the two cannot divide the same
+ * run differently. One entry is "count it over the run as one length", which
+ * is what every count did before and what every count still does outside the
+ * panel types.
+ *
+ * A PANEL FENCE IS COUNTED STRETCH BY STRETCH, because a panel does not bend
+ * round a corner. 35 ft and 35 ft in 8 ft panels is five a leg, ten, where
+ * the 70 ft read as one length is nine -- and the same L drawn as two joined
+ * runs always said ten. For these three types the post spacing IS the panel
+ * width, so the posts divide with them.
+ *
+ * NOT EXTENDED TO THE OTHER TYPES, deliberately and not because they are
+ * right: a rail does not bend round a corner either, and extending it would
+ * reprice every wood, composite, chain-link and split-rail job that has a
+ * corner. That is the owner's decision, not a side-effect of this one.
+ *
+ * TYPED FOOTAGE FALLS BACK to the whole run: a typed 70 ft with "one corner"
+ * says there is a corner but not where.
+ */
+function countSpansFor(
+  run: FenceRun,
+  geometry: FenceGeometryResult,
+  gates: readonly GateMarker[],
+  netFt: number,
+): number[] {
+  switch (run.fenceType) {
+    case "VINYL":
+    case "ALUMINUM":
+    case "ORNAMENTAL_IRON": {
+      const stretches = stretchesNetOfGates(
+        geometry,
+        gates,
+        decodePoints(run.pointsEncoded),
+        run.closedLoop,
+      );
+      return stretches.length === 0 ? [netFt] : stretches;
+    }
+    case "WOOD":
+    case "COMPOSITE":
+    case "CHAIN_LINK":
+    case "SPLIT_RAIL":
+    case "UNIVERSAL":
+      return [netFt];
+  }
+}
+
 /** Vinyl, aluminum, ornamental iron: fence built from discrete panels. */
-function panelBasedEntries(run: FenceRun, netFt: number, posts: PostCounts): QtyEntry[] {
-  const panelCount = unitsToCover(netFt, run.panelWidthFt, COUNT_TOLERANCE_FT);
+function panelBasedEntries(
+  run: FenceRun,
+  countSpans: readonly number[],
+  netFt: number,
+  posts: PostCounts,
+): QtyEntry[] {
+  // Stretch by stretch: see countSpansFor. A straight run and a typed run
+  // arrive as one span and count exactly as they did before.
+  let panelCount = 0;
+  for (const span of countSpans) panelCount += unitsToCover(span, run.panelWidthFt, COUNT_TOLERANCE_FT);
   return [
-    qty("PANEL", panelCount, run.panelWidthFt, netFt),
+    qty("PANEL", panelCount, run.panelWidthFt, netFt, countSpans.slice()),
     qty("LINE_POST", posts.linePosts),
     qty("CORNER_POST", posts.cornerPosts),
     qty("END_POST", posts.endPosts),

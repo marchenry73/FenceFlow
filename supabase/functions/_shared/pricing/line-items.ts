@@ -181,11 +181,17 @@ export function buildLineItems(
     let quantity = 0;
     for (const e of group) quantity += e.quantity;
     const feet = group.filter((e) => e.coversLinearFt !== null).map((e) => e.coversLinearFt as number);
+    // Concatenated, not summed: two merged entries are two lots of fence to
+    // cover, and whole pieces are counted over each of them. Summing would be
+    // the one-length count again under another name.
+    const spans: number[] = [];
+    for (const e of group) if (e.coversSpansFt) spans.push(...e.coversSpansFt);
     mergedEntries.push({
       role: group[0].role,
       quantity,
       preferCoversFt: group[0].preferCoversFt,
       coversLinearFt: feet.length > 0 ? floatSum(feet) : null,
+      coversSpansFt: spans.length > 0 ? spans : null,
     });
   }
 
@@ -394,8 +400,20 @@ export function buildLineItems(
         // The slack is taken off only a span bigger than it, which is the
         // phone's rule.
         const tol = 0.001;
-        const measured = feetToCover > tol ? feetToCover - tol : feetToCover;
-        quantity = Math.ceil(measured / actualCoverage);
+        // OVER THE SAME STRETCHES THE COUNT WAS TAKEN OVER. A panel does not
+        // bend round a corner, so a drawn panel run is counted a straight
+        // stretch at a time (takeoff.ts countSpansFor); re-counting the whole
+        // run as one length here would undo that on exactly the runs this
+        // branch fires for. A run counted as one length has one span and the
+        // arithmetic is unchanged.
+        const spans = entry.coversSpansFt && entry.coversSpansFt.length > 0
+          ? entry.coversSpansFt
+          : [feetToCover];
+        quantity = 0;
+        for (const stretch of spans) {
+          const measured = stretch > tol ? stretch - tol : stretch;
+          quantity += Math.ceil(measured / actualCoverage);
+        }
       }
     }
 

@@ -454,9 +454,28 @@ section("5. A T, AND A CHAIN");
   eq("5h", "a RING of four open runs joined at all four corners: 4 corner posts, NO free end, four posts fewer than apart",
     { corner: sumPosts(ring).corner, end: sumPosts(ring).end, total: sumPosts(ring).total },
     { corner: 4, end: 0, total: sumPosts(ringApart).total - 4 });
-  ok("5i", "a ring closed by JOINTS is NOT the same as one run with closedLoop set -- a closed run has one position fewer in the estimate, and the two arithmetics are not interchangeable",
-    sumPosts(ring).total !== sumPosts(price([run(U(1), pts([0, 0], [600, 0], [600, 400], [0, 400]), { closed_loop: true })])).total,
-    "if these agreed, one of the two rules would be redundant and a joint could stand in for closing a loop, which the arithmetic refuses on purpose (SAME_RUN_TWICE)");
+  // A RING OF JOINED RUNS AND A CLOSED POLYLINE NOW AGREE, and that is the
+  // point of the change rather than a collision. This check used to assert
+  // they differ, and they did: the ring counted 5 + 4 + 5 + 4 bays, a side at
+  // a time, while the closed run counted ceil(100/6) = 17 over the whole
+  // perimeter. A panel does not bend round a corner, so each side is now
+  // counted on its own either way and both read 18 -- the same answer the
+  // brief asked for on an open L ("whether drawn as one polyline or two
+  // joined runs"), reaching the closed case too.
+  //
+  // The two arithmetics are still not interchangeable, but the post count is
+  // no longer where that shows: SAME_RUN_TWICE still refuses a run joined to
+  // itself, and a closed run has no free end to give up.
+  {
+    const closed = price([run(U(1), pts([0, 0], [600, 0], [600, 400], [0, 400]), { closed_loop: true })]);
+    const panelsOf = (out) => out.runs.reduce(
+      (n, r) => n + (r.entries.find((e) => e.role === "PANEL")?.quantity ?? 0), 0);
+    eq("5i", "a 30x20 ft rectangle costs the same posts and the same panels whether it is four joined runs or one closed polyline: 18 and 18, counted a side at a time both ways",
+      { ringPosts: sumPosts(ring).total, closedPosts: sumPosts(closed).total,
+        ringPanels: panelsOf(ring), closedPanels: panelsOf(closed),
+        apartLessFour: sumPosts(ringApart).total - 4 },
+      { ringPosts: 18, closedPosts: 18, ringPanels: 18, closedPanels: 18, apartLessFour: 18 });
+  }
   eq("5j", "one joint short of closed, the ring is an open chain again: 3 corners and 2 free ends",
     (() => {
       const open = price([

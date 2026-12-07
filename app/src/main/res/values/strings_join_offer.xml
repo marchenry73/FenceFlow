@@ -45,6 +45,22 @@
     <string name="side_finished_continue">Continue this side</string>
     <string name="side_finished_new">Start a new side</string>
 
+    <!-- THE ONE-TAP NAMING BAR on the same dialog. The label is what the run
+         picker, the side list, the pull sheet, the crew plan, the quote page
+         and the contract all show, and the only person who can say which
+         fence is which is the one who just walked it. Safe to put one tap
+         away because pricingSignature blanks `label`, so naming cannot
+         re-price, and the label is outside the reapproval fingerprint. -->
+    <string name="side_name_prompt">Name it, so everyone knows which fence this is</string>
+    <string name="side_name_back">Back</string>
+    <string name="side_name_front">Front</string>
+    <string name="side_name_left">Left</string>
+    <string name="side_name_right">Right</string>
+    <string name="side_name_pool">Pool</string>
+    <string name="side_name_custom">Other…</string>
+    <string name="side_name_custom_title">Name this side</string>
+    <string name="side_name_custom_label">Name</string>
+
     <!-- Nothing to move: the drawing already shows them meeting. -->
     <string name="attach_already_together">These two ends are already on one point, so nothing on the plan moves.</string>
 

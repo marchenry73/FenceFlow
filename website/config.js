@@ -22,6 +22,23 @@ window.FENCEFLOW_CONFIG = {
   ENV: 'prod',
   SUPABASE_URL: 'https://newcrgafcptspmapacrx.supabase.co',
   SUPABASE_KEY: 'sb_publishable_2WmwTcQkUNCRzDCRpNmwWA_s3gxJk3b',
+
+  /*
+   * Whether to offer "Continue with Google" on the office sign-in.
+   *
+   * FALSE UNTIL THE PROVIDER REALLY WORKS, and that is not a code change --
+   * it needs an OAuth client in Google Cloud, the client id and secret put
+   * into Supabase's Google provider, and this page's address on Supabase's
+   * redirect allow-list. Until all three are done, the button answers
+   * "Unsupported provider: provider is not enabled", and a sign-in button
+   * that cannot sign anybody in is worse than no button: the person has no
+   * way to tell the product never offered it, so they try again, and then
+   * they decide the account is broken.
+   *
+   * The dashboard reads this and puts the button on the page only when it is
+   * true. Flipping it is the last step of the setup, not the first.
+   */
+  GOOGLE_SIGNIN: false,
 };
 
 /*

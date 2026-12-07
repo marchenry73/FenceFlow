@@ -2,7 +2,7 @@
   "schema": 1,
   "engine": {
     "version": "2026.11.17",
-    "generated_at": "2026-11-18T20:11:23.487601900Z"
+    "generated_at": "2026-12-05T19:40:14.951079500Z"
   },
   "case": "corner-15-1-degrees",
   "note": "A 15.1-degree bend (atan(540/2000)) is a CORNER: one corner post comes out of the line posts.",
@@ -427,23 +427,23 @@
           ]
         },
         "posts": {
-          "line": 32,
+          "line": 33,
           "corner": 1,
           "end": 2,
           "gate": 0,
           "terminal": 3,
-          "total": 35
+          "total": 36
         },
         "entries": [
           {
             "role": "PANEL",
-            "quantity": 34.0,
+            "quantity": 35.0,
             "prefer_covers_ft": 6.0,
             "covers_linear_ft": 203.5808868408203
           },
           {
             "role": "LINE_POST",
-            "quantity": 32.0,
+            "quantity": 33.0,
             "prefer_covers_ft": null,
             "covers_linear_ft": null
           },
@@ -461,13 +461,13 @@
           },
           {
             "role": "POST_CAP",
-            "quantity": 35.0,
+            "quantity": 36.0,
             "prefer_covers_ft": null,
             "covers_linear_ft": null
           },
           {
             "role": "CONCRETE_BAG",
-            "quantity": 35.0,
+            "quantity": 36.0,
             "prefer_covers_ft": null,
             "covers_linear_ft": null
           }
@@ -481,7 +481,7 @@
           },
           {
             "label": "Line posts",
-            "quantity": 32.0,
+            "quantity": 33.0,
             "unit": "",
             "group": "POSTS"
           },
@@ -499,25 +499,25 @@
           },
           {
             "label": "Total posts",
-            "quantity": 35.0,
+            "quantity": 36.0,
             "unit": "",
             "group": "POSTS"
           },
           {
             "label": "Post caps",
-            "quantity": 35.0,
+            "quantity": 36.0,
             "unit": "",
             "group": "POSTS"
           },
           {
             "label": "Panels",
-            "quantity": 34.0,
+            "quantity": 35.0,
             "unit": "",
             "group": "PANELS"
           },
           {
             "label": "Concrete",
-            "quantity": 35.0,
+            "quantity": 36.0,
             "unit": "bags",
             "group": "CONCRETE"
           }
@@ -530,7 +530,7 @@
         "fence_run_sync_id": "00000008-0000-4000-8000-000000000001",
         "sort_order": 0,
         "description": "Panel T&G Vinyl Privacy 6'H x 6'W - White",
-        "quantity": 34.0,
+        "quantity": 35.0,
         "unit": "EA",
         "unit_price": 52.35,
         "supplier_unit_price": null,
@@ -544,7 +544,7 @@
         "fence_run_sync_id": "00000008-0000-4000-8000-000000000001",
         "sort_order": 1,
         "description": "5\"x5\" Co-Ex Line Post, White",
-        "quantity": 32.0,
+        "quantity": 33.0,
         "unit": "EA",
         "unit_price": 16.56,
         "supplier_unit_price": null,
@@ -586,7 +586,7 @@
         "fence_run_sync_id": "00000008-0000-4000-8000-000000000001",
         "sort_order": 4,
         "description": "5\" External Pyramid PVC Post Cap, White",
-        "quantity": 35.0,
+        "quantity": 36.0,
         "unit": "EA",
         "unit_price": 0.74,
         "supplier_unit_price": null,
@@ -600,7 +600,7 @@
         "fence_run_sync_id": "00000008-0000-4000-8000-000000000001",
         "sort_order": 5,
         "description": "Concrete Mix 60lb Bag",
-        "quantity": 35.0,
+        "quantity": 36.0,
         "unit": "EA",
         "unit_price": 4.75,
         "supplier_unit_price": null,
@@ -623,9 +623,9 @@
       "97f12e1c-5dd7-3c1d-a097-9134b4365546"
     ],
     "totals": {
-      "materials_subtotal": 2551.65,
-      "taxable_subtotal": 2551.65,
-      "tax": 178.61550000000003,
+      "materials_subtotal": 2626.0499999999997,
+      "taxable_subtotal": 2626.0499999999997,
+      "tax": 183.8235,
       "labor_cost": 1628.6470947265625,
       "teardown_cost": 0.0,
       "trash_haul_fee": 0.0,
@@ -635,8 +635,8 @@
       "change_order_feet": 0.0,
       "markup_amount": 0.0,
       "discount_amount": 0.0,
-      "pre_markup_total": 4358.912594726562,
-      "grand_total": 4358.91,
+      "pre_markup_total": 4438.520594726562,
+      "grand_total": 4438.52,
       "billable_linear_feet": 203.5808868408203
     }
   }

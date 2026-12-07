@@ -672,8 +672,18 @@
   <div class="wrap">
     <div class="rise">
       <h2 data-t="pricingHead">Priced per company, not per person</h2>
-      <p class="sub" data-t="pricingSub">Every plan includes the phone app, the office, unlimited jobs and
-        unlimited estimates. Add a crew member and the bill does not move.</p>
+      <p class="sub" data-t="pricingSub">Every plan includes the Android phone app, the web office,
+        unlimited jobs and unlimited estimates. Add a crew member and the bill does not move.</p>
+      <!-- WHICH PHONE, said before anybody pays. The site has always promised
+           a phone app that "works with no signal" without once naming the
+           platform, and it offers no download link, so a contractor whose
+           crew carries iPhones could read the whole page, subscribe, and only
+           then find out. The office is a web page and reaches any phone, so
+           the honest version of this is two facts, not an apology. Checked by
+           tests/a242-the-homepage-names-what-we-have.test.mjs, which also
+           refuses an App Store or Play Store claim we cannot back. -->
+      <p class="sub" data-t="pricingPlatform">The phone app is Android for now &mdash; there is no iPhone app yet.
+        The office runs in any browser, so a phone of any kind can reach it.</p>
     </div>
     <!-- THE OFFER SITS ABOVE THE PRICES, deliberately. A contractor who reads
          "$99 a month" before he reads "your first month is free" has already
@@ -882,7 +892,8 @@ const L = {
     step4H: 'Run the install', step4P: 'Assign the crew, block out the days, work the checklist, photograph the finish.',
     step5H: 'Get paid', step5P: 'Deposit up front, balance on completion, and what the job actually made.',
     pricingHead: 'Priced per company, not per person',
-    pricingSub: 'Every plan includes the phone app, the office, unlimited jobs and unlimited estimates. Add a crew member and the bill does not move.',
+    pricingSub: 'Every plan includes the Android phone app, the web office, unlimited jobs and unlimited estimates. Add a crew member and the bill does not move.',
+    pricingPlatform: 'The phone app is Android for now — there is no iPhone app yet. The office runs in any browser, so a phone of any kind can reach it.',
     whoSolo: 'One person running the whole business.',
     liSolo1: 'One login', liSolo2: 'Unlimited jobs & estimates', liSolo3: 'Drawing takeoff & materials',
     liSolo4: 'Scheduling and calendar', liSolo5: 'Invoices & branded PDF quotes',
@@ -976,7 +987,8 @@ const L = {
     step4H: 'Realice la instalación', step4P: 'Asigne la cuadrilla, reserve los días, siga la lista de tareas, fotografíe el resultado.',
     step5H: 'Cobre', step5P: 'Depósito por adelantado, saldo al terminar, y lo que el trabajo realmente dejó de ganancia.',
     pricingHead: 'Precio por empresa, no por persona',
-    pricingSub: 'Todos los planes incluyen la app del teléfono, la oficina, trabajos ilimitados y presupuestos ilimitados. Agregar un miembro de la cuadrilla no mueve la factura.',
+    pricingSub: 'Todos los planes incluyen la app de Android, la oficina web, trabajos ilimitados y presupuestos ilimitados. Agregar un miembro de la cuadrilla no mueve la factura.',
+    pricingPlatform: 'La app del teléfono es para Android por ahora: todavía no hay app para iPhone. La oficina funciona en cualquier navegador, así que cualquier teléfono puede abrirla.',
     whoSolo: 'Una persona llevando todo el negocio.',
     liSolo1: 'Un inicio de sesión', liSolo2: 'Trabajos y presupuestos ilimitados', liSolo3: 'Conteo de materiales por dibujo',
     liSolo4: 'Programación y calendario', liSolo5: 'Facturas y presupuestos en PDF con su marca',
@@ -1070,7 +1082,8 @@ const L = {
     step4H: 'Réaliser la pose', step4P: 'Affectez l’équipe, bloquez les jours, suivez la liste de contrôle, photographiez le résultat.',
     step5H: 'Être payé', step5P: 'Acompte au départ, solde à la fin, et ce que le chantier a vraiment rapporté.',
     pricingHead: 'Tarifé par entreprise, pas par personne',
-    pricingSub: 'Chaque forfait inclut l’appli mobile, le bureau, des chantiers et des devis illimités. Ajouter un membre d’équipe ne change pas la facture.',
+    pricingSub: 'Chaque forfait inclut l’appli Android, le bureau web, des chantiers et des devis illimités. Ajouter un membre d’équipe ne change pas la facture.',
+    pricingPlatform: 'L’appli mobile est pour Android pour l’instant — il n’y a pas encore d’appli iPhone. Le bureau fonctionne dans n’importe quel navigateur, donc n’importe quel téléphone peut l’ouvrir.',
     whoSolo: 'Une seule personne qui dirige toute l’entreprise.',
     liSolo1: 'Un seul identifiant', liSolo2: 'Chantiers et devis illimités', liSolo3: 'Métré et matériaux par dessin',
     liSolo4: 'Planning et calendrier', liSolo5: 'Factures et devis PDF à votre nom',

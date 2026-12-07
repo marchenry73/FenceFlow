@@ -45,11 +45,29 @@ const KNOWN_NON_COLUMNS = new Set(["data", "error", "matched", "job_sync_id", "l
    A gate that fails on its own documentation teaches people to stop writing
    documentation. Line and block comments are blanked first now; string
    literals are left exactly as they are, since a job column named in a
-   string is still a read. */
-function stripJsComments(src) {
+   string is still a read.
+
+   IT HAPPENED AGAIN ON 5 DECEMBER 2026, in the other comment syntax. The
+   file being scanned is an HTML file, and only the JS forms were blanked --
+   so an HTML comment on the Settings tab, explaining that a phone-started
+   job keeps its own per-job gate rate, was read as a column the page selects
+   without. Same bug, same cost, one syntax along. HTML comments are blanked
+   too now, and the function is no longer called stripJsComments, because
+   that name is what made the gap easy to miss.
+
+   Deliberately NOT general: this blanks an HTML comment wherever it appears,
+   which inside a JS string literal would be wrong. dashboard.html has no
+   such string, and the alternative -- a real parser -- is far more machinery
+   than a scan of three variable names is worth. If one ever appears, this is
+   the place that has to grow. */
+function stripComments(src) {
   let out = "";
   for (let i = 0; i < src.length; ) {
     const two = src.slice(i, i + 2);
+    if (src.slice(i, i + 4) === "<!--") {
+      while (i < src.length && src.slice(i, i + 3) !== "-->") { out += src[i] === "\n" ? "\n" : " "; i++; }
+      out += "   "; i += 3; continue;
+    }
     if (two === "//") { while (i < src.length && src[i] !== "\n") { out += " "; i++; } continue; }
     if (two === "/*") {
       while (i < src.length && src.slice(i, i + 2) !== "*/") { out += src[i] === "\n" ? "\n" : " "; i++; }
@@ -61,7 +79,7 @@ function stripJsComments(src) {
 }
 
 function extractJobColumns(rawSource) {
-  const source = stripJsComments(rawSource);
+  const source = stripComments(rawSource);
   const found = new Set();
   // jobs.map(j=>...), jobs.filter(j=>...), jobs.find(j=>...), jobs.forEach(j=>...),
   // then any j.<prop> / job.<prop> / openJob.<prop> access anywhere in the

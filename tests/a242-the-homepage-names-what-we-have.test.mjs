@@ -460,5 +460,62 @@ const crlf = (raw.toString("latin1").match(/\r\n/g) || []).length;
 ok("6 index.html is still a pure-LF file",
    crlf === 0, `${crlf} CRLF line endings appeared`);
 
+/* ---- 9. WHICH PHONE -------------------------------------------------------
+
+   The page promises an app that "works with no signal" and offers no download
+   link anywhere, so until 4 Dec 2026 a contractor could read the whole site,
+   subscribe, and only then discover his crew's iPhones cannot run it. The
+   pricing section now says so before anybody pays.
+
+   Two directions, because a claim like this rots whichever way the product
+   moves:
+
+     - the sentence must be THERE, in all three languages, so a later edit
+       cannot quietly drop the one awkward fact on the page;
+     - and it must still be TRUE. The claim is pinned to the repository
+       itself: an iOS target appearing is exactly when this should go red and
+       the sentence be rewritten, rather than the site carrying a stale
+       apology for a platform we support by then.
+
+   It also refuses a store listing we do not have. "Download on the App Store"
+   is the easiest sentence in the world to add to a marketing page and the
+   hardest to notice is false. */
+
+ok("9a the pricing section says which phone the app runs on",
+   /data-t="pricingPlatform"/.test(markup) && /Android for now/.test(markup),
+   "no platform line in the pricing markup");
+
+ok("9b all three languages carry it, so it cannot be dropped in two of them",
+   (page.match(/pricingPlatform:/g) || []).length === 3,
+   (page.match(/pricingPlatform:/g) || []).length + " pricingPlatform keys, want 3");
+
+ok("9c and all three say the office is a browser, not a second app",
+   (page.match(/pricingPlatform: '[^']*'/g) || [])
+     .filter((t) => /navegador|navigateur|browser/.test(t)).length === 3);
+
+{
+  /* The claim's own evidence: an Android project with no iOS counterpart.
+     `ios/` is what Capacitor would create. PLANTED below, so this is not a
+     check that cannot fail. */
+  const androidApp = existsSync("app/src/main/java/com/fenceestimator/app");
+  const iosDirs = ["ios", "app/ios", "App/ios"].filter((d) => existsSync(d));
+  ok("9d the Android app the page names is really in this repository", androidApp);
+  ok("9e and there is still no iOS app, so 'no iPhone app yet' is true today",
+     iosDirs.length === 0,
+     "found " + iosDirs.join(", ") + " -- rewrite the pricingPlatform line, do not delete this check");
+  /* POSITIVE CONTROL for the probe itself, independent of 9e's answer: the
+     same existsSync, asked about one directory that is certainly there and
+     one name that certainly is not, must tell them apart. Without this, 9e
+     passing could mean "no iOS app" OR "existsSync always says false". */
+  ok("9f POSITIVE CONTROL: the probe can tell a real directory from a missing one",
+     existsSync("app/src/main") && !existsSync("ios-which-has-never-existed"));
+}
+
+ok("9g the page claims no App Store listing",
+   !/apps[.]apple[.]com|App Store/i.test(visible));
+
+ok("9h and no Play Store listing either",
+   !/play[.]google[.]com|Google Play/i.test(visible));
+
 console.log(`\npass=${pass} fail=${fail}`);
 process.exit(fail ? 1 : 0);

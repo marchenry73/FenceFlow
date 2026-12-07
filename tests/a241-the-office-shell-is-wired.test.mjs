@@ -118,10 +118,15 @@ console.log("\n2. THE PALETTE IS THE APP'S, TO THE HEX");
 console.log("\n3. THE MOVE DROPPED NOTHING");
 {
   const open = page.indexOf('<aside id="officeSide">');
-  const close = page.indexOf("</aside>");
+  // The FIRST close after the sidebar opens, not the page's only one: the
+  // Schedule tab has an aside of its own now, and counting </aside> over the
+  // whole page said "two sidebars" about a page with one. The real statement
+  // is that this aside closes before anything else opens one.
+  const close = page.indexOf("</aside>", open);
   const aside = open > 0 && close > open ? page.slice(open, close) : "";
   ok("3a there is exactly one sidebar and it closes",
-     count('<aside id="officeSide">') === 1 && count("</aside>") === 1 && aside.length > 500,
+     count('<aside id="officeSide">') === 1 && close > open && aside.length > 500 &&
+     aside.indexOf("<aside", 1) < 0,   // the slice opens with the tag itself
      `${aside.length} bytes between the tags`);
 
   ok("3b the brand anchor moved INTO it, same id and same title key",
@@ -135,31 +140,91 @@ console.log("\n3. THE MOVE DROPPED NOTHING");
   // The real question. Counting the strip is not the same as counting the
   // tabs: a nav-group left behind in .wrap would still render, just in the
   // wrong place, and every other gate would stay green.
-  const allTabs = [...page.matchAll(/<button class="tab[^"]*" data-tab="([a-z]+)"/g)].map(m => m[1]);
-  const inSide = [...aside.matchAll(/<button class="tab[^"]*" data-tab="([a-z]+)"/g)].map(m => m[1]);
-  // No " -- " in this label: the harness uses that to join a label to its
-  // detail, so a label carrying one is indistinguishable from a detail.
-  ok("3d and EVERY tab on the page is inside it, none left behind in .wrap",
-     allTabs.length >= 14 && inSide.length === allTabs.length,
-     `${inSide.length} of ${allTabs.length} inside`);
-  const groups = [...aside.matchAll(/class="nav-group" data-group="([a-z]+)"/g)].map(m => m[1]);
-  ok("3e with all seven groups and their headings",
-     groups.length === 7 && count('class="nav-head"') === 6,
-     `groups ${groups.join(",")}; ${count('class="nav-head"')} headings`);
+  const TABRE = /<button class="tab(?: [a-z]+)*" data-tab="([a-z]+)"/g;
+  const allTabs = [...page.matchAll(TABRE)].map(m => m[1]);
+  const inSide = [...aside.matchAll(TABRE)].map(m => m[1]);
+  /* SEVEN PLACES TO BE. Eight destinations left this column on 5 Dec 2026, so
+     "every tab is in the aside" is no longer the invariant -- but "a tab is in
+     the aside OR in a view bar, and nowhere else" is, and it is the one that
+     catches a nav-group left behind in .wrap, which was the original fear.
+     No " -- " in these labels: the harness joins a label to its detail with
+     that, so a label carrying one is indistinguishable from a detail. */
+  const bars = [...page.matchAll(/<div class="vbar" data-ws="([a-z]+)"[\s\S]*?<\/div>/g)];
+  const inBars = bars.flatMap(([b]) => [...b.matchAll(TABRE)].map(m => m[1]));
+  ok("3d the column holds the seven destinations and nothing more",
+     inSide.length === 8,
+     `${inSide.length} in the aside: ${inSide.join(",")}`);
+  ok("3e and every OTHER tab on the page is in a view bar, none loose in .wrap",
+     inSide.length + inBars.length === allTabs.length,
+     `${inSide.length} aside + ${inBars.length} bars, ${allTabs.length} on the page`);
+  /* Mail is the eighth button and is not a destination you choose: it is
+     hidden until can_use_company_mail answers true. Six visible + Mail +
+     Reports/Settings pinned is the "seven" the brief asked for. */
+  ok("3f two groups now, no headings over them, and the pinned pair is last",
+     count('class="nav-group" data-group="main"') === 1 &&
+     count('class="nav-group nav-pinned" data-group="pinned"') === 1 &&
+     count('class="nav-head"') === 0 &&
+     aside.indexOf('data-group="pinned"') > aside.indexOf('data-group="main"'),
+     `${count('class="nav-head"')} headings left`);
 
-  ok("3f CANARY: the slice really is a slice -- the top bar's title is NOT in it",
+  /* THE VIEW BARS. Four of them, one per workspace with more than one view,
+     and the panel ids they name have to be the panel ids switchTab knows --
+     a data-tab is a key into four things at once. */
+  const panels = [...page.matchAll(/id="tab-([a-z]+)"/g)].map(m => m[1]);
+  ok("3g four bars, and every view they offer has a panel behind it",
+     bars.length === 4 &&
+     bars.map(m => m[1]).join(",") === "jobs,materials,crew,settings" &&
+     inBars.every(t => panels.includes(t)),
+     `${bars.length} bars: ${bars.map(m => m[1]).join(",")}; orphans ` +
+     inBars.filter(t => !panels.includes(t)).join(",")) ;
+  ok("3h every panel is still reachable from one of the two",
+     panels.every(p => inSide.includes(p) || inBars.includes(p)),
+     `unreachable: ${panels.filter(p => !inSide.includes(p) && !inBars.includes(p)).join(",")}`);
+  /* The bar buttons KEEP class="tab" on purpose: applyPlanGates hides a
+     destination with querySelector('.tab[data-tab=X]'), switchTab redirects
+     off a plan-hidden tab, and one listener per .tab turns a click into
+     switchTab(dataset.tab). A new class would have left Pipeline and
+     Production reachable on a Solo plan that does not include them. */
+  ok("3i a bar button is still a .tab, so the plan gate and the click still find it",
+     bars.every(([b]) => /<button class="tab vtab" data-tab=/.test(b)),
+     "a view the plan gate cannot see is a view Solo can still open");
+  /* Map is the exception and must NOT be a .tab: it opens a box inside the
+     Jobs panel, and the per-.tab listener would call switchTab(undefined). */
+  ok("3j and Map, which is not a panel, is deliberately not one",
+     /<button type="button" class="vtab" id="vtabMap">/.test(page) &&
+     !/class="tab(?: [a-z]+)*" id="vtabMap"/.test(page) &&
+     !/id="vtabMap"[^>]*data-tab=/.test(page));
+  ok("3k the same key is never in two bars, only ever in the column as well",
+     new Set(inBars).size === inBars.length &&
+     inBars.filter(t => inSide.includes(t)).join(",") === "jobs,materials,crew,settings",
+     `bars: ${inBars.join(",")}`);
+
+  ok("3l CANARY: the slice really is a slice -- the top bar's title is NOT in it",
      !aside.includes('id="topTitle"') && page.includes('id="topTitle"'));
 }
 
 console.log("\n4. THE LOUD BUTTON DEFERS TO THE CONTROL THAT EXISTS");
-ok("4a the sidebar CTA is the + New menu's own hook, not a second copy",
-   /<button[^>]*id="sideNewJob"[^>]*data-new="job"/.test(page));
+/* The sidebar's orange CTA is gone (5 Dec 2026) and the header's + New menu
+   is the one filled button. What has to survive that move is not the button:
+   it is the rule that NOTHING here creates anything itself. Each item routes
+   through the control that already exists and is already gated. */
+ok("4a the header menu's job item is the + New hook, not a second copy",
+   /<button type="button" class="hmenu-item" role="menuitem" data-new="job"/.test(page) &&
+   count('data-new="job"') === 1);
 ok("4b so one delegated listener handles it and syncNewMenu hides it with the rest",
    has("e.target.closest('[data-new]')") && has("document.querySelectorAll('[data-new]')"));
 ok("4c and the page still calls $('newJob').click() exactly once",
    count("$('newJob').click()") === 1);
-ok("4d it carries a translated label rather than hard-coded English",
-   /id="sideNewJob"[^>]*data-t="newJobCta"/.test(page));
+/* THE REASON #newJob STAYS A BUTTON IN THE JOBS PANEL. The crew read-only
+   sweep disables that id, and a disabled button's .click() does nothing --
+   so the header's Job item inherits the crew gate by routing through it.
+   Delete the button and the menu opens the wizard for a crew login. */
+ok("4d and the control it routes through is the one the crew sweep disables",
+   /'saveSettings','newJob','newEmp'/.test(page) &&
+   count('id="newJob"') === 1);
+ok("4e the CTA that used to be in the column is gone, markup and CSS together",
+   count('id="sideNewJob"') === 0 && !/#sideNewJob/.test(css),
+   "a rule for an element that no longer exists is a rule nobody can test");
 
 console.log("\n5. WHERE YOU ARE, IN THE BAR");
 ok("5a the title is read from whichever tab is active",
@@ -385,16 +450,25 @@ ok("13c the ring is the brand orange, not another new hex",
    sharing it, three days after the override was written. The duplication was
    the finding; the token pair is the fix, and these two counts are what stop
    a third component copying it again. */
+/* It asks the stylesheet what the dark value IS, rather than naming it.
+   Written as the literal #263854, this check went red the day that colour
+   was measured at 1.32:1 against an unselected chip and replaced -- not
+   because a component had copied the hex again, which is the whole
+   finding, but because the palette had legitimately moved. A guard that
+   fails on the fix it was meant to allow gets loosened by whoever is
+   holding the fix. */
+const darkSel = (css.match(/--sel-on-bg:(#[0-9A-Fa-f]{3,8});--sel-on-line:#FF7A45/) || [])[1];
+const litUses = darkSel ? (css.match(new RegExp(darkSel, "g")) || []).length : -1;
 ok("13d the selected surface is a token, not a hex repeated per component",
-   (css.match(/--sel-on-bg:/g) || []).length === 3 &&
-   (css.match(/#263854/g) || []).length === 2,
+   (css.match(/--sel-on-bg:/g) || []).length === 3 && litUses === 2,
    `${(css.match(/--sel-on-bg:/g) || []).length} token definitions (want 3), ` +
-   `${(css.match(/#263854/g) || []).length} literal uses (want 2, both of them those definitions)`);
+   `dark value ${darkSel}, ${litUses} literal uses (want 2, both of them those definitions)`);
 ok("13e and in the light theme it is still the navy it always was",
    /--sel-on-bg:#1E2A3D;--sel-on-line:#1E2A3D/.test(css));
 ok("13f CANARY: both dark forms give it the same value, not just one of them",
-   (css.match(/--sel-on-bg:#263854;--sel-on-line:#FF7A45/g) || []).length === 2,
-   `${(css.match(/--sel-on-bg:#263854;--sel-on-line:#FF7A45/g) || []).length} dark definitions`);
+   !!darkSel &&
+   (css.match(new RegExp(`--sel-on-bg:${darkSel};--sel-on-line:#FF7A45`, "g")) || []).length === 2,
+   `${darkSel}: ${darkSel ? (css.match(new RegExp(`--sel-on-bg:${darkSel};--sel-on-line:#FF7A45`, "g")) || []).length : 0} dark definitions`);
 
 console.log("\n14. NO RAW HEX IS LEFT ON A BAND OR A TILE");
 ok("14a the sandbox strip takes the warn tokens, so it is readable in dark",
@@ -417,9 +491,9 @@ console.log("\n15. A GLYPH PER SECTION, AND THE COLUMN AS A RAIL");
   const sideOpen = page.indexOf('<aside id="officeSide">');
   const sideEnd = page.indexOf("</aside>");
   const col = page.slice(sideOpen, sideEnd);
-  const tabBtns = [...col.matchAll(/<button class="tab[^"]*" data-tab="([a-z]+)"[^>]*>([\s\S]*?)<\/button>/g)];
+  const tabBtns = [...col.matchAll(/<button class="tab(?: [a-z]+)*" data-tab="([a-z]+)"[^>]*>([\s\S]*?)<\/button>/g)];
   ok("15a every tab in the column carries one 16px glyph",
-     tabBtns.length >= 15 &&
+     tabBtns.length === 8 &&
      tabBtns.every(([, , inner]) => (inner.match(/<svg class="ti" viewBox="0 0 16 16"/g) || []).length === 1),
      `${tabBtns.filter(([, , i]) => !i.includes('<svg class="ti"')).length} of ${tabBtns.length} without one`);
 
@@ -430,7 +504,7 @@ console.log("\n15. A GLYPH PER SECTION, AND THE COLUMN AS A RAIL");
      has to sit on a span INSIDE the button, which is how the Email tab always
      did it. A tab whose key went back onto the button would still render, and
      would lose its icon the first time a language was applied. */
-  const keyOnButton = tabBtns.filter(([whole]) => /<button class="tab[^"]*" data-tab="[a-z]+"[^>]*\sdata-t="/.test(whole));
+  const keyOnButton = tabBtns.filter(([whole]) => /<button class="tab(?: [a-z]+)*" data-tab="[a-z]+"[^>]*\sdata-t="/.test(whole));
   ok("15b and NO tab carries data-t on the button, where it would erase the glyph",
      keyOnButton.length === 0,
      keyOnButton.map(m => m[1]).join(", "));
@@ -438,8 +512,8 @@ console.log("\n15. A GLYPH PER SECTION, AND THE COLUMN AS A RAIL");
      tabBtns.every(([, , inner]) => /<span data-t="tab[A-Za-z]+">/.test(inner)),
      `${tabBtns.filter(([, , i]) => !/<span data-t="tab/.test(i)).length} without one`);
   ok("15d CANARY: that sweep can tell the two shapes apart",
-     /<button class="tab[^"]*" data-tab="[a-z]+"[^>]*\sdata-t="/.test('<button class="tab" data-tab="x" data-t="k">L</button>') &&
-     !/<button class="tab[^"]*" data-tab="[a-z]+"[^>]*\sdata-t="/.test('<button class="tab" data-tab="x"><svg class="ti"/><span data-t="k">L</span></button>'));
+     /<button class="tab(?: [a-z]+)*" data-tab="[a-z]+"[^>]*\sdata-t="/.test('<button class="tab" data-tab="x" data-t="k">L</button>') &&
+     !/<button class="tab(?: [a-z]+)*" data-tab="[a-z]+"[^>]*\sdata-t="/.test('<button class="tab" data-tab="x"><svg class="ti"/><span data-t="k">L</span></button>'));
   // One grid and one stroke weight, or it is fifteen borrowed pictures.
   ok("15e one stroke rule serves all of them, from currentColor",
      /#officeSide \.tab \.ti\{flex:none;width:16px;height:16px;stroke:currentColor;fill:none;\s*stroke-width:1\.5/.test(css));
@@ -463,23 +537,39 @@ ok("16e the choice is remembered, and read before the first paint of the class",
 ok("16f the button says whether the column is open",
    /btn2\.setAttribute\('aria-expanded', on \? 'false' : 'true'\)/.test(page) &&
    /id="sideCollapse"[\s\S]{0,160}aria-controls="officeSide"/.test(page));
-/* #sideNewJob keeps its translated label on the button itself -- section 4d
-   pins the key there -- so the rail hides it with text-indent, which the
-   accessibility tree still reads, and paints the + from CSS. */
-ok("16g the CTA shrinks without losing its translated name",
-   /id="sideNewJob"[^>]*data-t="newJobCta"/.test(page) &&
-   /body\.side-collapsed #sideNewJob\{[^}]*text-indent:-999px/.test(css) &&
-   /body\.side-collapsed #sideNewJob::after\{content:"\+"/.test(css));
+/* The rail used to have a CTA to shrink. It has not since 5 Dec 2026, and
+   what matters now is that the rail did not keep its special-case rules for
+   it -- see 4e -- and that the thing it DOES still have to shrink, the
+   pinned pair at the foot, stays reachable when the column is 64px wide. */
+ok("16g the pinned pair survives the rail, labels clipped like the rest",
+   /#officeSide \.nav-pinned\{margin-top:auto/.test(css) &&
+   !/body\.side-collapsed[^{]*\.nav-pinned[^{]*\{[^}]*display:none/.test(css));
 
 console.log("\n17. ONE PRIMARY BUTTON ON THE PAGE");
-ok("17a the header's quick-create is a ghost, and keeps its three items",
-   /id="newBtn"[^>]*class=|class="btn btn-sm btn-ghost" id="newBtn"/.test(page) &&
-   /class="btn btn-sm btn-ghost" id="newBtn"/.test(page) &&
-   count('data-new="job"') >= 2);
-ok("17b the sidebar's is the one that stays filled",
-   /<button type="button" class="btn" id="sideNewJob"/.test(page));
-ok("17c CANARY: and nothing else in the bar is a filled .btn",
-   !/class="btn btn-sm" id="(newBtn|refresh|acctBtn)"/.test(page));
+/* The count is the invariant, not the location. It moved to the header on
+   5 Dec 2026; there is still exactly one filled button, it still keeps its
+   three items, and the Jobs panel's own + New Job went grey rather than
+   away (4d says why it cannot go away). */
+ok("17a the header's quick-create is the filled one, and keeps its three items",
+   /class="btn btn-sm" id="newBtn"/.test(page) &&
+   !/btn-ghost" id="newBtn"/.test(page) &&
+   count('class="hmenu-item" role="menuitem" data-new=') === 3);
+ok("17b nothing else in the bar is a filled .btn",
+   !/class="btn btn-sm" id="(refresh|acctBtn)"/.test(page) &&
+   !/class="btn" id="(refresh|acctBtn)"/.test(page));
+ok("17c and the Jobs panel's own create button stopped shouting",
+   /class="btn btn-sm btn-grey" id="newJob"/.test(page));
+/* CANARY FOR 17a. "exactly one filled button" is a claim about the whole
+   page, and a regex per id cannot make it. This counts them: a .btn with no
+   modifier class is filled, and there must be one in the header bar. */
+{
+  const barOpen = page.indexOf('<header>');
+  const bar = page.slice(barOpen, page.indexOf('</header>', barOpen));
+  const filled = [...bar.matchAll(/class="btn(?: btn-sm)?" id="([a-zA-Z]+)"/g)].map(m => m[1]);
+  ok("17d CANARY: counted, not asserted -- one filled button in the bar",
+     filled.length === 1 && filled[0] === 'newBtn',
+     `filled in the bar: ${filled.join(",") || "none"}`);
+}
 
 console.log("\n18. THE SEARCH KEYSTROKE");
 ok("18a Ctrl+K on Windows, Cmd+K on a Mac, from one handler",
@@ -762,11 +852,29 @@ ok("23a the toast is raised inside msg(), not at the call sites",
 /* The point of the funnel is that it is the ONLY caller. A second call site
    would mean some action toasts twice and the next one not at all. */
 {
-  const calls = (page.match(/showToast\(/g) || []).length;
+  /* COUNTED IN CODE, NOT IN PROSE. This asked the whole file and so counted
+     a comment that merely NAMED showToast( -- one written, as it happens,
+     to explain why the code beside it calls msg() instead. A check that a
+     correct explanation can turn red is a check that teaches people to
+     stop writing explanations. */
+  const codeOnly = page.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const calls = (codeOnly.match(/showToast\(/g) || []).length;
   ok("23b and showToast has exactly one caller plus its definition",
      calls === 2,
-     `showToast( appears ${calls} times; expected 2 (the definition and the ` +
-     `one call inside msg). A second call site is a double toast.`);
+     `showToast( appears ${calls} times in code; expected 2 (the definition ` +
+     `and the one call inside msg). A second call site is a double toast.`);
+  /* CANARY, planted rather than observed: a stripper that removed nothing,
+     or that ate the whole file, would both leave this check looking fine.
+     Two mentions are added, one in each comment form, and neither may
+     reach the count -- while the real definition must survive. */
+  const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const planted = strip(page + "\n/* showToast( named in prose */\n// and showToast( again\n");
+  ok("23b-canary the stripper drops comments and keeps the code",
+     (planted.match(/showToast\(/g) || []).length === calls &&
+     codeOnly.includes("function showToast(text, kind){") &&
+     codeOnly.length > page.length * 0.5,
+     `planted ${(planted.match(/showToast\(/g) || []).length} vs ${calls}; ` +
+     `${codeOnly.length} of ${page.length} chars left`);
 }
 
 ok("23c an 'info' message is not moved to the corner",

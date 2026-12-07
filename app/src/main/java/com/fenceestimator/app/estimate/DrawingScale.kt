@@ -420,4 +420,93 @@ object DrawingFit {
         }
         return (10.0 * magnitude).toFloat()
     }
+
+    /**
+     * How far apart the edge ruler's ticks go, in the drawing's own units, or
+     * null when there is nothing sensible to draw.
+     *
+     * WHY THERE IS A RULER AT ALL. The scale grid is only painted on the
+     * no-photo background, so the moment a fence is traced over a site photo
+     * or satellite imagery -- the ordinary case -- nothing on screen says how
+     * big anything is. The dimension labels give each side its own length;
+     * they say nothing about the gap between two fences, the depth of a
+     * garden, or how far a run sits off the house. Ticks down two edges give
+     * the eye that, without a full lattice over the thing being traced.
+     *
+     * THE INTERVAL IS [niceGridStepFt]'s ANSWER, not a second copy of it, so
+     * the ruler and the fitting grid cannot drift apart. A ruler that
+     * disagreed with the grid beside it would be worse than no ruler.
+     *
+     * @param contentW the drawing's width in its own units.
+     * @param pxPerFt the drawing's scale. Not finite or not positive means
+     *   there is no scale yet, and a ruler with no scale is a decoration that
+     *   looks like a measurement -- so: null.
+     * @param scale the on-screen zoom the ticks will be drawn at.
+     * @param minGapPx the closest two ticks may sit on screen.
+     * @param maxTicks the most ticks either edge may be asked for.
+     */
+    fun edgeRulerStepUnits(
+        contentW: Int,
+        pxPerFt: Float,
+        scale: Float,
+        minGapPx: Float,
+        maxTicks: Int,
+    ): Float? {
+        if (contentW <= 0 || maxTicks <= 0) return null
+        if (!pxPerFt.isFinite() || pxPerFt <= 0f) return null
+        if (!scale.isFinite() || scale <= 0f) return null
+        if (!minGapPx.isFinite() || minGapPx <= 0f) return null
+
+        val onScreenPerFoot = pxPerFt * scale
+        if (!onScreenPerFoot.isFinite() || onScreenPerFoot <= 0f) return null
+
+        var stepFt = niceGridStepFt(minGapPx / onScreenPerFoot)
+        var stepUnits = stepFt * pxPerFt
+        if (!stepUnits.isFinite() || stepUnits <= 0f) return null
+
+        // THE BOUND -- and why it widens to the next ROUND step instead of
+        // dividing the width by the budget the way drawGrid does.
+        //
+        // Both inputs are genuinely unbounded: the per-job scale can be typed
+        // in by hand and the zoom has no ceiling. That is the exact situation
+        // drawGrid's own comment describes as having asked a loop for
+        // millions of lines and hung the frame. Nor is it only the extreme
+        // case -- an ordinary 8000-unit drawing at 20 units a foot wants a
+        // tick every foot, which is 400 across one axis.
+        //
+        // drawGrid answers that with contentW / MAX_GRID_LINES_PER_AXIS, and
+        // for a GRID that is fine: a square of an odd size is still a square
+        // you can hold a house against. A ruler is different. The only thing
+        // a tick is for is counting feet, so a tick every 1.37 ft is not a
+        // coarser ruler, it is not a ruler. So this steps up through
+        // niceGridStepFt's own 1, 2, 5, 10, 20, 50 ... until the count fits.
+        // Widening only, so the on-screen gap never closes below minGapPx.
+        var widenings = 0
+        while (contentW / stepUnits > maxTicks && widenings < MAX_RULER_WIDENINGS) {
+            // The smallest round step strictly above this one. The nudge is
+            // multiplicative so it survives at any magnitude -- adding a
+            // constant to a step in the millions is lost in the float.
+            val wider = niceGridStepFt(stepFt * 1.0001f)
+            if (wider <= stepFt) break
+            stepFt = wider
+            stepUnits = stepFt * pxPerFt
+            if (!stepUnits.isFinite() || stepUnits <= 0f) return null
+            widenings++
+        }
+
+        // Still over budget: no ruler, rather than one that hangs the frame or
+        // one widened onto an unreadable step. Not reachable for any finite
+        // input -- each pass multiplies the step by at least two -- so this is
+        // the belt to the loop counter's braces, and it fails to the safe
+        // side for the same reason the no-scale case above does.
+        if (contentW / stepUnits > maxTicks) return null
+        return stepUnits
+    }
+
+    /**
+     * The most times [edgeRulerStepUnits] will widen before giving up. Sixty
+     * four doublings covers every float a scale could hold; the counter is
+     * there so a value that stopped growing cannot spin the loop.
+     */
+    private const val MAX_RULER_WIDENINGS = 64
 }

@@ -18,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -722,6 +723,43 @@ private fun NonNegativeNumberField(
 private fun formatSpecValue(value: Float): String =
     if (value.isFinite() && value % 1f == 0f) value.toInt().toString() else value.toString()
 
+/**
+ * The four heights that are nearly every job, one tap each.
+ *
+ * 4, 5, 6 and 8 ft. Typing "6" into a number field on a phone, outdoors, in
+ * gloves, is three taps and a keyboard over the top of the form; these are
+ * one, and the keyboard never opens.
+ *
+ * NOT A REPLACEMENT FOR THE FIELD. The text field stays exactly as it is,
+ * directly below, and a height that is not one of these four -- 3 ft, 7 ft,
+ * 42 inches, anything -- is typed there as before and shows here as no chip
+ * selected. Nothing is removed and nothing becomes unreachable.
+ *
+ * [onPick] IS THE POINT OF THIS SIGNATURE. Height lives in a different
+ * column per fence type (panelHeightFt for panelled types, fabricHeightFt for
+ * chain link) and on wood it drags the rail count along with it. So the chip
+ * does not write anything: it hands the value to whatever lambda the caller's
+ * own height field already uses, and the caller passes the same one to both.
+ * A chip row that wrote panelHeightFt itself would silently do nothing on
+ * chain link and would strand a 6 ft wood fence on two rails.
+ */
+@Composable
+private fun HeightChips(current: Float, enabled: Boolean, onPick: (Float) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+        listOf(4f, 5f, 6f, 8f).forEach { feet ->
+            FilterChip(
+                // Compared with a tolerance, not with ==: the stored value is
+                // a Float that has been through a text field and a round trip
+                // to the database, and 6f == 5.9999998f is false.
+                selected = kotlin.math.abs(current - feet) < 0.001f,
+                enabled = enabled,
+                onClick = { onPick(feet) },
+                label = { Text(stringResource(R.string.est2_height_chip, formatSpecValue(feet))) }
+            )
+        }
+    }
+}
+
 @Composable
 private fun VinylFields(run: FenceRun, editable: Boolean, viewModel: RunEditViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(Space.row)) {
@@ -731,6 +769,10 @@ private fun VinylFields(run: FenceRun, editable: Boolean, viewModel: RunEditView
         PositiveNumberField(stableKey = run.id, label = stringResource(R.string.est2_panel_height_ft), initialValue = run.panelHeightFt, enabled = editable, modifier = Modifier.weight(1f)) {
             viewModel.update { r -> r.copy(panelHeightFt = it) }
         }
+    }
+    // The same write as the field above, not a second copy of it.
+    HeightChips(current = run.panelHeightFt, enabled = editable) {
+        viewModel.update { r -> r.copy(panelHeightFt = it) }
     }
 }
 
@@ -743,6 +785,9 @@ private fun AluminumFields(run: FenceRun, editable: Boolean, viewModel: RunEditV
         PositiveNumberField(stableKey = run.id, label = stringResource(R.string.est2_panel_height_ft), initialValue = run.panelHeightFt, enabled = editable, modifier = Modifier.weight(1f)) {
             viewModel.update { r -> r.copy(panelHeightFt = it) }
         }
+    }
+    HeightChips(current = run.panelHeightFt, enabled = editable) {
+        viewModel.update { r -> r.copy(panelHeightFt = it) }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.est2_rackable), modifier = Modifier.weight(1f))
@@ -783,6 +828,14 @@ private fun WoodFields(run: FenceRun, editable: Boolean, viewModel: RunEditViewM
             viewModel.update { r -> r.copy(woodRailCount = it) }
         }
     }
+    // Carries the rail-count rule with it, exactly as the field above does.
+    // A chip that set the height alone would leave a 6 ft fence on the two
+    // rails a 4 ft one takes, and nothing on screen would look wrong.
+    HeightChips(current = run.panelHeightFt, enabled = editable) { newHeight ->
+        viewModel.update { r ->
+            r.copy(panelHeightFt = newHeight, woodRailCount = if (newHeight > 4f) 3 else 2)
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(Space.row)) {
         PositiveNumberField(stableKey = run.id, label = stringResource(R.string.est2_picket_width_in), initialValue = run.picketWidthIn, enabled = editable, modifier = Modifier.weight(1f)) {
             viewModel.update { r -> r.copy(picketWidthIn = it) }
@@ -801,6 +854,10 @@ private fun WoodFields(run: FenceRun, editable: Boolean, viewModel: RunEditViewM
 @Composable
 private fun ChainLinkFields(run: FenceRun, editable: Boolean, viewModel: RunEditViewModel) {
     PositiveNumberField(stableKey = run.id, label = stringResource(R.string.est2_fabric_height_ft), initialValue = run.fabricHeightFt, enabled = editable, modifier = Modifier.fillMaxWidth()) {
+        viewModel.update { r -> r.copy(fabricHeightFt = it) }
+    }
+    // fabricHeightFt, not panelHeightFt. Chain link has no panel.
+    HeightChips(current = run.fabricHeightFt, enabled = editable) {
         viewModel.update { r -> r.copy(fabricHeightFt = it) }
     }
     ToggleRow(stringResource(R.string.est2_include_top_rail), run.includeTopRail, editable) { viewModel.update { r -> r.copy(includeTopRail = it) } }

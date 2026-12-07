@@ -79,10 +79,17 @@ object RunSplit {
         val ok: Boolean get() = refusal == null && first.size >= 2 && second.size >= 2
     }
 
-    /** How many drawn segments a run has. A closed loop has one more than it has corners. */
+    /**
+     * How many drawn segments a run has: one per side, and one more for the
+     * closing side when the run encloses something.
+     *
+     * (The line this replaces said a closed loop has one more segment than it
+     * has corners. That is the open case -- an open run's two ends are not
+     * corners. A loop has exactly as many sides as corners.)
+     */
     fun segmentCount(points: List<FencePoint>, closedLoop: Boolean): Int = when {
         points.size < 2 -> 0
-        closedLoop -> points.size
+        enclosesLoop(points.size, closedLoop) -> points.size
         else -> points.size - 1
     }
 
@@ -250,20 +257,24 @@ object RunSplit {
         when {
             atStartCorner -> {
                 first = points.take(cutSegment + 1)
-                second = points.drop(cutSegment).let { if (closedLoop) it + points[0] else it }
+                second = points.drop(cutSegment).let { if (enclosesLoop(n, closedLoop)) it + points[0] else it }
                 boundaryT = 0f
             }
             atEndCorner -> {
                 val v = cutSegment + 1
                 first = points.take(v + 1)
-                second = points.drop(v).let { if (closedLoop) it + points[0] else it }
+                second = points.drop(v).let { if (enclosesLoop(n, closedLoop)) it + points[0] else it }
                 boundaryT = 1f
             }
             else -> {
                 val cut = FencePoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
                 first = points.take(cutSegment + 1) + cut
+                // enclosesLoop, not the raw flag: on a two-point run there is
+                // no closing stretch to carry, and appending the first point
+                // made the far piece end back where the fence began -- a 35ft
+                // run cut at 15ft came back as 15ft + 55ft.
                 second = (listOf(cut) + points.drop(cutSegment + 1))
-                    .let { if (closedLoop) it + points[0] else it }
+                    .let { if (enclosesLoop(n, closedLoop)) it + points[0] else it }
                 boundaryT = t
             }
         }

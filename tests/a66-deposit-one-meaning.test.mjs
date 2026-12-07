@@ -59,6 +59,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+// The job-detail screen is eight files since 5 Dec 2026; screenSource()
+// is what readFileSync(JobDetailScreen.kt) used to mean. See
+// tests/_job-detail-source.mjs for why this is discovered, not listed.
+import { screenSource } from "./_job-detail-source.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 // Line endings differ between a checkout and an edit, and a fingerprint that
@@ -276,6 +280,35 @@ test("the transcription is of the Kotlin that is actually in the tree", () => {
   //
   // Moved 23 Oct 2026, ef59d93ea2a44a3c -> 43f6fa9bc04acede.
   //
+  // Moved 3 Dec 2026, 43f6fa9bc04acede -> 5587cf80dc488497. git diff over
+  // JobMoney.kt reads 19 lines added and 1 REMOVED. The one removed line is
+  // stillOwed's body: `(contractTotal - netPaid(job)).coerceAtLeast(0.0)`
+  // became `owedFrom(contractTotal, netPaid(job))`, and the only definition on
+  // an added line is owedFrom(), whose body is that identical expression. It
+  // exists so ReportsViewModel's OwedRow could stop keeping a second copy of
+  // the same subtraction and floor. Of the ten functions transcribed above,
+  // nine are untouched and stillOwed returns the same figure for every input
+  // -- not inferred: on the run that failed this hash, every behavioural
+  // assertion in this file passed, and downstream-deposit-balance agreed on
+  // stillOwed across all eight money shapes.
+  //
+  // Moved 5 Dec 2026, 5587cf80dc488497 -> 853062d3374aff3f. git diff over
+  // JobMoney.kt reads 89 lines added and ZERO REMOVED -- checked with
+  // --numstat and again with `git diff -U0 | grep '^-'`, which printed
+  // nothing -- so nothing was changed in place and no transcribed body can
+  // have moved under this file. The only definitions on an added line are
+  // LOW_KEPT_THRESHOLD_PERCENT, KEPT_PRICE_FLOOR, the KeptMargin data class
+  // and keptMargin(): the thin-margin rule, pulled out of EstimateEngine and
+  // EstimateScreen, which each held their own copy of the 35% threshold and
+  // their own transcription of the arithmetic with nothing comparing them.
+  // Grepping every added non-comment line for all ten functions transcribed
+  // above -- netPaid, stillOwed, ruleDeposit, depositAsked,
+  // depositPrintedRaw, nextRequestAmount, depositSuggestion, depositReceived,
+  // suggestionIsCapped, owedFrom -- matched nothing, so the new rule neither
+  // redefines nor reads any of them. It is about the margin, not the deposit:
+  // it takes a grand total, a tax figure and a materials subtotal, and no
+  // payment, deposit or balance is an input to it.
+  //
   // IT HAD BEEN RED SINCE COMMIT #732 -- through 1.733, 1.734, 1.743 and
   // 1.745 -- so the one check that holds the phone, the server and the office
   // to a single meaning of "the deposit" was dark for four releases. That is
@@ -298,7 +331,7 @@ test("the transcription is of the Kotlin that is actually in the tree", () => {
   // COMMIT rather than to a day is what told the two apart -- by date they
   // looked like changes this pin had never seen.
   const pins = {
-    [JOB_MONEY]: "43f6fa9bc04acede",
+    [JOB_MONEY]: "853062d3374aff3f",
     [PROJECT_STATUS]: "1ccd57a4590503be",
   };
   for (const [path, want] of Object.entries(pins)) {
@@ -667,7 +700,7 @@ test("the owner's job screen states the rule the button applies, in all three la
 });
 
 test("the capped label comes from the suggestion itself, not from the old $10 rounding", () => {
-  const screen = read(JOB_SCREEN);
+  const screen = screenSource();
   assert.match(screen, /val suggestionIsCapped = suggestion\.capped/);
   assert.ok(
     !/ceil\(\(materialCost - paidSoFar\) \/ 10\.0\)/.test(screen),
@@ -810,7 +843,7 @@ test("a deposit typed with cents is stored to the cent", () => {
     "PLANTED: the page's own figure carried the dust",
   );
   assert.match(
-    read(JOB_SCREEN),
+    screenSource(),
     /depositAmount = EstimateEngine\.roundToCents\(typed\.toDouble\(\)\)/,
     "the one write that stores a typed deposit has to round it",
   );

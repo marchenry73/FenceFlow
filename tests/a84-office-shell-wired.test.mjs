@@ -87,16 +87,41 @@ ok("3d", "and syncNewMenu runs after BOTH gates, because either can be the last 
 
 console.log("\n4. THE NAVIGATION IS GROUPED WITHOUT ORPHANING A TAB");
 {
+  /* The nav is two things since 5 Dec 2026: the column, and one view bar per
+     workspace that has more than one view. Slicing only the column would make
+     4b -- every panel is reachable -- pass on a page that had lost seven
+     panels, so the union is what gets checked. */
+  /* WHY THE CLASS IS NOT MATCHED WITH [^"]* . It was, and a canary that
+     renamed a button's class to "tab-OFF vtab" -- a button no listener and no
+     plan gate can reach any more -- kept passing, because tab[^"]* matches
+     tab-OFF, tabby and anything else starting with those three letters. The
+     class list is words, so it is matched as words. */
+  const TABRE = /<button class="tab(?: [a-z]+)*" data-tab="([a-z]+)"/g;
   const navStart = page.indexOf('<div class="tabs">');
   const nav = page.slice(navStart, navStart + 6000);
-  const tabs = [...nav.matchAll(/<button class="tab[^"]*" data-tab="([a-z]+)"/g)].map(m => m[1]);
+  const sideTabs = [...nav.matchAll(TABRE)].map(m => m[1]);
+  const barBlocks = [...page.matchAll(/<div class="vbar" data-ws="[a-z]+"[\s\S]*?<\/div>/g)].map(m => m[0]);
+  const barTabs = barBlocks.flatMap(b => [...b.matchAll(TABRE)].map(m => m[1]));
+  const tabs = [...new Set([...sideTabs, ...barTabs])];
   const panels = [...page.matchAll(/id="tab-([a-z]+)"/g)].map(m => m[1]);
   ok("4a", "every nav tab has the panel it shows", tabs.every(t => panels.includes(t)),
     `orphan tabs: ${tabs.filter(t => !panels.includes(t)).join(",") || "none"}`);
   ok("4b", "every panel still has a tab that reaches it -- a regroup that drops one hides a whole section with no way back",
     panels.every(p => tabs.includes(p)), `orphan panels: ${panels.filter(p => !tabs.includes(p)).join(",") || "none"}`);
-  ok("4c", "no tab appears twice", new Set(tabs).size === tabs.length);
-  ok("4d", "the groups exist", count('class="nav-group"') >= 6);
+  /* A key may appear twice -- once in the column as the workspace, once in
+     its bar as that workspace's first view -- and the duplicate is exactly
+     those four. Never twice in one place: the column would show the same
+     row twice, and a bar would show the same view twice. */
+  ok("4c", "no tab appears twice in one bar, and the only repeats are the four workspace heads",
+    new Set(sideTabs).size === sideTabs.length &&
+    new Set(barTabs).size === barTabs.length &&
+    barTabs.filter(t => sideTabs.includes(t)).join(",") === "jobs,materials,crew,settings",
+    `repeats: ${barTabs.filter(t => sideTabs.includes(t)).join(",") || "none"}`);
+  // No closing quote in the needle: the pinned group's class is
+  // "nav-group nav-pinned", and 'class="nav-group"' does not match it -- the
+  // count read 1 and the group was right there.
+  ok("4d", "the groups exist", count('class="nav-group') === 2 && barBlocks.length === 4,
+    `${count('class="nav-group')} groups, ${barBlocks.length} bars`);
   // The open paren matters: without it this passed on a mutant that renamed the
   // function to syncNavGroupsDisabled, because the old name is a PREFIX of the
   // new one. And the declaration alone is not enough -- a function nobody calls

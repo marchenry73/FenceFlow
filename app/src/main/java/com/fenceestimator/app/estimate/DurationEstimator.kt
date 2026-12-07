@@ -96,6 +96,9 @@ object DurationEstimator {
         markers: List<com.fenceestimator.app.data.SiteMarker> = emptyList()
     ): Breakdown {
         var feet = 0.0
+        // The old fence's footage, kept apart from the new fence's. It is
+        // work, and it is not work at the install rate.
+        var teardownFeet = 0.0
         var corners = 0
         var gates = 0
         var weightedFenceHours = 0.0
@@ -117,6 +120,19 @@ object DurationEstimator {
 
             val runFeet = manual?.toDouble() ?: geometry?.totalLinearFeet?.toDouble() ?: return@forEach
             val runGates = FenceCodec.decodeGates(run.gatesEncoded).size
+
+            // A TEARDOWN RUN IS THE OLD FENCE, COMING OUT, so it is not
+            // scheduled as fence to build. It was being charged at the
+            // install rate and weighted by its fence type's build factor,
+            // on top of the teardown hours the same footage already
+            // earned, so a 100 ft replacement was booked as 200 ft of
+            // building -- nearly a full extra day against a fence that
+            // was being removed. Its corners and gates are not set
+            // either: an old gate is taken off its hinges, not hung.
+            if (run.isTeardown) {
+                teardownFeet += runFeet
+                return@forEach
+            }
 
             feet += runFeet
             corners += geometry?.cornerCount ?: run.manualCornerCount
@@ -143,9 +159,27 @@ object DurationEstimator {
         val cornerHours = corners * rates.hoursPerCorner
         val gateHours = gates * rates.hoursPerGate
         val obstacleHours = trees * rates.hoursPerTree + obstacles * rates.hoursPerObstacle
-        val teardownHours = if (job.teardownEnabled) feet * rates.teardownHoursPerFoot else 0.0
+        // WHICH FOOTAGE THE TEARDOWN IS PAID ON, in the order computeTotals
+        // bills it: the typed teardown length first, then the old fence as
+        // drawn, and the new fence's length only as the last guess when
+        // neither exists -- which is what every job meant before a teardown
+        // run could be drawn at all, the old fence running along the new
+        // one. Schedule and price reading the same footage for the same
+        // work is the point: the alternative is a job quoted for one
+        // teardown and scheduled for a different one.
+        val teardownFt = when {
+            job.teardownFeet > 0.0 -> job.teardownFeet
+            teardownFeet > 0.0 -> teardownFeet
+            else -> feet
+        }
+        val teardownHours = if (job.teardownEnabled) teardownFt * rates.teardownHoursPerFoot else 0.0
 
-        val raw = if (feet <= 0.0) 0.0
+        // ZERO WHEN NOTHING WAS COUNTED, not when nothing is being built.
+        // A job that is only a teardown now has no install footage at all,
+        // and it is still several hours of work; reading install feet alone
+        // would hand back no estimate for it. The estimate is the sum of
+        // its named parts or it is nothing.
+        val raw = if (feet <= 0.0 && teardownHours <= 0.0) 0.0
         else rates.setupHours + weightedFenceHours + cornerHours + gateHours +
             obstacleHours + teardownHours
         // Two decimals. A figure like 12.833333 hours reads as false precision

@@ -308,9 +308,15 @@ console.log("\n3. THE APPROVED QUOTE IS NOT RE-CUT SILENTLY");
   const vmCode = stripComments(vmSrc);
   const screenCode = stripComments(screenSrc);
   const risk = bodyOf(vmCode, "private fun approvalAtRisk(");
+  // All THREE arguments, each read off the job rather than written in.
+  // The point of this check is that approvalAtRisk asks the one predicate
+  // instead of repeating the rule, and the argument list is how that is
+  // visible; pinning it also catches the signature being dropped from this
+  // call, or passed as a literal null to quieten the compiler, which would
+  // leave the attach dialog silent on a job the customer signed in person.
   ok("3a", "the approval question is the SAME predicate the drawing screen's edit warning uses, not a second copy of the rule",
     risk !== null && /shouldWarnBeforeEditingDrawing\(/.test(risk) &&
-      /quoteApprovedAt, current\.reapprovalRequiredAt/.test(risk));
+      /current\.quoteApprovedAt, current\.signedAt, current\.reapprovalRequiredAt/.test(risk));
   ok("3b", "every offer carries the answer, so the words appear before the attachment and not after it",
     (vmCode.match(/approvalAtRisk = approvalAtRisk\(\)/g) || []).length === 2 &&
       /if \(offer\.approvalAtRisk\) \{[\s\S]{0,200}?R\.string\.attach_approved_warning/.test(screenCode));

@@ -115,8 +115,17 @@ fun CrewJobScreen(
        just opened for. The identity question is separate and already answered
        elsewhere: ClockInIdentity.resolve decides WHOSE shift it is, and says
        on screen when it had to fall back to the job's assigned employee. */
+    /* COLLECTED, not read off the flow.
+       `viewModel.employees.value` inside composition reads the flow once and
+       never recomposes when it changes (lint: StateFlowValueCalledInComposition)
+       -- and this one starts EMPTY and fills a moment later from Room. So the
+       clock-in offer was decided on an empty list, which is the "no record
+       means yes" case below, and then never revisited when the person's real
+       crew record arrived to say otherwise. The rule above was right; the
+       screen never got to apply it to anything but the first frame. */
+    val employeesNow by viewModel.employees.collectAsState()
     val meClockIn = com.fenceestimator.app.cloud.ClockInIdentity.canClockIn(
-        employees = viewModel.employees.value,
+        employees = employeesNow,
         signedInProfileId = com.fenceestimator.app.cloud.SupabaseModule.currentUserId(),
         signedInEmail = sessionNow.email
     )

@@ -35,6 +35,50 @@ data class GateSpan(
 object GateGeometry {
 
     /**
+     * Which segment of the run a gate stands on: the nearest one.
+     *
+     * Pulled out of [spanFor] so that the pricing engines can ask the same
+     * question without drawing anything. A gate is stored as a loose point
+     * near the line, so the opening it makes comes out of whichever side it
+     * was dropped against -- and [StraightStretch.netOfGates] needs to know
+     * which side that is before it can take the opening off it. Taking every
+     * gate off the run's total instead lets a gate on the near leg shorten
+     * the far one.
+     *
+     * COMPARED AS SQUARED DISTANCES, no square root. [spanFor] used to take
+     * the hypotenuse and compare that; the square root is monotonic, so the
+     * nearest segment is the same one either way, and dropping it is what
+     * lets `geometry.ts` make the identical choice -- Math.hypot and Kotlin's
+     * hypot are not the same function to the last bit, and two engines that
+     * disagree about which side a gate is on disagree about the price.
+     *
+     * @return [NO_SEGMENT] when there is no segment to stand on.
+     */
+    fun segmentIndexFor(gate: GateMarker, points: List<FencePoint>, closedLoop: Boolean): Int {
+        val n = points.size
+        if (n < 2) return NO_SEGMENT
+        val segmentCount = if (enclosesLoop(n, closedLoop)) n else n - 1
+        var bestIndex = NO_SEGMENT
+        var bestDistanceSquared = Float.MAX_VALUE
+        for (i in 0 until segmentCount) {
+            val projected = closestPointOnSegment(gate.x, gate.y, points[i], points[(i + 1) % n])
+            val dx = projected.x - gate.x
+            val dy = projected.y - gate.y
+            val distanceSquared = dx * dx + dy * dy
+            // Strictly closer, so a tie keeps the earlier segment -- the rule
+            // the hypotenuse comparison followed, and the one the port follows.
+            if (distanceSquared < bestDistanceSquared) {
+                bestDistanceSquared = distanceSquared
+                bestIndex = i
+            }
+        }
+        return bestIndex
+    }
+
+    /** [GateSpan.segmentIndex] for a gate that sits on no segment at all. */
+    const val NO_SEGMENT = -1
+
+    /**
      * Works out the opening a gate makes in the fence.
      *
      * The gate is snapped to the nearest point on the line and then extended
@@ -58,24 +102,9 @@ object GateGeometry {
         if (points.size < 2 || pixelsPerFoot <= 0f || gate.widthFt <= 0f) return null
 
         val n = points.size
-        val segmentCount = if (closedLoop) n else n - 1
-
-        var bestIndex = -1
-        var bestPoint = FencePoint(gate.x, gate.y)
-        var bestDistance = Float.MAX_VALUE
-
-        for (i in 0 until segmentCount) {
-            val a = points[i]
-            val b = points[(i + 1) % n]
-            val projected = closestPointOnSegment(gate.x, gate.y, a, b)
-            val distance = hypot((projected.x - gate.x).toDouble(), (projected.y - gate.y).toDouble()).toFloat()
-            if (distance < bestDistance) {
-                bestDistance = distance
-                bestPoint = projected
-                bestIndex = i
-            }
-        }
+        val bestIndex = segmentIndexFor(gate, points, closedLoop)
         if (bestIndex < 0) return null
+        val bestPoint = closestPointOnSegment(gate.x, gate.y, points[bestIndex], points[(bestIndex + 1) % n])
 
         val a = points[bestIndex]
         val b = points[(bestIndex + 1) % n]
@@ -97,8 +126,6 @@ object GateGeometry {
         )
     }
 
-    /** [GateSpan.segmentIndex] for a gate that sits on no segment at all. */
-    const val NO_SEGMENT = -1
 
     /**
      * The opening a gate makes when there is no fence line for it to sit in:
@@ -174,7 +201,7 @@ object GateGeometry {
         closedLoop: Boolean,
         spans: List<GateSpan>
     ): List<Pair<FencePoint, FencePoint>> {
-        val segmentCount = if (closedLoop) points.size else points.size - 1
+        val segmentCount = if (enclosesLoop(points.size, closedLoop)) points.size else points.size - 1
         val pieces = mutableListOf<Pair<FencePoint, FencePoint>>()
         for (i in 0 until max(0, segmentCount)) {
             val a = points[i]
