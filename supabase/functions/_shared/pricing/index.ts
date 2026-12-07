@@ -338,7 +338,7 @@ export {
  * bump ad30d865's leg-by-leg panel count should have carried on 5 Dec and did
  * not, which left the phone and the office comparing as equal engines while they
  * priced cornered runs differently. The twin note in EstimateEngine.kt has the
- * whole story; tests/a249 is the guard that was missing.
+ * whole story; tests/a251 is the guard that was missing.
  */
 export const PRICING_ENGINE_VERSION = "2026.12.7";
 

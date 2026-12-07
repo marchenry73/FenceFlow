@@ -43,7 +43,7 @@
 // the stripping both ways -- a comment-only edit must NOT move the hash, and a
 // one-character code edit MUST.
 //
-// Run: node --test tests/a249-the-engine-version-moves-with-the-engine.test.mjs
+// Run: node --test tests/a251-the-engine-version-moves-with-the-engine.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

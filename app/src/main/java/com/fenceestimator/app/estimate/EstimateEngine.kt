@@ -424,7 +424,7 @@ object EstimateEngine {
      * corner, drawn-l-panels-gate-on-one-leg among them, so the leg-by-leg
      * count is pinned on both engines. What was stale was only the label.
      *
-     * tests/a249 is the guard that was missing; it now holds the version and
+     * tests/a251 is the guard that was missing; it now holds the version and
      * the engine's fingerprint as independent signals.
      */
     const val PRICING_ENGINE_VERSION = "2026.12.7"
