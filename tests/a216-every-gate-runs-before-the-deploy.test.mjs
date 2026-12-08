@@ -23,7 +23,7 @@
  *
  *   node tests/a216-every-gate-runs-before-the-deploy.test.mjs
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const FILE = '.github/workflows/pages.yml';
 const src = readFileSync(FILE, 'utf8');
@@ -113,6 +113,73 @@ const baitGates = BAIT
   .filter(({ l }) => /^\s*run:\s*.*\btests\//.test(l));
 ok('the scan would catch a gate placed after the deploy',
    baitGates.length === 1 && baitGates[0].i > baitDeploy);
+
+// ------------------------------------------- a named gate that is not there
+//
+// Ordering was this file's original question. Existence is the other half of
+// it: a step is also not a gate if the file it names has been renamed, moved
+// or deleted. GitHub would fail that step, which is the right outcome -- but
+// it fails it AFTER a push, and the local suite would have said nothing.
+
+const named = gateSteps
+  .map(g => ({ ...g, file: (g.cmd.match(/\btests\/(\S+)/) || [])[1] }))
+  .filter(g => g.file);
+ok('every gate step names a file under tests/', named.length === gateSteps.length,
+   `${gateSteps.length} gate steps, ${named.length} with a tests/ path`);
+
+const onDisk = new Set(readdirSync('tests'));
+const absent = named.filter(g => !onDisk.has(g.file));
+ok('every gate the workflow names exists in tests/', absent.length === 0,
+   absent.map(g => `${FILE}:${g.line}  ${g.label}\n         names tests/${g.file}, which is not there`).join('\n       '));
+
+ok('CANARY: that would catch a gate whose file is gone',
+   !onDisk.has('a216-bait-no-such-gate.test.mjs'));
+
+// ------------------------------------ and the local runner reads THIS list
+//
+// scripts/run-website-tests.mjs has to run the gates too, or a clean local run
+// means nothing: on 8 Dec 2026 a86-mutate was red in CI while the local suite
+// said 375/375, because it discovered only *.test.mjs. It was fixed with three
+// filenames typed into the script -- and a255 was added here the same day
+// without them. Two lists, one of them already wrong.
+//
+// So the invariant is not "the runner names these three". It is that the runner
+// does not keep a list at all: it reads this file.
+const RUNNER = 'scripts/run-website-tests.mjs';
+const runner = readFileSync(RUNNER, 'utf8');
+
+/* COMMENTS STRIPPED FIRST, for both questions below.
+ *
+ * The runner explains this whole business in a block comment that names
+ * .github/workflows/pages.yml and all three mutate harnesses. Asked of the raw
+ * source, "does it read the workflow?" is answered YES by the sentence saying
+ * it should, and "does it keep a typed list?" fails on correct code. The first
+ * draft of this check did exactly that and its canary stayed green while the
+ * runner read somewhere/else.yml (MEMORY.md, "my check matched my own
+ * comment"). Strings are what run; prose is not. */
+const strip = (s) => s
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .split('\n').map(l => l.replace(/\/\/.*$/, '')).join('\n');
+const code = strip(runner);
+// A fresh regex per call: a shared /g literal carries lastIndex between calls.
+const typedIn = (s) => [...s.matchAll(/['"`][A-Za-z0-9_-]+\.(?:test\.)?mjs['"`]/g)].map(m => m[0]);
+
+ok('the local runner reads its gate list out of this workflow',
+   code.includes(FILE),
+   `${RUNNER} does not name ${FILE} in its code (a mention in a comment does not count)`);
+
+ok('CANARY: a mention of the workflow in a comment would not count',
+   !strip(`// the gates are named in ${FILE}\n`).includes(FILE));
+
+const typed = typedIn(code);
+ok('and keeps no typed list of gate filenames of its own', typed.length === 0,
+   `found ${typed.join(', ')} in ${RUNNER} outside comments -- a second list to keep in step`);
+
+ok('CANARY: that would catch a typed list coming back',
+   typedIn('const GATES = ["a84-mutate.mjs", "a86-mutate.mjs"];').length === 2);
+ok('CANARY: and the comment stripper really strips',
+   typedIn('/* a list of "a84-mutate.mjs" */').length === 1 &&
+   typedIn(strip('/* a list of "a84-mutate.mjs" */ // and "a86-mutate.mjs"')).length === 0);
 
 console.log(`\n  ${pass} passed, ${fail} failed  (${gateSteps.length} gate steps seen)\n`);
 process.exit(fail ? 1 : 0);

@@ -21,7 +21,7 @@
 //
 // Full per-test timings land in the report file named at the end. Exit code is
 // the number of files that failed or timed out, capped at 255.
-import { readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
@@ -56,10 +56,35 @@ const SLOW_MS = 10_000;
  * in CI and the live site did not publish. A local run that cannot see a
  * deploy gate is a run that says "ready to ship" without having asked.
  *
- * Added by name rather than by a looser glob: these three are gates, and a
- * new tests/*-mutate.mjs is not one until somebody also names it in
- * pages.yml. Missing ones are reported below instead of being skipped. */
-const GATES = ["a84-mutate.mjs", "a86-mutate.mjs", "a90-mutate.mjs"];
+ * Not a looser glob either: a new tests/*-mutate.mjs is not a gate until
+ * somebody names it in pages.yml, which is the rule pages.yml states about
+ * itself. So the names are READ OUT OF pages.yml rather than typed here.
+ *
+ * They were typed here, as three literals, and that lasted a day: a255 was
+ * named in pages.yml on 8 Dec 2026 and this list did not move, because a
+ * second place to remember is a place to forget. Reading the workflow makes
+ * the rule enforce itself -- whatever blocks the deploy is what runs here, and
+ * the two cannot drift apart. tests/a216 holds the other direction: every gate
+ * the workflow names has to exist on disk.
+ *
+ * An unreadable or unrecognisable workflow is a FAILURE, never an empty list.
+ * Zero gates would make this runner quietly stop checking the one thing it was
+ * written to check, and report a clean run while doing it. */
+const WORKFLOW = ".github/workflows/pages.yml";
+const GATE_RUN = /^\s*run:\s*node\s+(?:--test\s+)?tests\/(\S+)/;
+let GATES = [];
+let gatesUnreadable = "";
+try {
+  GATES = [...new Set(
+    readFileSync(join(ROOT, WORKFLOW), "utf8").split(/\r?\n/)
+      .filter((l) => !/^\s*#/.test(l))
+      .map((l) => l.match(GATE_RUN))
+      .filter(Boolean)
+      .map((m) => m[1]))];
+  if (!GATES.length) throw new Error("no `run: node tests/...` step in it -- its shape changed");
+} catch (e) {
+  gatesUnreadable = e.message;
+}
 
 const present = readdirSync(join(ROOT, "tests"));
 const missingGates = GATES.filter((g) => !present.includes(g));
@@ -115,9 +140,16 @@ writeFileSync(out, report.join("\n") + "\n");
 /* A gate that has been renamed or deleted must not drop out of the count in
    silence -- that is how a run keeps saying 375/375 while a deploy gate is no
    longer being asked anything at all. */
+if (gatesUnreadable) {
+  console.log(`\nWARNING: could not work out which tests are deploy gates: ${gatesUnreadable}`);
+  console.log(`  Reading ${WORKFLOW}. Until that is fixed, this run cannot tell you whether`);
+  console.log("  the checks that block the deploy pass, so it counts as a failure rather than");
+  console.log("  letting an empty gate list read as a clean run.");
+  fail += 1;
+}
 if (missingGates.length) {
-  console.log(`\nWARNING: ${missingGates.length} deploy gate(s) named here are not in tests/: ${missingGates.join(", ")}`);
-  console.log("  They are named in .github/workflows/pages.yml. Either restore them or take them out of both places.");
+  console.log(`\nWARNING: ${missingGates.length} deploy gate(s) named in the workflow are not in tests/: ${missingGates.join(", ")}`);
+  console.log(`  They are named in ${WORKFLOW}. Either restore them or take them out of both places.`);
   fail += missingGates.length;
 }
 
