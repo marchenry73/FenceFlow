@@ -2303,6 +2303,27 @@
     </div>
 
     <div id="tab-jobs" style="display:none">
+      <!-- JOBS ON THE MAP.
+           It belongs HERE, inside the panel whose view bar carries its
+           button. Until 8 Dec 2026 this box sat in #tab-cal: the button
+           moved into the Jobs bar on 5 Dec and the box did not follow.
+           #tab-cal is display:none whenever Jobs is on screen, so the
+           click un-hid a box inside a container the browser was not
+           drawing -- sixteen tiles fetched, every pin painted, 0 x 0 on
+           screen, nothing in the console, and #vtabMap lit as the active
+           view above a page that had not changed.
+
+           a254 walks the container nesting and fails if it is ever moved
+           back out, which a wiring test cannot see: the button and the
+           box were each correct on their own. -->
+      <div class="panel" id="mapBox" style="display:none">
+        <h2 style="margin:0 0 8px" data-t="mapHead">Jobs on the map</h2>
+        <p class="sub" id="mapNote" style="margin:0 0 10px"></p>
+        <div id="mapCanvasWrap" style="position:relative;border-radius:10px;overflow:hidden">
+          <canvas id="mapCanvas" style="display:block;width:100%"></canvas>
+        </div>
+        <div class="cal-legend" id="mapLegend"></div>
+      </div>
       <div class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
           <h2 style="margin:0" data-t="jobsHead">Jobs</h2>
@@ -2355,14 +2376,6 @@
 
     <div id="tab-cal" style="display:none">
       <div class="panel">
-        <div class="panel" id="mapBox" style="display:none">
-        <h2 style="margin:0 0 8px" data-t="mapHead">Jobs on the map</h2>
-        <p class="sub" id="mapNote" style="margin:0 0 10px"></p>
-        <div id="mapCanvasWrap" style="position:relative;border-radius:10px;overflow:hidden">
-          <canvas id="mapCanvas" style="display:block;width:100%"></canvas>
-        </div>
-        <div class="cal-legend" id="mapLegend"></div>
-      </div>
       <div class="cal-layout">
         <div class="cal-main">
       <div class="cal-head">
