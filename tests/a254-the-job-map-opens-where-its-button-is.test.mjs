@@ -145,18 +145,31 @@ ok("2d and its only display:none ancestor is #tab-jobs, which switchTab un-hides
    hidden !== null && hidden.length === 1 && hidden[0] === "tab-jobs",
    `hidden ancestors: ${hidden === null ? "(walk found nothing)" : hidden.join(", ") || "(none)"}`);
 
-console.log("\n3. THE HANDLER STILL ONLY TOGGLES THE BOX'S OWN DISPLAY");
-/* The fix is a move, not new logic. If someone later "fixes" this by making
-   the handler switch tabs instead, the Map button starts taking the jobs
-   list off screen -- a different bug wearing the same green test. */
+console.log("\n3. THE HANDLER BRINGS THE PANEL THE BOX LIVES IN ON SCREEN");
+/* Putting the box in #tab-jobs fixes the List view and nothing else. The
+   same bar offers Pipeline and Production, and from either of those a bare
+   reveal un-hides the box inside a panel the browser is not drawing -- the
+   identical invisible failure, one view along. Measured from Pipeline
+   before this: 0 x 0 again. So the button must switch to the panel its box
+   lives in, and that panel must be the one section 2 found it in. */
 const handlerAt = page.indexOf("$('vtabMap').addEventListener");
 const handler = handlerAt > 0 ? page.slice(handlerAt, handlerAt + 420) : "";
 ok("3a the handler was found",
-   handler.includes("renderJobsMap"), "the wiring moved; 3b and 3c would mean nothing");
-ok("3b it renders the map, or hides the box, and does not switch tabs",
-   /renderJobsMap\(\)/.test(handler) && !/switchTab/.test(handler),
-   "switchTab here would take the jobs list off screen to show the map");
-ok("3c and renderJobsMap un-hides the box itself, so moving the markup is all that was needed",
+   handler.includes("renderJobsMap"), "the wiring moved; 3b to 3d would mean nothing");
+ok("3b it brings #tab-jobs forward, so Map works from Pipeline and Production too",
+   /switchTab\('jobs'\)/.test(handler),
+   "without this the button does nothing at all on two of the bar's three views");
+ok("3c and it switches to no OTHER panel, which would take the map off screen with it",
+   (handler.match(/switchTab\('([a-z]+)'\)/g) || []).every(s => s === "switchTab('jobs')"),
+   `switchTab calls: ${JSON.stringify(handler.match(/switchTab\('[a-z]+'\)/g))}`);
+/* The panel it switches to must be the panel the box is actually in. These
+   are two separate facts in two separate places, and a move that updated
+   only one of them is exactly how this bug happened. */
+ok("3d the panel it opens is the panel #mapBox lives in",
+   ancestorIds.includes("tab-jobs") && /switchTab\('jobs'\)/.test(handler),
+   `box is in ${JSON.stringify(ancestorIds)}, handler opens ` +
+   `${JSON.stringify(handler.match(/switchTab\('[a-z]+'\)/g))}`);
+ok("3e and renderJobsMap un-hides the box itself, so the handler need not",
    /async function renderJobsMap\(\)\{\s*\$\('mapBox'\)\.style\.display='';/.test(
      page.replace(/\r\n/g, "\n")));
 

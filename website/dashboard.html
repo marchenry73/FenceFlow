@@ -37103,15 +37103,24 @@ try{
 // replaces the first pass through with.
 $('newJob').addEventListener('click',()=>openWizard(null));
 $('openImport').addEventListener('click',()=>{ $('impOverlay').classList.add('on'); });
-/* Map moved into the Jobs view bar on 5 Dec 2026. Same control, same
-   behaviour, one id: #vtabMap is not a .tab, because it opens a box inside
-   the Jobs panel rather than switching panels, and the delegated .tab
-   listener would call switchTab(undefined). The bar marks it active while
-   the box is open, which is the only reason this handler now touches a
-   class -- switchTab cannot do it, having no data-tab to go by. */
+/* Map moved into the Jobs view bar on 5 Dec 2026. #vtabMap is not a .tab:
+   it carries no data-tab, so the delegated .tab listener would call
+   switchTab(undefined). The bar marks it active while the box is open,
+   which is why this handler touches a class -- switchTab cannot do it,
+   having no data-tab to go by.
+
+   It DOES bring the jobs list forward, though the comment here said for
+   three days that it did not. #mapBox lives in #tab-jobs, and this bar also
+   offers Pipeline and Production: from either of those, revealing the box
+   without switching panels un-hides it inside a panel the browser is not
+   drawing, and the screen does not change. That is the bug that moved the
+   box out of #tab-cal on 8 Dec 2026, surviving one view along, and it is
+   why the switch is here rather than in a comment promising it is not
+   needed. a254 checks the panel the box lives in is the panel this opens. */
 $('vtabMap').addEventListener('click',()=>{
   const box=$('mapBox');
-  if(box.style.display==='none'){ renderJobsMap(); } else { box.style.display='none'; }
+  if(box.style.display==='none'){ switchTab('jobs'); renderJobsMap(); }
+  else { box.style.display='none'; }
   $('vtabMap').classList.toggle('on', $('mapBox').style.display !== 'none');
 });
 $('qboExport').addEventListener('click',exportQuickBooks);
