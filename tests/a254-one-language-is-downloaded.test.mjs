@@ -167,5 +167,56 @@ console.log("\n6. WHICH LANGUAGE THE OFFICE STARTS IN");
   globalThis.localStorage = good;
 }
 
+/* -------------------------------------------------------------------------
+   7. A PAGE MUTATION STILL REACHES THE TABLE.
+
+   The mutation harnesses break a copy of dashboard.html and require the
+   named check to go red. While the table was inline, renaming a TL key
+   erased it from the page outright. After the split, pageWithTable() appends
+   the real table back, so a mutation applied only to the page is masked --
+   the key is still in the appended English, the grep still finds it, and the
+   check passes on a page that no longer uses it. a86's 4a survived exactly
+   that way and blocked a deploy on 8 Dec 2026.
+
+   writeMutatedI18n() is the fix: it writes a mutated i18n tree beside the
+   mutant. This proves it actually cuts, in both directions -- a harness that
+   silently wrote unmutated copies would look identical from outside.
+   ------------------------------------------------------------------------- */
+{
+  const { writeMutatedI18n, I18N_LANGS: LIB_LANGS, pageWithTable } =
+    await import("./a27-pricelist-lib.mjs");
+  const { mkdtempSync, readFileSync, existsSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+
+  const base = mkdtempSync(join(tmpdir(), "a254-i18n-"));
+  const KEY = "attnOffMeansBlind"; // the key a86's 4a renames
+  const cut = writeMutatedI18n(join(base, "cut"), (t) => t.split(KEY).join("attnNoneOpen"));
+  const kept = writeMutatedI18n(join(base, "kept"), (t) => t);
+
+  ok("7a the loader is written at <dir>.mjs, where I18N_DIR looks for it",
+    existsSync(cut + ".mjs"));
+  ok("7b every language we have is written, not just English",
+    LIB_LANGS.every((c) => existsSync(join(cut, c + ".mjs"))), LIB_LANGS.join(","));
+
+  /* The question the harness actually asks: is the key still findable in what
+     pageWithTable() hands the check? A bare page with no inline table, so the
+     only place the key could come from is the appended translations. */
+  const bare = "/* a page with no TL literal */\n";
+  const withCut = pageWithTable(bare, cut);
+  const withKept = pageWithTable(bare, kept);
+  ok("7c a renamed key is gone from the appended table, so the check can go red",
+    !withCut.includes(KEY));
+  ok("7d CANARY: the identity transform leaves it there -- so 7c is measuring the cut and not an empty read",
+    withKept.includes(KEY));
+  ok("7e and the cut really replaced it rather than deleting the table",
+    withCut.includes("attnNoneOpen") && withCut.length > bare.length + 1000,
+    String(withCut.length));
+
+  /* Reading the repository's own copies is what the bug looked like. */
+  ok("7f the mutated tree is not the repository's own directory",
+    !cut.split("\\").join("/").endsWith("website/js/i18n"), cut);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

@@ -46,8 +46,25 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PER_TEST_MS = Number(process.env.TEST_TIMEOUT_MS || 300_000);
 const SLOW_MS = 10_000;
 
-const tests = readdirSync(join(ROOT, "tests"))
-  .filter((f) => f.endsWith(".test.mjs")).sort();
+/* THE MUTATION HARNESSES ARE NOT *.test.mjs, AND THEY ARE DEPLOY GATES.
+ *
+ * tests/a84-mutate.mjs, a86-mutate.mjs and a90-mutate.mjs break a copy of the
+ * page one way at a time and require the named check to go red. They are
+ * named in .github/workflows/pages.yml, so a red one BLOCKS THE DEPLOY -- but
+ * they do not end in .test.mjs, so this runner never discovered them. On
+ * 8 Dec 2026 that gap read as a clean local 375/375 while a86-mutate was red
+ * in CI and the live site did not publish. A local run that cannot see a
+ * deploy gate is a run that says "ready to ship" without having asked.
+ *
+ * Added by name rather than by a looser glob: these three are gates, and a
+ * new tests/*-mutate.mjs is not one until somebody also names it in
+ * pages.yml. Missing ones are reported below instead of being skipped. */
+const GATES = ["a84-mutate.mjs", "a86-mutate.mjs", "a90-mutate.mjs"];
+
+const present = readdirSync(join(ROOT, "tests"));
+const missingGates = GATES.filter((g) => !present.includes(g));
+const tests = present
+  .filter((f) => f.endsWith(".test.mjs") || GATES.includes(f)).sort();
 
 const report = [];
 const failures = [];
@@ -95,6 +112,15 @@ for (const f of failures) {
 
 const out = join(tmpdir(), "website-test-report.txt");
 writeFileSync(out, report.join("\n") + "\n");
+/* A gate that has been renamed or deleted must not drop out of the count in
+   silence -- that is how a run keeps saying 375/375 while a deploy gate is no
+   longer being asked anything at all. */
+if (missingGates.length) {
+  console.log(`\nWARNING: ${missingGates.length} deploy gate(s) named here are not in tests/: ${missingGates.join(", ")}`);
+  console.log("  They are named in .github/workflows/pages.yml. Either restore them or take them out of both places.");
+  fail += missingGates.length;
+}
+
 console.log(`\npass=${pass} fail=${fail} timeout=${timeout} of ${tests.length}`);
 console.log(`full timings: ${out}`);
 // NOTHING here is red on purpose any more. A clean run means every file passed.

@@ -6,7 +6,7 @@
 // website/dashboard.html unless A27_PAGE names another file, which is how the
 // red runs are done -- the same tests pointed at a scratch copy of the page with
 // one guard removed, to prove each check can actually fail.
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -149,6 +149,42 @@ export function i18nSource(dir = I18N_DIR) {
   const p = (dir || I18N_DIR) + ".mjs";
   if (!existsSync(p)) throw new Error("the i18n loader is not at " + p);
   return readFileSync(p, "utf8");
+}
+
+/* A PAGE MUTATION HAS TO REACH THE TRANSLATION FILES TOO.
+ *
+ * The mutation harnesses (a84-, a86-, a90-mutate.mjs) break a COPY of
+ * dashboard.html one way at a time and require the named check to go red.
+ * While the TL table was inline, `src.split(from).join(to)` hit every
+ * occurrence of a key -- the call site AND its three table entries -- so
+ * renaming one erased it from the page entirely and the check failed.
+ *
+ * After the split the table is three separate files, and pageWithTable()
+ * appends the REAL ones back onto the mutated page. A mutation applied only to
+ * dashboard.html is then masked: the key is still present in the appended
+ * English table, the grep still finds it, and the check passes on a page that
+ * no longer uses it. a86's 4a mutation survived exactly that way and blocked a
+ * deploy -- which is the gate doing its job, and the only reason this was not
+ * a silently toothless check.
+ *
+ * So the mutant needs a mutated i18n tree beside it. This writes one under
+ * `dir`, laid out the way I18N_DIR expects -- the loader at `<dir>.mjs`, each
+ * language at `<dir>/<code>.mjs` -- and returns `dir`, ready for A27_I18N_DIR.
+ * `apply` is the same text transform the harness used on the page; pass
+ * `t => t` for a mutation aimed at some other file, so the check still reads a
+ * table from the scratch directory rather than the repository's.
+ */
+export function writeMutatedI18n(dir, apply) {
+  const want = (dir || "").replace(/[\/\\]$/, "");
+  if (!want) throw new Error("writeMutatedI18n needs a directory to write into");
+  mkdirSync(want, { recursive: true });
+  writeFileSync(want + ".mjs", apply(i18nSource(I18N_DIR)), "utf8");
+  for (const code of I18N_LANGS) {
+    const from = join(I18N_DIR, code + ".mjs");
+    if (!existsSync(from)) throw new Error("no translations to copy at " + from);
+    writeFileSync(join(want, code + ".mjs"), apply(readFileSync(from, "utf8")), "utf8");
+  }
+  return want;
 }
 
 /** The TL translation table, evaluated the way office-language-parity does. */

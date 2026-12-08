@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { writeMutatedI18n } from "./a27-pricelist-lib.mjs";
 
 const src = readFileSync("website/dashboard.html", "utf8");
 
@@ -89,6 +90,12 @@ for (const [suite, what, from, to] of MUTANTS) {
   }
   const p = join(tmpdir(), `a90-mutant-${suite}.html`);
   writeFileSync(p, src.split(from).join(to), "utf8");
+  /* The translation files take the same cut as the page. a89 reads the page
+     through pageWithTable(), which appends the table back; left pointing at
+     the repository's own copies, a renamed TL key would still be found there
+     and the mutation would survive on a page that no longer uses it. */
+  const i18n = writeMutatedI18n(join(tmpdir(), `a90-i18n-${suite}`),
+    (t) => t.split(from).join(to));
   let red = false;
   try {
     execFileSync(process.execPath, [TEST[suite]],
@@ -97,7 +104,8 @@ for (const [suite, what, from, to] of MUTANTS) {
       // under their own names. Setting only A27_PAGE meant a89 happily read
       // the REAL page and its mutation "survived" -- a harness that tests the
       // wrong file reports the check as toothless when it is fine.
-      { env: { ...process.env, A27_PAGE: p, A89_PAGE: p, A86_PAGE: p, A84_PAGE: p, A85_PAGE: p }, encoding: "utf8" });
+      { env: { ...process.env, A27_PAGE: p, A89_PAGE: p, A86_PAGE: p, A84_PAGE: p, A85_PAGE: p,
+               A27_I18N_DIR: i18n }, encoding: "utf8" });
   } catch { red = true; }
   console.log(`  ${red ? "killed  " : "SURVIVED"}  [${suite}] ${what}`);
   if (!red) survived++;
