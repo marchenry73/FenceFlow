@@ -7844,6 +7844,12 @@ let failedJobPayments=[];
 let paymentsFullyLoaded = false;
 let fieldChanges=[];
 let jobCosting=[];
+/* Outstanding quote_reapprovals rows ({job_id, told_at}) for the jobs waiting
+   on a fresh approval, so the Action Centre can say whether the customer has
+   been written to. [] means asked and none; null means the read FAILED and
+   the answer is unknown -- which is not the same as "nobody was told", and
+   the alert text is careful about the difference. */
+let reapprovalsOutstanding=[];
 let auditTrail=[];
 let arAging=[];
 // ar_aging()'s rows exactly as the server sent them, before anchorArRows()
@@ -9190,6 +9196,37 @@ async function loadAll(){
     });
   } else jobCosting = [];
 
+  /* HAS ANYBODY TOLD THESE CUSTOMERS?
+
+     The Action Centre already lists a job whose drawing changed after
+     approval. What it could not say is whether the office has written to
+     her about it -- so a list of five looked the same on the day the letters
+     went out as it did a month before, and there was nothing to work
+     through.
+
+     Asked only for the jobs the database already says are waiting, and
+     capped at 500 -- WELL under PostgREST's thousand-row cut, which arrives
+     as a short list and not as an error. The narrowing filter is a bound in
+     practice and not a bound in principle: `.in()` is many parents, however
+     few they are today, so the limit is written out and the cut is then
+     DETECTED rather than trusted. Coming back full means this read cannot be
+     relied on, and an unreliable answer is recorded as "unknown" rather than
+     published as fact about who has been written to.
+     No waiting job, no query at all. */
+  const reapprovalWaitingIds = (jobs || []).filter(j => j && j.reapproval_required_at).map(j => j.id);
+  reapprovalsOutstanding = [];
+  if (reapprovalWaitingIds.length) {
+    const told = await db.from('quote_reapprovals').select('job_id,told_at')
+      .in('job_id', reapprovalWaitingIds).is('resolved_at', null).limit(500);
+    // A failed read must not read as "nobody has been told". Left null so the
+    // alert says only what it knew before this feature existed, rather than
+    // asserting the worse of the two answers on no evidence. A read that came
+    // back at the cap is treated the same way: it may be a partial answer,
+    // and a partial answer here is indistinguishable from a wrong one.
+    reapprovalsOutstanding = (told.error || (told.data || []).length >= 500)
+      ? null : (told.data || []);
+  }
+
   // Dashboard first: everything renderDash() reads (jobs, payments, times,
   // fieldChanges, failedJobPayments, employees, stageEvents, jobCosting) is
   // in hand at this point, so it paints here rather than waiting on the
@@ -10449,9 +10486,26 @@ function renderDash(){
     .sort((a,b) => d(a.reapproval_required_at) - d(b.reapproval_required_at))
     .forEach(j => {
       const days = Math.floor((nowMs - d(j.reapproval_required_at).getTime()) / 864e5);
+      /* Whether she has been written to, when we actually know. A failed read
+         left reapprovalsOutstanding null, and then this says nothing either
+         way rather than printing the worse answer on no evidence. Rows we
+         have but none for this job is the same unknown: the job is waiting,
+         so a withdrawal row exists, and not finding one means this read did
+         not see it.
+         "Not told" needs EVERY outstanding row untold -- one letter covers
+         them all, so a single told row means she has heard. */
+      const rows = reapprovalsOutstanding && reapprovalsOutstanding.filter(r => r && r.job_id === j.id);
+      const toldState = !rows || !rows.length ? ''
+        : rows.some(r => r.told_at) ? 'told' : 'nottold';
       items.push({ urgent:true, severity:'warn',
-        text: tr('alertTxtNeedsReapproval', String(days), name(j)),
-        id: j.id, key:'needs_reapproval:'+j.id, fp:j.reapproval_required_at });
+        text: tr('alertTxtNeedsReapproval', String(days), name(j))
+          + (toldState ? ' ' + tr(toldState === 'told' ? 'alertTxtReapprovalTold' : 'alertTxtReapprovalNotTold') : ''),
+        id: j.id, key:'needs_reapproval:'+j.id,
+        // The fingerprint decides whether this is the same alert the office
+        // already dismissed. It has to move when the told state does, or
+        // telling the customer would leave a stale "nobody has written"
+        // sitting on a dismissed item.
+        fp: j.reapproval_required_at + '|' + toldState });
     });
 
   // Labour has already cost more than it was priced at. Not a warning about
@@ -20139,7 +20193,13 @@ function takeoffWords(before, after) {
   const { data, error } = await db.from('quote_reapprovals')
     .select('id,at,run_label,run_sync_id,takeoff_before,takeoff_after,reason,'
       + 'prior_approved_at,prior_approved_name,prior_contract_total,'
-      + 'run_snapshot_before,resolved_at,resolved_name')
+      + 'run_snapshot_before,resolved_at,resolved_name,'
+      // r81. Null told_at IS "nobody has told her": the three columns the
+      // office may write, and the only way this panel can tell "not told"
+      // from "told twice". They exist on the live table -- asking for a
+      // column that does not would fail the WHOLE select and empty the
+      // panel, not just drop a field.
+      + 'told_at,told_to,told_message_id')
     .eq('job_id', job.id).order('at', { ascending: false });
   // THE QUERY FAILED. This used to leave through the same door as "this job has
   // no withdrawn approvals", and the panel went away either way -- so a failure
@@ -20234,10 +20294,22 @@ function takeoffWords(before, after) {
       : REAPPROVAL_ROW_WHY_NOT[st.kind]
         ? '<div class="reapp-note">' + esc(tr(REAPPROVAL_ROW_WHY_NOT[st.kind])) + '</div>'
         : '';
+    /* WAS SHE TOLD?
+       Only on a row that is still outstanding. On a settled row the customer
+       plainly knows -- she approved again -- and printing "not told" beside
+       that would be a sentence contradicted by the line above it.
+       told_at is null until the office sends the letter AND the send comes
+       back confirmed, so "Not told yet" is the honest default rather than an
+       absence of data being read as bad news. */
+    const told = row.resolved_at ? ''
+      : '<div class="reapp-note">' + esc(row.told_at
+          ? tr('reapprovalTold', d(row.told_at).toLocaleDateString(LANG, { dateStyle: 'medium' }),
+              row.told_to || tr('reapprovalToldNoAddress'))
+          : tr('reapprovalNotTold')) + '</div>';
     // --line-soft was never defined in this file, so the separator fell back
     // to transparent and two withdrawn approvals ran together as one block.
     return '<div class="reapp-row">'
-      + '<div class="reapp-when">' + esc(line) + '</div>' + total + change + ordering + partial + action + '</div>';
+      + '<div class="reapp-when">' + esc(line) + '</div>' + total + change + told + ordering + partial + action + '</div>';
   }).join('');
   syncJobChangesPanel();
 }
@@ -22648,6 +22720,12 @@ async function offerReapprovalEmail(){
     // What she has already paid is not at risk, and saying so is the whole
     // point of the paragraph the template adds for it.
     paymentTaken: netPaid(j) > 0.005,
+  }, {
+    // The job whose outstanding withdrawals this send records as told, IF it
+    // goes out. The id value and not the job object, because the compose
+    // window can sit open while somebody opens another job: the letter
+    // belongs to the job it was written about.
+    reapprovalTellFor: j.id,
   });
 }
 
@@ -22657,7 +22735,7 @@ async function offerReapprovalEmail(){
    refusal BEFORE offering anything, read the company facts once, re-check the
    open job after every await, and open the compose window rather than sending.
    A second copy per letter would be three places to keep that in step. */
-async function jobLifecycleMailCompose(j, template, extra){
+async function jobLifecycleMailCompose(j, template, extra, opts){
   const to = jobMailTo();
   const facts = await quoteSendCompanyFacts();
   if (openJob !== j) return;   // another job opened while the rows loaded
@@ -22683,7 +22761,10 @@ async function jobLifecycleMailCompose(j, template, extra){
     to: to[0],
     subject: email.subject,
     body: email.text,
-    jobSyncId: j.sync_id || null
+    jobSyncId: j.sync_id || null,
+    // Only the re-approval letter sets this, and only composeSent() reads it,
+    // so no other letter can mark a customer as told.
+    reapprovalTellFor: (opts && opts.reapprovalTellFor) || null,
   });
 }
 
@@ -29275,6 +29356,12 @@ async function openCompose(opts){
     // stamps IF it goes out. Read in composeSent() and nowhere else, so a
     // failed, refused or unconfirmed send cannot mark a quote as sent.
     quoteSendFor: o.quoteSendFor || null,
+    // Set only by offerReapprovalEmail(): the job whose outstanding withdrawn
+    // approvals this send records as told IF it goes out. Read in
+    // composeSent() and nowhere else, for the same reason quoteSendFor is --
+    // a failed, refused or unconfirmed send must not tell the office that the
+    // customer has been written to.
+    reapprovalTellFor: o.reapprovalTellFor || null,
     busy: false, done: false, unconfirmed: false, initial: '',
     // The draft row this compose owns, once there is one. Null until he has
     // actually written something: opening and closing the window should not
@@ -29742,6 +29829,10 @@ function composeSent(c, body){
   // return earlier in sendCompose() without coming through here.
   dropComposeDraft();
   if (c.quoteSendFor) markQuoteSentAfterEmail(c.quoteSendFor, c.sentTo);
+  // The same rule, for the letter that tells a customer her approval was
+  // withdrawn: the record is written here, where the send is confirmed, and
+  // nowhere else.
+  if (c.reapprovalTellFor) markReapprovalToldAfterEmail(c.reapprovalTellFor, c.sentTo, body.message_id);
   if (mailTabOpen()) {
     msg('mailMsg', tr('mailSentOk'), 'ok');
     loadMailThreads(true, true).then(() => {
@@ -30455,6 +30546,54 @@ async function markQuoteSentAfterEmail(syncId, sentTo){
   // renderQuoteBlock, not showJob: it is the one that draws q_status ("Sent
   // ...") and the quote buttons, and it reads openJob rather than reloading.
   if (openJob && openJob.sync_id === syncId) renderQuoteBlock();
+}
+
+/* THE CUSTOMER HAS BEEN TOLD HER APPROVAL WAS WITHDRAWN.
+
+   Reached from composeSent() alone, so this is written when the send came
+   back 'sent' and never when it failed, was refused, or went unconfirmed.
+   A record saying somebody was written to when they were not is worse than
+   no record: the office would stop chasing a customer who never heard.
+
+   EVERY OUTSTANDING ROW, not just the newest. A job can collect several
+   drawing changes before anybody writes, and the one letter tells her about
+   the lot -- so marking only one would leave the others reading "not told"
+   and the office would write again about a change already covered. Settled
+   rows are left alone: she approved after those, which is better evidence
+   than any marker here.
+
+   Told again later, told_at moves to the later date. The question the office
+   asks this column is "does she know as things stand", not "when did we
+   first write", and the mail thread is the full history either way.
+
+   The three columns are the whole of what r81 grants the office on this
+   table: prior_contract_total, prior_signed_at and prior_signature_path are
+   evidence of what the customer agreed to, and the grant is column-scoped so
+   a browser cannot reach them. A patch that named a fourth column would be
+   refused by the database, not quietly dropped. */
+async function markReapprovalToldAfterEmail(jobId, sentTo, messageId){
+  if (!jobId) return;
+  const patch = {
+    told_at: new Date().toISOString(),
+    // The address it ACTUALLY went to, which is the live recipient box and
+    // not whatever is stored on the job -- a corrected typo must leave the
+    // corrected address here. Empty string rather than null: the column is
+    // NOT NULL with a '' default, so null would be refused outright.
+    told_to: Array.isArray(sentTo) && sentTo.length ? sentTo.join(', ') : '',
+    // The mail_messages row this send created, so a bounce can be traced
+    // back to the change it was about. (Not the provider's own header id --
+    // that is on the mail_messages row, one hop away.)
+    told_message_id: messageId ? String(messageId) : '',
+  };
+  const { error } = await db.from('quote_reapprovals').update(patch)
+    .eq('job_id', jobId).is('resolved_at', null);
+  // Said out loud, never swallowed. The letter DID go; if the marker did not
+  // land, this panel still reads "not told" and the office writes again --
+  // so the one thing it must not do is fail in silence.
+  if (error) { msg('reapprovalHistoryMsg', tr('reapprovalToldStampFailed', error.message), 'err'); return; }
+  // Re-read rather than patched in memory: the update touched an unknown
+  // number of rows, and the panel should show what the table now says.
+  if (openJob && openJob.id === jobId) loadReapprovalHistory(openJob);
 }
 
 /* After a send from compose: the rows again, if the job it was tied to is
