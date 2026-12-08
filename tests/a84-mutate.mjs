@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { writeMutatedI18n } from "./a27-pricelist-lib.mjs";
 
 const SRC = "website/dashboard.html";
 // tmpdir() rather than a Windows path, so this runs on the ubuntu Pages runner
@@ -66,10 +67,17 @@ for (const m of MUTATIONS) {
     ? original.split(m.from).join(m.to)
     : original.replace(m.from, m.to), "utf8");
 
+  /* The translation files take the same cut as the page. a84 reads the page
+     through pageWithTable(), which appends the table back; left pointing at
+     the repository's own copies, a renamed TL key would still be found there
+     and the mutation would survive on a page that no longer uses it. */
+  const i18n = writeMutatedI18n(join(OUT, `i18n-${m.id.replace("/", "-")}`),
+    (t) => (typeof m.from === "string" ? t.split(m.from).join(m.to) : t.replace(m.from, m.to)));
+
   let red = false, out = "";
   try {
     out = execFileSync(process.execPath, ["tests/a84-office-shell-wired.test.mjs"],
-      { env: { ...process.env, A84_PAGE: mutant }, encoding: "utf8" });
+      { env: { ...process.env, A84_PAGE: mutant, A27_I18N_DIR: i18n }, encoding: "utf8" });
   } catch (e) { red = true; out = String(e.stdout || ""); }
 
   // It must fail, AND it must fail on the check that claims to watch this.
