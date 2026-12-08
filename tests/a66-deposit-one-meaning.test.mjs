@@ -58,6 +58,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import { createHash } from "node:crypto";
 // The job-detail screen is eight files since 5 Dec 2026; screenSource()
 // is what readFileSync(JobDetailScreen.kt) used to mean. See
@@ -90,7 +91,7 @@ const JOB_VM = "app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailViewMo
 const PROJECT_STATUS = "app/src/main/java/com/fenceestimator/app/ui/components/ProjectStatus.kt";
 
 const jobMoneySrc = read(JOB_MONEY);
-const dashboardSrc = read("website/dashboard.html");
+const dashboardSrc = pageWithTable(read("website/dashboard.html"));
 
 // ---------------------------------------------------------------- the phone --
 //

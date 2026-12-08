@@ -24,10 +24,11 @@
 // control -- the same owner with a -APPROVE_TIME override moving approved_at --
 // was refused 42501, proving the approval guard was live throughout.
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const SRC = readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8");
+const SRC = pageWithTable(readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8"));
 
 /** Pulls one top-level `function name(...) { ... }` out of the page by
  *  brace-matching, so the text under test is the page's own text. Throws if the

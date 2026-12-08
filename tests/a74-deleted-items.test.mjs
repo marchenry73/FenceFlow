@@ -39,11 +39,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const read = (rel) => readFileSync(path.join(ROOT, rel), "utf8");
+/* dashboard.html comes back WITH the translation table appended. The table
+   moved to website/js/i18n/, and the three-language checks below read the
+   page's TEXT -- without this they count zero and stop asking anything. */
+const readRaw = (rel) => readFileSync(path.join(ROOT, rel), "utf8");
+const read = (rel) => (rel === "website/dashboard.html" ? pageWithTable(readRaw(rel)) : readRaw(rel));
 
 const BIN = "app/src/main/java/com/fenceestimator/app/cloud/TrashBin.kt";
 const VM = "app/src/main/java/com/fenceestimator/app/ui/account/TrashViewModel.kt";

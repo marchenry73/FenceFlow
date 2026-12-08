@@ -25,7 +25,10 @@
 //   5. assigned, inline
 //   6. the words
 
-import { src, load, loadTL, grab } from "./a27-pricelist-lib.mjs";
+import { src as pageOnly, load, loadTL, grab, pageWithTable } from "./a27-pricelist-lib.mjs";
+/* The page WITH the translation table appended: the table left the page for
+   website/js/i18n/, and the checks below read its text. */
+const src = pageWithTable(pageOnly);
 
 let passed = 0, failed = 0;
 const ok = (id, what, cond, detail) => {

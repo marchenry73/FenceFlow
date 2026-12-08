@@ -15,6 +15,7 @@
 // that proves each check can fail.
 
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -25,7 +26,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // way at a time and asserts the matching check goes red. A check nobody has
 // ever watched fail is a check nobody has tested.
 const PAGE = process.env.A84_PAGE || join(ROOT, "website/dashboard.html");
-const page = readFileSync(PAGE, "utf8");
+const page = pageWithTable(readFileSync(PAGE, "utf8"));
 
 let passed = 0, failed = 0;
 const ok = (id, what, cond, detail) => {

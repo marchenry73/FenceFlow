@@ -46,6 +46,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import path from 'node:path';
@@ -178,7 +179,7 @@ test('the rollback took: no job lost its line items', () => {
 
 /** dashboard.html with comment lines stripped: a must-contain check that reads
  *  comments passes on its own prose, which has produced a false green here. */
-const office = () => readFileSync(join(ROOT, 'website/dashboard.html'), 'utf8')
+const office = () => pageWithTable(readFileSync(join(ROOT, 'website/dashboard.html'), 'utf8'))
   .split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
 
 test('the costing table marks a materials-less job', () => {
@@ -213,7 +214,7 @@ test('the note exists in all three languages and is not the sell-prices one', ()
   // The two sentences say OPPOSITE things about which way the margin is wrong
   // -- sell prices make it read low, no materials make it read high. Reusing
   // the existing note would tell the owner to expect the wrong error.
-  const src = readFileSync(join(ROOT, 'website/dashboard.html'), 'utf8');
+  const src = pageWithTable(readFileSync(join(ROOT, 'website/dashboard.html'), 'utf8'));
   const notes = [...src.matchAll(/repCostingNoMaterialsNote:'([^']*(?:\\'[^']*)*)'/g)].map(m => m[1]);
   assert.strictEqual(notes.length, 3,
     `expected the note in en, es and fr; found ${notes.length}`);
@@ -229,7 +230,7 @@ test('CANARY: the French note escapes its apostrophe', () => {
   // ends the string early and leaves the rest as syntax -- the exact way this
   // page was taken down for a day and a half before (see pages.yml). The
   // syntax gate catches it; this says WHY when it does.
-  const src = readFileSync(join(ROOT, 'website/dashboard.html'), 'utf8');
+  const src = pageWithTable(readFileSync(join(ROOT, 'website/dashboard.html'), 'utf8'));
   const fr = src.match(/repCostingNoMaterialsNote:'([^']*(?:\\'[^']*)*)'/g) || [];
   const joined = fr.join('\n');
   assert.ok(!/[^\\]'[a-zA-Zé]/.test(joined.replace(/repCostingNoMaterialsNote:'/g, '')),

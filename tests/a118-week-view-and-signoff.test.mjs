@@ -6,8 +6,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 
-const src = readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8");
+const src = pageWithTable(readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8"));
 
 function region(from, to) {
   const i = src.indexOf(from);

@@ -14,6 +14,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 
 const src = readFileSync("website/dashboard.html", "utf8");
 
@@ -34,13 +35,11 @@ const grabConst = (name) => {
 };
 
 // The real English table, so a message asserted here is the message shown.
-const tlStart = src.indexOf("const TL = {");
-let depth = 0, tlEnd = -1;
-for (let i = src.indexOf("{", tlStart); i < src.length; i++) {
-  if (src[i] === "{") depth++;
-  else if (src[i] === "}") { depth--; if (!depth) { tlEnd = i + 1; break; } }
-}
-const TL = eval("(" + src.slice(src.indexOf("{", tlStart), tlEnd) + ")");
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL = loadTL(src);
 const tr = (key, ...args) => { let out = TL.en[key] || ""; args.forEach((a) => { out = out.replace("%s", a); }); return out; };
 
 const classList = (on) => {

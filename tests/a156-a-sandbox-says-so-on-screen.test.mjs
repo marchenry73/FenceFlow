@@ -23,9 +23,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 
 const adminSrc = readFileSync("website/admin.html", "utf8");
-const dashSrc = readFileSync("website/dashboard.html", "utf8");
+const dashSrc = pageWithTable(readFileSync("website/dashboard.html", "utf8"));
 
 // Comments stripped before any "must not contain" check. A check that matches
 // its own explanatory comment proves nothing, and this codebase has reported

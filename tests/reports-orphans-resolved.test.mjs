@@ -27,8 +27,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { loadTL, pageWithTable } from './a27-pricelist-lib.mjs';
 
-const src = readFileSync('website/dashboard.html', 'utf8');
+const src = pageWithTable(readFileSync('website/dashboard.html', 'utf8'));
 
 const grab = (name) => {
   const start = src.indexOf('function ' + name + '(');
@@ -73,15 +74,11 @@ const uses = (name) => (code.match(new RegExp('\\b' + name + '\\b', 'g')) || [])
 // The TL tables, evaluated rather than regexed -- French is full of
 // apostrophes and a regex miscounts any value holding a brace or a quote.
 // Same extraction tests/office-language-parity.test.mjs uses.
-const TL = (() => {
-  const start = src.indexOf('const TL = {');
-  let depth = 0;
-  for (let i = src.indexOf('{', start); i < src.length; i++) {
-    if (src[i] === '{') depth++;
-    else if (src[i] === '}') { depth--; if (!depth) return eval('(' + src.slice(src.indexOf('{', start), i + 1) + ')'); }
-  }
-  throw new Error('TL table not found');
-})();
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL = loadTL(src);
 
 // ---- 0. the stripper has teeth -------------------------------------------
 // Everything below rests on stripComments(), and a stripper that quietly

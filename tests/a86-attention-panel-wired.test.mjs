@@ -13,6 +13,7 @@
 // mismatch in any of them is a button that throws at the click.
 
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -21,7 +22,7 @@ import { dirname, join } from "node:path";
 // point of this file, and a cross-file check nobody has watched fail is just
 // three greps that happen to pass.
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const page = readFileSync(process.env.A86_PAGE || join(ROOT, "website/dashboard.html"), "utf8");
+const page = pageWithTable(readFileSync(process.env.A86_PAGE || join(ROOT, "website/dashboard.html"), "utf8"));
 const sqlSettings = readFileSync(process.env.A86_SQL_SETTINGS || join(ROOT, "supabase_p4_attention_settings.sql"), "utf8");
 const sqlFindings = readFileSync(process.env.A86_SQL_FINDINGS || join(ROOT, "supabase_p4_attention_findings.sql"), "utf8");
 

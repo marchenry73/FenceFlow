@@ -15,6 +15,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { loadTL, pageWithTable } from "./a27-pricelist-lib.mjs";
 import {
   MAIL_LIMITS, MAIL_ERROR_KEYS, MAIL_FORBID_TAGS, MAIL_URI_RE, mailSandboxAttr, mailCsp, buildSrcdoc,
   purifyConfig, makeMailHooks, sanitizeMailHtml, filterCssUrls, countRemoteImages, cidKey, escapeHtml,
@@ -24,18 +25,13 @@ import {
   fillTemplate, firstNameOf, TEMPLATE_VARS } from "../website/js/lib/mail-render.mjs";
 import { MAIL_ERROR_CODES, MESSAGES } from "../supabase/functions/_shared/mail/errors.ts";
 
-const PAGE = readFileSync("website/dashboard.html", "utf8");
+const PAGE = pageWithTable(readFileSync("website/dashboard.html", "utf8"));
 
-function translations() {
-  const start = PAGE.indexOf("const TL = {");
-  let depth = 0, end = -1;
-  for (let i = PAGE.indexOf("{", start); i < PAGE.length; i++) {
-    if (PAGE[i] === "{") depth++;
-    else if (PAGE[i] === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
-  }
-  return eval("(" + PAGE.slice(PAGE.indexOf("{", start), end) + ")");
-}
-const TL = translations();
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL = loadTL(PAGE);
 
 // The Email tab's section of the page script.
 function mailSection(src = PAGE) {

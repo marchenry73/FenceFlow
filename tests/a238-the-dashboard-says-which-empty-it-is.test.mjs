@@ -87,8 +87,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 
-const src = readFileSync("website/dashboard.html", "utf8");
+const src = pageWithTable(readFileSync("website/dashboard.html", "utf8"));
 
 /** `[async ]function name(...) { ... }`, whole. */
 const grab = (name) => {

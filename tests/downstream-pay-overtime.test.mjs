@@ -23,6 +23,7 @@
 //
 //   npx tsx tests/downstream-pay-overtime.test.mjs
 import { readFileSync } from "node:fs";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 
 /* The office page and the pay library, or whatever A27_PAGE / A249_PAY name
    -- the same convention the a27-* tests use, so a canary sweep can point
@@ -121,13 +122,7 @@ function withRenderPay(shifts, employees, ot = { otAfter: 40, otMult: 1.5 }) {
   // pay arithmetic it exists to guard. The real English table is lifted from
   // the page and read here, so the assertions still compare against the words
   // the page actually ships rather than a stub that could drift from them.
-  const tlStart = src.indexOf("const TL = {");
-  let tlDepth = 0, tlEnd = -1;
-  for (let i = src.indexOf("{", tlStart); i < src.length; i++) {
-    if (src[i] === "{") tlDepth++;
-    else if (src[i] === "}") { tlDepth--; if (tlDepth === 0) { tlEnd = i + 1; break; } }
-  }
-  const TL_EN = eval("(" + src.slice(src.indexOf("{", tlStart), tlEnd) + ")").en;
+  const TL_EN = loadTL(src).en;
   const tr = (k, ...a) => { let t = TL_EN[k] ?? k; for (const v of a) t = String(t).replace('%s', v); return t; };
 
   // timesInWholeWeeks() arrived with the Time tab's filter on 21 October
