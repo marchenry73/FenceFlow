@@ -266,6 +266,26 @@ jobs:
       - name: Gate - the homepage only claims what we have
         run: node tests/a242-the-homepage-names-what-we-have.test.mjs
 
+      # Five customers had their approval withdrawn and nobody told them, the
+      # oldest for 80 days, because the letter existed and nothing recorded
+      # that it had been sent. This holds the record honest. The stamp is
+      # written ONLY from composeSent(), which a confirmed send is the one way
+      # to reach, so a refused or failed send can never leave the office
+      # believing a customer was written to -- a false "told" is worse than no
+      # record, because it stops anyone chasing her. It also covers every
+      # outstanding change on the job rather than only the newest, touches
+      # only the three columns r81 granted, and records a read it could not
+      # finish as UNKNOWN instead of publishing it as "not told".
+      #
+      # Added to this list by hand, as the note below requires. Proven to be a
+      # real gate before it was added: given a page with that write moved out
+      # of the confirmed-send path it exits 1 and names 1c and 1d, and it exits
+      # 0 on the page as it stands. Its own six canaries each spawn it against
+      # a differently broken page and require the NAMED check to go red, so a
+      # check here that quietly stops biting fails rather than passes.
+      - name: Gate - a customer is recorded as told only when the send was confirmed
+        run: node tests/a255-the-office-records-that-she-was-told.test.mjs
+
       # NOT gated here: the whole offline suite. I added a step for it and took
       # it back out: `.github/workflows/tests.yml` already runs
       # `scripts/run-offline-tests.mjs` on push to main and dev -- the same
