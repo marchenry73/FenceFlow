@@ -16,9 +16,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import { billableTotal, depositFigures } from '../supabase/functions/_shared/quote-deposit.ts';
 
-const src = readFileSync('website/dashboard.html', 'utf8');
+const src = pageWithTable(readFileSync('website/dashboard.html', 'utf8'));
 const grab = (name) => {
   const start = src.indexOf('function ' + name + '(');
   if (start < 0) throw new Error('not found: ' + name);

@@ -54,6 +54,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdtempSync, existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { buildCommitPlan, buildPricingInput } from "../supabase/functions/_shared/pricing/load.ts";
@@ -151,12 +152,10 @@ const office = new Function("tr", `
            load(c, i) { catalog = c; items = i; } };
 `)((k) => k);
 
-const OFFICE_EN = (() => {
-  const start = DASH.indexOf("const TL = {");
-  assert.ok(start >= 0, "const TL not found");
-  const open = DASH.indexOf("{", start);
-  return new Function("return (" + DASH.slice(open, matchClose(DASH, open) + 1) + ");")().en;
-})();
+/* The English table, from wherever it lives: a literal in DASH before the
+   i18n split, website/js/i18n/<lang>.mjs after it.  A25_ROOT points both at
+   the same tree, so a red run against a scratch copy still reads that copy. */
+const OFFICE_EN = loadTL(DASH, A25_ROOT ? join(A25_ROOT, "website/js/i18n") : undefined).en;
 
 const num = (v) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
 /** dashboard.html's own numOr, transcribed: empty takes the default, a number is used as typed. */

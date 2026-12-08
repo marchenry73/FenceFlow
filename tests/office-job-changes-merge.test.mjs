@@ -29,6 +29,7 @@
 // Run: node tests/office-job-changes-merge.test.mjs
 
 import { readFileSync } from "node:fs";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {
@@ -54,13 +55,11 @@ const count = (needle) => src.split(needle).length - 1;
 // compares against the words the page actually ships. Comparing against a
 // hand-typed copy of a label is how a translation silently breaks a test that
 // still passes.
-const tlStart = src.indexOf("const TL = {");
-let tlDepth = 0, tlEnd = -1;
-for (let i = src.indexOf("{", tlStart); i < src.length; i++) {
-  if (src[i] === "{") tlDepth++;
-  else if (src[i] === "}") { tlDepth--; if (!tlDepth) { tlEnd = i + 1; break; } }
-}
-const TL = eval("(" + src.slice(src.indexOf("{", tlStart), tlEnd) + ")");
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL = loadTL(src);
 const trIn = (lang) => (k, ...a) => {
   let t = TL[lang][k] ?? k;
   for (const v of a) t = String(t).replace("%s", v);

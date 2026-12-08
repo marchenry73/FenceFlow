@@ -29,7 +29,7 @@
 //   5. the bell marks what it opened
 //   6. the words
 
-import { src, loadTL, grab } from "./a27-pricelist-lib.mjs";
+import { src, loadTL, grab, tlRegionText } from "./a27-pricelist-lib.mjs";
 
 let passed = 0, failed = 0;
 const ok = (id, what, cond, detail) => {
@@ -254,14 +254,10 @@ console.log("\n7. ONE KEY, ONE DEFINITION");
      cannot see this: eval collapses the duplicate before the test gets it.
      So this reads the SOURCE TEXT, with the strings taken out first, since
      a translation may well contain "Note:" or ", total:". */
-  const start = src.indexOf("const TL = {");
-  const open = src.indexOf("{", start);
-  let depth = 0, end = -1;
-  for (let i = open; i < src.length; i++) {
-    if (src[i] === "{") depth++;
-    else if (src[i] === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
-  }
-  const REGION = src.slice(open, end);
+  /* tlRegionText() hands back the table in the one shape this scan reads --
+     `{ en: {...}, es: {...}, fr: {...} }` -- whether it is still a literal on
+     the page or the three website/js/i18n/<lang>.mjs files reassembled. */
+  const REGION = tlRegionText();
   const dupesIn = (text) => {
     const out = [];
     for (const lang of ["en", "es", "fr"]) {

@@ -30,6 +30,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 
 // A38_DASH_MUTANT points at a deliberately broken copy of dashboard.html so the
 // tests can be shown to FAIL when the page is wrong. Unset (every normal run)
@@ -517,15 +518,11 @@ test("PLANTED FAILURE: the harness really does notice a save that goes to the wr
 
 // ================================================================ the wording =====
 
-const TL = (() => {
-  const start = src.indexOf("const TL = {");
-  let depth = 0, end = -1;
-  for (let i = src.indexOf("{", start); i < src.length; i++) {
-    if (src[i] === "{") depth++;
-    else if (src[i] === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
-  }
-  return eval("(" + src.slice(src.indexOf("{", start), end) + ")");
-})();
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL = loadTL(src);
 
 test("every payMeth string used by the page exists in English, Spanish and French, and is really translated", () => {
   const used = new Set([...src.matchAll(/data-t="(payMeth\w+)"/g)].map((m) => m[1]));

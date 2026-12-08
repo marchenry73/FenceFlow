@@ -51,6 +51,7 @@
  * which it must fail.
  */
 import { readFileSync, existsSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 
 import { join } from "node:path";
 /* EVERY READ IN THIS FILE GOES THROUGH read(), so the checks can be canaried
@@ -72,7 +73,7 @@ const read = (rel) => {
   return readFileSync(rel, "utf8");
 };
 
-const page = read("website/dashboard.html");
+const page = pageWithTable(read("website/dashboard.html"));
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {

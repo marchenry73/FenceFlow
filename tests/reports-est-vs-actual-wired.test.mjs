@@ -19,6 +19,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { loadTL } from './a27-pricelist-lib.mjs';
 
 const src = readFileSync('website/dashboard.html', 'utf8');
 
@@ -73,13 +74,7 @@ test('the materials tile reads the shared aggregate instead of re-summing the co
 });
 
 test('every language carries the three strings the restored tile needs', () => {
-  const start = src.indexOf('const TL = {');
-  let depth = 0, end = -1;
-  for (let i = src.indexOf('{', start); i < src.length; i++) {
-    if (src[i] === '{') depth++;
-    else if (src[i] === '}') { depth--; if (depth === 0) { end = i + 1; break; } }
-  }
-  const TL = eval('(' + src.slice(src.indexOf('{', start), end) + ')');
+  const TL = loadTL(src);
   for (const lang of Object.keys(TL)) {
     for (const k of ['bizLabourCharged', 'bizLabourChargedHow', 'bizLabourNoEngine']) {
       assert.ok(TL[lang][k] && TL[lang][k].length > 3, `${lang}.${k} is missing`);

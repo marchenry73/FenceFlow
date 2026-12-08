@@ -28,7 +28,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, dirname, normalize, relative } from "node:path";
 
 const PAGES = ["dashboard", "admin", "index", "welcome", "quote", "lead", "fence-solutions/index"];
 let failed = 0, checked = 0;
@@ -77,6 +77,56 @@ for (const page of PAGES) {
       const msg = e.stderr.toString().split("\n").slice(0, 4).join("\n");
       console.log(`FAIL ${relPath} (module, referenced from ${page}.html): ${msg}`);
     }
+  }
+
+  // `import { x } from './js/....mjs'` INSIDE an inline module -- which is how
+  // the split in docs/OFFICE_SPLIT_PLAN.md actually brings its modules back:
+  // website/js/lib/pay.mjs today, website/js/i18n.mjs next. There is no
+  // <script src> tag for those, so the loop above never sees them. Until this
+  // existed, a module's source was neither syntax-checked nor folded into the
+  // sweeps below -- a typo in it would have shipped with the suite still
+  // green. Followed one level deeper as well, because i18n.mjs imports its own
+  // per-language files.
+  const seenMod = new Set();
+  const followImports = (text, importerRel) => {
+    for (const m of text.matchAll(/\bfrom\s*["'](\.{1,2}\/[^"']+\.mjs)["']/g)) {
+      // Resolved the way a browser resolves it: against website/ for the page,
+      // against the importing module's own folder for a module.
+      const base = importerRel === null ? "website" : join("website", dirname(importerRel));
+      const abs = normalize(join(base, m[1]));
+      if (seenMod.has(abs)) continue;
+      seenMod.add(abs);
+      let modSrc;
+      try { modSrc = readFileSync(abs, "utf8"); }
+      catch {
+        failed++; checked++;
+        console.log(`FAIL ${page}.html: import "${m[1]}" names a file not on disk (${abs})`);
+        continue;
+      }
+      externalModuleSrc += "\n" + modSrc;
+      const f = join(tmpdir(), `ff-syntax-imp-${checked}.mjs`);
+      writeFileSync(f, modSrc);
+      checked++;
+      try { execFileSync("node", ["--check", f], { stdio: "pipe" }); }
+      catch (e) {
+        failed++;
+        const msg = e.stderr.toString().split("\n").slice(0, 4).join("\n");
+        const by = importerRel === null ? page + ".html" : importerRel;
+        console.log(`FAIL ${abs} (module, imported by ${by}): ${msg}`);
+      }
+      followImports(modSrc, relative("website", abs).split("\\").join("/"));
+    }
+  };
+  for (const m of html.matchAll(/<script(?![^>]*\bsrc=)([^>]*\btype\s*=\s*["']module["'][^>]*)>([\s\S]*?)<\/script>/g)) {
+    followImports(m[2], null);
+  }
+  /* A page that imports nothing of ours is fine. A page that DOES and still
+     resolved none of them means this scan silently stopped working -- which is
+     the exact failure the whole split is written to avoid. */
+  checked++;
+  if (/\bfrom\s*["']\.{1,2}\/(js|vendor)\/[^"']+\.mjs["']/.test(html) && seenMod.size === 0) {
+    failed++;
+    console.log(`FAIL ${page}.html imports local modules but this scan resolved none of them`);
   }
 
   // Ids the markup defines, against ids the script looks up. Only literal

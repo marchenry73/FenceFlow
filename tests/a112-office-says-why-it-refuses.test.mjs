@@ -21,9 +21,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 
 const PAGE = "website/dashboard.html";
-const src = readFileSync(new URL("../" + PAGE, import.meta.url), "utf8");
+const src = pageWithTable(readFileSync(new URL("../" + PAGE, import.meta.url), "utf8"));
 
 /** The region between two landmarks, so a check reads the code it is about. */
 function region(from, to) {

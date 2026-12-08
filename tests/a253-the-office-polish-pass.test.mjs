@@ -38,6 +38,7 @@
  *     key in the table, not only the new ones.
  */
 import { readFileSync } from "node:fs";
+import { tlRegionText, pageWithTable } from "./a27-pricelist-lib.mjs";
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {
@@ -53,7 +54,12 @@ const read = (rel) => {
   return readFileSync(rel, "utf8");
 };
 
-const page = read("website/dashboard.html");
+const page = pageWithTable(read("website/dashboard.html"), ROOT ? `${ROOT}/website/js/i18n` : undefined);
+/* The translation table as source text, from wherever it lives: a literal on
+   the page before the i18n split, website/js/i18n/<lang>.mjs after it.  The
+   %s checks below read the VALUES, so a scan of this page alone would come
+   back empty once the table moves -- and an empty scan finds no bad key. */
+const tlText = tlRegionText(page, ROOT ? `${ROOT}/website/js/i18n` : undefined);
 const sync = read("app/src/main/java/com/fenceestimator/app/cloud/SettingsSync.kt");
 const count = t => page.split(t).length - 1;
 
@@ -281,15 +287,15 @@ ok("4b the call sites were read, and read correctly",
 function trValues(key) {
   const out = [];
   const needle = key + ':';
-  for (let at = page.indexOf(needle); at >= 0; at = page.indexOf(needle, at + 1)) {
-    const before = page[at - 1];
+  for (let at = tlText.indexOf(needle); at >= 0; at = tlText.indexOf(needle, at + 1)) {
+    const before = tlText[at - 1];
     if (before && /[A-Za-z0-9_]/.test(before)) continue;   // a longer key ending in this one
     let i = at + needle.length, val = '', got = false;
     for (;;) {
-      while (i < page.length && /[\s+]/.test(page[i])) i++;
-      if (i >= page.length || !QUOTES.includes(page[i])) break;
-      const q = page[i], endQ = skipString(page, i);
-      let body = page.slice(i + 1, endQ - 1);
+      while (i < tlText.length && /[\s+]/.test(tlText[i])) i++;
+      if (i >= tlText.length || !QUOTES.includes(tlText[i])) break;
+      const q = tlText[i], endQ = skipString(tlText, i);
+      let body = tlText.slice(i + 1, endQ - 1);
       // unescape just enough to count %s honestly
       val += body.split(BS + q).join(q);
       got = true;

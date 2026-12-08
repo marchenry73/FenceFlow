@@ -38,6 +38,7 @@
  * Every check that could pass vacuously has a positive control beside it.
  */
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import {
   runSideFeet, sideMidpoint, nearestSideIndex, resizeRunSide, effectiveClosedLoop,
 } from "../website/js/lib/pay.mjs";
@@ -175,7 +176,7 @@ ok("a run with no sides has no answer", nearestSideIndex([{ x: 0, y: 0 }], { x: 
 
 /* ---------- 7. the editor itself, read out of the page ----------------- */
 
-const page = readFileSync("website/dashboard.html", "utf8");
+const page = pageWithTable(readFileSync("website/dashboard.html", "utf8"));
 const bare = page.replace(/<!--[\s\S]*?-->/g, " ").replace(/\/\*[\s\S]*?\*\//g, " ");
 
 ok("the run card offers the correction", /data-runedit=/.test(bare));
@@ -224,6 +225,67 @@ ok("the messages have somewhere to appear", /id="jobRunsMsg"/.test(page),
   ok("the editor's own keys were found", keys.length >= 15, `${keys.length} keys`);
   const missing = keys.filter((k) => (page.match(new RegExp("\\s" + k + ":", "g")) || []).length !== 3);
   ok("and every one is in all three languages", missing.length === 0, missing.join(", "));
+}
+
+/* ---------- 8. only an owner or manager may re-measure a job ------------ */
+
+/* The server cannot make this decision. `fence_runs_update` on the live
+   database is `company_id = current_company_id()`: every signed-in account of
+   the company may write a run, because the crew draw them in the field. So
+   this page is the only thing deciding who may re-measure a job FROM A DESK --
+   and a saved correction re-prices the job AND withdraws the customer's
+   approval.
+
+   Until 7 Dec 2026 the Edit button was rendered for everyone who could open a
+   job, with no gate at all, so a CREW login could un-approve a signed quote
+   from the office page. Nothing in the suite noticed, because every check
+   here was about the geometry. */
+{
+  /* All three gates read off one scan, so the canary below can run the very
+     same scan over a copy with the guards taken out. A gate check is a regex
+     over source text: one that stops matching reports "not gated", but one
+     that matches something harmless reports "gated" on a page that is not. */
+  const gates = (text) => {
+    const head = (needle, n) => {
+      const at = text.indexOf(needle);
+      return at < 0 ? "" : text.slice(at, at + n);
+    };
+    const card = text.indexOf("data-runedit=");
+    const openHead = head("function runEditOpen(", 1400);
+    const saveHead = head("$('re_save').addEventListener", 900);
+    const before = (hay, first, second) => {
+      const a = hay.indexOf(first), b = hay.indexOf(second);
+      return a >= 0 && b >= 0 && a < b;
+    };
+    return {
+      button: card > 0 && /canEdit\(\)\s*\?/.test(text.slice(Math.max(0, card - 160), card)),
+      // The refusal must come before the run is even looked up.
+      open: before(openHead, "if (!canEdit())", "(runs || [])"),
+      // ...and before anything that could reach the write.
+      save: before(saveHead, "if (!canEdit())", "const patch = {"),
+    };
+  };
+
+  const g = gates(bare);
+  ok("8a the Edit button is only rendered for someone who may use it", g.button);
+  ok("8b runEditOpen refuses before it reads the run", g.open);
+  ok("8c the save refuses too, in case the role changed while the sheet was open", g.save);
+
+  /* CANARY: take the two guards out of a copy and the scan must say so. */
+  const ungated = bare
+    .split("if (!canEdit()) { msg('jobRunsMsg', tr('attnCannotFlip'), 'err'); return; }").join("")
+    .split("if (!canEdit()) { msg('re_msg', tr('attnCannotFlip'), 'err'); return; }").join("")
+    .split("${canEdit() ? `<button").join("${`<button");
+  const u = gates(ungated);
+  ok("8d CANARY: with the guards removed, all three checks go the other way",
+     !u.button && !u.open && !u.save,
+     `button=${u.button} open=${u.open} save=${u.save}`);
+
+  /* The borrowed key has to exist everywhere, like the editor's own. */
+  const n = (page.match(/\sattnCannotFlip:/g) || []).length;
+  ok("8e the refusal is written in all three languages", n === 3, `${n} definitions`);
+  ok("8f and it says who may do it, rather than just refusing",
+     /attnCannotFlip:'[^']*owner[^']*'/.test(page));
 }
 
 console.log(`\n${fail === 0 ? "PASS" : "FAIL"}  ${pass} passed, ${fail} failed`);

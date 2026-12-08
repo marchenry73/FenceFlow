@@ -21,6 +21,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 // Line endings normalised: a checkout with core.autocrlf turns every file CRLF, and these checks match across line breaks.
@@ -62,13 +63,11 @@ function grabConst(src, name) {
 }
 
 // The page's own translation table, read in English (and the other two for the key checks).
-const tlStart = SRC.indexOf("const TL = {");
-let tlDepth = 0, tlEnd = -1;
-for (let i = SRC.indexOf("{", tlStart); i < SRC.length; i++) {
-  if (SRC[i] === "{") tlDepth++;
-  else if (SRC[i] === "}") { tlDepth--; if (tlDepth === 0) { tlEnd = i + 1; break; } }
-}
-const TL = eval("(" + SRC.slice(SRC.indexOf("{", tlStart), tlEnd) + ")");
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL = loadTL(SRC);
 const tr = (k, ...a) => {
   if (!(k in TL.en)) throw new Error("tr(): no such key in the English table: " + k);
   let s = TL.en[k];

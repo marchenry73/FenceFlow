@@ -35,6 +35,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { priceJob, PRICING_ENGINE_VERSION } from "../supabase/functions/_shared/pricing/index.ts";
 import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
+import { loadTL } from './a27-pricelist-lib.mjs';
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {
@@ -284,15 +285,7 @@ try {
   // The real English translation table, the same way
   // downstream-pay-overtime.test.mjs lifts it -- so assertions compare against
   // the words the page actually ships, not a guess that could drift from them.
-  const tlStart = src.indexOf("const TL = {");
-  if (tlStart < 0) throw new Error("not found: const TL = {");
-  let tlDepth = 0, tlEnd = -1;
-  for (let i = src.indexOf("{", tlStart); i < src.length; i++) {
-    if (src[i] === "{") tlDepth++;
-    else if (src[i] === "}") { tlDepth--; if (tlDepth === 0) { tlEnd = i + 1; break; } }
-  }
-  if (tlEnd < 0) throw new Error("unbalanced: const TL = {");
-  const TL_EN = eval("(" + src.slice(src.indexOf("{", tlStart), tlEnd) + ")").en;
+  const TL_EN = loadTL(src).en;
   const tr = (k, ...a) => { let t = TL_EN[k] ?? k; for (const v of a) t = String(t).replace("%s", v); return t; };
   const esc = (s) => String(s ?? "");
   const money = (n) => "$" + Number(n).toFixed(2);
