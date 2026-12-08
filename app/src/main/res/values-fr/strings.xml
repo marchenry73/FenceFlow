@@ -2398,4 +2398,11 @@
     <string name="wipe_notice_body">Ce téléphone a été vidé à votre connexion, car les chantiers qu’il contenait appartenaient à un autre compte. Rien n’a été perdu : il ne se vide que lorsque le travail de ce compte est déjà enregistré, ou lorsqu’il s’agissait de la démonstration.</string>
     <string name="wipe_notice_dismiss">Compris</string>
     <string name="grace_notice_days">Un paiement n’a pas abouti. FenceFlow fonctionne encore %1$d jour(s), puis s’arrêtera jusqu’à ce que la carte soit réglée — voir Facturation.</string>
+    <string name="mode_help_draw">Touchez chaque coin de la ligne de clôture. Chaque appui ajoute un côté et la longueur s’additionne.</string>
+    <string name="mode_help_calibrate">Définissez l’échelle : touchez deux points dont vous connaissez la distance, puis saisissez-la. Rien ne peut être chiffré avant.</string>
+    <string name="mode_help_gate">Touchez un côté pour y poser un portail. Un portail est facturé au pied d’ouverture, pas à l’unité.</string>
+    <string name="mode_help_mark_site">Posez une note sur le plan : un arbre, une pente, un compteur. Un repère ne coûte rien et ne change aucune clôture.</string>
+    <string name="mode_help_attach">Reliez l’extrémité d’un côté à celle d’un autre pour qu’ils partagent un poteau.</string>
+    <string name="mode_help_curve">Tracez une section courbe en trois appuis : le début, un point de passage, puis la fin.</string>
+    <string name="mode_help_move_view">Regardez autour et zoomez. Rien du plan ne change et aucun prix ne bouge.</string>
 </resources>

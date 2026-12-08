@@ -2398,4 +2398,11 @@
     <string name="wipe_notice_body">Este teléfono se borró al iniciar sesión, porque los trabajos que tenía pertenecían a otra cuenta. No se perdió nada: solo se borra cuando el trabajo de esa cuenta ya está guardado, o cuando los datos eran la demostración.</string>
     <string name="wipe_notice_dismiss">Entendido</string>
     <string name="grace_notice_days">Un pago no se procesó. FenceFlow seguirá funcionando %1$d día(s) más y luego se detendrá hasta que se arregle la tarjeta: consulta Facturación.</string>
+    <string name="mode_help_draw">Toca cada esquina de la línea de la cerca. Cada toque añade un lado y la longitud se va sumando.</string>
+    <string name="mode_help_calibrate">Fija la escala: toca dos puntos cuya distancia conozcas y escribe esa distancia. Nada se puede cotizar hasta que lo hagas.</string>
+    <string name="mode_help_gate">Toca un lado para poner un portón. El portón se cobra por pie de abertura, no por portón.</string>
+    <string name="mode_help_mark_site">Deja una nota en el plano: un árbol, una pendiente, un medidor. Un marcador no cuesta nada y no cambia ninguna cerca.</string>
+    <string name="mode_help_attach">Une el extremo de un lado con el extremo de otro para que compartan un poste.</string>
+    <string name="mode_help_curve">Dibuja un tramo curvo con tres toques: dónde empieza, un punto por el que pasa y dónde termina.</string>
+    <string name="mode_help_move_view">Mira alrededor y acerca la vista. Nada del dibujo cambia y ningún precio se mueve.</string>
 </resources>

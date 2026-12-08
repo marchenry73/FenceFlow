@@ -2475,4 +2475,11 @@
     <string name="wipe_notice_body">This phone was cleared when you signed in, because the jobs on it belonged to a different account. Nothing was lost: it only clears once that account’s work is already saved, or when the data was the demo.</string>
     <string name="wipe_notice_dismiss">Got it</string>
     <string name="grace_notice_days">A payment did not go through. FenceFlow keeps working for %1$d more day(s), then stops until the card is sorted out — see Billing.</string>
+    <string name="mode_help_draw">Tap each corner of the fence line. Every tap adds a side, and the length adds up as you go.</string>
+    <string name="mode_help_calibrate">Set the scale: tap two spots you know the distance between, then type that distance. Nothing can be priced until you do.</string>
+    <string name="mode_help_gate">Tap a side to put a gate in it. A gate is charged per foot of opening, not per gate.</string>
+    <string name="mode_help_mark_site">Drop a note on the plan — a tree, a slope, a meter. A marker charges nothing and no fence changes.</string>
+    <string name="mode_help_attach">Join the end of one side to the end of another so they share a post.</string>
+    <string name="mode_help_curve">Draw a curved run with three taps: where it starts, a point it bends through, then where it ends.</string>
+    <string name="mode_help_move_view">Look around and zoom in. Nothing on the drawing changes and no price moves.</string>
 </resources>
