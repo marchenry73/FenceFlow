@@ -2230,3 +2230,30 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Not checked by eye. The steps are in the backlog, along with two new items: notes can't be edited or deleted, and Ctrl/Cmd+Enter to add a note.
   - `tests/zz-tmp-scan.test.mjs` and `build/night-scratch.txt` are still there and not committed. Please delete both.
 
+## Pass 73 (2026-12-10): a language change no longer wipes the job sheet's "Mark contacted" message
+
+- **Picked:** the backlog item about the job sheet's contact line, left over from pass 70. Everything above it is still blocked:
+  - The top 3D item's open sub-steps are an owner decision and an export that needs a screenshot API Google doesn't document.
+  - Gradle can't run, so the Android audit stays open.
+  - The pricing item still needs the TypeScript replay, which needs approval.
+- **What was wrong:** pass 65's language repaint for an open job sheet called `renderContact`, and `renderContact` ends by clearing `#contactMsg`. The failure case is the one that matters. If "Mark contacted" is refused (for example by a permission error), the button stays up with the reason under it. Changing language then wiped the reason, and the button looked like it had simply done nothing. The "Recorded." confirmation was wiped the same way during its 2.5 s on screen.
+- **What changed (website/dashboard.html):**
+  - The drawing part of `renderContact` is now `paintContactState()`: the "Contacted … by …" or "Not contacted yet" line, its colour, and whether the button shows. `renderContact()` calls it and then clears the message, exactly as before. Opening a job and recording contact call `renderContact`, so they behave as they did.
+  - `repaintJobSheetForLang` calls `paintContactState` instead.
+  - I read the other 13 panels in that repaint list. None of them clears a message.
+  - Housekeeping: the header picker's CSS comment no longer says the bar is dark, and the stale "earth3d.html" backlog item is marked done (pass 6 had already folded it in).
+- **Tests:**
+  - office-owner-asks gained 2 tests. One runs the real functions: after a refused write, `paintContactState` redraws the line and leaves the error in place, while `renderContact` still clears it. The other checks that the job sheet repaint uses `paintContactState` and not `renderContact`; it would fail on HEAD.
+  - a310's list of repainted panels now names `paintContactState`.
+- **Tests run:**
+  - office-owner-asks and a310: 25/25 green.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3694 pass, 0 fail, 130 skipped, 3 todo** (3827 tests). That's pass 72's 3692 plus my 2 new tests. The one assertion trace in the log is a26's pinned `todo`, as before.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+- **Assumption:** the message that's kept stays in the language it was written in. It's either the server's own error text or a confirmation that fades in 2.5 s, so I didn't add translation tracking to `#contactMsg` (noted in the backlog).
+- **Not run / not done:**
+  - Gradle (SDK path not readable) and the TS pricing replay (needs approval). Nothing under `app/` or the pricing code changed.
+  - A one-off `node -e` scan of the repaint panels needed approval, so I did that check with Grep and by reading the code.
+  - No live test or hosted service was touched.
+  - Not checked by eye. To check: on /dev/ open an uncontacted job, cut the network in DevTools, press Mark contacted, then change language. The error should stay under the button.
+  - `tests/zz-tmp-scan.test.mjs` and `build/night-scratch.txt` are still there and not committed. Please delete both.
+

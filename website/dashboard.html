@@ -139,9 +139,11 @@
   .sheet-head .btn-ghost:hover{background:rgba(255,255,255,.1);border-color:#8A93A3}
   /* --graphite is near-black in the light theme: invisible on the dark bar. */
   .sheet-head .btn-ghost:focus-visible{outline-color:#fff}
-  /* The header's language and appearance pickers are ghost selects: white
-     text on the dark bar. Their open list inherits that white text but not
-     the bar, so on Windows it was white on white. */
+  /* The header's language and appearance pickers are ghost selects. When
+     the bar was dark they carried white text, and their open list inherited
+     it but not the bar: white on white on Windows. The bar is white now, but
+     the list keeps the page's own surface and ink so it reads in either
+     theme. */
   select.btn-ghost option{background:var(--surface);color:var(--text)}
   /* Sized to their words: the stylesheet's width:100% for form fields let
      the header squeeze "System" down to "Syste". */
@@ -20327,7 +20329,18 @@ async function recordFirstContact(jobId){
   return { row };
 }
 
+/* renderContact is for a job being opened or just contacted: it paints the
+   line and clears the message under it. A language change repaints only the
+   line (paintContactState), so a "could not record" error, or the
+   "Recorded." confirmation still on screen, is not wiped by switching
+   language. */
 function renderContact(){
+  if (!openJob || !$('contactState')) return;
+  paintContactState();
+  msg('contactMsg','','');
+}
+
+function paintContactState(){
   const j = openJob;
   if (!j || !$('contactState')) return;
   if (j.first_contact_at) {
@@ -20344,7 +20357,6 @@ function renderContact(){
     $('contactState').style.color = cold ? 'var(--bad,#b3261e)' : '';
     $('markContacted').style.display = canEdit() ? '' : 'none';
   }
-  msg('contactMsg','','');
 }
 
 async function markContactedNow(){
@@ -23631,7 +23643,7 @@ function repaintJobSheetForLang(){
   if (!openJob || !$('jobOverlay').classList.contains('on')) return;
   const sid = openJob.sync_id;
   const panels = [
-    renderJobHeader, renderReadiness, renderQuoteBlock, renderContact,
+    renderJobHeader, renderReadiness, renderQuoteBlock, paintContactState,
     paintJobReadouts, relabelJobLeadPicker, renderJobCrewAccess, paintJobRuns,
     paintMaterialsWhen, renderJobExtras, paintCancelledNote, paintJobPhotos,
   ];

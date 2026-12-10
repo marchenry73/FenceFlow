@@ -118,9 +118,10 @@ const makeContact = ({ rows, error = null, openJobId = 5 }) => {
      ${grab("contactedLabel")}
      ${grab("recordFirstContact")}
      ${grab("renderContact")}
+     ${grab("paintContactState")}
      ${grab("markContactedNow")}
      ${grab("setT")}
-     return { recordFirstContact, markContactedNow, contactedLabel };`
+     return { recordFirstContact, markContactedNow, contactedLabel, renderContact, paintContactState };`
   )(db, tr, state, $, (id, text, kind) => calls.msg.push({ id, text, kind }),
     (s) => (s ? new Date(s) : null), () => "1 hour", () => true,
     [{ id: "u-1", full_name: "Dana Owner" }], { id: "u-1", full_name: "Dana Owner" },
@@ -166,6 +167,28 @@ test("a refused write leaves the button up and says why", async () => {
   assert.notEqual(c.$("markContacted").style.display, "none");
   assert.equal(c.$("markContacted").disabled, false);
   assert.deepEqual(c.calls.msg.at(-1), { id: "contactMsg", text: "permission denied for table jobs", kind: "err" });
+});
+
+test("a language change repaints the contact line but keeps the message under it", async () => {
+  // A refused write: the error is on screen under the still-visible button.
+  const c = makeContact({ rows: null, error: { message: "permission denied for table jobs" } });
+  await c.lib.markContactedNow();
+  const before = c.calls.msg.length;
+  // repaintJobSheetForLang calls paintContactState: the line is redrawn...
+  c.$("contactState").textContent = "stale";
+  c.lib.paintContactState();
+  assert.equal(c.$("contactState").textContent, tr("contactNotYet", "1 hour"));
+  // ...and the error is not wiped.
+  assert.equal(c.calls.msg.length, before, "paintContactState must not touch #contactMsg");
+  // Opening a job (renderContact) still starts with an empty message.
+  c.lib.renderContact();
+  assert.deepEqual(c.calls.msg.at(-1), { id: "contactMsg", text: "", kind: "" });
+});
+
+test("the job sheet's language repaint uses paintContactState, not renderContact", () => {
+  const body = grab("repaintJobSheetForLang");
+  assert.match(body, /\bpaintContactState\b/);
+  assert.doesNotMatch(body, /\brenderContact\b/, "renderContact clears the contact message");
 });
 
 test("no name on record says when, and nothing about who", () => {

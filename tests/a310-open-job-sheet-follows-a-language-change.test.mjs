@@ -92,7 +92,7 @@ test("a closed sheet, or no job, is left alone", () => {
 test("an open sheet repaints every read-only panel", () => {
   const h = harness();
   h.run();
-  for (const n of ["renderJobHeader", "renderReadiness", "renderQuoteBlock", "renderContact",
+  for (const n of ["renderJobHeader", "renderReadiness", "renderQuoteBlock", "paintContactState",
     "paintJobReadouts", "relabelJobLeadPicker", "renderJobCrewAccess", "paintJobRuns",
     "paintMaterialsWhen", "renderJobExtras", "paintCancelledNote", "paintJobLedger", "renderJobFieldChanges",
     "paintReapprovalHistory"]) {
