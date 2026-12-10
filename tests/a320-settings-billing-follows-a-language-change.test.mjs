@@ -15,7 +15,7 @@
 //   2. the processor panel repaints once drawn, keeps a click's error line,
 //      and is left alone while a choose/connect is in flight;
 //   3. #setNote's failure sentence repaints only while it is still the one on
-//      screen (the read-only note shares the element);
+//      screen (the read-only note has its own element since pass 78, a321);
 //   4. the wiring: loadJobPayments stores then paints, loadSettings records
 //      and clears the failure, nothing in the repaint fetches.
 import { test } from "node:test";
@@ -197,11 +197,11 @@ test("a failed load's sentence repaints only while it is still the one on screen
   assert.equal(ctx.els.setNote.textContent, DICT.fr.settingsLoadFailed, "and again: the stored copy follows");
   assert.equal(ctx.get(), DICT.fr.settingsLoadFailed);
 
-  // Something else now owns the element: it is not overwritten.
-  ctx.els.setNote.textContent = "Crew-level access";
+  // Something else has since been written there: it is not overwritten.
+  ctx.els.setNote.textContent = "Something else";
   ctx.LANG = "en";
   ctx.repaintSettingsForLang();
-  assert.equal(ctx.els.setNote.textContent, "Crew-level access");
+  assert.equal(ctx.els.setNote.textContent, "Something else");
 
   // No failure recorded: an empty note stays empty.
   ctx.set("fail", null);

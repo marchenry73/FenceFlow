@@ -3852,7 +3852,7 @@
         </div>
 
         <h2 data-t="settingsFormHead">Business Settings</h2>
-        <div id="setNote"></div><div class="msg" id="setMsg"></div>
+        <div id="setReadonly"></div><div id="setNote"></div><div class="msg" id="setMsg"></div>
         <!-- Not `disabled` like the email box above, because these three boxes are
              NOT owner-only: business name, phone and licence number are stored in
              two places and a manager can still write one of them. The owner-only
@@ -6928,7 +6928,7 @@ function repaintSettingsForLang(){
     },
     () => {
       // A failed Settings load's sentence, only while it is still the one on
-      // screen (the element also carries the read-only note).
+      // screen. (The read-only note has its own element, #setReadonly.)
       const note = $('setNote');
       if (!note || !settingsLoadFailShown || note.textContent !== settingsLoadFailShown) return;
       note.textContent = settingsLoadFailShown = tr('settingsLoadFailed');
@@ -8348,8 +8348,19 @@ async function boot(){
   if(canEdit()) hideRoleStrip();
   else showRoleStrip('warn', tr('roleStripReadOnly', whoAmI()));
   if(!canEdit()){
-    const n='<div class="note">Crew-level access: financials and settings are read-only here.</div>';
-    $('jobReadonly').innerHTML=n; $('setNote').innerHTML=n;
+    // Its own element in Settings (#setReadonly), not #setNote: loadSettings
+    // clears #setNote on every good load, which wiped this note the moment
+    // Settings opened. data-t so applyStaticText repaints it on a language
+    // change. Worded for every read-only role (SALES, ACCOUNTANT, CREW), not
+    // just crew.
+    ['jobReadonly','setReadonly'].forEach(id=>{
+      const box=$(id); if(!box) return;
+      const n=document.createElement('div');
+      n.className='note';
+      n.setAttribute('data-t','readOnlyPanelNote');
+      n.textContent=tr('readOnlyPanelNote');
+      box.replaceChildren(n);
+    });
     ['cancelTerms','confirmCancel',
      'saveJob','deleteJob','saveSettings','newJob','newEmp','saveEmp','deleteEmp',
      // The logo controls start disabled in the markup and are only enabled by
@@ -28875,7 +28886,7 @@ async function loadSettings(){
       note.className='msg err';
       // Remembered as written, so repaintSettingsForLang can tell this
       // sentence is still the one on screen before putting it in a new
-      // language (the read-only note shares the element).
+      // language.
       settingsLoadFailShown = note.textContent;
     }
   }

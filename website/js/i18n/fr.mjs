@@ -238,6 +238,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     errPermission:'Votre compte n’est pas autorisé à faire cette modification. Vous êtes connecté en tant que %s. Demandez au propriétaire si c’est normal.',
     errGrantMissing:'Il manque à FenceFlowApp une permission de base de données pour %s. C’est une panne de notre côté, pas un problème de votre compte -- transmettez ce message et cela pourra être corrigé.',
     roleStripReadOnly:'Lecture seule. Vous êtes connecté en tant que %s, et ce rôle ne peut rien modifier ici. Connectez-vous comme propriétaire pour faire des modifications.',
+    readOnlyPanelNote:'Lecture seule pour cette connexion : vous pouvez consulter, mais rien ici ne peut être enregistré.',
     roleStripLoadFailed:'Votre compte n’a pas pu être lu, donc rien sur cette page ne peut être enregistré : %s',
     roleStripSignOut:'Se déconnecter',
     sandboxStripNote:'ENTREPRISE DE TEST. Cette entreprise est marquée pour les tests : elle ne peut pas avoir de boîte aux lettres ni de connexion de carte, et aucun devis, reçu, invitation ou relance envoyé depuis elle n’atteint un vrai client.',

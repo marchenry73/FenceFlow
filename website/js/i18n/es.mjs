@@ -238,6 +238,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     errPermission:'Su cuenta no tiene permiso para hacer este cambio. Ha iniciado sesión como %s. Pregúntele al propietario si debería tenerlo.',
     errGrantMissing:'A FenceFlowApp le falta un permiso de base de datos para %s. Es una falla de nuestro lado, no de su cuenta -- envíe este mensaje y se puede corregir.',
     roleStripReadOnly:'Solo lectura. Ha iniciado sesión como %s, y ese rol no puede cambiar nada aquí. Inicie sesión como propietario para hacer cambios.',
+    readOnlyPanelNote:'Solo lectura para este inicio de sesión: puede consultar, pero aquí no se puede guardar nada.',
     roleStripLoadFailed:'No se pudo leer su cuenta, así que nada en esta página se puede guardar: %s',
     roleStripSignOut:'Cerrar sesión',
     sandboxStripNote:'EMPRESA DE PRUEBAS. Esta empresa está marcada para pruebas: no puede tener un buzón ni una conexión de tarjeta, y ningún presupuesto, recibo, invitación o seguimiento enviado desde ella llega a un cliente real.',

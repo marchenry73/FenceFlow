@@ -2399,3 +2399,35 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Not checked by eye. The steps are in the backlog.
   - `tests/zz-tmp-scan.test.mjs` is still there, untracked and not committed. Please delete it.
 
+## Pass 78 (2026-12-10): a read-only login's note survives opening Settings and follows a language change
+- **Picked:** the bug pass 77 found. The 3D sub-items still open are an owner decision and a snapshot export that depends on an API I can't check offline. The Android audit and Kotlin pricing parity need Gradle, which still can't run. So this was the highest-priority item I could actually do.
+- **The bug:** logins that can't edit (SALES, ACCOUNTANT, CREW) got a note in the job sheet and in Settings saying the page is read-only. It had three faults:
+  - It was hard-coded English.
+  - In Settings it was written into `#setNote`, which `loadSettings` empties on every good load. So the note vanished as soon as Settings opened, which is exactly when it was needed.
+  - It said "Crew-level access" to sales and accountant logins too.
+- **What changed:**
+  - `website/dashboard.html`:
+    - Settings has its own `#setReadonly` element, just above `#setNote`.
+    - Boot fills `#jobReadonly` and `#setReadonly` with a `.note` carrying `data-t="readOnlyPanelNote"`, built with DOM calls instead of an HTML string. Because of the `data-t`, `applyStaticText` repaints it on a language change with no extra code.
+    - Three comments that said the note shared `#setNote` were updated.
+  - `website/js/i18n/{en,es,fr}.mjs`: a new `readOnlyPanelNote` key. English: "Read-only for this login: you can look, but nothing here can be saved."
+    - It doesn't name a role.
+    - It doesn't mention financials, because a crew login can't see money.
+- **Tests:**
+  - New **a321** (4 tests). It checks:
+    - the markup;
+    - the page's real fill code and `applyStaticText`'s `[data-t]` loop, run in a vm in en, es and fr;
+    - that `loadSettings` and `repaintSettingsForLang` never touch the note;
+    - the keys exist, and the old English sentence is gone.
+  - **a320**: one assertion's placeholder text and a header comment updated. The behaviour it checks is unchanged.
+- **Tests run:**
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3717 pass, 0 fail, 130 skipped, 3 todo** (3850 tests). That's pass 77's 3713 plus 4. `a26…:210` is listed under "failing tests" again, but it is one of the 3 todos.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+- **Assumptions:** a role-neutral sentence is better than naming the login's role. The red role strip at the top already names it (`roleStripReadOnly`).
+- **Found, not fixed (backlog):** after a failed load, `loadSettings` leaves `#setNote`'s class as `msg err` even after a later good load. It's harmless today because the text is emptied.
+- **Not run / not done:**
+  - Gradle (SDK path). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye. The steps are in the backlog.
+  - `tests/zz-tmp-scan.test.mjs` is still untracked and not committed. Please delete it.
+

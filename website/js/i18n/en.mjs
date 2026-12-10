@@ -249,6 +249,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     errPermission:'Your account is not allowed to make this change. You are signed in as %s. Ask the owner if it should be.',
     errGrantMissing:'FenceFlowApp is missing a database permission for %s. That is a fault on our side, not with your account -- send this message on and it can be fixed.',
     roleStripReadOnly:'Read-only. You are signed in as %s, and that role cannot change anything here. Sign in as the owner to make changes.',
+    readOnlyPanelNote:'Read-only for this login: you can look, but nothing here can be saved.',
     roleStripLoadFailed:'Your account could not be read, so nothing on this page can be saved: %s',
     roleStripSignOut:'Sign out',
     sandboxStripNote:'SANDBOX COMPANY. This company is marked for testing: it cannot hold a mailbox or a card connection, and no quote, receipt, invitation or follow-up sent from it reaches a real customer.',
