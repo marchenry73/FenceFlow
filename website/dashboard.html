@@ -3422,6 +3422,15 @@
             .biz-table td{font-size:13.5px}
             #bizSection .attn .a{cursor:pointer}
             #bizSection .attn .a.clear{cursor:default}
+            /* ONLY THE TAB'S OWN FILTER PANEL STICKS. This panel is a .filters
+               too (for its look), so it used to inherit position:sticky at the
+               same top:57px and z-index as the Reports filter panel above. On
+               desktop, scrolling the Business report slid this taller panel
+               (dropdowns, Export / Print, scope note: about 200px) over the
+               period panel and kept it pinned there, hiding the From / To dates
+               this report is measured over and eating a fifth of a laptop
+               screen. It now scrolls away with the report; the period stays. */
+            #bizSection .biz-filters{position:static}
             /* THE BUSINESS REPORT'S TABLES ON A PHONE ARE CARDS. Lead sources
                (up to 9 columns), Fence types sold (up to 8), Labour by worker
                (up to 10) and Job profitability (14) all scrolled sideways at

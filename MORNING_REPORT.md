@@ -1009,3 +1009,37 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Note:** run directly (not under `--test`), a skipped live file prints its skip line but not node:test's summary, because the guard has to `process.exit` to stop the importing module. Under `node --test` the count shows normally.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`, and now also `tests/zz-probe-skip.test.mjs`, my probe from this pass. `rm` needed approval. I turned it into a harmless passing placeholder so it can't turn any run red. None of them is committed.
 
+## Pass 32: Reports has one sticky filter panel, not two stacked on each other
+
+- **Why this item:**
+  - The top 3D item still waits on your Save to Job decision and on a screenshot API Google hasn't documented. Gradle is still blocked, so the Android audit and the Kotlin parity check stay open.
+  - That left the Discovered Backlog. Pass 30 had flagged a possible desktop overlap in Reports. I read the CSS and confirmed it was a real layout bug, on the office's main reporting screen.
+- **The bug:**
+  - The Reports tab's filter panel (preset chips, From / To, hours of day) is `.panel.filters`, which sticks under the top bar (`top:57px`, z-index 5).
+  - The Business report's own panel (Employee, Fence type, Status, Lead source, Compare to, Export, Print, scope note) is `.panel.filters.biz-filters`, so it inherited the same sticky spot.
+  - On desktop, scrolling the Business report slid that panel (about 200px tall) over the period panel, and it stayed pinned there for the rest of the report. That hid the From / To dates the report is measured over, and it cost about a fifth of a laptop screen.
+- **What changed:**
+  - `website/dashboard.html`: one rule in #bizSection's own style block, `#bizSection .biz-filters{position:static}`, with a comment saying why. The ID selector wins over `.filters` whatever the order.
+  - The period panel still sticks on desktop. The Business panel now scrolls away with its report. Phone and print were already static and haven't changed.
+- **Assumption:** the panel that should stay visible is the period panel. The Business report reads its period from it (`repFrom`/`repTo`), and it is the one every Reports group shares. The Business dropdowns sit right above the report, where you change them.
+- **Tests:**
+  - New `tests/a285-office-reports-one-sticky-filter-panel.test.mjs` (3 tests). It checks that:
+    - `.filters` still sticks at 57px in the head stylesheet, and only the phone and print blocks unstick the Reports panel;
+    - the Business opt-out exists at every width, not inside a media query, and nothing makes it sticky again;
+    - Reports has exactly two filter panels: the period panel (no `biz-filters`) above the groups, and the Business one inside #bizSection, next to its Apply button.
+- **Tests run:**
+  - a285, a284, a266, a257, business-report* and dashboard-syntax, sandboxed: 57/57 green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - The full suite inside the sandbox (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`), run four times:
+    - Three runs read **3469 pass, 0 fail, 130 skipped, 3 todo**.
+    - One run read 3468 pass / 1 fail: **a217**, as a whole-file failure. a217 passes alone and with the other `a21*` files. It has nothing to do with this CSS change. It shells out to `git`, so it is probably flaky under parallel load. I logged it in the backlog.
+    - The long AssertionError printed near the end of every run is a26's known `todo` (zero-quote lock on the phone). It doesn't count as a failure.
+- **Not run:**
+  - Gradle (SDK path and approval; nothing under `app/` changed).
+  - No live test reached the network.
+  - Appending this entry with a shell heredoc needed approval, so I wrote it with the editor instead. No effect on the work.
+- **New in the backlog:**
+  - A by-eye desktop check of the two panels.
+  - The a217 flake.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs` and `tests/zz-probe-skip.test.mjs`. They are untracked, not committed, and harmless.
+
