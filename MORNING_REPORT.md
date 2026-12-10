@@ -1299,3 +1299,28 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found on the way:** "By job" lists jobs in load order, not by date. Logged in the backlog.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 40: Materials "By job" lists soonest first
+
+- **Why this item:**
+  - The 3D items left still need your Save to Job decision, and a screenshot API that Google doesn't document.
+  - Gradle is still blocked: `local.properties`' `sdk.dir` points at a folder that doesn't exist.
+  - So I took pass 39's follow-up.
+- **The bug:** Materials > "By job" listed jobs in load order. An overdue job, now flagged red since pass 39, could sit below next month's job, while "What to buy" on the same tab already put the soonest first.
+- **What changed** (`website/dashboard.html` `renderProcurement`):
+  - "By job" now lists jobs soonest first, with unscheduled jobs last. Jobs on the same date, and the unscheduled jobs at the end, keep load order (the sort is stable).
+  - Both lists read a job's date through a new helper, `matWhen`. A `scheduled_date` that can't be read (junk text) now reads "Not scheduled" with no label, and sorts last. Before, it printed "Invalid Date" in both lists. The phone card also labelled it "Scheduled", and "What to buy" sorted it unpredictably.
+  - The "could not load items for …" message now names jobs in the same date order.
+  - No new strings, no CSS changes.
+- **Assumption:** soonest first is the order that matters for buying. Jobs on the same day are ordered by time, which is harmless.
+- **Tests:**
+  - a264 test 4d (new): "By job" order is past, then the tied pair in load order, then next year, then the unscheduled tail (null, junk, empty) in load order. A non-ACCEPTED job is still left out. Neither list ever prints "Invalid Date", and in "What to buy" a junk-dated item reads "Not scheduled" and sorts last.
+  - a264 test 4c now expects date order (yesterday before today).
+- **Tests run:**
+  - a264, sandboxed: 9/9 green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite: **3492 pass, 0 fail, 130 skipped, 3 todo**. The empty "failing tests:" header is a26's known todo.
+- **Not run:**
+  - Gradle (SDK path). Nothing under `app/` changed.
+  - No live test reached the network.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+

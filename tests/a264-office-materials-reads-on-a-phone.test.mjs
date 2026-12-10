@@ -22,7 +22,8 @@
 //      as suffixed "(overdue)"; on-time and unscheduled rows are not.
 //      Late means a calendar day before today: a job booked for today reads
 //      "(today)" in amber all day, in en/es/fr. "By job"'s Scheduled date
-//      reads the same way (one shared helper), so the lists agree.
+//      reads the same way (one shared helper), so the lists agree, and
+//      "By job" sorts soonest first with unscheduled jobs last.
 //   5. Both date cells are written raw now, so every text in them goes
 //      through esc().
 import { test } from "node:test";
@@ -225,14 +226,46 @@ test("a job booked for today reads 'today', not overdue; yesterday is overdue", 
   assert.deepEqual(buy.map((r) => r.match(/class="mb-item">([^<]+)</)[1]), ["Cap", "Rail", "Post", "Picket"]);
 
   // 4c. "By job" reads the same jobs' Scheduled dates the same way, so the
-  //     two lists can never disagree about one job. (Its order is unchanged.)
+  //     two lists can never disagree about one job. It lists soonest first,
+  //     like What to buy (test 4d covers unscheduled and ties).
   const byJob = els.materialsJobRows.innerHTML.split("</tr>").filter(Boolean);
   const sched = (name) => byJob.find((r) => r.includes(`>${name}<`)).match(/<td class="mj-date"[^>]*>(.*?)<\/td>/)[1];
   assert.match(sched("Morning"), TODAY);
   assert.match(sched("Night"), TODAY);
   assert.match(sched("Yesterday"), /^<span class="mat-late" style="color:var\(--bad,#b3261e\);font-weight:600">[^<]+ \(overdue\)<\/span>$/);
   assert.doesNotMatch(sched("Tomorrow"), /<span|overdue|today/);
-  assert.deepEqual(byJob.map((r) => r.match(/class="mj-name">([^<]+)</)[1]), ["Morning", "Night", "Yesterday", "Tomorrow"]);
+  assert.deepEqual(byJob.map((r) => r.match(/class="mj-name">([^<]+)</)[1]), ["Yesterday", "Morning", "Night", "Tomorrow"]);
+});
+
+// 4d. "By job" is in date order, not load order, so an overdue job never sits
+//     below next month's. Unscheduled jobs go last; an unreadable date counts
+//     as unscheduled (in both lists, never "Invalid Date"); equal dates and
+//     the unscheduled tail keep load order.
+test("'By job' lists soonest first, unscheduled and unreadable dates last", async () => {
+  const jobs = [
+    { sync_id: "a", status: "ACCEPTED", customer_name: "NoDate1", scheduled_date: null },
+    { sync_id: "b", status: "ACCEPTED", customer_name: "NextYear", scheduled_date: "2099-06-01T12:00:00Z" },
+    { sync_id: "c", status: "ACCEPTED", customer_name: "Garbage", scheduled_date: "not a date" },
+    { sync_id: "d", status: "ACCEPTED", customer_name: "Past", scheduled_date: "2001-03-04T12:00:00Z" },
+    { sync_id: "e", status: "ACCEPTED", customer_name: "TieA", scheduled_date: "2098-01-01T12:00:00Z" },
+    { sync_id: "f", status: "ACCEPTED", customer_name: "TieB", scheduled_date: "2098-01-01T12:00:00Z" },
+    { sync_id: "g", status: "ACCEPTED", customer_name: "NoDate2", scheduled_date: "" },
+    { sync_id: "h", status: "QUOTED", customer_name: "NotSold", scheduled_date: "2000-01-01T12:00:00Z" },
+  ];
+  const items = [
+    { job_sync_id: "c", description: "Board", unit: "ea", quantity: 5 },
+    { job_sync_id: "d", description: "Rail", unit: "ea", quantity: 2 },
+  ];
+  const els = await render(jobs, items);
+  const byJob = els.materialsJobRows.innerHTML.split("</tr>").filter(Boolean);
+  assert.deepEqual(byJob.map((r) => r.match(/class="mj-name">([^<]+)</)[1]),
+    ["Past", "TieA", "TieB", "NextYear", "NoDate1", "Garbage", "NoDate2"]);
+  const garbage = byJob.find((r) => r.includes(">Garbage<"));
+  assert.match(garbage, /<td class="mj-date">Not scheduled<\/td>/, "an unreadable date reads as not scheduled, unlabelled");
+  assert.doesNotMatch(els.materialsBuyRows.innerHTML + els.materialsJobRows.innerHTML, /Invalid Date/);
+  const buy = els.materialsBuyRows.innerHTML.split("</tr>").filter(Boolean);
+  assert.deepEqual(buy.map((r) => r.match(/class="mb-item">([^<]+)</)[1]), ["Rail", "Board"]);
+  assert.match(buy.find((r) => r.includes(">Board<")), /<td class="mb-need">Not scheduled<\/td>/);
 });
 
 test("every office language has the 'today' word beside 'overdue'", () => {

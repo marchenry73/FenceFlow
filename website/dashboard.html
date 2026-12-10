@@ -11630,8 +11630,21 @@ async function renderProcurement(){
       return `<span class="mat-today" style="color:var(--warn,#8A5200);font-weight:600">${esc(date.toLocaleDateString() + tr('matTodaySuffix'))}</span>`;
     return esc(date.toLocaleDateString());
   };
+  // A job's scheduled date as a Date, or null when it has none or it can't be
+  // read. Both lists go through this, so an unreadable date is "Not scheduled"
+  // (and sorts last) everywhere instead of printing "Invalid Date".
+  const matWhen = (j) => {
+    const date = d(j.scheduled_date);
+    return date && !Number.isNaN(date.getTime()) ? date : null;
+  };
+  // "By job" order: soonest first, so an overdue or today job leads the list
+  // the way it does in "What to buy"; unscheduled jobs last. Ties keep load
+  // order (Array.prototype.sort is stable).
   const candidates = jobs.filter(j => j.status === 'ACCEPTED'
-    && !['RECEIVED','NOT_NEEDED'].includes(j.materials_status || 'NOT_ORDERED'));
+    && !['RECEIVED','NOT_NEEDED'].includes(j.materials_status || 'NOT_ORDERED'))
+    .map(j => ({ j, when: matWhen(j) }))
+    .sort((a, b) => (a.when && b.when) ? a.when - b.when : (a.when ? -1 : b.when ? 1 : 0))
+    .map(x => x.j);
 
   if (!candidates.length) {
     $('materialsBuyRows').innerHTML = '';
@@ -11651,7 +11664,7 @@ async function renderProcurement(){
   // Aggregate by description+unit, across known jobs only.
   const buy = new Map();
   knownJobs.forEach(j => {
-    const neededBy = j.scheduled_date ? d(j.scheduled_date) : null;
+    const neededBy = matWhen(j);
     items.filter(i => i.job_sync_id === j.sync_id).forEach(i => {
       const description = i.description || tr('matUnnamedItem');
       const unit = i.unit || '';
@@ -11697,7 +11710,8 @@ async function renderProcurement(){
     const name = j.customer_name || j.address || tr('matUntitledJob');
     // Flagged the same way as "Needed by" above (matDateHtml), so a job
     // installing today or already past its date stands out here too.
-    const scheduledHtml = j.scheduled_date ? matDateHtml(d(j.scheduled_date)) : esc(tr('matNotScheduled'));
+    const when = matWhen(j);
+    const scheduledHtml = when ? matDateHtml(when) : esc(tr('matNotScheduled'));
     const statusLabel = materialsStatusLabel(j.materials_status);
     let itemsLabel;
     if (failedIds.has(j.sync_id)) {
@@ -11706,7 +11720,7 @@ async function renderProcurement(){
       const n = items.filter(i => i.job_sync_id === j.sync_id).length;
       itemsLabel = esc(tr(n === 1 ? 'matItemsSing' : 'matItemsPlur', n));
     }
-    const dateLabel = j.scheduled_date ? ` data-label="${esc(tr('matColScheduled'))}"` : '';
+    const dateLabel = when ? ` data-label="${esc(tr('matColScheduled'))}"` : '';
     return `<tr><td class="mj-name">${esc(name)}</td><td class="mj-date"${dateLabel}>${scheduledHtml}</td>`
       + `<td class="mj-status">${esc(statusLabel)}</td><td class="mj-items">${itemsLabel}</td></tr>`;
   }).join('');
