@@ -15,5 +15,5 @@
     <string name="num_not_positive">Tiene que ser más de cero. Un cero aquí deja la valla en nada.</string>
     <string name="num_kept_last_good">No guardado. Se sigue usando %1$s.</string>
     <string name="num_calibration_refused_title">Escala no definida</string>
-    <string name="num_gate_width_refused">No se añadió la puerta.</string>
+    <string name="num_gate_width_refused">No se añadió el portón.</string>
 </resources>

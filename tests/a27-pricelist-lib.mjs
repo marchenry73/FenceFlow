@@ -466,7 +466,7 @@ export async function pdfDialog({ items = [], mfrs = [], text = src, extraScope 
   const scope = {
     $: el, db, profile: { company_id: "co-1" }, manufacturers: mfrs, catalog: items, canEdit: () => true,
     msg: (id, t, kind) => { msgs.push({ id, text: t, kind }); }, tr: makeTr(text),
-    plainError: (s) => s, catFenceTypeLabel: (s) => s, bizPretty: (s) => s, refreshCatalog: async () => {}, downloadCsv() {},
+    plainError: (s) => s, catFenceTypeLabel: (s) => s, bizPretty: (s) => s, catRoleLabel: (s) => s, refreshCatalog: async () => {}, downloadCsv() {},
     fetch: async (url) => {
       served.push(url);
       return { ok: true, status: 200, arrayBuffer: async () => toAB(String(url).endsWith("pdf.min.mjs") ? pdfjs.libBytes : pdfjs.workerBytes) };

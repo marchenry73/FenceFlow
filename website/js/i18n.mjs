@@ -59,6 +59,9 @@ export async function i18nUse(code) {
 export function tr(key) {
   const args = [].slice.call(arguments, 1);
   let out = (TL[LANG] && TL[LANG][key]) || TL.en[key] || '';
-  args.forEach(a => { out = out.replace('%s', a); });
-  return out;
+  /* One pass, with a replacer function, so a typed name is shown as typed:
+     a string replacement would expand "$&" or "$'" in it, and a name holding
+     "%s" would eat the next argument. A %s with no argument stays as it was. */
+  let i = 0;
+  return out.replace(/%s/g, m => (i < args.length ? String(args[i++]) : m));
 }

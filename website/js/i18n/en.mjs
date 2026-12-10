@@ -571,6 +571,9 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     refLeadService:'Lead service (Angi, Thumbtack)', refBuilder:'Builder or contractor',
     refRealtor:'Realtor', refHoa:'HOA or property manager',
     jobSecRuns:'Fence Runs', jobMeasureSatBtn:'Measure from satellite',
+    job3dBtn:'View in 3D',
+    job3dBlocked:'The browser blocked the 3D studio window. Allow pop-ups for this site and try again.',
+    job3dMeasured:'The 3D studio measured %s ft (points: %s, gates: %s). It has not been added to this job. Enter it on a run to use it.',
     satNoAddressWhere:'This job has no address yet, so there is nowhere to look.',
     satNoAddressErr:'Add the property address to the job first.',
     satFinding:'Finding %s…', satThisProperty:'This property',
@@ -581,6 +584,19 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     satSavedRun:'%s ft saved as a fence run.', satSavedRunGateOne:'%s ft saved as a fence run with 1 gate.',
     satSavedRunGates:'%s ft saved as a fence run with %s gates.',
     satWalkItCaveat:'Open the job in the app to check the line against the ground — a satellite photo is a good measurement, not a survey, so walk it before you commit to a price.',
+    // The satellite overlay itself (also reuses jobMeasureSatBtn, jobCloseBtn,
+    // wizGate*Lbl, gateMount*, wizSwingIn/Out, reRemoveGate, reCancelBtn,
+    // wizClosedLoopLbl, wizRunNameLbl/Ph, tplFieldFenceType, tplFieldHeight, fenceType*).
+    satGateNew:'New gate', satGateEdit:'Edit gate', satGateAddBtn:'Add',
+    satUndoBtn:'Undo point', satClearBtn:'Start over', satZoomOutBtn:'Zoom out', satZoomInBtn:'Zoom in',
+    satGateModeBtn:'Place a gate', satGateModeOn:'Placing a gate — click the line',
+    satHelpBody:'Click along the fence line, corner to corner. A new point snaps to the last one\'s straight line within 6px — hold %s to place it exactly instead. %s or Undo removes the last point; the arrow keys nudge it one pixel at a time. Drag the picture to move it, and tick %s if the fence comes back round to where it started. Press %s, then click on the drawn line to drop one where you clicked — click an existing gate to edit or remove it.',
+    satSpacingLbl:'Posts every (ft)', satSaveBtn:'Save as a fence run', satUseTraceBtn:'Use this trace',
+    satSavedRunsNote:'Saved runs price themselves from your catalog the same as one drawn in the app, and can be adjusted there afterwards.',
+    satFt:'%s ft', satGateCanvasLbl:'%s ft gate',
+    satPointOne:'1 point', satPointsMany:'%s points', satCornerOne:'1 corner', satCornersMany:'%s corners',
+    satLoopWord:'closed loop', satFirstCorner:'Click the first corner of the fence to begin.',
+    satNextLeg:'Next leg: %s ft · if placed here, total: %s ft',
     jobSecPhotos:'Photos & Documents',
     jobPhotosBody:'What the crew photographed on site, the signed signature, and the survey the fence was drawn on — straight from the phones.',
     jobPhotosLoading:'Loading…',
@@ -730,6 +746,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     opPricedMsg:'Priced at the office — %s.',
     opPricedAnchoredMsg:'Estimate re-priced at the office — %s. That does not change what they owe: they are billed %s, the price they accepted.',
     jobRunsEmpty:'No fence runs. Draw one in the phone app, or use Measure from satellite above.',
+    runFtTyped:'%s ft (typed)', runFtMeasured:'%s ft measured', runNoGeometry:'No geometry yet',
+    runFtTypedNotDrawn:'%s ft (typed, not drawn)',
     reEditBtn:'Correct this run',
     reHead:'Correct this run',
     reSidesLbl:'Sides, in feet',
@@ -777,6 +795,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     mapPinsPlur:'%s jobs on the map — colours are pipeline stages, tap a pin to open the job.',
     calTodayBtn:'Today', calPrevTitle:'Previous month', calNextTitle:'Next month',
     calWeekBtn:'Week', calMonthBtn:'Month',
+    calPrevWeekTitle:'Previous week', calNextWeekTitle:'Next week',
+    calMoreN:'+%s more', calContinues:'(continues)',
     calUnschedTitle:'Sold, no date yet',
     calUnschedBody:'These are not on the calendar because nobody has given them a day. Oldest first. Click one to open it and set a date.',
     askCancelBtn:'Cancel', askConfirmBtn:'Confirm',
@@ -794,6 +814,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     prodSlowTag:'longer than usual', prodSlowTitle:'Your own median for this stage is %s.',
     prodStageSet:'Set', prodStageBuild:'Build', prodStagePunch:'Punch', prodStageDone:'Done',
     prodInStage:'In this stage %s',
+    prodDurHours:'%sh', prodDurDays:'%sd',
     prodMoveAria:'Move %s to a different production stage',
     prodMovedMsg:'Moved to %s.',
     prodTimeNoteHasData:'How long a sold job has stayed in each stage before moving to the next one, from every recorded move so far.',
@@ -1136,7 +1157,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     matByJobBody:'One row per job.',
     matColJob:'Job', matColScheduled:'Scheduled', matColMatStatus:'Materials status', matColLineItems:'Line items',
     matUntitledJob:'Untitled job', matUnnamedItem:'(unnamed item)',
-    matNotScheduled:'not scheduled', matOverdueSuffix:' (overdue)',
+    matNotScheduled:'not scheduled', matOverdueSuffix:' (overdue)', matTodaySuffix:' (today)',
     matItemsSing:'%s item', matItemsPlur:'%s items',
     matItemsUnknown:'unknown — could not load',
     matStatusOrderedNotReceived:'Ordered, not received', matStatusNotOrdered:'Not ordered',
@@ -1542,6 +1563,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     empTitleFallback:'Crew Member', empRolePh:'Foreman, Laborer…', empLabelHourlyRate:'Hourly rate ($)',
     empLabelPayType:'Paid', empPayHourly:'By the hour', empPayPerFoot:'By the foot',
     empLabelPerFootRate:'Rate per foot ($/ft)',
+    // A crew member's pay rate with its unit: "$32.00/hr", "$1.50/ft".
+    ratePerHr:'%s/hr', ratePerFt:'%s/ft',
     empPayNoteHourly:'Pay is estimated from approved hours at the hourly rate.',
     empPayNotePerFoot:'Pay is the footage of each completed job, split evenly among the crew paid by the foot who worked it, at this rate per foot. Hours are still tracked.',
     empRateNegativeErr:'A rate cannot be negative.',
@@ -1616,6 +1639,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     repMoneyOwedSub:'The same rows as "Who owes you" above, listed in full with how long each one has been outstanding. One question, one answer.',
     repColStatus:'Status', repColOutstanding:'Outstanding',
     repClockDetailHead:'Clock in / out detail', repColDate:'Date', repColIn:'In', repColOut:'Out', repColCost:'Cost',
+    repNoClockedTimeMsg:'No clocked time in this period.', repNothingOwedMsg:'Nothing outstanding.',
     // The dynamic body of the Reports tab: audit-log labels, aging/costing/
     // cycle rows, per-person scorecard, needs-attention alerts, and the
     // per-metric explain popups. Every hedge below is load-bearing -- see
@@ -1929,8 +1953,93 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     wizRunSaving:'Saving…', wizRunAdded:'Run added.',
     wizEstPricing:'Pricing… the first call of the day can take a couple of seconds.',
     wizEstNameItem:'Name the item first.', wizEstSavingPrice:'Saving the price…',
+    // The wizard's Pricing step (its rate labels reuse the job sheet's
+    // jobLabel* and Settings' settingsLabelWaste), the teardown note under it,
+    // and the Estimate step's buttons and "add a catalog item" form (whose
+    // labels reuse the catalog item dialog's ciLabel*).
+    wizPriceRatesHead:'Rates', wizPriceGateRate:'Gate $/ft',
+    wizTdHead:'Old fence & teardown', wizTdOnLbl:'Tearing down an old fence',
+    wizTdFeetLbl:'Teardown feet', wizTdFlatLbl:'Teardown flat fee ($)',
+    wizTdRateLbl:'Teardown $/ft', wizTdHaulLbl:'Trash haul fee ($)',
+    wizTdOff:'Teardown is off, so none of these four fields charges anything.',
+    wizTdKnown:'Charges %s — %s in flat fee and haul, plus %s/ft over %s ft.',
+    wizTdNoRate:'Charges %s. There is no per-foot rate, so the length does not matter.',
+    wizTdUnknown:'Teardown feet is 0, so %s/ft is charged along the old fence you drew — and if none is drawn, along the WHOLE NEW FENCE. Type the old fence length above to price it exactly. Fixed part so far: %s.',
+    wizEstRetryBtn:'Try again', wizEstRerunning:'Re-running…',
+    wizEstCatNamePh:'6 ft white privacy panel', wizEstAddCatBtn:'Add to catalog and re-price',
+    wizEstLooksRightBtn:'Looks right', wizEstRerunBtn:'Re-run pricing',
+    wizSchedHead:'Schedule', wizDepositHead:'Deposit', wizHoaHead:'HOA & permits',
+    wizDepositLbl:'Deposit ($) — leave blank to ask for nothing up front. Whatever you put here is what the quote page asks the customer to pay to begin.',
+    // The wizard's "Fence line & gates" step: the run list, the Add a run form
+    // and its gate rows (also reuses reGatesLbl, reAddGateBtn, reNoGates,
+    // reRemoveGate, gateMount*, jobMeasureSatBtn, opRunGate*, opUntitledRun).
+    wizRunsHead:'Runs on this job', wizNoRunsYet:'No fence runs added yet.',
+    wizRunFtTall:'%s ft tall', wizRunFtTyped:'%s ft typed', wizRunMeasuredWord:'measured',
+    wizRemoveRunBtn:'Remove', wizRemoveRunAsk:'Remove "%s"?',
+    wizRemoveRunBody:'It moves to the trash rather than being destroyed, the same as any other fence run in the app.',
+    wizAddRunHead:'Add a run', wizRunNameLbl:'Call it', wizRunNamePh:'Back yard',
+    wizRunFeetLbl:'Footage (typed)', wizRunCornersLbl:'Corners', wizClosedLoopLbl:'Closed loop',
+    wizOrWord:'— or —', wizAddRunBtn:'Add this run',
+    wizMeasured:'Measured: %s ft, %s points.', wizMeasuredLoop:'Measured: %s ft, %s points, closed loop.',
+    wizClearTrace:'Clear',
+    wizGatePlacedNote:'Placed on the satellite trace — Remove takes it off the run.',
+    wizGateWidthLbl:'Width (ft)', wizGateMountLbl:'Mounting', wizGateSwingLbl:'Swing',
+    wizSwingIn:'In', wizSwingOut:'Out',
+    wizNoMatchOn:'No catalog match for %s on %s (%s).', wizARunWord:'a run',
+    // The wizard's frame (title, "Step N of 7 — …", Back/Next), its step names
+    // (also on the Send step's "Change …" buttons), and the Who and Send steps'
+    // own lines. Those steps otherwise reuse the job sheet's job*/addr*/qStatus*.
+    wizNewClient:'New client', wizStepOf:'Step %s of %s — %s',
+    wizStepWho:'Who', wizStepBuild:'Build', wizStepRuns:'Fence line & gates', wizStepPricing:'Pricing',
+    wizStepEstimate:'Estimate', wizStepSchedule:'Schedule & paperwork', wizStepSend:'Send',
+    wizBackBtn:'Back', wizNextBtn:'Next', wizFinishBtn:'Finish', wizSaveReturnBtn:'Save and return',
+    wizAddrFound:'Found: %s.', wizAddrUpdated:'Address updated.',
+    wizMarkSentBtn:'Mark as sent', wizAllSetHead:'Everything\'s set',
+    wizAllSetBody:'Change anything before it goes out:', wizChangeStepBtn:'Change %s',
+    // The wizard's Build step. Its field labels reuse the template dialog's
+    // tplField* keys; the template picker's last two headings reuse Settings'.
+    wizTplGroupRecent:'Recent', wizTplGroupCompanyDefault:'Company default',
+    wizBuildStartFromHead:'Start from', wizBuildNoTemplates:'No templates yet — fill in the spec below and save one.',
+    wizBuildSpecHead:'The build', wizBuildGateHead:'Gate defaults for this build',
+    wizBuildGateSub:'What a new gate on step 3 starts as — still editable per gate.',
+    wizBuildSaveTpl:'Save as my template', wizBuildTplName:'Template name', wizBuildTplMine:'%s — mine',
+    // The fence-type fields shared by the wizard, the setup wizard and the
+    // Settings template dialog (fenceTypeBlockHtml).
+    ftbStyle:'Style', ftbWoodPrivacy:'Privacy', ftbWoodSpacedPicket:'Spaced picket', ftbRails:'Rails',
+    ftbPicketWidth:'Picket width (in)', ftbPicketGap:'Picket gap (in)', ftbFabricHeight:'Fabric height (ft)',
+    ftbTopRail:'Top rail', ftbTensionWire:'Tension wire', ftbBarbedArms:'Barbed wire arms',
+    ftbPrivacySlats:'Privacy slats', ftbAlumRackable:'Rackable', ftbAlumFlatTop:'Flat top',
     swStdBuildSaved:'Saved as your standard build.',
     swStdBuildSaveFailed:'Could not save your standard build: %s',
+    // The Business setup wizard's frame and its Build step. The step line
+    // reuses wizStepOf, the buttons wizBackBtn/wizNextBtn/jobCloseBtn, and the
+    // Build step's fields the same keys as the New client wizard's.
+    swTitle:'Set up your business',
+    swStepBusiness:'Business', swStepRates:'Rates', swStepSupplier:'Supplier prices',
+    swStepTiers:'Pricing tiers', swStepPayments:'Card payments', swStepCrew:'Crew', swStepDone:'Done',
+    swStdBuildSaveBtn:'Save as my standard build',
+    swStdBuildNote:'Sets this as your default template for %s -- the New client wizard offers it first for every fence of this type. Next also saves it, so pressing this button first is a way to see it confirmed, not a step you can skip past. "%s" stays on your setup checklist as a reminder until you have saved one.',
+    // The setup wizard's Business and Rates steps. Their field labels reuse the
+    // Settings tab's settingsLabel* keys (plus jobLabelEmail / jobLabelLaborFlat).
+    swBizSub:'Shown on quotes, and how a customer reaches you back.',
+    swBizOptionalNote:'Optional -- Next moves on even with this blank, and "%s" stays on your setup checklist as a reminder until a business name is actually entered, here or on the Settings tab.',
+    swBizSkipBtn:'Skip this step for now',
+    swRatesDepositNote:'Deposits are set per job, not here -- on the Deposit step of the New client wizard, or in the job\'s own Deposit ($) box. Leave it blank and the quote page asks for nothing up front.',
+    // The setup wizard's Supplier prices and Pricing tiers steps. The seed
+    // button and filter reuse the Catalog tab's keys; the tiers buttons, column
+    // heads and empty line reuse the Settings tab's settingsTier* keys.
+    swSupplierSub:'What you actually pay for panels, posts, rails and concrete -- every quote is priced off this list, never off a guess. Import a price list, start from FenceFlowApp\'s own catalog, or add items by hand below -- nothing here sends you to another page.',
+    swSupplierImportBtn:'Import price list', swSkipForNowBtn:'Skip for now',
+    swCatCheckHead:'Check my catalog', swCatCheckType:'%s:',
+    swCatCheckMissing:'missing %s', swCatCheckCovered:'every role covered.',
+    swTiersSub:'Different rates for different kinds of work. Optional -- Next moves on with none at all if that is how you price.',
+    // The setup wizard's Card payments, Crew and Done steps. The crew table
+    // reuses the Team tab's crew* keys; Done's Close reuses jobCloseBtn.
+    swPaymentsSub:'Connect Stripe or Square so the app can ask a customer for a deposit by card. Optional -- skip it and take payments another way, or come back to this from Settings later.',
+    swCrewSub:'The people who work for you, so hours and job assignments have a name on them. Optional -- Next moves on with nobody added, and "%s" stays on your setup checklist as a reminder until somebody is.',
+    swCrewAddBtn:'Add a crew member', swCrewEmpty:'Nobody added yet.',
+    swDoneHead:'You\'re set up', swDoneOptional:'— optional', swDoneNothingLeft:'Nothing left to check.',
+    swDoneFirstClientBtn:'Create your first client',
     impNeedRows:'Paste rows or choose a file first.', impNothingReadable:'Nothing readable in that.',
     impImporting:'Importing %s…',
     catSeedAllPresent:'Your catalog already has every item from FenceFlowApp\'s seed catalog.',

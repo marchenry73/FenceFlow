@@ -20,9 +20,17 @@
  * temporary directory, and looks at what came out. A structural check that the
  * regex exists would pass while the copy loop ignored it.
  *
+ * IT NEVER WRITES INTO THE REAL website/. Until 10 Dec 2026 it planted its
+ * probes there for the length of a build, and a217 -- which walks website/ --
+ * saw the extra page whenever the two ran side by side in a full suite (red
+ * about one full run in three, never alone). It now copies website/ and the
+ * build script into a temporary root and plants there. The build script finds
+ * its site beside itself (`<script dir>/../website`), so the copy runs the
+ * very same code over the very same pages.
+ *
  *   node tests/a222-strays-are-never-published.test.mjs
  */
-import { existsSync, writeFileSync, rmSync, mkdtempSync, readdirSync } from 'node:fs';
+import { existsSync, writeFileSync, rmSync, mkdtempSync, readdirSync, cpSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -33,10 +41,15 @@ const ok = (name, cond, extra = '') => {
   else { fail++; console.log(`FAIL ${name}${extra ? `\n       ${extra}` : ''}`); }
 };
 
-const SITE = 'website';
-const BUILD = 'scripts/build-dev-site.mjs';
+const REAL_SITE = 'website';
+const REAL_BUILD = 'scripts/build-dev-site.mjs';
 ok('the site folder and the build script are both here',
-   existsSync(SITE) && existsSync(BUILD));
+   existsSync(REAL_SITE) && existsSync(REAL_BUILD));
+
+/* The private copy everything below plants into and builds from. */
+const root = mkdtempSync(join(tmpdir(), 'a222-root-'));
+const SITE = join(root, 'website');
+const BUILD = join(root, 'scripts', 'build-dev-site.mjs');
 
 /* Planted files, each a shape that really does appear beside source:
    an editor backup, a git merge leftover, a hand-made .bak, a vim swap. */
@@ -54,6 +67,10 @@ const out = mkdtempSync(join(tmpdir(), 'a222-build-'));
 let planted = [];
 
 try {
+  cpSync(REAL_SITE, SITE, { recursive: true });
+  mkdirSync(join(root, 'scripts'), { recursive: true });
+  cpSync(REAL_BUILD, BUILD);
+
   for (const name of PLANTED) {
     writeFileSync(join(SITE, name), '<!-- a222 stray probe -->', 'utf8');
     planted.push(name);
@@ -71,6 +88,14 @@ try {
     buildOut = `${e.stdout || ''}${e.stderr || ''}`;
   }
   ok('the build ran', ran, buildOut.slice(-600));
+
+  // Checked while the probes are still planted: the real folder never saw them,
+  // so nothing that walks website/ in parallel can trip over this test.
+  const leaked = planted.filter((n) => existsSync(join(REAL_SITE, n)));
+  ok('nothing was planted in the real website/ folder', leaked.length === 0,
+     `found in ${REAL_SITE}/: ${leaked.join(', ')}`);
+  ok('the planted files really are in the private copy',
+     planted.every((n) => existsSync(join(SITE, n))));
 
   const produced = new Set(readdirSync(out));
   const devDir = join(out, 'dev');
@@ -104,14 +129,11 @@ try {
        .some((n) => STRAY.test(n)),
      'the stray pattern would delete real pages from the deployment');
 } finally {
-  for (const name of planted) {
-    try { rmSync(join(SITE, name), { force: true }); } catch { /* best effort */ }
-  }
+  // The probes live only in the private copy, so removing it removes them.
+  try { rmSync(root, { recursive: true, force: true }); } catch { /* best effort */ }
   try { rmSync(out, { recursive: true, force: true }); } catch { /* best effort */ }
-  // Say it, so a crash mid-run cannot leave probes in website/ unnoticed.
-  const left = planted.filter((n) => existsSync(join(SITE, n)));
-  if (left.length) console.log(`\nWARNING: probes left in ${SITE}: ${left.join(', ')}`);
-  else console.log('\n(probes cleaned up)');
+  if (existsSync(root)) console.log(`\nWARNING: could not remove the temporary copy ${root}`);
+  else console.log('\n(temporary copy cleaned up)');
 }
 
 console.log(`\n  ${pass} passed, ${fail} failed\n`);

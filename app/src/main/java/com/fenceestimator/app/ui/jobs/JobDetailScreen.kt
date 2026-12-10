@@ -60,6 +60,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Receipt
@@ -186,6 +187,8 @@ fun JobDetailScreen(
      * for.
      */
     onOpenPullSheet: (Long) -> Unit,
+    /** The property in Google's 3D Earth ([com.fenceestimator.app.ui.earth3d.Earth3DScreen]). */
+    onOpen3D: (Long) -> Unit,
     onDeleted: () -> Unit
 ) {
     val app = currentApp()
@@ -622,22 +625,33 @@ fun JobDetailScreen(
                 )
             }
             if (shows("actions")) item(key = "actions") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = { onOpenSurvey(jobId) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Filled.Map, contentDescription = null)
-                        Text("  " + stringResource(R.string.survey_title))
-                    }
-                    if (session.canSeeMoney) {
-                        Button(
-                            onClick = { onOpenEstimate(jobId) },
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = { onOpenSurvey(jobId) },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Filled.Receipt, contentDescription = null)
-                            Text("  " + stringResource(R.string.estimate_title))
+                            Icon(Icons.Filled.Map, contentDescription = null)
+                            Text("  " + stringResource(R.string.survey_title))
                         }
+                        if (session.canSeeMoney) {
+                            Button(
+                                onClick = { onOpenEstimate(jobId) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Filled.Receipt, contentDescription = null)
+                                Text("  " + stringResource(R.string.estimate_title))
+                            }
+                        }
+                    }
+                    // Under Survey & Draw, as on the website's job sheet
+                    // ("Measure from satellite" / "View in 3D").
+                    OutlinedButton(
+                        onClick = { onOpen3D(jobId) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Filled.Public, contentDescription = null)
+                        Text("  " + stringResource(R.string.earth3d_open))
                     }
                 }
             }

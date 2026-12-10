@@ -79,7 +79,7 @@ const FUNCS = [
   "catalogItemPayload", "catalogHeightApplies", "catalogReadHeight", "catMoney", "catalogSortRows", "catalogFilterItems",
   "catalogHasHeight", "catalogHasSupplierPrice", "catalogHasSupplierSku", "manufacturerName",
   "catItemRowHtml", "catSectionHtml", "catFenceTypeLabel", "wizFenceTypeLabel", "isSeededUnverifiedPrice", "bizPretty",
-  "syncCatHeightField", "openCatItemDialog", "saveCatItemDialog",
+  "catRoleLabel", "syncCatHeightField", "openCatItemDialog", "saveCatItemDialog",
 ];
 const PAGE_CODE = [
   grabConst(SRC, "MATERIAL_CATEGORIES"), grabLine(SRC, "esc"), grabLine(SRC, "money"), grabLine(SRC, "num"),

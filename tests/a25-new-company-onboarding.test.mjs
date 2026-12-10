@@ -59,7 +59,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { buildCommitPlan, buildPricingInput } from "../supabase/functions/_shared/pricing/load.ts";
 import { PRICING_ENGINE_VERSION, priceJob } from "../supabase/functions/_shared/pricing/index.ts";
-import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli-core.mjs'; // unguarded: every live call here is behind A25_ONBOARD_LIVE=1
 
 const PROJECT = "newcrgafcptspmapacrx";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));

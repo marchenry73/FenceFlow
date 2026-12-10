@@ -35,7 +35,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CLI_CMD, CLI_PREFIX } from '../tests/_supabase-cli.mjs';
+// The core, not tests/_supabase-cli.mjs: that one adds the guard that stops a
+// TEST from querying production by accident. Running this script is the
+// deliberate act the guard asks for.
+import { CLI_CMD, CLI_PREFIX } from '../tests/_supabase-cli-core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SNAP_DIR = join(ROOT, 'supabase', 'dev', 'measurements');

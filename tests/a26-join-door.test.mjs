@@ -53,7 +53,7 @@ import * as inviteEmail from "../supabase/functions/_shared/invite-crew-email.ts
 // fenceflowFrom() does, so the business name reaches the reader (a145).
 import * as mimeBuild from "../supabase/functions/_shared/mail/mime-build.ts";
 import * as sandboxGuard from "../supabase/functions/_shared/sandbox.ts";
-import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli-core.mjs'; // unguarded: every live call here is behind A26_LIVE=1
 
 const PROJECT = "newcrgafcptspmapacrx";
 const LIVE = process.env.A26_LIVE === "1";

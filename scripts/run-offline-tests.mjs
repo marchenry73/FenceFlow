@@ -79,11 +79,15 @@ const LIVE_MARKERS = [
   // offline and failed its first CI run with
   //     npx canceled due to missing packages and no YES option
   // A test that reaches the CLI through a subprocess reaches the CLI.
-  ['supabase CLI', /_supabase-cli\.mjs|supabase@\d|db\s+query|apply-migrations\.mjs/],
+  ['supabase CLI', /_supabase-cli(-core)?\.mjs|supabase@\d|db\s+query|apply-migrations\.mjs/],
   ['http', /\bfetch\s*\(|https?:\/\/(?!localhost|127\.0\.0\.1)/],
   ['supabase client', /createClient\s*\(|@supabase\/supabase-js/],
   ['service key', /SERVICE_ROLE|SUPABASE_KEY|SUPABASE_URL|ANON_KEY/],
   ['gh / network CLI', /\bgh\s+api\b|curl\s/],
+  // The file says so itself. tests/_live-only.mjs refuses (exit 2) outside the
+  // sandbox without FENCE_LIVE_TESTS=1, so a file that imports it would FAIL
+  // in stage 1 even if nothing else here spotted it. Stage 2 runs it sandboxed.
+  ['declared live', /_live-only\.mjs/],
 ];
 
 /** Comments blanked, newlines kept: a comment EXPLAINING that a test is offline
@@ -297,8 +301,13 @@ for (const l of live) {
   const started = Date.now();
   let rc = 0, out = '';
   try {
+    // SANDBOX_MEASURE=1: let declared-live tests through so they show what
+    // they reach for. Without it, tests/_live-only.mjs reports them as
+    // skipped (rc 0), which would read here as "reached nothing". It means
+    // nothing outside the sandbox (tests/_live-gate.mjs measuring()).
     out = execFileSync(process.execPath, ['--import', SANDBOX, join('tests', l.file)],
-      { cwd: ROOT, stdio: 'pipe', timeout: PER_TEST_MS, encoding: 'utf8' });
+      { cwd: ROOT, stdio: 'pipe', timeout: PER_TEST_MS, encoding: 'utf8',
+        env: { ...process.env, SANDBOX_MEASURE: '1' } });
   } catch (e) {
     rc = e.killed || e.signal ? 'timeout' : (e.status ?? -1);
     out = `${e.stdout || ''}${e.stderr || ''}`;

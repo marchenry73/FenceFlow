@@ -76,7 +76,13 @@ const TL_EN = loadTL(src).en;
 const trShim = "const tr = (k, ...a) => { let s = (" + JSON.stringify(TL_EN) +
   ")[k] ?? k; for (const v of a) s = s.replace('%s', v); return s; };";
 
-const M = new Function(trShim + code + `
+// runFootageLabel reads feet through the page's fmtFeet (office number style).
+const lineOf = (s) => { const i = src.indexOf(s); if (i < 0) throw new Error('missing: ' + s);
+  const end = src.slice(i).search(/;\r?\n/); return src.slice(i, i + end + 1); };
+const feetHelpers = "const LANG = 'en';\n" +
+  ['const HRS_LOCALE =', 'const fmtHrs =', 'const fmtFeet ='].map(lineOf).join('\n') + '\n';
+
+const M = new Function(trShim + feetHelpers + code + `
   return { CATALOG_FENCE_TYPES, MATERIAL_CATEGORIES, CATALOG_SEED,
     wizFenceTypeLabel, catFenceTypeLabel,
     catalogSeedCounts, catalogExpectedRoles, catalogMissingRoles,

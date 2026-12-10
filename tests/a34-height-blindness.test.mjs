@@ -67,7 +67,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { buildPricingInput } from "../supabase/functions/_shared/pricing/load.ts";
 import { PRICING_ENGINE_VERSION, priceJob } from "../supabase/functions/_shared/pricing/index.ts";
-import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli-core.mjs'; // unguarded: every live call here is behind A34_LIVE=1
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
