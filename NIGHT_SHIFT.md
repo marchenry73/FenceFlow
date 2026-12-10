@@ -1,4 +1,4 @@
-﻿# NIGHT SHIFT MISSION - FenceFlow
+# NIGHT SHIFT MISSION - FenceFlow
 
 ## Strict Rules
 - NEVER push to main/master, NEVER deploy to production, NEVER touch secrets or .env.
@@ -6,7 +6,51 @@
 - Mark done items [x], add new bugs/polish findings under Discovered Backlog, and append a summary to MORNING_REPORT.md.
 - Never settle: once items are done, re-audit UX, mobile layout, edge cases, dead controls, and tests and keep improving.
 
-## Priority Queue
+## Facts as of 2026-12-10 evening (read before touching the 3D studio or config)
+- The Google Maps key IS set now (`MAPS_KEY` in website/config.js, locked in Google Cloud to fenceflowapp.com). The 3D studio is live. Do not remove, change or move the key, and never put another key anywhere.
+- fence3d.html asks `map3d_start()` before loading anything from Google and pauses the 3D view at 800 starts a month (supabase_map3d_cap.sql, test a402). Reports shows 3D views (a401). Never weaken, bypass or reorder that check, and never make a test load real Google tiles.
+- The Jobs Map is its own view (`#jobsMapView`, a400). Today's main-branch fixes are merged into this branch.
+- Gate counts: `node scripts/run-pages-gates.mjs` should be 28/28; the full offline suite is `node scripts/run-offline-tests.mjs`.
+
+## Tonight's backlog (owner prompt 2026-12-11) - phases in order; each item still goes through the Propose -> Argue against -> Solve -> Test protocol, and may be KILLED if the argument against it wins
+Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman (instant fence quote, lead capture), Housecall Pro & ServiceTitan (crew ergonomics, job costing, pipeline, follow-ups), ArcSite (gloved drawing, takeoff), CompanyCam (field photos), QuoteIQ (Good/Better/Best).
+
+### Phase 1 - Android Theme.kt correctness (small, high value, do first)
+- [ ] Status bar icon polarity over the dark navy bar (`isAppearanceLightStatusBars = false` there).
+- [ ] Dark `secondaryContainer` #3A1E12 / on #FFC49A; dark `tertiaryContainer` #0E332D / on #9EECE0; light ErrorRed #B42318.
+- [ ] Remove hardcoded colors in ReportsScreen.kt (use theme roles).
+
+### Phase 2 - Web design tokens & accessibility (dashboard.html first, then the other pages)
+- [ ] One token set (root variables or a shared tokens.css): light primary CTA #C43B08 on #FFFFFF; dark primary #FF7A45 on #0B111C; #FF5A1F only for brand marks; one primary CTA per screen. Light teal #0B6E60 on #FFFFFF; dark teal #2CC4AE on #071A17. Light `.pill.SENT` #FEF3DC / #8A4B00.
+- [ ] Status badges: 6px radius, 12px font, icon + text (colour never the only signal). Deduplicate the dual `.pill` definitions.
+- [ ] 12px minimum font; collapse font sizes toward 7, radii to 6/10/14/999px, breakpoints to <640 / 640-1023 / >=1024. Do this in small, tested slices, never one giant CSS rewrite.
+- [ ] 44-48px touch targets and 16px inputs on mobile; remove `white-space: nowrap` from buttons, tabs, pills and `<th>`; desktop sidebar 206px -> 232px for ES/FR.
+- [ ] `tabular-nums` on every currency, footage and numeric column.
+- [ ] `#vtabMap` gets `.tab` + `role="tab"` (keep a400/a241/a84 green); standardize modal close buttons.
+
+### Phase 3 - Homeowner quote page (quote.html)
+- [ ] EN | ES | FR switch in the header; white logo tile so dark logos never vanish; clear "Deposit due today" vs "Balance on completion"; trust strip (license #, phone, quote valid until); touch-locked signature canvas; hide `#rotCtl` from the default homeowner view; dark mode.
+
+### Phase 4 - Public pages (index.html, welcome.html, lead.html, privacy.html)
+- [ ] Shared tokens, DM Sans + Barlow Condensed, dark mode; proper <h1> and responsive card on lead.html; 4-step progress on welcome.html; readable privacy.html; double-submit prevention with a loading state on every form.
+
+### Phase 5 - Office structure (bigger; split into several cycles)
+- [ ] Dashboard hierarchy like the Android HomeDashboard: 4-tile KPI strip -> Needs attention -> This week.
+- [ ] Remove duplicate `#newJob` clutter (Import / QuickBooks under an "Actions" menu); fold Billing / Automation / Trash & Product keys into the 6-group Settings (remove the `dkPointerPanel` hack).
+- [ ] `#jobOverlay`: sticky 4-tab nav (merge the duplicate Progress panel into `#jobHeaderPanel`); `#wizOverlay` 7 steps -> 4 with "Save as draft" from step 1.
+- [ ] Pipeline/Production below 640px: stage-pill switcher. (Jobs/Materials/Reports/Team phone cards already done - see passes 7-11.)
+
+### Phase 6 - Android structure & field speed
+- [ ] JobsListScreen: replace the 5 unlabeled TopAppBar icons with a 4-tab NavigationBar (Home, Jobs, Schedule, More).
+- [ ] JobDetailScreen: sticky PrimaryTabRow (Overview, Quote, Field, Money) + sticky 64dp bottom action bar instead of 18 stacked cards.
+- [ ] EstimateScreen: sticky bottom Total + Share/Send bar. SurveyDrawScreen: 52dp targets and high-contrast dark scrims for gloved outdoor use. SettingsScreen grouped like the web's 6 groups.
+
+### Always-on (audit cycles)
+- [ ] CSS bloat in dashboard.html (dead selectors, contradictory duplicates); un-debounced search inputs; redundant fetches; Compose recompositions (remember, derivedStateOf, stable LazyColumn keys).
+- [ ] Replace bare "Loading..." with skeletons; actionable error banners with Retry.
+- [ ] Real bugs: offline/flaky saves, double-tap submits, null/blank crashes, modal focus traps, stale quote prices, timezone/date off-by-one, Owner vs Crew permission leaks.
+
+## Earlier Priority Queue (2026-12-10)
 - [ ] **TOP PRIORITY (owner request 2026-12-10, 01:30): Google 3D Earth on the website AND on the phone app, as sharp as possible (4K).** Do this before anything else below.
   - Website: the studio already exists as `website/fence3d.html` (Map3DElement, loads only when `CFG.MAPS_KEY` is set in `website/config.js`). Make it reachable from where people actually work: a clear "3D view" entry from the quote/job flow and dashboard, with the existing no-key setup panel as the fallback. Keep a256 green.
   - Phone: the Android app (app/) has no 3D view yet. Add a 3D Earth screen reachable from the job/survey flow. Preferred: open the same `fence3d.html` studio in a WebView (one code path, same hand-back of points/gates/linear feet to the job), or the Maps 3D SDK for Android if it fits better. It must show a clean "3D map not configured" state when no key is present, and never crash.
