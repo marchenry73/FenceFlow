@@ -2014,6 +2014,12 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     swStepTiers:'Pricing tiers', swStepPayments:'Card payments', swStepCrew:'Crew', swStepDone:'Done',
     swStdBuildSaveBtn:'Save as my standard build',
     swStdBuildNote:'Sets this as your default template for %s -- the New client wizard offers it first for every fence of this type. Next also saves it, so pressing this button first is a way to see it confirmed, not a step you can skip past. "%s" stays on your setup checklist as a reminder until you have saved one.',
+    // The setup wizard's Business and Rates steps. Their field labels reuse the
+    // Settings tab's settingsLabel* keys (plus jobLabelEmail / jobLabelLaborFlat).
+    swBizSub:'Shown on quotes, and how a customer reaches you back.',
+    swBizOptionalNote:'Optional -- Next moves on even with this blank, and "%s" stays on your setup checklist as a reminder until a business name is actually entered, here or on the Settings tab.',
+    swBizSkipBtn:'Skip this step for now',
+    swRatesDepositNote:'Deposits are set per job, not here -- on the Deposit step of the New client wizard, or in the job\'s own Deposit ($) box. Leave it blank and the quote page asks for nothing up front.',
     impNeedRows:'Paste rows or choose a file first.', impNothingReadable:'Nothing readable in that.',
     impImporting:'Importing %s…',
     catSeedAllPresent:'Your catalog already has every item from FenceFlowApp\'s seed catalog.',

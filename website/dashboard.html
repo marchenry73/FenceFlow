@@ -24960,21 +24960,22 @@ function swBizValue(blobKey, companyCol){
   return String((sw.company || {})[companyCol] ?? '').trim();
 }
 
+/* The labels are the Settings tab's own keys (the same five fields), except
+   Email: Settings says "Company email (customers see it)" with an owner-only
+   note, so this plain box reuses the job sheet's "Email". */
 function swBusinessHtml(){
   const s = sw.settings;
-  return `<div class="panel"><h2>Business</h2>
-    <p class="sub" style="margin-top:0">Shown on quotes, and how a customer reaches you back.</p>
+  return `<div class="panel"><h2>${esc(tr('swStepBusiness'))}</h2>
+    <p class="sub" style="margin-top:0">${esc(tr('swBizSub'))}</p>
     <div class="wiz-row2">
-      <div><label>Business name</label><input id="sw_business_name" value="${esc(swBizValue('business_name','name'))}"></div>
-      <div><label>Owner name</label><input id="sw_owner_name" value="${esc(s.owner_name||'')}"></div>
-      <div><label>Phone</label><input id="sw_phone" value="${esc(swBizValue('phone','phone'))}"></div>
-      <div><label>Email</label><input id="sw_email" value="${esc(swBizValue('email','email'))}"></div>
-      <div><label>License number</label><input id="sw_license" value="${esc(swBizValue('license_number','license_no'))}"></div>
+      <div><label>${esc(tr('settingsLabelBizName'))}</label><input id="sw_business_name" value="${esc(swBizValue('business_name','name'))}"></div>
+      <div><label>${esc(tr('settingsLabelOwnerName'))}</label><input id="sw_owner_name" value="${esc(s.owner_name||'')}"></div>
+      <div><label>${esc(tr('settingsLabelPhone'))}</label><input id="sw_phone" value="${esc(swBizValue('phone','phone'))}"></div>
+      <div><label>${esc(tr('jobLabelEmail'))}</label><input id="sw_email" value="${esc(swBizValue('email','email'))}"></div>
+      <div><label>${esc(tr('settingsLabelLicense'))}</label><input id="sw_license" value="${esc(swBizValue('license_number','license_no'))}"></div>
     </div>
-    <p class="sub" style="margin-top:8px">Optional -- Next moves on even with this blank, and
-      "Your business details" stays on your setup checklist as a reminder until a business name
-      is actually entered, here or on the Settings tab.</p>
-    <button class="btn btn-sm btn-grey" type="button" id="sw_skip_business">Skip this step for now</button>
+    <p class="sub" style="margin-top:8px">${esc(tr('swBizOptionalNote', tr('setupStepBusinessLabel')))}</p>
+    <button class="btn btn-sm btn-grey" type="button" id="sw_skip_business">${esc(tr('swBizSkipBtn'))}</button>
   </div>`;
 }
 function swWireBusiness(){
@@ -25012,21 +25013,24 @@ async function swSaveBusiness(){
 
 /* ---------- step: rates ---------- */
 
+/* Labels reuse the Settings tab's keys; Settings has no flat-fee box, so that
+   one is the job sheet's. Stored values are escaped: the settings blob is
+   JSON, so a value can be a string, and a quote in one used to end the
+   attribute. */
 function swRatesHtml(){
   const s = sw.settings;
-  return `<div class="panel"><h2>Rates</h2>
+  const v = (x) => esc(String(x ?? ''));
+  return `<div class="panel"><h2>${esc(tr('swStepRates'))}</h2>
     <div class="wiz-row3">
-      <div><label>Labor rate ($/ft)</label><input id="sw_labor_rate" type="number" step="0.1" value="${s.labor_rate ?? ''}"></div>
-      <div><label>Labor flat fee ($)</label><input id="sw_labor_flat" type="number" step="1" value="${s.labor_flat_fee ?? 0}"></div>
-      <div><label>Markup (%)</label><input id="sw_markup" type="number" step="0.1" value="${s.markup ?? ''}"></div>
-      <div><label>Tax rate (%)</label><input id="sw_tax" type="number" step="0.1" value="${s.tax_rate ?? ''}"></div>
-      <div><label>Minimum job charge ($)</label><input id="sw_min" type="number" step="1" value="${s.min_job_charge ?? ''}"></div>
-      <div><label>Gate rate ($/ft)</label><input id="sw_gate_rate" type="number" step="0.5" value="${s.gate_rate ?? 20}"></div>
-      <div><label>Waste (%)</label><input id="sw_waste" type="number" step="0.5" value="${s.waste ?? 0}"></div>
+      <div><label>${esc(tr('settingsLabelLabor'))}</label><input id="sw_labor_rate" type="number" step="0.1" value="${v(s.labor_rate)}"></div>
+      <div><label>${esc(tr('jobLabelLaborFlat'))}</label><input id="sw_labor_flat" type="number" step="1" value="${v(s.labor_flat_fee ?? 0)}"></div>
+      <div><label>${esc(tr('settingsLabelMarkup'))}</label><input id="sw_markup" type="number" step="0.1" value="${v(s.markup)}"></div>
+      <div><label>${esc(tr('settingsLabelTax'))}</label><input id="sw_tax" type="number" step="0.1" value="${v(s.tax_rate)}"></div>
+      <div><label>${esc(tr('settingsLabelMinCharge'))}</label><input id="sw_min" type="number" step="1" value="${v(s.min_job_charge)}"></div>
+      <div><label>${esc(tr('settingsLabelGateRate'))}</label><input id="sw_gate_rate" type="number" step="0.5" value="${v(s.gate_rate ?? 20)}"></div>
+      <div><label>${esc(tr('settingsLabelWaste'))}</label><input id="sw_waste" type="number" step="0.5" value="${v(s.waste ?? 0)}"></div>
     </div>
-    <p class="sub" style="margin-top:8px">Deposits are set per job, not here -- on the Deposit step
-      of the New client wizard, or in the job's own Deposit ($) box. Leave it blank and the quote
-      page asks for nothing up front.</p>
+    <p class="sub" style="margin-top:8px">${esc(tr('swRatesDepositNote'))}</p>
   </div>`;
 }
 /* Deposit (%) used to sit in the grid above and is gone.

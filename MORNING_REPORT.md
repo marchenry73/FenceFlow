@@ -786,3 +786,35 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - A by-eye check of this step in es/fr at 390px.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
 
+## Pass 26: the Business setup wizard's Business and Rates steps speak the office's language
+
+- **Why this item:**
+  - The 3D item is still waiting on your Save to Job decision and on a screenshot API Google doesn't document.
+  - The Android audit and Kotlin parity are still blocked on the Gradle SDK path. I didn't retry, because reading `local.properties` and listing the SDK folder both needed approval this session too.
+  - This was the next open translation bug. The first two steps a Spanish or French owner sees in setup were all English: the "Business" and "Rates" headings, all 12 field labels, "Optional -- Next moves on…", "Skip this step for now", and the note that deposits are set per job.
+- **What changed (website/dashboard.html `swBusinessHtml` / `swRatesHtml`, en/es/fr.mjs):**
+  - Headings reuse the step names (`swStepBusiness`, `swStepRates`).
+  - Field labels reuse the Settings tab's `settingsLabel*` keys, because they are the same fields. Two exceptions:
+    - Email uses the job sheet's plain `jobLabelEmail`, because Settings' label is "Company email (customers see it)".
+    - The labour flat fee uses `jobLabelLaborFlat`, because Settings has no such box.
+  - 4 new keys: `swBizSub`, `swBizOptionalNote` (names the checklist line through `setupStepBusinessLabel`), `swBizSkipBtn`, `swRatesDepositNote`.
+  - Small hardening: the Rates step put stored values into `value="…"` without escaping them. The settings blob is JSON, so a value can be a string, and a `"` in one would end the attribute. These values are now escaped like the Business step's.
+- **Assumption:** the English is unchanged word for word, so no English test or screenshot moves. Spanish and French follow the words the Settings tab and the New client wizard already use ("Siguiente"/"Suivant", "Ajustes"/"Paramètres", "Depósito"/"Dépôt", "Cliente nuevo"/"Nouveau client").
+- **Tests:**
+  - New `tests/a280-office-setup-wizard-business-and-rates-steps-speak-the-office-language.test.mjs` (6 tests):
+    - no old English literal is left, with a positive control;
+    - both steps, rendered for real in es and fr, show no English;
+    - English reads word for word as before;
+    - ids, values, defaults (gate 20, flat fee 0, waste 0, a stored 0 stays 0) and the blob-then-companies precedence are unchanged;
+    - a quote in a stored value can't break out of the attribute;
+    - every key exists in all three languages with matching `%s` counts, and the new keys are really translated.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a280: 6/6.
+  - a25-new-company-onboarding, settings-wizard, a254, a270, a273, a274, a277, a278, a279, office-language-parity: 66 pass, 0 fail, 9 skipped. The skips are a25's live checks, which the sandbox turns off.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - Gradle: nothing under `app/` changed.
+  - No live test was run.
+- **New in the backlog:** a by-eye check of the two steps in es/fr at 390px. The longer labels have to wrap inside the three-column row.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
+
