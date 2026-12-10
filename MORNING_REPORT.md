@@ -1844,3 +1844,52 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - A Spanish customer list whose state column is headed "Estado" loses the state from the address (see the assumption above).
 - **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
 
+## Pass 61 (2026-12-10): the price-list importer knows Spanish and French part names, and four English misfiles are fixed
+- **Why this item:** the top priority's two open sub-steps are still blocked. Writing a run from Save to Job is the owner's call, and the 4K snapshot needs an API Map3DElement doesn't have. Gradle still can't run: `local.properties` points `sdk.dir` at `C:\Users\march\AppData\Local\Android\Sdk`, which doesn't exist. So the Android audit and the Kotlin pricing replay stay open. This was pass 60's follow-up. A Spanish or French price list now arrives as a price list, but every row in it was filed as an unchecked MISC/TRIM item:
+  - "Bisagra para portón" wasn't read as a hinge, and "Poteau d'extrémité" wasn't read as a post.
+  - A "pie" unit wasn't read as feet.
+  - A wrong role puts the wrong product on a quote.
+- **What changed** (`impMaterial` in `website/dashboard.html`):
+  - Names and units are read lower case with accents dropped, the same way pass 60 reads headings.
+  - Every fence type, part and unit list has Spanish and French words after the English ones. Where a substring would match too much, the word is a RegExp: French `pin`, `coin`, `porte` (inside "support"), `fil`, Spanish `tela`, `pino`, `traite`.
+  - **Units:** "pie(s)", "pied(s)", "pi", "p.l." and "lineal" are read as feet. "pieza", "pièce" and "piece" stay each, and the test checks that. "c/u", "cada", "pza", "unidad", "ch.", "chacun" are each; "juego", "jeu", "ensemble" are sets; "par" and "paire" are pairs; "caja" and "boîte" are boxes.
+  - I ran the real guesser over the app's **own seed catalog** (92 rows). That found **four English misfiles**, now fixed:
+    - "Gate Support Brace" was filed as a **gate panel**: the hinge bug's twin, a cheap part filed where a $400 one belongs. Braces and bands are now checked before gates, except a brace **kit** or frame, which stays a gate frame kit.
+    - "Rail End Cup" was filed as a UNIVERSAL **wood rail**: its branch sat after `rail` and could never be reached. So an imported $1.60 cup could be picked as any wood fence's rail. Rail ends are now checked before rails.
+    - "3-Strand Barbed Wire Arm" was filed as tension wire sold **by the foot**. It's now a barbed wire arm, sold each.
+    - "Composite Post w/ Aluminum Insert" was filed as aluminum. Composite is now checked first.
+  - The remaining seed differences are expected and allowed by the test:
+    - one post name stocked as line, end, corner and gate post (a name can't say which);
+    - a split-rail post named only "Round Wood Post";
+    - a hole plug's band (HARDWARE vs the seed's MISC).
+- **Assumptions:**
+  - "Puerta" is read as a gate, as is French "porte" (whole word).
+  - "Maille" and "Frost" mean chain link (Quebec usage).
+  - Any "abrazadera" or "collier" (clamp) that isn't a tension band is a brace band, even when it names the rail or post it clamps.
+  - French "renfort" is left out on purpose: "poteau avec renfort" is a reinforced post, not a brace.
+  - **English change:** a name with "brace" and no kit or frame is now a brace even if it also says post or rail. "Post Brace" was a line post before.
+  - Every guess is still stored with the "Imported — check this one" flag, as before.
+- **Tests:** new **a306** (7 tests):
+  - 32 Spanish and 32 French part names;
+  - substring traps;
+  - the seed catalog check, plus the four misfiles by name;
+  - 14 English guesses that must not change;
+  - 39 units;
+  - a Spanish price list from paste to guessed parts, through the real `mapImportColumns`.
+
+  Before the fix, the same seed probe showed all four misfiles, so a306 is red on HEAD.
+- **Tests run:**
+  - Importer tests (a306, import-mapping, import-housecall, import-money-columns, a305, a304, a46, a27*), sandboxed: 131 pass, 1 skipped, 0 fail.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**. On the first run, `dashboard-undefined-calls` read my regex `par(es)?` as a call to a function `par`, so I rewrote it as `par\b|pares\b`.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3599 pass, 0 fail, 130 skipped, 3 todo**. That's pass 60's 3592 plus a306's 7.
+- **Not run:**
+  - Gradle (no SDK on disk). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye in a browser. The by-eye check is in the backlog.
+- **Found on the way** (logged in the backlog):
+  - `ppUnitCode` (the supplier sheet compare) reads English units only. It's harmless, because an unknown unit is blank, not a mismatch.
+  - The seed's hole-plug band differs from the importer's.
+- **Please delete by hand (untracked, not committed):**
+  - `ns61-probe.mjs`: this pass's scratch. `rm` and `mv` needed approval, so it's emptied to one comment line.
+  - `tests/zz-swallow-probe.test.mjs`: pass 53 scratch, a passing placeholder.
+

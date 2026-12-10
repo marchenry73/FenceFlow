@@ -27373,59 +27373,82 @@ function impStatus(v){
 /** What a fence part is, from what they called it. Guesses are marked so the
     Catalog shows them for checking rather than pretending to be certain. */
 function impMaterial(name, unitRaw){
-  const n=String(name||'').toLowerCase();
-  const has=(...w)=>w.some(x=>n.includes(x));
+  // Lower case with accents dropped, as mapImportColumns reads headings, so
+  // "Bisagra para portón", "Charnière" and "Poteau d'extrémité" are read
+  // like their spelled-without-accents forms. Each list carries the English
+  // words first, then the Spanish and French a supplier's price list uses.
+  // A word is a RegExp where a bare substring would match too much
+  // ("pin" in "pinces", "coin" in "coincer", "porte" in "support").
+  const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+  const n=fold(name);
+  const has=(...w)=>w.some(x=>typeof x==='string'?n.includes(x):x.test(n));
   let fence='UNIVERSAL';
-  if(has('vinyl','pvc')) fence='VINYL';
-  else if(has('chain link','chainlink','chain-link','galv')) fence='CHAIN_LINK';
+  if(has('vinyl','pvc','vinilo')) fence='VINYL';
+  else if(has('chain link','chainlink','chain-link','galv','ciclonic','eslabon','frost','maille')) fence='CHAIN_LINK';
+  // Composite before aluminum: a "Composite Post w/ Aluminum Insert" is a
+  // composite post; the insert is what stiffens it.
+  else if(has('composite','trex','compuesto')) fence='COMPOSITE';
   else if(has('alumin')) fence='ALUMINUM';
-  else if(has('ornamental','wrought','iron','steel panel')) fence='ORNAMENTAL_IRON';
-  else if(has('composite','trex')) fence='COMPOSITE';
+  else if(has('ornamental','wrought','iron','steel panel','hierro','forjad','herreria','fer forge','ornemental')) fence='ORNAMENTAL_IRON';
   else if(has('split rail','split-rail')) fence='SPLIT_RAIL';
-  else if(has('wood','cedar','pine','spruce','treated','pt ')) fence='WOOD';
+  else if(has('wood','cedar','pine','spruce','treated','pt ',
+              'madera','cedro',/\bpino\b/,'tratad','bois','cedre',/\bpin\b/,'epinette',/\btraite\b/)) fence='WOOD';
 
   let category='MISC', role='TRIM', unit='EA';
   // Hardware is checked before gates on purpose: a "Gate Hinge Set" is a
   // hinge, and filing it as a gate panel put a $32 part where a $400 one
-  // belongs. The word gate describes what it is FOR, not what it IS.
-  if(has('hinge')){ category='HARDWARE'; role='HINGE_SET'; unit='SET'; }
-  else if(has('latch')){ category='HARDWARE'; role='LATCH'; }
-  else if(has('handle')){ category='HARDWARE'; role='HANDLE'; }
-  else if(has('gate')){
+  // belongs. The word gate describes what it is FOR, not what it IS. A
+  // "Gate Support Brace" is a brace for the same reason.
+  if(has('hinge','bisagra','charniere','penture')){ category='HARDWARE'; role='HINGE_SET'; unit='SET'; }
+  else if(has('latch','pestillo','cerrojo','picaporte','loquet','verrou')){ category='HARDWARE'; role='LATCH'; }
+  else if(has('handle','manija','jaladera','tirador','poignee')){ category='HARDWARE'; role='HANDLE'; }
+  else if(has('brace band')){ category='HARDWARE'; role='BRACE_BAND'; }
+  else if(has('tension band','abrazadera de tension','bande de tension','collier de tension')){ category='HARDWARE'; role='TENSION_BAND'; }
+  // Any other band or clamp is a brace band, even one that names the rail or
+  // post it clamps ("Abrazadera para riel", "Collier de poteau").
+  else if(has('abrazadera','collier')){ category='HARDWARE'; role='BRACE_BAND'; }
+  // Not French "renfort": a "poteau avec renfort" is a reinforced post. A
+  // "Gate Brace Kit" is a frame kit, so a kit or frame falls through.
+  else if(has('brace','tirante') && !has('kit','frame')){ category='HARDWARE'; role='BRACE'; }
+  else if(has('gate','porton','puerta','portail','portillon',/\bporte\b/)){
     category='GATE';
-    if(has('post')){ category='POST'; role='GATE_POST'; }
-    else if(has('kit','frame','hardware')){ role='GATE_FRAME_KIT'; }
+    if(has('post','poteau')){ category='POST'; role='GATE_POST'; }
+    else if(has('kit','frame','hardware','marco','herraje','cadre','quincaillerie')){ role='GATE_FRAME_KIT'; }
     else role='GATE_PANEL';
   }
-  else if(has('post cap','cap')){ category='CAP'; role='POST_CAP'; }
-  else if(has('post')){
+  else if(has('post cap','cap','tapa')){ category='CAP'; role='POST_CAP'; }
+  // "poste" already contains post; French says poteau.
+  else if(has('post','poteau')){
     category='POST';
-    role = has('corner')?'CORNER_POST' : has('end','terminal')?'END_POST' : 'LINE_POST';
+    role = has('corner','esquina',/\bcoin\b/,'angle')?'CORNER_POST'
+         : has('end','terminal','final','extremo','extremite',/\bfin\b/)?'END_POST' : 'LINE_POST';
   }
-  else if(has('picket','board','slat board')){ category='PICKET'; role='WOOD_PICKET'; }
-  else if(has('top rail')){ category='RAIL'; role='TOP_RAIL'; unit='LF'; }
-  else if(has('rail')){ category='RAIL'; role='WOOD_RAIL'; }
-  else if(has('panel','section')){ category='PANEL'; role='PANEL'; }
-  else if(has('brace band')){ category='HARDWARE'; role='BRACE_BAND'; }
-  else if(has('tension band')){ category='HARDWARE'; role='TENSION_BAND'; }
-  else if(has('rail end')){ category='HARDWARE'; role='RAIL_END'; }
-  else if(has('brace')){ category='HARDWARE'; role='BRACE'; }
-  else if(has('concrete','cement','postcrete','quikrete')){ category='CONCRETE'; role='CONCRETE_BAG'; }
-  else if(has('privacy slat','slat')){ category='FABRIC'; role='PRIVACY_SLAT'; unit='LF'; }
-  else if(has('fabric','mesh','chain')){ category='FABRIC'; role='CHAIN_FABRIC'; unit='LF'; }
-  else if(has('tension wire','wire')){ category='MISC'; role='TENSION_WIRE'; unit='LF'; }
-  else if(has('stiffener')){ category='HARDWARE'; role='STIFFENER'; }
-  else if(has('plug')){ category='HARDWARE'; role='HOLE_PLUG'; }
-  else if(has('trim','fascia')){ category='TRIM'; role='TRIM'; unit='LF'; }
+  else if(has('picket','board','slat board','tabla','tablon','estaca','piquete','planche')){ category='PICKET'; role='WOOD_PICKET'; }
+  // Before any rail: a "Rail End Cup" is chain-link hardware, and reading it
+  // as a rail filed a $1.60 cup as every wood fence's rail.
+  else if(has('rail end','terminal de riel','copa de riel','embout de rail','embout de traverse')){ category='HARDWARE'; role='RAIL_END'; }
+  else if(has('top rail',/\b(riel|larguero|travesano|traverse|rail)\s+superi/)){ category='RAIL'; role='TOP_RAIL'; unit='LF'; }
+  else if(has('rail','riel','larguero','travesano','traverse')){ category='RAIL'; role='WOOD_RAIL'; }
+  else if(has('panel','section','seccion','panneau')){ category='PANEL'; role='PANEL'; }
+  else if(has('concrete','cement','postcrete','quikrete','concreto','beton','ciment')){ category='CONCRETE'; role='CONCRETE_BAG'; }
+  else if(has('privacy slat','slat','tablilla','privacidad','latte','intimite')){ category='FABRIC'; role='PRIVACY_SLAT'; unit='LF'; }
+  // An arm holds the barbed wire; it is one part, not feet of wire.
+  else if(has('barbed wire arm','barb arm','brazo','bras de barbele')){ category='HARDWARE'; role='BARBED_WIRE_ARM'; }
+  else if(has('fabric','mesh','chain','malla',/\btela\b/,'grillage','treillis')){ category='FABRIC'; role='CHAIN_FABRIC'; unit='LF'; }
+  else if(has('tension wire','wire','alambre',/\bfil\b/,'barbele')){ category='MISC'; role='TENSION_WIRE'; unit='LF'; }
+  else if(has('stiffener','refuerzo','raidisseur')){ category='HARDWARE'; role='STIFFENER'; }
+  else if(has('plug','tapon','bouchon')){ category='HARDWARE'; role='HOLE_PLUG'; }
+  else if(has('trim','fascia','moldura','moulure','garniture')){ category='TRIM'; role='TRIM'; unit='LF'; }
 
   // A unit they actually stated beats anything guessed from the name.
-  const u=String(unitRaw||'').trim().toLowerCase();
+  // "pie"/"pied" must be whole words: "piece", "pieza" and "pièce" are each.
+  const u=fold(unitRaw).trim();
   if(u){
-    if(/^(lf|ft|foot|feet|linear)/.test(u)) unit='LF';
-    else if(/^(ea|each|item|unit|pc|piece)/.test(u)) unit='EA';
-    else if(/^(set|kit)/.test(u)) unit='SET';
-    else if(/^(pair)/.test(u)) unit='PAIR';
-    else if(/^(box|bx|case)/.test(u)) unit='BOX';
+    if(/^(lf|ft|foot|feet|linear|pies?\b|pieds?\b|pi\b|p\.?l\b|lineal|lineaire)/.test(u)) unit='LF';
+    else if(/^(ea|each|item|unit|pc|piece|c\/u|cada|pieza|pza|unidad|und\b|ch\b|chacun)/.test(u)) unit='EA';
+    else if(/^(set|kit|juego|jgo|conjunto|ensemble|jeu)/.test(u)) unit='SET';
+    else if(/^(pair|par\b|pares\b)/.test(u)) unit='PAIR';
+    else if(/^(box|bx|case|caja|boite|caisse)/.test(u)) unit='BOX';
   }
   return { fence_type:fence, category, role, unit };
 }
