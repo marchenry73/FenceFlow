@@ -3422,6 +3422,33 @@
             .biz-table td{font-size:13.5px}
             #bizSection .attn .a{cursor:pointer}
             #bizSection .attn .a.clear{cursor:default}
+            /* THE BUSINESS REPORT'S TABLES ON A PHONE ARE CARDS. Lead sources
+               (up to 9 columns), Fence types sold (up to 8), Labour by worker
+               (up to 10) and Job profitability (14) all scrolled sideways at
+               390px, so each showed a name and hid the figure it was there for.
+               Below 640px each row is a card: the name (first column) with the
+               table's key figure beside it (bizDrawTable's `key`: won, feet,
+               paid hours, profit), then every other figure three to a row, each
+               under its column word (data-label). The header row stays as a
+               wrapping strip of sort labels, so sorting still works, as on the
+               Jobs cards. Screen only: print keeps the tables. */
+            @media screen and (max-width:640px){
+              #bizSection .scroll{overflow-x:visible}
+              #bizSection table.biz-table,#bizSection table.biz-table thead,#bizSection table.biz-table tbody{display:block}
+              #bizSection table.biz-table thead tr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;
+                border-bottom:2px solid var(--line);padding-bottom:4px}
+              #bizSection table.biz-table th{border:none;background:none;padding:6px;text-align:left;white-space:normal}
+              #bizSection table.biz-table tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+                column-gap:10px;row-gap:6px;align-items:baseline;padding:10px 2px;border-bottom:1px solid var(--divider)}
+              #bizSection table.biz-table td{display:block;border:none;padding:0;background:none;min-width:0;
+                text-align:left;white-space:normal;overflow-wrap:anywhere}
+              #bizSection table.biz-table tr.click:hover{background:var(--row-hover)}
+              #bizSection table.biz-table td.bt-title{grid-column:1 / 3;grid-row:1;font-weight:700}
+              #bizSection table.biz-table td.bt-solo{grid-column:1 / -1}
+              #bizSection table.biz-table td.bt-key{grid-column:3;grid-row:1;text-align:right;font-weight:700}
+              #bizSection table.biz-table td[data-label]::before{content:attr(data-label);display:block;
+                font-size:11px;font-weight:400;color:var(--muted);margin-bottom:1px}
+            }
             @media print{
               :root,:root[data-theme="dark"],:root:not([data-theme="light"]){
                 --bg:#fff;--paper:#F7F8FA;--surface:#fff;--surface-2:#fff;--line:#D5DAE1;--grid:#E6E9EE;
@@ -16797,7 +16824,7 @@ function renderCosting(){
 
     return `<tr>
       <td class="rc-job">${esc(r.customer_name || tr('jobUntitled'))}
-          <br><span style="color:var(--muted);font-size:12px">${esc(r.status||'')}</span></td>
+          <br><span style="color:var(--muted);font-size:12px">${esc(r.status ? jobStatusLabel(r.status) : '')}</span></td>
       <td class="num rc-quoted"${lab('repColQuoted')}>${money(quoted)}</td>
       <td class="num rc-coll"${lab('repColCollected')}>${money(r.collected)}</td>
       <td class="num rc-cost"${lab('repColCosts')} title="${esc(tr('repCostingCostsTitle', money(r.material_cost), money(r.labour_cost), money(r.other_cost)))}">${money(r.total_cost)}${noMaterials ? ' †' : (sellCosts ? ' *' : '')}</td>
@@ -17956,15 +17983,24 @@ function bizDrawTable(id, spec){
     return (x < y ? -1 : x > y ? 1 : 0) * st.dir;
   });
   st.sorted = rows;
+  const cls = list => { const s = list.filter(Boolean).join(' '); return s ? ' class="' + s + '"' : ''; };
   const head = st.cols.map(c => {
     const on = c.k === st.sort;
-    return '<th' + (c.sort ? ' class="sortable" tabindex="0" data-bs="' + c.k + '" aria-sort="'
-        + (on ? (st.dir > 0 ? 'ascending' : 'descending') : 'none') + '"' : '')
-      + (c.num ? ' style="text-align:right"' : '') + '>' + esc(c.label)
+    return '<th' + cls([c.sort && 'sortable', c.num && 'num'])
+      + (c.sort ? ' tabindex="0" data-bs="' + c.k + '" aria-sort="'
+        + (on ? (st.dir > 0 ? 'ascending' : 'descending') : 'none') + '"' : '') + '>' + esc(c.label)
       + (c.sort ? '<span class="arw">' + (on && st.dir < 0 ? '▼' : '▲') + '</span>' : '') + '</th>';
   }).join('');
+  // On a phone each row is a card (see the @media block beside #bizSection):
+  // the first column is its title, `spec.key` names the one figure that sits
+  // beside the title, and every other cell carries its column word in
+  // data-label, because the header row no longer sits above it.
+  const hasKey = st.cols.some((c, ci) => ci > 0 && c.k === st.key);
+  const cellCls = (c, ci) => cls([c.num && 'num',
+    ci === 0 && (hasKey ? 'bt-title' : 'bt-title bt-solo'), ci > 0 && c.k === st.key && 'bt-key']);
   const body = rows.map((r, i) => '<tr' + (st.onRow ? ' class="click" data-br="' + i + '"' : '') + '>'
-    + st.cols.map(c => '<td' + (c.num ? ' class="num"' : '') + '>' + c.html(r) + '</td>').join('') + '</tr>').join('');
+    + st.cols.map((c, ci) => '<td' + cellCls(c, ci) + (ci > 0 ? ' data-label="' + esc(c.label) + '"' : '') + '>'
+      + c.html(r) + '</td>').join('') + '</tr>').join('');
   el.innerHTML = '<div class="scroll"><table class="biz-table"><thead><tr>' + head + '</tr></thead><tbody>'
     + body + '</tbody></table></div>';
   el.querySelectorAll('th[data-bs]').forEach(th => {
@@ -18374,7 +18410,7 @@ async function bizRender(seq){
       { k: 'avg', label: tr('bizColAvgJob'), num: true, html: r => r.avgJob == null ? '—' : money(r.avgJob), csv: r => r.avgJob == null ? '' : r.avgJob.toFixed(2), sort: r => r.avgJob },
       { k: 'coll', label: tr('bizColCollected'), num: true, html: r => money(r.collected), csv: r => r.collected.toFixed(2), sort: r => r.collected });
     if (pro) cols.push({ k: 'margin', label: tr('bizColMargin'), num: true, html: r => esc(bizPct(r.margin)), csv: r => r.margin == null ? '' : r.margin.toFixed(1), sort: r => r.margin });
-    bizDrawTable('bizSourceTable', { cols, rows: src.rows, sort: 'won', dir: -1, name: 'lead-sources.csv',
+    bizDrawTable('bizSourceTable', { cols, rows: src.rows, sort: 'won', dir: -1, key: 'won', name: 'lead-sources.csv',
       empty: tr('bizNone'),
       onRow: r => showExplain({ title: bizSourceLabel(r), how: tr('bizSourceXpHow'),
         math: [{ label: tr('bizColLeads'), value: String(r.leads) }, { label: tr('bizColDelivered'), value: String(r.delivered) },
@@ -18407,7 +18443,7 @@ async function bizRender(seq){
       { k: 'value', label: tr('bizColSigned'), num: true, html: r => money(r.value), csv: r => r.value.toFixed(2), sort: r => r.value },
       { k: 'pf', label: tr('bizColPerFoot'), num: true, html: r => r.perFoot == null ? '—' : money(r.perFoot), csv: r => r.perFoot == null ? '' : r.perFoot.toFixed(2), sort: r => r.perFoot });
     if (pro) cols.push({ k: 'margin', label: tr('bizColMargin'), num: true, html: r => esc(bizPct(r.margin)), csv: r => r.margin == null ? '' : r.margin.toFixed(1), sort: r => r.margin });
-    bizDrawTable('bizTypeTable', { cols, rows: ft, sort: 'feet', dir: -1, name: 'fence-types.csv', empty: tr('bizNone'),
+    bizDrawTable('bizTypeTable', { cols, rows: ft, sort: 'feet', dir: -1, key: 'feet', name: 'fence-types.csv', empty: tr('bizNone'),
       onRow: r => showExplain({ title: bizTypeLabel(r.type), how: tr('bizTypeXpHow'), rowsTitle: tr('repXpJobsRowsTitle'),
         rows: bizJobRows(r.jobs, seeMoney ? (j => money(contractOf(j))) : null) }) });
     const even = ft.reduce((s, r) => s + r.evenJobs, 0);
@@ -18491,7 +18527,7 @@ async function bizRender(seq){
         : money(r.cost) + (r.unratedH > 0.05 ? '<div class="sub" style="margin:0">' + esc(tr('bizNoRate', r.unratedH.toFixed(1))) + '</div>' : ''),
       csv: r => (r.cost < 0.005 && r.unratedH > 0.05) ? '' : r.cost.toFixed(2), sort: r => r.cost });
     if (seePay) cols.push({ k: 'unr', label: tr('bizColUnrated'), num: true, html: r => r.unratedH.toFixed(1), csv: r => r.unratedH.toFixed(2), sort: r => r.unratedH });
-    bizDrawTable('bizLabourTable', { cols, rows: lab, sort: 'hours', dir: -1, name: 'labour-by-worker.csv',
+    bizDrawTable('bizLabourTable', { cols, rows: lab, sort: 'hours', dir: -1, key: 'hours', name: 'labour-by-worker.csv',
       empty: tr('repXpHoursEmpty'),
       onRow: r => showExplain({ title: r.name, value: bizHrs(r.hours), how: tr('bizLabourXpHow', bizOt()),
         math: [{ label: tr('bizColApproved'), value: bizHrs(r.approvedH) }, { label: tr('bizColPending'), value: bizHrs(r.pendingH) },
@@ -18586,7 +18622,7 @@ async function bizRender(seq){
       { k: 'pf', label: tr('bizColPerFoot'), num: true, html: r => r.perFoot == null ? '—' : money(r.perFoot), csv: r => r.perFoot == null ? '' : r.perFoot.toFixed(2), sort: r => r.perFoot },
       { k: 'hve', label: tr('bizColHvE'), num: true, html: r => esc(n2(r.hours_worked).toFixed(1) + ' / ' + (r.est > 0 ? r.est.toFixed(1) : '—')), csv: r => n2(r.hours_worked).toFixed(2) + ' / ' + (r.est > 0 ? r.est.toFixed(2) : ''), sort: r => r.est > 0 ? n2(r.hours_worked) / r.est : null }
     ];
-    bizDrawTable('bizProfitTable', { cols, rows: prow, sort: 'margin', dir: 1, name: 'job-profitability.csv',
+    bizDrawTable('bizProfitTable', { cols, rows: prow, sort: 'margin', dir: 1, key: 'profit', name: 'job-profitability.csv',
       empty: tr('bizProfitNone'), onRow: r => { if (r.job && r.job.id != null) showJob(r.job.id); } });
     const sum = k => prow.reduce((s, r) => s + n2(r[k]), 0);
     const quoted = sum('quoted'), profit = sum('projected_profit');

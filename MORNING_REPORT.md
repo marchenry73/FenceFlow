@@ -934,3 +934,41 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Repainting the wizard's Supplier step on a language change.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
 
+## Pass 30: the Business report's tables read on a phone
+
+- **Why this item:**
+  - The 3D item still waits on your Save to Job decision and on a screenshot API Google hasn't documented.
+  - Gradle is still blocked. This pass, even reading `local.properties` needed approval. Earlier passes found that `./gradlew` needs approval and that the SDK path doesn't exist. So the Android audit and the Kotlin parity check stay open.
+  - Passes 7 to 12 turned every other office table into phone cards. Reports > Business report was the last group that still scrolled sideways at 390px. Its four tables are 8 to 14 columns wide, so on a phone each showed a name and hid what it was there for: Won, Feet, Paid hours, Profit.
+- **What changed (website/dashboard.html):**
+  - **One function, four tables.** Lead sources, Fence types sold, Labour by worker and Job profitability are all drawn by `bizDrawTable`. It now marks:
+    - the first cell as the card's title (`bt-title`);
+    - the cell named by a new `spec.key` as its key figure (`bt-key`): won, feet, hours and profit;
+    - every other cell with its column word in `data-label`.
+  - Without a valid key, the title spans the card (`bt-solo`), so a future table can't break.
+  - **Phone CSS:** the new rules sit in the Business report's own `<style>` block, which its comment says is where this section's styles live. Below 640px (screen only) each row is a 3-column grid. The title and key figure share the top line, and the rest follow three to a row under their labels. Long values wrap instead of overflowing. Print still gets the tables.
+  - **Sorting survives.** Unlike the Money cards, the header row is kept as a wrapping strip of sort labels, as on the Jobs cards, because these tables are sortable. Header alignment moved from an inline `style="text-align:right"` to the existing `.biz-table th.num` class, so the phone rule can override it. Desktop looks exactly as before.
+  - **Small fix beside it:** "Did each job make money?" printed the stored status under each job (`ACCEPTED`). It now uses `jobStatusLabel()`, like "Who owes you", so it reads "Aceptado" / "Accepté".
+- **Assumptions:**
+  - The key figures: Won for lead sources, because that's the default sort. Feet for fence types, because it's always shown, while Signed $ needs money access. Paid hours for labour. Profit for job profitability, because that's the question the table answers.
+  - The 14-figure profitability card is about five rows tall. That's still better than a sideways scroll. I logged an optional "fewer columns on a phone" idea rather than hiding figures someone may need.
+- **Tests:**
+  - New `tests/a284-office-business-report-reads-on-a-phone.test.mjs` (6 tests). It checks:
+    - the phone block un-tables the tables, keeps the header as a sort strip (never hidden), uses shrinkable grid columns, and places the title and key;
+    - no card rule leaks outside the phone block;
+    - `bizDrawTable`, run in a vm, writes the title, the key and escaped labels, puts no inline style on headers, and falls back to `bt-solo`;
+    - each of the four tables keys on a column that's always present (not one that only appears with money or pay access);
+    - the costing status goes through `jobStatusLabel`.
+- **Tests run:**
+  - a284, a266, a267, business-report, reports-orphans-resolved, reports-math, a113, dashboard-syntax, a257 and every `office-*` test, inside `scripts/sandbox/register.mjs`: all green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - The full suite inside the sandbox (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): 3477 pass, 90 fail, 93 skipped. I checked the failures: every one is a live database or edge-function check that the sandbox stopped with `NO-NETWORK` (a16, a162, a163, a165, a166's live preflights, a168, a171, a173, a174, a175, a176, a181, a183, a188, a217's live catalog check, a220, a223, a225, a231, a24-paylink, a4-labour's live probe, the golden paths, security-smoke, and others). None touches this change. I logged a backlog item to make those read as skipped inside the sandbox.
+- **Not run:**
+  - Gradle (approval needed; nothing under `app/` changed).
+  - No live test reached the network.
+- **New in the backlog:**
+  - A by-eye check of the four Business report card layouts.
+  - An optional shorter phone card for Job profitability.
+  - Making sandboxed live tests skip instead of fail.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
+
