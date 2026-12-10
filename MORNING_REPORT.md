@@ -238,3 +238,33 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Not checked in a browser:** there's no headless browser here, so the layout was reasoned from the CSS. A by-eye checklist is in Discovered Backlog.
 - **Backlog correction:** `scripts/run-offline-tests.mjs` already exists and is what CI runs, so pass 8's "add an offline runner" suggestion is half done. I noted what's left: a guard so a bare `node --test tests/` can't reach the live project.
 
+## Pass 10: the office Team tab on a phone
+
+- **Why this item:** the top 3D item still waits on your decision (should Save to Job write a run?) and on a screenshot API Google doesn't document. So I took the next layout pass in the queue: Team. Reports is the last tab left.
+- **The defect:** four of the six Team tables scrolled sideways at 390px.
+  - Crew list (6 columns): the name showed. The rate and the Resend invite button were off screen.
+  - Hours logged (6 columns): only the first figure showed.
+  - App logins (3 or 4 columns) and Product keys (5): the Remove / Cancel buttons and the expiry were cut off.
+- **What changed (website/dashboard.html), below 640px, screen only:**
+  - The four tables are marked `class="crew-cards"`, and each row becomes a card.
+  - **Crew:** the name and its badges sit on the left with the rate on the right. Below them come role, phone and email. A blank one is left out on a phone instead of showing a dash. Resend invite has its own row, so a long French/Spanish label doesn't squeeze the name.
+  - **Hours logged:** the name, then the figures two to a row, each under its column word (`data-label`, translated through the existing `crewCol*` keys). "By the foot" shows only for per-foot crew.
+  - **App logins:** the name with Remove beside it, then the role picker, then "Company email ☐" (labelled, since the header is hidden).
+  - **Product keys:** the label with Cancel beside it, then the code, the status (plus its "used by" note), and "Expires <date>".
+  - "Who's free" (2 columns) and "Needs a look" (3) fit as they are and stay tables. **Desktop, tablet and print are unchanged.**
+- **Test:** new `tests/a265-office-team-reads-on-a-phone.test.mjs` (6 tests). It checks:
+  - exactly the four wide tables are cards;
+  - the phone block grids every row;
+  - every cell each renderer writes has a class with a grid place;
+  - the labels are written, and blanks are marked;
+  - no rule leaks outside the phone block;
+  - `renderDeviceKeyRows` run in a vm sandbox.
+- **Tests run (all green):**
+  - `node --test` a265, a238, a96, per-foot-pay, a262, a263, a264, a257, a260, office-language-parity and dashboard-crew-access: 106/106.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - `node --test tests/` and `run-offline-tests.mjs`, to keep clear of the live DB.
+  - `./gradlew testDebugUnitTest`: `sdk.dir` still points at a missing folder. Nothing under `app/` changed.
+- **Not checked in a browser:** there's no headless browser here, so the layout was reasoned from the CSS. A by-eye checklist is in Discovered Backlog.
+- **Assumption:** on a phone, leaving out a blank phone or email reads better than a "—" with no column header above it. Desktop still shows the dash.
+

@@ -558,6 +558,60 @@
     #materialsBuyRows td[data-label]::before,
     #materialsJobRows td[data-label]::before{content:attr(data-label) " ";color:var(--muted)}
   }
+  /* THE TEAM TAB ON A PHONE IS FOUR LISTS OF CARDS. The crew list and
+     "Hours logged" are six columns each, App logins three or four, Product
+     keys five; at 390px each scrolled sideways, so the crew list showed a
+     name and hid the rate and the Resend invite button, and Hours logged hid
+     every figure but the first. Below 640px each row of the tables marked
+     .crew-cards is a card. Crew: name with rate, then role, phone and
+     email (a blank one is left out rather than shown as a dash), then
+     Resend invite. Hours: name, then the figures two to a row, each under its
+     own column word (data-label, set by renderCrewProductivity). Logins:
+     name with Remove, then the role picker, then Company email. Keys: name
+     with Cancel, then code, status and expiry. "Who's free" (two columns)
+     and "Needs a look" (three) fit as they are and stay tables. Screen
+     only: print keeps the tables. Scoped by id, like the Jobs cards. */
+  @media screen and (max-width:640px){
+    #tab-crew table.crew-cards,#tab-crew table.crew-cards tbody{display:block}
+    #tab-crew table.crew-cards thead{display:none}
+    #empRows tr,#crewProdRows tr,#seatRows tr,#dkRows tr{display:grid;
+      grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:0;
+      align-items:center;padding:10px 2px;border-bottom:1px solid var(--divider)}
+    #empRows td,#crewProdRows td,#seatRows td,#dkRows td{display:block;border:none;
+      padding:0;background:none;min-width:0}
+    #empRows tr.click:hover{background:var(--row-hover)}
+    #empRows td.ce-name{grid-column:1;grid-row:1;overflow-wrap:anywhere}
+    #empRows td.ce-pay{grid-column:2;grid-row:1;text-align:right;white-space:nowrap;font-weight:700}
+    #empRows td.ce-role{grid-column:1;grid-row:2;padding-top:3px;font-size:13px;color:var(--text-secondary)}
+    #empRows td.ce-phone{grid-column:1;grid-row:3;padding-top:3px;font-size:13px}
+    #empRows td.ce-email{grid-column:1;grid-row:4;padding-top:3px;font-size:13px;overflow-wrap:anywhere}
+    /* Its own row: "Renvoyer l'invitation" beside the email would squeeze
+       the name and email column to ~130px at 320px. */
+    #empRows td.ce-act{grid-column:1 / -1;grid-row:5;padding-top:8px}
+    #empRows td.ce-act:empty{display:none}
+    #empRows td.ce-none{display:none}
+    #crewProdRows tr{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:8px}
+    #crewProdRows td.cp-name{grid-column:1 / -1;font-weight:700;overflow-wrap:anywhere}
+    #crewProdRows td.cp-hours,#crewProdRows td.cp-avg{grid-column:1}
+    #crewProdRows td.cp-jobs,#crewProdRows td.cp-vs{grid-column:2}
+    #crewProdRows td.cp-foot{grid-column:1 / -1}
+    #crewProdRows td.num{text-align:left}
+    #crewProdRows td.cp-none{display:none}
+    #crewProdRows td[data-label]::before{content:attr(data-label);display:block;
+      font-size:11px;color:var(--muted);margin-bottom:1px}
+    #seatRows td.st-name{grid-column:1;grid-row:1;font-weight:700;overflow-wrap:anywhere}
+    #seatRows td.st-act{grid-column:2;grid-row:1}
+    #seatRows td.st-role{grid-column:1 / -1;grid-row:2;padding-top:6px}
+    #seatRows td.st-role select{width:100%;max-width:280px}
+    #seatRows td.seat-mail{grid-column:1 / -1;grid-row:3;padding-top:6px;font-size:13px}
+    #seatRows td.seat-mail::before{content:attr(data-label) " ";color:var(--muted)}
+    #dkRows td.dk-label{grid-column:1;grid-row:1;font-weight:700;overflow-wrap:anywhere}
+    #dkRows td.dk-act{grid-column:2;grid-row:1}
+    #dkRows td.dk-code{grid-column:1 / -1;grid-row:2;padding-top:3px;overflow-wrap:anywhere}
+    #dkRows td.dk-status{grid-column:1 / -1;grid-row:3;padding-top:4px;overflow-wrap:anywhere}
+    #dkRows td.dk-exp{grid-column:1 / -1;grid-row:4;padding-top:3px;font-size:13px;color:var(--muted)}
+    #dkRows td.dk-exp::before{content:attr(data-label) " "}
+  }
   .range-label{margin-top:9px;font-size:12px;color:var(--muted)}
   .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:16px}
   /* A SUBTITLE TUCKED UNDER THE HEADING is what the -6px was written for, and
@@ -2713,7 +2767,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
           <h2 style="margin:0" data-t="crewHead">Crew &amp; Employees</h2><button class="btn btn-sm" id="newEmp" data-t="crewAddBtn">+ Add</button>
         </div>
-        <div class="scroll"><table>
+        <div class="scroll"><table class="crew-cards">
           <thead><tr><th data-t="crewColName">Name</th><th data-t="crewColRole">Role</th><th data-t="crewColPhone">Phone</th><th data-t="crewColEmail">Email</th><th data-t="crewColRate">Rate</th><th></th></tr></thead>
           <tbody id="empRows"></tbody></table></div>
         <div class="empty" id="empEmpty" style="display:none" data-t="crewEmptyMsg">No crew members yet.</div>
@@ -2780,7 +2834,7 @@
       <div class="panel" style="margin-top:12px">
         <h2 style="margin:0 0 8px" data-t="crewHoursHead">Hours logged</h2>
         <p class="sub" style="margin-top:0" id="crewProdNote"></p>
-        <div class="scroll"><table>
+        <div class="scroll"><table class="crew-cards">
           <thead><tr><th data-t="crewColName">Name</th><th data-t="crewColHoursAllTime">Hours (all time)</th><th data-t="crewColJobs">Jobs</th><th data-t="crewColAvgHours">Avg hours / job</th><th data-t="crewColVsEstimate">Vs. the job estimate</th><th data-t="crewColByFoot">By the foot</th></tr></thead>
           <tbody id="crewProdRows"></tbody></table></div>
         <div class="empty" id="crewProdEmpty" style="display:none" data-t="crewProdEmptyMsg">No shifts logged yet.</div>
@@ -2801,7 +2855,7 @@
           Removing someone frees their seat and keeps every record they
           made &mdash; their jobs, hours and notes all stay exactly where they are.
         </p>
-        <div class="scroll"><table>
+        <div class="scroll"><table class="crew-cards">
           <thead><tr><th data-t="crewColName">Name</th><th data-t="crewColSeatRole">Role</th><th id="seatMailCol" style="display:none" data-t="setMailAccessCol">Company email</th><th></th></tr></thead>
           <tbody id="seatRows"></tbody></table></div>
         <div class="msg" id="seatMsg"></div>
@@ -2872,7 +2926,7 @@
           <button class="btn btn-sm" type="button" id="dkMintBtn" data-t="dkMintBtn">Issue a product key</button>
         </div>
         <div id="dkNewCode" style="display:none;margin-bottom:14px"></div>
-        <div class="scroll"><table>
+        <div class="scroll"><table class="crew-cards">
           <thead><tr><th data-t="dkColLabel">Which phone</th><th data-t="dkColCode">Product key</th><th data-t="dkColStatus">Status</th><th data-t="dkColExpires">Expires</th><th></th></tr></thead>
           <tbody id="dkRows"></tbody></table></div>
         <div class="empty" id="dkEmpty" style="display:none" data-t="dkEmptyMsg">No product keys yet.</div>
@@ -9907,10 +9961,10 @@ async function loadSeats(){
       ? `<button class="btn btn-sm" data-seat="${r.id}">${esc(tr('seatRemoveBtn'))}</button>`
       : `<span style="color:var(--muted);font-size:13px">${isMe ? esc(tr('seatYou')) : ''}</span>`;
     return `<tr>
-      <td>${esc(r.full_name || tr('seatUnnamed'))}</td>
-      <td>${roleCell}</td>
+      <td class="st-name">${esc(r.full_name || tr('seatUnnamed'))}</td>
+      <td class="st-role">${roleCell}</td>
       ${mailCell(r)}
-      <td style="text-align:right">${action}</td>
+      <td class="st-act" style="text-align:right">${action}</td>
     </tr>`;
   }).join('');
   wireSeatMailToggles(rows);
@@ -10068,11 +10122,11 @@ function renderDeviceKeyRows(rows){
     const usedNote = r.state === 'used' && r.used_by_email
       ? ` <span style="color:var(--muted);font-size:12px">${esc(tr('dkUsedByPrefix', r.used_by_email))}</span>` : '';
     return `<tr>
-      <td>${esc(r.label) || esc(tr('dkUnlabeled'))}</td>
-      <td style="font-family:monospace;letter-spacing:1px">${esc(r.code)}</td>
-      <td><span class="pill ${DK_STATE_CLASS[r.state] || 'na'}">${esc(dkStateLabel(r.state))}</span>${usedNote}</td>
-      <td>${day(r.expires_at)}</td>
-      <td style="text-align:right">${canRevoke
+      <td class="dk-label">${esc(r.label) || esc(tr('dkUnlabeled'))}</td>
+      <td class="dk-code" style="font-family:monospace;letter-spacing:1px">${esc(r.code)}</td>
+      <td class="dk-status"><span class="pill ${DK_STATE_CLASS[r.state] || 'na'}">${esc(dkStateLabel(r.state))}</span>${usedNote}</td>
+      <td class="dk-exp" data-label="${esc(tr('dkColExpires'))}">${day(r.expires_at)}</td>
+      <td class="dk-act" style="text-align:right">${canRevoke
         ? `<button class="btn btn-sm btn-grey" type="button" data-dk-revoke="${esc(r.code)}">${esc(tr('dkRevokeBtn'))}</button>`
         : ''}</td>
     </tr>`;
@@ -12843,15 +12897,15 @@ function renderEmployees(){
   const active = e => e.is_active !== false;
   $('empRows').innerHTML=employees.map(e=>`
     <tr class="click" data-id="${e.id}"${active(e)?'':' style="opacity:.55"'}>
-      <td><strong>${esc(e.name)||esc(tr('crewUnnamed'))}</strong>${active(e)?''
+      <td class="ce-name"><strong>${esc(e.name)||esc(tr('crewUnnamed'))}</strong>${active(e)?''
         :` <span class="pill" style="font-size:11px">${esc(tr('crewOffCrew'))}</span>`}${workingNow(e)}${
         // Nothing assigned to them reaches a phone. Said only when the row
         // itself says so -- see employeeLoginState().
         active(e) && employeeLoginState(e) === 'none'
-          ? ` <span class="pill warn" style="font-size:11px" title="${esc(tr('crewNoLoginTitle'))}">${esc(tr('crewNoLoginBadge'))}</span>` : ''}</td><td>${esc(e.role)||'—'}</td>
-      <td>${esc(e.phone)||'—'}</td><td>${esc(e.email)||'—'}</td>
-      <td>${empPayCell(e)}</td>
-      <td>${e.email?`<button class="btn btn-sm btn-grey resend-invite" data-id="${e.id}">${esc(tr('crewResendInviteBtn'))}</button>`:''}</td>
+          ? ` <span class="pill warn" style="font-size:11px" title="${esc(tr('crewNoLoginTitle'))}">${esc(tr('crewNoLoginBadge'))}</span>` : ''}</td><td class="ce-role${e.role?'':' ce-none'}">${esc(e.role)||'—'}</td>
+      <td class="ce-phone${e.phone?'':' ce-none'}">${esc(e.phone)||'—'}</td><td class="ce-email${e.email?'':' ce-none'}">${esc(e.email)||'—'}</td>
+      <td class="ce-pay">${empPayCell(e)}</td>
+      <td class="ce-act">${e.email?`<button class="btn btn-sm btn-grey resend-invite" data-id="${e.id}">${esc(tr('crewResendInviteBtn'))}</button>`:''}</td>
       </tr>`).join('');
   document.querySelectorAll('#empRows tr').forEach(tr=>
     tr.addEventListener('click',()=>showEmp(tr.dataset.id)));
@@ -13018,8 +13072,15 @@ function renderCrewProductivity(){
             + esc(tr(titleKey, v.estHours.toFixed(1), v.actualHours.toFixed(1), v.soloJobs))
             + '">' + text + '</span>'; })()
       : `<span class="sub" title="${esc(tr('crewVarianceNotEnoughTitle'))}">${esc(tr('crewVarianceNotEnough'))}</span>`;
-    return `<tr><td>${esc(r.e.name)||esc(tr('crewUnnamed'))}</td><td class="num">${r.hours.toFixed(1)}</td>`
-      + `<td>${r.jobs}</td><td class="num">${avgPerJob.toFixed(1)}</td><td>${vsEstimate}</td><td>${byFootCell(r.e)}</td></tr>`;
+    // data-label: the phone card has no header row, so each figure carries
+    // its column's word (shown above it below 640px only).
+    const lab = k => ` data-label="${esc(tr(k))}"`;
+    return `<tr><td class="cp-name">${esc(r.e.name)||esc(tr('crewUnnamed'))}</td>`
+      + `<td class="num cp-hours"${lab('crewColHoursAllTime')}>${r.hours.toFixed(1)}</td>`
+      + `<td class="cp-jobs"${lab('crewColJobs')}>${r.jobs}</td>`
+      + `<td class="num cp-avg"${lab('crewColAvgHours')}>${avgPerJob.toFixed(1)}</td>`
+      + `<td class="cp-vs"${lab('crewColVsEstimate')}>${vsEstimate}</td>`
+      + `<td class="cp-foot${r.e.pay_type === 'PER_FOOT' ? '' : ' cp-none'}"${lab('crewColByFoot')}>${byFootCell(r.e)}</td></tr>`;
   }).join('');
 
   // Whether a cost figure could ever have been honest here, stated instead
@@ -30466,7 +30527,9 @@ async function seatMailCells(){
       inner = `<input type="checkbox" data-mail-access="${esc(r.id)}"${has ? ' checked' : ''}`
         + ` aria-label="${esc(tr('setMailAccessToggle', r.full_name || tr('seatUnnamed')))}">`;
     }
-    return `<td class="seat-mail">${inner}</td>`;
+    // data-label names the bare checkbox on a phone, where the header row
+    // that says "Company email" is hidden.
+    return `<td class="seat-mail" data-label="${esc(tr('setMailAccessCol'))}">${inner}</td>`;
   };
 }
 
