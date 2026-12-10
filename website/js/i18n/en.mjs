@@ -1531,7 +1531,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     ciLabelCategory:'Category',
     catCategoryPanel:'Panel', catCategoryPost:'Post', catCategoryCap:'Cap', catCategoryConcrete:'Concrete',
     catCategoryHardware:'Hardware', catCategoryGate:'Gate', catCategoryTrim:'Trim', catCategoryFabric:'Fabric',
-    catCategoryRail:'Rail', catCategoryPicket:'Picket', catCategoryMisc:'Misc',
+    catCategoryRail:'Rail', catCategoryPicket:'Picket', catCategoryMisc:'Misc', catCategoryOther:'Other',
     ciLabelRole:'Role', ciRoleNone:'No role (not auto-matched)',
     ciRoleGatePanel:'Gate panel', ciRoleLinePost:'Line post', ciRoleEndPost:'End post', ciRoleCornerPost:'Corner post',
     ciRoleGatePost:'Gate post', ciRolePostCap:'Post cap', ciRoleConcreteBag:'Concrete bag', ciRoleHolePlug:'Hole plug',

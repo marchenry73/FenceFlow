@@ -1517,7 +1517,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     ciLabelCategory:'Categoría',
     catCategoryPanel:'Panel', catCategoryPost:'Poste', catCategoryCap:'Tapa', catCategoryConcrete:'Concreto',
     catCategoryHardware:'Herrajes', catCategoryGate:'Portón', catCategoryTrim:'Moldura', catCategoryFabric:'Malla',
-    catCategoryRail:'Riel', catCategoryPicket:'Estaca', catCategoryMisc:'Varios',
+    catCategoryRail:'Riel', catCategoryPicket:'Estaca', catCategoryMisc:'Varios', catCategoryOther:'Otros',
     ciLabelRole:'Función', ciRoleNone:'Sin función (no se empareja automáticamente)',
     ciRoleGatePanel:'Panel de portón', ciRoleLinePost:'Poste de línea', ciRoleEndPost:'Poste final', ciRoleCornerPost:'Poste de esquina',
     ciRoleGatePost:'Poste de portón', ciRolePostCap:'Tapa de poste', ciRoleConcreteBag:'Bolsa de concreto', ciRoleHolePlug:'Tapón de hoyo',

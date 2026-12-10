@@ -1517,7 +1517,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     ciLabelCategory:'Catégorie',
     catCategoryPanel:'Panneau', catCategoryPost:'Poteau', catCategoryCap:'Capuchon', catCategoryConcrete:'Béton',
     catCategoryHardware:'Quincaillerie', catCategoryGate:'Portail', catCategoryTrim:'Garniture', catCategoryFabric:'Grillage',
-    catCategoryRail:'Lisse', catCategoryPicket:'Piquet', catCategoryMisc:'Divers',
+    catCategoryRail:'Lisse', catCategoryPicket:'Piquet', catCategoryMisc:'Divers', catCategoryOther:'Autres',
     ciLabelRole:'Rôle', ciRoleNone:'Aucun rôle (non associé automatiquement)',
     ciRoleGatePanel:'Panneau de portail', ciRoleLinePost:'Poteau de ligne', ciRoleEndPost:'Poteau d\'extrémité', ciRoleCornerPost:'Poteau d\'angle',
     ciRoleGatePost:'Poteau de portail', ciRolePostCap:'Capuchon de poteau', ciRoleConcreteBag:'Sac de béton', ciRoleHolePlug:'Bouchon de trou',

@@ -1740,3 +1740,19 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Not run:** Gradle (no SDK reachable). Nothing under `app/` changed. No live test or hosted service was touched.
 - **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
 
+## Pass 57 (2026-12-10): the Catalog's category bands and its CSV speak the office's language
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle is blocked too: even listing the Android SDK folder needed approval, so the Android audit and the Kotlin pricing replay stay open. The next decidable backlog item was the catalog CSV's Role column (it wrote codes while Fence type wrote labels). While reading that code I found a bigger problem a user can see on the same tab.
+- **What I found:** inside each fence type, the Catalog tab groups items under category bands. The band printed the stored code ("HARDWARE", "CONCRETE", "OTHER"), uppercased by CSS. In English that looked right. A Spanish or French office read English codes between translated rows, even though the item dialog's Category select already has a key for every category.
+- **What changed:**
+  - `website/dashboard.html`: new `catCategoryLabel(cat)` beside `MATERIAL_CATEGORIES`. It uses the item dialog's own `catCategory*` keys. A blank category reads "Other" and an unknown code is prettified. It's safe against `__proto__`-style codes, like `catRoleLabel`. The band now reads "Herrajes" / "Otros" (still uppercased by CSS). The Catalog tab already repaints on a language change (pass 29), so the bands follow it.
+  - en/es/fr: one new key, `catCategoryOther` ("Other" / "Otros" / "Autres").
+  - Catalog CSV: **decision:** it's a file for people. Nothing imports it back; the price-list importer reads only item/SKU/unit/price columns. So Role and Category now export as the names the screen shows, like Fence type already did. No role (`null` or `NONE`) and no category are blank cells. Headers stay English, the page's convention for every download. A comment at the handler says so.
+  - New **a302** (5 tests): the helper's map, the dialog's `#ci_category` options and `MATERIAL_CATEGORIES` are one list; es/fr really translate, with fallbacks; `catSectionHtml` is run for real in en/es/fr and checked band by band; the CSV handler is run for real (es/en, NONE/null/blank cases, headers unchanged), with a planted return to the old code columns caught. a46 now lifts `catCategoryLabel` along with `catSectionHtml`.
+- **Tests run:**
+  - a302, a283, a116, a117, catalog-run-viewer, a46 sandboxed: 61/61.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3567 pass, 0 fail, 130 skipped, 3 todo**. The empty "failing tests:" header is a26's long-standing todo. I expected 3568 (pass 56's 3563 + a302's 5). The one-test gap was not explained; nothing failed and the skip count is unchanged.
+- **Not run:** Gradle (listing the SDK folder needed approval). Nothing under `app/` changed. No live test or hosted service was touched.
+- **Found on the way** (logged in the backlog): the catalog search matches categories and fence types only by stored code, not by their shown names. The old CSV-paste importer's preview is all English.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
+

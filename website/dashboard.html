@@ -14341,6 +14341,23 @@ const CATALOG_FENCE_TYPES = ['VINYL','WOOD','CHAIN_LINK','ALUMINUM','ORNAMENTAL_
     grouped under these headings, in this order, skipping any not present. */
 const MATERIAL_CATEGORIES = ['PANEL','POST','CAP','CONCRETE','HARDWARE','GATE','TRIM','FABRIC','RAIL','PICKET','MISC'];
 
+/** A material category's shown name, through the same keys the item dialog's
+    <select id="ci_category"> uses, so the Catalog's category bands and the
+    CSV say "Herrajes" in a Spanish office instead of the stored HARDWARE.
+    A blank category reads "Other" (catSectionHtml titles its catch-all
+    band, blank and unknown codes alike, with the same key). A non-empty
+    unknown code is shown prettified, never dropped. */
+function catCategoryLabel(cat){
+  const KEYS = {
+    PANEL:'catCategoryPanel', POST:'catCategoryPost', CAP:'catCategoryCap',
+    CONCRETE:'catCategoryConcrete', HARDWARE:'catCategoryHardware', GATE:'catCategoryGate',
+    TRIM:'catCategoryTrim', FABRIC:'catCategoryFabric', RAIL:'catCategoryRail',
+    PICKET:'catCategoryPicket', MISC:'catCategoryMisc',
+  };
+  if (cat == null || String(cat).trim() === '') return tr('catCategoryOther');
+  return Object.prototype.hasOwnProperty.call(KEYS, cat) ? tr(KEYS[cat]) : bizPretty(cat);
+}
+
 function catFenceTypeLabel(t){
   return t==='UNIVERSAL' ? tr('catUniversalLabel') : wizFenceTypeLabel(t);
 }
@@ -14861,7 +14878,8 @@ function catSectionHtml(g, filteredItems, expanded, hasFilter){
       ? !MATERIAL_CATEGORIES.includes(c.category)
       : c.category===cat), manufacturerName);
     if(!inCat.length) return '';
-    const head = cat==='__other__' ? 'OTHER' : cat;
+    // Uppercased by .mcat-cat-head's CSS; the text itself is the office's word.
+    const head = cat==='__other__' ? tr('catCategoryOther') : catCategoryLabel(cat);
     return `<tr class="mcat-cat-head"><td colspan="${colCount}">${esc(head)}</td></tr>`
       + inCat.map(c=>catItemRowHtml(c, hasSupplierPrice, hasSku, hasHeight)).join('');
   }).join('');
@@ -15022,10 +15040,18 @@ function wireCatFilters(){
     // The CURRENT view, the way Square exports items matching the filters --
     // an export that quietly holds more than the screen does is a different
     // document to the one being looked at.
+    // A file for people, not a machine round-trip: nothing imports it back
+    // (the price-list importer reads only item/SKU/unit/price columns). So
+    // Role and Category are the names the Catalog tab shows, like Fence
+    // type already was -- not the stored HINGE_SET / HARDWARE codes. No role
+    // is a blank cell, not "No role (not auto-matched)". The headers stay in
+    // English, the same convention as every other download on this page.
     const rows = catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName, catRoleLabel));
+    const roleCell = r => (!r || r === 'NONE') ? '' : catRoleLabel(r);
+    const categoryCell = cat => (cat == null || String(cat).trim() === '') ? '' : catCategoryLabel(cat);
     downloadCsv('catalog.csv',
       ['Item','Fence type','Role','Category','Supplier','Unit','Price','Covers (ft)','Height (ft)','In use'],
-      rows.map(c => [c.name, catFenceTypeLabel(c.fence_type), c.role, c.category,
+      rows.map(c => [c.name, catFenceTypeLabel(c.fence_type), roleCell(c.role), categoryCell(c.category),
         manufacturerName(c.manufacturer_sync_id) || '', c.unit, c.unit_price,
         c.covers_ft ?? '', c.height_ft ?? '', c.is_active === false ? 'no' : 'yes']));
   });
