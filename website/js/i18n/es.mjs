@@ -769,6 +769,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     mapPinsPlur:'%s trabajos en el mapa — los colores son las etapas del embudo, toque un punto para abrir el trabajo.',
     calTodayBtn:'Hoy', calPrevTitle:'Mes anterior', calNextTitle:'Mes siguiente',
     calWeekBtn:'Semana', calMonthBtn:'Mes',
+    calPrevWeekTitle:'Semana anterior', calNextWeekTitle:'Semana siguiente',
+    calMoreN:'+%s más', calContinues:'(continúa)',
     calUnschedTitle:'Vendidos, sin fecha',
     calUnschedBody:'No están en el calendario porque nadie les ha dado un día. Más antiguos primero. Haga clic en uno para abrirlo y poner la fecha.',
     askCancelBtn:'Cancelar', askConfirmBtn:'Confirmar',

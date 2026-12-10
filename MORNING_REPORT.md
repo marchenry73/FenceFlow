@@ -335,3 +335,36 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - "Untitled run" / "a run" are still hard-coded English in the run editor and the wizard.
   - The Money owed CSV still writes the stored status code. That may be the right thing for a spreadsheet, but it's now a choice someone should make on purpose.
 
+## Pass 13: the Schedule speaks the office's language
+
+- **Why this item:** the top 3D item is still waiting on two things: your decision on whether Save to Job should write a run, and a screenshot API Google doesn't document. Gradle still can't run, because `sdk.dir` points at a folder that doesn't exist, so the Android audit is blocked too. That left the most visible open bug: a Spanish or French office opened Schedule and read English.
+- **The defect (website/dashboard.html, `renderCal`):**
+  - The weekday header and the phone week rows came from a fixed `['Sun','Mon',...]` list.
+  - The month title was pinned to `toLocaleDateString('en-US')`, so it read "December 2026".
+  - "+N more" and a chip's "(continues)" tooltip were English.
+  - The week-range title used the *browser's* locale, so it could disagree with the month title.
+  - The ‹ › arrows said "Previous month" / "Next month" in week view, where they step a week. A screen reader reads that label, because the arrows are icon-only.
+- **What changed:**
+  - A new `calWeekdayNames()` builds Sunday..Saturday from `Intl` in `LANG` at render time. French's trailing stop ("dim.") is dropped for the uppercase header.
+  - Both titles use `LANG`.
+  - Four new keys in en/es/fr: `calPrevWeekTitle`, `calNextWeekTitle`, `calMoreN` and `calContinues`.
+  - renderCal sets the arrows' title, aria-label **and** `data-t-title` from the view. So applyStaticText, which runs on a language change, re-reads the right key instead of putting the month label back.
+  - `setLang` now repaints the Schedule if it has been drawn. It's guarded like the other redraws, so a failed repaint can't block a language change.
+- **Assumptions:**
+  - I used the browser's `Intl` weekday names rather than adding 7 x 3 translation keys. They're correct, they cost nothing, and the office already does the same for its other month labels (`toLocaleDateString(LANG, ...)`).
+  - The QuickBooks export's `'en-US'` date is left alone on purpose: it's a machine format.
+- **Test:** new `tests/a268-office-schedule-speaks-the-office-language.test.mjs` (5 tests). It checks:
+  - renderCal has no hard-coded English and no fixed locale;
+  - `calWeekdayNames`, run in a vm for en/es/fr, starts on Sunday, isn't English in es/fr, and has no trailing stop;
+  - the arrow labels and `data-t-title` follow the view;
+  - every new key exists in all three languages, and `calMoreN` keeps exactly one `%s`;
+  - setLang's guarded repaint.
+- **Tests run (all green):**
+  - `node --test` a268, a263, a118, a244, a96, office-language-parity, a84, dashboard-crew-access, a15, a18 and a248: 84/84.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - `node --test tests/` and `run-offline-tests.mjs`, to keep clear of the live DB.
+  - `./gradlew testDebugUnitTest`: nothing under `app/` changed, and `sdk.dir` still points at a missing folder.
+- **Not checked in a browser:** there's no headless browser here. A by-eye checklist is in Discovered Backlog.
+- **New backlog:** the Schedule's clocked-hours figures ("7.5h") still use a decimal point in French, where it should be a comma (7,5 h). It's low priority, and best fixed across the office in one pass.
+

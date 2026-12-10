@@ -780,6 +780,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     mapPinsPlur:'%s jobs on the map — colours are pipeline stages, tap a pin to open the job.',
     calTodayBtn:'Today', calPrevTitle:'Previous month', calNextTitle:'Next month',
     calWeekBtn:'Week', calMonthBtn:'Month',
+    calPrevWeekTitle:'Previous week', calNextWeekTitle:'Next week',
+    calMoreN:'+%s more', calContinues:'(continues)',
     calUnschedTitle:'Sold, no date yet',
     calUnschedBody:'These are not on the calendar because nobody has given them a day. Oldest first. Click one to open it and set a date.',
     askCancelBtn:'Cancel', askConfirmBtn:'Confirm',

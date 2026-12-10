@@ -769,6 +769,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     mapPinsPlur:'%s chantiers sur la carte — les couleurs sont les étapes du pipeline, touchez un point pour ouvrir le chantier.',
     calTodayBtn:'Aujourd’hui', calPrevTitle:'Mois précédent', calNextTitle:'Mois suivant',
     calWeekBtn:'Semaine', calMonthBtn:'Mois',
+    calPrevWeekTitle:'Semaine précédente', calNextWeekTitle:'Semaine suivante',
+    calMoreN:'+%s de plus', calContinues:'(suite)',
     calUnschedTitle:'Vendus, sans date',
     calUnschedBody:'Ils ne sont pas au calendrier parce que personne ne leur a donné de jour. Les plus anciens d’abord. Cliquez pour ouvrir et fixer une date.',
     askCancelBtn:'Annuler', askConfirmBtn:'Confirmer',

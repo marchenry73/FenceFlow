@@ -5567,6 +5567,11 @@ async function setLang(code) {
   for (const redraw of [renderFollowUps, renderAttention, renderBilling]) {
     try { redraw(); } catch (e) { console.error('setLang: could not redraw a panel:', e); }
   }
+  // The Schedule writes its weekday and month names itself, from memory. Only
+  // redrawn once it has been drawn: before the jobs load there's nothing to
+  // repaint, and the first renderCal will already be in the new language.
+  try { if ($('cal') && $('cal').childElementCount) renderCal(); }
+  catch (e) { console.error('setLang: could not redraw the schedule:', e); }
 }
 
 /* Asks before something irreversible, in the product's own voice.
@@ -12471,6 +12476,15 @@ function calWeekStart(from){
   return w;
 }
 
+/** Sunday..Saturday, short, in the office's language. Built at render time,
+    never at script load, because LANG isn't settled until i18nUse() has run.
+    4 Jan 2026 was a Sunday. French writes "dim." -- the trailing stop is
+    dropped, as it reads as a stray mark in an uppercase column header. */
+function calWeekdayNames(){
+  return Array.from({ length: 7 }, (_, i) =>
+    new Date(2026, 0, 4 + i).toLocaleDateString(LANG, { weekday: 'short' }).replace(/\.$/, ''));
+}
+
 function renderCal(){
   renderUnscheduled();
   const week = calView === 'week';
@@ -12481,11 +12495,22 @@ function renderCal(){
   const weekFrom = calWeekStart(calMonth);
   const weekTo = new Date(weekFrom); weekTo.setDate(weekTo.getDate() + 6);
   $('calTitle').textContent = week
-    ? weekFrom.toLocaleDateString(undefined,{month:'short',day:'numeric'}) + ' \u2013 ' +
-      weekTo.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})
-    : calMonth.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+    ? weekFrom.toLocaleDateString(LANG,{month:'short',day:'numeric'}) + ' \u2013 ' +
+      weekTo.toLocaleDateString(LANG,{month:'short',day:'numeric',year:'numeric'})
+    : calMonth.toLocaleDateString(LANG,{month:'long',year:'numeric'});
   const toggle = $('calViewToggle');
   if (toggle) toggle.textContent = tr(week ? 'calMonthBtn' : 'calWeekBtn');
+  // The arrows step a week in week view (stepMonth), so they say so. The key
+  // goes into data-t-title too, so applyStaticText on a language change
+  // re-reads the right one instead of putting "Previous month" back.
+  [['calPrev', week ? 'calPrevWeekTitle' : 'calPrevTitle'],
+   ['calNext', week ? 'calNextWeekTitle' : 'calNextTitle']].forEach(([id, k]) => {
+    const b = $(id);
+    if (!b) return;
+    b.setAttribute('data-t-title', k);
+    b.title = tr(k);
+    b.setAttribute('aria-label', b.title);
+  });
   const today=new Date(); today.setHours(0,0,0,0);
   // Who is on each job, lead first then extra crew. This used to look the
   // lead up through assigned_employee_id, a column nothing writes, so no
@@ -12551,7 +12576,7 @@ function renderCal(){
     const g=new Date(first); g.setDate(1-first.getDay()); return g;
   })();
   const cells = week ? 7 : 42;
-  const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const DOW=calWeekdayNames();
   let html=DOW.map(x=>'<div class="dow">'+x+'</div>').join('');
   const cur=new Date(gridStart);
   for(let cell=0;cell<cells;cell++){
@@ -12582,11 +12607,11 @@ function renderCal(){
           +(cont?'':' draggable="true"')
           +' style="background:'+(CAL_STAGE[stage]||'#8A93A3')+((!week && i>=3)?';display:none':'')+'"'
           +' title="'+esc(j.customer_name||tr('jobUntitled'))+' — '+esc(stageLabel(stage))
-          +(crew.length?' — '+esc(crew.map(e=>e.name||tr('jobCrewUnnamed')).join(', ')):'')+(cont?' (continues)':'')+'">'
+          +(crew.length?' — '+esc(crew.map(e=>e.name||tr('jobCrewUnnamed')).join(', ')):'')+(cont?' '+esc(tr('calContinues')):'')+'">'
           +(emp?'<span class="who">'+esc(initials(emp.name))+(crew.length>1?'+'+(crew.length-1):'')+'</span>':'')
           +esc(j.customer_name||tr('jobUntitled'))+'</div>';
       }).join('')
-      +(hidden>0?'<div class="more" data-day="'+k+'">+'+hidden+' more</div>':'')
+      +(hidden>0?'<div class="more" data-day="'+k+'">'+esc(tr('calMoreN', hidden))+'</div>':'')
       +'</div>';
     cur.setDate(cur.getDate()+1);
   }
