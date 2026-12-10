@@ -667,6 +667,38 @@
     #arRows td.ar-act{grid-column:1 / -1;grid-row:4;padding-top:4px}
     #arRows td.ar-act:empty{display:none}
     #arRows td[data-label]::before{content:attr(data-label) " ";font-weight:400;color:var(--muted)}
+    /* The Detailed tables group, the same way (renderDetailTables). Crew:
+       installer with labor cost, then jobs / hours / avg $/hr. Money owed:
+       laid out like "Who owes you". Clock: job with cost, the date, then
+       in / out / hours. An empty table's one message spans the card. */
+    #repCrew tr,#repOwed tr,#repTimeRows tr{display:grid;column-gap:10px;row-gap:6px;
+      align-items:baseline;padding:10px 2px;border-bottom:1px solid var(--divider)}
+    #repCrew td,#repOwed td,#repTimeRows td{display:block;border:none;padding:0;
+      background:none;min-width:0;overflow-wrap:anywhere}
+    #repCrew td.dt-empty,#repOwed td.dt-empty,#repTimeRows td.dt-empty{grid-column:1 / -1;grid-row:1}
+    #repCrew tr,#repTimeRows tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+    #repCrew td.num,#repTimeRows td.num,#repOwed td.num{text-align:left}
+    #repCrew td.dt-name{grid-column:1 / 3;grid-row:1;font-weight:700}
+    #repCrew td.dt-cost{grid-column:3;grid-row:1;text-align:right;font-weight:700}
+    #repCrew td.dt-jobs{grid-column:1;grid-row:2}
+    #repCrew td.dt-hours{grid-column:2;grid-row:2}
+    #repCrew td.dt-rate{grid-column:3;grid-row:2}
+    #repTimeRows td.dt-job{grid-column:1 / 3;grid-row:1;font-weight:700}
+    #repTimeRows td.dt-cost{grid-column:3;grid-row:1;text-align:right;font-weight:700}
+    #repTimeRows td.dt-date{grid-column:1 / -1;grid-row:2;font-size:13px;color:var(--muted)}
+    #repTimeRows td.dt-in{grid-column:1;grid-row:3}
+    #repTimeRows td.dt-out{grid-column:2;grid-row:3}
+    #repTimeRows td.dt-hours{grid-column:3;grid-row:3}
+    #repCrew td[data-label]::before,#repTimeRows td[data-label]::before{content:attr(data-label);
+      display:block;font-size:11px;font-weight:400;color:var(--muted);margin-bottom:1px}
+    #repOwed tr{grid-template-columns:minmax(0,1fr) auto}
+    #repOwed td.dt-cust{grid-column:1;grid-row:1;font-weight:700}
+    #repOwed td.dt-owed{grid-column:2;grid-row:1;text-align:right;white-space:nowrap}
+    #repOwed td.dt-status{grid-column:1;grid-row:2;font-size:13px}
+    #repOwed td.dt-days{grid-column:2;grid-row:2;text-align:right;font-size:13px;white-space:nowrap}
+    #repOwed td.dt-contract{grid-column:1;grid-row:3;font-size:13px}
+    #repOwed td.dt-paid{grid-column:2;grid-row:3;text-align:right;font-size:13px;white-space:nowrap}
+    #repOwed td[data-label]::before{content:attr(data-label) " ";font-weight:400;color:var(--muted)}
   }
   .range-label{margin-top:9px;font-size:12px;color:var(--muted)}
   .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:16px}
@@ -3591,7 +3623,7 @@
         <p class="sub" id="repCrewDetailBody">Labor cost below counts <strong>every clocked hour</strong>. Payroll CSV pays
           <strong>approved shifts only</strong>, so the two figures differ until every shift in this
           period has been approved.</p>
-        <div class="scroll"><table>
+        <div class="scroll"><table class="rep-cards">
           <thead><tr><th data-t="repColInstaller">Installer</th><th data-t="crewColJobs">Jobs</th><th data-t="repColHours">Hours</th><th data-t="timeColLabor">Labor cost</th><th data-t="repColAvgPerHr">Avg $/hr</th></tr></thead>
           <tbody id="repCrew"></tbody></table></div>
         <div class="sub" id="payrollNote" style="margin-top:8px"></div>
@@ -3604,7 +3636,7 @@
         </div>
         <p class="sub" data-t="repMoneyOwedSub">The same rows as "Who owes you" above, listed in full with how long each
           one has been outstanding. One question, one answer.</p>
-        <div class="scroll"><table>
+        <div class="scroll"><table class="rep-cards">
           <thead><tr><th data-t="repColCustomer">Customer</th><th data-t="repColStatus">Status</th><th data-t="repColContract">Contract</th><th data-t="repColPaid">Paid</th><th data-t="repColOutstanding">Outstanding</th><th data-t="repColDays">Days</th></tr></thead>
           <tbody id="repOwed"></tbody></table></div>
       </div>
@@ -3614,7 +3646,7 @@
           <h2 style="margin:0" data-t="repClockDetailHead">Clock in / out detail</h2>
           <button class="btn btn-sm btn-grey" id="exportTime" data-t="repExportCsvBtn">Export CSV</button>
         </div>
-        <div class="scroll"><table>
+        <div class="scroll"><table class="rep-cards">
           <thead><tr><th data-t="repColDate">Date</th><th data-t="repColJob">Job</th><th data-t="repColIn">In</th><th data-t="repColOut">Out</th><th data-t="repColHours">Hours</th><th data-t="repColCost">Cost</th></tr></thead>
           <tbody id="repTimeRows"></tbody></table></div>
       </div>
@@ -17658,12 +17690,30 @@ async function renderReports(){
   renderAgingChart();
 
   // Tables — the accessible view of the same numbers.
+  window._repExport = renderDetailTables(byEmp, timesIn);
+
+  // Async (it may wait on business_report()); nothing below depends on it.
+  renderBizReport();
+}
+
+/* The Detailed tables group: Crew detail, Money owed, Clock in / out.
+   Every cell has a class so that below 640px each row can be a card (see the
+   #repCrew / #repOwed / #repTimeRows rules in the head stylesheet); figures
+   carry their column word in data-label for that card. Returns the rows the
+   CSV exports read. */
+function renderDetailTables(byEmp, timesIn){
+  const lab = k => ` data-label="${esc(tr(k))}"`;
+  const empty = (cols, k) =>
+    `<tr><td class="dt-empty" colspan="${cols}" style="color:var(--muted)">${esc(tr(k))}</td></tr>`;
+
   const crewRows=Object.entries(byEmp);
   $('repCrew').innerHTML = crewRows.length
-    ? crewRows.map(([n,v])=>`<tr><td>${esc(n)}</td><td>${v.jobs.size}</td>
-        <td class="num">${v.hours.toFixed(1)}</td><td class="num">${money(v.cost)}</td>
-        <td class="num">${v.hours>0?money(v.cost/v.hours):'—'}</td></tr>`).join('')
-    : '<tr><td colspan="5" style="color:var(--muted)">No clocked time in this period.</td></tr>';
+    ? crewRows.map(([n,v])=>`<tr><td class="dt-name">${esc(n)}</td>
+        <td class="num dt-jobs"${lab('crewColJobs')}>${v.jobs.size}</td>
+        <td class="num dt-hours"${lab('repColHours')}>${v.hours.toFixed(1)}</td>
+        <td class="num dt-cost"${lab('timeColLabor')}>${money(v.cost)}</td>
+        <td class="num dt-rate"${lab('repColAvgPerHr')}>${v.hours>0?money(v.cost/v.hours):'—'}</td></tr>`).join('')
+    : empty(5, 'repNoClockedTimeMsg');
 
   // From ar_aging, the same source as "Who owes you" at the top of the tab.
   //
@@ -17673,30 +17723,32 @@ async function renderReports(){
   // customers with different numbers -- and this one only listed jobs touched
   // inside the report window, so on the default Last-90-days an unpaid job
   // from last spring was missing entirely from the report about unpaid jobs.
+  // The status is the word (jobStatusLabel), as in "Who owes you", not the
+  // stored ACCEPTED.
   const owed = arAging.slice().sort((a,b)=>Number(b.owed||0)-Number(a.owed||0));
   $('repOwed').innerHTML = owed.length
-    ? owed.map(r=>`<tr><td>${esc(r.customer_name)||'Untitled'}</td>
-        <td style="color:var(--muted)">${esc(r.status||'')}</td>
-        <td class="num">${money(r.contract_total)}</td><td class="num">${money(r.paid)}</td>
-        <td class="num"><strong>${money(r.owed)}</strong></td>
-        <td>${Number(r.days_out||0)}</td></tr>`).join('')
-    : '<tr><td colspan="6" style="color:var(--muted)">Nothing outstanding.</td></tr>';
+    ? owed.map(r=>`<tr><td class="dt-cust">${esc(r.customer_name || tr('jobUntitled'))}</td>
+        <td class="dt-status" style="color:var(--muted)">${r.status ? esc(jobStatusLabel(r.status)) : ''}</td>
+        <td class="num dt-contract"${lab('repColContract')}>${money(r.contract_total)}</td>
+        <td class="num dt-paid"${lab('repColPaid')}>${money(r.paid)}</td>
+        <td class="num dt-owed"${lab('repColOutstanding')}><strong>${money(r.owed)}</strong></td>
+        <td class="dt-days"${lab('repColDays')}>${Number(r.days_out||0)}</td></tr>`).join('')
+    : empty(6, 'repNothingOwedMsg');
 
+  const hm = {hour:'2-digit',minute:'2-digit'};
   $('repTimeRows').innerHTML = timesIn.length
     ? timesIn.sort((a,b)=>d(b.started_at)-d(a.started_at)).map(t=>{
         const j=jobBySync(t.job_sync_id), h=hoursOf(t);
-        return `<tr><td>${d(t.started_at).toLocaleDateString()}</td>
-          <td>${esc(j?.customer_name)||'—'}</td>
-          <td>${d(t.started_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</td>
-          <td>${d(t.ended_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</td>
-          <td class="num">${h.toFixed(2)}</td><td class="num">${money(h*(t.hourly_rate||0))}</td></tr>`;
+        return `<tr><td class="dt-date">${esc(d(t.started_at).toLocaleDateString())}</td>
+          <td class="dt-job">${esc(j?.customer_name)||'—'}</td>
+          <td class="dt-in"${lab('repColIn')}>${esc(d(t.started_at).toLocaleTimeString([],hm))}</td>
+          <td class="dt-out"${lab('repColOut')}>${esc(d(t.ended_at).toLocaleTimeString([],hm))}</td>
+          <td class="num dt-hours"${lab('repColHours')}>${h.toFixed(2)}</td>
+          <td class="num dt-cost"${lab('repColCost')}>${money(h*(t.hourly_rate||0))}</td></tr>`;
       }).join('')
-    : '<tr><td colspan="6" style="color:var(--muted)">No clocked time in this period.</td></tr>';
+    : empty(6, 'repNoClockedTimeMsg');
 
-  window._repExport={crew:crewRows,owed,times:timesIn};
-
-  // Async (it may wait on business_report()); nothing below depends on it.
-  renderBizReport();
+  return {crew:crewRows,owed,times:timesIn};
 }
 
 /* ---------- Business report: drawing ---------------------------------------

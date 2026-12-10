@@ -1608,6 +1608,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     repMoneyOwedSub:'Les mêmes lignes que « Qui vous doit » ci-dessus, en entier avec l\'ancienneté de chacune. Une question, une réponse.',
     repColStatus:'Statut', repColOutstanding:'En souffrance',
     repClockDetailHead:'Détail d\'entrée / sortie', repColDate:'Date', repColIn:'Entrée', repColOut:'Sortie', repColCost:'Coût',
+    repNoClockedTimeMsg:'Aucune heure pointée sur cette période.', repNothingOwedMsg:'Rien d\'impayé.',
     repAuditActorSystem:'système',
     repAuditTableJob:'Chantier', repAuditTablePayment:'Paiement', repAuditTableShift:'Quart de travail',
     repAuditTableCrew:'Membre de l\'équipe', repAuditTableChangeOrder:'Avenant',

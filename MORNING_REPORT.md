@@ -300,3 +300,38 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Not checked in a browser:** there's no headless browser here, so the layout was reasoned from the CSS. A by-eye checklist is in Discovered Backlog.
 - **Scope call:** I carded only the Money group. Those are the figures an owner opens Reports for, and the only tables with an action button. The Detailed tables group (Crew detail, Money owed, Clock in/out) and the Business report's generated tables are logged in Discovered Backlog. So are two side findings: the Business report's own filter panel may stick over the main one on desktop, and the costing table shows the raw stored status.
 
+## Pass 12: the Reports "Detailed tables" on a phone, and their English
+
+- **Why this item:** the top 3D item still waits on your decision (should Save to Job write a run?) and on a screenshot API Google doesn't document. Gradle still can't run (`sdk.dir` points at a folder that doesn't exist), so the Android audit is still blocked. That made the next item pass 11 logged the most useful one: the Reports tab's last sideways-scrolling tables.
+- **The defect:** the Detailed tables group (Crew detail, 5 columns; Money owed, 6; Clock in / out, 6) scrolled sideways at 390px. Labor cost, the amount outstanding and each shift's cost were off screen. The same tables wrote English into Spanish and French offices: "Untitled", "No clocked time in this period." and "Nothing outstanding.". Money owed also printed the stored status (`ACCEPTED`), where "Who owes you" just above it shows the word.
+- **What changed (website/dashboard.html):**
+  - The three tables are now drawn by a new `renderDetailTables(byEmp, timesIn)`, moved out of `renderReports` unchanged apart from the points below. It returns the rows the CSV exports read (`window._repExport`, same shape as before).
+  - Every cell has a `dt-*` class, and every figure has a `data-label` from the existing header keys, so en/es/fr match the desktop headers. (`rd-` was taken by the job readiness panel, so the prefix is `dt-`.)
+  - Below 640px, screen only, each row is a card:
+    - **Crew detail:** the installer with Labor cost, then Jobs / Hours / Avg $/hr.
+    - **Money owed:** laid out like "Who owes you". The customer with "Outstanding $x", then the status with "Days N", then Contract | Paid.
+    - **Clock in / out:** the job with Cost, then the date, then In / Out / Hours.
+    - With nothing to show, the one message spans the card.
+  - Empty states and the nameless customer go through `tr()`. That needed two new keys in en/es/fr (`repNoClockedTimeMsg`, `repNothingOwedMsg`), plus the existing `jobUntitled`. The Money owed status goes through `jobStatusLabel()`.
+  - **Desktop, tablet and print look the same as before**, apart from the status word and the translations.
+- **Scope call:** pass 11 floated hiding Money owed on a phone, since it repeats "Who owes you". I carded it instead. Hiding it would also hide its Export CSV button on a phone, and carding cost a dozen lines.
+- **Test:** new `tests/a267-office-report-details-read-on-a-phone.test.mjs` (8 tests). It checks:
+  - exactly the six Reports tables are cards;
+  - every detail row is a grid with columns that can shrink, and the empty message spans the card;
+  - every cell the renderer writes has a grid place;
+  - every figure is labelled with a real header key;
+  - no rule leaks outside the phone block;
+  - no English is hard-coded, and the new keys exist in all three languages;
+  - `renderDetailTables` run in a vm sandbox: labels, the status word, the translated blank and empty states, sort order, and the export rows.
+  - a266's first test now checks that the three Money tables are *among* the cards, since a267 owns the full list.
+- **Tests run (all green):**
+  - `node --test` a267, a266, a265, a264, a263, a262, a257, a260, a84-office-shell-wired, a250, business-report, office-language-parity and dashboard-crew-access: 111/111.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - `node --test tests/` and `run-offline-tests.mjs`, to keep clear of the live DB.
+  - `./gradlew testDebugUnitTest`: nothing under `app/` changed, and `sdk.dir` still points at a missing folder.
+- **Not checked in a browser:** there's no headless browser here, so the layout was reasoned from the CSS. A by-eye checklist is in Discovered Backlog.
+- **New backlog:**
+  - "Untitled run" / "a run" are still hard-coded English in the run editor and the wizard.
+  - The Money owed CSV still writes the stored status code. That may be the right thing for a spreadsheet, but it's now a choice someone should make on purpose.
+

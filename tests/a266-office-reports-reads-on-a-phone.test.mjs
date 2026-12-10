@@ -13,7 +13,7 @@
 // about 280px tall on a phone, also stops being sticky there.
 //
 // WHAT IT CHECKS.
-//   1. Exactly the three Money tables are marked as cards.
+//   1. The three Money tables are marked as cards (a267 owns the full list).
 //   2. The phone block un-tables them, grids every row with shrinkable
 //      columns, and un-sticks the filters.
 //   3. Every <td> each renderer writes has a class with a grid place.
@@ -90,13 +90,16 @@ const TEMPLATES = {
   arRows: { tpl: template(fnSrc("function renderAging("), "$('arRows').innerHTML = arAging.map"), cells: 7 },
 };
 
-test("exactly the three Money tables are marked as phone cards", () => {
+// a267 owns the full list (it added the Detailed tables group); this test
+// only insists the three Money tables stay among them.
+test("the three Money tables are marked as phone cards", () => {
   const start = html.indexOf('<div id="tab-reports"');
   const tab = html.slice(start, html.indexOf("<!-- Company email.", start));
   assert.ok(tab.length > 1000, "the Reports tab markup was not found");
   const tables = [...tab.matchAll(/<table\b([^>]*)>[\s\S]*?<tbody id="(\w+)">/g)]
     .map((m) => ({ id: m[2], cards: /class="rep-cards"/.test(m[1]) }));
-  assert.deepEqual(tables.filter((t) => t.cards).map((t) => t.id).sort(), Object.keys(TEMPLATES).sort());
+  const cards = tables.filter((t) => t.cards).map((t) => t.id);
+  for (const id of Object.keys(TEMPLATES)) assert.ok(cards.includes(id), `#${id} is not a phone card`);
 });
 
 test("the phone block un-tables the cards, grids every row and un-sticks the filters", () => {

@@ -1619,6 +1619,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     repMoneyOwedSub:'The same rows as "Who owes you" above, listed in full with how long each one has been outstanding. One question, one answer.',
     repColStatus:'Status', repColOutstanding:'Outstanding',
     repClockDetailHead:'Clock in / out detail', repColDate:'Date', repColIn:'In', repColOut:'Out', repColCost:'Cost',
+    repNoClockedTimeMsg:'No clocked time in this period.', repNothingOwedMsg:'Nothing outstanding.',
     // The dynamic body of the Reports tab: audit-log labels, aging/costing/
     // cycle rows, per-person scorecard, needs-attention alerts, and the
     // per-metric explain popups. Every hedge below is load-bearing -- see

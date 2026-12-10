@@ -1608,6 +1608,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     repMoneyOwedSub:'Las mismas filas de "Quién le debe" de arriba, en su totalidad con cuánto tiempo lleva pendiente cada una. Una pregunta, una respuesta.',
     repColStatus:'Estado', repColOutstanding:'Pendiente',
     repClockDetailHead:'Detalle de entrada / salida', repColDate:'Fecha', repColIn:'Entrada', repColOut:'Salida', repColCost:'Costo',
+    repNoClockedTimeMsg:'No hay horas registradas en este período.', repNothingOwedMsg:'No hay nada pendiente.',
     repAuditActorSystem:'sistema',
     repAuditTableJob:'Trabajo', repAuditTablePayment:'Pago', repAuditTableShift:'Turno',
     repAuditTableCrew:'Miembro de la cuadrilla', repAuditTableChangeOrder:'Orden de cambio',
