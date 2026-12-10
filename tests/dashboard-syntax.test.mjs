@@ -30,7 +30,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, dirname, normalize, relative } from "node:path";
 
-const PAGES = ["dashboard", "admin", "index", "welcome", "quote", "lead", "fence-solutions/index"];
+const PAGES = ["dashboard", "admin", "index", "welcome", "quote", "lead", "fence-solutions/index", "fence3d"];
 let failed = 0, checked = 0;
 
 for (const page of PAGES) {
