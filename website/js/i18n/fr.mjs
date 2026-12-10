@@ -1915,6 +1915,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobVi
     wizEstRetryBtn:'Réessayer', wizEstRerunning:'Nouveau calcul…',
     wizEstCatNamePh:'Panneau intimité blanc de 6 pi', wizEstAddCatBtn:'Ajouter au catalogue et recalculer',
     wizEstLooksRightBtn:'C’est bon', wizEstRerunBtn:'Recalculer le prix',
+    wizSchedHead:'Planning', wizDepositHead:'Dépôt', wizHoaHead:'Copropriété et permis',
+    wizDepositLbl:'Dépôt ($) — laissez vide pour ne rien demander à l’avance. Ce que vous inscrivez ici est ce que la page du devis demande au client de payer pour commencer.',
     wizRunsHead:'Sections de ce chantier', wizNoRunsYet:'Aucune section de clôture pour l’instant.',
     wizRunFtTall:'%s pi de haut', wizRunFtTyped:'%s pi saisis', wizRunMeasuredWord:'mesurée',
     wizRemoveRunBtn:'Retirer', wizRemoveRunAsk:'Retirer « %s » ?',

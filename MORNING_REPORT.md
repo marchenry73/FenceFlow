@@ -709,3 +709,26 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **New in the backlog:** the teardown note formats money with the browser's locale, not the office language.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
 
+## Pass 23: the new-job wizard's last English step, Schedule & paperwork, speaks the office's language
+
+- **Why this item:**
+  - The 3D item is still waiting on your Save to Job decision and on a screenshot API Google doesn't document.
+  - The Android audit and Kotlin parity are still blocked. Even reading `local.properties` or listing the SDK folder needed approval this session.
+  - Step 6 was the last all-English step of the new-job wizard, so this finishes the series (a269/a273/a274/a277). It includes the deposit sentence, which tells the estimator the quote page asks the customer for exactly that amount.
+- **What changed (website/dashboard.html `wizStepScheduleHtml`, en/es/fr.mjs):**
+  - Every label, heading and status now goes through `tr()`. They reuse the job sheet's `jobLabelScheduledDate/EstHours/AssignedCrew`, `jobLabelHoa*`, `jobLabelPermit*`, `jobOpt*`, `jobHdrUnassigned` and `jobCrewUnnamed` keys, because these inputs write the same job columns.
+  - 4 new keys: `wizSchedHead`, `wizDepositHead`, `wizHoaHead`, `wizDepositLbl`.
+  - English output is unchanged word for word. Element ids and stored option values (`NOT_REQUIRED`/`PENDING`/...) are unchanged.
+  - Small hardening: the crew `<option value>` is now escaped, as the job sheet's own crew picker already does.
+- **Assumptions:** the headings use the office's existing words: es "Agenda" (as on the Schedule tab), fr "Planning". The French HOA heading is "Copropriété et permis", as on the job sheet.
+- **Tests:**
+  - New `tests/a278-office-wizard-schedule-speaks-the-office-language.test.mjs` (4 tests). It checks that no old English literal is left (with a positive control). It renders the real function in es and fr and finds no English words, and English reads as before. It checks ids, option codes and the selected status, that crew names and ids are escaped, that inactive crew are left out, and that every key exists in all three languages.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a278: 4/4.
+  - a277, a273, a274, a269, office-language-parity, a270, a254: 30/30.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - Gradle: nothing under `app/` changed, and the SDK path still can't be checked without approval.
+  - No live test was run.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
+

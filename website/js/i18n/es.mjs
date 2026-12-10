@@ -1915,6 +1915,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     wizEstRetryBtn:'Intentar de nuevo', wizEstRerunning:'Calculando de nuevo…',
     wizEstCatNamePh:'Panel de privacidad blanco de 6 pies', wizEstAddCatBtn:'Agregar al catálogo y recalcular',
     wizEstLooksRightBtn:'Se ve bien', wizEstRerunBtn:'Recalcular el precio',
+    wizSchedHead:'Agenda', wizDepositHead:'Depósito', wizHoaHead:'HOA y permisos',
+    wizDepositLbl:'Depósito ($) — déjelo en blanco para no pedir nada por adelantado. Lo que escriba aquí es lo que la página de la cotización le pide al cliente que pague para empezar.',
     wizRunsHead:'Tramos de este trabajo', wizNoRunsYet:'Todavía no hay tramos de cerca.',
     wizRunFtTall:'%s pies de alto', wizRunFtTyped:'%s pies escritos', wizRunMeasuredWord:'medido',
     wizRemoveRunBtn:'Quitar', wizRemoveRunAsk:'¿Quitar "%s"?',

@@ -24667,34 +24667,37 @@ function wizStepScheduleHtml(){
   const j = wiz.job;
   const dateVal = j.scheduled_date ? new Date(j.scheduled_date).toISOString().slice(0,10) : '';
   const crewOpts = employees.filter(e=>e.is_active!==false)
-    .map(e=>`<option value="${e.sync_id}" ${j.assigned_employee_sync_id===e.sync_id?'selected':''}>${esc(e.name)||'Unnamed'}</option>`).join('');
+    .map(e=>`<option value="${esc(String(e.sync_id))}" ${j.assigned_employee_sync_id===e.sync_id?'selected':''}>${esc(e.name)||esc(tr('jobCrewUnnamed'))}</option>`).join('');
+  // Labels reuse the job sheet's keys: these inputs write the same job columns.
+  const L = (k) => esc(tr(k));
+  const opt = (v, cur, k) => `<option value="${v}" ${cur===v?'selected':''}>${L(k)}</option>`;
   return `
-    <div class="panel"><h2>Schedule</h2>
+    <div class="panel"><h2>${L('wizSchedHead')}</h2>
       <div class="wiz-row3">
-        <div><label>Scheduled date</label><input id="wz_sched_date" type="date" value="${dateVal}"></div>
-        <div><label>Estimated hours</label><input id="wz_sched_hours" type="number" step="0.5" value="${j.estimated_duration_hours??''}"></div>
-        <div><label>Assigned crew</label><select id="wz_sched_crew"><option value="">Unassigned</option>${crewOpts}</select></div>
+        <div><label>${L('jobLabelScheduledDate')}</label><input id="wz_sched_date" type="date" value="${dateVal}"></div>
+        <div><label>${L('jobLabelEstHours')}</label><input id="wz_sched_hours" type="number" step="0.5" value="${j.estimated_duration_hours??''}"></div>
+        <div><label>${L('jobLabelAssignedCrew')}</label><select id="wz_sched_crew"><option value="">${L('jobHdrUnassigned')}</option>${crewOpts}</select></div>
       </div>
     </div>
-    <div class="panel"><h2>Deposit</h2>
-      <label>Deposit ($) — leave blank to ask for nothing up front. Whatever you put here is what the quote page asks the customer to pay to begin.</label>
+    <div class="panel"><h2>${L('wizDepositHead')}</h2>
+      <label>${L('wizDepositLbl')}</label>
       <input id="wz_deposit" type="number" step="1" value="${j.deposit_amount?j.deposit_amount:''}">
     </div>
-    <div class="panel"><h2>HOA &amp; permits</h2>
+    <div class="panel"><h2>${L('wizHoaHead')}</h2>
       <div class="wiz-row3">
-        <div><label>HOA name</label><input id="wz_hoa_name" value="${esc(j.hoa_name||'')}"></div>
-        <div><label>HOA email</label><input id="wz_hoa_email" value="${esc(j.hoa_email||'')}"></div>
-        <div><label>HOA status</label><select id="wz_hoa_status">
-          <option value="NOT_REQUIRED" ${j.hoa_approval_status==='NOT_REQUIRED'?'selected':''}>Not required</option>
-          <option value="PENDING" ${j.hoa_approval_status==='PENDING'?'selected':''}>Pending</option>
-          <option value="APPROVED" ${j.hoa_approval_status==='APPROVED'?'selected':''}>Approved</option>
-          <option value="DENIED" ${j.hoa_approval_status==='DENIED'?'selected':''}>Denied</option>
+        <div><label>${L('jobLabelHoaName')}</label><input id="wz_hoa_name" value="${esc(j.hoa_name||'')}"></div>
+        <div><label>${L('jobLabelHoaEmail')}</label><input id="wz_hoa_email" value="${esc(j.hoa_email||'')}"></div>
+        <div><label>${L('jobLabelHoaStatus')}</label><select id="wz_hoa_status">
+          ${opt('NOT_REQUIRED', j.hoa_approval_status, 'jobOptNotRequired')}
+          ${opt('PENDING', j.hoa_approval_status, 'jobOptPending')}
+          ${opt('APPROVED', j.hoa_approval_status, 'jobOptApproved')}
+          ${opt('DENIED', j.hoa_approval_status, 'jobOptDenied')}
         </select></div>
-        <div><label>Permit number</label><input id="wz_permit_number" value="${esc(j.permit_number||'')}"></div>
-        <div><label>Permit status</label><select id="wz_permit_status">
-          <option value="NOT_REQUIRED" ${j.permit_status==='NOT_REQUIRED'?'selected':''}>Not required</option>
-          <option value="PENDING" ${j.permit_status==='PENDING'?'selected':''}>Pending</option>
-          <option value="APPROVED" ${j.permit_status==='APPROVED'?'selected':''}>Approved</option>
+        <div><label>${L('jobLabelPermitNumber')}</label><input id="wz_permit_number" value="${esc(j.permit_number||'')}"></div>
+        <div><label>${L('jobLabelPermitStatus')}</label><select id="wz_permit_status">
+          ${opt('NOT_REQUIRED', j.permit_status, 'jobOptNotRequired')}
+          ${opt('PENDING', j.permit_status, 'jobOptPending')}
+          ${opt('APPROVED', j.permit_status, 'jobOptApproved')}
         </select></div>
       </div>
     </div>`;
