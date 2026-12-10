@@ -318,7 +318,7 @@
   #serviceBanner a{color:inherit;font-weight:600}
   #booting{display:flex;align-items:center;justify-content:center;gap:10px;
     padding:60px 20px;color:var(--muted);font-size:14px}
-  .section-loading{color:var(--muted);font-size:13px;padding:8px 0}
+  .section-loading{display:block;color:var(--muted);font-size:13px;padding:8px 0}
   .section-error{color:var(--bad-fg,var(--bad));background:var(--bad-bg);
     border-radius:6px;padding:8px 10px;font-size:13px}
   #loadWarnings{display:none;background:var(--warn-bg,var(--surface-2));
@@ -2571,15 +2571,21 @@
             <button class="vtab" type="button" data-ac="all"><span data-t="acTabAll">All</span><span class="ac-n" id="acNall"></span></button>
           </div>
         </div>
-        <div id="chaseList" class="section-loading" data-t="loadingSection">Loading…</div>
-        <div id="attention" class="section-loading" data-t="loadingSection" style="display:none">Loading…</div>
+        <!-- The "Loading…" placeholders below are an inner span, as in #stats,
+             never a data-t on the list box itself. applyStaticText() writes
+             textContent over every [data-t], so a data-t on the box turned a
+             drawn list back into "Loading…" on every language change; and
+             .section-loading on the box left the drawn list muted and small.
+             The renderer's innerHTML replaces the span, attribute and all. -->
+        <div id="chaseList"><span class="section-loading" data-t="loadingSection">Loading…</span></div>
+        <div id="attention" style="display:none"><span class="section-loading" data-t="loadingSection">Loading…</span></div>
         <!-- Shut by default and still rendered, because "what changed since
              yesterday" is a different question from "what needs doing" and
              the answer is worth having without it being the first thing on
              the page. renderBriefing() is untouched. -->
         <details class="ac-brief" id="briefingPanel">
           <summary data-t="briefingHead">Daily briefing</summary>
-          <div id="briefingBody" class="section-loading" data-t="loadingSection">Loading…</div>
+          <div id="briefingBody"><span class="section-loading" data-t="loadingSection">Loading…</span></div>
         </details>
       </div>
 
@@ -2588,7 +2594,7 @@
              textContent over that span, and a count inside it would vanish on
              the first language pass. Same shape as the Email tab's badge. -->
         <h2 style="margin:0 0 10px"><span data-t="thisWeekHead">This week</span><span class="ac-n" id="thisWeekN"></span></h2>
-        <div id="thisWeek" class="section-loading" data-t="loadingSection">Loading…</div>
+        <div id="thisWeek"><span class="section-loading" data-t="loadingSection">Loading…</span></div>
       </div>
     </div>
 
@@ -3749,7 +3755,7 @@
           here or in the app. Restoring a job also brings back the parts deleted with it &mdash; and
           only those, not anything you had deleted from it earlier.</p>
         <div class="msg" id="trashMsg"></div>
-        <div id="trashList" class="section-loading" data-t="loadingSection">Loading&hellip;</div>
+        <div id="trashList"><span class="section-loading" data-t="loadingSection">Loading&hellip;</span></div>
       </div>
     </div>
 
@@ -5510,6 +5516,59 @@ if (inRecovery) showRecoveryPanel(); // declared below; hoisted, and it reads no
    the office's real language rather than one frame of English. */
 await i18nUse(i18nPreferred());
 
+/* REPAINTING THE DATA TABS AFTER A LANGUAGE CHANGE.
+   Every tab below is drawn by code from what loadAll() fetched, so
+   applyStaticText() cannot reach its rows: status words, stage names, empty
+   states, "Sign off", "N days waiting"... all stayed in the old language until
+   the next reload of the data, which on a page left open all day could be
+   hours. Switching tabs repainted nothing either.
+
+   So a language change marks every one of them stale, repaints the tab on
+   screen at once, and repaints each of the others the moment it is opened
+   (switchTab). Nothing is fetched that a normal loadAll() repaint would not
+   fetch: these are the same renderers loadAll() calls after every save, and
+   their one-time history top-ups (ensureFullTimes etc.) are already done by
+   then. Only after the first paint (dataPainted): before it there is nothing
+   to repaint, and the first paint is already in the new language.
+
+   Not here, on purpose: the Schedule and Catalog (setLang repaints those
+   itself), Settings, Billing and Trash (reloaded on every open), and Email
+   (its own loader). Settings-tab editors must never be redrawn under
+   somebody's typing. */
+let dataPainted = false;
+let shownTab = 'dash';
+const langStaleTabs = new Set();
+function langRepaintersFor(tab){
+  switch (tab) {
+    case 'dash':       return [renderDash, renderChase];
+    case 'jobs':       return [renderJobs];
+    case 'pipe':       return [renderPipe];
+    case 'prod':       return [renderProduction];
+    case 'materials':  return [renderProcurement];
+    case 'crew':       return [renderEmployees, renderCrewAvailability, renderAccessRequests];
+    case 'time':       return [renderTime];
+    case 'reports':    return [renderReports, renderCycles, renderCosting, renderAudit, renderAging];
+    case 'automation': return [renderAutomation];
+    default:           return [];
+  }
+}
+const LANG_REPAINT_TABS = ['dash','jobs','pipe','prod','materials','crew','time','reports','automation'];
+/* Repaints one tab if a language change left it stale. Each renderer is
+   guarded on its own, and an async one's rejection is caught too (a plain
+   try/catch would let it sail past), so one panel failing to redraw can never
+   stop the others or the language change itself. */
+function repaintTabForLang(tab){
+  if (!langStaleTabs.delete(tab)) return;
+  for (const redraw of langRepaintersFor(tab)) {
+    try {
+      const p = redraw();
+      if (p && typeof p.catch === 'function') {
+        p.catch(e => console.error('repaintTabForLang: could not redraw ' + tab + ':', e));
+      }
+    } catch (e) { console.error('repaintTabForLang: could not redraw ' + tab + ':', e); }
+  }
+}
+
 function applyStaticText() {
   document.documentElement.lang = LANG;
   // The quick times are built in JS, so [data-t] below cannot reach them.
@@ -5667,6 +5726,12 @@ async function setLang(code) {
   // re-enable Import while an import is still running.
   try { if ($('impPreviewBox').style.display !== 'none') paintImportPreview(); }
   catch (e) { console.error('setLang: could not redraw the import preview:', e); }
+  // The data tabs (Home, Jobs, Pipeline, Reports...): the one on screen now,
+  // the rest when opened. See langRepaintersFor.
+  if (dataPainted) {
+    LANG_REPAINT_TABS.forEach(t => langStaleTabs.add(t));
+    repaintTabForLang(shownTab);
+  }
 }
 
 /* Asks before something irreversible, in the product's own voice.
@@ -9741,6 +9806,10 @@ async function loadAll(){
   // this buy list has to total completely.
   renderProcurement();
   renderTime(); renderCycles(); renderCatalog(); renderReports(); renderTiers(); renderCosting(); renderAudit(); renderAging();
+  // Every data tab has just been drawn in the current language, so nothing a
+  // language change marked stale still needs repainting (repaintTabForLang).
+  dataPainted = true;
+  langStaleTabs.clear();
   renderAlertPrefs();
   try {
     await loadAutomationState();
@@ -9835,7 +9904,10 @@ let trashUnread = [];
 async function loadTrash(){
   const box = $('trashList');
   if(!profile || !profile.company_id){ box.textContent = tr('trashSignIn'); return; }
-  box.textContent = tr('loadingSection');
+  // The same muted span the markup starts with. No data-t on it: this list is
+  // refetched on every open, so a language change mid-load is the one case
+  // left, and the list that replaces it is drawn in the new language anyway.
+  box.innerHTML = '<span class="section-loading">' + esc(tr('loadingSection')) + '</span>';
 
   // One table at a time, and a failure on one must not empty the list: a
   // recovery screen showing nothing because a single query broke is
@@ -9881,7 +9953,6 @@ async function loadTrash(){
 
 function renderTrash(){
   const box = $('trashList');
-  box.classList.remove('section-loading');
   // Above the list and above the empty state both, because an empty Trash
   // with an unread table is the most misleading screen in the product: it
   // says "nothing to recover" when the honest answer is "I could not look".
@@ -32143,6 +32214,9 @@ function switchTab(name){
   });
   ['dash','jobs','mail','cal','pipe','prod','materials','crew','time','catalog','reports','automation','settings','billing','trash']
     .forEach(n=>$('tab-'+n).style.display=(n===name)?'block':'none');
+  // A tab left behind by a language change is repainted as it is opened.
+  shownTab = name;
+  repaintTabForLang(name);
   // Company email loads when opened and keeps checking while it stays open
   // (openMailTab); its Settings panel reads mail-connect's status the same
   // way. Both only for someone initMail() found has mail.

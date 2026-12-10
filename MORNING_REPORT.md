@@ -1953,3 +1953,26 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Scratch files:** pass 61/53's `ns61-probe.mjs` and `tests/zz-swallow-probe.test.mjs` no longer show in `git status`, so they're gone.
 - **Heads-up:** this worktree's untracked, ignored `local.properties` holds the release keystore password in plain text. It isn't committed. I'm noting it only so you know it's there.
 
+## Pass 64 (2026-12-10): the office's tabs follow a language change, and Home no longer goes blank when you switch language
+- **Why this item:** the top priority's two open sub-steps are still blocked. The owner has to decide about writing runs from Save to Job, and Map3DElement has no screenshot API. Gradle still has no SDK on disk, so the Android audit and the Kotlin pricing replay stay open too. From the backlog I took pass 62's open question: does setLang repaint Reports? It didn't, and nothing else repainted either. Every data tab kept the old language until the next data reload, and switching tabs repainted nothing.
+- **Bug found on the way (the bigger one):** four Home lists (`#chaseList`, `#attention`, `#briefingBody`, `#thisWeek`) and Trash had `data-t="loadingSection"` on the list box itself. `applyStaticText()` writes text over every `[data-t]`, so **every language change replaced the drawn Follow-ups list, This week and the daily briefing with "Loading…"**. They stayed that way until the data reloaded. The drawn lists also kept the `.section-loading` class, so they sat muted and 13px.
+- **What changed** (`website/dashboard.html`):
+  - The five placeholders are now an inner `<span class="section-loading" data-t="loadingSection">`, the way `#stats` already did it. The renderer's innerHTML replaces the span. `.section-loading` is `display:block`, so the span keeps its padding. `loadTrash` writes the same span, and `renderTrash` no longer strips a class.
+  - A language change marks nine data tabs stale: Home, Jobs, Pipeline, Production, Materials, Team, Time, Reports and Automation. The tab on screen repaints at once; each other tab repaints once, when it's opened (`langRepaintersFor` / `repaintTabForLang`, called from `setLang` and `switchTab`). These are the same renderers loadAll() runs after every save. So nothing is fetched that a normal repaint wouldn't fetch. Their one-time history top-ups are already done by then. Each renderer is guarded on its own, async rejections included, so one panel failing can't stop the others or the language change. This only happens after the first full paint (`dataPainted`), and a full data reload clears the stale set.
+  - Left out on purpose: the Schedule and Catalog (setLang already repaints them), Settings, Billing and Trash (they reload on every open), Email, and any editor holding typed input.
+- **Tests:** new **a309** (6 tests):
+  - a page-wide rule that no element a renderer fills with innerHTML carries a data-t (red on HEAD for `chaseList` and the others);
+  - the placeholder markup;
+  - the repaint machinery run for real with stub renderers: on-screen tab now, others once on open, nothing before the first paint, a sync throw and an async rejection both reported and neither stopping the rest;
+  - the setLang / switchTab / loadAll wiring;
+  - every listed tab and renderer exists.
+- **Tests run:**
+  - a309 (sandboxed): 6/6 pass.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3620 pass, 0 fail, 130 skipped, 3 todo**. That's pass 63's 3614 plus a309's 6.
+- **Assumptions:** repainting a tab on open is better than repainting all nine at once on a language change: one tab's work instead of nine, and Reports/Time are the heavy ones. Losing `.section-loading` on the drawn Home lists is meant as a fix; if the muted look was wanted, it should come from the rows' own styles.
+- **Not run:**
+  - Gradle (no SDK on disk). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye in a browser. The by-eye check is in the backlog, along with the open job sheet, which still keeps the old language until it's reopened.
+
