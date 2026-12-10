@@ -1610,3 +1610,23 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - A one-off `node -e` mutation probe needed approval, so the same check went into a298 itself as the "planted rule" test.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. They're untracked and not committed.
 
+## Pass 50 (2026-12-10): a222 no longer writes into the real website/ folder
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still can't run: `sdk.dir` points at a folder that doesn't exist, and listing other folders to find the SDK needed approval. So the Android audit and the Kotlin pricing replay are blocked too.
+  - I looked at the setup wizard's Supplier-step repaint first and set it aside. The wizard overlay covers both language pickers, so a language change mid-wizard can only happen by tabbing with the keyboard. That's too little impact for a pass; I noted it on the item.
+  - Instead I took the root cause of the suite's only known flake. a222 used to plant `zz-a222-*` files in the real `website/` folder for the length of a build. a217 walks that folder, and when the two ran side by side it found one page too many (red about one full run in three, passes 32-38). Pass 38 only hid the symptom inside a217.
+- **What changed (tests only, no app or site code):**
+  - `tests/a222-strays-are-never-published.test.mjs` copies `website/` and `scripts/build-dev-site.mjs` into a temporary root, then plants and builds there. The build script finds its site next to itself (`<script dir>/../website`), so it runs the same code over the same pages, and the script itself didn't need an `--in` flag.
+  - It has two new checks. The first fails if any probe appears in the real `website/` while the probes are planted. The second confirms they are really in the copy, so that first check can't pass by accident.
+  - Cleanup now removes the whole temporary root.
+  - The copy (about 27 MB) costs nothing noticeable: a222 still takes about 0.45 s.
+  - a217's comment is updated. Its `zz-*` allowance stays as a second line of defence.
+  - I checked the other tests: none writes into the real `website/` (a155 builds its own temporary tree).
+- **Tests run:**
+  - a222 + a217 sandboxed: green (a222 16/16).
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3542 pass, 0 fail, 130 skipped**. The assertion trace printed near the end, and the empty "failing tests:" header, are a26's long-standing todo.
+- **Not run:**
+  - Gradle (no SDK reachable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. `rm` still needs approval. They're untracked and not committed.
+

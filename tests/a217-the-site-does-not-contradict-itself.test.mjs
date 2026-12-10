@@ -221,10 +221,12 @@ ok('found the shipped pages', htmlPages.length >= 8, `${htmlPages.length} pages`
     .filter(p => p.endsWith('.html'))
     .sort();
   const fromGit = [...htmlPages].sort();
-  // The walk reads the live folder, so in a parallel full run it can also see
-  // a page another test has planted for a moment: a222 writes
-  // website/zz-a222-control.html while it builds the site. That made this
+  // The walk reads the live folder, so in a parallel full run it could also see
+  // a page another test had planted for a moment: a222 used to write
+  // website/zz-a222-control.html while it built the site, which made this
   // check fail about one full run in three (passes 32-38) and never alone.
+  // a222 now builds from a temporary copy (pass 50), so nothing plants here
+  // today; this allowance stays as a second line of defence.
   // Test-planted files are named zz-*, so an untracked zz-* page found by the
   // walk is allowed; every tracked page must still be found, and nothing else
   // extra may appear.
