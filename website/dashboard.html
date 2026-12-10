@@ -490,6 +490,41 @@
   .jb .spacer{margin-left:auto}
   td.selcol,th.selcol{width:34px;padding-right:0}
   td.selcol input,th.selcol input{width:auto;cursor:pointer;margin:0}
+  /* THE JOBS LIST ON A PHONE IS A STACK OF CARDS, NOT A TABLE. Eight
+     columns at 390px made a table about 850px wide inside a ~320px box:
+     the customer scrolled off the left edge before Total or Paid came into
+     view, so nobody could see whose money they were reading. Below 640px
+     each row is a card -- tick, customer and total on top, address and paid
+     under them, status, stage and date on the last line -- and the header
+     row becomes a wrapping strip of sort labels, so sorting and select-all
+     still work. Screen only: print keeps the table. Every rule is scoped to
+     #tab-jobs, so the id outweighs the later bare th/td rules. */
+  @media screen and (max-width:640px){
+    #tab-jobs .scroll{overflow-x:visible}
+    #tab-jobs table,#tab-jobs thead,#tab-jobs tbody{display:block}
+    #tab-jobs thead tr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;
+      border-bottom:2px solid var(--line);padding-bottom:4px}
+    #tab-jobs thead th{border:none;background:none;padding:6px 6px;width:auto}
+    #tab-jobs thead th.selcol{padding:6px 8px 6px 2px}
+    #jobRows tr{display:grid;grid-template-columns:28px auto auto minmax(0,1fr) auto;
+      column-gap:8px;row-gap:4px;align-items:center;padding:11px 2px;
+      border-bottom:1px solid var(--divider)}
+    #jobRows td{display:block;border:none;padding:0;background:none}
+    #jobRows tr.click:hover{background:var(--row-hover)}
+    #jobRows td.selcol{grid-column:1;grid-row:1 / span 3;align-self:start;width:auto;padding-top:2px}
+    #jobRows td.jc-cust{grid-column:2 / span 3;grid-row:1;min-width:0;overflow-wrap:anywhere}
+    #jobRows td.jc-addr{grid-column:2 / span 3;grid-row:2;min-width:0;overflow-wrap:anywhere;
+      color:var(--text-secondary);font-size:13px}
+    #jobRows td.jc-status{grid-column:2;grid-row:3}
+    #jobRows td.jc-stage{grid-column:3;grid-row:3}
+    #jobRows td.jc-date{grid-column:4 / span 2;grid-row:3;font-size:12.5px;color:var(--muted)}
+    #jobRows td.jobTotalCell{grid-column:5;grid-row:1;font-weight:700}
+    #jobRows td.jc-paid{grid-column:5;grid-row:2;font-size:12.5px;color:var(--muted)}
+    #jobRows td.num{text-align:right;white-space:nowrap}
+    /* Two sums stacked with no header above them are two unlabelled
+       numbers. The label is the column's own word, set by renderJobs. */
+    #jobRows td.jc-paid::before{content:attr(data-label) " "}
+  }
   .range-label{margin-top:9px;font-size:12px;color:var(--muted)}
   .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:16px}
   /* A SUBTITLE TUCKED UNDER THE HEADING is what the -6px was written for, and
@@ -11793,18 +11828,21 @@ function renderJobs(){
   const seeMoneyHere = canSeeMoney();
   const totalTh = $('jobColTotalTh');
   if (totalTh) totalTh.style.display = seeMoneyHere ? '' : 'none';
+  // Shown before the paid sum only on a phone, where the header row is no
+  // longer above the number (see the Jobs card CSS).
+  const paidLabel = tr('jobColPaid');
   $('jobRows').innerHTML=shown.map(j=>`
     <tr class="click" data-id="${j.id}">
       <td class="selcol"><input type="checkbox" class="jobtick" data-id="${j.id}"
           ${jobSel.has(String(j.id))?'checked':''} aria-label="Select this job"></td>
-      <td><strong>${esc(j.customer_name)||tr('jobUntitled')}</strong></td>
-      <td>${esc(j.address)||tr('jobNoValue')}</td>
-      <td><span class="pill ${esc(j.status)}">${esc(jobStatusLabel(j.status))}</span>
+      <td class="jc-cust"><strong>${esc(j.customer_name)||tr('jobUntitled')}</strong></td>
+      <td class="jc-addr">${esc(j.address)||tr('jobNoValue')}</td>
+      <td class="jc-status"><span class="pill ${esc(j.status)}">${esc(jobStatusLabel(j.status))}</span>
         ${j.wizard_step ? '<span class="pill" style="background:var(--warn-bg);color:var(--warn-fg);margin-left:4px;white-space:nowrap">'+esc(tr('jobWizardBadge'))+'</span>' : ''}</td>
-      <td><span class="pill na">${esc(stageLabel(stageOf(j)))}</span></td>
-      <td>${j.scheduled_date?d(j.scheduled_date).toLocaleDateString():'—'}</td>
+      <td class="jc-stage"><span class="pill na">${esc(stageLabel(stageOf(j)))}</span></td>
+      <td class="jc-date">${j.scheduled_date?d(j.scheduled_date).toLocaleDateString():'—'}</td>
       <td class="jobTotalCell num"${seeMoneyHere?'':' style="display:none"'}>${seeMoneyHere?money(contractTotalOf(j)||0):''}</td>
-      <td class="num">${money(netPaid(j))}</td></tr>`).join('');
+      <td class="jc-paid num" data-label="${esc(paidLabel)}">${money(netPaid(j))}</td></tr>`).join('');
   document.querySelectorAll('#jobRows tr').forEach(tr=>
     tr.addEventListener('click',()=>showJob(tr.dataset.id)));
   // The tick is not a way into the job. Without this, selecting a row opened

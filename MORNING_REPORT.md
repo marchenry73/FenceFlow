@@ -144,3 +144,32 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - I haven't verified on a device that Google's photorealistic tiles load in Android System WebView (WebGL2). That is logged, with Custom Tabs as the fallback.
   - Setup steps for the key are unchanged from pass 5 above. Step 4 (one website key covers the phone) is now how it is built.
 
+## Pass 7: the office Jobs list on a phone
+
+- **Why this item:** what's left of the top-priority 3D item is either your decision (whether Save to Job should write a run) or blocked (there's no documented Map3DElement screenshot API for a 4K export). So I took the next unchecked layout item: dashboard.html per-tab passes at 390px, starting with Jobs, the tab people open most.
+- **The defect:** the Jobs tab was an 8-column table inside a sideways scroller. At 390px that's a table about 850px wide in a box about 320px wide. The customer's name scrolled off the left before Total or Paid came into view, so on a phone you couldn't see whose money you were reading.
+- **What changed (website/dashboard.html):**
+  - Below 640px (screen only), each job row is now a card on a CSS grid:
+    - top line: tick, customer, total (bold);
+    - second line: address, then "Paid $x";
+    - last line: status, stage, scheduled date.
+  - The paid sum shows its translated column word (en/es/fr) as a prefix, because the header is no longer above it.
+  - The header row becomes a wrapping strip of sort labels, so sorting and select-all still work at 320px.
+  - Long names and addresses wrap inside the card.
+  - Desktop, tablet and print layouts are unchanged.
+  - Every rule is scoped to `#tab-jobs` / `#jobRows`, so the id outweighs the later bare `th` / `td` restyle rules.
+  - Hiding Total from people who can't see money still works: the inline `display:none` beats the card CSS.
+  - `renderJobs` now gives each cell a class (`jc-cust`, `jc-addr`, `jc-status`, `jc-stage`, `jc-date`, `jc-paid`), which nothing else uses.
+- **Test:** new `tests/a262-office-jobs-list-fits-a-phone.test.mjs` (4 tests). It checks:
+  - the screen-only phone block un-tables the list;
+  - every cell `renderJobs` writes has a grid place, and there are exactly 8 cells, so a new column can't slip in without one;
+  - the paid label is wired and present in all 3 languages;
+  - no Jobs layout change leaks into print.
+- **Tests run (all green):**
+  - `node --test` a262, a257, a260, a261, a238 and office-language-parity: 61/61.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - I haven't added a262 to pages.yml; it runs with the other a2xx tests on request.
+- **Not run: `./gradlew testDebugUnitTest`.** This worktree now has a `local.properties`, but its `sdk.dir` points at `C:\Users\march\AppData\Local\Android\Sdk`, which doesn't exist on this machine. Gradle still stops at "SDK location not found". Nothing under `app/` changed this pass, but **pass 6's Kotlin has still never been compiled**. Fix `sdk.dir` and run it before merging. (The file is gitignored and wasn't touched or committed.)
+- **Not checked in a browser:** there's no headless browser in this repo, so the layout was reasoned from the CSS, not seen. A by-eye checklist is in Discovered Backlog.
+- **Assumption:** 640px is the breakpoint because the office's own phone rules (bell drawer, Settings bar) switch there. Tablets in portrait (641px and up) still get the table and can still scroll it sideways.
+
