@@ -2318,3 +2318,47 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Not checked by eye. The steps are in the backlog.
   - `tests/zz-tmp-scan.test.mjs` is still not committed: `rm` needed approval again. Please delete it.
 
+## Pass 76 (2026-12-10): Settings' tiers, templates, alerts and payment summary follow a language change
+
+- **Why this item:** it was the open follow-up from passes 74 and 75 ("Settings' other code-written panels"). The top-priority 3D item's two open children both need an owner decision (writing runs from the studio) or an API that isn't documented (the 4K snapshot), and Gradle still can't run here.
+- **What was wrong (bigger than the backlog said):**
+  - The tiers table, the build templates tables, the alert switches (with the desktop-alerts line), the "N reminders hidden" count, the payment methods' summary line and the custom payment rows' Remove buttons and placeholders are all written by code, with no `data-t`.
+  - Opening Settings reloads only the business form and the payment boxes. Tiers, templates and alerts are drawn by `loadAll` alone. So a language change from Settings' own picker left them in the old language. A change made on **any other tab** did too, and they stayed that way even after opening Settings, until the next data reload.
+  - **A real bug found on the way:** the payment summary ("Your customers now see: …") read the custom methods out of the boxes *before* `renderOtherMethods` had drawn them. On the first open of Settings, an office's own methods (e.g. "Venmo") were missing from the line. They only appeared from the second open.
+- **What changed (website/dashboard.html):**
+  - `'settings'` joined `LANG_REPAINT_TABS`. Its repainter is the new `repaintSettingsForLang`, so it runs at once when Settings is on screen, or the next time Settings is opened. The stale-tab mechanism from pass 64 does the bookkeeping.
+  - From memory, `repaintSettingsForLang`:
+    - redraws the reminders count, the tiers (plus the setup wizard's copy), the templates and the alert grid;
+    - keeps the alert grid's scroll position, and keeps a "not saved" note (now in the new language);
+    - repaints the payment summary;
+    - relabels the custom payment rows in place.
+  - Safeguards:
+    - It fetches nothing and never redraws a box anyone types in.
+    - A table that was never drawn is left alone.
+    - Each part is guarded on its own.
+    - It sits outside the Company email section, because that section bans logging (mail-render's `sectionProblems` caught my first placement).
+  - The payment summary is now `paintPayMethSummary`, which reads the last stored read (`payMethShown`). `fillPayMethodsForm(pm, other)` gets the stored custom list from both the load and the save read-back. A failed load clears the line.
+  - The language-repaint comment block now says what is and isn't on the list, and why.
+- **Tests:**
+  - New **a319** (6 tests), running the page's real functions in a vm:
+    - the "only once drawn" guards, and that nothing is fetched;
+    - the alert scroll and note are kept;
+    - the summary repaints in es/fr from memory, and is blank without a read;
+    - custom rows are relabelled with typed values untouched (not trimmed);
+    - one failing part doesn't stop the others;
+    - the wiring, and that no editor is redrawn.
+  - **a38**: a new test for the first-load summary bug ("Venmo" must be there on the first load, and a failed reload clears the line). The lifted function list follows the split.
+  - **a309**: its harness now stubs the tab repainters too. It expects opening Settings after a language change to call `repaintSettingsForLang`, once.
+- **Tests run:**
+  - a38, a309, a316, a318, a319: all green.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3708 pass, 0 fail, 130 skipped, 3 todo** (3841 tests). That's pass 75's 3701 plus 7. The first full run had one failure (mail-render's no-logging rule, above); fixed, then green.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+- **Assumptions:**
+  - Re-rendering the templates table on a language change is fine even though it holds the "default" radio. The radio is drawn from `buildTemplates`, so a click whose save is still in flight could flip back for a moment until that save's own refresh redraws it.
+  - Scope: the Billing section's tables (payments, seats, device keys, processor choices) and a failed load's `#setNote` were left for a later pass. Billing reloads when it's opened. They're in the backlog with the approach.
+- **Not run / not done:**
+  - Gradle (SDK path not readable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye. The steps are in the backlog.
+  - `tests/zz-tmp-scan.test.mjs` is still there, untracked and not committed. Please delete it.
+

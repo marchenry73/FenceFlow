@@ -5543,10 +5543,12 @@ await i18nUse(i18nPreferred());
    to repaint, and the first paint is already in the new language.
 
    Not here, on purpose: the Schedule and Catalog (setLang repaints those
-   itself), and Settings, Billing and Trash (reloaded on every open).
-   Settings-tab editors must never be redrawn under somebody's typing.
-   (Its Company email panel is the exception: setLang repaints its read-only
-   parts from memory while Settings is shown; repaintMailSettingsForLang.)
+   itself), and Billing and Trash (reloaded on every open).
+   Settings IS here, but only for its read-only, code-written panels (tiers,
+   templates, alerts, the payment summary; repaintSettingsForLang): its
+   editors must never be redrawn under somebody's typing. Its Company email
+   panel is repainted by setLang itself while Settings is shown
+   (repaintMailSettingsForLang).
    Email IS here, though its list reloads on every open: the open
    conversation in its reader does not, and it is redrawn from memory without
    asking the mailbox again (repaintMailForLang). */
@@ -5565,10 +5567,11 @@ function langRepaintersFor(tab){
     case 'reports':    return [renderReports, renderCycles, renderCosting, renderAudit, renderAging];
     case 'automation': return [renderAutomation];
     case 'mail':       return [repaintMailForLang];
+    case 'settings':   return [repaintSettingsForLang];
     default:           return [];
   }
 }
-const LANG_REPAINT_TABS = ['dash','jobs','pipe','prod','materials','crew','time','reports','automation','mail'];
+const LANG_REPAINT_TABS = ['dash','jobs','pipe','prod','materials','crew','time','reports','automation','mail','settings'];
 /* Repaints one tab if a language change left it stale. Each renderer is
    guarded on its own, and an async one's rejection is caught too (a plain
    try/catch would let it sail past), so one panel failing to redraw can never
@@ -6861,6 +6864,52 @@ function renderAlertPrefs(){
       const btn = $('enableDesktopAlertsBtn');
       if (btn) btn.addEventListener('click', enableDesktopAlerts);
     }
+  }
+}
+
+/* SETTINGS' OTHER CODE-WRITTEN PANELS, AFTER A LANGUAGE CHANGE.
+   The dismissed-reminders count, the pricing tiers and build templates
+   tables, the alert switches above (with the desktop-alerts line) and the
+   payment methods' summary line and custom rows are all written by code,
+   with no data-t. Opening Settings reloads only the business form and the
+   payment boxes; tiers, templates and alerts are drawn by loadAll alone. So a
+   language change -- from Settings' own picker, or from the top bar on any
+   other tab followed by opening Settings -- left all of them in the old
+   language until the next data reload.
+
+   Called through LANG_REPAINT_TABS ('settings'): at once when Settings is
+   on screen, otherwise the next time it is opened. Everything is drawn from
+   memory; nothing is fetched. No box anybody types in is redrawn: the
+   tables hold only buttons and the default radio, the custom payment rows
+   are relabelled in place, and the summary is its own line. A table that has
+   never been drawn is left alone, so this can't paint an empty list over a
+   read still in flight. Each part is guarded on its own.
+   Deliberately outside the Company email section, which may log nothing
+   (mail-render's sectionProblems); that panel has its own
+   repaintMailSettingsForLang. */
+function repaintSettingsForLang(){
+  const drawn = id => !!($(id) && $(id).childElementCount);
+  const parts = [
+    renderDismissedReminders,
+    () => { if (drawn('tierRows') || drawn('sw_tierRows')) renderTiers(); },
+    () => { if (drawn('tplMineRows') || drawn('tplShippedRows')) renderTemplates(); },
+    () => {
+      if (!drawn('alertPrefsRows')) return;
+      // The grid scrolls inside its box, and its one message ("not saved")
+      // is the only thing that is not rebuilt from mutedAlerts; both kept.
+      const grid = $('alertPrefsRows').querySelector('.alertgrid');
+      const top = grid ? grid.scrollTop : 0;
+      const failed = !!($('alertPrefSaveNote') && $('alertPrefSaveNote').textContent);
+      renderAlertPrefs();
+      const again = $('alertPrefsRows').querySelector('.alertgrid');
+      if (again) again.scrollTop = top;
+      if (failed && $('alertPrefSaveNote')) $('alertPrefSaveNote').textContent = tr('alertPrefSaveFailed');
+    },
+    paintPayMethSummary,
+    relabelOtherMethodRows,
+  ];
+  for (const paint of parts) {
+    try { paint(); } catch (e) { console.error('repaintSettingsForLang: could not redraw a panel:', e); }
   }
 }
 /* ---------- automation (launch audit §27) ----------------------------
@@ -29545,7 +29594,44 @@ function readPayMethodsForm(){
   };
 }
 
-function fillPayMethodsForm(pm){
+/* What the summary line above the boxes describes: the last READ of the
+   store ({ value, other }), or null when there is none (never loaded, or the
+   read failed). Kept so a language change can rewrite the sentence from
+   memory (paintPayMethSummary) without touching a box somebody is typing in. */
+let payMethShown = null;
+
+/** "Customers are shown: Cash App, Venmo", from what is stored. Pure of the
+    form: it used to read the custom rows out of the boxes, and on the first
+    load those boxes were still empty (renderOtherMethods runs after this), so
+    an office's own methods were missing from the line until Settings was
+    opened a second time. */
+function paintPayMethSummary(){
+  const sum = $('payMethSummary');
+  if (!sum) return;
+  if (!payMethShown) { sum.textContent = ''; return; }
+  // The custom rows are named by what HE typed, so they are appended as
+  // their own text rather than through tr() -- the same rule the plan name
+  // follows on the companies table.
+  const names = livePaymentMethodNames(payMethShown.value).map(k => tr(k))
+    .concat(canonOtherMethods(payMethShown.other).map(r => r.name));
+  sum.textContent = names.length ? tr('payMethSummaryOn', names.join(', ')) : tr('payMethSummaryNone');
+}
+
+/** The custom rows' placeholders and Remove buttons in the current language,
+    rewritten in place. Never re-rendered for this: renderOtherMethods tidies
+    what it draws (trims, drops a nameless row), and a language change must
+    leave every box exactly as typed. */
+function relabelOtherMethodRows(){
+  const box = $('pm_other_rows');
+  if (!box) return;
+  box.querySelectorAll('.pm_other_name').forEach(i => { i.placeholder = tr('payMethOtherNamePh'); });
+  box.querySelectorAll('.pm_other_detail').forEach(i => { i.placeholder = tr('payMethOtherDetailPh'); });
+  box.querySelectorAll('[data-pm-other-del]').forEach(b => { b.textContent = tr('payMethOtherRemove'); });
+}
+
+/** The four fixed boxes from what is stored, and the summary from it AND the
+    custom list stored beside it (`other`). */
+function fillPayMethodsForm(pm, other){
   const c = canonPaymentMethods(pm);
   $('pm_cashApp_on').checked = c.cash_app.on;
   $('pm_cashApp_tag').value = c.cash_app.tag ? '$' + c.cash_app.tag : '';
@@ -29554,13 +29640,8 @@ function fillPayMethodsForm(pm){
   $('pm_wire_on').checked = c.wire.on;
   $('pm_wire_details').value = c.wire.details;
   $('pm_cash_on').checked = c.cash.on;
-  // The custom rows are named by what HE typed, so they are appended as
-  // their own text rather than through tr() -- the same rule the plan name
-  // follows on the companies table.
-  const names = livePaymentMethodNames(pm).map(k => tr(k))
-    .concat(canonOtherMethods(readOtherMethodsForm()).map(r => r.name));
-  const sum = $('payMethSummary');
-  if (sum) sum.textContent = names.length ? tr('payMethSummaryOn', names.join(', ')) : tr('payMethSummaryNone');
+  payMethShown = { value: pm ?? null, other: other ?? null };
+  paintPayMethSummary();
 }
 
 /** What is stored right now. ok:false means the read FAILED -- never treated as "nothing stored". */
@@ -29593,12 +29674,13 @@ async function loadPaymentMethods(){
     console.error('loadPaymentMethods failed:', got.error);
     ['pm_cashApp_on','pm_cashApp_tag','pm_zelle_on','pm_zelle_to','pm_wire_on','pm_wire_details','pm_cash_on']
       .forEach(id => { const e = $(id); if (e) e.disabled = true; });
-    $('payMethSummary').textContent = '';
+    payMethShown = null;
+    paintPayMethSummary();
     return msg('payMethMsg', tr('payMethLoadFailed'), 'err');
   }
   ['pm_cashApp_on','pm_cashApp_tag','pm_zelle_on','pm_zelle_to','pm_wire_on','pm_wire_details','pm_cash_on']
     .forEach(id => { const e = $(id); if (e) e.disabled = false; });
-  fillPayMethodsForm(got.value);
+  fillPayMethodsForm(got.value, got.other);
   renderOtherMethods(got.other);
   $('payMethMsg').className = 'msg';
   payMethodsLoaded = true;
@@ -29625,7 +29707,7 @@ async function savePaymentMethods(){
     // the absence of an error is not proof of a write.
     const back = await readStoredPaymentMethods();
     if (!back.ok) return msg('payMethMsg', tr('payMethVerifyFailed'), 'err');
-    fillPayMethodsForm(back.value);
+    fillPayMethodsForm(back.value, back.other);
     renderOtherMethods(back.other);
     if (!samePaymentMethods(back.value, built.value)) return msg('payMethMsg', tr('payMethVerifyFailed'), 'err');
     // Read back and compared, like the four above: save_company_settings()

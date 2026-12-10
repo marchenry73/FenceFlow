@@ -88,7 +88,10 @@ const setLangTail = region("try { if ($('impPreviewBox').style.display !== 'none
 function harness({ failing = {} } = {}) {
   const calls = [];
   const errors = [];
-  const names = [...machinery.matchAll(/\b(render\w+)\b/g)].map(m => m[1]);
+  // The renderers, plus the tab repainters (repaintMailForLang,
+  // repaintSettingsForLang) -- but not repaintTabForLang, the machinery itself.
+  const names = [...machinery.matchAll(/\b(render\w+|repaint\w+ForLang)\b/g)].map(m => m[1])
+    .filter(n => n !== "repaintTabForLang");
   const ctx = { console: { error: (...a) => errors.push(a.join(" ")) }, calls };
   for (const n of new Set(names)) {
     ctx[n] = () => {
@@ -137,10 +140,14 @@ test("a language change repaints the tab on screen now and the others when opene
   ctx.open("dash");
   assert.deepEqual(calls, ["renderDash", "renderChase"]);
   calls.length = 0;
+  // Settings' read-only panels (tiers, templates, alerts) are drawn only by
+  // loadAll, so they are on the list too (a319); its editors never are.
   ctx.open("settings");
+  assert.deepEqual(calls, ["repaintSettingsForLang"]);
+  calls.length = 0;
   ctx.open("cal");
   ctx.open("catalog");
-  assert.deepEqual(calls, [], "Settings, Schedule and Catalog are not this list's job");
+  assert.deepEqual(calls, [], "Schedule and Catalog are not this list's job (setLang repaints them itself)");
 
   // A full data reload repaints everything, so nothing is left stale.
   ctx.painted();
