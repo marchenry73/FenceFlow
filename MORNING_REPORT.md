@@ -1649,3 +1649,24 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found on the way** (logged in the backlog): other tests that lift a page function with a swallowing `catch` could pass the same way. A shared "no unexpected console.error" helper would close the whole class.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. They're untracked and not committed.
 
+## Pass 52 (2026-12-10): a15's approval tests no longer pass over a swallowed TypeError
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still can't run (`local.properties`' `sdk.dir` folder isn't on disk), so the Android audit and the Kotlin pricing replay are blocked too. Next in the backlog was pass 51's follow-up: other tests that lift code ending in a swallowing `catch` could be green over a failure, the way a24 was.
+- **What I found:** I ran the full sandboxed suite and grepped its log for `TypeError` / `ReferenceError` / "is not a function" / "is not defined". There was exactly one real hit, logged 4 times per run: `quote-view: could not record that the contract email was not sent admin.from(...).insert is not a function`. It came from **a15-signature-approval**. Its stand-in database had no `insert`, so after every approval quote-view's best-effort "contract email not sent" note threw into quote-view's own catch. The approval still answered 200, so a15 stayed green and never exercised that write. The function itself is fine; only the test was blind. The log's other error lines are planted failures that their tests mean to cause.
+- **What changed (tests only, no app, site or function code):**
+  - New `tests/_console-errors.mjs`: `captureConsoleErrors(fn)` → `{ result, errors }`, and `assertOnlyExpectedErrors(errors, allowList, label)`, which names every stray line in full. It ignores Node's own `(node:N) …Warning:` lines, which reach `console.error` a tick late and landed in the first capture.
+  - a15: the fake client gained `insert`. `approve()` and `view()` now fail on any `console.error` except the one these worlds always expect (no `NOTIFY_TRIGGER_SECRET`), plus a per-call allow-list (the planted storage-upload failure).
+  - a15, new test: an approval with no sender writes exactly one `quote_approval_emails` note (`failed`, `sender_not_configured`, right company and job, 64-hex key), and a repeat approve writes no second one.
+  - a15, new planted test: removing `insert` again must make `approve()` reject with "unexpected console.error … insert is not a function", while the approval still lands. That's the old blind state, now caught.
+  - a24 now uses the shared helper instead of its own copy.
+- **Tests run:**
+  - a15 + a24 sandboxed: 23/23.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3546 pass, 0 fail, 130 skipped, 3 todo** (3679 tests). That's +1 on pass 51: my 2 new tests, minus the deleted `zz-probe-skip` placeholder. The empty "failing tests:" header is a26's long-standing todo. The log no longer has the quote-view TypeError.
+- **Not run:**
+  - Gradle (no SDK reachable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+- **Housekeeping:** the three scratch files earlier passes couldn't delete (`scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`) are gone. Thanks; both backlog items are ticked.
+- **Logged for later:**
+  - a suite-wide version of this check, so the next swallowed TypeError fails a run instead of waiting for a log sweep;
+  - adopting the helper in the other edge-function tests' own fake clients.
+
