@@ -88,6 +88,8 @@
     <string name="earth3d_retry">Reintentar</string>
     <string name="earth3d_not_configured_title">Mapa 3D no configurado</string>
     <string name="earth3d_not_configured_body">El mapa 3D aún no está activado para esta empresa. El dueño lo activa una sola vez desde el sitio web, con una clave de Google Maps. Todo lo demás en la app funciona sin él.</string>
+    <string name="earth3d_paused_title">Vista 3D en pausa hasta el día 1</string>
+    <string name="earth3d_paused_body">Las vistas 3D gratuitas de Google de este mes ya se usaron, así que la vista 3D está apagada para que siga siendo gratis. Se vuelve a activar sola el día 1. Todo lo demás en la app funciona como siempre.</string>
     <string name="earth3d_no_webview">El visor web de este teléfono (Android System WebView) falta o se está actualizando. Actualícelo desde Play Store e inténtelo de nuevo.</string>
     <string name="earth3d_measured">El estudio 3D midió %1$s pies (puntos: %2$d, portones: %3$d). No se ha añadido a este trabajo. Anótelo en un tramo para usarlo.</string>
     <string name="earth3d_dismiss">Cerrar</string>

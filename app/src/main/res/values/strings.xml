@@ -96,6 +96,8 @@
     <string name="earth3d_retry">Try again</string>
     <string name="earth3d_not_configured_title">3D map not configured</string>
     <string name="earth3d_not_configured_body">The 3D map has not been switched on for this company yet. The owner turns it on once, from the website, with a Google Maps key. Everything else in the app works without it.</string>
+    <string name="earth3d_paused_title">3D view paused until the 1st</string>
+    <string name="earth3d_paused_body">This month\'s free 3D views from Google are used up, so the 3D view is off to keep it free. It switches back on by itself on the 1st. Everything else in the app works as usual.</string>
     <string name="earth3d_no_webview">This phone\'s web viewer (Android System WebView) is missing or being updated. Update it from the Play Store, then try again.</string>
     <string name="earth3d_measured">The 3D studio measured %1$s ft (points: %2$d, gates: %3$d). It has not been added to this job. Enter it on a run to use it.</string>
     <string name="earth3d_dismiss">Dismiss</string>
