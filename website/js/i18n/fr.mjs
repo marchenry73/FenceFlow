@@ -1977,6 +1977,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     impIntro:'Pour une entreprise qui arrive d’un autre logiciel. Exportez ce qu’elle a — %s, %s ou sa %s — et déposez le fichier ici, un à la fois. Jobber, JobNimbus, Housecall Pro, QuickBooks et un tableur maison exportent tous différemment ; les colonnes sont reconnues pour vous et affichées avant que rien ne soit enregistré.',
     impIntroCustomersWord:'clients', impIntroJobsWord:'chantiers ouverts', impIntroPricelistWord:'liste de prix',
     impPreviewBtn:'Aperçu', impPreviewHead:'Ce qui sera importé', impKindLabel:'Ce fichier contient',
+    impSamplePh:'Nom, Téléphone, Courriel, Adresse\nJane Halloran, 561-555-0142, jane@example.com, 812 Palm Ridge Dr',
     impKindCustomers:'Des clients', impKindJobs:'Des chantiers et soumissions', impKindPricelist:'Leur liste de prix',
     impGuess:'(déduit des colonnes — changez-le si c’est faux)', impGoBtn:'Importer',
     impColItem:'Article', impColPrice:'Prix', impColUnit:'Unité', impColFiledUnder:'Classé sous',

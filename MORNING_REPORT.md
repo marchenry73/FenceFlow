@@ -1805,3 +1805,42 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - "Imported" shows untranslated as a lead source in Reports.
 - **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
 
+## Pass 60 (2026-12-10): the importer reads Spanish and French column headings
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still has no reachable SDK, so the Android audit and the Kotlin pricing replay stay open. This was pass 59's follow-up. The importer's screen now spoke Spanish and French, but it only *read* English headings:
+  - A Spanish customer list headed "Nombre, Teléfono, Correo electrónico, Dirección" matched no heading, so it fell back to the headerless shape and imported the heading row itself as a customer named "Nombre".
+  - A French price list ("Article, Prix") wasn't read as a price list.
+  - Every "Aprobado" / "Terminé" status came in as a draft.
+- **What changed** (`website/dashboard.html`, `website/js/i18n/{en,es,fr}.mjs`):
+  - `mapImportColumns` compares headings in lower case with accents dropped (`normalize('NFD')` plus `\p{M}`). Each slot's word list now has the Spanish and French headings after the English ones. Where a plain substring would match too much, the word is a RegExp (`/\bnom\b/`, `/\bmovil\b/`, `/\bcout\b/`).
+  - Split names: "Nombre" next to "Apellido(s)" is the first name, and "Nom" next to "Prénom" is the surname. Either one alone is the whole name.
+  - The name is now looked for **after** the address, and never in a column whose heading names a status, date, money figure, `#` or type. French and Spanish name most columns after the customer ("Adresse du client", "Statut du client"), so a bare "client" would otherwise take whichever column came first. In English this also stops "Customer Status" or "Client #" being read as the name.
+  - Money:
+    - French "dû" loses its accent and becomes "du", which also means "of the" ("Montant du contrat" is the total). So "du" counts as owed only at the end of a heading.
+    - The total now refuses a paid heading ("Total paid", "Total pagado", "Montant payé") and a date ("Contract Date", "Date du contrat").
+    - **English change:** a "Total Paid" column before "Total" used to take the contract total. Now it's read as money paid.
+  - In a price list only, an "Item", "Product/Service" (QuickBooks' item list), "Artículo" or "Article" column is the item name. In a job list, a "Product" column is still not taken as the customer.
+  - `impDetectKind` and `impStatus` know the Spanish and French words ("Presupuesto", "Soumission", "Acompte"; "Aprobado", "Terminé", "Annulé"…). "Impayé" (unpaid) is not read as paid.
+  - The paste box's sample is now in the office's language (new key `impSamplePh`), because each language's sample now imports as shown.
+  - **Assumptions:**
+    - "Estado" is read as the status, never the state. In a Spanish job list it's the status column, and writing "Aprobado" into an address would be worse.
+    - "Calle", "rue" and "portable" are not heading words. A file with no heading row is recognised by its first row matching no heading word, so "12 rue des Érables" or "called Tuesday" would turn the first customer into headings. My first version did exactly that and failed import-mapping's headerless test, which is how I found it.
+  - New **a305** (12 tests) covers:
+    - Spanish and French customer lists, and a bare Nombre / Nom;
+    - columns named after the client;
+    - money and status in Spanish and French job lists;
+    - Spanish, French and QuickBooks price lists;
+    - 27 Spanish and French status words;
+    - headerless Spanish and French rows (including "rue", "Calle", "portable toilet" and "scout");
+    - the English Total Paid fix;
+    - each language's sample importing as one customer, with a control;
+    - no invisible combining characters in the source. The Edit tool first wrote `̀-ͯ` as raw marks, so I replaced it with `\p{M}`.
+- **Tests run:**
+  - Importer tests (a305, import-mapping, import-housecall, import-money-columns, a304, a27*), sandboxed: 114 pass, 1 skipped, 0 fail.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3592 pass, 0 fail, 130 skipped, 3 todo**. That's pass 59's 3580 plus a305's 12.
+- **Not run:** Gradle (no SDK reachable). Nothing under `app/` changed. No live test or hosted service was touched. Not checked by eye in a browser.
+- **Found on the way** (logged in the backlog):
+  - `impMaterial` guesses parts and units from English words only.
+  - A Spanish customer list whose state column is headed "Estado" loses the state from the address (see the assumption above).
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
+

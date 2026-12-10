@@ -2050,6 +2050,9 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     impIntro:'For a company moving over from another product. Export what they have — %s, %s, or their %s — and drop the file here, one at a time. Jobber, JobNimbus, Housecall Pro, QuickBooks and a homemade spreadsheet all come out differently; the columns are worked out for you and shown before anything is saved.',
     impIntroCustomersWord:'customers', impIntroJobsWord:'open jobs', impIntroPricelistWord:'price list',
     impPreviewBtn:'Preview', impPreviewHead:'What will be imported', impKindLabel:'This file is',
+    // The paste box's sample file. Its headings must stay ones mapImportColumns
+    // reads (a305 imports each language's sample).
+    impSamplePh:'Name, Phone, Email, Address\nJane Halloran, 561-555-0142, jane@example.com, 812 Palm Ridge Dr',
     impKindCustomers:'Customers', impKindJobs:'Jobs and quotes', impKindPricelist:'Their price list',
     impGuess:'(worked out from the columns — change it if that is wrong)', impGoBtn:'Import these',
     impColItem:'Item', impColPrice:'Price', impColUnit:'Unit', impColFiledUnder:'Filed under',
