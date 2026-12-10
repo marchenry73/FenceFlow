@@ -5682,6 +5682,17 @@ function ask({ title, body, confirmLabel = tr('askConfirmBtn'), danger = false }
 const money = n => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n||0);
 const esc = s => (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => { const n=parseFloat(v); return isNaN(n)?0:n; };
+/* HOURS AS PEOPLE READ THEM. A clocked-hours figure in the office language's
+   own number style, always `digits` decimals: "7.5" in English and Spanish,
+   "7,5" in French, with thousands grouped ("1,234.5" / "1 234,5"). The
+   companies are North American, so Spanish reads as US Spanish (decimal
+   point, like the money beside it) and French as Canadian French (decimal
+   comma). The caller adds the unit: "h" is the same word in all three.
+   CSV columns keep toFixed() on purpose -- a spreadsheet wants a plain
+   machine number, not "7,5". */
+const HRS_LOCALE = { en: 'en-US', es: 'es-US', fr: 'fr-CA' };
+const fmtHrs = (v, digits = 1) => (Number(v) || 0).toLocaleString(HRS_LOCALE[LANG] || 'en-US',
+  { minimumFractionDigits: digits, maximumFractionDigits: digits });
 /* A FIELD LEFT EMPTY takes the default; a field with a NUMBER in it is used as
    typed, and 0 is a number.
 
@@ -12680,7 +12691,7 @@ function renderCal(){
     .reduce((a,p)=>a+(p.amount||0),0);
   $('calSummary').innerHTML =
     '<div><b>'+booked.length+'</b><span>'+esc(tr(booked.length===1?'calSumScheduledSing':'calSumScheduledPlur'))+'</span></div>'
-   +'<div><b>'+monthHours.toFixed(0)+' h</b><span>'+esc(tr('calSumClocked'))+'</span></div>'
+   +'<div><b>'+fmtHrs(monthHours,0)+' h</b><span>'+esc(tr('calSumClocked'))+'</span></div>'
    +'<div><b>'+money(monthMoney)+'</b><span>'+esc(tr('calSumCollected'))+'</span></div>';
 
   // Six full weeks, Sunday to Saturday, with the neighbouring months' days
@@ -12708,7 +12719,7 @@ function renderCal(){
     const isoDate=cur.getFullYear()+'-'+pad2(cur.getMonth()+1)+'-'+pad2(cur.getDate());
     html+='<div class="day'+(isToday?' today':'')+(wkend?' wkend':'')+(out?' out':'')+(evs.length?' has-ev':'')+'" data-date="'+isoDate+'">'
       +'<div class="dnum"><span><span class="dname">'+DOW[cur.getDay()]+'</span>'+cur.getDate()+'</span>'
-      +(hrs>0.05?'<span class="hrs">'+hrs.toFixed(1)+'h</span>':'')+'</div>'
+      +(hrs>0.05?'<span class="hrs">'+fmtHrs(hrs)+'h</span>':'')+'</div>'
       +evs.map(({j,cont},i)=>{
         const stage=stageOf(j);
         const crew=crewOf(j), emp=crew[0];
@@ -13101,7 +13112,7 @@ function workingNow(e){
   if (!shift) return '';
   const job = jobBySync(shift.job_sync_id);
   const hrs = Math.max(0, (Date.now() - d(shift.started_at).getTime()) / 36e5);
-  return '<div class="sub" style="color:var(--ok)">' + esc(tr('crewOnClock', hrs.toFixed(1)))
+  return '<div class="sub" style="color:var(--ok)">' + esc(tr('crewOnClock', fmtHrs(hrs)))
     + (job ? ' &middot; ' + esc(job.customer_name || tr('crewJobFallback')) : '') + '</div>';
 }
 
@@ -13297,14 +13308,14 @@ function renderCrewProductivity(){
           const text = esc(tr(over ? 'crewVarianceOver' : under ? 'crewVarianceUnder' : 'crewVarianceOn', Math.abs(diff).toFixed(1)));
           const titleKey = v.soloJobs===1 ? 'crewVarianceTitle' : 'crewVarianceTitlePlur';
           return '<span' + (over ? ' style="color:var(--bad,#b3261e)"' : '') + ' title="'
-            + esc(tr(titleKey, v.estHours.toFixed(1), v.actualHours.toFixed(1), v.soloJobs))
+            + esc(tr(titleKey, fmtHrs(v.estHours), fmtHrs(v.actualHours), v.soloJobs))
             + '">' + text + '</span>'; })()
       : `<span class="sub" title="${esc(tr('crewVarianceNotEnoughTitle'))}">${esc(tr('crewVarianceNotEnough'))}</span>`;
     // data-label: the phone card has no header row, so each figure carries
     // its column's word (shown above it below 640px only).
     const lab = k => ` data-label="${esc(tr(k))}"`;
     return `<tr><td class="cp-name">${esc(r.e.name)||esc(tr('crewUnnamed'))}</td>`
-      + `<td class="num cp-hours"${lab('crewColHoursAllTime')}>${r.hours.toFixed(1)}</td>`
+      + `<td class="num cp-hours"${lab('crewColHoursAllTime')}>${fmtHrs(r.hours)}</td>`
       + `<td class="cp-jobs"${lab('crewColJobs')}>${r.jobs}</td>`
       + `<td class="num cp-avg"${lab('crewColAvgHours')}>${avgPerJob.toFixed(1)}</td>`
       + `<td class="cp-vs"${lab('crewColVsEstimate')}>${vsEstimate}</td>`
@@ -13813,7 +13824,7 @@ function renderTimesheet(ot){
         // recorded doesn't read as a claim that no break was taken.
         const breakNote = e.anyBreakRecorded
           ? ' <span class="sub">' + tr('timesheetDayBreakNote', e.breakMin) + '</span>' : '';
-        return '<div>' + day + ': ' + e.hours.toFixed(2) + 'h' + breakNote +
+        return '<div>' + day + ': ' + fmtHrs(e.hours, 2) + 'h' + breakNote +
         (e.corrected
           ? ' <span class="sub" style="font-style:italic">(' + esc(tr('timesheetBodyCorrectedWord'))
             + (e.reason ? ': ' + esc(e.reason) : '') + ')</span>'
@@ -13844,9 +13855,9 @@ function renderTimesheet(ot){
       <td>${r.ws.toLocaleDateString()}</td>
       <td>${r.days}</td>
       <td>${r.dayList}</td>
-      <td class="num">${r.reg.toFixed(2)}${breakLine}</td>
-      <td class="num">${r.otHrs > 0 ? r.otHrs.toFixed(2) : '—'}</td>
-      <td class="num">${r.total.toFixed(2)}</td>
+      <td class="num">${fmtHrs(r.reg, 2)}${breakLine}</td>
+      <td class="num">${r.otHrs > 0 ? fmtHrs(r.otHrs, 2) : '—'}</td>
+      <td class="num">${fmtHrs(r.total, 2)}</td>
       <td>${pfCell(r)}</td>
     </tr>`;
   }).join('');
@@ -16884,7 +16895,7 @@ function renderCosting(){
   // Said out loud, because a job can look cheap purely because nobody has
   // signed the hours off yet -- and that reads as profit until they do.
   $('costingNote').textContent = pendingHours > 0
-    ? tr('repCostingPendingNote', pendingHours.toFixed(1))
+    ? tr('repCostingPendingNote', fmtHrs(pendingHours))
     : tr('repCostingApprovedOnlyNote');
   /* Hours worked, nothing charged for them. Every job on this page currently
      reports a margin with no labour in it, because nobody has an hourly rate
@@ -16897,7 +16908,7 @@ function renderCosting(){
     Number(r.hours_worked || 0) > 0.05 && Number(r.labour_cost || 0) < 0.005);
   if (workedFree.length) {
     const hrs = workedFree.reduce((n, r) => n + Number(r.hours_worked || 0), 0);
-    $('costingNote').textContent += tr('repCostingWorkedFreeNote', hrs.toFixed(1),
+    $('costingNote').textContent += tr('repCostingWorkedFreeNote', fmtHrs(hrs),
       workedFree.length === 1 ? tr('repCostingWorkedFreeJob') : tr('repCostingWorkedFreeJobs', workedFree.length));
   }
 
@@ -16987,13 +16998,13 @@ function renderPeople(timesIn){
     const live = c.emp ? c.emp.is_active !== false : false;
     const waiting = c.pendingH > 0.05
       ? '<div class="fig" style="margin-top:8px"><span class="pill wait">'
-        + esc(tr('repPeopleWaitingWord', c.pendingH.toFixed(1))) + '</span></div>'
+        + esc(tr('repPeopleWaitingWord', fmtHrs(c.pendingH))) + '</span></div>'
       : '';
     return '<button class="person' + (openPerson === c.key ? ' on' : '') + '" data-person="' + esc(c.key) + '">'
       + '<div class="nm"><span class="dot ' + (live ? 'act' : 'ina') + '"></span>' + esc(c.name) + '</div>'
       + '<div class="rl">' + esc(c.emp?.role || (c.emp ? tr('repCrewNoRole') : tr('repCrewNoOneOnShift'))) + '</div>'
       + '<div class="fig">'
-      +   '<div><b>' + c.hours.toFixed(1) + '</b><span>' + esc(tr('repPeopleHoursWord')) + '</span></div>'
+      +   '<div><b>' + fmtHrs(c.hours) + '</b><span>' + esc(tr('repPeopleHoursWord')) + '</span></div>'
       +   '<div><b>' + money(c.cost) + '</b><span>' + esc(tr('repPeopleLabourWord')) + '</span></div>'
       +   '<div><b>' + c.jobs.size + '</b><span>' + esc(c.jobs.size === 1 ? tr('repPeopleJobWord') : tr('repPeopleJobsWord')) + '</span></div>'
       + '</div>' + waiting + '</button>';
@@ -17019,7 +17030,7 @@ function renderPeople(timesIn){
       label: new Date(k).toLocaleDateString(undefined, {month:'short', day:'numeric'}),
       value: v
     })),
-    v => v.toFixed(0) + ' h');
+    v => fmtHrs(v, 0) + ' h');
 
   // Approval mix. Status colours, not series colours -- these mean a state,
   // and a state must never be told apart by hue alone, so each is labelled.
@@ -17032,7 +17043,7 @@ function renderPeople(timesIn){
     [{label:tr('repSignedOffWord'), value: tot.ok, _k:'ok'},
      {label:tr('repWaitingWord'),   value: tot.wait, _k:'wait'},
      {label:tr('repRejectedWord'),  value: tot.no, _k:'no'}].filter(r => r.value > 0.05),
-    v => v.toFixed(1) + ' h',
+    v => fmtHrs(v) + ' h',
     r => r._k === 'ok' ? '#1baf7a' : r._k === 'wait' ? '#eda100' : '#E5484D');
 
   renderScorecard();
@@ -17076,7 +17087,7 @@ function renderScorecard(){
     + '<td>' + esc(b.job?.address || '—') + '</td>'
     + '<td>' + esc(b.job?.status || '—') + '</td>'
     + '<td class="num">' + b.shifts + '</td>'
-    + '<td class="num">' + b.hours.toFixed(1) + '</td>'
+    + '<td class="num">' + fmtHrs(b.hours) + '</td>'
     + '<td class="num">' + money(b.cost) + '</td>'
     + '<td>' + (b.first ? b.first.toLocaleDateString() : '—') + ' – '
              + (b.last ? b.last.toLocaleDateString() : '—') + '</td></tr>').join('');
@@ -17133,7 +17144,7 @@ function renderScorecard(){
     + '</div></div><div class="rate">' + esc(payLine) + '</div></div>'
 
     + '<div class="sc-grid">'
-    + '<div class="m"><b>' + c.hours.toFixed(1) + '</b><span>' + esc(tr('repScHoursLabel')) + '</span></div>'
+    + '<div class="m"><b>' + fmtHrs(c.hours) + '</b><span>' + esc(tr('repScHoursLabel')) + '</span></div>'
     + '<div class="m"><b>' + money(c.cost) + '</b><span>' + esc(tr('repScLabourCostLabel')) + '</span></div>'
     + '<div class="m"><b>' + c.jobs.size + '</b><span>' + esc(tr('repScJobsLabel')) + '</span></div>'
     + '<div class="m"><b>' + c.days.size + '</b><span>' + esc(tr('repScDaysLabel')) + '</span></div>'
@@ -17156,7 +17167,7 @@ function renderScorecard(){
        [tr('repWaitingWord'),   c.pendingH,  '#eda100', 'wait'],
        [tr('repRejectedWord'),  c.rejectedH, '#E5484D', 'no']]
       .filter(r => r[1] > 0.05)
-      .map(r => '<span><i style="background:' + r[2] + '"></i>' + esc(r[0]) + ' ' + r[1].toFixed(1) + ' h</span>')
+      .map(r => '<span><i style="background:' + r[2] + '"></i>' + esc(r[0]) + ' ' + fmtHrs(r[1]) + ' h</span>')
       .join('')
     + '</div>'
 
@@ -17502,16 +17513,16 @@ async function renderReports(){
   const unapproved = times.filter(t=>t.ended_at && !t.approved_at && !t.rejected_at);
   const unappH = unapproved.reduce((s,t)=>s+hoursOf(t),0);
   if (unappH > 0.05) attn.push({
-    n: unappH.toFixed(1)+' h', what: tr('repAttnUnapprovedWhat'),
+    n: fmtHrs(unappH)+' h', what: tr('repAttnUnapprovedWhat'),
     why: tr('repAttnUnapprovedWhy'),
     open: () => showExplain({
-      title: tr('repAttnUnapprovedTitle'), value: unappH.toFixed(1)+' h',
+      title: tr('repAttnUnapprovedTitle'), value: fmtHrs(unappH)+' h',
       how: tr('repAttnUnapprovedHow'),
       rowsTitle: tr('repAttnUnapprovedRows'),
       rows: unapproved.sort((a,b)=>d(b.started_at)-d(a.started_at)).map(t=>({
         label: (shiftOwner(t)?.name || tr('repAttnNobodyAttached')),
         sub: (jobBySync(t.job_sync_id)?.customer_name || '—') + ' · ' + d(t.started_at).toLocaleDateString(),
-        amount: hoursOf(t).toFixed(1)+' h' }))
+        amount: fmtHrs(hoursOf(t))+' h' }))
     })
   });
   const staleOwed = arAging.filter(r=>Number(r.owed||0)>0 && Number(r.days_out||0)>=60);
@@ -17562,7 +17573,7 @@ async function renderReports(){
       // whose payroll week has already been settled wrongly.
       rows: orphan.slice().sort((a,b)=>d(a.started_at)-d(b.started_at)).map(t=>({
         label: jobBySync(t.job_sync_id)?.customer_name || '—',
-        sub: d(t.started_at).toLocaleDateString(), amount: hoursOf(t).toFixed(1)+' h',
+        sub: d(t.started_at).toLocaleDateString(), amount: fmtHrs(hoursOf(t))+' h',
         fixShiftId: t.id }))
     })
   });
@@ -17577,7 +17588,7 @@ async function renderReports(){
     ${proTiles}
     <div class="stat askable" data-xp="won"><div class="n">${won.length}</div><div class="l">${esc(tr('repJobsWonLabel'))}</div>${deltaChip(won.length, prevWon)}</div>
     <div class="stat askable" data-xp="close"><div class="n">${esc(bizPct(heroH.winRate))}</div><div class="l">${esc(tr('bizTileWinRate'))}</div>${deltaChip(heroH.winRate, heroP.winRate, true)}</div>
-    <div class="stat askable" data-xp="hours"><div class="n">${hours.toFixed(0)}</div><div class="l">${esc(tr('repHoursClockedLabel'))}</div>${deltaChip(hours, prevHours)}</div>`;
+    <div class="stat askable" data-xp="hours"><div class="n">${fmtHrs(hours, 0)}</div><div class="l">${esc(tr('repHoursClockedLabel'))}</div>${deltaChip(hours, prevHours)}</div>`;
 
   // Every headline figure explains itself. Wired here rather than inline so
   // the wording lives in one place and can be read as a whole.
@@ -17610,13 +17621,13 @@ async function renderReports(){
       caveat: quotes ? tr('bizXpWinRateCaveat') : tr('repXpCloseNoQuotes')
     }),
     hours: () => ({
-      title: tr('repXpHoursTitle'), value:hours.toFixed(1)+' h',
+      title: tr('repXpHoursTitle'), value:fmtHrs(hours)+' h',
       how: tr('repXpHoursHow'),
       rowsTitle: tr('repXpShiftsRowsTitle'), rowsEmpty: tr('repXpHoursEmpty'),
       rows: timesIn.slice().sort((a,b)=>d(b.started_at)-d(a.started_at)).slice(0,200).map(t=>({
         label: jobName(t.job_sync_id),
         sub: d(t.started_at).toLocaleDateString() + ' · ' + (shiftOwner(t)?.name || tr('repXpNobodyAttached')),
-        amount: hoursOf(t).toFixed(2)+' h' }))
+        amount: fmtHrs(hoursOf(t), 2)+' h' }))
     }),
     profit: () => ({
       title: tr('repXpProfitTitle'), value:money(profit),
@@ -17752,7 +17763,7 @@ async function renderReports(){
   barsH('chartCrew',
     Object.entries(byEmp).sort((a,b)=>b[1].hours-a[1].hours)
       .map(([k,v])=>({label:k,value:v.hours})),
-    v=>`${v.toFixed(1)} h`);
+    v=>`${fmtHrs(v)} h`);
 
   // Expenses by category
   const byCat={};
@@ -17883,7 +17894,7 @@ function renderDetailTables(byEmp, timesIn){
   $('repCrew').innerHTML = crewRows.length
     ? crewRows.map(([n,v])=>`<tr><td class="dt-name">${esc(n)}</td>
         <td class="num dt-jobs"${lab('crewColJobs')}>${v.jobs.size}</td>
-        <td class="num dt-hours"${lab('repColHours')}>${v.hours.toFixed(1)}</td>
+        <td class="num dt-hours"${lab('repColHours')}>${fmtHrs(v.hours)}</td>
         <td class="num dt-cost"${lab('timeColLabor')}>${money(v.cost)}</td>
         <td class="num dt-rate"${lab('repColAvgPerHr')}>${v.hours>0?money(v.cost/v.hours):'—'}</td></tr>`).join('')
     : empty(5, 'repNoClockedTimeMsg');
@@ -17960,7 +17971,7 @@ function bizMoneyShort(v){
   return s + a.toFixed(0);
 }
 function bizPct(v){ return v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(0) + '%'; }
-function bizHrs(v){ return (Number(v) || 0).toFixed(1) + ' h'; }
+function bizHrs(v){ return fmtHrs(v) + ' h'; }
 function bizDay(ms){ return ms == null ? '' : new Date(ms).toLocaleDateString(); }
 function bizJobName(j){ return (j && j.customer_name) || tr('jobUntitled'); }
 function bizJobRows(list, amountOf, subOf){
@@ -18304,7 +18315,7 @@ async function bizRender(seq){
   countTile(tr('bizTileInstalled'), H.installed, P && P.installed, tr('bizXpInstalledHow'),
     j => j.final_sign_off_at, { sub: tr('bizSubFeet', Math.round(H.feet).toLocaleString()) });
   addTile({
-    label: tr('bizTileHours'), value: H.hours.toFixed(1), csv: H.hours.toFixed(2),
+    label: tr('bizTileHours'), value: fmtHrs(H.hours), csv: H.hours.toFixed(2),
     prevCsv: P ? P.hours.toFixed(2) : null, how: tr('bizXpHoursHow'),
     chip: bizChip(P ? periodDelta(H.hours, P.hours) : null, cmp),
     xp: () => xpBase(tr('bizTileHours'), bizHrs(H.hours), P ? bizHrs(P.hours) : null, tr('bizXpHoursHow'), {
@@ -18313,7 +18324,7 @@ async function bizRender(seq){
         label: bizJobName(jobBySync(t.job_sync_id)),
         sub: d(t.started_at).toLocaleDateString() + ' · ' + ((shiftOwner(t) || {}).name || tr('repXpNobodyAttached'))
           + (breakRecorded(t) ? ' · ' + tr('bizBreakWord', Number(t.break_minutes)) : ''),
-        amount: paidHoursOf(t).toFixed(2) + ' h' })) })
+        amount: fmtHrs(paidHoursOf(t), 2) + ' h' })) })
   });
   let outstanding = null;
   if (seeMoney) {
@@ -18560,18 +18571,18 @@ async function bizRender(seq){
       { k: 'who', label: tr('bizColWorker'), html: r => esc(r.name), csv: r => r.name, sort: r => r.name.toLowerCase() },
       { k: 'jobs', label: tr('bizColJobs'), num: true, html: r => String(r.jobCount), csv: r => r.jobCount, sort: r => r.jobCount },
       { k: 'shifts', label: tr('bizColShifts'), num: true, html: r => String(r.shifts), csv: r => r.shifts, sort: r => r.shifts },
-      { k: 'hours', label: tr('bizColPaidHours'), num: true, html: r => r.hours.toFixed(1), csv: r => r.hours.toFixed(2), sort: r => r.hours },
-      { k: 'appr', label: tr('bizColApproved'), num: true, html: r => r.approvedH.toFixed(1), csv: r => r.approvedH.toFixed(2), sort: r => r.approvedH },
-      { k: 'pend', label: tr('bizColPending'), num: true, html: r => r.pendingH.toFixed(1), csv: r => r.pendingH.toFixed(2), sort: r => r.pendingH },
-      { k: 'rej', label: tr('bizColRejected'), num: true, html: r => r.rejectedH.toFixed(1), csv: r => r.rejectedH.toFixed(2), sort: r => r.rejectedH },
-      { k: 'ot', label: tr('bizColOvertime'), num: true, html: r => r.overtimeH > 0.05 ? '<b>' + r.overtimeH.toFixed(1) + '</b>' : '0.0', csv: r => r.overtimeH.toFixed(2), sort: r => r.overtimeH }
+      { k: 'hours', label: tr('bizColPaidHours'), num: true, html: r => fmtHrs(r.hours), csv: r => r.hours.toFixed(2), sort: r => r.hours },
+      { k: 'appr', label: tr('bizColApproved'), num: true, html: r => fmtHrs(r.approvedH), csv: r => r.approvedH.toFixed(2), sort: r => r.approvedH },
+      { k: 'pend', label: tr('bizColPending'), num: true, html: r => fmtHrs(r.pendingH), csv: r => r.pendingH.toFixed(2), sort: r => r.pendingH },
+      { k: 'rej', label: tr('bizColRejected'), num: true, html: r => fmtHrs(r.rejectedH), csv: r => r.rejectedH.toFixed(2), sort: r => r.rejectedH },
+      { k: 'ot', label: tr('bizColOvertime'), num: true, html: r => r.overtimeH > 0.05 ? '<b>' + fmtHrs(r.overtimeH) + '</b>' : fmtHrs(0), csv: r => r.overtimeH.toFixed(2), sort: r => r.overtimeH }
     ];
     if (seePay) cols.push({ k: 'cost', label: tr('bizColCost'), num: true,
       html: r => r.cost < 0.005 && r.unratedH > 0.05
-        ? '<span class="sub">' + esc(tr('bizCostUnknown', r.unratedH.toFixed(1))) + '</span>'
-        : money(r.cost) + (r.unratedH > 0.05 ? '<div class="sub" style="margin:0">' + esc(tr('bizNoRate', r.unratedH.toFixed(1))) + '</div>' : ''),
+        ? '<span class="sub">' + esc(tr('bizCostUnknown', fmtHrs(r.unratedH))) + '</span>'
+        : money(r.cost) + (r.unratedH > 0.05 ? '<div class="sub" style="margin:0">' + esc(tr('bizNoRate', fmtHrs(r.unratedH))) + '</div>' : ''),
       csv: r => (r.cost < 0.005 && r.unratedH > 0.05) ? '' : r.cost.toFixed(2), sort: r => r.cost });
-    if (seePay) cols.push({ k: 'unr', label: tr('bizColUnrated'), num: true, html: r => r.unratedH.toFixed(1), csv: r => r.unratedH.toFixed(2), sort: r => r.unratedH });
+    if (seePay) cols.push({ k: 'unr', label: tr('bizColUnrated'), num: true, html: r => fmtHrs(r.unratedH), csv: r => r.unratedH.toFixed(2), sort: r => r.unratedH });
     bizDrawTable('bizLabourTable', { cols, rows: lab, sort: 'hours', dir: -1, key: 'hours', name: 'labour-by-worker.csv',
       empty: tr('repXpHoursEmpty'),
       onRow: r => showExplain({ title: r.name, value: bizHrs(r.hours), how: tr('bizLabourXpHow', bizOt()),
@@ -18582,7 +18593,7 @@ async function bizRender(seq){
         rows: H.shiftsIn.filter(t => { const e = shiftOwner(t); return (e ? e.sync_id : '') === r.key; })
           .sort((a, b) => d(b.started_at) - d(a.started_at)).map(t => ({ label: bizJobName(jobBySync(t.job_sync_id)),
             sub: d(t.started_at).toLocaleDateString() + (t.approved_at ? '' : ' · ' + tr('bizColPending').toLowerCase()),
-            amount: paidHoursOf(t).toFixed(2) + ' h' })) }) });
+            amount: fmtHrs(paidHoursOf(t), 2) + ' h' })) }) });
     $('bizLabourSub').textContent = tr('bizLabourSub', bizOt())
       + (bizOtReadFailed ? ' ' + tr('otRuleUnreadable') : '');
     $('bizLabourNote').textContent = tr('bizLabourOtEdge') + (seePay ? '' : ' ' + tr('bizLabourPayHidden'));
@@ -18658,8 +18669,8 @@ async function bizRender(seq){
       { k: 'co', label: tr('bizColCo'), num: true, html: r => n2(r.change_order_count) ? money(r.change_order_total) + '<div class="sub" style="margin:0">' + esc(tr('bizCoCount', r.change_order_count)) + '</div>' : '—', csv: r => n2(r.change_order_total).toFixed(2), sort: r => n2(r.change_order_total) },
       { k: 'coll', label: tr('repColCollected'), num: true, html: r => money(r.collected), csv: r => n2(r.collected).toFixed(2), sort: r => n2(r.collected) },
       { k: 'mat', label: tr('bizColMaterials'), num: true, html: r => money(r.material_cost) + (r.costs_are_sell_prices ? ' *' : ''), csv: r => n2(r.material_cost).toFixed(2) + (r.costs_are_sell_prices ? '*' : ''), sort: r => n2(r.material_cost) },
-      { k: 'lab', label: tr('bizColLabour'), num: true, html: r => money(r.labour_cost) + (n2(r.unrated_hours) > 0.05 ? '<div class="sub" style="margin:0">' + esc(tr('bizUnratedPlus', n2(r.unrated_hours).toFixed(1))) + '</div>' : '')
-        + (n2(r.per_foot_hours) > 0.05 ? '<div class="sub" style="margin:0">' + esc(tr('bizPerFootPlus', n2(r.per_foot_hours).toFixed(1))) + '</div>' : ''), csv: r => n2(r.labour_cost).toFixed(2), sort: r => n2(r.labour_cost) },
+      { k: 'lab', label: tr('bizColLabour'), num: true, html: r => money(r.labour_cost) + (n2(r.unrated_hours) > 0.05 ? '<div class="sub" style="margin:0">' + esc(tr('bizUnratedPlus', fmtHrs(n2(r.unrated_hours)))) + '</div>' : '')
+        + (n2(r.per_foot_hours) > 0.05 ? '<div class="sub" style="margin:0">' + esc(tr('bizPerFootPlus', fmtHrs(n2(r.per_foot_hours)))) + '</div>' : ''), csv: r => n2(r.labour_cost).toFixed(2), sort: r => n2(r.labour_cost) },
       { k: 'oth', label: tr('bizColOther'), num: true, html: r => money(r.other_cost), csv: r => n2(r.other_cost).toFixed(2), sort: r => n2(r.other_cost) },
       { k: 'profit', label: tr('repColProfit'), num: true, html: r => '<span style="' + (n2(r.projected_profit) < 0 ? 'color:var(--bad);font-weight:600' : '') + '">' + money(r.projected_profit) + '</span>', csv: r => n2(r.projected_profit).toFixed(2), sort: r => n2(r.projected_profit) },
       { k: 'margin', label: tr('repColMargin'), num: true, html: r => esc(r.margin_percent == null ? '—' : n2(r.margin_percent).toFixed(0) + '%'), csv: r => r.margin_percent == null ? '' : n2(r.margin_percent).toFixed(1), sort: r => r.margin_percent == null ? null : n2(r.margin_percent) },
@@ -18716,7 +18727,7 @@ async function bizRender(seq){
     $('bizProfitNote').textContent = tr('bizProfitColsNote')
       + (prow.some(r => r.costs_are_sell_prices) ? ' ' + tr('bizSellPriceMark') : '')
       + (unrated > 0.05 ? ' ' + tr('bizUnratedNote', unrated.toFixed(1)) : '')
-      + (perFootH > 0.05 ? ' ' + tr('bizPerFootNote', perFootH.toFixed(1)) : '')
+      + (perFootH > 0.05 ? ' ' + tr('bizPerFootNote', fmtHrs(perFootH)) : '')
       + ' ' + tr('bizLabourBreakNote')
       + (prof.data.include_test ? ' ' + tr('bizIncludesTest') : '');
   }
@@ -18736,7 +18747,7 @@ async function bizRender(seq){
       paidNoLedger: ['bizHPaidNoLedger', 'bizHPaidNoLedgerWhy'], thinHours: ['bizHThinHours', 'bizHThinHoursWhy']
     };
     const live = dh.filter(x => x.n > 0);
-    const countText = x => x.key === 'noRate' ? tr('bizHNoRateCount', x.hours.toFixed(1), x.n)
+    const countText = x => x.key === 'noRate' ? tr('bizHNoRateCount', fmtHrs(x.hours), x.n)
       : x.key === 'noSupplier' ? tr('bizHNoSupplierCount', x.lines, x.of)
       : x.key === 'noSource' ? tr('bizOfWord', x.n, x.of) : String(x.n);
     $('bizHealth').innerHTML = live.length

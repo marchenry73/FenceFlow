@@ -167,6 +167,7 @@ function sandbox(over) {
     tr: (k) => `[${k}]`,
     esc,
     money: (n) => `$${Number(n || 0)}`,
+    fmtHrs: (v, digits = 1) => (Number(v) || 0).toFixed(digits),
     jobStatusLabel: (s) => `label:${s}`,
     d: (s) => (s ? new Date(s) : null),
     hoursOf: (t) => (new Date(t.ended_at) - new Date(t.started_at)) / 3600000,

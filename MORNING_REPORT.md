@@ -1324,3 +1324,39 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test reached the network.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 41: the office's hours read in the office's number style
+
+- **Why this item:**
+  - The 3D items left still need your Save to Job decision, and a screenshot API that Google doesn't document.
+  - Gradle is still blocked: `local.properties`' `sdk.dir` points at a folder that doesn't exist.
+  - So I took the open i18n backlog item: hours always printed with a decimal point, so a French office saw "7.5h" under French labels.
+- **What changed** (`website/dashboard.html`):
+  - New helper `fmtHrs(v, digits = 1)` beside `money()`. It formats an hours figure in the office language's style with fixed decimals and grouped thousands, and reads junk as 0.
+  - **Assumption:** these are North American companies. Spanish therefore reads as US Spanish ("7.5", matching the "$1,090.00" beside it), and French as Canadian French ("7,5"; "1 234,5"). Plain `LANG` would have given Spain's decimal comma in Spanish, which would disagree with the money on the same row.
+  - About 40 on-screen hours figures now use it:
+    - the Schedule (day chips and the summary);
+    - the timesheet (day list, regular, overtime and total);
+    - Team (crew table, "on the clock", estimate-vs-actual tooltip);
+    - Reports (hero tile, attention list, explain panels, people cards, scorecard, both hours charts, Crew detail, costing notes);
+    - the Business report (`bizHrs`, the hours tile, the labour table, the unrated/per-foot notes).
+  - **CSV columns are unchanged.** They keep `toFixed()` so spreadsheets get a plain machine number. No table is exported by reading its cells, so the display change can't leak into a file.
+  - The labour table's zero-overtime cell was a fixed `'0.0'`; it now uses `fmtHrs(0)`.
+  - No new strings, no CSS changes.
+- **Tests:**
+  - a290 (new):
+    - `fmtHrs` run for real in en/es/fr (decimals, grouping, junk, unknown language);
+    - a sweep that no on-screen `toFixed(n) + 'h'` is left, with `fmtDuration` the one named exception;
+    - checks on the key sites, including that the labour CSV still writes `toFixed(2)`.
+  - a267's vm harness gained an `fmtHrs` stub. Its first full run was red with `fmtHrs is not defined`; it's green now.
+- **Tests run:**
+  - a290 and the affected dashboard tests (a263, a267, a268, a284, a118, a245, business-report), sandboxed: 82/82 green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite: **3495 pass, 0 fail, 130 skipped, 3 todo**. The empty "failing tests:" header is a26's known todo.
+- **Not run:**
+  - Gradle (SDK path). Nothing under `app/` changed.
+  - No live test reached the network.
+- **Found on the way** (logged in the backlog):
+  - `fmtDuration`'s English "d";
+  - the Business report's feet figures, which follow the browser's locale with an English "ft".
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+
