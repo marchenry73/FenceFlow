@@ -73,7 +73,7 @@ test("rendered for real in Spanish and French, the step has no English left", ()
     for (const s of ENGLISH) {
       assert.ok(!new RegExp(`(?<!\\p{L})${s}(?!\\p{L})`, "u").test(text), `English in ${c}: "${s}"\n${text}`);
     }
-    for (const k of ["wizSchedHead", "wizDepositHead", "wizHoaHead", "wizDepositLbl", "jobLabelScheduledDate",
+    for (const k of ["wizSchedHead", "wizDepositHead", "jobSecHoa", "wizDepositLbl", "jobLabelScheduledDate",
       "jobLabelEstHours", "jobLabelAssignedCrew", "jobHdrUnassigned", "jobLabelHoaName", "jobLabelHoaEmail",
       "jobLabelHoaStatus", "jobLabelPermitNumber", "jobLabelPermitStatus", "jobOptNotRequired", "jobOptPending",
       "jobOptApproved", "jobOptDenied", "jobCrewUnnamed"]) {
@@ -82,7 +82,7 @@ test("rendered for real in Spanish and French, the step has no English left", ()
   }
   const en = render("en");
   for (const s of ["<h2>Schedule</h2>", "Scheduled date", "Estimated hours", "Assigned crew", '<option value="">Unassigned</option>',
-    "<h2>Deposit</h2>", "Deposit ($) — leave blank to ask for nothing up front.", "<h2>HOA &amp; permits</h2>",
+    "<h2>Deposit</h2>", "Deposit ($) — leave blank to ask for nothing up front.", "<h2>HOA &amp; Permits</h2>",
     "HOA name", "HOA email", "HOA status", "Permit number", "Permit status", ">Not required<", ">Denied<"]) {
     assert.ok(en.includes(s), `en lost: ${s}`);
   }
@@ -123,9 +123,21 @@ test("every key the step uses exists in en/es/fr with the same %s count", () => 
       assert.equal(count(lang[c][key]), count(lang.en[key]), `${c}.${key} has the wrong number of %s`);
     }
   }
-  for (const key of ["wizSchedHead", "wizDepositHead", "wizHoaHead", "wizDepositLbl"]) {
+  for (const key of ["wizSchedHead", "wizDepositHead", "wizDepositLbl"]) {
     assert.ok(used.has(key), `${key} is defined but no longer used`);
     assert.notEqual(lang.es[key], lang.en[key], `es.${key} is English`);
     assert.notEqual(lang.fr[key], lang.en[key], `fr.${key} is English`);
+  }
+});
+
+// The wizard's HOA panel writes the same job columns as the job sheet's
+// #panelHoa, so it carries the same heading key rather than a near-copy that
+// drifted ("HOA & permits" vs "HOA & Permits" in English).
+test("the wizard's HOA heading is the job sheet's own (one key, one wording)", () => {
+  assert.match(html, /<div class="panel" id="panelHoa"><h2 data-t="jobSecHoa">/, "job sheet's HOA panel moved");
+  assert.match(code(src), /<h2>\$\{L\('jobSecHoa'\)\}<\/h2>/, "wizard HOA heading is not jobSecHoa");
+  for (const c of ["en", "es", "fr"]) {
+    assert.equal(lang[c].wizHoaHead, undefined, `${c}.wizHoaHead is back; reuse jobSecHoa`);
+    assert.ok(render(c).includes(`<h2>${esc(lang[c].jobSecHoa)}</h2>`), `${c}: wizard heading differs from the job sheet's`);
   }
 });

@@ -1968,7 +1968,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     wizEstRetryBtn:'Try again', wizEstRerunning:'Re-running…',
     wizEstCatNamePh:'6 ft white privacy panel', wizEstAddCatBtn:'Add to catalog and re-price',
     wizEstLooksRightBtn:'Looks right', wizEstRerunBtn:'Re-run pricing',
-    wizSchedHead:'Schedule', wizDepositHead:'Deposit', wizHoaHead:'HOA & permits',
+    wizSchedHead:'Schedule', wizDepositHead:'Deposit',
     wizDepositLbl:'Deposit ($) — leave blank to ask for nothing up front. Whatever you put here is what the quote page asks the customer to pay to begin.',
     // The wizard's "Fence line & gates" step: the run list, the Add a run form
     // and its gate rows (also reuses reGatesLbl, reAddGateBtn, reNoGates,

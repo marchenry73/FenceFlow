@@ -1690,3 +1690,20 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Assumption:** in CI stage 2 (`SANDBOX_MEASURE=1`), a live file that would have exited 0 but logged a swallowed TypeError now reads as "broken" (red). That's intended: it is the same defect.
 - **Please delete by hand:** `tests/zz-swallow-probe.test.mjs` (my scratch probe; `rm` needed approval). It's now a passing placeholder, untracked and not committed.
 
+## Pass 54 (2026-12-10): the wizard's HOA heading now matches the job sheet's
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle can't run either: checking that `local.properties`' `sdk.dir` exists needed approval. So the Android audit and the Kotlin pricing replay stay blocked. The last three passes were test tooling, so I picked the next backlog item a user can see: the same panel had two headings.
+- **What changed:**
+  - The new-job wizard's Schedule & paperwork step titled its HOA panel "HOA & permits". The job sheet's `#panelHoa`, which edits the same job columns, reads "HOA & Permits".
+  - The wizard now uses the job sheet's key, `jobSecHoa`, and the near-copy `wizHoaHead` is deleted from en/es/fr. Spanish and French read exactly as before, since their two strings were already the same.
+  - **Decision:** I chose "HOA & Permits" (Title Case) because the job sheet and the phone (`jd_go_to_hoa`, "Go to HOA & Permits") already say it.
+  - a278 now expects `jobSecHoa`. It has a new test: the wizard's heading is the job sheet's in all three languages, the job sheet's panel still carries that key, and `wizHoaHead` must not come back.
+- **Tests run:**
+  - a278 sandboxed: 5/5.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3558 pass, 0 fail, 130 skipped, 3 todo**. That's +1 on pass 53 (the new a278 test). The assertion printed at the end is a26's pinned todo (a26 alone: 11 pass, 0 fail).
+- **Not run:**
+  - Gradle (SDK check needed approval). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+- **Found on the way** (logged in the backlog): the English job sheet mixes Title Case and sentence case in its section headings, and has both `jobSecChangeOrders:'Change orders'` and `jobSecOrders:'Change Orders'`.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder).
+
