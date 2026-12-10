@@ -10,6 +10,9 @@
 import { register } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+// Not about the network, but every sandboxed run should have it: a test file
+// whose code swallowed a TypeError/ReferenceError into console.error fails.
+import './swallowed-errors.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 register(pathToFileURL(join(HERE, 'loader.mjs')));

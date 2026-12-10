@@ -43,6 +43,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { captureConsoleErrors } from "./_console-errors.mjs";
 
 const src = readFileSync("website/dashboard.html", "utf8");
 
@@ -127,14 +128,8 @@ function buildLoadSettings(fnSrc, { companyRow, settings, role = "OWNER", db: db
 }
 
 // Runs fn with console.error captured, so an expected failure doesn't print
-// and an unexpected one can be asserted on.
-async function captureErrors(fn) {
-  const seen = [];
-  const orig = console.error;
-  console.error = (...args) => { seen.push(args.map(String).join(" ")); };
-  try { await fn(); } finally { console.error = orig; }
-  return seen;
-}
+// and an unexpected one can be asserted on. (Shared: tests/_console-errors.mjs.)
+const captureErrors = async (fn) => (await captureConsoleErrors(fn)).errors;
 
 // "Fence solutions" as it stands in production on 29 September: a real name on
 // the companies row, a DIFFERENT name plus a real phone and licence in the

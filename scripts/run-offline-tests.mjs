@@ -205,11 +205,16 @@ let pass = 0, fail = 0, timeout = 0;
 const failures = [];
 const timings = [];
 
+// Stage 1 runs without the sandbox, so it loads the swallowed-error guard on
+// its own (stage 2 gets it through register.mjs). A file whose code caught a
+// TypeError/ReferenceError and only logged it fails here instead of passing.
+const SWALLOW_GUARD = pathToFileURL(join(ROOT, 'scripts', 'sandbox', 'swallowed-errors.mjs')).href;
+
 for (const f of offline) {
   const started = Date.now();
   let state = 'pass';
   try {
-    execFileSync(process.execPath, [join('tests', f)],
+    execFileSync(process.execPath, ['--import', SWALLOW_GUARD, join('tests', f)],
       { cwd: ROOT, stdio: 'pipe', timeout: PER_TEST_MS });
     pass++;
   } catch (e) {

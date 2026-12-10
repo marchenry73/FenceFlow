@@ -79,7 +79,7 @@ const FUNCS = [
   "catalogItemPayload", "catalogHeightApplies", "catalogReadHeight", "catMoney", "catalogSortRows", "catalogFilterItems",
   "catalogHasHeight", "catalogHasSupplierPrice", "catalogHasSupplierSku", "manufacturerName",
   "catItemRowHtml", "catSectionHtml", "catFenceTypeLabel", "wizFenceTypeLabel", "isSeededUnverifiedPrice", "bizPretty",
-  "catRoleLabel", "syncCatHeightField", "openCatItemDialog", "saveCatItemDialog",
+  "catRoleLabel", "catCategoryLabel", "syncCatHeightField", "openCatItemDialog", "saveCatItemDialog",
 ];
 const PAGE_CODE = [
   grabConst(SRC, "MATERIAL_CATEGORIES"), grabLine(SRC, "esc"), grabLine(SRC, "money"), grabLine(SRC, "num"),
@@ -541,7 +541,7 @@ const mutants = [
   { name: "the category band is one column short again", check: (mk) => listCases(mk().H),
     mutate: (s) => s.replace("const colCount = 9 +", "const colCount = 8 +") },
   { name: "the supplier is not searchable", check: (mk) => filterCases(mk().H),
-    mutate: (s) => s.replace("String(supplier(c.manufacturer_sync_id)||'').toLowerCase().includes(f)", "false") },
+    mutate: (s) => s.replace("has(supplier(c.manufacturer_sync_id))", "false") },
 ];
 for (const m of mutants) {
   test("TEETH: " + m.name + " is caught", async () => {

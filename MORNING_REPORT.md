@@ -1649,3 +1649,281 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found on the way** (logged in the backlog): other tests that lift a page function with a swallowing `catch` could pass the same way. A shared "no unexpected console.error" helper would close the whole class.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. They're untracked and not committed.
 
+## Pass 52 (2026-12-10): a15's approval tests no longer pass over a swallowed TypeError
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still can't run (`local.properties`' `sdk.dir` folder isn't on disk), so the Android audit and the Kotlin pricing replay are blocked too. Next in the backlog was pass 51's follow-up: other tests that lift code ending in a swallowing `catch` could be green over a failure, the way a24 was.
+- **What I found:** I ran the full sandboxed suite and grepped its log for `TypeError` / `ReferenceError` / "is not a function" / "is not defined". There was exactly one real hit, logged 4 times per run: `quote-view: could not record that the contract email was not sent admin.from(...).insert is not a function`. It came from **a15-signature-approval**. Its stand-in database had no `insert`, so after every approval quote-view's best-effort "contract email not sent" note threw into quote-view's own catch. The approval still answered 200, so a15 stayed green and never exercised that write. The function itself is fine; only the test was blind. The log's other error lines are planted failures that their tests mean to cause.
+- **What changed (tests only, no app, site or function code):**
+  - New `tests/_console-errors.mjs`: `captureConsoleErrors(fn)` → `{ result, errors }`, and `assertOnlyExpectedErrors(errors, allowList, label)`, which names every stray line in full. It ignores Node's own `(node:N) …Warning:` lines, which reach `console.error` a tick late and landed in the first capture.
+  - a15: the fake client gained `insert`. `approve()` and `view()` now fail on any `console.error` except the one these worlds always expect (no `NOTIFY_TRIGGER_SECRET`), plus a per-call allow-list (the planted storage-upload failure).
+  - a15, new test: an approval with no sender writes exactly one `quote_approval_emails` note (`failed`, `sender_not_configured`, right company and job, 64-hex key), and a repeat approve writes no second one.
+  - a15, new planted test: removing `insert` again must make `approve()` reject with "unexpected console.error … insert is not a function", while the approval still lands. That's the old blind state, now caught.
+  - a24 now uses the shared helper instead of its own copy.
+- **Tests run:**
+  - a15 + a24 sandboxed: 23/23.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3546 pass, 0 fail, 130 skipped, 3 todo** (3679 tests). That's +1 on pass 51: my 2 new tests, minus the deleted `zz-probe-skip` placeholder. The empty "failing tests:" header is a26's long-standing todo. The log no longer has the quote-view TypeError.
+- **Not run:**
+  - Gradle (no SDK reachable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+- **Housekeeping:** the three scratch files earlier passes couldn't delete (`scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`) are gone. Thanks; both backlog items are ticked.
+- **Logged for later:**
+  - a suite-wide version of this check, so the next swallowed TypeError fails a run instead of waiting for a log sweep;
+  - adopting the helper in the other edge-function tests' own fake clients.
+
+## Pass 53 (2026-12-10): a swallowed TypeError/ReferenceError now fails its test file, suite-wide
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still can't run: checking `local.properties`' SDK path needed approval. So the Android audit and the Kotlin pricing replay stay blocked. Next in the backlog was pass 52's follow-up: replace the by-hand log sweep that found a24 and a15 with a rule.
+- **What changed (test tooling only, no app, site or function code):**
+  - New `scripts/sandbox/swallowed-errors.mjs`, a preload. In a process running a `tests/*.test.mjs` file, it watches `console.error`. If any line names a `TypeError` / `ReferenceError`, or says "is not a function", "is not defined" or "Cannot read properties of undefined|null", the file exits 1 and gets a message listing the lines. Those are bugs in the code or its stubs, never a planned outcome; "permission denied" and the like pass as before.
+  - Planted failures declare themselves in the test file, one comment per expected line, as a regex: `// swallowed-error-expected: <regex>`. Only a comment that opens with the marker counts, and an invalid regex fails the file rather than quietly declaring nothing.
+  - Scripts a test spawns, `node --test`'s own runner, and lines a test captures itself (`_console-errors.mjs`) are left alone. A file that already failed keeps its own exit code.
+  - `scripts/sandbox/register.mjs` imports it, so every sandboxed run and CI stage 2 have it. `scripts/run-offline-tests.mjs` stage 1, which runs files without the sandbox, now passes `--import` for the guard on its own.
+  - New **a299** (10 tests) runs probe files in a temporary `tests/` folder. It covers the a24 shape (missing stub), the a15 shape (fake client with no `.insert`), a plain TypeError, declared vs undeclared lines in one file, ordinary failure logs, a file that is already red, spawned scripts, a bad declaration, the parser, and that both runners load the guard.
+- **Measured before adding it:** a full sandboxed run with the guard on found no file tripping it apart from my own probe. So no test needed a declaration, and the guard adds no noise today.
+- **Tests run:**
+  - a299 + a221 + a15 + a24 sandboxed: 34/34.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3557 pass, 0 fail, 130 skipped, 3 todo**. That's +10 on pass 52 (a299), plus one placeholder (below). The empty "failing tests:" header is a26's long-standing todo.
+- **Not run:**
+  - `node scripts/run-offline-tests.mjs` (even `--list`) needed approval, so stage 1's new `--import` is checked by a299's shape test and by running the guard alone, not by the runner itself. CI's next run will exercise it.
+  - Gradle (no SDK reachable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+- **Assumption:** in CI stage 2 (`SANDBOX_MEASURE=1`), a live file that would have exited 0 but logged a swallowed TypeError now reads as "broken" (red). That's intended: it is the same defect.
+- **Please delete by hand:** `tests/zz-swallow-probe.test.mjs` (my scratch probe; `rm` needed approval). It's now a passing placeholder, untracked and not committed.
+
+## Pass 54 (2026-12-10): the wizard's HOA heading now matches the job sheet's
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle can't run either: checking that `local.properties`' `sdk.dir` exists needed approval. So the Android audit and the Kotlin pricing replay stay blocked. The last three passes were test tooling, so I picked the next backlog item a user can see: the same panel had two headings.
+- **What changed:**
+  - The new-job wizard's Schedule & paperwork step titled its HOA panel "HOA & permits". The job sheet's `#panelHoa`, which edits the same job columns, reads "HOA & Permits".
+  - The wizard now uses the job sheet's key, `jobSecHoa`, and the near-copy `wizHoaHead` is deleted from en/es/fr. Spanish and French read exactly as before, since their two strings were already the same.
+  - **Decision:** I chose "HOA & Permits" (Title Case) because the job sheet and the phone (`jd_go_to_hoa`, "Go to HOA & Permits") already say it.
+  - a278 now expects `jobSecHoa`. It has a new test: the wizard's heading is the job sheet's in all three languages, the job sheet's panel still carries that key, and `wizHoaHead` must not come back.
+- **Tests run:**
+  - a278 sandboxed: 5/5.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3558 pass, 0 fail, 130 skipped, 3 todo**. That's +1 on pass 53 (the new a278 test). The assertion printed at the end is a26's pinned todo (a26 alone: 11 pass, 0 fail).
+- **Not run:**
+  - Gradle (SDK check needed approval). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+- **Found on the way** (logged in the backlog): the English job sheet mixes Title Case and sentence case in its section headings, and has both `jobSecChangeOrders:'Change orders'` and `jobSecOrders:'Change Orders'`.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder).
+
+## Pass 55 (2026-12-10): the office job sheet no longer shows the punch list and change orders twice
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still has no reachable SDK, so the Android audit and the Kotlin pricing replay stay blocked too. Next in the backlog was pass 54's question: why are there two change-order keys? Both were in use.
+- **What I found:** every job sheet had **two Punch List panels and two Change Orders panels**. The editable `#panelPunch` and `#panelChangeOrders` (added 22 Oct, drawn by `renderJobExtras()` from a per-job read) never replaced the older read-only `#jobPunch` / `#jobOrders` further down, under Expenses (drawn in `showJob()` from the page-wide arrays). The old change-order copy also skipped the `canSeeMoney()` check and the "could not be read" note the real panel has. The server's SEE_MONEY policy already gives crew an empty list, so no amounts leaked, but the old copy shouldn't have relied on that alone.
+- **What changed (`website/dashboard.html`, en/es/fr):**
+  - Removed the two old panels and their render code. The page-wide `punch` / `orders` arrays stay, because the attention list, the money reports and the accepted-total code use them.
+  - Deleted the four keys only the old copies used: `jobSecOrders`, `jobPunchOpen`, `jobPunchEmpty`, `jobCoEmpty`.
+  - The remaining punch panel marked a done item only with a bare "✓" and dimming. The old copy's own comment said it had dropped that display, because fonts draw the tick differently and screen readers skip it. A read-only viewer also gets no Reopen button to show the state. A done item now has a green "Resolved" / "Resuelto" / "Résolu" chip after its text (reusing `jobPunchResolved`). Open items stay plain.
+  - New **a300** (3 tests):
+    - one heading per list, and no `#jobPunch` / `#jobOrders` in the markup or code (a planted duplicate is caught);
+    - the dead keys are gone from all three dictionaries, and nothing names them;
+    - `renderJobExtras` is run for real in en/es/fr, as an editor and as a viewer. It checks the chip, that there's no tick, that open items come first, the escaping, and that only editors get buttons.
+- **Tests run:**
+  - a300 + a246 + a238 sandboxed: 39/39.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3561 pass, 0 fail, 130 skipped, 3 todo**. That's +3 on pass 54 (a300). The empty "failing tests:" header is a26's long-standing todo.
+- **Not run:** Gradle (no SDK reachable). Nothing under `app/` changed. No live test or hosted service was touched.
+- **Assumption:** the newer panels are the right ones to keep. They can edit, they hide money from people who can't see it, and they say when a read failed. The old copies added nothing the new ones lack except the worded chip, which I carried over.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder).
+
+## Pass 56 (2026-12-10): the office job sheet's English headings use one case style
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API that doesn't exist. Gradle still can't reach an SDK, so the Android audit stays blocked too. This was the open follow-up from passes 54 and 55, on the screen the office uses most.
+- **What changed:**
+  - Going down one job sheet, the English headings switched between Title Case ("Fence Runs", "Punch List", "Time Logged", "Photos & Documents", "Estimate & Pricing", "Schedule & Status", "HOA & Permits") and sentence case ("Installation readiness", "Change orders", "Changes on this job", "Cancel this job").
+  - **Decision:** sentence case, because most of the newer headings and almost every other office label already use it. The seven Title Case headings now read "Fence runs", "Photos & documents", "Estimate & pricing", "Schedule & status", "HOA & permits", "Punch list" and "Time logged". I changed both en.mjs and the markup's fallback text, so nothing flashes on the first language pass. "HOA" stays in capitals. Spanish and French were already sentence case and are untouched. The new-job wizard's HOA step follows, because it reuses `jobSecHoa`.
+  - **Not changed (assumption):** the backlog item said to change the phone's `jd_go_to_hoa` too. When I read it, that button opens the **phone's own** "HOA Approval & Permits" section, not the office heading, and every phone section heading is in Title Case. Changing one phone string would have made the phone disagree with itself. I logged a separate phone item instead, which also covers the button naming its section differently. That pass needs Gradle anyway.
+  - New **a301** (2 tests): every English `jobSec*` string is sentence case (acronyms allowed, with a positive control), and every job-sheet `<h2 data-t="jobSec*">` fallback matches its English string. a246's canary and a278's English list now use the new wording. a246's non-breaking-space canary still uses a real NBSP.
+- **Tests run:**
+  - a301, a246, a278, a300, a261, a243, a293 and mail-job-sheet, sandboxed: 44/44.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3563 pass, 0 fail, 130 skipped, 3 todo**. That's +2 on pass 55 (a301). The a26 assertion in the log is its long-standing todo.
+- **Not run:** Gradle (no SDK reachable). Nothing under `app/` changed. No live test or hosted service was touched.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
+
+## Pass 57 (2026-12-10): the Catalog's category bands and its CSV speak the office's language
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle is blocked too: even listing the Android SDK folder needed approval, so the Android audit and the Kotlin pricing replay stay open. The next decidable backlog item was the catalog CSV's Role column (it wrote codes while Fence type wrote labels). While reading that code I found a bigger problem a user can see on the same tab.
+- **What I found:** inside each fence type, the Catalog tab groups items under category bands. The band printed the stored code ("HARDWARE", "CONCRETE", "OTHER"), uppercased by CSS. In English that looked right. A Spanish or French office read English codes between translated rows, even though the item dialog's Category select already has a key for every category.
+- **What changed:**
+  - `website/dashboard.html`: new `catCategoryLabel(cat)` beside `MATERIAL_CATEGORIES`. It uses the item dialog's own `catCategory*` keys. A blank category reads "Other" and an unknown code is prettified. It's safe against `__proto__`-style codes, like `catRoleLabel`. The band now reads "Herrajes" / "Otros" (still uppercased by CSS). The Catalog tab already repaints on a language change (pass 29), so the bands follow it.
+  - en/es/fr: one new key, `catCategoryOther` ("Other" / "Otros" / "Autres").
+  - Catalog CSV: **decision:** it's a file for people. Nothing imports it back; the price-list importer reads only item/SKU/unit/price columns. So Role and Category now export as the names the screen shows, like Fence type already did. No role (`null` or `NONE`) and no category are blank cells. Headers stay English, the page's convention for every download. A comment at the handler says so.
+  - New **a302** (5 tests): the helper's map, the dialog's `#ci_category` options and `MATERIAL_CATEGORIES` are one list; es/fr really translate, with fallbacks; `catSectionHtml` is run for real in en/es/fr and checked band by band; the CSV handler is run for real (es/en, NONE/null/blank cases, headers unchanged), with a planted return to the old code columns caught. a46 now lifts `catCategoryLabel` along with `catSectionHtml`.
+- **Tests run:**
+  - a302, a283, a116, a117, catalog-run-viewer, a46 sandboxed: 61/61.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3567 pass, 0 fail, 130 skipped, 3 todo**. The empty "failing tests:" header is a26's long-standing todo. I expected 3568 (pass 56's 3563 + a302's 5). The one-test gap was not explained; nothing failed and the skip count is unchanged.
+- **Not run:** Gradle (listing the SDK folder needed approval). Nothing under `app/` changed. No live test or hosted service was touched.
+- **Found on the way** (logged in the backlog): the catalog search matches categories and fence types only by stored code, not by their shown names. The old CSV-paste importer's preview is all English.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
+
+## Pass 58 (2026-12-10): the Catalog search finds a category or fence type by the name the screen shows
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still has no reachable SDK, so the Android audit and the Kotlin pricing replay stay open. This was the follow-up pass 57 logged. After pass 57 a Spanish office saw a band reading "HERRAJES", but typing "herrajes" into the search box found nothing.
+- **What changed:**
+  - `website/dashboard.html`: `catalogFilterItems(items, filterText, supplierNameOf, roleLabelOf, categoryLabelOf, typeLabelOf)` takes two more optional resolvers. It matches the item's category and fence type by their shown names (through `catCategoryLabel` and `catFenceTypeLabel`) as well as by their stored codes. A blank category matches its band's "Other" / "Otros" / "Autres". I also tidied the body to a single `has()` test per field, and made a non-function resolver fall back to an empty match, as the first two already did.
+  - All four callers pass the new resolvers: the Catalog tab, the setup wizard's supplier step, the CSV export and the bulk "Change prices by %". The CSV and the bulk change were already built to use the screen's exact expression, so the rows you search, see, export and reprice are still the same set.
+  - Called without the new resolvers, the search matches exactly what it matched before.
+  - Tests: a116 and a283 now pin the new signature and call shape, and a46's "supplier is not searchable" mutation targets the new line. New **a303** (5 tests) runs the real function with the real label helpers and dictionaries in en/es/fr. It covers:
+    - a category found by part of its band's word, in any case;
+    - a fence type found by its section's name, Universal included;
+    - a blank category found by "Other";
+    - stored codes still matching;
+    - no resolvers meaning no change;
+    - every caller passing all three resolvers, with a positive control.
+- **Tests run:**
+  - The catalog tests (a303, a283, a116, a117, a302, a46, catalog-run-viewer), sandboxed: 66/66.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3572 pass, 0 fail, 130 skipped, 3 todo**. That's pass 57's 3567 plus a303's 5. The empty "failing tests:" header is a26's long-standing todo.
+- **Not run:** Gradle (no SDK reachable). Nothing under `app/` changed. No live test or hosted service was touched.
+- **Found on the way** (logged in the backlog): an item with an unknown category code is listed under the "Other" band, but searching "other" won't find it. It's found only by its prettified code. This is rare, because the dialog offers only the 11 known codes.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
+
+## Pass 59 (2026-12-10): the "Import their data" overlay speaks the office's language
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still has no reachable SDK. Pass 57 logged this item. A Spanish or French office moving over from Jobber or QuickBooks met an all-English importer: title, intro, buttons, the kind picker, the preview's heads, counts and skip notes, and every message after the import. The category column printed "Hardware" where the Catalog's band says "Herrajes", the Stage column printed the stored code ("ACCEPTED"), and English said "1 jobs".
+- **What changed** (`website/dashboard.html`, `website/js/i18n/{en,es,fr}.mjs`):
+  - The overlay's markup carries `data-t` keys. It reuses `ciCloseBtn` and `ppPasteLabel`. The intro bolds three words, so `applyStaticText` fills it through `%s`, like the other bolded paragraphs. The "worked out from the columns" note is now a static `data-t` on `#impGuess` (it sits inside the hidden preview box, so it only shows after a preview).
+  - The preview's writing moved out of `previewImport` into a new `paintImportPreview()`, which writes from `impView` (kind, rows shown, counts). Skip notes are stored as dictionary keys and translated at paint time.
+    - It names a category with `catCategoryLabel` (and leaves the cell empty for a skipped row, which was never classified, instead of saying "Other").
+    - It names a stage with `jobStatusLabel(impStatus(...))`.
+    - It counts with One/Many key pairs, written out whole: `reports-orphans-resolved` forbids built `tr()` keys, which caught my first version.
+  - `setLang` repaints an open preview with `paintImportPreview()` and never recomputes it. Re-running `previewImport` would have re-enabled the Import button mid-import (a double import) and cleared any message on screen.
+  - `runImport`'s five on-screen messages are translated.
+  - **Kept English on purpose (assumptions):**
+    - What the import stores: the `source_doc` label "Imported — check this one" (the phone and the Catalog match its exact text, a37), the jobs' note, the ledger note and `referral_source:'Imported'`.
+    - The textarea's sample: `mapImportColumns` reads English headings only, so a translated sample wouldn't import.
+    - Both are logged in the backlog.
+  - Tests: a27's "prices not changed" check now reads `paintImportPreview`. New **a304** (8 tests) does three things:
+    - Runs the real `paintImportPreview` against a stub DOM, with the real helpers and dictionaries in en/es/fr. It checks the heads, the Spanish category band word, the empty category on a skipped row, the stage label, singular/plural counts, and that painting never touches Import or the message.
+    - Pins the markup (every text element has a key), the translated `runImport` messages (with a positive control), and `setLang` repainting rather than recomputing.
+    - Checks every `imp*` key in all three languages, with matching `%s` counts and One/Many pairs.
+- **Tests run:**
+  - The importer tests (a304, a27, a37, a46, a25, a197), sandboxed: 70 pass, 11 skipped (live), 0 fail.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3580 pass, 0 fail, 130 skipped, 3 todo**. That's pass 58's 3572 plus a304's 8. The one AssertionError in the log is a26's long-standing todo.
+- **Not run:** Gradle (no SDK reachable). Nothing under `app/` changed. No live test or hosted service was touched. Not checked by eye in a browser (no browser session); the backlog has the by-eye checklist.
+- **Found on the way** (logged in the backlog):
+  - The column matcher reads English headings only, so a Spanish or French spreadsheet falls back to positional columns.
+  - "Imported" shows untranslated as a lead source in Reports.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
+
+## Pass 60 (2026-12-10): the importer reads Spanish and French column headings
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still has no reachable SDK, so the Android audit and the Kotlin pricing replay stay open. This was pass 59's follow-up. The importer's screen now spoke Spanish and French, but it only *read* English headings:
+  - A Spanish customer list headed "Nombre, Teléfono, Correo electrónico, Dirección" matched no heading, so it fell back to the headerless shape and imported the heading row itself as a customer named "Nombre".
+  - A French price list ("Article, Prix") wasn't read as a price list.
+  - Every "Aprobado" / "Terminé" status came in as a draft.
+- **What changed** (`website/dashboard.html`, `website/js/i18n/{en,es,fr}.mjs`):
+  - `mapImportColumns` compares headings in lower case with accents dropped (`normalize('NFD')` plus `\p{M}`). Each slot's word list now has the Spanish and French headings after the English ones. Where a plain substring would match too much, the word is a RegExp (`/\bnom\b/`, `/\bmovil\b/`, `/\bcout\b/`).
+  - Split names: "Nombre" next to "Apellido(s)" is the first name, and "Nom" next to "Prénom" is the surname. Either one alone is the whole name.
+  - The name is now looked for **after** the address, and never in a column whose heading names a status, date, money figure, `#` or type. French and Spanish name most columns after the customer ("Adresse du client", "Statut du client"), so a bare "client" would otherwise take whichever column came first. In English this also stops "Customer Status" or "Client #" being read as the name.
+  - Money:
+    - French "dû" loses its accent and becomes "du", which also means "of the" ("Montant du contrat" is the total). So "du" counts as owed only at the end of a heading.
+    - The total now refuses a paid heading ("Total paid", "Total pagado", "Montant payé") and a date ("Contract Date", "Date du contrat").
+    - **English change:** a "Total Paid" column before "Total" used to take the contract total. Now it's read as money paid.
+  - In a price list only, an "Item", "Product/Service" (QuickBooks' item list), "Artículo" or "Article" column is the item name. In a job list, a "Product" column is still not taken as the customer.
+  - `impDetectKind` and `impStatus` know the Spanish and French words ("Presupuesto", "Soumission", "Acompte"; "Aprobado", "Terminé", "Annulé"…). "Impayé" (unpaid) is not read as paid.
+  - The paste box's sample is now in the office's language (new key `impSamplePh`), because each language's sample now imports as shown.
+  - **Assumptions:**
+    - "Estado" is read as the status, never the state. In a Spanish job list it's the status column, and writing "Aprobado" into an address would be worse.
+    - "Calle", "rue" and "portable" are not heading words. A file with no heading row is recognised by its first row matching no heading word, so "12 rue des Érables" or "called Tuesday" would turn the first customer into headings. My first version did exactly that and failed import-mapping's headerless test, which is how I found it.
+  - New **a305** (12 tests) covers:
+    - Spanish and French customer lists, and a bare Nombre / Nom;
+    - columns named after the client;
+    - money and status in Spanish and French job lists;
+    - Spanish, French and QuickBooks price lists;
+    - 27 Spanish and French status words;
+    - headerless Spanish and French rows (including "rue", "Calle", "portable toilet" and "scout");
+    - the English Total Paid fix;
+    - each language's sample importing as one customer, with a control;
+    - no invisible combining characters in the source. The Edit tool first wrote `̀-ͯ` as raw marks, so I replaced it with `\p{M}`.
+- **Tests run:**
+  - Importer tests (a305, import-mapping, import-housecall, import-money-columns, a304, a27*), sandboxed: 114 pass, 1 skipped, 0 fail.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3592 pass, 0 fail, 130 skipped, 3 todo**. That's pass 59's 3580 plus a305's 12.
+- **Not run:** Gradle (no SDK reachable). Nothing under `app/` changed. No live test or hosted service was touched. Not checked by eye in a browser.
+- **Found on the way** (logged in the backlog):
+  - `impMaterial` guesses parts and units from English words only.
+  - A Spanish customer list whose state column is headed "Estado" loses the state from the address (see the assumption above).
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
+
+## Pass 61 (2026-12-10): the price-list importer knows Spanish and French part names, and four English misfiles are fixed
+- **Why this item:** the top priority's two open sub-steps are still blocked. Writing a run from Save to Job is the owner's call, and the 4K snapshot needs an API Map3DElement doesn't have. Gradle still can't run: `local.properties` points `sdk.dir` at `C:\Users\march\AppData\Local\Android\Sdk`, which doesn't exist. So the Android audit and the Kotlin pricing replay stay open. This was pass 60's follow-up. A Spanish or French price list now arrives as a price list, but every row in it was filed as an unchecked MISC/TRIM item:
+  - "Bisagra para portón" wasn't read as a hinge, and "Poteau d'extrémité" wasn't read as a post.
+  - A "pie" unit wasn't read as feet.
+  - A wrong role puts the wrong product on a quote.
+- **What changed** (`impMaterial` in `website/dashboard.html`):
+  - Names and units are read lower case with accents dropped, the same way pass 60 reads headings.
+  - Every fence type, part and unit list has Spanish and French words after the English ones. Where a substring would match too much, the word is a RegExp: French `pin`, `coin`, `porte` (inside "support"), `fil`, Spanish `tela`, `pino`, `traite`.
+  - **Units:** "pie(s)", "pied(s)", "pi", "p.l." and "lineal" are read as feet. "pieza", "pièce" and "piece" stay each, and the test checks that. "c/u", "cada", "pza", "unidad", "ch.", "chacun" are each; "juego", "jeu", "ensemble" are sets; "par" and "paire" are pairs; "caja" and "boîte" are boxes.
+  - I ran the real guesser over the app's **own seed catalog** (92 rows). That found **four English misfiles**, now fixed:
+    - "Gate Support Brace" was filed as a **gate panel**: the hinge bug's twin, a cheap part filed where a $400 one belongs. Braces and bands are now checked before gates, except a brace **kit** or frame, which stays a gate frame kit.
+    - "Rail End Cup" was filed as a UNIVERSAL **wood rail**: its branch sat after `rail` and could never be reached. So an imported $1.60 cup could be picked as any wood fence's rail. Rail ends are now checked before rails.
+    - "3-Strand Barbed Wire Arm" was filed as tension wire sold **by the foot**. It's now a barbed wire arm, sold each.
+    - "Composite Post w/ Aluminum Insert" was filed as aluminum. Composite is now checked first.
+  - The remaining seed differences are expected and allowed by the test:
+    - one post name stocked as line, end, corner and gate post (a name can't say which);
+    - a split-rail post named only "Round Wood Post";
+    - a hole plug's band (HARDWARE vs the seed's MISC).
+- **Assumptions:**
+  - "Puerta" is read as a gate, as is French "porte" (whole word).
+  - "Maille" and "Frost" mean chain link (Quebec usage).
+  - Any "abrazadera" or "collier" (clamp) that isn't a tension band is a brace band, even when it names the rail or post it clamps.
+  - French "renfort" is left out on purpose: "poteau avec renfort" is a reinforced post, not a brace.
+  - **English change:** a name with "brace" and no kit or frame is now a brace even if it also says post or rail. "Post Brace" was a line post before.
+  - Every guess is still stored with the "Imported — check this one" flag, as before.
+- **Tests:** new **a306** (7 tests):
+  - 32 Spanish and 32 French part names;
+  - substring traps;
+  - the seed catalog check, plus the four misfiles by name;
+  - 14 English guesses that must not change;
+  - 39 units;
+  - a Spanish price list from paste to guessed parts, through the real `mapImportColumns`.
+
+  Before the fix, the same seed probe showed all four misfiles, so a306 is red on HEAD.
+- **Tests run:**
+  - Importer tests (a306, import-mapping, import-housecall, import-money-columns, a305, a304, a46, a27*), sandboxed: 131 pass, 1 skipped, 0 fail.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**. On the first run, `dashboard-undefined-calls` read my regex `par(es)?` as a call to a function `par`, so I rewrote it as `par\b|pares\b`.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3599 pass, 0 fail, 130 skipped, 3 todo**. That's pass 60's 3592 plus a306's 7.
+- **Not run:**
+  - Gradle (no SDK on disk). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye in a browser. The by-eye check is in the backlog.
+- **Found on the way** (logged in the backlog):
+  - `ppUnitCode` (the supplier sheet compare) reads English units only. It's harmless, because an unknown unit is blank, not a mismatch.
+  - The seed's hole-plug band differs from the importer's.
+- **Please delete by hand (untracked, not committed):**
+  - `ns61-probe.mjs`: this pass's scratch. `rm` and `mv` needed approval, so it's emptied to one comment line.
+  - `tests/zz-swallow-probe.test.mjs`: pass 53 scratch, a passing placeholder.
+
+## Pass 62 (2026-12-10): lead sources read in the office's language across Reports, and the Lead sources chart groups and taps by source
+- **Why this item:** the top priority's two open sub-steps are still blocked (owner decision on writing runs from Save to Job; no screenshot API on Map3DElement), and Gradle still has no SDK on disk, so the Android audit and the Kotlin pricing replay stay open. From the backlog I took the "stored `Imported` shows in English" item. Checking it showed the problem was bigger: `referral_source` is stored in English on purpose (so two people in different languages don't split one channel), and only the job sheet's picker translated it. Every report printed the stored value, so a Spanish office read "Google search", "Customer referral", "Yard sign" and "Imported" in English.
+- **What changed** (`website/dashboard.html`, en/es/fr.mjs):
+  - New `referralLabel(v)`: a listed source (`REFERRAL_SOURCES`) or the importer's stamp (new `REFERRAL_IMPORTED` constant, new key `refImported`: "Imported" / "Importado" / "Importé") is shown by its label key. It matches ignoring case and spacing, the way `sourceKey` groups. Anything typed is shown as typed. It's for display only: nothing stored changes.
+  - Used in: the Reports **Lead sources** chart, the Business report's **source table** (plus its explanation title, CSV and sort), the Business report's **Source filter** options, and the job picker's extra option when a job holds "Imported". The picker leaves a case variant like "website" as typed, so it never shows two options with the same name.
+  - The chart's grouping moved into a pure `leadSourceBars(won, valueOf)`, with the ranking unchanged (by value, count in the label, count-only fallback, top 8). Two fixes on the way:
+    - It groups by `sourceKey`, as the Business report does. "Website" and "website " used to be two bars.
+    - Each bar carries its jobs. Before, a tap found them by stripping `/ \(\d+\)$/` off the label and comparing raw strings. So a source someone typed as "Not recorded" merged with the jobs that have no source, and in count mode a source named like "Expo (2)" listed no jobs.
+  - The importer now writes `referral_source:REFERRAL_IMPORTED` (same value, one constant).
+- **Assumptions:**
+  - In English, "Lead service" now reads "Lead service (Angi, Thumbtack)" in reports, which is the picker's own label. I kept one name per source rather than adding report-only keys.
+  - The Business report's CSV now writes the source name in the office's language, matching the table it exports (it's a file for people, like the catalog CSV in pass 57).
+  - The importer's two stored notes ("From their old system — …", "Opening balance carried in…") stay English. They're stored text, not labels.
+- **Tests:** new **a307** (8 tests):
+  - every listed source in es/fr, plus the stamp in all three languages;
+  - English unchanged;
+  - case and spacing matching, with typed sources passed through;
+  - `bizSourceLabel`;
+  - grouping spellings into one bar, with each bar holding its own jobs;
+  - a planted failure showing the old tap lookup merging "Not recorded" and losing "Expo (2)";
+  - count mode and the top-8 cut;
+  - the page wiring.
+
+  a307 is red on HEAD (`referralLabel` doesn't exist there). I moved a197's and a25's import-row anchors to the constant: a25 evaluates the row literal, so it now passes `REFERRAL_IMPORTED` in.
+- **Tests run:**
+  - a307, a197, business-report, a37 (sandboxed): 64 pass, 2 skipped, 0 fail.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3607 pass, 0 fail, 130 skipped, 3 todo**. That's pass 61's 3599 plus a307's 8. The first full run had 1 fail: a25 evaluates the import row and didn't know the new constant. Fixed as above.
+- **Not run:**
+  - Gradle (no SDK on disk). Nothing under `app/` changed. The phone's Reports screen may print lead sources raw too; I didn't check or change it (backlog).
+  - No live test or hosted service was touched.
+  - Not checked by eye in a browser. The by-eye check is in the backlog.
+- **Please delete by hand (untracked, not committed):** `ns61-probe.mjs` (pass 61 scratch) and `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder).
+

@@ -4445,7 +4445,7 @@
       <div class="mail-threads jm-rows" id="jobMailRows"></div>
     </div>
 
-    <div class="panel" id="panelRuns"><h2 data-t="jobSecRuns">Fence Runs</h2>
+    <div class="panel" id="panelRuns"><h2 data-t="jobSecRuns">Fence runs</h2>
       <button class="btn btn-sm btn-grey" id="openSat" data-t="jobMeasureSatBtn" style="margin-bottom:10px">Measure from satellite</button>
       <!-- The 3D studio (fence3d.html), opened on THIS job's property. It is a
            second window, not a sheet: it loads Google's code, and a page that
@@ -4456,12 +4456,12 @@
       <button class="btn btn-sm btn-grey" id="open3d" type="button" data-t="job3dBtn" style="margin-bottom:10px">View in 3D</button>
       <div class="msg" id="jobRunsMsg"></div>
       <div id="jobRuns"></div></div>
-    <div class="panel"><h2 data-t="jobSecPhotos">Photos &amp; Documents</h2>
+    <div class="panel"><h2 data-t="jobSecPhotos">Photos &amp; documents</h2>
       <p class="sub" data-t="jobPhotosBody" style="margin:0 0 8px">What the crew photographed on site, the signed
         signature, and the survey the fence was drawn on — straight from the phones.</p>
       <div id="jobPhotos" class="empty" data-t="jobPhotosLoading">Loading…</div>
     </div>
-    <div class="panel" id="panelEstimate"><h2 data-t="jobSecEstimate">Estimate &amp; Pricing</h2><div id="jobItems"></div>
+    <div class="panel" id="panelEstimate"><h2 data-t="jobSecEstimate">Estimate &amp; pricing</h2><div id="jobItems"></div>
       <div id="jobEstDepositBalance"></div>
       <!-- The office never carries the pricing formula -- it asks price-job,
            the same TypeScript port of EstimateEngine.kt the phone runs, and
@@ -4511,7 +4511,7 @@
       </div>
     </div>
 
-    <div class="panel" id="panelSchedule"><h2 data-t="jobSecSchedule">Schedule &amp; Status</h2>
+    <div class="panel" id="panelSchedule"><h2 data-t="jobSecSchedule">Schedule &amp; status</h2>
       <div class="row2">
         <div><label data-t="jobLabelStatus">Status</label><select id="j_status">
           <option value="DRAFT" data-t="jobOptDraft">Draft</option><option value="SENT" data-t="jobOptSent">Sent</option>
@@ -4694,7 +4694,7 @@
     <!-- The extras and the snags. Both existed only on the phone until
          22 October 2026, which is the whole reason neither had ever been
          used: the office could not see them. -->
-    <div class="panel" id="panelPunch"><h2 data-t="jobSecPunch">Punch List</h2>
+    <div class="panel" id="panelPunch"><h2 data-t="jobSecPunch">Punch list</h2>
       <p class="sub" style="margin-top:0" data-t="jobPunchBody">What is still outstanding on this job. The crew
         add these from the phone as they find them; tick one off when it is done.</p>
       <div id="punchRows"></div>
@@ -4718,7 +4718,7 @@
       <p class="sub rd-note" id="readyNote"></p>
     </div>
 
-    <div class="panel" id="panelHoa"><h2 data-t="jobSecHoa">HOA &amp; Permits</h2>
+    <div class="panel" id="panelHoa"><h2 data-t="jobSecHoa">HOA &amp; permits</h2>
       <div class="row3">
         <div><label data-t="jobLabelHoaName">HOA name</label><input id="j_hoa_name"></div>
         <div><label data-t="jobLabelHoaEmail">HOA email</label><input id="j_hoa_email"></div>
@@ -4746,9 +4746,7 @@
     </div>
 
     <div class="panel"><h2 data-t="jobSecExpenses">Expenses</h2><div id="jobExpenses"></div></div>
-    <div class="panel"><h2 data-t="jobSecPunch">Punch List</h2><div id="jobPunch"></div></div>
-    <div class="panel"><h2 data-t="jobSecOrders">Change Orders</h2><div id="jobOrders"></div></div>
-    <div class="panel"><h2 data-t="jobSecTime">Time Logged</h2><div id="jobTime"></div></div>
+    <div class="panel"><h2 data-t="jobSecTime">Time logged</h2><div id="jobTime"></div></div>
 
     <!-- CANCELLING, with the arithmetic in front of him before he commits.
          A panel and not a dialog: ask() carries text only, and this has five
@@ -5135,40 +5133,46 @@
 <!-- Crew editor -->
 <div class="overlay" id="impOverlay"><div class="sheet" style="max-width:720px">
   <div class="sheet-head">
-    <b>Import their data</b>
-    <button class="btn btn-sm btn-ghost" id="impClose">Close</button>
+    <b data-t="impTitle">Import their data</b>
+    <button class="btn btn-sm btn-ghost" id="impClose" data-t="ciCloseBtn">Close</button>
   </div>
   <div class="sheet-body">
     <div class="msg" id="impMsg"></div>
     <div class="panel">
-      <p class="sub" style="margin:0 0 10px">For a company moving over from another product.
+      <!-- Filled by applyStaticText (impIntro), not a plain data-t: the three
+           kinds of file are bolded inline. -->
+      <p class="sub" id="impIntro" style="margin:0 0 10px">For a company moving over from another product.
         Export what they have — <b>customers</b>, <b>open jobs</b>, or their <b>price list</b> —
         and drop the file here, one at a time. Jobber, JobNimbus, Housecall Pro, QuickBooks and a
         homemade spreadsheet all come out differently; the columns are worked out for you and shown
         before anything is saved.</p>
       <input type="file" id="impFile" accept=".csv,.txt,text/csv" style="margin-bottom:10px">
-      <label>Or paste the rows</label>
+      <label data-t="ppPasteLabel">Or paste the rows</label>
+      <!-- The placeholder is a sample file in the office's language
+           (impSamplePh). mapImportColumns reads English, Spanish and French
+           headings, so each sample imports as shown if somebody copies it;
+           a305 checks that. -->
       <textarea id="impText" style="min-height:120px;font-family:ui-monospace,monospace;font-size:13px"
-        placeholder="Name, Phone, Email, Address&#10;Jane Halloran, 561-555-0142, jane@example.com, 812 Palm Ridge Dr"></textarea>
-      <button class="btn btn-sm btn-grey" id="impPreview" style="margin-top:10px">Preview</button>
+        data-t="impSamplePh" placeholder="Name, Phone, Email, Address&#10;Jane Halloran, 561-555-0142, jane@example.com, 812 Palm Ridge Dr"></textarea>
+      <button class="btn btn-sm btn-grey" id="impPreview" style="margin-top:10px" data-t="impPreviewBtn">Preview</button>
     </div>
     <div class="panel" id="impPreviewBox" style="display:none">
-      <h2 style="margin:0 0 8px">What will be imported</h2>
+      <h2 style="margin:0 0 8px" data-t="impPreviewHead">What will be imported</h2>
       <div style="display:flex;gap:8px;align-items:center;margin:0 0 8px;flex-wrap:wrap">
-        <label style="margin:0">This file is</label>
+        <label style="margin:0" data-t="impKindLabel">This file is</label>
         <select id="impKind" style="max-width:220px">
-          <option value="customers">Customers</option>
-          <option value="jobs">Jobs and quotes</option>
-          <option value="pricelist">Their price list</option>
+          <option value="customers" data-t="impKindCustomers">Customers</option>
+          <option value="jobs" data-t="impKindJobs">Jobs and quotes</option>
+          <option value="pricelist" data-t="impKindPricelist">Their price list</option>
         </select>
-        <span class="sub" id="impGuess"></span>
+        <span class="sub" id="impGuess" data-t="impGuess">(worked out from the columns — change it if that is wrong)</span>
       </div>
       <p class="sub" id="impCounts"></p>
       <div class="scroll"><table>
         <thead id="impHead"></thead>
         <tbody id="impRows"></tbody>
       </table></div>
-      <button class="btn" id="impGo" style="margin-top:12px">Import these</button>
+      <button class="btn" id="impGo" style="margin-top:12px" data-t="impGoBtn">Import these</button>
     </div>
   </div>
 </div></div>
@@ -5570,6 +5574,12 @@ function applyStaticText() {
     '<b>Shift</b>', '<b>Ctrl+Z</b>',
     '<b>' + tr('wizClosedLoopLbl') + '</b>',
     '<b>' + tr('satGateModeBtn') + '</b>');
+  // The importer's intro bolds the three kinds of file it reads.
+  const impIntro = $('impIntro');
+  if (impIntro) impIntro.innerHTML = tr('impIntro',
+    '<b>' + tr('impIntroCustomersWord') + '</b>',
+    '<b>' + tr('impIntroJobsWord') + '</b>',
+    '<b>' + tr('impIntroPricelistWord') + '</b>');
   const repCrewDetailBody = $('repCrewDetailBody');
   if (repCrewDetailBody) repCrewDetailBody.innerHTML = tr('repCrewDetailBody',
     '<strong>' + tr('repEveryClockedHourWord') + '</strong>',
@@ -5652,6 +5662,11 @@ async function setLang(code) {
   // The Business setup wizard's "Step N of M — …" line, for the same reason.
   try { swPaintFrame(); }
   catch (e) { console.error('setLang: could not redraw the setup wizard frame:', e); }
+  // The importer's preview table, counts and skip notes are written by code.
+  // Repainted only (paintImportPreview), never recomputed: recomputing would
+  // re-enable Import while an import is still running.
+  try { if ($('impPreviewBox').style.display !== 'none') paintImportPreview(); }
+  catch (e) { console.error('setLang: could not redraw the import preview:', e); }
 }
 
 /* Asks before something irreversible, in the product's own voice.
@@ -14343,6 +14358,23 @@ const CATALOG_FENCE_TYPES = ['VINYL','WOOD','CHAIN_LINK','ALUMINUM','ORNAMENTAL_
     grouped under these headings, in this order, skipping any not present. */
 const MATERIAL_CATEGORIES = ['PANEL','POST','CAP','CONCRETE','HARDWARE','GATE','TRIM','FABRIC','RAIL','PICKET','MISC'];
 
+/** A material category's shown name, through the same keys the item dialog's
+    <select id="ci_category"> uses, so the Catalog's category bands and the
+    CSV say "Herrajes" in a Spanish office instead of the stored HARDWARE.
+    A blank category reads "Other" (catSectionHtml titles its catch-all
+    band, blank and unknown codes alike, with the same key). A non-empty
+    unknown code is shown prettified, never dropped. */
+function catCategoryLabel(cat){
+  const KEYS = {
+    PANEL:'catCategoryPanel', POST:'catCategoryPost', CAP:'catCategoryCap',
+    CONCRETE:'catCategoryConcrete', HARDWARE:'catCategoryHardware', GATE:'catCategoryGate',
+    TRIM:'catCategoryTrim', FABRIC:'catCategoryFabric', RAIL:'catCategoryRail',
+    PICKET:'catCategoryPicket', MISC:'catCategoryMisc',
+  };
+  if (cat == null || String(cat).trim() === '') return tr('catCategoryOther');
+  return Object.prototype.hasOwnProperty.call(KEYS, cat) ? tr(KEYS[cat]) : bizPretty(cat);
+}
+
 function catFenceTypeLabel(t){
   return t==='UNIVERSAL' ? tr('catUniversalLabel') : wizFenceTypeLabel(t);
 }
@@ -14602,19 +14634,27 @@ function catalogGroupByType(items){
 
     roleLabelOf works the same way for the role's shown name (catRoleLabel), so
     a Spanish office typing "bisagra" finds what its Role column says
-    "Juego de bisagras" for. The stored code ("hinge") still matches too. */
-function catalogFilterItems(items, filterText, supplierNameOf, roleLabelOf){
+    "Juego de bisagras" for. The stored code ("hinge") still matches too.
+
+    categoryLabelOf (catCategoryLabel) and typeLabelOf (catFenceTypeLabel) do
+    the same for the category band and the fence-type section the item sits
+    under: "herrajes" or "madera" finds what the screen files under
+    "HERRAJES" / "Madera". A blank category matches its band's "Other". */
+function catalogFilterItems(items, filterText, supplierNameOf, roleLabelOf, categoryLabelOf, typeLabelOf){
   const f = (filterText||'').toLowerCase().trim();
   if(!f) return items||[];
-  const supplier = typeof supplierNameOf==='function' ? supplierNameOf : () => '';
-  const roleLabel = typeof roleLabelOf==='function' ? roleLabelOf : () => '';
+  const resolver = fn => typeof fn==='function' ? fn : () => '';
+  const supplier = resolver(supplierNameOf);
+  const roleLabel = resolver(roleLabelOf);
+  const categoryLabel = resolver(categoryLabelOf);
+  const typeLabel = resolver(typeLabelOf);
+  const has = v => String(v||'').toLowerCase().includes(f);
   return (items||[]).filter(c =>
-    (c.name||'').toLowerCase().includes(f) ||
-    (c.fence_type||'').toLowerCase().includes(f) ||
-    (c.category||'').toLowerCase().includes(f) ||
-    (c.role||'').toLowerCase().includes(f) ||
-    String(roleLabel(c.role)||'').toLowerCase().includes(f) ||
-    String(supplier(c.manufacturer_sync_id)||'').toLowerCase().includes(f));
+    has(c.name) ||
+    has(c.fence_type) || has(typeLabel(c.fence_type)) ||
+    has(c.category) || has(categoryLabel(c.category)) ||
+    has(c.role) || has(roleLabel(c.role)) ||
+    has(supplier(c.manufacturer_sync_id)));
 }
 
 /** "Start from FenceFlowApp's catalog": every CATALOG_SEED row whose
@@ -14863,7 +14903,8 @@ function catSectionHtml(g, filteredItems, expanded, hasFilter){
       ? !MATERIAL_CATEGORIES.includes(c.category)
       : c.category===cat), manufacturerName);
     if(!inCat.length) return '';
-    const head = cat==='__other__' ? 'OTHER' : cat;
+    // Uppercased by .mcat-cat-head's CSS; the text itself is the office's word.
+    const head = cat==='__other__' ? tr('catCategoryOther') : catCategoryLabel(cat);
     return `<tr class="mcat-cat-head"><td colspan="${colCount}">${esc(head)}</td></tr>`
       + inCat.map(c=>catItemRowHtml(c, hasSupplierPrice, hasSku, hasHeight)).join('');
   }).join('');
@@ -15024,10 +15065,18 @@ function wireCatFilters(){
     // The CURRENT view, the way Square exports items matching the filters --
     // an export that quietly holds more than the screen does is a different
     // document to the one being looked at.
-    const rows = catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName, catRoleLabel));
+    // A file for people, not a machine round-trip: nothing imports it back
+    // (the price-list importer reads only item/SKU/unit/price columns). So
+    // Role and Category are the names the Catalog tab shows, like Fence
+    // type already was -- not the stored HINGE_SET / HARDWARE codes. No role
+    // is a blank cell, not "No role (not auto-matched)". The headers stay in
+    // English, the same convention as every other download on this page.
+    const rows = catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName, catRoleLabel, catCategoryLabel, catFenceTypeLabel));
+    const roleCell = r => (!r || r === 'NONE') ? '' : catRoleLabel(r);
+    const categoryCell = cat => (cat == null || String(cat).trim() === '') ? '' : catCategoryLabel(cat);
     downloadCsv('catalog.csv',
       ['Item','Fence type','Role','Category','Supplier','Unit','Price','Covers (ft)','Height (ft)','In use'],
-      rows.map(c => [c.name, catFenceTypeLabel(c.fence_type), c.role, c.category,
+      rows.map(c => [c.name, catFenceTypeLabel(c.fence_type), roleCell(c.role), categoryCell(c.category),
         manufacturerName(c.manufacturer_sync_id) || '', c.unit, c.unit_price,
         c.covers_ft ?? '', c.height_ft ?? '', c.is_active === false ? 'no' : 'yes']));
   });
@@ -15046,7 +15095,7 @@ let catBulkLast = null;   // {jobs, undone, text}
 /** The exact set the screen is showing. Same expression the CSV uses, on
     purpose: what you export, what you see and what you change are one. */
 function catBulkTargets(){
-  return catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName, catRoleLabel));
+  return catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName, catRoleLabel, catCategoryLabel, catFenceTypeLabel));
 }
 
 function catBulkNewPrice(old, pct, round){
@@ -15148,8 +15197,8 @@ function renderCatalogSections(containerId, filterValue){
   let shownCount = 0;
   const html = groups.map(g=>{
     const filteredItems = structural
-      ? catStructuralFilter(catalogFilterItems(g.items, filterValue, manufacturerName, catRoleLabel))
-      : catalogFilterItems(g.items, filterValue, manufacturerName, catRoleLabel);
+      ? catStructuralFilter(catalogFilterItems(g.items, filterValue, manufacturerName, catRoleLabel, catCategoryLabel, catFenceTypeLabel))
+      : catalogFilterItems(g.items, filterValue, manufacturerName, catRoleLabel, catCategoryLabel, catFenceTypeLabel);
     shownCount += filteredItems.length;
     if(hasFilter && !filteredItems.length) return '';
     const expanded = hasFilter ? true : !catCollapsed.has(g.type);
@@ -17817,42 +17866,19 @@ async function renderReports(){
     });
   }
 
-  // Lead sources
-  const bySrc={};
-  won.forEach(j=>{
-    const k=(j.referral_source||'').trim()||tr('bizMethodNone');
-    bySrc[k]=(bySrc[k]||0)+1;
-  });
-  // Counting won jobs treats a $900 gate the same as a $40,000 install, so a
-  // source can look like your best while bringing in the least. Ranked by
-  // contract value instead, with the job count kept on the label so a single
-  // large job cannot masquerade as a strong channel. A won job's value is the
-  // price the customer accepted where one stands (billableTotalOf).
+  // Lead sources. A won job's value is the price the customer accepted where
+  // one stands (billableTotalOf).
   const agreedValue = j => Number(billableTotalOf(j, anchorOrdersOf(j)) || 0);
-  const srcValue={};
-  won.forEach(j=>{
-    const k=(j.referral_source||'').trim()||tr('bizMethodNone');
-    srcValue[k]=srcValue[k]||{value:0,n:0};
-    srcValue[k].value+=agreedValue(j);
-    srcValue[k].n+=1;
-  });
-  const leadRows=Object.entries(srcValue)
-    .map(([k,v])=>({label:`${k} (${v.n})`, value:v.value}))
-    .sort((a,b)=>b.value-a.value).slice(0,8);
-  const byValue = leadRows.some(r=>r.value>0);
-  const leadShown = byValue ? leadRows
-    : Object.entries(bySrc).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>({label:k,value:v}));
+  const { rows: leadShown, byValue } = leadSourceBars(won, agreedValue);
   barsH('chartLeads', leadShown, byValue ? money : (v=>String(v)));
   pickable('chartLeads', i => {
     const row = leadShown[i];
     if(!row) return;
-    const src = row.label.replace(/ \(\d+\)$/,'');
-    const mine = won.filter(j=>((j.referral_source||'').trim()||tr('bizMethodNone'))===src);
     showExplain({
-      title: src, value: byValue ? money(row.value) : String(row.value),
+      title: row.name, value: byValue ? money(row.value) : String(row.value),
       how: tr(byValue ? 'repXpLeadValueHow' : 'repXpLeadCountHow'),
       rowsTitle: tr('repFunnelJobsTitle'),
-      rows: mine.map(j=>({ label:j.customer_name||tr('jobUnnamed'), sub:j.address||'',
+      rows: row.jobs.map(j=>({ label:j.customer_name||tr('jobUnnamed'), sub:j.address||'',
         amount: money(agreedValue(j)) }))
     });
   });
@@ -18014,7 +18040,43 @@ function bizDur(m, unit){
 }
 function bizFromN(n){ return n === 1 ? tr('repCycleFromJob', 1) : tr('repCycleFromJobs', n); }
 function bizTypeLabel(t){ return t ? bizPretty(t) : tr('bizTypeNoRuns'); }
-function bizSourceLabel(r){ return r.key ? r.label : tr('bizSourceNone'); }
+function bizSourceLabel(r){ return r.key ? referralLabel(r.label) : tr('bizSourceNone'); }
+
+/**
+ * The Reports tab's "Lead sources" bars: won jobs per source, top 8.
+ *
+ * Counting won jobs treats a $900 gate the same as a $40,000 install, so a
+ * source can look like your best while bringing in the least. Bars are ranked
+ * by contract value instead, with the job count kept on the label so a single
+ * large job cannot masquerade as a strong channel. Only when no won job has a
+ * value does it fall back to counting.
+ *
+ * Jobs are grouped by sourceKey, as the Business report groups them, so
+ * "Website" and "website " are one bar, and each bar carries its own jobs, so
+ * tapping it never has to read its source back out of the label. The name is
+ * referralLabel's, in the office's language; a job with no source is
+ * "Not recorded" rather than a source someone could also have typed.
+ */
+function leadSourceBars(won, valueOf){
+  const groups = new Map();
+  won.forEach(j => {
+    const k = sourceKey(j.referral_source);
+    if (!groups.has(k)) groups.set(k, { key: k,
+      name: k ? referralLabel(j.referral_source) : tr('bizMethodNone'), value: 0, jobs: [] });
+    const g = groups.get(k);
+    g.value += Number(valueOf(j) || 0);
+    g.jobs.push(j);
+  });
+  const all = [...groups.values()];
+  const byValue = all.some(g => g.value > 0);
+  const rows = (byValue
+    ? all.sort((a, b) => b.value - a.value)
+         .map(g => ({ key: g.key, name: g.name, label: g.name + ' (' + g.jobs.length + ')', value: g.value, jobs: g.jobs }))
+    : all.sort((a, b) => b.jobs.length - a.jobs.length)
+         .map(g => ({ key: g.key, name: g.name, label: g.name, value: g.jobs.length, jobs: g.jobs }))
+  ).slice(0, 8);
+  return { rows, byValue };
+}
 
 /** A movement chip, in the page's existing .delta style. */
 function bizChip(delta, cmp){
@@ -18150,7 +18212,7 @@ function repBizFilterOptions(){
     `<option value="${esc(s)}">${esc(jobStatusLabel(s))}</option>`));
   // One option per source however it was typed; the first spelling names it.
   const srcs = new Map();
-  jobs.forEach(j => { const k = sourceKey(j.referral_source); if (k && !srcs.has(k)) srcs.set(k, String(j.referral_source).trim()); });
+  jobs.forEach(j => { const k = sourceKey(j.referral_source); if (k && !srcs.has(k)) srcs.set(k, referralLabel(j.referral_source)); });
   [...srcs.entries()].sort((a, b) => a[1].localeCompare(b[1])).forEach(([k, label]) =>
     srcSel.insertAdjacentHTML('beforeend', `<option value="${esc(k)}">${esc(label)}</option>`));
   srcSel.insertAdjacentHTML('beforeend', `<option value="__none__">${esc(tr('bizSourceNone'))}</option>`);
@@ -19668,6 +19730,31 @@ const REFERRAL_SOURCES = [
   ['HOA or property manager', 'refHoa'],
 ];
 
+/* What the "Import their data" overlay stamps on every job it creates. Stored
+   in English for the same reason as the list above. */
+const REFERRAL_IMPORTED = 'Imported';
+
+/**
+ * The name a person reads for a stored lead source, in the office's language.
+ *
+ * The column holds the English value (see REFERRAL_SOURCES), and the reports
+ * printed it as stored, so before this a Spanish office's charts read "Google
+ * search", "Customer referral" and "Imported". A listed value, or the
+ * importer's stamp, is named by its label key, matched the way sourceKey groups
+ * (case and spacing ignored), so "website" typed on the phone reads like
+ * "Website". Anything else is what someone typed, and is shown as typed.
+ * Display only: never write this back, and never group by it.
+ */
+function referralLabel(v){
+  const raw = String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
+  const k = raw.toLowerCase();
+  if (!k) return '';
+  const hit = REFERRAL_SOURCES.find(o => o[0].toLowerCase() === k);
+  if (hit) return tr(hit[1]);
+  if (k === REFERRAL_IMPORTED.toLowerCase()) return tr('refImported');
+  return raw;
+}
+
 /* The picker's "something else" choice: a marker for an intention, not an
    answer. It is never what the select holds by the time anything reads it --
    onReferralPick puts the select straight back to blank and opens the free-text
@@ -19694,7 +19781,11 @@ function fillReferralOptions(id, current){
   const known = REFERRAL_SOURCES.some(o => o[0] === cur);
   const opts = ['<option value="">' + esc(tr('refNotRecorded')) + '</option>']
     .concat(REFERRAL_SOURCES.map(o => '<option value="' + esc(o[0]) + '">' + esc(tr(o[1])) + '</option>'));
-  if (cur && !known) opts.push('<option value="' + esc(cur) + '">' + esc(cur) + '</option>');
+  // Only the importer's own stamp is renamed here. A case variant of a listed
+  // value ("website") keeps its spelling, or the picker would show two
+  // options with the same name.
+  if (cur && !known) opts.push('<option value="' + esc(cur) + '">'
+    + esc(cur === REFERRAL_IMPORTED ? tr('refImported') : cur) + '</option>');
   opts.push('<option value="' + esc(REFERRAL_OTHER) + '">' + esc(tr('refOther')) + '</option>');
   sel.innerHTML = opts.join('');
   sel.value = cur;
@@ -22877,11 +22968,14 @@ function renderJobExtras(){
     const open = jobExtras.punch.filter(x => !x.resolved);
     const done = jobExtras.punch.filter(x => x.resolved);
     // Outstanding first, done underneath and dimmed: the list is read to
-    // find what is LEFT, not to admire what is finished.
+    // find what is LEFT, not to admire what is finished. A done item says so
+    // in words (a "Resolved" chip), not with a bare tick that fonts draw
+    // differently and a screen reader skips -- and not by dimming alone,
+    // which is all a read-only viewer (no Reopen button) would get.
     pEl.innerHTML = jobExtras.punch.length
       ? open.concat(done).map(x => `
         <div class="li-row"${x.resolved ? ' style="opacity:.55"' : ''}>
-          <span>${x.resolved ? '\u2713 ' : ''}${esc(x.description || '')}</span>
+          <span>${esc(x.description || '')}${x.resolved ? ' ' + stateChip('ready', tr('jobPunchResolved')) : ''}</span>
           <span>${canEdit()
             ? `<button class="btn btn-sm btn-grey" type="button" data-punch="${esc(String(x.sync_id))}" data-done="${x.resolved ? '' : '1'}">`
               + esc(tr(x.resolved ? 'jobPunchReopenBtn' : 'jobPunchDoneBtn')) + '</button>'
@@ -23196,20 +23290,11 @@ async function showJob(id){
 
   renderJobCosts(sid);
 
-  const pl=punch.filter(p=>p.job_sync_id===sid);
-  // Open or resolved as a chip, in words -- the bare tick and hollow circle
-  // this used to print rendered differently in every font and said nothing
-  // to a screen reader.
-  $('jobPunch').innerHTML = pl.length
-    ? pl.map(p=>`<div class="li-row"><span>${esc(p.description)}</span>${
-        stateChip(p.resolved ? 'ready' : 'waiting', tr(p.resolved ? 'jobPunchResolved' : 'jobPunchOpen'))}</div>`).join('')
-    : `<div class="empty">${esc(tr('jobPunchEmpty'))}</div>`;
-
-  const co=orders.filter(o=>o.job_sync_id===sid);
-  $('jobOrders').innerHTML = co.length
-    ? co.map(o=>`<div class="li-row"><span><strong>${esc(o.description)}</strong> — ${money(o.additional_cost)}</span>${
-        stateChip(o.signed_at ? 'ready' : 'blocked', tr(o.signed_at ? 'rdChipSigned' : 'rdChipNotSigned'))}</div>`).join('')
-    : `<div class="empty">${esc(tr('jobCoEmpty'))}</div>`;
+  // The punch list and change orders are drawn by renderJobExtras() into
+  // #panelPunch / #panelChangeOrders, from their own per-job read. A second
+  // read-only copy of each used to sit here, below Expenses, so the sheet
+  // showed both lists twice, and its change-order copy skipped the
+  // canSeeMoney() check and the "could not be read" note the real panel has.
 
   const tt=times.filter(t=>t.job_sync_id===sid&&t.ended_at);
   const th=tt.reduce((s,t)=>s+hoursOf(t),0);
@@ -24900,7 +24985,7 @@ function wizStepScheduleHtml(){
       <label>${L('wizDepositLbl')}</label>
       <input id="wz_deposit" type="number" step="1" value="${j.deposit_amount?j.deposit_amount:''}">
     </div>
-    <div class="panel"><h2>${L('wizHoaHead')}</h2>
+    <div class="panel"><h2>${L('jobSecHoa')}</h2>
       <div class="wiz-row3">
         <div><label>${L('jobLabelHoaName')}</label><input id="wz_hoa_name" value="${esc(j.hoa_name||'')}"></div>
         <div><label>${L('jobLabelHoaEmail')}</label><input id="wz_hoa_email" value="${esc(j.hoa_email||'')}"></div>
@@ -27313,72 +27398,99 @@ function impMoney(v){
 /** Their status word in ours. Checked worst-first: "Paid &amp; Closed" is
     finished, "Signed Contract" is won, "Awaiting Response" is still out. */
 function impStatus(v){
-  const t=String(v||'').toLowerCase();
+  // Accents are dropped first, so "Terminé", "Aprobado" and "Envoyé" read
+  // like their spelled-without-accents forms. Each line also carries the
+  // Spanish and French words a Spanish or French office's old system uses.
+  const t=String(v||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
   if(!t) return 'DRAFT';
-  if(/(lost|dead|declin|reject|cancel|no sale|unsold)/.test(t)) return 'DECLINED';
-  if(/(paid|complet|closed|finish|install|done|invoiced)/.test(t)) return 'COMPLETED';
-  if(/(approv|accept|signed|won|sold|convert|schedul|in progress|active|deposit)/.test(t)) return 'ACCEPTED';
+  if(/(lost|dead|declin|reject|cancel|no sale|unsold|perdid|rechaz|perdu|refus|annul)/.test(t)) return 'DECLINED';
+  // \bpay / \bpagad: "Impayé" (unpaid) is not finished.
+  if(/(paid|complet|closed|finish|install|done|invoiced|\bpagad|terminad|finaliz|cerrad|\bfactur|\bpaye|termine|ferme)/.test(t)) return 'COMPLETED';
+  if(/(approv|accept|signed|won|sold|convert|schedul|in progress|active|deposit|aprob|acept|firmad|ganad|vendid|programad|en curso|en progreso|activo|anticipo|signe|gagne|vendu|planifie|en cours|actif|acompte)/.test(t)) return 'ACCEPTED';
   // "Changes Requested" is a quote still in play, not a quote nobody sent.
-  if(/(sent|await|pending|estimat|quote|proposal|bid|review|request|change)/.test(t)) return 'SENT';
+  if(/(sent|await|pending|estimat|quote|proposal|bid|review|request|change|enviad|pendiente|esperando|cotiz|presupuest|propuesta|envoye|en attente|devis|soumission|proposition)/.test(t)) return 'SENT';
   return 'DRAFT';
 }
 
 /** What a fence part is, from what they called it. Guesses are marked so the
     Catalog shows them for checking rather than pretending to be certain. */
 function impMaterial(name, unitRaw){
-  const n=String(name||'').toLowerCase();
-  const has=(...w)=>w.some(x=>n.includes(x));
+  // Lower case with accents dropped, as mapImportColumns reads headings, so
+  // "Bisagra para portón", "Charnière" and "Poteau d'extrémité" are read
+  // like their spelled-without-accents forms. Each list carries the English
+  // words first, then the Spanish and French a supplier's price list uses.
+  // A word is a RegExp where a bare substring would match too much
+  // ("pin" in "pinces", "coin" in "coincer", "porte" in "support").
+  const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+  const n=fold(name);
+  const has=(...w)=>w.some(x=>typeof x==='string'?n.includes(x):x.test(n));
   let fence='UNIVERSAL';
-  if(has('vinyl','pvc')) fence='VINYL';
-  else if(has('chain link','chainlink','chain-link','galv')) fence='CHAIN_LINK';
+  if(has('vinyl','pvc','vinilo')) fence='VINYL';
+  else if(has('chain link','chainlink','chain-link','galv','ciclonic','eslabon','frost','maille')) fence='CHAIN_LINK';
+  // Composite before aluminum: a "Composite Post w/ Aluminum Insert" is a
+  // composite post; the insert is what stiffens it.
+  else if(has('composite','trex','compuesto')) fence='COMPOSITE';
   else if(has('alumin')) fence='ALUMINUM';
-  else if(has('ornamental','wrought','iron','steel panel')) fence='ORNAMENTAL_IRON';
-  else if(has('composite','trex')) fence='COMPOSITE';
+  else if(has('ornamental','wrought','iron','steel panel','hierro','forjad','herreria','fer forge','ornemental')) fence='ORNAMENTAL_IRON';
   else if(has('split rail','split-rail')) fence='SPLIT_RAIL';
-  else if(has('wood','cedar','pine','spruce','treated','pt ')) fence='WOOD';
+  else if(has('wood','cedar','pine','spruce','treated','pt ',
+              'madera','cedro',/\bpino\b/,'tratad','bois','cedre',/\bpin\b/,'epinette',/\btraite\b/)) fence='WOOD';
 
   let category='MISC', role='TRIM', unit='EA';
   // Hardware is checked before gates on purpose: a "Gate Hinge Set" is a
   // hinge, and filing it as a gate panel put a $32 part where a $400 one
-  // belongs. The word gate describes what it is FOR, not what it IS.
-  if(has('hinge')){ category='HARDWARE'; role='HINGE_SET'; unit='SET'; }
-  else if(has('latch')){ category='HARDWARE'; role='LATCH'; }
-  else if(has('handle')){ category='HARDWARE'; role='HANDLE'; }
-  else if(has('gate')){
+  // belongs. The word gate describes what it is FOR, not what it IS. A
+  // "Gate Support Brace" is a brace for the same reason.
+  if(has('hinge','bisagra','charniere','penture')){ category='HARDWARE'; role='HINGE_SET'; unit='SET'; }
+  else if(has('latch','pestillo','cerrojo','picaporte','loquet','verrou')){ category='HARDWARE'; role='LATCH'; }
+  else if(has('handle','manija','jaladera','tirador','poignee')){ category='HARDWARE'; role='HANDLE'; }
+  else if(has('brace band')){ category='HARDWARE'; role='BRACE_BAND'; }
+  else if(has('tension band','abrazadera de tension','bande de tension','collier de tension')){ category='HARDWARE'; role='TENSION_BAND'; }
+  // Any other band or clamp is a brace band, even one that names the rail or
+  // post it clamps ("Abrazadera para riel", "Collier de poteau").
+  else if(has('abrazadera','collier')){ category='HARDWARE'; role='BRACE_BAND'; }
+  // Not French "renfort": a "poteau avec renfort" is a reinforced post. A
+  // "Gate Brace Kit" is a frame kit, so a kit or frame falls through.
+  else if(has('brace','tirante') && !has('kit','frame')){ category='HARDWARE'; role='BRACE'; }
+  else if(has('gate','porton','puerta','portail','portillon',/\bporte\b/)){
     category='GATE';
-    if(has('post')){ category='POST'; role='GATE_POST'; }
-    else if(has('kit','frame','hardware')){ role='GATE_FRAME_KIT'; }
+    if(has('post','poteau')){ category='POST'; role='GATE_POST'; }
+    else if(has('kit','frame','hardware','marco','herraje','cadre','quincaillerie')){ role='GATE_FRAME_KIT'; }
     else role='GATE_PANEL';
   }
-  else if(has('post cap','cap')){ category='CAP'; role='POST_CAP'; }
-  else if(has('post')){
+  else if(has('post cap','cap','tapa')){ category='CAP'; role='POST_CAP'; }
+  // "poste" already contains post; French says poteau.
+  else if(has('post','poteau')){
     category='POST';
-    role = has('corner')?'CORNER_POST' : has('end','terminal')?'END_POST' : 'LINE_POST';
+    role = has('corner','esquina',/\bcoin\b/,'angle')?'CORNER_POST'
+         : has('end','terminal','final','extremo','extremite',/\bfin\b/)?'END_POST' : 'LINE_POST';
   }
-  else if(has('picket','board','slat board')){ category='PICKET'; role='WOOD_PICKET'; }
-  else if(has('top rail')){ category='RAIL'; role='TOP_RAIL'; unit='LF'; }
-  else if(has('rail')){ category='RAIL'; role='WOOD_RAIL'; }
-  else if(has('panel','section')){ category='PANEL'; role='PANEL'; }
-  else if(has('brace band')){ category='HARDWARE'; role='BRACE_BAND'; }
-  else if(has('tension band')){ category='HARDWARE'; role='TENSION_BAND'; }
-  else if(has('rail end')){ category='HARDWARE'; role='RAIL_END'; }
-  else if(has('brace')){ category='HARDWARE'; role='BRACE'; }
-  else if(has('concrete','cement','postcrete','quikrete')){ category='CONCRETE'; role='CONCRETE_BAG'; }
-  else if(has('privacy slat','slat')){ category='FABRIC'; role='PRIVACY_SLAT'; unit='LF'; }
-  else if(has('fabric','mesh','chain')){ category='FABRIC'; role='CHAIN_FABRIC'; unit='LF'; }
-  else if(has('tension wire','wire')){ category='MISC'; role='TENSION_WIRE'; unit='LF'; }
-  else if(has('stiffener')){ category='HARDWARE'; role='STIFFENER'; }
-  else if(has('plug')){ category='HARDWARE'; role='HOLE_PLUG'; }
-  else if(has('trim','fascia')){ category='TRIM'; role='TRIM'; unit='LF'; }
+  else if(has('picket','board','slat board','tabla','tablon','estaca','piquete','planche')){ category='PICKET'; role='WOOD_PICKET'; }
+  // Before any rail: a "Rail End Cup" is chain-link hardware, and reading it
+  // as a rail filed a $1.60 cup as every wood fence's rail.
+  else if(has('rail end','terminal de riel','copa de riel','embout de rail','embout de traverse')){ category='HARDWARE'; role='RAIL_END'; }
+  else if(has('top rail',/\b(riel|larguero|travesano|traverse|rail)\s+superi/)){ category='RAIL'; role='TOP_RAIL'; unit='LF'; }
+  else if(has('rail','riel','larguero','travesano','traverse')){ category='RAIL'; role='WOOD_RAIL'; }
+  else if(has('panel','section','seccion','panneau')){ category='PANEL'; role='PANEL'; }
+  else if(has('concrete','cement','postcrete','quikrete','concreto','beton','ciment')){ category='CONCRETE'; role='CONCRETE_BAG'; }
+  else if(has('privacy slat','slat','tablilla','privacidad','latte','intimite')){ category='FABRIC'; role='PRIVACY_SLAT'; unit='LF'; }
+  // An arm holds the barbed wire; it is one part, not feet of wire.
+  else if(has('barbed wire arm','barb arm','brazo','bras de barbele')){ category='HARDWARE'; role='BARBED_WIRE_ARM'; }
+  else if(has('fabric','mesh','chain','malla',/\btela\b/,'grillage','treillis')){ category='FABRIC'; role='CHAIN_FABRIC'; unit='LF'; }
+  else if(has('tension wire','wire','alambre',/\bfil\b/,'barbele')){ category='MISC'; role='TENSION_WIRE'; unit='LF'; }
+  else if(has('stiffener','refuerzo','raidisseur')){ category='HARDWARE'; role='STIFFENER'; }
+  else if(has('plug','tapon','bouchon')){ category='HARDWARE'; role='HOLE_PLUG'; }
+  else if(has('trim','fascia','moldura','moulure','garniture')){ category='TRIM'; role='TRIM'; unit='LF'; }
 
   // A unit they actually stated beats anything guessed from the name.
-  const u=String(unitRaw||'').trim().toLowerCase();
+  // "pie"/"pied" must be whole words: "piece", "pieza" and "pièce" are each.
+  const u=fold(unitRaw).trim();
   if(u){
-    if(/^(lf|ft|foot|feet|linear)/.test(u)) unit='LF';
-    else if(/^(ea|each|item|unit|pc|piece)/.test(u)) unit='EA';
-    else if(/^(set|kit)/.test(u)) unit='SET';
-    else if(/^(pair)/.test(u)) unit='PAIR';
-    else if(/^(box|bx|case)/.test(u)) unit='BOX';
+    if(/^(lf|ft|foot|feet|linear|pies?\b|pieds?\b|pi\b|p\.?l\b|lineal|lineaire)/.test(u)) unit='LF';
+    else if(/^(ea|each|item|unit|pc|piece|c\/u|cada|pieza|pza|unidad|und\b|ch\b|chacun)/.test(u)) unit='EA';
+    else if(/^(set|kit|juego|jgo|conjunto|ensemble|jeu)/.test(u)) unit='SET';
+    else if(/^(pair|par\b|pares\b)/.test(u)) unit='PAIR';
+    else if(/^(box|bx|case|caja|boite|caisse)/.test(u)) unit='BOX';
   }
   return { fence_type:fence, category, role, unit };
 }
@@ -27387,13 +27499,20 @@ function impMaterial(name, unitRaw){
     happens to carry an account balance is still a customer list, and the
     answer is shown with a dropdown to overrule it. */
 function impDetectKind(head){
-  const has=(...w)=>head.some(h=>w.some(x=>h.includes(x)));
+  // head comes from mapImportColumns: lower case, accents dropped. A word
+  // may be a RegExp where a bare substring would match too much ("nom").
+  const has=(...w)=>head.some(h=>w.some(x=>typeof x==='string'?h.includes(x):x.test(h)));
+  // "cliente"/"contacto" already contain client/contact.
   const person = has('client','customer','contact','first name','last name',
-                     'full name','display name','company name');
-  const priced = has('unit price','unit cost','price','rate','cost');
+                     'full name','display name','company name',
+                     'nombre','apellido','razon social','prenom','nom de famille',/\bnom\b/);
+  const priced = has('unit price','unit cost','price','rate','cost',
+                     'precio','prix',/\bcout\b/,'tarif');
   const jobbish = has('total revenue','subtotal','quote','job #','job number',
                       'job total','job amount','job value','invoice','contract',
-                      'balance due','amount due','deposit');
+                      'balance due','amount due','deposit',
+                      'presupuesto','cotizacion','factura','facture','devis','soumission',
+                      'contrat','deposito','anticipo','acompte','saldo pendiente','solde du');
   if(!person && priced) return 'pricelist';
   if(person && jobbish) return 'jobs';
   return 'customers';
@@ -27402,33 +27521,81 @@ function impDetectKind(head){
 /** The whole file, read into rows we can save. */
 function mapImportColumns(rows){
   if(!rows.length) return null;
-  const head=rows[0].map(h=>String(h).trim().toLowerCase());
+  /* Headings are compared lower case with accents dropped, so "Teléfono",
+     "Téléphone" and "Prénom" match plain "telefono", "telephone", "prenom".
+     Every list below carries the Spanish and French headings a Spanish or
+     French office's spreadsheet uses, after the English ones. A word can be a
+     RegExp where a bare substring would match too much: /\bnom\b/ is the
+     French "Nom" but not the "nom" inside "nombre" or "prenom". */
+  const head=rows[0].map(h=>String(h).trim().toLowerCase()
+                              .normalize('NFD').replace(/\p{M}/gu,''));
+  const has=(h,w)=>typeof w==='string'?h.includes(w):w.test(h);
   const used=new Set();
   const find=(...words)=>{
-    const i=head.findIndex((h,ix)=>!used.has(ix)&&words.some(w=>h.includes(w)));
+    const i=head.findIndex((h,ix)=>!used.has(ix)&&words.some(w=>has(h,w)));
+    if(i>=0) used.add(i);
+    return i;
+  };
+  // A heading that is exactly one of these words (for the bare "Nombre" / "Nom"
+  // that means first or last name only beside the other half).
+  const findExact=(...words)=>{
+    const i=head.findIndex((h,ix)=>!used.has(ix)&&words.includes(h));
     if(i>=0) used.add(i);
     return i;
   };
   const cell=(r,i)=>i>=0&&i<r.length?String(r[i]==null?'':r[i]).trim():'';
 
   const H={};
-  H.email = find('email','e-mail');
+  // "Adresse courriel" is French for e-mail address, so e-mail goes before
+  // the address columns claim anything with "adresse" in it.
+  H.email = find('email','e-mail','correo','courriel');
   // Most useful number first: a mobile reaches somebody on a Saturday.
-  H.phone = find('mobile','cell');
+  // ("cell" already covers "cellulaire"; "celular" spells it with one l.)
+  // Anchored: "automóvil" or a note about a portable toilet is not a phone.
+  H.phone = find('mobile','cell','celular',/\bmovil\b/,/^(telephone )?portable$/);
   H.phone2= find('main phone','home phone','work phone','home number',
                  'work number','phone number','phone','tel');
-  H.first = find('first name','firstname','given');
-  H.last  = find('last name','lastname','surname','family');
-  H.name  = find('display name','full name','client name','customer name',
-                 'contact name','company name','name','client','customer','contact');
+  H.first = find('first name','firstname','given','prenom','primer nombre');
+  H.last  = find('last name','lastname','surname','family','apellido','nom de famille');
+  // Spanish "Nombre, Apellido": Nombre is the first name beside a surname.
+  // French "Prénom, Nom": Nom is the surname beside a first name. Alone,
+  // either is the whole name and is read as such below.
+  if(H.last>=0 && H.first<0) H.first=findExact('nombre','nombres','nombre(s)');
+  if(H.first>=0 && H.last<0) H.last=findExact('nom');
   // Service address before billing -- the fence is built at one of them.
   H.street= find('service street','service address','job address','property address',
-                 'address line 1','address 1','street','address','addr');
+                 'address line 1','address 1','street','address','addr',
+                 'direccion','domicilio','adresse');
+  // Not "calle" / "rue": a file with no heading row is told apart by its first
+  // row matching no heading word, and "12 rue des Érables", "Calle 8" or
+  // "called Tuesday" would make that first customer read as headings.
   H.addr2 = find('address line 2','address 2','street line 2','street 2',
-                 'apt','suite','unit #');
-  H.city  = find('service city','city','town');
-  H.state = find('service state','state','province','region');
+                 'apt','suite','unit #',
+                 'apartamento','depto','appartement','app.');
+  H.city  = find('service city','city','town','ciudad','localidad','municipio','ville');
+  // Not "estado": in a Spanish job list that is the status column, and
+  // reading it as the state would write "Aprobado" into the address.
+  H.state = find('service state','state','province','region','provincia');
   H.zip   = find('service zip','service postal','zip','postal');
+  /* The name is looked for after the address, and never in a column that is
+     clearly something else. French and Spanish name most columns after the
+     customer ("Adresse du client", "Statut du client", "Dirección del
+     cliente"), so a bare "client" would otherwise take whichever came first. */
+  const NOT_NAME=['status','statut','estado',/\betat\b/,'date','fecha',
+                  'total','montant','monto','balance','saldo','solde','#','type','tipo'];
+  {
+    const words=['display name','full name','client name','customer name',
+                 'contact name','company name','name','client','customer','contact',
+                 'nombre','razon social',/\bnom\b/];
+    // A price list names its rows "Item", "Product/Service" (QuickBooks),
+    // "Artículo" or "Article". Only in a price list: in a job list a
+    // "Product" column is what was sold, not who bought it.
+    if(impDetectKind(head)==='pricelist')
+      words.push('item','product','articulo','producto','article','produit');
+    H.name=head.findIndex((h,ix)=>!used.has(ix)&&words.some(w=>has(h,w))
+                                  &&!NOT_NAME.some(w=>has(h,w)));
+    if(H.name>=0) used.add(H.name);
+  }
   /* Money columns are matched phrase-first, not column-first.
      A QuickBooks-style export headed "Customer, Invoice Date, Amount Paid,
      Total, Balance" gave the CONTRACT TOTAL slot to Amount Paid -- that column
@@ -27438,29 +27605,48 @@ function mapImportColumns(rows){
      contains the word paid, so money still owed imported as money collected.
      Specific phrases now win wherever the column sits, and anything reading as
      an outstanding balance is refused for the total and paid slots outright. */
-  const OWED_WORDS = ['unpaid','balance','due','outstanding','owing','remaining'];
-  const findMoney = (refuseOwed, ...phrases) => {
+  /* Spanish and French follow the same rule. French "dû" (owed) loses its
+     accent and becomes "du", which also means "of the" ("Montant du
+     contrat" is the contract amount), so it counts as owed only at the end of
+     the heading. "Total pagado" / "Total payé" is money collected: a total
+     refuses a paid heading, so it can't take the contract figure's slot when
+     it comes first. */
+  const OWED_WORDS = ['unpaid','balance','due','outstanding','owing','remaining',
+                      'saldo','pendiente','adeudado','por pagar','por cobrar',
+                      'solde','impaye','restant','a payer',/\bdu$/];
+  const PAID_WORDS = ['paid','collected','pagado','cobrado','paye','encaisse','percu'];
+  const findMoney = (refuse, ...phrases) => {
     for(const p of phrases){
       const i = head.findIndex((h,ix) =>
-        !used.has(ix) && h.includes(p) &&
-        !(refuseOwed && OWED_WORDS.some(w => h.includes(w))));
+        !used.has(ix) && has(h,p) && !refuse.some(w => has(h,w)));
       if(i >= 0){ used.add(i); return i; }
     }
     return -1;
   };
-  H.total = findMoney(true,'total revenue','contract total','job total','quote total',
-                           'grand total','subtotal','total','job amount','job value',
-                           'revenue','contract','value');
-  H.deposit=findMoney(false,'required deposit','deposit');
-  H.paid  = findMoney(true,'amount paid','total paid','collected deposit',
-                           'amount collected','collected','paid');
-  H.owed  = findMoney(false,'balance due','amount due','unpaid balance','outstanding',
-                            'balance','owed','due');
-  H.status= find('job status','quote status','status');
-  H.price = find('unit price','unit cost','price','rate','cost');
-  H.unit  = find('unit','uom','measure');
-  H.desc  = find('description','details');
-  H.notes = find('note','comment','memo');
+  // ...nor a date: "Contract Date" / "Date du contrat" holds no money.
+  H.total = findMoney([...OWED_WORDS,...PAID_WORDS,/\bdate\b/,'fecha'],
+                      'total revenue','contract total','job total','quote total',
+                      'grand total','subtotal','total','job amount','job value',
+                      'revenue','contract','value',
+                      'contrat','valor','valeur',/^monto$/,/^importe$/,/^montant$/);
+  H.deposit=findMoney([],'required deposit','deposit','deposito','anticipo','acompte','depot');
+  H.paid  = findMoney(OWED_WORDS,'amount paid','total paid','collected deposit',
+                      'amount collected','collected','paid',
+                      'monto pagado','total pagado','pagado','cobrado',
+                      'montant paye','total paye','paye','encaisse','percu');
+  H.owed  = findMoney([],'balance due','amount due','unpaid balance','outstanding',
+                      'balance','owed','due',
+                      'saldo pendiente','saldo','pendiente','adeudado','por pagar','por cobrar',
+                      'solde du','solde','impaye',/montant du$/,'restant','a payer');
+  H.status= find('job status','quote status','status','estado','estatus','statut',/\betat\b/);
+  // "costo" is covered by cost; "coût" is a whole word so "scout" isn't a price.
+  H.price = find('unit price','unit cost','price','rate','cost',
+                 'precio','prix',/\bcout\b/,'tarif');
+  // "Unité" already contains unit.
+  H.unit  = find('unit','uom','measure','unidad','medida','mesure');
+  H.desc  = find('description','details','descripcion','detalle');
+  // "Commentaire" already contains comment.
+  H.notes = find('note','comment','memo','nota','comentario','observacion','remarque');
 
   const hasHeader = [H.email,H.phone,H.phone2,H.first,H.name,H.street,H.price]
                       .some(i=>i>=0);
@@ -27496,7 +27682,7 @@ function mapImportColumns(rows){
   return { kind, records };
 }
 
-let impReady=[], impParsed=null;
+let impReady=[], impParsed=null, impView=null;
 
 /** Preview is re-run whenever the kind changes, so overruling the guess
     re-reads the same file rather than making them paste it again. */
@@ -27507,7 +27693,6 @@ function previewImport(reuse){
     impParsed=mapImportColumns(parseCsv(text));
     if(!impParsed||!impParsed.records.length){ msg('impMsg', tr('impNothingReadable'), 'err'); return; }
     $('impKind').value=impParsed.kind;
-    $('impGuess').textContent='(worked out from the columns — change it if that is wrong)';
   }
   const kind=$('impKind').value;
   const rows=impParsed.records;
@@ -27522,25 +27707,13 @@ function previewImport(reuse){
     rows.forEach(p=>{
       if(!p.name){ noName++; return; }
       const k=p.name.toLowerCase();
-      if(existing.has(k)){ dupes++; shown.push({...p,skip:'already in the catalog'}); return; }
+      if(existing.has(k)){ dupes++; shown.push({...p,skip:'impSkipInCatalog'}); return; }
       existing.add(k);
       const g=impMaterial(p.name,p.unitRaw);
       const rec={...p,...g};
       impReady.push(rec); shown.push(rec);
     });
-    $('impHead').innerHTML='<tr><th>Item</th><th>Price</th><th>Unit</th>'
-      +'<th>Filed under</th><th></th></tr>';
-    $('impCounts').textContent=impReady.length+' will be added to the catalog'
-      +(dupes?' · '+dupes+' skipped as already there':'')
-      +(noName?' · '+noName+' skipped with no name':'');
-    // Rows already in the catalog are skipped, not updated, and their prices in this
-    // file are thrown away. Say so, and say where updating them lives.
-    if(dupes) $('impCounts').textContent += ' ' + tr('impPricelistNoUpdate');
-    $('impRows').innerHTML=shown.slice(0,200).map(p=>
-      '<tr'+(p.skip?' style="opacity:.45"':'')+'><td>'+esc(p.name)+'</td>'
-      +'<td class="num">'+money(p.price)+'</td><td>'+esc(p.unit||'')+'</td>'
-      +'<td>'+esc([catFenceTypeLabel(p.fence_type), bizPretty(p.category)].filter(Boolean).join(' · '))+'</td>'
-      +'<td>'+(p.skip?esc(p.skip):'')+'</td></tr>').join('');
+    impView={kind, shown, ready:impReady.length, dupes, noName};
   } else {
     const existing=new Set(jobs.map(j=>
       (j.customer_name||'').trim().toLowerCase()+'|'+digits(j.phone)));
@@ -27549,36 +27722,64 @@ function previewImport(reuse){
     rows.forEach(p=>{
       if(!p.name){ noName++; return; }
       const k=p.name.toLowerCase()+'|'+digits(p.phone);
-      if(existing.has(k)){ dupes++; shown.push({...p,skip:'already here'}); return; }
+      if(existing.has(k)){ dupes++; shown.push({...p,skip:'impSkipAlreadyHere'}); return; }
       existing.add(k);
       impReady.push(p); shown.push(p);
     });
-    if(kind==='jobs'){
-      $('impHead').innerHTML='<tr><th>Customer</th><th>Address</th><th>Quoted</th>'
-        +'<th>Paid</th><th>Stage</th><th></th></tr>';
-      $('impCounts').textContent=impReady.length+' jobs will be imported'
-        +(dupes?' · '+dupes+' skipped as already here':'')
-        +(noName?' · '+noName+' skipped with no name':'');
-      $('impRows').innerHTML=shown.slice(0,200).map(p=>
-        '<tr'+(p.skip?' style="opacity:.45"':'')+'><td>'+esc(p.name)+'</td>'
-        +'<td>'+esc(p.address)+'</td><td class="num">'+money(p.total)+'</td>'
-        +'<td class="num">'+money(p.paid)+'</td><td>'+esc(impStatus(p.statusRaw))+'</td>'
-        +'<td>'+(p.skip?esc(p.skip):'')+'</td></tr>').join('');
-    } else {
-      $('impHead').innerHTML='<tr><th>Name</th><th>Phone</th><th>Email</th>'
-        +'<th>Address</th><th></th></tr>';
-      $('impCounts').textContent=impReady.length+' will be imported'
-        +(dupes?' · '+dupes+' skipped as already here':'')
-        +(noName?' · '+noName+' skipped with no name':'');
-      $('impRows').innerHTML=shown.slice(0,200).map(p=>
-        '<tr'+(p.skip?' style="opacity:.45"':'')+'><td>'+esc(p.name)+'</td><td>'+esc(p.phone)+'</td>'
-        +'<td>'+esc(p.email)+'</td><td>'+esc(p.address)+'</td>'
-        +'<td>'+(p.skip?esc(p.skip):'')+'</td></tr>').join('');
-    }
+    impView={kind, shown, ready:impReady.length, dupes, noName};
   }
+  paintImportPreview();
   $('impPreviewBox').style.display='';
   $('impGo').disabled=impReady.length===0;
   msg('impMsg','','info'); $('impMsg').style.display='none';
+}
+
+/** Writes the preview's heads, counts and rows from impView, in the office's
+    language. Kept apart from previewImport so a language change can repaint
+    it (setLang) without re-reading the file, re-enabling Import mid-import or
+    clearing a message on screen. p.skip is a dictionary key, not a sentence. */
+function paintImportPreview(){
+  if(!impView) return;
+  const {kind, shown, ready, dupes, noName}=impView;
+  // Column heads, one translated <th> each; the last, blank one holds the skip note.
+  const head=(...keys)=>'<tr>'+keys.map(k=>'<th>'+esc(tr(k))+'</th>').join('')+'<th></th></tr>';
+  // Every count has a One and a Many key, so one job never reads "1 jobs".
+  // Both keys are written out whole: the page's key scans read literals only.
+  const plural=(n,one,many)=>n===1 ? tr(one) : tr(many, n);
+  const counts=(readyKeys,dupeKeys)=>plural(ready,...readyKeys)
+    +(dupes?' · '+plural(dupes,...dupeKeys):'')
+    +(noName?' · '+plural(noName,'impSkippedNoNameOne','impSkippedNoNameMany'):'');
+  const row=(p,cells)=>'<tr'+(p.skip?' style="opacity:.45"':'')+'>'+cells
+    +'<td>'+(p.skip?esc(tr(p.skip)):'')+'</td></tr>';
+  let text;
+  if(kind==='pricelist'){
+    $('impHead').innerHTML=head('impColItem','impColPrice','impColUnit','impColFiledUnder');
+    text=counts(['impWillAddToCatalogOne','impWillAddToCatalogMany'],['impSkippedInCatalogOne','impSkippedInCatalogMany']);
+    // Rows already in the catalog are skipped, not updated, and their prices in this
+    // file are thrown away. Say so, and say where updating them lives.
+    if(dupes) text += ' ' + tr('impPricelistNoUpdate');
+    $('impRows').innerHTML=shown.slice(0,200).map(p=>row(p,
+      '<td>'+esc(p.name)+'</td>'
+      +'<td class="num">'+money(p.price)+'</td><td>'+esc(p.unit||'')+'</td>'
+      // A row already in the catalog was never classified, so it has no
+      // category: name one only when there is one, or the cell would say "Other".
+      +'<td>'+esc([catFenceTypeLabel(p.fence_type), p.category?catCategoryLabel(p.category):'']
+        .filter(Boolean).join(' · '))+'</td>')).join('');
+  } else if(kind==='jobs'){
+    $('impHead').innerHTML=head('impColCustomer','impColAddress','impColQuoted','impColPaid','impColStage');
+    text=counts(['impJobsWillImportOne','impJobsWillImportMany'],['impSkippedAlreadyHereOne','impSkippedAlreadyHereMany']);
+    $('impRows').innerHTML=shown.slice(0,200).map(p=>row(p,
+      '<td>'+esc(p.name)+'</td>'
+      +'<td>'+esc(p.address)+'</td><td class="num">'+money(p.total)+'</td>'
+      +'<td class="num">'+money(p.paid)+'</td><td>'+esc(jobStatusLabel(impStatus(p.statusRaw)))+'</td>')).join('');
+  } else {
+    $('impHead').innerHTML=head('impColName','impColPhone','impColEmail','impColAddress');
+    text=counts(['impWillImportOne','impWillImportMany'],['impSkippedAlreadyHereOne','impSkippedAlreadyHereMany']);
+    $('impRows').innerHTML=shown.slice(0,200).map(p=>row(p,
+      '<td>'+esc(p.name)+'</td><td>'+esc(p.phone)+'</td>'
+      +'<td>'+esc(p.email)+'</td><td>'+esc(p.address)+'</td>')).join('');
+  }
+  $('impCounts').textContent=text;
 }
 
 async function runImport(){
@@ -27588,7 +27789,7 @@ async function runImport(){
   msg('impMsg', tr('impImporting', impReady.length), 'working');
 
   const fail=async(done,error)=>{
-    msg('impMsg', done+' saved, then it stopped: '+error.message, 'err');
+    msg('impMsg', tr('impStoppedAfter', done, error.message), 'err');
     $('impGo').disabled=false;
     await loadAll();
   };
@@ -27611,9 +27812,10 @@ async function runImport(){
       done+=chunk.length;
     }
     await loadAll();
-    msg('impMsg', done+' items added to your catalog. Every one is marked "Imported — check '
-      +'this one", because which fence type and which part it is were worked out from the name. '
-      +'Open the Catalog tab and correct any that landed in the wrong place before quoting from them.', 'ok');
+    // On-screen words only. What is STORED above (source_doc, and the jobs'
+    // notes and ledger note below) stays English: the phone and the Catalog
+    // recognise the source_doc label by its exact text.
+    msg('impMsg', done===1 ? tr('impDonePricelistOne') : tr('impDonePricelistMany', done), 'ok');
     impReady=[]; impParsed=null;
     $('impPreviewBox').style.display='none'; $('impText').value='';
     // The setup wizard's own Supplier prices step, if it is what opened this
@@ -27646,7 +27848,7 @@ async function runImport(){
     // default only ever fills a blank at insert time.
     minimum_job_charge:numOr($('s_min').value, 200),
     minimum_labor_charge:numOr($('s_min_labor').value, 200),
-    referral_source:'Imported'
+    referral_source:REFERRAL_IMPORTED
   };
   // Ids are minted here rather than left to the database, so the opening
   // balance written afterwards knows which job it belongs to.
@@ -27712,9 +27914,7 @@ async function runImport(){
       // not take is worth saying out loud rather than failing the import.
       if(error){
         await loadAll();
-        msg('impMsg', done+' jobs imported, but the money already collected could not be '
-          +'recorded: '+error.message+' — those jobs will read as nothing paid until you '
-          +'add the payments by hand.', 'err');
+        msg('impMsg', tr('impJobsLedgerFailed', done, error.message), 'err');
         impReady=[]; impParsed=null;
         $('impPreviewBox').style.display='none'; $('impText').value='';
         return;
@@ -27724,12 +27924,11 @@ async function runImport(){
   }
 
   await loadAll();
+  const plural=(n,one,many)=>n===1 ? tr(one) : tr(many, n);
   msg('impMsg', kind==='jobs'
-    ? done+' jobs imported with their stage and the amount they were quoted'
-      +(opened? ', and '+opened+' opening balance'+(opened===1?'':'s')+' recorded for money '
-        +'they had already collected — so nobody gets invoiced twice for it' : '')+'.'
-    : done+' customers imported as leads. They are in the pipeline under New Lead, '
-      +'and in Reports their jobs will show the source as "Imported".', 'ok');
+    ? plural(done,'impDoneJobsOne','impDoneJobsMany')
+      +(opened ? ' '+plural(opened,'impDoneOpeningBalancesOne','impDoneOpeningBalancesMany') : '')
+    : plural(done,'impDoneCustomersOne','impDoneCustomersMany'), 'ok');
   impReady=[]; impParsed=null;
   $('impPreviewBox').style.display='none'; $('impText').value='';
 }
