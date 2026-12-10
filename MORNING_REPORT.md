@@ -818,3 +818,38 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **New in the backlog:** a by-eye check of the two steps in es/fr at 390px. The longer labels have to wrap inside the three-column row.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
 
+## Pass 27: the Business setup wizard's Supplier prices and Pricing tiers steps speak the office's language
+
+- **Why this item:**
+  - The 3D item is still waiting on your Save to Job decision and on a screenshot API Google doesn't document.
+  - The Android audit and Kotlin parity are still blocked on the Gradle SDK path (not retried).
+  - This was the next open translation bug. Steps 4 and 5 of setup were all English on a Spanish or French page: the "Supplier prices" heading and paragraph, all three buttons, the filter box, the "Check my catalog" panel, and the whole Pricing tiers step.
+- **What changed (website/dashboard.html `swSupplierHtml` / `swRenderCatalogCheck` / `swTiersHtml`, en/es/fr.mjs):**
+  - "Start from FenceFlowApp's catalog" and the filter placeholder reuse the Catalog tab's `catStartSeedBtn` / `catFilterPh`. They are the same controls over the same catalog.
+  - The tiers buttons, column heads and empty line reuse the Settings tab's `settingsTier*` keys. It is the same list, edited through the same dialog.
+  - 8 new keys: `swSupplierSub`, `swSupplierImportBtn`, `swSkipForNowBtn`, `swCatCheckHead`, `swCatCheckType` (`%s:`, French `%s :`), `swCatCheckMissing`, `swCatCheckCovered`, `swTiersSub`.
+  - The es/fr step name for tiers now matches the Settings heading for the same list: "Niveles de precios" (was "Niveles de precio") and "Paliers tarifaires" (was "Niveaux de prix").
+- **Assumptions:**
+  - The wizard's tiers empty line now reads the same as the Settings one: 'No pricing tiers yet — add one above, or press "Add starter tiers" for five to start from.' It used to say just "No pricing tiers yet.". Now there's one key instead of two near-copies. The line only shows when there are no tiers, which is exactly when the starter button is offered. All other English is unchanged word for word.
+  - Catalog role names in "Check my catalog" (e.g. "missing Line post, Post cap") stay English, the same as the Catalog tab's own "Missing:" line. Most seed roles have no translated name anywhere in the office yet. I added this to the backlog as one pass over all three places, rather than half-fixing it here.
+  - French says "lisses" for rails, as the fence-type fields already do (`ftbTopRail`).
+- **Tests:**
+  - New `tests/a281-office-setup-wizard-supplier-and-tiers-steps-speak-the-office-language.test.mjs` (5 tests):
+    - no old English literal is left, with a positive control;
+    - both steps and the catalog check, rendered for real in es and fr, show no English around the role names, and French gets its space before the colon;
+    - English reads as before;
+    - ids, the starter-button and empty-line states, and the empty check (no fence types) are unchanged;
+    - every key exists in all three languages with matching `%s` counts, the new keys are really translated, and the tiers step name matches the Settings heading.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a281: 5/5.
+  - a279, a280, settings-wizard, a25-new-company-onboarding, office-language-parity, a254: 44 pass, 0 fail, 9 skipped. The skips are a25's live checks, which the sandbox turns off.
+  - a270, a273, a274, a277, a278 and every `office-*` test: 61/61.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - Gradle: nothing under `app/` changed.
+  - No live test was run.
+- **New in the backlog:**
+  - Translated catalog role names, in all three places that show them.
+  - A by-eye check of the two steps in es/fr at 390px.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
+

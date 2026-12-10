@@ -2020,6 +2020,14 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     swBizOptionalNote:'Optional -- Next moves on even with this blank, and "%s" stays on your setup checklist as a reminder until a business name is actually entered, here or on the Settings tab.',
     swBizSkipBtn:'Skip this step for now',
     swRatesDepositNote:'Deposits are set per job, not here -- on the Deposit step of the New client wizard, or in the job\'s own Deposit ($) box. Leave it blank and the quote page asks for nothing up front.',
+    // The setup wizard's Supplier prices and Pricing tiers steps. The seed
+    // button and filter reuse the Catalog tab's keys; the tiers buttons, column
+    // heads and empty line reuse the Settings tab's settingsTier* keys.
+    swSupplierSub:'What you actually pay for panels, posts, rails and concrete -- every quote is priced off this list, never off a guess. Import a price list, start from FenceFlowApp\'s own catalog, or add items by hand below -- nothing here sends you to another page.',
+    swSupplierImportBtn:'Import price list', swSkipForNowBtn:'Skip for now',
+    swCatCheckHead:'Check my catalog', swCatCheckType:'%s:',
+    swCatCheckMissing:'missing %s', swCatCheckCovered:'every role covered.',
+    swTiersSub:'Different rates for different kinds of work. Optional -- Next moves on with none at all if that is how you price.',
     impNeedRows:'Paste rows or choose a file first.', impNothingReadable:'Nothing readable in that.',
     impImporting:'Importing %s…',
     catSeedAllPresent:'Your catalog already has every item from FenceFlowApp\'s seed catalog.',

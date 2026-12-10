@@ -25182,18 +25182,17 @@ async function swSaveBuild(){
     per-fence-type catalog editor (import OR "Start from FenceFlowApp's
     catalog" OR add by hand), so nothing here ever has to leave the wizard. */
 function swSupplierHtml(){
-  return `<div class="panel"><h2>Supplier prices</h2>
-    <p class="sub" style="margin-top:0">What you actually pay for panels, posts, rails and
-      concrete -- every quote is priced off this list, never off a guess. Import a price list,
-      start from FenceFlowApp's own catalog, or add items by hand below -- nothing here sends you
-      to another page.</p>
+  // The seed button and the filter box reuse the Catalog tab's own keys:
+  // they are the same controls over the same catalog.
+  return `<div class="panel"><h2>${esc(tr('swStepSupplier'))}</h2>
+    <p class="sub" style="margin-top:0">${esc(tr('swSupplierSub'))}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-      <button class="btn btn-sm" type="button" id="sw_import_prices">Import price list</button>
-      <button class="btn btn-sm btn-grey" type="button" id="sw_seed_catalog">Start from FenceFlowApp's catalog</button>
-      <button class="btn btn-sm btn-grey" type="button" id="sw_skip_supplier">Skip for now</button>
+      <button class="btn btn-sm" type="button" id="sw_import_prices">${esc(tr('swSupplierImportBtn'))}</button>
+      <button class="btn btn-sm btn-grey" type="button" id="sw_seed_catalog">${esc(tr('catStartSeedBtn'))}</button>
+      <button class="btn btn-sm btn-grey" type="button" id="sw_skip_supplier">${esc(tr('swSkipForNowBtn'))}</button>
     </div>
     <div id="sw_catCheck" class="sub" style="margin-bottom:10px"></div>
-    <input id="sw_cat_filter" placeholder="Filter by name, supplier, fence type, category or role…" style="margin-bottom:10px">
+    <input id="sw_cat_filter" placeholder="${esc(tr('catFilterPh'))}" style="margin-bottom:10px">
     <div id="sw_catSections"></div>
   </div>`;
 }
@@ -25214,14 +25213,17 @@ function swRenderCatalogCheck(){
   if(!el) return;
   const types = swSupplierFenceTypes(buildTemplates);
   if(!types.length){ el.innerHTML=''; return; }
+  // Role names go through bizPretty, as on the Catalog tab's own "Missing:"
+  // line -- catalog roles have no translated names anywhere in the office yet.
   const lines = types.map(t=>{
     const missing = catalogMissingRoles(catalog, t);
+    const head = `<strong>${esc(tr('swCatCheckType', catFenceTypeLabel(t)))}</strong>`;
     return missing.length
-      ? `<div><strong>${esc(catFenceTypeLabel(t))}:</strong> missing ${esc(missing.map(r=>bizPretty(r)).join(', '))}</div>`
-      : `<div><strong>${esc(catFenceTypeLabel(t))}:</strong> every role covered.</div>`;
+      ? `<div>${head} ${esc(tr('swCatCheckMissing', missing.map(r=>bizPretty(r)).join(', ')))}</div>`
+      : `<div>${head} ${esc(tr('swCatCheckCovered'))}</div>`;
   }).join('');
   el.innerHTML = `<div class="panel" style="background:var(--surface)">
-    <strong style="display:block;margin-bottom:4px">Check my catalog</strong>${lines}
+    <strong style="display:block;margin-bottom:4px">${esc(tr('swCatCheckHead'))}</strong>${lines}
   </div>`;
 }
 
@@ -25245,17 +25247,18 @@ function maybeRefreshSetupSupplierStep(){
 /* ---------- step: pricing tiers ---------- */
 
 function swTiersHtml(){
-  return `<div class="panel"><h2>Pricing tiers</h2>
-    <p class="sub" style="margin-top:0">Different rates for different kinds of work. Optional --
-      Next moves on with none at all if that is how you price.</p>
+  // The buttons, column heads and empty line reuse the Settings tab's Pricing
+  // Tiers keys: it is the same list, edited through the same tier dialog.
+  return `<div class="panel"><h2>${esc(tr('swStepTiers'))}</h2>
+    <p class="sub" style="margin-top:0">${esc(tr('swTiersSub'))}</p>
     <div style="display:flex;gap:8px;margin:6px 0">
-      <button class="btn btn-sm" type="button" id="sw_tier_add">Add a tier</button>
-      ${!tiers.length ? '<button class="btn btn-sm btn-grey" type="button" id="sw_tier_starter">Add starter tiers</button>' : ''}
+      <button class="btn btn-sm" type="button" id="sw_tier_add">${esc(tr('settingsTierAddBtn'))}</button>
+      ${!tiers.length ? `<button class="btn btn-sm btn-grey" type="button" id="sw_tier_starter">${esc(tr('settingsTierAddStarterBtn'))}</button>` : ''}
     </div>
     <div class="scroll"><table>
-      <thead><tr><th>Name</th><th>Labor $/ft</th><th>Markup %</th><th>Discount %</th><th></th></tr></thead>
+      <thead><tr><th>${esc(tr('settingsTierColName'))}</th><th>${esc(tr('settingsTierColLabor'))}</th><th>${esc(tr('settingsTierColMarkup'))}</th><th>${esc(tr('settingsTierColDiscount'))}</th><th></th></tr></thead>
       <tbody id="sw_tierRows"></tbody></table></div>
-    <div class="empty" id="sw_tierEmpty" style="display:${tiers.length?'none':'block'}">No pricing tiers yet.</div>
+    <div class="empty" id="sw_tierEmpty" style="display:${tiers.length?'none':'block'}">${esc(tr('settingsTierEmpty'))}</div>
   </div>`;
 }
 function swWireTiers(){
