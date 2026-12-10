@@ -62,3 +62,48 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Tests run: none could be executed, a fourth time.** `node` by full path and running any Python file both need approval, so I did not work around it. This change is CSS only: no element id, markup, script or i18n key changed, so the syntax, id and wiring gates have nothing new to read. No existing test or script refers to the changed values (I searched `tests/` and `scripts/` for `btn-ghost`, `set-dirty` and `#48566B`). Before merging, please run `node --test tests/a260-*.test.mjs` and `node scripts/run-pages-gates.mjs`. Then look at the light theme: Settings with a changed field, the Catalog toolbar, and New email.
 - **Assumptions:** The owner's new top-priority item (Google 3D Earth on site and phone) appeared in NIGHT_SHIFT.md while this pass was in progress. This pass was already finished and self-contained, so I committed it first rather than throw it away, and the 3D item is next. I made the ghost buttons follow the page rather than switching them to `.btn-grey`. That keeps every class name and selector the JS and tests use, and keeps ghost (quieter than grey) as a separate visual level.
 
+## Pass 5: Google 3D Earth, website entry point (owner's top-priority item, sub-step 1 of several)
+
+- **What changed:**
+  - **`website/dashboard.html`:** the job sheet's Fence Runs panel now has **View in 3D** (en/es/fr) beside "Measure from satellite". It opens `fence3d.html` in one named tab (`fenceflow3d`, so repeated clicks reuse it). The studio is centred on the job's stored `site_lat/site_lon`, and the job address is passed as `?address=`. If the browser blocks the pop-up, the office says so.
+    - It deliberately **does not geocode** on open. `openSatellite()`'s geocode writes `site_lat/site_lon` back to the job, and only looking shouldn't change a job.
+    - When the studio's "Save to Job" posts its measurement back, the office checks the message comes from its own origin, from the window it opened, and has the studio's own type. It then **shows** "The 3D studio measured N ft (points, gates). It has not been added to this job" under the runs. **It does not write the drawing.** Writing a drawing into a job withdraws an approved customer's approval (the live `reapproval_on_drawing_change` trigger), so that is the owner's decision; it is logged in NIGHT_SHIFT.md.
+  - **`website/fence3d.html`:**
+    - Coordinates are checked before use: off-globe values, trailing junk and 0 are refused, not flown to.
+    - A known property opens at 120 m rather than 160 m, so Google's finest tile level loads on the first view.
+    - The job address is carried into the hint and into the payload's `address`.
+    - A **Full Screen** button appears only where the Fullscreen API exists, so it is hidden on iPhone Safari, which allows full screen for video only.
+- **Sharpness (the "4K" ask), honestly:** Map3DElement already renders at the device's full pixel ratio, and nothing on this page scales its canvas down; I checked the CSS. So the code throws no resolution away. Full screen gives it every pixel of a 4K monitor. **The detail of the imagery itself is limited by Google's photorealistic 3D data for each location**, and no code can sharpen that. A 3840x2160 snapshot export is *not* built, because Map3DElement has no documented screenshot API that I could verify offline. It is logged as a sub-step to check before building.
+- **Phone:** not started this pass. It is the next sub-step: a WebView screen opening the hosted `fence3d.html`. The page already calls `window.AndroidFence3D.onSaveFenceLayout(json)` when that bridge exists.
+- **How to switch the 3D map on (owner steps; nothing was done against Google):**
+  1. In Google Cloud Console, on the billing account you want charged, enable **Maps JavaScript API**, **Map Tiles API** (photorealistic 3D tiles) and **Places API (New)**. All three are paid per load.
+  2. Create an **API key**. Under *Application restrictions* choose **Websites** and add `https://fenceflowapp.com/*` and `https://www.fenceflowapp.com/*`. `/dev/` is on the same host, so it is covered. Under *API restrictions*, allow only those three APIs.
+  3. Put it in `website/config.js` as `MAPS_KEY: '…'` and redeploy. `scripts/build-dev-site.mjs` already carries `MAPS_KEY` into `/dev/config.js` (a256 pins that).
+  4. **Phone:** if the app opens the hosted page in a WebView (the planned design), the same website key works, because the page's origin is fenceflowapp.com. A separate Android key is needed only if the native Maps 3D SDK is used instead. In that case restrict it to the app's package name plus its SHA-1 and keep it in `local.properties`, which is gitignored, exposed through BuildConfig.
+  5. Never commit the key in a test or fixture: a256 fails on any `AIza…` literal in the studio.
+- **New test:** `tests/a261-the-3d-studio-opens-from-the-job.test.mjs`. It checks that:
+  - the button exists in the runs panel, is wired, and opens the studio by relative path in a named tab, keeping the opener
+  - opening the studio makes no fetch and no database call
+  - the message listener checks origin, source and type, and contains no write of any kind
+  - the three strings exist in all three languages with three `%s` each
+  - the studio's coordinate check is run against 10 inputs (lifted and executed, not regex-matched)
+  - the full-screen button starts hidden and is revealed only behind the API check
+  - every a256 canary anchor still appears exactly once
+- **Tests run:** the session that wrote this pass couldn't run node and left it uncommitted. The next session (5b, below) could run node, ran everything, fixed two failures and committed the pass.
+- **Assumptions:** The owner's item arrived mid-session. I committed the finished pass 4 first, then did this as its own commit. "Measurement shown, not written" is my call: the alternative silently withdraws customers' approvals.
+
+## Pass 5b: pass 5 verified, two regressions fixed, committed
+
+- **Context:** pass 5 was on disk but uncommitted and had never been run. `node` works in this session, so I ran every gate before committing it.
+- **Two failures found and fixed:**
+  - **a241 (pages gate), 23b:** pass 5 added a second direct `showToast(` call, for a 3D measurement arriving after its job sheet was closed. The office allows exactly one caller, inside `msg()`, so that toasts can't double up. I removed the toast. It was also the weak behaviour the backlog flagged: an info toast fades in 2.5 s and the measurement would have been lost. The measurement is now **kept** (`studio3d.measured`) and shown in the runs panel when that job's sheet is opened again (`showJob`), and only for that job.
+  - **Related bug fixed while there:** `#jobRunsMsg` was never cleared when a different job opened. Any runs note, including a 3D measurement, could sit under the next customer's runs. `showJob` now clears it before putting back the measurement for this job, if there is one.
+  - **a258 (committed in pass 2, red on HEAD):** its "no `role=\"tab\"`" check matched quote.html's own comment explaining why the tabs were removed. The comment was reworded ("the tab role"); the test's rule is unchanged. Logged a follow-up to make markup checks skip HTML comments.
+- **a261 extended:** the listener must store the measurement and must not toast. `showJob` must clear the runs note and then restore only a measurement whose job id matches.
+- **Tests run (all green):**
+  - `node --test` on a257, a258, a259, a260, a261 and office-language-parity: 29/29.
+  - `node tests/a256-…`: 37/37.
+  - `node scripts/run-pages-gates.mjs`: **26/26 gates green** (it was 25/26 before the a241 fix).
+  - `./gradlew testDebugUnitTest` was not run: nothing under `app/` changed in pass 5 or 5b.
+- **Assumption:** only one studio tab is tracked. Opening the studio for job B drops a measurement still waiting for job A. That is acceptable, because the studio is one named tab that the second click reuses.
+

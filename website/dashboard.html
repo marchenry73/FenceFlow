@@ -4163,6 +4163,13 @@
 
     <div class="panel" id="panelRuns"><h2 data-t="jobSecRuns">Fence Runs</h2>
       <button class="btn btn-sm btn-grey" id="openSat" data-t="jobMeasureSatBtn" style="margin-bottom:10px">Measure from satellite</button>
+      <!-- The 3D studio (fence3d.html), opened on THIS job's property. It is a
+           second window, not a sheet: it loads Google's code, and a page that
+           holds the session must not (tests/a233). What it measures comes back
+           by postMessage and is SHOWN, not written. Writing a drawing into a job
+           withdraws the customer's approval (reapproval_on_drawing_change), so
+           that step needs a decision first. -->
+      <button class="btn btn-sm btn-grey" id="open3d" type="button" data-t="job3dBtn" style="margin-bottom:10px">View in 3D</button>
       <div class="msg" id="jobRunsMsg"></div>
       <div id="jobRuns"></div></div>
     <div class="panel"><h2 data-t="jobSecPhotos">Photos &amp; Documents</h2>
@@ -20720,6 +20727,53 @@ async function openSatellite(){
   await satDraw();
 }
 
+/* THE 3D STUDIO, OPENED ON THE JOB IT IS ABOUT.
+   fence3d.html opens centred on the job's stored site_lat/site_lon when it
+   has them. Otherwise it starts at its default, and the address rides along
+   so the studio can show it and put it on what it hands back. This does NOT
+   geocode the way openSatellite() does. That would be a database write
+   (site_lat/site_lon) caused by only looking.
+   A named target, so a second click brings the same studio tab back rather
+   than opening a stack of them. Not noopener: the opener is how the studio
+   hands its measurement back. It is our own origin, and it holds no session. */
+let studio3d = null;               // { win, jobId } for the window we opened
+function open3dStudio(){
+  const j = openJob;
+  if(!j) return;
+  const q = new URLSearchParams();
+  const lat = Number(j.site_lat), lon = Number(j.site_lon);
+  if(Number.isFinite(lat) && Number.isFinite(lon) && lat && lon){
+    q.set('lat', String(lat)); q.set('lng', String(lon));
+  }
+  const addr = (j.address || '').trim();
+  if(addr) q.set('address', addr.slice(0, 200));
+  const qs = q.toString();
+  const win = window.open('fence3d.html' + (qs ? '?' + qs : ''), 'fenceflow3d');
+  if(!win){ msg('jobRunsMsg', tr('job3dBlocked'), 'err'); return; }
+  studio3d = { win, jobId: j.id };
+}
+
+/* WHAT THE STUDIO SENDS BACK IS SHOWN, NOT SAVED. Only from our own origin,
+   only from the window this page opened, and only the studio's own message
+   type. Anything else is somebody else's message and is ignored. It goes beside
+   the runs when the same job is still open. Otherwise it is kept, and shown
+   when that job's sheet is opened again (showJob), so it is never put
+   under a different customer's runs and never lost to a toast that fades. */
+window.addEventListener('message', e => {
+  if(e.origin !== location.origin) return;
+  if(!studio3d || e.source !== studio3d.win) return;
+  const d = e.data;
+  if(!d || d.type !== 'FENCEFLOW_3D_SAVED' || !d.payload) return;
+  const p = d.payload;
+  const lf = Number(p.linearFeet);
+  if(!Number.isFinite(lf) || lf < 0) return;
+  const pts = Array.isArray(p.points) ? p.points.length : 0;
+  const gts = Array.isArray(p.gates) ? p.gates.length : 0;
+  const text = tr('job3dMeasured', String(lf), String(pts), String(gts));
+  studio3d.measured = text;
+  if(openJob && openJob.id === studio3d.jobId) msg('jobRunsMsg', text, 'info');
+});
+
 /* ---------- owner ask #5: precision on the satellite trace --------------
    Four small pure helpers -- the closest point on one segment, the closest
    point (and which segment) on the whole polyline, snapping a new point to
@@ -22314,6 +22368,13 @@ async function showJob(id){
   loadJobFieldChanges(openJob);
   if(!openJob) return;
   renderJobHeader();
+  // The runs panel's message belongs to the job it was written under. Cleared
+  // so the last job's note (a save, a 3D measurement) is not shown under this
+  // one, then the 3D studio's measurement for THIS job is put back if any.
+  $('jobRunsMsg').className = 'msg'; $('jobRunsMsg').textContent = '';
+  if (studio3d && studio3d.measured && String(studio3d.jobId) === String(openJob.id)) {
+    msg('jobRunsMsg', studio3d.measured, 'info');
+  }
   // A preview left over from whichever job was open before this one is not
   // this job's price -- "Keep this price" must never commit a stranger's
   // numbers onto the job now on screen.
@@ -31619,6 +31680,7 @@ $('impOverlay').addEventListener('click',e=>{ if(e.target.id==='impOverlay') $('
 // Called without arguments on purpose: the listener's own click event would
 // arrive as `reuse` and be truthy, which would re-render a file never read.
 $('openSat').addEventListener('click',openSatellite);
+$('open3d').addEventListener('click',open3dStudio);
 satWire();
 $('impPreview').addEventListener('click',()=>previewImport());
 $('impGo').addEventListener('click',runImport);
