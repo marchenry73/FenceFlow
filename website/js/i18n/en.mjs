@@ -746,6 +746,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     opPricedMsg:'Priced at the office — %s.',
     opPricedAnchoredMsg:'Estimate re-priced at the office — %s. That does not change what they owe: they are billed %s, the price they accepted.',
     jobRunsEmpty:'No fence runs. Draw one in the phone app, or use Measure from satellite above.',
+    runFtTyped:'%s ft (typed)', runFtMeasured:'%s ft measured', runNoGeometry:'No geometry yet',
+    runFtTypedNotDrawn:'%s ft (typed, not drawn)',
     reEditBtn:'Correct this run',
     reHead:'Correct this run',
     reSidesLbl:'Sides, in feet',

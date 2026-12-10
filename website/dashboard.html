@@ -22234,10 +22234,10 @@ function runScaleBarFeet(scale, pxPerFoot, targetPx){
     that is neither (drawn with under two points). Pure. */
 function runFootageLabel(r, points, pxPerFoot){
   if((r.manual_linear_feet||0)>0 && (!points || points.length<2)){
-    return Math.round(r.manual_linear_feet)+' ft (typed)';
+    return tr('runFtTyped', fmtFeet(r.manual_linear_feet));
   }
-  if(points && points.length>1) return Math.round(runLengthFt(points, effectiveClosedLoop(points, r.closed_loop), pxPerFoot))+' ft measured';
-  return 'No geometry yet';
+  if(points && points.length>1) return tr('runFtMeasured', fmtFeet(runLengthFt(points, effectiveClosedLoop(points, r.closed_loop), pxPerFoot)));
+  return tr('runNoGeometry');
 }
 
 // Colours straight off PlanColors.kt (ui/theme/PlanColors.kt), so a corner,
@@ -22297,10 +22297,15 @@ function drawRunCanvas(canvas, run, pxPerFoot){
     g.beginPath(); g.arc(p.x,p.y,5,0,Math.PI*2);
     g.fillStyle = RUN_COLOR_GATE; g.fill();
     g.lineWidth=1.5; g.strokeStyle='#fff'; g.stroke();
-    const label = (gt.widthFt||0)+' ft gate';
+    // Same words as the satellite overlay's gate label ("portón de 4 pies").
+    const label = tr('satGateCanvasLbl', gt.widthFt||0);
     g.font='600 11px ui-sans-serif,system-ui,sans-serif';
-    g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=3; g.strokeText(label, p.x+8, p.y+4);
-    g.fillStyle=RUN_COLOR_CORNER; g.fillText(label, p.x+8, p.y+4);
+    // es/fr labels run about twice as long as "4 ft gate"; a gate near the
+    // right edge puts its label on its left rather than off the canvas.
+    const lw = g.measureText(label).width;
+    const lx = (p.x+8+lw > W-4 && p.x-8-lw >= 4) ? p.x-8-lw : p.x+8;
+    g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=3; g.strokeText(label, lx, p.y+4);
+    g.fillStyle=RUN_COLOR_CORNER; g.fillText(label, lx, p.y+4);
   });
 
   if(xy.length>1){
@@ -22313,7 +22318,7 @@ function drawRunCanvas(canvas, run, pxPerFoot){
     g.moveTo(bx+barPx,by-4); g.lineTo(bx+barPx,by+4);
     g.stroke();
     g.fillStyle='#5A6472'; g.font='500 10px ui-sans-serif,system-ui,sans-serif';
-    g.fillText(barFt+' ft', bx, by-6);
+    g.fillText(fmtFt(barFt), bx, by-6);
   }
 }
 
@@ -22327,7 +22332,7 @@ function drawManualFeetBar(canvas, feet){
   g.beginPath(); g.moveTo(24,y); g.lineTo(W-24,y); g.stroke();
   g.lineCap='butt';
   g.fillStyle=RUN_COLOR_CORNER; g.font='600 13px ui-sans-serif,system-ui,sans-serif'; g.textAlign='center';
-  g.fillText(Math.round(feet||0)+' ft (typed, not drawn)', W/2, y-12);
+  g.fillText(tr('runFtTypedNotDrawn', fmtFeet(feet)), W/2, y-12);
   g.textAlign='left';
 }
 

@@ -732,6 +732,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     opPricedMsg:'Precio calculado en la oficina: %s.',
     opPricedAnchoredMsg:'Estimación recalculada en la oficina: %s. Eso no cambia lo que debe: se le factura %s, el precio que aceptó.',
     jobRunsEmpty:'No hay tramos de cerca. Dibuje uno en la app del teléfono o use Medir desde satélite arriba.',
+    runFtTyped:'%s pies (escritos a mano)', runFtMeasured:'%s pies medidos', runNoGeometry:'Aún sin dibujo',
+    runFtTypedNotDrawn:'%s pies (escritos a mano, sin dibujar)',
     reEditBtn:'Corregir este tramo',
     reHead:'Corregir este tramo',
     reSidesLbl:'Lados, en pies',

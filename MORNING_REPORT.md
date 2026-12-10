@@ -1418,3 +1418,34 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test reached the network.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 44: the Fence Runs panel speaks the office's language
+
+- **Why this item:**
+  - The 3D items left still need your Save to Job decision, and a screenshot API Google doesn't document.
+  - Gradle is still blocked: there's still no Android SDK at `C:\Users\march\AppData\Local\Android`.
+  - So I took the open follow-up from pass 42: the run canvas drew "ft gate" and "ft" in English.
+- **What changed (`website/dashboard.html`, en/es/fr):**
+  - I first checked the backlog's question. `drawRunCanvas` has two callers: the job sheet's Fence Runs panel and the run editor's preview. Both are on screen only; no print or English-only copy uses it.
+  - Gate label: reuses the satellite overlay's `satGateCanvasLbl` ("portón de 4 pies", "portail de 4 pi").
+  - Scale bar: `fmtFt`.
+  - **Also English, fixed in the same pass:** the line under each run (`runFootageLabel`: "120 ft measured", "ft (typed)", "No geometry yet") and the typed-only bar ("ft (typed, not drawn)"). They now use 4 new keys (`runFtTyped`, `runFtMeasured`, `runNoGeometry`, `runFtTypedNotDrawn`) with `fmtFeet`. A long run now reads "1,234 ft measured" in English, where it used to read "1234 ft measured".
+  - **Layout fix:** the es/fr gate label is about twice as long, so a gate at a run's right-hand end now draws its label on its left instead of off the canvas. This applies in English too, when a label wouldn't fit.
+  - **Assumption:** "typed" is "escritos a mano" in Spanish, the phrase the run editor already uses (`reTypedOnly`), and "saisis à la main" in French.
+- **Tests:**
+  - a293 (new) runs the real `runFootageLabel`, `drawRunCanvas` and `drawManualFeetBar` in en/es/fr against a recording canvas. It checks:
+    - the words and number style in each language;
+    - no English is drawn in es/fr;
+    - a right-edge gate's label stays on the canvas, and a left-side gate's label stays on its right;
+    - every key is present with one `%s`;
+    - no English literal is left in those three functions (comments are stripped first).
+  - a243 and catalog-run-viewer: their harnesses now load `fmtFeet` from the page. a243's stand-in `tr` now reads the real en.mjs (it used to return the key).
+- **Tests run:**
+  - a293, a243, catalog-run-viewer, a291, a270 sandboxed: green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite: **3507 pass, 0 fail, 130 skipped, 3 todo**.
+- **Not run:**
+  - Gradle (no SDK). Nothing under `app/` changed.
+  - No live test reached the network.
+- **Found on the way** (logged in the backlog): a fractional gate width prints "4.5" in French on both canvases.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+

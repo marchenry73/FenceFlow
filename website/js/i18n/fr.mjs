@@ -732,6 +732,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     opPricedMsg:'Chiffré au bureau : %s.',
     opPricedAnchoredMsg:'Estimation rechiffrée au bureau : %s. Cela ne change pas ce qu’il doit : il est facturé %s, le prix qu’il a accepté.',
     jobRunsEmpty:'Aucune section de clôture. Dessinez-en une dans l’app mobile, ou utilisez Mesurer par satellite ci-dessus.',
+    runFtTyped:'%s pi (saisis à la main)', runFtMeasured:'%s pi mesurés', runNoGeometry:'Pas encore de tracé',
+    runFtTypedNotDrawn:'%s pi (saisis à la main, non dessinés)',
     reEditBtn:'Corriger cette section',
     reHead:'Corriger cette section',
     reSidesLbl:'C\u00f4t\u00e9s, en pieds',
