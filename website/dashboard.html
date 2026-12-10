@@ -5534,9 +5534,11 @@ await i18nUse(i18nPreferred());
    to repaint, and the first paint is already in the new language.
 
    Not here, on purpose: the Schedule and Catalog (setLang repaints those
-   itself), Settings, Billing and Trash (reloaded on every open), and Email
-   (its own loader). Settings-tab editors must never be redrawn under
-   somebody's typing. */
+   itself), and Settings, Billing and Trash (reloaded on every open).
+   Settings-tab editors must never be redrawn under somebody's typing.
+   Email IS here, though its list reloads on every open: the open
+   conversation in its reader does not, and it is redrawn from memory without
+   asking the mailbox again (repaintMailForLang). */
 let dataPainted = false;
 let shownTab = 'dash';
 const langStaleTabs = new Set();
@@ -5551,10 +5553,11 @@ function langRepaintersFor(tab){
     case 'time':       return [renderTime];
     case 'reports':    return [renderReports, renderCycles, renderCosting, renderAudit, renderAging];
     case 'automation': return [renderAutomation];
+    case 'mail':       return [repaintMailForLang];
     default:           return [];
   }
 }
-const LANG_REPAINT_TABS = ['dash','jobs','pipe','prod','materials','crew','time','reports','automation'];
+const LANG_REPAINT_TABS = ['dash','jobs','pipe','prod','materials','crew','time','reports','automation','mail'];
 /* Repaints one tab if a language change left it stale. Each renderer is
    guarded on its own, and an async one's rejection is caught too (a plain
    try/catch would let it sail past), so one panel failing to redraw can never
@@ -29697,6 +29700,13 @@ const mailOpened = new Map();     // message id -> mail-message "open" answer (s
 const mailOpening = new Map();    // message id -> the open request in flight, so a redraw never asks twice
 const mailPrefs = new Map();      // message id -> { images, plain }
 const mailNotes = new Map();      // message id -> { text, kind }: the last thing that went wrong with it
+// message id -> the last "open" answer of ANY state. mailOpened keeps only the
+// good ones, so that every ordinary redraw retries a failed one; a language
+// change must not, so it redraws from this instead (renderMailReader noFetch).
+const mailAnswered = new Map();
+// How the thread list was last drawn, so a language change can draw it the
+// same way again from memory. null while it shows its static "Loading…".
+let mailListRepaint = null;
 let mailSyncBusy = false, mailSyncedAt = 0, mailPollTimer = null, mailBadgeTimer = null, mailSearchTimer = null;
 let mailCompose = null;
 const MAIL_PAGE = 50;
@@ -29922,6 +29932,36 @@ async function openMailTab(){
   if (!mailPollTimer) mailPollTimer = setInterval(mailPollTick, MAIL_POLL_MS);
   if (Date.now() - mailSyncedAt >= MAIL_SYNC_GAP_MS) syncMail(false);
 }
+/* THE EMAIL TAB, AFTER A LANGUAGE CHANGE (langRepaintersFor 'mail').
+   Its folder names, the "no mailbox" bar, the thread list (unread / starred
+   / archive names, "No subject", the drafts' "sends at") and the open
+   conversation (Assigned, Notes, Link to a job, Reply...) are all written by
+   code, so they stayed in the old language until the next mail reload --
+   and the open conversation is not reloaded even by reopening the tab.
+   Everything here is drawn from memory: no thread list, draft or message
+   is fetched again, and a message is not re-opened in the mailbox (which
+   would mark it read again). A typed internal note survives (see
+   renderMailReader). The status lines (#mailSyncNote, #mailMsg) are passing
+   messages and are left for the next action to replace.
+   One panel failing stops none of the others; the first failure is thrown
+   once they have all run, for repaintTabForLang to report. (No console call
+   here: this section logs nothing, so a password can never be logged.) */
+function repaintMailForLang(){
+  if (!canUseMail || !mailTabOpen()) return;
+  let failed = null;
+  const parts = [
+    renderMailNoAccount,
+    renderMailFolders,
+    () => { if (mailListRepaint) mailListRepaint(); },
+    // Only a conversation that has finished loading. While another is
+    // loading, the reader shows "Loading…", which carries its own key.
+    () => { if (mailThreadIsOpen(mailThread && mailThread.id)) renderMailReader({ noFetch: true }); },
+  ];
+  for (const redraw of parts) {
+    try { redraw(); } catch (e) { failed = failed || e; }
+  }
+  if (failed) throw failed;
+}
 function mailPollTick(){
   if (!mailTabOpen()) { clearInterval(mailPollTimer); mailPollTimer = null; return; }
   if (!document.hidden) syncMail(false);
@@ -30095,15 +30135,23 @@ async function loadMailThreads(reset, keep){
   const p = { p_folder: mailView.folder, p_account: mailView.account || null, p_query: mailView.query || null, p_limit: MAIL_PAGE };
   const last = mailView.threads[mailView.threads.length - 1];
   if (!reset && last) { p.p_before = last.last_message_at; p.p_before_id = last.id; }
-  if (reset && !keep) $('mailThreads').innerHTML = `<div class="empty" style="padding:12px">${esc(tr('loadingSection'))}</div>`;
-  if (mailView.folder === 'drafts') { await loadMailDrafts(); return; }
+  // The placeholder carries its own key, so a language change while the list
+  // loads rewrites it (applyStaticText) rather than leaving the old word.
+  if (reset && !keep) {
+    $('mailThreads').innerHTML = `<div class="empty" style="padding:12px" data-t="loadingSection">${esc(tr('loadingSection'))}</div>`;
+    mailListRepaint = null;
+  }
+  if (mailView.folder === 'drafts') { await loadMailDrafts(seq); return; }
   // mail_list_threads2, not mail_list_threads: the old one has no idea a thread
   // can be archived, so it cannot hide one. The old one is still there and still
   // works, which is the point -- if this misbehaves, the fix is one word.
   const { data, error } = await db.rpc('mail_list_threads2', p);
   if (seq !== mailView.seq) return;
   if (error) {
-    $('mailThreads').innerHTML = `<div class="empty" style="padding:12px">${esc(plainError(error.message))}</div>`;
+    mailListRepaint = () => {
+      $('mailThreads').innerHTML = `<div class="empty" style="padding:12px">${esc(plainError(error.message))}</div>`;
+    };
+    mailListRepaint();
     $('mailMore').style.display = 'none';
     return;
   }
@@ -30116,15 +30164,32 @@ async function loadMailThreads(reset, keep){
 /* His own unfinished mail. RLS already limits this to the author, so there is
    no author filter here: a filter the server also applies is a second rule that
    can drift from the first. */
-async function loadMailDrafts(){
+async function loadMailDrafts(seq){
   const { data, error } = await db.from('mail_drafts')
     .select('id, subject, to_text, body, updated_at, kind, send_at, send_state, send_error')
     .order('updated_at', { ascending: false }).limit(MAIL_PAGE);
-  const box = $('mailThreads');
+  // Drafts, then Inbox, clicked quickly: the drafts read could land after the
+  // inbox's and paint drafts under the Inbox folder. The same seq as the
+  // thread list's own reads, so only the latest request draws.
+  if (seq !== mailView.seq) return;
   $('mailMore').style.display = 'none';
-  if (error) { box.innerHTML = `<div class="empty" style="padding:12px">${esc(plainError(error.message))}</div>`; return; }
+  if (error) {
+    mailListRepaint = () => {
+      $('mailThreads').innerHTML = `<div class="empty" style="padding:12px">${esc(plainError(error.message))}</div>`;
+    };
+    mailListRepaint();
+    return;
+  }
   const rows = Array.isArray(data) ? data : [];
   mailView.threads = [];
+  mailListRepaint = () => paintMailDrafts(rows);
+  mailListRepaint();
+}
+
+/* The drafts list, from rows already read. Separate from the read so a
+   language change can draw it again without asking for the drafts again. */
+function paintMailDrafts(rows){
+  const box = $('mailThreads');
   if (!rows.length) { box.innerHTML = `<div class="empty" style="padding:12px">${esc(tr('mailNoDrafts'))}</div>`; return; }
   const now = new Date();
   box.innerHTML = rows.map(d => {
@@ -30170,6 +30235,7 @@ function renderMailThreads(){
     box.innerHTML = mailView.threads.map(t => threadRowHtml(t, ctx)).join('');
   }
   $('mailMore').style.display = mailView.more ? '' : 'none';
+  mailListRepaint = renderMailThreads;
 }
 
 async function openMailThread(id){
@@ -30177,7 +30243,8 @@ async function openMailThread(id){
   mailView.selected = id;
   document.querySelectorAll('#mailThreads .mail-row').forEach(r => r.classList.toggle('on', r.dataset.thread === id));
   $('mailGrid').dataset.view = 'reader';
-  $('mailReaderBody').innerHTML = `<div class="empty">${esc(tr('loadingSection'))}</div>`;
+  $('mailReaderBody').innerHTML = `<div class="empty" data-t="loadingSection">${esc(tr('loadingSection'))}</div>`;
+  delete $('mailReaderBody').dataset.thread;
   // Newest 200, shown oldest first.
   const [msgs, links] = await Promise.all([
     db.from('mail_messages').select(MAIL_MSG_COLS).eq('thread_id', id)
@@ -30204,10 +30271,32 @@ async function openMailThread(id){
   renderMailReader();
 }
 
-function renderMailReader(){
+/* opts.noFetch: a redraw that must not ask the mailbox for anything (a
+   language change). Messages are drawn from their last answer, failed ones
+   included, instead of being opened again. */
+function renderMailReader(opts){
   const box = $('mailReaderBody');
   const t = mailThread;
-  if (!t) { box.innerHTML = `<div class="empty">${esc(tr('mailSelectThread'))}</div>`; return; }
+  if (!t) {
+    box.innerHTML = `<div class="empty" data-t="mailSelectThread">${esc(tr('mailSelectThread'))}</div>`;
+    delete box.dataset.thread;
+    return;
+  }
+  /* WHAT WAS BEING TYPED SURVIVES THE REDRAW. This function rebuilds the
+     whole reader, and it runs far more often than it looks: when the
+     thread's labels and notes arrive a moment after it opens, on every
+     "expand", label, link and unlink, and on a language change. Each one used
+     to wipe a half-written internal note and the job picked in "Link to a
+     job". Kept only within the same conversation: a note started on one
+     thread must never turn up under another. */
+  const same = box.dataset.thread === t.id;
+  const noteEl = same ? $('mnt_text') : null;
+  const keepNote = noteEl ? {
+    value: noteEl.value, focused: document.activeElement === noteEl,
+    start: noteEl.selectionStart, end: noteEl.selectionEnd,
+  } : null;
+  const pickEl = same && t.linking ? box.querySelector('[data-role="jobpick"]') : null;
+  const keepPick = pickEl ? pickEl.value : '';
   const row = mailView.threads.find(x => x.id === t.id);
   const lastMsg = t.msgs[t.msgs.length - 1];
   const subject = cleanLine((row && row.subject) || (lastMsg && lastMsg.subject)) || tr('mailNoSubject');
@@ -30265,10 +30354,31 @@ function renderMailReader(){
     + `${linkBox}</div>`
     + t.msgs.map(m => mailExpanded.has(m.id)
         ? `<div class="mm open" data-dir="${mailDir(m)}" data-msg="${esc(m.id)}"></div>`
-        : mailCollapsedHtml(m)).join('');
+        : mailCollapsedHtml(m)).join('')
+    /* THE NOTES PANEL WAS BUILT AND NEVER SHOWN. notesHtml was made on
+       every redraw since 3 Oct 2026, its notes and assignee were read on
+       every open, "Add note" had a handler, and the panel has its own CSS
+       -- but it was never put into the reader, so the office could neither
+       read nor write a note. It goes under the conversation: it is about
+       the thread, and its dashed box keeps it from reading as a message. */
+    + notesHtml;
+  box.dataset.thread = t.id;
+  if (keepNote) {
+    const el = $('mnt_text');
+    el.value = keepNote.value;
+    if (keepNote.focused) {
+      el.focus({ preventScroll: true });
+      try { el.setSelectionRange(keepNote.start, keepNote.end); } catch (e) { /* not a text control */ }
+    }
+  }
+  if (keepPick) {
+    const sel = box.querySelector('[data-role="jobpick"]');
+    // Only if that job is still offered (it may have just been linked).
+    if (sel && [...sel.options].some(o => o.value === keepPick)) sel.value = keepPick;
+  }
   box.querySelectorAll('.mm.open').forEach(el => {
     const m = t.msgs.find(x => x.id === el.dataset.msg);
-    if (m) fillMailMessage(el, m);
+    if (m) fillMailMessage(el, m, opts);
   });
 }
 
@@ -30308,20 +30418,26 @@ function mailMessageEl(id){
 
 /* Opens one message through mail-message (which fetches it from the mailbox
    the first time and marks it read there) and draws it. */
-async function fillMailMessage(el, m){
+async function fillMailMessage(el, m, opts){
   el.innerHTML = mailHeaderHtml(m)
     + `<div class="mm-notes"></div><div class="mm-body"><div class="empty">${esc(tr('mailOpening'))}</div></div>`
     + `<div class="mm-atts"></div><div class="mm-actions"></div>`;
   let ans = mailOpened.get(m.id);
+  // A request already in flight is always waited for, never repeated; only
+  // when there is none does noFetch fall back to the last answer of any kind.
+  if (!ans && opts && opts.noFetch && !mailOpening.has(m.id)) ans = mailAnswered.get(m.id);
   if (!ans) {
     let pending = mailOpening.get(m.id);
     if (!pending) {
+      // A failed answer keeps the server's status and body, not a sentence,
+      // so the sentence is written in whatever language is on when it's drawn.
       pending = mailFn('mail-message', { action: 'open', message_id: m.id }).then(({ status, body }) =>
-        status === 200 && body && typeof body.state === 'string' ? body : { state: 'error', text: mailErrorText(body, status) });
+        status === 200 && body && typeof body.state === 'string' ? body : { state: 'error', errStatus: status, errBody: body });
       mailOpening.set(m.id, pending);
     }
     ans = await pending;
     mailOpening.delete(m.id);
+    mailAnswered.set(m.id, ans);
     if (ans.state === 'ok') {
       mailOpened.set(m.id, ans);
       if (ans.is_seen === true && m.folder_role === 'inbox' && !m.is_seen) {
@@ -30431,6 +30547,7 @@ function renderMailBody(el, m, ans){
       : ans.state === 'gone' ? tr('mailGoneNote')
       : ans.state === 'changed' ? tr('mailChangedNote')
       : ans.state === 'unavailable' ? tr(ans.reason === 'disconnected' ? 'mailUnavailableDisconnected' : 'mailUnavailableNoCopy')
+      : 'errStatus' in ans ? mailErrorText(ans.errBody, ans.errStatus)
       : (ans.text || tr('mailErrServer'));
     const div = document.createElement('div');
     div.className = ans.state === 'error' ? 'ms-err' : 'note';
@@ -31208,9 +31325,20 @@ async function loadThreadExtras(threadId){
       .eq('thread_id', threadId).order('created_at', { ascending: true }),
     db.from('mail_threads').select('assigned_to').eq('id', threadId).maybeSingle(),
   ]);
+  /* Only for the conversation still in the reader. Opening A, then B before
+     A's read came back, used to store A's notes and assignee anyway: nothing
+     was drawn then, but the next redraw of B (its labels arriving, an
+     expand) showed A's internal notes under B. */
+  if (!mailThreadIsOpen(threadId)) return;
   mailThreadNotes = (!notes.error && Array.isArray(notes.data)) ? notes.data : [];
   mailThreadMeta = meta.error ? null : (meta.data || null);
-  if (mailThread && mailThread.id === threadId) renderMailReader();
+  renderMailReader();
+}
+
+/** Whether this conversation is the one in the reader and still the one
+    picked (a newer pick may be loading, with the old one still drawn). */
+function mailThreadIsOpen(threadId){
+  return !!mailThread && mailThread.id === threadId && mailView.selected === threadId;
 }
 
 async function addThreadNote(){
@@ -31297,8 +31425,11 @@ if ($('mlb_add')) {
 /* Which labels are on the open conversation. */
 async function loadThreadLabels(threadId){
   const { data, error } = await db.from('mail_thread_labels').select('label_id').eq('thread_id', threadId);
+  // Same rule as loadThreadExtras: a late answer for another conversation
+  // must not leave its labels behind for this one's next redraw.
+  if (!mailThreadIsOpen(threadId)) return;
   mailThreadLabels = (!error && Array.isArray(data)) ? data.map(r => r.label_id) : [];
-  if (mailThread && mailThread.id === threadId) renderMailReader();
+  renderMailReader();
 }
 
 async function toggleThreadLabel(threadId, labelId, on){

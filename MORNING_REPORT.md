@@ -2153,3 +2153,36 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Not checked by eye. The steps are in the backlog.
   - `tests/zz-tmp-scan.test.mjs` (pass 68's scratch file) is still untracked and not committed. I also left `build/night-scratch.txt` (gitignored) from a failed attempt to save test lists. Please delete both.
 
+## Pass 71 (2026-12-10): the Email tab follows a language change, and its internal notes panel finally shows
+
+- **Picked:** the backlog item "the Mail tab keeps the old language until the next mail reload". The top-priority 3D item's two open sub-steps are still an owner decision and an export that needs an API Google doesn't document. Gradle still can't run, so the Android audit and the Kotlin half of the pricing check stay open.
+- **The bug:** Email wasn't in the language-repaint machinery. Its list reloads whenever the tab is opened, but nothing redrew it while it was on screen. The open conversation was never redrawn, not even by reopening the tab. Folder names, the row buttons' names, "No subject", Assigned / Link to a job / Reply and so on all kept the old language.
+- **Worth your attention: a feature that never appeared.** The reader's **internal notes panel** ("say something to the office on this thread") has been built in code on every redraw since 3 Oct (commit 29008dc6). Its notes and assignee were read from the database on every open, "Add note" had a handler, and `.mr-notes` had CSS. But the markup was never put into the reader, so nobody could see or add a note. It now sits under the conversation, in its dashed box. Assignment (the "Assigned" picker) was already visible.
+- **What changed (website/dashboard.html only, no new strings):**
+  - `'mail'` joined `LANG_REPAINT_TABS`. Its repainter, `repaintMailForLang`, **fetches nothing**. It redraws:
+    - the "no mailbox" bar and the folders;
+    - the list, through `mailListRepaint`, which remembers how the list was last drawn (threads, drafts or an error). The drafts list is split into a read and a paint (`paintMailDrafts`);
+    - a loaded conversation, through `renderMailReader({ noFetch: true })`. Each open message is drawn from its last answer (`mailAnswered`, failed answers included), so a language change never reopens a message in the mailbox, which would mark it read again. A request already in flight is waited for, never repeated. Ordinary redraws still retry a failed message, as before.
+  - A failed open now keeps the server's status and body instead of an already-written English sentence, so the error reads in the language that's on when it's drawn.
+  - The reader's "Loading…" and "Select an email" placeholders, and the list's "Loading…", carry their own `data-t`, so a language change rewrites them while nothing else can be drawn.
+  - **A half-typed note survives a redraw.** The reader is rebuilt when a thread's labels and notes arrive (a moment after it opens), and on every expand, label, link and unlink. Each rebuild used to wipe the note being typed and the job picked in "Link to a job". Both are now kept, along with focus and cursor, but only within the same thread.
+  - **Race fixes:**
+    - A late notes, assignee or labels read for thread A, arriving after B was picked, used to be stored and then shown on B's next redraw. They're now dropped (`mailThreadIsOpen`).
+    - The drafts read had no request number, so clicking Drafts then Inbox quickly could paint drafts under Inbox. It now uses the list's `seq`.
+  - The mail section may not call `console.*` (mail-render's password rule). So `repaintMailForLang` runs every panel, then rethrows the first failure for `repaintTabForLang`, which sits outside the section, to log.
+- **Tests:**
+  - New **a316** (12 tests). It runs the real reader, message filler, notes/labels loaders, list loaders and repainter in a vm, with a small fake DOM that builds a fresh textarea and picker on each `innerHTML`, as a browser does. It covers: the notes panel is shown under the conversation; en → fr redraw with the note, cursor and picked job kept; no note carried to another thread; noFetch draws from the last answer and never calls `mail-message`, but waits for one in flight; a failed answer stores status, not a sentence; the notes/labels race; the drafts race; drafts and empty lists repaint in es/fr without a read; the repainter's guards and error handling; the wiring.
+  - Its first run caught a mail-render failure (a `console.error` in the mail section), fixed as described above.
+- **Tests run:**
+  - Full sandboxed suite: **3685 pass, 0 fail, 130 skipped, 3 todo** (3818 tests). That's pass 70's 3673 + a316's 12.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+- **Assumptions:**
+  - The notes panel goes **under** the conversation (its CSS has a top margin and a dashed border, so it was meant to sit apart from the messages). It's visible to everyone who has Email: owners and office staff, never crew, as the database rules already decide.
+  - The status lines (`#mailSyncNote` "Last checked at …", `#mailMsg`) are passing messages, so they're left for the next action, as with the composer.
+- **Not run / not done:**
+  - Gradle (SDK path not readable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye. The steps are in the backlog, including how the newly visible notes panel looks at 390px and in dark mode.
+  - A note's body goes through `cleanLine`, which collapses line breaks (backlog).
+  - `tests/zz-tmp-scan.test.mjs` and `build/night-scratch.txt` are still there, untracked or ignored and not committed. Please delete both.
+
