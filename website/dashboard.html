@@ -4793,7 +4793,7 @@
      caller's own outgoing folder -- the only thing a client may write there)
      and only their paths travel in the request. There are no drafts. -->
 <div class="overlay" id="mailOverlay"><div class="sheet" style="max-width:760px">
-  <div class="sheet-head"><b id="mc_title">New email</b>
+  <div class="sheet-head"><b id="mc_title" data-t="mailComposeTitle">New email</b>
     <button class="btn btn-sm btn-ghost" id="mc_close" type="button" data-t="ciCloseBtn">Close</button></div>
   <div class="sheet-body">
     <div class="msg" id="mc_msg"></div>
@@ -4830,8 +4830,8 @@
          scheduling anything themselves, so the exact moment is visible and
          can still be edited before Send later is pressed. Options are built
          in JS so they follow the language like everything else. -->
-    <select id="mc_when_preset" style="max-width:150px" aria-label="Quick times"></select>
-    <input id="mc_when" type="datetime-local" style="max-width:215px" aria-label="When to send">
+    <select id="mc_when_preset" style="max-width:150px" aria-label="Quick times" data-t-title="mailWhenPresetAria"></select>
+    <input id="mc_when" type="datetime-local" style="max-width:215px" aria-label="When to send" data-t-title="mailWhenAria">
     <button class="btn btn-sm btn-ghost" id="mc_later" type="button" data-t="mailLaterBtn">Send later</button>
     <button class="btn" id="mc_send" type="button" data-t="mailSendBtn">Send</button>
   </div>
@@ -5765,6 +5765,10 @@ async function setLang(code) {
   // The run editor sits over the job sheet; rebuilt from its edited copy.
   try { runEditRepaintForLang(); }
   catch (e) { console.error('setLang: could not redraw the run editor:', e); }
+  // The email composer: its From labels, file list and job chip. Never what
+  // was typed. See repaintComposeForLang.
+  try { repaintComposeForLang(); }
+  catch (e) { console.error('setLang: could not redraw the composer:', e); }
   // The data tabs (Home, Jobs, Pipeline, Reports...): the one on screen now,
   // the rest when opened. See langRepaintersFor.
   if (dataPainted) {
@@ -30638,7 +30642,9 @@ async function openCompose(opts){
     draftId: o.draftId || null,
     draftSaving: false, draftSavedAt: 0,
   };
-  $('mc_title').textContent = tr(o.forwardOf ? 'mailForwardTitle' : o.replyToMessageId ? 'mailReplyTitle' : 'mailComposeTitle');
+  // setT, not textContent: the key travels with the title, so a language
+  // change rewrites "Reply" as "Responder" instead of the markup's "New email".
+  setT($('mc_title'), o.forwardOf ? 'mailForwardTitle' : o.replyToMessageId ? 'mailReplyTitle' : 'mailComposeTitle');
   loadMailTemplates();
   $('mc_to').value = o.to || '';
   $('mc_cc').value = o.cc || '';
@@ -30901,7 +30907,10 @@ async function openMailDraft(id){
   });
 }
 
-function renderComposeFrom(prefer){
+/* The From choices, labelled in the office's language. Shared by
+   renderComposeFrom (which also picks one and gates Send) and
+   paintComposeFromLabels (which only relabels). */
+function composeFromOptions(){
   const s = mailStatus || {};
   const opts = [];
   for (const a of s.accounts || []) {
@@ -30914,6 +30923,23 @@ function renderComposeFrom(prefer){
     const label = tr('mailFenceflowFrom', ff.from_name || '');
     opts.push({ value: 'fenceflow', label: ff.needs_company_email ? `${label} · ${tr('mailNeedsCompanyEmailShort')}` : label, disabled: !!ff.needs_company_email });
   }
+  return { opts, ff };
+}
+
+/* A language change: new words on the same choices. The chosen sender, the
+   disabled ones and the Send button are left exactly as they are -- a send in
+   flight has Send disabled, and rebuilding through renderComposeFrom would
+   switch it back on mid-send. */
+function paintComposeFromLabels(){
+  const labels = new Map(composeFromOptions().opts.map(o => [o.value, o.label]));
+  for (const o of $('mc_from').options) {
+    if (labels.has(o.value)) o.textContent = labels.get(o.value);
+  }
+  updateComposeReplies();
+}
+
+function renderComposeFrom(prefer){
+  const { opts, ff } = composeFromOptions();
   const sel = $('mc_from');
   sel.innerHTML = opts.map(o => `<option value="${esc(o.value)}"${o.disabled ? ' disabled' : ''}>${esc(o.label)}</option>`).join('');
   const usable = opts.filter(o => !o.disabled);
@@ -30969,6 +30995,21 @@ function renderComposeJob(){
   box.style.display = '';
   box.innerHTML = `<span class="mail-chip">${esc(tr('mailJobChip', name))}`
     + `<button type="button" class="chip-x" data-act="unjob" title="${esc(tr('mailRemoveBtn'))}" aria-label="${esc(tr('mailRemoveBtn'))}">×</button></span>`;
+}
+
+/* An open composer after a language change. Everything it repaints is drawn
+   from memory (mailCompose, mailStatus, mailTemplates), and none of it is an
+   input: To, Cc, Subject, the message, the chosen sender, the chosen template,
+   the send-later time and the forwarded-file ticks all stay as they are. The
+   title and the template note follow by their data-t (setT); the status line
+   (#mc_msg) is a passing message and is left for the next action to replace. */
+function repaintComposeForLang(){
+  if (!mailCompose || !$('mailOverlay').classList.contains('on')) return;
+  paintComposeFromLabels();
+  renderComposeFiles();
+  renderComposeJob();
+  const none = $('mc_tpl').querySelector('option[value=""]');
+  if (none) none.textContent = tr('mailTplNone');
 }
 
 async function sendCompose(){
@@ -32263,7 +32304,7 @@ async function loadMailTemplates(){
   sel.innerHTML = `<option value="">${esc(tr('mailTplNone'))}</option>`
     + mailTemplates.map(t => `<option value="${esc(t.id)}">${esc(cleanLine(t.name))}</option>`).join('');
   sel.value = '';
-  $('mc_tplNote').textContent = '';
+  setUntranslated($('mc_tplNote'), '');
 }
 
 /* What a template may know about. Only fields this page actually holds -- a
@@ -32287,7 +32328,7 @@ async function mailTemplateFacts(){
 async function applyMailTemplate(){
   const id = $('mc_tpl').value;
   const note = $('mc_tplNote');
-  if (!id) { note.textContent = ''; return; }
+  if (!id) { setUntranslated(note, ''); return; }
   const t = mailTemplates.find(x => x.id === id);
   if (!t) return;
   const facts = await mailTemplateFacts();
@@ -32305,9 +32346,9 @@ async function applyMailTemplate(){
   const missing = [...new Set([...subj.missing, ...body.missing])];
   // Named, not silently left: the placeholders are still visible in the text,
   // and this says which ones so he does not have to hunt for them.
-  note.textContent = missing.length
-    ? tr('mailTplMissing', missing.map(m => '{{' + m + '}}').join(', '))
-    : tr('mailTplFilled');
+  // setT so the note follows a language change, the names it lists included.
+  if (missing.length) setT(note, 'mailTplMissing', missing.map(m => '{{' + m + '}}').join(', '));
+  else setT(note, 'mailTplFilled');
   note.className = missing.length ? 'sub bad' : 'sub';
   composeDraftTouched();
 }

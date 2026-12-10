@@ -2121,3 +2121,35 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - My first try was a small Node script and then `sed -i` for the mechanical replace. Both needed approval, so the edit was done with the editor's replace-all, with the CSV lines marked first and restored after.
   - `tests/zz-tmp-scan.test.mjs` (pass 68's scratch file) is still untracked and still not committed. Please delete it.
 
+## Pass 70 (2026-12-10): an open email composer follows a language change
+
+- **Picked:** the backlog item "still keeping the old language until reopened: the composer". The top-priority 3D item's two open sub-steps are still an owner decision and an export that depends on an API Google doesn't document. Gradle still can't run (the Android SDK folder is outside what this session may read), so the Android audit and the Kotlin half of the pricing check stay open.
+- **The bug:** setLang repainted the job sheet and the run editor, but an open composer (Mail > Reply, or any letter the job sheet opens) stayed in the old language until it was closed and reopened:
+  - the title ("Reply" / "Forward") was written with `textContent` and had no key;
+  - the From picker's labels ("… · sign-in failed", the FenceFlowApp sender) and the "Replies go to …" line;
+  - the file list's Remove buttons, "Forwarded files", the job chip;
+  - the template note ("Template filled in.", "Still to fill in: {{job_date}}") and "No template";
+  - the send-later picker and time box were named "Quick times" / "When to send" to a screen reader in every language.
+- **What changed (website/dashboard.html, en/es/fr.mjs):**
+  - New `repaintComposeForLang()`, called from setLang inside its own try/catch like the other repaints. It does nothing unless a composer is open.
+  - The From picker's options now come from `composeFromOptions()`, shared by `renderComposeFrom` and a new `paintComposeFromLabels()`. The repaint **only relabels**: it keeps the chosen sender, the disabled ones and Send's disabled state. Going through `renderComposeFrom` would have turned Send back on in the middle of a send.
+  - The title and the template note go through `setT`. Clearing the note goes through `setUntranslated`, so an emptied note can't get "Template filled in." back on a language change.
+  - The two send-later controls carry `data-t-title` keys (`mailWhenPresetAria`, `mailWhenAria`, new in all three languages). `applyStaticText` already moves `aria-label` with the title.
+  - Nothing typed or chosen is touched: To/Cc/Bcc, Subject, the message, the template choice, the send-later time, the forwarded-file ticks.
+- **Tests:**
+  - New **a315** (6 tests). It runs the real functions in a vm on a mid-send reply, through es and fr: every label switches, and the sender, the disabled inbox, the disabled Send, the typed text, the template choice and an unticked forwarded file all stay the same. It also checks: a cleared note stays empty, a closed composer is left alone, the send-later aria labels, the wiring (including that the repaint never calls `renderComposeFrom`), and that the keys exist in all three languages. It's red on HEAD.
+  - a313's page-wide rule (no `data-t` element written by `textContent`) still passes with `#mc_title` now tagged.
+- **Tests run:**
+  - a315 + a313: 15/15 green.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3673 pass, 0 fail, 130 skipped, 3 todo** (3806 tests). The one assertion trace in the log is a26's pinned `todo`, as before.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - **One number I couldn't account for:** pass 69 reported 3670 pass. Adding a315's 6 should make 3676, but this run counted 3673. No test in the suite builds its test list from the code I touched (I checked every templated `test(\`…${}\`)`). To compare per test against HEAD I'd have needed a stash or a shell redirect, and both needed approval. My best guess is that pass 69's figure was counted differently. 0 fail either way.
+- **Assumptions:**
+  - The status line (`#mc_msg`: "Draft saved at …", "Sent.") is a passing message, so it's left for the next action to replace instead of being tracked (backlog).
+  - The send-later controls now also show a hover tooltip ("Horas rápidas"), because `data-t-title` sets `title` as well as the aria label. I judged that harmless.
+- **Not run:**
+  - Gradle (SDK path not readable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye. The steps are in the backlog.
+  - `tests/zz-tmp-scan.test.mjs` (pass 68's scratch file) is still untracked and not committed. I also left `build/night-scratch.txt` (gitignored) from a failed attempt to save test lists. Please delete both.
+
