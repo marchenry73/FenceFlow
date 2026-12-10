@@ -5590,6 +5590,14 @@ async function setLang(code) {
   // repaint, and the first renderCal will already be in the new language.
   try { if ($('cal') && $('cal').childElementCount) renderCal(); }
   catch (e) { console.error('setLang: could not redraw the schedule:', e); }
+  // The Catalog tab writes its role names, "Missing:" lines and Edit/Retire
+  // buttons itself, from memory. Same guard: only once it has been drawn. The
+  // filter box and the collapsed sections are read back, so neither is lost.
+  try {
+    if ($('catSections') && $('catSections').childElementCount && $('catFilter')) {
+      renderCatalogSections('catSections', $('catFilter').value);
+    }
+  } catch (e) { console.error('setLang: could not redraw the catalog:', e); }
   // The satellite overlay's point/corner line is written by code. Its live
   // "Next leg" line is cleared and rewritten on the next mouse move. The gate
   // labels drawn on the map follow on its next redraw (any click or drag).
@@ -14483,16 +14491,22 @@ function catalogGroupByType(items){
     since items are now grouped by it. The supplier is looked up by a function
     the caller passes (supplierNameOf, given a manufacturer_sync_id), so this
     stays a pure function of its arguments; called without one it matches
-    exactly what it matched before. */
-function catalogFilterItems(items, filterText, supplierNameOf){
+    exactly what it matched before.
+
+    roleLabelOf works the same way for the role's shown name (catRoleLabel), so
+    a Spanish office typing "bisagra" finds what its Role column says
+    "Juego de bisagras" for. The stored code ("hinge") still matches too. */
+function catalogFilterItems(items, filterText, supplierNameOf, roleLabelOf){
   const f = (filterText||'').toLowerCase().trim();
   if(!f) return items||[];
   const supplier = typeof supplierNameOf==='function' ? supplierNameOf : () => '';
+  const roleLabel = typeof roleLabelOf==='function' ? roleLabelOf : () => '';
   return (items||[]).filter(c =>
     (c.name||'').toLowerCase().includes(f) ||
     (c.fence_type||'').toLowerCase().includes(f) ||
     (c.category||'').toLowerCase().includes(f) ||
     (c.role||'').toLowerCase().includes(f) ||
+    String(roleLabel(c.role)||'').toLowerCase().includes(f) ||
     String(supplier(c.manufacturer_sync_id)||'').toLowerCase().includes(f));
 }
 
@@ -14710,7 +14724,7 @@ function catItemRowHtml(c, hasSupplierPrice, hasSku, hasHeight){
     <td>${catMoney(c.unit_price)}</td>
     ${hasSupplierPrice?`<td>${c.supplier_unit_price!=null?catMoney(c.supplier_unit_price):'—'}</td>`:''}
     <td>${esc(c.unit)}</td>
-    <td>${esc(bizPretty(c.role))}</td>
+    <td>${esc(catRoleLabel(c.role))}</td>
     <td>${esc(c.color_or_finish)||'—'}</td>
     <td>${c.covers_ft?c.covers_ft+' ft':'—'}</td>
     ${heightCell}
@@ -14747,7 +14761,7 @@ function catSectionHtml(g, filteredItems, expanded, hasFilter){
       + inCat.map(c=>catItemRowHtml(c, hasSupplierPrice, hasSku, hasHeight)).join('');
   }).join('');
   const missingLine = g.missing.length
-    ? `<p class="mcat-missing">${esc(tr('catMissingPrefix'))}${g.missing.map(r=>esc(bizPretty(r))).join(', ')}`
+    ? `<p class="mcat-missing">${esc(tr('catMissingPrefix'))}${g.missing.map(r=>esc(catRoleLabel(r))).join(', ')}`
       + esc(tr('catMissingSuffix')) + '</p>'
     : `<p class="mcat-missing ok">${esc(tr('catAllRolesPricedMsg'))}</p>`;
   return `<div class="mcat ${expanded?'':'closed'}">
@@ -14903,7 +14917,7 @@ function wireCatFilters(){
     // The CURRENT view, the way Square exports items matching the filters --
     // an export that quietly holds more than the screen does is a different
     // document to the one being looked at.
-    const rows = catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName));
+    const rows = catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName, catRoleLabel));
     downloadCsv('catalog.csv',
       ['Item','Fence type','Role','Category','Supplier','Unit','Price','Covers (ft)','Height (ft)','In use'],
       rows.map(c => [c.name, catFenceTypeLabel(c.fence_type), c.role, c.category,
@@ -14925,7 +14939,7 @@ let catBulkLast = null;   // {jobs, undone, text}
 /** The exact set the screen is showing. Same expression the CSV uses, on
     purpose: what you export, what you see and what you change are one. */
 function catBulkTargets(){
-  return catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName));
+  return catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName, catRoleLabel));
 }
 
 function catBulkNewPrice(old, pct, round){
@@ -15027,8 +15041,8 @@ function renderCatalogSections(containerId, filterValue){
   let shownCount = 0;
   const html = groups.map(g=>{
     const filteredItems = structural
-      ? catStructuralFilter(catalogFilterItems(g.items, filterValue, manufacturerName))
-      : catalogFilterItems(g.items, filterValue, manufacturerName);
+      ? catStructuralFilter(catalogFilterItems(g.items, filterValue, manufacturerName, catRoleLabel))
+      : catalogFilterItems(g.items, filterValue, manufacturerName, catRoleLabel);
     shownCount += filteredItems.length;
     if(hasFilter && !filteredItems.length) return '';
     const expanded = hasFilter ? true : !catCollapsed.has(g.type);
@@ -16092,6 +16106,33 @@ function sourceKey(v){
 function bizPretty(s){
   const t = String(s == null ? '' : s).replace(/_/g, ' ').trim().toLowerCase();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+}
+
+/** A catalog role ('HINGE_SET') in the office's language: "Juego de bisagras",
+    "Jeu de charnières". Wherever the office shows a role -- the Catalog table's
+    Role column, its "Missing:" line, the setup wizard's "Check my catalog", the
+    price-list preview -- it reads the same words as the item dialog's Role
+    select, because these ARE that select's keys (#ci_role; a283 checks the two
+    lists agree). A role this list doesn't know (a newer build's, or one typed
+    into the database) falls back to bizPretty, so it still reads as words.
+
+    The map lives inside the function on purpose: tests lift single functions
+    out of the page, and a free const beside it would throw there (see
+    isSeededUnverifiedPrice). */
+function catRoleLabel(role){
+  const KEYS = {
+    NONE:'ciRoleNone', PANEL:'catCategoryPanel', GATE_PANEL:'ciRoleGatePanel',
+    LINE_POST:'ciRoleLinePost', END_POST:'ciRoleEndPost', CORNER_POST:'ciRoleCornerPost',
+    GATE_POST:'ciRoleGatePost', POST_CAP:'ciRolePostCap', CONCRETE_BAG:'ciRoleConcreteBag',
+    HOLE_PLUG:'ciRoleHolePlug', BLANK_POST:'ciRoleBlankPost', HINGE_SET:'ciRoleHingeSet',
+    LATCH:'ciRoleLatch', HANDLE:'ciRoleHandle', BRACE:'ciRoleBrace', STIFFENER:'ciRoleStiffener',
+    TRIM:'catCategoryTrim', WOOD_PICKET:'ciRoleWoodPicket', WOOD_RAIL:'ciRoleWoodRail',
+    GATE_FRAME_KIT:'ciRoleGateFrameKit', CHAIN_FABRIC:'ciRoleChainFabric', TOP_RAIL:'ciRoleTopRail',
+    TENSION_WIRE:'ciRoleTensionWire', TENSION_BAND:'ciRoleTensionBand', BRACE_BAND:'ciRoleBraceBand',
+    RAIL_END:'ciRoleRailEnd', BARBED_WIRE_ARM:'ciRoleBarbedWireArm', PRIVACY_SLAT:'ciRolePrivacySlat',
+  };
+  const key = Object.prototype.hasOwnProperty.call(KEYS, role) ? KEYS[role] : null;
+  return key ? tr(key) : bizPretty(role);
 }
 
 /** The payment ledger (payment_records) per job, all time: net paid with
@@ -25213,13 +25254,13 @@ function swRenderCatalogCheck(){
   if(!el) return;
   const types = swSupplierFenceTypes(buildTemplates);
   if(!types.length){ el.innerHTML=''; return; }
-  // Role names go through bizPretty, as on the Catalog tab's own "Missing:"
-  // line -- catalog roles have no translated names anywhere in the office yet.
+  // Role names go through catRoleLabel, the same words as the Catalog tab's own
+  // "Missing:" line and the item dialog's Role select.
   const lines = types.map(t=>{
     const missing = catalogMissingRoles(catalog, t);
     const head = `<strong>${esc(tr('swCatCheckType', catFenceTypeLabel(t)))}</strong>`;
     return missing.length
-      ? `<div>${head} ${esc(tr('swCatCheckMissing', missing.map(r=>bizPretty(r)).join(', ')))}</div>`
+      ? `<div>${head} ${esc(tr('swCatCheckMissing', missing.map(r=>catRoleLabel(r)).join(', ')))}</div>`
       : `<div>${head} ${esc(tr('swCatCheckCovered'))}</div>`;
   }).join('');
   el.innerHTML = `<div class="panel" style="background:var(--surface)">
@@ -26809,7 +26850,7 @@ function ppPdfCountsHtml(st, plan, t, e){
     contents) goes through esc(). Takes its helpers as an argument only so a test
     can hand it plain ones. */
 function ppPreviewHtml(st, selected, supName, h){
-  const H = h || { tr: ppTr, esc: esc, fence: catFenceTypeLabel, role: bizPretty };
+  const H = h || { tr: ppTr, esc: esc, fence: catFenceTypeLabel, role: catRoleLabel };
   const t = H.tr, e = H.esc;
   const plan = st.plan;
   const out = [];

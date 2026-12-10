@@ -891,3 +891,46 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Spanish "equipo" vs "cuadrilla" for the crew.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
 
+## Pass 29: catalog role names speak the office's language
+
+- **Why this item:**
+  - The 3D item still waits on your Save to Job decision and on a Google screenshot API that isn't documented.
+  - Gradle is still blocked: `local.properties` points at `C:\Users\march\AppData\Local\Android\Sdk`, and that folder doesn't exist. So the Android audit and the Kotlin parity check stay open.
+  - This was the most visible English left on a Spanish or French office. The Catalog table's Role column said "Hinge set", every fence type's missing line said "Falta: Line post, Post cap", and the setup wizard's "Check my catalog" and the price-list preview did the same. Only the item dialog's Role select was translated.
+- **What changed (website/dashboard.html):**
+  - New `catRoleLabel(role)`.
+    - The backlog said only 11 roles had keys. In fact the dialog's `<select id="ci_role">` already had a key for all 28.
+    - `catRoleLabel` uses exactly those keys, so a role reads the same in the dialog and everywhere else.
+    - An unknown role (a newer build's, or one typed into the database) falls back to `bizPretty`, so it still reads as words.
+    - The map sits inside the function, because tests lift single functions out of the page (the `isSeededUnverifiedPrice` lesson). It uses `hasOwnProperty`, so `constructor` or `__proto__` can't reach `Object.prototype`.
+  - It's now used in the Catalog table's Role column, the "Missing:" line, the wizard's "Check my catalog", and the price-list preview's "Vinyl · Line post" line.
+  - **Search:** `catalogFilterItems` takes an optional `roleLabelOf`, the same way it already took `supplierNameOf`. All three catalog searches (table, CSV export, bulk price change) pass `catRoleLabel`, so typing "bisagra" finds what the Role column calls "Juego de bisagras". Typing the stored code ("hinge") still works too. The CSV, the bulk change and the screen still act on one set.
+  - **Language change:** `setLang` now repaints a drawn Catalog tab from memory, keeping the filter text and the collapsed sections. Before this, its buttons and "Missing:" prefix also stayed in the old language until the next render. The redraw has its own try/catch, like the Schedule's.
+- **Assumptions:**
+  - A role-less item (`NONE`) now reads the dialog's own "No role (not auto-matched)" in the table instead of "None". That's longer, but it says what it means.
+  - The CSV export still writes the stored role code. I logged the CSV question in the backlog rather than changing a file people may import elsewhere.
+- **Tests:**
+  - New `tests/a283-office-catalog-role-names-speak-the-office-language.test.mjs` (6 tests):
+    - the map and the dialog's options are the same list;
+    - every seed role has a name;
+    - es/fr really translate, and the fallbacks work (unknown role, null, prototype names);
+    - all five places use `catRoleLabel`, and none uses `bizPretty` on a role (with a positive control);
+    - a language change repaints the Catalog tab;
+    - search matches the shown name, and is unchanged without a label function.
+  - Updated harnesses that lift these functions:
+    - a46 now lifts `catRoleLabel`;
+    - a27-pricelist-plan and a27-pricelist-lib stub it;
+    - a116's anchor has the new signature;
+    - a281 now expects the role names translated.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a283, a281, a116, a46, a27-pricelist-*, both a45-pdf, a86, catalog-run-viewer, a117, business-report, every `office-*`, a254, a268, a270, a272–a282, settings-wizard and a25-new-company-onboarding: 240 pass, 0 fail, 9 skipped. The skips are a25's live checks, which the sandbox turns off.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - Gradle (SDK folder missing; nothing under `app/` changed).
+  - No live test was run.
+- **New in the backlog:**
+  - A by-eye check of long role names in es/fr.
+  - CSV role column: codes or labels?
+  - Repainting the wizard's Supplier step on a language change.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
+

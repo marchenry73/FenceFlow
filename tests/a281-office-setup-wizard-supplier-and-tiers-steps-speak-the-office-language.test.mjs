@@ -14,10 +14,9 @@
 // reuse its keys. The tiers step is the Settings tab's Pricing Tiers list, so it
 // reuses settingsTier* (the empty line now says what the Settings one says).
 //
-// Catalog ROLE names ("Line post") still go through bizPretty, exactly as on the
-// Catalog tab's own "Missing:" line; the office has no translated role names yet
-// (Discovered Backlog). This test feeds the check a role list and only demands
-// that the words AROUND the roles are translated.
+// Catalog ROLE names ("Line post") go through catRoleLabel since a283, the same
+// words as the Catalog tab's own "Missing:" line and the item dialog's Role
+// select, so in es/fr the role names are translated too.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -47,7 +46,7 @@ const supplierSrc = fn("function swSupplierHtml(){");
 const typesSrc = fn("function swSupplierFenceTypes(templates){");
 const checkSrc = fn("function swRenderCatalogCheck(){");
 const tiersSrc = fn("function swTiersHtml(){");
-const prettySrc = fn("function bizPretty(s){");
+const prettySrc = fn("function bizPretty(s){") + "\n" + fn("function catRoleLabel(role){");
 
 const trFor = (c) => (key, ...args) => {
   const out = lang[c][key] || lang.en[key] || "";
@@ -92,7 +91,7 @@ test("rendered for real in Spanish and French, the two steps have no English lef
   for (const c of ["es", "fr"]) {
     const supplier = renderSupplier(c);
     const page = shown(supplier + renderTiers(c)) + " " + (supplier.match(/placeholder="([^"]*)"/) || [])[1];
-    // The roles are fed in already "pretty" and contain none of the words above.
+    // The roles come out translated (catRoleLabel) and contain none of the words above.
     const check = shown(renderCheck(c, { VINYL: ["LINE_POST", "POST_CAP"], WOOD: [] }));
     for (const s of ENGLISH) {
       assert.ok(!page.includes(s), `English in ${c} step: "${s}"`);
@@ -107,7 +106,7 @@ test("rendered for real in Spanish and French, the two steps have no English lef
     }
     const t = trFor(c);
     assert.ok(check.includes(lang[c].swCatCheckHead), `${c}: check heading`);
-    assert.ok(check.includes(`${t("swCatCheckType", TYPE[c].VINYL)} ${t("swCatCheckMissing", "Line post, Post cap")}`),
+    assert.ok(check.includes(`${t("swCatCheckType", TYPE[c].VINYL)} ${t("swCatCheckMissing", `${lang[c].ciRoleLinePost}, ${lang[c].ciRolePostCap}`)}`),
       `${c}: missing line`);
     assert.ok(check.includes(`${t("swCatCheckType", TYPE[c].WOOD)} ${t("swCatCheckCovered")}`), `${c}: covered line`);
   }
