@@ -4008,7 +4008,9 @@
         <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
           <label data-t="settingsLabelLogo">Company logo</label>
           <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsLogoNote">Printed on your PDF quotes and contracts, shown on the quote page your customer opens, and at the top of the emails FenceFlowApp sends them. PNG, JPG or WEBP, up to 20&nbsp;MB -- it is shrunk here before it is sent, so a big file straight off a camera is fine. A wide logo on a light background reads best.</p>
-          <p id="s_logoOwnerNote" style="display:none;font-size:11px;color:var(--muted);margin:0 0 8px" data-t="settingsLogoOwnerOnly">Only the owner can change the logo.</p>
+          <!-- Two spans, not one data-t on the <p>: the second sentence names the
+               account and role, and a key on the <p> made a language change drop it. -->
+          <p id="s_logoOwnerNote" style="display:none;font-size:11px;color:var(--muted);margin:0 0 8px"><span data-t="settingsLogoOwnerOnly">Only the owner can change the logo.</span> <span id="s_logoWhoYouAre"></span></p>
           <div style="display:flex;align-items:center;gap:10px;margin:6px 0 10px">
             <label for="s_brandColor" style="margin:0" data-t="settingsBrandColor">Your colour</label>
             <input id="s_brandColor" type="color" value="#1f3b57" style="width:52px;height:34px;padding:2px;cursor:pointer">
@@ -5569,6 +5571,36 @@ function repaintTabForLang(tab){
   }
 }
 
+/* A LABEL THAT CODE CHOOSES, KEPT THROUGH A LANGUAGE CHANGE.
+   applyStaticText rewrites every [data-t] from its key. An element whose label
+   code swaps ("One last step" on the sign-in panel, "Edit item" on a dialog,
+   "Saving…" on a button) used to keep the markup's key, so a language change
+   put the markup's label back over the one code had chosen. setT moves the key
+   (and any %s values, as data-t-args) with the text, so the language change
+   writes the CURRENT label in the new language.
+   setUntranslated is for text that isn't a key (a person's name): it drops the
+   key, so a language change leaves the text alone.
+   setSatText (the satellite overlay) is the same idea without values. */
+function setT(el, key, ...args) {
+  if (!el) return;
+  el.setAttribute('data-t', key);
+  if (args.length) el.setAttribute('data-t-args', JSON.stringify(args.map(String)));
+  else el.removeAttribute('data-t-args');
+  el.textContent = tr(key, ...args);
+}
+function setUntranslated(el, text) {
+  if (!el) return;
+  el.removeAttribute('data-t');
+  el.removeAttribute('data-t-args');
+  el.textContent = text;
+}
+function tArgsOf(el) {
+  try {
+    const a = JSON.parse(el.getAttribute('data-t-args') || '[]');
+    return Array.isArray(a) ? a : [];
+  } catch (e) { return []; }
+}
+
 function applyStaticText() {
   document.documentElement.lang = LANG;
   // The quick times are built in JS, so [data-t] below cannot reach them.
@@ -5576,7 +5608,7 @@ function applyStaticText() {
   document.querySelectorAll('[data-t]').forEach(el => {
     const k = el.getAttribute('data-t');
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.placeholder = tr(k);
-    else el.textContent = tr(k);
+    else el.textContent = tr(k, ...tArgsOf(el));
   });
   // Tooltips, separately. A title is read by a person and by a screen reader,
   // so leaving it English while the label beside it is Spanish is the kind of
@@ -7267,7 +7299,7 @@ function renderFollowUps(){
   const urlNote = $('fuReviewUrlNote');
   if (urlNote) {
     const missing = !!s.job_done_review_enabled && !String(s.review_url || '').trim();
-    urlNote.textContent = missing ? tr('fuReviewNoLink') : tr('fuReviewUrlHint');
+    setT(urlNote, missing ? 'fuReviewNoLink' : 'fuReviewUrlHint');
     urlNote.className = missing ? 'sub bad' : 'sub';
   }
 
@@ -7749,19 +7781,19 @@ function setAuthMode(m){
   $('signupFields').style.display = (su||co) ? 'block' : 'none';
   $('loginFields').style.display  = co ? 'none' : 'block';
   paintGoogleRow();
-  $('authTitle').textContent = co ? tr('authTitleCompany') : su ? tr('authTitleSignup') : tr('authTitleSignin');
+  // setT, not textContent: the language menu is reachable on "One last step"
+  // (signed in, no company yet), and a language change there used to put the
+  // markup's "Sign in" title, sentence and button back over the company form.
+  setT($('authTitle'), co ? 'authTitleCompany' : su ? 'authTitleSignup' : 'authTitleSignin');
   // The signed-in email is substituted into the translated sentence with %s,
   // never re-rendered on top of it -- the address itself is data, not text to
   // translate, and swapping languages must never touch it.
-  $('authSub').textContent   = co
-      ? tr('authSubCompany', signedInEmail || tr('authThisAddress'))
-                             : su ? tr('authSubSignup')
-                             : tr('authSubSignin');
-  $('signIn').textContent    = co ? tr('authBtnCompany') : su ? tr('authBtnSignup') : tr('authSignInBtn');
-  $('authToggle').textContent = su ? tr('authToggleSignin')
-                              : co ? '' : tr('authToggleSignup');
-  // Nothing to toggle to from "One last step" -- the empty text left a live,
-  // focusable, invisible link sitting under the button.
+  if (co) setT($('authSub'), 'authSubCompany', signedInEmail || tr('authThisAddress'));
+  else setT($('authSub'), su ? 'authSubSignup' : 'authSubSignin');
+  setT($('signIn'), co ? 'authBtnCompany' : su ? 'authBtnSignup' : 'authSignInBtn');
+  setT($('authToggle'), su ? 'authToggleSignin' : 'authToggleSignup');
+  // Nothing to toggle to from "One last step", so the link is hidden there
+  // (it still carries a label, which nobody sees).
   $('authToggle').style.display = co ? 'none' : 'inline';
   $('forgotLink').parentElement.style.display = (su || co) ? 'none' : 'block';
   // A password manager reads this to decide whether to offer an existing
@@ -8895,7 +8927,7 @@ async function settleAfterCheckout(){
   if (billing !== 'success') return null;
 
   $('booting').style.display='flex';
-  $('booting').textContent = tr('billConfirmingPaymentMsg');
+  setT($('booting'), 'billConfirmingPaymentMsg');
   $('app').style.display='none';
   for (let i = 0; i < 10; i++) {
     const row = await checkService(1);
@@ -12737,7 +12769,7 @@ function renderCal(){
       weekTo.toLocaleDateString(LANG,{month:'short',day:'numeric',year:'numeric'})
     : calMonth.toLocaleDateString(LANG,{month:'long',year:'numeric'});
   const toggle = $('calViewToggle');
-  if (toggle) toggle.textContent = tr(week ? 'calMonthBtn' : 'calWeekBtn');
+  setT(toggle, week ? 'calMonthBtn' : 'calWeekBtn');
   // The arrows step a week in week view (stepMonth), so they say so. The key
   // goes into data-t-title too, so applyStaticText on a language change
   // re-reads the right one instead of putting "Previous month" back.
@@ -15373,7 +15405,7 @@ function syncCatHeightField(){
 function openCatItemDialog(existing, forcedType){
   if(!canEdit()) return;
   openCatItem = existing || null;
-  $('catItemDialogTitle').textContent = existing ? tr('ciEditTitle') : tr('ciNewTitle');
+  setT($('catItemDialogTitle'), existing ? 'ciEditTitle' : 'ciNewTitle');
   $('ci_name').value = existing?.name || '';
   $('ci_fence_type').value = existing?.fence_type || forcedType || 'VINYL';
   $('ci_category').value = existing?.category || 'MISC';
@@ -15506,7 +15538,7 @@ async function refreshManufacturers(){
 function openSupplierDialog(existing){
   if(!canEdit()) return;
   openSupplier = existing || null;
-  $('supDialogTitle').textContent = existing ? tr('supEditTitle') : tr('supNewTitle');
+  setT($('supDialogTitle'), existing ? 'supEditTitle' : 'supNewTitle');
   $('sup_name').value = existing?.name || '';
   $('sup_phone').value = existing?.phone || '';
   $('sup_email').value = existing?.email || '';
@@ -19421,7 +19453,7 @@ function tierFormPayload(existing, form, newSyncId){
 
 function openTierDialog(existing){
   openTier = existing || null;
-  $('tierDialogTitle').textContent = existing ? tr('tierDialogTitleEdit') : tr('tierDialogTitleNew');
+  setT($('tierDialogTitle'), existing ? 'tierDialogTitleEdit' : 'tierDialogTitleNew');
   $('t_name').value = existing?.name || '';
   $('t_labor_rate').value = existing?.labor_rate_per_ft ?? '';
   $('t_labor_flat').value = existing?.labor_flat_fee ?? '';
@@ -19618,7 +19650,7 @@ function openTplDialog(existing, copyFrom){
     split_rail_count:2, gate_width_ft:4, gate_mounting:'LINE',
   };
 
-  $('tplDialogTitle').textContent = existing ? tr('tplDialogTitleEdit') : copyFrom ? tr('tplCopyBtn') : tr('tplDialogTitleNew');
+  setT($('tplDialogTitle'), existing ? 'tplDialogTitleEdit' : copyFrom ? 'tplCopyBtn' : 'tplDialogTitleNew');
   $('tpl_name').value = existing ? (existing.name||'') : copyFrom ? ((copyFrom.name||'') + ' — mine') : '';
   $('tpl_description').value = (existing ? existing.description : copyFrom ? copyFrom.description : '') || '';
   $('tpl_fence_type').value = tplDraftSpec.fence_type;
@@ -20296,11 +20328,11 @@ async function markContactedNow(){
   const j = openJob;
   if (!j || !canEdit()) return;
   const btn = $('markContacted');
-  btn.disabled = true; btn.textContent = tr('contactSavingBtn');
+  btn.disabled = true; setT(btn, 'contactSavingBtn');
   // Recorded as now, not as a time somebody types. A field you can backdate is
   // a field that always says one hour.
   const res = await recordFirstContact(j.id);
-  btn.disabled = false; btn.textContent = tr('jobMarkContactedBtn');
+  btn.disabled = false; setT(btn, 'jobMarkContactedBtn');
   if (res.error) return msg('contactMsg', res.error, 'err');
   // The button goes and the label takes its place now, from the row just
   // written -- not after a reload of the whole page.
@@ -23388,7 +23420,8 @@ async function showJob(id){
    one, or fetches. */
 function paintJobReadouts(){
   if (!openJob) return;
-  $('jobTitle').textContent=openJob.customer_name||tr('jobTitleFallback');
+  if (openJob.customer_name) setUntranslated($('jobTitle'), openJob.customer_name);
+  else setT($('jobTitle'), 'jobTitleFallback');
 
   /* WHETHER THE HOA PACKET HAS GONE, and when.
      Without this the button is the only thing on the panel and there is no
@@ -28450,7 +28483,10 @@ function syncEmpPayNote(){
 }
 async function showEmp(id){
   openEmp = id ? employees.find(e=>String(e.id)===String(id)) : null;
-  $('empTitle').textContent = openEmp ? (openEmp.name||tr('empTitleFallback')) : tr('empNewTitle');
+  // A name is not a key: setUntranslated drops the data-t, or a language
+  // change would put "Crew Member" over the name of the person being edited.
+  if (openEmp?.name) setUntranslated($('empTitle'), openEmp.name);
+  else setT($('empTitle'), openEmp ? 'empTitleFallback' : 'empNewTitle');
   ['name','role','phone','email','notes'].forEach(k=>$('e_'+k).value=openEmp?.[k]||'');
   // The fallback roster has no rate at all -- not a zero, just absent. Typing
   // a number into that box and hitting Save would write a real rate over
@@ -29076,8 +29112,7 @@ async function renderCompanyLogo(path){
   if (ownerNote) {
     ownerNote.style.display = isOwner ? 'none' : '';
     if (!isOwner) {
-      ownerNote.textContent = tr('settingsLogoOwnerOnly') + ' ' +
-        tr('settingsLogoWhoYouAre', user?.email || '?', profile.role || '?');
+      setT($('s_logoWhoYouAre'), 'settingsLogoWhoYouAre', user?.email || '?', profile.role || '?');
     }
   }
   // Enabled ONLY once this function has run with a confirmed role, which is
@@ -29089,7 +29124,9 @@ async function renderCompanyLogo(path){
 
   if (!companyLogoPath) {
     if (box) box.style.display = 'none';
-    if (none) none.style.display = '';
+    // The key is set back too: after a "the logo file is missing" render, the
+    // line kept saying so even once the logo had been removed.
+    if (none) { none.style.display = ''; setT(none, 'settingsLogoNone'); }
     if (rm) rm.style.display = 'none';
     // The bar at the top as well, or a logo just removed stays up there until
     // the page is reloaded -- which reads as the removal not having worked.
@@ -29105,7 +29142,7 @@ async function renderCompanyLogo(path){
     // A path recorded against an object that is not there any more. Say so
     // rather than showing a broken image frame: the fix is to upload again.
     if (box) box.style.display = 'none';
-    if (none) { none.style.display = ''; none.textContent = tr('settingsLogoMissing'); }
+    if (none) { none.style.display = ''; setT(none, 'settingsLogoMissing'); }
     return;
   }
   if (img) img.src = signedUrl;
@@ -29419,7 +29456,8 @@ function renderOtherMethods(list){
   // Nothing is hidden when the cap is reached -- the button says why.
   if (add) {
     add.disabled = rows.length >= PAY_OTHER_MAX;
-    add.textContent = rows.length >= PAY_OTHER_MAX ? tr('payMethOtherFull', PAY_OTHER_MAX) : tr('payMethOtherAdd');
+    if (rows.length >= PAY_OTHER_MAX) setT(add, 'payMethOtherFull', PAY_OTHER_MAX);
+    else setT(add, 'payMethOtherAdd');
   }
 }
 

@@ -45,6 +45,7 @@ function render(settings, { duePreview = [], jobs = WAITING_JOBS, sentLog = [], 
   const el = (id) => (els[id] = els[id] || {
     id, innerHTML: "", textContent: "", className: "", value: "", checked: false,
     disabled: false, style: {}, options: { length: 1 }, appendChild: () => {},
+    attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; },
   });
   const scope = {
     $: el,
@@ -76,7 +77,8 @@ function render(settings, { duePreview = [], jobs = WAITING_JOBS, sentLog = [], 
     // Whether the settings read ANSWERED. The fallback to defaults makes a
     // failure look exactly like a company with everything switched off.
     `let followUpSettingsReadFailed = ${JSON.stringify(readFailed)};\n`;
-  const P = load(["renderFollowUps"], scope, prelude);
+  // setT: the review-link note's label goes through it (a313).
+  const P = load(["renderFollowUps", "setT"], scope, prelude);
   P.renderFollowUps();
   return els;
 }

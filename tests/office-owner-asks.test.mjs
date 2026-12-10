@@ -48,7 +48,9 @@ const classList = (on) => {
 };
 const el = (props = {}) => ({
   value: "", textContent: "", disabled: false, className: "", style: {}, focused: false,
-  focus() { this.focused = true; }, classList: classList(props.on), ...props,
+  focus() { this.focused = true; }, classList: classList(props.on),
+  attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; },
+  ...props,
 });
 const dom = (ids) => { const m = {}; ids.forEach((id) => { m[id] = el(); }); return (id) => m[id] || (m[id] = el()); };
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), dump: () => [...m.entries()] }; };
@@ -117,6 +119,7 @@ const makeContact = ({ rows, error = null, openJobId = 5 }) => {
      ${grab("recordFirstContact")}
      ${grab("renderContact")}
      ${grab("markContactedNow")}
+     ${grab("setT")}
      return { recordFirstContact, markContactedNow, contactedLabel };`
   )(db, tr, state, $, (id, text, kind) => calls.msg.push({ id, text, kind }),
     (s) => (s ? new Date(s) : null), () => "1 hour", () => true,

@@ -62,6 +62,8 @@ const FUNCTIONS = [
   "readPayMethodsForm", "fillPayMethodsForm", "readStoredPaymentMethods", "loadPaymentMethods", "savePaymentMethods",
   // "Other ways to pay": the free list beside the four fixed methods.
   "canonOtherMethods", "otherMethodsFromForm", "sameOtherMethods", "renderOtherMethods", "readOtherMethodsForm",
+  // The add button's label goes through setT (a313), so a language change keeps it.
+  "setT",
 ];
 const LIFTED = [
   grabLine("const PAY_INVISIBLE = "), grabLine("const PAY_TAG = "), grabLine("const PAY_LIMITS = "),
@@ -83,7 +85,8 @@ const IDS = ["pm_cashApp_on", "pm_cashApp_tag", "pm_zelle_on", "pm_zelle_to", "p
 function world({ role = "OWNER", settings, readFails: readFailsAtStart = false, dropWrites = false, readFailsAfterWrite = false, rpcError = null, mismatch = false } = {}) {
   const els = new Map();
   const $ = (id) => {
-    if (!els.has(id)) els.set(id, { id, value: "", checked: false, disabled: false, style: {}, textContent: "", className: "" });
+    if (!els.has(id)) els.set(id, { id, value: "", checked: false, disabled: false, style: {}, textContent: "", className: "",
+      attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; } });
     return els.get(id);
   };
   IDS.forEach($);
