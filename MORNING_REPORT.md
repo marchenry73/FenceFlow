@@ -501,3 +501,49 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - some test prints a NUL byte, which breaks `grep` over test logs;
   - the docs could name `FENCE_LIVE_TESTS=1` up front.
 
+## Pass 17: the "Measure from satellite" overlay speaks the office's language
+
+- **Why this item:**
+  - The 3D item still waits on your Save to Job decision and on a screenshot API Google doesn't document.
+  - The Android audit and the Kotlin half of pricing parity are still blocked: `sdk.dir` in `local.properties` points at a folder that doesn't exist, and reading or running anything to find the real one needs approval.
+  - Of the open items, this one had the most user-facing reach. Satellite measuring is how the office draws a fence, from the job sheet and from the new-job wizard. Pass 14 translated the wizard's Runs step, but its "Measure from satellite" button still opened a screen that was all English, with "ft" where the rest of a Spanish page says "pies".
+- **What changed (website/dashboard.html and the three i18n files):**
+  - **Markup:** every label in `#satOverlay` now has a `data-t`: the title, Close, the gate popup (title, Width, Mounting, Swing, the four mountings, In/Out, Add/Remove/Cancel), the toolbar, "Closed loop", the run form (name, placeholder, fence type and its seven options, height, post spacing), Save, and the note under it.
+    - "Closed loop" got its own `<span>`, because a `data-t` on its `<label>` would have erased the checkbox inside it.
+  - **How-to paragraph:** filled by `applyStaticText`, the same way as the other paragraphs with bold words. It bolds Shift and Ctrl+Z, and names the "Closed loop" and "Place a gate" controls by their labels in the current language.
+  - **Code-written text:** these now go through `tr()`:
+    - "Placing a gate — click the line";
+    - "Edit gate" / "New gate";
+    - the total, and "3 points · 1 corner · closed loop";
+    - "Click the first corner…";
+    - "Next leg: … · if placed here, total: …";
+    - the leg lengths and "4 ft gate" labels drawn on the map.
+  - **Units:** lengths use each language's own unit word ("12 pies", "12 pi"), the same as `satSavedRun` already did.
+  - **Labels that change with state:** the gate-mode button, the popup title, and Save ("Use this trace" in the wizard) go through a new `setSatText(el, key)`. It moves the element's `data-t` along with its text. Without that, a language change would repaint the markup's starting label over the real one: "Place a gate" while still placing a gate, or "Save as a fence run" in the wizard.
+  - **Language change while the overlay is open:** `setLang` now repaints the point/corner line and clears the live "Next leg" line. The live line comes back on the next mouse move. To allow this, the summary moved out of `satOverlayDraw` into `satWriteSummary()`, so repainting it doesn't redraw the map. A full redraw would fetch the tiles again.
+- **Reuse:** existing keys are reused where the wording was already translated: `jobMeasureSatBtn`, `jobCloseBtn`, `wizGate*Lbl`, `gateMount*`, `wizSwingIn/Out`, `reRemoveGate`, `reCancelBtn`, `wizClosedLoopLbl`, `wizRunNameLbl/Ph`, `tplFieldFenceType`, `tplFieldHeight` and `fenceType*`. There are 23 new `sat*` keys in en/es/fr.
+- **Assumptions:**
+  - "Shift" and "Ctrl+Z" stay as key names in every language.
+  - The es/fr wording is mine and wasn't checked by a native speaker. I used "segmento" / "segment" for a leg, so it doesn't collide with "tramo" / "section", which the app already uses for a fence run.
+- **Known gap (in the backlog):** after a language change with the overlay open, the labels drawn on the map stay in the old language until the next click or drag redraws it.
+- **Test:** new `tests/a272-office-satellite-overlay-speaks-the-office-language.test.mjs` (5 tests). It checks:
+  - the overlay's markup has no text without a `data-t`, with a positive control on the old markup;
+  - the overlay's code has none of the old English literals left;
+  - the three state labels go through `setSatText` and are never written with a bare `textContent`;
+  - `setSatText`, run in a VM, moves the `data-t`;
+  - `satWriteSummary`, run in a VM, reads correctly in en/es/fr (including 1 point / 1 corner / closed loop / empty);
+  - every key used exists in all three languages with the same `%s` count, and the new ones are translated;
+  - the how-to fills with no hole left;
+  - `setLang` repaints the summary.
+- **Tests run (all green):**
+  - a272: 5/5.
+  - `node tests/office-language-parity.test.mjs`: 11/11.
+  - a268, a269, a270, a254, a256, a261: 32/32.
+  - reports-orphans-resolved, mail-render, catalog-run-viewer, a89, a74, a38, a27-pricelist-page, a243, a244, a242-action-centre, a238, a198, a196, a119, a109, a271 and a221: 223/223.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - Gradle: nothing under `app/` changed, and it still can't find the SDK.
+  - `node scripts/run-offline-tests.mjs`: still needs approval.
+  - No live test was run.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs` (from pass 16). `rm` still needs approval. They are untracked and not committed.
+

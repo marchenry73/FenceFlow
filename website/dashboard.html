@@ -5205,8 +5205,8 @@
 
 <div class="overlay" id="satOverlay"><div class="sheet" style="max-width:900px">
   <div class="sheet-head">
-    <b>Measure from satellite</b>
-    <button class="btn btn-sm btn-ghost" id="satClose">Close</button>
+    <b data-t="jobMeasureSatBtn">Measure from satellite</b>
+    <button class="btn btn-sm btn-ghost" id="satClose" data-t="jobCloseBtn">Close</button>
   </div>
   <div class="sheet-body">
     <div class="msg" id="satMsg"></div>
@@ -5216,35 +5216,40 @@
         <canvas id="satCanvas" style="display:block;width:100%;cursor:crosshair;touch-action:none"></canvas>
         <canvas id="satLoupe" width="130" height="130"></canvas>
         <div id="satGatePopup" class="sat-gate-pop" style="display:none">
-          <div style="font-weight:700;font-size:12px" id="satGatePopTitle">New gate</div>
-          <label>Width (ft)</label><input id="satGateWidth" type="number" step="0.5">
-          <label>Mounting</label><select id="satGateMounting">
-            <option value="LINE">Line</option><option value="WALL">Wall</option>
-            <option value="LINE_TO_WALL">Line to wall</option>
-            <option value="LATCHES_TO_WALL">Latches to a wall</option>
+          <!-- openSatGatePopup swaps this title's data-t with its text, so a
+               language change repaints "Edit gate" and not "New gate". -->
+          <div style="font-weight:700;font-size:12px" id="satGatePopTitle" data-t="satGateNew">New gate</div>
+          <label data-t="wizGateWidthLbl">Width (ft)</label><input id="satGateWidth" type="number" step="0.5">
+          <label data-t="wizGateMountLbl">Mounting</label><select id="satGateMounting">
+            <option value="LINE" data-t="gateMountLine">Line</option><option value="WALL" data-t="gateMountWall">Wall</option>
+            <option value="LINE_TO_WALL" data-t="gateMountLineToWall">Line to wall</option>
+            <option value="LATCHES_TO_WALL" data-t="gateMountLatchesToWall">Latches to a wall</option>
           </select>
-          <label>Swing</label><select id="satGateSwing">
-            <option value="IN">In</option><option value="OUT">Out</option>
+          <label data-t="wizGateSwingLbl">Swing</label><select id="satGateSwing">
+            <option value="IN" data-t="wizSwingIn">In</option><option value="OUT" data-t="wizSwingOut">Out</option>
           </select>
           <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap">
-            <button class="btn btn-sm" id="satGateAdd" type="button">Add</button>
-            <button class="btn btn-sm btn-grey" id="satGateRemove" type="button" style="display:none">Remove</button>
-            <button class="btn btn-sm btn-grey" id="satGateCancel" type="button">Cancel</button>
+            <button class="btn btn-sm" id="satGateAdd" type="button" data-t="satGateAddBtn">Add</button>
+            <button class="btn btn-sm btn-grey" id="satGateRemove" type="button" style="display:none" data-t="reRemoveGate">Remove</button>
+            <button class="btn btn-sm btn-grey" id="satGateCancel" type="button" data-t="reCancelBtn">Cancel</button>
           </div>
         </div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">
-        <button class="btn btn-sm btn-grey" id="satUndo">Undo point</button>
-        <button class="btn btn-sm btn-grey" id="satClear">Start over</button>
-        <button class="btn btn-sm btn-grey" id="satOut">Zoom out</button>
-        <button class="btn btn-sm btn-grey" id="satIn">Zoom in</button>
-        <button class="btn btn-sm btn-grey" id="satGateMode" type="button">Place a gate</button>
+        <button class="btn btn-sm btn-grey" id="satUndo" data-t="satUndoBtn">Undo point</button>
+        <button class="btn btn-sm btn-grey" id="satClear" data-t="satClearBtn">Start over</button>
+        <button class="btn btn-sm btn-grey" id="satOut" data-t="satZoomOutBtn">Zoom out</button>
+        <button class="btn btn-sm btn-grey" id="satIn" data-t="satZoomInBtn">Zoom in</button>
+        <!-- satSetMode swaps this button's data-t with its text (gate mode). -->
+        <button class="btn btn-sm btn-grey" id="satGateMode" type="button" data-t="satGateModeBtn">Place a gate</button>
         <label style="margin:0 0 0 auto;display:flex;align-items:center;gap:6px">
-          <input type="checkbox" id="satLoop"> Closed loop
+          <input type="checkbox" id="satLoop"> <span data-t="wizClosedLoopLbl">Closed loop</span>
         </label>
       </div>
       <p class="sub" id="satLiveLen" style="margin:8px 0 0;min-height:15px"></p>
-      <p class="sub" style="margin:4px 0 0">Click along the fence line, corner to corner. A new
+      <!-- Filled by applyStaticText (bold key names and button labels), not a
+           plain data-t. The English below is what shows before it runs. -->
+      <p class="sub" style="margin:4px 0 0" id="satHelpBody">Click along the fence line, corner to corner. A new
         point snaps to the last one's straight line within 6px — hold <b>Shift</b> to place it
         exactly instead. <b>Ctrl+Z</b> or Undo removes the last point; the arrow keys nudge it one
         pixel at a time. Drag the picture to move it, and tick <b>closed loop</b> if the fence
@@ -5255,18 +5260,20 @@
       <div style="font-size:30px;font-weight:800;font-variant-numeric:tabular-nums" id="satTotal">0 ft</div>
       <p class="sub" id="satBreak" style="margin:2px 0 12px"></p>
       <div class="grid2">
-        <div><label>Call it</label><input id="satLabel" placeholder="Back yard"></div>
-        <div><label>Fence type</label><select id="satType">
-          <option value="WOOD">Wood</option><option value="VINYL">Vinyl</option>
-          <option value="CHAIN_LINK">Chain link</option><option value="ALUMINUM">Aluminum</option>
-          <option value="ORNAMENTAL_IRON">Ornamental iron</option>
-          <option value="COMPOSITE">Composite</option><option value="SPLIT_RAIL">Split rail</option>
+        <div><label data-t="wizRunNameLbl">Call it</label><input id="satLabel" placeholder="Back yard" data-t="wizRunNamePh"></div>
+        <div><label data-t="tplFieldFenceType">Fence type</label><select id="satType">
+          <option value="WOOD" data-t="fenceTypeWood">Wood</option><option value="VINYL" data-t="fenceTypeVinyl">Vinyl</option>
+          <option value="CHAIN_LINK" data-t="fenceTypeChainLink">Chain link</option><option value="ALUMINUM" data-t="fenceTypeAluminum">Aluminum</option>
+          <option value="ORNAMENTAL_IRON" data-t="fenceTypeOrnamentalIron">Ornamental iron</option>
+          <option value="COMPOSITE" data-t="fenceTypeComposite">Composite</option><option value="SPLIT_RAIL" data-t="fenceTypeSplitRail">Split rail</option>
         </select></div>
-        <div><label>Height (ft)</label><input id="satHeight" type="number" step="0.5" value="6"></div>
-        <div><label>Posts every (ft)</label><input id="satSpacing" type="number" step="0.5" value="8"></div>
+        <div><label data-t="tplFieldHeight">Height (ft)</label><input id="satHeight" type="number" step="0.5" value="6"></div>
+        <div><label data-t="satSpacingLbl">Posts every (ft)</label><input id="satSpacing" type="number" step="0.5" value="8"></div>
       </div>
-      <button class="btn" id="satSave" style="margin-top:12px" disabled>Save as a fence run</button>
-      <p class="sub" style="margin:8px 0 0">Saved runs price themselves from your catalog the
+      <!-- The wizard swaps this to "Use this trace" (openSatelliteForWizard),
+           data-t and text together, and wizReturnFromSatellite swaps it back. -->
+      <button class="btn" id="satSave" style="margin-top:12px" disabled data-t="satSaveBtn">Save as a fence run</button>
+      <p class="sub" style="margin:8px 0 0" data-t="satSavedRunsNote">Saved runs price themselves from your catalog the
         same as one drawn in the app, and can be adjusted there afterwards.</p>
     </div>
   </div>
@@ -5516,6 +5523,13 @@ function applyStaticText() {
   const repTeamBody = $('repTeamBody');
   if (repTeamBody) repTeamBody.innerHTML = tr('repTeamBody',
     '<strong>' + tr('repEveryClockedHourWord') + '</strong>');
+  // The satellite overlay's how-to: key names and the overlay's own button
+  // labels are bolded inline, so it is filled like the paragraphs above.
+  const satHelpBody = $('satHelpBody');
+  if (satHelpBody) satHelpBody.innerHTML = tr('satHelpBody',
+    '<b>Shift</b>', '<b>Ctrl+Z</b>',
+    '<b>' + tr('wizClosedLoopLbl') + '</b>',
+    '<b>' + tr('satGateModeBtn') + '</b>');
   const repCrewDetailBody = $('repCrewDetailBody');
   if (repCrewDetailBody) repCrewDetailBody.innerHTML = tr('repCrewDetailBody',
     '<strong>' + tr('repEveryClockedHourWord') + '</strong>',
@@ -5572,6 +5586,15 @@ async function setLang(code) {
   // repaint, and the first renderCal will already be in the new language.
   try { if ($('cal') && $('cal').childElementCount) renderCal(); }
   catch (e) { console.error('setLang: could not redraw the schedule:', e); }
+  // The satellite overlay's point/corner line is written by code. Its live
+  // "Next leg" line is cleared and rewritten on the next mouse move. The gate
+  // labels drawn on the map follow on its next redraw (any click or drag).
+  try {
+    if ($('satOverlay').classList.contains('on')) {
+      satWriteSummary();
+      $('satLiveLen').textContent = '';
+    }
+  } catch (e) { console.error('setLang: could not redraw the satellite overlay:', e); }
 }
 
 /* Asks before something irreversible, in the product's own voice.
@@ -20983,7 +21006,7 @@ function satOverlayDraw(g){
         const ft = Math.hypot(b.x - a.x, b.y - a.y) * f;
         if(ft < 4) continue;
         const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-        const t = Math.round(ft) + ' ft';
+        const t = tr('satFt', Math.round(ft));
         g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.strokeText(t, mx + 6, my - 6);
         g.fillStyle = '#12151A'; g.fillText(t, mx + 6, my - 6);
       }
@@ -21003,19 +21026,27 @@ function satOverlayDraw(g){
     g.beginPath(); g.arc(p.x, p.y, 6, 0, 7);
     g.fillStyle = '#B23800'; g.fill();
     g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
-    const label = (gt.widthFt||0) + ' ft gate';
+    const label = tr('satGateCanvasLbl', gt.widthFt||0);
     g.font = '600 11px ui-sans-serif,system-ui,sans-serif';
     g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.strokeText(label, p.x + 8, p.y + 4);
     g.fillStyle = '#12151A'; g.fillText(label, p.x + 8, p.y + 4);
   });
+  satWriteSummary();
+}
+
+/** The total and the "3 points · 1 corner" line under it. Apart from the
+    canvas so setLang can repaint them in the new language without redrawing
+    the map (which fetches its tiles again). */
+function satWriteSummary(){
+  const loop = effectiveClosedLoop(SAT.pts, $('satLoop').checked);
   const total = satLength(SAT.pts, loop, SAT.cLat, SAT.z);
-  $('satTotal').textContent = Math.round(total).toLocaleString() + ' ft';
+  $('satTotal').textContent = tr('satFt', Math.round(total).toLocaleString());
   const corners = Math.max(0, SAT.pts.length - (loop ? 0 : 2));
   $('satBreak').textContent = SAT.pts.length
-    ? SAT.pts.length + ' point' + (SAT.pts.length === 1 ? '' : 's') + ' · '
-      + corners + ' corner' + (corners === 1 ? '' : 's')
-      + (loop ? ' · closed loop' : '')
-    : 'Click the first corner of the fence to begin.';
+    ? (SAT.pts.length === 1 ? tr('satPointOne') : tr('satPointsMany', SAT.pts.length)) + ' · '
+      + (corners === 1 ? tr('satCornerOne') : tr('satCornersMany', corners))
+      + (loop ? ' · ' + tr('satLoopWord') : '')
+    : tr('satFirstCorner');
   $('satSave').disabled = SAT.pts.length < 2;
 }
 
@@ -21179,10 +21210,20 @@ function satGatesToRunSpace(gates, originLatLon, cLat, z, pxPerFt){
   });
 }
 
+/** Sets a satellite-overlay label that changes with state, and points its
+    data-t at the same key, so applyStaticText repaints the CURRENT label on a
+    language change rather than the one the markup started with. */
+function setSatText(el, key){
+  el.setAttribute('data-t', key);
+  el.textContent = tr(key);
+}
+
 function satSetMode(mode){
   SAT.mode = mode;
   const btn = $('satGateMode');
-  if(btn){ btn.textContent = mode==='gate' ? 'Placing a gate — click the line' : 'Place a gate'; }
+  // data-t moves with the text, or a language change mid-placement would put
+  // "Place a gate" back while gate mode is still on.
+  if(btn) setSatText(btn, mode==='gate' ? 'satGateModeOn' : 'satGateModeBtn');
   if(btn) btn.classList.toggle('btn-grey', mode!=='gate');
   const cvs = $('satCanvas');
   if(cvs) cvs.style.cursor = mode==='gate' ? 'pointer' : 'crosshair';
@@ -21207,7 +21248,7 @@ function openSatGatePopup(index, cssPos, newLatLon){
   SAT.pendingGateLatLon = index>=0 ? null : newLatLon;
   const existing = index>=0 ? SAT.gates[index] : null;
   const tpl = buildTemplates.find(t=>t.sync_id===(SAT.job && SAT.job.build_template_sync_id));
-  $('satGatePopTitle').textContent = existing ? 'Edit gate' : 'New gate';
+  setSatText($('satGatePopTitle'), existing ? 'satGateEdit' : 'satGateNew');
   $('satGateWidth').value = existing ? existing.widthFt : (tpl?.gate_width_ft || 4);
   $('satGateMounting').value = existing ? existing.mounting : (tpl?.gate_mounting || 'LINE');
   $('satGateSwing').value = existing ? existing.swing : 'IN';
@@ -21283,7 +21324,7 @@ function updateSatLiveLength(canvasPos){
   const last = SAT.pts[SAT.pts.length-1];
   const legFt = satLength([last, hover], false, SAT.cLat, SAT.z);
   const totalFt = satLength(SAT.pts.concat([hover]), false, SAT.cLat, SAT.z);
-  el.textContent = 'Next leg: ' + Math.round(legFt) + ' ft · if placed here, total: ' + Math.round(totalFt) + ' ft';
+  el.textContent = tr('satNextLeg', Math.round(legFt), Math.round(totalFt));
 }
 
 /** Arrow-key nudge of the last point, one canvas pixel at a time regardless
@@ -24239,14 +24280,14 @@ async function openSatelliteForWizard(){
   $('satHeight').value = wiz.spec.panel_height_ft ?? 6;
   $('satSpacing').value = wiz.spec.post_spacing_ft ?? 8;
   [$('satType'),$('satHeight'),$('satSpacing')].forEach(el=>{ el.disabled = true; });
-  $('satSave').textContent = 'Use this trace';
+  setSatText($('satSave'), 'satUseTraceBtn');
   if(wiz.currentRun.label) $('satLabel').value = wiz.currentRun.label;
 }
 
 function wizReturnFromSatellite(){
   SAT.fromWizard = false;
   [$('satType'),$('satHeight'),$('satSpacing')].forEach(el=>{ if(el) el.disabled = false; });
-  if($('satSave')) $('satSave').textContent = 'Save as a fence run';
+  if($('satSave')) setSatText($('satSave'), 'satSaveBtn');
   openJob = SAT.prevOpenJob ?? null;
   SAT.prevOpenJob = undefined;
 }
