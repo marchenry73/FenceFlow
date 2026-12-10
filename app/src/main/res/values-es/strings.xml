@@ -268,9 +268,9 @@
     <string name="time_review_shift">Revisar turno</string>
     <string name="time_start_hhmm">Inicio (HH:mm)</string>
     <string name="time_end_hhmm">Fin (HH:mm)</string>
-    <string name="time_note_crew_sees">Nota (el equipo la verá)</string>
+    <string name="time_note_crew_sees">Nota (la cuadrilla la verá)</string>
     <string name="time_correction_reason">Por qué cambian las horas (obligatorio)</string>
-    <string name="time_correction_reason_why">El miembro del equipo lee esto, y es lo que resuelve una disputa sobre su paga.</string>
+    <string name="time_correction_reason_why">El miembro de la cuadrilla lee esto, y es lo que resuelve una disputa sobre su paga.</string>
     <string name="time_approve">Aprobar</string>
     <string name="time_send_back">Devolver</string>
 
@@ -1803,7 +1803,7 @@
     <string name="vm_couldnt_load_team">No se pudo cargar el equipo: %1$s</string>
     <string name="vm_time_approved">Turno aprobado.</string>
     <string name="vm_couldnt_approve_time">No se pudo aprobar este turno: %1$s</string>
-    <string name="vm_time_correction_needs_reason">Indique por qué cambian las horas. El miembro del equipo lo verá.</string>
+    <string name="vm_time_correction_needs_reason">Indique por qué cambian las horas. El miembro de la cuadrilla lo verá.</string>
     <string name="vm_time_corrected_and_approved">Horas corregidas y aprobadas. La oficina tiene las horas corregidas.</string>
     <string name="vm_time_corrected_will_sync">Corregido y aprobado. Las horas corregidas se enviarán con este turno en la próxima sincronización.</string>
     <string name="vm_time_corrected_on_this_phone">Corregido y aprobado en este teléfono.</string>
@@ -1926,7 +1926,7 @@
     <string name="est_line_edited">Cambiado a mano. Conserva este número cuando cambia el dibujo.</string>
     <string name="est_use_suggested">Usar lo sugerido</string>
     <string name="est_delete_needs_permission">Para eliminar una línea que cambiaste o escribiste necesitas el permiso de eliminar.</string>
-    <string name="sync_crew_unsent_summary">Cambiado en un teléfono del equipo pero no guardado: %1$s</string>
+    <string name="sync_crew_unsent_summary">Cambiado en un teléfono de la cuadrilla pero no guardado: %1$s</string>
     <string name="sync_delete_refused_title">Algo que eliminaste volvió</string>
     <string name="sync_delete_refused_body">Para eliminarlo se necesita el permiso de eliminar, así que se restauró. Pídele al dueño que lo elimine.</string>
 
@@ -1985,8 +1985,8 @@
     <string name="time_fix_shift_title">¿Quién trabajó este turno?</string>
     <string name="time_fix_shift_prompt">Elige quién lo trabajó y se subirá en la próxima sincronización.</string>
     <string name="time_fix_shift_confirm">Guardar y reintentar</string>
-    <string name="time_fix_shift_nobody_available">Nadie en este teléfono puede enviarse a la nube todavía. Sincroniza una vez para que baje la lista del equipo y vuelve a intentarlo.</string>
-    <string name="vm_time_fix_worker_unsyncable">Ese miembro del equipo aún no tiene registro en la nube, así que el turno sería rechazado de nuevo. Elige a otra persona.</string>
+    <string name="time_fix_shift_nobody_available">Nadie en este teléfono puede enviarse a la nube todavía. Sincroniza una vez para que baje la lista de la cuadrilla y vuelve a intentarlo.</string>
+    <string name="vm_time_fix_worker_unsyncable">Ese miembro de la cuadrilla aún no tiene registro en la nube, así que el turno sería rechazado de nuevo. Elige a otra persona.</string>
     <string name="time_discard_shift_title">¿Descartar este turno?</string>
     <string name="time_discard_shift_body">Esto elimina %1$s horas para siempre -- nunca llegó a la nube y no se podrá recuperar una vez descartado.</string>
     <string name="time_discard_shift_confirm">Descartar para siempre</string>
@@ -2162,8 +2162,8 @@
     <string name="jd_drawhist_resolved_meanwhile">El cliente ya ha vuelto a aprobar este presupuesto, así que no se cambió nada.</string>
     <string name="jd_drawhist_cannot_check">No se pudo comprobar en la nube si el cliente ya ha vuelto a aprobar, así que el plano no se tocó. Inténtalo de nuevo con cobertura.</string>
 
-    <string name="time_disputed_heading">%1$d turno(s) que el equipo dice que están mal</string>
-    <string name="time_dispute_badge">El equipo disputó estas horas</string>
+    <string name="time_disputed_heading">%1$d turno(s) que la cuadrilla dice que están mal</string>
+    <string name="time_dispute_badge">La cuadrilla disputó estas horas</string>
     <string name="time_dispute_their_note">Dijeron: %1$s</string>
     <string name="time_dispute_our_reason">Motivo dado para el cambio: %1$s</string>
     <string name="time_dispute_times_changed">El reloj marcó %1$s - %2$s, cambiado a %3$s - %4$s</string>

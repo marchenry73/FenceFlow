@@ -1196,3 +1196,34 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test reached the network.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 37: the phone's Spanish calls the crew "cuadrilla" too
+
+- **Why this item:**
+  - The top 3D items still wait on your Save to Job decision and on Google documenting a screenshot API.
+  - The Android audit and the Kotlin parity check still need Gradle, and running `./gradlew` still needs approval.
+  - So I finished the backlog item pass 36 left open: the phone app's half of the Spanish crew word.
+- **The bug:** the phone's crew list, Team and assignment screens already said "cuadrilla", but the hours screens said "equipo" for the same people. So a Spanish owner saw "El equipo disputó estas horas" on a shift a crew member had disputed.
+- **What changed** (`app/src/main/res/values-es/strings.xml`, 8 strings). I used the same rule as the office: where the English says "crew" (and not "team"), the Spanish says "cuadrilla". The 8 strings are:
+  - the hours note (`time_note_crew_sees`);
+  - the correction reason, in its helper and its error (`time_correction_reason_why`, `vm_time_correction_needs_reason`);
+  - the dispute badge and heading (`time_dispute_badge`, `time_disputed_heading`);
+  - the crew-phone sync summary (`sync_crew_unsent_summary`);
+  - both shift-fix messages (`time_fix_shift_nobody_available`, `vm_time_fix_worker_unsyncable`).
+- **Left alone on purpose:**
+  - 23 other "equipo" strings, because they mean team ("Cuenta y equipo", invite codes, "Unirme al equipo", "Tu equipo agregó…") or equipment.
+  - `emp_no_crew_yet` keeps both words, because its English uses both.
+  - The public pages' "equipo" means team.
+  - The Spanish contract's "el equipo" means equipment.
+- **Tests:** new `tests/a289-phone-spanish-calls-the-crew-cuadrilla.test.mjs` (4 tests). It reads both strings.xml files and checks three things:
+  - no Spanish string says "equipo" where its English says "crew" without "team";
+  - the hours screens use the exact new wording;
+  - team and equipment keep "equipo".
+- **Tests run:**
+  - a289 + a286 + a288, sandboxed: 12/12 green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite: **3488 pass, 0 fail, 130 skipped, 3 todo**. The "failing tests:" header in the output is a26's known todo.
+- **Not run:**
+  - Gradle (`./gradlew` still needs approval). The change is plain text inside 8 existing `<string>` elements: no new keys, no apostrophes, and the same `%1$s`/`%1$d` placeholders. So I expect it to compile unchanged, but it hasn't been built.
+  - No live test reached the network.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+
