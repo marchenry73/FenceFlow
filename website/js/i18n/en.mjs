@@ -1964,6 +1964,16 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     wizGateWidthLbl:'Width (ft)', wizGateMountLbl:'Mounting', wizGateSwingLbl:'Swing',
     wizSwingIn:'In', wizSwingOut:'Out',
     wizNoMatchOn:'No catalog match for %s on %s (%s).', wizARunWord:'a run',
+    // The wizard's frame (title, "Step N of 7 — …", Back/Next), its step names
+    // (also on the Send step's "Change …" buttons), and the Who and Send steps'
+    // own lines. Those steps otherwise reuse the job sheet's job*/addr*/qStatus*.
+    wizNewClient:'New client', wizStepOf:'Step %s of %s — %s',
+    wizStepWho:'Who', wizStepBuild:'Build', wizStepRuns:'Fence line & gates', wizStepPricing:'Pricing',
+    wizStepEstimate:'Estimate', wizStepSchedule:'Schedule & paperwork', wizStepSend:'Send',
+    wizBackBtn:'Back', wizNextBtn:'Next', wizFinishBtn:'Finish', wizSaveReturnBtn:'Save and return',
+    wizAddrFound:'Found: %s.', wizAddrUpdated:'Address updated.',
+    wizMarkSentBtn:'Mark as sent', wizAllSetHead:'Everything\'s set',
+    wizAllSetBody:'Change anything before it goes out:', wizChangeStepBtn:'Change %s',
     swStdBuildSaved:'Saved as your standard build.',
     swStdBuildSaveFailed:'Could not save your standard build: %s',
     impNeedRows:'Paste rows or choose a file first.', impNothingReadable:'Nothing readable in that.',

@@ -4843,8 +4843,10 @@
 
 <div class="overlay" id="wizOverlay"><div class="sheet" style="max-width:760px">
   <div class="sheet-head">
+    <!-- No data-t on the title or on Next: both change with the job and the
+         step, so wizPaintFrame writes them (also on a language change). -->
     <strong id="wizStepTitle">New client</strong>
-    <button class="btn btn-sm btn-ghost" id="wizClose" type="button">Close</button>
+    <button class="btn btn-sm btn-ghost" id="wizClose" type="button" data-t="jobCloseBtn">Close</button>
   </div>
   <div style="padding:14px 18px 0">
     <div class="wiz-rail" id="wizRail"></div>
@@ -4856,7 +4858,7 @@
   </div>
   <div class="sheet-body" id="wizBody"></div>
   <div class="sheet-foot">
-    <button class="btn btn-grey" id="wizBack" type="button">Back</button>
+    <button class="btn btn-grey" id="wizBack" type="button" data-t="wizBackBtn">Back</button>
     <button class="btn" id="wizNext" type="button">Next</button>
   </div>
 </div></div>
@@ -5595,6 +5597,11 @@ async function setLang(code) {
       $('satLiveLen').textContent = '';
     }
   } catch (e) { console.error('setLang: could not redraw the satellite overlay:', e); }
+  // The new-job wizard's title, "Step N of 7 — …" and Next label. Only the
+  // frame: re-rendering the step would discard what was typed into it, so the
+  // step's own labels follow the next time a step is shown.
+  try { wizPaintFrame(); }
+  catch (e) { console.error('setLang: could not redraw the wizard frame:', e); }
 }
 
 /* Asks before something irreversible, in the product's own voice.
@@ -23564,7 +23571,10 @@ function wizTemplateGroups(templates){
   ].filter(([,g])=>g.length);
 }
 
-const WIZ_STEP_NAMES = ['Who','Build','Fence line & gates','Pricing','Estimate','Schedule & paperwork','Send'];
+// Translation keys, not names: read through tr() at the moment they're shown,
+// so the step label and the Send step's "Change …" buttons follow the office's
+// language (they were English on a Spanish or French page).
+const WIZ_STEP_NAMES = ['wizStepWho','wizStepBuild','wizStepRuns','wizStepPricing','wizStepEstimate','wizStepSchedule','wizStepSend'];
 const WIZ_FENCE_TYPES = ['VINYL','WOOD','CHAIN_LINK','ALUMINUM','ORNAMENTAL_IRON','SPLIT_RAIL','COMPOSITE'];
 function wizFenceTypeLabel(t){
   return { WOOD:tr('fenceTypeWood'), VINYL:tr('fenceTypeVinyl'), CHAIN_LINK:tr('fenceTypeChainLink'),
@@ -23722,9 +23732,8 @@ function wizRailHtml(){
 
 async function wizRenderStep(){
   if(!wiz) return;
-  $('wizStepTitle').textContent = (wiz.job && wiz.job.customer_name) || 'New client';
   $('wizRail').innerHTML = wizRailHtml();
-  $('wizStepLabel').textContent = 'Step ' + wiz.step + ' of 7 — ' + WIZ_STEP_NAMES[wiz.step-1];
+  wizPaintFrame();
   $('wizMsg').className='msg'; $('wizMsg').textContent='';
   // Templates are loaded once and cached for the session -- needed by both
   // step 2 (the picker) and step 3 (create_run_from_template needs a
@@ -23747,7 +23756,17 @@ async function wizRenderStep(){
   // panel (the same pattern as the job sheet's keepOfficePrice) so a dry_run
   // never gets skipped by a slip onto the generic Next.
   $('wizNext').style.display = wiz.step===5 ? 'none' : '';
-  $('wizNext').textContent = wiz.revisit ? 'Save and return' : (wiz.step===7 ? 'Finish' : 'Next');
+}
+
+/** The words around the step: the title, "Step 3 of 7 — …" and the Next
+    button's label. Split out of wizRenderStep so a language change can repaint
+    them without re-rendering the step body, which would throw away whatever
+    the office had typed into it. */
+function wizPaintFrame(){
+  if(!wiz) return;
+  $('wizStepTitle').textContent = (wiz.job && wiz.job.customer_name) || tr('wizNewClient');
+  $('wizStepLabel').textContent = tr('wizStepOf', wiz.step, WIZ_STEP_NAMES.length, tr(WIZ_STEP_NAMES[wiz.step-1]));
+  $('wizNext').textContent = tr(wiz.revisit ? 'wizSaveReturnBtn' : (wiz.step===7 ? 'wizFinishBtn' : 'wizNextBtn'));
 }
 
 function wizBack(){
@@ -23783,19 +23802,19 @@ function wizStepWhoHtml(){
   const j = wiz.job || {};
   return `
     <div class="panel">
-      <label>Customer name *</label><input id="wz_customer_name" value="${esc(j.customer_name||'')}">
+      <label>${esc(tr('jobLabelCustomerName'))} *</label><input id="wz_customer_name" value="${esc(j.customer_name||'')}">
       <div class="wiz-row2">
-        <div><label>Phone</label><input id="wz_phone" value="${esc(j.phone||'')}"></div>
-        <div><label>Email</label><input id="wz_email" value="${esc(j.email||'')}"></div>
+        <div><label>${esc(tr('jobLabelPhone'))}</label><input id="wz_phone" value="${esc(j.phone||'')}"></div>
+        <div><label>${esc(tr('jobLabelEmail'))}</label><input id="wz_email" value="${esc(j.email||'')}"></div>
       </div>
-      <label>Property address</label><input id="wz_address" placeholder="Street, City, ST ZIP" value="${esc(j.address||'')}">
+      <label>${esc(tr('jobLabelAddress'))}</label><input id="wz_address" placeholder="${esc(tr('jobAddressPh'))}" value="${esc(j.address||'')}">
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
-        <button class="btn btn-sm btn-grey" id="wz_addr_verify" type="button">Verify address</button>
+        <button class="btn btn-sm btn-grey" id="wz_addr_verify" type="button">${esc(tr('jobVerifyAddrBtn'))}</button>
         <span class="sub" id="wz_addr_result"></span>
       </div>
-      <label>How they found us</label><select id="wz_referral_source"></select>
+      <label>${esc(tr('jobLabelReferral'))}</label><select id="wz_referral_source"></select>
       <input id="wz_referral_other" style="display:none;margin-top:6px" placeholder="${esc(tr('refOtherPh'))}">
-      <label>Notes</label><textarea id="wz_notes">${esc(j.notes||'')}</textarea>
+      <label>${esc(tr('jobLabelNotes'))}</label><textarea id="wz_notes">${esc(j.notes||'')}</textarea>
     </div>`;
 }
 
@@ -23811,22 +23830,27 @@ function wizWireWho(){
   $('wz_addr_verify').addEventListener('click', async ()=>{
     const el=$('wz_addr_result');
     const addr=$('wz_address').value.trim();
-    if(addr.length<8){ el.textContent='Type the address first — street, city, state, ZIP.'; return; }
-    el.textContent='Checking…';
+    // The job sheet's own address-check wording (addr*), except the two lines
+    // that speak of the 3D view and of saving: here, Next is the save.
+    if(addr.length<8){ el.textContent=tr('addrTypeFirst'); return; }
+    el.textContent=tr('addrChecking');
     try{
       const r=await fetch(SUPA_URL+'/functions/v1/quote-map?action=geocode&address='+encodeURIComponent(addr));
       const g=await r.json();
       if(r.ok && g.lat){
-        el.innerHTML='Found: <b>'+esc(g.matched||addr)+'</b>.'
-          +(g.matched && g.matched!==addr ? ' <a href="#" id="wz_addr_use">Use this exact form</a>' : '');
+        // Escaped first, then the bold address put in where the marker was, so
+        // neither the translation nor the address can inject markup. A replacer
+        // function, not a string: a "$&" typed in the address stays as typed.
+        el.innerHTML=esc(tr('wizAddrFound','@@ADDR@@')).replace('@@ADDR@@',()=>'<b>'+esc(g.matched||addr)+'</b>')
+          +(g.matched && g.matched!==addr ? ' <a href="#" id="wz_addr_use">'+esc(tr('addrUseExact'))+'</a>' : '');
         const use=$('wz_addr_use');
         if(use) use.addEventListener('click', e=>{
-          e.preventDefault(); $('wz_address').value=g.matched; el.textContent='Address updated.';
+          e.preventDefault(); $('wz_address').value=g.matched; el.textContent=tr('wizAddrUpdated');
         });
       } else {
-        el.textContent=g.error||'Could not place it. Add the city, state and ZIP.';
+        el.textContent=g.error||tr('addrNotPlaced');
       }
-    }catch(e){ el.textContent='Could not check just now.'; }
+    }catch(e){ el.textContent=tr('addrCheckFailed'); }
   });
 }
 
@@ -24702,10 +24726,13 @@ async function wizSaveSchedule(){
 function wizStepSendHtml(){
   const j = wiz.job;
   const bits = [];
-  if (j.quote_approved_at) bits.push('Approved by '+(j.quote_approved_name||'the customer')+' on '+d(j.quote_approved_at).toLocaleDateString()+'.');
-  else if (j.quote_viewed_at) bits.push('Viewed '+d(j.quote_viewed_at).toLocaleString()+', not approved yet.');
-  else if (j.quote_sent_at) bits.push('Sent '+d(j.quote_sent_at).toLocaleDateString()+'.');
-  else bits.push('Not sent yet.');
+  // The job sheet's quote-status sentences (renderQuoteBlock), so the two
+  // screens describe the same quote in the same words and language.
+  if (j.quote_approved_at) bits.push(tr('qStatusApproved', j.quote_approved_name || tr('qStatusTheCustomer'),
+    d(j.quote_approved_at).toLocaleDateString()));
+  else if (j.quote_viewed_at) bits.push(tr('qStatusViewed', d(j.quote_viewed_at).toLocaleString()));
+  else if (j.quote_sent_at) bits.push(tr('qStatusSent', d(j.quote_sent_at).toLocaleDateString()));
+  else bits.push(tr('qStatusNotSent'));
   // Same hard lock as the job view's own Copy link/Preview (renderQuoteBlock,
   // zeroQuoteBlockedOn) -- this wizard step had NONE at all, so a $0 job
   // drawn on an uncalibrated photo could still be sent from here even with
@@ -24714,27 +24741,26 @@ function wizStepSendHtml(){
   // scratch every time it is shown.
   const zeroQuote = zeroQuoteBlockedOn(j, runs);
   return `
-    <div class="panel"><h2>Customer quote page</h2>
-      <p class="sub">A link for the homeowner: the quote, their fence in 3D, and an Approve button
-        that signs with their name. No app, no account — the link is the key, so only send it to them.</p>
+    <div class="panel"><h2>${esc(tr('jobSecQuotePage'))}</h2>
+      <p class="sub">${esc(tr('jobQuotePageBody'))}</p>
       <div class="readout" id="wz_q_link" style="user-select:all;overflow-wrap:anywhere">${esc(quoteLinkFor(j))}</div>
       ${zeroQuote ? `<div class="msg err" id="wz_q_block" style="margin-top:9px">${esc(tr('qBlockZero'))}</div>` : ''}
       <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
         <button class="btn btn-sm" id="wz_q_copy" type="button" ${zeroQuote?'disabled':''} style="${zeroQuote?'opacity:.5':''}" title="${zeroQuote?esc(tr('qBlockZeroBtnTitle')):''}">${esc(tr('jobCopyLinkBtn'))}</button>
-        <button class="btn btn-sm btn-grey" id="wz_q_open" type="button" ${zeroQuote?'disabled':''} style="${zeroQuote?'opacity:.5':''}" title="${zeroQuote?esc(tr('qBlockZeroBtnTitle')):''}">Preview it</button>
+        <button class="btn btn-sm btn-grey" id="wz_q_open" type="button" ${zeroQuote?'disabled':''} style="${zeroQuote?'opacity:.5':''}" title="${zeroQuote?esc(tr('qBlockZeroBtnTitle')):''}">${esc(tr('jobPreviewBtn'))}</button>
         <!-- Gated on the same zeroQuote this step already computes for wz_q_copy and
              wz_q_open above: marking a $0 quote sent stamps quote_sent_at, and JobSync
              stops pushing a fresh contract_total once that is set, so this was the one
              door of the three that could freeze a $0 price on the job permanently. -->
-        <button class="btn btn-sm btn-grey" id="wz_q_sent" type="button" ${zeroQuote?'disabled':''} style="${zeroQuote?'opacity:.5':''}" title="${zeroQuote?esc(tr('qBlockZeroBtnTitle')):''}">Mark as sent</button>
+        <button class="btn btn-sm btn-grey" id="wz_q_sent" type="button" ${zeroQuote?'disabled':''} style="${zeroQuote?'opacity:.5':''}" title="${zeroQuote?esc(tr('qBlockZeroBtnTitle')):''}">${esc(tr('wizMarkSentBtn'))}</button>
       </div>
       <p class="sub" style="margin-top:9px">${esc(bits.join(' '))}</p>
     </div>
-    <div class="panel"><h2>Everything's set</h2>
-      <p class="sub">Change anything before it goes out:</p>
+    <div class="panel"><h2>${esc(tr('wizAllSetHead'))}</h2>
+      <p class="sub">${esc(tr('wizAllSetBody'))}</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-        ${WIZ_STEP_NAMES.slice(0,6).map((name,i)=>
-          `<button class="btn btn-sm btn-grey" type="button" data-wiz-goto="${i+1}">Change ${esc(name)}</button>`).join('')}
+        ${WIZ_STEP_NAMES.slice(0,6).map((key,i)=>
+          `<button class="btn btn-sm btn-grey" type="button" data-wiz-goto="${i+1}">${esc(tr('wizChangeStepBtn', tr(key)))}</button>`).join('')}
       </div>
     </div>`;
 }
@@ -32007,7 +32033,8 @@ $('j_addr_verify').addEventListener('click', async ()=>{
     if(r.ok && j.lat){
       // The sentence is escaped whole and the matched address dropped into
       // it afterwards, so it can be bold without the sentence being markup.
-      el.innerHTML=esc(tr('addrFound','@@ADDR@@')).replace('@@ADDR@@','<b>'+esc(j.matched||addr)+'</b>')
+      // A replacer function, so a "$&" in the address is not expanded.
+      el.innerHTML=esc(tr('addrFound','@@ADDR@@')).replace('@@ADDR@@',()=>'<b>'+esc(j.matched||addr)+'</b>')
         +(j.matched && j.matched!==addr
           ? ' <a href="#" id="j_addr_use">'+esc(tr('addrUseExact'))+'</a>' : '');
       const use=$('j_addr_use');

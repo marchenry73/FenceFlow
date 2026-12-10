@@ -547,3 +547,38 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test was run.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs` (from pass 16). `rm` still needs approval. They are untracked and not committed.
 
+## Pass 18: the new-job wizard's frame, Who step and Send step speak the office's language
+
+- **Why this item:**
+  - The 3D item still waits on your Save to Job decision and on a screenshot API Google doesn't document. The Android audit and Kotlin pricing parity are still blocked by the missing SDK path.
+  - The working tree held an unfinished, uncommitted start on this item (dashboard.html only: it used about 20 translation keys that didn't exist yet, so it would have shown blank labels). I finished that work instead of throwing it away.
+  - On a Spanish or French page, every new job began with "New client", "Step 1 of 7 — Who", English form labels and an English Next button. a269 had translated only the Runs step in the middle.
+- **What changed (website/dashboard.html and the three i18n files):**
+  - **Frame:** Close and Back have a `data-t`. A new `wizPaintFrame()` writes the title ("New client" / "Cliente nuevo"), "Step N of 7 — …" and Next / Finish / "Save and return". `wizRenderStep` calls it, and so does `setLang`. A language change repaints only the frame, because re-rendering the step would throw away what had been typed. The step body changes language on the next step.
+  - **Step names:** `WIZ_STEP_NAMES` now holds translation keys, read through `tr()` both in the step line and on the Send step's "Change …" buttons.
+  - **Who step:** the form labels, address placeholder and Verify button reuse the job sheet's keys. So does the address check, except for two lines: the job sheet's "Found" mentions the 3D view, so the wizard has its own `wizAddrFound`, and it has its own "Address updated."
+  - **Send step:** the quote panel, the status sentence (the job sheet's `qStatus*`, so both screens describe a quote the same way; "Sent" now adds ", not opened yet", which is true on that branch), Preview / Mark as sent, "Everything's set" and the six "Change …" buttons.
+  - **Small bug fix:** the wizard's (and the job sheet's) "Found: <b>address</b>" used a string replacement, so an address containing `$&` would have been mangled. Both now use a replacer function, the same fix pass 15 made in `tr()`.
+  - 19 new `wiz*` keys in en/es/fr.
+- **Assumptions:**
+  - The es/fr wording is mine and wasn't checked by a native speaker. Step names: Cliente / Construcción / Cerca y puertas / Precios / Estimación / Calendario y documentos / Envío, and Client / Construction / Clôture et portails / Prix / Estimation / Calendrier et documents / Envoi.
+  - "Change %s" becomes "Cambiar: %s" / "Modifier : %s". The colon avoids gender agreement with the step name.
+- **Test:** new `tests/a273-office-wizard-frame-who-send-speak-the-office-language.test.mjs` (5 tests). It checks:
+  - the frame's data-t attributes, and that the title and Next have none;
+  - `wizPaintFrame` run in a VM in en/es/fr, including revisit and a closed wizard;
+  - no old English literal is left in the frame, Who or Send code (with a positive control on the old code);
+  - the Send step rendered in Spanish has no English and exactly six Change buttons;
+  - every key used exists in all three languages with the same `%s` count, and the 19 new ones are translated;
+  - `setLang` repaints the frame;
+  - a `$&` address survives, with a control showing the old string replacement mangling it.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a273: 5/5.
+  - office-language-parity, a25, a269, a272, a270, a268, a254, a256, a261, a271: 69 pass, 9 skipped (their existing live/opt-in skips), 0 fail.
+  - a19-office-zero-quote-photo-lock, a270 and the i18n tests: 31/31.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - `node scripts/run-offline-tests.mjs` still needs approval.
+  - Gradle: nothing under `app/` changed.
+  - No live test was run.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. `rm` still needs approval. They are untracked and not committed.
+
