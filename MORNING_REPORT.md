@@ -1630,3 +1630,22 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test or hosted service was touched.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. `rm` still needs approval. They're untracked and not committed.
 
+## Pass 51 (2026-12-10): a24's settings-load tests no longer pass while the load fails
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still can't run: `local.properties`' `sdk.dir` folder isn't there, and listing `AppData\Local` to find the real SDK was refused (outside the worktree). So the Android audit and the Kotlin pricing replay are still blocked. Next in the backlog was the `renderCompanyLogo is not defined` line in the test log.
+- **What it really was:** a24 lifts the real `loadSettings()` out of dashboard.html. The logo call is the **last** line of its `try`, and a24 never supplied it, so every a24 load test ended in the catch: "loadSettings failed" was logged and the red "Couldn't load your business settings" note was set. The boxes are filled before that line, so the asserts still passed. In short, the suite was green over a load that ended in the failure banner. The page itself is fine: `renderCompanyLogo` exists, and `companyLogoUrl` catches its own errors.
+- **What changed (tests only, `tests/a24-dash-company-record-fields.test.mjs`):**
+  - `buildLoadSettings` passes a `renderCompanyLogo` spy and accepts a stand-in `db`. The live-shaped company row now has a `logo_path`.
+  - New: a good load logs nothing, calls the logo step once with `companies.logo_path`, and leaves the note empty and not `msg err`.
+  - New: a company with no logo still reaches the logo step, with `''`.
+  - New (planted failure): a refused companies read logs once, shows `settingsLoadFailed` as `msg err` in the same element the success tests read, and never reaches the logo (which would enable the owner's controls).
+  - The tests would have caught the old state: without the spy the ReferenceError gets logged, and "logs nothing" fails.
+- **Tests run:**
+  - a24 sandboxed: 14/14.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3545 pass, 0 fail, 130 skipped, 3 todo**. That's 3 more than pass 50. The empty "failing tests:" header is a26's long-standing todo. The log has no "is not defined" left.
+- **Not run:**
+  - Gradle (no SDK reachable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+- **Found on the way** (logged in the backlog): other tests that lift a page function with a swallowing `catch` could pass the same way. A shared "no unexpected console.error" helper would close the whole class.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. They're untracked and not committed.
+
