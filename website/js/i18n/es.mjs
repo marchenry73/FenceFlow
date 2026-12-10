@@ -777,6 +777,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     mapNoneNote:'Todavía no se pudo ubicar ningún trabajo — las direcciones necesitan calle, ciudad y código postal (use Verificar dirección en un trabajo).',
     mapGeocoderDownNote:'El servicio de búsqueda de direcciones no respondió, por lo que no se pudo ubicar ningún trabajo. Sus direcciones no se han modificado y nada se ha marcado como imposible de ubicar — abra esta pestaña de nuevo en unos minutos.',
     mapSomeNotPlacedNote:'%s más no se pudieron buscar ahora mismo — el servicio de búsqueda no respondió, así que todavía no están en este mapa.',
+    mapOutsideViewNote:'%s más están demasiado lejos para caber en esta vista.',
+    mapImageryDownNote:'Las imágenes del mapa no se pudieron cargar ahora mismo, así que solo se muestran los puntos — abra esta pestaña de nuevo en un minuto.',
     mapPinsSing:'%s trabajo en el mapa — los colores son las etapas del embudo, toque un punto para abrir el trabajo.',
     mapPinsPlur:'%s trabajos en el mapa — los colores son las etapas del embudo, toque un punto para abrir el trabajo.',
     calTodayBtn:'Hoy', calPrevTitle:'Mes anterior', calNextTitle:'Mes siguiente',

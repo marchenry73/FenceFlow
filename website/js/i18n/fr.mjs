@@ -777,6 +777,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     mapNoneNote:'Aucun chantier n’a pu être placé pour l’instant — les adresses ont besoin d’une rue, d’une ville et d’un code postal (utilisez Vérifier l’adresse sur un chantier).',
     mapGeocoderDownNote:'Le service de recherche d’adresses n’a pas répondu : aucun chantier n’a donc pu être placé. Vos adresses n’ont pas été modifiées et rien n’a été marqué comme implaçable — rouvrez cet onglet dans quelques minutes.',
     mapSomeNotPlacedNote:'%s autres n’ont pas pu être recherchés pour l’instant — le service de recherche n’a pas répondu, ils ne sont donc pas encore sur cette carte.',
+    mapOutsideViewNote:'%s autres sont trop loin pour tenir dans cette vue.',
+    mapImageryDownNote:'Les images de la carte n’ont pas pu se charger pour l’instant, seuls les points sont affichés — rouvrez cet onglet dans une minute.',
     mapPinsSing:'%s chantier sur la carte — les couleurs sont les étapes du pipeline, touchez un point pour ouvrir le chantier.',
     mapPinsPlur:'%s chantiers sur la carte — les couleurs sont les étapes du pipeline, touchez un point pour ouvrir le chantier.',
     calTodayBtn:'Aujourd’hui', calPrevTitle:'Mois précédent', calNextTitle:'Mois suivant',

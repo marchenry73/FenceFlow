@@ -791,6 +791,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     mapNoneNote:'No jobs could be placed yet — addresses need street, city and ZIP (use Verify address on a job).',
     mapGeocoderDownNote:'The address lookup service did not answer, so no job could be placed. Your addresses have not been changed and nothing has been marked unplaceable — open this tab again in a few minutes.',
     mapSomeNotPlacedNote:'%s more could not be looked up just now — the lookup service did not answer, so they are not on this map yet.',
+    mapOutsideViewNote:'%s more are too far away to fit in this view.',
+    mapImageryDownNote:'The map pictures could not load just now, so only the pins are shown — open this tab again in a minute.',
     mapPinsSing:'%s job on the map — colours are pipeline stages, tap a pin to open the job.',
     mapPinsPlur:'%s jobs on the map — colours are pipeline stages, tap a pin to open the job.',
     calTodayBtn:'Today', calPrevTitle:'Previous month', calNextTitle:'Next month',

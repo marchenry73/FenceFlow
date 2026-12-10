@@ -59,6 +59,52 @@ test("switching to any real tab closes the map view", () => {
   assert.match(fn, /\$\('jobsMapView'\)\.style\.display='none'/, "switchTab hides #jobsMapView");
 });
 
+// The map itself, 10 Dec 2026: a white square with two dots and "the address
+// lookup service did not answer" on the owner's phone.
+const renderSrc = (() => {
+  const at = html.indexOf("async function renderJobsMap(){");
+  return html.slice(at, html.indexOf("\n}\n", at));
+})();
+const geoSrc = (() => {
+  const at = html.indexOf("async function geocodeMissingJobs(){");
+  return html.slice(at, html.indexOf("\n}\n", at));
+})();
+
+test("the map never asks for a zoom the tile service refuses", () => {
+  const fn = readFileSync(resolve(ROOT, "supabase/functions/quote-map/index.ts"), "utf8");
+  assert.match(fn, /z < 12/, "quote-map still refuses zooms below 12 (update MAP_MIN_Z if this changes)");
+  assert.match(renderSrc, /const MAP_MIN_Z=12;/);
+  assert.ok(!/Math\.max\(10,/.test(renderSrc), "the old zoom floor of 10 is gone");
+  assert.match(renderSrc, /if\(fit>=MAP_MIN_Z\) z=Math\.min\(16,fit\);\s*else \{ z=MAP_MIN_Z;/);
+  assert.match(renderSrc, /tr\('mapOutsideViewNote', outside\)/, "jobs left outside the view are counted, not dropped silently");
+  assert.match(renderSrc, /tr\('mapImageryDownNote'\)/, "a map with no imagery says so");
+});
+
+test("an address the lookup could not match is an answer, not an outage", () => {
+  assert.match(geoSrc, /else if\(r\.ok \|\| r\.status===404 \|\| r\.status===400\)\{/);
+  // quote-map really does answer "no match" with a 404.
+  const fn = readFileSync(resolve(ROOT, "supabase/functions/quote-map/index.ts"), "utf8");
+  assert.match(fn, /Could not place that address[^)]*\}, 404\)/);
+});
+
+test("two taps on Map cannot leave one draw's note over another's pins", () => {
+  assert.match(html, /let mapGeoInFlight=null;/);
+  assert.match(html, /let mapDrawSeq=0;/);
+  assert.match(renderSrc, /const seq=\+\+mapDrawSeq;/);
+  assert.equal((renderSrc.match(/if\(seq!==mapDrawSeq\) return;/g) || []).length, 2,
+    "checked after the lookups and again after the tiles");
+});
+
+test("the new map notes exist in English, Spanish and French", async () => {
+  for (const c of ["en", "es", "fr"]) {
+    const src = readFileSync(resolve(ROOT, `website/js/i18n/${c}.mjs`), "utf8");
+    for (const k of ["mapOutsideViewNote", "mapImageryDownNote"]) {
+      assert.match(src, new RegExp(`\\b${k}:'[^']+'`), `${k} in ${c}`);
+    }
+    assert.match(src, /mapOutsideViewNote:'%s /, `mapOutsideViewNote in ${c} carries the count`);
+  }
+});
+
 test("the Map button shows the map in place of the other Jobs views", () => {
   const at = html.indexOf("$('vtabMap').addEventListener('click'");
   assert.ok(at > 0, "Map handler found");

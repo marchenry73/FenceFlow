@@ -12446,9 +12446,13 @@ async function geocodeMissingJobs(){
       if(r.ok&&g.lat){
         await db.from('jobs').update({site_lat:g.lat,site_lon:g.lon}).eq('id',j.id);
         j.site_lat=g.lat; j.site_lon=g.lon; placed++;
-      } else if(r.ok){
+      } else if(r.ok || r.status===404 || r.status===400){
         // Answered, and found nothing. Mark tried-and-failed with 0 so the
-        // next open does not retry it forever.
+        // next open does not retry it forever. quote-map says "no match" with
+        // a 404 ("Could not place that address...") and "too short" with a
+        // 400 -- both are ANSWERS about the address. Until 10 Dec 2026 only a
+        // 200 counted, so every unmatched address was reported as the lookup
+        // service being down, and asked again on every open.
         await db.from('jobs').update({site_lat:0,site_lon:0}).eq('id',j.id);
         j.site_lat=0; j.site_lon=0; unmatched++;
       } else {
@@ -12460,10 +12464,20 @@ async function geocodeMissingJobs(){
   return { placed, unmatched, failed, tried: missing.length };
 }
 
+/* One geocoding pass at a time: a second tap on Map while the first pass is
+   still looking addresses up joins it instead of looking them all up again. */
+let mapGeoInFlight=null;
+/* Only the newest draw may touch the canvas and the note. Two taps used to
+   start two draws that finished in either order, so a later, emptier draw
+   could leave its note over an earlier draw's pins. */
+let mapDrawSeq=0;
 async function renderJobsMap(){
+  const seq=++mapDrawSeq;
   $('mapBox').style.display='';
   $('mapNote').textContent=tr('mapPlacingJobs');
-  const geo=await geocodeMissingJobs();
+  if(!mapGeoInFlight) mapGeoInFlight=geocodeMissingJobs().finally(()=>{ mapGeoInFlight=null; });
+  const geo=await mapGeoInFlight;
+  if(seq!==mapDrawSeq) return;
   const pins=jobs.filter(j=>j.site_lat&&j.site_lon);
   if(!pins.length){
     // THREE DIFFERENT EMPTIES wear the same blank map: no job has an address
@@ -12476,20 +12490,35 @@ async function renderJobsMap(){
     return;
   }
   const lats=pins.map(p=>p.site_lat), lons=pins.map(p=>p.site_lon);
-  const cLat=(Math.min(...lats)+Math.max(...lats))/2;
-  const cLon=(Math.min(...lons)+Math.max(...lons))/2;
+  // THE TILE SERVICE REFUSES ANY ZOOM BELOW 12 (quote-map answers "Bad
+  // tile." with a 400). This used to zoom out as far as 10 to fit jobs spread
+  // over a wide area, so every tile was refused and the map was a white
+  // square with a few dots on it. Zoom now stops at MAP_MIN_Z; when the jobs
+  // do not fit at that zoom the view widens to 6x6 tiles and centres on the
+  // MIDDLE job (the median, so one far-away job cannot drag the view off the
+  // rest), and the note says how many are outside it.
+  const MAP_MIN_Z=12;
+  const median=a=>{const s=[...a].sort((x,y)=>x-y), m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+  let cLat=(Math.min(...lats)+Math.max(...lats))/2;
+  let cLon=(Math.min(...lons)+Math.max(...lons))/2;
   // Zoom that fits the spread; a single pin gets a neighbourhood view.
-  let z=15;
+  let z=15, N=4;
   const span=Math.max(Math.max(...lats)-Math.min(...lats),
                       (Math.max(...lons)-Math.min(...lons))*Math.cos(cLat*Math.PI/180));
-  if(span>0.0005) z=Math.max(10,Math.min(16,Math.floor(Math.log2(360/(span*3.2)))));
-  const N=4;
+  if(span>0.0005){
+    const fit=Math.floor(Math.log2(360/(span*3.2)));
+    if(fit>=MAP_MIN_Z) z=Math.min(16,fit);
+    else { z=MAP_MIN_Z; N=6; cLat=median(lats); cLon=median(lons); }
+  }
   const c=mapMerc.tile(cLat,cLon,z);
   const x0=Math.floor(c.x)-Math.floor(N/2), y0=Math.floor(c.y)-Math.floor(N/2);
   const cvs=$('mapCanvas');
   cvs.width=256*N; cvs.height=256*N;
   const g=cvs.getContext('2d');
-  await Promise.all(Array.from({length:N*N},(_,i)=>{
+  // A plain backdrop, so tiles that do not arrive read as missing imagery
+  // rather than as a blank page.
+  g.fillStyle='#E8ECF1'; g.fillRect(0,0,cvs.width,cvs.height);
+  const tilesOk=await Promise.all(Array.from({length:N*N},(_,i)=>{
     const dx=i%N, dy=Math.floor(i/N);
     return new Promise(res=>{
       const img=new Image(); img.crossOrigin='anonymous';
@@ -12499,24 +12528,30 @@ async function renderJobsMap(){
         +'&apikey='+encodeURIComponent(window.FENCEFLOW_CONFIG.SUPABASE_KEY);
     });
   }));
+  if(seq!==mapDrawSeq) return;
   const px=p=>{const t=mapMerc.tile(p.site_lat,p.site_lon,z);
     return {x:(t.x-x0)*256,y:(t.y-y0)*256};};
+  // The canvas is 1024-1536px wide but shown at the panel's width -- on a
+  // phone about a third of that -- so pins and names are drawn at a size that
+  // stays readable after the shrink, not at canvas pixels.
+  const k=Math.max(1, Math.min(4, cvs.width/Math.max(1, cvs.clientWidth||cvs.width)));
+  let outside=0;
   pins.forEach(p=>{
     const {x,y}=px(p);
-    if(x<0||y<0||x>cvs.width||y>cvs.height) return;
+    if(x<0||y<0||x>cvs.width||y>cvs.height){ outside++; return; }
     const col=CAL_STAGE[stageOf(p)]||'#8A93A3';
-    g.beginPath(); g.arc(x,y,9,0,7); g.fillStyle=col; g.fill();
-    g.lineWidth=2.5; g.strokeStyle='#fff'; g.stroke();
-    g.font='700 11px Barlow Condensed,sans-serif'; g.fillStyle='#12151A';
-    g.strokeStyle='rgba(255,255,255,.85)'; g.lineWidth=3;
+    g.beginPath(); g.arc(x,y,8*k,0,7); g.fillStyle=col; g.fill();
+    g.lineWidth=2.5*k; g.strokeStyle='#fff'; g.stroke();
+    g.font='700 '+Math.round(12*k)+'px Barlow Condensed,sans-serif'; g.fillStyle='#12151A';
+    g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=3*k;
     const label=(p.customer_name||tr('jobUntitled')).slice(0,14);
-    g.strokeText(label,x+12,y+4); g.fillText(label,x+12,y+4);
+    g.strokeText(label,x+11*k,y+4*k); g.fillText(label,x+11*k,y+4*k);
   });
   // Clicks resolve to the nearest pin within reach.
   cvs.onclick=e=>{
     const r=cvs.getBoundingClientRect();
     const mx=(e.clientX-r.left)*cvs.width/r.width, my=(e.clientY-r.top)*cvs.height/r.height;
-    let best=null,bd=28;
+    let best=null,bd=24*k;
     pins.forEach(p=>{const q=px(p);const d=Math.hypot(q.x-mx,q.y-my);
       if(d<bd){bd=d;best=p;}});
     if(best) showJob(best.id);
@@ -12524,7 +12559,10 @@ async function renderJobsMap(){
   // A map that drew SOME pins is still an incomplete map when the lookup
   // failed partway. Saying so is the difference between "these are your jobs"
   // and "these are the jobs I could place".
-  $('mapNote').textContent=tr(pins.length===1?'mapPinsSing':'mapPinsPlur', pins.length)
+  const shown=pins.length-outside;
+  $('mapNote').textContent=tr(shown===1?'mapPinsSing':'mapPinsPlur', shown)
+    + (outside ? ' ' + tr('mapOutsideViewNote', outside) : '')
+    + (tilesOk.some(Boolean) ? '' : ' ' + tr('mapImageryDownNote'))
     + (geo.failed ? ' ' + tr('mapSomeNotPlacedNote', geo.failed) : '');
   const used=[...new Set(pins.map(p=>stageOf(p)))];
   $('mapLegend').innerHTML=used.map(st=>
