@@ -54,6 +54,8 @@ const trFor = lang => (k, ...a) => {
 const SRC = [
   "let reapprovalRows = [];",
   "let reapprovalRowsFor = null;",
+  // The rows' dates follow the office language through the page's dateLocale.
+  region("\nconst HRS_LOCALE =", ";\n") + ";\n", region("\nconst dateLocale =", ";\n") + ";\n",
   constBlock("REAPPROVAL_RESTORE_WHY_NOT"),
   constBlock("REAPPROVAL_ROW_WHY_NOT"),
   fn("reapprovalRestoreState"), fn("reapprovalOldestUnresolvedIds"),

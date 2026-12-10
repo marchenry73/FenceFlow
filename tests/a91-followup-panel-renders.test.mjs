@@ -56,6 +56,7 @@ function render(settings, { duePreview = [], jobs = WAITING_JOBS, sentLog = [], 
     // bare key swallowed it, which is how the counter went untested at first.
     tr: (k, ...a) => (a.length ? k + ":" + a.join(",") : k),
     d: (x) => new Date(x),
+    dateLocale: () => "en-US",
     jobs,
     dueFollowUp,            // the real one, not a stub that would agree with me
     jobBySync: () => null,

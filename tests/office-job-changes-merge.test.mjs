@@ -156,8 +156,8 @@ function runRender(rows, { syncSrc = grabFn("syncJobChangesPanel") } = {}) {
   const dom = fakeDom();
   const code = grabFn("fieldChangeIsWaiting") + "\n" + grabFn("fieldHalfHead") + "\n"
     + grabFn("renderJobFieldChanges") + "\n" + syncSrc;
-  new Function("$", "d", "esc", "tr", "jobFieldChanges", code + "\nrenderJobFieldChanges();")(
-    dom.$, (x) => new Date(x), esc, tr, rows);
+  new Function("$", "d", "esc", "tr", "jobFieldChanges", "dateLocale", code + "\nrenderJobFieldChanges();")(
+    dom.$, (x) => new Date(x), esc, tr, rows, () => "en-US");
   return dom;
 }
 
@@ -204,8 +204,8 @@ const SETTLED_REQUEST = {
     ["who raised it", esc(tr("jobChangesRaisedBy", REPORT.changed_by))],
     ["the role they raised it as", esc(REPORT.changed_by_role)],
     ["whether it was a report or a question", esc(tr("repScReported"))],
-    ["that it has been marked seen", esc(tr("jobChangesSeenOn", new Date(REPORT.acknowledged_at).toLocaleDateString()))],
-    ["the date it came in", new Date(REPORT.at).toLocaleDateString()],
+    ["that it has been marked seen", esc(tr("jobChangesSeenOn", new Date(REPORT.acknowledged_at).toLocaleDateString("en-US")))],
+    ["the date it came in", new Date(REPORT.at).toLocaleDateString("en-US")],
   ]) ok(`a crew REPORT keeps ${what}`, shown(needle), `looked for: ${needle}`);
 
   for (const [what, needle] of [

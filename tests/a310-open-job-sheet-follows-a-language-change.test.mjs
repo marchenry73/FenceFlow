@@ -165,17 +165,21 @@ test("the lead picker is relabelled in place, and its choice survives", () => {
 });
 
 test("the materials panel's dates read in the office's language", () => {
-  for (const [lang, ordered, received] of [["en", "ordered", "received"], ["es", "pedido el", "recibido el"],
-    ["fr", "commandé le", "reçu le"]]) {
+  // The page's own locale helpers (dateLocale, pass 69), so the date itself
+  // follows the office language too, not only the words around it.
+  const helpers = region("const HRS_LOCALE =", "\n/* A CREW MEMBER'S PAY RATE");
+  for (const [lang, ordered, received, day] of [["en", "ordered", "received", "12/1/2026"],
+    ["es", "pedido el", "recibido el", "1/12/2026"], ["fr", "commandé le", "reçu le", "2026-12-01"]]) {
     const el = { textContent: "x" };
     const ctx = {
-      tr: trFor(lang), d: x => new Date(x), $: id => (id === "materialsWhen" ? el : null),
+      LANG: lang, tr: trFor(lang), d: x => new Date(x), $: id => (id === "materialsWhen" ? el : null),
       openJob: { materials_ordered_at: "2026-12-01T12:00:00Z", materials_received_at: "2026-12-05T12:00:00Z" },
     };
     vm.createContext(ctx);
-    vm.runInContext(fn("paintMaterialsWhen"), ctx);
+    vm.runInContext(helpers + "\n" + fn("paintMaterialsWhen"), ctx);
     ctx.paintMaterialsWhen();
     assert.match(el.textContent, new RegExp(`^${ordered} \\S+ · ${received} \\S+$`), `${lang}: ${el.textContent}`);
+    assert.ok(el.textContent.startsWith(`${ordered} ${day} `), `${lang} date style: ${el.textContent}`);
     ctx.openJob = {};
     ctx.paintMaterialsWhen();
     assert.equal(el.textContent, "", "nothing ordered, nothing said");

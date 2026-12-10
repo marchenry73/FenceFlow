@@ -113,7 +113,7 @@ const makeContact = ({ rows, error = null, openJobId = 5 }) => {
   const $ = dom(["contactState", "markContacted", "contactMsg"]);
   const calls = { msg: [], dash: 0, header: 0 };
   const lib = new Function(
-    "db", "tr", "state", "$", "msg", "d", "sinceWords", "canEdit", "companyMembers", "profile", "renderDash", "renderJobHeader",
+    "db", "tr", "state", "$", "msg", "d", "sinceWords", "canEdit", "companyMembers", "profile", "renderDash", "renderJobHeader", "dateLocale",
     `let jobs = state.jobs, allJobsLoaded = state.allJobsLoaded, openJob = state.openJob;
      ${grab("contactedLabel")}
      ${grab("recordFirstContact")}
@@ -124,7 +124,7 @@ const makeContact = ({ rows, error = null, openJobId = 5 }) => {
   )(db, tr, state, $, (id, text, kind) => calls.msg.push({ id, text, kind }),
     (s) => (s ? new Date(s) : null), () => "1 hour", () => true,
     [{ id: "u-1", full_name: "Dana Owner" }], { id: "u-1", full_name: "Dana Owner" },
-    () => { calls.dash++; }, () => { calls.header++; });
+    () => { calls.dash++; }, () => { calls.header++; }, () => "en-US");
   return { lib, captured, job, state, $, calls };
 };
 

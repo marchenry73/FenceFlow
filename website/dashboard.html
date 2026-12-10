@@ -5812,6 +5812,15 @@ const num = v => { const n=parseFloat(v); return isNaN(n)?0:n; };
 const HRS_LOCALE = { en: 'en-US', es: 'es-US', fr: 'fr-CA' };
 const fmtHrs = (v, digits = 1) => (Number(v) || 0).toLocaleString(HRS_LOCALE[LANG] || 'en-US',
   { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/* DATES AS PEOPLE READ THEM. Every on-screen date and time takes the office
+   language's locale, never the browser's (a bare toLocaleDateString()) and
+   never bare LANG ("es" alone is Spain: 24-hour clock; "fr" alone is France).
+   So one office reads "12/10/2026" / "10/12/2026" / "2026-12-10" on every
+   laptop, beside hours and feet in the same style. A function, because LANG
+   changes at runtime. CSV columns keep the bare call on purpose: they are a
+   file, and changing their format would break someone's spreadsheet import
+   (a314 lists them by name). */
+const dateLocale = () => HRS_LOCALE[LANG] || 'en-US';
 /* FEET AS PEOPLE READ THEM. Whole feet in the same office number style as
    fmtHrs ("1,234" / "1 234"), not the browser's locale, so one office reads
    the same on every laptop. fmtFt adds each language's unit word through
@@ -6940,7 +6949,7 @@ function renderAutomation(){
     const on = !!(state && state.enabled);
     const last = ruleLastRun(def.key);
     const statusText = last
-      ? tr('autoRuleLastFired', d(last.fired_at).toLocaleString())
+      ? tr('autoRuleLastFired', d(last.fired_at).toLocaleString(dateLocale()))
       : tr('autoRuleNeverRun');
     return `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
       <label style="display:flex;align-items:center;gap:10px;font-weight:600">
@@ -6962,7 +6971,7 @@ function renderAutomation(){
           return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
             <span style="flex:1">
               <strong>${esc(j?.customer_name || j?.address || tr('jobGoneLabel'))}</strong>
-              <span style="color:var(--muted)"> — ${esc(f.message)} · ${esc(d(f.created_at).toLocaleDateString())}</span>
+              <span style="color:var(--muted)"> — ${esc(f.message)} · ${esc(d(f.created_at).toLocaleDateString(dateLocale()))}</span>
             </span>
             ${editable ? `<button class="btn btn-sm btn-grey" data-automation-clear="${esc(f.id)}">${esc(tr('autoClearBtn'))}</button>` : ''}
           </div>`;
@@ -6977,7 +6986,7 @@ function renderAutomation(){
     runsEl.innerHTML = automationRuns.map(r => {
       const j = jobBySync(r.job_sync_id);
       const def = AUTOMATION_RULE_DEFS.find(x => x.key === r.rule_key);
-      return `<tr><td>${esc(d(r.fired_at).toLocaleString())}</td>
+      return `<tr><td>${esc(d(r.fired_at).toLocaleString(dateLocale()))}</td>
         <td>${esc(def ? tr(def.labelKey) : r.rule_key)}</td>
         <td>${esc(j?.customer_name || j?.address || tr('jobGoneLabel'))}</td>
         <td>${esc(r.result === 'done' ? (r.detail || tr('autoRunDoneMsg')) : (r.result + (r.detail ? ': ' + r.detail : '')))}</td></tr>`;
@@ -7094,7 +7103,7 @@ function renderAttention(){
     return `<div class="brief-row${f.severity === 'critical' ? ' urgent' : ''}">
       <span class="brief-dot"></span>
       <span><b>${esc(def ? tr(def.labelKey) : f.detector)}</b> &middot; ${esc(who)}<br>
-        <span class="sub">${esc(f.message)} &middot; ${esc(d(f.created_at).toLocaleString())}</span></span>
+        <span class="sub">${esc(f.message)} &middot; ${esc(d(f.created_at).toLocaleString(dateLocale()))}</span></span>
       ${canFlip ? `<button class="btn btn-sm btn-grey attn-clear" type="button"
         data-id="${esc(f.id)}">${esc(tr('attnClearBtn'))}</button>` : ''}
     </div>`;
@@ -7396,7 +7405,7 @@ function renderFollowUps(){
   if (logEl) {
     logEl.innerHTML = followUpLog.map(r => {
       const j = jobBySync(r.job_sync_id);
-      return `<tr><td>${esc(d(r.sent_at).toLocaleString())}</td><td>${esc(j?.customer_name || j?.address || tr('jobGoneLabel'))}</td><td>${esc(fuKindLabel(r.kind))}</td></tr>`;
+      return `<tr><td>${esc(d(r.sent_at).toLocaleString(dateLocale()))}</td><td>${esc(j?.customer_name || j?.address || tr('jobGoneLabel'))}</td><td>${esc(fuKindLabel(r.kind))}</td></tr>`;
     }).join('');
   }
   if (logEmpty) logEmpty.style.display = followUpLog.length ? 'none' : 'block';
@@ -8266,7 +8275,7 @@ async function boot(){
 
 /** What the customer has actually paid, net of anything refunded. */
 /** A date cell, or an em dash. The audit panel called this and it did not exist, which aborted every render after it. */
-const day = v => { const x = d(v); return x ? x.toLocaleDateString() : "—"; };
+const day = v => { const x = d(v); return x ? x.toLocaleDateString(dateLocale()) : "—"; };
 
 function netPaid(j){
   return Math.max(0, (j.amount_paid||0) - (j.refunded_amount||0));
@@ -8846,7 +8855,7 @@ function showServiceBanner(s){
 
   if (s.subscription_status === 'past_due') {
     cls = 'bad';
-    const until = s.grace_ends_at ? d(s.grace_ends_at).toLocaleDateString() : null;
+    const until = s.grace_ends_at ? d(s.grace_ends_at).toLocaleDateString(dateLocale()) : null;
     text = esc(tr('svcPastDue'))
       + (until ? ' ' + esc(tr('svcGraceUntil', until)) : '')
       + (owner ? ' <a href="#" data-go-billing>' + esc(tr('svcUpdateCard')) + '</a>' : ' ' + esc(tr('svcAskOwnerCard')));
@@ -10013,7 +10022,7 @@ function renderTrash(){
     + trashRows.map((r,i)=>'<tr>'
         + '<td>' + esc(r.label) + '</td>'
         + '<td>' + esc(tr(r.kind)) + '</td>'
-        + '<td>' + esc(r.deletedAt ? d(r.deletedAt).toLocaleString() : '') + '</td>'
+        + '<td>' + esc(r.deletedAt ? d(r.deletedAt).toLocaleString(dateLocale()) : '') + '</td>'
         // deleted_by is an email the app wrote, so it is escaped like any
         // other stored text rather than trusted as our own.
         + '<td>' + esc(r.deletedBy) + '</td>'
@@ -10142,8 +10151,8 @@ function renderBilling(){
     // period to be paid through -- so "Free trial until <date>" rendered as a
     // bare "Free trial." every single time. The date it wanted was
     // trial_ends_at, which the billing RPC did not even return until now.
-    const ends  = row?.subscription_ends_at ? d(row.subscription_ends_at).toLocaleDateString() : '';
-    const trial = row?.trial_ends_at ? d(row.trial_ends_at).toLocaleDateString() : '';
+    const ends  = row?.subscription_ends_at ? d(row.subscription_ends_at).toLocaleDateString(dateLocale()) : '';
+    const trial = row?.trial_ends_at ? d(row.trial_ends_at).toLocaleDateString(dateLocale()) : '';
     // plan is the stored subscription_plan value (Solo/Crew/Pro) -- never
     // translated, same rule as PLANS[].name above. Everything else in these
     // sentences goes through tr().
@@ -10569,7 +10578,7 @@ async function loadJobPayments(){
       <td>${esc(tr({ deposit:'jobHdrStepDeposit', balance:'jobHdrMoneyBalance', final:'jobProgStep7' }[String(p.kind||'').toLowerCase()] || 'payKindOther'))}</td>
       <td class="num">${money((p.amount_cents||0)/100)}</td>
       <td>${paid ? stateChip('ready', tr('billPaidWord')) : stateChip('waiting', tr('billWaitingWord'))}</td>
-      <td>${d(p.created_at).toLocaleDateString()}</td>
+      <td>${d(p.created_at).toLocaleDateString(dateLocale())}</td>
     </tr>`;
   }).join('');
 }
@@ -11045,7 +11054,7 @@ function renderDash(){
                    && d(j.scheduled_date) < new Date(nowMs + 7*864e5)
                    && !['RECEIVED','NOT_NEEDED'].includes(j.materials_status || 'NOT_ORDERED'))
     .forEach(j => items.push({ urgent: true, severity:'critical',
-      text: tr('alertTxtMaterialsMissing', d(j.scheduled_date).toLocaleDateString(),
+      text: tr('alertTxtMaterialsMissing', d(j.scheduled_date).toLocaleDateString(dateLocale()),
               (j.materials_status === 'ORDERED') ? tr('alertMaterialsOrderedNotReceived') : tr('alertMaterialsNotOrdered'),
               name(j)),
       id: j.id, key:'materials_missing:'+j.id, fp:j.materials_status+'|'+j.scheduled_date }));
@@ -11112,7 +11121,7 @@ function renderDash(){
                    && !jobHasCrew(j, jobAssignments)
                    && j.status !== 'DECLINED')
     .forEach(j => items.push({ urgent:true, severity:'critical',
-      text: tr('alertTxtUnassignedScheduled', d(j.scheduled_date).toLocaleDateString(), name(j)),
+      text: tr('alertTxtUnassignedScheduled', d(j.scheduled_date).toLocaleDateString(dateLocale()), name(j)),
       id: j.id, key:'unassigned_scheduled:'+j.id, fp:j.scheduled_date }));
 
   // Someone is still on the clock against a job the office already marked
@@ -11182,7 +11191,7 @@ function renderDash(){
                    && !['COMPLETED','DECLINED'].includes(j.status)
                    && j.hoa_approval_status && !['NOT_REQUIRED','APPROVED'].includes(j.hoa_approval_status))
     .forEach(j => items.push({ urgent:true, severity:'critical',
-      text: tr('alertTxtHoaMissing', d(j.scheduled_date).toLocaleDateString(),
+      text: tr('alertTxtHoaMissing', d(j.scheduled_date).toLocaleDateString(dateLocale()),
               approvalStatusWord(j.hoa_approval_status), name(j)),
       id: j.id, key:'hoa_missing:'+j.id, fp:j.hoa_approval_status+'|'+j.scheduled_date }));
 
@@ -11193,7 +11202,7 @@ function renderDash(){
                    && !['COMPLETED','DECLINED'].includes(j.status)
                    && j.permit_status && !['NOT_REQUIRED','APPROVED'].includes(j.permit_status))
     .forEach(j => items.push({ urgent:true, severity:'critical',
-      text: tr('alertTxtPermitMissing', d(j.scheduled_date).toLocaleDateString(),
+      text: tr('alertTxtPermitMissing', d(j.scheduled_date).toLocaleDateString(dateLocale()),
               approvalStatusWord(j.permit_status), name(j)),
       id: j.id, key:'permit_missing:'+j.id, fp:j.permit_status+'|'+j.scheduled_date }));
 
@@ -11216,7 +11225,7 @@ function renderDash(){
                    && !j.locate_not_required
                    && j.status !== 'DECLINED')
     .forEach(j => items.push({ urgent:true, severity:'critical',
-      text: tr('alertTxtLocateNeverRequested', d(j.scheduled_date).toLocaleDateString(), name(j)),
+      text: tr('alertTxtLocateNeverRequested', d(j.scheduled_date).toLocaleDateString(dateLocale()), name(j)),
       id: j.id, key:'locate_never_requested:'+j.id, fp:j.scheduled_date }));
 
   // A manager corrected a shift and the crew member has not looked at it yet
@@ -11306,7 +11315,7 @@ function renderDash(){
       // and a Spanish alert listed "Permit, Crew assigned". The fingerprint
       // below keeps the identifiers, so it does not change with the language.
       items.push({ urgent:true, severity:'critical',
-        text: tr('alertTxtScheduledButBlocked', d(j.scheduled_date).toLocaleDateString(),
+        text: tr('alertTxtScheduledButBlocked', d(j.scheduled_date).toLocaleDateString(dateLocale()),
                 missing.map(i => readyItemView(i, j).name).join(', '), name(j)),
         id: j.id, key:'scheduled_but_blocked:'+j.id,
         fp: j.scheduled_date + '|' + missing.map(i => i.label).join(',') });
@@ -11440,7 +11449,7 @@ function renderDash(){
     // and colour class the Jobs table uses.
     $('thisWeek').innerHTML = Object.entries(byDay).map(([k,list])=>`
       <div class="wk-day">
-        <div class="wk-date">${esc(new Date(k).toLocaleDateString(LANG,{weekday:'short',month:'short',day:'numeric'}))}</div>
+        <div class="wk-date">${esc(new Date(k).toLocaleDateString(dateLocale(),{weekday:'short',month:'short',day:'numeric'}))}</div>
         ${list.map(j=>`<div class="wk-row" data-wk-id="${j.id}">
             <span><b>${esc(name(j))}</b>${j.address?' <span class="wk-addr">· '+esc(j.address)+'</span>':''}</span>
             <span class="pill ${esc(j.status)}">${esc(jobStatusLabel(j.status))}</span></div>`).join('')}
@@ -11619,7 +11628,7 @@ function renderBriefing(){
     seeMoney && newPayments.length ? { section:'money', text: counted(newPayments.length, 'briefActPaymentOne', 'briefActPaymentMany', money(paymentsSum)),
                           jobs: paidJobs.map(x=>x.job), rows: paidJobs.map(x=>({
                             label: x.job.customer_name || x.job.address || tr('attnUntitledJob'),
-                            sub: d(x.payment.received_at).toLocaleString(), amount: money(x.payment.amount||0) })) } : null,
+                            sub: d(x.payment.received_at).toLocaleString(dateLocale()), amount: money(x.payment.amount||0) })) } : null,
     jobsMovedStage    ? { section:'production', text: counted(jobsMovedStage, 'briefActStageOne', 'briefActStageMany'), jobs: movedJobs } : null,
     disputed.length   ? { section:'risks', text: counted(disputed.length, 'briefActDisputeOne', 'briefActDisputeMany'), jobs: disputed } : null,
   ].filter(Boolean);
@@ -11780,10 +11789,10 @@ async function renderProcurement(){
   const matDateHtml = (date) => {
     const ms = date.getTime();
     if (ms < todayStartMs)
-      return `<span class="mat-late" style="color:var(--bad,#b3261e);font-weight:600">${esc(date.toLocaleDateString() + tr('matOverdueSuffix'))}</span>`;
+      return `<span class="mat-late" style="color:var(--bad,#b3261e);font-weight:600">${esc(date.toLocaleDateString(dateLocale()) + tr('matOverdueSuffix'))}</span>`;
     if (ms < tomorrowStartMs)
-      return `<span class="mat-today" style="color:var(--warn,#8A5200);font-weight:600">${esc(date.toLocaleDateString() + tr('matTodaySuffix'))}</span>`;
-    return esc(date.toLocaleDateString());
+      return `<span class="mat-today" style="color:var(--warn,#8A5200);font-weight:600">${esc(date.toLocaleDateString(dateLocale()) + tr('matTodaySuffix'))}</span>`;
+    return esc(date.toLocaleDateString(dateLocale()));
   };
   // A job's scheduled date as a Date, or null when it has none or it can't be
   // read. Both lists go through this, so an unreadable date is "Not scheduled"
@@ -12335,7 +12344,7 @@ function renderJobs(){
       <td class="jc-status"><span class="pill ${esc(j.status)}">${esc(jobStatusLabel(j.status))}</span>
         ${j.wizard_step ? '<span class="pill" style="background:var(--warn-bg);color:var(--warn-fg);margin-left:4px;white-space:nowrap">'+esc(tr('jobWizardBadge'))+'</span>' : ''}</td>
       <td class="jc-stage"><span class="pill na">${esc(stageLabel(stageOf(j)))}</span></td>
-      <td class="jc-date">${j.scheduled_date?d(j.scheduled_date).toLocaleDateString():'—'}</td>
+      <td class="jc-date">${j.scheduled_date?d(j.scheduled_date).toLocaleDateString(dateLocale()):'—'}</td>
       <td class="jobTotalCell num"${seeMoneyHere?'':' style="display:none"'}>${seeMoneyHere?money(contractTotalOf(j)||0):''}</td>
       <td class="jc-paid num" data-label="${esc(paidLabel)}">${money(netPaid(j))}</td></tr>`).join('');
   document.querySelectorAll('#jobRows tr').forEach(tr=>
@@ -12477,7 +12486,7 @@ $('jobBatchDate').addEventListener('change', async e=>{
   // every calendar that reads them.
   const iso = new Date(v + 'T08:00:00').toISOString();
   const n = jobSel.size;
-  const shownDate = new Date(v + 'T08:00:00').toLocaleDateString();
+  const shownDate = new Date(v + 'T08:00:00').toLocaleDateString(dateLocale());
   await applyJobBatch(
     { scheduled_date: iso },
     tr('jobBatchSchedQ', jobsCountWords(n), shownDate),
@@ -12752,7 +12761,7 @@ function calWeekStart(from){
     dropped, as it reads as a stray mark in an uppercase column header. */
 function calWeekdayNames(){
   return Array.from({ length: 7 }, (_, i) =>
-    new Date(2026, 0, 4 + i).toLocaleDateString(LANG, { weekday: 'short' }).replace(/\.$/, ''));
+    new Date(2026, 0, 4 + i).toLocaleDateString(dateLocale(), { weekday: 'short' }).replace(/\.$/, ''));
 }
 
 function renderCal(){
@@ -12765,9 +12774,9 @@ function renderCal(){
   const weekFrom = calWeekStart(calMonth);
   const weekTo = new Date(weekFrom); weekTo.setDate(weekTo.getDate() + 6);
   $('calTitle').textContent = week
-    ? weekFrom.toLocaleDateString(LANG,{month:'short',day:'numeric'}) + ' \u2013 ' +
-      weekTo.toLocaleDateString(LANG,{month:'short',day:'numeric',year:'numeric'})
-    : calMonth.toLocaleDateString(LANG,{month:'long',year:'numeric'});
+    ? weekFrom.toLocaleDateString(dateLocale(),{month:'short',day:'numeric'}) + ' \u2013 ' +
+      weekTo.toLocaleDateString(dateLocale(),{month:'short',day:'numeric',year:'numeric'})
+    : calMonth.toLocaleDateString(dateLocale(),{month:'long',year:'numeric'});
   const toggle = $('calViewToggle');
   setT(toggle, week ? 'calMonthBtn' : 'calWeekBtn');
   // The arrows step a week in week view (stepMonth), so they say so. The key
@@ -13351,7 +13360,7 @@ function renderCrewAvailability(){
   $('crewFreeRows').innerHTML = rows.map(({e,onJobs})=>{
     const status = onJobs.length
       ? esc(onJobs.map(j=>(j.customer_name||tr('jobTitleFallback'))+' ('
-          + (j.scheduled_date ? d(j.scheduled_date).toLocaleDateString(undefined,{month:'short',day:'numeric'}) : tr('crewUnknownDate'))
+          + (j.scheduled_date ? d(j.scheduled_date).toLocaleDateString(dateLocale(),{month:'short',day:'numeric'}) : tr('crewUnknownDate'))
           + ')').join(', '))
       : `<span class="pill ok">${esc(tr('crewFreeAllWeek'))}</span>`;
     return '<tr><td>'+(esc(e.name)||esc(tr('crewUnnamed')))+'</td><td>'+status+'</td></tr>';
@@ -13814,9 +13823,9 @@ async function renderTime(){
   $('timeRows').innerHTML=done.map(t=>{
     const j=jobBySync(t.job_sync_id), h=hoursOf(t);
     const wasStart = t.original_started_at && t.original_started_at !== t.started_at
-      ? '<div class="sub">' + esc(tr('timeClockSaid', d(t.original_started_at).toLocaleTimeString())) + '</div>' : '';
+      ? '<div class="sub">' + esc(tr('timeClockSaid', d(t.original_started_at).toLocaleTimeString(dateLocale()))) + '</div>' : '';
     const wasEnd = t.original_ended_at && t.original_ended_at !== t.ended_at
-      ? '<div class="sub">' + esc(tr('timeClockSaid', d(t.original_ended_at).toLocaleTimeString())) + '</div>' : '';
+      ? '<div class="sub">' + esc(tr('timeClockSaid', d(t.original_ended_at).toLocaleTimeString(dateLocale()))) + '</div>' : '';
     const why = t.correction_reason
       ? '<div class="sub" style="font-style:italic">' + esc(t.correction_reason) + '</div>' : '';
     // Only shown when break_minutes is not null -- a shift with no break
@@ -13827,8 +13836,8 @@ async function renderTime(){
       ? '<div class="sub">' + tr('timeBreakNote', t.break_minutes) + '</div>' : '';
     return `<tr><td>${esc(shiftWhoName(t))}${why}</td>
       <td>${esc(j?.customer_name)||'—'}</td>
-      <td>${d(t.started_at).toLocaleString()}${wasStart}</td>
-      <td>${d(t.ended_at).toLocaleString()}${wasEnd}</td>
+      <td>${d(t.started_at).toLocaleString(dateLocale())}${wasStart}</td>
+      <td>${d(t.ended_at).toLocaleString(dateLocale())}${wasEnd}</td>
       <td class="num">${h.toFixed(2)}${brk}</td><td class="num">${isPerFootShift(t)
         ? `<span class="sub" title="${esc(tr('timePerFootCellTitle'))}">${esc(tr('timePerFootCell'))}</span>`
         : money(paidHoursOf(t)*(t.hourly_rate||0))}</td>
@@ -13943,7 +13952,7 @@ function renderTimesheet(ot){
   const rows = [...buckets.values()].map(b => {
     const byDay = new Map();
     for(const t of b.shifts){
-      const day = d(t.started_at).toLocaleDateString();
+      const day = d(t.started_at).toLocaleDateString(dateLocale());
       // Same test used in renderTime()'s own row: the corrected value differs
       // from what the clock originally recorded.
       const corrected = (t.original_started_at && t.original_started_at !== t.started_at)
@@ -14001,7 +14010,7 @@ function renderTimesheet(ot){
           ? '<div class="sub">' + esc(tr('timesheetNoBreakRecorded')) + '</div>' : '');
     return `<tr>
       <td>${esc(r.who)}</td>
-      <td>${r.ws.toLocaleDateString()}</td>
+      <td>${r.ws.toLocaleDateString(dateLocale())}</td>
       <td>${r.days}</td>
       <td>${r.dayList}</td>
       <td class="num">${fmtHrs(r.reg, 2)}${breakLine}</td>
@@ -14180,7 +14189,7 @@ function renderPay(ot){
       : '<span class="sub">' + esc(tr('payPerFootNoneDone')) + '</span>';
     return `<tr>
       <td>${esc(r.who)}${r.perFoot ? ` <span class="pill" style="font-size:11px">${esc(tr('empPayPerFoot'))}</span>` : ''}</td>
-      <td>${r.ws.toLocaleDateString()}</td>
+      <td>${r.ws.toLocaleDateString(dateLocale())}</td>
       <td class="num">${r.reg.toFixed(2)}</td>
       <td class="num">${r.ot > 0 ? r.ot.toFixed(2) : '—'}</td>
       <td>${rateCell}</td>
@@ -14342,8 +14351,8 @@ function openFixTime(id){
       ? tr('fixTimeWorkerNobodyYet') + (canSeeMoney() ? ' ' + tr('fixTimeWorkerPayNote') : '')
       : tr('fixTimeWorkerChangeNote');
   const orig = [];
-  if (t.original_started_at) orig.push(tr('fixTimeOriginalStarted', d(t.original_started_at).toLocaleString()));
-  if (t.original_ended_at)   orig.push(tr('fixTimeOriginalEnded', d(t.original_ended_at).toLocaleString()));
+  if (t.original_started_at) orig.push(tr('fixTimeOriginalStarted', d(t.original_started_at).toLocaleString(dateLocale())));
+  if (t.original_ended_at)   orig.push(tr('fixTimeOriginalEnded', d(t.original_ended_at).toLocaleString(dateLocale())));
   $('fixTimeWasOriginal').style.display = orig.length ? 'block' : 'none';
   $('fixTimeWasOriginal').textContent = orig.length
     ? tr('fixTimeOriginalPrefix', orig.join(', ')) : '';
@@ -17210,7 +17219,7 @@ function renderPeople(timesIn){
   });
   colsV('chartCrewWeeks',
     [...weeks.entries()].sort((a,b) => a[0] - b[0]).map(([k,v]) => ({
-      label: new Date(k).toLocaleDateString(undefined, {month:'short', day:'numeric'}),
+      label: new Date(k).toLocaleDateString(dateLocale(), {month:'short', day:'numeric'}),
       value: v
     })),
     v => fmtHrs(v, 0) + ' h');
@@ -17272,8 +17281,8 @@ function renderScorecard(){
     + '<td class="num">' + b.shifts + '</td>'
     + '<td class="num">' + fmtHrs(b.hours) + '</td>'
     + '<td class="num">' + money(b.cost) + '</td>'
-    + '<td>' + (b.first ? b.first.toLocaleDateString() : '—') + ' – '
-             + (b.last ? b.last.toLocaleDateString() : '—') + '</td></tr>').join('');
+    + '<td>' + (b.first ? b.first.toLocaleDateString(dateLocale()) : '—') + ' – '
+             + (b.last ? b.last.toLocaleDateString(dateLocale()) : '—') + '</td></tr>').join('');
 
   // Colour-class names ('pill no'/'pill ok'/'pill wait') stay fixed CSS
   // hooks; only the text inside each pill is translated.
@@ -17282,10 +17291,10 @@ function renderScorecard(){
     const state = (t.rejected_at && !t.approved_at) ? '<span class="pill no">' + esc(tr('repRejectedWord')) + '</span>'
       : t.approved_at ? '<span class="pill ok">' + esc(tr('repSignedOffWord')) + '</span>'
                       : '<span class="pill wait">' + esc(tr('repWaitingWord')) + '</span>';
-    return '<tr><td>' + d(t.started_at).toLocaleDateString() + '</td>'
+    return '<tr><td>' + d(t.started_at).toLocaleDateString(dateLocale()) + '</td>'
       + '<td>' + esc(j?.customer_name || '—') + '</td>'
-      + '<td>' + d(t.started_at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) + '</td>'
-      + '<td>' + (t.ended_at ? d(t.ended_at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : '—') + '</td>'
+      + '<td>' + d(t.started_at).toLocaleTimeString(dateLocale(), {hour:'numeric', minute:'2-digit'}) + '</td>'
+      + '<td>' + (t.ended_at ? d(t.ended_at).toLocaleTimeString(dateLocale(), {hour:'numeric', minute:'2-digit'}) : '—') + '</td>'
       + '<td class="num">' + h.toFixed(2) + '</td>'
       + '<td class="num">' + (isPerFootShift(t) ? esc(tr('empPayPerFoot')) : money(t.hourly_rate || 0)) + '</td>'
       + '<td class="num">' + (isPerFootShift(t) ? '—' : money(h * (t.hourly_rate || 0))) + '</td>'
@@ -17302,7 +17311,7 @@ function renderScorecard(){
          .sort((a,b) => d(b.at) - d(a.at))
     : [];
   const raisedRows = mine.map(f =>
-    '<tr><td>' + d(f.at).toLocaleDateString() + '</td>'
+    '<tr><td>' + d(f.at).toLocaleDateString(dateLocale()) + '</td>'
     + '<td>' + esc(jobBySync(f.job_sync_id)?.customer_name || '—') + '</td>'
     + '<td>' + esc(f.is_request ? tr('repScAsked') : tr('repScReported')) + '</td>'
     + '<td>' + esc(f.summary || '') + '</td>'
@@ -17565,7 +17574,7 @@ async function renderReports(){
   arAging = onlyVisibleRows(arAging, jobs);
   jobCosting = onlyVisibleRows(jobCosting, jobs);
   $('repRangeLabel').textContent =
-    `${repFrom.toLocaleDateString()} — ${repTo.toLocaleDateString()}`
+    `${repFrom.toLocaleDateString(dateLocale())} — ${repTo.toLocaleDateString(dateLocale())}`
     + ($('repHours').value!=='all' ? ` · ${$('repHours').selectedOptions[0].text.toLowerCase()}` : '');
 
   const jobsIn=jobs.filter(j=>inPeriod(j.updated_at||j.created_at));
@@ -17704,7 +17713,7 @@ async function renderReports(){
       rowsTitle: tr('repAttnUnapprovedRows'),
       rows: unapproved.sort((a,b)=>d(b.started_at)-d(a.started_at)).map(t=>({
         label: (shiftOwner(t)?.name || tr('repAttnNobodyAttached')),
-        sub: (jobBySync(t.job_sync_id)?.customer_name || '—') + ' · ' + d(t.started_at).toLocaleDateString(),
+        sub: (jobBySync(t.job_sync_id)?.customer_name || '—') + ' · ' + d(t.started_at).toLocaleDateString(dateLocale()),
         amount: fmtHrs(hoursOf(t))+' h' }))
     })
   });
@@ -17731,7 +17740,7 @@ async function renderReports(){
       how: tr('repAttnQuietHow'),
       rowsTitle: tr('repAttnQuietRows'),
       rows: quiet.map(j=>({ label:j.customer_name||tr('jobUntitled'), sub:j.address||'',
-        amount: d(j.updated_at||j.created_at).toLocaleDateString(),
+        amount: d(j.updated_at||j.created_at).toLocaleDateString(dateLocale()),
         phone: j.phone||'',
         smsBody: tr('repAttnQuietSms', (j.customer_name||'').split(' ')[0]) }))
     })
@@ -17756,7 +17765,7 @@ async function renderReports(){
       // whose payroll week has already been settled wrongly.
       rows: orphan.slice().sort((a,b)=>d(a.started_at)-d(b.started_at)).map(t=>({
         label: jobBySync(t.job_sync_id)?.customer_name || '—',
-        sub: d(t.started_at).toLocaleDateString(), amount: fmtHrs(hoursOf(t))+' h',
+        sub: d(t.started_at).toLocaleDateString(dateLocale()), amount: fmtHrs(hoursOf(t))+' h',
         fixShiftId: t.id }))
     })
   });
@@ -17786,7 +17795,7 @@ async function renderReports(){
       rowsTitle: tr('repXpPaymentsRowsTitle'), rowsEmpty: tr('repXpPaymentsEmpty'),
       rows: paymentsIn.slice().sort((a,b)=>d(b.received_at)-d(a.received_at)).map(p=>({
         label: jobName(p.job_sync_id),
-        sub: d(p.received_at).toLocaleDateString() + (p.method ? ' · ' + String(p.method).replace(/_/g,' ').toLowerCase() : ''),
+        sub: d(p.received_at).toLocaleDateString(dateLocale()) + (p.method ? ' · ' + String(p.method).replace(/_/g,' ').toLowerCase() : ''),
         amount: money(p.amount), neg: Number(p.amount) < 0 }))
     }),
     won: () => ({
@@ -17809,7 +17818,7 @@ async function renderReports(){
       rowsTitle: tr('repXpShiftsRowsTitle'), rowsEmpty: tr('repXpHoursEmpty'),
       rows: timesIn.slice().sort((a,b)=>d(b.started_at)-d(a.started_at)).slice(0,200).map(t=>({
         label: jobName(t.job_sync_id),
-        sub: d(t.started_at).toLocaleDateString() + ' · ' + (shiftOwner(t)?.name || tr('repXpNobodyAttached')),
+        sub: d(t.started_at).toLocaleDateString(dateLocale()) + ' · ' + (shiftOwner(t)?.name || tr('repXpNobodyAttached')),
         amount: fmtHrs(hoursOf(t), 2)+' h' }))
     }),
     profit: () => ({
@@ -17847,7 +17856,7 @@ async function renderReports(){
   const monthKeys = Object.keys(byMonth).sort().slice(-12);
   areaTrend('chartRevenue',
     monthKeys.map(k=>({
-      label:new Date(k+'-01').toLocaleDateString(LANG,{month:'short'}),
+      label:new Date(k+'-01').toLocaleDateString(dateLocale(),{month:'short'}),
       value:byMonth[k]
     })), money);
   pickable('chartRevenue', i => {
@@ -17858,7 +17867,7 @@ async function renderReports(){
       return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}` === k;
     });
     showExplain({
-      title: new Date(k+'-01').toLocaleDateString(LANG,{month:'long',year:'numeric'}),
+      title: new Date(k+'-01').toLocaleDateString(dateLocale(),{month:'long',year:'numeric'}),
       value: money(byMonth[k]),
       // The keys were already in all three tables; this popup never read them.
       how: tr('repXpMonthHow'),
@@ -17866,7 +17875,7 @@ async function renderReports(){
       rowsEmpty: tr('repXpMonthEmpty'),
       rows: inMonth.sort((a,b)=>d(b.received_at)-d(a.received_at)).map(p=>({
         label: jobName(p.job_sync_id),
-        sub: d(p.received_at).toLocaleDateString(),
+        sub: d(p.received_at).toLocaleDateString(dateLocale()),
         amount: money(p.amount), neg: Number(p.amount) < 0 }))
     });
   });
@@ -18083,10 +18092,10 @@ function renderDetailTables(byEmp, timesIn){
   $('repTimeRows').innerHTML = timesIn.length
     ? timesIn.sort((a,b)=>d(b.started_at)-d(a.started_at)).map(t=>{
         const j=jobBySync(t.job_sync_id), h=hoursOf(t);
-        return `<tr><td class="dt-date">${esc(d(t.started_at).toLocaleDateString())}</td>
+        return `<tr><td class="dt-date">${esc(d(t.started_at).toLocaleDateString(dateLocale()))}</td>
           <td class="dt-job">${esc(j?.customer_name)||'—'}</td>
-          <td class="dt-in"${lab('repColIn')}>${esc(d(t.started_at).toLocaleTimeString([],hm))}</td>
-          <td class="dt-out"${lab('repColOut')}>${esc(d(t.ended_at).toLocaleTimeString([],hm))}</td>
+          <td class="dt-in"${lab('repColIn')}>${esc(d(t.started_at).toLocaleTimeString(dateLocale(),hm))}</td>
+          <td class="dt-out"${lab('repColOut')}>${esc(d(t.ended_at).toLocaleTimeString(dateLocale(),hm))}</td>
           <td class="num dt-hours"${lab('repColHours')}>${h.toFixed(2)}</td>
           <td class="num dt-cost"${lab('repColCost')}>${money(h*(t.hourly_rate||0))}</td></tr>`;
       }).join('')
@@ -18132,7 +18141,7 @@ function bizMoneyShort(v){
 }
 function bizPct(v){ return v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(0) + '%'; }
 function bizHrs(v){ return fmtHrs(v) + ' h'; }
-function bizDay(ms){ return ms == null ? '' : new Date(ms).toLocaleDateString(); }
+function bizDay(ms){ return ms == null ? '' : new Date(ms).toLocaleDateString(dateLocale()); }
 function bizJobName(j){ return (j && j.customer_name) || tr('jobUntitled'); }
 function bizJobRows(list, amountOf, subOf){
   return (list || []).map(j => ({
@@ -18518,7 +18527,7 @@ async function bizRender(seq){
       rowsTitle: tr('repXpShiftsRowsTitle'), rowsEmpty: tr('repXpHoursEmpty'),
       rows: H.shiftsIn.slice().sort((a, b) => d(b.started_at) - d(a.started_at)).slice(0, 200).map(t => ({
         label: bizJobName(jobBySync(t.job_sync_id)),
-        sub: d(t.started_at).toLocaleDateString() + ' · ' + ((shiftOwner(t) || {}).name || tr('repXpNobodyAttached'))
+        sub: d(t.started_at).toLocaleDateString(dateLocale()) + ' · ' + ((shiftOwner(t) || {}).name || tr('repXpNobodyAttached'))
           + (breakRecorded(t) ? ' · ' + tr('bizBreakWord', Number(t.break_minutes)) : ''),
         amount: fmtHrs(paidHoursOf(t), 2) + ' h' })) })
   });
@@ -18619,7 +18628,7 @@ async function bizRender(seq){
   // ---- trend --------------------------------------------------------------
   {
     const monthLabel = k => { const [yy, mm] = k.split('-').map(Number);
-      return new Date(yy, mm - 1, 1).toLocaleDateString(LANG, { month: 'short' })
+      return new Date(yy, mm - 1, 1).toLocaleDateString(dateLocale(), { month: 'short' })
         + (new Date(from).getFullYear() !== new Date(to).getFullYear() ? ' ' + String(yy).slice(2) : ''); };
     const names = seeMoney ? { a: tr('bizSeriesSigned'), b: tr('bizSeriesCollected') }
                            : { a: tr('bizSeriesLeads'), b: tr('bizSeriesWon') };
@@ -18637,7 +18646,7 @@ async function bizRender(seq){
       const inM = v => { const t = bizMs(v); if (t == null) return false; const x = new Date(t);
         return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') === r.key; };
       const wonM = H.won.filter(j => inM(wonAt(j)));
-      showExplain({ title: new Date(r.key + '-01T00:00:00').toLocaleDateString(LANG, { month: 'long', year: 'numeric' }),
+      showExplain({ title: new Date(r.key + '-01T00:00:00').toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }),
         how: seeMoney ? tr('bizTrendXpMoney') : tr('bizTrendXpCount'),
         math: [{ label: names.a, value: seeMoney ? money(r.a) : String(r.a) },
                { label: names.b, value: seeMoney ? money(r.b) : String(r.b) }],
@@ -18788,7 +18797,7 @@ async function bizRender(seq){
         rowsTitle: tr('repXpShiftsRowsTitle'),
         rows: H.shiftsIn.filter(t => { const e = shiftOwner(t); return (e ? e.sync_id : '') === r.key; })
           .sort((a, b) => d(b.started_at) - d(a.started_at)).map(t => ({ label: bizJobName(jobBySync(t.job_sync_id)),
-            sub: d(t.started_at).toLocaleDateString() + (t.approved_at ? '' : ' · ' + tr('bizColPending').toLowerCase()),
+            sub: d(t.started_at).toLocaleDateString(dateLocale()) + (t.approved_at ? '' : ' · ' + tr('bizColPending').toLowerCase()),
             amount: fmtHrs(paidHoursOf(t), 2) + ' h' })) }) });
     $('bizLabourSub').textContent = tr('bizLabourSub', bizOt())
       + (bizOtReadFailed ? ' ' + tr('otRuleUnreadable') : '');
@@ -20124,14 +20133,14 @@ function jobReadiness(j, allRuns, billable){
       // once and then ignored forever.
       ok: ['RECEIVED','NOT_NEEDED'].includes(j.materials_status || 'NOT_ORDERED'),
       why: (j.materials_status === 'ORDERED')
-        ? 'Ordered' + (j.materials_ordered_at ? ' ' + d(j.materials_ordered_at).toLocaleDateString() : '') +
+        ? 'Ordered' + (j.materials_ordered_at ? ' ' + d(j.materials_ordered_at).toLocaleDateString(dateLocale()) : '') +
           ', not received yet.' + (j.materials_note ? ' ' + j.materials_note : '')
         : 'Not ordered yet.' },
     { label: '811 locate valid',
       // Called and not expired. A locate that ran out is worse than one never
       // called, because everybody assumes it is still good.
       ok: !j.locate_called_at || !j.locate_expires_at || d(j.locate_expires_at) > new Date(),
-      why: j.locate_expires_at ? 'Locate expired ' + d(j.locate_expires_at).toLocaleDateString() + '.' : '' },
+      why: j.locate_expires_at ? 'Locate expired ' + d(j.locate_expires_at).toLocaleDateString(dateLocale()) + '.' : '' },
   ];
 
   return {
@@ -20170,8 +20179,8 @@ function paintMaterialsWhen(){
   const j = openJob, el = $('materialsWhen');
   if (!j || !el) return;
   const bits = [];
-  if (j.materials_ordered_at)  bits.push(tr('matWhenOrdered', d(j.materials_ordered_at).toLocaleDateString()));
-  if (j.materials_received_at) bits.push(tr('matWhenReceived', d(j.materials_received_at).toLocaleDateString()));
+  if (j.materials_ordered_at)  bits.push(tr('matWhenOrdered', d(j.materials_ordered_at).toLocaleDateString(dateLocale())));
+  if (j.materials_received_at) bits.push(tr('matWhenReceived', d(j.materials_received_at).toLocaleDateString(dateLocale())));
   el.textContent = bits.join(' · ');
 }
 
@@ -20260,7 +20269,7 @@ async function retireJobCost(syncId){
    person's own profile when it was them. No name known (an old row from
    before anybody was recorded) says when, and nothing about who. */
 function contactedLabel(j){
-  const when = d(j.first_contact_at).toLocaleString();
+  const when = d(j.first_contact_at).toLocaleString(dateLocale());
   const byId = j.first_contact_by;
   const who = !byId ? ''
     : (companyMembers.find(m => String(m.id) === String(byId))?.full_name
@@ -20378,7 +20387,7 @@ function readyItemView(item, j){
   const key = RD_KEY_BY_LABEL[item.label] || '';
   const name = RD_NAME_KEY[key] ? tr(RD_NAME_KEY[key]) : item.label;
   const act = RD_DO_KEY[key] ? tr(RD_DO_KEY[key]) : name;
-  const day = s => d(s).toLocaleDateString();
+  const day = s => d(s).toLocaleDateString(dateLocale());
   let state = item.ok ? 'ready' : 'blocked';
   let chip = tr(item.ok ? 'rdChipDone' : 'rdChipMissing');
   let why = '';
@@ -20710,11 +20719,11 @@ function renderQuoteBlock(){
   const bits = [];
   if (j.quote_approved_at)
     bits.push(tr('qStatusApproved', j.quote_approved_name || tr('qStatusTheCustomer'),
-      d(j.quote_approved_at).toLocaleDateString()));
+      d(j.quote_approved_at).toLocaleDateString(dateLocale())));
   else if (j.quote_viewed_at)
-    bits.push(tr('qStatusViewed', d(j.quote_viewed_at).toLocaleString()));
+    bits.push(tr('qStatusViewed', d(j.quote_viewed_at).toLocaleString(dateLocale())));
   else if (j.quote_sent_at)
-    bits.push(tr('qStatusSent', d(j.quote_sent_at).toLocaleDateString()));
+    bits.push(tr('qStatusSent', d(j.quote_sent_at).toLocaleDateString(dateLocale())));
   else bits.push(tr('qStatusNotSent'));
   $('q_status').textContent = bits.join(' ');
 
@@ -20733,7 +20742,7 @@ function renderQuoteBlock(){
     $('q_reapproval_badge').textContent = tr('badgeNeedsReapproval');
     $('q_reapproval_badge').title = j.reapproval_reason || '';
     $('q_reapproval_why').textContent = j.reapproval_reason
-      || tr('reapprovalWhy', d(j.reapproval_required_at).toLocaleDateString());
+      || tr('reapprovalWhy', d(j.reapproval_required_at).toLocaleDateString(dateLocale()));
     $('q_reapproval_money').textContent = tr('reapprovalMoneySafe');
   }
 }
@@ -21061,12 +21070,12 @@ function paintReapprovalHistory(job){
     const who = row.prior_approved_name || tr('qStatusTheCustomer');
     const line = row.resolved_at
       ? tr('reapprovalPriorResolved', who,
-          row.prior_approved_at ? d(row.prior_approved_at).toLocaleDateString() : '—',
-          d(row.at).toLocaleDateString(),
-          d(row.resolved_at).toLocaleDateString())
+          row.prior_approved_at ? d(row.prior_approved_at).toLocaleDateString(dateLocale()) : '—',
+          d(row.at).toLocaleDateString(dateLocale()),
+          d(row.resolved_at).toLocaleDateString(dateLocale()))
       : tr('reapprovalPrior', who,
-          row.prior_approved_at ? d(row.prior_approved_at).toLocaleDateString() : '—',
-          d(row.at).toLocaleDateString());
+          row.prior_approved_at ? d(row.prior_approved_at).toLocaleDateString(dateLocale()) : '—',
+          d(row.at).toLocaleDateString(dateLocale()));
     const total = row.prior_contract_total != null && canSeeMoney()
       ? '<div class="reapp-note">' + esc(tr('reapprovalPriorTotal', money(row.prior_contract_total))) + '</div>' : '';
     const change = (row.takeoff_before || row.takeoff_after)
@@ -21110,7 +21119,7 @@ function paintReapprovalHistory(job){
        absence of data being read as bad news. */
     const told = row.resolved_at ? ''
       : '<div class="reapp-note">' + esc(row.told_at
-          ? tr('reapprovalTold', d(row.told_at).toLocaleDateString(LANG, { dateStyle: 'medium' }),
+          ? tr('reapprovalTold', d(row.told_at).toLocaleDateString(dateLocale(), { dateStyle: 'medium' }),
               row.told_to || tr('reapprovalToldNoAddress'))
           : tr('reapprovalNotTold')) + '</div>';
     // --line-soft was never defined in this file, so the separator fell back
@@ -21206,7 +21215,7 @@ function renderJobFieldChanges(){
   const waiting = rows.filter(fieldChangeIsWaiting);
   const settled = rows.filter(f => !fieldChangeIsWaiting(f));
 
-  const when = f => f.at ? d(f.at).toLocaleDateString() : '\u2014';
+  const when = f => f.at ? d(f.at).toLocaleDateString(dateLocale()) : '\u2014';
   const kindWord = f => esc(tr(f.is_request ? 'repScAsked' : 'repScReported'));
   const state = f => !f.is_request ? ''
     : f.approved_at ? ' <span class="pill ok">' + esc(tr('repScApproved')) + '</span>'
@@ -21232,7 +21241,7 @@ function renderJobFieldChanges(){
       + (decided ? '<div class="reapp-note">' + esc(tr('jobChangesAnsweredBy', decided)) + '</div>' : '')
       + (note ? '<div class="reapp-note">' + esc(note) + '</div>' : '')
       + (f.acknowledged_at ? '<div class="reapp-note">'
-              + esc(tr('jobChangesSeenOn', d(f.acknowledged_at).toLocaleDateString())) + '</div>' : '')
+              + esc(tr('jobChangesSeenOn', d(f.acknowledged_at).toLocaleDateString(dateLocale()))) + '</div>' : '')
       + '</div>';
   };
 
@@ -21298,7 +21307,7 @@ function paintJobPhotos(){
         'object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--grid)">'+
         '<div class="sub" style="font-size:11px;margin-top:3px;overflow:hidden;'+
         'text-overflow:ellipsis;white-space:nowrap">'+esc(KIND_LABEL[f.kind]||f.kind)+
-        (f.when?' · '+new Date(f.when).toLocaleDateString():'')+'</div></a>';
+        (f.when?' · '+new Date(f.when).toLocaleDateString(dateLocale()):'')+'</div></a>';
     }).join('')+'</div>';
 }
 
@@ -22071,7 +22080,7 @@ function pricedByReadout(job){
   if(where === null) return 'Not priced yet.';
   // Guarded rather than assumed: new Date(null) is 1 January 1970, which would
   // read as a real date and a very old one. A job with no stamp says so.
-  const when = job.priced_at ? new Date(job.priced_at).toLocaleDateString() : 'an unknown date';
+  const when = job.priced_at ? new Date(job.priced_at).toLocaleDateString(dateLocale()) : 'an unknown date';
   return 'Priced '+where+' on '+when+', engine '+(job.pricing_engine_version||'unknown')+'.';
 }
 
@@ -22142,7 +22151,7 @@ async function sendHoaLetter(){
     openJob.hoa_letter_sent_at = at;
     const note = $('hoaSentNote');
     if (note) {
-      note.textContent = at ? tr('hoaSentOn', d(at).toLocaleString()) : tr('hoaNotSentYet');
+      note.textContent = at ? tr('hoaSentOn', d(at).toLocaleString(dateLocale())) : tr('hoaNotSentYet');
       note.className = at ? 'sub ok' : 'sub';
     }
   } catch (e) {
@@ -23432,14 +23441,14 @@ function paintJobReadouts(){
   const hoaNote = $('hoaSentNote');
   if (hoaNote) {
     const at = openJob.hoa_letter_sent_at;
-    hoaNote.textContent = at ? tr('hoaSentOn', d(at).toLocaleString()) : tr('hoaNotSentYet');
+    hoaNote.textContent = at ? tr('hoaSentOn', d(at).toLocaleString(dateLocale())) : tr('hoaNotSentYet');
     hoaNote.className = at ? 'sub ok' : 'sub';
   }
   // When they asked to stop being emailed (the tick beside it is the input,
   // filled by showJob).
   const optedWhen = $('j_opted_out_when');
   if (optedWhen) optedWhen.textContent = openJob.opted_out_at
-    ? tr('jobOptedOutSince', d(openJob.opted_out_at).toLocaleDateString())
+    ? tr('jobOptedOutSince', d(openJob.opted_out_at).toLocaleDateString(dateLocale()))
     : '';
 
   // Net, and shown as the sum it actually is.
@@ -23555,7 +23564,7 @@ function paintJobLedger(){
   const tt=times.filter(t=>t.job_sync_id===sid&&t.ended_at);
   const th=tt.reduce((s,t)=>s+hoursOf(t),0);
   $('jobTime').innerHTML = tt.length
-    ? tt.map(t=>`<div class="li-row"><span>${d(t.started_at).toLocaleDateString()}</span><span>${
+    ? tt.map(t=>`<div class="li-row"><span>${d(t.started_at).toLocaleDateString(dateLocale())}</span><span>${
         esc(tr('jobTimeHours', fmtHrs(hoursOf(t), 2)))}</span></div>`).join('')
       + `<div class="li-total"><span>${esc(tr('jobTotalLabel'))}</span><span>${esc(tr('jobTimeHours', fmtHrs(th, 1)))}</span></div>`
     : `<div class="empty">${esc(tr('jobTimeEmpty'))}</div>`;
@@ -23765,7 +23774,7 @@ async function saveJob(){
 async function offerScheduledEmail(iso){
   const j = openJob;
   if (!canUseMail || !j) return;
-  const when = d(iso).toLocaleDateString(LANG, { dateStyle: 'full' });
+  const when = d(iso).toLocaleDateString(dateLocale(), { dateStyle: 'full' });
   const ok = await ask({
     title: tr('jobSchedAskTitle', j.customer_name || tr('jobDeclinedHideNoName')),
     body: tr('jobSchedAskBody', when),
@@ -23784,7 +23793,7 @@ async function offerReapprovalEmail(){
   const j = openJob;
   if (!canUseMail || !j || !j.reapproval_required_at) return;
   await jobLifecycleMailCompose(j, 'reapproval_needed', {
-    changedOn: d(j.reapproval_required_at).toLocaleDateString(LANG, { dateStyle: 'medium' }),
+    changedOn: d(j.reapproval_required_at).toLocaleDateString(dateLocale(), { dateStyle: 'medium' }),
     runLabel: j.reapproval_reason || '',
     // What she has already paid is not at risk, and saying so is the whole
     // point of the paragraph the template adds for it.
@@ -24010,7 +24019,7 @@ async function jobBalanceMailCompose(j, total, owed){
     quoteUrl: j.quote_token ? quoteLinkFor(j) : '',
     // depositFigures().balance, and nothing else -- the template's own rule.
     balance: balanceOf(j, total),
-    asOf: new Date().toLocaleDateString(LANG, { dateStyle: 'medium' })
+    asOf: new Date().toLocaleDateString(dateLocale(), { dateStyle: 'medium' })
   }, LANG);
 
   // The phrase the quote email already uses, so both letters say it the same
@@ -25333,9 +25342,9 @@ function wizStepSendHtml(){
   // The job sheet's quote-status sentences (renderQuoteBlock), so the two
   // screens describe the same quote in the same words and language.
   if (j.quote_approved_at) bits.push(tr('qStatusApproved', j.quote_approved_name || tr('qStatusTheCustomer'),
-    d(j.quote_approved_at).toLocaleDateString()));
-  else if (j.quote_viewed_at) bits.push(tr('qStatusViewed', d(j.quote_viewed_at).toLocaleString()));
-  else if (j.quote_sent_at) bits.push(tr('qStatusSent', d(j.quote_sent_at).toLocaleDateString()));
+    d(j.quote_approved_at).toLocaleDateString(dateLocale())));
+  else if (j.quote_viewed_at) bits.push(tr('qStatusViewed', d(j.quote_viewed_at).toLocaleString(dateLocale())));
+  else if (j.quote_sent_at) bits.push(tr('qStatusSent', d(j.quote_sent_at).toLocaleDateString(dateLocale())));
   else bits.push(tr('qStatusNotSent'));
   // Same hard lock as the job view's own Copy link/Preview (renderQuoteBlock,
   // zeroQuoteBlockedOn) -- this wizard step had NONE at all, so a $0 job
@@ -28353,7 +28362,7 @@ function paintCancelledNote(){
   const when = openJob && openJob.cancelled_at;
   if(!note || !when) return;
   const why = (openJob.cancellation_reason||'').trim();
-  note.textContent = tr('cancelAlready', new Date(when).toLocaleDateString(LANG)) + (why ? ' ' + why : '');
+  note.textContent = tr('cancelAlready', new Date(when).toLocaleDateString(dateLocale())) + (why ? ' ' + why : '');
 }
 
 /* ---------- crew invites ----------
@@ -29889,7 +29898,7 @@ function mailFromName(m){ return cleanLine(m.from_name) || cleanLine(m.from_addr
 // sender's Date header claimed.
 function mailWhen(m){
   const t = new Date(m.received_at || m.sent_at);
-  return isNaN(t.getTime()) ? '' : t.toLocaleString(LANG, { dateStyle: 'medium', timeStyle: 'short' });
+  return isNaN(t.getTime()) ? '' : t.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 }
 function mailProviderName(accountId){
   const a = (mailStatus?.accounts || []).find(x => x.id === accountId);
@@ -29971,7 +29980,7 @@ async function syncMail(manual){
     else if (r.skipped === 'needs_new_password') problems.push(who + tr('setMailStatusAuthFailed'));
   }
   if (problems.length) mailSyncNote(problems.join(' · '), true);
-  else mailSyncNote(tr('mailLastChecked', new Date().toLocaleTimeString(LANG, { hour: 'numeric', minute: '2-digit' }))
+  else mailSyncNote(tr('mailLastChecked', new Date().toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' }))
     + (unfinished ? ' ' + tr('mailSyncUnfinished') : ''), false);
   await refreshMailBadge();
   await refreshMailCounts();
@@ -30135,7 +30144,7 @@ async function loadMailDrafts(){
           ? `<span class="mr-snip">${esc(
               d.send_state === 'failed' ? tr('mailDraftSendFailed', cleanLine(d.send_error) || '—')
               : d.send_state === 'sending' ? tr('mailDraftSendingNow')
-              : tr('mailDraftSendsAt', new Date(d.send_at).toLocaleString(LANG, { dateStyle: 'medium', timeStyle: 'short' }))
+              : tr('mailDraftSendsAt', new Date(d.send_at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }))
             )}</span>`
           : `<span class="mr-snip">${esc(snip)}</span>`) +
       `</button></div>`;
@@ -30807,7 +30816,7 @@ async function scheduleCompose(){
   }).eq('id', c.draftId);
   if (error) { msg('mc_msg', plainError(error.message), 'err'); return; }
 
-  const whenWords = when.toLocaleString(LANG, { dateStyle: 'medium', timeStyle: 'short' });
+  const whenWords = when.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
   msg('mc_msg', payLinkRemoved ? tr('mailScheduledNoPay', whenWords) : tr('mailScheduledOk', whenWords), 'ok');
   c.done = true;
   closeCompose();
@@ -30857,7 +30866,7 @@ async function saveComposeDraft(){
     if (res.error) { msg('mc_msg', plainError(res.error.message), 'err'); return; }
     if (res.data && res.data.id) c.draftId = res.data.id;
     c.draftSavedAt = Date.now();
-    const when = new Date().toLocaleTimeString(LANG, { hour: 'numeric', minute: '2-digit' });
+    const when = new Date().toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' });
     // Said every time there are files, not once: he picked them AFTER the first
     // save as often as before it, and a warning he saw ten minutes ago is not a
     // warning. The files are real and will send; they just are not in the draft.
@@ -31378,7 +31387,7 @@ function msAccountHtml(a, owner){
     : a.status === 'auth_failed' ? stateChip('blocked', tr('setMailStatusAuthFailed'))
     : stateChip('waiting', tr('setMailStatusError'));
   const prov = a.provider === 'zoho' ? tr('setMailProvZoho') : a.provider === 'gmail' ? tr('setMailProvGmail') : cleanLine(a.imap_host);
-  const when = a.last_synced_at ? tr('setMailLastChecked', new Date(a.last_synced_at).toLocaleString(LANG)) : tr('setMailNotCheckedYet');
+  const when = a.last_synced_at ? tr('setMailLastChecked', new Date(a.last_synced_at).toLocaleString(dateLocale())) : tr('setMailNotCheckedYet');
   let err = '';
   if (a.status !== 'connected' && (a.last_error_code || a.last_error)) {
     const key = MAIL_ERROR_KEYS[a.last_error_code] || 'mailErrServer';
@@ -32270,7 +32279,7 @@ async function mailTemplateFacts(){
     company_name: companyName,
     company_phone: companyPhone,
     job_address: job ? cleanLine(job.address) : '',
-    job_date: job && job.scheduled_date ? new Date(job.scheduled_date).toLocaleDateString(LANG) : '',
+    job_date: job && job.scheduled_date ? new Date(job.scheduled_date).toLocaleDateString(dateLocale()) : '',
     quote_total: job && job.contract_total != null ? money(Number(job.contract_total)) : '',
   };
 }

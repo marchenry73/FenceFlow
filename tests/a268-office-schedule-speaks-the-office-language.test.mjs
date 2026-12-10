@@ -52,16 +52,20 @@ test("renderCal hard-codes no English and no fixed locale", () => {
   assert.match(renderSrc, /const DOW=calWeekdayNames\(\);/);
   assert.match(renderSrc, /tr\('calMoreN', hidden\)/);
   assert.match(renderSrc, /tr\('calContinues'\)/);
-  assert.equal((renderSrc.match(/toLocaleDateString\(LANG,/g) || []).length, 3,
-    "the week range (both ends) and the month title all use LANG");
+  // dateLocale() (pass 69) is the office language's full locale, not bare LANG.
+  assert.equal((renderSrc.match(/toLocaleDateString\(dateLocale\(\),/g) || []).length, 3,
+    "the week range (both ends) and the month title all use the office's locale");
 });
+
+// The real HRS_LOCALE map and dateLocale, lifted, so the test runs what ships.
+const localeSrc = [region("const HRS_LOCALE =", ";\n"), region("const dateLocale =", ";\n")].join(";\n") + ";";
 
 test("calWeekdayNames gives Sunday..Saturday in the office language", () => {
   const fnSrc = region("function calWeekdayNames(){", "\n}\n") + "\n}";
   const run = (code) => {
     const ctx = { LANG: code };
     vm.createContext(ctx);
-    vm.runInContext(fnSrc + "\nthis.out = calWeekdayNames();", ctx);
+    vm.runInContext(localeSrc + "\n" + fnSrc + "\nthis.out = calWeekdayNames();", ctx);
     return Array.from(ctx.out);
   };
   assert.deepEqual(run("en"), ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
@@ -69,7 +73,8 @@ test("calWeekdayNames gives Sunday..Saturday in the office language", () => {
     const names = run(code);
     assert.equal(names.length, 7);
     // Sunday first: the grids start on Sunday (calWeekStart).
-    const sunday = new Date(2026, 0, 4).toLocaleDateString(code, { weekday: "short" }).replace(/\.$/, "");
+    const loc = { es: "es-US", fr: "fr-CA" }[code];
+    const sunday = new Date(2026, 0, 4).toLocaleDateString(loc, { weekday: "short" }).replace(/\.$/, "");
     assert.equal(names[0], sunday);
     assert.notDeepEqual(names, run("en"), `${code} weekday names came out English`);
     for (const n of names) assert.doesNotMatch(n, /\.$/, `${code} "${n}" keeps a trailing stop`);
