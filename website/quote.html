@@ -87,9 +87,14 @@
   #mapNote{text-align:center;max-width:94%;
            font-size:11px;color:rgba(11,18,32,.82);background:rgba(255,255,255,.62);
            padding:2px 7px;border-radius:5px}
-  #stageHint{text-align:center;
-             font-size:12.5px;color:rgba(11,18,32,.78);
-             text-shadow:0 1px 3px rgba(255,255,255,.75)}
+  /* The hint gets the same translucent pill as #mapNote. A text-shadow alone
+     left the 11.5px phone hint unreadable over dark roofs, trees and asphalt
+     once the satellite photo is under the stage. The pill shrinks to the
+     text (align-items:center on the column), so it covers no more photo
+     than the words do. */
+  #stageHint{text-align:center;max-width:94%;
+             font-size:12.5px;color:rgba(11,18,32,.82);background:rgba(255,255,255,.62);
+             padding:2px 7px;border-radius:5px}
   #stageBadge{background:rgba(11,18,32,.84);color:#fff;
               font:600 11px/1 var(--display);letter-spacing:.09em;
               text-transform:uppercase;padding:7px 11px;border-radius:7px}

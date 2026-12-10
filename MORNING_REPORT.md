@@ -659,3 +659,18 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **To check by eye:** draw on a real 3x phone and check the downloaded copy is crisp (Discovered Backlog).
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
 
+## Pass 21: the 3D quote stage's drag hint is readable over any photo
+
+- **Why this item:** the 3D item is still waiting on your Save to Job decision and on a screenshot API Google doesn't document. The Android audit and Kotlin parity are still blocked, because Gradle can't find the SDK (`sdk.dir` points at a folder that doesn't exist). That left the customer-facing backlog. On the quote page, the hint under the 3D stage ("Drag to look around…", plus the walk, top-view and slide hints that replace it) had only a dark colour and a white text-shadow. Over a dark roof, trees or asphalt in the satellite photo, the 11.5px phone hint all but disappeared.
+- **What changed (website/quote.html, CSS only):** `#stageHint` now has the same translucent white pill as `#mapNote` next to it: `rgba(255,255,255,.62)` background, 2px 7px padding, 5px radius, `max-width:94%`, and text at `.82` alpha. The text-shadow is gone. The pill shrinks to fit the words, because the column centres its items. Layout is unchanged: no offsets were added, so a39 still passes.
+- **Tests:**
+  - New `tests/a276-quote-stage-hint-is-readable-on-any-photo.test.mjs` (5 tests). It parses the real rule, with CSS comments stripped. It works out the WCAG contrast of the hint text over its pill on pure black and pure white photos: both must reach at least 4.5:1, and the worst case is about 5.3:1. It also checks the pill's shape and that the phone rule doesn't remove it. A control confirms the old shadow-only rule fails the same check over black.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a276, a39, a259, a257, a210, a258, a275, quote-scene: 44/44 (plus a39's own 109 checks).
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - Gradle: nothing under `app/` changed, and the SDK is still missing.
+  - No live test was run.
+- **To check by eye:** added to the backlog.
+- **Still left behind:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. Deleting them needed approval this session too, so they're still untracked and not committed. Please delete them.
+
