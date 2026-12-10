@@ -755,6 +755,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     reSideN:'Side %s',
     reClosingLeg:'closes the loop \u2014 correct another side',
     reNoSides:'Nothing measurable to correct.',
+    reFtUnit:'ft',
     reTotalFt:'%s ft in all',
     reTeardownLbl:'This run is an existing fence being torn out',
     reGatesLbl:'Gates',

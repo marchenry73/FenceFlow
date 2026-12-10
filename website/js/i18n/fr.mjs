@@ -741,6 +741,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     reSideN:'C\u00f4t\u00e9 %s',
     reClosingLeg:'ferme la boucle \u2014 corrigez un autre c\u00f4t\u00e9',
     reNoSides:'Rien de mesurable \u00e0 corriger.',
+    reFtUnit:'pi',
     reTotalFt:'%s pi en tout',
     reTeardownLbl:'Cette section est une cl\u00f4ture existante \u00e0 enlever',
     reGatesLbl:'Portails',

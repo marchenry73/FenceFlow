@@ -741,6 +741,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     reSideN:'Lado %s',
     reClosingLeg:'cierra el circuito: corrija otro lado',
     reNoSides:'No hay nada medible que corregir.',
+    reFtUnit:'pies',
     reTotalFt:'%s pies en total',
     reTeardownLbl:'Este tramo es una cerca existente que se va a retirar',
     reGatesLbl:'Portones',

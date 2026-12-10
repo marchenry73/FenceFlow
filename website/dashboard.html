@@ -4465,7 +4465,7 @@
     <div class="panel"><h2 data-t="jobSecPhotos">Photos &amp; documents</h2>
       <p class="sub" data-t="jobPhotosBody" style="margin:0 0 8px">What the crew photographed on site, the signed
         signature, and the survey the fence was drawn on — straight from the phones.</p>
-      <div id="jobPhotos" class="empty" data-t="jobPhotosLoading">Loading…</div>
+      <div id="jobPhotos" class="empty"><span data-t="jobPhotosLoading">Loading…</span></div>
     </div>
     <div class="panel" id="panelEstimate"><h2 data-t="jobSecEstimate">Estimate &amp; pricing</h2><div id="jobItems"></div>
       <div id="jobEstDepositBalance"></div>
@@ -5730,6 +5730,9 @@ async function setLang(code) {
   // hours, punch list...). Never its inputs. See repaintJobSheetForLang.
   try { repaintJobSheetForLang(); }
   catch (e) { console.error('setLang: could not redraw the job sheet:', e); }
+  // The run editor sits over the job sheet; rebuilt from its edited copy.
+  try { runEditRepaintForLang(); }
+  catch (e) { console.error('setLang: could not redraw the run editor:', e); }
   // The data tabs (Home, Jobs, Pipeline, Reports...): the one on screen now,
   // the rest when opened. See langRepaintersFor.
   if (dataPainted) {
@@ -21232,15 +21235,53 @@ function syncJobChangesPanel(){
    here goes through signed URLs that expire in an hour -- the bucket itself
    stays private, and the storage policy scopes listing by company just as
    RLS scopes the rows. */
-async function loadJobPhotos(sid){
+/* The strip is read by loadJobPhotos and drawn by paintJobPhotos, from
+   jobPhotos ({sid, state:'loading'|'empty'|'err'|'ok', files}), so a
+   language change can redraw the captions from memory without listing the
+   folder or signing the URLs again (they last an hour).
+   jobPhotosSeq numbers the loads: only the latest may write. Without it,
+   opening job A and then job B before A's listing came back painted A's
+   photos -- signed links and all -- under B's name, and left them there. */
+let jobPhotos = null;
+let jobPhotosSeq = 0;
+
+function paintJobPhotos(){
   const box=$('jobPhotos');
-  box.className='empty'; box.textContent=tr('loadingSection');
+  const p=jobPhotos;
+  if(!box||!p||!openJob||p.sid!==openJob.sync_id) return;
+  if(p.state!=='ok'){
+    box.className='empty';
+    box.textContent=tr(p.state==='empty'?'jobPhotosEmpty':p.state==='err'?'jobPhotosErr':'loadingSection');
+    return;
+  }
+  const KIND_LABEL={photo:tr('jobFilePhoto'), signature:tr('jobFileSignature'), survey:tr('jobFileSurvey'),
+                    'change-order':tr('jobFileCoSignature')};
+  box.className='';
+  box.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:10px">'+
+    p.files.map(f=>{
+      const url=esc(f.url);
+      return '<a href="'+url+'" target="_blank" rel="noopener" '+
+        'style="display:block;width:120px;text-decoration:none;color:inherit">'+
+        '<img src="'+url+'" loading="lazy" alt="" style="width:120px;height:90px;'+
+        'object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--grid)">'+
+        '<div class="sub" style="font-size:11px;margin-top:3px;overflow:hidden;'+
+        'text-overflow:ellipsis;white-space:nowrap">'+esc(KIND_LABEL[f.kind]||f.kind)+
+        (f.when?' · '+new Date(f.when).toLocaleDateString():'')+'</div></a>';
+    }).join('')+'</div>';
+}
+
+async function loadJobPhotos(sid){
+  const seq=++jobPhotosSeq;
+  const current=()=>seq===jobPhotosSeq;
+  const settle=(state,files)=>{ if(!current()) return; jobPhotos={sid,state,files:files||[]}; paintJobPhotos(); };
+  settle('loading');
   try{
     const root=profile.company_id+'/'+sid;
     const kinds=['photo','signature','survey','change-order'];
     const found=[];
     for(const kind of kinds){
       const {data,error}=await db.storage.from('job-files').list(root+'/'+kind,{limit:100});
+      if(!current()) return;
       if(error||!data) continue;
       for(const f of data){
         if(!f.name||f.name.startsWith('.')) continue;
@@ -21248,32 +21289,15 @@ async function loadJobPhotos(sid){
                     when:f.created_at||''});
       }
     }
-    if(!found.length){
-      box.className='empty';
-      box.textContent=tr('jobPhotosEmpty');
-      return;
-    }
-    const KIND_LABEL={photo:tr('jobFilePhoto'), signature:tr('jobFileSignature'), survey:tr('jobFileSurvey'),
-                      'change-order':tr('jobFileCoSignature')};
+    if(!found.length){ settle('empty'); return; }
     const {data:signed,error:sErr}=await db.storage.from('job-files')
       .createSignedUrls(found.map(f=>f.path),3600);
+    if(!current()) return;
     if(sErr||!signed) throw sErr||new Error('sign failed');
-    box.className='';
-    box.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:10px">'+
-      found.map((f,i)=>{
-        const url=signed[i]&&signed[i].signedUrl;
-        if(!url) return '';
-        return '<a href="'+url+'" target="_blank" rel="noopener" '+
-          'style="display:block;width:120px;text-decoration:none;color:inherit">'+
-          '<img src="'+url+'" loading="lazy" alt="" style="width:120px;height:90px;'+
-          'object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--grid)">'+
-          '<div class="sub" style="font-size:11px;margin-top:3px;overflow:hidden;'+
-          'text-overflow:ellipsis;white-space:nowrap">'+esc(KIND_LABEL[f.kind]||f.kind)+
-          (f.when?' · '+new Date(f.when).toLocaleDateString():'')+'</div></a>';
-      }).join('')+'</div>';
+    settle('ok', found.map((f,i)=>({kind:f.kind, when:f.when, url:signed[i]&&signed[i].signedUrl}))
+      .filter(f=>f.url));
   }catch(e){
-    box.className='empty';
-    box.textContent=tr('jobPhotosErr');
+    settle('err');
   }
 }
 
@@ -22666,11 +22690,28 @@ function runEditOpen(syncId){
   // The consequence, before anything is typed. quote_approved_at is the
   // customer's own approval; the database withdraws it on a geometry change
   // whatever client makes the change.
+  runEditPaintWarn();
+  runEditRender();
+  $('runEditOverlay').classList.add('on');
+}
+
+function runEditPaintWarn(){
   const approved = !!(openJob && openJob.quote_approved_at);
   $('re_warn').style.display = approved ? '' : 'none';
   $('re_warn').textContent = approved ? tr('reApprovedWarn') : '';
+}
+
+/* A LANGUAGE CHANGE WITH THE RUN EDITOR OPEN. Its total, side and gate rows,
+   joint pickers, canvas labels and approval warning are written by code, so
+   they kept the old language until the sheet was reopened. runEditRender
+   rebuilds them from runEdit, the edited copy, which every control writes
+   into on `change` -- and choosing a language blurs the field being typed in
+   first, so nothing typed is lost. #re_msg is left alone: it reports the
+   last action, and clearing it would hide a refusal. */
+function runEditRepaintForLang(){
+  if (!runEdit || !$('runEditOverlay').classList.contains('on')) return;
+  runEditPaintWarn();
   runEditRender();
-  $('runEditOverlay').classList.add('on');
 }
 
 function runEditClose(){
@@ -22695,6 +22736,10 @@ function runEditRender(){
   const total = sides.reduce((a, b) => a + b, 0);
   $('re_total').textContent = tr('reTotalFt', fmtFeetPart(Math.round(total * 2) / 2));
 
+  // The unit beside an input and the closing leg's read-only figure are in
+  // the office's language ("pies", "pi"); the inputs' own values stay raw
+  // (a number input needs the decimal point whatever the language).
+  const unit = '<span class="sub">' + esc(tr('reFtUnit')) + '</span>';
   $('re_sides').innerHTML = sides.map((ft, i) => {
     // The closing leg is shown with its length and no input: it is a real
     // side of the fence, it is simply not one this sheet can set directly.
@@ -22702,11 +22747,11 @@ function runEditRender(){
     return '<div style="display:flex;align-items:center;gap:8px;margin:4px 0">'
       + '<span class="sub" style="min-width:92px">' + esc(tr('reSideN', i + 1)) + '</span>'
       + (locked
-        ? '<span>' + esc((Math.round(ft * 2) / 2).toFixed(1)) + ' ft</span>'
+        ? '<span>' + esc(tr('satFt', fmtFeetPart(Math.round(ft * 2) / 2))) + '</span>'
           + '<span class="sub">' + esc(tr('reClosingLeg')) + '</span>'
         : '<input type="number" step="0.5" min="0.5" style="max-width:110px" '
           + 'data-reside="' + i + '" value="' + esc((Math.round(ft * 2) / 2).toFixed(1)) + '">'
-          + '<span class="sub">ft</span>')
+          + unit)
       + '</div>';
   }).join('') || '<div class="sub">' + esc(tr('reNoSides')) + '</div>';
 
@@ -22718,7 +22763,7 @@ function runEditRender(){
       + esc(tr('reSideN', k + 1)) + '</option>').join('');
     return '<div style="display:flex;align-items:center;gap:8px;margin:4px 0">'
       + '<input type="number" step="0.5" min="0.5" style="max-width:90px" data-regatew="' + i + '" value="'
-      + esc(String(g.widthFt)) + '"><span class="sub">ft</span>'
+      + esc(String(g.widthFt)) + '">' + unit
       + '<select data-regates="' + i + '" style="max-width:130px">' + opts + '</select>'
       + '<button class="btn btn-sm btn-ghost" type="button" data-regatedel="' + i + '">'
       + esc(tr('reRemoveGate')) + '</button></div>';
@@ -23519,9 +23564,11 @@ function paintJobLedger(){
    job, which would wipe unsaved edits), renderMaterials (writes the status
    and note inputs), showCancellationState (closes a half-filled
    cancellation), renderJobMail (the composer), and the two per-job reads
-   (withdrawn approvals, photos), which would fetch. The withdrawn-approval
-   rows are repainted from memory instead (paintReapprovalHistory), and only
-   once that job's read has come back with rows.
+   (withdrawn approvals, photos), which would fetch. Both are repainted from
+   memory instead: the withdrawn-approval rows (paintReapprovalHistory) only
+   once that job's read has come back with rows, the photo strip
+   (paintJobPhotos) from whatever state that job's listing has reached. The
+   run editor over the sheet has its own, runEditRepaintForLang.
    Each panel is guarded on its own, so one failing cannot stop the rest or
    the language change. */
 function repaintJobSheetForLang(){
@@ -23530,7 +23577,7 @@ function repaintJobSheetForLang(){
   const panels = [
     renderJobHeader, renderReadiness, renderQuoteBlock, renderContact,
     paintJobReadouts, relabelJobLeadPicker, renderJobCrewAccess, paintJobRuns,
-    paintMaterialsWhen, renderJobExtras, paintCancelledNote,
+    paintMaterialsWhen, renderJobExtras, paintCancelledNote, paintJobPhotos,
   ];
   if (jobLedgerFor === sid) panels.push(paintJobLedger);
   if (jobFieldChangesReadFor === sid) panels.push(renderJobFieldChanges);

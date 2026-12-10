@@ -2028,3 +2028,29 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test or hosted service was touched.
   - Not checked by eye in a browser. The by-eye check is in the backlog.
 
+## Pass 67 (2026-12-10): the photo strip survives a language change, the run editor follows one, and a late photo listing no longer paints one job's photos under another
+- **Why this item:** the top priority's two open sub-steps are still blocked. The owner has to decide about writing runs from Save to Job, and Map3DElement has no screenshot API. Gradle still can't run: `local.properties` points at `C:\Users\march\AppData\Local\Android\Sdk`, and listing that folder needed approval again. So the Android audit and the Kotlin pricing replay stay open. From the backlog I took pass 66's own follow-up, the job-sheet parts still left in the old language after a language change: the photo strip and the run editor. I left the composer for a later pass.
+- **What changed** (`website/dashboard.html`, plus 1 key in en/es/fr):
+  - **Photo strip, a real bug and not just stale text.** `#jobPhotos` had `data-t="jobPhotosLoading"` on the same box its loader fills. So every language change with a job open wrote "Loading…" over the photos, and they stayed hidden until the job was reopened. a309's page-wide rule missed it because the loader writes through a local variable (`const box=$('jobPhotos'); box.innerHTML=…`). The placeholder is now an inner span. The strip is split the way pass 66 split the withdrawn approvals: `loadJobPhotos` reads into `jobPhotos` (`{sid, state, files}`), and `paintJobPhotos` draws from memory. The job-sheet repaint calls `paintJobPhotos`, which doesn't list the folder again or re-sign URLs (they're good for an hour). The loading, empty and error messages follow the language too.
+  - **Race fixed:** the loader awaits four folder listings and then a signing call. If you opened job A and then job B before A finished, A's photos (signed links included) were painted under B's name and stayed there. Each load now takes a number (`jobPhotosSeq`), and only the latest load can write. A stale load also stops listing and never asks for signed URLs. Signed URLs are now escaped into the `href`/`src` (a `&` becomes `&amp;`, which is the correct HTML).
+  - **Run editor:** `runEditRepaintForLang` (called from `setLang` after the job-sheet repaint) rebuilds the editor from `runEdit`, its edited copy, so an unsaved correction survives. The approval warning moved into `runEditPaintWarn`, shared with `runEditOpen`. `#re_msg` is left alone so a refusal stays readable. On the way I found the unit beside every side and gate input was a hard-coded English "ft" in every language. It now uses the new key `reFtUnit` ("ft" / "pies" / "pi"). The closing leg's read-only figure was `toFixed(1) + ' ft'` ("120.5 ft" in French) and now reads `satFt` + `fmtFeetPart` ("120,5 pi"). Input values stay raw numbers, as a number input needs.
+- **Tests:** new **a312** (12 tests).
+  - A page-wide rule, wider than a309's: no element with a `data-t` may be filled with `innerHTML` by code, either directly or through a local variable.
+  - The real loader and painter run in a vm against a fake storage client whose answers the test controls. It checks captions in es, a fr repaint that asks storage for nothing, empty and error states in the new language, a late answer for job A after B opened (no further listing, no signing, B's state kept), and URL escaping.
+  - The real `runEditRender` runs in en/es/fr, checking the unit word, the closing leg (including "120,5 pi") and that input values stay raw. The repaint does nothing while the editor is closed, and when open it keeps the edited side, gate width and unsaved joint choice.
+  - It also checks the wiring order in `setLang`.
+  - a312 is red on HEAD.
+- **Tests run:**
+  - a312, a311, a310, a309, a293, a295, a244, office-language-parity (sandboxed): 48/48 pass.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3653 pass, 0 fail, 130 skipped, 3 todo**. That's pass 66's 3641 plus a312's 12.
+- **Assumptions:**
+  - Choosing a language blurs the field being typed in, so its `change` event writes into `runEdit` before the repaint. A value typed into a side input but never blurred can't exist when the picker is clicked.
+  - The photo captions' dates still follow the browser's locale, the same open page-wide date question as before.
+- **Found, not fixed (backlog):** with `textContent` included, a312's rule flags 27 more elements whose label code swaps (busy buttons, dialog titles, `#calViewToggle`, `#satGateMode`, the auth titles). A language change resets each one to its static label. That's milder than a wiped list, but a dialog title could revert to its fallback. It's listed for a one-off audit.
+- **Not run:**
+  - Gradle (SDK folder check needed approval). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye in a browser. The by-eye check is in the backlog.
+  - I wrote a scan script to a scratch folder outside the repo (`../nightscratch/`), and running it needed approval. I put the check into a312 instead. The scratch file `C:\Users\march\AndroidProjects\nightscratch\scan.mjs` is untracked and outside the repo, and can be deleted.
+
