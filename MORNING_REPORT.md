@@ -2295,3 +2295,26 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - A failed status read's message (`mailStatusErr`) is still stored already translated. It's noted in the backlog with the fix.
   - `tests/zz-tmp-scan.test.mjs` is still there: `rm` needed approval again. It isn't committed. Please delete it and `build/night-scratch.txt`.
 
+## Pass 75 (2026-12-10): a failed mail-connect error follows a language change
+
+- **What changed:** the dashboard used to store the "couldn't read your mailboxes" error already translated (`mailStatusErr`). If a status read failed in English and you then switched to Spanish, Settings > Company email and the Email tab's no-mailbox bar kept showing the English sentence until the next read. I picked this item because it was the open follow-up from pass 74.
+  - `loadMailStatus` now keeps the raw answer as `mailStatusFail = { body, status }` and translates nothing. A good read clears it.
+  - New `mailStatusErrText()` translates it when it's drawn. With no failure on record it falls back to the generic "server" sentence, which is what the screen showed before.
+  - `renderMailSettings` and `renderMailNoAccount` both use it. Both language repaints already redraw these spots (`repaintMailSettingsForLang`, and `repaintMailForLang` → `renderMailNoAccount`), so the error now switches language with the page and nothing is fetched again. This is the same pattern a316 used for failed opens.
+- **Why:** Settings has its own language picker, so the panel is often on screen when the language changes. A frozen error in the old language looks broken.
+- **Tests:** a318 has 2 new tests (7 total):
+  - a network failure in English is repainted in Spanish in both spots without asking the server again;
+  - a server error code is shown in French, with the server's own detail carried over unchanged;
+  - a good read clears the failure;
+  - a check over the source that no painter reads a pre-translated error and that the loader translates nothing.
+- **Tests run:**
+  - a318: 7/7.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3701 pass, 0 fail, 130 skipped, 3 todo** (3834 tests). That's pass 74's 3699 plus 2.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+- **Note:** this pass's code was written by an earlier session that stopped before committing. This session checked the diff (no other `mailStatusErr` reader is left anywhere in the repo, and both repaint paths reach the painters), ran the tests and committed it.
+- **Not run / not done:**
+  - Gradle (SDK path not readable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye. The steps are in the backlog.
+  - `tests/zz-tmp-scan.test.mjs` is still not committed: `rm` needed approval again. Please delete it.
+

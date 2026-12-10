@@ -29714,7 +29714,10 @@ let canUseMail = false;
 // a role and is settled, an error is a blip -- and this is asked once per
 // sign-in, so an error used to remove Mail for the whole session.
 let mailAccessTries = 0, mailAccessRetry = null;
-let mailStatus = null, mailStatusAt = 0, mailStatusErr = '';
+// mailStatusFail: the last failed status read's raw { body, status }, or
+// null. Kept raw so mailStatusErrText() writes it in the language that is on
+// when it is drawn, not the one that was on when the read failed.
+let mailStatus = null, mailStatusAt = 0, mailStatusFail = null;
 let mailUnreadTotal = 0;
 let mailUnreadByAccount = new Map();
 const mailView = { folder: 'inbox', account: '', query: '', threads: [], more: false, selected: null, seq: 0 };
@@ -29865,11 +29868,17 @@ async function loadMailStatus(force){
   if (mailStatus && !force && Date.now() - mailStatusAt < 60000) return mailStatus;
   const { status, body } = await mailFn('mail-connect', { action: 'status' });
   if (status === 200 && Array.isArray(body.accounts)) {
-    mailStatus = body; mailStatusAt = Date.now(); mailStatusErr = '';
+    mailStatus = body; mailStatusAt = Date.now(); mailStatusFail = null;
   } else {
-    mailStatusErr = mailErrorText(body, status);
+    mailStatusFail = { body, status };
   }
   return mailStatus;
+}
+/* The failed status read's sentence, in the current language. Without a
+   failure on record (none yet, or the last read worked): the generic
+   "server" sentence, which is what the painters showed before. */
+function mailStatusErrText(){
+  return mailStatusFail ? mailErrorText(mailStatusFail.body, mailStatusFail.status) : tr('mailErrServer');
 }
 
 /* Every address the company sends from. None of them is ever a reply
@@ -29997,7 +30006,7 @@ function renderMailNoAccount(){
   const box = $('mailNoAccount');
   if (!s) {
     box.style.display = '';
-    $('mailNoAccountText').textContent = mailStatusErr || tr('mailErrServer');
+    $('mailNoAccountText').textContent = mailStatusErrText();
     $('mailNoAccountFf').style.display = 'none';
     $('mailConnectGo').style.display = 'none';
     return;
@@ -31603,7 +31612,7 @@ function renderMailSettings({ keepAccounts = false } = {}){
   mailSettingsPainted = true;
   const s = mailStatus;
   if (!s) {
-    $('ms_accounts').innerHTML = `<div class="ms-err">${esc(mailStatusErr || tr('mailErrServer'))}</div>`;
+    $('ms_accounts').innerHTML = `<div class="ms-err">${esc(mailStatusErrText())}</div>`;
     ['ms_connectBox', 'ms_ownerOnly', 'ms_full'].forEach(id => { $(id).style.display = 'none'; });
     $('ms_fenceflow').innerHTML = '';
     return;

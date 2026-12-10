@@ -25,6 +25,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import vm from "node:vm";
+import { mailErrorParts } from "../website/js/lib/mail-render.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(resolve(ROOT, "website/dashboard.html"), "utf8");
@@ -68,7 +69,9 @@ function makeCtx() {
     canUseMail: true,
     shownTab: "settings",
     reads: 0,
-    mailStatus: null, mailStatusErr: "",
+    mailStatus: null, mailStatusAt: 0, mailStatusFail: null,
+    mailErrorParts,
+    mailBarDismissed: () => false,
     ZOHO_REGION_LABELS: { us: "zoho.com" },
     stateChip: (k, t) => `<chip>${t}</chip>`,
     addressLabel: a => a.address,
@@ -90,7 +93,9 @@ function makeCtx() {
     letLine("mailTplRows") + letLine("mailTplErr") +
     fn("loadTemplateSettings", "async function") + fn("paintTemplateList") +
     letLine("mailSettingsPainted") + fn("renderMailSettings") + fn("updateMsProvider") +
-    fn("msAccountHtml") + fn("mailFenceflowHtml") + fn("repaintMailSettingsForLang"),
+    fn("msAccountHtml") + fn("mailFenceflowHtml") + fn("repaintMailSettingsForLang") +
+    fn("mailErrorText") + fn("loadMailStatus", "async function") + fn("mailStatusErrText") +
+    fn("renderMailNoAccount"),
     ctx);
   return ctx;
 }
@@ -225,6 +230,55 @@ test("repaintMailSettingsForLang: only on Settings, no fetch, never under an ope
   // The mail section logs nothing (it handles the app password), so the
   // failure is swallowed silently rather than reported.
   assert.deepEqual(ctx.errors, []);
+});
+
+test("a failed status read is kept raw: Settings and the Email tab's bar repaint it in the new language", async () => {
+  const ctx = makeCtx();
+  let answer = { status: 0, body: {} };
+  ctx.mailFn = async () => answer;
+
+  // Before any read: the generic sentence, as before.
+  assert.equal(ctx.mailStatusErrText(), DICT.en.mailErrServer);
+
+  // The network failed while the office was in English.
+  assert.equal(await ctx.loadMailStatus(true), null);
+  ctx.renderMailSettings();
+  ctx.renderMailNoAccount();
+  assert.ok(ctx.els.ms_accounts.innerHTML.includes(esc(DICT.en.mailErrNetwork)));
+  assert.equal(ctx.els.mailNoAccountText.textContent, DICT.en.mailErrNetwork);
+
+  // A language change, with no new read: both say it in Spanish.
+  ctx.mailFn = async () => { throw new Error("a language repaint must not ask the server"); };
+  ctx.LANG = "es";
+  ctx.repaintMailSettingsForLang();
+  ctx.renderMailNoAccount();
+  assert.ok(ctx.els.ms_accounts.innerHTML.includes(esc(DICT.es.mailErrNetwork)));
+  assert.equal(ctx.els.mailNoAccountText.textContent, DICT.es.mailErrNetwork);
+  assert.equal(ctx.els.mailNoAccount.style.display, "", "the error bar is never dismissible");
+
+  // A server code with its own detail: the code's words follow the language,
+  // the server's detail rides along unchanged.
+  ctx.LANG = "en";
+  answer = { status: 500, body: { error_code: "nope_unknown", detail: "imap down" } };
+  ctx.mailFn = async () => answer;
+  await ctx.loadMailStatus(true);
+  ctx.LANG = "fr";
+  assert.equal(ctx.mailStatusErrText(), DICT.fr.mailErrServer + " " + ctx.tr("mailServerSaid", "imap down"));
+
+  // A good read clears the failure.
+  answer = { status: 200, body: { accounts: [], can_manage: false } };
+  await ctx.loadMailStatus(true);
+  assert.equal(ctx.mailStatusFail, null);
+  assert.equal(ctx.mailStatusErrText(), DICT.fr.mailErrServer);
+});
+
+test("no painter reads a stored, already-translated status error", () => {
+  assert.doesNotMatch(html, /\bmailStatusErr\b(?!Text)/, "the old pre-translated mailStatusErr is gone");
+  assert.doesNotMatch(strip(fn("loadMailStatus", "async function")), /mailErrorText\(|tr\(/,
+    "the loader stores the raw answer and translates nothing");
+  for (const p of ["renderMailNoAccount", "renderMailSettings"]) {
+    assert.match(strip(fn(p)), /mailStatusErrText\(\)/, `${p} translates the failure when it draws`);
+  }
 });
 
 test("setLang calls it, guarded, and the repaint itself fetches nothing", () => {
