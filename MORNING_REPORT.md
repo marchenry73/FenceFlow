@@ -1588,3 +1588,25 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found on the way** (logged in the backlog): the payroll CSV's Rate column is still a bare number. That's fine for a machine file, but the header could say which unit each row uses.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. They're untracked and not committed.
 
+## Pass 48 (2026-12-10): every website stylesheet is checked for swallowed CSS rules, as a deploy gate
+- **Picked:** the top-priority 3D item's open sub-steps are owner decisions ("Save to Job" writing runs) or blocked by Google's API (no Map3DElement screenshot API for a 4K export). The Android audit and the Kotlin half of the pricing re-check still need Gradle, and Gradle still has no SDK. So I took the highest-impact runnable backlog items: apply a257's walker to the whole site, and make a257 a deploy gate.
+- **What changed:**
+  - New `tests/a298-no-website-css-rule-is-swallowed.test.mjs`. It reads every stylesheet the site ships and fails if a rule is written inside another rule's declarations. That's the a257 defect: the braces balance and the page renders, but the rule never applies. It covers:
+    - all 13 pages' `<style>` blocks, outside `<script>` and HTML comments (this includes dashboard's in-body Business report block);
+    - `website/**/*.css`;
+    - stylesheets that scripts build from plain string literals: quote.html's saved-copy builder and mail-render's mail frame. Only literal-only chains are evaluated, and anything else is reported, never run.
+    - The walker skips comments and quoted strings, so `content:"{"` is fine. `@media`/`@supports` and `&` nesting are allowed.
+    - It plants a nested rule in the real quote.html (built path) and dashboard.html (in-body path) and requires red, so it can't go green by reading the wrong thing.
+  - `.github/workflows/pages.yml`: a257 and a298 are now deploy gates, placed before the deploy step as a216 requires.
+- **Result:** every stylesheet is clean today, so no page CSS changed. This is a guard, not a fix.
+- **Tests run:**
+  - a298 + a257 sandboxed: 25/25.
+  - a216: green.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3542 pass, 0 fail, 130 skipped**. The "failing tests:" header with nothing under it is a26's long-standing todo.
+- **Not run:**
+  - Gradle (no SDK reachable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - A one-off `node -e` mutation probe needed approval, so the same check went into a298 itself as the "planted rule" test.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. They're untracked and not committed.
+

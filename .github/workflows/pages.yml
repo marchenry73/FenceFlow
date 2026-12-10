@@ -307,6 +307,19 @@ jobs:
       - name: Gate - the 3D studio measures and hands back, and prices nothing
         run: node tests/a256-the-3d-studio-hands-back-an-honest-drawing.test.mjs
 
+      # A CSS rule written inside another rule's declarations balances its
+      # braces, so the page still renders, but the rule never applies: the
+      # quote page's deposit notes came out at full money-row size that way
+      # (a257). a298 holds every stylesheet the site ships to the same check:
+      # each page's <style> blocks, website/**/*.css, and the stylesheets
+      # scripts build from string literals (the quote's saved copy, the mail
+      # frame). a298 also plants a nested rule in the real pages and requires
+      # red, so it can't pass by reading the wrong thing.
+      - name: Gate - the quote page's deposit notes keep their own style
+        run: node --test tests/a257-quote-css-has-no-swallowed-rule.test.mjs
+      - name: Gate - no website CSS rule is swallowed by another
+        run: node --test tests/a298-no-website-css-rule-is-swallowed.test.mjs
+
       # NOT gated here: the whole offline suite. I added a step for it and took
       # it back out: `.github/workflows/tests.yml` already runs
       # `scripts/run-offline-tests.mjs` on push to main and dev -- the same
