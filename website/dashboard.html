@@ -5545,6 +5545,8 @@ await i18nUse(i18nPreferred());
    Not here, on purpose: the Schedule and Catalog (setLang repaints those
    itself), and Settings, Billing and Trash (reloaded on every open).
    Settings-tab editors must never be redrawn under somebody's typing.
+   (Its Company email panel is the exception: setLang repaints its read-only
+   parts from memory while Settings is shown; repaintMailSettingsForLang.)
    Email IS here, though its list reloads on every open: the open
    conversation in its reader does not, and it is redrawn from memory without
    asking the mailbox again (repaintMailForLang). */
@@ -5781,6 +5783,10 @@ async function setLang(code) {
   // was typed. See repaintComposeForLang.
   try { repaintComposeForLang(); }
   catch (e) { console.error('setLang: could not redraw the composer:', e); }
+  // Settings > Company email, when Settings is on screen (its own language
+  // picker is there). From memory; see repaintMailSettingsForLang.
+  try { repaintMailSettingsForLang(); }
+  catch (e) { console.error('setLang: could not redraw Company email:', e); }
   // The data tabs (Home, Jobs, Pipeline, Reports...): the one on screen now,
   // the rest when opened. See langRepaintersFor.
   if (dataPainted) {
@@ -30057,26 +30063,39 @@ async function syncMail(manual){
  * reason -- this line going missing is a worse outcome than it being
  * absent, and absent is what a failure leaves.
  */
+// The last figures shown, so a language change can rewrite the sentence
+// without asking the server again (paintMailAllowance). null = nothing shown.
+let mailAllowanceLast = null;
 async function refreshMailAllowance(){
   const el = $('mailAllowance');
   if (!el) return;
   try {
     const { data, error } = await db.rpc('my_mail_allowance');
-    if (error || !data) { el.textContent = ''; return; }
+    if (error || !data) { mailAllowanceLast = null; el.textContent = ''; return; }
     // The provider in use is the one with sends on it. A company that has
     // never sent shows the day cap as the whole allowance, which is true.
     const dayUsed = Math.max(Number(data.resend_day) || 0, Number(data.smtp_day) || 0);
     const hourUsed = Math.max(Number(data.resend_hour) || 0, Number(data.smtp_hour) || 0);
     const dayCap = Number(data.day_cap) || 0;
     const hourCap = Number(data.hour_cap) || 0;
-    const dayLeft = Math.max(0, dayCap - dayUsed);
-    const hourLeft = Math.max(0, hourCap - hourUsed);
-    // The hour is only mentioned when it is the tighter of the two, which
-    // is the only time it is the number that will actually stop you.
-    el.textContent = hourLeft < dayLeft
-      ? tr('mailAllowanceHour', dayLeft, dayCap, hourLeft)
-      : tr('mailAllowanceDay', dayLeft, dayCap);
-  } catch (e) { $('mailAllowance').textContent = ''; }
+    mailAllowanceLast = {
+      dayCap,
+      dayLeft: Math.max(0, dayCap - dayUsed),
+      hourLeft: Math.max(0, hourCap - hourUsed),
+    };
+    paintMailAllowance();
+  } catch (e) { mailAllowanceLast = null; $('mailAllowance').textContent = ''; }
+}
+function paintMailAllowance(){
+  const el = $('mailAllowance');
+  if (!el) return;
+  const a = mailAllowanceLast;
+  // The hour is only mentioned when it is the tighter of the two, which
+  // is the only time it is the number that will actually stop you.
+  el.textContent = !a ? ''
+    : a.hourLeft < a.dayLeft
+      ? tr('mailAllowanceHour', a.dayLeft, a.dayCap, a.hourLeft)
+      : tr('mailAllowanceDay', a.dayLeft, a.dayCap);
 }
 
 function mailSyncNote(text, bad){
@@ -31414,13 +31433,23 @@ function memberName(id){
    filing system somebody maintains by hand, not a data set. Loaded with the
    mail settings and whenever the reader needs to offer them. */
 let mailLabels = [];
+// Whether a read has come back, and its error if it failed: paintMailLabels
+// draws from these, so a language change can redraw the list from memory.
+let mailLabelsLoaded = false;
+let mailLabelsErr = null;
 
 async function loadMailLabels(){
   const { data, error } = await db.from('mail_labels').select('id, name').order('name');
   mailLabels = (!error && Array.isArray(data)) ? data : [];
+  mailLabelsErr = error ? String(error.message || '') : null;
+  mailLabelsLoaded = true;
+  paintMailLabels();
+}
+
+function paintMailLabels(){
   const box = $('mlb_list');
-  if (!box) return;
-  if (error) { box.innerHTML = `<div class="ms-err">${esc(plainError(error.message))}</div>`; return; }
+  if (!box || !mailLabelsLoaded) return;
+  if (mailLabelsErr !== null) { box.innerHTML = `<div class="ms-err">${esc(plainError(mailLabelsErr))}</div>`; return; }
   box.innerHTML = mailLabels.length
     ? mailLabels.map(l => `<span class="mail-chip">${esc(cleanLine(l.name))}` +
         `<button type="button" class="chip-x" data-lbl-del="${esc(l.id)}" ` +
@@ -31489,14 +31518,27 @@ async function toggleThreadLabel(threadId, labelId, on){
    difference would only appear in the customer's inbox. */
 let tplEditing = null;
 
+// The last list read (null until one comes back) and its error, so
+// paintTemplateList can redraw it after a language change without a read.
+let mailTplRows = null;
+let mailTplErr = null;
+
 async function loadTemplateSettings(){
   if (!canUseMail) return;
   $('mtp_vars').textContent = tr('setTplVars', TEMPLATE_VARS.map(v => '{{' + v + '}}').join('  '));
   const { data, error } = await db.from('mail_templates')
     .select('id, name, subject, body').order('name');
+  mailTplErr = error ? String(error.message || '') : null;
+  mailTplRows = error ? [] : (Array.isArray(data) ? data : []);
+  paintTemplateList();
+}
+
+function paintTemplateList(){
+  if (mailTplRows === null) return;
+  $('mtp_vars').textContent = tr('setTplVars', TEMPLATE_VARS.map(v => '{{' + v + '}}').join('  '));
   const box = $('mtp_list');
-  if (error) { box.innerHTML = `<div class="ms-err">${esc(plainError(error.message))}</div>`; return; }
-  const rows = Array.isArray(data) ? data : [];
+  if (mailTplErr !== null) { box.innerHTML = `<div class="ms-err">${esc(plainError(mailTplErr))}</div>`; return; }
+  const rows = mailTplRows;
   box.innerHTML = rows.length
     ? rows.map(t => `<div class="tpl-row" data-tpl="${esc(t.id)}">` +
         `<button type="button" class="btn btn-sm btn-ghost" data-tpl-edit="${esc(t.id)}">${esc(cleanLine(t.name))}</button>` +
@@ -31553,7 +31595,12 @@ $('mtp_list').addEventListener('click', async e => {
   tplFormFill(data);
 });
 
-function renderMailSettings(){
+// Set once renderMailSettings has drawn from a real status read, so a
+// language change before that doesn't paint "server error" over a load
+// still in flight.
+let mailSettingsPainted = false;
+function renderMailSettings({ keepAccounts = false } = {}){
+  mailSettingsPainted = true;
   const s = mailStatus;
   if (!s) {
     $('ms_accounts').innerHTML = `<div class="ms-err">${esc(mailStatusErr || tr('mailErrServer'))}</div>`;
@@ -31563,7 +31610,9 @@ function renderMailSettings(){
   }
   const owner = s.can_manage === true;
   const accts = s.accounts || [];
-  $('ms_accounts').innerHTML = accts.length
+  // keepAccounts: an account's Replace password / Display name form is open
+  // and may hold typing, which rebuilding the list would throw away.
+  if (!keepAccounts) $('ms_accounts').innerHTML = accts.length
     ? accts.map(a => msAccountHtml(a, owner)).join('')
     : `<p class="sub" style="margin:0 0 8px">${esc(tr(owner ? 'setMailNoneOwner' : 'setMailNoneOther'))}</p>`;
   const max = Number(s.max_accounts) || 3;
@@ -31636,6 +31685,37 @@ function mailFenceflowHtml(ff){
   else if (ff.reply_mode === 'inbound') line = stateChip('ready', tr('setMailInboundOn'));
   else line = esc(tr('setMailInboundOff', ff.reply_to_preview || ''));
   return `<p style="margin:0 0 4px">${esc(tr('setMailFenceflowSendsAs', from))}</p><p class="sub" style="margin:0">${line}</p>`;
+}
+
+/* SETTINGS > COMPANY EMAIL, AFTER A LANGUAGE CHANGE.
+   Settings carries its own language picker, so changing language with this
+   panel on screen is the ordinary case, not a rare one. Everything
+   in the panel is written by code -- the mailboxes and their buttons, "Up to
+   N mailboxes", the provider note, FenceFlowApp mail's line, the allowance
+   sentence, the labels and templates lists -- and none of it has a data-t,
+   so it all kept the old language until Settings was opened again.
+
+   Redrawn from memory only; nothing is fetched. A part that has never been
+   loaded is left alone, so a change mid-load can't paint "No labels" or a
+   server error over a read still in flight. An account's open Replace
+   password / Display name form is never rebuilt: it may hold typing.
+   Only while Settings is on screen: opening it reloads every part anyway. */
+function repaintMailSettingsForLang(){
+  if (!canUseMail || shownTab !== 'settings') return;
+  const parts = [
+    () => {
+      if (!mailSettingsPainted) return;
+      const open = [...$('ms_accounts').querySelectorAll('.ms-inline')].some(f => f.style.display !== 'none');
+      renderMailSettings({ keepAccounts: open });
+    },
+    paintMailAllowance, paintMailLabels, paintTemplateList,
+  ];
+  for (const paint of parts) {
+    // Silent on purpose: this section handles the app password and logs
+    // nothing at all (mail-render's sectionProblems). A part that can't be
+    // redrawn keeps its old language until Settings is next opened.
+    try { paint(); } catch (e) { /* see above */ }
+  }
 }
 
 async function mailStatusChanged(){

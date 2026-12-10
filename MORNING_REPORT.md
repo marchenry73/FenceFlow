@@ -2257,3 +2257,41 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Not checked by eye. To check: on /dev/ open an uncontacted job, cut the network in DevTools, press Mark contacted, then change language. The error should stay under the button.
   - `tests/zz-tmp-scan.test.mjs` and `build/night-scratch.txt` are still there and not committed. Please delete both.
 
+## Pass 74 (2026-12-10): Settings > Company email follows a language change
+
+- **Picked:** the backlog item about Settings' allowance line and labels list keeping the old language. Everything above it is still blocked:
+  - The top 3D item's open sub-steps need an owner decision, or a screenshot API Google doesn't document.
+  - Gradle can't run, so the Android audit stays open.
+  - The pricing item still needs the TypeScript replay, which needs approval.
+- **Why it mattered more than "low impact":** Settings has its own language picker (`s_langPicker`), so the Company email panel is usually on screen when the language changes. Every line in it is written by code with no `data-t`. That covers the mailbox cards and their buttons, "Last checked …", "Up to N mailboxes", the provider note, FenceFlowApp mail's line, the "N of M emails left today" allowance, and the labels and templates lists. The headings around them switched language and all of that stayed behind until Settings was reopened.
+- **What changed (website/dashboard.html):**
+  - Each part now has a paint function that draws from memory:
+    - `paintMailAllowance` uses the last figures (`mailAllowanceLast`).
+    - `paintMailLabels` uses `mailLabels` plus a loaded flag and the raw error.
+    - `paintTemplateList` uses `mailTplRows` and `mailTplErr`.
+  - The loaders now draw through these functions, so there is one drawing path. Load errors are stored raw and run through `plainError` at paint time, so they follow the language too.
+  - `renderMailSettings` takes `{ keepAccounts }`.
+  - New `repaintMailSettingsForLang`, called from `setLang`:
+    - It runs only while Settings is shown and mail is on, and it fetches nothing.
+    - It skips any part that hasn't loaded yet, so it never paints "No labels yet" or a server error over a read still in flight.
+    - It never rebuilds the account list while an account's Replace password / Display name form is open, because that form may hold typing.
+    - Each part is guarded on its own. The guard is silent: mail-render's `sectionProblems` bans any `console.*` in the mail section because it handles the app password. My first draft logged there, the full suite caught it, and I fixed it.
+- **Tests:**
+  - New **a318** (5 tests). It runs the page's real functions in a vm and covers:
+    - the allowance repaint, and that a failed read stays blank;
+    - labels and templates repainting in es/fr, drawing nothing before their first read, and translating errors at paint time (including an error with an empty message);
+    - the repaint's guards (Settings only, mail only, accounts not yet drawn, inline form open) and that one failing part doesn't stop the others;
+    - that `setLang` calls it inside a guard, and that no painter fetches.
+  - a318 fails on HEAD, because none of the functions exist there.
+- **Tests run:**
+  - a318 plus the related mail and language tests (mail-render, a120, a238, a245, a309, a313, a316): 119/119 green.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3699 pass, 0 fail, 130 skipped, 3 todo** (3832 tests). That's pass 73's 3694 plus a318's 5.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+- **Assumption:** an open account form keeps that card in the old language rather than losing what was typed. The card catches up the next time Settings is opened.
+- **Not run / not done:**
+  - Gradle (SDK path not readable) and the TS pricing replay (needs approval). Nothing under `app/` or the pricing code changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye. The steps are in the backlog.
+  - A failed status read's message (`mailStatusErr`) is still stored already translated. It's noted in the backlog with the fix.
+  - `tests/zz-tmp-scan.test.mjs` is still there: `rm` needed approval again. It isn't committed. Please delete it and `build/night-scratch.txt`.
+
