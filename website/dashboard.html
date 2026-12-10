@@ -26560,15 +26560,25 @@ function ppNormSku(s){ return String(s == null ? '' : s).toUpperCase().replace(/
 
 /** The unit as one of the five the catalog uses, or '' when it cannot be told.
     A price per box against a catalog price per each is the classic silent error,
-    so the two are compared when both are known. */
+    so the two are compared when both are known.
+    Spanish and French sheets are read too (accents ignored): the same words the
+    importer reads in impMaterial, but here the whole cell must be the unit, because
+    the PDF reader also uses this to tell which cell on a line is the unit. A
+    bare "u" is left out for that reason. */
 function ppUnitCode(raw){
-  const u = String(raw == null ? '' : raw).trim().toLowerCase().replace(/[.\s]+$/, '');
+  const u = String(raw == null ? '' : raw).trim().toLowerCase()
+    .normalize('NFD').replace(/\p{M}/gu, '').replace(/[.\s]+$/, '');
   if(!u) return '';
   if(/^(lf|ft|foot|feet|lin ?ft|linear ?f(ee|oo)?t|per ?ft|per ?foot)$/.test(u)) return 'LF';
+  if(/^(pies?|pie lineal|pies lineales|pieds?|pieds? lineaires?|pi|p\.? ?l|por pie|par pied|le pied)$/.test(u)) return 'LF';
   if(/^(ea|each|item|unit|pc|pcs|piece|pieces|per ?each)$/.test(u)) return 'EA';
+  if(/^(c\/u|cada|cada un[oa]|piezas?|pzas?|unidad|unidades|und|ch|chacun|unites?)$/.test(u)) return 'EA';
   if(/^(set|sets|kit|kits)$/.test(u)) return 'SET';
+  if(/^(juegos?|jgo|conjuntos?|ensembles?|jeux?)$/.test(u)) return 'SET';
   if(/^(pair|pairs|pr)$/.test(u)) return 'PAIR';
+  if(/^(par|pares|paires?)$/.test(u)) return 'PAIR';
   if(/^(box|boxes|bx|case|cs|carton)$/.test(u)) return 'BOX';
+  if(/^(cajas?|boites?|caisses?|cartons)$/.test(u)) return 'BOX';
   return '';
 }
 
@@ -27484,13 +27494,14 @@ function impMaterial(name, unitRaw){
 
   // A unit they actually stated beats anything guessed from the name.
   // "pie"/"pied" must be whole words: "piece", "pieza" and "pièce" are each.
+  // "par pied" is French for per foot, so the foot test runs before "par".
   const u=fold(unitRaw).trim();
   if(u){
-    if(/^(lf|ft|foot|feet|linear|pies?\b|pieds?\b|pi\b|p\.?l\b|lineal|lineaire)/.test(u)) unit='LF';
+    if(/^(lf|ft|foot|feet|linear|pies?\b|pieds?\b|pi\b|p\.?l\b|lineal|lineaire|por pie\b|par pied\b|le pied\b)/.test(u)) unit='LF';
     else if(/^(ea|each|item|unit|pc|piece|c\/u|cada|pieza|pza|unidad|und\b|ch\b|chacun)/.test(u)) unit='EA';
     else if(/^(set|kit|juego|jgo|conjunto|ensemble|jeu)/.test(u)) unit='SET';
     else if(/^(pair|par\b|pares\b)/.test(u)) unit='PAIR';
-    else if(/^(box|bx|case|caja|boite|caisse)/.test(u)) unit='BOX';
+    else if(/^(box|bx|case|caja|boite|caisse|carton)/.test(u)) unit='BOX';
   }
   return { fence_type:fence, category, role, unit };
 }

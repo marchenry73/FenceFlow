@@ -1927,3 +1927,29 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Not checked by eye in a browser. The by-eye check is in the backlog.
 - **Please delete by hand (untracked, not committed):** `ns61-probe.mjs` (pass 61 scratch) and `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder).
 
+## Pass 63 (2026-12-10): the supplier price-sheet unit check reads Spanish and French, and the importer no longer reads "par pied" as a pair
+- **Why this item:** the top priority's two open sub-steps are still blocked: the owner has to decide about writing runs from Save to Job, and Map3DElement has no screenshot API. Gradle still has no SDK on disk, so the Android audit and the Kotlin pricing replay stay open too. From the backlog I took pass 61's own follow-up: `ppUnitCode` read English units only. It's a money check. Applying a supplier's price list flags a row whose unit differs from the catalog's ("$38 per box" against a price per each). For a Spanish or French sheet the check never ran.
+- **What changed** (`website/dashboard.html` only):
+  - `ppUnitCode` folds accents and reads es/fr units for all five codes, for example "pie", "pies lineales", "pi", "p.l.", "pieza", "pza", "c/u", "unité", "ch.", "juego", "jeu", "par", "paire", "caja", "boîte" and "caisse". It still needs the whole cell to be the unit, because the PDF reader uses it to pick the unit cell out of a line. "pieza de 6", "pino" and "juego de bisagras" stay blank. A bare "u" is left out, and English is unchanged.
+  - **Importer bug, found by the new agreement check:** `impMaterial` read French "par pied" (per foot) as **PAIR**, because `par\b` matched first. So a part priced by the foot was filed per pair. It also read "por pie", "le pied" and even English "carton" as no unit at all. The foot test now knows those three phrases, and the box test knows "carton".
+- **Tests:** new **a308** (7 tests):
+  - es units and fr units (with and without accents);
+  - English unchanged;
+  - whole-cell traps;
+  - every es/fr unit read the same by the importer and the price-sheet check;
+  - the importer's "par pied" / "carton" fix;
+  - end to end through `ppBuildPlan`: "caja" against EA is flagged as a unit mismatch, "pièce" against EA isn't.
+
+  The agreement test was red against the importer before the fix (4 disagreements), and the es/fr unit tests are red on HEAD's `ppUnitCode`.
+- **Tests run:**
+  - a308, a306, import-mapping (sandboxed): all pass. a27 price-list plan/parse/page: 76 + 127 + 103 pass, 0 fail. The PDF reader still finds the same unit cells in every fixture.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3614 pass, 0 fail, 130 skipped, 3 todo**. That's pass 62's 3607 plus a308's 7. The one red stack trace in the log is a26's known `todo` (the Estimate screen's zero-quote lock), not a failure.
+- **Assumptions:** "par" alone is still a pair (Spanish), and only "par pied" is feet. "ch" alone (whole cell) is French "chacun", read as each.
+- **Not run:**
+  - Gradle (no SDK on disk). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye in a browser. The by-eye check is in the backlog.
+- **Scratch files:** pass 61/53's `ns61-probe.mjs` and `tests/zz-swallow-probe.test.mjs` no longer show in `git status`, so they're gone.
+- **Heads-up:** this worktree's untracked, ignored `local.properties` holds the release keystore password in plain text. It isn't committed. I'm noting it only so you know it's there.
+
