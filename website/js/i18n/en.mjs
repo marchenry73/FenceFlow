@@ -1948,6 +1948,21 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     wizRunSaving:'Saving…', wizRunAdded:'Run added.',
     wizEstPricing:'Pricing… the first call of the day can take a couple of seconds.',
     wizEstNameItem:'Name the item first.', wizEstSavingPrice:'Saving the price…',
+    // The wizard's Pricing step (its rate labels reuse the job sheet's
+    // jobLabel* and Settings' settingsLabelWaste), the teardown note under it,
+    // and the Estimate step's buttons and "add a catalog item" form (whose
+    // labels reuse the catalog item dialog's ciLabel*).
+    wizPriceRatesHead:'Rates', wizPriceGateRate:'Gate $/ft',
+    wizTdHead:'Old fence & teardown', wizTdOnLbl:'Tearing down an old fence',
+    wizTdFeetLbl:'Teardown feet', wizTdFlatLbl:'Teardown flat fee ($)',
+    wizTdRateLbl:'Teardown $/ft', wizTdHaulLbl:'Trash haul fee ($)',
+    wizTdOff:'Teardown is off, so none of these four fields charges anything.',
+    wizTdKnown:'Charges %s — %s in flat fee and haul, plus %s/ft over %s ft.',
+    wizTdNoRate:'Charges %s. There is no per-foot rate, so the length does not matter.',
+    wizTdUnknown:'Teardown feet is 0, so %s/ft is charged along the old fence you drew — and if none is drawn, along the WHOLE NEW FENCE. Type the old fence length above to price it exactly. Fixed part so far: %s.',
+    wizEstRetryBtn:'Try again', wizEstRerunning:'Re-running…',
+    wizEstCatNamePh:'6 ft white privacy panel', wizEstAddCatBtn:'Add to catalog and re-price',
+    wizEstLooksRightBtn:'Looks right', wizEstRerunBtn:'Re-run pricing',
     // The wizard's "Fence line & gates" step: the run list, the Add a run form
     // and its gate rows (also reuses reGatesLbl, reAddGateBtn, reNoGates,
     // reRemoveGate, gateMount*, jobMeasureSatBtn, opRunGate*, opUntitledRun).

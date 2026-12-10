@@ -24472,48 +24472,37 @@ function teardownNote(v){
   const p = teardownPricing(v);
   const m = n => '$' + (Math.round(n * 100) / 100).toLocaleString(undefined,
     { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  if(!p.enabled){
-    return 'Teardown is off, so none of these four fields charges anything.';
-  }
-  if(p.known){
-    return 'Charges ' + m(p.total) + ' \u2014 ' + m(p.fixed)
-      + ' in flat fee and haul, plus ' + m(p.rate) + '/ft over ' + p.feet + ' ft.';
-  }
-  if(p.rate === 0){
-    return 'Charges ' + m(p.fixed) + '. There is no per-foot rate, so the '
-      + 'length does not matter.';
-  }
-  return 'Teardown feet is 0, so ' + m(p.rate) + '/ft is charged along the old '
-    + 'fence you drew \u2014 and if none is drawn, along the WHOLE NEW FENCE. '
-    + 'Type the old fence length above to price it exactly. Fixed part so far: '
-    + m(p.fixed) + '.';
+  if(!p.enabled) return tr('wizTdOff');
+  if(p.known) return tr('wizTdKnown', m(p.total), m(p.fixed), m(p.rate), p.feet);
+  if(p.rate === 0) return tr('wizTdNoRate', m(p.fixed));
+  return tr('wizTdUnknown', m(p.rate), m(p.fixed));
 }
 
 function wizStepPricingHtml(){
   const j = wiz.job;
   return `
-    <div class="panel"><h2>Rates</h2>
+    <div class="panel"><h2>${esc(tr('wizPriceRatesHead'))}</h2>
       <div class="wiz-row3">
-        <div><label>Tax rate (%)</label><input id="wz_tax" type="number" step="0.1" value="${j.tax_rate_percent??0}"></div>
-        <div><label>Markup (%)</label><input id="wz_markup" type="number" step="0.1" value="${j.markup_percent??0}"></div>
-        <div><label>Discount (%)</label><input id="wz_discount" type="number" step="0.1" value="${j.discount_percent??0}"></div>
-        <div><label>Labor $/ft</label><input id="wz_labor_ft" type="number" step="0.1" value="${j.labor_rate_per_ft??0}"></div>
-        <div><label>Labor flat fee ($)</label><input id="wz_labor_flat" type="number" step="1" value="${j.labor_flat_fee??0}"></div>
-        <div><label>Minimum charge ($)</label><input id="wz_min_charge" type="number" step="1" value="${j.minimum_job_charge??0}"></div>
-        <div><label>Minimum labor charge ($)</label><input id="wz_min_labor_charge" type="number" step="1" value="${j.minimum_labor_charge??0}"></div>
-        <div><label>Waste (%)</label><input id="wz_waste" type="number" step="0.5" value="${j.waste_percent??0}"></div>
-        <div><label>Gate $/ft</label><input id="wz_gate_rate" type="number" step="0.5" value="${j.gate_rate_per_ft??0}"></div>
+        <div><label>${esc(tr('jobLabelTaxRate'))}</label><input id="wz_tax" type="number" step="0.1" value="${j.tax_rate_percent??0}"></div>
+        <div><label>${esc(tr('jobLabelMarkup'))}</label><input id="wz_markup" type="number" step="0.1" value="${j.markup_percent??0}"></div>
+        <div><label>${esc(tr('jobLabelDiscount'))}</label><input id="wz_discount" type="number" step="0.1" value="${j.discount_percent??0}"></div>
+        <div><label>${esc(tr('jobLabelLaborRate'))}</label><input id="wz_labor_ft" type="number" step="0.1" value="${j.labor_rate_per_ft??0}"></div>
+        <div><label>${esc(tr('jobLabelLaborFlat'))}</label><input id="wz_labor_flat" type="number" step="1" value="${j.labor_flat_fee??0}"></div>
+        <div><label>${esc(tr('jobLabelMinCharge'))}</label><input id="wz_min_charge" type="number" step="1" value="${j.minimum_job_charge??0}"></div>
+        <div><label>${esc(tr('jobLabelMinLaborCharge'))}</label><input id="wz_min_labor_charge" type="number" step="1" value="${j.minimum_labor_charge??0}"></div>
+        <div><label>${esc(tr('settingsLabelWaste'))}</label><input id="wz_waste" type="number" step="0.5" value="${j.waste_percent??0}"></div>
+        <div><label>${esc(tr('wizPriceGateRate'))}</label><input id="wz_gate_rate" type="number" step="0.5" value="${j.gate_rate_per_ft??0}"></div>
       </div>
     </div>
-    <div class="panel"><h2>Old fence &amp; teardown</h2>
+    <div class="panel"><h2>${esc(tr('wizTdHead'))}</h2>
       <label style="display:flex;align-items:center;gap:6px">
-        <input type="checkbox" id="wz_teardown_on" ${j.teardown_enabled?'checked':''} style="width:auto"> Tearing down an old fence
+        <input type="checkbox" id="wz_teardown_on" ${j.teardown_enabled?'checked':''} style="width:auto"> ${esc(tr('wizTdOnLbl'))}
       </label>
       <div class="wiz-row3" style="margin-top:8px">
-        <div><label>Teardown feet</label><input id="wz_teardown_feet" type="number" step="1" value="${j.teardown_feet??0}"></div>
-        <div><label>Teardown flat fee ($)</label><input id="wz_teardown_flat" type="number" step="1" value="${j.teardown_flat_fee??0}"></div>
-        <div><label>Teardown $/ft</label><input id="wz_teardown_ft" type="number" step="0.5" value="${j.teardown_rate_per_ft??0}"></div>
-        <div><label>Trash haul fee ($)</label><input id="wz_trash_haul" type="number" step="1" value="${j.trash_haul_fee??0}"></div>
+        <div><label>${esc(tr('wizTdFeetLbl'))}</label><input id="wz_teardown_feet" type="number" step="1" value="${j.teardown_feet??0}"></div>
+        <div><label>${esc(tr('wizTdFlatLbl'))}</label><input id="wz_teardown_flat" type="number" step="1" value="${j.teardown_flat_fee??0}"></div>
+        <div><label>${esc(tr('wizTdRateLbl'))}</label><input id="wz_teardown_ft" type="number" step="0.5" value="${j.teardown_rate_per_ft??0}"></div>
+        <div><label>${esc(tr('wizTdHaulLbl'))}</label><input id="wz_trash_haul" type="number" step="1" value="${j.trash_haul_fee??0}"></div>
       </div>
       <!-- D5: keep every field, and say what it is pricing. Filled by
            wizWirePricing() on mount and on every keystroke. -->
@@ -24541,7 +24530,7 @@ async function wizSavePricing(){
 /* ---------- step 5: estimate ---------- */
 
 function wizStepEstimateHtml(){
-  return `<div class="panel"><h2>Estimate</h2>
+  return `<div class="panel"><h2>${esc(tr('wizStepEstimate'))}</h2>
     <div class="msg" id="wizEstMsg"></div>
     <div id="wizEstResult"></div>
   </div>`;
@@ -24553,7 +24542,7 @@ async function wizRunDryRun(){
   const { status, body } = await callPriceJob(wiz.job.sync_id, 'dry_run');
   if(status !== 200 || !body || !body.output){
     msg('wizEstMsg', officePricingErrorMessage(status, body), 'err');
-    $('wizEstResult').innerHTML = '<button class="btn btn-sm btn-grey" id="wizEstRetry" type="button">Try again</button>';
+    $('wizEstResult').innerHTML = '<button class="btn btn-sm btn-grey" id="wizEstRetry" type="button">' + esc(tr('wizEstRetryBtn')) + '</button>';
     $('wizEstRetry').addEventListener('click', wizRunDryRun);
     return;
   }
@@ -24597,19 +24586,19 @@ function wizRenderEstimateResult(){
       <div class="sub" style="margin-bottom:6px">${esc(tr('wizNoMatchOn', u.role,
         run ? (run.label || tr('opUntitledRun')) : tr('wizARunWord'), wizFenceTypeLabel(ft)))}</div>
       <div class="wiz-row3">
-        <div><label>Name</label><input id="wz_cat_name_${i}" placeholder="6 ft white privacy panel"></div>
-        <div><label>Unit</label><input id="wz_cat_unit_${i}" value="EA"></div>
-        <div><label>Unit price ($)</label><input id="wz_cat_price_${i}" type="number" step="0.01"></div>
+        <div><label>${esc(tr('ciLabelName'))}</label><input id="wz_cat_name_${i}" placeholder="${esc(tr('wizEstCatNamePh'))}"></div>
+        <div><label>${esc(tr('ciLabelUnit'))}</label><input id="wz_cat_unit_${i}" value="EA"></div>
+        <div><label>${esc(tr('ciLabelPrice'))}</label><input id="wz_cat_price_${i}" type="number" step="0.01"></div>
       </div>
       <button class="btn btn-sm" type="button" data-add-cat="${i}" data-role="${esc(u.role)}" data-ft="${esc(ft)}"
-        style="margin-top:8px">Add to catalog and re-price</button>
+        style="margin-top:8px">${esc(tr('wizEstAddCatBtn'))}</button>
     </div>`;
   }).join('');
 
   $('wizEstResult').innerHTML = renderOfficePricingResult(output, wiz.job) + addForms + `
     <div style="display:flex;gap:8px;margin-top:14px">
-      <button class="btn" type="button" id="wizLooksRight">Looks right</button>
-      <button class="btn btn-sm btn-grey" type="button" id="wizReprice">Re-run pricing</button>
+      <button class="btn" type="button" id="wizLooksRight">${esc(tr('wizEstLooksRightBtn'))}</button>
+      <button class="btn btn-sm btn-grey" type="button" id="wizReprice">${esc(tr('wizEstRerunBtn'))}</button>
     </div>`;
   document.querySelectorAll('[data-add-cat]').forEach(b=>
     b.addEventListener('click', ()=>wizAddCatalogItem(+b.dataset.addCat, b.dataset.role, b.dataset.ft)));
@@ -24640,7 +24629,7 @@ async function wizCommitEstimate(){
   msg('wizEstMsg', tr('wizEstSavingPrice'), 'working');
   const { status, body } = await callPriceJob(wiz.job.sync_id, 'commit', wiz.officePricing.expectedUpdatedAt);
   if(status === 409){
-    msg('wizEstMsg', officePricingErrorMessage(status, body) + ' Re-running…', 'err');
+    msg('wizEstMsg', officePricingErrorMessage(status, body) + ' ' + tr('wizEstRerunning'), 'err');
     await wizRunDryRun();
     return;
   }

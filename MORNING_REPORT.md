@@ -674,3 +674,38 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **To check by eye:** added to the backlog.
 - **Still left behind:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. Deleting them needed approval this session too, so they're still untracked and not committed. Please delete them.
 
+## Pass 22: the new-job wizard's Pricing and Estimate steps speak the office's language
+
+- **Why this item:**
+  - The 3D item is still waiting on your Save to Job decision and on a screenshot API Google doesn't document.
+  - The Android audit and the Kotlin pricing parity are still blocked: Gradle can't find the SDK, and this session needed approval even to read `local.properties`.
+  - So I took the next backlog item in the wizard translation series. On a Spanish or French office, steps 4 and 5 of the new-job wizard were still all English. That included the sentence under the teardown fields that warns "0 feet is charged along the WHOLE NEW FENCE". It's the one line on that panel that can quietly multiply a bill, so a Spanish-speaking estimator most needs to be able to read it.
+- **What changed (website/dashboard.html, en/es/fr.mjs):**
+  - **Pricing step:**
+    - All nine rate labels now go through `tr()`. Seven reuse the job sheet's `jobLabel*` keys, because they're the same job columns. Waste reuses Settings' `settingsLabelWaste`.
+    - The "Old fence & teardown" panel, its checkbox and its four field labels are translated.
+    - `teardownNote()` now builds its four sentences from `wizTd*` keys. The figures are filled in through `tr()`'s replacer, so a `$` in an amount stays as written.
+  - **Estimate step:**
+    - Translated: the heading, Try again, Looks right, Re-run pricing, and the "Re-running…" suffix after a 409.
+    - The "add a catalog item" form's labels reuse the catalog item dialog's `ciLabel*` keys, because it writes the same `material_items` columns. Its placeholder is translated too.
+  - English text is unchanged, word for word. Every element id the save code reads is unchanged.
+- **Assumptions:**
+  - Spanish "Puerta $/pie" for the gate rate, to match Settings' "Tarifa de puerta". The "puerta" vs "portón" question is still open in the backlog.
+  - The warning keeps its capitals in every language: TODA LA CERCA NUEVA / TOUTE LA NOUVELLE CLÔTURE.
+- **Tests:**
+  - New `tests/a277-office-wizard-pricing-estimate-speak-the-office-language.test.mjs` (4 tests):
+    - no old English literal is left in the six functions, with a positive control on the old markup;
+    - the real `wizStepPricingHtml` and `wizRenderEstimateResult` (the latter with stubbed DOM and pricing output), run in es and fr, show no English as whole words, and English still reads exactly as before;
+    - `teardownNote` gives all four cases in en/es/fr with the right figures, keeps the capitalised warning, and leaves no unfilled `%s`;
+    - every key exists in all three languages with matching `%s` counts, and the new keys are really translated.
+  - `a169` now hands `teardownNote` a `tr()` over the real `en.mjs` strings. Its wording checks still read what an English office sees.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a277, a169, a269, a273, a274, a46-catalog-height-office-chain, office-pricing: 42/42.
+  - office-language-parity, a254, a268, a270, a272: 22/22.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - Gradle: nothing under `app/` changed, and the SDK path is still unresolved.
+  - No live test was run.
+- **New in the backlog:** the teardown note formats money with the browser's locale, not the office language.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
+
