@@ -1268,3 +1268,34 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test reached the network.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 39: Materials "By job" flags today's and overdue jobs too
+
+- **Why this item:**
+  - The 3D items left are still waiting on your Save to Job decision and on a screenshot API that Google doesn't document.
+  - Gradle is still blocked: `local.properties`' `sdk.dir` points at a folder that doesn't exist.
+  - So I took the open follow-up to pass 38.
+- **The bug:** Materials > What to buy marked a job booked for today in amber "(today)" and a past date in red "(overdue)". The "By job" list on the same tab showed the same jobs' dates plain, so one job looked urgent in one list and ordinary in the other.
+- **What changed** (`website/dashboard.html` `renderProcurement`):
+  - Both lists now read dates through one helper, `matDateHtml`:
+    - before today: red "(overdue)";
+    - today: amber "(today)";
+    - later: plain.
+  - The two lists can't drift apart again.
+  - "Not scheduled" stays plain.
+  - Sort orders are unchanged.
+  - The span hooks are now `mat-late` / `mat-today` (they were `mb-*`, which named only the What-to-buy list). No CSS uses them; only a264 reads them.
+  - No new strings; it reuses `matOverdueSuffix` / `matTodaySuffix`.
+- **Assumption:** every job in "By job" still needs its materials (received and not-needed jobs are already filtered out), so a job happening today or already past is worth flagging there whatever its order status.
+- **Tests:**
+  - a264 test 4c (new): "By job" reads 00:00 and 23:59 today as amber "(today)", 23:59 yesterday as red "(overdue)", and tomorrow as plain. Its order stays unchanged.
+  - a264 test 5 (rewritten): both raw date cells are either `matDateHtml(...)` or an escaped "not scheduled". The helper has exactly two text holes, both `esc()`, and three `esc()` branches.
+- **Tests run:**
+  - a264, sandboxed: 8/8 green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite: **3491 pass, 0 fail, 130 skipped, 3 todo**. The "failing tests:" header is a26's known todo.
+- **Not run:**
+  - Gradle (SDK path). Nothing under `app/` changed.
+  - No live test reached the network.
+- **Found on the way:** "By job" lists jobs in load order, not by date. Logged in the backlog.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+

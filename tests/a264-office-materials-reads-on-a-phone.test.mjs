@@ -21,8 +21,10 @@
 //   4. An overdue needed-by date is red (inline, so at every width) as well
 //      as suffixed "(overdue)"; on-time and unscheduled rows are not.
 //      Late means a calendar day before today: a job booked for today reads
-//      "(today)" in amber all day, in en/es/fr.
-//   5. That cell is written raw now, so every text in it goes through esc().
+//      "(today)" in amber all day, in en/es/fr. "By job"'s Scheduled date
+//      reads the same way (one shared helper), so the lists agree.
+//   5. Both date cells are written raw now, so every text in them goes
+//      through esc().
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -187,7 +189,7 @@ test("an overdue needed-by date is red; a future or missing one is not", async (
   const buy = els.materialsBuyRows.innerHTML.split("</tr>").filter(Boolean);
   const need = (name) => buy.find((r) => r.includes(`>${name}<`)).match(/<td class="mb-need"[^>]*>(.*?)<\/td>/)[1];
   assert.match(need("Rail"),
-    /^<span class="mb-late" style="color:var\(--bad,#b3261e\);font-weight:600">[^<]+ \(overdue\)<\/span>$/);
+    /^<span class="mat-late" style="color:var\(--bad,#b3261e\);font-weight:600">[^<]+ \(overdue\)<\/span>$/);
   assert.doesNotMatch(need("Picket"), /<span|overdue|--bad/);
   assert.equal(need("Cap"), "Not scheduled");
 });
@@ -214,13 +216,23 @@ test("a job booked for today reads 'today', not overdue; yesterday is overdue", 
   const els = await render(jobs, items);
   const buy = els.materialsBuyRows.innerHTML.split("</tr>").filter(Boolean);
   const need = (name) => buy.find((r) => r.includes(`>${name}<`)).match(/<td class="mb-need"[^>]*>(.*?)<\/td>/)[1];
-  const TODAY = /^<span class="mb-today" style="color:var\(--warn,#8A5200\);font-weight:600">[^<]+ \(today\)<\/span>$/;
+  const TODAY = /^<span class="mat-today" style="color:var\(--warn,#8A5200\);font-weight:600">[^<]+ \(today\)<\/span>$/;
   assert.match(need("Rail"), TODAY);
   assert.match(need("Post"), TODAY);
-  assert.match(need("Cap"), /^<span class="mb-late"[^>]*>[^<]+ \(overdue\)<\/span>$/);
+  assert.match(need("Cap"), /^<span class="mat-late"[^>]*>[^<]+ \(overdue\)<\/span>$/);
   assert.doesNotMatch(need("Picket"), /<span|overdue|today/);
   // Soonest first is unchanged: yesterday, then today, then tomorrow.
   assert.deepEqual(buy.map((r) => r.match(/class="mb-item">([^<]+)</)[1]), ["Cap", "Rail", "Post", "Picket"]);
+
+  // 4c. "By job" reads the same jobs' Scheduled dates the same way, so the
+  //     two lists can never disagree about one job. (Its order is unchanged.)
+  const byJob = els.materialsJobRows.innerHTML.split("</tr>").filter(Boolean);
+  const sched = (name) => byJob.find((r) => r.includes(`>${name}<`)).match(/<td class="mj-date"[^>]*>(.*?)<\/td>/)[1];
+  assert.match(sched("Morning"), TODAY);
+  assert.match(sched("Night"), TODAY);
+  assert.match(sched("Yesterday"), /^<span class="mat-late" style="color:var\(--bad,#b3261e\);font-weight:600">[^<]+ \(overdue\)<\/span>$/);
+  assert.doesNotMatch(sched("Tomorrow"), /<span|overdue|today/);
+  assert.deepEqual(byJob.map((r) => r.match(/class="mj-name">([^<]+)</)[1]), ["Morning", "Night", "Yesterday", "Tomorrow"]);
 });
 
 test("every office language has the 'today' word beside 'overdue'", () => {
@@ -230,15 +242,25 @@ test("every office language has the 'today' word beside 'overdue'", () => {
   }
 });
 
-// 5. The cell is now written raw (it may hold the span), so every text that
-//    reaches it must go through esc() inside the neededByHtml expression.
-test("every interpolation in the needed-by cell is escaped", () => {
+// 5. Both date cells are written raw (they may hold the span), so every text
+//    that reaches them must go through esc(): in the shared matDateHtml, and
+//    in each cell's own "not scheduled" branch.
+test("every interpolation in both date cells is escaped", () => {
   assert.match(TEMPLATES.materialsBuyRows, /<td class="mb-need"\$\{needLabel\}>\$\{neededByHtml\}<\/td>/);
-  const from = renderSrc.indexOf("const neededByHtml");
-  const block = renderSrc.slice(from, renderSrc.indexOf("const needLabel", from));
-  const holes = [...block.matchAll(/\$\{/g)].map((m) => block.slice(m.index, m.index + 6));
-  assert.ok(holes.length >= 1, "expected the overdue span's text hole");
-  assert.deepEqual(holes.filter((h) => h !== "${esc("), [], "an unescaped ${...} in the needed-by cell");
-  // Four branches (not scheduled, late span, today span, later date), each one esc().
-  assert.equal((block.match(/\besc\(/g) || []).length, 4, "each needed-by branch must escape its text");
+  assert.match(TEMPLATES.materialsJobRows, /<td class="mj-date"\$\{dateLabel\}>\$\{scheduledHtml\}<\/td>/);
+  const holesOf = (block) => [...block.matchAll(/\$\{/g)].map((m) => block.slice(m.index, m.index + 6));
+
+  const from = renderSrc.indexOf("const matDateHtml");
+  assert.ok(from > 0, "matDateHtml not found");
+  const helper = renderSrc.slice(from, renderSrc.indexOf("\n  };", from));
+  assert.equal(holesOf(helper).length, 2, "expected the late and today spans' text holes");
+  assert.deepEqual(holesOf(helper).filter((h) => h !== "${esc("), [], "an unescaped ${...} in matDateHtml");
+  // Three branches (late span, today span, later date), each one esc().
+  assert.equal((helper.match(/\besc\(/g) || []).length, 3, "each date branch must escape its text");
+
+  // Each cell is the helper or an escaped "not scheduled", nothing else.
+  for (const name of ["neededByHtml", "scheduledHtml"]) {
+    const line = renderSrc.slice(renderSrc.indexOf(`const ${name} =`)).split("\n")[0];
+    assert.match(line, /= \S+ \? matDateHtml\([^;]+\) : esc\(tr\('matNotScheduled'\)\);$/, `${name}: ${line}`);
+  }
 });

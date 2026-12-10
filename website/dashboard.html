@@ -11612,6 +11612,24 @@ async function renderProcurement(){
   const todayStart = new Date(); todayStart.setHours(0,0,0,0);
   const todayStartMs = todayStart.getTime();
   const tomorrowStartMs = new Date(todayStart.getFullYear(), todayStart.getMonth(), todayStart.getDate() + 1).getTime();
+  // One reading of a date for both lists, so "What to buy" and "By job"
+  // can never disagree about the same job. Returns HTML (every text esc()'d).
+  // A late date is red as well as suffixed, so it stands out in a long list
+  // at any width (the "(overdue)" word stays for colour-blind readers and
+  // for anything that reads the text, e.g. a screen reader). The colour is
+  // inline, like matItemsUnknown below, so no media query can drop it;
+  // mat-late / mat-today style nothing and are only hooks for a264.
+  // Days, not instants: a job booked for 8am today is "today" (amber, the
+  // materials must be on site now) all day, not "overdue" from 8:01. Only a
+  // date before today is late; later dates are plain.
+  const matDateHtml = (date) => {
+    const ms = date.getTime();
+    if (ms < todayStartMs)
+      return `<span class="mat-late" style="color:var(--bad,#b3261e);font-weight:600">${esc(date.toLocaleDateString() + tr('matOverdueSuffix'))}</span>`;
+    if (ms < tomorrowStartMs)
+      return `<span class="mat-today" style="color:var(--warn,#8A5200);font-weight:600">${esc(date.toLocaleDateString() + tr('matTodaySuffix'))}</span>`;
+    return esc(date.toLocaleDateString());
+  };
   const candidates = jobs.filter(j => j.status === 'ACCEPTED'
     && !['RECEIVED','NOT_NEEDED'].includes(j.materials_status || 'NOT_ORDERED'));
 
@@ -11663,24 +11681,7 @@ async function renderProcurement(){
 
   $('materialsBuyRows').innerHTML = rows.map(r => {
     const jobNames = [...r.jobs.values()].map(j => j.customer_name || j.address || tr('matUntitledJob'));
-    // A late order is red as well as suffixed, so it stands out in a long
-    // list at any width (the "(overdue)" word stays for colour-blind
-    // readers and for anything that reads the text, e.g. a screen reader).
-    // The colour is inline, like matItemsUnknown below, so no media query
-    // can drop it; mb-late styles nothing and is only a hook for a264.
-    // Days, not instants: a job booked for 8am today is "today" (amber, the
-    // materials must be on site now) all day, not "overdue" from 8:01.
-    // Only a date before today is late.
-    const neededMs = r.neededBy ? r.neededBy.getTime() : NaN;
-    const late = neededMs < todayStartMs;
-    const dueToday = neededMs >= todayStartMs && neededMs < tomorrowStartMs;
-    const neededByHtml = !r.neededBy
-      ? esc(tr('matNotScheduled'))
-      : late
-        ? `<span class="mb-late" style="color:var(--bad,#b3261e);font-weight:600">${esc(r.neededBy.toLocaleDateString() + tr('matOverdueSuffix'))}</span>`
-        : dueToday
-          ? `<span class="mb-today" style="color:var(--warn,#8A5200);font-weight:600">${esc(r.neededBy.toLocaleDateString() + tr('matTodaySuffix'))}</span>`
-          : esc(r.neededBy.toLocaleDateString());
+    const neededByHtml = r.neededBy ? matDateHtml(r.neededBy) : esc(tr('matNotScheduled'));
     // The mb-* classes and data-labels are for the phone cards (head CSS);
     // a table header names these columns everywhere else. "Needed by" is
     // only labelled when there is a date, so the phone never reads
@@ -11694,7 +11695,9 @@ async function renderProcurement(){
 
   $('materialsJobRows').innerHTML = candidates.map(j => {
     const name = j.customer_name || j.address || tr('matUntitledJob');
-    const scheduled = j.scheduled_date ? d(j.scheduled_date).toLocaleDateString() : tr('matNotScheduled');
+    // Flagged the same way as "Needed by" above (matDateHtml), so a job
+    // installing today or already past its date stands out here too.
+    const scheduledHtml = j.scheduled_date ? matDateHtml(d(j.scheduled_date)) : esc(tr('matNotScheduled'));
     const statusLabel = materialsStatusLabel(j.materials_status);
     let itemsLabel;
     if (failedIds.has(j.sync_id)) {
@@ -11704,7 +11707,7 @@ async function renderProcurement(){
       itemsLabel = esc(tr(n === 1 ? 'matItemsSing' : 'matItemsPlur', n));
     }
     const dateLabel = j.scheduled_date ? ` data-label="${esc(tr('matColScheduled'))}"` : '';
-    return `<tr><td class="mj-name">${esc(name)}</td><td class="mj-date"${dateLabel}>${esc(scheduled)}</td>`
+    return `<tr><td class="mj-name">${esc(name)}</td><td class="mj-date"${dateLabel}>${scheduledHtml}</td>`
       + `<td class="mj-status">${esc(statusLabel)}</td><td class="mj-items">${itemsLabel}</td></tr>`;
   }).join('');
 }
