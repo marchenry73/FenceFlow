@@ -120,10 +120,19 @@
   .totals{margin-top:18px;display:flex;flex-direction:column;gap:9px;align-items:stretch;
           font-variant-numeric:tabular-nums}
   .totals div{display:flex;justify-content:space-between;gap:22px;font-size:16px;
-    /* The paid-so-far note under the deposit: quieter, smaller, and allowed to
-       wrap, because it is a sentence rather than a figure in a column. */
-    .totals div.depnote{display:block;font-size:13px;color:var(--muted);margin-top:-4px}
               color:var(--muted)}
+  /* The deposit's sub-lines (paid so far, what the deposit is for): quieter,
+     smaller, and allowed to wrap, because each is a sentence rather than a
+     figure in a column.
+
+     A sibling rule, never inside the one above. Until 10 Dec 2026 it sat in
+     the middle of .totals div's own declarations: a browser with CSS nesting
+     read it as ".totals div .totals div.depnote", which matches nothing, and
+     one without nesting threw it away together with the colour after it. The
+     saved copy (buildQuoteDocument) always had it right, so the file she
+     downloaded looked better than the page she approved on.
+     tests/a257-quote-css-has-no-swallowed-rule.test.mjs keeps it flat. */
+  .totals div.depnote{display:block;font-size:13px;color:var(--muted);margin-top:-4px}
   .totals .grand{font:700 40px/1.05 var(--display);color:var(--text);
                  border-top:2px solid var(--line);padding-top:14px;margin-top:4px;
                  align-items:baseline}
