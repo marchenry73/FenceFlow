@@ -268,3 +268,35 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Not checked in a browser:** there's no headless browser here, so the layout was reasoned from the CSS. A by-eye checklist is in Discovered Backlog.
 - **Assumption:** on a phone, leaving out a blank phone or email reads better than a "—" with no column header above it. Desktop still shows the dash.
 
+## Pass 11: the office Reports tab on a phone
+
+- **Why this item:** the top 3D item still waits on your call (should Save to Job write a run?) and on a screenshot API that Google doesn't document. Reports was the last tab left in the phone layout pass.
+- **The defect:** the Reports tab opens on its Money group, and all three of its tables scrolled sideways at 390px.
+  - "Did each job make money?" (9 columns): the job name showed, but the profit, margin and cash were off screen.
+  - "Changes to money" (6 columns): the From and To values were off screen.
+  - "Who owes you" (7 columns): the amount owed and the Text/Email reminder button were off screen.
+  - On top of that, the filter panel (date chips, From/To, hours of day, Apply) stayed pinned under the top bar. It's about 280px tall on a phone, so less than half the screen was left for the report.
+- **What changed (website/dashboard.html), below 640px, screen only:**
+  - The three tables are marked `class="rep-cards"`, and each row becomes a card.
+  - **Costing:** the job (with its status) and Profit sit on top. Below them are Quoted / Collected / Costs and Margin / Cash / Hours, three to a row, each under its column word. "Labour vs priced" gets the full width at the bottom. The red loss colouring and the † / * cost markers are kept.
+  - **Changes to money:** what changed, with the date on the right. Then who made the change, the field, and From | To side by side.
+  - **Who owes you:** the customer with "Owed $x" (red at 60+ days, as before). Then the status pill with "Days N", then Contract | Paid, then the reminder button. When there's no phone or email the cell is empty and hidden.
+  - **Filters:** the panel scrolls with the page on a phone. It still sticks on desktop.
+  - Labels come from `data-label`, translated through the existing header keys (`repCol*`), so en/es/fr match the desktop headers. **Desktop, tablet and print are unchanged.**
+- **Test:** new `tests/a266-office-reports-reads-on-a-phone.test.mjs` (7 tests). It checks:
+  - exactly the three Money tables are cards;
+  - the phone block grids every row with columns that can shrink, and un-sticks the filters;
+  - every cell each renderer writes has a class with a grid place;
+  - every figure is labelled with a real header key;
+  - no rule leaks outside the phone block;
+  - `renderAging` and `renderAudit`, run in a vm sandbox, write the labelled cells, and an empty reminder cell when there's no contact.
+- **Tests run (all green):**
+  - `node --test` a266, a265, a264, a263, a262, a257, a260 and office-language-parity: 40/40.
+  - mail-job-sheet, a119, a113, a238 and dashboard-crew-access: 101/101. a119 and mail-job-sheet only read local SQL files.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - `node --test tests/` and `run-offline-tests.mjs`, to keep clear of the live DB.
+  - `./gradlew testDebugUnitTest`: nothing under `app/` changed, and `sdk.dir` still points at a missing folder.
+- **Not checked in a browser:** there's no headless browser here, so the layout was reasoned from the CSS. A by-eye checklist is in Discovered Backlog.
+- **Scope call:** I carded only the Money group. Those are the figures an owner opens Reports for, and the only tables with an action button. The Detailed tables group (Crew detail, Money owed, Clock in/out) and the Business report's generated tables are logged in Discovered Backlog. So are two side findings: the Business report's own filter panel may stick over the main one on desktop, and the costing table shows the raw stored status.
+

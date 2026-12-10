@@ -612,6 +612,62 @@
     #dkRows td.dk-exp{grid-column:1 / -1;grid-row:4;padding-top:3px;font-size:13px;color:var(--muted)}
     #dkRows td.dk-exp::before{content:attr(data-label) " "}
   }
+  /* THE REPORTS TAB'S MONEY TABLES ON A PHONE ARE CARDS. "Did each job make
+     money?" is nine columns, "Changes to money" six and "Who owes you"
+     seven; at 390px each scrolled sideways, so the costing table showed a
+     job name and hid its profit, and "Who owes you" hid the amount owed and
+     the Text / Email reminder button. Below 640px each row of a
+     table.rep-cards is a card. Costing: job with Profit, then the six
+     figures three to a row, each under its column word (data-label), then
+     labour against what was priced. Changes: what changed with the date,
+     who, the field, then From and To side by side. Owed: customer with the
+     amount owed, status with days out, contract and paid, then the reminder
+     button. The filter panel stops being sticky here too: chips, dates and
+     Apply are about 280px tall at 390px, and pinned under the top bar they
+     left the charts less than half the screen. Screen only: print keeps
+     the tables. Scoped by id, like the Team cards. */
+  @media screen and (max-width:640px){
+    #tab-reports .filters{position:static}
+    #tab-reports table.rep-cards,#tab-reports table.rep-cards tbody{display:block}
+    #tab-reports table.rep-cards thead{display:none}
+    #costingRows tr,#auditRows tr,#arRows tr{display:grid;column-gap:10px;row-gap:6px;
+      align-items:baseline;padding:10px 2px;border-bottom:1px solid var(--divider)}
+    #costingRows td,#auditRows td,#arRows td{display:block;border:none;padding:0;
+      background:none;min-width:0;overflow-wrap:anywhere}
+    #costingRows tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+    #costingRows td.num{text-align:left}
+    #costingRows td.rc-job{grid-column:1 / 3;grid-row:1;font-weight:700}
+    #costingRows td.rc-profit{grid-column:3;grid-row:1;text-align:right;font-weight:700}
+    #costingRows td.rc-quoted{grid-column:1;grid-row:2}
+    #costingRows td.rc-coll{grid-column:2;grid-row:2}
+    #costingRows td.rc-cost{grid-column:3;grid-row:2}
+    #costingRows td.rc-margin{grid-column:1;grid-row:3}
+    #costingRows td.rc-cash{grid-column:2;grid-row:3}
+    #costingRows td.rc-hours{grid-column:3;grid-row:3}
+    #costingRows td.rc-lab{grid-column:1 / -1;grid-row:4;font-size:13px}
+    #costingRows td[data-label]::before{content:attr(data-label);display:block;
+      font-size:11px;font-weight:400;color:var(--muted);margin-bottom:1px}
+    #auditRows tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #auditRows td.au-what{grid-column:1;grid-row:1;font-weight:700}
+    #auditRows td.au-when{grid-column:2;grid-row:1;text-align:right;font-size:12.5px;color:var(--muted)}
+    #auditRows td.au-who{grid-column:1 / -1;grid-row:2;font-size:13px;color:var(--text-secondary)}
+    #auditRows td.au-field{grid-column:1 / -1;grid-row:3;font-size:13px}
+    #auditRows td.au-from{grid-column:1;grid-row:4}
+    #auditRows td.au-to{grid-column:2;grid-row:4}
+    #auditRows td[data-label]::before{content:attr(data-label);display:block;
+      font-size:11px;font-weight:400;color:var(--muted);margin-bottom:1px}
+    #arRows tr{grid-template-columns:minmax(0,1fr) auto}
+    #arRows td.num{text-align:left}
+    #arRows td.ar-cust{grid-column:1;grid-row:1}
+    #arRows td.ar-owed{grid-column:2;grid-row:1;text-align:right;white-space:nowrap}
+    #arRows td.ar-status{grid-column:1;grid-row:2}
+    #arRows td.ar-days{grid-column:2;grid-row:2;text-align:right;font-size:13px;white-space:nowrap}
+    #arRows td.ar-contract{grid-column:1;grid-row:3;font-size:13px}
+    #arRows td.ar-paid{grid-column:2;grid-row:3;text-align:right;font-size:13px;white-space:nowrap}
+    #arRows td.ar-act{grid-column:1 / -1;grid-row:4;padding-top:4px}
+    #arRows td.ar-act:empty{display:none}
+    #arRows td[data-label]::before{content:attr(data-label) " ";font-weight:400;color:var(--muted)}
+  }
   .range-label{margin-top:9px;font-size:12px;color:var(--muted)}
   .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:16px}
   /* A SUBTITLE TUCKED UNDER THE HEADING is what the -6px was written for, and
@@ -3242,7 +3298,7 @@
             Worst first &mdash; those are the ones worth understanding.
           </p>
           <div class="scroll">
-            <table>
+            <table class="rep-cards">
               <thead><tr>
                 <th data-t="repColJob">Job</th><th data-t="repColQuoted">Quoted</th><th data-t="repColCollected">Collected</th><th data-t="repColCosts">Costs</th>
                 <th data-t="repColProfit">Profit</th><th data-t="repColMargin">Margin</th><th data-t="repColCash">Cash</th><th data-t="repColHours">Hours</th><th data-t="repColLaborVsPriced">Labour vs priced</th>
@@ -3261,7 +3317,7 @@
             what settles it.
           </p>
           <div class="scroll">
-            <table>
+            <table class="rep-cards">
               <thead><tr>
                 <th data-t="autoColWhen">When</th><th data-t="repColWho">Who</th><th data-t="repColWhat">What</th><th data-t="repColChanged">Changed</th><th data-t="repColFrom">From</th><th data-t="repColTo">To</th>
               </tr></thead>
@@ -3284,7 +3340,7 @@
           </p>
           <div class="stats" id="arBuckets"></div>
           <div class="scroll">
-            <table>
+            <table class="rep-cards">
               <thead><tr>
                 <th data-t="repColCustomer">Customer</th><th data-t="repColJob">Job</th><th data-t="repColContract">Contract</th><th data-t="repColPaid">Paid</th>
                 <th data-t="repColOwed">Owed</th><th data-t="repColDays">Days</th><th></th>
@@ -15582,6 +15638,8 @@ function renderAging(){
   }
   $('arNote').textContent = '';
 
+  // data-label: the column word a phone card shows beside the figure.
+  const lab = k => ` data-label="${esc(tr(k))}"`;
   $('arRows').innerHTML = arAging.map(r => {
     const late = Number(r.days_out || 0) >= 60;
     // The office's own button styles, not the browser's grey default; the
@@ -15598,13 +15656,13 @@ function renderAging(){
         ? `<button type="button" class="btn btn-sm btn-grey" data-armail="${esc(mailTo.join(', '))}" data-arjob="${esc(String(r.job_sync_id || ''))}" data-arname="${esc(r.customer_name || '')}" data-arowed="${esc(money(r.owed))}">${esc(tr('repChaseEmailBtn'))}</button>`
         : (r.email ? `<a class="btn btn-sm btn-grey" href="mailto:${esc(r.email)}">${esc(tr('repChaseEmailBtn'))}</a>` : '');
     return `<tr>
-      <td><b>${esc(r.customer_name || tr('jobUntitled'))}</b></td>
-      <td>${r.status ? `<span class="pill ${esc(r.status)}">${esc(jobStatusLabel(r.status))}</span>` : ''}</td>
-      <td class="num">${money(r.contract_total)}</td>
-      <td class="num">${money(r.paid)}</td>
-      <td class="num" style="${late ? 'color:var(--bad,#b3261e);font-weight:600' : 'font-weight:600'}">${money(r.owed)}</td>
-      <td style="${late ? 'color:var(--bad,#b3261e)' : ''}">${r.days_out}</td>
-      <td>${chase}</td>
+      <td class="ar-cust"><b>${esc(r.customer_name || tr('jobUntitled'))}</b></td>
+      <td class="ar-status">${r.status ? `<span class="pill ${esc(r.status)}">${esc(jobStatusLabel(r.status))}</span>` : ''}</td>
+      <td class="num ar-contract"${lab('repColContract')}>${money(r.contract_total)}</td>
+      <td class="num ar-paid"${lab('repColPaid')}>${money(r.paid)}</td>
+      <td class="num ar-owed"${lab('repColOwed')} style="${late ? 'color:var(--bad,#b3261e);font-weight:600' : 'font-weight:600'}">${money(r.owed)}</td>
+      <td class="ar-days"${lab('repColDays')} style="${late ? 'color:var(--bad,#b3261e)' : ''}">${r.days_out}</td>
+      <td class="ar-act">${chase}</td>
     </tr>`;
   }).join('');
 
@@ -15634,17 +15692,19 @@ function renderAudit(){
     return;
   }
   $('auditNote').textContent = '';
+  // data-label: the column word a phone card shows beside the value.
+  const lab = k => ` data-label="${esc(tr(k))}"`;
   $('auditRows').innerHTML = auditTrail.map(a => {
     const what = auditTableLabel(a.table_name);
     const label = a.label ? ` &middot; ${esc(a.label)}` : '';
     const field = a.field ? auditFieldLabel(a.field) : a.action;
     return `<tr>
-      <td style="white-space:nowrap">${day(a.at)}</td>
-      <td>${esc(a.actor_email || tr('repAuditActorSystem'))}</td>
-      <td>${esc(what)}${label}</td>
-      <td>${esc(field)}</td>
-      <td style="color:var(--muted)">${a.old_value == null ? '—' : esc(String(a.old_value))}</td>
-      <td><b>${a.new_value == null ? '—' : esc(String(a.new_value))}</b></td>
+      <td class="au-when" style="white-space:nowrap">${day(a.at)}</td>
+      <td class="au-who">${esc(a.actor_email || tr('repAuditActorSystem'))}</td>
+      <td class="au-what">${esc(what)}${label}</td>
+      <td class="au-field">${esc(field)}</td>
+      <td class="au-from"${lab('repColFrom')} style="color:var(--muted)">${a.old_value == null ? '—' : esc(String(a.old_value))}</td>
+      <td class="au-to"${lab('repColTo')}><b>${a.new_value == null ? '—' : esc(String(a.new_value))}</b></td>
     </tr>`;
   }).join('');
 }
@@ -16571,6 +16631,8 @@ function renderCosting(){
   }
 
   const pendingHours = jobCosting.reduce((s,r)=>s+Number(r.unapproved_hours||0),0);
+  // data-label: the column word a phone card shows above each figure.
+  const lab = k => ` data-label="${esc(tr(k))}"`;
 
   $('costingRows').innerHTML = jobCosting.map(r=>{
     // Profit is against the QUOTE, so teardown, labour and markup move it
@@ -16601,16 +16663,16 @@ function renderCosting(){
       && Number(r.quoted || 0) > 0;
 
     return `<tr>
-      <td>${esc(r.customer_name || tr('jobUntitled'))}
+      <td class="rc-job">${esc(r.customer_name || tr('jobUntitled'))}
           <br><span style="color:var(--muted);font-size:12px">${esc(r.status||'')}</span></td>
-      <td class="num">${money(quoted)}</td>
-      <td class="num">${money(r.collected)}</td>
-      <td class="num" title="${esc(tr('repCostingCostsTitle', money(r.material_cost), money(r.labour_cost), money(r.other_cost)))}">${money(r.total_cost)}${noMaterials ? ' †' : (sellCosts ? ' *' : '')}</td>
-      <td class="num" style="${tone}">${money(profit)}</td>
-      <td class="num" style="${tone}">${r.margin_percent == null ? '—' : Number(r.margin_percent).toFixed(0) + '%'}</td>
-      <td class="num" style="${cash < -0.005 ? 'color:var(--muted)' : ''}">${money(cash)}</td>
-      <td class="num">${Number(r.hours_worked||0).toFixed(1)}</td>
-      <td>${labourVsQuoted(r)}</td>
+      <td class="num rc-quoted"${lab('repColQuoted')}>${money(quoted)}</td>
+      <td class="num rc-coll"${lab('repColCollected')}>${money(r.collected)}</td>
+      <td class="num rc-cost"${lab('repColCosts')} title="${esc(tr('repCostingCostsTitle', money(r.material_cost), money(r.labour_cost), money(r.other_cost)))}">${money(r.total_cost)}${noMaterials ? ' †' : (sellCosts ? ' *' : '')}</td>
+      <td class="num rc-profit"${lab('repColProfit')} style="${tone}">${money(profit)}</td>
+      <td class="num rc-margin"${lab('repColMargin')} style="${tone}">${r.margin_percent == null ? '—' : Number(r.margin_percent).toFixed(0) + '%'}</td>
+      <td class="num rc-cash"${lab('repColCash')} style="${cash < -0.005 ? 'color:var(--muted)' : ''}">${money(cash)}</td>
+      <td class="num rc-hours"${lab('repColHours')}>${Number(r.hours_worked||0).toFixed(1)}</td>
+      <td class="rc-lab"${lab('repColLaborVsPriced')}>${labourVsQuoted(r)}</td>
     </tr>`;
   }).join('');
 
