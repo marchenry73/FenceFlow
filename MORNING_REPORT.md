@@ -1995,3 +1995,36 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test or hosted service was touched.
   - Not checked by eye in a browser. The by-eye check (type, don't save, switch language) is in the backlog.
 
+## Pass 66 (2026-12-10): the job sheet's withdrawn approvals follow a language change, and a late read no longer paints one job's withdrawals under another
+- **Why this item:** the top priority's two open sub-steps are still blocked. The owner has to decide about writing runs from Save to Job, and Map3DElement has no screenshot API. Gradle still can't run: listing the SDK folder needed approval this session, so the Android audit and the Kotlin pricing replay stay open too. From the backlog I took pass 65's own follow-up. The withdrawn-approval rows were the one job-sheet panel left in the old language after a language change, because the loader that fetches them was also their only painter.
+- **What changed** (`website/dashboard.html` only):
+  - `loadReapprovalHistory` now only reads. The rows are drawn by a new `paintReapprovalHistory(job)`, which paints from `reapprovalRows`, fetches nothing, and never touches the restore-outcome line. `repaintJobSheetForLang` calls it, but only once the open job's read has come back with rows (new flag `reapprovalRowsFor`; cleared on a failed or empty read).
+  - The takeoff helpers (`takeoffParts`, `feetWord`, `takeoffWords`) had been declared *inside* the loader's body, between its first two lines. They are top-level now, unchanged, so the painter can use them.
+  - **English fallback:** a row with no approver name read "Approved by the customer…" in English in es/fr. It now reuses the quote status line's `qStatusTheCustomer` ("el cliente", "le client").
+  - **Two races fixed:**
+    - Opening job B left job A's withdrawn approvals (restore buttons included) on screen under B's name until B's read came back. They are cleared before the read now, the way the field-changes half already does. Reloading the same job (after a restore) keeps its rows up, so the list doesn't blink.
+    - If A's read came back after B was opened, A's rows were painted into B's sheet and stayed there. A late answer for a job that is no longer open is now dropped.
+- **Tests:**
+  - New **a311** (8 tests). It runs the page's real loader and painter in a vm with a fake db whose reads the test answers in any order. It checks:
+    - es/fr rows, the nameless approver included;
+    - a language repaint from memory, with no read, that leaves the outcome line alone;
+    - the painter leaves the box alone when nothing is in memory;
+    - switching job clears the old rows, while reloading the same job keeps them;
+    - a late answer paints nothing;
+    - the flag is set only by a read that worked and found rows;
+    - the repaint asks for the painter only for the open job;
+    - no English fallback name is left.
+
+    a311 is red on HEAD (`paintReapprovalHistory` doesn't exist there).
+  - **a310:** its harness now supplies `reapprovalRowsFor`, and "every panel repaints" includes the new painter.
+  - **office-job-changes-merge:** section 4 now reads the restore-button checks from `paintReapprovalHistory`, where that code lives. The checks themselves are unchanged.
+- **Tests run:**
+  - a311, a310, office-job-changes-merge, a255, a294 (sandboxed): 27/27 pass.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3641 pass, 0 fail, 130 skipped, 3 todo**. That's pass 65's 3633 plus a311's 8. The assertion text in the log is a26's existing `todo` (EstimateScreen's zero-quote lock), not a failure.
+- **Assumptions:** dropping a late answer is safe because every caller passes `openJob`, and the newly opened job's own call paints its sheet. The rows' dates still follow the browser's locale, like the rest of the job sheet. That's a page-wide question, so it's in the backlog rather than changed row by row.
+- **Not run:**
+  - Gradle: checking whether the SDK folder exists needed approval. Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye in a browser. The by-eye check is in the backlog.
+

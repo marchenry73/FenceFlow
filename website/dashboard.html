@@ -20843,17 +20843,6 @@ function reapprovalOldestUnresolvedIds(rows){
   return ids;
 }
 
-// Withdrawn-approval history. Fetched on demand per job (like loadJobPhotos)
-// rather than loaded in bulk with everything else in loadAll() -- most jobs
-// never have a row here, so paying for a company-wide fetch of a table that is
-// almost always empty on every page load buys nothing. company_id scoping is
-// RLS (quote_reapprovals_read), same as every other table on this page.
-//
-// The one thing a row can do is put its drawing back, through the ordinary
-// fence_runs write -- see the panel's own markup for why that is not an
-// approve-anyway button.
-async function loadReapprovalHistory(job){
-  const panel = $('jobChangesPanel');
 /* THE TAKEOFF FINGERPRINT, IN ENGLISH.
    reapp_run_takeoff returns `b=415.3|t=0.0|c=4|e=2|g=3|gf=15.0|gm=WALL+LINE`
    -- built feet, teardown feet, corners, ends, gate count, gate feet, and the
@@ -20915,6 +20904,23 @@ function takeoffWords(before, after) {
   return bits.join(', ');
 }
 
+// Which job's withdrawn approvals reapprovalRows holds: set only by a read
+// that worked and found rows. A language change repaints the rows from memory
+// for that job alone; after a failed read, or mid-fetch, there is nothing in
+// memory that belongs to the open job, so nothing is repainted.
+let reapprovalRowsFor = null;
+
+// Withdrawn-approval history. Fetched on demand per job (like loadJobPhotos)
+// rather than loaded in bulk with everything else in loadAll() -- most jobs
+// never have a row here, so paying for a company-wide fetch of a table that is
+// almost always empty on every page load buys nothing. company_id scoping is
+// RLS (quote_reapprovals_read), same as every other table on this page.
+//
+// The one thing a row can do is put its drawing back, through the ordinary
+// fence_runs write -- see the panel's own markup for why that is not an
+// approve-anyway button.
+async function loadReapprovalHistory(job){
+  const panel = $('jobChangesPanel');
   const box = $('reapprovalHistoryRows');
   if (!panel || !box || !job) return;
   // Whatever the last restore reported belongs to the job it was reported for.
@@ -20922,6 +20928,16 @@ function takeoffWords(before, after) {
   // turned out straight after showJob() still has its message on screen.
   const note = $('reapprovalHistoryMsg');
   if (note) { note.textContent = ''; note.className = 'msg'; }
+  // ANOTHER JOB'S ROWS. Opening job B left job A's withdrawn approvals on
+  // screen, under B's name, for as long as B's read took. Cleared before the
+  // first await, as the field-changes half does. Reloading the SAME job (after
+  // a restore) keeps its rows up, so the list doesn't blink.
+  if (String(reapprovalRowsFor) !== String(job.id)) {
+    reapprovalRows = [];
+    reapprovalRowsFor = null;
+    box.innerHTML = '';
+    syncJobChangesPanel();
+  }
   const { data, error } = await db.from('quote_reapprovals')
     .select('id,at,run_label,run_sync_id,takeoff_before,takeoff_after,reason,'
       + 'prior_approved_at,prior_approved_name,prior_contract_total,'
@@ -20933,6 +20949,11 @@ function takeoffWords(before, after) {
       // panel, not just drop a field.
       + 'told_at,told_to,told_message_id')
     .eq('job_id', job.id).order('at', { ascending: false });
+  // A LATE ANSWER. If another job was opened while this read was out, this
+  // answer belongs to a sheet nobody is looking at: painting it would put this
+  // job's withdrawals (and restore buttons) under the other job's name. The
+  // other job's own call paints that sheet.
+  if (!openJob || String(openJob.id) !== String(job.id)) return;
   // THE QUERY FAILED. This used to leave through the same door as "this job has
   // no withdrawn approvals", and the panel went away either way -- so a failure
   // was shown as the good news that there is nothing here. Worse: the line that
@@ -20941,6 +20962,7 @@ function takeoffWords(before, after) {
   // panel stays up and says what happened.
   if (error) {
     reapprovalRows = [];
+    reapprovalRowsFor = null;
     panel.style.display = 'block';
     box.innerHTML = '';
     // Never over the top of an outcome. A caller that has just said how a
@@ -20959,6 +20981,7 @@ function takeoffWords(before, after) {
   // no error belongs here too: it is an answer of nothing, not a failure.
   if (!data || !data.length) {
     reapprovalRows = [];
+    reapprovalRowsFor = null;
     box.innerHTML = '';
     // NOT panel.style.display = 'none' any more. This panel is shared with the
     // field-changes half since the F2 merge, and hiding it here took that half
@@ -20969,6 +20992,20 @@ function takeoffWords(before, after) {
     return;
   }
   reapprovalRows = data;
+  reapprovalRowsFor = job.id;
+  paintReapprovalHistory(job);
+}
+
+/* The withdrawn-approval rows, painted from reapprovalRows. Split from the
+   loader so a language change can paint them again without a second read
+   (repaintJobSheetForLang). Touches only the rows box and the panel's
+   visibility: never the restore-outcome line, which may be holding the one
+   sentence that says how a restore turned out. */
+function paintReapprovalHistory(job){
+  const panel = $('jobChangesPanel');
+  const box = $('reapprovalHistoryRows');
+  const data = reapprovalRows;
+  if (!panel || !box || !job || !data.length) return;
   panel.style.display = 'block';
   // Two of the reasons a row cannot be put back belong to the job or to whoever
   // is signed in rather than to any one row, so they are stated once here rather
@@ -20984,12 +21021,15 @@ function takeoffWords(before, after) {
         + esc(tr(REAPPROVAL_RESTORE_WHY_NOT[jobWide])) + '</p>'
       : '')
     + data.map(row => {
+    // 'the customer' was English in every language; the quote status line's
+    // own word for a nameless approver is reused.
+    const who = row.prior_approved_name || tr('qStatusTheCustomer');
     const line = row.resolved_at
-      ? tr('reapprovalPriorResolved', row.prior_approved_name || 'the customer',
+      ? tr('reapprovalPriorResolved', who,
           row.prior_approved_at ? d(row.prior_approved_at).toLocaleDateString() : '—',
           d(row.at).toLocaleDateString(),
           d(row.resolved_at).toLocaleDateString())
-      : tr('reapprovalPrior', row.prior_approved_name || 'the customer',
+      : tr('reapprovalPrior', who,
           row.prior_approved_at ? d(row.prior_approved_at).toLocaleDateString() : '—',
           d(row.at).toLocaleDateString());
     const total = row.prior_contract_total != null && canSeeMoney()
@@ -23480,7 +23520,8 @@ function paintJobLedger(){
    and note inputs), showCancellationState (closes a half-filled
    cancellation), renderJobMail (the composer), and the two per-job reads
    (withdrawn approvals, photos), which would fetch. The withdrawn-approval
-   rows keep the old language until the sheet is reopened.
+   rows are repainted from memory instead (paintReapprovalHistory), and only
+   once that job's read has come back with rows.
    Each panel is guarded on its own, so one failing cannot stop the rest or
    the language change. */
 function repaintJobSheetForLang(){
@@ -23493,6 +23534,8 @@ function repaintJobSheetForLang(){
   ];
   if (jobLedgerFor === sid) panels.push(paintJobLedger);
   if (jobFieldChangesReadFor === sid) panels.push(renderJobFieldChanges);
+  const job = openJob;
+  if (reapprovalRowsFor != null && String(reapprovalRowsFor) === String(job.id)) panels.push(() => paintReapprovalHistory(job));
   for (const paint of panels) {
     try { paint(); }
     catch (e) { console.error('repaintJobSheetForLang: could not redraw a panel:', e); }

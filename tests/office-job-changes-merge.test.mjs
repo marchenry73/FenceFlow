@@ -305,7 +305,9 @@ console.log("\n3. The merge must not hide either half -- visibility, run for rea
 console.log("\n4. Actions: the one the drawing half had survived; the field half did not grow one:");
 // ===========================================================================
 {
-  const loadHist = grabFn("loadReapprovalHistory");
+  // The rows are drawn by paintReapprovalHistory since pass 66 (split out of
+  // the loader so a language change can repaint them without a read).
+  const loadHist = grabFn("paintReapprovalHistory");
   ok("the drawing half still offers its restore button, by the same data-reapprestore hook its " +
      "click handler listens for",
     loadHist.includes("data-reapprestore=") && loadHist.includes("tr('reapprovalRestoreBtn')"));

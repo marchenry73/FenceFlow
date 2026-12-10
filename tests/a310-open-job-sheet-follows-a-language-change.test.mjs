@@ -66,13 +66,14 @@ const repaint = fn("repaintJobSheetForLang");
 const PAINTS = ["paintJobReadouts", "paintJobRuns", "paintJobLedger", "paintMaterialsWhen",
   "relabelJobLeadPicker", "paintCancelledNote"];
 
-function harness({ open = true, job = { sync_id: "J1" }, ledgerFor = "J1", readFor = "J1", failing = [] } = {}) {
+function harness({ open = true, job = { sync_id: "J1", id: 7 }, ledgerFor = "J1", readFor = "J1",
+  reapprovalFor = 7, failing = [] } = {}) {
   const calls = [], errors = [];
   const names = new Set([...repaint.matchAll(/\b((?:render|paint|relabel)\w+)\b/g)].map(m => m[1]));
   names.delete("repaintJobSheetForLang");
   const ctx = {
     console: { error: (...a) => errors.push(a.join(" ")) },
-    openJob: job, jobLedgerFor: ledgerFor, jobFieldChangesReadFor: readFor,
+    openJob: job, jobLedgerFor: ledgerFor, jobFieldChangesReadFor: readFor, reapprovalRowsFor: reapprovalFor,
     $: id => (id === "jobOverlay" ? { classList: { contains: c => c === "on" && open } } : null),
   };
   for (const n of names) ctx[n] = () => { calls.push(n); if (failing.includes(n)) throw new Error(n + " broke"); };
@@ -93,7 +94,8 @@ test("an open sheet repaints every read-only panel", () => {
   h.run();
   for (const n of ["renderJobHeader", "renderReadiness", "renderQuoteBlock", "renderContact",
     "paintJobReadouts", "relabelJobLeadPicker", "renderJobCrewAccess", "paintJobRuns",
-    "paintMaterialsWhen", "renderJobExtras", "paintCancelledNote", "paintJobLedger", "renderJobFieldChanges"]) {
+    "paintMaterialsWhen", "renderJobExtras", "paintCancelledNote", "paintJobLedger", "renderJobFieldChanges",
+    "paintReapprovalHistory"]) {
     assert.ok(h.calls.includes(n), `${n} was not repainted`);
   }
   assert.equal(new Set(h.calls).size, h.calls.length, "each panel once");
