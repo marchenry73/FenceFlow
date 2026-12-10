@@ -582,3 +582,45 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test was run.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. `rm` still needs approval. They are untracked and not committed.
 
+## Pass 19: the new-job wizard's Build step speaks the office's language
+
+- **Why this item:**
+  - The 3D item still waits on your Save to Job decision and on a screenshot API Google doesn't document.
+  - The Android audit and the Kotlin pricing parity are still blocked: Gradle can't find the SDK, and this session couldn't look outside the worktree to find the real path.
+  - On a Spanish or French page, step 2 of every new job was still all English under a translated title: "Start from", "Recent", every field label, the gate mountings, "Save as my template".
+- **What changed (website/dashboard.html and the three i18n files):**
+  - **Build step:** every heading, label, option and checkbox now goes through `tr()`. The field labels reuse the Settings template dialog's `tplField*` keys, because both screens edit the same build template. The gate mountings reuse `gateMount*`, and "Make this my default for …" reuses `tplDefaultLabelPrefix`.
+  - **Template picker headings:** `wizTemplateGroups` now returns translation keys, which are read through `tr()` where they're shown (the same approach as `WIZ_STEP_NAMES`). "Your templates" and "FenceFlowApp templates" reuse the Settings panel's own headings.
+  - **Shared fence-type fields:** `fenceTypeBlockHtml` covers wood style/rails/pickets, chain-link options, split-rail count and aluminum style. It's shared with the Business setup wizard and the Settings template dialog, so those fields are now translated in all three places.
+  - **Saved template name:** when you tick "Save as my template" and leave the name blank, the saved name ("Wood — mine") now follows the office's language ("Madera — mía"). The placeholder matches it.
+  - 23 new keys (`wizTplGroup*`, `wizBuild*`, `ftb*`) in en/es/fr.
+- **Assumptions:**
+  - The es/fr wording is mine and wasn't checked by a native speaker. "Rackable" became "Adaptable a pendiente" / "Adaptable à la pente".
+  - "Style" is the same word in French, so `fr.ftbStyle` is deliberately identical to English.
+- **Tests:**
+  - New `tests/a274-office-wizard-build-step-speaks-the-office-language.test.mjs` (4 tests). It checks:
+    - no old English literal is left (with a positive control on the old markup);
+    - the step, rendered in a VM in es and fr for six fence types, with and without templates, shows no English text or placeholder;
+    - English still reads as before;
+    - ids and selected values are unchanged;
+    - every key exists in all three languages with the same `%s` count, and the new keys are translated;
+    - the saved fallback name goes through `tr()`.
+  - Updated `tests/wizard-encoding.test.mjs` to expect the group keys instead of the English names.
+  - Updated `tests/settings-wizard.test.mjs` so its standalone copy of `fenceTypeBlockHtml` gets `tr`/`esc` stubs.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a274: 4/4.
+  - wizard-encoding: 37/37.
+  - settings-wizard: 42/42.
+  - office-language-parity, a25, a46 (chain + editor), catalog-run-viewer, a268–a273, a254, a256, a261, a19: 112 pass, 9 skipped (their existing live/opt-in skips), 0 fail.
+  - Every other test that loads the i18n files (a253, a262, a267, reports-orphans-resolved, office-owner-asks, office-job-changes-merge, mail-render, mail-job-sheet, a74, a38, a245, a246, a198, a196) plus a241: 213/213.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - Gradle: nothing under `app/` changed, and it still can't find the SDK.
+  - `node scripts/run-offline-tests.mjs`: still needs approval.
+  - No live test was run.
+- **New in the backlog:**
+  - the setup wizard's own build-step labels;
+  - "puerta" vs "portón" in Spanish;
+  - a by-eye check of the longer labels at 390px.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
+

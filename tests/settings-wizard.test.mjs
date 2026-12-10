@@ -24,10 +24,12 @@ const code = [
   'tplGroups', 'tplSpecSummary', 'setupWizardSteps', 'vinylDefaultTemplatePayload',
   'starterTierRows', 'tierFormPayload', 'fenceTypeBlockHtml',
 ].map(grab).join('\n\n');
-const M = new Function(code + `
+// fenceTypeBlockHtml reads its labels through tr() and esc(). Hand it the key
+// back, so these checks stay about ids and flags (a274 checks the wording).
+const M = new Function('tr', 'esc', code + `
   return { tplGroups, tplSpecSummary, setupWizardSteps, vinylDefaultTemplatePayload,
            starterTierRows, tierFormPayload, fenceTypeBlockHtml };
-`)();
+`)((k) => k, (s) => String(s));
 
 let pass = 0, fail = 0;
 const eq = (label, got, want) => {

@@ -23554,7 +23554,10 @@ function buildRunOverrides(spec, extra){
     A template can land in more than one group (a company default that was
     also used yesterday shows up under both Recent and Company default) --
     that is a feature of a picker, not a bug in a partition. Recent is capped
-    at 3 per the plan's open question 4 ("the picker shows Recent first"). */
+    at 3 per the plan's open question 4 ("the picker shows Recent first").
+    Each group is named by a translation KEY, read through tr() where it is
+    shown (the same idea as WIZ_STEP_NAMES), so the headings follow the
+    office's language. The last two share the Settings panel's own headings. */
 function wizTemplateGroups(templates){
   const list = templates || [];
   const recent = list.filter(t=>t.my_last_used_at)
@@ -23564,10 +23567,10 @@ function wizTemplateGroups(templates){
   const yours = list.filter(t=>!t.is_shipped && !t.is_default);
   const shipped = list.filter(t=>t.is_shipped);
   return [
-    ['Recent', recent],
-    ['Company default', companyDefault],
-    ['Your templates', yours],
-    ['FenceFlowApp templates', shipped],
+    ['wizTplGroupRecent', recent],
+    ['wizTplGroupCompanyDefault', companyDefault],
+    ['settingsTplYoursHead', yours],
+    ['settingsTplShippedHead', shipped],
   ].filter(([,g])=>g.length);
 }
 
@@ -23963,38 +23966,40 @@ function wizPickTemplate(syncId){
     WOOD row means" drifting apart. Pure -- no DOM read, only DOM ids written
     into the strings it returns -- so tests/settings-wizard.test.mjs can
     exercise it directly the same way tests/wizard-encoding.test.mjs exercises
-    the wizard's other pure helpers. */
+    the wizard's other pure helpers. Every label goes through tr() (it was
+    English on a Spanish or French page in all three places). */
 function fenceTypeBlockHtml(spec, prefix){
   const s = spec || {}, p = prefix;
+  const t = key => esc(tr(key));
   if(s.fence_type==='WOOD') return `
     <div class="wiz-row3">
-      <div><label>Style</label><select id="${p}_wood_style">
-        <option value="PRIVACY" ${s.wood_style==='PRIVACY'?'selected':''}>Privacy</option>
-        <option value="SPACED_PICKET" ${s.wood_style==='SPACED_PICKET'?'selected':''}>Spaced picket</option>
+      <div><label>${t('ftbStyle')}</label><select id="${p}_wood_style">
+        <option value="PRIVACY" ${s.wood_style==='PRIVACY'?'selected':''}>${t('ftbWoodPrivacy')}</option>
+        <option value="SPACED_PICKET" ${s.wood_style==='SPACED_PICKET'?'selected':''}>${t('ftbWoodSpacedPicket')}</option>
       </select></div>
-      <div><label>Rails</label><input id="${p}_wood_rails" type="number" step="1" value="${s.wood_rail_count??3}"></div>
-      <div><label>Picket width (in)</label><input id="${p}_picket_w" type="number" step="0.5" value="${s.picket_width_in??5.5}"></div>
-      <div><label>Picket gap (in)</label><input id="${p}_picket_gap" type="number" step="0.5" value="${s.picket_gap_in??0}"></div>
+      <div><label>${t('ftbRails')}</label><input id="${p}_wood_rails" type="number" step="1" value="${s.wood_rail_count??3}"></div>
+      <div><label>${t('ftbPicketWidth')}</label><input id="${p}_picket_w" type="number" step="0.5" value="${s.picket_width_in??5.5}"></div>
+      <div><label>${t('ftbPicketGap')}</label><input id="${p}_picket_gap" type="number" step="0.5" value="${s.picket_gap_in??0}"></div>
     </div>`;
   if(s.fence_type==='CHAIN_LINK') return `
     <div class="wiz-row3">
-      <div><label>Fabric height (ft)</label><input id="${p}_fabric_h" type="number" step="0.5" value="${s.fabric_height_ft??4}"></div>
+      <div><label>${t('ftbFabricHeight')}</label><input id="${p}_fabric_h" type="number" step="0.5" value="${s.fabric_height_ft??4}"></div>
       <div><label style="display:flex;align-items:center;gap:6px;margin-top:16px">
-        <input type="checkbox" id="${p}_top_rail" ${s.include_top_rail?'checked':''} style="width:auto"> Top rail</label></div>
+        <input type="checkbox" id="${p}_top_rail" ${s.include_top_rail?'checked':''} style="width:auto"> ${t('ftbTopRail')}</label></div>
       <div><label style="display:flex;align-items:center;gap:6px;margin-top:16px">
-        <input type="checkbox" id="${p}_tension_wire" ${s.include_tension_wire?'checked':''} style="width:auto"> Tension wire</label></div>
+        <input type="checkbox" id="${p}_tension_wire" ${s.include_tension_wire?'checked':''} style="width:auto"> ${t('ftbTensionWire')}</label></div>
       <div><label style="display:flex;align-items:center;gap:6px;margin-top:16px">
-        <input type="checkbox" id="${p}_barbed" ${s.include_barbed_wire_arms?'checked':''} style="width:auto"> Barbed wire arms</label></div>
+        <input type="checkbox" id="${p}_barbed" ${s.include_barbed_wire_arms?'checked':''} style="width:auto"> ${t('ftbBarbedArms')}</label></div>
       <div><label style="display:flex;align-items:center;gap:6px;margin-top:16px">
-        <input type="checkbox" id="${p}_slats" ${s.include_privacy_slats?'checked':''} style="width:auto"> Privacy slats</label></div>
+        <input type="checkbox" id="${p}_slats" ${s.include_privacy_slats?'checked':''} style="width:auto"> ${t('ftbPrivacySlats')}</label></div>
     </div>`;
   if(s.fence_type==='SPLIT_RAIL') return `
-    <div class="wiz-row3"><div><label>Rails</label>
+    <div class="wiz-row3"><div><label>${t('ftbRails')}</label>
       <input id="${p}_split_rails" type="number" step="1" value="${s.split_rail_count??2}"></div></div>`;
   if(s.fence_type==='ALUMINUM') return `
-    <div class="wiz-row3"><div><label>Style</label><select id="${p}_alum_style">
-      <option value="RACKABLE" ${s.aluminum_style==='RACKABLE'?'selected':''}>Rackable</option>
-      <option value="FLAT_TOP" ${s.aluminum_style==='FLAT_TOP'?'selected':''}>Flat top</option>
+    <div class="wiz-row3"><div><label>${t('ftbStyle')}</label><select id="${p}_alum_style">
+      <option value="RACKABLE" ${s.aluminum_style==='RACKABLE'?'selected':''}>${t('ftbAlumRackable')}</option>
+      <option value="FLAT_TOP" ${s.aluminum_style==='FLAT_TOP'?'selected':''}>${t('ftbAlumFlatTop')}</option>
     </select></div></div>`;
   return '';
 }
@@ -24028,7 +24033,7 @@ function wizStepBuildHtml(){
   const groups = wizTemplateGroups(wiz.templates);
   const cards = groups.map(([label,list]) => `
     <div style="margin-bottom:10px">
-      <div class="sub" style="font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.5px;margin-bottom:4px">${esc(label)}</div>
+      <div class="sub" style="font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.5px;margin-bottom:4px">${esc(tr(label))}</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px">
         ${list.map(t => `<button type="button" class="btn btn-sm wiz-tpl-btn ${wiz.templateSyncId===t.sync_id?'':'btn-grey'}"
           data-tpl="${t.sync_id}">${esc(t.name)||wizFenceTypeLabel(t.fence_type)}</button>`).join('')}
@@ -24038,46 +24043,48 @@ function wizStepBuildHtml(){
   const s = wiz.spec;
   const lockedSpacing = wizLockedSpacing(s.fence_type);
 
+  // The field labels reuse the Settings template dialog's tplField* keys: the
+  // two screens edit the same build template, so they name its fields alike.
   return `
-    <div class="panel"><h2>Start from</h2>
-      ${groups.length ? cards : '<div class="empty">No templates yet — fill in the spec below and save one.</div>'}
+    <div class="panel"><h2>${esc(tr('wizBuildStartFromHead'))}</h2>
+      ${groups.length ? cards : `<div class="empty">${esc(tr('wizBuildNoTemplates'))}</div>`}
     </div>
-    <div class="panel"><h2>The build</h2>
+    <div class="panel"><h2>${esc(tr('wizBuildSpecHead'))}</h2>
       <div class="wiz-row3">
-        <div><label>Fence type</label><select id="wz_fence_type">
+        <div><label>${esc(tr('tplFieldFenceType'))}</label><select id="wz_fence_type">
           ${WIZ_FENCE_TYPES.map(t=>`<option value="${t}" ${s.fence_type===t?'selected':''}>${esc(wizFenceTypeLabel(t))}</option>`).join('')}
         </select></div>
-        <div><label>Colour / finish</label><input id="wz_color" value="${esc(s.color_or_finish||'')}"></div>
-        <div><label>Height (ft)</label><input id="wz_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
-        <div><label>Panel width (ft)</label><input id="wz_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
-        <div><label>Post spacing (ft)</label>
+        <div><label>${esc(tr('tplFieldColor'))}</label><input id="wz_color" value="${esc(s.color_or_finish||'')}"></div>
+        <div><label>${esc(tr('tplFieldHeight'))}</label><input id="wz_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
+        <div><label>${esc(tr('tplFieldPanelWidth'))}</label><input id="wz_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
+        <div><label>${esc(tr('tplFieldSpacing'))}</label>
           <input id="wz_spacing" type="number" step="0.5" value="${s.post_spacing_ft??6}" ${lockedSpacing?'disabled':''}></div>
-        <div><label>Bags of concrete / post</label><input id="wz_bags" type="number" step="0.5" value="${s.concrete_bags_per_post??1}"></div>
+        <div><label>${esc(tr('tplFieldBags'))}</label><input id="wz_bags" type="number" step="0.5" value="${s.concrete_bags_per_post??1}"></div>
       </div>
-      ${lockedSpacing ? '<p class="sub" style="margin-top:4px">Post spacing follows panel width on this fence type.</p>' : ''}
+      ${lockedSpacing ? `<p class="sub" style="margin-top:4px">${esc(tr('tplSpacingNote'))}</p>` : ''}
       <div id="wz_type_block" style="margin-top:10px">${wizTypeBlockHtml()}</div>
     </div>
-    <div class="panel"><h2>Gate defaults for this build</h2>
-      <p class="sub" style="margin-top:0">What a new gate on step 3 starts as -- still editable per gate.</p>
+    <div class="panel"><h2>${esc(tr('wizBuildGateHead'))}</h2>
+      <p class="sub" style="margin-top:0">${esc(tr('wizBuildGateSub'))}</p>
       <div class="wiz-row2">
-        <div><label>Gate width (ft)</label><input id="wz_gate_w" type="number" step="0.5" value="${s.gate_width_ft??4}"></div>
-        <div><label>Mounting</label><select id="wz_gate_m">
-          <option value="LINE" ${s.gate_mounting==='LINE'?'selected':''}>Line</option>
-          <option value="WALL" ${s.gate_mounting==='WALL'?'selected':''}>Wall</option>
-          <option value="LINE_TO_WALL" ${s.gate_mounting==='LINE_TO_WALL'?'selected':''}>Line to wall</option>
-          <option value="LATCHES_TO_WALL" ${s.gate_mounting==='LATCHES_TO_WALL'?'selected':''}>Latches to a wall</option>
+        <div><label>${esc(tr('tplFieldGateWidth'))}</label><input id="wz_gate_w" type="number" step="0.5" value="${s.gate_width_ft??4}"></div>
+        <div><label>${esc(tr('wizGateMountLbl'))}</label><select id="wz_gate_m">
+          <option value="LINE" ${s.gate_mounting==='LINE'?'selected':''}>${esc(tr('gateMountLine'))}</option>
+          <option value="WALL" ${s.gate_mounting==='WALL'?'selected':''}>${esc(tr('gateMountWall'))}</option>
+          <option value="LINE_TO_WALL" ${s.gate_mounting==='LINE_TO_WALL'?'selected':''}>${esc(tr('gateMountLineToWall'))}</option>
+          <option value="LATCHES_TO_WALL" ${s.gate_mounting==='LATCHES_TO_WALL'?'selected':''}>${esc(tr('gateMountLatchesToWall'))}</option>
         </select></div>
       </div>
     </div>
     <div class="panel">
       <label style="display:flex;align-items:center;gap:6px">
-        <input type="checkbox" id="wz_save_tpl" style="width:auto"> Save as my template
+        <input type="checkbox" id="wz_save_tpl" style="width:auto"> ${esc(tr('wizBuildSaveTpl'))}
       </label>
       <div id="wz_save_tpl_name" style="display:none;margin-top:6px">
-        <label>Template name</label><input id="wz_tpl_name" placeholder="${esc(wizFenceTypeLabel(s.fence_type))} — mine">
+        <label>${esc(tr('wizBuildTplName'))}</label><input id="wz_tpl_name" placeholder="${esc(tr('wizBuildTplMine', wizFenceTypeLabel(s.fence_type)))}">
       </div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:10px">
-        <input type="checkbox" id="wz_make_default" style="width:auto"> Make this my default for ${esc(wizFenceTypeLabel(s.fence_type))}
+        <input type="checkbox" id="wz_make_default" style="width:auto"> ${esc(tr('tplDefaultLabelPrefix', wizFenceTypeLabel(s.fence_type)))}
       </label>
     </div>`;
 }
@@ -24129,7 +24136,7 @@ async function wizSaveBuild(){
   const mustClone = makeDefault && !saveAsTemplate && selected && selected.is_shipped;
 
   if(saveAsTemplate || mustClone){
-    const name = ($('wz_tpl_name')?.value||'').trim() || (wizFenceTypeLabel(wiz.spec.fence_type) + ' — mine');
+    const name = ($('wz_tpl_name')?.value||'').trim() || tr('wizBuildTplMine', wizFenceTypeLabel(wiz.spec.fence_type));
     const payload = Object.assign({}, wiz.spec, { name, is_default: makeDefault });
     const { data, error } = await db.rpc('save_build_template', { p: payload });
     if(error){ msg('wizMsg', tr('wizMsgTemplateSaveFailed', error.message), 'err'); return false; }

@@ -1974,6 +1974,19 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     wizAddrFound:'Found: %s.', wizAddrUpdated:'Address updated.',
     wizMarkSentBtn:'Mark as sent', wizAllSetHead:'Everything\'s set',
     wizAllSetBody:'Change anything before it goes out:', wizChangeStepBtn:'Change %s',
+    // The wizard's Build step. Its field labels reuse the template dialog's
+    // tplField* keys; the template picker's last two headings reuse Settings'.
+    wizTplGroupRecent:'Recent', wizTplGroupCompanyDefault:'Company default',
+    wizBuildStartFromHead:'Start from', wizBuildNoTemplates:'No templates yet — fill in the spec below and save one.',
+    wizBuildSpecHead:'The build', wizBuildGateHead:'Gate defaults for this build',
+    wizBuildGateSub:'What a new gate on step 3 starts as — still editable per gate.',
+    wizBuildSaveTpl:'Save as my template', wizBuildTplName:'Template name', wizBuildTplMine:'%s — mine',
+    // The fence-type fields shared by the wizard, the setup wizard and the
+    // Settings template dialog (fenceTypeBlockHtml).
+    ftbStyle:'Style', ftbWoodPrivacy:'Privacy', ftbWoodSpacedPicket:'Spaced picket', ftbRails:'Rails',
+    ftbPicketWidth:'Picket width (in)', ftbPicketGap:'Picket gap (in)', ftbFabricHeight:'Fabric height (ft)',
+    ftbTopRail:'Top rail', ftbTensionWire:'Tension wire', ftbBarbedArms:'Barbed wire arms',
+    ftbPrivacySlats:'Privacy slats', ftbAlumRackable:'Rackable', ftbAlumFlatTop:'Flat top',
     swStdBuildSaved:'Saved as your standard build.',
     swStdBuildSaveFailed:'Could not save your standard build: %s',
     impNeedRows:'Paste rows or choose a file first.', impNothingReadable:'Nothing readable in that.',
