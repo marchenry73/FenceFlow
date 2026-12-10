@@ -38,3 +38,27 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Tests run: none could be executed, a third time.** `node` by full path still needs approval, so I did not work around it. Shell redirection into this file also needed approval, so I used the file tools. The pixel widths above are estimates from label length and font size (11px Barlow Condensed caps at 0.08em letter-spacing; 12.5px system sans for the hint), not browser measurements. Before merging, please run `node --test tests/a39-*.test.mjs tests/a257-*.test.mjs tests/a258-*.test.mjs tests/a259-*.test.mjs` and `node scripts/run-pages-gates.mjs`. Then look at a Spanish quote at about 700px and at 320px.
 - **Assumptions:** On a desktop the hint and imagery credit now sit 40px higher than before, leaving the bottom-left corner empty beside the buttons. I chose a fixed reserved row over a language-dependent `max-width` on the hint because it holds for any translation. The credit is still shown (licence condition) and is only moved.
 
+## Pass 4: the office's invisible ghost buttons and the Settings save bar (priority item 1, partial)
+
+- **What changed:** In `website/dashboard.html`:
+  - **Ghost buttons.** `.btn-ghost` was white text on a `#48566B` outline, a style made for the old graphite header. The 3 Dec restyle made the header white and fixed only `header .btn-ghost`. So in the light theme, every ghost button on a white surface showed as an empty outlined box. That included:
+    - Settings' **Discard** in the unsaved-changes bar
+    - the email composer's **Discard** and **Send later**
+    - the run editor's **Cancel**
+    - the catalog's **Clear / Open all / Download CSV / Change prices by %**
+    - Alerts' **All on / All off**
+    - the email-template edit/delete buttons
+
+    The base ghost now uses page ink (`var(--text)`, `var(--line)` outline, `var(--paper)` hover), so it is right in both themes. Sheet title bars are `--brand-ink` (dark) in both themes, and they are the only dark surface that holds ghost buttons. Their Close buttons opt back into white by name (`.sheet-head .btn-ghost`), with a white focus ring, because `--graphite` is near-black in the light theme and would not show. The header's own override is unchanged.
+  - **Settings "Unsaved changes" bar.** It reaches the page edges with negative margins equal to `.wrap`'s padding. The margins were -26px down to 761px and -14px below that, but `.wrap` is 18px below 1024px. On a tablet the bar ran 8px off the right edge, which caused a sideways scroll on Settings, and 30px below the page. On a phone it stopped 4px short of each side, with the form showing through. Now it is -18px below 1024px and the unchanged -26/-48px from 1024px up. It also wraps (`flex-wrap`), so "Unsaved changes · Discard · Save Settings" no longer overflows at 320px or in Spanish.
+- **Why:** These are office-wide controls: cancel, discard, export, bulk price change. You cannot click a button you cannot read, and Settings is where the owner changes their phone number and prices.
+- **Also checked:** I applied a257's "no rule swallowed by another" test to dashboard.html's head stylesheet with a multi-line search. A `{` followed by another `{` with no `}` between them, outside an at-rule, found nothing before the script starts. The stylesheet is clean of that defect.
+- **New test:** `tests/a260-office-ghost-buttons-are-visible.test.mjs`. It reads the head stylesheet into (media, selector, body) rules and checks:
+  - the base ghost is never white text
+  - sheet-head ghosts are white, with a white focus ring, and the title bar is still dark
+  - the ghost hover comes after `.btn:hover`, so it doesn't fall back to orange
+  - the bar's margins equal `.wrap`'s padding at both breakpoints, with no stray breakpoint
+  - the bar wraps
+- **Tests run: none could be executed, a fourth time.** `node` by full path and running any Python file both need approval, so I did not work around it. This change is CSS only: no element id, markup, script or i18n key changed, so the syntax, id and wiring gates have nothing new to read. No existing test or script refers to the changed values (I searched `tests/` and `scripts/` for `btn-ghost`, `set-dirty` and `#48566B`). Before merging, please run `node --test tests/a260-*.test.mjs` and `node scripts/run-pages-gates.mjs`. Then look at the light theme: Settings with a changed field, the Catalog toolbar, and New email.
+- **Assumptions:** The owner's new top-priority item (Google 3D Earth on site and phone) appeared in NIGHT_SHIFT.md while this pass was in progress. This pass was already finished and self-contained, so I committed it first rather than throw it away, and the 3D item is next. I made the ghost buttons follow the page rather than switching them to `.btn-grey`. That keeps every class name and selector the JS and tests use, and keeps ghost (quieter than grey) as a separate visual level.
+

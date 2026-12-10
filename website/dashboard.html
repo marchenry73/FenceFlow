@@ -124,8 +124,21 @@
   .btn:hover{background:var(--btn-hover,var(--orange-dk))}.btn:disabled{opacity:.5;cursor:not-allowed}
   .btn:focus-visible,.btn-grey:focus-visible{outline:2px solid var(--graphite);outline-offset:2px}
   .btn-sm{padding:6px 12px;font-size:13px}
-  .btn-ghost{background:transparent;border:1px solid #48566B;color:#fff}
-  .btn-ghost:hover{background:rgba(255,255,255,.1)}
+  /* A GHOST BUTTON TAKES ITS INK FROM THE PAGE, not from a dark bar. It was
+     white text on a #48566B outline, drawn for the old graphite header. The
+     3 Dec restyle made the header white and patched only `header .btn-ghost`,
+     so in the light theme every other ghost -- Settings' Discard, the email
+     composer's Discard and Send later, the run editor's Cancel, the catalog's
+     Clear / Open all / Download CSV / Change prices by %, Alerts' All on / All
+     off -- was a blank outlined box, white on white. The one dark surface that
+     carries ghosts is a sheet's title bar (--brand-ink in both themes), and it
+     gets the white version by name below. */
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .btn-ghost:hover{background:var(--paper);border-color:var(--muted)}
+  .sheet-head .btn-ghost{border-color:#48566B;color:#fff}
+  .sheet-head .btn-ghost:hover{background:rgba(255,255,255,.1);border-color:#8A93A3}
+  /* --graphite is near-black in the light theme: invisible on the dark bar. */
+  .sheet-head .btn-ghost:focus-visible{outline-color:#fff}
   /* The header's language and appearance pickers are ghost selects: white
      text on the dark bar. Their open list inherits that white text but not
      the bar, so on Windows it was white on white. */
@@ -1607,15 +1620,22 @@
   #tab-settings[data-sub="alerts"] > .panel[data-set]:not([data-set="alerts"]){
     display:none!important}
 
-  /* The bar sits above the page's own bottom edge and below an open sheet. */
+  /* The bar sits above the page's own bottom edge and below an open sheet.
+     ITS NEGATIVE MARGINS ARE .wrap's PADDING, NEGATED, so the bar runs edge to
+     edge. They have to be the padding .wrap really has at that width: 18px
+     all round below 1024px, 20/26/48 above. It used to be -26px down to 761px
+     and -14px below that, neither of which .wrap ever had. On a tablet the
+     bar ran 8px past the right edge (a sideways scroll on Settings) and 30px
+     below the page. On a phone it stopped 4px short of each side, with the
+     form scrolling past in the slivers. */
   .set-dirty{position:sticky;bottom:0;z-index:30;display:flex;align-items:center;
-    gap:10px;margin:18px -26px -48px;padding:12px 26px;
+    flex-wrap:wrap;gap:8px 10px;margin:18px -18px -18px;padding:11px 18px;
     background:var(--surface);border-top:1px solid var(--orange);
     box-shadow:0 -2px 10px rgba(15,24,38,.08)}
+  @media (min-width:1024px){ .set-dirty{margin:18px -26px -48px;padding:12px 26px} }
   .set-dirty[hidden]{display:none}
   .set-dirty-t{font-weight:700;font-size:13.5px}
   .set-dirty-sp{flex:1}
-  @media (max-width:760px){ .set-dirty{margin:18px -14px 0;padding:11px 14px} }
 
   /* ---- Section glyphs, and the column as an icon rail ---------------- */
   /* One 16-unit grid and one stroke weight for all fifteen, so the column
