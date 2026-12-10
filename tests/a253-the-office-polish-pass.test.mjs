@@ -215,10 +215,10 @@ ok("3j the six new keys are in all three languages",
      .map(k => `${k}=${count(`${k}:'`)}`).join(", "));
 
 console.log("\n4. THE PLACEHOLDER tr() CANNOT SEE");
-/* tr() does args.forEach(a => out = out.replace('%s', a)). A '$1' is never
-   substituted and is shown to the owner verbatim. */
+/* tr() does out.replace(/%s/g, replacer) (one pass since a270). A '$1' is
+   never substituted and is shown to the owner verbatim. */
 ok("4a tr() still substitutes %s and only %s",
-   /function tr\(key\) \{[\s\S]*?out\.replace\('%s', a\)/.test(page),
+   /function tr\(key\) \{[\s\S]*?out\.replace\(\/%s\/g, /.test(page),
    "if the substituter changed, the sweep below is asking the wrong question");
 /* THE BLANKET BAN THIS REPLACED WAS WRONG, and the way it was wrong is worth
    keeping: it flagged 24 strings, every one of them a DOLLAR AMOUNT -- "at

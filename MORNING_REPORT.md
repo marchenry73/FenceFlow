@@ -406,3 +406,37 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - The satellite overlay is still all English.
   - `tr()`'s `String.replace` treats `$&` / `$'` in user-typed names as replacement patterns.
 
+## Pass 15: typed names show as typed in every translated sentence
+
+- **Why this item:**
+  - The top 3D item is still waiting on your Save to Job decision and on a screenshot API Google doesn't document.
+  - The Android audit is still blocked. I ran `./gradlew testDebugUnitTest --offline` this pass and it still stops at "SDK location not found": `local.properties`' `sdk.dir` points at a folder that doesn't exist. I didn't touch that file, because it also holds the signing keys.
+  - Pricing parity is only partly checkable (details below), so I did what could run and kept the item open.
+  - That left the `tr()` bug, the highest-impact item I could fully fix and test. It's a real correctness bug on text people type, and it reaches the customer's quote page.
+- **Pricing parity (partial, item stays open):**
+  - The 16 offline pricing and money tests are all green, 88/88. They are: a4-engine-parity, office-pricing, office-money-parity, a226, a18, a61, a91, a86, perfoot-phone-office-parity, a63, price-job-takeoff-merge, a17, a144, a83, office-accepted-price and accepted-price-functions.
+  - **Not run:**
+    - the Kotlin fixtures (Gradle is blocked);
+    - `node supabase/functions/_shared/pricing/parity.ts` and `smoke.ts`. Node 26 can run them without Deno, but running them needed approval. I've added that to the backlog.
+- **What changed:** every page's `tr(key, ...args)` used `out.replace('%s', a)` once per argument. That caused two faults with names people type:
+  - A customer or company name containing `$&` came out as `%s`, and one containing `$'` or `` $` `` pulled in part of the sentence. These are JavaScript replacement patterns.
+  - A name containing `%s` swallowed the next argument. For example, `Send %s to %s` with ("50%s off", "Bob") gave "Send 50Bob off to %s".
+  - All eight copies now fill the holes in one pass with a replacer function: `website/js/i18n.mjs` (the office), `admin`, `index`, `lead`, `privacy`, `quote`, `terms` and `welcome`. Everything else behaves as before:
+    - extra arguments are ignored;
+    - a hole with no argument stays `%s` (I kept this rather than blanking it, so a missing argument stays visible instead of silently vanishing);
+    - numbers and `undefined` read the same as before.
+  - I checked the calls that nest one `tr()` inside another. All of them pass finished words, so nothing depended on the old chained substitution.
+- **Test:** new `tests/a270-tr-shows-typed-text-as-typed.test.mjs` (10 tests). It takes each page's `tr()` out of the file and runs it in English and Spanish against `$&`, `$'`, `` $` ``, `$$`, a `%s` inside a name, a missing argument, extra arguments, numbers, an unknown key and the English fallback. It also includes a positive control showing the old code fails the same cases. a253's check "4a tr() still substitutes %s and only %s" pinned the old code's exact wording, so I updated its regex to the new one.
+- **Tests run (all green):**
+  - `node --test` on a270, a253, office-language-parity, a269, a268, a161, a38-quote-pay-section and a54: 119/119.
+  - `node --test` on the 72 other offline test files that read the eight edited pages: 936 tests, 934 pass, 0 fail, 2 skipped. I left out the live-DB files: a25-*, a26-doors and a221.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - `node --test tests/` and `run-offline-tests.mjs`, to keep clear of the live DB.
+  - Gradle (see above). Nothing under `app/` changed anyway.
+- **To check by eye:** on a test quote whose customer name is `A $& B`, open quote.html. The page title ("Quote for …", `quote.html:989`) and, after you approve, the thank-you line (`quote.html:1697`, the name signed) should both show `A $& B` literally.
+- **New backlog:**
+  - The eight duplicate `tr()` copies should become one shared file.
+  - Many tests have their own stand-in `tr` that still uses the old pattern.
+  - Running `parity.ts` / `smoke.ts` under Node needs approval.
+
