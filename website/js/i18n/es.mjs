@@ -1576,6 +1576,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
 
     // ---- Reports tab ----
     repLast7:'Últimos 7 días', repLast30:'Últimos 30 días', repLast90:'Últimos 90 días', repLast365:'Últimos 12 meses', repAllTime:'Todo el tiempo',
+    rep3dHead:'Vistas de la Tierra en 3D', rep3dLoading:'Contando vistas de la Tierra en 3D…', rep3dUnreadable:'No se pudo leer el número de vistas en 3D en este momento.',
+    rep3dLine:'%s este mes de unas %s gratis de Google (hoy: %s, el mes pasado: %s). Según el reloj de Google (Pacífico).', rep3dNearCap:'Cerca de la cantidad gratuita — Google puede cobrar por más este mes.',
     repFromLabel:'Desde', repToLabel:'Hasta', repHoursOfDayLabel:'Horario del día',
     repHoursAll:'Todas las horas', repHoursEarly:'Antes de las 8am', repHoursWork:'8am – 5pm', repHoursLate:'Después de las 5pm',
     repApplyBtn:'Aplicar',

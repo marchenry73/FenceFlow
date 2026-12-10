@@ -382,6 +382,21 @@ async function init() {
   });
   $('map-host').append(map3d);
 
+  /* ONE GOOGLE 3D VIEW STARTED. This page holds no session, so it cannot
+     count itself: it tells whoever opened it, and that page records the open
+     (supabase_map3d_views.sql, shown in the office's Reports against Google's
+     free allowance). Only reached once the key checked out and Google's map
+     was built, so a "not configured" or failed open is never counted. The
+     message carries nothing but its type, and goes to this site's own origin
+     only, like the save below. */
+  try {
+    if (window.AndroidFence3D && window.AndroidFence3D.onMapStarted) {
+      window.AndroidFence3D.onMapStarted();
+    } else if (window.opener) {
+      window.opener.postMessage({ type: 'FENCEFLOW_3D_OPENED' }, { targetOrigin: location.origin });
+    }
+  } catch (_) { /* counting must never stop the map */ }
+
   const ac = new places.PlaceAutocompleteElement({});
   ac.placeholder = 'Search property address...';
   ac.style.width = '100%';

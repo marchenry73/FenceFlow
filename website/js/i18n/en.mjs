@@ -1591,6 +1591,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
 
     // ---- Reports tab ----
     repLast7:'Last 7 days', repLast30:'Last 30 days', repLast90:'Last 90 days', repLast365:'Last 12 months', repAllTime:'All time',
+    rep3dHead:'3D Earth views', rep3dLoading:'Counting 3D Earth views…', rep3dUnreadable:'The 3D Earth view count could not be read just now.',
+    rep3dLine:'%s this month of about %s free from Google (today: %s, last month: %s). Counted by Google’s clock (Pacific).', rep3dNearCap:'Close to the free amount — Google may charge for more this month.',
     repFromLabel:'From', repToLabel:'To', repHoursOfDayLabel:'Hours of day',
     repHoursAll:'All hours', repHoursEarly:'Before 8am', repHoursWork:'8am – 5pm', repHoursLate:'After 5pm',
     repApplyBtn:'Apply',

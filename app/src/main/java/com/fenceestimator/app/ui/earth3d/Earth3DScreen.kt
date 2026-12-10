@@ -1,6 +1,7 @@
 package com.fenceestimator.app.ui.earth3d
 
 import android.annotation.SuppressLint
+import com.fenceestimator.app.cloud.Map3dViews
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -337,6 +338,16 @@ private fun configure(
          * Maps key yet; anything else (the Google script failed to load) is
          * treated as a connection problem the user can retry.
          */
+        /**
+         * Google's 3D map is up: one open to count against the free monthly
+         * allowance (cloud/Map3dViews.kt). Called on a WebView binder thread;
+         * Map3dViews does its own work off it.
+         */
+        @JavascriptInterface
+        fun onMapStarted() {
+            Map3dViews.record()
+        }
+
         @JavascriptInterface
         fun onSetupNeeded(reason: String?) {
             main.post { onState(if (reason == "no-key") StudioState.NOT_CONFIGURED else StudioState.OFFLINE) }

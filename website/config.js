@@ -39,6 +39,16 @@ window.FENCEFLOW_CONFIG = {
    * true. Flipping it is the last step of the setup, not the first.
    */
   GOOGLE_SIGNIN: false,
+
+  /*
+   * Google Maps browser key for the 3D Earth view (fence3d.html), on the
+   * phone app's WebView too, which loads the hosted page. Public by design,
+   * like the publishable key above: it is locked in Google Cloud to
+   * https://fenceflowapp.com/* and https://www.fenceflowapp.com/*, so copied
+   * anywhere else it does not work. Billing safety lives in Google Cloud
+   * (daily quota caps, budget alert), not here. Added 10 Dec 2026.
+   */
+  MAPS_KEY: 'AIzaSyBPwGTs2yPIn6CI37yiNNOQi7crMzhT-Lk',
 };
 
 /*

@@ -3294,6 +3294,15 @@
       <div class="attn" id="repAttention"></div>
       <div class="stats" id="repHero"></div>
 
+      <!-- 3D Earth views, counted by the office (supabase_map3d_views.sql)
+           against Google's free monthly allowance. Its own small panel, not a
+           hero tile: it is about the Google bill, not the business, and
+           ignores the date filters above because Google's month is fixed. -->
+      <div class="panel" id="rep3dPanel">
+        <h2 style="margin:0 0 6px" data-t="rep3dHead">3D Earth views</h2>
+        <p class="sub" id="rep3dLine" style="margin:0"></p>
+      </div>
+
       <!-- ONE SECTION AT A TIME.
            The six groups below used to be six accordions on one page, all
            openable at once, which is how the tab became "too long to
@@ -17491,8 +17500,33 @@ function repHeroBandHtml(seeMoney, v, fx){
     + '<div>' + (v.spark || '') + '</div>';
 }
 
+/* 3D EARTH VIEWS THIS MONTH, against Google's free allowance. Google's own
+   count is the one that bills (it counts imagery loaded, so a lot of flying
+   around in one view can count more than once); this counts opens, which is
+   what the owner can act on. Months follow Google's clock (Pacific). A failed
+   read says so rather than showing 0, which would read as "nothing used". */
+const MAP3D_FREE_PER_MONTH = 1000;
+async function renderMap3dViews(){
+  const line = $('rep3dLine');
+  if(!line) return;
+  line.textContent = tr('rep3dLoading');
+  try{
+    const { data, error } = await db.rpc('map3d_view_counts');
+    if(error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if(!row){ line.textContent = tr('rep3dUnreadable'); return; }
+    const today = Number(row.today)||0, month = Number(row.this_month)||0, last = Number(row.last_month)||0;
+    line.textContent = tr('rep3dLine', month, MAP3D_FREE_PER_MONTH, today, last)
+      + (month >= MAP3D_FREE_PER_MONTH * 0.8 ? ' ' + tr('rep3dNearCap') : '');
+  }catch(e){
+    console.warn('map3d_view_counts:', e && e.message || e);
+    line.textContent = tr('rep3dUnreadable');
+  }
+}
+
 async function renderReports(){
   if(!repFrom) setPreset(90);
+  renderMap3dViews();
   // job_costing() and ar_aging() do not filter is_test_fixture, and loadAll()
   // stores their rows as they come. Cut both to the jobs this viewer is shown
   // before anything on this tab reads them (the 60-day attention tile, Money
@@ -21478,10 +21512,21 @@ function open3dStudio(){
    the runs when the same job is still open. Otherwise it is kept, and shown
    when that job's sheet is opened again (showJob), so it is never put
    under a different customer's runs and never lost to a toast that fades. */
+// One started Google 3D map, recorded for Reports > 3D Earth views. Its own
+// function so the message handler below stays free of writes (a261).
+function recordMap3dView(){
+  Promise.resolve(db.rpc('record_map3d_view', { p_source: 'web' }))
+    .then(r => { if(r && r.error) console.warn('record_map3d_view:', r.error.message); })
+    .catch(err => console.warn('record_map3d_view threw:', err));
+}
 window.addEventListener('message', e => {
   if(e.origin !== location.origin) return;
   if(!studio3d || e.source !== studio3d.win) return;
   const d = e.data;
+  // The studio started a Google 3D map: count it (Reports > 3D Earth views).
+  // Not awaited and never shown on failure -- a missed count must not get in
+  // the way of the map.
+  if(d && d.type === 'FENCEFLOW_3D_OPENED'){ recordMap3dView(); return; }
   if(!d || d.type !== 'FENCEFLOW_3D_SAVED' || !d.payload) return;
   const p = d.payload;
   const lf = Number(p.linearFeet);
