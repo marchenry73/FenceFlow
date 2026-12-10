@@ -853,3 +853,41 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - A by-eye check of the two steps in es/fr at 390px.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
 
+## Pass 28: the Business setup wizard's Card payments, Crew and Done steps speak the office's language
+
+- **Why this item:**
+  - The 3D item is still waiting on two things: your Save to Job decision, and a screenshot API that Google doesn't document.
+  - The Android audit and Kotlin parity are still blocked on the Gradle SDK path. I didn't retry them.
+  - This was the last open part of the setup wizard translation. On a Spanish or French page, steps 6 to 8 were all English: the Card payments heading and paragraph, the whole Crew step, and the Done screen ("You're set up", "— optional", "Nothing left to check.", "Create your first client", "Close").
+  - **Every step of the setup wizard now speaks the office's language.**
+- **What changed (website/dashboard.html `swPaymentsHtml` / `swCrewHtml` / `swDoneHtml`, en/es/fr.mjs):**
+  - The crew table's column heads, "Not visible" and "Unnamed" reuse the Team tab's `crew*` keys, because it's the same roster.
+  - The Crew paragraph names the checklist line through `setupStepCrewLabel`, the same way the Business step uses `setupStepBusinessLabel`. The paragraph and the checklist can't drift apart.
+  - Done's Close reuses `jobCloseBtn`, the same key as the wizard frame's Close.
+  - 8 new keys: `swPaymentsSub`, `swCrewSub`, `swCrewAddBtn`, `swCrewEmpty`, `swDoneHead`, `swDoneOptional`, `swDoneNothingLeft`, `swDoneFirstClientBtn`.
+- **Assumptions:**
+  - Two small behaviour changes, both to match the Team tab:
+    - A crew member saved with no name now reads "Unnamed" ("Sin nombre", "Sans nom") instead of an empty cell.
+    - When pay is hidden, "Not visible" now explains why on hover (`crewPayNotVisibleTitle`).
+  - All other English is unchanged word for word.
+  - Spanish uses "cuadrilla" for the new button ("Agregar un miembro de la cuadrilla"), as the Team tab and crew dialog do. The existing step name says "Equipo", so I logged that split in the backlog.
+- **Tests:**
+  - New `tests/a282-office-setup-wizard-payments-crew-and-done-steps-speak-the-office-language.test.mjs` (5 tests):
+    - no old English literal is left, with a positive control;
+    - the three steps, rendered for real in es and fr, show no English. This covers an empty crew, a crew with a nameless per-foot member, hidden pay, and a full and an empty checklist;
+    - English reads word for word as before, including the rate cells and "— optional" on optional rows only;
+    - ids are unchanged, the hidden-pay title is there, and typed names and roles are escaped;
+    - every key exists in all three languages with matching `%s` counts, and the new keys are really translated.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a282: 5/5.
+  - a25-new-company-onboarding, settings-wizard, a254, a270, a273, a274, a277–a282 and every `office-*` test: 114 pass, 0 fail, 9 skipped. The skips are a25's live checks, which the sandbox turns off.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - (One run I started from inside `tests/` showed false failures, because those tests resolve paths from the repo root. Rerun from the root: all green.)
+- **Not run:**
+  - Gradle: nothing under `app/` changed.
+  - No live test was run.
+- **New in the backlog:**
+  - A by-eye check of the three steps in es/fr at 390px.
+  - Spanish "equipo" vs "cuadrilla" for the crew.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
+

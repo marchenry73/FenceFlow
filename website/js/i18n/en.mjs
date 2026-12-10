@@ -2028,6 +2028,13 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     swCatCheckHead:'Check my catalog', swCatCheckType:'%s:',
     swCatCheckMissing:'missing %s', swCatCheckCovered:'every role covered.',
     swTiersSub:'Different rates for different kinds of work. Optional -- Next moves on with none at all if that is how you price.',
+    // The setup wizard's Card payments, Crew and Done steps. The crew table
+    // reuses the Team tab's crew* keys; Done's Close reuses jobCloseBtn.
+    swPaymentsSub:'Connect Stripe or Square so the app can ask a customer for a deposit by card. Optional -- skip it and take payments another way, or come back to this from Settings later.',
+    swCrewSub:'The people who work for you, so hours and job assignments have a name on them. Optional -- Next moves on with nobody added, and "%s" stays on your setup checklist as a reminder until somebody is.',
+    swCrewAddBtn:'Add a crew member', swCrewEmpty:'Nobody added yet.',
+    swDoneHead:'You\'re set up', swDoneOptional:'— optional', swDoneNothingLeft:'Nothing left to check.',
+    swDoneFirstClientBtn:'Create your first client',
     impNeedRows:'Paste rows or choose a file first.', impNothingReadable:'Nothing readable in that.',
     impImporting:'Importing %s…',
     catSeedAllPresent:'Your catalog already has every item from FenceFlowApp\'s seed catalog.',

@@ -25279,10 +25279,8 @@ function swWireTiers(){
    copy sitting in the DOM at the same time. Optional, like Tiers and Crew --
    Next moves on whether or not a processor is even chosen here. */
 function swPaymentsHtml(){
-  return `<div class="panel"><h2>Card payments</h2>
-    <p class="sub" style="margin-top:0">Connect Stripe or Square so the app can ask a customer for
-      a deposit by card. Optional -- skip it and take payments another way, or come back to this
-      from Settings later.</p>
+  return `<div class="panel"><h2>${esc(tr('swStepPayments'))}</h2>
+    <p class="sub" style="margin-top:0">${esc(tr('swPaymentsSub'))}</p>
     <div id="sw_processorBox" style="margin:0;padding:14px;border:1px solid var(--line);border-radius:8px">
       <div id="sw_processorChoices" style="display:flex;gap:8px;flex-wrap:wrap"></div>
       <div class="msg" id="sw_processorMsg"></div>
@@ -25296,18 +25294,20 @@ function swWirePayments(){
 /* ---------- step: crew ---------- */
 
 function swCrewHtml(){
-  const rows = employees.map(e => `<tr><td>${esc(e.name)}</td><td>${esc(e.role||'')}</td>
+  // The column heads, "Unnamed" and "Not visible" reuse the Team tab's crew*
+  // keys: it is the same roster. The paragraph names the checklist line through
+  // setupStepCrewLabel, so the two always agree.
+  const rows = employees.map(e => `<tr><td>${esc(e.name || tr('crewUnnamed'))}</td><td>${esc(e.role||'')}</td>
     <td class="num">${employeesHavePay ? (e.pay_type==='PER_FOOT'
       ? (e.per_foot_rate?money(e.per_foot_rate)+'/ft':'')
-      : (e.hourly_rate?money(e.hourly_rate)+'/hr':'')) : 'Not visible'}</td></tr>`).join('');
-  return `<div class="panel"><h2>Crew</h2>
-    <p class="sub" style="margin-top:0">The people who work for you, so hours and job assignments have a name on them.
-      Optional -- Next moves on with nobody added, and "Your crew" stays on your setup checklist
-      as a reminder until somebody is.</p>
-    <button class="btn btn-sm" type="button" id="sw_add_crew">Add a crew member</button>
+      : (e.hourly_rate?money(e.hourly_rate)+'/hr':''))
+      : `<span title="${esc(tr('crewPayNotVisibleTitle'))}">${esc(tr('crewPayNotVisible'))}</span>`}</td></tr>`).join('');
+  return `<div class="panel"><h2>${esc(tr('swStepCrew'))}</h2>
+    <p class="sub" style="margin-top:0">${esc(tr('swCrewSub', tr('setupStepCrewLabel')))}</p>
+    <button class="btn btn-sm" type="button" id="sw_add_crew">${esc(tr('swCrewAddBtn'))}</button>
     <div class="scroll" style="margin-top:10px"><table>
-      <thead><tr><th>Name</th><th>Role</th><th>Rate</th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="3" class="empty">Nobody added yet.</td></tr>'}</tbody></table></div>
+      <thead><tr><th>${esc(tr('crewColName'))}</th><th>${esc(tr('crewColRole'))}</th><th>${esc(tr('crewColRate'))}</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="3" class="empty">${esc(tr('swCrewEmpty'))}</td></tr>`}</tbody></table></div>
   </div>`;
 }
 function swWireCrew(){
@@ -25323,15 +25323,15 @@ async function swDoneHtml(){
   const rows = setupSteps.map(st => { const t = setupText(st); return `
     <div class="setup-row">
       <span class="setup-mark ${st.done?'setup-done':'setup-todo'}">${st.done?uiIcon('check'):''}</span>
-      <span><span class="setup-what">${esc(t.label)}</span>${st.essential?'':' <span style="font-size:12px;color:var(--muted)">— optional</span>'}
+      <span><span class="setup-what">${esc(t.label)}</span>${st.essential?'':` <span style="font-size:12px;color:var(--muted)">${esc(tr('swDoneOptional'))}</span>`}
         <div class="setup-why">${esc(t.detail)}</div></span>
     </div>`; }).join('');
-  return `<div class="panel"><h2>You're set up</h2>
-      ${rows || '<p class="sub">Nothing left to check.</p>'}
+  return `<div class="panel"><h2>${esc(tr('swDoneHead'))}</h2>
+      ${rows || `<p class="sub">${esc(tr('swDoneNothingLeft'))}</p>`}
     </div>
     <div class="panel">
-      <button class="btn" type="button" id="sw_first_client">Create your first client</button>
-      <button class="btn btn-grey" type="button" id="sw_done_close" style="margin-left:8px">Close</button>
+      <button class="btn" type="button" id="sw_first_client">${esc(tr('swDoneFirstClientBtn'))}</button>
+      <button class="btn btn-grey" type="button" id="sw_done_close" style="margin-left:8px">${esc(tr('jobCloseBtn'))}</button>
     </div>`;
 }
 function swWireDone(){
