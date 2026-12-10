@@ -1360,3 +1360,28 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - the Business report's feet figures, which follow the browser's locale with an English "ft".
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 42: the office's feet read in the office's number style and unit word
+
+- **Why this item:**
+  - The 3D items left still need your Save to Job decision, and a screenshot API that Google doesn't document.
+  - Gradle is still blocked: `local.properties`' `sdk.dir` points at a folder that doesn't exist.
+  - So I took pass 41's follow-up. Feet figures used a bare `toLocaleString()`, which follows the **browser's** locale, not the office's language. The Business report also added an English " ft", so a French office read "1,234 ft" under French labels, while the satellite overlay already said "pi".
+- **What changed** (`website/dashboard.html`):
+  - Two helpers next to `fmtHrs`. `fmtFeet(v)` gives whole feet in the office's number style ("1,234" / "1 234"). `fmtFt(v)` adds the language's unit word through the existing `satFt` key ("1,234 ft", "1,234 pies", "1 234 pi").
+  - Business report: the Installed tile's "N ft of fence", the Fence types chart and its explain panel, both Feet table columns (Fence types and Job profitability), the feet-per-hour tile (it was `toFixed(1)`) and its rows.
+  - Satellite overlay: the total, the leg lengths drawn on the map, and the "Next leg … total …" line.
+  - CSV columns are unchanged (`toFixed(1)`). No new strings, no CSS changes.
+- **Assumption:** same as pass 41. Spanish reads as US Spanish and French as Canadian French.
+- **Tests:**
+  - a291 (new): it runs `fmtFeet` / `fmtFt` for real in en/es/fr/unknown, sweeps for any feet left on a bare `toLocaleString()` or `+ ' ft'`, and checks the key sites, including that both Feet CSVs still write `toFixed(1)`.
+  - a272: its `satWriteSummary` harness now loads the real helpers (with `LANG`). Its key scan counts `fmtFt(` as a use of `satFt`.
+- **Tests run:**
+  - a291, a272, a290, a284, a267, a287, business-report, sandboxed: green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite: **3498 pass, 0 fail, 130 skipped, 3 todo**. The empty "failing tests:" header is a26's known todo.
+- **Not run:**
+  - Gradle (SDK path). Nothing under `app/` changed.
+  - No live test reached the network.
+- **Found on the way** (logged in the backlog): the run editor's canvas still draws "ft gate" and the scale bar's "ft" in English.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+

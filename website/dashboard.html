@@ -5693,6 +5693,12 @@ const num = v => { const n=parseFloat(v); return isNaN(n)?0:n; };
 const HRS_LOCALE = { en: 'en-US', es: 'es-US', fr: 'fr-CA' };
 const fmtHrs = (v, digits = 1) => (Number(v) || 0).toLocaleString(HRS_LOCALE[LANG] || 'en-US',
   { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/* FEET AS PEOPLE READ THEM. Whole feet in the same office number style as
+   fmtHrs ("1,234" / "1 234"), not the browser's locale, so one office reads
+   the same on every laptop. fmtFt adds each language's unit word through
+   satFt ("1,234 ft", "1,234 pies", "1 234 pi"). CSV columns keep toFixed(). */
+const fmtFeet = v => fmtHrs(Math.round(Number(v) || 0), 0);
+const fmtFt = v => tr('satFt', fmtFeet(v));
 /* A FIELD LEFT EMPTY takes the default; a field with a NUMBER in it is used as
    typed, and 0 is a number.
 
@@ -18313,7 +18319,7 @@ async function bizRender(seq){
       rows: bizJobRows(H.delivered, j => jobStatusLabel(j.status), j => bizDay(bizMs(quoteDeliveredAt(j)))) })
   });
   countTile(tr('bizTileInstalled'), H.installed, P && P.installed, tr('bizXpInstalledHow'),
-    j => j.final_sign_off_at, { sub: tr('bizSubFeet', Math.round(H.feet).toLocaleString()) });
+    j => j.final_sign_off_at, { sub: tr('bizSubFeet', fmtFeet(H.feet)) });
   addTile({
     label: tr('bizTileHours'), value: fmtHrs(H.hours), csv: H.hours.toFixed(2),
     prevCsv: P ? P.hours.toFixed(2) : null, how: tr('bizXpHoursHow'),
@@ -18480,11 +18486,11 @@ async function bizRender(seq){
     const ft = bizByFenceType(uni, { from, to, runsByJob, feetOf, seeMoney, contractOf, costing });
     const sold = ft.filter(r => r.won > 0);
     const chartRows = sold.map(r => ({ label: bizTypeLabel(r.type), value: seeMoney ? r.value : r.feet, _r: r }));
-    barsH('bizTypeChart', chartRows, seeMoney ? money : (v => Math.round(v).toLocaleString() + ' ft'));
+    barsH('bizTypeChart', chartRows, seeMoney ? money : fmtFt);
     pickable('bizTypeChart', i => {
       const r = chartRows[i] && chartRows[i]._r;
       if (!r) return;
-      showExplain({ title: bizTypeLabel(r.type), value: Math.round(r.feet).toLocaleString() + ' ft',
+      showExplain({ title: bizTypeLabel(r.type), value: fmtFt(r.feet),
         how: tr('bizTypeXpHow'), rowsTitle: tr('repXpJobsRowsTitle'),
         rows: bizJobRows(r.jobs, seeMoney ? (j => money(contractOf(j))) : null) });
     });
@@ -18493,7 +18499,7 @@ async function bizRender(seq){
       { k: 'del', label: tr('bizColDelivered'), num: true, html: r => String(r.delivered), csv: r => r.delivered, sort: r => r.delivered },
       { k: 'won', label: tr('bizColWon'), num: true, html: r => String(r.won), csv: r => r.won, sort: r => r.won },
       { k: 'runs', label: tr('bizColRuns'), num: true, html: r => String(r.runs), csv: r => r.runs, sort: r => r.runs },
-      { k: 'feet', label: tr('bizColFeet'), num: true, html: r => Math.round(r.feet).toLocaleString(), csv: r => r.feet.toFixed(1), sort: r => r.feet }
+      { k: 'feet', label: tr('bizColFeet'), num: true, html: r => fmtFeet(r.feet), csv: r => r.feet.toFixed(1), sort: r => r.feet }
     ];
     if (seeMoney) cols.push(
       { k: 'value', label: tr('bizColSigned'), num: true, html: r => money(r.value), csv: r => r.value.toFixed(2), sort: r => r.value },
@@ -18540,9 +18546,9 @@ async function bizRender(seq){
       { label: tr('bizHvE'), value: hve.n ? bizHrs(hve.actual) + ' / ' + bizHrs(hve.estimated) : '—',
         sub: hve.n ? bizFromN(hve.n) : (thinNote || tr('bizHvENone')), how: tr('bizHvEHow'),
         rows: hve.rows.map(r => ({ label: bizJobName(r.job), sub: tr('bizHvERowSub', bizHrs(r.act), r.est > 0 ? bizHrs(r.est) : '—'), amount: '' })) },
-      { label: tr('bizFeetPerHour'), value: hve.feetPerHour == null ? '—' : hve.feetPerHour.toFixed(1),
+      { label: tr('bizFeetPerHour'), value: hve.feetPerHour == null ? '—' : fmtHrs(hve.feetPerHour),
         sub: hve.feetJobs ? bizFromN(hve.feetJobs) : (thinNote || tr('repCycleNoData')), how: tr('bizFeetPerHourHow'),
-        rows: hve.rows.map(r => ({ label: bizJobName(r.job), sub: Math.round(r.feet).toLocaleString() + ' ft · ' + bizHrs(r.act), amount: '' })) }
+        rows: hve.rows.map(r => ({ label: bizJobName(r.job), sub: fmtFt(r.feet) + ' · ' + bizHrs(r.act), amount: '' })) }
     ];
     if (seeMoney) prodTiles.push({ label: tr('bizValuePerHour'), value: hve.valuePerHour == null ? '—' : money(hve.valuePerHour),
       sub: hve.valuePerHour == null ? (thinNote || tr('repCycleNoData')) : thinNote,
@@ -18664,7 +18670,7 @@ async function bizRender(seq){
     const cols = [
       { k: 'job', label: tr('repColCustomer'), html: r => esc(bizJobName(r.job)) + '<div class="sub" style="margin:0">' + esc(jobStatusLabel(r.job.status)) + '</div>', csv: r => bizJobName(r.job), sort: r => bizJobName(r.job).toLowerCase() },
       { k: 'types', label: tr('bizColType'), html: r => esc(r.types || tr('bizTypeNoRuns')), csv: r => r.types, sort: r => r.types },
-      { k: 'feet', label: tr('bizColFeet'), num: true, html: r => Math.round(r.feet).toLocaleString(), csv: r => r.feet.toFixed(1), sort: r => r.feet },
+      { k: 'feet', label: tr('bizColFeet'), num: true, html: r => fmtFeet(r.feet), csv: r => r.feet.toFixed(1), sort: r => r.feet },
       { k: 'quoted', label: tr('repColContract'), num: true, html: r => money(r.quoted), csv: r => n2(r.quoted).toFixed(2), sort: r => n2(r.quoted) },
       { k: 'co', label: tr('bizColCo'), num: true, html: r => n2(r.change_order_count) ? money(r.change_order_total) + '<div class="sub" style="margin:0">' + esc(tr('bizCoCount', r.change_order_count)) + '</div>' : '—', csv: r => n2(r.change_order_total).toFixed(2), sort: r => n2(r.change_order_total) },
       { k: 'coll', label: tr('repColCollected'), num: true, html: r => money(r.collected), csv: r => n2(r.collected).toFixed(2), sort: r => n2(r.collected) },
@@ -21191,7 +21197,7 @@ function satOverlayDraw(g){
         const ft = Math.hypot(b.x - a.x, b.y - a.y) * f;
         if(ft < 4) continue;
         const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-        const t = tr('satFt', Math.round(ft));
+        const t = fmtFt(ft);
         g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.strokeText(t, mx + 6, my - 6);
         g.fillStyle = '#12151A'; g.fillText(t, mx + 6, my - 6);
       }
@@ -21224,7 +21230,7 @@ function satOverlayDraw(g){
 function satWriteSummary(){
   const loop = effectiveClosedLoop(SAT.pts, $('satLoop').checked);
   const total = satLength(SAT.pts, loop, SAT.cLat, SAT.z);
-  $('satTotal').textContent = tr('satFt', Math.round(total).toLocaleString());
+  $('satTotal').textContent = fmtFt(total);
   const corners = Math.max(0, SAT.pts.length - (loop ? 0 : 2));
   $('satBreak').textContent = SAT.pts.length
     ? (SAT.pts.length === 1 ? tr('satPointOne') : tr('satPointsMany', SAT.pts.length)) + ' · '
@@ -21513,7 +21519,7 @@ function updateSatLiveLength(canvasPos){
   const last = SAT.pts[SAT.pts.length-1];
   const legFt = satLength([last, hover], false, SAT.cLat, SAT.z);
   const totalFt = satLength(SAT.pts.concat([hover]), false, SAT.cLat, SAT.z);
-  el.textContent = tr('satNextLeg', Math.round(legFt), Math.round(totalFt));
+  el.textContent = tr('satNextLeg', fmtFeet(legFt), fmtFeet(totalFt));
 }
 
 /** Arrow-key nudge of the last point, one canvas pixel at a time regardless

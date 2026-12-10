@@ -60,6 +60,8 @@ const liveSrc = code(region("function updateSatLiveLength(canvasPos){", "functio
 const wizSrc = code(region("async function openSatelliteForWizard(){", "/** The satellite overlay's \"Use this trace\""));
 const applySrc = code(region("function applyStaticText() {", "async function setLang(code) {"));
 const setLangSrc = code(region("async function setLang(code) {", "function ask({"));
+// The office's number helpers (fmtHrs / fmtFeet / fmtFt), run for real.
+const numSrc = code(region("const HRS_LOCALE =", "const fmtFt =")) + region("const fmtFt =", ";\n") + ";";
 
 // The same substitution as js/i18n.mjs's tr (a270 pins every copy to it).
 const trFor = (c) => (key, ...args) => {
@@ -128,6 +130,7 @@ test("satWriteSummary reads in the office's language", () => {
     const els = { satTotal: { textContent: "" }, satBreak: { textContent: "" }, satSave: { disabled: null },
       satLoop: { checked: loop } };
     const ctx = {
+      LANG: c,
       tr: trFor(c),
       $: (id) => els[id],
       SAT: { pts, cLat: 0, z: 20 },
@@ -135,7 +138,7 @@ test("satWriteSummary reads in the office's language", () => {
       satLength: (p) => p.length * 10.4,
     };
     vm.createContext(ctx);
-    vm.runInContext(summarySrc + "\nsatWriteSummary();", ctx);
+    vm.runInContext(numSrc + "\n" + summarySrc + "\nsatWriteSummary();", ctx);
     return { total: els.satTotal.textContent, line: els.satBreak.textContent, saveOff: els.satSave.disabled };
   };
   const pt = { lat: 0, lon: 0 };
@@ -154,6 +157,7 @@ test("every key the overlay uses exists in en/es/fr with the same %s count", () 
     // tr('key' / setSatText(el, 'key'. Not "mode==='gate'": that is a comparison.
     for (const m of src.matchAll(/\b(?:tr|setSatText)\([^'()=]*'([A-Za-z0-9_]+)'/g)) used.add(m[1]);
     for (const m of src.matchAll(/\?\s*'(sat\w+)'\s*:\s*'(sat\w+)'/g)) { used.add(m[1]); used.add(m[2]); }
+    if (/\bfmtFt\(/.test(src)) used.add("satFt"); // fmtFt writes its feet through satFt
   }
   used.add("satHelpBody");
   assert.ok(used.size >= 40, `expected the overlay to use 40+ keys, found ${used.size}`);
