@@ -755,8 +755,8 @@ test("FIXED: the customer/job import keeps a zero, and still applies the default
   const open = DASH.indexOf("{", iBase);
   const literal = DASH.slice(open, matchClose(DASH, open) + 1);
   const at = (vals, src = literal) =>
-    new Function("$", "num", "numOr", "profile", "return (" + src + ");")(
-      (id) => ({ value: vals[id] ?? "" }), num, numOr, { company_id: "c" });
+    new Function("$", "num", "numOr", "profile", "REFERRAL_IMPORTED", "return (" + src + ");")(
+      (id) => ({ value: vals[id] ?? "" }), num, numOr, { company_id: "c" }, "Imported");
   const zero = at({ s_tax: "0", s_markup: "0", s_labor: "9", s_min: "250" });
   assert.equal(zero.tax_rate_percent, 0, "an imported job is given 7% tax by a company that set none");
   assert.equal(zero.markup_percent, 0, "and 15% markup by a company that set none");

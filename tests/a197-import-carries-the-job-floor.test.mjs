@@ -46,7 +46,7 @@ const stripComments = (s) =>
 // The office's own new-job save, and the import that copies a row onto every
 // job it brings in.
 const SAVE = region("async function wizSaveWho(){", "calibration_pixels_per_foot: 20,");
-const IMPORT = region("const base={", "referral_source:'Imported'");
+const IMPORT = region("const base={", "referral_source:REFERRAL_IMPORTED");
 
 const floorIn = (where, field) => {
   const m = stripComments(where).match(

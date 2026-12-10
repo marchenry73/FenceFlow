@@ -569,7 +569,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     refInstagram:'Instagram', refNextdoor:'Nextdoor', refCustomerReferral:'Customer referral',
     refRepeat:'Repeat customer', refYardSign:'Yard sign', refTruck:'Truck or trailer',
     refLeadService:'Lead service (Angi, Thumbtack)', refBuilder:'Builder or contractor',
-    refRealtor:'Realtor', refHoa:'HOA or property manager',
+    refRealtor:'Realtor', refHoa:'HOA or property manager', refImported:'Imported',
     jobSecRuns:'Fence runs', jobMeasureSatBtn:'Measure from satellite',
     job3dBtn:'View in 3D',
     job3dBlocked:'The browser blocked the 3D studio window. Allow pop-ups for this site and try again.',

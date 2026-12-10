@@ -558,7 +558,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     refInstagram:'Instagram', refNextdoor:'Nextdoor', refCustomerReferral:'Recommandation d’un client',
     refRepeat:'Client fidèle', refYardSign:'Panneau sur le terrain', refTruck:'Camion ou remorque',
     refLeadService:'Service de prospects (Angi, Thumbtack)', refBuilder:'Constructeur ou entrepreneur',
-    refRealtor:'Agent immobilier', refHoa:'Association de propriétaires ou gestionnaire',
+    refRealtor:'Agent immobilier', refHoa:'Association de propriétaires ou gestionnaire', refImported:'Importé',
     jobSecRuns:'Sections de clôture', jobMeasureSatBtn:'Mesurer par satellite',
     job3dBtn:'Voir en 3D',
     job3dBlocked:'Le navigateur a bloqué la fenêtre du studio 3D. Autorisez les fenêtres surgissantes pour ce site et réessayez.',

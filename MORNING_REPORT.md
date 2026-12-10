@@ -1893,3 +1893,37 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - `ns61-probe.mjs`: this pass's scratch. `rm` and `mv` needed approval, so it's emptied to one comment line.
   - `tests/zz-swallow-probe.test.mjs`: pass 53 scratch, a passing placeholder.
 
+## Pass 62 (2026-12-10): lead sources read in the office's language across Reports, and the Lead sources chart groups and taps by source
+- **Why this item:** the top priority's two open sub-steps are still blocked (owner decision on writing runs from Save to Job; no screenshot API on Map3DElement), and Gradle still has no SDK on disk, so the Android audit and the Kotlin pricing replay stay open. From the backlog I took the "stored `Imported` shows in English" item. Checking it showed the problem was bigger: `referral_source` is stored in English on purpose (so two people in different languages don't split one channel), and only the job sheet's picker translated it. Every report printed the stored value, so a Spanish office read "Google search", "Customer referral", "Yard sign" and "Imported" in English.
+- **What changed** (`website/dashboard.html`, en/es/fr.mjs):
+  - New `referralLabel(v)`: a listed source (`REFERRAL_SOURCES`) or the importer's stamp (new `REFERRAL_IMPORTED` constant, new key `refImported`: "Imported" / "Importado" / "Importé") is shown by its label key. It matches ignoring case and spacing, the way `sourceKey` groups. Anything typed is shown as typed. It's for display only: nothing stored changes.
+  - Used in: the Reports **Lead sources** chart, the Business report's **source table** (plus its explanation title, CSV and sort), the Business report's **Source filter** options, and the job picker's extra option when a job holds "Imported". The picker leaves a case variant like "website" as typed, so it never shows two options with the same name.
+  - The chart's grouping moved into a pure `leadSourceBars(won, valueOf)`, with the ranking unchanged (by value, count in the label, count-only fallback, top 8). Two fixes on the way:
+    - It groups by `sourceKey`, as the Business report does. "Website" and "website " used to be two bars.
+    - Each bar carries its jobs. Before, a tap found them by stripping `/ \(\d+\)$/` off the label and comparing raw strings. So a source someone typed as "Not recorded" merged with the jobs that have no source, and in count mode a source named like "Expo (2)" listed no jobs.
+  - The importer now writes `referral_source:REFERRAL_IMPORTED` (same value, one constant).
+- **Assumptions:**
+  - In English, "Lead service" now reads "Lead service (Angi, Thumbtack)" in reports, which is the picker's own label. I kept one name per source rather than adding report-only keys.
+  - The Business report's CSV now writes the source name in the office's language, matching the table it exports (it's a file for people, like the catalog CSV in pass 57).
+  - The importer's two stored notes ("From their old system — …", "Opening balance carried in…") stay English. They're stored text, not labels.
+- **Tests:** new **a307** (8 tests):
+  - every listed source in es/fr, plus the stamp in all three languages;
+  - English unchanged;
+  - case and spacing matching, with typed sources passed through;
+  - `bizSourceLabel`;
+  - grouping spellings into one bar, with each bar holding its own jobs;
+  - a planted failure showing the old tap lookup merging "Not recorded" and losing "Expo (2)";
+  - count mode and the top-8 cut;
+  - the page wiring.
+
+  a307 is red on HEAD (`referralLabel` doesn't exist there). I moved a197's and a25's import-row anchors to the constant: a25 evaluates the row literal, so it now passes `REFERRAL_IMPORTED` in.
+- **Tests run:**
+  - a307, a197, business-report, a37 (sandboxed): 64 pass, 2 skipped, 0 fail.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3607 pass, 0 fail, 130 skipped, 3 todo**. That's pass 61's 3599 plus a307's 8. The first full run had 1 fail: a25 evaluates the import row and didn't know the new constant. Fixed as above.
+- **Not run:**
+  - Gradle (no SDK on disk). Nothing under `app/` changed. The phone's Reports screen may print lead sources raw too; I didn't check or change it (backlog).
+  - No live test or hosted service was touched.
+  - Not checked by eye in a browser. The by-eye check is in the backlog.
+- **Please delete by hand (untracked, not committed):** `ns61-probe.mjs` (pass 61 scratch) and `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder).
+

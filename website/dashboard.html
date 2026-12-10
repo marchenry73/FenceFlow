@@ -17866,42 +17866,19 @@ async function renderReports(){
     });
   }
 
-  // Lead sources
-  const bySrc={};
-  won.forEach(j=>{
-    const k=(j.referral_source||'').trim()||tr('bizMethodNone');
-    bySrc[k]=(bySrc[k]||0)+1;
-  });
-  // Counting won jobs treats a $900 gate the same as a $40,000 install, so a
-  // source can look like your best while bringing in the least. Ranked by
-  // contract value instead, with the job count kept on the label so a single
-  // large job cannot masquerade as a strong channel. A won job's value is the
-  // price the customer accepted where one stands (billableTotalOf).
+  // Lead sources. A won job's value is the price the customer accepted where
+  // one stands (billableTotalOf).
   const agreedValue = j => Number(billableTotalOf(j, anchorOrdersOf(j)) || 0);
-  const srcValue={};
-  won.forEach(j=>{
-    const k=(j.referral_source||'').trim()||tr('bizMethodNone');
-    srcValue[k]=srcValue[k]||{value:0,n:0};
-    srcValue[k].value+=agreedValue(j);
-    srcValue[k].n+=1;
-  });
-  const leadRows=Object.entries(srcValue)
-    .map(([k,v])=>({label:`${k} (${v.n})`, value:v.value}))
-    .sort((a,b)=>b.value-a.value).slice(0,8);
-  const byValue = leadRows.some(r=>r.value>0);
-  const leadShown = byValue ? leadRows
-    : Object.entries(bySrc).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>({label:k,value:v}));
+  const { rows: leadShown, byValue } = leadSourceBars(won, agreedValue);
   barsH('chartLeads', leadShown, byValue ? money : (v=>String(v)));
   pickable('chartLeads', i => {
     const row = leadShown[i];
     if(!row) return;
-    const src = row.label.replace(/ \(\d+\)$/,'');
-    const mine = won.filter(j=>((j.referral_source||'').trim()||tr('bizMethodNone'))===src);
     showExplain({
-      title: src, value: byValue ? money(row.value) : String(row.value),
+      title: row.name, value: byValue ? money(row.value) : String(row.value),
       how: tr(byValue ? 'repXpLeadValueHow' : 'repXpLeadCountHow'),
       rowsTitle: tr('repFunnelJobsTitle'),
-      rows: mine.map(j=>({ label:j.customer_name||tr('jobUnnamed'), sub:j.address||'',
+      rows: row.jobs.map(j=>({ label:j.customer_name||tr('jobUnnamed'), sub:j.address||'',
         amount: money(agreedValue(j)) }))
     });
   });
@@ -18063,7 +18040,43 @@ function bizDur(m, unit){
 }
 function bizFromN(n){ return n === 1 ? tr('repCycleFromJob', 1) : tr('repCycleFromJobs', n); }
 function bizTypeLabel(t){ return t ? bizPretty(t) : tr('bizTypeNoRuns'); }
-function bizSourceLabel(r){ return r.key ? r.label : tr('bizSourceNone'); }
+function bizSourceLabel(r){ return r.key ? referralLabel(r.label) : tr('bizSourceNone'); }
+
+/**
+ * The Reports tab's "Lead sources" bars: won jobs per source, top 8.
+ *
+ * Counting won jobs treats a $900 gate the same as a $40,000 install, so a
+ * source can look like your best while bringing in the least. Bars are ranked
+ * by contract value instead, with the job count kept on the label so a single
+ * large job cannot masquerade as a strong channel. Only when no won job has a
+ * value does it fall back to counting.
+ *
+ * Jobs are grouped by sourceKey, as the Business report groups them, so
+ * "Website" and "website " are one bar, and each bar carries its own jobs, so
+ * tapping it never has to read its source back out of the label. The name is
+ * referralLabel's, in the office's language; a job with no source is
+ * "Not recorded" rather than a source someone could also have typed.
+ */
+function leadSourceBars(won, valueOf){
+  const groups = new Map();
+  won.forEach(j => {
+    const k = sourceKey(j.referral_source);
+    if (!groups.has(k)) groups.set(k, { key: k,
+      name: k ? referralLabel(j.referral_source) : tr('bizMethodNone'), value: 0, jobs: [] });
+    const g = groups.get(k);
+    g.value += Number(valueOf(j) || 0);
+    g.jobs.push(j);
+  });
+  const all = [...groups.values()];
+  const byValue = all.some(g => g.value > 0);
+  const rows = (byValue
+    ? all.sort((a, b) => b.value - a.value)
+         .map(g => ({ key: g.key, name: g.name, label: g.name + ' (' + g.jobs.length + ')', value: g.value, jobs: g.jobs }))
+    : all.sort((a, b) => b.jobs.length - a.jobs.length)
+         .map(g => ({ key: g.key, name: g.name, label: g.name, value: g.jobs.length, jobs: g.jobs }))
+  ).slice(0, 8);
+  return { rows, byValue };
+}
 
 /** A movement chip, in the page's existing .delta style. */
 function bizChip(delta, cmp){
@@ -18199,7 +18212,7 @@ function repBizFilterOptions(){
     `<option value="${esc(s)}">${esc(jobStatusLabel(s))}</option>`));
   // One option per source however it was typed; the first spelling names it.
   const srcs = new Map();
-  jobs.forEach(j => { const k = sourceKey(j.referral_source); if (k && !srcs.has(k)) srcs.set(k, String(j.referral_source).trim()); });
+  jobs.forEach(j => { const k = sourceKey(j.referral_source); if (k && !srcs.has(k)) srcs.set(k, referralLabel(j.referral_source)); });
   [...srcs.entries()].sort((a, b) => a[1].localeCompare(b[1])).forEach(([k, label]) =>
     srcSel.insertAdjacentHTML('beforeend', `<option value="${esc(k)}">${esc(label)}</option>`));
   srcSel.insertAdjacentHTML('beforeend', `<option value="__none__">${esc(tr('bizSourceNone'))}</option>`);
@@ -19717,6 +19730,31 @@ const REFERRAL_SOURCES = [
   ['HOA or property manager', 'refHoa'],
 ];
 
+/* What the "Import their data" overlay stamps on every job it creates. Stored
+   in English for the same reason as the list above. */
+const REFERRAL_IMPORTED = 'Imported';
+
+/**
+ * The name a person reads for a stored lead source, in the office's language.
+ *
+ * The column holds the English value (see REFERRAL_SOURCES), and the reports
+ * printed it as stored, so before this a Spanish office's charts read "Google
+ * search", "Customer referral" and "Imported". A listed value, or the
+ * importer's stamp, is named by its label key, matched the way sourceKey groups
+ * (case and spacing ignored), so "website" typed on the phone reads like
+ * "Website". Anything else is what someone typed, and is shown as typed.
+ * Display only: never write this back, and never group by it.
+ */
+function referralLabel(v){
+  const raw = String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
+  const k = raw.toLowerCase();
+  if (!k) return '';
+  const hit = REFERRAL_SOURCES.find(o => o[0].toLowerCase() === k);
+  if (hit) return tr(hit[1]);
+  if (k === REFERRAL_IMPORTED.toLowerCase()) return tr('refImported');
+  return raw;
+}
+
 /* The picker's "something else" choice: a marker for an intention, not an
    answer. It is never what the select holds by the time anything reads it --
    onReferralPick puts the select straight back to blank and opens the free-text
@@ -19743,7 +19781,11 @@ function fillReferralOptions(id, current){
   const known = REFERRAL_SOURCES.some(o => o[0] === cur);
   const opts = ['<option value="">' + esc(tr('refNotRecorded')) + '</option>']
     .concat(REFERRAL_SOURCES.map(o => '<option value="' + esc(o[0]) + '">' + esc(tr(o[1])) + '</option>'));
-  if (cur && !known) opts.push('<option value="' + esc(cur) + '">' + esc(cur) + '</option>');
+  // Only the importer's own stamp is renamed here. A case variant of a listed
+  // value ("website") keeps its spelling, or the picker would show two
+  // options with the same name.
+  if (cur && !known) opts.push('<option value="' + esc(cur) + '">'
+    + esc(cur === REFERRAL_IMPORTED ? tr('refImported') : cur) + '</option>');
   opts.push('<option value="' + esc(REFERRAL_OTHER) + '">' + esc(tr('refOther')) + '</option>');
   sel.innerHTML = opts.join('');
   sel.value = cur;
@@ -27806,7 +27848,7 @@ async function runImport(){
     // default only ever fills a blank at insert time.
     minimum_job_charge:numOr($('s_min').value, 200),
     minimum_labor_charge:numOr($('s_min_labor').value, 200),
-    referral_source:'Imported'
+    referral_source:REFERRAL_IMPORTED
   };
   // Ids are minted here rather than left to the database, so the opening
   // balance written afterwards knows which job it belongs to.
