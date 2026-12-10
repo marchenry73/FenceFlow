@@ -106,7 +106,7 @@ test("wizRunSummary reads in the office's language", () => {
   assert.equal(run("en", typed, 2), `${lang.en.fenceTypeVinyl} · 6 ft tall · 120 ft typed · 2 gates`);
   assert.equal(run("en", drawn, 1), `${lang.en.fenceTypeWood} · 4 ft tall · measured · 1 gate`);
   assert.equal(run("en", drawn, 0), `${lang.en.fenceTypeWood} · 4 ft tall · measured`);
-  assert.equal(run("es", typed, 2), `${lang.es.fenceTypeVinyl} · 6 pies de alto · 120 pies escritos · 2 puertas`);
+  assert.equal(run("es", typed, 2), `${lang.es.fenceTypeVinyl} · 6 pies de alto · 120 pies escritos · 2 portones`);
   assert.equal(run("fr", drawn, 1), `${lang.fr.fenceTypeWood} · 4 pi de haut · mesurée · 1 portail`);
 });
 

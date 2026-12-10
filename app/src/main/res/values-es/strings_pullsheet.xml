@@ -19,7 +19,7 @@
     <string name="pull_sheet_section_panels">Paneles, rieles y tablillas</string>
     <string name="pull_sheet_section_caps">Tapas y remates</string>
     <string name="pull_sheet_section_concrete">Concreto</string>
-    <string name="pull_sheet_section_gates">Herrajes de puerta</string>
+    <string name="pull_sheet_section_gates">Herrajes de portón</string>
     <string name="pull_sheet_section_other">Todo lo demás</string>
 
     <string name="pull_sheet_qty_line">%1$s %2$s  %3$s</string>

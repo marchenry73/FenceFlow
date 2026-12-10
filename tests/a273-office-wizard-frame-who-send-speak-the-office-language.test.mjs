@@ -81,7 +81,7 @@ test("the frame's buttons carry a data-t, and wizPaintFrame reads in each langua
     return [els.wizStepTitle.textContent, els.wizStepLabel.textContent, els.wizNext.textContent];
   };
   assert.deepEqual(run("en", { step: 3, job: {} }), ["New client", "Step 3 of 7 — Fence line & gates", "Next"]);
-  assert.deepEqual(run("es", { step: 3, job: {} }), ["Cliente nuevo", "Paso 3 de 7 — Cerca y puertas", "Siguiente"]);
+  assert.deepEqual(run("es", { step: 3, job: {} }), ["Cliente nuevo", "Paso 3 de 7 — Cerca y portones", "Siguiente"]);
   assert.deepEqual(run("fr", { step: 7, job: { customer_name: "Dupont" } }), ["Dupont", "Étape 7 sur 7 — Envoi", "Terminer"]);
   assert.equal(run("es", { step: 2, revisit: true, job: {} })[2], "Guardar y volver");
   // Closed wizard: nothing to paint, and no throw (setLang calls it regardless).

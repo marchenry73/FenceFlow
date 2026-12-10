@@ -1068,3 +1068,46 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Not run:** Gradle (approval). No live test reached the network.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 34: Spanish calls a gate "portón" everywhere
+
+- **Why this item:**
+  - The top 3D item is still waiting on your Save to Job decision and on a screenshot API Google hasn't documented.
+  - Gradle still needs approval (`./gradlew --version` was refused again), so the Android audit and the Kotlin parity check stay open.
+  - From the Discovered Backlog I took the puerta/portón split. It's the kind of thing a Spanish-reading office notices every day.
+- **The bug:** Spanish used two words for a gate, so it read as two different things.
+  - The run editor said "Agregar una puerta", right beside the satellite trace's "Colocar un portón".
+  - Settings had "Tarifa de puerta", while the Setup checklist said "El precio de sus portones".
+  - The wizard step was "Cerca y puertas".
+  - On the phone, the drawing screen said "Portón" for the mode but "¿Quitar … la puerta?" in the remove hint and dialog. The pull sheet said "Herrajes de puerta" and the estimate screen said "Portones".
+- **Decision: "portón".**
+  - The customer already sees it: the quote page, the approval email, the public site and the lead form.
+  - Most of the phone app and the office's satellite overlay and catalog said it too, so this was the smaller change (38 strings, against about 75 that say portón).
+  - **Assumption:** the office doesn't mean "puerta" as a pedestrian gate versus "portón" as a drive gate. Nothing in the data model tells them apart (a gate is a width), and the usage didn't follow that line either.
+- **What changed:**
+  - `website/js/i18n/es.mjs`: 17 strings.
+    - Run editor, gate-change summaries for reapproval, quote breakdown ("Cargo por portones", "1 portón"), Settings' gate rate (label, note, error), template gate fields.
+    - The wizard (step name, rates, Build step's gate defaults, the "settings read failed" message, the satellite-placed note), plus a Reports explainer.
+  - `app/src/main/res/values-es/strings*.xml`: 21 strings across four files.
+  - "Puerta" is feminine and "portón" masculine, so every article, pronoun and adjective that pointed at a changed word moved too. Examples: "Deshacer lo devuelve", "Un portón solo", "Los portones son tan anchos", "Colocado … Quitar lo saca".
+  - No string keys or `%s`/`%1$s` placeholders changed.
+- **Tests:**
+  - New `tests/a286-spanish-says-porton-for-a-gate.test.mjs` (4 tests). It checks that:
+    - no Spanish source says "puerta". It covers es.mjs, quote/index/lead.html, the approval email and every values-es XML file;
+    - the office keys that used to say puerta now say portón, and agree with the satellite overlay and the catalog;
+    - the phone strings carry the masculine articles;
+    - each values-es file still has balanced `<string>` tags and ends in `</resources>`. That stands in for the resource compile Gradle couldn't run.
+  - a269 and a273 pinned "2 puertas" and "Cerca y puertas"; I updated both.
+- **Tests run:**
+  - a286, a269, a273 and a210, sandboxed: 21/21 green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`), run twice:
+    - First run: 3474 pass, 1 fail. The failure was **a217** again, as a whole-file failure, and it passes alone (28/28). It doesn't read any string this pass touched.
+    - Second run: **3475 pass, 0 fail, 130 skipped**.
+- **Not run:**
+  - Gradle (`./gradlew` needs approval). Only Spanish resource text changed under `app/`, with no keys or format arguments touched. The Kotlin unit tests don't read values-es, and none mention "puerta".
+  - No live test reached the network.
+- **Backlog:**
+  - New: a by-eye check of the longer word in the office and phone layouts.
+  - Updated: the a217 note, with this pass's sighting.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+
