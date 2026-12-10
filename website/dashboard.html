@@ -12940,10 +12940,15 @@ function prodStageLabel(s){
   return PROD_STAGE_KEYS[s] ? tr(PROD_STAGE_KEYS[s]) : s;
 }
 /* Under a day in hours, a day or more in days -- matches how "waited" and
-   "clocked in long" already read elsewhere on this page. */
+   "clocked in long" already read elsewhere on this page. The figure is in
+   the office's number style (fmtHrs: "1.5" / "1,5") and the unit is the
+   language's own ("1.5h", "1.5 d", "1,5 j"). The cut-over is decided on the
+   rounded figure, so 23.96 hours reads "1.0d", never "24.0h". */
 function fmtDuration(hours){
   if(hours==null || !isFinite(hours)) return '—';
-  return hours < 24 ? hours.toFixed(1)+'h' : (hours/24).toFixed(1)+'d';
+  return Math.round(hours * 10) < 240
+    ? tr('prodDurHours', fmtHrs(hours))
+    : tr('prodDurDays', fmtHrs(hours / 24));
 }
 /* job_stage_events in ascending entered_at order, grouped by job. The last
    entry for a job is the stage it is on now (jobs.production_stage says the

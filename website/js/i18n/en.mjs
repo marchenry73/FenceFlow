@@ -812,6 +812,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     prodSlowTag:'longer than usual', prodSlowTitle:'Your own median for this stage is %s.',
     prodStageSet:'Set', prodStageBuild:'Build', prodStagePunch:'Punch', prodStageDone:'Done',
     prodInStage:'In this stage %s',
+    prodDurHours:'%sh', prodDurDays:'%sd',
     prodMoveAria:'Move %s to a different production stage',
     prodMovedMsg:'Moved to %s.',
     prodTimeNoteHasData:'How long a sold job has stayed in each stage before moving to the next one, from every recorded move so far.',

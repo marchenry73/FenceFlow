@@ -1385,3 +1385,36 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found on the way** (logged in the backlog): the run editor's canvas still draws "ft gate" and the scale bar's "ft" in English.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 43: stage durations read in the office's language
+
+- **Why this item:**
+  - The 3D items left still need your Save to Job decision, and a screenshot API that Google doesn't document.
+  - Gradle is still blocked: `local.properties`' `sdk.dir` points at a folder that doesn't exist.
+  - So I took the last open hours-format follow-up from pass 41. `fmtDuration` built its figure with `toFixed()` and an English "h" / "d". It feeds the Production board's "In this stage …" pill, the "longer than usual" tooltip and the "Average time to move on" column. A French office therefore read "Sur cette étape depuis 1.5d".
+- **What changed:**
+  - `website/dashboard.html`: `fmtDuration` now reads the figure through `fmtHrs` and the unit through two new keys, `prodDurHours` / `prodDurDays` (en/es/fr).
+  - How it reads now:
+    - en: "1.5h" / "1.5d", exactly as before.
+    - es: "1.5 h" / "1.5 d".
+    - fr: "1,5 h" / "1,5 j".
+  - In es and fr the space before the unit is a no-break space, so a narrow pill never wraps the unit onto its own line.
+  - **Small bug fixed on the way:** the switch from hours to days was decided on the unrounded figure, so 23.96 hours read "24.0h". It's now decided on the rounded figure, so that reads "1.0d".
+  - **Assumption:** Spanish separates the unit with a space, as SI style does. English keeps its compact "1.5h", so nothing changes in English.
+- **Tests:**
+  - a292 (new) runs the real `fmtDuration` with the real en/es/fr strings. It covers:
+    - number style and unit word in each language;
+    - the rounded cut-over;
+    - '—' when there's no figure;
+    - both keys present in every language, each with one `%s`;
+    - a sweep that no `toFixed() + 'd'` is left.
+  - a290: dropped its one named exception, `fmtDuration`.
+- **Tests run:**
+  - a292, a290, a291 sandboxed: green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite: **3503 pass, 0 fail, 130 skipped, 3 todo**. The empty "failing tests:" header is a26's known todo.
+  - My first full run after the no-break-space change was red, 1 fail: an arithmetic slip in my own new test (I meant 1,000 days and wrote 36,000). I fixed the test and reran: green.
+- **Not run:**
+  - Gradle (SDK path). Nothing under `app/` changed.
+  - No live test reached the network.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+

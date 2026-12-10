@@ -798,6 +798,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     prodSlowTag:'más de lo normal', prodSlowTitle:'Su propia mediana para esta etapa es %s.',
     prodStageSet:'Plantar', prodStageBuild:'Construir', prodStagePunch:'Retoques', prodStageDone:'Terminado',
     prodInStage:'En esta etapa %s',
+    prodDurHours:'%s h', prodDurDays:'%s d',
     prodMoveAria:'Mover %s a otra etapa de producción',
     prodMovedMsg:'Movido a %s.',
     prodTimeNoteHasData:'Cuánto tiempo se queda un trabajo vendido en cada etapa antes de pasar a la siguiente, con todos los movimientos registrados hasta ahora.',

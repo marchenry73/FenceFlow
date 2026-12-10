@@ -798,6 +798,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     prodSlowTag:'plus long que d’habitude', prodSlowTitle:'Votre propre médiane pour cette étape est %s.',
     prodStageSet:'Planter', prodStageBuild:'Monter', prodStagePunch:'Retouches', prodStageDone:'Terminé',
     prodInStage:'Sur cette étape depuis %s',
+    prodDurHours:'%s h', prodDurDays:'%s j',
     prodMoveAria:'Déplacer %s vers une autre étape de production',
     prodMovedMsg:'Déplacé vers %s.',
     prodTimeNoteHasData:'Combien de temps un chantier vendu reste à chaque étape avant de passer à la suivante, d’après tous les mouvements enregistrés jusqu’ici.',

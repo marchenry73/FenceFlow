@@ -15,8 +15,8 @@
 //   1. fmtHrs, run for real, gives each language's style, fixed decimals,
 //      grouped thousands, 0 for junk, and English for an unknown language.
 //   2. No on-screen hours figure is still built as toFixed(n) + 'h' / ' h'
-//      (fmtDuration, a waited-for duration with an English 'd', is the one
-//      named exception, logged in NIGHT_SHIFT.md).
+//      (no exceptions since pass 43: fmtDuration now reads through fmtHrs
+//      too, and a292 guards it).
 //   3. The Schedule, Reports and Business report sites read through fmtHrs,
 //      and the labour table's CSV still writes plain toFixed(2).
 import { test } from "node:test";
@@ -67,7 +67,7 @@ test("no on-screen hours figure is built with toFixed() any more", () => {
   const lines = html.split("\n");
   const bad = [];
   lines.forEach((l, i) => {
-    if (/toFixed\(\d\)\s*\}?\s*\+?\s*['"`]?\s?h\b/.test(l) && !/^\s*return hours < 24 \?/.test(l)) {
+    if (/toFixed\(\d\)\s*\}?\s*\+?\s*['"`]?\s?h\b/.test(l)) {
       bad.push(`${i + 1}: ${l.trim()}`);
     }
   });
