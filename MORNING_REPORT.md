@@ -1541,3 +1541,34 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found on the way** (logged in the backlog): the pay table gives an hourly worker a bare "$32.00" but a per-foot worker "$1.50/pie".
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. They're untracked and not committed, and `rm` still needs approval.
 
+## Pass 48: French writes a length as "N pi" everywhere
+- **Why this item:** The top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call. The 4K snapshot needs a Map3DElement screenshot API I can't check offline. Gradle still can't run, so the Android audit is blocked too. Next in the backlog was the French "pi"/"pieds" split that pass 46 logged.
+- **What changed:**
+  - **The rule:** a figure (or a placeholder) followed by the unit is written "pi". That was already true of nearly every string, and it matches the "$/pi" labels. The noun in running prose stays "pieds" ("Les pieds sont la longueur…", "Côtés, en pieds").
+  - `website/js/i18n/fr.mjs` (3 strings):
+    - `reTotalFt`: "%s pi en tout";
+    - `cancelFee`: "Travail non fait, %s pi à 1 $";
+    - `settingsPaceNote`: "125 pi par jour".
+  - `app/src/main/res/values-fr` (9 strings):
+    - the five `run_split_*` figures (the split-a-side dialog);
+    - `jd_cancel_fee`;
+    - `sat_extent_note`;
+    - the posts guide's "6 à 8 pi";
+    - `word_ft`. That one also changes the job sheet's build phrase ("6 et 4 pi").
+  - **Assumption:** the public pages' "248 pieds chiffrés" (index.html) and "Environ 120 pieds de clôture…" (lead.html placeholder) are written for homeowners in full words, so I left them alone. That's logged as an owner decision.
+- **Tests:**
+  - a297 (new):
+    - no fr.mjs or values-fr string puts "pieds" right after a figure or placeholder;
+    - the prose noun is untouched;
+    - each changed string reads as intended;
+    - the two phone XML files stay balanced.
+  - No existing test pinned the old wording.
+- **Tests run:**
+  - a297 sandboxed: 5/5 green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3522 pass, 0 fail, 130 skipped, 3 todo**. The "failing tests:" header with nothing under it is a26's long-standing todo.
+- **Not run:**
+  - Gradle (no SDK reachable). Only string values changed under `app/`: no new names, no format arguments added or removed. a297 checks the XML stays balanced.
+  - No live test or hosted service was touched.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. They're untracked and not committed.
+
