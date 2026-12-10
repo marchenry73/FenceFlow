@@ -24096,24 +24096,37 @@ function wizRunFeetFromPoints(){
 
 function wizGateRowsHtml(){
   const gates = wiz.currentRun.gates;
-  if(!gates.length) return '<div class="empty">No gates on this run.</div>';
+  if(!gates.length) return `<div class="empty">${esc(tr('reNoGates'))}</div>`;
   return gates.map((g,i)=>`
-    ${g.placed ? '<p class="sub" style="margin:0 0 2px;font-size:11px">Placed on the satellite trace — Remove takes it off the run.</p>' : ''}
+    ${g.placed ? `<p class="sub" style="margin:0 0 2px;font-size:11px">${esc(tr('wizGatePlacedNote'))}</p>` : ''}
     <div class="wiz-row3" style="align-items:end;margin-bottom:6px">
-      <div><label>Width (ft)</label><input type="number" step="0.5" class="wz-gate-w" data-i="${i}" value="${g.widthFt}"></div>
-      <div><label>Mounting</label><select class="wz-gate-m" data-i="${i}">
-        <option value="LINE" ${g.mounting==='LINE'?'selected':''}>Line</option>
-        <option value="WALL" ${g.mounting==='WALL'?'selected':''}>Wall</option>
-        <option value="LINE_TO_WALL" ${g.mounting==='LINE_TO_WALL'?'selected':''}>Line to wall</option>
+      <div><label>${esc(tr('wizGateWidthLbl'))}</label><input type="number" step="0.5" class="wz-gate-w" data-i="${i}" value="${g.widthFt}"></div>
+      <div><label>${esc(tr('wizGateMountLbl'))}</label><select class="wz-gate-m" data-i="${i}">
+        <option value="LINE" ${g.mounting==='LINE'?'selected':''}>${esc(tr('gateMountLine'))}</option>
+        <option value="WALL" ${g.mounting==='WALL'?'selected':''}>${esc(tr('gateMountWall'))}</option>
+        <option value="LINE_TO_WALL" ${g.mounting==='LINE_TO_WALL'?'selected':''}>${esc(tr('gateMountLineToWall'))}</option>
+        <option value="LATCHES_TO_WALL" ${g.mounting==='LATCHES_TO_WALL'?'selected':''}>${esc(tr('gateMountLatchesToWall'))}</option>
       </select></div>
       <div style="display:flex;gap:6px;align-items:end">
-        <div style="flex:1"><label>Swing</label><select class="wz-gate-s" data-i="${i}">
-          <option value="IN" ${g.swing==='IN'?'selected':''}>In</option>
-          <option value="OUT" ${g.swing==='OUT'?'selected':''}>Out</option>
+        <div style="flex:1"><label>${esc(tr('wizGateSwingLbl'))}</label><select class="wz-gate-s" data-i="${i}">
+          <option value="IN" ${g.swing==='IN'?'selected':''}>${esc(tr('wizSwingIn'))}</option>
+          <option value="OUT" ${g.swing==='OUT'?'selected':''}>${esc(tr('wizSwingOut'))}</option>
         </select></div>
-        <button class="btn btn-sm btn-grey" type="button" data-gate-rm="${i}">Remove</button>
+        <button class="btn btn-sm btn-grey" type="button" data-gate-rm="${i}">${esc(tr('reRemoveGate'))}</button>
       </div>
     </div>`).join('');
+}
+
+/** The grey line under a run in the wizard's list: type, height, how it was
+    measured, gates. Plain text (the caller escapes it once), built from tr()
+    pieces so a Spanish or French office reads its own language -- the run
+    list used to say "6 ft tall · 120 ft typed · 2 gates" in every language. */
+function wizRunSummary(r, gateCount){
+  const parts = [wizFenceTypeLabel(r.fence_type), tr('wizRunFtTall', r.panel_height_ft)];
+  if(r.manual_linear_feet) parts.push(tr('wizRunFtTyped', Math.round(r.manual_linear_feet)));
+  else if(r.points_encoded) parts.push(tr('wizRunMeasuredWord'));
+  if(gateCount) parts.push(gateCount===1 ? tr('opRunGateOne') : tr('opRunGates', gateCount));
+  return parts.join(' · ');
 }
 
 function wizStepRunsHtml(){
@@ -24123,40 +24136,39 @@ function wizStepRunsHtml(){
     return `
     <div style="padding:7px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center">
       <div>
-        <strong>${esc(r.label)||'Untitled run'}</strong>
-        <div class="sub" style="font-size:12px">${esc(wizFenceTypeLabel(r.fence_type))} · ${r.panel_height_ft} ft tall
-          ${r.manual_linear_feet?(' · '+Math.round(r.manual_linear_feet)+' ft typed'):(r.points_encoded?' · measured':'')}
-          ${gateCount ? ' · '+gateCount+' gate'+(gateCount===1?'':'s') : ''}</div>
+        <strong>${esc(r.label || tr('opUntitledRun'))}</strong>
+        <div class="sub" style="font-size:12px">${esc(wizRunSummary(r, gateCount))}</div>
       </div>
-      ${canEdit() ? `<button class="btn btn-sm btn-grey" type="button" data-wiz-rm="${r.id}" data-wiz-rm-label="${esc(r.label)}">Remove</button>` : ''}
+      ${canEdit() ? `<button class="btn btn-sm btn-grey" type="button" data-wiz-rm="${r.id}" data-wiz-rm-label="${esc(r.label)}">${esc(tr('wizRemoveRunBtn'))}</button>` : ''}
     </div>`;
-  }).join('') : '<div class="empty">No fence runs added yet.</div>';
+  }).join('') : `<div class="empty">${esc(tr('wizNoRunsYet'))}</div>`;
 
   const cr = wiz.currentRun;
-  const measured = cr.points ? `<div class="sub" style="margin-top:6px">Measured: ${Math.round(wizRunFeetFromPoints())} ft, `
-    + `${cr.points.length} points${cr.closed_loop?', closed loop':''}. <a href="#" id="wz_run_clear_trace">Clear</a></div>` : '';
+  const measured = cr.points ? `<div class="sub" style="margin-top:6px">`
+    + esc(tr(cr.closed_loop ? 'wizMeasuredLoop' : 'wizMeasured', Math.round(wizRunFeetFromPoints()), cr.points.length))
+    + ` <a href="#" id="wz_run_clear_trace">${esc(tr('wizClearTrace'))}</a></div>` : '';
 
   return `
-    <div class="panel"><h2>Runs on this job</h2>${list}</div>
-    <div class="panel"><h2>Add a run</h2>
-      <label>Call it</label><input id="wz_run_label" placeholder="Back yard" value="${esc(cr.label)}">
+    <div class="panel"><h2>${esc(tr('wizRunsHead'))}</h2>${list}</div>
+    <div class="panel"><h2>${esc(tr('wizAddRunHead'))}</h2>
+      <label>${esc(tr('wizRunNameLbl'))}</label><input id="wz_run_label" placeholder="${esc(tr('wizRunNamePh'))}" value="${esc(cr.label)}">
       <div class="wiz-row2">
-        <div><label>Footage (typed)</label><input id="wz_run_feet" type="number" step="0.5" value="${esc(cr.manual_linear_feet)}" ${cr.points?'disabled':''}></div>
-        <div><label>Corners</label><input id="wz_run_corners" type="number" step="1" value="${cr.manual_corner_count||0}" ${cr.points?'disabled':''}></div>
+        <div><label>${esc(tr('wizRunFeetLbl'))}</label><input id="wz_run_feet" type="number" step="0.5" value="${esc(cr.manual_linear_feet)}" ${cr.points?'disabled':''}></div>
+        <div><label>${esc(tr('wizRunCornersLbl'))}</label><input id="wz_run_corners" type="number" step="1" value="${cr.manual_corner_count||0}" ${cr.points?'disabled':''}></div>
       </div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:6px">
-        <input type="checkbox" id="wz_run_loop" ${cr.closed_loop?'checked':''} style="width:auto" ${cr.points?'disabled':''}> Closed loop
+        <input type="checkbox" id="wz_run_loop" ${cr.closed_loop?'checked':''} style="width:auto" ${cr.points?'disabled':''}> ${esc(tr('wizClosedLoopLbl'))}
       </label>
       <div style="margin:10px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <span class="sub">— or —</span>
-        <button class="btn btn-sm btn-grey" type="button" id="wz_run_measure">Measure from satellite</button>
+        <span class="sub">${esc(tr('wizOrWord'))}</span>
+        <button class="btn btn-sm btn-grey" type="button" id="wz_run_measure">${esc(tr('jobMeasureSatBtn'))}</button>
       </div>
       ${measured}
-      <h2 style="margin-top:14px">Gates</h2>
+      <h2 style="margin-top:14px">${esc(tr('reGatesLbl'))}</h2>
       <div id="wz_gate_rows">${wizGateRowsHtml()}</div>
-      <button class="btn btn-sm btn-grey" type="button" id="wz_add_gate" style="margin-top:6px">Add a gate</button>
+      <button class="btn btn-sm btn-grey" type="button" id="wz_add_gate" style="margin-top:6px">${esc(tr('reAddGateBtn'))}</button>
       <div class="msg" id="wizRunMsg" style="margin-top:10px"></div>
-      <button class="btn" type="button" id="wz_add_run" style="margin-top:10px">Add this run</button>
+      <button class="btn" type="button" id="wz_add_run" style="margin-top:10px">${esc(tr('wizAddRunBtn'))}</button>
     </div>`;
 }
 
@@ -24308,7 +24320,9 @@ async function wizAddRun(){
   }
 
   const overrides = buildRunOverrides(wiz.spec, {
-    label: (cr.label||'').trim() || 'Untitled run',
+    // Stored, so the phones show it too: written in the office's language, the
+    // same word the job sheet shows for a run with no name.
+    label: (cr.label||'').trim() || tr('opUntitledRun'),
     points_encoded: pointsEncoded, gates_encoded: gatesEncoded, closed_loop: closedLoop,
     manual_linear_feet: manualFeet, manual_corner_count: manualCorners,
   });
@@ -24329,9 +24343,9 @@ async function wizAddRun(){
 async function wizRemoveRun(id, label){
   if(!canEdit()) return;
   const ok = await ask({
-    title: `Remove "${label||'this run'}"?`,
-    body: 'It moves to the trash rather than being destroyed, the same as any other fence run in the app.',
-    confirmLabel: 'Remove', danger: true,
+    title: tr('wizRemoveRunAsk', label || tr('opUntitledRun')),
+    body: tr('wizRemoveRunBody'),
+    confirmLabel: tr('wizRemoveRunBtn'), danger: true,
   });
   if(!ok) return;
   const {error} = await db.from('fence_runs')
@@ -24508,8 +24522,8 @@ function wizRenderEstimateResult(){
     const run = runs.find(r=>r.sync_id===u.run_sync_id);
     const ft = run ? run.fence_type : 'UNIVERSAL';
     return `<div class="panel" style="background:var(--surface)">
-      <div class="sub" style="margin-bottom:6px">No catalog match for <b>${esc(u.role)}</b> on
-        ${esc(run ? (run.label||'Untitled run') : 'a run')} (${esc(wizFenceTypeLabel(ft))}).</div>
+      <div class="sub" style="margin-bottom:6px">${esc(tr('wizNoMatchOn', u.role,
+        run ? (run.label || tr('opUntitledRun')) : tr('wizARunWord'), wizFenceTypeLabel(ft)))}</div>
       <div class="wiz-row3">
         <div><label>Name</label><input id="wz_cat_name_${i}" placeholder="6 ft white privacy panel"></div>
         <div><label>Unit</label><input id="wz_cat_unit_${i}" value="EA"></div>

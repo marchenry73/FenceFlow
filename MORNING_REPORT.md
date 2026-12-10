@@ -368,3 +368,41 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Not checked in a browser:** there's no headless browser here. A by-eye checklist is in Discovered Backlog.
 - **New backlog:** the Schedule's clocked-hours figures ("7.5h") still use a decimal point in French, where it should be a comma (7,5 h). It's low priority, and best fixed across the office in one pass.
 
+## Pass 14: the new-job wizard's "Fence line & gates" step speaks the office's language
+
+- **Why this item:**
+  - The top 3D item is still waiting on two things: your decision about Save to Job, and a screenshot API Google doesn't document.
+  - Gradle still can't run, so the Android audit is blocked.
+  - Of what was left, this was the most visible open bug. The backlog item said the "Untitled run" / "a run" fallbacks were English. Reading the code showed the whole wizard Runs step was English, so swapping only the fallback would have left a half-translated screen. The run editor named in the item was already translated; only the wizard had the problem.
+- **What changed (website/dashboard.html, wizard only):**
+  - These now go through `tr()`:
+    - the run list and its grey summary line (new `wizRunSummary()`: type, "6 ft tall", "120 ft typed" or "measured", "2 gates");
+    - the "Add a run" form, its labels and placeholder, and the "Measured: … points" line with its Clear link;
+    - the gate rows;
+    - the remove-run dialog;
+    - the estimate step's "No catalog match for … on …" line.
+  - The fallback label **stored** on a nameless run is now `tr('opUntitledRun')`, the same word the job sheet already shows. **Assumption:** a Spanish office's nameless run is saved as "Tramo sin nombre", so the phones show that too. The label is free text the office owns, so writing it in their language seemed right.
+  - Existing keys are reused where they fit: `reGatesLbl`, `reAddGateBtn`, `reNoGates`, `reRemoveGate`, `gateMount*`, `jobMeasureSatBtn`, `opRunGateOne/opRunGates` and `opUntitledRun`. There are 27 new `wiz*` keys in en/es/fr.
+  - **Bug fix found on the way:** the wizard's gate mounting picker offered three of the four mountings. "Latches to a wall" was missing, though templates and the satellite gate popup both offer it. A gate carrying it showed as "Line" in the picker, and those two bill different concrete (1.5 bags against 2.5). It's in the picker now.
+  - Lost on purpose: the unmatched role code in the estimate line was bold. It's plain now, because `tr()` can't carry markup.
+- **Test:** new `tests/a269-office-wizard-runs-step-speaks-the-office-language.test.mjs` (5 tests). It checks:
+  - no English text node is left in the Runs-step renderers, with a positive control that runs the same matcher over the old markup;
+  - the stored label, the remove dialog and the estimate line call `tr()`;
+  - `wizRunSummary`, run in a vm, reads correctly in en/es/fr;
+  - every key the step uses exists in all three languages with the same number of `%s`, and the placed-gate note names the Remove button by its label in each language;
+  - the wizard's gate picker offers the same mountings as the satellite popup.
+  - The test strips comments before matching, so comments that quote the old English don't trip it. That's what the a258 backlog note asks for.
+- **Tests run (all green):**
+  - `node --test` a269, office-language-parity, wizard-encoding, settings-wizard, a84-office-shell-wired, a241-the-office-shell-is-wired, a253 (both), a254, a268, a148 and dashboard-crew-access: 56/56.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - `node --test tests/` and `run-offline-tests.mjs`, to keep clear of the live DB.
+  - `./gradlew testDebugUnitTest`: nothing under `app/` changed, and Gradle is still blocked on `sdk.dir`.
+  - A `git show HEAD:…` + `node -e` check that the new test fails on the old code needed approval, so I built that check into the test as a positive control instead.
+  - Appending to this file through shell redirection needed approval too, so I edited it with the editor tool instead.
+- **Not checked in a browser:** there's no headless browser here. To check by eye: switch the office to es or fr, start a new job, reach "Fence line & gates", add a run with no name and one gate, and check the list, the form, the gate row and the Remove dialog all read in that language. In the Spanish copy, "Hacia adentro / Hacia afuera" in the swing picker is the longest label; check it fits the three-column gate row at 390px.
+- **New backlog:**
+  - The rest of the wizard is still English (step names and six other steps).
+  - The satellite overlay is still all English.
+  - `tr()`'s `String.replace` treats `$&` / `$'` in user-typed names as replacement patterns.
+
