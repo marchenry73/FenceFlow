@@ -286,6 +286,27 @@ jobs:
       - name: Gate - a customer is recorded as told only when the send was confirmed
         run: node tests/a255-the-office-records-that-she-was-told.test.mjs
 
+      # The 3D studio draws on photorealistic terrain and hands the SHAPE back;
+      # everything money-bearing is derived downstream by the one implementation
+      # that owns each rule. This gate holds that boundary, which is the whole
+      # design: the page must import effectiveClosedLoop rather than re-deriving
+      # it, must count no corners (corners buy corner posts, and a second corner
+      # rule agrees on the day it is written and drifts after), must create no
+      # Supabase client -- it loads Google's code, which cannot be vendored, and
+      # a233 permits that only because no session is on the page -- must post the
+      # drawing to this site's own origin rather than '*' (the payload carries a
+      # customer's address), and must request nothing from Google before the key
+      # has been checked.
+      #
+      # Added by hand, as the note below requires, and proven first: against a
+      # page with the MAPS_KEY guard removed it exits 1 and names 5d. Its six
+      # canaries are RUN, each spawning the file against a differently broken
+      # page and requiring the NAMED check to go red -- one of them caught this
+      # test's own comment stripper eating `https://` and judging a string it
+      # could no longer see.
+      - name: Gate - the 3D studio measures and hands back, and prices nothing
+        run: node tests/a256-the-3d-studio-hands-back-an-honest-drawing.test.mjs
+
       # NOT gated here: the whole offline suite. I added a step for it and took
       # it back out: `.github/workflows/tests.yml` already runs
       # `scripts/run-offline-tests.mjs` on push to main and dev -- the same

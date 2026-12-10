@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FenceFlow — 3D Fence Studio</title>
+
+<!--
+  DRAW A FENCE ON PHOTOREALISTIC 3D GROUND, AND HAND THE SHAPE BACK.
+
+  What this page is: a measuring and drawing surface. You search an address,
+  click the corners on real terrain, drop gates, and it reports the footage.
+  What it is NOT: a pricing engine, and not a second owner of the geometry
+  rules. It sends POINTS; whoever receives them derives the rest.
+
+  THREE DELIBERATE REFUSALS, so nobody "finishes" them back:
+
+  1. NO CORNER COUNT ON THIS PAGE. Corners buy corner posts, so a corner count
+     is money. The one rule lives in classifyRunVertices() (dashboard.html),
+     reproducing CORNER_ANGLE_THRESHOLD_DEGREES in FenceGeometry.kt, and
+     tests/catalog-run-viewer.test.mjs and tests/a243 pin it. A second
+     implementation here would agree on the day it was written and drift
+     afterwards -- which is exactly how the two-point closed-loop bug paid a
+     crew member for 70 ft of a 35 ft run (b395024). So this page shows what it
+     measures (length, points, gates) and says plainly that corners are counted
+     when the drawing is saved to the job.
+
+  2. NO SUPABASE CLIENT, EVER. This page loads code from Google (the Maps 3D
+     API cannot be vendored -- it fetches its own modules at run time). That is
+     tolerable only because this page holds no session: tests/a233 discovers
+     every website/*.html, flags the ones with createClient() + auth.*, and
+     requires those to run no third-party code. Adding a client here turns a
+     deploy gate red, and rightly: it would put the session token on a page
+     that runs code we do not control. The drawing leaves by postMessage to
+     the page that opened it; that page has the session and does the writing.
+
+  3. NO INJECTION WITHOUT A KEY. With no key configured this page renders a
+     setup panel and appends no script at all -- no requests to Google, no
+     billable loads, no half-drawn map. A broken map that looks like a loading
+     map is worse than a page that says what is missing.
+
+  MAPS_KEY COMES FROM config.js, AND THE DEV COPY MUST CARRY IT.
+  scripts/build-dev-site.mjs writes /dev/config.js FROM SCRATCH with only ENV,
+  SUPABASE_URL, SUPABASE_KEY and REQUIRE_SANDBOX. Any other key added to the
+  live config is silently absent at /dev/ -- GOOGLE_SIGNIN already is. So the
+  generator carries MAPS_KEY explicitly and tests/a256 pins that it does, in
+  both directions.
+-->
+
+<script src="config.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: system-ui, -apple-system, sans-serif; background: #0f1826; color: #f8fafc; overflow: hidden; }
+  .shell { display: flex; flex-direction: column; height: 100%; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: #0f1826; border-bottom: 1px solid #1e2a3d; }
+  .brand { font-weight: 800; letter-spacing: 0.04em; color: #ff5a1f; margin-right: 6px; }
+  #search-host { flex: 1; min-width: 240px; max-width: 440px; background: #fff; border-radius: 6px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button, select { background: #182334; color: #f8fafc; border: 1px solid #2c3e57; border-radius: 6px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  button:hover { background: #22324a; }
+  button.active, button.primary { background: #ff5a1f; border-color: #ff5a1f; color: #fff; }
+  button.teal { background: #0e8c7b; border-color: #0e8c7b; color: #fff; }
+  button.danger { color: #f87171; }
+  .stage { position: relative; flex: 1; width: 100%; min-height: 0; }
+  #map-host { width: 100%; height: 100%; }
+  gmp-map-3d { display: block; width: 100%; height: 100%; }
+  .hud { position: absolute; left: 12px; right: 12px; bottom: 12px; pointer-events: none; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .pill { pointer-events: auto; background: rgba(15, 24, 38, 0.92); border: 1px solid #2c3e57; border-radius: 6px; padding: 8px 12px; font-size: 12px; display: flex; align-items: center; gap: 10px; }
+  .stat { font-family: ui-monospace, monospace; font-weight: 700; color: #ff5a1f; }
+  .muted { color: #94a3b8; font-weight: 600; }
+  .setup { max-width: 680px; margin: 48px auto; padding: 0 20px; overflow-y: auto; max-height: 100%; }
+  .setup h1 { font-size: 20px; margin-bottom: 14px; color: #ff5a1f; }
+  .setup p { line-height: 1.55; margin-bottom: 12px; font-size: 14px; color: #cbd5e1; }
+  .setup code { background: #182334; border: 1px solid #2c3e57; border-radius: 4px; padding: 1px 5px; font-size: 12.5px; }
+  .setup ol { margin: 0 0 14px 22px; }
+  .setup li { line-height: 1.55; margin-bottom: 8px; font-size: 14px; color: #cbd5e1; }
+  .warn { background: #3a1d12; border: 1px solid #7c3a1c; border-radius: 6px; padding: 10px 12px; font-size: 13px; color: #fed7aa; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="brand">FENCEFLOW 3D</div>
+    <div id="search-host"></div>
+    <div class="controls" id="controls">
+      <button id="btn-draw" class="active">Draw Fence</button>
+      <button id="btn-gate4">+ 4' Gate</button>
+      <button id="btn-gate10">+ 10' Gate</button>
+      <button id="btn-orbit-mode">Pan/Tilt</button>
+      <select id="sel-style">
+        <option value="VINYL_WHITE">White Vinyl</option>
+        <option value="VINYL_TAN">Tan Vinyl</option>
+        <option value="WOOD_CEDAR">Cedar Wood</option>
+        <option value="ALUMINUM_BLACK">Black Aluminum</option>
+        <option value="CHAIN_LINK">Chain Link</option>
+        <option value="COMPOSITE">Composite</option>
+      </select>
+      <select id="sel-height">
+        <option value="4">4 ft</option>
+        <option value="5">5 ft</option>
+        <option value="6" selected>6 ft</option>
+        <option value="8">8 ft</option>
+      </select>
+      <button id="btn-close">Close Loop</button>
+      <button id="btn-topdown">Top-Down</button>
+      <button id="btn-tour">360&deg; Tour</button>
+      <button id="btn-undo">Undo</button>
+      <button id="btn-clear" class="danger">Clear</button>
+      <button id="btn-save" class="teal">Save to Job</button>
+    </div>
+  </div>
+  <div class="stage">
+    <div id="map-host"></div>
+    <div class="hud" id="hud">
+      <div class="pill" id="hint">Click corners on the 3D ground to build fence walls at real height.</div>
+      <div class="pill">
+        <span class="stat" id="stat-lf">0 LF</span>
+        <span id="stat-points">0 points</span>
+        <span id="stat-gates">0 gates</span>
+        <span class="muted" id="stat-corners-note">corners counted on save</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+/* effectiveClosedLoop is IMPORTED, not re-written. Two points are not a loop:
+   a 35 ft out-and-back read as 70 ft and paid a per-foot crew member twice.
+   One predicate, read by the office, the pay helpers, the drawing and now
+   this page. tests/a243-two-points-are-not-a-loop.test.mjs pins it. */
+import { effectiveClosedLoop } from './js/lib/pay.mjs';
+
+const CFG = (typeof window !== 'undefined' && window.FENCEFLOW_CONFIG) || {};
+const MAPS_KEY = CFG.MAPS_KEY || '';
+
+/* The Maps 3D elements (Map3DElement, Polygon3DElement) ship only in the
+   'beta' channel today, so this is NOT pinnable to a numbered release yet and
+   saying otherwise would be a lie in a comment. The channel is therefore a
+   config value: the day maps3d reaches a numbered version, set MAPS_VERSION to
+   it in config.js and this page stops following a moving target. Recorded
+   because an unpinned dependency has already cost this project a publish. */
+const MAPS_VERSION = CFG.MAPS_VERSION || 'beta';
+
+const $ = (id) => document.getElementById(id);
+
+function showSetup(reason) {
+  document.querySelector('.shell').innerHTML =
+    '<div class="setup">' +
+    '<h1>3D Fence Studio needs a Google Maps key</h1>' +
+    '<div class="warn">' + reason + '</div>' +
+    '<p>Nothing has been requested from Google on this page load, so this costs nothing while it is unconfigured.</p>' +
+    '<p>To switch it on:</p>' +
+    '<ol>' +
+    '<li>In Google Cloud, enable <code>Map Tiles API</code> (photorealistic 3D), <code>Maps JavaScript API</code> and <code>Places API</code> on the billing account you want charged. These are paid, per-load services.</li>' +
+    '<li>Create a browser key and restrict it by HTTP referrer to <code>fenceflowapp.com/*</code> (an unrestricted key is billable by anyone who finds it, and a key in a web page is always findable).</li>' +
+    '<li>Add <code>MAPS_KEY: &#39;…&#39;</code> to <code>website/config.js</code>.</li>' +
+    '<li>Re-run the site build so <code>/dev/config.js</code> carries it too &mdash; that file is generated from scratch and drops keys it does not know about.</li>' +
+    '</ol>' +
+    '<p>The drawing and measuring is built and tested (tests/a256). A key is the only thing between it and a working map. Sending a finished drawing into a job is the step after that &mdash; and because editing a drawing on an approved job withdraws the customer&#39;s approval, that one needs deciding, not just coding.</p>' +
+    '</div>';
+}
+
+const STYLES = {
+  VINYL_WHITE:    { fenceType: 'VINYL',      color: 'White',      fill: '#F8FAFCee', stroke: '#CBD5E1ff', rail: '#FFFFFFff' },
+  VINYL_TAN:      { fenceType: 'VINYL',      color: 'Tan',        fill: '#D8C3A5ee', stroke: '#A68E6Fff', rail: '#EFE2CEff' },
+  WOOD_CEDAR:     { fenceType: 'WOOD',       color: 'Cedar',      fill: '#B4693Aee', stroke: '#7C4321ff', rail: '#D1895Bff' },
+  ALUMINUM_BLACK: { fenceType: 'ALUMINUM',   color: 'Black',      fill: '#1E293Baa', stroke: '#0F172Aff', rail: '#0F172Aff' },
+  CHAIN_LINK:     { fenceType: 'CHAIN_LINK', color: 'Galvanized', fill: '#94A3B888', stroke: '#CBD5E1ff', rail: '#E2E8F0ff' },
+  COMPOSITE:      { fenceType: 'COMPOSITE',  color: 'Espresso',   fill: '#6B5344ee', stroke: '#46352Bff', rail: '#8C6E5Cff' },
+};
+
+const FT_TO_M = 0.3048;
+const M_TO_FT = 3.280839895;
+
+let tool = 'DRAW';
+let closedLoop = false;
+let topDown = false;
+let currentAddress = '';
+let points = [];
+let gates = [];
+let overlays = [];
+/* The order things were added, so Undo takes back the last one instead of
+   guessing from the active tool. NOT named `history`: that is a global
+   (window.history), and `history.push(...)` would have thrown on the first
+   click rather than failing visibly here. */
+const actions = [];
+let map3d, Polygon3DElement, Polyline3DElement, Marker3DElement, PinElement;
+
+/* Metres east/north of an origin. Longitude degrees shrink with latitude, so
+   the cosine is taken at the ORIGIN and reused -- the same frame for every
+   point, which is what makes the numbers comparable. */
+const toLocal = (o, p) => ({
+  x: (p.lng - o.lng) * 111320 * Math.cos(o.lat * Math.PI / 180),
+  y: (p.lat - o.lat) * 111320,
+});
+const toGeo = (o, x, y) => {
+  const scale = 111320 * Math.cos(o.lat * Math.PI / 180);
+  return {
+    lat: o.lat + y / 111320,
+    /* Guarded, not fudged: within a degree of a pole the scale collapses and
+       the inverse is meaningless. Returning the origin's longitude is wrong
+       but bounded; dividing by ~0 puts an Infinity into a saved drawing. */
+    lng: o.lng + (Math.abs(scale) < 1e-6 ? 0 : x / scale),
+  };
+};
+const distFt = (a, b) => {
+  const v = toLocal(a, b);
+  return Math.hypot(v.x, v.y) * M_TO_FT;
+};
+
+/* The closing leg is included only when the flag AND the point count agree,
+   through the shared predicate. */
+const segments = () => {
+  const s = [];
+  for (let i = 0; i < points.length - 1; i++) s.push([points[i], points[i + 1]]);
+  if (effectiveClosedLoop(points, closedLoop)) s.push([points[points.length - 1], points[0]]);
+  return s;
+};
+const totalLf = () => segments().reduce((sum, [a, b]) => sum + distFt(a, b), 0);
+
+const ribbon = (a, b, thickM, hM) => {
+  const v = toLocal(a, b);
+  const len = Math.hypot(v.x, v.y);
+  if (len < 0.05) return null;
+  const nx = (-v.y / len) * (thickM / 2);
+  const ny = (v.x / len) * (thickM / 2);
+  const pts = [
+    toGeo(a, nx, ny),
+    toGeo(a, v.x + nx, v.y + ny),
+    toGeo(a, v.x - nx, v.y - ny),
+    toGeo(a, -nx, -ny),
+  ];
+  return [...pts, pts[0]].map((p) => ({ lat: p.lat, lng: p.lng, altitude: hM }));
+};
+
+/* A GATE BELONGS TO A SEGMENT, NOT TO A SPOT ON THE EARTH.
+   The first version stored only lat/lng/bearing, so undoing the corner a gate
+   was snapped to left the gate hanging in mid-air over ground with no fence on
+   it -- still drawn, still counted, still saved. A gate now remembers which
+   segment it was placed on and is dropped when that segment stops existing.
+   Returns the gates that survive, so the caller can tell the user how many
+   went. */
+function pruneOrphanGates() {
+  const live = segments().length;
+  const kept = gates.filter((g) => g.segIndex < live);
+  const dropped = gates.length - kept.length;
+  gates = kept;
+  return dropped;
+}
+
+function render3D() {
+  overlays.forEach((el) => el.remove());
+  overlays = [];
+  const style = STYLES[$('sel-style').value];
+  const hM = Number($('sel-height').value) * FT_TO_M;
+  const segs = segments();
+
+  segs.forEach(([a, b]) => {
+    const path = ribbon(a, b, 0.22, hM);
+    if (path) {
+      const wall = new Polygon3DElement({
+        path, fillColor: style.fill, strokeColor: style.stroke, strokeWidth: 2,
+        altitudeMode: 'RELATIVE_TO_GROUND', extruded: true, drawsOccludedSegments: false,
+      });
+      map3d.append(wall); overlays.push(wall);
+    }
+    const rail = new Polyline3DElement({
+      path: [{ ...a, altitude: hM + 0.04 }, { ...b, altitude: hM + 0.04 }],
+      strokeColor: style.rail, strokeWidth: 3, altitudeMode: 'RELATIVE_TO_GROUND', geodesic: true,
+    });
+    map3d.append(rail); overlays.push(rail);
+  });
+
+  gates.forEach((g) => {
+    const half = (g.widthFt * FT_TO_M) / 2;
+    const dx = Math.cos(g.bearing) * half;
+    const dy = Math.sin(g.bearing) * half;
+    const path = ribbon(toGeo(g, -dx, -dy), toGeo(g, dx, dy), 0.36, hM + 0.08);
+    if (path) {
+      const gateEl = new Polygon3DElement({
+        path, fillColor: '#FF5A1Fee', strokeColor: '#FFFFFFff', strokeWidth: 2,
+        altitudeMode: 'RELATIVE_TO_GROUND', extruded: true,
+      });
+      map3d.append(gateEl); overlays.push(gateEl);
+    }
+  });
+
+  points.forEach((pt, idx) => {
+    const m = new Marker3DElement({
+      position: { lat: pt.lat, lng: pt.lng, altitude: hM + 0.6 },
+      altitudeMode: 'RELATIVE_TO_GROUND', extruded: true,
+    });
+    m.append(new PinElement({
+      background: '#0F1826', borderColor: '#FF5A1F', glyphColor: '#FFFFFF',
+      glyphText: String(idx + 1), scale: 0.75,
+    }));
+    map3d.append(m); overlays.push(m);
+  });
+
+  $('stat-lf').textContent = `${Math.round(totalLf() * 10) / 10} LF`;
+  $('stat-points').textContent = `${points.length} points`;
+  $('stat-gates').textContent = `${gates.length} gates`;
+}
+
+function say(text) { $('hint').textContent = text; }
+
+/* WHAT LEAVES THIS PAGE.
+   points carry BOTH the geographic position and metres from an explicit
+   origin, because the office stores drawings in a local frame and the 3D view
+   needs the earth. One origin, named in the payload, so a consumer never has
+   to guess which point the offsets are measured from.
+
+   closedLoop is written through the shared predicate rather than echoing the
+   button: with two points left after an undo the flag is false here, which is
+   what every reader of a saved run already assumes.
+
+   There is NO cornerCount and NO price. */
+function buildPayload() {
+  const style = STYLES[$('sel-style').value];
+  const origin = points[0] || null;
+  const closed = effectiveClosedLoop(points, closedLoop);
+  return {
+    schema: 'fenceflow.3d.layout/1',
+    address: currentAddress,
+    fenceType: style.fenceType,
+    colorOrFinish: style.color,
+    heightFt: Number($('sel-height').value),
+    linearFeet: Math.round(totalLf() * 10) / 10,
+    closedLoop: closed,
+    origin,
+    points: points.map((p) => {
+      const l = origin ? toLocal(origin, p) : { x: 0, y: 0 };
+      return { lat: p.lat, lng: p.lng, xM: l.x, yM: l.y };
+    }),
+    gates: gates.map((g) => ({
+      lat: g.lat, lng: g.lng, bearing: g.bearing,
+      widthFt: g.widthFt, segIndex: g.segIndex,
+    })),
+  };
+}
+
+async function init() {
+  const maps3d = await google.maps.importLibrary('maps3d');
+  const places = await google.maps.importLibrary('places');
+  const marker = await google.maps.importLibrary('marker');
+  ({ Polygon3DElement, Polyline3DElement, Marker3DElement } = maps3d);
+  ({ PinElement } = marker);
+
+  const urlParams = new URLSearchParams(location.search);
+  const startLat = parseFloat(urlParams.get('lat')) || 27.8661;
+  const startLng = parseFloat(urlParams.get('lng')) || -82.3265;
+
+  map3d = new maps3d.Map3DElement({
+    center: { lat: startLat, lng: startLng, altitude: 0 },
+    range: 160, tilt: 60, heading: 15, mode: 'HYBRID',
+  });
+  $('map-host').append(map3d);
+
+  const ac = new places.PlaceAutocompleteElement({});
+  ac.placeholder = 'Search property address...';
+  ac.style.width = '100%';
+  ac.addEventListener('gmp-select', async ({ placePrediction }) => {
+    const place = placePrediction.toPlace();
+    await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
+    if (!place.location) return;
+    currentAddress = place.formattedAddress || place.displayName || '';
+    map3d.flyCameraTo({
+      endCamera: {
+        center: { lat: place.location.lat(), lng: place.location.lng(), altitude: 0 },
+        range: 135, tilt: 58, heading: 0, roll: 0,
+      },
+      durationMillis: 1600,
+    });
+  });
+  $('search-host').append(ac);
+
+  map3d.addEventListener('gmp-click', (e) => {
+    if (tool === 'PAN' || !e.position) return;
+    const pt = { lat: e.position.lat, lng: e.position.lng };
+    if (tool === 'DRAW') {
+      points.push(pt);
+      actions.push('POINT');
+    } else {
+      const widthFt = tool === 'GATE_4' ? 4 : 10;
+      const segs = segments();
+      if (!segs.length) { say('Draw at least two corners before dropping a gate.'); return; }
+      let best = null;
+      let minD = Infinity;
+      segs.forEach(([a, b], segIndex) => {
+        const vb = toLocal(a, b);
+        const vp = toLocal(a, pt);
+        const l2 = vb.x * vb.x + vb.y * vb.y;
+        if (l2 < 0.01) return;
+        const t = Math.max(0.08, Math.min(0.92, (vp.x * vb.x + vp.y * vb.y) / l2));
+        const px = vb.x * t;
+        const py = vb.y * t;
+        const d = Math.hypot(vp.x - px, vp.y - py);
+        if (d < minD) {
+          minD = d;
+          best = { ...toGeo(a, px, py), bearing: Math.atan2(vb.y, vb.x), segIndex };
+        }
+      });
+      if (!best) { say('That run has no measurable segment to hang a gate on.'); return; }
+      gates.push({ ...best, widthFt });
+      actions.push('GATE');
+    }
+    render3D();
+  });
+
+  const setTool = (next, id) => {
+    tool = next;
+    ['btn-draw', 'btn-gate4', 'btn-gate10', 'btn-orbit-mode']
+      .forEach((b) => $(b).classList.toggle('active', b === id));
+  };
+  $('btn-draw').onclick = () => setTool('DRAW', 'btn-draw');
+  $('btn-gate4').onclick = () => setTool('GATE_4', 'btn-gate4');
+  $('btn-gate10').onclick = () => setTool('GATE_10', 'btn-gate10');
+  $('btn-orbit-mode').onclick = () => setTool('PAN', 'btn-orbit-mode');
+  $('sel-style').onchange = render3D;
+  $('sel-height').onchange = render3D;
+
+  $('btn-close').onclick = () => {
+    if (points.length < 3) { say('A loop needs at least three corners.'); return; }
+    closedLoop = !closedLoop;
+    const dropped = pruneOrphanGates();
+    render3D();
+    say(closedLoop
+      ? 'Closed loop' + (dropped ? ` — ${dropped} gate(s) removed with the segment they were on.` : '.')
+      : 'Open run' + (dropped ? ` — ${dropped} gate(s) removed with the closing leg.` : '.'));
+  };
+
+  /* UNDO TAKES BACK THE LAST THING YOU DID, whatever it was.
+     It used to decide from the active tool, so placing two gates, switching
+     back to Draw and pressing Undo ate your corners while the gates stayed. */
+  $('btn-undo').onclick = () => {
+    const last = actions.pop();
+    if (!last) { say('Nothing to undo.'); return; }
+    if (last === 'GATE') gates.pop(); else points.pop();
+    const dropped = pruneOrphanGates();
+    render3D();
+    say(dropped
+      ? `Undone — ${dropped} gate(s) went with the segment they were on.`
+      : 'Undone.');
+  };
+
+  $('btn-clear').onclick = () => {
+    points = []; gates = []; closedLoop = false; actions.length = 0;
+    render3D();
+    say('Cleared. Click corners on the 3D ground to start again.');
+  };
+
+  $('btn-topdown').onclick = () => {
+    topDown = !topDown;
+    const c = points[0] || map3d.center;
+    map3d.flyCameraTo({
+      endCamera: {
+        center: { lat: c.lat, lng: c.lng, altitude: 0 },
+        range: topDown ? 115 : 135, tilt: topDown ? 0 : 62, heading: 0, roll: 0,
+      },
+      durationMillis: 800,
+    });
+  };
+
+  $('btn-tour').onclick = () => {
+    const c = points[0] || map3d.center;
+    map3d.flyCameraAround({
+      camera: { center: { lat: c.lat, lng: c.lng, altitude: 0 }, range: 110, tilt: 62, heading: 0, roll: 0 },
+      durationMillis: 14000, rounds: 1,
+    });
+  };
+
+  $('btn-save').onclick = () => {
+    if (points.length < 2) { say('Draw at least two corners before saving.'); return; }
+    const payload = buildPayload();
+
+    /* The Android bridge DOES NOT EXIST YET. There is no AndroidFence3D
+       interface in the app (grep says so), so this branch is dormant rather
+       than dead: the app session adds the @JavascriptInterface and this starts
+       working, with no change here. */
+    if (window.AndroidFence3D && window.AndroidFence3D.onSaveFenceLayout) {
+      window.AndroidFence3D.onSaveFenceLayout(JSON.stringify(payload));
+      say(`Sent ${payload.linearFeet} LF to the app.`);
+      return;
+    }
+
+    /* TARGETED AT THIS SITE'S OWN ORIGIN, never '*'. The payload carries a
+       customer's property address; '*' hands it to whatever opened the window,
+       including a page on another origin that opened it to listen. */
+    if (window.opener) {
+      window.opener.postMessage({ type: 'FENCEFLOW_3D_SAVED', payload }, location.origin);
+      say(`Sent ${payload.linearFeet} LF to the office tab.`);
+      return;
+    }
+
+    /* Opened on its own, with nothing to hand the drawing to. Keep it where
+       the office can pick it up, and say so on the page -- alert() is not how
+       this site talks, and in some embedded views it never appears at all. */
+    try {
+      localStorage.setItem('fenceflow_last_3d_layout', JSON.stringify(payload));
+      say(`Saved ${payload.linearFeet} LF locally (${payload.points.length} points, ${payload.gates.length} gates). Open this from a job to send it there.`);
+    } catch (err) {
+      say(`Could not keep the drawing: ${err && err.message ? err.message : 'storage is unavailable'}. Nothing was saved.`);
+    }
+  };
+
+  render3D();
+}
+
+/* Order matters: refuse before loading. */
+if (!MAPS_KEY) {
+  showSetup('No <code>MAPS_KEY</code> in <code>config.js</code>, so the 3D map has not been loaded.');
+} else {
+  const params = new URLSearchParams({
+    key: MAPS_KEY, v: MAPS_VERSION, language: 'en', region: 'US',
+    libraries: 'maps3d,places,marker', callback: '__fenceflowMapsReady',
+  });
+  window.__fenceflowMapsReady = () => { init(); };
+  const s = document.createElement('script');
+  s.src = 'https://maps.googleapis.com/maps/api/js?' + params;
+  s.async = true;
+  s.onerror = () => showSetup('The Google Maps script could not be loaded. Check the key, its referrer restrictions, and that the Map Tiles, Maps JavaScript and Places APIs are enabled.');
+  document.head.append(s);
+}
+
+</script>
+</body>
+</html>
