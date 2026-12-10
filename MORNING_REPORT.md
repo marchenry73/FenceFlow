@@ -1756,3 +1756,24 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found on the way** (logged in the backlog): the catalog search matches categories and fence types only by stored code, not by their shown names. The old CSV-paste importer's preview is all English.
 - **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
 
+## Pass 58 (2026-12-10): the Catalog search finds a category or fence type by the name the screen shows
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still has no reachable SDK, so the Android audit and the Kotlin pricing replay stay open. This was the follow-up pass 57 logged. After pass 57 a Spanish office saw a band reading "HERRAJES", but typing "herrajes" into the search box found nothing.
+- **What changed:**
+  - `website/dashboard.html`: `catalogFilterItems(items, filterText, supplierNameOf, roleLabelOf, categoryLabelOf, typeLabelOf)` takes two more optional resolvers. It matches the item's category and fence type by their shown names (through `catCategoryLabel` and `catFenceTypeLabel`) as well as by their stored codes. A blank category matches its band's "Other" / "Otros" / "Autres". I also tidied the body to a single `has()` test per field, and made a non-function resolver fall back to an empty match, as the first two already did.
+  - All four callers pass the new resolvers: the Catalog tab, the setup wizard's supplier step, the CSV export and the bulk "Change prices by %". The CSV and the bulk change were already built to use the screen's exact expression, so the rows you search, see, export and reprice are still the same set.
+  - Called without the new resolvers, the search matches exactly what it matched before.
+  - Tests: a116 and a283 now pin the new signature and call shape, and a46's "supplier is not searchable" mutation targets the new line. New **a303** (5 tests) runs the real function with the real label helpers and dictionaries in en/es/fr. It covers:
+    - a category found by part of its band's word, in any case;
+    - a fence type found by its section's name, Universal included;
+    - a blank category found by "Other";
+    - stored codes still matching;
+    - no resolvers meaning no change;
+    - every caller passing all three resolvers, with a positive control.
+- **Tests run:**
+  - The catalog tests (a303, a283, a116, a117, a302, a46, catalog-run-viewer), sandboxed: 66/66.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3572 pass, 0 fail, 130 skipped, 3 todo**. That's pass 57's 3567 plus a303's 5. The empty "failing tests:" header is a26's long-standing todo.
+- **Not run:** Gradle (no SDK reachable). Nothing under `app/` changed. No live test or hosted service was touched.
+- **Found on the way** (logged in the backlog): an item with an unknown category code is listed under the "Other" band, but searching "other" won't find it. It's found only by its prettified code. This is rare, because the dialog offers only the 11 known codes.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
+

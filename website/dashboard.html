@@ -14617,19 +14617,27 @@ function catalogGroupByType(items){
 
     roleLabelOf works the same way for the role's shown name (catRoleLabel), so
     a Spanish office typing "bisagra" finds what its Role column says
-    "Juego de bisagras" for. The stored code ("hinge") still matches too. */
-function catalogFilterItems(items, filterText, supplierNameOf, roleLabelOf){
+    "Juego de bisagras" for. The stored code ("hinge") still matches too.
+
+    categoryLabelOf (catCategoryLabel) and typeLabelOf (catFenceTypeLabel) do
+    the same for the category band and the fence-type section the item sits
+    under: "herrajes" or "madera" finds what the screen files under
+    "HERRAJES" / "Madera". A blank category matches its band's "Other". */
+function catalogFilterItems(items, filterText, supplierNameOf, roleLabelOf, categoryLabelOf, typeLabelOf){
   const f = (filterText||'').toLowerCase().trim();
   if(!f) return items||[];
-  const supplier = typeof supplierNameOf==='function' ? supplierNameOf : () => '';
-  const roleLabel = typeof roleLabelOf==='function' ? roleLabelOf : () => '';
+  const resolver = fn => typeof fn==='function' ? fn : () => '';
+  const supplier = resolver(supplierNameOf);
+  const roleLabel = resolver(roleLabelOf);
+  const categoryLabel = resolver(categoryLabelOf);
+  const typeLabel = resolver(typeLabelOf);
+  const has = v => String(v||'').toLowerCase().includes(f);
   return (items||[]).filter(c =>
-    (c.name||'').toLowerCase().includes(f) ||
-    (c.fence_type||'').toLowerCase().includes(f) ||
-    (c.category||'').toLowerCase().includes(f) ||
-    (c.role||'').toLowerCase().includes(f) ||
-    String(roleLabel(c.role)||'').toLowerCase().includes(f) ||
-    String(supplier(c.manufacturer_sync_id)||'').toLowerCase().includes(f));
+    has(c.name) ||
+    has(c.fence_type) || has(typeLabel(c.fence_type)) ||
+    has(c.category) || has(categoryLabel(c.category)) ||
+    has(c.role) || has(roleLabel(c.role)) ||
+    has(supplier(c.manufacturer_sync_id)));
 }
 
 /** "Start from FenceFlowApp's catalog": every CATALOG_SEED row whose
@@ -15046,7 +15054,7 @@ function wireCatFilters(){
     // type already was -- not the stored HINGE_SET / HARDWARE codes. No role
     // is a blank cell, not "No role (not auto-matched)". The headers stay in
     // English, the same convention as every other download on this page.
-    const rows = catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName, catRoleLabel));
+    const rows = catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName, catRoleLabel, catCategoryLabel, catFenceTypeLabel));
     const roleCell = r => (!r || r === 'NONE') ? '' : catRoleLabel(r);
     const categoryCell = cat => (cat == null || String(cat).trim() === '') ? '' : catCategoryLabel(cat);
     downloadCsv('catalog.csv',
@@ -15070,7 +15078,7 @@ let catBulkLast = null;   // {jobs, undone, text}
 /** The exact set the screen is showing. Same expression the CSV uses, on
     purpose: what you export, what you see and what you change are one. */
 function catBulkTargets(){
-  return catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName, catRoleLabel));
+  return catStructuralFilter(catalogFilterItems(catalog, $('catFilter')?.value || '', manufacturerName, catRoleLabel, catCategoryLabel, catFenceTypeLabel));
 }
 
 function catBulkNewPrice(old, pct, round){
@@ -15172,8 +15180,8 @@ function renderCatalogSections(containerId, filterValue){
   let shownCount = 0;
   const html = groups.map(g=>{
     const filteredItems = structural
-      ? catStructuralFilter(catalogFilterItems(g.items, filterValue, manufacturerName, catRoleLabel))
-      : catalogFilterItems(g.items, filterValue, manufacturerName, catRoleLabel);
+      ? catStructuralFilter(catalogFilterItems(g.items, filterValue, manufacturerName, catRoleLabel, catCategoryLabel, catFenceTypeLabel))
+      : catalogFilterItems(g.items, filterValue, manufacturerName, catRoleLabel, catCategoryLabel, catFenceTypeLabel);
     shownCount += filteredItems.length;
     if(hasFilter && !filteredItems.length) return '';
     const expanded = hasFilter ? true : !catCollapsed.has(g.type);

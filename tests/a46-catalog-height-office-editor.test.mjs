@@ -541,7 +541,7 @@ const mutants = [
   { name: "the category band is one column short again", check: (mk) => listCases(mk().H),
     mutate: (s) => s.replace("const colCount = 9 +", "const colCount = 8 +") },
   { name: "the supplier is not searchable", check: (mk) => filterCases(mk().H),
-    mutate: (s) => s.replace("String(supplier(c.manufacturer_sync_id)||'').toLowerCase().includes(f)", "false") },
+    mutate: (s) => s.replace("has(supplier(c.manufacturer_sync_id))", "false") },
 ];
 for (const m of mutants) {
   test("TEETH: " + m.name + " is caught", async () => {

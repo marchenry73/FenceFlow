@@ -49,7 +49,7 @@ const trFor = (c) => (key, ...args) => {
 
 const labelSrc = fn("function catRoleLabel(role){");
 const prettySrc = fn("function bizPretty(s){");
-const filterSrc = fn("function catalogFilterItems(items, filterText, supplierNameOf, roleLabelOf){");
+const filterSrc = fn("function catalogFilterItems(items, filterText, supplierNameOf, roleLabelOf, categoryLabelOf, typeLabelOf){");
 const labelFor = (c) => new Function("tr", prettySrc + "\n" + labelSrc + "\nreturn catRoleLabel;")(trFor(c));
 const catalogFilterItems = new Function(filterSrc + "\nreturn catalogFilterItems;")();
 
@@ -117,7 +117,7 @@ test("every place that shows a role uses catRoleLabel, and none uses bizPretty o
   const calls = [...html.matchAll(/catalogFilterItems\(([^;\n]*)\)/g)].map((m) => m[1])
     .filter((a) => !a.startsWith("items, filterText"));
   assert.ok(calls.length >= 3, `found only ${calls.length} catalog searches`);
-  for (const a of calls) assert.match(a, /manufacturerName, catRoleLabel\)?$/, `a catalog search without the role name: ${a}`);
+  for (const a of calls) assert.match(a, /manufacturerName, catRoleLabel, catCategoryLabel, catFenceTypeLabel\)?$/, `a catalog search without the shown names: ${a}`);
 });
 
 test("a language change repaints a drawn Catalog tab, keeping its filter", () => {
