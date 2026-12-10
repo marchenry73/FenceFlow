@@ -4875,8 +4875,8 @@
      DOM-order trick wizOverlay already relies on for satOverlay. -->
 <div class="overlay" id="swOverlay"><div class="sheet" style="max-width:760px">
   <div class="sheet-head">
-    <strong>Set up your business</strong>
-    <button class="btn btn-sm btn-ghost" id="swClose" type="button">Close</button>
+    <strong data-t="swTitle">Set up your business</strong>
+    <button class="btn btn-sm btn-ghost" id="swClose" type="button" data-t="jobCloseBtn">Close</button>
   </div>
   <div style="padding:14px 18px 0">
     <div class="wiz-rail" id="swRail"></div>
@@ -4885,8 +4885,10 @@
   </div>
   <div class="sheet-body" id="swBody"></div>
   <div class="sheet-foot">
-    <button class="btn btn-grey" id="swBack" type="button">Back</button>
-    <button class="btn" id="swNext" type="button">Next</button>
+    <!-- Unlike the New client wizard's, this Next never changes its label
+         (Done hides it), so a plain data-t keeps it in the office's language. -->
+    <button class="btn btn-grey" id="swBack" type="button" data-t="wizBackBtn">Back</button>
+    <button class="btn" id="swNext" type="button" data-t="wizNextBtn">Next</button>
   </div>
 </div></div>
 
@@ -5602,6 +5604,9 @@ async function setLang(code) {
   // step's own labels follow the next time a step is shown.
   try { wizPaintFrame(); }
   catch (e) { console.error('setLang: could not redraw the wizard frame:', e); }
+  // The Business setup wizard's "Step N of M — …" line, for the same reason.
+  try { swPaintFrame(); }
+  catch (e) { console.error('setLang: could not redraw the setup wizard frame:', e); }
 }
 
 /* Asks before something irreversible, in the product's own voice.
@@ -24836,10 +24841,13 @@ function setupWizardSteps(planName){
   const steps = ['business','rates','build','supplier','tiers','payments','crew','done'];
   return planName === 'solo' ? steps.filter(s => s !== 'crew') : steps;
 }
+/** The step's name in the office's language. "Your standard build" is the
+    same words as its line on the setup checklist, so it reuses that key. */
 function swStepLabel(key){
-  return { business:'Business', rates:'Rates', build:'Your standard build',
-    supplier:'Supplier prices', tiers:'Pricing tiers', payments:'Card payments',
-    crew:'Crew', done:'Done' }[key] || key;
+  const k = { business:'swStepBusiness', rates:'swStepRates', build:'setupStepBuildLabel',
+    supplier:'swStepSupplier', tiers:'swStepTiers', payments:'swStepPayments',
+    crew:'swStepCrew', done:'swStepDone' }[key];
+  return k ? tr(k) : key;
 }
 
 let sw = null; // non-null only while swOverlay is open
@@ -24888,7 +24896,7 @@ async function swRenderStep(){
   if(!sw) return;
   const key = swCurrentKey();
   $('swRail').innerHTML = swRailHtml();
-  $('swStepLabel').textContent = 'Step ' + (sw.stepIndex+1) + ' of ' + sw.steps.length + ' — ' + swStepLabel(key);
+  swPaintFrame();
   $('swMsg').className='msg'; $('swMsg').textContent='';
   const body = $('swBody');
   switch(key){
@@ -24906,6 +24914,14 @@ async function swRenderStep(){
   // live in the body, the same way the New client wizard's own estimate
   // step (5) hides Next for its own "Looks right" button.
   $('swNext').style.display = key==='done' ? 'none' : '';
+}
+
+/** "Step N of M — …", the one line of the frame that code writes (the title
+    and buttons carry data-t). Split out so a language change can repaint it
+    without re-rendering the step, which would throw away what was typed. */
+function swPaintFrame(){
+  if(!sw) return;
+  $('swStepLabel').textContent = tr('wizStepOf', sw.stepIndex+1, sw.steps.length, swStepLabel(swCurrentKey()));
 }
 
 function swBack(){
@@ -25077,30 +25093,29 @@ function swBuildHtml(){
       data-sw-tpl="${t.sync_id}">${esc(t.name)||wizFenceTypeLabel(t.fence_type)}</button>`).join('');
   const s = sw.spec;
   const locked = wizLockedSpacing(s.fence_type);
+  // The field labels reuse the template dialog's tplField* keys and the New
+  // client wizard's Build step keys: all three edit the same build template.
   return `
-    <div class="panel"><h2>Start from</h2>
-      <div style="display:flex;flex-wrap:wrap;gap:8px">${cards || '<div class="empty">No templates yet.</div>'}</div>
+    <div class="panel"><h2>${esc(tr('wizBuildStartFromHead'))}</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">${cards || `<div class="empty">${esc(tr('wizBuildNoTemplates'))}</div>`}</div>
     </div>
-    <div class="panel"><h2>Your standard build</h2>
+    <div class="panel"><h2>${esc(tr('setupStepBuildLabel'))}</h2>
       <div class="wiz-row3">
-        <div><label>Fence type</label><select id="sw_fence_type">
+        <div><label>${esc(tr('tplFieldFenceType'))}</label><select id="sw_fence_type">
           ${WIZ_FENCE_TYPES.map(t=>`<option value="${t}" ${s.fence_type===t?'selected':''}>${esc(wizFenceTypeLabel(t))}</option>`).join('')}
         </select></div>
-        <div><label>Colour / finish</label><input id="sw_color" value="${esc(s.color_or_finish||'')}"></div>
-        <div><label>Height (ft)</label><input id="sw_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
-        <div><label>Panel width (ft)</label><input id="sw_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
-        <div><label>Post spacing (ft)</label>
+        <div><label>${esc(tr('tplFieldColor'))}</label><input id="sw_color" value="${esc(s.color_or_finish||'')}"></div>
+        <div><label>${esc(tr('tplFieldHeight'))}</label><input id="sw_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
+        <div><label>${esc(tr('tplFieldPanelWidth'))}</label><input id="sw_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
+        <div><label>${esc(tr('tplFieldSpacing'))}</label>
           <input id="sw_spacing" type="number" step="0.5" value="${s.post_spacing_ft??6}" ${locked?'disabled':''}></div>
-        <div><label>Bags of concrete / post</label><input id="sw_bags" type="number" step="0.5" value="${s.concrete_bags_per_post??1}"></div>
+        <div><label>${esc(tr('tplFieldBags'))}</label><input id="sw_bags" type="number" step="0.5" value="${s.concrete_bags_per_post??1}"></div>
       </div>
-      ${locked ? '<p class="sub" style="margin-top:4px">Post spacing follows panel width on this fence type.</p>' : ''}
+      ${locked ? `<p class="sub" style="margin-top:4px">${esc(tr('tplSpacingNote'))}</p>` : ''}
       <div id="sw_type_block" style="margin-top:10px">${fenceTypeBlockHtml(s,'sw')}</div>
     </div>
-    <button class="btn" type="button" id="sw_save_default">Save as my standard build</button>
-    <p class="sub" style="margin-top:8px">Sets this as your default template for ${esc(wizFenceTypeLabel(s.fence_type))} --
-      the New client wizard offers it first for every fence of this type. Next also saves it,
-      so pressing this button first is a way to see it confirmed, not a step you can skip past.
-      "Your standard build" stays on your setup checklist as a reminder until you have saved one.</p>`;
+    <button class="btn" type="button" id="sw_save_default">${esc(tr('swStdBuildSaveBtn'))}</button>
+    <p class="sub" style="margin-top:8px">${esc(tr('swStdBuildNote', wizFenceTypeLabel(s.fence_type), tr('setupStepBuildLabel')))}</p>`;
 }
 
 function swSyncSpecFromDom(){
@@ -25140,7 +25155,7 @@ async function swSaveBuild(){
   const t = buildTemplates.find(x=>x.sync_id===sw.templateSyncId);
   const mine = t && !t.is_shipped;
   const payload = Object.assign({}, sw.spec, {
-    name: mine ? t.name : (wizFenceTypeLabel(sw.spec.fence_type) + ' — mine'),
+    name: mine ? t.name : tr('wizBuildTplMine', wizFenceTypeLabel(sw.spec.fence_type)),
     description: mine ? t.description : '',
     is_default: true,
     sync_id: mine ? t.sync_id : undefined,

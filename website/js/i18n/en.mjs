@@ -2006,6 +2006,14 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     ftbPrivacySlats:'Privacy slats', ftbAlumRackable:'Rackable', ftbAlumFlatTop:'Flat top',
     swStdBuildSaved:'Saved as your standard build.',
     swStdBuildSaveFailed:'Could not save your standard build: %s',
+    // The Business setup wizard's frame and its Build step. The step line
+    // reuses wizStepOf, the buttons wizBackBtn/wizNextBtn/jobCloseBtn, and the
+    // Build step's fields the same keys as the New client wizard's.
+    swTitle:'Set up your business',
+    swStepBusiness:'Business', swStepRates:'Rates', swStepSupplier:'Supplier prices',
+    swStepTiers:'Pricing tiers', swStepPayments:'Card payments', swStepCrew:'Crew', swStepDone:'Done',
+    swStdBuildSaveBtn:'Save as my standard build',
+    swStdBuildNote:'Sets this as your default template for %s -- the New client wizard offers it first for every fence of this type. Next also saves it, so pressing this button first is a way to see it confirmed, not a step you can skip past. "%s" stays on your setup checklist as a reminder until you have saved one.',
     impNeedRows:'Paste rows or choose a file first.', impNothingReadable:'Nothing readable in that.',
     impImporting:'Importing %s…',
     catSeedAllPresent:'Your catalog already has every item from FenceFlowApp\'s seed catalog.',

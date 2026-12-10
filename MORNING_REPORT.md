@@ -752,3 +752,37 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Not run:** Gradle (nothing under `app/` changed). No live test was run.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
 
+## Pass 25: the Business setup wizard's frame and "Your standard build" step speak the office's language
+
+- **Why this item:**
+  - The 3D item is still waiting on your Save to Job decision and on a screenshot API Google doesn't document. The Android audit and Kotlin parity are still blocked on the Gradle SDK path (`local.properties` points at an SDK folder that isn't there).
+  - This was the next open translation bug. A Spanish or French owner who ran setup saw an all-English sheet: "Set up your business", "Step 3 of 8 — Your standard build", every field label, "Save as my standard build" and the note under it. Only the fence-type block in the middle had been translated (pass 19). Worse, the template this step **saves** was named "Madera — mine", and that name stays in their template list.
+- **What changed (website/dashboard.html, en/es/fr.mjs):**
+  - The sheet's title, Close, Back and Next carry `data-t`, so they follow the language at once. Next never changes its label here (Done hides it), so a plain `data-t` is enough.
+  - The step line uses the New client wizard's `wizStepOf`. Step names are new `swStep*` keys; "Your standard build" reuses the setup checklist's `setupStepBuildLabel`.
+  - New `swPaintFrame()` writes the step line. `swRenderStep` calls it, and `setLang` calls it too, so a language change repaints the frame without re-rendering the step and throwing away what was typed (same pattern as `wizPaintFrame`).
+  - The Build step reuses the New client wizard's and template dialog's keys (`wizBuildStartFromHead`, `wizBuildNoTemplates`, `tplField*`, `tplSpacingNote`). There are 2 new keys for the button and the note.
+  - `swSaveBuild`'s fallback template name uses `wizBuildTplMine`, as the New client wizard does.
+  - 10 new keys in total: `swTitle`, 7 `swStep*`, `swStdBuildSaveBtn`, `swStdBuildNote`.
+- **Assumptions:**
+  - The empty template picker now reads the New client wizard's "No templates yet — fill in the spec below and save one." instead of "No templates yet.". Same meaning, and one key instead of two near-copies. All other English is unchanged word for word.
+  - Spanish "Equipo" for Crew and French "Équipe" match the Team tab's own words.
+- **Tests:**
+  - New `tests/a279-office-setup-wizard-build-step-speaks-the-office-language.test.mjs` (5 tests):
+    - no old English literal is left, with a positive control;
+    - the real `swBuildHtml` and `swStepLabel`, run in es and fr for every fence type, show no English; English reads as before; ids and the selected value are untouched;
+    - the frame: the title and buttons carry `data-t`, `swPaintFrame` writes the localized step line and does nothing when the wizard is closed, and `setLang` calls it;
+    - every key exists in all three languages with matching `%s` counts, and the new keys are really translated;
+    - the saved fallback name goes through `wizBuildTplMine`.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a279: 5/5.
+  - settings-wizard, a274, a273, a277, a278, office-language-parity, a270, a254: 31/31.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - Gradle: nothing under `app/` changed.
+  - No live test was run.
+- **New in the backlog:**
+  - The setup wizard's other six steps and its Done checklist are still English.
+  - A by-eye check of this step in es/fr at 390px.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
+
