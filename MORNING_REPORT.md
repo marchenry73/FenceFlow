@@ -624,3 +624,38 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - a by-eye check of the longer labels at 390px.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
 
+## Pass 20: the drawn signature on the quote page is saved sharp
+
+- **Why this item:**
+  - The 3D item is still waiting on two things: your Save to Job decision, and a screenshot API that Google doesn't document.
+  - The Android audit and the Kotlin parity are still blocked. `local.properties` points at `C:\Users\march\AppData\Local\Android\Sdk`, and this session isn't allowed to look outside the worktree to find the real SDK.
+  - That left the customer's drawn signature, the legal mark on the one page a homeowner signs. Its buffer was a fixed 600x240, but on a 390px phone at 3x the pad is about 984 device pixels wide. So the PNG uploaded and embedded in their copy was a soft, upscaled 600px image.
+- **What changed (website/quote.html only):**
+  - The canvas buffer is now 600x240 times `signatureBufferScale(devicePixelRatio)`: 1 at 1x, otherwise 2, so 1200x480 at most.
+  - The context is scaled to match. So the drawing space, the 2.6 line width, `point()`'s pointer mapping and the CSS aspect-ratio (a258) all stay in 600x240 units, and strokes look the same thickness on screen.
+  - `signatureCanvasDataUrl()` sends the 600x240 copy (what every signature was before) if the PNG is over about 200 KB. quote-view refuses anything over 300 KB, and this keeps well clear of that. A real 2x signature is a few dozen KB, so the fallback should only ever catch a heavy scribble.
+- **Assumptions:**
+  - Capping at 2x is enough. 1200 px is wider than any box the pad is shown in (984 device px at 390px/3x; 1040 at 520px/2x).
+  - Signatures already saved are unaffected.
+  - Every place that shows a signature sizes it by width, as checked in pass 2, so a 1200x480 PNG displays the same as a 600x240 one.
+  - The buffer is sized once, at load. Changing the screen's scale mid-signature leaves it as it was, rather than wiping the ink.
+- **Tests:**
+  - New `tests/a275-quote-signature-is-sharp-on-dense-screens.test.mjs` (7 tests). It runs the real signature code from quote.html in a VM with a stub canvas, and checks:
+    - the buffer size at pixel ratios undefined/0/NaN/negative/1/1.25/1.5/2/2.75/3/4;
+    - the transform is set before the first white fill, and that fill covers the whole drawing space;
+    - a pointer at the far corner of a 328px phone pad maps to (600,240) at 1x, 2x and 3x;
+    - an ordinary PNG is sent untouched;
+    - an oversized one is sent as a 600x240 copy, and the threshold is under the server's cap;
+    - at 1x the PNG is sent as it is, with no pointless copy;
+    - a control goes red on the old fixed buffer.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a275 + a258 + a38-quote-pay-section: 70/70.
+  - a164, a210, a257, a259, a38-payment-methods, a79, c2, quote-deposit, quote-scene, quote-summary, a270, a241: 154/154.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - Gradle: nothing under `app/` changed, and it still can't find the SDK.
+  - `node scripts/run-offline-tests.mjs`: still needs approval.
+  - No live test was run.
+- **To check by eye:** draw on a real 3x phone and check the downloaded copy is crisp (Discovered Backlog).
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
+

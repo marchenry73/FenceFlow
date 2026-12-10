@@ -1618,30 +1618,48 @@ $('sigModeTypeBtn').addEventListener('click', ()=>setSigMode('type'));
 $('sigModeDrawBtn').addEventListener('click', ()=>setSigMode('draw'));
 
 let sigHasInk=false;
+/* Sharpness. The markup's width/height (600x240) is the pad's drawing space:
+   strokes, line width and the CSS aspect-ratio are all in those units. The
+   buffer underneath is that size times signatureBufferScale(), so on a 2x or
+   3x screen (a 390px phone shows the pad about 984 device pixels wide) the
+   saved strokes aren't a 600px image blown up and soft. Capped at 2x: 1200x480
+   already beats any box this pad is shown in, and keeps the PNG small. A
+   signature is a few dozen KB at 2x; quote-view refuses anything over 300 KB,
+   so signatureCanvasDataUrl() still falls back to the plain 600x240 copy if a
+   dense scribble ever gets near that. */
+const SIG_W=Number($('sigCanvas').getAttribute('width'))||600;
+const SIG_H=Number($('sigCanvas').getAttribute('height'))||240;
+function signatureBufferScale(dpr){
+  return Math.min(2, Math.max(1, Math.ceil(Number(dpr)||1)));
+}
 (function setupSignatureCanvas(){
   const canvas=$('sigCanvas');
+  const scale=signatureBufferScale(window.devicePixelRatio);
+  canvas.width=SIG_W*scale; canvas.height=SIG_H*scale;
   const ctx=canvas.getContext('2d');
+  ctx.setTransform(scale,0,0,scale,0,0);
   let drawing=false, last=null;
 
   function blank(){
     ctx.fillStyle='#fff';
-    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillRect(0,0,SIG_W,SIG_H);
     sigHasInk=false;
   }
   blank(); // starts opaque white, not transparent -- a transparent PNG reads
            // as a broken image wherever it lands on anything but a white
            // background (the downloaded copy, a future office view).
 
-  // The buffer is a fixed 600x240; CSS scales it, at the same ratio, to fit
-  // the phone or laptop it is shown on. Pointer coordinates arrive in CSS
-  // pixels, so they are rescaled into the buffer's own space -- otherwise a signature drawn
+  // The drawing space is a fixed 600x240; CSS scales it, at the same ratio, to
+  // fit the phone or laptop it is shown on. Pointer coordinates arrive in CSS
+  // pixels, so they are rescaled into the drawing space (the context's
+  // transform then takes them on to the buffer) -- otherwise a signature drawn
   // on a 320px-wide screen would only ever reach the left third of what
   // actually gets uploaded.
   function point(e){
     const r=canvas.getBoundingClientRect();
     return {
-      x:(e.clientX-r.left)*(canvas.width/r.width),
-      y:(e.clientY-r.top)*(canvas.height/r.height),
+      x:(e.clientX-r.left)*(SIG_W/r.width),
+      y:(e.clientY-r.top)*(SIG_H/r.height),
     };
   }
   function start(e){
@@ -1670,7 +1688,22 @@ let sigHasInk=false;
     const err=$('approveErr'); if(err) err.style.display='none';
   });
 })();
-const signatureCanvasDataUrl=()=>$('sigCanvas').toDataURL('image/png');
+// quote-view caps the decoded PNG at 300 KB. Stay well clear of it: past
+// SIG_SEND_MAX_CHARS (about 200 KB decoded) send the 600x240 copy instead,
+// which is what every signature was before the buffer followed the screen.
+const SIG_SEND_MAX_CHARS=Math.ceil(200*1024*4/3);
+function signatureCanvasDataUrl(){
+  const canvas=$('sigCanvas');
+  const url=canvas.toDataURL('image/png');
+  if(url.length<=SIG_SEND_MAX_CHARS || canvas.width<=SIG_W) return url;
+  const small=document.createElement('canvas');
+  small.width=SIG_W; small.height=SIG_H;
+  const sctx=small.getContext('2d');
+  sctx.imageSmoothingEnabled=true;
+  sctx.imageSmoothingQuality='high';
+  sctx.drawImage(canvas,0,0,SIG_W,SIG_H);
+  return small.toDataURL('image/png');
+}
 
 // Kept only for the SAME page load that just drew and sent it: the download
 // then embeds those exact bytes with no second round trip. A page loaded
