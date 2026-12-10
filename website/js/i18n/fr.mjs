@@ -1549,6 +1549,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     empTitleFallback:'Membre de l\'équipe', empRolePh:'Contremaître, manœuvre…', empLabelHourlyRate:'Taux horaire ($)',
     empLabelPayType:'Payé', empPayHourly:'À l\'heure', empPayPerFoot:'Au pied',
     empLabelPerFootRate:'Tarif au pied ($/pi)',
+    ratePerHr:'%s/h', ratePerFt:'%s/pi',
     empPayNoteHourly:'La paie est estimée à partir des heures approuvées au taux horaire.',
     empPayNotePerFoot:'La paie correspond au métrage de chaque chantier terminé, partagé à parts égales entre les ouvriers payés au pied qui y ont travaillé, à ce tarif au pied. Les heures restent enregistrées.',
     empRateNegativeErr:'Un taux ne peut pas être négatif.',

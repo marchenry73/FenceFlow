@@ -1563,6 +1563,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     empTitleFallback:'Crew Member', empRolePh:'Foreman, Laborer…', empLabelHourlyRate:'Hourly rate ($)',
     empLabelPayType:'Paid', empPayHourly:'By the hour', empPayPerFoot:'By the foot',
     empLabelPerFootRate:'Rate per foot ($/ft)',
+    // A crew member's pay rate with its unit: "$32.00/hr", "$1.50/ft".
+    ratePerHr:'%s/hr', ratePerFt:'%s/ft',
     empPayNoteHourly:'Pay is estimated from approved hours at the hourly rate.',
     empPayNotePerFoot:'Pay is the footage of each completed job, split evenly among the crew paid by the foot who worked it, at this rate per foot. Hours are still tracked.',
     empRateNegativeErr:'A rate cannot be negative.',

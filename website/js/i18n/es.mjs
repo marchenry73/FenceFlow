@@ -1549,6 +1549,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     empTitleFallback:'Miembro de la cuadrilla', empRolePh:'Capataz, obrero…', empLabelHourlyRate:'Tarifa por hora ($)',
     empLabelPayType:'Pago', empPayHourly:'Por hora', empPayPerFoot:'Por pie',
     empLabelPerFootRate:'Tarifa por pie ($/pie)',
+    ratePerHr:'%s/hora', ratePerFt:'%s/pie',
     empPayNoteHourly:'El pago se estima con las horas aprobadas a la tarifa por hora.',
     empPayNotePerFoot:'El pago son los pies de cada trabajo terminado, divididos en partes iguales entre los trabajadores pagados por pie que lo hicieron, a esta tarifa por pie. Las horas se siguen registrando.',
     empRateNegativeErr:'Una tarifa no puede ser negativa.',

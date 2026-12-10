@@ -5707,6 +5707,11 @@ const fmtFeetPart = v => {
   const n = Math.round((Number(v) || 0) * 10) / 10;
   return fmtHrs(n, Number.isInteger(n) ? 0 : 1);
 };
+/* A CREW MEMBER'S PAY RATE WITH ITS UNIT, in the office's language:
+   "$32.00/hr" / "$32.00/hora" / "$32.00/h", "$1.50/ft" / "/pie" / "/pi".
+   The amount stays money() (USD, like every amount on the page). Returns
+   escaped text, ready for innerHTML. On screen only; CSVs keep their columns. */
+const fmtRate = (v, perFoot) => esc(tr(perFoot ? 'ratePerFt' : 'ratePerHr', money(v)));
 /* A FIELD LEFT EMPTY takes the default; a field with a NUMBER in it is used as
    typed, and 0 is a number.
 
@@ -5761,12 +5766,12 @@ function stateChip(state, label, title){
 // rendered here is the exact failure the pay-privacy split exists to
 // prevent -- margins computed from it would be silently overstated.
 const payCell = (rate) => employeesHavePay
-  ? (rate ? money(rate) + '/hr' : '—')
+  ? (rate ? fmtRate(rate, false) : '—')
   : `<span title="${esc(tr('crewPayNotVisibleTitle'))}">${esc(tr('crewPayNotVisible'))}</span>`;
 // The crew list's Rate column for either pay type. Hourly reads exactly as
 // payCell always did; a per-foot crew member shows their $/ft instead.
 const empPayCell = (e) => (employeesHavePay && e.pay_type === 'PER_FOOT')
-  ? (Number(e.per_foot_rate) ? money(e.per_foot_rate) + '/ft' : '—')
+  ? (Number(e.per_foot_rate) ? fmtRate(e.per_foot_rate, true) : '—')
     + ` <span class="pill" style="font-size:11px">${esc(tr('empPayPerFoot'))}</span>`
   : payCell(e.hourly_rate);
 const d = s => s ? new Date(s) : null;
@@ -14043,7 +14048,7 @@ function renderPay(ot){
   $('payWeekEmpty').style.display = rows.length ? 'none' : 'block';
   $('payWeekRows').innerHTML = rows.map(r => {
     const rateCell = !r.rate ? '<span class="sub">'+esc(tr('payNoRateSet'))+'</span>'
-      : r.perFoot ? money(r.rate) + '/ft' : money(r.rate);
+      : r.perFoot ? fmtRate(r.rate, true) : money(r.rate);
     const grossCell = !r.rate ? '—'
       : !r.perFoot ? money(r.gross)
       : r.pfJobs ? money(r.gross) + '<div class="sub">' + esc(tr('payPerFootLine', fmtFeet(r.feet), r.pfJobs)) + '</div>'
@@ -25504,8 +25509,8 @@ function swCrewHtml(){
   // setupStepCrewLabel, so the two always agree.
   const rows = employees.map(e => `<tr><td>${esc(e.name || tr('crewUnnamed'))}</td><td>${esc(e.role||'')}</td>
     <td class="num">${employeesHavePay ? (e.pay_type==='PER_FOOT'
-      ? (e.per_foot_rate?money(e.per_foot_rate)+'/ft':'')
-      : (e.hourly_rate?money(e.hourly_rate)+'/hr':''))
+      ? (e.per_foot_rate?fmtRate(e.per_foot_rate, true):'')
+      : (e.hourly_rate?fmtRate(e.hourly_rate, false):''))
       : `<span title="${esc(tr('crewPayNotVisibleTitle'))}">${esc(tr('crewPayNotVisible'))}</span>`}</td></tr>`).join('');
   return `<div class="panel"><h2>${esc(tr('swStepCrew'))}</h2>
     <p class="sub" style="margin-top:0">${esc(tr('swCrewSub', tr('setupStepCrewLabel')))}</p>

@@ -53,8 +53,11 @@ const shown = (h) => h.replace(/<[^>]*>/g, " ").replace(/&quot;/g, '"').replace(
 const money = (n) => "$" + Number(n).toFixed(2);
 
 const renderPay = (c) => new Function("tr", "esc", paySrc + "\nreturn swPaymentsHtml();")(trFor(c), esc);
+// The page's real fmtRate (a296), so the rate cells read each language's unit.
+const fmtRateSrc = region("const fmtRate =", ";\n") + ";";
 const renderCrew = (c, employees = [], employeesHavePay = true) =>
-  new Function("tr", "esc", "money", "employees", "employeesHavePay", crewSrc + "\nreturn swCrewHtml();")(
+  new Function("tr", "esc", "money", "employees", "employeesHavePay",
+    fmtRateSrc + "\n" + crewSrc + "\nreturn swCrewHtml();")(
     trFor(c), esc, money, employees, employeesHavePay);
 async function renderDone(c, steps) {
   const db = { rpc: async () => ({ data: steps, error: null }) };
@@ -104,6 +107,8 @@ test("rendered for real in Spanish and French, the three steps have no English l
       assert.ok(pages.crewEmpty.includes(lang[c][k]), `${c}: missing ${k}`);
     }
     assert.ok(pages.crew.includes(lang[c].crewUnnamed), `${c}: a nameless crew member reads Unnamed`);
+    assert.ok(pages.crew.includes(t("ratePerHr", "$25.00")) && pages.crew.includes(t("ratePerFt", "$3.00")),
+      `${c}: rates carry the language's unit: ${pages.crew}`);
     assert.ok(pages.crewHidden.includes(lang[c].crewPayNotVisible), `${c}: hidden pay`);
     for (const k of ["swDoneHead", "swDoneOptional", "swDoneFirstClientBtn", "jobCloseBtn"]) {
       assert.ok(pages.done.includes(lang[c][k]), `${c}: missing ${k}`);

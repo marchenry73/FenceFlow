@@ -1512,3 +1512,32 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - French mixes "pi" and "pieds".
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 47: crew pay rates read in the office's language
+- **Why this item:** The top priority item's two open sub-steps can't be done tonight. One is an owner decision (should Save to Job write a run?). The other is a 4K snapshot, and Map3DElement has no documented screenshot API, which I can't check offline. Gradle still can't run, so the Android audit can't either. That left the backlog item pass 46 logged: the pay table's English "/ft". Pass 46 had already added the `ratePerHr` / `ratePerFt` keys to en/es/fr but left them uncommitted and unused. This pass finishes it.
+- **What changed (`website/dashboard.html`):**
+  - New helper `fmtRate(v, perFoot)`, beside `fmtFeet`. It returns the escaped amount with the unit word for the office's language:
+    - en "$32.00/hr", "$1.50/ft" (unchanged);
+    - es "$32.00/hora", "$1.50/pie";
+    - fr "$32.00/h", "$1.50/pi".
+  - I found five rate cells that glued on `'/hr'` / `'/ft'`, not just the one logged. All now use `fmtRate`:
+    - Team's crew list, hourly (`payCell`) and per-foot (`empPayCell`);
+    - Time > Pay week's per-foot rate (`renderPay`);
+    - the setup wizard's Crew step, both pay types (`swCrewHtml`).
+  - The amount itself is still `money()` (en-US / USD), the same as every amount on the page (backlog item on `money()` unchanged).
+  - **Assumption:** French "/h" and Spanish "/hora" are the usual written units next to a dollar rate. French "/pi" matches `satFt`.
+- **Tests:**
+  - a296 (new):
+    - no `money(...) + '/hr'|'/ft'` is left in the page;
+    - each of the five sites passes the right pay type;
+    - `fmtRate`, run for real, gives the six strings above;
+    - each key has one `%s` in each language, and es/fr don't use the English unit.
+  - a282: its Crew-step harness now loads the page's real `fmtRate`. It also checks the es/fr rows carry their language's unit. It went red without this, which is how I found the wizard site.
+- **Tests run:**
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3517 pass, 0 fail, 130 skipped, 3 todo**. Before the a282 fix it was 2 fail, both in a282. The "failing tests:" header with nothing under it is a26's long-standing todo.
+- **Not run:**
+  - Gradle (no SDK reachable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+- **Found on the way** (logged in the backlog): the pay table gives an hourly worker a bare "$32.00" but a per-foot worker "$1.50/pie".
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. They're untracked and not committed, and `rm` still needs approval.
+
