@@ -1,0 +1,67 @@
+BLENDED INSTALLED PRICE PER LINEAR FOOT
+Both suppliers averaged. Quantities from the app's engine on a 100 ft open run.
+Labour $8.00/ft, tax 7% on materials.
+
+=== Vinyl privacy, 6 ft ===
+    counts: template-01-vinyl-privacy-6ft.json (spacing 6, 6x6 panels, 1 bag/post)
+    item              qty      unit $        cost      suppliers
+    PANEL              17     $54.57     $927.76   F$54.15 H$55.00
+    LINE_POST          16     $17.78     $284.47   F$16.56 H$19.00
+    END_POST            2     $17.78      $35.56   F$16.56 H$19.00
+    POST_CAP           18      $1.21      $21.87   F$0.78 H$1.65
+    CONCRETE           18      $4.75      $85.50   F$4.75
+    materials 100 ft .......... $1355.17
+    materials per ft ............ $13.55
+    tax per ft .................. $0.95
+    labour per ft ............... $8.00
+    >>> INSTALLED PER FOOT ...... $22.50   (at cost)
+    >>> WITH 15% ON MATERIALS ... $24.68
+
+=== Vinyl picket / semi-privacy, 4 ft ===
+    counts: same template geometry; 4 ft prices from quotes 17828 and 64792
+    item              qty      unit $        cost      suppliers
+    PANEL              17     $66.62    $1132.54   F$61.74 H$71.50
+    LINE_POST          16     $14.96     $239.44   F$13.18 H$16.75
+    END_POST            2     $14.96      $29.93   F$13.18 H$16.75
+    POST_CAP           18      $1.21      $21.87   F$0.78 H$1.65
+    CONCRETE           18      $4.75      $85.50   F$4.75
+    materials 100 ft .......... $1509.28
+    materials per ft ............ $15.09
+    tax per ft .................. $1.06
+    labour per ft ............... $8.00
+    >>> INSTALLED PER FOOT ...... $24.15   (at cost)
+    >>> WITH 15% ON MATERIALS ... $26.57
+
+=== Wood privacy, 6 ft ===
+    counts: template-03-wood-privacy-6ft.json (spacing 8, 3 rails, 5.5in pickets, no gap)
+    item              qty      unit $        cost      suppliers
+    WOOD_PICKET       219      $2.28     $499.32   H$2.28
+    WOOD_RAIL          39      $4.48     $174.72   H$4.48
+    LINE_POST          12     $10.58     $126.96   H$10.58
+    END_POST            2     $10.58      $21.16   H$10.58
+    POST_CAP           14      $8.98     $125.72   H$8.98
+    CONCRETE           14      $4.75      $66.50   H$4.75
+    materials 100 ft .......... $1014.38
+    materials per ft ............ $10.14
+    tax per ft .................. $0.71
+    labour per ft ............... $8.00
+    >>> INSTALLED PER FOOT ...... $18.85   (at cost)
+    >>> WITH 15% ON MATERIALS ... $20.48
+
+=== GATES (each, on top of the per-foot rate) ===
+    6 ft x 5 ft walk gate
+      FloriFence  $243.43   GATE=$120.66, GATE_STIFFENER=$52.75, GATE_BRACE=$6.90, HINGE=$32.25, LATCH=$25.87, GATE_HANDLE=$5.00
+      Hartford    $270.69   GATE=$149.99, GATE_STIFFENER=$50.00, GATE_BRACE=$0.00 (included in the kit), HINGE=$37.45, LATCH=$26.75, GATE_HANDLE=$6.50
+      materials (avg of the two packages) $257.06 + labour $100.00 + tax $17.99
+      >>> PER GATE .............. $375.05
+
+    4 ft x 5 ft walk gate
+      FloriFence  $292.77   GATE=$170.00, GATE_STIFFENER=$52.75, GATE_BRACE=$6.90, HINGE=$32.25, LATCH=$25.87, GATE_HANDLE=$5.00
+      Hartford    $254.44   GATE=$113.75, GATE_STIFFENER=$50.00, GATE_BRACE=$19.99, HINGE=$37.45, LATCH=$26.75, GATE_HANDLE=$6.50
+      materials (avg of the two packages) $273.61 + labour $100.00 + tax $19.15
+      >>> PER GATE .............. $392.76
+
+SANITY CHECKS
+  4 ft costs MORE per foot than 6 ft: $24.15 vs $22.50  (+$1.65/ft) -- CONFIRMED
+  Engine bills 17 panels on 100 ft, not 16.67. Dividing by 6 myself would UNDERBILL $18.19 of material every 100 ft.
+  A 150 ft job at 6 ft vinyl, one 5 ft gate: $3750.10
