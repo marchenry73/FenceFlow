@@ -972,3 +972,40 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Making sandboxed live tests skip instead of fail.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
 
+## Pass 31: a sandboxed full test run reads green
+
+- **Why this item:**
+  - The 3D item still waits on your Save to Job decision, and on a screenshot API Google hasn't documented.
+  - Gradle is still blocked, so the Android audit and the Kotlin parity check stay open.
+  - Pass 30 found that the one safe "run everything" command reads 3477 pass / **90 fail**: `node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`. Every failure was a live check that the sandbox stopped on purpose. A total that is always red can't show a real failure, so this was the most useful thing left that I could finish tonight.
+- **What changed:**
+  - `tests/_live-gate.mjs`: new `measuring()`. It is true only inside the real sandbox **and** with `SANDBOX_MEASURE=1`. `liveAllowed()` is now "opted in, or measuring", where it used to be "opted in, or sandboxed". Inside the sandbox, `LIVE_SKIP` (a166's live preflights) gives the reason "not run inside the sandbox".
+  - `tests/_live-only.mjs`: inside the sandbox when not measuring, a live file now reports **one skipped test** with that reason, then stops before the rest of the file runs. Outside the sandbox nothing changed: without `FENCE_LIVE_TESTS=1` a live test still REFUSES with exit 2.
+  - `scripts/run-offline-tests.mjs`: stage 2 (CI's measurement of which tests need the world) now sets `SANDBOX_MEASURE=1` for its children, so it measures exactly as before. Without the flag, every live file would come back "skipped, rc 0" and be counted as offline-safe from then on. a271 now pins that the flag is there.
+  - `tests/a188-supabase-cli-helper.test.mjs`: its one check that runs `supabase.exe --version` is now skipped, with a printed line, inside the sandbox. The sandbox blocks every CLI spawn, a purely local one included. The rest of a188 still runs there, and outside the sandbox it runs in full as before.
+- **Safety, unchanged:**
+  - `SANDBOX_MEASURE=1` opens nothing outside the sandbox. a271 tests that.
+  - The offline runner still never sets `FENCE_LIVE_TESTS`.
+  - No live call was made this pass.
+- **Trade-off (assumption):**
+  - In a plain sandboxed run, a file that imports `_supabase-cli.mjs` is now skipped whole, including any offline checks it holds (a4-labour has some).
+  - CI is unaffected, because stage 2 still runs those files in measuring mode.
+  - I logged a backlog item to move such files' live probes behind `LIVE_SKIP`, like a166.
+- **Tests:**
+  - a271 grew five checks:
+    - inside the sandbox with `SANDBOX_MEASURE=1`, the importing file runs past the guard;
+    - without it, the guard prints the skip and the importing file never runs;
+    - `SANDBOX_MEASURE=1` outside the sandbox still REFUSES;
+    - under `node --test` in the sandbox, a live file reads `skipped 1, fail 0`;
+    - stage 2 sets the flag.
+- **Tests run:**
+  - The full suite inside the sandbox: once the guard was done it read 3465 pass / 1 fail (a188). After the a188 fix: **3466 pass, 0 fail, 130 skipped, 3 todo, exit 0**. Pass 30 read 90 fail.
+  - a271, a221, a235, a166 and a188 on their own, sandboxed: green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - `node scripts/run-offline-tests.mjs` (running scripts other than the pages gates needs approval). Please run it once to confirm stage 2 still lists the same "needs the world" files.
+  - Running a test file directly with `node --import …` also needed approval. a271 covers that path through `spawnSync`.
+  - Gradle (approval and SDK path; nothing under `app/` changed).
+- **Note:** run directly (not under `--test`), a skipped live file prints its skip line but not node:test's summary, because the guard has to `process.exit` to stop the importing module. Under `node --test` the count shows normally.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`, and now also `tests/zz-probe-skip.test.mjs`, my probe from this pass. `rm` needed approval. I turned it into a harmless passing placeholder so it can't turn any run red. None of them is committed.
+

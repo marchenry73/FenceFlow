@@ -9,7 +9,8 @@
  * owner out. Nothing about the command warned it would.
  *
  * tests/_live-only.mjs now stops a live test before its first call unless the
- * run opted in (FENCE_LIVE_TESTS=1) or is inside scripts/sandbox/. This file
+ * run opted in (FENCE_LIVE_TESTS=1) or is run-offline-tests' measuring pass
+ * inside scripts/sandbox/. Any other sandboxed run reports it as skipped. This file
  * pins that, end to end, by launching node processes that import ONLY the
  * guard or the CLI helper. Neither builds a query, so whatever happens, nothing
  * here can reach the network.
@@ -39,7 +40,7 @@ const ok = (name, cond, extra = '') => {
  *  let it through, which is not the case under test. */
 function cleanEnv(extra = {}) {
   const env = { ...process.env, ...extra };
-  for (const k of ['FENCE_LIVE_TESTS', 'SANDBOX_ACTIVE', 'NODE_OPTIONS']) {
+  for (const k of ['FENCE_LIVE_TESTS', 'SANDBOX_ACTIVE', 'SANDBOX_MEASURE', 'NODE_OPTIONS']) {
     if (!(k in extra)) delete env[k];
   }
   // Set when this file itself runs under `node --test`; a child that inherits
@@ -52,6 +53,16 @@ function cleanEnv(extra = {}) {
 function load(file, env, preload = []) {
   const r = spawnSync(process.execPath,
     [...preload, '--input-type=module', '-e', `await import(${JSON.stringify(pathToFileURL(file).href)});`],
+    { cwd: ROOT, encoding: 'utf8', timeout: 30_000, env });
+  return { rc: r.status, out: `${r.stdout || ''}${r.stderr || ''}` };
+}
+
+/** Import one module, then print PAST-THE-GUARD: shows whether an importing
+ *  test file would have carried on after it. */
+function loadThen(file, env, preload = []) {
+  const r = spawnSync(process.execPath,
+    [...preload, '--input-type=module', '-e',
+      `await import(${JSON.stringify(pathToFileURL(file).href)}); console.log('PAST-THE-GUARD');`],
     { cwd: ROOT, encoding: 'utf8', timeout: 30_000, env });
   return { rc: r.status, out: `${r.stdout || ''}${r.stderr || ''}` };
 }
@@ -86,11 +97,43 @@ function load(file, env, preload = []) {
      `rc=${r.rc} ${r.out.slice(0, 300)}`);
 }
 {
-  // Inside the real sandbox it must let the test through: run-offline-tests
-  // stage 2 runs live tests there on purpose, to MEASURE which need the world.
-  const r = load(GUARD, cleanEnv(), ['--import', SANDBOX]);
-  ok('inside scripts/sandbox/ the guard lets the test through (stage 2 still measures)',
-     r.rc === 0, `rc=${r.rc} ${r.out.slice(0, 300)}`);
+  // Inside the real sandbox AND measuring it must let the test through:
+  // run-offline-tests stage 2 runs live tests there on purpose, to MEASURE
+  // which need the world. The importer below must run past the guard.
+  const r = loadThen(GUARD, cleanEnv({ SANDBOX_MEASURE: '1' }), ['--import', SANDBOX]);
+  ok('inside scripts/sandbox/ with SANDBOX_MEASURE=1 the guard lets the test through (stage 2 still measures)',
+     r.rc === 0 && /PAST-THE-GUARD/.test(r.out) && !/skipped 1/.test(r.out),
+     `rc=${r.rc} ${r.out.slice(0, 300)}`);
+}
+{
+  // Inside the sandbox WITHOUT measuring (a whole-suite run under the
+  // sandbox preload) the file is one skipped test and stops there: not a
+  // REFUSED failure, not a NO-NETWORK failure, and never a pass.
+  const r = loadThen(GUARD, cleanEnv(), ['--import', SANDBOX]);
+  // (Run directly, the guard's process.exit cuts off node:test's summary, so
+  // only the skip line itself is printed; the --test case below sees the count.)
+  ok('inside scripts/sandbox/ without measuring, the guard reports a skipped test and exits 0',
+     r.rc === 0 && /# live \(talks to the production project\): not run inside the sandbox/.test(r.out) &&
+       !/REFUSED/.test(r.out),
+     `rc=${r.rc} ${r.out.slice(0, 400)}`);
+  ok('and the rest of the importing file never runs', !/PAST-THE-GUARD/.test(r.out), r.out.slice(0, 400));
+}
+{
+  // SANDBOX_MEASURE is just an environment variable too: outside the sandbox
+  // it opens nothing.
+  const r = load(GUARD, cleanEnv({ SANDBOX_MEASURE: '1' }));
+  ok('SANDBOX_MEASURE=1 outside the sandbox does not open the door', r.rc === 2 && /REFUSED/.test(r.out),
+     `rc=${r.rc} ${r.out.slice(0, 300)}`);
+}
+{
+  // The same skip, end to end under the test runner, the way a whole-suite
+  // sandboxed run sees it: the file counts as skipped, the total stays green.
+  const r = spawnSync(process.execPath,
+    ['--import', SANDBOX, '--test', join('tests', '_live-only.mjs')],
+    { cwd: ROOT, encoding: 'utf8', timeout: 60_000, env: cleanEnv() });
+  const out = `${r.stdout || ''}${r.stderr || ''}`;
+  ok('under node --test in the sandbox, a live file reads as skipped, not failed',
+     r.status === 0 && /skipped 1/.test(out) && /fail 0/.test(out), `rc=${r.status} ${out.slice(-400)}`);
 }
 
 // --------------------------------- 2. every CLI-driven test is covered by it
@@ -210,6 +253,10 @@ for (const rel of ['run-website-tests.mjs', 'whats-wrong.mjs', 'publish-release.
 for (const rel of ['run-offline-tests.mjs', 'run-pages-gates.mjs']) {
   ok(`scripts/${rel} (offline) does not opt in`, !/FENCE_LIVE_TESTS/.test(strip(runner(rel))));
 }
+// Stage 2 must ask to measure, or every declared-live file would come back
+// "skipped, rc 0" and be counted as offline-safe from then on.
+ok('the offline runner\'s stage 2 runs the sandbox with SANDBOX_MEASURE=1',
+   /execFileSync\([^;]*'--import',\s*SANDBOX[^;]*SANDBOX_MEASURE:\s*'1'/.test(strip(runner('run-offline-tests.mjs'))));
 ok('the offline runner classifies a file that imports the guard as live',
    /\['declared live',\s*\/_live-only\\\.mjs\/\]/.test(runner('run-offline-tests.mjs')));
 

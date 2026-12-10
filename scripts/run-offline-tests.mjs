@@ -301,8 +301,13 @@ for (const l of live) {
   const started = Date.now();
   let rc = 0, out = '';
   try {
+    // SANDBOX_MEASURE=1: let declared-live tests through so they show what
+    // they reach for. Without it, tests/_live-only.mjs reports them as
+    // skipped (rc 0), which would read here as "reached nothing". It means
+    // nothing outside the sandbox (tests/_live-gate.mjs measuring()).
     out = execFileSync(process.execPath, ['--import', SANDBOX, join('tests', l.file)],
-      { cwd: ROOT, stdio: 'pipe', timeout: PER_TEST_MS, encoding: 'utf8' });
+      { cwd: ROOT, stdio: 'pipe', timeout: PER_TEST_MS, encoding: 'utf8',
+        env: { ...process.env, SANDBOX_MEASURE: '1' } });
   } catch (e) {
     rc = e.killed || e.signal ? 'timeout' : (e.status ?? -1);
     out = `${e.stdout || ''}${e.stderr || ''}`;
