@@ -1,0 +1,164 @@
+// a264 -- THE OFFICE'S MATERIALS TAB READS ON A PHONE.
+//
+//   node --test tests/a264-office-materials-reads-on-a-phone.test.mjs
+//
+// WHY THIS EXISTS. website/dashboard.html's Materials tab is two tables:
+// "What to buy" (item, unit, total quantity, needed by, jobs) and "By job"
+// (job, scheduled, materials status, line items). Inside
+// `.scroll{overflow-x:auto}` at 390px both scrolled sideways, so the item
+// name showed while how many to buy, and for which jobs, sat off screen.
+// Below 640px (screen only) each row is now a card on a CSS grid, the
+// headers (which sort nothing) are hidden, and the two values that need a
+// word in front of them get it from data-label.
+//
+// WHAT IT CHECKS.
+//   1. The phone block un-tables #tab-materials and places every cell
+//      renderProcurement writes, id-scoped so later bare th/td rules lose.
+//   2. renderProcurement's templates tag every cell, and no Materials rule
+//      leaks outside the phone block (print and desktop keep the tables).
+//   3. Run in a vm sandbox, renderProcurement labels a date only when there
+//      is one: the phone never reads "Needed by Not scheduled".
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import vm from "node:vm";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const html = readFileSync(resolve(ROOT, "website/dashboard.html"), "utf8");
+
+function headCss(src) {
+  const head = src.slice(0, src.indexOf("</head>"));
+  const m = head.match(/<style>([\s\S]*?)<\/style>/);
+  return m ? m[1] : "";
+}
+
+// Every style rule, with the at-rule preludes it sits inside joined by " & ".
+function rules(css) {
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, (c) => " ".repeat(c.length));
+  const out = [];
+  const stack = [];
+  let pre = 0;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === ";") pre = i + 1;
+    else if (ch === "{") {
+      stack.push({ prelude: src.slice(pre, i).trim().replace(/\s+/g, " "), start: i + 1 });
+      pre = i + 1;
+    } else if (ch === "}") {
+      const f = stack.pop();
+      if (f && !f.prelude.startsWith("@")) {
+        const media = stack.map((s) => s.prelude).filter((p) => p.startsWith("@")).join(" & ");
+        for (const sel of f.prelude.split(",").map((s) => s.trim())) {
+          out.push({ media, selector: sel, body: src.slice(f.start, i).replace(/\s+/g, "") });
+        }
+      }
+      pre = i + 1;
+    }
+  }
+  return out;
+}
+
+const all = rules(headCss(html));
+const PHONE = "@media screen and (max-width:640px)";
+const phone = all.filter((r) => r.media === PHONE);
+// Every phone-block declaration for a selector, across all the rules that
+// name it (the two lists share some rules and add their own).
+const bodyOf = (sel) => {
+  const rs = phone.filter((x) => x.selector === sel);
+  assert.ok(rs.length, `phone block has no rule for ${sel}`);
+  return rs.map((r) => r.body).join(";");
+};
+
+const renderSrc = (() => {
+  const i = html.indexOf("async function renderProcurement(){");
+  assert.ok(i > 0, "renderProcurement not found");
+  return html.slice(i, html.indexOf("\n}\n", i) + 2);
+})();
+
+const TEMPLATES = {
+  materialsBuyRows: renderSrc.slice(renderSrc.indexOf("$('materialsBuyRows').innerHTML = rows.map")),
+  materialsJobRows: renderSrc.slice(renderSrc.indexOf("$('materialsJobRows').innerHTML = candidates.map")),
+};
+
+test("the phone block un-tables both Materials lists", () => {
+  assert.match(bodyOf("#tab-materials .scroll"), /overflow-x:visible/);
+  assert.match(bodyOf("#tab-materials table"), /display:block/);
+  assert.match(bodyOf("#tab-materials tbody"), /display:block/);
+  assert.match(bodyOf("#tab-materials thead"), /display:none/);
+  for (const id of Object.keys(TEMPLATES)) {
+    assert.match(bodyOf(`#${id} tr`), /display:grid/);
+    assert.match(bodyOf(`#${id} tr`), /grid-template-columns:minmax\(0,1fr\)/,
+      `#${id}: the name column must be able to shrink, or a long name pushes the numbers off`);
+    assert.match(bodyOf(`#${id} td`), /display:block/);
+  }
+});
+
+test("every cell renderProcurement writes has a class with a grid place", () => {
+  const counts = { materialsBuyRows: 5, materialsJobRows: 4 };
+  for (const [id, tpl] of Object.entries(TEMPLATES)) {
+    const row = tpl.slice(0, tpl.indexOf("}).join('')"));
+    const cells = [...row.matchAll(/<td\b([^>]*)>/g)].map((m) => m[1]);
+    assert.equal(cells.length, counts[id], `#${id}: a new column needs a place in the phone card`);
+    for (const attrs of cells) {
+      const cls = attrs.match(/class="([\w-]+)"/);
+      assert.ok(cls, `#${id}: a <td> has no class: <td${attrs}>`);
+      assert.match(bodyOf(`#${id} td.${cls[1]}`), /grid-column:/, `#${id} td.${cls[1]} has no grid place`);
+    }
+  }
+  assert.match(bodyOf("#materialsBuyRows td[data-label]::before"), /content:attr\(data-label\)/);
+  assert.match(bodyOf("#materialsJobRows td[data-label]::before"), /content:attr\(data-label\)/);
+});
+
+test("no Materials layout rule leaks outside the phone block", () => {
+  const leaks = all.filter((r) => r.media !== PHONE
+    && /#tab-materials|#materialsBuyRows|#materialsJobRows/.test(r.selector));
+  assert.deepEqual(leaks.map((r) => `${r.media || "(top level)"} ${r.selector}`), []);
+});
+
+async function render(jobs, items) {
+  const els = {};
+  const el = () => ({ innerHTML: "", style: {} });
+  const T = { matColNeededBy: "Needed by", matColJobs: "Jobs", matColScheduled: "Scheduled",
+    matNotScheduled: "Not scheduled", matOverdueSuffix: " (overdue)", matUntitledJob: "Untitled",
+    matItemsSing: "1 item", matItemsPlur: "{0} items", matStatusNotOrdered: "Not ordered",
+    matStatusOrderedNotReceived: "Ordered, not received" };
+  const ctx = {
+    jobs, items, Date,
+    $: (id) => (els[id] ||= el()),
+    tr: (k, n) => (T[k] ?? k).replace("{0}", n),
+    msg: () => {},
+    esc: (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
+    d: (s) => (s ? new Date(s) : null),
+    materialsStatusLabel: (s) => (s === "ORDERED" ? T.matStatusOrderedNotReceived : T.matStatusNotOrdered),
+    ensureItemsForJobs: async () => ({ failedIds: new Set() }),
+  };
+  vm.createContext(ctx);
+  vm.runInContext(`${renderSrc}\nthis.run = renderProcurement;`, ctx);
+  await ctx.run();
+  return els;
+}
+
+test("a date is labelled only when there is one", async () => {
+  const jobs = [
+    { sync_id: "a", status: "ACCEPTED", customer_name: "Smith", scheduled_date: "2030-01-15" },
+    { sync_id: "b", status: "ACCEPTED", customer_name: "Jones", scheduled_date: null },
+  ];
+  const items = [
+    { job_sync_id: "a", description: "Post", unit: "ea", quantity: 4 },
+    { job_sync_id: "b", description: "Gate", unit: "ea", quantity: 1 },
+  ];
+  const els = await render(jobs, items);
+  const buy = els.materialsBuyRows.innerHTML.split("</tr>").filter(Boolean);
+  const post = buy.find((r) => r.includes(">Post<"));
+  const gate = buy.find((r) => r.includes(">Gate<"));
+  assert.match(post, /<td class="mb-need" data-label="Needed by">/);
+  assert.match(post, /<td class="mb-qty">4<\/td>/);
+  assert.match(gate, /<td class="mb-need">Not scheduled<\/td>/);
+  assert.match(gate, /<td class="mb-jobs" data-label="Jobs">Jones<\/td>/);
+
+  const byJob = els.materialsJobRows.innerHTML.split("</tr>").filter(Boolean);
+  assert.match(byJob.find((r) => r.includes("Smith")), /<td class="mj-date" data-label="Scheduled">/);
+  assert.match(byJob.find((r) => r.includes("Jones")), /<td class="mj-date">Not scheduled<\/td>/);
+});

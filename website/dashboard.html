@@ -525,6 +525,39 @@
        numbers. The label is the column's own word, set by renderJobs. */
     #jobRows td.jc-paid::before{content:attr(data-label) " "}
   }
+  /* THE MATERIALS TAB ON A PHONE IS TWO LISTS OF CARDS, NOT TWO TABLES.
+     "What to buy" is five columns and "By job" four; at 390px both
+     scrolled sideways, so the quantity and the jobs it was for were off
+     screen while the item name showed. Below 640px each buy row is a card
+     -- item with quantity and unit on the right, then "Needed by", then
+     the jobs -- and each job row is name with its line-item count, then
+     status and date. Nothing in these headers sorts, so they are hidden;
+     the labels a value needs come from data-label, set by
+     renderProcurement only when there is a date to label. Screen only:
+     print keeps the tables. Scoped by id, like the Jobs cards above. */
+  @media screen and (max-width:640px){
+    #tab-materials .scroll{overflow-x:visible}
+    #tab-materials table,#tab-materials tbody{display:block}
+    #tab-materials thead{display:none}
+    #materialsBuyRows tr,#materialsJobRows tr{display:grid;column-gap:0;row-gap:3px;
+      align-items:baseline;padding:10px 2px;border-bottom:1px solid var(--divider)}
+    #materialsBuyRows tr{grid-template-columns:minmax(0,1fr) auto auto}
+    #materialsJobRows tr{grid-template-columns:minmax(0,1fr) auto}
+    #materialsBuyRows td,#materialsJobRows td{display:block;border:none;padding:0;background:none}
+    #materialsBuyRows td.mb-item{grid-column:1;grid-row:1;font-weight:700;min-width:0;overflow-wrap:anywhere}
+    #materialsBuyRows td.mb-qty{grid-column:2;grid-row:1;padding-left:10px;font-weight:700;white-space:nowrap}
+    #materialsBuyRows td.mb-unit{grid-column:3;grid-row:1;padding-left:4px;color:var(--muted);white-space:nowrap}
+    #materialsBuyRows td.mb-need{grid-column:1 / -1;grid-row:2;font-size:13px}
+    #materialsBuyRows td.mb-jobs{grid-column:1 / -1;grid-row:3;font-size:13px;
+      color:var(--text-secondary);min-width:0;overflow-wrap:anywhere}
+    #materialsJobRows td.mj-name{grid-column:1;grid-row:1;font-weight:700;min-width:0;overflow-wrap:anywhere}
+    #materialsJobRows td.mj-items{grid-column:2;grid-row:1;padding-left:10px;font-size:13px;white-space:nowrap}
+    #materialsJobRows td.mj-status{grid-column:1;grid-row:2;font-size:13px}
+    #materialsJobRows td.mj-date{grid-column:2;grid-row:2;padding-left:10px;font-size:12.5px;
+      color:var(--muted);white-space:nowrap;text-align:right}
+    #materialsBuyRows td[data-label]::before,
+    #materialsJobRows td[data-label]::before{content:attr(data-label) " ";color:var(--muted)}
+  }
   .range-label{margin-top:9px;font-size:12px;color:var(--muted)}
   .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:16px}
   /* A SUBTITLE TUCKED UNDER THE HEADING is what the -6px was written for, and
@@ -11403,9 +11436,14 @@ async function renderProcurement(){
     const neededByText = r.neededBy
       ? r.neededBy.toLocaleDateString() + (r.neededBy.getTime() < nowMs ? tr('matOverdueSuffix') : '')
       : tr('matNotScheduled');
-    return `<tr><td>${esc(r.description)}</td><td>${esc(r.unit)}</td>`
-      + `<td>${r.qty}</td><td>${esc(neededByText)}</td>`
-      + `<td>${esc(jobNames.join(', '))}</td></tr>`;
+    // The mb-* classes and data-labels are for the phone cards (head CSS);
+    // a table header names these columns everywhere else. "Needed by" is
+    // only labelled when there is a date, so the phone never reads
+    // "Needed by Not scheduled".
+    const needLabel = r.neededBy ? ` data-label="${esc(tr('matColNeededBy'))}"` : '';
+    return `<tr><td class="mb-item">${esc(r.description)}</td><td class="mb-unit">${esc(r.unit)}</td>`
+      + `<td class="mb-qty">${r.qty}</td><td class="mb-need"${needLabel}>${esc(neededByText)}</td>`
+      + `<td class="mb-jobs" data-label="${esc(tr('matColJobs'))}">${esc(jobNames.join(', '))}</td></tr>`;
   }).join('');
   if (!rows.length) $('materialsBuyEmpty').style.display = 'block';
 
@@ -11420,7 +11458,9 @@ async function renderProcurement(){
       const n = items.filter(i => i.job_sync_id === j.sync_id).length;
       itemsLabel = esc(tr(n === 1 ? 'matItemsSing' : 'matItemsPlur', n));
     }
-    return `<tr><td>${esc(name)}</td><td>${esc(scheduled)}</td><td>${esc(statusLabel)}</td><td>${itemsLabel}</td></tr>`;
+    const dateLabel = j.scheduled_date ? ` data-label="${esc(tr('matColScheduled'))}"` : '';
+    return `<tr><td class="mj-name">${esc(name)}</td><td class="mj-date"${dateLabel}>${esc(scheduled)}</td>`
+      + `<td class="mj-status">${esc(statusLabel)}</td><td class="mj-items">${itemsLabel}</td></tr>`;
   }).join('');
 }
 

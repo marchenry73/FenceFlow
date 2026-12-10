@@ -211,3 +211,30 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - The weekday labels and month title are English in es/fr.
   - The ‹ › buttons say "month" in week view.
 
+## Pass 9: the office Materials tab on a phone
+
+- **Why this item:** what's left of the top 3D item is either your decision (whether Save to Job should write a run) or blocked (no documented 4K screenshot API). So I took the next layout pass in the queue: Materials. Jobs was done in pass 7 and Schedule in pass 8.
+- **The defect:** both Materials tables scrolled sideways at 390px.
+  - "What to buy" has 5 columns. The item name showed, but the quantity to buy and the jobs it was for were off screen.
+  - "By job" has 4 columns. The status and line-item count were cut off.
+- **What changed (website/dashboard.html), below 640px, screen only:**
+  - **What to buy:** each row is a card. The item is on the left, with the quantity (bold) and unit on the right. Under it is "Needed by <date>" (with the existing "(overdue)" suffix), then "Jobs Smith, Jones", which wraps.
+  - **By job:** each row is a card. The job name sits beside "N items", with the materials status and "Scheduled <date>" underneath.
+  - **Headers:** hidden on a phone, because nothing in these tables sorts. Each value that needs its column word gets it from a `data-label` that `renderProcurement` sets, translated en/es/fr through the existing `matCol*` keys.
+  - **Dates:** labelled only when there is one, so a phone never reads "Needed by Not scheduled".
+  - **Desktop, tablet and print are unchanged.** Every rule is inside `@media screen and (max-width:640px)` and scoped by id.
+- **Test:** new `tests/a264-office-materials-reads-on-a-phone.test.mjs` (4 tests). It checks:
+  - the phone block un-tables both lists;
+  - each list has exactly the cells it should (5 and 4), and every cell has a class with a grid place, so a new column can't slip in without one;
+  - no Materials rule sits outside the phone block;
+  - `renderProcurement` itself, run in a vm sandbox: dates are labelled only when there is a date.
+- **Tests run (all green):**
+  - `node --test` a264, a262, a263, a257, a260 and office-language-parity: 27/27.
+  - a238, a118, dashboard-crew-access and a248: 78/78.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:**
+  - `node --test tests/` and `scripts/run-offline-tests.mjs`, to stay well clear of the live DB after pass 8.
+  - `./gradlew testDebugUnitTest`: `sdk.dir` still points at a missing folder. Nothing under `app/` changed.
+- **Not checked in a browser:** there's no headless browser here, so the layout was reasoned from the CSS. A by-eye checklist is in Discovered Backlog.
+- **Backlog correction:** `scripts/run-offline-tests.mjs` already exists and is what CI runs, so pass 8's "add an offline runner" suggestion is half done. I noted what's left: a guard so a bare `node --test tests/` can't reach the live project.
+
