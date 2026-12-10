@@ -1707,3 +1707,22 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found on the way** (logged in the backlog): the English job sheet mixes Title Case and sentence case in its section headings, and has both `jobSecChangeOrders:'Change orders'` and `jobSecOrders:'Change Orders'`.
 - **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder).
 
+## Pass 55 (2026-12-10): the office job sheet no longer shows the punch list and change orders twice
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still has no reachable SDK, so the Android audit and the Kotlin pricing replay stay blocked too. Next in the backlog was pass 54's question: why are there two change-order keys? Both were in use.
+- **What I found:** every job sheet had **two Punch List panels and two Change Orders panels**. The editable `#panelPunch` and `#panelChangeOrders` (added 22 Oct, drawn by `renderJobExtras()` from a per-job read) never replaced the older read-only `#jobPunch` / `#jobOrders` further down, under Expenses (drawn in `showJob()` from the page-wide arrays). The old change-order copy also skipped the `canSeeMoney()` check and the "could not be read" note the real panel has. The server's SEE_MONEY policy already gives crew an empty list, so no amounts leaked, but the old copy shouldn't have relied on that alone.
+- **What changed (`website/dashboard.html`, en/es/fr):**
+  - Removed the two old panels and their render code. The page-wide `punch` / `orders` arrays stay, because the attention list, the money reports and the accepted-total code use them.
+  - Deleted the four keys only the old copies used: `jobSecOrders`, `jobPunchOpen`, `jobPunchEmpty`, `jobCoEmpty`.
+  - The remaining punch panel marked a done item only with a bare "✓" and dimming. The old copy's own comment said it had dropped that display, because fonts draw the tick differently and screen readers skip it. A read-only viewer also gets no Reopen button to show the state. A done item now has a green "Resolved" / "Resuelto" / "Résolu" chip after its text (reusing `jobPunchResolved`). Open items stay plain.
+  - New **a300** (3 tests):
+    - one heading per list, and no `#jobPunch` / `#jobOrders` in the markup or code (a planted duplicate is caught);
+    - the dead keys are gone from all three dictionaries, and nothing names them;
+    - `renderJobExtras` is run for real in en/es/fr, as an editor and as a viewer. It checks the chip, that there's no tick, that open items come first, the escaping, and that only editors get buttons.
+- **Tests run:**
+  - a300 + a246 + a238 sandboxed: 39/39.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3561 pass, 0 fail, 130 skipped, 3 todo**. That's +3 on pass 54 (a300). The empty "failing tests:" header is a26's long-standing todo.
+- **Not run:** Gradle (no SDK reachable). Nothing under `app/` changed. No live test or hosted service was touched.
+- **Assumption:** the newer panels are the right ones to keep. They can edit, they hide money from people who can't see it, and they say when a read failed. The old copies added nothing the new ones lack except the worded chip, which I carried over.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder).
+

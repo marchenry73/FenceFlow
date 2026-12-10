@@ -4746,8 +4746,6 @@
     </div>
 
     <div class="panel"><h2 data-t="jobSecExpenses">Expenses</h2><div id="jobExpenses"></div></div>
-    <div class="panel"><h2 data-t="jobSecPunch">Punch List</h2><div id="jobPunch"></div></div>
-    <div class="panel"><h2 data-t="jobSecOrders">Change Orders</h2><div id="jobOrders"></div></div>
     <div class="panel"><h2 data-t="jobSecTime">Time Logged</h2><div id="jobTime"></div></div>
 
     <!-- CANCELLING, with the arithmetic in front of him before he commits.
@@ -22877,11 +22875,14 @@ function renderJobExtras(){
     const open = jobExtras.punch.filter(x => !x.resolved);
     const done = jobExtras.punch.filter(x => x.resolved);
     // Outstanding first, done underneath and dimmed: the list is read to
-    // find what is LEFT, not to admire what is finished.
+    // find what is LEFT, not to admire what is finished. A done item says so
+    // in words (a "Resolved" chip), not with a bare tick that fonts draw
+    // differently and a screen reader skips -- and not by dimming alone,
+    // which is all a read-only viewer (no Reopen button) would get.
     pEl.innerHTML = jobExtras.punch.length
       ? open.concat(done).map(x => `
         <div class="li-row"${x.resolved ? ' style="opacity:.55"' : ''}>
-          <span>${x.resolved ? '\u2713 ' : ''}${esc(x.description || '')}</span>
+          <span>${esc(x.description || '')}${x.resolved ? ' ' + stateChip('ready', tr('jobPunchResolved')) : ''}</span>
           <span>${canEdit()
             ? `<button class="btn btn-sm btn-grey" type="button" data-punch="${esc(String(x.sync_id))}" data-done="${x.resolved ? '' : '1'}">`
               + esc(tr(x.resolved ? 'jobPunchReopenBtn' : 'jobPunchDoneBtn')) + '</button>'
@@ -23196,20 +23197,11 @@ async function showJob(id){
 
   renderJobCosts(sid);
 
-  const pl=punch.filter(p=>p.job_sync_id===sid);
-  // Open or resolved as a chip, in words -- the bare tick and hollow circle
-  // this used to print rendered differently in every font and said nothing
-  // to a screen reader.
-  $('jobPunch').innerHTML = pl.length
-    ? pl.map(p=>`<div class="li-row"><span>${esc(p.description)}</span>${
-        stateChip(p.resolved ? 'ready' : 'waiting', tr(p.resolved ? 'jobPunchResolved' : 'jobPunchOpen'))}</div>`).join('')
-    : `<div class="empty">${esc(tr('jobPunchEmpty'))}</div>`;
-
-  const co=orders.filter(o=>o.job_sync_id===sid);
-  $('jobOrders').innerHTML = co.length
-    ? co.map(o=>`<div class="li-row"><span><strong>${esc(o.description)}</strong> — ${money(o.additional_cost)}</span>${
-        stateChip(o.signed_at ? 'ready' : 'blocked', tr(o.signed_at ? 'rdChipSigned' : 'rdChipNotSigned'))}</div>`).join('')
-    : `<div class="empty">${esc(tr('jobCoEmpty'))}</div>`;
+  // The punch list and change orders are drawn by renderJobExtras() into
+  // #panelPunch / #panelChangeOrders, from their own per-job read. A second
+  // read-only copy of each used to sit here, below Expenses, so the sheet
+  // showed both lists twice, and its change-order copy skipped the
+  // canSeeMoney() check and the "could not be read" note the real panel has.
 
   const tt=times.filter(t=>t.job_sync_id===sid&&t.ended_at);
   const th=tt.reduce((s,t)=>s+hoursOf(t),0);
