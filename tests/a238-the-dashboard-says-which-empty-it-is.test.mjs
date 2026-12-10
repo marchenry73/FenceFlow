@@ -429,7 +429,11 @@ test("PLANTED FAILURE: the pre-fix geocoder retired three good addresses on a 50
 
 test("DEFECT: the empty map does not blame the owner's addresses for a service that did not answer", () => {
   const body = code(grab("renderJobsMap"));
-  assert.match(body, /const geo\s*=\s*await geocodeMissingJobs\(\)/,
+  // Since 10 Dec 2026 the pass is shared between taps (mapGeoInFlight), so
+  // the report arrives through that promise rather than a direct call.
+  assert.match(body, /mapGeoInFlight\s*=\s*geocodeMissingJobs\(\)/,
+    "renderJobsMap must start (or join) the geocoding pass");
+  assert.match(body, /const geo\s*=\s*await mapGeoInFlight/,
     "renderJobsMap must read what the geocoding pass reported");
   assert.match(body, /geo\.failed \? tr\('mapGeocoderDownNote'\) : tr\('mapNoneNote'\)/,
     "a blank map after a failed lookup must say the lookup failed");

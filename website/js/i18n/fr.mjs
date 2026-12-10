@@ -780,6 +780,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     mapNoneNote:'Aucun chantier n’a pu être placé pour l’instant — les adresses ont besoin d’une rue, d’une ville et d’un code postal (utilisez Vérifier l’adresse sur un chantier).',
     mapGeocoderDownNote:'Le service de recherche d’adresses n’a pas répondu : aucun chantier n’a donc pu être placé. Vos adresses n’ont pas été modifiées et rien n’a été marqué comme implaçable — rouvrez cet onglet dans quelques minutes.',
     mapSomeNotPlacedNote:'%s autres n’ont pas pu être recherchés pour l’instant — le service de recherche n’a pas répondu, ils ne sont donc pas encore sur cette carte.',
+    mapOutsideViewNote:'%s autres sont trop loin pour tenir dans cette vue.',
+    mapImageryDownNote:'Les images de la carte n’ont pas pu se charger pour l’instant, seuls les points sont affichés — rouvrez cet onglet dans une minute.',
     mapPinsSing:'%s chantier sur la carte — les couleurs sont les étapes du pipeline, touchez un point pour ouvrir le chantier.',
     mapPinsPlur:'%s chantiers sur la carte — les couleurs sont les étapes du pipeline, touchez un point pour ouvrir le chantier.',
     calTodayBtn:'Aujourd’hui', calPrevTitle:'Mois précédent', calNextTitle:'Mois suivant',
@@ -1577,6 +1579,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
 
     // ---- Reports tab ----
     repLast7:'7 derniers jours', repLast30:'30 derniers jours', repLast90:'90 derniers jours', repLast365:'12 derniers mois', repAllTime:'Depuis toujours',
+    rep3dHead:'Vues de la Terre en 3D', rep3dLoading:'Comptage des vues de la Terre en 3D…', rep3dUnreadable:'Le nombre de vues en 3D n’a pas pu être lu pour l’instant.',
+    rep3dLine:'%s ce mois-ci sur environ %s gratuites chez Google (aujourd’hui : %s, mois dernier : %s). Selon l’horloge de Google (Pacifique).', rep3dNearCap:'Proche de la quantité gratuite — Google peut facturer au-delà ce mois-ci.',
     repFromLabel:'De', repToLabel:'À', repHoursOfDayLabel:'Heures de la journée',
     repHoursAll:'Toutes les heures', repHoursEarly:'Avant 8 h', repHoursWork:'8 h – 17 h', repHoursLate:'Après 17 h',
     repApplyBtn:'Appliquer',

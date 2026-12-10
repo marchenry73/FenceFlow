@@ -1,6 +1,7 @@
 package com.fenceestimator.app.ui.earth3d
 
 import android.annotation.SuppressLint
+import com.fenceestimator.app.cloud.Map3dViews
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -69,7 +70,7 @@ import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.ui.components.currentApp
 
 /** What the screen is showing instead of (or on top of) the map. */
-private enum class StudioState { LOADING, READY, OFFLINE, NOT_CONFIGURED, NO_WEBVIEW }
+private enum class StudioState { LOADING, READY, OFFLINE, NOT_CONFIGURED, PAUSED, NO_WEBVIEW }
 
 private sealed interface JobLookup {
     data object Pending : JobLookup
@@ -208,6 +209,15 @@ fun Earth3DScreen(jobId: Long, onBack: () -> Unit) {
                     action = stringResource(R.string.earth3d_back),
                     onAction = onBack
                 )
+                // This month's free Google 3D views are used up: the page
+                // refused to load the map (supabase_map3d_cap.sql). Not a
+                // connection problem, so no retry button.
+                StudioState.PAUSED -> Notice(
+                    title = stringResource(R.string.earth3d_paused_title),
+                    body = stringResource(R.string.earth3d_paused_body),
+                    action = stringResource(R.string.earth3d_back),
+                    onAction = onBack
+                )
                 StudioState.NO_WEBVIEW -> Notice(
                     title = stringResource(R.string.earth3d_offline_title),
                     body = stringResource(R.string.earth3d_no_webview),
@@ -334,12 +344,31 @@ private fun configure(
 
         /**
          * The page could not start the map. "no-key" means the site has no
-         * Maps key yet; anything else (the Google script failed to load) is
+         * Maps key yet; "limit" means this month's free 3D views are used up;
+         * anything else (the Google script failed to load) is
          * treated as a connection problem the user can retry.
          */
+        /**
+         * Google's 3D map is up: one open to count against the free monthly
+         * allowance (cloud/Map3dViews.kt). Called on a WebView binder thread;
+         * Map3dViews does its own work off it.
+         */
+        @JavascriptInterface
+        fun onMapStarted() {
+            Map3dViews.record()
+        }
+
         @JavascriptInterface
         fun onSetupNeeded(reason: String?) {
-            main.post { onState(if (reason == "no-key") StudioState.NOT_CONFIGURED else StudioState.OFFLINE) }
+            main.post {
+                onState(
+                    when (reason) {
+                        "no-key" -> StudioState.NOT_CONFIGURED
+                        "limit" -> StudioState.PAUSED
+                        else -> StudioState.OFFLINE
+                    }
+                )
+            }
         }
     }, BRIDGE_NAME)
 

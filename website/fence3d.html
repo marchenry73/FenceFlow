@@ -382,6 +382,21 @@ async function init() {
   });
   $('map-host').append(map3d);
 
+  /* ONE GOOGLE 3D VIEW STARTED. This page holds no session, so it cannot
+     count itself: it tells whoever opened it, and that page records the open
+     (supabase_map3d_views.sql, shown in the office's Reports against Google's
+     free allowance). Only reached once the key checked out and Google's map
+     was built, so a "not configured" or failed open is never counted. The
+     message carries nothing but its type, and goes to this site's own origin
+     only, like the save below. */
+  try {
+    if (window.AndroidFence3D && window.AndroidFence3D.onMapStarted) {
+      window.AndroidFence3D.onMapStarted();
+    } else if (window.opener) {
+      window.opener.postMessage({ type: 'FENCEFLOW_3D_OPENED' }, { targetOrigin: location.origin });
+    }
+  } catch (_) { /* counting must never stop the map */ }
+
   const ac = new places.PlaceAutocompleteElement({});
   ac.placeholder = 'Search property address...';
   ac.style.width = '100%';
@@ -557,10 +572,48 @@ async function init() {
   }
 }
 
+/* THE MONTHLY STOP (supabase_map3d_cap.sql). Before anything is fetched from
+   Google, ask the server for one of this month's starts; it answers no once
+   the month is near Google's free allowance. Fails closed: no answer, no map,
+   because a paused 3D view costs minutes and a missed stop costs money. A
+   plain fetch with the publishable key -- this page still holds no session. */
+async function askForStart() {
+  try {
+    const r = await fetch(CFG.SUPABASE_URL + '/rest/v1/rpc/map3d_start', {
+      method: 'POST',
+      headers: { apikey: CFG.SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!r.ok) return { allowed: false, why: 'unreachable' };
+    const d = await r.json();
+    return d && d.allowed === true ? { allowed: true } : { allowed: false, why: 'cap' };
+  } catch (_) {
+    return { allowed: false, why: 'unreachable' };
+  }
+}
+
+function showPaused(why) {
+  if (window.AndroidFence3D && window.AndroidFence3D.onSetupNeeded) {
+    try { window.AndroidFence3D.onSetupNeeded(why === 'cap' ? 'limit' : 'failed'); } catch (_) { /* the page below still explains */ }
+  }
+  document.querySelector('.shell').innerHTML =
+    '<div class="setup">' +
+    (why === 'cap'
+      ? '<h1>3D view paused until the 1st</h1>' +
+        '<div class="warn">This month’s free 3D views from Google are used up, so the 3D view is off to keep it free.</div>' +
+        '<p>It switches back on by itself on the 1st of next month (Pacific time). Nothing was requested from Google on this page load.</p>'
+      : '<h1>3D view could not start</h1>' +
+        '<div class="warn">FenceFlow could not check this month’s 3D allowance, so the map was not loaded.</div>' +
+        '<p>Check the connection and try again. Nothing was requested from Google on this page load.</p>') +
+    '</div>';
+}
+
 /* Order matters: refuse before loading. */
 if (!MAPS_KEY) {
   showSetup('No <code>MAPS_KEY</code> in <code>config.js</code>, so the 3D map has not been loaded.', 'no-key');
 } else {
+  askForStart().then(start => {
+  if (!start.allowed) { showPaused(start.why); return; }
   const params = new URLSearchParams({
     key: MAPS_KEY, v: MAPS_VERSION, language: 'en', region: 'US',
     libraries: 'maps3d,places,marker', callback: '__fenceflowMapsReady',
@@ -571,6 +624,7 @@ if (!MAPS_KEY) {
   s.async = true;
   s.onerror = () => showSetup('The Google Maps script could not be loaded. Check the key, its referrer restrictions, and that the Map Tiles, Maps JavaScript and Places APIs are enabled.');
   document.head.append(s);
+  });
 }
 
 </script>
