@@ -42,7 +42,7 @@ export default {
 jobViewAll:'Tous', jobViewToday:'Aujourdhui', jobViewWeek:'Cette semaine', jobViewUnscheduled:'Non planifiés', jobViewBlocked:'Bloqués',
     dashGroupToday:'Aujourdhui', dashGroupSales:'Ventes', dashGroupMoney:'Argent',
     menuLanguage:'Langue', menuAppearance:'Apparence',
-    newBtn:'+ Nouveau', newJobItem:'Chantier', newMailItem:'Courrier', newCrewItem:'Membre de léquipe',
+    newBtn:'+ Nouveau', newJobItem:'Chantier', newMailItem:'Courrier', newCrewItem:'Membre de l’équipe',
     searchPh:'Rechercher clients, chantiers, adresses, courrier', searchGroupCustomers:'Clients', searchGroupJobs:'Chantiers', searchGroupMail:'Courrier', searchNone:'Rien trouvé pour %s',
     navSales:'Ventes', navWork:'Travaux', navOps:'Opérations', navTeam:'Équipe', navInsights:'Analyses', navAdmin:'Compte',
     mailAllMailboxes:'Toutes les boîtes', mailFolderInbox:'Réception', mailFolderSent:'Envoyés', mailFenceflowFolder:'E-mail FenceFlowApp',

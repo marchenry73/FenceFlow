@@ -1154,3 +1154,45 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test reached the network, and nothing loaded real tiles.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed; `rm` needed approval again).
 
+## Pass 36: Spanish calls the crew "cuadrilla" everywhere in the office
+
+- **Why this item:**
+  - The top 3D items are still waiting on two things: your decision on Save to Job, and Google documenting a screenshot API.
+  - Gradle still needs approval, so the Android audit and the Kotlin parity check stay open.
+  - `rm` still needs approval too, so the three scratch files are still there.
+  - So I took the backlog's Spanish crew item. It's the same kind of fix as last night's puerta/portón pass, and Spanish-speaking offices see it in the setup wizard, the + Nuevo menu and Settings.
+- **The bug:** the office used two Spanish words for the crew:
+  - the setup wizard's step and checklist line said "Equipo" / "Su equipo";
+  - the Team tab, the crew dialog and the wizard's own "Agregar un miembro de la cuadrilla" button said "cuadrilla".
+  - So "+ Nuevo > Miembro del equipo" opened a dialog about the "cuadrilla".
+- **The rule I picked:** follow the English.
+  - Where the English says "crew", the Spanish says **"cuadrilla"**.
+  - Where it says "Team", the Spanish keeps **"Equipo"**: the tab, the nav group, "only your team sees these notes", and "El equipo en este período".
+  - "Alquiler de equipo" means equipment rental and stays.
+- **What changed** (`website/js/i18n/es.mjs`, 11 strings):
+  - the setup wizard: `swStepCrew` "Cuadrilla" and `setupStepCrewLabel` "Su cuadrilla";
+  - menus: `newCrewItem` and `trashKindCrew` now read "Miembro de la cuadrilla";
+  - the schedule letter's description ("la cuadrilla está programada");
+  - the job changes panel (`jobChangesBody`, `jobChangesWaitingHead`);
+  - `reapprovalRestoreNotLogged`;
+  - "invitaciones a la cuadrilla" in three Settings notes.
+- **Found on the way (French):** "+ Nouveau > Membre de léquipe" had lost its apostrophe. It now reads "Membre de l'équipe" (`website/js/i18n/fr.mjs`).
+- **Left out on purpose:**
+  - **The phone's values-es** also says "equipo" for the crew in about a dozen strings. Many of its other "equipo"s really mean team ("Cuenta y equipo", invite codes), so each string needs reading against the English. Logged in the backlog.
+  - **The public pages** (index.html, lead.html) also use "equipo". Checking whether they mean crew is logged in the backlog too.
+- **Tests:** new `tests/a288-office-spanish-calls-the-crew-cuadrilla.test.mjs` (4 tests). It checks that:
+  - no Spanish string says "equipo" where its English says "crew" without "team";
+  - the wizard step, the checklist line, + Nuevo and Trash match the crew dialog's word;
+  - Team and equipment keep "Equipo";
+  - the French apostrophe is back, and fr.mjs has no other "léquipe".
+- **Tests run:**
+  - a288, sandboxed: 4/4 green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`), run twice: **3484 pass, 0 fail, 130 skipped, 3 todo**.
+    - The stack trace printed near the end of the run is a26's `todo` test (a known, pinned gap in the phone's Estimate screen). It doesn't count as a failure.
+    - a217 stayed green in both runs.
+- **Not run:**
+  - Gradle (approval). Nothing under `app/` changed.
+  - No live test reached the network.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+
