@@ -2362,3 +2362,40 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Not checked by eye. The steps are in the backlog.
   - `tests/zz-tmp-scan.test.mjs` is still there, untracked and not committed. Please delete it.
 
+## Pass 77 (2026-12-10): Settings' Billing panels and a failed load's note follow a language change
+
+- **Why this item:** it was the open follow-up pass 76 left ("Still frozen in the old language inside Settings: the Billing section…"). The top-priority 3D item's two open children still need an owner decision (writing runs from the studio) or an API that isn't documented (the 4K snapshot). Gradle still can't run here, so the Android audit and the Kotlin half of pricing parity stay blocked.
+- **What was wrong:** with Settings open, a language change from Settings' own picker left three things in the old language until Settings was reopened:
+  - the payment requests list: kind words ("Deposit"), the Paid / Waiting chips, the dates and the "could not read" note. `loadJobPayments` wrote them straight from its read;
+  - the card processor choices: the blurbs, "Connected" / "Chosen", and the non-owner's one-line explanation;
+  - a failed load's red sentence in `#setNote`.
+- **What changed (website/dashboard.html):**
+  - `loadJobPayments` now stores its read (`jobPaymentsShown = { rows, error }`) and calls the new `paintJobPayments`, which holds the old drawing code unchanged. A refused read still never shows "No payment requests yet".
+  - `loadSettings` records the failure sentence it wrote (`settingsLoadFailShown`) and forgets it after a good load.
+  - `repaintSettingsForLang` gained three parts, each guarded like the rest:
+    - `paintJobPayments`, which draws nothing before the first read;
+    - the processor panel, only once drawn. It is skipped while a choose/connect is in flight ("Opening Square…"). An error line from a click is put back as it was, because it isn't rebuilt from `paymentConn`;
+    - `#setNote`, repainted only while the failure sentence is still the one on screen, because the read-only note shares that element.
+  - Nothing new is fetched.
+- **Scope correction:** the backlog item also listed the seat count and device keys. They're on the **Team** tab, not Settings, and the Team tab's repainters don't cover them either. That's now its own backlog item.
+- **Bug found, not fixed (backlog):** a crew-level login's read-only note in `#setNote` is hard-coded English, and a successful `loadSettings` clears `#setNote`. So opening Settings wipes the note explaining why everything there is read-only.
+- **Tests:**
+  - New **a320** (5 tests). It runs the page's real `paintJobPayments`, `renderProcessor` and `repaintSettingsForLang` in a vm and checks:
+    - the payment list repaints in es from memory, and nothing is drawn before a read;
+    - a refused read keeps its note in fr, with no empty state;
+    - the processor panel repaints once drawn, keeps a click's error, waits out a click in flight, and the non-owner line follows;
+    - `#setNote` repaints only while it still holds the failure sentence;
+    - the wiring.
+  - **a238**: the Billing empty-state assertions moved from `loadJobPayments` to `paintJobPayments`. A new assertion checks that the loader hands the painter the error.
+  - **a319**: its harness stubs the new parts.
+- **Tests run:**
+  - a320, a319, a238, a96: 49/49.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3713 pass, 0 fail, 130 skipped, 3 todo** (3846 tests). That's pass 76's 3708 plus 5. The run lists `a26-catalog-no-materials.test.mjs:210` under "failing tests", but it is one of the 3 todos (fail count 0).
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+- **Assumptions:** if a processor click's error is on screen when the language changes, it stays in the language it was written in. It's usually the server's own text. A click in flight is left alone entirely.
+- **Not run / not done:**
+  - Gradle (SDK path not readable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye. The steps are in the backlog.
+  - `tests/zz-tmp-scan.test.mjs` is still there, untracked and not committed. Please delete it.
+

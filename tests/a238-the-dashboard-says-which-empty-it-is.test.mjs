@@ -570,7 +570,11 @@ test("PLANTED FAILURE: the pre-fix initMail hid Mail for the rest of the session
 // an error stays an empty list"). Three were not, and all three are money:
 
 test("DEFECT: the Billing payment list does not say 'No payment requests yet' over a failed read", () => {
-  const body = code(grab("loadJobPayments"));
+  // Painted by paintJobPayments since pass 77 (so a language change can
+  // repaint it from memory); the loader must still keep the error for it.
+  assert.match(code(grab("loadJobPayments")), /jobPaymentsShown = \{ rows: error \? \[\] : \(data\|\|\[\]\), error: !!error \};\s*paintJobPayments\(\);/,
+    "the loader must hand the painter the failure, not an empty list");
+  const body = code(grab("paintJobPayments"));
   assert.match(body, /\$\('payEmpty'\)\.style\.display = \(rows\.length \|\| error\) \? 'none' : 'block'/,
     "the cheerful empty state must be suppressed when the READ is what was empty");
   assert.match(body, /tr\('billPayUnreadMsg'\)/, "and the real reason must be said");

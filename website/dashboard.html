@@ -6884,6 +6884,10 @@ function renderAlertPrefs(){
    are relabelled in place, and the summary is its own line. A table that has
    never been drawn is left alone, so this can't paint an empty list over a
    read still in flight. Each part is guarded on its own.
+   Billing (pass 77): the payment requests list repaints from its last read
+   (paintJobPayments), the card processor panel from paymentConn, and a failed
+   load's #setNote sentence while it is still the one on screen. The seat
+   count and device keys live on the Team tab, not here.
    Deliberately outside the Company email section, which may log nothing
    (mail-render's sectionProblems); that panel has its own
    repaintMailSettingsForLang. */
@@ -6907,6 +6911,28 @@ function repaintSettingsForLang(){
     },
     paintPayMethSummary,
     relabelOtherMethodRows,
+    // Billing's payment requests: kind words, Paid / Waiting, dates, the
+    // "could not read" note. From the last read; nothing before one.
+    paintJobPayments,
+    () => {
+      // The card processor choice. Skipped while a choose/connect is in
+      // flight (its "Opening Square…" line and disabled button belong to that
+      // click). An error from a click is the one line not rebuilt from
+      // paymentConn, so it is put back as it was.
+      if (!drawn('processorChoices')) return;
+      const m = $('processorMsg');
+      if (m && /\bworking\b/.test(m.className)) return;
+      const kept = m && /\berr\b/.test(m.className) ? { text: m.textContent, cls: m.className } : null;
+      renderProcessor();
+      if (kept) { m.textContent = kept.text; m.className = kept.cls; }
+    },
+    () => {
+      // A failed Settings load's sentence, only while it is still the one on
+      // screen (the element also carries the read-only note).
+      const note = $('setNote');
+      if (!note || !settingsLoadFailShown || note.textContent !== settingsLoadFailShown) return;
+      note.textContent = settingsLoadFailShown = tr('settingsLoadFailed');
+    },
   ];
   for (const paint of parts) {
     try { paint(); } catch (e) { console.error('repaintSettingsForLang: could not redraw a panel:', e); }
@@ -10627,7 +10653,17 @@ async function loadJobPayments(){
   // read, so the Billing list would have quietly stopped at a thousand.
   const { data, error } = await pagedRows(() => db.from('job_payments')
     .select('*').order('created_at',{ascending:false}));
-  const rows = error ? [] : (data||[]);
+  jobPaymentsShown = { rows: error ? [] : (data||[]), error: !!error };
+  paintJobPayments();
+}
+
+/* The last job_payments read, kept so a language change can repaint the list
+   (kind words, Paid / Waiting, dates, the unread note) without asking the
+   server again: repaintSettingsForLang. null = never read; nothing is drawn. */
+let jobPaymentsShown = null;
+function paintJobPayments(){
+  if (!jobPaymentsShown) return;
+  const { rows, error } = jobPaymentsShown;
   // AN EMPTY LIST AND A REFUSED READ LOOK THE SAME HERE, and the sentence
   // under the table is about money: "No payment requests yet" told an owner
   // that nobody had been asked to pay, when the truth was that this page
@@ -28736,6 +28772,9 @@ const SET_NUM=['s_tax','s_markup','s_labor','s_spacing','s_bags','s_pw','s_ph','
    function throws ReferenceError and six unrelated tests go red pointing at
    nothing. Declared in the function, it travels with the function. */
 
+/* The failure sentence loadSettings last wrote into #setNote, or null. Read
+   by repaintSettingsForLang to repaint it in a new language. */
+let settingsLoadFailShown = null;
 async function loadSettings(){
   // "the office does not have the business name, it's not synching" -- the
   // data was in the cloud the whole time. What was missing was this call
@@ -28762,6 +28801,7 @@ async function loadSettings(){
     if(error) throw error;
     if(company.error) throw company.error;
     if(note) note.textContent='';
+    settingsLoadFailShown = null;
     const s=data?.settings||{};
     Object.entries(SET).forEach(([el,key])=>{const e=$(el); if(e) e.value=s[key]??'';});
     const emailEl=$('s_email');
@@ -28833,6 +28873,10 @@ async function loadSettings(){
     if(note){
       note.textContent = tr('settingsLoadFailed');
       note.className='msg err';
+      // Remembered as written, so repaintSettingsForLang can tell this
+      // sentence is still the one on screen before putting it in a new
+      // language (the read-only note shares the element).
+      settingsLoadFailShown = note.textContent;
     }
   }
   // After BOTH paths. A failed load leaves the boxes holding whatever was
