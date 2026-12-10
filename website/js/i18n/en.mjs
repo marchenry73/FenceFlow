@@ -718,6 +718,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     jobProgStep6:'Installation complete', jobProgStep7:'Final payment', jobProgNext:'Next',
     jobPunchResolved:'Resolved',
     jobTimeHours:'%s hrs', jobTimeEmpty:'No time clocked.',
+    matWhenOrdered:'ordered %s', matWhenReceived:'received %s',
     jobTotalLabel:'Total', jobExpEmpty:'No expenses logged.',
     jobItemsColItem:'Item', jobItemsColQty:'Qty', jobItemsColUnit:'Unit price', jobItemsColTotal:'Total',
     jobItemsMaterials:'Materials', jobItemsEmpty:'No estimate yet. Run Suggest Quantities in the app.',

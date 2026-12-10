@@ -5726,6 +5726,10 @@ async function setLang(code) {
   // re-enable Import while an import is still running.
   try { if ($('impPreviewBox').style.display !== 'none') paintImportPreview(); }
   catch (e) { console.error('setLang: could not redraw the import preview:', e); }
+  // An open job sheet's read-only panels (checklist, readouts, runs, items,
+  // hours, punch list...). Never its inputs. See repaintJobSheetForLang.
+  try { repaintJobSheetForLang(); }
+  catch (e) { console.error('setLang: could not redraw the job sheet:', e); }
   // The data tabs (Home, Jobs, Pipeline, Reports...): the one on screen now,
   // the rest when opened. See langRepaintersFor.
   if (dataPainted) {
@@ -20120,12 +20124,20 @@ function renderMaterials(){
   if (!j || !$('j_materials_status')) return;
   $('j_materials_status').value = j.materials_status || 'NOT_ORDERED';
   $('j_materials_note').value = j.materials_note || '';
+  paintMaterialsWhen();
+}
+/* The readout half of renderMaterials, on its own so a language change can
+   repaint it without writing over the status and note somebody may be
+   editing. The dates are stamped by the database when the status moves, not
+   typed, so they are worth showing: nobody can round them to make a report
+   look good. Was English ("ordered 12/1/2026") in every language. */
+function paintMaterialsWhen(){
+  const j = openJob, el = $('materialsWhen');
+  if (!j || !el) return;
   const bits = [];
-  if (j.materials_ordered_at)  bits.push('ordered ' + d(j.materials_ordered_at).toLocaleDateString());
-  if (j.materials_received_at) bits.push('received ' + d(j.materials_received_at).toLocaleDateString());
-  // The dates are stamped by the database when the status moves, not typed, so
-  // they are worth showing: nobody can round them to make a report look good.
-  $('materialsWhen').textContent = bits.length ? bits.join(' · ') : '';
+  if (j.materials_ordered_at)  bits.push(tr('matWhenOrdered', d(j.materials_ordered_at).toLocaleDateString()));
+  if (j.materials_received_at) bits.push(tr('matWhenReceived', d(j.materials_received_at).toLocaleDateString()));
+  el.textContent = bits.join(' · ');
 }
 
 /** Delivery/misc costs for the open job: rows in `expenses` carrying
@@ -21062,6 +21074,11 @@ function reapprovalHalfHead(){
    alert already tells the office. So this half shows the request and says where
    to answer it, rather than offering a button that cannot do the work. */
 let jobFieldChanges = [];
+// Which job's field changes were READ (not just painted empty, not failed).
+// A language change redraws the list from memory only for that job: redrawn
+// after a failed read it would replace "could not be read" with an empty
+// list, and mid-fetch it would paint the empty placeholder as the answer.
+let jobFieldChangesReadFor = null;
 
 function fieldChangeIsWaiting(f){
   return !!f.is_request && !f.approved_at && !f.rejected_at;
@@ -21074,6 +21091,7 @@ async function loadJobFieldChanges(job){
   // screen under this job's name while the fetch is in flight -- the same rule
   // renderJobExtras() follows for the snags.
   jobFieldChanges = [];
+  jobFieldChangesReadFor = null;
   box.innerHTML = ''; wait.innerHTML = '';
   syncJobChangesPanel();
   if (!job) return;
@@ -21093,6 +21111,7 @@ async function loadJobFieldChanges(job){
     return;
   }
   jobFieldChanges = data || [];
+  jobFieldChangesReadFor = job.sync_id;
   renderJobFieldChanges();
 }
 
@@ -23065,7 +23084,7 @@ function renderJobExtras(){
       ? jobExtras.orders.map(o => `
         <div class="li-row">
           <span>${esc(o.description || tr('jobCoNoDescription'))}
-            ${Number(o.additional_feet) ? `<span class="sub"> \u00b7 ${Number(o.additional_feet)} ft</span>` : ''}
+            ${Number(o.additional_feet) ? `<span class="sub"> \u00b7 ${esc(tr('satFt', fmtFeetPart(o.additional_feet)))}</span>` : ''}
             <span class="sub"> \u00b7 ${esc(tr(o.signed_at ? 'jobCoSigned' : 'jobCoUnsigned'))}</span>
             ${o.in_accepted_total ? '' : `<span class="sub"> \u00b7 ${esc(tr('jobCoNotInTotal'))}</span>`}
           </span>
@@ -23162,26 +23181,12 @@ async function showJob(id){
   // roles never see the button at all, the same gate canEdit() already
   // applies to every other write on this sheet.
   $('repriceOffice').style.display = canEdit() ? '' : 'none';
-  $('jobTitle').textContent=openJob.customer_name||tr('jobTitleFallback');
   // Options BEFORE the fill on the next line, not after. That line sets this
   // select from the job, and a select with no option for the value it is given
   // answers '' instead -- which the next Save would then write over this job's
   // real lead source with nobody having touched the field.
   fillReferralOptions('j_referral_source', openJob.referral_source);
   J_TEXT.forEach(k=>{const el=$('j_'+k); if(el) el.value=openJob[k]||'';});
-
-  /* WHETHER THE HOA PACKET HAS GONE, and when.
-     Without this the button is the only thing on the panel and there is no
-     way to tell a job whose details went out last week from one where nobody
-     has sent anything -- so it gets sent again, and the customer gets the
-     same letter twice. The send is still allowed (an association does lose
-     emails); it just is not blind. */
-  const hoaNote = $('hoaSentNote');
-  if (hoaNote) {
-    const at = openJob.hoa_letter_sent_at;
-    hoaNote.textContent = at ? tr('hoaSentOn', d(at).toLocaleString()) : tr('hoaNotSentYet');
-    hoaNote.className = at ? 'sub ok' : 'sub';
-  }
   const hoaBtn = $('hoaSendBtn');
   if (hoaBtn) hoaBtn.disabled = !canEdit();
 
@@ -23196,47 +23201,16 @@ async function showJob(id){
   // every save -- when somebody asked to stop being emailed is worth
   // knowing, and rewriting it each time the sheet is saved would lose it.
   {
-    const box = $('j_opted_out'), when = $('j_opted_out_when');
+    const box = $('j_opted_out');
     if (box) box.checked = !!openJob.opted_out_at;
-    if (when) when.textContent = openJob.opted_out_at
-      ? tr('jobOptedOutSince', d(openJob.opted_out_at).toLocaleDateString())
-      : '';
   }
   // Closes the free-text box, in case the job open before this one left it up.
   onReferralPick('j_');
   J_NUM.forEach(k=>{const el=$('j_'+k); if(el) el.value=openJob[k]??0;});
   J_SEL.forEach(k=>{const el=$('j_'+k); if(el) el.value=openJob[k]||el.options[0].value;});
-  // Net, and shown as the sum it actually is.
-  //
-  // This box was an editable input holding amount_paid, which is the GROSS of
-  // every positive payment -- refunds are carried separately. So a job that
-  // took $42,301 and gave $31,860 back read '$42,301 paid' here and $10,441 in
-  // the app. Both figures were real; only one is what the customer has paid.
-  const paidGross = Number(openJob.amount_paid||0);
-  const refunded  = Number(openJob.refunded_amount||0);
-  $('j_paid_readout').innerHTML = refunded > 0.005
-    ? `<b>${money(paidGross - refunded)}</b>
-       <span class="sub2">${esc(tr('jobPaidRefunded', money(paidGross), money(refunded)))}</span>`
-    : `<b>${money(paidGross)}</b>
-       <span class="sub2">${esc(tr('jobPaidInApp'))}</span>`;
-
-  // The office never prices a job. The engine that turns runs, items and
-  // these rates into a figure lives in the app, and it is deliberately the
-  // only one -- two formulas is how the office and the phone once disagreed
-  // about the same job. So this is a readout, and it says whose number it is.
-  // Once the customer has accepted, the price is what they accepted (plus
-  // change orders signed since), whatever the app's estimate reads today --
-  // so that is the figure shown, and the live estimate is named beside it
-  // only when it has moved away from it.
-  const acceptedPrice = anchoredTotalOf(openJob, anchorOrdersOf(openJob));
-  const livePrice = Number(openJob.contract_total ?? 0);
-  $('j_total_readout').innerHTML = acceptedPrice != null
-    ? `<b>${money(acceptedPrice)}</b>
-       <span class="sub2">${esc(tr('jobTotalAccepted'))}${openJob.contract_total != null
-         && Math.abs(livePrice - acceptedPrice) > 0.5 ? ' ' + esc(tr('jobTotalLiveMoved', money(livePrice))) : ''}</span>`
-    : `<b>${money(livePrice)}</b>
-       <span class="sub2">${esc(tr('jobTotalInApp'))}</span>`;
-  $('j_priced_by_readout').textContent = pricedByReadout(openJob);
+  // The title, the HOA-sent line, the opted-out date, and the paid / total /
+  // priced-by readouts. See paintJobReadouts.
+  paintJobReadouts();
 
   $('j_scheduled_date').value=openJob.scheduled_date
     ? new Date(openJob.scheduled_date).toISOString().slice(0,10) : '';
@@ -23259,7 +23233,7 @@ async function showJob(id){
   if (openJob.assigned_employee_sync_id && sel.selectedIndex === -1) {
     const gone = employees.find(e=>e.sync_id===openJob.assigned_employee_sync_id);
     sel.insertAdjacentHTML('beforeend',
-      `<option value="${esc(openJob.assigned_employee_sync_id)}">` +
+      `<option value="${esc(openJob.assigned_employee_sync_id)}" data-off-crew="1">` +
       `${esc(tr('jobCrewOffSuffix', gone?.name || tr('jobCrewGone')))}</option>`);
     sel.value = openJob.assigned_employee_sync_id;
   }
@@ -23295,6 +23269,97 @@ async function showJob(id){
   // Every field above is filled by now, which is what renderJobMail()
   // remembers to tell a later unsaved edit apart from the job as opened.
   renderJobMail();
+  paintJobRuns();
+
+  // This job's own materials, hours and expenses are loadAll()'s
+  // recent/pending slice only if the job is recent or its shifts are still
+  // open/unapproved -- an older, fully wrapped-up job may have none of that.
+  // A sheet showing "no estimate", "no time clocked" or "no expenses logged"
+  // for a job that plainly has all three is the empty-answer-reads-as-
+  // good-news failure, so all three are topped up for this one job before
+  // anything below reads from them.
+  await Promise.all([ensureItemsForJobs([sid]), ensureTimesForJobs([sid]), ensureExpensesForJobs([sid])]);
+  // Another job was opened while this one's top-up was in flight. That job's
+  // own showJob paints its sheet. Before this check, the late top-up painted
+  // THIS job's items, expenses and hours (filtered by `sid`) under the other
+  // job's name, beside the other job's progress and readiness.
+  if (!openJob || openJob.sync_id !== sid) return;
+  jobLedgerFor = sid;
+  paintJobLedger();
+
+  // The cancellation panel reads openJob, so it is refreshed here rather
+  // than left showing the previous job's state.
+  showCancellationState();
+
+  $('jobOverlay').classList.add('on');
+}
+
+/* THE JOB SHEET'S READ-ONLY PANELS, painted from memory.
+   showJob calls each of these once, in the same places the code they hold
+   used to sit inline. They are separate so that a language change can paint
+   them again (repaintJobSheetForLang) without touching a single input: the
+   sheet is a form, and redrawing it whole would throw away whatever somebody
+   had typed and not yet saved. Nothing here reads the DOM's inputs, writes to
+   one, or fetches. */
+function paintJobReadouts(){
+  if (!openJob) return;
+  $('jobTitle').textContent=openJob.customer_name||tr('jobTitleFallback');
+
+  /* WHETHER THE HOA PACKET HAS GONE, and when.
+     Without this the button is the only thing on the panel and there is no
+     way to tell a job whose details went out last week from one where nobody
+     has sent anything -- so it gets sent again, and the customer gets the
+     same letter twice. The send is still allowed (an association does lose
+     emails); it just is not blind. */
+  const hoaNote = $('hoaSentNote');
+  if (hoaNote) {
+    const at = openJob.hoa_letter_sent_at;
+    hoaNote.textContent = at ? tr('hoaSentOn', d(at).toLocaleString()) : tr('hoaNotSentYet');
+    hoaNote.className = at ? 'sub ok' : 'sub';
+  }
+  // When they asked to stop being emailed (the tick beside it is the input,
+  // filled by showJob).
+  const optedWhen = $('j_opted_out_when');
+  if (optedWhen) optedWhen.textContent = openJob.opted_out_at
+    ? tr('jobOptedOutSince', d(openJob.opted_out_at).toLocaleDateString())
+    : '';
+
+  // Net, and shown as the sum it actually is.
+  //
+  // This box was an editable input holding amount_paid, which is the GROSS of
+  // every positive payment -- refunds are carried separately. So a job that
+  // took $42,301 and gave $31,860 back read '$42,301 paid' here and $10,441 in
+  // the app. Both figures were real; only one is what the customer has paid.
+  const paidGross = Number(openJob.amount_paid||0);
+  const refunded  = Number(openJob.refunded_amount||0);
+  $('j_paid_readout').innerHTML = refunded > 0.005
+    ? `<b>${money(paidGross - refunded)}</b>
+       <span class="sub2">${esc(tr('jobPaidRefunded', money(paidGross), money(refunded)))}</span>`
+    : `<b>${money(paidGross)}</b>
+       <span class="sub2">${esc(tr('jobPaidInApp'))}</span>`;
+
+  // The office never prices a job. The engine that turns runs, items and
+  // these rates into a figure lives in the app, and it is deliberately the
+  // only one -- two formulas is how the office and the phone once disagreed
+  // about the same job. So this is a readout, and it says whose number it is.
+  // Once the customer has accepted, the price is what they accepted (plus
+  // change orders signed since), whatever the app's estimate reads today --
+  // so that is the figure shown, and the live estimate is named beside it
+  // only when it has moved away from it.
+  const acceptedPrice = anchoredTotalOf(openJob, anchorOrdersOf(openJob));
+  const livePrice = Number(openJob.contract_total ?? 0);
+  $('j_total_readout').innerHTML = acceptedPrice != null
+    ? `<b>${money(acceptedPrice)}</b>
+       <span class="sub2">${esc(tr('jobTotalAccepted'))}${openJob.contract_total != null
+         && Math.abs(livePrice - acceptedPrice) > 0.5 ? ' ' + esc(tr('jobTotalLiveMoved', money(livePrice))) : ''}</span>`
+    : `<b>${money(livePrice)}</b>
+       <span class="sub2">${esc(tr('jobTotalInApp'))}</span>`;
+  $('j_priced_by_readout').textContent = pricedByReadout(openJob);
+}
+
+function paintJobRuns(){
+  if (!openJob) return;
+  const sid = openJob.sync_id;
   // Owner ask #3: the drawn (or typed) run, visible on the web -- 20 px/ft
   // unless this job carries its own calibration, exactly as FenceCodec.kt's
   // points are only ever meaningful against one or the other.
@@ -23314,16 +23379,18 @@ async function showJob(id){
     if(pts.length>1) drawRunCanvas(cvs, r, runPxPerFoot);
     else drawManualFeetBar(cvs, r.manual_linear_feet||0);
   });
+}
 
-  // This job's own materials, hours and expenses are loadAll()'s
-  // recent/pending slice only if the job is recent or its shifts are still
-  // open/unapproved -- an older, fully wrapped-up job may have none of that.
-  // A sheet showing "no estimate", "no time clocked" or "no expenses logged"
-  // for a job that plainly has all three is the empty-answer-reads-as-
-  // good-news failure, so all three are topped up for this one job before
-  // anything below reads from them.
-  await Promise.all([ensureItemsForJobs([sid]), ensureTimesForJobs([sid]), ensureExpensesForJobs([sid])]);
+/* Which job's items / hours / expenses have been topped up and painted. The
+   ledger panels below are painted only after showJob's top-up, so a language
+   change during it must not paint them first from a half-loaded list ("No
+   time clocked." for a job that has hours). */
+let jobLedgerFor = null;
 
+/* Materials, deposit and balance, expenses, delivery costs, time, progress. */
+function paintJobLedger(){
+  if (!openJob) return;
+  const sid = openJob.sync_id;
   const li=items.filter(i=>i.job_sync_id===sid);
   const liTotal=li.reduce((s,i)=>s+(i.quantity||0)*(i.unit_price||0),0);
   $('jobItems').innerHTML = li.length ? `<div class="scroll"><table>
@@ -23371,8 +23438,8 @@ async function showJob(id){
   const th=tt.reduce((s,t)=>s+hoursOf(t),0);
   $('jobTime').innerHTML = tt.length
     ? tt.map(t=>`<div class="li-row"><span>${d(t.started_at).toLocaleDateString()}</span><span>${
-        esc(tr('jobTimeHours', hoursOf(t).toFixed(2)))}</span></div>`).join('')
-      + `<div class="li-total"><span>${esc(tr('jobTotalLabel'))}</span><span>${esc(tr('jobTimeHours', th.toFixed(1)))}</span></div>`
+        esc(tr('jobTimeHours', fmtHrs(hoursOf(t), 2)))}</span></div>`).join('')
+      + `<div class="li-total"><span>${esc(tr('jobTotalLabel'))}</span><span>${esc(tr('jobTimeHours', fmtHrs(th, 1)))}</span></div>`
     : `<div class="empty">${esc(tr('jobTimeEmpty'))}</div>`;
 
   // Same seven stages the phone shows, derived the same way.
@@ -23401,12 +23468,54 @@ async function showJob(id){
   $('jobProgress').innerHTML='<ol class="jp-list">'+st.map(([key,done],i)=>
     `<li class="${done?'is-done':i===next?'is-next':''}">${uiIcon(done?'check':i===next?'arrow':'circle')}<span>${esc(tr(key))}</span>${
       i===next?` <span class="pill wait">${esc(tr('jobProgNext'))}</span>`:''}</li>`).join('')+'</ol>';
+}
 
-  // The cancellation panel reads openJob, so it is refreshed here rather
-  // than left showing the previous job's state.
-  showCancellationState();
+/* A LANGUAGE CHANGE WITH A JOB SHEET OPEN. Every panel above that code
+   draws kept the old language until the sheet was reopened: the readiness
+   checklist and header, the quote status, the readouts, run captions, items,
+   hours, progress, punch list, change orders, field changes.
+   Only read-only panels are repainted, from what is already in memory.
+   Never re-run here: showJob itself (it refills every input from the stored
+   job, which would wipe unsaved edits), renderMaterials (writes the status
+   and note inputs), showCancellationState (closes a half-filled
+   cancellation), renderJobMail (the composer), and the two per-job reads
+   (withdrawn approvals, photos), which would fetch. The withdrawn-approval
+   rows keep the old language until the sheet is reopened.
+   Each panel is guarded on its own, so one failing cannot stop the rest or
+   the language change. */
+function repaintJobSheetForLang(){
+  if (!openJob || !$('jobOverlay').classList.contains('on')) return;
+  const sid = openJob.sync_id;
+  const panels = [
+    renderJobHeader, renderReadiness, renderQuoteBlock, renderContact,
+    paintJobReadouts, relabelJobLeadPicker, renderJobCrewAccess, paintJobRuns,
+    paintMaterialsWhen, renderJobExtras, paintCancelledNote,
+  ];
+  if (jobLedgerFor === sid) panels.push(paintJobLedger);
+  if (jobFieldChangesReadFor === sid) panels.push(renderJobFieldChanges);
+  for (const paint of panels) {
+    try { paint(); }
+    catch (e) { console.error('repaintJobSheetForLang: could not redraw a panel:', e); }
+  }
+}
 
-  $('jobOverlay').classList.add('on');
+/* The lead picker's two words that are not people: "Unassigned" and the
+   "(no longer on the crew)" label of an assignee who has left. Relabelled in
+   place, never rebuilt, so the choice on screen (saved or not) stays. The
+   locked controls' "why" tooltips follow too. */
+function relabelJobLeadPicker(){
+  const sel = $('j_assigned_employee_id');
+  if (!sel || !openJob) return;
+  const first = sel.options[0];
+  if (first && first.value === '') first.textContent = tr('jobHdrUnassigned');
+  const off = sel.querySelector('option[data-off-crew]');
+  if (off) {
+    const gone = employees.find(e => e.sync_id === off.value);
+    off.textContent = tr('jobCrewOffSuffix', gone?.name || tr('jobCrewGone'));
+  }
+  [sel, $('j_scheduled_date')].forEach(el => { if (el && el.disabled) el.title = tr('jobAssignNeedsPerm'); });
+  const payEl = $('j_payment_status');
+  if (payEl && payEl.disabled) payEl.title = tr('jobPayStatusNeedsPerm');
 }
 
 async function saveJob(){
@@ -28105,14 +28214,23 @@ function showCancellationState(){
   if(!note || !box) return;
   const when = openJob && openJob.cancelled_at;
   if(when){
-    const why = (openJob.cancellation_reason||'').trim();
-    note.textContent = tr('cancelAlready', new Date(when).toLocaleDateString(LANG)) + (why ? ' ' + why : '');
+    paintCancelledNote();
     note.style.display=''; box.style.display='none';
   }else{
     note.style.display='none'; box.style.display='';
   }
   $('cancelFigures').style.display='none';
   msg('cancelMsg','','');
+}
+/* Only the "Cancelled on …" sentence. A language change repaints this and not
+   showCancellationState, which would also close a cancellation somebody has
+   half filled in (it hides the figures and clears the message). */
+function paintCancelledNote(){
+  const note = $('jobCancelledNote');
+  const when = openJob && openJob.cancelled_at;
+  if(!note || !when) return;
+  const why = (openJob.cancellation_reason||'').trim();
+  note.textContent = tr('cancelAlready', new Date(when).toLocaleDateString(LANG)) + (why ? ' ' + why : '');
 }
 
 /* ---------- crew invites ----------

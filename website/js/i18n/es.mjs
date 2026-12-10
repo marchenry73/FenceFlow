@@ -704,6 +704,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobProgStep6:'Instalación terminada', jobProgStep7:'Pago final', jobProgNext:'Siguiente',
     jobPunchResolved:'Resuelto',
     jobTimeHours:'%s h', jobTimeEmpty:'No hay horas registradas.',
+    matWhenOrdered:'pedido el %s', matWhenReceived:'recibido el %s',
     jobTotalLabel:'Total', jobExpEmpty:'No hay gastos registrados.',
     jobItemsColItem:'Artículo', jobItemsColQty:'Cant.', jobItemsColUnit:'Precio unitario', jobItemsColTotal:'Total',
     jobItemsMaterials:'Materiales', jobItemsEmpty:'Todavía no hay estimación. Use Sugerir cantidades en la app.',
