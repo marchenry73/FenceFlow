@@ -27,7 +27,12 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { cli, cliPath, PIN } from './_supabase-cli.mjs';
+
+// The core, not ./_supabase-cli.mjs: that one adds the live-test guard, which
+// refuses without FENCE_LIVE_TESTS=1. This file queries nothing -- it inspects
+// the helper and asks the cached binary for `--version`, which is local -- so
+// the guard has nothing to protect here. The exports are the same objects.
+import { cli, cliPath, PIN } from './_supabase-cli-core.mjs';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => {

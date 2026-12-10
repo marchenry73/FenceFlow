@@ -26,8 +26,12 @@
  * requirement is only that the tool reports the shortfall as a FAILURE. Closing
  * the shortfall is the owner's, in an order he decides.
  *
- *   node tests/a220-the-rebuild-path-must-fail-loudly.test.mjs
+ *   FENCE_LIVE_TESTS=1 node tests/a220-the-rebuild-path-must-fail-loudly.test.mjs
+ *
+ * LIVE: the "read-only report" it runs reads public.schema_migrations from the
+ * production database through the Supabase CLI, so it carries the opt-in guard.
  */
+import './_live-only.mjs';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 

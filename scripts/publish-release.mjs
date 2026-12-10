@@ -455,6 +455,10 @@ if (downloadUrl === null) {
     ["pay and overtime", [join(REPO_ROOT, "tests", "downstream-pay-overtime.test.mjs")], "tsx"],
     ["job costing", [join(REPO_ROOT, "tests", "downstream-job-costing.test.mjs")]],
   ];
+  // "security" and "job costing" run against the live system by design, so the
+  // gates get the opt-in tests/_live-only.mjs asks for. Without it they would
+  // refuse (exit 2) and this would report a red gate that never ran.
+  process.env.FENCE_LIVE_TESTS = "1";
   for (const [name, argv, runner] of gates) {
     // Four of these import TypeScript straight from the edge functions, which
     // is the whole point -- they test the real shared pricing code rather than

@@ -47,7 +47,7 @@ import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli-core.mjs'; // unguarded: every live call here is behind A26_DOORS_LIVE=1
 
 const PROJECT = "newcrgafcptspmapacrx";
 const LIVE = process.env.A26_DOORS_LIVE === "1";

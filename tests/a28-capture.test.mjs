@@ -36,7 +36,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { MAIN_SOURCES, REST_ERRORS, ROOT, TEST_CLASS, TEST_FILE, runTests, toolchain } from "./a28-capture-harness.mjs";
-import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli-core.mjs'; // unguarded: every live call here is behind A28_LIVE=1
 
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 const KT = "app/src/main/java/com/fenceestimator/app/";

@@ -9,7 +9,11 @@
 // refused -- and the test also checks that nothing landed, because a rejection
 // message means nothing if the row appears anyway.
 //
-//   node tests/security-smoke.test.mjs
+//   FENCE_LIVE_TESTS=1 node tests/security-smoke.test.mjs
+//   (scripts/publish-release.mjs's "security" gate sets the opt-in itself)
+
+// Live on purpose, so it runs only when someone meant it to (_live-only.mjs).
+import './_live-only.mjs';
 
 const PROJECT = "newcrgafcptspmapacrx";
 const API = `https://${PROJECT}.supabase.co`;

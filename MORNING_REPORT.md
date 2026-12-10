@@ -440,3 +440,64 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Many tests have their own stand-in `tr` that still uses the old pattern.
   - Running `parity.ts` / `smoke.ts` under Node needs approval.
 
+## Pass 16: a bare `node --test tests/` can no longer reach production
+
+- **Why this item:**
+  - The 3D item still waits on your Save to Job decision. The Android audit and the Kotlin half of pricing parity are still blocked, because Gradle's `sdk.dir` points at a folder that doesn't exist.
+  - Of what was left, this was the item with real risk behind it. The obvious command, `node --test tests/`, logged in to the live database and created leads on the live site. Pass 8 ran it twice and tripped the pooler's lockout. Every night session since has had to work around it.
+- **Measured first:**
+  - I ran all 392 test files inside the repo's own sandbox (`scripts/sandbox/`, where fetch and every outbound command throw). It was launched through `node --test` with the sandbox preloaded, so nothing could leave the machine.
+  - Result: 356 reach nothing and 36 reach for the world. No file failed for any other reason and none timed out.
+  - Of the 36, 32 reach the database through `tests/_supabase-cli.mjs` (golden-path and a171 also call fetch). a188 only asks the local CLI for its version. Only three don't use the helper:
+    - security-smoke and a166, over HTTP;
+    - a220, through `apply-migrations.mjs`, which reads the live migration ledger.
+- **What changed:**
+  - **New `tests/_live-only.mjs`.** A live test stops at import, with exit 2 (this repo's "could not run" code) and a REFUSED message that gives the exact command to run it on purpose. It lets a test through only in two cases:
+    - the run sets `FENCE_LIVE_TESTS=1` (exactly "1"; "0", "false" and "" don't count);
+    - the run is really inside the sandbox: the sandbox's marker is set **and** fetch is the sandbox's throwing stub. The marker alone is just an environment variable.
+
+    It does not exit 0, because a live check that didn't run must not read as one that passed.
+  - **`tests/_supabase-cli.mjs` is now the guard plus a re-export.** The code, the pin and the history moved unchanged into `tests/_supabase-cli-core.mjs`. All 32 helper users that query unconditionally are covered without being edited.
+  - **The 11 files that already gate their own live tests import the core directly.** These are a16-latch, a25 ×3, a26 ×4, a28, a34 and r6, each behind its own switch (`A25_LIVE=1` and so on). They have large offline halves, and refusing the whole file would have lost those checks in a bare run. The sandbox run proved none of them calls the CLI without its switch.
+  - **The three non-helper files:**
+    - security-smoke and a220 import the guard;
+    - a166 skips only its three LIVE preflight tests, through a side-effect-free `tests/_live-gate.mjs`, so its 11 source checks still run.
+  - **a188** imports the core. It runs no query.
+  - **`scripts/measure-policy-cost.mjs`** imports the core too. Running that operator tool is already the deliberate act.
+  - **The three runners that are live on purpose set `FENCE_LIVE_TESTS=1`**, so they behave exactly as before: `run-website-tests.mjs`, `whats-wrong.mjs`, and `publish-release.mjs` (whose "security" and "job costing" gates are live).
+  - **`run-offline-tests.mjs` does not opt in.** Its stage 2 relies on the sandbox, which the guard trusts.
+    - Its classifier gained a `declared live` marker (`_live-only.mjs`), so a guarded file goes to stage 2 rather than failing in stage 1.
+    - Its CLI marker now also matches `_supabase-cli-core.mjs`, so the 11 self-gated files stay classified the same way.
+    - a221's mirror of the markers was updated to match.
+- **Assumption:** `FENCE_LIVE_TESTS=1` is the one opt-in for everything live. The per-file switches (`A25_LIVE` and so on) keep working as before, on top of it.
+  - To run one live test by hand now: `FENCE_LIVE_TESTS=1 node tests/<file>`, or in PowerShell `$env:FENCE_LIVE_TESTS=1; node tests/<file>`.
+  - The REFUSED message says this too.
+- **Test:** new `tests/a271-a-bare-test-run-cannot-reach-production.test.mjs` (74 checks). It launches node processes that import only the guard or the helper, so it can't reach anything. It checks:
+  - with no opt-in, the guard and the helper refuse with exit 2;
+  - `=1` lets a test through, and `0` / `false` / empty don't;
+  - the sandbox marker alone doesn't let a test through, but the real sandbox does;
+  - the guard is the helper's first import;
+  - every `CLI_CMD` user is guarded, or imports the core and reads its own `*_LIVE === "1"` switch with `skip:`;
+  - a bare a166 run passes and skips its live tests, with fetch stubbed to throw so that a broken gate fails in the test instead of calling Supabase;
+  - the three live runners opt in and the offline ones don't;
+  - its own matchers can fail, using bait strings in both directions.
+- **Verified end to end (safely):** I ran the 36 network-reaching files with outbound calls blocked but **without** the sandbox marker:
+  - all 34 fully live files printed REFUSED and exited 2 before their first call;
+  - a166 passed with its live tests skipped;
+  - a188 only tried its local `--version` call.
+- **Tests run (all green):**
+  - `node --test` on a271, a221, a188, a166, a158, a235, a216, a94, a27-variant-self-update and a224: 59 tests, 55 pass, 4 skipped, 0 fail.
+  - The 11 self-gated files plus a220 and security-smoke inside the sandbox: 175 pass, 81 skipped. The only two failures are the fully live a220 and security-smoke, blocked by the sandbox as expected.
+  - a271 under the sandbox too: green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**, before and after.
+- **Not run:**
+  - `node scripts/run-offline-tests.mjs`, and even its `--list` mode, needed approval. a221, which re-derives the classifier, is green.
+  - No live test was run with the opt-in.
+  - Gradle: nothing under `app/` changed.
+- **Left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`, my measuring scripts. They're untracked and not committed. Deleting them needed approval every way I tried (`rm`, `git clean`, `node -e unlinkSync`).
+- **New backlog:**
+  - delete those two files;
+  - allow `node scripts/run-offline-tests.mjs` for night sessions;
+  - some test prints a NUL byte, which breaks `grep` over test logs;
+  - the docs could name `FENCE_LIVE_TESTS=1` up front.
+
