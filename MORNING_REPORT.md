@@ -732,3 +732,23 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test was run.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
 
+## Pass 24: the wizard's teardown note shows money like the rest of the office
+
+- **Why this item:**
+  - The 3D item is still waiting on your Save to Job decision and on a screenshot API Google doesn't document. The Android audit and Kotlin parity are still blocked on the Gradle SDK path.
+  - This was the next real bug in the backlog. The sentence under the wizard's teardown fields (the one that says what teardown will charge) formatted its amounts with the browser's locale. So the same office read "$1,090.00" on one laptop and "$1 090,00" on another, right beside job totals that always read the first way.
+- **What changed (website/dashboard.html `teardownNote`):**
+  - Its figures now go through the office's own `money()` (fixed `en-US`/USD), the formatter behind the other ~180 amounts on the page.
+  - Side effect: a negative amount now reads "-$5.00" instead of "$-5.00".
+  - No wording or translation changed.
+- **Assumption:** the office's money style stays `en-US` in every language, because that's what the rest of the page already does. Whether French/Spanish offices should see "1 090,00 $" is a question for the whole `money()`, so it's in the backlog, not done piecemeal here.
+- **Tests:**
+  - a277 has a new test. teardownNote must not format money itself and must use `money()`. With `Number.prototype.toLocaleString` faked to French, the note still reads "$1,090.00" in en/es/fr. A positive control shows the old formatter was fooled by the same fake. A negative amount reads "-$5.00".
+  - a169 and a277 now extract the real `const money` line from dashboard.html along with the functions.
+- **Tests run (all green, inside `scripts/sandbox/register.mjs`):**
+  - a169, a277, a278: 22/22.
+  - office-pricing, office-language-parity: green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+- **Not run:** Gradle (nothing under `app/` changed). No live test was run.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs` and `scripts/zz-night-probe.mjs`. They are untracked and not committed.
+

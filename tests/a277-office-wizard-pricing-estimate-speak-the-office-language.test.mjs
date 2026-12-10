@@ -71,8 +71,9 @@ const JOB = { tax_rate_percent: 7, markup_percent: 10, discount_percent: 0, labo
 
 const renderPricing = (c) =>
   new Function("wiz", "tr", "esc", pricingSrc + "\nreturn wizStepPricingHtml();")({ job: JOB }, trFor(c), esc);
+const moneySrc = html.match(/^const money = .*$/m)[0];
 const note = (c, v) =>
-  new Function("tr", tdPriceSrc + "\n" + tdNoteSrc + "\nreturn teardownNote;")(trFor(c))(
+  new Function("tr", moneySrc + "\n" + tdPriceSrc + "\n" + tdNoteSrc + "\nreturn teardownNote;")(trFor(c))(
     { enabled: true, feet: 0, flat: 0, ratePerFt: 0, haul: 0, ...v });
 
 /** Runs the real wizRenderEstimateResult with one unmatched role and returns the HTML it writes. */
@@ -165,6 +166,30 @@ test("the teardown note says all four cases in every language, with the figures"
       }
     }
   }
+});
+
+test("the teardown note's money follows the office's money(), not the browser's locale", () => {
+  // Pass 24. The note used toLocaleString(undefined), so the same office read
+  // "$1,090.00" on one laptop and "$1 090,00" on another. It now calls the
+  // page's own money() like every other amount.
+  assert.ok(!/toLocaleString|Intl\./.test(code(tdNoteSrc)), "teardownNote formats money itself again");
+  assert.match(code(tdNoteSrc), /\bmoney\b/, "teardownNote no longer uses the office's money()");
+  // Pretend the browser is French: any browser-locale formatting would show.
+  const real = Number.prototype.toLocaleString;
+  Number.prototype.toLocaleString = function () { return real.call(this, "fr-FR", { minimumFractionDigits: 2 }); };
+  try {
+    // POSITIVE CONTROL: the old formatter is fooled by this.
+    const oldM = (n) => "$" + (Math.round(n * 100) / 100).toLocaleString(undefined, { minimumFractionDigits: 2 });
+    assert.notEqual(oldM(1090), "$1,090.00");
+    for (const c of ["en", "es", "fr"]) {
+      const known = note(c, { feet: 120, flat: 250, ratePerFt: 4.5, haul: 300 });
+      assert.ok(known.includes("$1,090.00"), `${c}: the note follows the browser locale: ${known}`);
+    }
+  } finally {
+    Number.prototype.toLocaleString = real;
+  }
+  // A negative fixed part reads like money elsewhere on the page, not "$-5.00".
+  assert.ok(note("en", { flat: -5 }).includes("-$5.00"));
 });
 
 test("every key the two steps use exists in en/es/fr with the same %s count", () => {

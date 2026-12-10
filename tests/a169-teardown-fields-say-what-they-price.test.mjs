@@ -60,8 +60,10 @@ const trEn = (key, ...args) => {
   let i = 0;
   return String(EN[key] ?? '').replace(/%s/g, (m) => (i < args.length ? String(args[i++]) : m));
 };
+// Its figures go through the office's real money() (pass 24).
+const moneySrc = src.match(/^const money = .*$/m)[0];
 const { teardownPricing, teardownNote } = new Function('tr',
-  grab('teardownPricing') + '\n' + grab('teardownNote') +
+  moneySrc + '\n' + grab('teardownPricing') + '\n' + grab('teardownNote') +
   '\nreturn { teardownPricing, teardownNote };')(trEn);
 
 const vals = (o = {}) => ({ enabled: true, feet: 0, flat: 0, ratePerFt: 0, haul: 0, ...o });

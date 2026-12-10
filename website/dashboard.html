@@ -24467,11 +24467,13 @@ function teardownPricing(v){
 }
 
 /* The sentence under the four fields. Separate from teardownPricing so the
-   arithmetic can be tested without matching on English. */
+   arithmetic can be tested without matching on English. Its figures go
+   through the office's own money(), like every other amount on the page. A
+   browser-locale format made the same office read "$1,090.00" on one laptop
+   and "$1 090,00" on another, beside job totals that never change. */
 function teardownNote(v){
   const p = teardownPricing(v);
-  const m = n => '$' + (Math.round(n * 100) / 100).toLocaleString(undefined,
-    { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const m = money;
   if(!p.enabled) return tr('wizTdOff');
   if(p.known) return tr('wizTdKnown', m(p.total), m(p.fixed), m(p.rate), p.feet);
   if(p.rate === 0) return tr('wizTdNoRate', m(p.fixed));
