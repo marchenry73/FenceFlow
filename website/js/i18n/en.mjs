@@ -1154,7 +1154,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     matByJobBody:'One row per job.',
     matColJob:'Job', matColScheduled:'Scheduled', matColMatStatus:'Materials status', matColLineItems:'Line items',
     matUntitledJob:'Untitled job', matUnnamedItem:'(unnamed item)',
-    matNotScheduled:'not scheduled', matOverdueSuffix:' (overdue)',
+    matNotScheduled:'not scheduled', matOverdueSuffix:' (overdue)', matTodaySuffix:' (today)',
     matItemsSing:'%s item', matItemsPlur:'%s items',
     matItemsUnknown:'unknown — could not load',
     matStatusOrderedNotReceived:'Ordered, not received', matStatusNotOrdered:'Not ordered',

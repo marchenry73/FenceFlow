@@ -11608,7 +11608,10 @@ function materialsStatusLabel(status){
 
 async function renderProcurement(){
   if (!$('materialsBuyRows')) return;
-  const nowMs = Date.now();
+  // Local calendar days, the same way the Schedule tab reads scheduled_date.
+  const todayStart = new Date(); todayStart.setHours(0,0,0,0);
+  const todayStartMs = todayStart.getTime();
+  const tomorrowStartMs = new Date(todayStart.getFullYear(), todayStart.getMonth(), todayStart.getDate() + 1).getTime();
   const candidates = jobs.filter(j => j.status === 'ACCEPTED'
     && !['RECEIVED','NOT_NEEDED'].includes(j.materials_status || 'NOT_ORDERED'));
 
@@ -11665,12 +11668,19 @@ async function renderProcurement(){
     // readers and for anything that reads the text, e.g. a screen reader).
     // The colour is inline, like matItemsUnknown below, so no media query
     // can drop it; mb-late styles nothing and is only a hook for a264.
-    const late = !!r.neededBy && r.neededBy.getTime() < nowMs;
-    const neededByHtml = r.neededBy
-      ? (late
+    // Days, not instants: a job booked for 8am today is "today" (amber, the
+    // materials must be on site now) all day, not "overdue" from 8:01.
+    // Only a date before today is late.
+    const neededMs = r.neededBy ? r.neededBy.getTime() : NaN;
+    const late = neededMs < todayStartMs;
+    const dueToday = neededMs >= todayStartMs && neededMs < tomorrowStartMs;
+    const neededByHtml = !r.neededBy
+      ? esc(tr('matNotScheduled'))
+      : late
         ? `<span class="mb-late" style="color:var(--bad,#b3261e);font-weight:600">${esc(r.neededBy.toLocaleDateString() + tr('matOverdueSuffix'))}</span>`
-        : esc(r.neededBy.toLocaleDateString()))
-      : esc(tr('matNotScheduled'));
+        : dueToday
+          ? `<span class="mb-today" style="color:var(--warn,#8A5200);font-weight:600">${esc(r.neededBy.toLocaleDateString() + tr('matTodaySuffix'))}</span>`
+          : esc(r.neededBy.toLocaleDateString());
     // The mb-* classes and data-labels are for the phone cards (head CSS);
     // a table header names these columns everywhere else. "Needed by" is
     // only labelled when there is a date, so the phone never reads

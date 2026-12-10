@@ -20,6 +20,8 @@
 //      is one: the phone never reads "Needed by Not scheduled".
 //   4. An overdue needed-by date is red (inline, so at every width) as well
 //      as suffixed "(overdue)"; on-time and unscheduled rows are not.
+//      Late means a calendar day before today: a job booked for today reads
+//      "(today)" in amber all day, in en/es/fr.
 //   5. That cell is written raw now, so every text in it goes through esc().
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -124,7 +126,8 @@ async function render(jobs, items) {
   const els = {};
   const el = () => ({ innerHTML: "", style: {} });
   const T = { matColNeededBy: "Needed by", matColJobs: "Jobs", matColScheduled: "Scheduled",
-    matNotScheduled: "Not scheduled", matOverdueSuffix: " (overdue)", matUntitledJob: "Untitled",
+    matNotScheduled: "Not scheduled", matOverdueSuffix: " (overdue)", matTodaySuffix: " (today)",
+    matUntitledJob: "Untitled",
     matItemsSing: "1 item", matItemsPlur: "{0} items", matStatusNotOrdered: "Not ordered",
     matStatusOrderedNotReceived: "Ordered, not received" };
   const ctx = {
@@ -189,6 +192,44 @@ test("an overdue needed-by date is red; a future or missing one is not", async (
   assert.equal(need("Cap"), "Not scheduled");
 });
 
+// 4b. Late is counted in local calendar days, not instants. A job booked for
+//     08:00 today reads "(today)" in amber all day, not "(overdue)" from 08:01;
+//     only a date before today is late, and tomorrow is plain.
+test("a job booked for today reads 'today', not overdue; yesterday is overdue", async () => {
+  const now = new Date();
+  const at = (dayOffset, h, m = 0) =>
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, h, m).getTime();
+  const jobs = [
+    { sync_id: "a", status: "ACCEPTED", customer_name: "Morning", scheduled_date: at(0, 0, 0) },
+    { sync_id: "b", status: "ACCEPTED", customer_name: "Night", scheduled_date: at(0, 23, 59) },
+    { sync_id: "c", status: "ACCEPTED", customer_name: "Yesterday", scheduled_date: at(-1, 23, 59) },
+    { sync_id: "d", status: "ACCEPTED", customer_name: "Tomorrow", scheduled_date: at(1, 0, 0) },
+  ];
+  const items = [
+    { job_sync_id: "a", description: "Rail", unit: "ea", quantity: 2 },
+    { job_sync_id: "b", description: "Post", unit: "ea", quantity: 3 },
+    { job_sync_id: "c", description: "Cap", unit: "ea", quantity: 1 },
+    { job_sync_id: "d", description: "Picket", unit: "ea", quantity: 9 },
+  ];
+  const els = await render(jobs, items);
+  const buy = els.materialsBuyRows.innerHTML.split("</tr>").filter(Boolean);
+  const need = (name) => buy.find((r) => r.includes(`>${name}<`)).match(/<td class="mb-need"[^>]*>(.*?)<\/td>/)[1];
+  const TODAY = /^<span class="mb-today" style="color:var\(--warn,#8A5200\);font-weight:600">[^<]+ \(today\)<\/span>$/;
+  assert.match(need("Rail"), TODAY);
+  assert.match(need("Post"), TODAY);
+  assert.match(need("Cap"), /^<span class="mb-late"[^>]*>[^<]+ \(overdue\)<\/span>$/);
+  assert.doesNotMatch(need("Picket"), /<span|overdue|today/);
+  // Soonest first is unchanged: yesterday, then today, then tomorrow.
+  assert.deepEqual(buy.map((r) => r.match(/class="mb-item">([^<]+)</)[1]), ["Cap", "Rail", "Post", "Picket"]);
+});
+
+test("every office language has the 'today' word beside 'overdue'", () => {
+  for (const lang of ["en", "es", "fr"]) {
+    const src = readFileSync(resolve(ROOT, `website/js/i18n/${lang}.mjs`), "utf8");
+    assert.match(src, /matOverdueSuffix:' \([^']+\)', matTodaySuffix:' \([^']+\)'/, `${lang} lacks matTodaySuffix`);
+  }
+});
+
 // 5. The cell is now written raw (it may hold the span), so every text that
 //    reaches it must go through esc() inside the neededByHtml expression.
 test("every interpolation in the needed-by cell is escaped", () => {
@@ -198,6 +239,6 @@ test("every interpolation in the needed-by cell is escaped", () => {
   const holes = [...block.matchAll(/\$\{/g)].map((m) => block.slice(m.index, m.index + 6));
   assert.ok(holes.length >= 1, "expected the overdue span's text hole");
   assert.deepEqual(holes.filter((h) => h !== "${esc("), [], "an unescaped ${...} in the needed-by cell");
-  // Three branches (late span, on-time date, not scheduled), each one esc().
-  assert.equal((block.match(/\besc\(/g) || []).length, 3, "each needed-by branch must escape its text");
+  // Four branches (not scheduled, late span, today span, later date), each one esc().
+  assert.equal((block.match(/\besc\(/g) || []).length, 4, "each needed-by branch must escape its text");
 });

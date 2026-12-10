@@ -54,3 +54,12 @@ test('French "+ New > Crew member" keeps its apostrophe', () => {
   const src = readFileSync(join(I18N, 'fr.mjs'), 'utf8');
   assert.doesNotMatch(src, /\bl[ée]quipe\b/, 'a French "l\'équipe" lost its apostrophe');
 });
+
+// Pass 38 found two more the same way: the Jobs view chip and the Home
+// group heading both read "Aujourdhui".
+test('French "Today" keeps its apostrophe', () => {
+  assert.equal(fr.jobViewToday, 'Aujourd’hui');
+  assert.equal(fr.dashGroupToday, 'Aujourd’hui');
+  const src = readFileSync(join(I18N, 'fr.mjs'), 'utf8');
+  assert.doesNotMatch(src, /ujourdhui/i, 'a French "aujourd\'hui" lost its apostrophe');
+});

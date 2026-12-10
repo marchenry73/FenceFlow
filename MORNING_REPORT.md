@@ -1227,3 +1227,44 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test reached the network.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 38: Materials says "today", not "overdue", for today's installs (plus the a217 flake, found)
+
+- **Why this item:**
+  - The 3D items are still waiting on your Save to Job decision and on Google's screenshot API.
+  - Gradle is still blocked: `local.properties`' `sdk.dir` doesn't exist, and listing `AppData\Local\Android` needed approval.
+  - So I took the open Materials backlog item. It's a small thing the office sees every morning.
+- **The bug:** Materials > What to buy compared each job's needed-by time with *now*. So a job booked for 8:00 today read red "(overdue)" from 8:01. Because jobs are stored at midnight, every job booked for today read overdue all day. "Late" and "today, get it on site" looked the same.
+- **What changed** (`website/dashboard.html` `renderProcurement`, en/es/fr):
+  - It now counts in local calendar days, the same way the Schedule tab reads `scheduled_date`.
+  - A date **before today** is still red "(overdue)".
+  - **Today** is amber and semi-bold: "(today)" / "(hoy)" / "(aujourd'hui)". It uses `var(--warn)`, the colour the office's notes already use, which reads in light and dark. The colour is inline, like the red, so the phone cards keep it.
+  - Later dates are plain, as before. The sort order is unchanged.
+  - New key: `matTodaySuffix` in all three languages.
+- **Found on the way (French):** the Jobs "Today" view chip and the Home "Today" group read "Aujourdhui", missing the apostrophe, the same defect as pass 36's "léquipe". Both now read "Aujourd'hui". I found no other lost-apostrophe words in fr.mjs.
+- **Found on the way (the a217 flake, open since pass 32):** a red full run finally named the failing check: "the no-git fallback finds the same pages git does". The cause:
+  - a222 writes `website/zz-a222-control.html` for a moment while it test-builds the site.
+  - a217 walks the real folder, so when the two overlap it finds one page more than `git ls-files` does.
+  - a217 now lets the walk find extra untracked `zz-*` probe pages, but still requires every tracked page to be found and nothing else extra.
+  - The real fix belongs in a222 (build from a temporary copy, so it never touches `website/`). I logged that in the backlog rather than change the build script tonight.
+  - I wanted to prove the cause by planting the probe file and running a217 against it, but that needed approval. The evidence is the named failing check plus a222's code. Two full runs since the fix are green.
+- **Assumption:** amber "today" is a different signal from red "late", not a softer one. Materials for a job happening today still need action, so it stays semi-bold and sorts with the soonest.
+- **Tests:**
+  - a264 has 2 new tests (8 in total):
+    - Jobs booked for 00:00 and 23:59 today read "(today)" in amber. 23:59 yesterday reads "(overdue)". 00:00 tomorrow is plain. The sort order is unchanged.
+    - Each language has the word.
+  - a264's escaping test now counts 4 branches instead of 3.
+  - a288 has a new test for "Aujourd'hui".
+  - a217: the probe-tolerant comparison described above.
+- **Tests run:**
+  - a264, a288, and a217 together with a222: green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite, run 4 times:
+    - 1 run before the a217 fix: red, 1 failure, the a217 flake.
+    - 1 run without the failure list: green.
+    - 2 runs after the fix: **3491 pass, 0 fail, 130 skipped, 3 todo**.
+  - The "test at a26…:210" line is a26's known todo.
+- **Not run:**
+  - Gradle (approval). Nothing under `app/` changed.
+  - No live test reached the network.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+

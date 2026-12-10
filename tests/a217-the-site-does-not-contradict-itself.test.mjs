@@ -221,9 +221,18 @@ ok('found the shipped pages', htmlPages.length >= 8, `${htmlPages.length} pages`
     .filter(p => p.endsWith('.html'))
     .sort();
   const fromGit = [...htmlPages].sort();
+  // The walk reads the live folder, so in a parallel full run it can also see
+  // a page another test has planted for a moment: a222 writes
+  // website/zz-a222-control.html while it builds the site. That made this
+  // check fail about one full run in three (passes 32-38) and never alone.
+  // Test-planted files are named zz-*, so an untracked zz-* page found by the
+  // walk is allowed; every tracked page must still be found, and nothing else
+  // extra may appear.
+  const isProbe = p => /^zz-/.test(p.split('/').pop());
+  const walkedReal = walked.filter(p => !isProbe(p) || fromGit.includes(p));
   ok('the no-git fallback finds the same pages git does',
-     JSON.stringify(walked) === JSON.stringify(fromGit),
-     `walked ${walked.length}: ${walked.join(' ')}\n       git    ${fromGit.length}: ${fromGit.join(' ')}`);
+     JSON.stringify(walkedReal) === JSON.stringify(fromGit),
+     `walked ${walkedReal.length}: ${walkedReal.join(' ')}\n       git    ${fromGit.length}: ${fromGit.join(' ')}`);
   ok('and that is more than the top-level pages, so subdirectories are reached',
      walked.some(p => p.split('/').length > 2),
      `nothing below website/ was found: ${walked.join(' ')}`);

@@ -1140,7 +1140,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     matByJobBody:'Una fila por trabajo.',
     matColJob:'Trabajo', matColScheduled:'Programado', matColMatStatus:'Estado de materiales', matColLineItems:'Partidas',
     matUntitledJob:'Trabajo sin nombre', matUnnamedItem:'(artículo sin nombre)',
-    matNotScheduled:'sin programar', matOverdueSuffix:' (atrasado)',
+    matNotScheduled:'sin programar', matOverdueSuffix:' (atrasado)', matTodaySuffix:' (hoy)',
     matItemsSing:'%s artículo', matItemsPlur:'%s artículos',
     matItemsUnknown:'desconocido — no se pudo cargar',
     matStatusOrderedNotReceived:'Pedido, no recibido', matStatusNotOrdered:'No pedido',
