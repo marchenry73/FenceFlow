@@ -167,7 +167,10 @@ class Earth3DStudioTest {
         assertTrue(screen.contains("private const val BRIDGE_NAME = \"AndroidFence3D\""))
         assertTrue(screen.contains("fun onSaveFenceLayout(json: String?)"))
         assertTrue(screen.contains("fun onSetupNeeded(reason: String?)"))
-        assertTrue(screen.contains("reason == \"no-key\""))
+        assertTrue(screen.contains("\"no-key\" -> StudioState.NOT_CONFIGURED"))
+        assertTrue("the monthly 3D stop is not shown as a connection problem",
+            screen.contains("\"limit\" -> StudioState.PAUSED"))
+        assertTrue(page.contains("window.AndroidFence3D.onSetupNeeded(why === 'cap' ? 'limit' : 'failed')"))
         assertTrue(page.contains("window.AndroidFence3D.onSaveFenceLayout(JSON.stringify(payload))"))
         assertTrue(page.contains("window.AndroidFence3D.onSetupNeeded(code || 'failed')"))
         assertTrue("the no-key path names itself", page.contains("so the 3D map has not been loaded.', 'no-key');"))
