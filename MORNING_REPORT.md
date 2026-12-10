@@ -1043,3 +1043,28 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - The a217 flake.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs` and `tests/zz-probe-skip.test.mjs`. They are untracked, not committed, and harmless.
 
+## Pass 33: late material orders are red on the Materials tab
+
+- **Why this item:**
+  - The top 3D item is still waiting on your Save to Job decision and on a screenshot API that Google hasn't documented.
+  - Gradle still needs approval (`./gradlew --version` was refused), so the Android audit and the Kotlin parity check stay open.
+  - From the Discovered Backlog I picked the Materials overdue state. It's a daily-use buying screen, and a late order was marked only by a plain-text " (overdue)" in a long list.
+- **What changed:**
+  - `website/dashboard.html`, `renderProcurement`: on "What to buy", a needed-by date that has passed now renders as a red, semi-bold span (`var(--bad,#b3261e)`), with the "(overdue)" word kept.
+  - The colour is inline, like the "items unknown" note in the same function. That way it shows at every width (desktop table and phone card) and in both themes (`--bad` is defined for light and dark).
+  - On-time and "not scheduled" rows are unchanged. Overdue rows already sorted to the top (soonest first).
+  - The cell used to be one `esc(text)`. It now holds markup, so every text branch inside it is escaped on its own.
+- **Assumption:** "overdue" keeps its existing meaning (the needed-by timestamp is earlier than now). I logged the "today vs late" question in the backlog rather than changing what the word means.
+- **Tests:**
+  - `tests/a264-office-materials-reads-on-a-phone.test.mjs` has two new tests, 6/6 green:
+    - test 4 runs `renderProcurement` in a vm: a past job's row reads `<span … --bad …>date (overdue)</span>`, a future job's row has no span or colour, and an unscheduled row reads "Not scheduled";
+    - test 5 checks that every `${…}` in the needed-by expression is an `esc(` call, and that each of its three branches escapes its text.
+- **Tests run:**
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`), run three times:
+    - Final run: **3471 pass, 0 fail, 130 skipped, 3 todo**.
+    - One earlier run had 1 fail: **a217** again (passes alone; logged in the backlog with what I saw: one of its 28 checks failed).
+    - The AssertionError printed at the end is a26's known `todo`.
+- **Not run:** Gradle (approval). No live test reached the network.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+

@@ -18,6 +18,9 @@
 //      leaks outside the phone block (print and desktop keep the tables).
 //   3. Run in a vm sandbox, renderProcurement labels a date only when there
 //      is one: the phone never reads "Needed by Not scheduled".
+//   4. An overdue needed-by date is red (inline, so at every width) as well
+//      as suffixed "(overdue)"; on-time and unscheduled rows are not.
+//   5. That cell is written raw now, so every text in it goes through esc().
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -161,4 +164,40 @@ test("a date is labelled only when there is one", async () => {
   const byJob = els.materialsJobRows.innerHTML.split("</tr>").filter(Boolean);
   assert.match(byJob.find((r) => r.includes("Smith")), /<td class="mj-date" data-label="Scheduled">/);
   assert.match(byJob.find((r) => r.includes("Jones")), /<td class="mj-date">Not scheduled<\/td>/);
+});
+
+// 4. A late order stands out by colour as well as by the "(overdue)" word,
+//    at every width (the span carries its own style, so no media query can
+//    drop it). An on-time or unscheduled row is never coloured.
+test("an overdue needed-by date is red; a future or missing one is not", async () => {
+  const jobs = [
+    { sync_id: "a", status: "ACCEPTED", customer_name: "Late", scheduled_date: "2001-03-04T12:00:00Z" },
+    { sync_id: "b", status: "ACCEPTED", customer_name: "Soon", scheduled_date: "2099-03-04T12:00:00Z" },
+    { sync_id: "c", status: "ACCEPTED", customer_name: "None", scheduled_date: null },
+  ];
+  const items = [
+    { job_sync_id: "a", description: "Rail", unit: "ea", quantity: 2 },
+    { job_sync_id: "b", description: "Picket", unit: "ea", quantity: 9 },
+    { job_sync_id: "c", description: "Cap", unit: "ea", quantity: 1 },
+  ];
+  const els = await render(jobs, items);
+  const buy = els.materialsBuyRows.innerHTML.split("</tr>").filter(Boolean);
+  const need = (name) => buy.find((r) => r.includes(`>${name}<`)).match(/<td class="mb-need"[^>]*>(.*?)<\/td>/)[1];
+  assert.match(need("Rail"),
+    /^<span class="mb-late" style="color:var\(--bad,#b3261e\);font-weight:600">[^<]+ \(overdue\)<\/span>$/);
+  assert.doesNotMatch(need("Picket"), /<span|overdue|--bad/);
+  assert.equal(need("Cap"), "Not scheduled");
+});
+
+// 5. The cell is now written raw (it may hold the span), so every text that
+//    reaches it must go through esc() inside the neededByHtml expression.
+test("every interpolation in the needed-by cell is escaped", () => {
+  assert.match(TEMPLATES.materialsBuyRows, /<td class="mb-need"\$\{needLabel\}>\$\{neededByHtml\}<\/td>/);
+  const from = renderSrc.indexOf("const neededByHtml");
+  const block = renderSrc.slice(from, renderSrc.indexOf("const needLabel", from));
+  const holes = [...block.matchAll(/\$\{/g)].map((m) => block.slice(m.index, m.index + 6));
+  assert.ok(holes.length >= 1, "expected the overdue span's text hole");
+  assert.deepEqual(holes.filter((h) => h !== "${esc("), [], "an unescaped ${...} in the needed-by cell");
+  // Three branches (late span, on-time date, not scheduled), each one esc().
+  assert.equal((block.match(/\besc\(/g) || []).length, 3, "each needed-by branch must escape its text");
 });

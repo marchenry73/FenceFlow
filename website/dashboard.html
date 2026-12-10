@@ -11659,16 +11659,24 @@ async function renderProcurement(){
 
   $('materialsBuyRows').innerHTML = rows.map(r => {
     const jobNames = [...r.jobs.values()].map(j => j.customer_name || j.address || tr('matUntitledJob'));
-    const neededByText = r.neededBy
-      ? r.neededBy.toLocaleDateString() + (r.neededBy.getTime() < nowMs ? tr('matOverdueSuffix') : '')
-      : tr('matNotScheduled');
+    // A late order is red as well as suffixed, so it stands out in a long
+    // list at any width (the "(overdue)" word stays for colour-blind
+    // readers and for anything that reads the text, e.g. a screen reader).
+    // The colour is inline, like matItemsUnknown below, so no media query
+    // can drop it; mb-late styles nothing and is only a hook for a264.
+    const late = !!r.neededBy && r.neededBy.getTime() < nowMs;
+    const neededByHtml = r.neededBy
+      ? (late
+        ? `<span class="mb-late" style="color:var(--bad,#b3261e);font-weight:600">${esc(r.neededBy.toLocaleDateString() + tr('matOverdueSuffix'))}</span>`
+        : esc(r.neededBy.toLocaleDateString()))
+      : esc(tr('matNotScheduled'));
     // The mb-* classes and data-labels are for the phone cards (head CSS);
     // a table header names these columns everywhere else. "Needed by" is
     // only labelled when there is a date, so the phone never reads
     // "Needed by Not scheduled".
     const needLabel = r.neededBy ? ` data-label="${esc(tr('matColNeededBy'))}"` : '';
     return `<tr><td class="mb-item">${esc(r.description)}</td><td class="mb-unit">${esc(r.unit)}</td>`
-      + `<td class="mb-qty">${r.qty}</td><td class="mb-need"${needLabel}>${esc(neededByText)}</td>`
+      + `<td class="mb-qty">${r.qty}</td><td class="mb-need"${needLabel}>${neededByHtml}</td>`
       + `<td class="mb-jobs" data-label="${esc(tr('matColJobs'))}">${esc(jobNames.join(', '))}</td></tr>`;
   }).join('');
   if (!rows.length) $('materialsBuyEmpty').style.display = 'block';
