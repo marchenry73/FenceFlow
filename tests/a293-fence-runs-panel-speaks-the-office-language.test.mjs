@@ -65,10 +65,17 @@ const FNS = ["decodeRunPoints", "decodeRunGates", "effectiveClosedLoop", "runLen
 const CONSTS = ["const HRS_LOCALE =", "const fmtHrs =", "const fmtFeet =", "const fmtFt =",
   "const RUN_COLOR_FENCE =", "const RUN_COLOR_TEARDOWN =", "const RUN_COLOR_GATE =", "const RUN_COLOR_CORNER ="];
 
+// fmtFeetPart (gate widths, a294) is a multi-line arrow; up to its "};".
+function arrow(startsWith) {
+  const i = html.indexOf(startsWith);
+  assert.ok(i >= 0, `missing: ${startsWith}`);
+  return html.slice(i, html.indexOf("\n};", i) + 3);
+}
+
 function pageIn(LANG) {
   const ctx = { LANG, tr: trFor(LANG) };
   vm.createContext(ctx);
-  vm.runInContext(CONSTS.map(line).join("\n") + "\n" + FNS.map(fn).join("\n") +
+  vm.runInContext(CONSTS.map(line).join("\n") + "\n" + arrow("const fmtFeetPart =") + "\n" + FNS.map(fn).join("\n") +
     "\nthis.M = {" + FNS.join(",") + "};", ctx);
   return ctx.M;
 }

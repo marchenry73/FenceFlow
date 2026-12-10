@@ -5699,6 +5699,14 @@ const fmtHrs = (v, digits = 1) => (Number(v) || 0).toLocaleString(HRS_LOCALE[LAN
    satFt ("1,234 ft", "1,234 pies", "1 234 pi"). CSV columns keep toFixed(). */
 const fmtFeet = v => fmtHrs(Math.round(Number(v) || 0), 0);
 const fmtFt = v => tr('satFt', fmtFeet(v));
+/* A LENGTH THAT MAY HAVE A HALF -- a gate width (the wizard steps by 0.5) or
+   a takeoff figure in the re-approval change list. Whole feet print whole
+   ("4"), anything else to one decimal in the office's number style ("4.5" /
+   "4,5"). Rounded to one decimal first, so 4.04 reads "4", not "4.0". */
+const fmtFeetPart = v => {
+  const n = Math.round((Number(v) || 0) * 10) / 10;
+  return fmtHrs(n, Number.isInteger(n) ? 0 : 1);
+};
 /* A FIELD LEFT EMPTY takes the default; a field with a NUMBER in it is used as
    typed, and 0 is a number.
 
@@ -20690,11 +20698,13 @@ function takeoffParts(s) {
   return out;
 }
 
-/* 415.3 -> "415", 415.5 -> "415.5". Whole feet unless the half matters. */
+/* 415 -> "415", 415.3 -> "415.3" ("415,3" in French), 1234 -> "1,234".
+   One decimal at most, in the office's number style (fmtFeetPart). A
+   missing or unreadable side stays null so the caller can skip the line. */
 function feetWord(v) {
   const n = Number(v);
   if (!Number.isFinite(n)) return null;
-  return Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10);
+  return fmtFeetPart(n);
 }
 
 function takeoffWords(before, after) {
@@ -21222,7 +21232,7 @@ function satOverlayDraw(g){
     g.beginPath(); g.arc(p.x, p.y, 6, 0, 7);
     g.fillStyle = '#B23800'; g.fill();
     g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
-    const label = tr('satGateCanvasLbl', gt.widthFt||0);
+    const label = tr('satGateCanvasLbl', fmtFeetPart(gt.widthFt));
     g.font = '600 11px ui-sans-serif,system-ui,sans-serif';
     g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.strokeText(label, p.x + 8, p.y + 4);
     g.fillStyle = '#12151A'; g.fillText(label, p.x + 8, p.y + 4);
@@ -21718,8 +21728,9 @@ async function saveSatelliteRun(){
   }
   const ft = Math.round(satLength(SAT.pts, loop, SAT.cLat, SAT.z));
   const nGates = SAT.gates.length;
-  const savedLine = !nGates ? tr('satSavedRun', ft)
-    : nGates === 1 ? tr('satSavedRunGateOne', ft) : tr('satSavedRunGates', ft, nGates);
+  const ftLbl = fmtFeet(ft);
+  const savedLine = !nGates ? tr('satSavedRun', ftLbl)
+    : nGates === 1 ? tr('satSavedRunGateOne', ftLbl) : tr('satSavedRunGates', ftLbl, nGates);
   // Save and close, as every other Save here now does: the job sheet it was
   // opened from is underneath, and the walk-it-first caveat goes to
   // savedNote() rather than a message line inside a tool that is closing.
@@ -22298,7 +22309,7 @@ function drawRunCanvas(canvas, run, pxPerFoot){
     g.fillStyle = RUN_COLOR_GATE; g.fill();
     g.lineWidth=1.5; g.strokeStyle='#fff'; g.stroke();
     // Same words as the satellite overlay's gate label ("portón de 4 pies").
-    const label = tr('satGateCanvasLbl', gt.widthFt||0);
+    const label = tr('satGateCanvasLbl', fmtFeetPart(gt.widthFt));
     g.font='600 11px ui-sans-serif,system-ui,sans-serif';
     // es/fr labels run about twice as long as "4 ft gate"; a gate near the
     // right edge puts its label on its left rather than off the canvas.

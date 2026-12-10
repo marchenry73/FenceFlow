@@ -1449,3 +1449,29 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found on the way** (logged in the backlog): a fractional gate width prints "4.5" in French on both canvases.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 45: half feet read in the office's number style
+
+- **Why this item:**
+  - The 3D items left still need your Save to Job decision, and a screenshot API Google doesn't document.
+  - Gradle is still blocked: there's still no Android SDK at `C:\Users\march\AppData\Local\Android`.
+  - So I took the open follow-up from pass 44: a 4.5 ft gate read "portail de 4.5 pi" in French. Fractional widths are real, because the wizard's gate width field steps by 0.5.
+- **What changed (`website/dashboard.html`):**
+  - New helper `fmtFeetPart(v)` beside `fmtFeet`. Whole feet print whole ("4"). Anything else prints to one decimal in the office's number style ("4.5" / "4,5"). It rounds to one decimal first, so 4.04 reads "4", not "4.0".
+  - The gate label on the job sheet's run canvas and on the satellite overlay both use it.
+  - **Also raw, fixed in the same pass:**
+    - The re-approval change list (job > Changes, `feetWord`) printed "415.3 pi → 1234 pi" in French. It now reads "415,3 pi → 1 234 pi". In English, "1234 ft" becomes "1,234 ft".
+    - The satellite overlay's "saved as a fence run" line printed "1234 pi". It now uses `fmtFeet`.
+  - `feetWord`'s comment said 415.3 reads "415", but the code always printed "415.3". The comment now matches the code; what it prints is unchanged.
+  - **Assumption:** a gate width is the gate's size, not a measurement, so it keeps its half instead of rounding to whole feet the way `fmtFeet` does.
+- **Tests:**
+  - a294 (new) runs the real `fmtFeetPart`, `takeoffWords` and `drawRunCanvas` in en/es/fr. It also checks that every `satGateCanvasLbl` and `satSavedRun*` call goes through the helpers.
+  - a293: its harness now loads `fmtFeetPart`.
+- **Tests run:**
+  - a294, a293, a243, catalog-run-viewer, a272, a287, a290, a291 sandboxed: green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite: **3511 pass, 0 fail, 130 skipped, 3 todo**.
+- **Not run:**
+  - Gradle (no SDK). Nothing under `app/` changed.
+  - No live test reached the network.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+
