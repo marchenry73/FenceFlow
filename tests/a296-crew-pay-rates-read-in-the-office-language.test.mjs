@@ -7,7 +7,9 @@
 // read "$1.50/ft" in the pay table and the Team tab, beside "pies" everywhere
 // else on the page. Five sites:
 //   - Team > crew list, hourly (payCell) and per-foot (empPayCell);
-//   - the pay week's per-foot rate cell (renderPay);
+//   - the pay week's rate cell (renderPay; per-foot only at first, and since
+//     pass 49 the hourly rate too, so the column reads "$32.00/hr" beside
+//     "$1.50/ft" instead of a bare "$32.00");
 //   - the setup wizard's Crew step, both pay types (swCrewHtml).
 // They now all go through one helper, fmtRate(v, perFoot), and the unit word
 // is the ratePerHr / ratePerFt key in each language.
@@ -52,7 +54,12 @@ test("no rate cell glues an English unit onto the amount", () => {
   // Each site, with its pay type.
   assert.match(upTo("const payCell =", ";\n"), /fmtRate\(rate, false\)/);
   assert.match(upTo("const empPayCell =", ";\n"), /fmtRate\(e\.per_foot_rate, true\)/);
-  assert.match(html, /r\.perFoot \? fmtRate\(r\.rate, true\) : money\(r\.rate\)/);
+  // The pay week's rate cell names its unit for BOTH pay types (pass 49):
+  // an hourly worker's bare "$32.00" sat in the same column as "$1.50/pie",
+  // so the column didn't say what each figure was.
+  const pay = upTo("function renderPay(ot)", "$('payAssumption')");
+  assert.match(pay, /:\s*fmtRate\(r\.rate, r\.perFoot\);/);
+  assert.doesNotMatch(pay, /money\(r\.rate\)/, "the pay table's hourly rate is a bare amount again");
   const crew = upTo("function swCrewHtml(", "join('');");
   assert.match(crew, /fmtRate\(e\.per_foot_rate, true\)/);
   assert.match(crew, /fmtRate\(e\.hourly_rate, false\)/);

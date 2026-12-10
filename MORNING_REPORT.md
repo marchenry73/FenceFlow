@@ -1572,3 +1572,19 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test or hosted service was touched.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. They're untracked and not committed.
 
+## Pass 49: the pay table's hourly rate names its unit
+- **Why this item:** The top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API I can't check offline. Gradle still can't run (no SDK path this session can read), so the Android audit is blocked too. Next in the backlog was pass 47's finding: in Time > Pay week, an hourly worker's rate read a bare "$32.00" in the same column as a per-foot worker's "$1.50/pie", so the column didn't say what each figure meant.
+- **What changed (`website/dashboard.html`, one line in `renderPay`):** the rate cell is now `fmtRate(r.rate, r.perFoot)` for both pay types. An hourly row reads "$32.00/hr" / "$32.00/hora" / "$32.00/h". Per-foot rows and the "No rate set" note don't change. The table already sits in a `.scroll` box, so the extra characters can't make the page scroll sideways at 390px. The payroll CSV is untouched.
+- **Tests:**
+  - a296: it now checks that renderPay's rate cell passes `r.perFoot` and that no bare `money(r.rate)` is left there.
+  - a195 and downstream-pay-overtime run the real `renderPay`. They now lift the page's real `fmtRate` too; without it they went red with "fmtRate is not defined". downstream-pay-overtime also checks the hourly cell reads ">$20.00/hr<".
+- **Tests run:**
+  - The 7 pay-related files, sandboxed: 72/72 green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3522 pass, 0 fail, 130 skipped, 3 todo**. The "failing tests:" header with nothing under it is a26's long-standing todo.
+- **Not run:**
+  - Gradle (no SDK reachable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+- **Found on the way** (logged in the backlog): the payroll CSV's Rate column is still a bare number. That's fine for a machine file, but the header could say which unit each row uses.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs`. They're untracked and not committed.
+

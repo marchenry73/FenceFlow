@@ -14048,7 +14048,7 @@ function renderPay(ot){
   $('payWeekEmpty').style.display = rows.length ? 'none' : 'block';
   $('payWeekRows').innerHTML = rows.map(r => {
     const rateCell = !r.rate ? '<span class="sub">'+esc(tr('payNoRateSet'))+'</span>'
-      : r.perFoot ? fmtRate(r.rate, true) : money(r.rate);
+      : fmtRate(r.rate, r.perFoot);
     const grossCell = !r.rate ? '—'
       : !r.perFoot ? money(r.gross)
       : r.pfJobs ? money(r.gross) + '<div class="sub">' + esc(tr('payPerFootLine', fmtFeet(r.feet), r.pfJobs)) + '</div>'
