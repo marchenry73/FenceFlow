@@ -86,14 +86,21 @@ test("the stored fallback label, the remove dialog and the estimate line go thro
 });
 
 test("wizRunSummary reads in the office's language", () => {
-  const fnSrc = region("function wizFenceTypeLabel(t){", "\n}\n") + "\n}\n"
+  // The page's own number helpers (pass 46: the summary reads its feet
+  // through fmtFeet / fmtFeetPart, so "1,234 ft typed" / "1 234 pi saisis").
+  const helpers = region("const HRS_LOCALE =", ";\n") + ";\n"
+    + region("const fmtHrs =", ";\n") + ";\n"
+    + region("const fmtFeet =", ";\n") + ";\n"
+    + region("const fmtFeetPart =", "\n};") + "\n};\n";
+  const fnSrc = helpers + region("function wizFenceTypeLabel(t){", "\n}\n") + "\n}\n"
     + region("function wizRunSummary(r, gateCount){", "\n}\n") + "\n}";
   const run = (code, r, gates) => {
     const ctx = {
+      LANG: code,
       // Same substitution as js/i18n.mjs's tr: %s in order, English fallback.
       tr: (key, ...args) => {
         let out = lang[code][key] || lang.en[key] || "";
-        for (const a of args) out = out.replace("%s", a);
+        for (const a of args) out = out.replace("%s", () => a);
         return out;
       },
     };
@@ -108,6 +115,11 @@ test("wizRunSummary reads in the office's language", () => {
   assert.equal(run("en", drawn, 0), `${lang.en.fenceTypeWood} · 4 ft tall · measured`);
   assert.equal(run("es", typed, 2), `${lang.es.fenceTypeVinyl} · 6 pies de alto · 120 pies escritos · 2 portones`);
   assert.equal(run("fr", drawn, 1), `${lang.fr.fenceTypeWood} · 4 pi de haut · mesurée · 1 portail`);
+  // A long typed run and a half-foot height read in each office's number style.
+  const long = { fence_type: "VINYL", panel_height_ft: 4.5, manual_linear_feet: 1234.4, points_encoded: "" };
+  assert.equal(run("en", long, 0), `${lang.en.fenceTypeVinyl} · 4.5 ft tall · 1,234 ft typed`);
+  assert.equal(run("fr", long, 0).replace(/[  ]/g, " "),
+    `${lang.fr.fenceTypeVinyl} · 4,5 pi de haut · 1 234 pi saisis`);
 });
 
 test("every key the step uses exists in en/es/fr with the same %s count", () => {

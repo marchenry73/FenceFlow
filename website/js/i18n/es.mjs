@@ -717,7 +717,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobCostRetireNothingChangedErr:'No se quitó: la escritura no coincidió con nada. Es posible que este costo ya no exista, o que esta cuenta ya no pueda editarlo. Recargue e inténtelo de nuevo.',
     expCatFuel:'Combustible', expCatRental:'Alquiler de equipo', expCatPermit:'Tarifa de permiso', expCatOther:'Otro',
     opUntitledRun:'Tramo sin nombre', opRunGateOne:'1 portón', opRunGates:'%s portones', opTeardownWord:'desmontaje',
-    opRunNet:'%s ft netos', opRunPosts:'%s postes', opEditedWord:'editado', opSupplierWord:'precio de proveedor',
+    opRunNet:'%s pies netos', opRunPosts:'%s postes', opEditedWord:'editado', opSupplierWord:'precio de proveedor',
     opNoItems:'Sin partidas.', opNoMatch:'No hay coincidencia en el catálogo para %s en %s.', opZeroPriced:'%s en %s tiene precio de $0.',
     opColLineTotal:'Total de la línea', opTax:'Impuesto', opLabour:'Mano de obra', opGateCharge:'Cargo por portones',
     opTeardownCost:'Desmontaje', opTrashHaul:'Retiro de escombros', opChangeOrders:'Órdenes de cambio', opMarkup:'Recargo',

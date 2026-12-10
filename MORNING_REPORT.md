@@ -1475,3 +1475,40 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No live test reached the network.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 46: every footage figure on screen reads in the office's number style
+
+- **Why this item:**
+  - The 3D items left still need your Save to Job decision, and a screenshot API Google doesn't document.
+  - Gradle is still blocked. `local.properties` points `sdk.dir` at `C:\Users\march\AppData\Local\Android\Sdk`. This session couldn't look in that folder (listing it was refused), and earlier passes found it missing.
+  - So I took the open follow-up from pass 45: check whether the wizard's run list echoes raw gate widths.
+- **What I found:** the wizard shows a gate *count*, not widths, and the gate-width inputs are fine raw. But a sweep of every `tr()` fed a raw length turned up **9 footage figures** that still skipped the number-style helpers. A French office read "1234 pi" and "120.0 pi nets"; an English one read "1234 ft".
+- **What changed (`website/dashboard.html`):**
+  - `fmtFeet` (whole feet) now feeds:
+    - Team's per-foot crew cell, the timesheet's feet cell and the pay week's per-foot line (all were `toFixed(0)`);
+    - the wizard's "1234 ft typed" and "Measured: N ft" lines;
+    - the cancellation panel's "Work not done, N ft at $1".
+  - `fmtFeetPart` (whole when whole, else one decimal) now feeds:
+    - the pricing result's per-run "N ft net" (was `toFixed(1)`, so "120.0");
+    - the run editor's "N ft in all" (still rounded to the half foot first);
+    - the wizard's "N ft tall" (was the raw stored height).
+  - `es.mjs`: `opRunNet` said "%s ft netos" (an English unit in Spanish). It now says "%s pies netos".
+  - **Visible in English too:** "120.0 ft net" now reads "120 ft net", and "1234 ft typed" now reads "1,234 ft typed".
+  - **Assumption:** a net run length and a fence height keep a half foot when there is one, the same call pass 45 made for gate widths. Whole-feet totals still round to whole feet.
+- **Tests:**
+  - a295 (new):
+    - pins each of the 9 call sites to its helper, with no `toFixed`/`Math.round` left on those keys;
+    - runs the pricing result's real per-run lines in en/es/fr ("1 234,5 pi nets", "120 ft net", "120 pies netos");
+    - fails if any es/fr string spells the English unit "ft".
+  - a269: its `wizRunSummary` harness now loads the page's real `fmtHrs`/`fmtFeet`/`fmtFeetPart`. It also checks "4.5 ft tall · 1,234 ft typed" (en) and "4,5 pi de haut · 1 234 pi saisis" (fr).
+- **Tests run:**
+  - a295 and a269 sandboxed: green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3514 pass, 0 fail, 130 skipped, 3 todo**. The runner prints a "failing tests:" header with no failures under it. It only lists a26's long-standing SHOULD todo.
+- **Not run:**
+  - Gradle (no SDK reachable). Nothing under `app/` changed.
+  - No live test reached the network.
+- **Found on the way** (logged in the backlog):
+  - the pay table's per-foot rate still appends an English "/ft";
+  - French mixes "pi" and "pieds".
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
+

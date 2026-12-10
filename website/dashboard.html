@@ -13314,7 +13314,7 @@ function renderCrewProductivity(){
     const mine = pfCredits.filter(c => c.empSyncId === e.sync_id);
     if (!mine.length) return '<span class="sub">' + esc(tr('payPerFootNoneDone')) + '</span>';
     const feet = mine.reduce((s,c)=>s+c.share,0), pay = mine.reduce((s,c)=>s+c.pay,0);
-    return esc(tr('crewByFootCell', feet.toFixed(0), mine.length))
+    return esc(tr('crewByFootCell', fmtFeet(feet), mine.length))
       + (pay > 0 ? ' &middot; ' + money(pay) : ' &middot; <span class="sub">' + esc(tr('payNoRateSet')) + '</span>');
   };
   $('crewProdEmpty').style.display = rows.length ? 'none' : 'block';
@@ -13858,7 +13858,7 @@ function renderTimesheet(ot){
   const pfWeeks = perFootByWeek(perFootCredits(jobs, times, employees, runs));
   const pfCell = r => {
     const c = pfWeeks.get(r.who + '|' + r.ws.toISOString().slice(0,10));
-    return c ? esc(tr('timesheetFeetCell', c.feet.toFixed(0), c.jobs)) : '—';
+    return c ? esc(tr('timesheetFeetCell', fmtFeet(c.feet), c.jobs)) : '—';
   };
   $('timesheetEmpty').style.display = rows.length ? 'none' : 'block';
   $('timesheetRows').innerHTML = rows.map(r => {
@@ -14046,7 +14046,7 @@ function renderPay(ot){
       : r.perFoot ? money(r.rate) + '/ft' : money(r.rate);
     const grossCell = !r.rate ? '—'
       : !r.perFoot ? money(r.gross)
-      : r.pfJobs ? money(r.gross) + '<div class="sub">' + esc(tr('payPerFootLine', r.feet.toFixed(0), r.pfJobs)) + '</div>'
+      : r.pfJobs ? money(r.gross) + '<div class="sub">' + esc(tr('payPerFootLine', fmtFeet(r.feet), r.pfJobs)) + '</div>'
       : '<span class="sub">' + esc(tr('payPerFootNoneDone')) + '</span>';
     return `<tr>
       <td>${esc(r.who)}${r.perFoot ? ` <span class="pill" style="font-size:11px">${esc(tr('empPayPerFoot'))}</span>` : ''}</td>
@@ -21922,7 +21922,7 @@ function renderOfficePricingResult(output, job){
   const runLines = runsOut.map(r=>{
     const gates = r.gate_count ? ', '+(r.gate_count===1 ? tr('opRunGateOne') : tr('opRunGates', r.gate_count)) : '';
     return `<div style="padding:3px 0;font-size:13px;color:var(--muted)">${esc(runLabel(r.run_sync_id))}`
-      + `${r.is_teardown?' ('+esc(tr('opTeardownWord'))+')':''} — ${esc(tr('opRunNet', Number(r.net_feet||0).toFixed(1)))}, `
+      + `${r.is_teardown?' ('+esc(tr('opTeardownWord'))+')':''} — ${esc(tr('opRunNet', fmtFeetPart(r.net_feet)))}, `
       + `${esc(tr('opRunPosts', (r.posts&&r.posts.total)||0))}${esc(gates)}</div>`;
   }).join('');
 
@@ -22467,7 +22467,7 @@ function runEditRender(){
   drawRunCanvas($('re_canvas'), preview, pxPerFoot);
 
   const total = sides.reduce((a, b) => a + b, 0);
-  $('re_total').textContent = tr('reTotalFt', (Math.round(total * 2) / 2).toFixed(1));
+  $('re_total').textContent = tr('reTotalFt', fmtFeetPart(Math.round(total * 2) / 2));
 
   $('re_sides').innerHTML = sides.map((ft, i) => {
     // The closing leg is shown with its length and no input: it is a real
@@ -24404,8 +24404,8 @@ function wizGateRowsHtml(){
     pieces so a Spanish or French office reads its own language -- the run
     list used to say "6 ft tall · 120 ft typed · 2 gates" in every language. */
 function wizRunSummary(r, gateCount){
-  const parts = [wizFenceTypeLabel(r.fence_type), tr('wizRunFtTall', r.panel_height_ft)];
-  if(r.manual_linear_feet) parts.push(tr('wizRunFtTyped', Math.round(r.manual_linear_feet)));
+  const parts = [wizFenceTypeLabel(r.fence_type), tr('wizRunFtTall', fmtFeetPart(r.panel_height_ft))];
+  if(r.manual_linear_feet) parts.push(tr('wizRunFtTyped', fmtFeet(r.manual_linear_feet)));
   else if(r.points_encoded) parts.push(tr('wizRunMeasuredWord'));
   if(gateCount) parts.push(gateCount===1 ? tr('opRunGateOne') : tr('opRunGates', gateCount));
   return parts.join(' · ');
@@ -24427,7 +24427,7 @@ function wizStepRunsHtml(){
 
   const cr = wiz.currentRun;
   const measured = cr.points ? `<div class="sub" style="margin-top:6px">`
-    + esc(tr(cr.closed_loop ? 'wizMeasuredLoop' : 'wizMeasured', Math.round(wizRunFeetFromPoints()), cr.points.length))
+    + esc(tr(cr.closed_loop ? 'wizMeasuredLoop' : 'wizMeasured', fmtFeet(wizRunFeetFromPoints()), cr.points.length))
     + ` <a href="#" id="wz_run_clear_trace">${esc(tr('wizClearTrace'))}</a></div>` : '';
 
   return `
@@ -27764,7 +27764,7 @@ async function loadCancellationTerms(){
   // back -- and showing that as "$0.00 kept" would be a lie that costs him.
   if(!t) return msg('cancelMsg', tr('cancelNoMoney'), 'err');
 
-  const feet = Math.round(Number(t.feet)||0);
+  const feet = fmtFeet(t.feet);
   const rows = [
     [t.materials_ordered ? tr('cancelMatOrdered') : tr('cancelMatNotOrdered'),
      money(t.materials_ordered ? t.material_quoted : 0)],
