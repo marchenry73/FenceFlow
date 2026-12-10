@@ -1417,6 +1417,44 @@
     .cal-side .chips{flex-direction:row;flex-wrap:wrap;gap:6px}
     .cal-side .chip{width:auto;display:inline-block}
   }
+  /* The weekday name inside a day cell. Only the phone week (below) shows
+     it, because there the day-of-week header row is gone. */
+  .cal .dnum .dname{display:none}
+  /* THE SCHEDULE ON A PHONE (2026-12-10). At 390px the seven columns are
+     about 42px each, which leaves 28px for a chip: "Sm" of "Smith", or just
+     the crew initials, which are flex:none and took the whole chip. Neither
+     view could say whose job was on which day.
+       Month: each chip becomes a colour bar (stage colour, as before), the
+         way phone calendars draw a month. Tapping a day opens its week
+         (calDayToWeek), because a 6px bar is too small to aim at a job.
+       Week: an agenda, one day per full-width row, with the weekday named
+         in the row, so every customer name is readable and the chips are
+         big enough to tap.
+     Screen only, scoped to #tab-cal / #cal so the later bare rules don't
+     outweigh it. 640px matches the office's other phone rules. */
+  @media screen and (max-width:640px){
+    #tab-cal .cal-sum{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    #tab-cal .cal-sum div{padding:8px 9px;min-width:0}
+    #tab-cal .cal-sum b{font-size:18px;overflow-wrap:anywhere}
+    #tab-cal .cal-sum span{font-size:10px;letter-spacing:.2px}
+    #cal:not(.week){gap:3px}
+    #cal:not(.week) .dow{font-size:10px;letter-spacing:0}
+    #cal:not(.week) .day{min-height:58px;padding:3px 3px 4px;font-size:11px}
+    #cal:not(.week) .day.has-ev{cursor:pointer}
+    /* "7.5h" beside the date doesn't fit in 36px; the week rows show it. */
+    #cal:not(.week) .dnum .hrs{display:none}
+    #cal:not(.week) .ev{height:6px;padding:0;margin-bottom:2px;border-radius:3px;font-size:0}
+    #cal:not(.week) .ev .who{display:none}
+    #cal:not(.week) .ev.cont{border-left:0}
+    #cal:not(.week) .more{font-size:10px;padding:0;line-height:1.2}
+    #cal.week{grid-template-columns:minmax(0,1fr);gap:6px}
+    #cal.week .dow{display:none}
+    #cal.week .day{min-height:0;padding:8px 10px}
+    #cal.week .day:not(.has-ev) .dnum{margin-bottom:0}
+    #cal.week .dnum .dname{display:inline;margin-right:6px;text-transform:uppercase;font-size:11px;letter-spacing:.4px}
+    #cal.week .ev{font-size:13px;padding:7px 9px;margin-bottom:4px;border-radius:6px}
+    #cal.week .ev .who{font-size:11px}
+  }
   /* A WHOLE PANEL THAT STARTS SHUT. Its summary wears the heading it
      replaced, so the tab reads the same when closed as it did when the
      table was always open. */
@@ -12232,6 +12270,17 @@ let calView = (() => {
   catch (e) { return 'month'; }
 })();
 
+/** Phone month -> the week holding that day (YYYY-MM-DD). Not saved as the
+    preferred view: it's a look inside one day, and the Month button brings
+    the grid back. Saving it would also open a desktop on the week next time. */
+function calDayToWeek(iso){
+  const [y, m, dd] = String(iso || '').split('-').map(Number);
+  if (!y || !m || !dd) return;
+  calView = 'week';
+  calMonth = new Date(y, m - 1, dd);
+  renderCal();
+}
+
 /** The Sunday on or before a date, which is where both grids start. */
 function calWeekStart(from){
   const w = new Date(from);
@@ -12320,7 +12369,8 @@ function renderCal(){
     const g=new Date(first); g.setDate(1-first.getDay()); return g;
   })();
   const cells = week ? 7 : 42;
-  let html=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>'<div class="dow">'+x+'</div>').join('');
+  const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  let html=DOW.map(x=>'<div class="dow">'+x+'</div>').join('');
   const cur=new Date(gridStart);
   for(let cell=0;cell<cells;cell++){
     const k=key(cur);
@@ -12334,8 +12384,8 @@ function renderCal(){
     const hidden = week ? 0 : Math.max(0,evs.length-3);
     const pad2=n=>String(n).padStart(2,'0');
     const isoDate=cur.getFullYear()+'-'+pad2(cur.getMonth()+1)+'-'+pad2(cur.getDate());
-    html+='<div class="day'+(isToday?' today':'')+(wkend?' wkend':'')+(out?' out':'')+'" data-date="'+isoDate+'">'
-      +'<div class="dnum"><span>'+cur.getDate()+'</span>'
+    html+='<div class="day'+(isToday?' today':'')+(wkend?' wkend':'')+(out?' out':'')+(evs.length?' has-ev':'')+'" data-date="'+isoDate+'">'
+      +'<div class="dnum"><span><span class="dname">'+DOW[cur.getDay()]+'</span>'+cur.getDate()+'</span>'
       +(hrs>0.05?'<span class="hrs">'+hrs.toFixed(1)+'h</span>':'')+'</div>'
       +evs.map(({j,cont},i)=>{
         const stage=stageOf(j);
@@ -12370,10 +12420,19 @@ function renderCal(){
   const legacy=document.querySelector('.cal-legend'); if(legacy) legacy.remove();
   if(legend) $('cal').insertAdjacentHTML('afterend','<div class="cal-legend">'+legend+'</div>');
 
+  // On a phone the month's chips are 6px colour bars (see the 640px block
+  // in the stylesheet), too small to aim at one job. A tap anywhere on a day
+  // with work opens that day's week, where every name is a full row. The
+  // chip and "+N more" handlers stand aside for it, so a tap that lands on
+  // a bar doesn't open whichever job happened to be under the thumb.
+  const phoneMonth = () => !week && window.matchMedia('screen and (max-width:640px)').matches;
+  document.querySelectorAll('.cal .day.has-ev').forEach(dayEl=>
+    dayEl.addEventListener('click',()=>{ if(phoneMonth()) calDayToWeek(dayEl.dataset.date); }));
   document.querySelectorAll('.cal .ev').forEach(el=>
-    el.addEventListener('click',()=>showJob(el.dataset.id)));
+    el.addEventListener('click',()=>{ if(!phoneMonth()) showJob(el.dataset.id); }));
   document.querySelectorAll('.cal .more').forEach(el=>
     el.addEventListener('click',()=>{
+      if(phoneMonth()) return;
       const dayEl=el.closest('.day');
       dayEl.querySelectorAll('.ev').forEach(e=>e.style.display='');
       el.remove();

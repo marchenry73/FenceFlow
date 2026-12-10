@@ -173,3 +173,41 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Not checked in a browser:** there's no headless browser in this repo, so the layout was reasoned from the CSS, not seen. A by-eye checklist is in Discovered Backlog.
 - **Assumption:** 640px is the breakpoint because the office's own phone rules (bell drawer, Settings bar) switch there. Tablets in portrait (641px and up) still get the table and can still scroll it sideways.
 
+## Pass 8: the office Schedule on a phone
+
+- **Why this item:** what's left of the top-priority 3D item is either your decision (whether Save to Job should write a run) or blocked (no documented Map3DElement screenshot API for a 4K export). The next unchecked layout item was the dashboard.html per-tab passes at 390px. Jobs was done in pass 7, so this pass took Schedule.
+- **The defect:** the Schedule tab draws seven columns. At 390px each is about 42px, which leaves about 28px for a job chip. A chip showed "Sm" of "Smith", or only the crew initials: they're `flex:none`, so they took the whole chip. That was true in both month and week. The week was worse: seven 42px columns, each 190px tall. Neither view could tell you whose job was on which day.
+- **What changed (website/dashboard.html), below 640px, screen only:**
+  - **Month:** each chip is now a 6px bar in its stage colour, the way phone calendars draw a month. "+N more" still counts the extras. The clocked-hours figure is hidden here because it doesn't fit; the week shows it.
+    - Tapping a day that has work opens that day's week (`calDayToWeek`).
+    - The chip and "+N more" handlers stand aside in this view, so a tap that lands on a bar doesn't open a random job.
+    - The tap-through is **not** saved as the preferred view, so a desktop won't open on the week next time. The Month button brings the grid back.
+  - **Week:** an agenda with one full-width row per day. The weekday is named in the row ("MON 9"), the header row is hidden, and chips are 13px with real padding, so every customer name reads and is easy to tap.
+  - **Summary:** the three figures (scheduled / clocked / collected) sit three across instead of 2 + 1.
+  - **Desktop, tablet and print are unchanged:** every new rule is inside `@media screen and (max-width:640px)` and scoped to `#tab-cal` / `#cal`.
+  - In the markup, `renderCal` now adds `has-ev` to days with work and a hidden `.dname` weekday span to each cell. The header row and the cells share one weekday list.
+- **Test:** new `tests/a263-office-schedule-reads-on-a-phone.test.mjs` (7 tests). It checks:
+  - the month-bar and week-agenda CSS;
+  - the summary grid;
+  - that no `#cal` / `#tab-cal` rule sits outside the phone block (so print and desktop are safe);
+  - the `renderCal` markup;
+  - the tap handlers, including that the JS breakpoint matches the CSS one;
+  - `calDayToWeek` itself, run in a vm sandbox: it lands on the right day, ignores junk input, and doesn't touch localStorage.
+- **Tests run:**
+  - `node --test` a263, a262, a118, a257, a260, a248 and dashboard-crew-access: **65/65 green**.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - **⚠ Cost-rule breach, please read:** I ran `node --test tests/` twice to check for regressions. **That folder holds tests that reach the live Supabase project** (`newcrgafcptspmapacrx`, via `supabase db query --linked` from `tests/_supabase-cli.mjs`, plus `fetch` probes). I didn't check for that first, and I should have.
+    - **What connected:** `company-golden-path` connected and ran its 44 checks. Its writes were synthetic ZZ TEST rows inside begin/rollback, and its own "prove nothing survived" section passed: no synthetic user, profile, job, payment, catalog or tier row left, fixture companies untouched, `job_costing()` back to the real definition. Other live tests printed "confirmed live" probes. `company-crew-golden-path` ran sections 1-4 and then lost its connection at section 5 ("password authentication failed"). Each of its queries is its own begin/rollback, so the failed one never ran and nothing should be left planted.
+    - **What failed:** the other live tests (a163, a165, a171, a173, a181, company-crew-golden-path; 10 failures in all) couldn't log in. By the second run the pooler answered `ECIRCUITBREAKER: too many authentication failures, new connections are temporarily blocked`. **Your own DB connections may have been refused for a while overnight.** The block clears on its own.
+    - **Please check:** run your usual live check, or `node tests/company-crew-golden-path.test.mjs` with credentials, to confirm sections 5 onward left nothing behind. I didn't touch the database again to check.
+    - **Every failure was a live-DB login failure.** Every offline test passed: 3451 pass, 10 fail (all live logins), plus skips and todos.
+    - Logged in Discovered Backlog: a way to run only the offline tests.
+- **Not run: `./gradlew testDebugUnitTest`.** `sdk.dir` still points at a folder that doesn't exist (see pass 7). Nothing under `app/` changed.
+- **Not checked in a browser:** there's no headless browser here, so the layout was reasoned from the CSS. A by-eye checklist is in Discovered Backlog.
+- **Assumptions:**
+  - Bars plus tap-to-week is better on a phone than any text in a 28px cell.
+  - HTML5 drag-to-reschedule doesn't fire on touch screens anyway, so the phone loses nothing there.
+- **Found while here (logged in Discovered Backlog):**
+  - The weekday labels and month title are English in es/fr.
+  - The ‹ › buttons say "month" in week view.
+
