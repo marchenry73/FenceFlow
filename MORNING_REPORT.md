@@ -1777,3 +1777,31 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found on the way** (logged in the backlog): an item with an unknown category code is listed under the "Other" band, but searching "other" won't find it. It's found only by its prettified code. This is rare, because the dialog offers only the 11 known codes.
 - **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
 
+## Pass 59 (2026-12-10): the "Import their data" overlay speaks the office's language
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still has no reachable SDK. Pass 57 logged this item. A Spanish or French office moving over from Jobber or QuickBooks met an all-English importer: title, intro, buttons, the kind picker, the preview's heads, counts and skip notes, and every message after the import. The category column printed "Hardware" where the Catalog's band says "Herrajes", the Stage column printed the stored code ("ACCEPTED"), and English said "1 jobs".
+- **What changed** (`website/dashboard.html`, `website/js/i18n/{en,es,fr}.mjs`):
+  - The overlay's markup carries `data-t` keys. It reuses `ciCloseBtn` and `ppPasteLabel`. The intro bolds three words, so `applyStaticText` fills it through `%s`, like the other bolded paragraphs. The "worked out from the columns" note is now a static `data-t` on `#impGuess` (it sits inside the hidden preview box, so it only shows after a preview).
+  - The preview's writing moved out of `previewImport` into a new `paintImportPreview()`, which writes from `impView` (kind, rows shown, counts). Skip notes are stored as dictionary keys and translated at paint time.
+    - It names a category with `catCategoryLabel` (and leaves the cell empty for a skipped row, which was never classified, instead of saying "Other").
+    - It names a stage with `jobStatusLabel(impStatus(...))`.
+    - It counts with One/Many key pairs, written out whole: `reports-orphans-resolved` forbids built `tr()` keys, which caught my first version.
+  - `setLang` repaints an open preview with `paintImportPreview()` and never recomputes it. Re-running `previewImport` would have re-enabled the Import button mid-import (a double import) and cleared any message on screen.
+  - `runImport`'s five on-screen messages are translated.
+  - **Kept English on purpose (assumptions):**
+    - What the import stores: the `source_doc` label "Imported — check this one" (the phone and the Catalog match its exact text, a37), the jobs' note, the ledger note and `referral_source:'Imported'`.
+    - The textarea's sample: `mapImportColumns` reads English headings only, so a translated sample wouldn't import.
+    - Both are logged in the backlog.
+  - Tests: a27's "prices not changed" check now reads `paintImportPreview`. New **a304** (8 tests) does three things:
+    - Runs the real `paintImportPreview` against a stub DOM, with the real helpers and dictionaries in en/es/fr. It checks the heads, the Spanish category band word, the empty category on a skipped row, the stage label, singular/plural counts, and that painting never touches Import or the message.
+    - Pins the markup (every text element has a key), the translated `runImport` messages (with a positive control), and `setLang` repainting rather than recomputing.
+    - Checks every `imp*` key in all three languages, with matching `%s` counts and One/Many pairs.
+- **Tests run:**
+  - The importer tests (a304, a27, a37, a46, a25, a197), sandboxed: 70 pass, 11 skipped (live), 0 fail.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3580 pass, 0 fail, 130 skipped, 3 todo**. That's pass 58's 3572 plus a304's 8. The one AssertionError in the log is a26's long-standing todo.
+- **Not run:** Gradle (no SDK reachable). Nothing under `app/` changed. No live test or hosted service was touched. Not checked by eye in a browser (no browser session); the backlog has the by-eye checklist.
+- **Found on the way** (logged in the backlog):
+  - The column matcher reads English headings only, so a Spanish or French spreadsheet falls back to positional columns.
+  - "Imported" shows untranslated as a lead source in Reports.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
+

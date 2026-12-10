@@ -157,8 +157,10 @@ console.log("\n-- every string it shows exists in English, Spanish and French");
 
 console.log("\n-- the old importer no longer stays silent about prices it threw away");
 {
-  const pv = grab("previewImport");
-  const branch = pv.slice(pv.indexOf("kind==='pricelist'"), pv.indexOf("} else {", pv.indexOf("kind==='pricelist'")));
+  // The preview's words are written by paintImportPreview (split out of previewImport in pass 59
+  // so a language change can repaint it); the price-list branch ends at the jobs branch.
+  const pv = grab("paintImportPreview");
+  const branch = pv.slice(pv.indexOf("kind==='pricelist'"), pv.indexOf("kind==='jobs'", pv.indexOf("kind==='pricelist'")));
   t.ok("a 'Their price list' preview that skipped rows already in the catalog says their prices were not applied",
     /if\(dupes\)[^;]*impPricelistNoUpdate/.test(branch));
   t.ok("and that sentence says where updating lives", /Update prices from a price list/.test(loadTL().en.impPricelistNoUpdate));

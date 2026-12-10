@@ -5133,40 +5133,45 @@
 <!-- Crew editor -->
 <div class="overlay" id="impOverlay"><div class="sheet" style="max-width:720px">
   <div class="sheet-head">
-    <b>Import their data</b>
-    <button class="btn btn-sm btn-ghost" id="impClose">Close</button>
+    <b data-t="impTitle">Import their data</b>
+    <button class="btn btn-sm btn-ghost" id="impClose" data-t="ciCloseBtn">Close</button>
   </div>
   <div class="sheet-body">
     <div class="msg" id="impMsg"></div>
     <div class="panel">
-      <p class="sub" style="margin:0 0 10px">For a company moving over from another product.
+      <!-- Filled by applyStaticText (impIntro), not a plain data-t: the three
+           kinds of file are bolded inline. -->
+      <p class="sub" id="impIntro" style="margin:0 0 10px">For a company moving over from another product.
         Export what they have — <b>customers</b>, <b>open jobs</b>, or their <b>price list</b> —
         and drop the file here, one at a time. Jobber, JobNimbus, Housecall Pro, QuickBooks and a
         homemade spreadsheet all come out differently; the columns are worked out for you and shown
         before anything is saved.</p>
       <input type="file" id="impFile" accept=".csv,.txt,text/csv" style="margin-bottom:10px">
-      <label>Or paste the rows</label>
+      <label data-t="ppPasteLabel">Or paste the rows</label>
+      <!-- The placeholder stays English on purpose: it is a sample file, and
+           mapImportColumns recognises English column headings only, so a
+           translated sample would not import if somebody copied it. -->
       <textarea id="impText" style="min-height:120px;font-family:ui-monospace,monospace;font-size:13px"
         placeholder="Name, Phone, Email, Address&#10;Jane Halloran, 561-555-0142, jane@example.com, 812 Palm Ridge Dr"></textarea>
-      <button class="btn btn-sm btn-grey" id="impPreview" style="margin-top:10px">Preview</button>
+      <button class="btn btn-sm btn-grey" id="impPreview" style="margin-top:10px" data-t="impPreviewBtn">Preview</button>
     </div>
     <div class="panel" id="impPreviewBox" style="display:none">
-      <h2 style="margin:0 0 8px">What will be imported</h2>
+      <h2 style="margin:0 0 8px" data-t="impPreviewHead">What will be imported</h2>
       <div style="display:flex;gap:8px;align-items:center;margin:0 0 8px;flex-wrap:wrap">
-        <label style="margin:0">This file is</label>
+        <label style="margin:0" data-t="impKindLabel">This file is</label>
         <select id="impKind" style="max-width:220px">
-          <option value="customers">Customers</option>
-          <option value="jobs">Jobs and quotes</option>
-          <option value="pricelist">Their price list</option>
+          <option value="customers" data-t="impKindCustomers">Customers</option>
+          <option value="jobs" data-t="impKindJobs">Jobs and quotes</option>
+          <option value="pricelist" data-t="impKindPricelist">Their price list</option>
         </select>
-        <span class="sub" id="impGuess"></span>
+        <span class="sub" id="impGuess" data-t="impGuess">(worked out from the columns — change it if that is wrong)</span>
       </div>
       <p class="sub" id="impCounts"></p>
       <div class="scroll"><table>
         <thead id="impHead"></thead>
         <tbody id="impRows"></tbody>
       </table></div>
-      <button class="btn" id="impGo" style="margin-top:12px">Import these</button>
+      <button class="btn" id="impGo" style="margin-top:12px" data-t="impGoBtn">Import these</button>
     </div>
   </div>
 </div></div>
@@ -5568,6 +5573,12 @@ function applyStaticText() {
     '<b>Shift</b>', '<b>Ctrl+Z</b>',
     '<b>' + tr('wizClosedLoopLbl') + '</b>',
     '<b>' + tr('satGateModeBtn') + '</b>');
+  // The importer's intro bolds the three kinds of file it reads.
+  const impIntro = $('impIntro');
+  if (impIntro) impIntro.innerHTML = tr('impIntro',
+    '<b>' + tr('impIntroCustomersWord') + '</b>',
+    '<b>' + tr('impIntroJobsWord') + '</b>',
+    '<b>' + tr('impIntroPricelistWord') + '</b>');
   const repCrewDetailBody = $('repCrewDetailBody');
   if (repCrewDetailBody) repCrewDetailBody.innerHTML = tr('repCrewDetailBody',
     '<strong>' + tr('repEveryClockedHourWord') + '</strong>',
@@ -5650,6 +5661,11 @@ async function setLang(code) {
   // The Business setup wizard's "Step N of M — …" line, for the same reason.
   try { swPaintFrame(); }
   catch (e) { console.error('setLang: could not redraw the setup wizard frame:', e); }
+  // The importer's preview table, counts and skip notes are written by code.
+  // Repainted only (paintImportPreview), never recomputed: recomputing would
+  // re-enable Import while an import is still running.
+  try { if ($('impPreviewBox').style.display !== 'none') paintImportPreview(); }
+  catch (e) { console.error('setLang: could not redraw the import preview:', e); }
 }
 
 /* Asks before something irreversible, in the product's own voice.
@@ -27522,7 +27538,7 @@ function mapImportColumns(rows){
   return { kind, records };
 }
 
-let impReady=[], impParsed=null;
+let impReady=[], impParsed=null, impView=null;
 
 /** Preview is re-run whenever the kind changes, so overruling the guess
     re-reads the same file rather than making them paste it again. */
@@ -27533,7 +27549,6 @@ function previewImport(reuse){
     impParsed=mapImportColumns(parseCsv(text));
     if(!impParsed||!impParsed.records.length){ msg('impMsg', tr('impNothingReadable'), 'err'); return; }
     $('impKind').value=impParsed.kind;
-    $('impGuess').textContent='(worked out from the columns — change it if that is wrong)';
   }
   const kind=$('impKind').value;
   const rows=impParsed.records;
@@ -27548,25 +27563,13 @@ function previewImport(reuse){
     rows.forEach(p=>{
       if(!p.name){ noName++; return; }
       const k=p.name.toLowerCase();
-      if(existing.has(k)){ dupes++; shown.push({...p,skip:'already in the catalog'}); return; }
+      if(existing.has(k)){ dupes++; shown.push({...p,skip:'impSkipInCatalog'}); return; }
       existing.add(k);
       const g=impMaterial(p.name,p.unitRaw);
       const rec={...p,...g};
       impReady.push(rec); shown.push(rec);
     });
-    $('impHead').innerHTML='<tr><th>Item</th><th>Price</th><th>Unit</th>'
-      +'<th>Filed under</th><th></th></tr>';
-    $('impCounts').textContent=impReady.length+' will be added to the catalog'
-      +(dupes?' · '+dupes+' skipped as already there':'')
-      +(noName?' · '+noName+' skipped with no name':'');
-    // Rows already in the catalog are skipped, not updated, and their prices in this
-    // file are thrown away. Say so, and say where updating them lives.
-    if(dupes) $('impCounts').textContent += ' ' + tr('impPricelistNoUpdate');
-    $('impRows').innerHTML=shown.slice(0,200).map(p=>
-      '<tr'+(p.skip?' style="opacity:.45"':'')+'><td>'+esc(p.name)+'</td>'
-      +'<td class="num">'+money(p.price)+'</td><td>'+esc(p.unit||'')+'</td>'
-      +'<td>'+esc([catFenceTypeLabel(p.fence_type), bizPretty(p.category)].filter(Boolean).join(' · '))+'</td>'
-      +'<td>'+(p.skip?esc(p.skip):'')+'</td></tr>').join('');
+    impView={kind, shown, ready:impReady.length, dupes, noName};
   } else {
     const existing=new Set(jobs.map(j=>
       (j.customer_name||'').trim().toLowerCase()+'|'+digits(j.phone)));
@@ -27575,36 +27578,64 @@ function previewImport(reuse){
     rows.forEach(p=>{
       if(!p.name){ noName++; return; }
       const k=p.name.toLowerCase()+'|'+digits(p.phone);
-      if(existing.has(k)){ dupes++; shown.push({...p,skip:'already here'}); return; }
+      if(existing.has(k)){ dupes++; shown.push({...p,skip:'impSkipAlreadyHere'}); return; }
       existing.add(k);
       impReady.push(p); shown.push(p);
     });
-    if(kind==='jobs'){
-      $('impHead').innerHTML='<tr><th>Customer</th><th>Address</th><th>Quoted</th>'
-        +'<th>Paid</th><th>Stage</th><th></th></tr>';
-      $('impCounts').textContent=impReady.length+' jobs will be imported'
-        +(dupes?' · '+dupes+' skipped as already here':'')
-        +(noName?' · '+noName+' skipped with no name':'');
-      $('impRows').innerHTML=shown.slice(0,200).map(p=>
-        '<tr'+(p.skip?' style="opacity:.45"':'')+'><td>'+esc(p.name)+'</td>'
-        +'<td>'+esc(p.address)+'</td><td class="num">'+money(p.total)+'</td>'
-        +'<td class="num">'+money(p.paid)+'</td><td>'+esc(impStatus(p.statusRaw))+'</td>'
-        +'<td>'+(p.skip?esc(p.skip):'')+'</td></tr>').join('');
-    } else {
-      $('impHead').innerHTML='<tr><th>Name</th><th>Phone</th><th>Email</th>'
-        +'<th>Address</th><th></th></tr>';
-      $('impCounts').textContent=impReady.length+' will be imported'
-        +(dupes?' · '+dupes+' skipped as already here':'')
-        +(noName?' · '+noName+' skipped with no name':'');
-      $('impRows').innerHTML=shown.slice(0,200).map(p=>
-        '<tr'+(p.skip?' style="opacity:.45"':'')+'><td>'+esc(p.name)+'</td><td>'+esc(p.phone)+'</td>'
-        +'<td>'+esc(p.email)+'</td><td>'+esc(p.address)+'</td>'
-        +'<td>'+(p.skip?esc(p.skip):'')+'</td></tr>').join('');
-    }
+    impView={kind, shown, ready:impReady.length, dupes, noName};
   }
+  paintImportPreview();
   $('impPreviewBox').style.display='';
   $('impGo').disabled=impReady.length===0;
   msg('impMsg','','info'); $('impMsg').style.display='none';
+}
+
+/** Writes the preview's heads, counts and rows from impView, in the office's
+    language. Kept apart from previewImport so a language change can repaint
+    it (setLang) without re-reading the file, re-enabling Import mid-import or
+    clearing a message on screen. p.skip is a dictionary key, not a sentence. */
+function paintImportPreview(){
+  if(!impView) return;
+  const {kind, shown, ready, dupes, noName}=impView;
+  // Column heads, one translated <th> each; the last, blank one holds the skip note.
+  const head=(...keys)=>'<tr>'+keys.map(k=>'<th>'+esc(tr(k))+'</th>').join('')+'<th></th></tr>';
+  // Every count has a One and a Many key, so one job never reads "1 jobs".
+  // Both keys are written out whole: the page's key scans read literals only.
+  const plural=(n,one,many)=>n===1 ? tr(one) : tr(many, n);
+  const counts=(readyKeys,dupeKeys)=>plural(ready,...readyKeys)
+    +(dupes?' · '+plural(dupes,...dupeKeys):'')
+    +(noName?' · '+plural(noName,'impSkippedNoNameOne','impSkippedNoNameMany'):'');
+  const row=(p,cells)=>'<tr'+(p.skip?' style="opacity:.45"':'')+'>'+cells
+    +'<td>'+(p.skip?esc(tr(p.skip)):'')+'</td></tr>';
+  let text;
+  if(kind==='pricelist'){
+    $('impHead').innerHTML=head('impColItem','impColPrice','impColUnit','impColFiledUnder');
+    text=counts(['impWillAddToCatalogOne','impWillAddToCatalogMany'],['impSkippedInCatalogOne','impSkippedInCatalogMany']);
+    // Rows already in the catalog are skipped, not updated, and their prices in this
+    // file are thrown away. Say so, and say where updating them lives.
+    if(dupes) text += ' ' + tr('impPricelistNoUpdate');
+    $('impRows').innerHTML=shown.slice(0,200).map(p=>row(p,
+      '<td>'+esc(p.name)+'</td>'
+      +'<td class="num">'+money(p.price)+'</td><td>'+esc(p.unit||'')+'</td>'
+      // A row already in the catalog was never classified, so it has no
+      // category: name one only when there is one, or the cell would say "Other".
+      +'<td>'+esc([catFenceTypeLabel(p.fence_type), p.category?catCategoryLabel(p.category):'']
+        .filter(Boolean).join(' · '))+'</td>')).join('');
+  } else if(kind==='jobs'){
+    $('impHead').innerHTML=head('impColCustomer','impColAddress','impColQuoted','impColPaid','impColStage');
+    text=counts(['impJobsWillImportOne','impJobsWillImportMany'],['impSkippedAlreadyHereOne','impSkippedAlreadyHereMany']);
+    $('impRows').innerHTML=shown.slice(0,200).map(p=>row(p,
+      '<td>'+esc(p.name)+'</td>'
+      +'<td>'+esc(p.address)+'</td><td class="num">'+money(p.total)+'</td>'
+      +'<td class="num">'+money(p.paid)+'</td><td>'+esc(jobStatusLabel(impStatus(p.statusRaw)))+'</td>')).join('');
+  } else {
+    $('impHead').innerHTML=head('impColName','impColPhone','impColEmail','impColAddress');
+    text=counts(['impWillImportOne','impWillImportMany'],['impSkippedAlreadyHereOne','impSkippedAlreadyHereMany']);
+    $('impRows').innerHTML=shown.slice(0,200).map(p=>row(p,
+      '<td>'+esc(p.name)+'</td><td>'+esc(p.phone)+'</td>'
+      +'<td>'+esc(p.email)+'</td><td>'+esc(p.address)+'</td>')).join('');
+  }
+  $('impCounts').textContent=text;
 }
 
 async function runImport(){
@@ -27614,7 +27645,7 @@ async function runImport(){
   msg('impMsg', tr('impImporting', impReady.length), 'working');
 
   const fail=async(done,error)=>{
-    msg('impMsg', done+' saved, then it stopped: '+error.message, 'err');
+    msg('impMsg', tr('impStoppedAfter', done, error.message), 'err');
     $('impGo').disabled=false;
     await loadAll();
   };
@@ -27637,9 +27668,10 @@ async function runImport(){
       done+=chunk.length;
     }
     await loadAll();
-    msg('impMsg', done+' items added to your catalog. Every one is marked "Imported — check '
-      +'this one", because which fence type and which part it is were worked out from the name. '
-      +'Open the Catalog tab and correct any that landed in the wrong place before quoting from them.', 'ok');
+    // On-screen words only. What is STORED above (source_doc, and the jobs'
+    // notes and ledger note below) stays English: the phone and the Catalog
+    // recognise the source_doc label by its exact text.
+    msg('impMsg', done===1 ? tr('impDonePricelistOne') : tr('impDonePricelistMany', done), 'ok');
     impReady=[]; impParsed=null;
     $('impPreviewBox').style.display='none'; $('impText').value='';
     // The setup wizard's own Supplier prices step, if it is what opened this
@@ -27738,9 +27770,7 @@ async function runImport(){
       // not take is worth saying out loud rather than failing the import.
       if(error){
         await loadAll();
-        msg('impMsg', done+' jobs imported, but the money already collected could not be '
-          +'recorded: '+error.message+' — those jobs will read as nothing paid until you '
-          +'add the payments by hand.', 'err');
+        msg('impMsg', tr('impJobsLedgerFailed', done, error.message), 'err');
         impReady=[]; impParsed=null;
         $('impPreviewBox').style.display='none'; $('impText').value='';
         return;
@@ -27750,12 +27780,11 @@ async function runImport(){
   }
 
   await loadAll();
+  const plural=(n,one,many)=>n===1 ? tr(one) : tr(many, n);
   msg('impMsg', kind==='jobs'
-    ? done+' jobs imported with their stage and the amount they were quoted'
-      +(opened? ', and '+opened+' opening balance'+(opened===1?'':'s')+' recorded for money '
-        +'they had already collected — so nobody gets invoiced twice for it' : '')+'.'
-    : done+' customers imported as leads. They are in the pipeline under New Lead, '
-      +'and in Reports their jobs will show the source as "Imported".', 'ok');
+    ? plural(done,'impDoneJobsOne','impDoneJobsMany')
+      +(opened ? ' '+plural(opened,'impDoneOpeningBalancesOne','impDoneOpeningBalancesMany') : '')
+    : plural(done,'impDoneCustomersOne','impDoneCustomersMany'), 'ok');
   impReady=[]; impParsed=null;
   $('impPreviewBox').style.display='none'; $('impText').value='';
 }
