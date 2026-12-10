@@ -123,15 +123,23 @@ for (const page of ['website/terms.html', 'website/privacy.html']) {
   // required rather than optional: a check that silently skips reports the same
   // green as a check that passed, which is the bug class this repo keeps
   // meeting.
-  let lastCommit;
-  try {
-    lastCommit = execSync(`git log -1 --format=%cs -- ${page}`,
-      { encoding: 'utf8' }).trim();
-  } catch (e) {
-    lastCommit = null;
+  //
+  // Three tries, and the error kept: under a full parallel `node --test` run
+  // this check went red about one run in three (passes alone every time),
+  // and the swallowed error left nothing to diagnose it by. A git that fails
+  // three times in a row is still a FAIL, now with its reason.
+  let lastCommit = null, gitErr = '';
+  for (let attempt = 0; attempt < 3 && !lastCommit; attempt++) {
+    try {
+      lastCommit = execSync(`git log -1 --format=%cs -- ${page}`,
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() || null;
+      if (!lastCommit) gitErr = 'git log printed nothing';
+    } catch (e) {
+      gitErr = String((e.stderr || '') + ' ' + (e.message || e)).trim().slice(0, 300);
+    }
   }
   ok(`${page} — git could answer when it last changed`, !!lastCommit,
-     'git log failed; staleness is unproven, which is not the same as fine');
+     `git log failed; staleness is unproven, which is not the same as fine. (${gitErr})`);
   if (lastCommit) {
     /* A TOLERANCE, and the reason for it.
 

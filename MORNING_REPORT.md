@@ -1111,3 +1111,46 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Updated: the a217 note, with this pass's sighting.
 - **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed).
 
+## Pass 35: the satellite overlay fetches each map tile once and never draws on the last job's map
+
+- **Why this item:**
+  - The top 3D item is still waiting on your Save to Job decision and on Google documenting a screenshot API.
+  - Gradle still needs approval (`./gradlew --version` was refused again), so the Android audit and the Kotlin parity check stay open.
+  - Deleting the three scratch files with `rm` also still needs approval (they're still there, untracked).
+  - From the Discovered Backlog I took the satellite overlay item ("map labels stay in the old language until the next redraw"). Reading the code showed it was the visible edge of a bigger problem in a tool the office uses on every job.
+- **The bugs** (website/dashboard.html, "Measure from satellite"):
+  - **Every click fetched the whole map again.** `satDraw()` cleared the canvas, asked quote-map for every tile in view (~20 at 840x520), and drew the line only after the last tile came back. It ran on every corner placed, undo, arrow nudge, gate edit, and every pointer-move step of a drag. The result:
+    - the map blanked for a moment on every click;
+    - a drag flickered;
+    - redraws overlapped, so an older one's tiles could land on a newer view (after a fast zoom, the old zoom's tiles under the new line);
+    - lots of tile requests. quote-map can be backed by paid imagery (Google 2D tiles, Mapbox). Its 1-day `Cache-Control` usually let the browser absorb repeats, but not reliably.
+  - **Stale property.** `openSatellite()` kept the previous job's map centre when the next job had no address, or its address couldn't be geocoded. The canvas looked empty, but a click dropped a point on the *previous* property, the map redrew there, and Save wrote that trace to the new job.
+- **What changed:**
+  - **Tile cache.** Tiles are kept as loaded images in `SAT_TILES`, keyed z/x/y and capped at 300 (a view needs about 20), oldest dropped first. `satDraw()` is now synchronous: it paints the tiles it has, then the line, right away. A tile that arrives later queues **one** repaint per animation frame, and that repaint reads the current view, so nothing stale can land. A failed tile isn't retried on every redraw, only the next time the overlay opens.
+  - **Language change.** setLang now redraws the overlay at once, so the "12 ft" / "4 ft gate" labels on the map switch language immediately. This closes the backlog item, and the redraw costs no network.
+  - **No place, no map.** `SAT.cLat/cLon` start as `null` and reset on every open. `satHasPlace()` gates drawing, and the canvas ignores pointer-down and taps until the job is placed. The no-address and not-found messages are unchanged.
+- **Assumptions:**
+  - Keeping tiles across opens is fine: the cap bounds memory to about 300 small images, and imagery for a property doesn't change within a session.
+  - Missing tiles still show as a blank (transparent) area, as before, while they load.
+- **Tests:**
+  - New `tests/a287-office-satellite-fetches-each-tile-once.test.mjs` (5 tests). It runs the real `satDraw`/`satTile`/`satQueuePaint` in a vm with a fake Image and canvas, and checks that:
+    - a view asks for 20 tiles once, and 5 more redraws ask for none;
+    - the line is drawn without waiting for tiles;
+    - 20 late tiles queue one repaint;
+    - a small pan fetches only the new edge;
+    - failed tiles aren't refetched;
+    - the cap evicts oldest first;
+    - with no place nothing is fetched, the open resets the centre before either early return, and the canvas ignores clicks.
+  - a272: its setLang check now accepts `satDraw()` (which ends in `satWriteSummary`) as well as `satWriteSummary()`.
+  - **a217 (flaky):** red again in 1 of 3 full runs, and passed alone (28/28). Its `git log` staleness check, the only check that depends on a subprocess, swallowed its error. It now tries three times and prints git's stderr in its FAIL line. The check still fails if git really can't answer. Logged in the backlog.
+- **Tests run:**
+  - a287 + a272, sandboxed: 10/10 green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`):
+    - Run 1 (before the a217 change): 3479 pass, 1 fail (a217, whole-file; green alone).
+    - Runs 2 and 3: **3480 pass, 0 fail, 130 skipped**.
+- **Not run:**
+  - Gradle (approval). Nothing under `app/` changed.
+  - No live test reached the network, and nothing loaded real tiles.
+- **Still left behind, please delete:** `scripts/zz-night-measure.mjs`, `scripts/zz-night-probe.mjs`, `tests/zz-probe-skip.test.mjs` (untracked, not committed; `rm` needed approval again).
+

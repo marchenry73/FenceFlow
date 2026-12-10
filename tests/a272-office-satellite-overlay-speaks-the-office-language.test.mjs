@@ -184,6 +184,9 @@ test("the how-to paragraph is filled per language, and setLang repaints the summ
     // It names the buttons as they are labelled on screen in that language.
     assert.ok(filled.includes(`<b>${lang[c].satGateModeBtn}</b>`), `${c} help does not name the gate button`);
   }
-  assert.match(setLangSrc, /if \(\$\('satOverlay'\)\.classList\.contains\('on'\)\) \{\s*satWriteSummary\(\);/,
+  // satDraw repaints the map labels from cached tiles and ends in
+  // satOverlayDraw -> satWriteSummary (a287 checks that chain), so it covers
+  // the point/corner line too.
+  assert.match(setLangSrc, /if \(\$\('satOverlay'\)\.classList\.contains\('on'\)\) \{\s*(satWriteSummary|satDraw)\(\);/,
     "setLang leaves the overlay's point/corner line in the old language");
 });

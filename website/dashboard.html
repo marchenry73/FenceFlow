@@ -5635,11 +5635,12 @@ async function setLang(code) {
     }
   } catch (e) { console.error('setLang: could not redraw the catalog:', e); }
   // The satellite overlay's point/corner line is written by code. Its live
-  // "Next leg" line is cleared and rewritten on the next mouse move. The gate
-  // labels drawn on the map follow on its next redraw (any click or drag).
+  // "Next leg" line is cleared and rewritten on the next mouse move. A redraw
+  // reuses the tiles already fetched (SAT_TILES), so the leg and gate labels
+  // drawn on the map change language at once without asking for the map again.
   try {
     if ($('satOverlay').classList.contains('on')) {
-      satWriteSummary();
+      satDraw();   // also rewrites the point/corner line (satWriteSummary)
       $('satLiveLen').textContent = '';
     }
   } catch (e) { console.error('setLang: could not redraw the satellite overlay:', e); }
@@ -21008,7 +21009,7 @@ async function loadJobPhotos(sid){
    arrived short. */
 
 const SAT = {
-  job:null, z:20, cLat:0, cLon:0, pts:[], drag:null, moved:0,
+  job:null, z:20, cLat:null, cLon:null, pts:[], drag:null, moved:0,
   W:0, H:0, feetPerWorldPx:0,
   // Set by the wizard (wizStep3Measure below) so this same tool can hand its
   // trace back into a run that is still being assembled, instead of writing
@@ -21068,26 +21069,66 @@ function satLatLon(cx, cy){
   return satUnworld(c.x + cx - SAT.W / 2, c.y + cy - SAT.H / 2, SAT.z);
 }
 
-async function satDraw(){
+/* THE TILES, FETCHED ONCE.
+   Every click, undo, nudge and drag step redraws the picture. Each redraw used
+   to clear the canvas and ask quote-map for all ~20 tiles again, then draw the
+   line only after the last one came back. So every corner placed blanked the
+   map for a moment, a drag flickered, and an older redraw's tiles could land
+   on a newer one (after a zoom: tiles from the old zoom under the new line).
+   quote-map can be backed by paid imagery (Google 2D tiles, Mapbox).
+   Now each tile is fetched once per z/x/y and kept as a loaded <img>. A
+   redraw is synchronous: it paints the tiles it has, then the line, at once.
+   A tile that arrives later asks for one more redraw (coalesced to a frame),
+   and that redraw always reads the current view, so nothing stale can land.
+   A tile that fails is not retried on every redraw. It is retried the next
+   time the overlay opens. */
+const SAT_TILES = new Map();     // "z/x/y" -> { img, ok, failed }, oldest first
+const SAT_TILE_CAP = 300;        // ~15 screens of tiles; a view needs about 20
+let satPaintQueued = false;
+
+function satTile(z, x, y){
+  const k = z + '/' + x + '/' + y;
+  let t = SAT_TILES.get(k);
+  if(t){ SAT_TILES.delete(k); SAT_TILES.set(k, t); return t; }  // most recent last
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  t = { img, ok:false, failed:false };
+  img.onload = () => { t.ok = true; satQueuePaint(); };
+  img.onerror = () => { t.failed = true; };
+  img.src = SUPA_URL + '/functions/v1/quote-map?action=tile&z=' + z
+          + '&y=' + y + '&x=' + x
+          + '&apikey=' + encodeURIComponent(window.FENCEFLOW_CONFIG.SUPABASE_KEY);
+  SAT_TILES.set(k, t);
+  while(SAT_TILES.size > SAT_TILE_CAP) SAT_TILES.delete(SAT_TILES.keys().next().value);
+  return t;
+}
+function satQueuePaint(){
+  if(satPaintQueued) return;
+  satPaintQueued = true;
+  requestAnimationFrame(() => {
+    satPaintQueued = false;
+    if($('satOverlay').classList.contains('on')) satDraw();
+  });
+}
+/** True once the overlay knows where the property is. Until then (no
+    address, or the address could not be found) there is no map to draw on,
+    and a click must not drop a point on whatever property was open last. */
+function satHasPlace(){
+  return Number.isFinite(SAT.cLat) && Number.isFinite(SAT.cLon);
+}
+
+function satDraw(){
   const cvs = $('satCanvas'), g = cvs.getContext('2d');
   g.clearRect(0, 0, SAT.W, SAT.H);
+  if(!satHasPlace()){ satWriteSummary(); return; }
   const c = satWorld(SAT.cLat, SAT.cLon, SAT.z);
   const left = c.x - SAT.W / 2, top = c.y - SAT.H / 2;
   const x0 = Math.floor(left / 256), y0 = Math.floor(top / 256);
   const cols = Math.ceil(SAT.W / 256) + 1, rows = Math.ceil(SAT.H / 256) + 1;
-  const jobs_ = [];
   for(let i = 0; i < cols; i++) for(let j = 0; j < rows; j++){
     const tx = x0 + i, ty = y0 + j;
-    jobs_.push(new Promise(res => {
-      const img = new Image(); img.crossOrigin = 'anonymous';
-      img.onload = () => { g.drawImage(img, tx * 256 - left, ty * 256 - top); res(1); };
-      img.onerror = () => res(0);
-      img.src = SUPA_URL + '/functions/v1/quote-map?action=tile&z=' + SAT.z
-              + '&y=' + ty + '&x=' + tx
-              + '&apikey=' + encodeURIComponent(window.FENCEFLOW_CONFIG.SUPABASE_KEY);
-    }));
+    const t = satTile(SAT.z, tx, ty);
+    if(t.ok) g.drawImage(t.img, tx * 256 - left, ty * 256 - top);
   }
-  await Promise.all(jobs_);
   satOverlayDraw(g);
 }
 
@@ -21140,9 +21181,8 @@ function satOverlayDraw(g){
   satWriteSummary();
 }
 
-/** The total and the "3 points · 1 corner" line under it. Apart from the
-    canvas so setLang can repaint them in the new language without redrawing
-    the map (which fetches its tiles again). */
+/** The total and the "3 points · 1 corner" line under it. Called at the end
+    of every satDraw, and on its own wherever only the words need writing. */
 function satWriteSummary(){
   const loop = effectiveClosedLoop(SAT.pts, $('satLoop').checked);
   const total = satLength(SAT.pts, loop, SAT.cLat, SAT.z);
@@ -21166,6 +21206,10 @@ async function openSatellite(){
   // could never show. A failed save has to be able to say so.
   $('satMsg').textContent = ''; $('satMsg').className = 'msg'; $('satMsg').style.display = '';
   SAT.job = j; SAT.pts = []; SAT.z = 20;
+  // Forget the last property until this one is placed (see satHasPlace), and
+  // give tiles that failed last time another chance.
+  SAT.cLat = SAT.cLon = null;
+  for(const [k, t] of SAT_TILES) if(t.failed) SAT_TILES.delete(k);
   SAT.gates = []; SAT.mode = 'draw'; SAT.pendingGateIndex = null; SAT.pendingGateLatLon = null;
   hideSatGatePopup();
   satSetMode('draw');
@@ -21173,6 +21217,7 @@ async function openSatellite(){
   const cvs = $('satCanvas');
   SAT.W = cvs.width = Math.min(840, Math.max(600, cvs.clientWidth || 840));
   SAT.H = cvs.height = 520;
+  satDraw();   // blank, with the empty "click the first corner" summary
 
   let lat = Number(j.site_lat), lon = Number(j.site_lon);
   if(!lat || !lon){
@@ -21198,7 +21243,7 @@ async function openSatellite(){
   }
   SAT.cLat = lat; SAT.cLon = lon;
   $('satWhere').textContent = j.address || tr('satThisProperty');
-  await satDraw();
+  satDraw();
 }
 
 /* THE 3D STUDIO, OPENED ON THE JOB IT IS ABOUT.
@@ -21459,6 +21504,7 @@ function satWire(){
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   cvs.addEventListener('pointerdown', e => {
+    if(!satHasPlace()) return;   // no map yet: nothing to pan, nowhere to put a point
     cvs.setPointerCapture(e.pointerId);
     SAT.drag = pos(e); SAT.moved = 0;
   });
@@ -21483,7 +21529,7 @@ function satWire(){
     // A drag moves the picture; a tap either drops a gate (gate mode) or a
     // corner (draw mode). Four pixels of travel is the line between drag
     // and tap, because a finger is never still.
-    if(!wasDrag){
+    if(!wasDrag && satHasPlace()){
       const p = pos(e);
       if(SAT.mode==='gate'){
         handleSatGateClick(p, cssPos(e));
