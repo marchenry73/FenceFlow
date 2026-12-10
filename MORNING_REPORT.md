@@ -107,3 +107,40 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - `./gradlew testDebugUnitTest` was not run: nothing under `app/` changed in pass 5 or 5b.
 - **Assumption:** only one studio tab is tracked. Opening the studio for job B drops a measurement still waiting for job A. That is acceptable, because the studio is one named tab that the second click reuses.
 
+## Pass 6: the phone's 3D Earth view (top-priority item, phone sub-step)
+
+- **What changed (app/):**
+  - **New screen** `ui/earth3d/Earth3DScreen.kt`, route `job/{jobId}/3d`. The job sheet has a full-width **View in 3D** button under Survey & Draw / Estimate, in en/es/fr, matching the office's label.
+  - **One studio:** the screen opens the website's `fence3d.html` in a WebView: `https://fenceflowapp.com/fence3d.html`, or `/dev/fence3d.html` in a dev build. It passes the job's `siteLat/siteLon` (only as a valid pair, using the page's own rule) and its address (capped at 200 characters, URL-encoded). The app never holds a Maps key. The page's origin is fenceflowapp.com, so the website's referrer-restricted key covers the phone too.
+  - **Sharpness:** natural scale. There is no `setInitialScale`, no wide viewport and no overview zoom-out, and the page's viewport is `width=device-width, initial-scale=1`. Map3DElement therefore renders at the phone's full devicePixelRatio. A **Full Screen** button in the top bar hides the app bar and the status and navigation bars (swipe to peek). Back leaves full screen first. The imagery's own detail is still limited by Google's 3D data for each location.
+  - **Never crashes, never confuses crew:**
+    - Loading shows a progress bar.
+    - A main-frame load or HTTP error shows "The 3D map could not load" with **Try again**.
+    - A site with no key shows **"3D map not configured"** in the app's own words (the page tells the app `no-key` through the bridge), so crew never see the Google Cloud steps meant for the owner.
+    - A missing or updating Android System WebView becomes a message rather than a crash, because `WebView(ctx)` is wrapped.
+    - "READY" can only replace "LOADING", so `onPageFinished` can't cover the not-configured notice.
+  - **Bridge (`window.AndroidFence3D`):** `onSaveFenceLayout(json)` is parsed strictly by `Earth3DStudio.parseSaved`. It needs the studio's schema, a finite footage between 0 and 100,000 ft, a points list, and at most 64 KB. The result is **shown** in a dismissable card: "The 3D studio measured N ft (points, gates). It has not been added to this job." It is **not written**, for the same reason as the office: writing a drawing withdraws an approved customer's approval, and that is the owner's call. Only `https://fenceflowapp.com` (and `www.`) stays inside the WebView. Any other main-frame link opens in the browser, so a foreign page never holds the bridge. File and content access are off, and mixed content is never allowed.
+  - The WebView is destroyed in AndroidView's `onRelease` when the screen leaves.
+- **What changed (website/fence3d.html):**
+  - `showSetup()` tells the app why the map didn't start: `no-key`, or `failed` when the Google script didn't load.
+  - The page's own Full Screen button stays hidden inside the app, which has its own, and a WebView with no custom-view handler can't honour the page's.
+  - The stale "the Android bridge does not exist yet" comment is corrected. Outside the app, behaviour is unchanged.
+- **Tests:**
+  - New `app/src/test/.../ui/earth3d/Earth3DStudioTest.kt` (12 tests) covers:
+    - URL building: coordinates as a pair only, junk refused, the address capped and unable to inject a parameter, the dev copy
+    - the in-WebView allow-list, tested against 17 URLs including `fenceflowapp.com.evil.example`, userinfo tricks and other ports
+    - payload parsing against 14 junk inputs
+    - source-level wiring with comments stripped: route registered, button wired, no `setInitialScale`, guarded WebView creation, immersive show/hide, `getJob` as the only repository call
+    - bridge names matching the page
+    - all 13 strings present in all three languages and actually displayed
+  - `tests/a261` updated: the full-screen gate now includes `&& !window.AndroidFence3D`.
+- **Tests run:**
+  - `node --test` a261 + a256: 11/11 green.
+  - `node scripts/run-pages-gates.mjs`: **26/26 green**.
+  - **`./gradlew testDebugUnitTest` could NOT run.** This worktree has no `local.properties`, so Gradle stops at "SDK location not found". Reading the SDK path from the main checkout's `local.properties` was blocked, and `printenv ANDROID_HOME` needed approval. As instructed, I didn't work around it. **The new Kotlin has never been compiled.** I re-read it line by line for API and type errors: Compose BOM 2024.09 APIs, `AndroidView(onRelease=)`, M3 `IconButtonDefaults.iconButtonColors`, kotlinx-serialization `doubleOrNull`. Please run `./gradlew testDebugUnitTest` before merging. To fix it for future nights, put only the `sdk.dir=` line in `FenceEstimator-night/local.properties`, which is gitignored.
+- **Assumptions:**
+  - The WebView is the right design: one drawing tool, one key, one set of tests, rather than the native Maps 3D SDK.
+  - The 3D view is "looking only", so it needs no edit permission. Crew can open it, which matches the office, where any job viewer can.
+  - I haven't verified on a device that Google's photorealistic tiles load in Android System WebView (WebGL2). That is logged, with Custom Tabs as the fallback.
+  - Setup steps for the key are unchanged from pass 5 above. Step 4 (one website key covers the phone) is now how it is built.
+

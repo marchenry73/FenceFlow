@@ -144,7 +144,9 @@ test("the studio reads the address it was opened with, as text and capped", () =
 
 test("full screen is offered only where the browser can do it", () => {
   assert.match(studio, /<button id="btn-full" hidden>/, "the button must start hidden");
-  const gate = studio.indexOf("if (document.fullscreenEnabled && document.documentElement.requestFullscreen)");
+  // ...and not inside the phone app, which has its own Full Screen and whose
+  // WebView cannot honour the page's (app/ ui/earth3d/Earth3DScreen.kt).
+  const gate = studio.indexOf("if (document.fullscreenEnabled && document.documentElement.requestFullscreen && !window.AndroidFence3D)");
   const reveal = studio.indexOf("fsBtn.hidden = false");
   assert.ok(gate >= 0 && reveal > gate, "the button is revealed only behind the Fullscreen API check");
 });

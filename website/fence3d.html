@@ -144,7 +144,15 @@ const MAPS_VERSION = CFG.MAPS_VERSION || 'beta';
 
 const $ = (id) => document.getElementById(id);
 
-function showSetup(reason) {
+/* Inside the phone app (app/ ui/earth3d/Earth3DScreen.kt) the page is opened
+   by crew, not by whoever owns the Google account, so the app shows its own
+   "3D map not configured" (or "could not load") notice instead of these
+   Cloud Console steps. 'no-key' is the one code the app reads as "not set
+   up"; anything else it treats as a connection problem worth retrying. */
+function showSetup(reason, code) {
+  if (window.AndroidFence3D && window.AndroidFence3D.onSetupNeeded) {
+    try { window.AndroidFence3D.onSetupNeeded(code || 'failed'); } catch (_) { /* the page below still explains */ }
+  }
   document.querySelector('.shell').innerHTML =
     '<div class="setup">' +
     '<h1>3D Fence Studio needs a Google Maps key</h1>' +
@@ -491,10 +499,9 @@ async function init() {
     if (points.length < 2) { say('Draw at least two corners before saving.'); return; }
     const payload = buildPayload();
 
-    /* The Android bridge DOES NOT EXIST YET. There is no AndroidFence3D
-       interface in the app (grep says so), so this branch is dormant rather
-       than dead: the app session adds the @JavascriptInterface and this starts
-       working, with no change here. */
+    /* The phone app's bridge (app/ ui/earth3d/Earth3DScreen.kt). The app
+       shows the measurement and, like the office, does not write it into
+       the job (Earth3DStudio.parseSaved says why). */
     if (window.AndroidFence3D && window.AndroidFence3D.onSaveFenceLayout) {
       window.AndroidFence3D.onSaveFenceLayout(JSON.stringify(payload));
       say(`Sent ${payload.linearFeet} LF to the app.`);
@@ -524,9 +531,11 @@ async function init() {
   /* FULL SCREEN, where the browser allows it. The map already draws at the
      screen's full pixel ratio; this only gives it the whole screen. Hidden
      where the Fullscreen API is missing (iPhone Safari allows it only for
-     video), because a button that does nothing is worse than no button. */
+     video), because a button that does nothing is worse than no button.
+     Hidden in the phone app too: the app has its own Full Screen in its top
+     bar, and a WebView with no custom-view handler cannot honour this one. */
   const fsBtn = $('btn-full');
-  if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
+  if (document.fullscreenEnabled && document.documentElement.requestFullscreen && !window.AndroidFence3D) {
     fsBtn.hidden = false;
     fsBtn.onclick = () => {
       const go = document.fullscreenElement
@@ -550,7 +559,7 @@ async function init() {
 
 /* Order matters: refuse before loading. */
 if (!MAPS_KEY) {
-  showSetup('No <code>MAPS_KEY</code> in <code>config.js</code>, so the 3D map has not been loaded.');
+  showSetup('No <code>MAPS_KEY</code> in <code>config.js</code>, so the 3D map has not been loaded.', 'no-key');
 } else {
   const params = new URLSearchParams({
     key: MAPS_KEY, v: MAPS_VERSION, language: 'en', region: 'US',

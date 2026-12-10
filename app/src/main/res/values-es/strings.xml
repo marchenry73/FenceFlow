@@ -77,6 +77,20 @@
     <string name="field_referral">¿Cómo supo de nosotros?</string>
 
     <string name="survey_title">Plano y dibujo</string>
+
+    <string name="earth3d_open">Ver en 3D</string>
+    <string name="earth3d_title">Vista 3D</string>
+    <string name="earth3d_back">Atrás</string>
+    <string name="earth3d_full_screen">Pantalla completa</string>
+    <string name="earth3d_exit_full_screen">Salir de pantalla completa</string>
+    <string name="earth3d_offline_title">No se pudo cargar el mapa 3D</string>
+    <string name="earth3d_offline_body">La vista 3D necesita conexión a internet. Revise la señal e inténtelo de nuevo. Nada de este trabajo ha cambiado.</string>
+    <string name="earth3d_retry">Reintentar</string>
+    <string name="earth3d_not_configured_title">Mapa 3D no configurado</string>
+    <string name="earth3d_not_configured_body">El mapa 3D aún no está activado para esta empresa. El dueño lo activa una sola vez desde el sitio web, con una clave de Google Maps. Todo lo demás en la app funciona sin él.</string>
+    <string name="earth3d_no_webview">El visor web de este teléfono (Android System WebView) falta o se está actualizando. Actualícelo desde Play Store e inténtelo de nuevo.</string>
+    <string name="earth3d_measured">El estudio 3D midió %1$s pies (puntos: %2$d, portones: %3$d). No se ha añadido a este trabajo. Anótelo en un tramo para usarlo.</string>
+    <string name="earth3d_dismiss">Cerrar</string>
     <string name="mode_draw">Dibujar</string>
     <string name="mode_calibrate">Calibrar</string>
     <string name="mode_gate">Portón</string>
