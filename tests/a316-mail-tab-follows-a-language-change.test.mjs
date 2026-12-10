@@ -107,7 +107,7 @@ function reader(lang = "en") {
   const ctx = {
     LANG: lang, tr: trFor(lang), esc, document: f.doc, console,
     $: id => (id === "mailReaderBody" ? f.box : id === "mnt_text" ? f.note() : null),
-    cleanLine: s => String(s ?? "").trim(),
+    cleanLine: s => String(s ?? "").trim(), cleanBlock: s => String(s ?? "").trim(),
     mailView: { threads: [], selected: "A" },
     mailThread: { id: "A", msgs: [{ id: "m1", subject: "Gate" }], links: [], linking: false },
     jobs: [{ sync_id: "J1", customer_name: "Ann" }, { sync_id: "J2", customer_name: "Bo" }],

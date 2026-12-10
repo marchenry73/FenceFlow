@@ -2186,3 +2186,47 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - A note's body goes through `cleanLine`, which collapses line breaks (backlog).
   - `tests/zz-tmp-scan.test.mjs` and `build/night-scratch.txt` are still there, untracked or ignored and not committed. Please delete both.
 
+## Pass 72 (2026-12-10): Email's internal notes keep their lines, the add row is laid out, and a note is saved once
+
+- **Picked:** the backlog item about notes losing their line breaks. Pass 71 had just put the notes panel on screen for the first time, so it was worth using it as a user would. Everything above it in the queue is still blocked:
+  - The top 3D item's open sub-steps are an owner decision and an export that needs a screenshot API Google doesn't document.
+  - Gradle can't run, so the Android audit stays open.
+  - The pricing item needs the TypeScript replay. I tried `node supabase/functions/_shared/pricing/parity.ts` again and it still needs approval.
+- **What was wrong (three bugs):**
+  1. **Line breaks were lost.** A note's body went through `cleanLine`, which turns every line break into a space. A note typed as "Gate code 4412 / dog in yard / call first" on three lines showed as one run-on line, even though `.mr-note-b` has always been `white-space:pre-wrap`.
+  2. **The add row had no layout.** Its `.mc-row` class isn't styled anywhere. The full-width textarea pushed Add onto its own line at the left, and the box stood 70px tall for a two-row note.
+  3. **A note could be saved twice.**
+     - There was no in-flight guard, so a double-click on Add stored the note twice.
+     - After saving, the code cleared the textarea it had read *before* the insert. If the reader was rebuilt while the insert was out (labels arriving, an expand), the new box carried the typed note over. The old, detached box got cleared instead, so the saved note stayed on screen, ready to be added again.
+- **What changed:**
+  - **website/js/lib/mail-render.mjs:** new `cleanBlock(s)`. It cleans each line exactly like `cleanLine` (control characters, direction overrides, zero-width characters, runs of spaces and tabs) and keeps the breaks between lines. CR and CRLF count as one break, and three or more breaks in a row fold to one blank line. For a single line it gives the same result as `cleanLine`.
+  - **website/dashboard.html, the reader:** notes are drawn through `cleanBlock`.
+  - **website/dashboard.html, CSS:**
+    - The note box and Add now share a flex row, about 230px of box beside Add at 390px. Add only wraps under the box if the box would be narrower than 220px.
+    - The box is 52px tall instead of 70px.
+    - A long word or URL in a note wraps (`overflow-wrap:anywhere`).
+  - **website/dashboard.html, `addThreadNote`:**
+    - A guard (`mailNoteSaving`) ignores further taps while an insert is out. It is released even if the insert throws, and a thrown error is reported like a returned one.
+    - After a save it clears the box that is on screen now, but only on the same thread and only if nothing more was typed meanwhile.
+    - It reloads notes only if that thread is still open.
+- **Tests:**
+  - New **a317** (7 tests):
+    - `cleanBlock`'s cases, plus equality with `cleanLine` on single lines.
+    - The reader draws notes through `cleanBlock` and imports it.
+    - The CSS rules.
+    - `addThreadNote` run in a vm: a double tap makes one insert; a box rebuilt mid-save is cleared; more typing is kept; another thread's box is untouched with no reload; a failed or thrown insert reports, keeps the note and frees Add; a blank note or a missing box does nothing.
+    - It is red on HEAD, because `cleanBlock` doesn't exist there.
+  - a316's stand-in context gained a `cleanBlock`.
+- **Tests run:**
+  - a317, a316, mail-render, mail-job-sheet: 77/77 green.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3692 pass, 0 fail, 130 skipped, 3 todo** (3825 tests). That's pass 71's 3685 plus a317's 7. The one assertion trace in the log is a26's pinned `todo`, as before.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+- **Assumptions:**
+  - Notes should keep their line breaks. The pre-wrap CSS shows that was the original intent, and line breaks carry no risk once each line is cleaned.
+  - Leading indentation on a line is dropped (each line is trimmed). That's fine for office notes.
+- **Not run / not done:**
+  - Gradle (SDK path not readable) and the TS pricing replay (needs approval). Nothing under `app/` or the pricing code changed.
+  - No live test or hosted service was touched.
+  - Not checked by eye. The steps are in the backlog, along with two new items: notes can't be edited or deleted, and Ctrl/Cmd+Enter to add a note.
+  - `tests/zz-tmp-scan.test.mjs` and `build/night-scratch.txt` are still there and not committed. Please delete both.
+

@@ -1240,7 +1240,14 @@
   .mr-note{padding:6px 0;border-bottom:1px solid var(--line)}
   .mr-note:last-of-type{border-bottom:none}
   .mr-note-m{font-size:12px;color:var(--muted)}
-  .mr-note-b{white-space:pre-wrap}
+  .mr-note-b{white-space:pre-wrap;overflow-wrap:anywhere}
+  /* The add-a-note row had no rule of its own (.mc-row is styled nowhere),
+     so the 100%-wide textarea pushed Add onto a line below it, alone at the
+     left, and the box stood 70px tall for a two-row note. Box and button
+     share one row (about 230px of box beside Add at 390px); only a box
+     narrower than 220px wraps Add under it. */
+  .mr-notes .mc-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+  .mr-notes .mc-row textarea{flex:1 1 220px;min-width:0;min-height:52px}
   .mr-labels{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 0}
   .mail-chip.lbl{background:var(--info-bg);color:var(--info-fg)}
   /* The search sits between the logo and the account controls and takes the
@@ -5391,7 +5398,7 @@ import {
 import {
   MAIL_LIMITS, MAIL_ERROR_KEYS, mailSandboxAttr, buildSrcdoc, sanitizeMailHtml, textToHtml, htmlToPlain,
   quoteForReply, forwardBlock, replySubject, replyRecipients, parseAddressList, addressLabel, listLabel,
-  safeFilename, formatBytes, mailErrorParts, threadRowHtml, cleanLine, mailTimeLabel, senderWarning,
+  safeFilename, formatBytes, mailErrorParts, threadRowHtml, cleanLine, cleanBlock, mailTimeLabel, senderWarning,
   fillTemplate, firstNameOf, TEMPLATE_VARS, unfilledPlaceholders,
 } from './js/lib/mail-render.mjs';
 // The quote-send email's words, in all three languages, shared with the
@@ -30341,7 +30348,10 @@ function renderMailReader(opts){
     (mailThreadNotes.length
       ? mailThreadNotes.map(n => `<div class="mr-note"><div class="mr-note-m">${esc(memberName(n.author_id))} · ` +
           `${esc(mailTimeLabel(n.created_at, new Date(), LANG))}</div>` +
-          `<div class="mr-note-b">${esc(cleanLine(n.body))}</div></div>`).join('')
+          /* cleanBlock, not cleanLine: a note typed over three lines ("Gate
+             code 4412 / dog in yard / call first") was drawn as one run-on
+             line, though .mr-note-b has always been pre-wrap. */
+          `<div class="mr-note-b">${esc(cleanBlock(n.body))}</div></div>`).join('')
       : `<p class="sub" style="margin:0">${esc(tr('mailNotesNone'))}</p>`) +
     `<div class="mc-row" style="margin-top:6px">` +
     `<textarea id="mnt_text" rows="2" maxlength="4000" aria-label="${esc(tr('mailNotesAdd'))}" ` +
@@ -31341,17 +31351,35 @@ function mailThreadIsOpen(threadId){
   return !!mailThread && mailThread.id === threadId && mailView.selected === threadId;
 }
 
+/* Which thread a note is being saved on, so a second tap on Add (or a
+   double-click) while the first insert is out can't store the note twice. */
+let mailNoteSaving = null;
+
 async function addThreadNote(){
   const t = mailThread;
   const el = $('mnt_text');
-  if (!t || !el) return;
+  if (!t || !el || mailNoteSaving) return;
   const body = el.value.trim();
   if (!body) return;
-  const { error } = await db.from('mail_thread_notes')
-    .insert({ thread_id: t.id, company_id: profile.company_id, body, author_id: profile.id });
-  if (error) { mailSyncNote(plainError(error.message), true); return; }
-  el.value = '';
-  loadThreadExtras(t.id);
+  mailNoteSaving = t.id;
+  let error;
+  try {
+    ({ error } = await db.from('mail_thread_notes')
+      .insert({ thread_id: t.id, company_id: profile.company_id, body, author_id: profile.id }));
+  } catch (e) {
+    error = e;
+  } finally {
+    mailNoteSaving = null;
+  }
+  if (error) { mailSyncNote(plainError(String(error.message || error)), true); return; }
+  /* Clear the box that is on screen now, not the one read above: the reader
+     is rebuilt while the insert is out (labels arriving, an expand), and the
+     rebuilt box carries the typed note over -- clearing the old, detached
+     box left the saved note sitting there, ready to be added again. Only
+     on the same thread, and only if nothing more was typed meanwhile. */
+  const now = $('mnt_text');
+  if (now && mailThreadIsOpen(t.id) && now.value.trim() === body) now.value = '';
+  if (mailThreadIsOpen(t.id)) loadThreadExtras(t.id);
 }
 
 async function setThreadAssignee(to){
