@@ -1670,3 +1670,23 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - a suite-wide version of this check, so the next swallowed TypeError fails a run instead of waiting for a log sweep;
   - adopting the helper in the other edge-function tests' own fake clients.
 
+## Pass 53 (2026-12-10): a swallowed TypeError/ReferenceError now fails its test file, suite-wide
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API. Gradle still can't run: checking `local.properties`' SDK path needed approval. So the Android audit and the Kotlin pricing replay stay blocked. Next in the backlog was pass 52's follow-up: replace the by-hand log sweep that found a24 and a15 with a rule.
+- **What changed (test tooling only, no app, site or function code):**
+  - New `scripts/sandbox/swallowed-errors.mjs`, a preload. In a process running a `tests/*.test.mjs` file, it watches `console.error`. If any line names a `TypeError` / `ReferenceError`, or says "is not a function", "is not defined" or "Cannot read properties of undefined|null", the file exits 1 and gets a message listing the lines. Those are bugs in the code or its stubs, never a planned outcome; "permission denied" and the like pass as before.
+  - Planted failures declare themselves in the test file, one comment per expected line, as a regex: `// swallowed-error-expected: <regex>`. Only a comment that opens with the marker counts, and an invalid regex fails the file rather than quietly declaring nothing.
+  - Scripts a test spawns, `node --test`'s own runner, and lines a test captures itself (`_console-errors.mjs`) are left alone. A file that already failed keeps its own exit code.
+  - `scripts/sandbox/register.mjs` imports it, so every sandboxed run and CI stage 2 have it. `scripts/run-offline-tests.mjs` stage 1, which runs files without the sandbox, now passes `--import` for the guard on its own.
+  - New **a299** (10 tests) runs probe files in a temporary `tests/` folder. It covers the a24 shape (missing stub), the a15 shape (fake client with no `.insert`), a plain TypeError, declared vs undeclared lines in one file, ordinary failure logs, a file that is already red, spawned scripts, a bad declaration, the parser, and that both runners load the guard.
+- **Measured before adding it:** a full sandboxed run with the guard on found no file tripping it apart from my own probe. So no test needed a declaration, and the guard adds no noise today.
+- **Tests run:**
+  - a299 + a221 + a15 + a24 sandboxed: 34/34.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3557 pass, 0 fail, 130 skipped, 3 todo**. That's +10 on pass 52 (a299), plus one placeholder (below). The empty "failing tests:" header is a26's long-standing todo.
+- **Not run:**
+  - `node scripts/run-offline-tests.mjs` (even `--list`) needed approval, so stage 1's new `--import` is checked by a299's shape test and by running the guard alone, not by the runner itself. CI's next run will exercise it.
+  - Gradle (no SDK reachable). Nothing under `app/` changed.
+  - No live test or hosted service was touched.
+- **Assumption:** in CI stage 2 (`SANDBOX_MEASURE=1`), a live file that would have exited 0 but logged a swallowed TypeError now reads as "broken" (red). That's intended: it is the same defect.
+- **Please delete by hand:** `tests/zz-swallow-probe.test.mjs` (my scratch probe; `rm` needed approval). It's now a passing placeholder, untracked and not committed.
+
