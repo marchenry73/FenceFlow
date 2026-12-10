@@ -1726,3 +1726,17 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Assumption:** the newer panels are the right ones to keep. They can edit, they hide money from people who can't see it, and they say when a read failed. The old copies added nothing the new ones lack except the worded chip, which I carried over.
 - **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder).
 
+## Pass 56 (2026-12-10): the office job sheet's English headings use one case style
+- **Why this item:** the top priority's two open sub-steps are still blocked. Whether Save to Job should write a run is the owner's call, and the 4K snapshot needs a Map3DElement screenshot API that doesn't exist. Gradle still can't reach an SDK, so the Android audit stays blocked too. This was the open follow-up from passes 54 and 55, on the screen the office uses most.
+- **What changed:**
+  - Going down one job sheet, the English headings switched between Title Case ("Fence Runs", "Punch List", "Time Logged", "Photos & Documents", "Estimate & Pricing", "Schedule & Status", "HOA & Permits") and sentence case ("Installation readiness", "Change orders", "Changes on this job", "Cancel this job").
+  - **Decision:** sentence case, because most of the newer headings and almost every other office label already use it. The seven Title Case headings now read "Fence runs", "Photos & documents", "Estimate & pricing", "Schedule & status", "HOA & permits", "Punch list" and "Time logged". I changed both en.mjs and the markup's fallback text, so nothing flashes on the first language pass. "HOA" stays in capitals. Spanish and French were already sentence case and are untouched. The new-job wizard's HOA step follows, because it reuses `jobSecHoa`.
+  - **Not changed (assumption):** the backlog item said to change the phone's `jd_go_to_hoa` too. When I read it, that button opens the **phone's own** "HOA Approval & Permits" section, not the office heading, and every phone section heading is in Title Case. Changing one phone string would have made the phone disagree with itself. I logged a separate phone item instead, which also covers the button naming its section differently. That pass needs Gradle anyway.
+  - New **a301** (2 tests): every English `jobSec*` string is sentence case (acronyms allowed, with a positive control), and every job-sheet `<h2 data-t="jobSec*">` fallback matches its English string. a246's canary and a278's English list now use the new wording. a246's non-breaking-space canary still uses a real NBSP.
+- **Tests run:**
+  - a301, a246, a278, a300, a261, a243, a293 and mail-job-sheet, sandboxed: 44/44.
+  - `node scripts/run-pages-gates.mjs`: **28/28 green**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3563 pass, 0 fail, 130 skipped, 3 todo**. That's +2 on pass 55 (a301). The a26 assertion in the log is its long-standing todo.
+- **Not run:** Gradle (no SDK reachable). Nothing under `app/` changed. No live test or hosted service was touched.
+- **Still untracked, please delete by hand:** `tests/zz-swallow-probe.test.mjs` (pass 53 scratch, a passing placeholder). Not committed.
+

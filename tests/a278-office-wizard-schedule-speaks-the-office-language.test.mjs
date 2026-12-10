@@ -82,7 +82,7 @@ test("rendered for real in Spanish and French, the step has no English left", ()
   }
   const en = render("en");
   for (const s of ["<h2>Schedule</h2>", "Scheduled date", "Estimated hours", "Assigned crew", '<option value="">Unassigned</option>',
-    "<h2>Deposit</h2>", "Deposit ($) — leave blank to ask for nothing up front.", "<h2>HOA &amp; Permits</h2>",
+    "<h2>Deposit</h2>", "Deposit ($) — leave blank to ask for nothing up front.", "<h2>HOA &amp; permits</h2>",
     "HOA name", "HOA email", "HOA status", "Permit number", "Permit status", ">Not required<", ">Denied<"]) {
     assert.ok(en.includes(s), `en lost: ${s}`);
   }
