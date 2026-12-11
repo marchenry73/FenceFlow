@@ -2713,3 +2713,24 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found:** admin.html's green "ok" pill has teal text on a teal tint at 11px, probably about 3.8:1 in light. Backlogged.
 - **Not checked by eye:** no browser in this session (backlog item added).
 
+## Night shift 2026-12-11, cycle 18 (adversarial audit): the office's last orange words read
+- **Audit:** I re-checked all 17 branch commits.
+  - The full sandboxed suite (3822 pass, 0 fail) and the gates (28/28) were green before any change.
+  - The diff review found no logic regressions. The checkout lock resets on every failure path, every blocked-screen key exists in en/es/fr, and the danger dialog is clean.
+  - **One regression:** printing the calendar from dark mode showed the clocked hours in the dark-theme teal on white paper, about 2:1. The print theme never pinned the new `--teal-ink`.
+- **What changed:**
+  - Five orange words in the office move to the page's existing text-safe orange (`--orange-dk`: deep orange in light, soft peach in dark), the same colour the chase links already use. They are the explain panel's Call / Text links, "Clear" on the jobs list, today's date on the calendar and the "needs rates" pill on a labour tier.
+  - The print theme pins `--orange-dk` and `--teal-ink` to their light values.
+  - a338 guards both, and fails if any inline style colours text with brand orange again.
+- **Why:** brand orange as small text is 3.1:1 on white, under AA. That includes the one-tap follow-up links and the warning that labour would price at $0.
+- **Tests run:**
+  - a338: 3/3.
+  - Full sandboxed suite: **3825 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:**
+  - Darkening `--orange` itself. It's the brand mark and would dull every border and bar.
+  - Moving every inline colour into classes. It touches hundreds of places for little gain; the lint does the job.
+- **Backlogged:** "Clear" is about 25px tall (under 44px). A site-wide lint for fill-only colours used as text. Print doesn't pin `--cta` / `--danger` (low).
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked; deleting it needs approval. Please delete it.
+- **Not checked by eye:** no browser in this session.
+

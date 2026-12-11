@@ -729,3 +729,70 @@ Keep it, using the office's `--bad` instead of the backlog's new token.
 - Re-read the diff line by line: only tokens and five `color` values changed. The danger button's border and hover tint still mix `--red`, which is right for a graphic.
 - **Found while reviewing:** `.pill.ok` has teal text on a teal tint at 11px, probably about 3.8:1 in light. Backlogged as its own slice.
 - Not checked by eye: no browser in this session (backlog item added).
+
+## 2026-12-11, cycle 18 (adversarial audit): the office's last orange words read (a338)
+
+### Audit of the branch so far (17 commits since d3bf0fab)
+- Full sandboxed suite before any change: **3822 pass, 0 fail, 130 skipped, 3 todo** (a26's todo is existing). Gates: **28/28**.
+- Re-read `git diff main..HEAD` for every website file, concentrating on dashboard.html:
+  - **Tokens:** `--cta`, `--danger` and `--teal-ink` are defined in light and in both dark forms (prefers-color-scheme and `data-theme="dark"`). The SENT pill has dark overrides in both forms.
+  - **Checkout lock (a332):** every exit resets the busy flag. A failed `res.json()` lands in `catch`, which resets it. The `upgraded` and `url` paths stay locked until the reload or navigation, and the bfcache `pageshow` unlocks. If `renderBilling` re-renders mid-request, the guard still stops a second call, and the new buttons aren't wrongly re-enabled. OK.
+  - **Blocked screen (a334):** every key exists in en/es/fr, including `signOut`. `status.reason` is still shown as sent (already backlogged).
+  - **Confirm dialog:** `askYes` toggles `.danger` and nothing else writes its inline background. OK.
+  - **Regression found: print.** The print theme forces every theme to white paper but didn't pin `--teal-ink`, the token this branch introduced (a326). A dark-mode owner printing the calendar got the dark value, #2CC4AE, for the clocked hours on white: about 2:1. The same was true of the existing `--orange-dk`.
+  - **Open gap found:** five orange *words* in the office still used brand `--orange` #FF5A1F (3.1:1 on white), although the page already had a text-safe orange, `--orange-dk`, and the chase links use it:
+    - the explain panel's Call / Text links;
+    - the jobs list's "Clear" button;
+    - today's date number on the calendar;
+    - the labour tier's "needs rates" pill.
+  - a333 can't see these because it only measures rules that set both their own fill and text colour, and three of the five are inline styles in markup the script builds.
+- Nothing else serious turned up: no role/permission, date or offline change on this branch. Every cycle was a colour or copy change except a332.
+
+### 1. Proposal & competitor benchmark
+- **Change:** the five orange words take `--orange-dk` (light #B23800, 6.1:1 on white and 5.7:1 on the paper; dark #FFA077, well over 7:1). The print theme pins `--orange-dk:#B23800` and `--teal-ink:#0B6E60`.
+- **Why:** Call / Text is the one-tap follow-up on an unpaid or unanswered job, and "needs rates" warns that labour would price at $0. These words matter, and they're the hardest to read on the page.
+- **Benchmark:** Jobber and Housecall Pro use a deep brand blue or green for link text and keep the bright brand colour for fills and accents. Primer (GitHub) and Stripe split `accent.fg` from `accent.emphasis` the same way.
+
+### 2. Devil's advocate
+- **"Darker orange looks brown and loses the brand."** It's the exact colour the chase links, `.auth a`, `.mcat-flag` and the re-estimate warning already use, so it makes the page more consistent, not less. The bright orange keeps every border, bar, focus ring and icon, where it shows best.
+- **"Today's date is identified by the 2px orange border, so the number doesn't matter."** The number is still text at 12px. Matching the border was never worth failing AA, and the border keeps the brand orange.
+- **Dark mode:** the dark `--orange-dk` is lighter than the dark `--orange`, so dark mode gets *more* readable, not less.
+- **360px / ES/FR:** colour only. No size, text, wrap or id changed.
+- **Print:** the explain overlay is hidden in print, so only the calendar and tier table print. Pinning two tokens to their light values can't hurt a light-mode print, since they're the same values.
+- **Simpler option?** Change `--orange` itself. Killed: it's the brand mark and fill everywhere, and a darker one would dull every border and bar.
+- **Tests/ids/queries:** markup, ids and handlers are unchanged. No test pinned `color:var(--orange)` on these.
+
+### 3. Refined solution
+Keep it as proposed. Also: a338 forbids any inline `style="…color:var(--orange)"` in the page, so the next one fails CI.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - 4 CSS/inline colour swaps (5 words);
+  - one comment on the split;
+  - two tokens added to the print theme.
+- New `tests/a338-office-orange-words-read.test.mjs` (3 tests):
+  - `--orange-dk` clears 4.5:1 on the surface and the paper in light and dark (and brand `--orange` on white doesn't);
+  - the five words use it, and no inline style colours text with `--orange`;
+  - the print theme pins `--orange-dk` and `--teal-ink`.
+
+### 5. Test, re-check & bug hunt
+- a338: 3/3.
+- Full sandboxed suite: **3825 pass, 0 fail, 130 skipped, 3 todo** (cycle 17's 3822 plus a338's 3).
+- Gates: **28/28**.
+- Re-read the diff line by line. `.jt-clear:focus-visible` keeps the brand orange ring (a graphic). The tier pill has no fill (`.pill` base has none), so it sits on the table's surface, which the test measures.
+- **Found, backlogged:** `.jt-clear` is about 25px tall (12.5px text, 4px padding), under the 44px target.
+- **Found, backlogged:** the print theme doesn't pin `--cta`/`--danger` either. Buttons rarely print and the dark pair (navy on bright orange) still reads on paper, so it's low priority.
+- Not checked by eye: no browser in this session.
+
+### New ideas debated
+1. **A lint that no website text uses a fill-only colour (`--orange`, `--red`, `--teal`) as its `color`**, beyond dashboard.html, extending a338's inline check to every page's CSS and inline styles (allowing logo marks, as a333 does).
+   - *Against:* regex lints on CSS are brittle, and some large-text uses (404's giant heading, index's hero `em`) legitimately pass at 3:1.
+   - *For:* this cycle's bug class slipped past a333 for 12 cycles. An allowlist of large-text selectors costs a few lines.
+   - **Survives** → backlog.
+2. **Touch targets: give the office's text buttons (`.jt-clear`, `.lnk`-style buttons) a 44px hit area** with `min-height:44px` + inline-flex, or padding that doesn't change the row's look.
+   - *Against:* it could make the filter row taller at 360px.
+   - *For:* gloves and phones, plus the shift's 44-48px rule. Padding with a negative margin keeps the look the same.
+   - **Survives** → backlog, with a check at 360px.
+3. **Move every inline `style="color:…"` in built markup into classes.**
+   - *Against:* hundreds of sites in a 19k-line file, heavy merge risk with other branches, and little user-visible gain. a338's lint gets 90% of the protection for 5% of the work.
+   - **Killed.**

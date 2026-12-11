@@ -390,7 +390,11 @@
   .cal .day.wkend{background:var(--paper)}
   .cal .day.out{opacity:.45}
   .cal .day.today{border-color:var(--orange);border-width:2px;box-shadow:0 1px 6px rgba(255,90,31,.18)}
-  .cal .day.today .dnum{color:var(--orange)}
+  /* ORANGE WORDS TAKE --orange-dk (light #B23800, 6.1:1 on white; dark
+     #FFA077), the same as the chase links. Brand --orange is 3.1:1 as
+     12px text; it stays for borders, bars and icons, where 3:1 is enough.
+     a338 measures it. */
+  .cal .day.today .dnum{color:var(--orange-dk)}
   .cal .day.drop{outline:2px solid var(--orange);outline-offset:-2px}
   .cal .dnum{font-weight:700;color:var(--muted);margin-bottom:3px;display:flex;justify-content:space-between;align-items:baseline}
   /* Hours the crew actually clocked that day — the schedule is the plan, this
@@ -493,7 +497,7 @@
      still looks plausible. Without it, a search that quietly matched nothing
      and a company with no jobs look identical. */
   .jt-count{font-size:12.5px;color:var(--muted);margin-left:auto;white-space:nowrap}
-  .jt-clear{font-size:12.5px;color:var(--orange);background:none;border:none;
+  .jt-clear{font-size:12.5px;color:var(--orange-dk);background:none;border:none;
             cursor:pointer;font-family:inherit;font-weight:600;padding:4px}
   .jt-clear:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:4px}
 
@@ -3524,7 +3528,8 @@
                 --bg:#fff;--paper:#F7F8FA;--surface:#fff;--surface-2:#fff;--line:#D5DAE1;--grid:#E6E9EE;
                 --text:#12151A;--muted:#4A5260;--text-primary:#12151A;--text-secondary:#4A5260;--red:#C62828;
                 --ok-bg:#E6F6F3;--ok-fg:#07473D;--bad:#8C1114;--bad-bg:#FDECEC;--bad-fg:#8C1114;
-                --warn-bg:#FFF4E5;--warn-fg:#7A4B00;--info-bg:#EEF2F7;color-scheme:light}
+                --warn-bg:#FFF4E5;--warn-fg:#7A4B00;--info-bg:#EEF2F7;color-scheme:light;
+                --orange-dk:#B23800;--teal-ink:#0B6E60}
               body{background:#fff !important;color:#12151A !important}
               *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
               header,.tabs,#loadWarnings,#serviceBanner,#booting,#xpOverlay,
@@ -17724,10 +17729,10 @@ function showExplain(spec){
     const tel = (r.phone || '').replace(/[^0-9+]/g, '');
     const acts = tel.length >= 7
       ? `<div class="sub" style="margin:3px 0 0">
-           <a href="tel:${tel}" style="color:var(--orange);font-weight:600">${esc(tr('repCallBtn'))}</a>
+           <a href="tel:${tel}" style="color:var(--orange-dk);font-weight:600">${esc(tr('repCallBtn'))}</a>
            &nbsp;·&nbsp;
            <a href="sms:${tel}${r.smsBody ? '?&body=' + encodeURIComponent(r.smsBody) : ''}"
-              style="color:var(--orange);font-weight:600">${esc(tr('repChaseTextBtn'))}</a></div>`
+              style="color:var(--orange-dk);font-weight:600">${esc(tr('repChaseTextBtn'))}</a></div>`
       : '';
     // A row can carry one action back into the page. Used by the orphan-shifts
     // item, which listed shifts belonging to nobody read-only and told the
@@ -19613,7 +19618,7 @@ function tierRowHtml(t){
   const needs = tierNeedsRates(t);
   return `<tr>
     <td>${esc(t.name)}${needs
-      ? ' <span class="pill" style="font-size:11px;color:var(--orange)"'
+      ? ' <span class="pill" style="font-size:11px;color:var(--orange-dk)"'
         + ' title="' + esc(tr('tierNeedsRatesTitle')) + '">'
         + esc(tr('tierNeedsRatesPill')) + '</span>'
       : ''}</td>
