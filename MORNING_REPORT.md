@@ -3475,3 +3475,17 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - Real-browser check (queued by eye).
     - `node scripts/run-offline-tests.mjs` and a chained gates+suite command needed approval, so I ran each separately via the sandboxed `node --test`.
 
+- **Cycle 83 (Phase 3, a407): the homeowner's signature pad follows one finger.**
+  - **What:** on quote.html's draw-signature pad, a palm or second finger resting on the pad used to take over the stroke and draw straight streaks across the signature. The pad now follows only the finger that started the stroke. A new primary touch always restarts, so the pad can't lock.
+  - **Also:** a slow first stroke on iOS can no longer pop the image "Save/Copy" callout or a selection over the pad.
+  - **Why:** the drawn signature is the legal record on the approved quote and the downloaded copy.
+  - **Tests:** a407 (7 new; runs the real handlers in a VM, with a control showing the old streak). a258 + a275 18/18. Gates 28/28. Full sandboxed suite: 4351 / 4218 pass / 0 fail / 130 skipped.
+  - **Rejected:**
+    - A signature library (a new dependency for a 6-line fix).
+    - Pressure-varying strokes.
+    - An Undo-stroke button (clutter; Clear is enough).
+  - **Not run / not permitted:**
+    - Real-phone check (queued by eye).
+    - Shell redirects to the log files needed approval, so I appended with the editor instead.
+    - `scanheld.tmp.mjs` is still untracked: deleting it needs approval.
+
