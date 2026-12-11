@@ -45,7 +45,7 @@
   header{background:linear-gradient(170deg,var(--ink-2),var(--ink));color:#fff;
          padding:20px 22px;border-top:3px solid var(--orange)}
   header .co{font:700 30px/1.05 var(--display);text-transform:uppercase;letter-spacing:.02em}
-  header .sub{font-size:14px;color:#96A2B4;margin-top:5px}
+  header .sub{font-size:14px;color:#96A2B4;margin-top:5px;overflow-wrap:anywhere}
 
   .wrap{max-width:800px;margin:0 auto;padding:20px 16px 72px}
   h2{font:700 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:.02em;
@@ -377,6 +377,7 @@ const L = {
     quoteFor: 'Quote for %s',
     you: 'you',
     yourContractor: 'Your contractor',
+    licenseNo: 'License #%s',
     approvedOn: 'Approved by %s on %s. %s has been told — thank you!',
     approvedThanks: 'Approved — thank you, %s! %s has been told.',
     typeName: 'Type your name first.',
@@ -502,6 +503,7 @@ const L = {
     quoteFor: 'Presupuesto para %s',
     you: 'usted',
     yourContractor: 'Su contratista',
+    licenseNo: 'Licencia n.º %s',
     approvedOn: 'Aprobado por %s el %s. %s ya está avisado — ¡gracias!',
     approvedThanks: '¡Aprobado — gracias, %s! %s ya está avisado.',
     typeName: 'Escriba primero su nombre.',
@@ -610,6 +612,7 @@ const L = {
     quoteFor: 'Devis pour %s',
     you: 'vous',
     yourContractor: 'Votre entreprise',
+    licenseNo: 'Licence n° %s',
     approvedOn: 'Validé par %s le %s. %s a été prévenu — merci !',
     approvedThanks: 'Validé — merci, %s ! %s a été prévenu.',
     typeName: 'Saisissez d’abord votre nom.',
@@ -985,10 +988,18 @@ function canDownloadCopy(q){
   return (Number(q.total)||0) > 0.005;
 }
 
+/* The header's contact line, and the downloaded copy's: phone · email ·
+   licence, each only when set. One function so the two can never disagree. */
+function contactLine(c){
+  c=c||{};
+  const lic=String(c.license||'').trim();
+  return [c.phone,c.email,lic?tr('licenseNo',lic):''].filter(Boolean).join(' · ');
+}
+
 function render(){
   const q=quote;
   $('coName').textContent=q.company.name||tr('yourContractor');
-  $('coContact').textContent=[q.company.phone,q.company.email].filter(Boolean).join(' · ');
+  $('coContact').textContent=contactLine(q.company);
   // A signed URL from quote-view, good for an hour, which is longer than
   // anyone reads a quote in one sitting -- and the page re-fetches it on every
   // open. onerror hides it again: an expired or revoked URL must leave the
@@ -2001,7 +2012,7 @@ async function downloadQuoteCopy(){
     lang: LANG,
     title: tr('downloadTitle', quote.customerName||tr('you')),
     companyName: quote.company.name||tr('yourContractor'),
-    companyContact: [quote.company.phone, quote.company.email].filter(Boolean).join(' · '),
+    companyContact: contactLine(quote.company),
     customerHeading: tr('quoteFor', quote.customerName||tr('you')),
     customerName: quote.customerName||'',
     address: quote.address||'',

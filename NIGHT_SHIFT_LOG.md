@@ -3374,3 +3374,50 @@ As proposed. The label is a new key `repPeopleNotActive` rather than `repScNoLon
 3. **A shared `.sr-only` utility class** (dashboard.html only has the collapsed-rail one inline).
    - Against: `role="img"` + `aria-label` and `aria-label` on buttons already cover every current case. A class with no user nobody needs is dead CSS, and cycle 72 just swept dead CSS.
    - **KILLED** until a fix needs hidden text inside a non-button.
+
+## 2026-12-11, cycle 79: G1, the contractor's licence number on the homeowner's quote, only when it's set (a403)
+
+### 1. Proposal & competitor benchmark
+- This is the top unchecked gap-analysis item (G1). The earlier phase items above it are either done or decisions for the owner.
+- **Change:** quote-view sends a new `company.license` field (from `companies.license_no`). quote.html adds "License #X" / "Licencia n.º X" / "Licence n° X" to the header contact line and to the downloaded copy, only when it's set.
+- **Benchmark:** Jobber and QuoteIQ print the licence number on the quote, and many US states require it on written estimates. A homeowner checks a contractor by that number.
+- **Context:** an earlier session left this change uncommitted in the worktree (edge function, page, a403 test, a38/c2 updates). This cycle reviewed it line by line, fixed it and finished it, instead of starting over.
+
+### 2. Devil's advocate
+- **"It's a server change for a cosmetic line."** It's additive. The response gains one string field and the page reads it with `||''`, so an older deployed quote-view (no field) shows exactly what it shows today. The new function with an older page simply ignores the field.
+- **Privacy / RLS:** `license_no` is already in r77's anon column grant, and r69 mirrors the Settings value into it, so this is public on purpose. No schema change, no new grant, and the service-role read is scoped to `job.company_id`.
+- **Blank header risk:** adding the column to the name `.single()` would let one bad column blank every quote's header. So it is its own `maybeSingle()` read that returns "" on error or throw (tested both ways).
+- **360px / ES / FR length:** the contact line can now run to phone + email + "Licencia n.º" + 60 characters. `header .sub` gets `overflow-wrap:anywhere`, so it wraps instead of overflowing. There's no new element, so DOM ids are unchanged.
+- **Dark mode:** the header is always the dark ink gradient in both themes. The line keeps the existing `.sub` colour, so there's no new colour.
+- **Clutter:** nothing appears when no licence is set (which, per r69's notes, is most companies today).
+- **Simpler 90% option:** read it from the settings blob instead. Rejected: `license_no` is the single store everything outside the app reads (hoa-letter, job-spec).
+
+### 3. Refined solution
+- Kept as proposed, with one fix from the review: the earlier draft put `readLicense` between `readPlan`'s doc comment and `readPlan` itself, so readPlan's whole rationale comment ended up describing the wrong function. readLicense now sits above that comment.
+
+### 4. Implement
+- **`supabase/functions/quote-view/index.ts`:** `readLicense()`, which is its own read, strips control characters, collapses whitespace, trims and caps at 60 characters. It is added to the `Promise.all` and sent as `company.license`.
+- **`website/quote.html`:** `contactLine(c)` (phone · email · licence) is used by both `#coContact` and the downloaded copy's `companyContact`, which `esc()` already escapes. `licenseNo` is added in en/es/fr, and `overflow-wrap:anywhere` on `header .sub`.
+- **Tests:**
+  - New a403 (9 tests).
+  - a38 and c2: their pinned company-select lists and company keys now include the licence, with comments saying why.
+  - a54: its harness lifts `contactLine` beside `downloadQuoteCopy`.
+
+### 5. Test, re-check & bug hunt
+- **First full run: 24 failures, all in a54.** Its eval harness lifts named functions out of quote.html, and `downloadQuoteCopy` now calls `contactLine`, which it didn't lift (ReferenceError). Fix: add `grabFn('contactLine')` to the harness. This adds a missing dependency and loosens no assertion.
+- **Results:**
+  - a403, a38 and c2: 63/63.
+  - Full sandboxed suite: **4329 tests, 4196 pass, 0 fail**, 130 skipped, 3 todo.
+  - `node scripts/run-pages-gates.mjs`: **28/28**.
+- **Edge cases:**
+  - A licence that is null, undefined, blank or whitespace gives "" and no line.
+  - Newlines, tabs or NUL become one line; 200+ characters are capped at 60.
+  - Read error or throw: "" and the name and phone are intact.
+  - Old server with no field: the old line, unchanged.
+  - HTML in the licence: `textContent` in the header and `esc()` in the file.
+  - Double-click / offline / keyboard: not applicable (no control added).
+- **Not run:** Deno type-check of the edge function (no deno here), live tests, a real 360px browser check. The edge function **is not deployed**; the owner deploys quote-view when they want the line to appear.
+
+### New ideas debated
+1. **Fold the plan and licence reads into one `maybeSingle()`:** survives as low (backlog). It saves a round trip without touching the name read.
+2. **Put the licence on the office PDF too:** KILLED for now. job-spec and hoa-letter already print it, and the office PDF is a separate surface with its own tests. Revisit with Phase 3's trust strip.

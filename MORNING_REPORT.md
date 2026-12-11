@@ -3419,3 +3419,15 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - **Killed:** a shared `.sr-only` class. Nothing needs it yet.
   - **Not run:** live tests, Gradle, and a real-browser or screen-reader check (queued by eye).
 
+- **Cycle 79 (G1, a403): the homeowner's quote shows the contractor's licence number when one is set.**
+  - **What:** quote-view sends `company.license` from its own fault-tolerant read of `companies.license_no`. That column is already anon-readable (r77), so there's no schema or RLS change. quote.html adds "License #… / Licencia n.º … / Licence n° …" to the header contact line and to the downloaded copy through one `contactLine()`. The line wraps at 360px. If no licence is set, the page is the same as before.
+  - **Why:** it's the top competitor gap. Jobber and QuoteIQ print it, and homeowners check contractors by it.
+  - **Note:** an earlier session left this change uncommitted. I reviewed it, moved `readLicense` so it no longer sat between `readPlan` and readPlan's doc comment, and fixed a54's harness, which broke because `downloadQuoteCopy` now calls `contactLine`.
+  - **Tests:** a403 (9 new). a38, c2 and a54 were updated for the new field and helper. Full sandboxed suite: 4329 / 4196 pass / 0 fail / 130 skipped / 3 todo. Gates 28/28.
+  - **Owner action:** **deploy quote-view** for the line to appear. Nothing was deployed.
+  - **Not run:** Deno type-check, live tests, a real-browser 360px check.
+  - **Ideas:**
+    - **Survives (low):** merge the plan and licence reads into one select.
+    - **Killed for now:** the licence on the office PDF (job-spec and hoa-letter already print it).
+  - **Not permitted:** an inline `node -e` file rewrite chained with `git diff` needed approval, so I did it with plain edits. Deleting the leftover `scanheld.tmp.mjs` also needs approval, so it's still in the worktree (backlog).
+

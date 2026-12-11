@@ -21,7 +21,7 @@ FenceFlow already has: an online homeowner quote with signature and deposit pay 
 - **QuoteIQ / Jobber** (trust on the quote). The contractor's licence number and contact details sit on the quote. **Gap:** `companies.license_number` exists, but quote.html never shows it. The quote payload doesn't carry it, so it needs an additive field from the server.
 
 ### Gap-analysis Priority Queue (ranked; slot in beside the owner's phases, never ahead of Phase 2-3)
-- [ ] G1 (fits Phase 3's trust strip). Show the contractor's licence number on quote.html, only when it's set. This needs an additive `company.license` in the quote payload (an edge function change; no schema change). Check the function's tests run offline first.
+- [x] G1 (cycle 79, a403: `company.license` from its own `license_no` read; shown in the header and the downloaded copy through one `contactLine()`; edge function needs a deploy by the owner). Show the contractor's licence number on quote.html, only when it's set. This needs an additive `company.license` in the quote payload (an edge function change; no schema change). Check the function's tests run offline first.
 - [ ] G2 (Phase 3). "Deposit due today" vs "Balance on completion" lines on quote.html, worded from the numbers the page already has.
 - [ ] G3 (owner decision). A quote "valid until" date: a column plus a company default (for example 30 days), shown on quote.html and the PDF. Needs a migration, so not for overnight.
 - [ ] G4 (owner decision). An instant price range on lead.html (mySalesman-style), from the company's per-foot tiers.
@@ -184,6 +184,8 @@ Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman 
 
 ## Discovered Backlog
 - [ ] (Claude adds newly discovered bugs, polish, and UX improvements here every pass)
+- [ ] (2026-12-11 cycle 79) quote-view now makes four separate one-column reads beside the companies `.single()` (plan, licence, plus payment methods and pay link on other tables). If a fifth comes, fold plan + licence into ONE `maybeSingle()` select (`subscription_plan, license_no`) that is still separate from the name read. That keeps the blank-header protection and saves a round trip. a38/c2 pin the exact select lists and would need the same update.
+- [ ] (2026-12-11 cycle 79) An untracked `scanheld.tmp.mjs` (a scratch "disabled=true before an await with no try" scanner from an earlier session) is sitting in the worktree. It was left uncommitted because deleting it needs approval. Either delete it, or promote it to the planned "no bare await while a button is held" lint.
 - [ ] (2026-12-11 cycle 59 idea, survived) A committed "late reply" lint for async office handlers. After any `await` inside a handler that reads `wiz` or `runEdit`, the global must be captured before the await or re-checked after it. a379's bug was exactly this, made by moving one line. The audit found no other live case (`openJob` is only cleared on sign-out). Do it alongside the planned "no bare `await db` while a button is held" lint.
 - [x] (2026-12-11 cycle 66 audit, a386) Team > App logins: an offline role change left the picker dimmed and showing an unsaved role. "Let back in" stuck dimmed. Remove wasn't held during its call. All three now recover.
 - [x] (2026-12-11 cycle 74 idea → done cycle 75, **a395**) Settings > Product keys: Revoke and "Make a key" stuck dimmed and silent after a thrown call. Both now give the button back with the translated network line. On a throw the list is deliberately not re-read (see the next item).
