@@ -80,6 +80,8 @@ const FUNCS = [
   "catalogHasHeight", "catalogHasSupplierPrice", "catalogHasSupplierSku", "manufacturerName",
   "catItemRowHtml", "catSectionHtml", "catFenceTypeLabel", "wizFenceTypeLabel", "isSeededUnverifiedPrice", "bizPretty",
   "catRoleLabel", "catCategoryLabel", "syncCatHeightField", "openCatItemDialog", "saveCatItemDialog",
+  // The dialog title goes through setT (a313), so a language change keeps it.
+  "setT",
 ];
 const PAGE_CODE = [
   grabConst(SRC, "MATERIAL_CATEGORIES"), grabLine(SRC, "esc"), grabLine(SRC, "money"), grabLine(SRC, "num"),
@@ -104,6 +106,7 @@ function makeEnv() {
   const els = {}, upserts = [], msgs = [];
   const mkEl = () => {
     const el = { _v: "", checked: false, style: {}, className: "", textContent: "", innerHTML: "", validity: { badInput: false },
+      attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; },
       classList: { on: false, add(c) { if (c === "on") this.on = true; }, remove(c) { if (c === "on") this.on = false; }, contains(c) { return c === "on" && this.on; } } };
     Object.defineProperty(el, "value", { get() { return this._v; }, set(x) { this._v = x == null ? "" : String(x); } });
     return el;

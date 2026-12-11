@@ -173,12 +173,12 @@ function renderPayRows(shifts) {
       "renderOtReadNote", "renderPay"].map(grabFn),
   ].join("\n\n");
   const fn = new Function("times", "employees", "d", "$", "esc", "money", "ot", "tr", "jobs", "runs",
-    "timesInWholeWeeks",
+    "timesInWholeWeeks", "dateLocale",
     code + "\nrenderPay(ot);\nreturn $('payWeekRows').innerHTML;");
   return fn(shifts, [{ sync_id: "e1", name: "Alex" }],
     (s) => (s ? new Date(s) : null), $, (s) => String(s ?? ""),
     (n) => "$" + Number(n).toFixed(2), { otAfter: 40, otMult: 1.5 },
-    (k) => k, [], [], () => shifts);
+    (k) => k, [], [], () => shifts, () => "en-US");
 }
 
 const shift = (startIso, hours, rate, extra = {}) => ({

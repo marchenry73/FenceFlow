@@ -170,6 +170,7 @@ function sandbox(over) {
     fmtHrs: (v, digits = 1) => (Number(v) || 0).toFixed(digits),
     jobStatusLabel: (s) => `label:${s}`,
     d: (s) => (s ? new Date(s) : null),
+    dateLocale: () => "en-US",
     hoursOf: (t) => (new Date(t.ended_at) - new Date(t.started_at)) / 3600000,
     jobBySync: (sid) => (sid === "j1" ? { customer_name: "Smith" } : undefined),
     arAging: [],

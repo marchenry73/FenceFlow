@@ -156,8 +156,8 @@ function runRender(rows, { syncSrc = grabFn("syncJobChangesPanel") } = {}) {
   const dom = fakeDom();
   const code = grabFn("fieldChangeIsWaiting") + "\n" + grabFn("fieldHalfHead") + "\n"
     + grabFn("renderJobFieldChanges") + "\n" + syncSrc;
-  new Function("$", "d", "esc", "tr", "jobFieldChanges", code + "\nrenderJobFieldChanges();")(
-    dom.$, (x) => new Date(x), esc, tr, rows);
+  new Function("$", "d", "esc", "tr", "jobFieldChanges", "dateLocale", code + "\nrenderJobFieldChanges();")(
+    dom.$, (x) => new Date(x), esc, tr, rows, () => "en-US");
   return dom;
 }
 
@@ -204,8 +204,8 @@ const SETTLED_REQUEST = {
     ["who raised it", esc(tr("jobChangesRaisedBy", REPORT.changed_by))],
     ["the role they raised it as", esc(REPORT.changed_by_role)],
     ["whether it was a report or a question", esc(tr("repScReported"))],
-    ["that it has been marked seen", esc(tr("jobChangesSeenOn", new Date(REPORT.acknowledged_at).toLocaleDateString()))],
-    ["the date it came in", new Date(REPORT.at).toLocaleDateString()],
+    ["that it has been marked seen", esc(tr("jobChangesSeenOn", new Date(REPORT.acknowledged_at).toLocaleDateString("en-US")))],
+    ["the date it came in", new Date(REPORT.at).toLocaleDateString("en-US")],
   ]) ok(`a crew REPORT keeps ${what}`, shown(needle), `looked for: ${needle}`);
 
   for (const [what, needle] of [
@@ -305,7 +305,9 @@ console.log("\n3. The merge must not hide either half -- visibility, run for rea
 console.log("\n4. Actions: the one the drawing half had survived; the field half did not grow one:");
 // ===========================================================================
 {
-  const loadHist = grabFn("loadReapprovalHistory");
+  // The rows are drawn by paintReapprovalHistory since pass 66 (split out of
+  // the loader so a language change can repaint them without a read).
+  const loadHist = grabFn("paintReapprovalHistory");
   ok("the drawing half still offers its restore button, by the same data-reapprestore hook its " +
      "click handler listens for",
     loadHist.includes("data-reapprestore=") && loadHist.includes("tr('reapprovalRestoreBtn')"));

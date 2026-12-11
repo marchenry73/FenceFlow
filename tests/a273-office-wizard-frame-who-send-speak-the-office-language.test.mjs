@@ -104,9 +104,10 @@ test("the frame, Who and Send code has none of the old English", () => {
 
 test("the Send step, rendered for real in Spanish, has no English left", () => {
   const render = (c, job) => new Function("wiz", "zeroQuoteBlockedOn", "runs", "esc", "tr", "quoteLinkFor", "d",
-    "WIZ_STEP_NAMES", fn("function wizStepSendHtml(){") + "\nreturn wizStepSendHtml;")(
+    "WIZ_STEP_NAMES", "dateLocale", fn("function wizStepSendHtml(){") + "\nreturn wizStepSendHtml;")(
     { job }, () => false, [], esc, trFor(c), () => "https://example.invalid/q", (v) => new Date(v),
-    vm.runInNewContext(namesSrc.replace(/^const WIZ_STEP_NAMES = /, "").replace(/;\s*$/, "")))();
+    vm.runInNewContext(namesSrc.replace(/^const WIZ_STEP_NAMES = /, "").replace(/;\s*$/, "")),
+    () => ({ es: "es-US", fr: "fr-CA" })[c] || "en-US")();
   const es = render("es", { quote_approved_at: "2026-12-01T12:00:00Z", quote_approved_name: "Ana" });
   for (const s of [lang.es.jobSecQuotePage, lang.es.jobPreviewBtn, lang.es.wizMarkSentBtn, lang.es.wizAllSetHead,
     "Cambiar: Cliente", "Cambiar: Calendario y documentos", "Aprobado por Ana el "]) {

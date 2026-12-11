@@ -140,6 +140,7 @@ async function render(jobs, items) {
     msg: () => {},
     esc: (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
     d: (s) => (s ? new Date(s) : null),
+    dateLocale: () => "en-US",
     materialsStatusLabel: (s) => (s === "ORDERED" ? T.matStatusOrderedNotReceived : T.matStatusNotOrdered),
     ensureItemsForJobs: async () => ({ failedIds: new Set() }),
   };
