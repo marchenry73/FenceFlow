@@ -2313,7 +2313,7 @@
            screen, nothing in the console, and #vtabMap lit as the active
            view above a page that had not changed.
 
-           a254 walks the container nesting and fails if it is ever moved
+           a322 walks the container nesting and fails if it is ever moved
            back out, which a wiring test cannot see: the button and the
            box were each correct on their own. -->
       <div class="panel" id="mapBox" style="display:none">
@@ -37116,7 +37116,7 @@ $('openImport').addEventListener('click',()=>{ $('impOverlay').classList.add('on
    drawing, and the screen does not change. That is the bug that moved the
    box out of #tab-cal on 8 Dec 2026, surviving one view along, and it is
    why the switch is here rather than in a comment promising it is not
-   needed. a254 checks the panel the box lives in is the panel this opens. */
+   needed. a322 checks the panel the box lives in is the panel this opens. */
 $('vtabMap').addEventListener('click',()=>{
   const box=$('mapBox');
   if(box.style.display==='none'){ switchTab('jobs'); renderJobsMap(); }
