@@ -15801,11 +15801,20 @@ async function saveCatItemDialog(){
     // like a real part number on the phone that has to quote it.
     row.supplier_sku = $('ci_sku').value.trim() || null;
   }
+  // Save is held while the write is out. A new item gets a fresh sync_id on
+  // every call, so a double tap upserted two rows: the same item twice in the
+  // catalog and on every phone. Validation above refuses without touching the
+  // button. A thrown (offline) request shows the usual message. a349.
+  const saveBtn = $('catItemDialogSave');
+  if (saveBtn) saveBtn.disabled = true;
+  try {
   const { error } = await db.from('material_items')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
   if(error){ msg('catItemDialogMsg', error.message, 'err'); return; }
   $('catItemOverlay').classList.remove('on');
   await refreshCatalog();
+  } catch (e) { msg('catItemDialogMsg', String(e?.message || e), 'err'); }
+  finally { if (saveBtn) saveBtn.disabled = false; }
 }
 
 /* ---------- Suppliers (manufacturers table) ----------
@@ -15871,11 +15880,18 @@ async function saveSupplierDialog(){
     address: $('sup_address').value.trim(), hours: $('sup_hours').value.trim(),
     notes: $('sup_notes').value.trim(),
   };
+  // Held while the write is out, as the catalog item's Save is: a new supplier
+  // gets a fresh sync_id per call, so a double tap added it twice. a349.
+  const saveBtn = $('supDialogSave');
+  if (saveBtn) saveBtn.disabled = true;
+  try {
   const { error } = await db.from('manufacturers')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
   if(error){ msg('supDialogMsg', error.message, 'err'); return; }
   $('supOverlay').classList.remove('on');
   await refreshManufacturers();
+  } catch (e) { msg('supDialogMsg', String(e?.message || e), 'err'); }
+  finally { if (saveBtn) saveBtn.disabled = false; }
 }
 
 async function retireSupplierDialog(){
