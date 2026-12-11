@@ -3113,3 +3113,59 @@ Kept as proposed: three `font-size` values. The hero-band's own chip colours (`.
 1. **Bump `.attn .a span` to 13px so the headline stays a clear step above the reason.**
    - Against: that's a size change for its own sake, outside the floor rule. Colour already separates them. It would also grow every attention card on a phone.
    - **Killed.**
+
+## 2026-12-11, cycle 74: adversarial audit; Settings > App logins' "Company email" tick recovers after an offline failure (a394)
+
+### Audit
+- **Branch re-check:** 73 commits on `night-shift-2026-12-11` since `main`.
+  - Full sandboxed suite before any change: **4284 tests, 4151 pass, 0 fail**, 130 skipped, 3 todo (the known a26 items). Gates 28/28.
+  - The last ~15 commits (a380–a393) are almost all CSS 12px-floor bumps. Each has its own test, and the lint suites (a298, a333) stay green.
+- **Hunted:**
+  - **Dates / timezones:** every `toISOString().slice(0,10)` left in `dashboard.html` is a week *key*, built the same way on both sides of every comparison and never shown, so it can't be off by a day. `mailTimeLabel`'s one is a fallback after `Intl` fails. The mail template's `job_date` reads `jobs.scheduled_date` as a timestamp in local time, the same as `d()` and `localDayInput`. No off-by-one found.
+  - **Recent keyboard code (a368–a370):** Escape, the Tab trap and focus return were re-read. Each one picks only the top `.overlay.on`, steps aside for the confirm dialog, and gives up when focus won't move. Nothing wrong found.
+  - **Held controls with a bare await:** I listed all 70 `.disabled = true` sites in `dashboard.html`. The ones that can still stick dimmed when a call throws are the six from backlog item (cycle 55). a386 fixed two of them. The worst of the rest is the seat's **"Company email" checkbox** (`wireSeatMailToggles`). It is in the same table a386 fixed and was missed there. A thrown `set_mail_access` leaves the box dimmed **and showing a tick that was never saved**, so an owner sees a manager as allowed to use company mail when they're not, with no message. That's a permission lie, which makes it the most serious item found.
+
+### 1. Proposal & competitor benchmark
+Wrap `set_mail_access` in the same try/catch a386 gave `set_member_role`. On a throw: take the tick back, make the box live again, and show the translated network line in `#seatMsg`.
+Benchmark: Google Workspace admin and Jobber's team settings both put an optimistic toggle back, with an error toast, when the save fails. A switch never keeps showing a state the server refused or never got.
+
+### 2. Devil's advocate
+- **"supabase-js returns `{error}` on a failed fetch, so it never throws."** a386 answered this already. A token refresh, an aborted request or the auth lock can reject before PostgREST's wrapper. The guard costs three lines.
+- **Clutter / ES/FR / dark mode / 360px:** no new UI. The message is the existing `errNetwork` key (en/es/fr all present), shown in the existing `#seatMsg` line, which wraps.
+- **Tests / ids / queries / offline:** no id, query, RPC argument or i18n key changes. `mail-render.test.mjs` pins the exact `db.rpc('set_mail_access', { p_profile: id, p_allowed: want })` text, and it still matches.
+- **Simpler option:** a shared `rpcSafe()` helper. It's better long-term, but changing ten call sites in one cycle is riskier than one site that copies a reviewed pattern. Debated below.
+
+### 3. Refined solution
+Kept as proposed: one site, the a386 shape word for word.
+
+### 4. Implement
+- `website/dashboard.html` `wireSeatMailToggles`: `let error; try { ({ error } = await db.rpc(...)); } catch (e) { error = { message: plainError(...) || tr('errNetwork') }; }`. The existing `cb.disabled = false` and `cb.checked = !want` lines now run on a throw too.
+- New `tests/a394-mail-access-toggle-recovers-offline.test.mjs` (5 tests). It lifts the real `wireSeatMailToggles` and runs it against a fake DOM and db:
+  - a throw: tick back, box live, the plain message shown;
+  - a throw with no message: falls back to `errNetwork`, and an un-tick is put back too;
+  - a refusal: unchanged behaviour;
+  - a save: the tick stays, with the exact RPC arguments and "granted" message;
+  - a canary: the planted pre-a394 handler leaks the rejection, keeps the unsaved tick and stays dimmed.
+
+### 5. Test, re-check & bug hunt
+- a394 5/5. Gates **28/28**.
+- Full sandboxed suite: **4289 tests, 4156 pass, 0 fail**, 130 skipped, 3 todo (+5, exactly a394's tests).
+- **Diff re-read:** line by line. One handler changed and nothing else.
+- **Edge cases:**
+  - Double tap: the box is disabled while the call is out, as before.
+  - The table reloading mid-call: the handler only touches its own `cb`, so a detached box is harmless.
+  - A long fr/es message: `#seatMsg` wraps.
+  - Keyboard: Space toggles the box, which takes the same path.
+- **Not checked:** a real browser (queued as a by-eye item). Live tests and Gradle not run.
+
+### New ideas debated
+1. **A shared `rpcSafe(name, args)` that turns a throw into `{ error }` with the plain message.** There are now ~10 hand-copied catch blocks.
+   - Against: moving every site at once is a big diff across money and permission paths. Each site also does different clean-up.
+   - **Survives (low)**, but only adopted one site at a time as each remaining site is fixed, starting with device keys. Never as a sweep.
+2. **Device keys' Revoke and Make a key recover offline (next).**
+   - Against: device keys are rarely used.
+   - For: Revoke is the one security action in Settings. If it fails silently, an owner may believe a lost phone is locked out when it isn't. Small fix with the same pattern.
+   - **Survives; next cycle.**
+3. **Re-read the whole seat table from the server after every toggle, as the role picker does.**
+   - Against: one more round trip per tick. The checkbox's own state is already accurate after this fix.
+   - **Killed.**

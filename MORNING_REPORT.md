@@ -3362,4 +3362,18 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Not run:** live tests and Gradle. No real-browser check (queued as a by-eye item).
   - **Ideas:**
     - **Killed:** bumping the attention headline to 13px to keep a size step over the reason. Colour already separates them.
+- **Cycle 74 (a394, audit): Settings > App logins' "Company email" tick no longer lies after an offline failure.**
+  - **Audit:**
+    - Full suite re-run on the branch (green).
+    - Date and timezone sweep: none found.
+    - Re-read of the Escape, Tab-trap and focus-return code: OK.
+    - Swept all 70 held-button sites. The worst left was this checkbox. It's in the same table a386 fixed and was missed there.
+  - **What:** if the save call threw (offline, a dropped connection), the box stayed greyed out, still ticked or unticked as the owner had just set it, though nothing was saved. So a manager could look allowed to use company mail when they weren't, with no message. Now the tick goes back, the box is live again, and "Could not reach FenceFlowApp…" shows in the owner's language.
+  - **Tests:** new a394 (5 tests, including a canary on the old code). mail-render still green. Full sandboxed suite: 4289 tests, 4156 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28.
+  - **Not run:** live tests and Gradle. No real-browser check (queued as a by-eye item).
+  - **Ideas:**
+    - **Next:** device keys' Revoke and Make a key, same fix. Revoke is a security action, so a silent failure there matters most.
+    - **Low:** a shared `rpcSafe()` helper, adopted one site at a time.
+    - **Killed:** reloading the whole seat table after every tick. It's an extra round trip, and the box is already accurate.
+  - **Not permitted:** running the untracked `scanheld.tmp.mjs` helper needed approval, so I did the same scan with the search tool. That file is still untracked and uncommitted.
 

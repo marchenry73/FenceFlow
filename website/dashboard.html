@@ -32557,7 +32557,16 @@ function wireSeatMailToggles(rows){
       const who = rows.find(r => r.id === id)?.full_name || tr('seatThisPerson');
       const want = cb.checked;
       cb.disabled = true;
-      const { error } = await db.rpc('set_mail_access', { p_profile: id, p_allowed: want });
+      // A THROWN call (offline, a dropped connection) used to escape: the box
+      // stayed dimmed AND kept the new tick, which was never saved -- an owner
+      // read "allowed" beside someone who still can't use company mail. Now a
+      // throw reads like a refusal: the tick goes back and the box is live. a394.
+      let error;
+      try {
+        ({ error } = await db.rpc('set_mail_access', { p_profile: id, p_allowed: want }));
+      } catch (e) {
+        error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+      }
       cb.disabled = false;
       if (error) { cb.checked = !want; return msg('seatMsg', error.message, 'err'); }
       msg('seatMsg', tr(want ? 'setMailAccessGranted' : 'setMailAccessRevoked', who), 'ok');
