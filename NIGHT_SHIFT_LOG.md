@@ -865,3 +865,39 @@ As proposed. Use `margin-top`/`margin-bottom`, not the `margin` shorthand, so `.
 - **Lesson:** a338 measured `--orange-dk` on the surface and the paper but never asked where each `.jt-clear` was used. a340 now checks the navy headers. The cycle-18 backlog lint (no fill-only colour as text) should also check text classes used inside `.sheet-head`.
 - **Found, backlogged:** `.btn-sm` (every other sheet's Close, the jobs toolbar's buttons) is about 28px tall, also under 44px. It's used in many places, so it needs its own slice with a 360px check.
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 21: every office button is a 44px target on a phone (a341)
+
+### 1. Proposal & competitor benchmark
+- **Change:** in dashboard.html, below 640px (screen only), `.btn` gets `min-height:44px; min-width:44px`. Every `.btn-sm` is also a `.btn`, so one rule covers about 200 buttons. The top bar and the sheets' title bars trim their vertical padding to 6px, so they stay 56px tall. The floating drawer button grows from 38px to 44px and re-centres (`top:6px`). `a.btn` turns inline-flex so its label is centred.
+- **Why:** cycle 20's backlog item. `.btn-sm` (every sheet's Close, the toolbars' Export/Import/New Job, the calendar's Week/‹/Today/›, the bell, Settings' Save) was about 28px tall, and a plain `.btn` about 38px. The bell and the calendar arrows were also narrower than 44px. The owner uses the office on a phone, often with gloves on.
+- **Benchmark:** Material asks for 48dp targets, Apple HIG for 44pt. Jobber's and Housecall Pro's mobile web screens use full-height buttons (about 44-48px) on phones and denser ones on desktop. That's the same split as here: phone only, desktop untouched.
+
+### 2. Devil's advocate
+- **"Taller buttons push content down on a small screen."** Toolbars and cards get up to 16px taller per row of buttons. Against that, a 28px button is a missed tap, and on a phone that costs more than 16px of scrolling. The two bars that stay on screen (the top bar and the sticky sheet titles) give the height back, so the always-visible chrome doesn't grow.
+- **"The sticky filters sit at `top:57px`. A taller top bar would hide their top edge."** That's why the top bar's padding drops to 6px: 6 + 44 + 6 = 56. a341 asserts the sum.
+- **"The drawer button floats at a fixed spot."** It was 38px at `top:9px`, centred in 56. At 44px it needs `top:6px` to stay centred, and it still fits in the bar's 62px left padding (12 + 44).
+- **ES/FR (~30% longer):** min-height/min-width only set a floor. Long labels still wrap. No `nowrap` was added. The calendar's nav row (Semaine / ‹ / Aujourd'hui / ›) is about 260px at 360px, inside the ~324px content box, and `.cal-head` wraps anyway.
+- **Dark mode:** sizes only, no colours.
+- **Desktop:** untouched. a341 asserts there's no floor outside the phone block and that `.btn-sm` keeps its padding and size.
+- **Simpler option?** Only `.btn-sm`. Rejected: a plain `.btn` at 38px is also under 44, and the rule is the same size either way. Use cycle 20's invisible box (a negative margin) instead? Rejected: these buttons have a visible border or fill, so the visible box grows anyway. A bigger visible button on a phone is the normal pattern.
+- **Tests/ids/handlers:** no markup, ids or JS changed. `style.display = ''` on a link button falls back to the phone rule's inline-flex.
+- **Not covered:** `.chip` (Reports' range presets, bell filters) and fence3d/admin buttons aren't `.btn`. Backlogged.
+
+### 3. Refined solution
+As proposed. Use `padding-top`/`padding-bottom`, not the shorthand, so the drawer's `body.signed-in header{padding-left:62px}` and the sheets' 18px sides stay.
+
+### 4. Implement
+- `website/dashboard.html`: one phone block (5 rules) plus a comment, after the `.filters{top:57px}` rule.
+- New `tests/a341-office-buttons-44px-on-phone.test.mjs` (3 tests):
+  - the 44x44 floor and the `a.btn` centring, only inside the phone block; desktop `.btn-sm` unchanged; every `.btn-sm` in the markup and templates is also a `.btn`;
+  - the top bar adds up to 56px, under the 57px sticky offset; the drawer button is 44px, centred, and inside the bar's left padding;
+  - the sheet title bar adds up to 56px with its side padding untouched.
+
+### 5. Test, re-check & bug hunt
+- a341 + a340 + a338 + a333 + a260: 20/20.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **3833 pass, 0 fail, 130 skipped, 3 todo** (cycle 20's 3830 plus a341's 3). The "failing tests" block is a26's known `todo`.
+- Gates: **28/28**.
+- Re-read the diff line by line: 5 rules and a comment. No later rule sets `header` or `.sheet-head` padding or a `.btn` height, so nothing overrides the block. `a.btn{display:inline-block}` (line 178) has the same specificity and comes earlier, so the phone rule wins. `@media screen` keeps print unchanged.
+- No `.btn` has an inline height. The bell's own `padding:6px 9px` stays; the floor just makes the box 44x44.
+- Not checked by eye: no browser in this session.

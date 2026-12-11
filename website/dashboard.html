@@ -1821,6 +1821,25 @@
   .btn,.btn-sm{border-radius:6px}
   /* The filter bar sticks UNDER the top bar, not behind it. */
   .filters{top:57px}
+  /* ON A PHONE EVERY BUTTON IS A 44px TARGET. .btn-sm (6px padding, 13px
+     text) was about 28px tall and a plain .btn about 38px -- under the
+     44-48px rule for thumbs and gloves -- and the bell and the calendar's
+     arrows were narrower still. min-height/min-width only set a floor, so
+     long es/fr labels still wrap and nothing on a desktop moves.
+     The two bars that carry buttons give the height back in padding, so the
+     top bar stays at 56px (the 57px sticky offset above still holds) and a
+     sheet's title bar doesn't eat more of a small screen. The drawer button
+     floats over the top bar's left end, so it grows to match and re-centres.
+     a.btn is inline-block, which would leave its label at the top of the
+     taller box; inline-flex centres it the way a <button> centres itself.
+     a341. */
+  @media screen and (max-width:640px){
+    .btn{min-height:44px;min-width:44px}
+    a.btn{display:inline-flex;align-items:center;justify-content:center}
+    header{padding-top:6px;padding-bottom:6px}
+    #officeMenuBtn{top:6px;width:44px;height:44px}
+    .sheet-head{padding-top:6px;padding-bottom:6px;min-height:56px}
+  }
 
   /* ---- The bell, and the toast stack --------------------------------- */
   .bell-btn{position:relative;padding:6px 9px}

@@ -2764,3 +2764,23 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
 - **Not checked by eye:** no browser in this session.
 
+## Night shift 2026-12-11, cycle 21: every office button is a 44px target on a phone
+- **What changed:**
+  - On phones (640px and narrower), every office button is now at least 44px tall and 44px wide. That covers about 200 buttons: every sheet's Close, the toolbars, the calendar's arrows, the bell and Save Settings. Desktop is unchanged.
+  - The top bar and the sheets' title bars use less padding, so they stay 56px tall. The menu button grew to 44px and stays centred.
+  - a341 guards it.
+- **Why:** small buttons were about 28px tall and normal ones about 38px. Both are under the 44-48px size for thumbs and gloves.
+- **Tests run:**
+  - a341 + a340 + a338 + a333 + a260: 20/20.
+  - Full sandboxed suite: **3833 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:**
+  - Fixing only the small buttons. Normal buttons are under 44px too, and the fix is the same one rule.
+  - An invisible tap area like cycle 20's. These buttons have a visible border or fill, so the button would look bigger anyway.
+- **Backlogged:**
+  - Chips (Reports' date ranges, the bell's filters) aren't buttons of this class and are still small.
+  - admin.html and the 3D studio have their own button styles.
+  - Touch tablets wider than 640px keep the desktop sizes.
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
+- **Not checked by eye:** no browser in this session. Please look at a phone width (360px) in en/es/fr: the top bar and sheet title bars should be the same height as before.
+
