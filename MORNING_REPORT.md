@@ -3108,4 +3108,9 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Assumption:** with mail not set up, Tell is hidden and the banner's only button is the outlined Copy. That's left as is, because the filled "Copy link" sits just below. If you'd rather keep a filled button in the banner then, it's noted as an option in NIGHT_SHIFT.md.
   - **Rejected:** removing the duplicate Copy button (a bigger call than restyling it, and a198 pins it). A shared ghost style for every amber box was deferred, because no other amber box has a ghost button yet.
   - **Permissions:** `node scripts/run-offline-tests.mjs` needed approval, so the suite ran as `node --test --import ./scripts/sandbox/register.mjs` (the same offline sandbox).
+- **Cycle 54, a374: Catalog's "Change prices by %" box has one filled button.**
+  - **Changed:** Preview and Apply were two filled orange buttons side by side. Preview is now outlined, like the Catalog toolbar buttons just above it. Apply stays the one filled button. It's still dim until a preview exists for the current settings, and then it lights up. Sizes, ids, strings and handlers are unchanged, so 360px and es/fr behave as before. Light and dark both use theme tokens.
+  - **Tests:** a374 (5 new, including a planted filled Preview). a117, a372, a260 and a325 are green. Gates 28/28. Full sandboxed suite: 4161 tests, 4028 pass, 0 fail, 130 skipped, 3 todo (+5, exact). Live tests not run (they reach production). Gradle still can't run. Not yet checked in a real browser; the by-eye steps are in the backlog.
+  - **Rejected:** switching which button is filled as the flow moves along (extra JS for a cosmetic gain, and a colour change under the cursor), and a red Apply (Undo exists, and red reads as "delete").
+  - **Permissions:** a shell heredoc append to the docs needed approval, so they were edited with the editor tool.
 

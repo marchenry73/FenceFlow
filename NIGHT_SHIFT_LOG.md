@@ -2170,3 +2170,32 @@ Copy gets `btn-ghost`. One CSS rule, `#q_reapproval .btn-ghost{border-color:var(
 ### New ideas debated
 1. **Drop "Copy the quote link again" entirely**, since "Copy link" is right under it. **Killed.** a198 pins the button and its history. Some owners will read the banner and act there, and removing a control is a bigger call than restyling one.
 2. **A shared `.warn-surface .btn-ghost` rule for every amber box** (`.note`, `.setup-todo`, `.chg-wait`). **Deferred.** No other amber box carries a ghost button today. Add it when one does.
+
+## 2026-12-11, cycle 54: Catalog's bulk price box has one filled button (a374)
+
+### 1. Proposal & competitor benchmark
+This is the next pair from cycle 52's "one primary CTA per screen" audit. Catalog > "Change prices by %" showed Preview and Apply as two filled orange buttons side by side. The proposal: make Preview `.btn-ghost` and keep Apply filled. Apply is the commit, and the flow is Preview, then Apply. Shopify's bulk editor and Stripe's price changes both have a quiet secondary step and one primary that is disabled until there's something to save. Jobber's price-list update follows the same pattern. As in cycle 52, this is from general product knowledge; nothing was looked up online.
+
+### 2. Devil's advocate
+- **Before a preview, the only filled button is disabled (dimmed), so nothing bright invites the first step.** True. But the box opens with an empty % field, and the outlined Preview sits right after it, at the same size as Close. A disabled primary that "wakes up" once its precondition is met is a common pattern, and the dimmed orange even shows where the flow ends.
+- **Swap the classes dynamically instead (Preview filled until a preview exists, then Apply)?** Rejected. It adds JS state to three handlers (open, input, build) for a cosmetic gain, and buttons that change colour under the cursor are confusing.
+- **Dark mode / tokens:** `.btn-ghost` is `--text` on transparent with a `--line` border, all tokens. It's the same look as the four Catalog toolbar buttons directly above, on the same surface.
+- **360px / ES / FR:** colour only. `.btn` already has a 1px transparent border, so the size and wrapping are identical.
+- **Tests / ids:** a117 pins the ids, `disabled` on Apply, the invalidation wiring and the label keys. None of those change.
+- **Simpler option:** this is already the one-class version.
+
+### 3. Refined solution
+As proposed, plus one sentence in the box's existing comment.
+
+### 4. Implement
+- `website/dashboard.html`: one class added, and the comment extended.
+- New `tests/a374-catalog-bulk-price-has-one-filled-button.test.mjs` (5 tests). Apply is filled and starts disabled. Preview is `btn btn-sm btn-ghost` and keeps its `data-t` and `type`. The box's static markup has exactly one filled button (Apply). Preview is still wired to `catBulkBuildPlan`. A planted filled Preview is caught.
+
+### 5. Test, re-check & bug hunt
+- a374 5/5. a117, a372, a260 and a325 are green (35/35 together). Gates **28/28**.
+- Full sandboxed suite: **4161 tests, 4028 pass, 0 fail**, 130 skipped, 3 todo (+5, exact).
+- Diff re-read: the box isn't inside a `.sheet-head` or `header`, so neither ghost override applies. `.btn:focus-visible` and `.btn:disabled` still apply. Double-click on Apply is already covered (it's disabled before the await). Changing the % or the rounding after a preview still dims Apply. Pressing Enter in the % field does nothing, because there's no form. No handler changed.
+- Not done: a real-browser look (by-eye steps in NIGHT_SHIFT.md). A shell heredoc append to the log needed approval, so the docs were edited with the editor tool instead.
+
+### New ideas debated
+1. **Make Apply a danger colour, since it rewrites many prices.** **Killed.** Undo exists right after, and red would read as "delete".

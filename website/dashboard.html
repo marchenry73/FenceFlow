@@ -3331,7 +3331,9 @@
              It acts on the filtered view and nothing else, so the way to
              limit the damage is the same control that limits what you can
              see. Apply stays disabled until a preview has been produced for
-             these exact settings. -->
+             these exact settings. Apply is the one filled button: Preview
+             is the outlined step before it, so the orange lights up only
+             once there is something to apply. -->
         <div id="catBulkBox" class="panel" style="display:none;margin:0 0 12px">
           <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
             <div><label data-t="catBulkPct">Change by (%)</label>
@@ -3341,7 +3343,7 @@
                 <option value="cent" data-t="catBulkRoundCent">The cent</option>
                 <option value="dollar" data-t="catBulkRoundDollar">The dollar</option>
               </select></div>
-            <button class="btn btn-sm" type="button" id="catBulkPreview" data-t="catBulkPreviewBtn">Preview</button>
+            <button class="btn btn-sm btn-ghost" type="button" id="catBulkPreview" data-t="catBulkPreviewBtn">Preview</button>
             <button class="btn btn-sm" type="button" id="catBulkApply" disabled data-t="catBulkApplyBtn">Apply</button>
             <button class="btn btn-sm btn-ghost" type="button" id="catBulkCancel" data-t="catBulkCancelBtn">Close</button>
           </div>
