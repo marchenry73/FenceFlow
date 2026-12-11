@@ -901,3 +901,52 @@ As proposed. Use `padding-top`/`padding-bottom`, not the shorthand, so the drawe
 - Re-read the diff line by line: 5 rules and a comment. No later rule sets `header` or `.sheet-head` padding or a `.btn` height, so nothing overrides the block. `a.btn{display:inline-block}` (line 178) has the same specificity and comes earlier, so the phone rule wins. `@media screen` keeps print unchanged.
 - No `.btn` has an inline height. The bell's own `padding:6px 9px` stays; the floor just makes the box 44x44.
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 22 (adversarial audit): the job sheet's date box shows the calendar's day, so Save no longer moves a job (a342)
+
+### Audit first
+- Baseline before any change: full sandboxed suite **3833 pass, 0 fail, 130 skipped, 3 todo** (a26's known todo); gates **28/28**.
+- Re-read the branch's commits since `bff5dd51`. Twenty of the 21 change only CSS, tokens or i18n. The logic ones:
+  - cycle 11's checkout guard (`setCheckoutBusy`): no bug. A re-render while a request is out makes fresh enabled buttons, but the `checkoutBusy` flag still blocks a second request, and `setCheckoutBusy(false)` only re-enables buttons it disabled itself. A non-JSON error page throws inside `res.json()`, and the catch gives the buttons back.
+  - cycle 14's blocked screen: every key exists in en/es/fr, and the `data-t` keys match the `tr()` keys.
+  - cycle 21's phone block: `header{...}` matches only the one `<header>`. `a.btn{display:inline-flex}` could un-hide a link button hidden by a weaker class rule, but the earlier `a.btn{display:inline-block}` already had that specificity, and the only `[hidden]` rules are for non-`.btn` elements. No regression.
+- Then I went looking for timezone off-by-ones (in the brief, and never audited tonight). `toISOString().slice(0,10)` appears 12 times. The weekly keys use it on both sides of a comparison, so they're consistent, and the CSV file names don't matter. **Two are a real bug:** the job sheet's `#j_scheduled_date` and the wizard's `#wz_sched_date` read `scheduled_date` as a **UTC** day. The calendar, the job lists, Today/This week and every alert read the **local** day (`d(s)`). `saveJob` always writes the box back as 08:00 local, unless the box is locked.
+  - **Failure:** a job stored at 7pm in New York (00:00Z the next day, which `GuestSeeder` and `JobDetailViewModel`'s shifts can produce), or at the usual 08:00 anywhere at UTC+9 or later, shows the next or previous day in the sheet. The calendar shows the right day. Open the sheet, change the price, press Save, and the job silently moves a day, and the crew turns up on the wrong day. A malformed stored date made `toISOString()` throw a RangeError, so `showJob` never finished and the sheet wouldn't open.
+
+### 1. Proposal & competitor benchmark
+- **Change:** one helper, `localDayInput(s)`, next to `d()`. It returns the local `yyyy-mm-dd`, or `''` for a blank or unreadable value. Both date boxes use it. The save paths are unchanged.
+- **Why:** this is the most serious problem the audit found. It corrupts data with no warning, and the business flow it breaks is the schedule. Everything else found was cosmetic.
+- **Benchmark:** Jobber, Housecall Pro and ServiceTitan store a visit as a moment and show and edit it in the account's time zone everywhere. A job's date never differs between the calendar and the job form. That's the invariant this restores.
+
+### 2. Devil's advocate
+- **"Store a date-only column instead."** That's the right long-term model, but it's a schema change plus a phone sync contract change (`CloudTime.parseMillis`). Both are off-limits tonight. Killed for tonight and backlogged.
+- **"Only send the date when it changed."** That would also keep a phone's 07:00 instead of rewriting it as 08:00. But `saveJob` builds one patch that other code and tests (`dashboard-crew-access`) inspect, and that's a behaviour change in the save contract. The read fix alone keeps the day. Backlogged as a refinement.
+- **"Office and phone in different time zones."** Then they disagree whatever the box does. The sheet now at least agrees with the calendar beside it, which is the owner's own view.
+- **UI / dark / 360px / ES/FR:** no markup, CSS or strings changed. A date input shows a value in the browser's locale either way.
+- **Tests/ids:** the ids are the same. `mail-job-sheet` looks for the `$('j_scheduled_date').value=` prefix, which is kept. a278 evaluates `wizStepScheduleHtml` on its own, so it now injects the helper's source too (one line; its assertions are unchanged, and `2026-12-14T13:00Z` still reads as the 14th from UTC-13 to UTC+10).
+- **Simpler option?** Inline the expression twice. Rejected: the helper is the same size and gives the invariant one name to test.
+
+### 3. Refined solution
+As proposed. The helper is a `function` with no dependency on `d()`, so tests can lift it out.
+
+### 4. Implement
+- `website/dashboard.html`: `localDayInput` (plus a comment) and the two call sites.
+- `tests/a278-...`: injects the helper.
+- New `tests/a342-job-date-box-shows-the-calendars-day.test.mjs` (4 tests). It sets `TZ=Asia/Tokyo` before making any Date, and skips the Tokyo case if the runtime ignores it (here it didn't).
+  - The local day for 00:05, 08:00, 19:00 and 23:59, with zero padding, and `''` for null, blank and junk.
+  - Tokyo: an 08:00 job on the 14th. **Positive control:** the old expression says the 13th. Save writes back exactly what was stored.
+  - Open and Save keeps the day for six times of day, an 08:00 job is unchanged, and an unscheduled job stays null.
+  - Source: both boxes use the helper, no `scheduled_date).toISOString()` is left, the two `T08:00:00` saves are intact, and the calendar's day cells use local days.
+
+### 5. Test, re-check & bug hunt
+- a342 + a278 + mail-job-sheet + dashboard-crew-access + a310 + office-owner-asks: **78/78**.
+- Full sandboxed suite: **3837 pass, 0 fail, 130 skipped, 3 todo** (3833 + 4).
+- Gates: **28/28**.
+- Re-read the diff line by line: 15 lines of helper and comment, two one-line call sites, and one test line. Edge cases: `null`, `''` and `undefined` give `''`, so an empty box is saved as `null`, as before. An Invalid Date gives `''` instead of throwing. Years before 1000 (unpadded) can't come from a date picker. A double click can't affect a read.
+- The other `toISOString().slice(0,10)` uses were left alone on purpose: the weekly keys (both sides use the same transform) and the CSV file names (UTC "today" in a file name is harmless).
+- Not checked by eye: no browser. The UI is unchanged.
+
+### New ideas debated
+1. **Store `scheduled_day` as a date-only column, with the time apart.** *For:* it ends this class of bug for good, including office and phone in different zones. *Against:* a migration, RLS/guard function changes (`guard_job_assignment` compares the timestamp) and a phone sync change, so it can't be done or tested tonight. **Survives as an owner decision** in the backlog.
+2. **Keep the stored time-of-day when the sheet's date box is unchanged** (send nothing, or keep the old hour, as the calendar drag already does). *For:* a phone's 07:00 start stops being rewritten to 08:00 on every office Save. *Against:* it changes the save patch other tests inspect. It's still small and local, so it **survives**, for a cycle with its own tests.
+3. **A lint test: no `toISOString().slice(0,10)` fed to an input's `value` anywhere on the site.** *For:* it stops this coming back. *Against:* a342 already bans the `scheduled_date` form, and the other uses are legitimate keys, so a general rule needs an allowlist for little gain. **Killed**; a342's ban covers the real risk.

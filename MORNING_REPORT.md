@@ -2784,3 +2784,20 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
 - **Not checked by eye:** no browser in this session. Please look at a phone width (360px) in en/es/fr: the top bar and sheet title bars should be the same height as before.
 
+## Night shift 2026-12-11, cycle 22 (adversarial audit): opening a job and pressing Save no longer moves it a day
+- **Audit:** the full suite (3833 pass, 0 fail) and the gates (28/28) were green before I changed anything. I re-read every commit on the branch. The logic changes (the checkout guard, the blocked screen, the phone button block) hold up. Details are in the log.
+- **Bug found and fixed:** the job sheet's date box (`#j_scheduled_date`) and the new-job wizard's (`#wz_sched_date`) showed the job's day in UTC. The calendar and the job lists show the local day. Save always writes the box back.
+  - For a job stored in the evening in the US (a phone can store one, e.g. at 7pm in New York), or at 08:00 in Asia or Australia, the sheet showed a different day than the calendar. Changing anything else and pressing Save silently moved the job a day.
+  - A broken stored date also stopped the sheet from opening.
+  - Both boxes now use one helper, `localDayInput`, and show the calendar's day (an empty box for a broken value). The save code is unchanged.
+- **Tests run:**
+  - New a342 (4 tests, including a real Tokyo-time-zone case with a check that the old code fails it). a278 now loads the helper too; its assertions are unchanged.
+  - a342 + a278 + the five job-sheet and crew-access tests: 78/78.
+  - Full sandboxed suite: **3837 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:**
+  - A date-only database column. That's the right long-term fix, but it needs a migration and a phone sync change. Backlogged for you to decide.
+  - A site-wide lint for this pattern. The remaining uses are safe internal keys.
+- **Backlogged:** keep a phone's start time (e.g. 07:00) when an office Save doesn't change the date. Today it becomes 08:00.
+- **Not checked by eye:** no browser in this session. No visible UI changed.
+

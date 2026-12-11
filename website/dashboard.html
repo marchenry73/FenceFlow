@@ -6006,6 +6006,21 @@ const empPayCell = (e) => (employeesHavePay && e.pay_type === 'PER_FOOT')
     + ` <span class="pill" style="font-size:11px">${esc(tr('empPayPerFoot'))}</span>`
   : payCell(e.hourly_rate);
 const d = s => s ? new Date(s) : null;
+/* THE DAY A JOB IS ON, AS A DATE BOX SHOWS IT: yyyy-mm-dd in the office's own
+   time zone, the day the calendar, the lists and every alert put it on (they
+   all read d(s) in local time). The job sheet and the wizard used
+   toISOString().slice(0,10), the UTC day. That is a different day whenever
+   the stored moment sits across UTC midnight from local time -- a job a phone
+   saved at 7pm in New York, or the usual 08:00 anywhere east of UTC+8 -- and
+   because Save always writes the box back (as 08:00 local), opening the sheet
+   and pressing Save moved the job a day. An unreadable value gives an empty
+   box instead of throwing, which used to stop the sheet opening at all. */
+function localDayInput(s){
+  const x = s ? new Date(s) : null;
+  if (!x || isNaN(x.getTime())) return '';
+  const p2 = n => String(n).padStart(2, '0');
+  return x.getFullYear() + '-' + p2(x.getMonth() + 1) + '-' + p2(x.getDate());
+}
 
 /* Test-fixture jobs (jobs.is_test_fixture) are hidden from every office view.
    Filtering happens once, where jobs are loaded, so every tab follows. Only
@@ -23644,8 +23659,7 @@ async function showJob(id){
   // priced-by readouts. See paintJobReadouts.
   paintJobReadouts();
 
-  $('j_scheduled_date').value=openJob.scheduled_date
-    ? new Date(openJob.scheduled_date).toISOString().slice(0,10) : '';
+  $('j_scheduled_date').value=localDayInput(openJob.scheduled_date);
   // Only people still on the crew can be given new work.
   const sel = $('j_assigned_employee_id');
   // Someone who assigns work is offered the whole crew, not whatever rows the
@@ -25585,7 +25599,7 @@ async function wizCommitEstimate(){
 
 function wizStepScheduleHtml(){
   const j = wiz.job;
-  const dateVal = j.scheduled_date ? new Date(j.scheduled_date).toISOString().slice(0,10) : '';
+  const dateVal = localDayInput(j.scheduled_date);
   const crewOpts = employees.filter(e=>e.is_active!==false)
     .map(e=>`<option value="${esc(String(e.sync_id))}" ${j.assigned_employee_sync_id===e.sync_id?'selected':''}>${esc(e.name)||esc(tr('jobCrewUnnamed'))}</option>`).join('');
   // Labels reuse the job sheet's keys: these inputs write the same job columns.
