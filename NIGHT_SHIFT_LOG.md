@@ -1853,3 +1853,32 @@ Read `editId = tplEditing` once before the write, so opening another template mi
 ### New ideas debated
 1. **Also refuse a gone template in the list's edit tap.** It already does (`setTplGone` on a null select). No change.
 2. **Turn the message into "…saved as new" with an automatic insert.** **Killed.** Writing a row the owner didn't ask for is surprising. One more tap is clearer.
+
+## 2026-12-11, cycle 44: French elisions keep their apostrophe (a364)
+
+### 1. Proposal & competitor benchmark
+Fix the French strings that lost an elision apostrophe: `mailDraftGone` "nexiste" → "n’existe" and `setTplBody` "qu il" → "qu’il" (both backlogged in cycle 43). A sweep for the same slip found a third: `mailDraftNoFiles` "avant denvoyer" → "d’envoyer". Then add a test so the next one is caught. To a French-speaking contractor, a missing elision reads as machine-made copy. Jobber and Housecall Pro ship professionally localized French (Quebec is a core market for both), and that sets the bar for trust.
+
+### 2. Devil's advocate
+- **Trivial?** It is. But it's visible on screens a French user meets every day: the template intro on Settings → Mail templates, and the composer's draft messages.
+- **Escaping risk:** a raw `'` inside a single-quoted string would break the whole dictionary module, which means every French page. Using `’` (already the file's majority form) can't break the parse.
+- **A lint test that cries wolf:** French has real words that look like glued elisions ("donc", "lequel", "quelle", "question"). So the word list is narrow, and the planted test asserts real words pass. It caught its own first draft flagging "quelle".
+- **ES/FR length, dark mode, 360px, ids, queries, offline:** text only, the same length ±1 character. No markup, query or id change.
+- **Simpler option:** fix the three strings with no test. Rejected. The test costs about 40 lines and guards the whole file.
+
+### 3. Refined solution
+Three copy fixes with `’`. a364 pins the three strings and sweeps every French string for glued forms (n’/d’/l’/qu’/c’/s’/j’ + common vowel-start words) and for space-split ones ("qu il"). A planted case proves the old strings are caught and real words aren't.
+
+### 4. Implement
+- `website/js/i18n/fr.mjs`: the three strings.
+- New `tests/a364-french-elisions-keep-their-apostrophe.test.mjs` (3 tests).
+
+### 5. Test, re-check & bug hunt
+- a364 3/3, a363 5/5. Gates **28/28**.
+- Full sandboxed suite: **4095 tests, 3962 pass, 0 fail**, 130 skipped, 3 todo (+3, exactly a364's three). The `a26:210` entry under "failing tests" is its long-standing `todo`, not a failure.
+- Diff re-read: only the three values changed. The quotes are balanced, and the module imports cleanly (the test imports it).
+- Grepped every page under website/ (the inline quote/welcome/lead dictionaries too) for common glued forms: none.
+
+### New ideas debated
+1. **Normalize every `\'` in fr.mjs to `’`.** **Killed** for tonight. Both render the same, and it would be a churn diff in a 1,900-line file with no user-visible gain.
+2. **Extend the sweep to the pages' inline French dictionaries.** **Survives**, low, backlogged. The grep found nothing today.
