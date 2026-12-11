@@ -2687,3 +2687,17 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Not checked by eye:** no browser in this session (backlog item added).
 - **Leftover:** `scripts/.cycle8-append.cjs` is still untracked and uncommitted.
 
+## Night shift 2026-12-11, cycle 16: the 3D studio's buttons are readable
+- **What changed:** in fence3d.html, the pressed tool ("Draw Fence" etc.) is now bright orange with a navy label, and "Save to Job" is bright teal with a navy label. Before, both had white labels on brand orange or teal. These are the office's dark-mode pairs, because the studio is always dark. The wordmark, pins and drawn shapes keep the brand orange. a333's allowlist now holds only logo marks. The new a336 guards the change and checks the colours match dashboard.html's dark theme.
+- **Why:** the labels were 3.1:1 (orange) and 4.2:1 (teal), under AA, on a page that's often used outdoors on a phone. They're now 7.3:1 and 8.8:1.
+- **Tests run:**
+  - a336, a333, a256, a261, a402: 25/25.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): no failures apart from a26's existing todo.
+  - Gates: **28/28**.
+- **Not permitted:** `node scripts/run-offline-tests.mjs` and shell appends (`cat >>`) needed approval this cycle. I ran the same suite through the sandbox loader directly and edited the files with the editor instead.
+- **Rejected:**
+  - The light CTA pair (#C43B08 with white): it looks muddy on the studio's navy.
+  - Raising the toolbar buttons from about 30px to 44px: that's a layout change, so it's backlogged.
+- **Not checked by eye:** no browser in this session (backlog item added).
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
+

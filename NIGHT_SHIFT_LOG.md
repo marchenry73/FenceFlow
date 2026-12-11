@@ -658,3 +658,40 @@ Keep it, widened to the link and the notes, which use the same role. `--orange-d
 - Gates: **28/28**.
 - Re-read the diff line by line: only colour tokens and declarations changed. `:disabled` (opacity .5) still applies on top. Focus rings stay brand orange, which is a 3:1 graphic.
 - Not checked by eye: no browser in this session (backlog item added).
+
+## 2026-12-11, cycle 16: the 3D studio's filled buttons read (a333 KNOWN, a336)
+
+### 1. Proposal & competitor benchmark
+- **Change:** fence3d.html gets four tokens in `:root` (`--cta` #FF7A45, `--on-cta` #0B111C, `--teal-ink` #2CC4AE, `--on-teal` #0B111C). The pressed tool (`button.active`, `button.primary`) and "Save to Job" (`button.teal`) use them instead of raw hex. a333's last two KNOWN lines go.
+- **Why:** the pressed tool was white on #FF5A1F (3.1:1) and "Save to Job" white on #0E8C7B (4.2:1). The studio is live. It opens from the office and inside the phone app, and it's often used outdoors on a phone, where contrast matters most.
+- **Benchmark:** ArcSite and Google Earth's own toolbars mark the active tool with a strong, readable fill. Jobber and Housecall Pro keep one primary colour across every surface, embedded views included. Using the office's pair is the same move.
+
+### 2. Devil's advocate
+- **"The studio has no light theme, so a333's 'light' label is wrong."** That label is just a333's default name for a page with no dark block. The page is always navy, so the right pair is the office's *dark-surface* one. That's the same call as quote.html's navy approve panel and index.html's hero. The light pair, #C43B08, would look muddy on navy.
+- **"Navy text on teal looks different from the office's white-on-teal."** The office's dark theme already uses #2CC4AE for teal words. A navy label on it is 8.8:1, while white would be 2.2:1. Navy is the only label that passes on a bright teal.
+- **Will the fills still stand out from the toolbar?** a336 checks that both fills are ≥ 3:1 against the page (#0f1826) and against the plain buttons (#182334).
+- **360px / ES/FR:** colour only. No size, padding or text changed. The page has no translations today.
+- **Tests/ids:** no markup or JS changed. `btn-draw`'s `active` toggle and `btn-save`'s class are unchanged. a256, a261 and a402 stay green. No test pinned the old hex.
+- **Map graphics:** the drawn polygon and the pins keep #FF5A1F. They're graphics (3:1 is enough) and they're the brand mark.
+- **Simpler option?** Swap the hex in place. Tokens cost one line, and they let a336 tie the values to dashboard.html's dark theme so the two can't drift.
+- **Touch targets** (about 30px) are a real problem, but a separate change. Backlogged.
+
+### 3. Refined solution
+Keep as proposed.
+
+### 4. Implement
+- `website/fence3d.html`: `:root` tokens with a comment; the two rules use them.
+- `tests/a333-every-filled-rule-reads.test.mjs`: two KNOWN lines removed (the stale-entry test would have failed otherwise). ALLOW now holds only logo marks.
+- New `tests/a336-studio-buttons-read.test.mjs` (4 tests):
+  - labels ≥ 4.5:1 on their fills;
+  - fills ≥ 3:1 against the toolbar;
+  - values equal dashboard.html's dark `--cta` / `--on-cta` / `--teal-ink`;
+  - the rules use the tokens, the wordmark keeps #FF5A1F, and both buttons' markup is still there.
+
+### 5. Test, re-check & bug hunt
+- a336 + a333 + a256 + a261 + a402: 25/25.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`, dot reporter): no failures. The only printed block is a26's existing todo. The dot reporter doesn't print totals; expected is cycle 15's 3948 plus a336's 4.
+- Gates: **28/28**.
+- `node scripts/run-offline-tests.mjs` needed approval this cycle, so I ran the same files through the sandbox loader directly.
+- Re-read the diff: `button:hover` comes before `.active` with the same specificity, so the pressed tool keeps its fill on hover, as before. `button.danger` (#f87171 on #182334) already passed.
+- Not checked by eye: no browser in this session (backlog item added).
