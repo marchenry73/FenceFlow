@@ -3529,3 +3529,69 @@ As proposed. The label is a new key `repPeopleNotActive` rather than `repScNoLon
 1. **Settings hint under the licence field ("Just the number, e.g. 1012345")**: KILLED. a405 already copes with any typed form, and a hint adds text in three languages to a form the owner fills once.
 2. **Normalise the licence once in quote-view so the office PDF can reuse it later**: survives as low (backlog). It only matters once a second homeowner surface prints it with a "#" label.
 3. **The stale "Balance stays Total minus what was asked" comment above the quote's deposit row** (from cycle 80): survives as a trivial comment fix (already in the backlog). Not done here, to keep this cycle to one change.
+
+## 2026-12-11, cycle 82: Phase 3, the contractor's logo on the homeowner's quote sits on a white tile, so a dark logo no longer vanishes on the navy header (a406)
+Picked from Phase 3's quote.html line ("white logo tile so dark logos never vanish"). The EN | ES | FR switch in that line already exists (`#langPick`). G3/G4 are owner decisions and G5 is later.
+
+### 1. Proposal & competitor benchmark
+- **Change:** quote.html's `#coLogo` gets a white tile: a new `--logo-tile` token (#FFFFFF, the same name and value as dashboard.html's), plus 6px 8px padding and a 10px radius.
+- **Why it matters:**
+  - The quote's header is always the navy gradient (#16213A to #0B1220), in every theme.
+  - Most small-contractor logos are dark ink on a transparent PNG. #0B1220 ink on #16213A is about 1.2:1, so the contractor's own mark disappeared on the one page a homeowner judges them by.
+  - On the tile, that ink is about 18:1, and the tile stands well over 3:1 off both header colours.
+- **Benchmark (general product knowledge, not checked online):** Jobber's client hub and Housecall Pro's estimates put the company logo on a light card or a white page header. Neither puts an uploaded logo straight onto a dark band.
+- **In-repo precedent:** the office's Settings preview and top bar show the logo on `--logo-tile`, which stays white in dark mode on purpose, and the downloaded copy is a white page.
+
+### 2. Devil's advocate
+- **"A white-on-transparent logo (made for dark backgrounds) now vanishes on the tile."** True, but that logo already vanishes in the office's Settings preview and on the downloaded copy, which are both white. So the owner sees the problem where they upload it. Dark-ink logos are the common case. One rule everywhere ("your logo is shown on white") beats a header that's right only for the rare logo. Backlog: a per-company "logo on dark" option, if an owner ever asks.
+- **"A white JPG logo now looks like a sticker."** It already did: a white-backed JPG was a hard white rectangle on navy. Now it has rounded corners and even padding, so it reads as deliberate.
+- **Clutter for a non-technical user:** no new control, word or setting.
+- **ES/FR, longer text:** no text changes.
+- **Dark mode:** quote.html has no dark theme yet. The header is navy in every theme, which is exactly why the tile is needed. The token is ready for Phase 3's dark mode, and it stays white, as the office's does.
+- **360px:**
+  - The logo keeps its own `max-height:56px` / `max-width:220px` (`box-sizing:content-box`, so the page's border-box reset doesn't let the padding shrink it).
+  - The tile is at most 236px wide inside a 316px header.
+- **Tests, ids, queries, offline:**
+  - Same id and markup tag; a108's tag checks are unchanged.
+  - No server or query change.
+  - The downloaded copy is untouched: its `<img>` is built separately on a white page.
+- **Simpler option:** a drop shadow or white outline glow around the logo. That would be fragile, ugly on thin marks, and still unreadable for solid dark shapes. The tile is the 90%-for-20% option.
+- **Slow network (found while checking):** the old code set `display:block` before the image loaded. That was invisible while the image had no size. With padding, it would show as an empty 16x12 white chip in the header on a slow phone.
+
+### 3. Refined solution
+- Kept, plus one fix: the logo is now shown from `onload` (set before `src`, so a cached image can't load first) instead of straight after `src`.
+- `onerror` still hides it.
+- A re-render keeps it shown, because nothing sets it back to none while a URL is present.
+
+### 4. Implement
+- `website/quote.html`:
+  - `--logo-tile:#FFFFFF` in `:root`, with a comment saying why.
+  - One `#coLogo{box-sizing:content-box;background:var(--logo-tile);padding:6px 8px;border-radius:10px}` rule.
+  - `logoEl.onload` shows the logo.
+- `tests/a406-quote-logo-on-a-white-tile.test.mjs` (4 tests):
+  - The token matches the office's and is white.
+  - The rule uses the token, padding, a 10px radius and content-box, with no raw colour.
+  - Contrast: the tile is at least 3:1 off both header colours, and a dark logo goes from under 1.5:1 to at least 4.5:1.
+  - The tag is unchanged; onload is set before src, and the logo is not shown before it loads.
+  - The tile fits a 360px header.
+  - It fails on the old page by construction (no `#coLogo` rule, no `--logo-tile`).
+
+### 5. Test, re-check & bug hunt
+- **Results:**
+  - a406 + a108 + a257 + a298 + a54 + a403: 111/111.
+  - Gates: **28/28**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4344 tests, 4211 pass, 0 fail**, 130 skipped, 3 todo. That is +4, exactly a406's tests.
+  - `node scripts/run-offline-tests.mjs` needed approval, so I ran the sandboxed equivalent.
+- **Diff re-read line by line.**
+- **Edge cases:**
+  - No logo: still hidden and the header is unchanged.
+  - Broken or expired URL: `onerror` hides it.
+  - Slow load: nothing shows until it loads (the fix above).
+  - Very wide or tall logo: max sizes are unchanged and `object-fit:contain` is kept.
+  - Double-click, keyboard, offline: no control.
+- **Not run:** a real-browser look (by-eye queue).
+
+### New ideas debated
+1. **A "my logo is light, show it on dark" company setting:** survives as low (backlog). Only worth it if an owner asks. It needs a column or settings key and the office preview to follow.
+2. **Putting the tile on the downloaded copy too:** KILLED. That page is already white, so a tile would be a white box on white.
+3. **Moving `header .sub`'s raw #96A2B4 to a token while here:** deferred to the quote's Phase 3 dark-mode slice, to keep this cycle to one change.

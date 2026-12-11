@@ -125,6 +125,9 @@ Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman 
 
 ### Phase 3 - Homeowner quote page (quote.html)
 - [ ] EN | ES | FR switch in the header; white logo tile so dark logos never vanish; clear "Deposit due today" vs "Balance on completion"; trust strip (license #, phone, quote valid until); touch-locked signature canvas; hide `#rotCtl` from the default homeowner view; dark mode.
+  - [x] EN | ES | FR switch: already there (`#langPick`, built in `load()`).
+  - [x] (2026-12-11 cycle 82, **a406**) White logo tile. `#coLogo` sits on `--logo-tile` (#FFFFFF, the same as the office's), padded 6px 8px with a 10px radius. `content-box` keeps the logo's own 56px / 220px. It is shown from `onload`, so a slow phone never shows an empty white chip. The deposit/balance wording (G2, a404) and the licence (G1, a403/a405) are done; "valid until" waits on G3.
+    - [ ] (cycle 82) By eye on /dev/quote, at 360px and desktop: upload a dark transparent PNG, a white-backed JPG and a very wide logo. Each should sit on a rounded white tile in the navy header, never wider than the header, and with no empty white chip while it loads on throttled 3G.
 
 ### Phase 4 - Public pages (index.html, welcome.html, lead.html, privacy.html)
 - [ ] Shared tokens, DM Sans + Barlow Condensed, dark mode; proper <h1> and responsive card on lead.html; 4-step progress on welcome.html; readable privacy.html; double-submit prevention with a loading state on every form.
@@ -187,6 +190,8 @@ Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman 
 
 ## Discovered Backlog
 - [ ] (Claude adds newly discovered bugs, polish, and UX improvements here every pass)
+- [ ] (2026-12-11 cycle 82, low, owner) A white-ink logo (made for dark backgrounds) vanishes on the white tile on the quote, as it already did in the office's Settings preview and on the downloaded copy. If an owner asks, add a "my logo is light" company setting that the tile and the preview both follow. Otherwise the advice is to upload a dark or full-colour version.
+- [ ] (2026-12-11 cycle 82, low) quote.html's `header .sub` still has a raw #96A2B4. Move it to a token in the quote's Phase 3 dark-mode slice.
 - [ ] (2026-12-11 cycle 79) quote-view now makes four separate one-column reads beside the companies `.single()` (plan, licence, plus payment methods and pay link on other tables). If a fifth comes, fold plan + licence into ONE `maybeSingle()` select (`subscription_plan, license_no`) that is still separate from the name read. That keeps the blank-header protection and saves a round trip. a38/c2 pin the exact select lists and would need the same update.
 - [ ] (2026-12-11 cycle 81, low) If a second homeowner surface (the office PDF, a Phase 3 trust strip) ever prints the licence with a "#" label, move a405's normalisation into quote-view (or a `_shared` helper) so they can't disagree. For now `contactLine()` in quote.html is the only place that adds "License #", so it stays page-side.
 - [ ] (2026-12-11 cycle 81, by eye) On /dev/quote, light and dark, at 360px, en/es/fr, set the licence to "Lic# 12345", then "#12345", then "12345". The header and the downloaded copy should read "Lic# 12345" / "License #12345" / "License #12345" (es "Licencia n.º 12345", fr "Licence n° 12345"), and the line should wrap.

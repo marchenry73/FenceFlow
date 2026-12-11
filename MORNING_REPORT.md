@@ -3462,3 +3462,16 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - Live tests (never offline).
     - `scanheld.tmp.mjs` is still untracked: deleting it needs approval.
 
+- **Cycle 82 (Phase 3, a406): the contractor's logo on the homeowner's quote sits on a white tile.**
+  - **What:** quote.html's header is always navy. A dark logo on a transparent PNG (the common case) was about 1.2:1 there, so it all but vanished. It now sits on a white rounded tile, using a new `--logo-tile` token with the office's exact name and value. The logo keeps its own 56px / 220px size.
+  - **Also:** the logo now appears once it has loaded, so a slow phone never shows an empty white chip.
+  - **Why:** the contractor's mark on the page homeowners judge them by. The office preview and the downloaded copy already show it on white.
+  - **Tests:** a406 (4 new). Related tests 111/111. Full sandboxed suite: 4344 / 4211 pass / 0 fail / 130 skipped / 3 todo. Gates 28/28.
+  - **Rejected:**
+    - A tile on the downloaded copy (it's already a white page).
+    - A glow or shadow instead of a tile (fragile, still unreadable for solid dark marks).
+  - **Assumption:** a white-ink logo now vanishes on the tile. It already did in Settings and on the downloaded copy. A "light logo" option is in the backlog if anyone asks.
+  - **Not run / not permitted:**
+    - Real-browser check (queued by eye).
+    - `node scripts/run-offline-tests.mjs` and a chained gates+suite command needed approval, so I ran each separately via the sandboxed `node --test`.
+

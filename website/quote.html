@@ -36,6 +36,11 @@
        tests/a327-quote-buttons-and-links-read.test.mjs measures them. */
     --cta:#C43B08; --on-cta:#FFFFFF; --cta-hover:#A33006;
     --teal-ink:#0B6E60;
+    /* The contractor's logo sits on white, as it does in the office's
+       Settings preview and on the downloaded copy (dashboard.html's
+       --logo-tile, also white in dark mode). The header is always navy, and
+       most logos are dark ink on a transparent PNG, which vanished there. */
+    --logo-tile:#FFFFFF;
     --display:"Barlow Condensed","Arial Narrow",sans-serif;
   }
   *{box-sizing:border-box;margin:0;padding:0}
@@ -46,6 +51,9 @@
          padding:20px 22px;border-top:3px solid var(--orange)}
   header .co{font:700 30px/1.05 var(--display);text-transform:uppercase;letter-spacing:.02em}
   header .sub{font-size:14px;color:#96A2B4;margin-top:5px;overflow-wrap:anywhere}
+  /* content-box so the logo keeps its full 56px / 220px; the tile adds its
+     padding around it (236px wide at most, inside a 360px phone's header). */
+  #coLogo{box-sizing:content-box;background:var(--logo-tile);padding:6px 8px;border-radius:10px}
 
   .wrap{max-width:800px;margin:0 auto;padding:20px 16px 72px}
   h2{font:700 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:.02em;
@@ -1026,10 +1034,12 @@ function render(){
   if(logoEl){
     const url=q.company.logoUrl;
     if(url){
+      // Shown on load, not before: the white tile (#coLogo) would otherwise
+      // sit in the header as an empty chip while a slow phone fetches it.
       logoEl.onerror=()=>{ logoEl.style.display='none'; };
+      logoEl.onload=()=>{ logoEl.style.display='block'; };
       logoEl.alt=q.company.name||'';
       logoEl.src=url;
-      logoEl.style.display='block';
     } else {
       logoEl.style.display='none';
     }
