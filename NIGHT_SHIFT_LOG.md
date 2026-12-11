@@ -1981,3 +1981,35 @@ The throw becomes `error = { message }`, so it goes through the existing refused
 ### New ideas debated
 1. **Mint the satellite run's sync_id once per opened trace** so a retry after a lost reply rewrites the same row. **Folded into** the existing cycle-30 item. It needs an upsert on `(company_id, sync_id)`, and that has to be checked against the schema first.
 2. **A shared `safeWrite()` wrapper for every office insert.** **Killed for now.** The holds added in a346-a366 each have slightly different success paths (close, clear, reload). A wrapper would touch twenty tested functions for no behaviour change.
+
+## 2026-12-11, cycle 48: Escape closes the top sheet, through its own Close button (a368)
+
+### 1. Proposal & competitor benchmark
+The office has 14 overlay sheets (job, wizard, setup, compose, run editor, satellite, catalog item, supplier, tier, template, import, price change, explain, crew member). Only the Reports explain sheet listened for Escape, and its handler hid that sheet directly. Every other sheet ignored the key, so a keyboard user (the owner at a desk, most of the office's use) had to reach for the mouse to close anything. Worse, the explain line ran on every Escape: stacked on another sheet, a new shared handler registered after it would close both with one press. The change: one document handler that presses the **top** open sheet's own Close button. Jobber, Housecall Pro and ServiceTitan all close their modals and drawers on Escape. This was the cycle-40 backlog item.
+
+### 2. Devil's advocate
+- **Data loss.** The job sheet's Close has no unsaved-changes guard. Escape is easy to press by accident, often to dismiss a browser autocomplete or a picker while typing. Closing a half-filled job sheet then throws the typing away. **This argument wins for fields:** the handler does nothing while focus is in a text field, textarea, select or contenteditable. Checkboxes, radios and buttons still close.
+- **Bypassing close paths.** Hiding `.overlay` directly would skip compose's draft save, the price-change sheet's busy hold and the wizard's return from the satellite tool. So the handler never hides anything itself. It clicks the button, and a disabled button is left alone.
+- **Stacked sheets.** The satellite tool opens over the job sheet and over the wizard. Only the top one should close, and at equal z-index the last in the DOM is on top. A held key repeats, which would cascade-close the stack, so repeats are ignored.
+- **The confirm dialog** (`<dialog>` with showModal) closes itself on Escape. The handler skips while it's open. IME composition is skipped too.
+- **Clutter, ES/FR, dark mode, 360px:** no UI, string or style change. Phones have no Escape key, so the phone path is unchanged.
+- **Tests and ids:** a360 pins the xpClose click wiring (kept). a241 pins the drawer's own Escape line (untouched). No id or query change.
+- **A simpler 90% option:** add Escape to the job sheet only. Rejected. It's the same code either way, and the explain sheet's line had to go anyway.
+
+### 3. Refined solution
+`sheetEscape` on `document`: skip unless the key is Escape, not repeating, not composing and not already handled; skip if the confirm dialog is open or the target is a text-entry field. Then take the last `.overlay.on`, find its `.sheet-head button[data-t$="CloseBtn"]` (a360 guarantees every sheet has one), and, if it's enabled, `preventDefault()` and `click()`. The explain sheet's own Escape line is removed. Its button and backdrop still close it.
+
+### 4. Implement
+- `website/dashboard.html`: `SHEET_ESC_TYPING`, `sheetEscape`, one listener, in place of the old explain-sheet line.
+- New `tests/a368-escape-closes-the-top-sheet.test.mjs` (7 tests). It lifts the real function and covers: one sheet, stacked sheets, no sheet, other keys, a disabled Close, typing, IME, a held key, an already-handled event, the confirm dialog open, a target with no `closest()`, the selector's coverage, that all 14 sheets have a findable Close button, single wiring, the old line gone, and that the handler only clicks.
+
+### 5. Test, re-check & bug hunt
+- a368 7/7, a360 and a241 green. Gates **28/28**.
+- Full sandboxed suite: **4117 tests, 3984 pass, 0 fail**, 130 skipped, 3 todo.
+- Bug hunt: found during the re-read that a held Escape would close the satellite tool and then the job sheet under it. Fixed with `e.repeat`, and tested. The `const` is only read inside the handler, after the script has run. A script error earlier would only mean no handler, as before.
+- Not checked: real-browser keyboard behaviour (no browser run tonight). By eye on /dev/: open a job, press Escape (closes). Click in Notes, press Escape (stays). Open Measure from satellite over the job and press Escape once (only the satellite tool closes).
+
+### New ideas debated
+1. **A focus trap and focus return** (Tab stays in the sheet, and focus goes back to the button that opened it). **Survives, separate cycle.** It needs each opener to remember its button. It's the other half of the cycle-40 item.
+2. **An unsaved-changes guard on the job sheet's Close.** **Survives, for the owner.** It would let Escape work from inside fields too. But it changes a core flow (a confirm on every close with edits), so it's a product call.
+3. **Backdrop click to close every sheet**, like the explain sheet. **Killed.** On a phone, a mis-tap outside a long form would lose the form, and the job sheet has no guard.

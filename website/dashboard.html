@@ -33874,7 +33874,34 @@ $('catFilter').addEventListener('input',renderCatalog);
 // Report filters
 $('xpClose').addEventListener('click', hideExplain);
 $('xpOverlay').addEventListener('click', e => { if(e.target.id === 'xpOverlay') hideExplain(); });
-document.addEventListener('keydown', e => { if(e.key === 'Escape') hideExplain(); });
+/* ESCAPE CLOSES THE TOP SHEET (a368). One handler for every overlay sheet
+   (this one included -- it used to have its own Escape line, which ran
+   before this and let one key press close two stacked sheets). It never
+   hides a sheet itself: it presses that sheet's own Close button, so the
+   compose draft save, the price-change busy hold and the wizard's return
+   from the satellite tool all run exactly as for a tap. Only the TOP sheet
+   closes: at equal z-index the later one in the DOM paints on top (see
+   the wizOverlay comment). It stays out of the way while the owner is
+   typing in a field (Escape there must not throw away a half-filled job
+   sheet, which has no unsaved-changes guard), while an IME is composing,
+   and while the confirm dialog is up (that one closes itself on Escape). */
+const SHEET_ESC_TYPING = 'textarea, select, [contenteditable=""], [contenteditable="true"], '
+  + 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])'
+  + ':not([type=reset]):not([type=range]):not([type=color]):not([type=file])';
+function sheetEscape(e){
+  // e.repeat: a held key must not close the stacked sheets one after another.
+  if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || e.isComposing) return;
+  if ($('askDialog')?.open) return;
+  const t = e.target;
+  if (t && typeof t.closest === 'function' && t.closest(SHEET_ESC_TYPING)) return;
+  const open = document.querySelectorAll('.overlay.on');
+  const top = open.length ? open[open.length - 1] : null;
+  const btn = top && top.querySelector('.sheet-head button[data-t$="CloseBtn"]');
+  if (!btn || btn.disabled) return;
+  e.preventDefault();
+  btn.click();
+}
+document.addEventListener('keydown', sheetEscape);
 
 document.querySelectorAll('#repPresets .chip').forEach(c=>c.addEventListener('click',()=>{
   document.querySelectorAll('#repPresets .chip').forEach(x=>x.classList.remove('on'));
