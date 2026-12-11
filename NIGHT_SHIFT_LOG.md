@@ -3595,3 +3595,64 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 1. **A "my logo is light, show it on dark" company setting:** survives as low (backlog). Only worth it if an owner asks. It needs a column or settings key and the office preview to follow.
 2. **Putting the tile on the downloaded copy too:** KILLED. That page is already white, so a tile would be a white box on white.
 3. **Moving `header .sub`'s raw #96A2B4 to a token while here:** deferred to the quote's Phase 3 dark-mode slice, to keep this cycle to one change.
+
+## 2026-12-11, cycle 83: Phase 3, the homeowner's signature pad follows one finger, so a resting palm no longer streaks the signature (a407)
+
+### 1. Proposal & competitor benchmark
+- **Item:** Phase 3's "touch-locked signature canvas".
+- **What was already there:** `#sigCanvas` had `touch-action:none` and pointer capture, so the page never scrolled under the pen.
+- **The real gap (found by reading the handlers):**
+  - Every `pointerdown` restarted the stroke from wherever it landed, and every `pointermove` drew, whatever pointer it came from.
+  - A palm or a second finger resting on the pad while signing (common on a phone held in one hand) made `last` jump between touches, drawing straight streaks across the signature.
+  - The signature is a legal record and is embedded in the downloaded copy.
+  - A non-pen `pointerleave` also ended the signer's stroke.
+  - On iOS, a slow first stroke is a long press, which can pop the image callout or a selection over the pad.
+- **Change:** the pad follows the pointer that started the stroke and ignores the rest until it lifts. A new primary pointer always restarts. `lostpointercapture` ends the stroke. The canvas sets `user-select:none` and `-webkit-touch-callout:none`.
+- **Benchmark (general product knowledge, not checked online):** DocuSign's and Jobber's signature pads draw one stroke at a time and don't streak from a second touch. Most use signature_pad-style single-pointer tracking.
+
+### 2. Devil's advocate
+- **"Ignoring other pointers could lock the pad if a pointerup is lost."** That's the real risk. Answer: a new primary pointer always restarts. A primary pointer only appears once every earlier touch has lifted, so a stale `pen` can't outlive the gesture. Tested.
+- **"A signer who switches fingers mid-stroke loses the stroke."** A second finger was never a sensible way to continue a stroke. It used to draw a streak; now it's ignored, and lifting and re-touching starts a fresh stroke.
+- **Clutter for a non-technical user, ES/FR, dark mode, 360px:** no visual change, no new words, no layout.
+- **Tests, ids, queries, offline:** same ids and markup. The upload path (`signatureCanvasDataUrl`) is untouched. a258 and a275 still pass, and a275's stub events have no `isPrimary`, which only matters while a stroke is in progress.
+- **Simpler option:** `touch-action:none` alone was the 90%, and it was already there. The pointer lock is about 6 lines. Pulling in a signature library was killed: a new dependency on the legal-record page for a 6-line fix.
+
+### 3. Refined solution
+- Kept as proposed. The guard runs after `preventDefault()`, so an ignored touch still can't fire compatibility mouse events.
+- Out of scope, so backlogged: the Clear button's 40px height, and the single tap that leaves no ink (deliberate).
+
+### 4. Implement
+- `website/quote.html`:
+  - `let pen`.
+  - `start` ignores a non-primary pointer while a stroke is in progress.
+  - `move` and `stop` only act for `pen`.
+  - `lostpointercapture` → `stop`.
+  - Three CSS properties on `#sigCanvas`, with a comment.
+- `tests/a407-quote-signature-follows-one-finger.test.mjs` (7 tests). It runs the real signature section in a VM with a stub canvas, as a275 does, and checks:
+  - A palm mid-stroke neither moves nor draws.
+  - The palm lifting doesn't end the stroke.
+  - A fresh stroke starts where the next touch lands, and hover after lifting draws nothing.
+  - A lost pointerup can't lock the pad.
+  - A control on the old code shows the streak.
+  - The CSS properties are present.
+  - The listener wiring is right.
+
+### 5. Test, re-check & bug hunt
+- **Results:**
+  - a407 + a275 + a258: 18/18.
+  - Gates: **28/28**.
+  - Full sandboxed suite: **4351 tests, 4218 pass, 0 fail**, 130 skipped. That is +7, exactly a407's tests. The one red trace in the output is an existing `todo` (EstimateScreen's zeroQuoteBlocked), not a failure.
+- **Diff re-read line by line.**
+- **Edge cases:**
+  - `lostpointercapture` after `pointerup` is a no-op, because `pen` is null.
+  - `pointerId` 0 still works, because `pen` starts as null and comparisons use `!==`.
+  - Mouse and Apple Pencil are always primary.
+  - If capture fails, `pointerleave` ends the stroke as before.
+  - Clear while drawing can't happen, because the pointer is captured.
+  - Double-click, keyboard, offline: no new control.
+- **Not run:** a real-phone check (by-eye queue).
+
+### New ideas debated
+1. **Pressure-varying stroke width:** KILLED for now. It's cosmetic, varies across devices, and touches the legal record's look.
+2. **Clear button to 44px:** kept as low (backlog).
+3. **Undo last stroke:** KILLED. Clear plus redraw is simpler for a homeowner, and it adds a control on the approve panel.

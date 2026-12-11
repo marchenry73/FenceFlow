@@ -247,7 +247,10 @@
      into a 290px-tall slab. */
   #sigCanvas{width:100%;max-width:520px;aspect-ratio:600/240;height:auto;display:block;
              background:#fff;border-radius:9px;
-             border:1px solid #3A4A63;touch-action:none;cursor:crosshair}
+             border:1px solid #3A4A63;touch-action:none;cursor:crosshair;
+             -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  /* ^ A slow first stroke is a long press to iOS: without the last three it
+     can pop the image "Save / Copy" callout or a selection over the pad. */
   .sigHint{font-size:12.5px;color:#8593A8;margin:8px 0 0}
 
   .btn{display:block;width:100%;background:var(--cta);color:var(--on-cta);border:none;
@@ -1729,13 +1732,20 @@ function signatureBufferScale(dpr){
       y:(e.clientY-r.top)*(SIG_H/r.height),
     };
   }
+  // One finger signs. A second finger, or a palm resting on the pad while she
+  // signs, used to take over the stroke: `last` jumped to the new touch and a
+  // streak was drawn across her signature. So the pad follows the pointer that
+  // started the stroke and ignores every other one until it lifts. A new
+  // PRIMARY pointer always restarts, so a lost pointerup can't lock the pad.
+  let pen=null;
   function start(e){
-    drawing=true; last=point(e);
-    try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
     e.preventDefault();
+    if(drawing && !e.isPrimary) return;
+    drawing=true; pen=e.pointerId; last=point(e);
+    try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
   }
   function move(e){
-    if(!drawing) return;
+    if(!drawing || e.pointerId!==pen) return;
     const p=point(e);
     ctx.strokeStyle='#11151C'; ctx.lineWidth=2.6;
     ctx.lineCap='round'; ctx.lineJoin='round';
@@ -1743,12 +1753,16 @@ function signatureBufferScale(dpr){
     last=p; sigHasInk=true;
     e.preventDefault();
   }
-  function stop(){ drawing=false; }
+  function stop(e){
+    if(e.pointerId!==pen) return;
+    drawing=false; pen=null;
+  }
   canvas.addEventListener('pointerdown', start);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', stop);
   canvas.addEventListener('pointercancel', stop);
   canvas.addEventListener('pointerleave', stop);
+  canvas.addEventListener('lostpointercapture', stop);
 
   $('sigClearBtn').addEventListener('click', ()=>{
     blank();
