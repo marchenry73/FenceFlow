@@ -33667,8 +33667,17 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
   // approved again while this sheet sat open the withdrawal is settled, and
   // writing the old drawing back would take that new approval away instead of
   // putting the old one back.
-  const check = await db.from('quote_reapprovals')
-    .select('id,resolved_at').eq('id', row.id).maybeSingle();
+  //
+  // A THROWN call (offline, a dropped connection) is a failure like a refusal:
+  // the button comes back and "Putting the drawing back…" is replaced by the
+  // reason, instead of both staying up for good.
+  const thrown = (e) => ({ error: { message:
+    plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') } });
+  let check;
+  try {
+    check = await db.from('quote_reapprovals')
+      .select('id,resolved_at').eq('id', row.id).maybeSingle();
+  } catch (e) { check = thrown(e); }
   if (check.error) {
     btn.disabled = false;
     msg('reapprovalHistoryMsg', tr('reapprovalRestoreFailed', check.error.message), 'err');
@@ -33676,7 +33685,8 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
   }
   if (!check.data || check.data.resolved_at) {
     const stale = openJob.id;
-    await loadAll();
+    try { await loadAll(); }
+    catch (e) { console.warn('loadAll after a settled withdrawal failed:', e); }
     if ($('jobOverlay').classList.contains('on')) showJob(stale);
     msg('reapprovalHistoryMsg', tr('reapprovalRestoreResolvedMeanwhile'), 'info');
     return;
@@ -33695,7 +33705,9 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
     patch.manual_corner_count = st.corners;
     patch.is_teardown         = st.teardown;
   }
-  const wr = await db.from('fence_runs').update(patch).eq('id', st.run.id);
+  let wr;
+  try { wr = await db.from('fence_runs').update(patch).eq('id', st.run.id); }
+  catch (e) { wr = thrown(e); }
   if (wr.error) {
     btn.disabled = false;
     msg('reapprovalHistoryMsg', tr('reapprovalRestoreFailed', wr.error.message), 'err');
@@ -33716,7 +33728,10 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
   // purpose -- the database writes its own rows in this table in English, and a
   // history whose language depends on which chair typed it reads as two systems
   // rather than one.
-  const logged = await db.from('field_changes').insert({
+  // The drawing IS written by now, so a thrown insert is reported the way a
+  // refused one is ("tell the crew yourself"), never as the restore failing.
+  let logged;
+  try { logged = await db.from('field_changes').insert({
     company_id: profile.company_id,
     sync_id: crypto.randomUUID(),
     job_sync_id: openJob.sync_id,
@@ -33731,7 +33746,7 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
           + ' was put back.'),
     changed_by: profile.full_name || 'The office',
     changed_by_role: profile.role || '',
-  });
+  }); } catch (e) { logged = thrown(e); }
   if (logged.error)
     console.warn('restore: field_changes row not written', logged.error.message);
 
@@ -33741,13 +33756,19 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
   // was re-priced since, the ordinary outcome is that the drawing goes back and
   // the approval does not -- a success with a second half to explain, not a
   // failure, so it must not be shown as one.
+  //
+  // If that reread throws, this page's copy of the job is the one from BEFORE
+  // the write, so reading it would say "the approval did not come back" with
+  // no evidence either way. Say only what is known: the drawing is back.
   const reopen = openJob.id;
-  await loadAll();
+  let reread = true;
+  try { await loadAll(); }
+  catch (e) { reread = false; console.warn('loadAll after a drawing restore failed:', e); }
   if ($('jobOverlay').classList.contains('on')) showJob(reopen);
   const after = jobs.find(x => String(x.id) === String(reopen));
-  const approvalBack = !!after && !after.reapproval_required_at;
-  const outcome = approvalBack
-    ? tr('reapprovalRestoreDoneApproved') : tr('reapprovalRestoreDoneWaiting');
+  const approvalBack = reread && !!after && !after.reapproval_required_at;
+  const outcome = !reread ? tr('reapprovalRestoreDoneUnchecked')
+    : approvalBack ? tr('reapprovalRestoreDoneApproved') : tr('reapprovalRestoreDoneWaiting');
   // A record that was not written is the crew not being told, so it is said out
   // loud rather than left in the console. It also drops the message out of 'ok':
   // msg() strips an 'ok' message's styling after a couple of seconds -- it

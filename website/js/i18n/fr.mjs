@@ -651,6 +651,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     reapprovalRestoreFailed:'Le plan n’a pas été rétabli : %s',
     reapprovalRestoreDoneApproved:'Le plan est revenu à ce qu’il était et l’approbation du client tient toujours — rien à lui envoyer.',
     reapprovalRestoreDoneWaiting:'Le plan est revenu à ce qu’il était, mais l’approbation n’est pas revenue : FenceFlowApp ne conserve une approbation que lorsque tout le chantier correspond à ce que le client a accepté, prix compris, et quelque chose ici diffère encore. Renvoyez-lui le devis pour qu’il l’approuve tel quel.',
+    reapprovalRestoreDoneUnchecked:'Le plan est revenu à ce qu’il était, mais cette page n’a pas pu vérifier si l’approbation du client est revenue. Rechargez la page pour le voir.',
     reapprovalRestoreResolvedMeanwhile:'Rien n’a été changé : le client a déjà approuvé ce devis à nouveau depuis le chargement de cette page.',
     reapprovalRestoreNoSnapshot:'Ce changement est antérieur à l’enregistrement du plan lui-même par FenceFlowApp : il n’y a donc rien à rétablir.',
     reapprovalRestoreRunGone:'La ligne de clôture concernée par ce changement n’est plus sur le chantier : il n’y a rien à rétablir.',

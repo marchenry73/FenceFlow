@@ -651,6 +651,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     reapprovalRestoreFailed:'El plano no se restauró: %s',
     reapprovalRestoreDoneApproved:'El plano ha vuelto a como estaba y la aprobación del cliente sigue en pie: no hay que enviarle nada.',
     reapprovalRestoreDoneWaiting:'El plano ha vuelto a como estaba, pero la aprobación no volvió: FenceFlowApp mantiene una aprobación solo cuando todo el trabajo coincide con lo que el cliente aceptó, incluido el precio, y algo en este sigue siendo distinto. Envíele el presupuesto de nuevo para que lo apruebe tal como está.',
+    reapprovalRestoreDoneUnchecked:'El plano ha vuelto a como estaba, pero esta página no pudo comprobar si volvió la aprobación del cliente. Vuelva a cargar la página para verlo.',
     reapprovalRestoreResolvedMeanwhile:'No se cambió nada: el cliente ya aprobó este presupuesto de nuevo desde que se cargó esta página.',
     reapprovalRestoreNoSnapshot:'Este cambio es anterior a que FenceFlowApp guardara el plano en sí, así que no hay nada que restaurar.',
     reapprovalRestoreRunGone:'La línea de valla de este cambio ya no está en el trabajo, así que no hay nada que restaurar.',

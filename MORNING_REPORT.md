@@ -3148,4 +3148,18 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - Closing the sheet and queueing the write for later. The office has no offline queue, and this write can withdraw an approval without anyone seeing it.
     - Try/finally only: it would leave no reason on screen.
   - **Logged, low:** if the refresh after a saved correction fails, the sheet shows the old drawing until the next load.
+- **Cycle 58 (a378): "Put this drawing back" (Job changes → re-approval history) recovers after an offline failure.**
+  - **Before:** offline, the button stayed dimmed and "Putting the drawing back…" stayed up for good. Also, if the drawing was written but the refresh after it failed, the page answered "did the approval come back?" from its copy from before the write. It always said "the approval did not come back, send them the quote again", even when it had.
+  - **Now:**
+    - A failed check or write says "The drawing was not put back: Could not reach FenceFlowApp…" (en/es/fr) and the button works again.
+    - If the change-history record fails after the drawing is written, you get the existing "tell the crew yourself" line.
+    - If the refresh fails, a new line says the drawing is back but the page couldn't check the approval, so reload to see (new string in all three languages).
+  - **Tests:**
+    - a378: 10 new. They run the real handler against a stubbed db, and include a planted copy of the old code.
+    - Language parity and the other restore-panel tests green. Gates 28/28.
+    - Full sandboxed suite: 4190 tests, 0 fail (only the pre-existing a26 todo is listed).
+    - Live tests not run (they reach production). Gradle still can't run. No real-browser run; the by-eye steps are in NIGHT_SHIFT.md.
+  - **Rejected:**
+    - Covering only the write: offline, the check before it is what throws.
+    - Failing the whole restore when only the history record failed: the drawing is already back, so that would be false.
 

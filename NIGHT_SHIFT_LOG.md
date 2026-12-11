@@ -2346,3 +2346,47 @@ As proposed. The catch uses the a376 form (`e instanceof Error ? e.message : Str
 - **Diff re-read:** `runEdit.run.id` is read before the await, so closing the sheet mid-write can't throw on it. On a throw, nothing is closed and the edit is kept. The double-press guard still holds, because Save is disabled before the write.
 - **Found in the bug hunt, logged rather than fixed:** if the reread fails, the job sheet is redrawn from the page's old copy (before this fix it wasn't redrawn at all). Low; backlog.
 - **Not checked:** a real-browser run. The by-eye steps are in NIGHT_SHIFT.md.
+
+## 2026-12-11, cycle 58: "Put this drawing back" recovers after an offline failure (a378)
+
+### 1. Proposal & competitor benchmark
+**The problem:** the next item in the cycle-55 sweep. The re-approval history's "Put this drawing back" dims its button, shows "Putting the drawing back…", then makes five bare awaits: a fresh read of the withdrawal, the `fence_runs` write, a `field_changes` record, and two `loadAll()` rereads. Offline, the first throw escaped. The button stayed dimmed and the working line stayed up for good. This is the button that can bring a customer's approval back, so not knowing whether it ran is costly.
+
+**The change:** the a375-a377 treatment for all five awaits, plus one honesty fix found while reading. After the write, the outcome ("approval back" or "approval did not come back") was read from `jobs`. If the reread threw, `jobs` would be the page's copy from before the write. That copy always has `reapproval_required_at` set, so it would always say "the approval did not come back. Send them the quote again", with no evidence either way.
+
+**How others handle it:** Jobber and Housecall Pro say "couldn't save, try again" and give the control back. When a save went through but the refresh didn't, they show a "reload to see the latest" state rather than guessing. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **A new string is more to translate and more words for a non-technical owner.** It's one sentence, shown only in the rare saved-but-couldn't-reread case, and it replaces a false sentence that told the owner to bother the customer. That's worth it. es/fr are about 150 characters, in the existing `#reapprovalHistoryMsg` line, which wraps at 360px. No markup or style change, so dark mode is untouched.
+- **Simpler 90% option: try/catch on the write only.** Rejected. The fresh read runs first, so offline it's the call that throws. Covering only the write would fix nothing offline.
+- **Should a thrown history insert fail the whole restore?** No. The drawing is already written. The existing "tell the crew yourself" path is the honest report, and a thrown insert now goes the same way.
+- **Tests, ids, queries:** no id, query, column or payload changed. No test pins the handler's internals (checked a255, a311, office-job-changes-merge). Language parity needs the key in all three dictionaries, and it is.
+- **Lost reply after a real write:** reports "not put back" for a drawing that was written. A retry re-reads the withdrawal first. If the trigger settled it, the retry says so ("approved again since"); otherwise it writes the same drawing again, which is an update and so harmless.
+
+### 3. Refined solution
+As proposed. One local `thrown(e)` helper inside the handler turns a throw into `{ error: { message } }`, using the a376 form (`e instanceof Error ? e.message : String(e ?? '')` → `plainError` → `errNetwork`), so the existing `.error` branches handle it. A `reread` flag picks the new `reapprovalRestoreDoneUnchecked` and stops the stale copy from answering.
+
+### 4. Implement
+- `website/dashboard.html`, the `#reapprovalHistoryRows` click handler. The read, write and insert are in try/catch through `thrown`. Both `loadAll()` calls are in try with `console.warn`. The outcome checks `reread`. About 25 lines.
+- `website/js/i18n/{en,es,fr}.mjs`: `reapprovalRestoreDoneUnchecked`.
+- New `tests/a378-reapproval-restore-recovers-offline.test.mjs` (10 tests). It runs the real handler against a stubbed db, with a real `jobs` binding that the stub reread swaps. It covers:
+  - a thrown read
+  - a thrown write, then a retry through to "approval back"
+  - non-Error and empty throws
+  - a refusal
+  - a thrown history insert
+  - a thrown reread after the write (no approval claim; still redrawn)
+  - a thrown reread on the settled-meanwhile path
+  - a double press
+  - a planted copy of the old bare write
+  - the three dictionaries
+
+### 5. Test, re-check & bug hunt
+- a378 10/10. office-language-parity, office-job-changes-merge, a311 and a255 green. Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`): **4190 tests, 4057 pass, 0 fail**, 130 skipped, 3 todo. The only line listed under "failing tests" is the pre-existing a26 `todo`.
+- **Diff re-read:**
+  - `thrown`'s `(e)` and each `catch (e)` shadow the click event `e`, which is only read at the top. Fine.
+  - The double-press guard holds, because the button is disabled before the first await.
+  - If both the insert and the reread fail, the message is "Unchecked + tell the crew yourself", as 'info'.
+- **Found, logged low:** after a saved restore whose reread failed, the old row button stays live. A second press re-reads first, so it's safe.
+- **Not checked:** a real-browser run. The by-eye steps are in NIGHT_SHIFT.md.

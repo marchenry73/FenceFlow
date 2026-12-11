@@ -665,6 +665,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     reapprovalRestoreFailed:'The drawing was not put back: %s',
     reapprovalRestoreDoneApproved:'The drawing is back to how it was, and the customer’s approval stands again — nothing to send them.',
     reapprovalRestoreDoneWaiting:'The drawing is back to how it was, but the approval did not come back: FenceFlowApp keeps an approval only when the whole job matches what the customer agreed to, the price included, and something on this one still differs. Send them the quote again so they can approve it as it stands.',
+    reapprovalRestoreDoneUnchecked:'The drawing is back to how it was, but this page could not check whether the customer’s approval came back. Reload the page to see.',
     reapprovalRestoreResolvedMeanwhile:'Nothing was changed: the customer has approved this quote again since this page was loaded.',
     reapprovalRestoreNoSnapshot:'This change is from before FenceFlowApp kept the drawing itself, so there is nothing to put back.',
     reapprovalRestoreRunGone:'The fence line this change was about is no longer on the job, so there is nothing to put back.',
