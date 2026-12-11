@@ -28,6 +28,10 @@
        read -- a button label, a link, a stat's note -- uses --cta. */
     --cta:#C43B08; --on-cta:#FFFFFF; --cta-hover:#A33006;
     --teal:#0E8C7B; --red:#E5484D;
+    /* Teal you read (the "ok" pill, a success message, "up and running"):
+       the office's --teal-ink. --teal stays for beads, borders and tints;
+       as text it is 4.2:1 on white and under 4.5:1 on the dark surface. */
+    --teal-ink:#0B6E60;
     /* Red you read (danger buttons, errors, the "bad" pill, a lagging app
        version): the office's --bad. --red stays for borders and tints only;
        as text it is 3.9:1 on white. */
@@ -42,14 +46,14 @@
       --paper:#0B121C; --surface:#141C29; --line:#243044; --text:#EDF1F6; --muted:#93A0B4;
       --warn-ink:#E8B04A;
       --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
-      --bad:#FF8A80;
+      --bad:#FF8A80; --teal-ink:#2CC4AE;
     }
   }
   :root[data-theme="dark"]{
     --paper:#0B121C; --surface:#141C29; --line:#243044; --text:#EDF1F6; --muted:#93A0B4;
     --warn-ink:#E8B04A;
     --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
-    --bad:#FF8A80;
+    --bad:#FF8A80; --teal-ink:#2CC4AE;
   }
 
   *{box-sizing:border-box}
@@ -127,7 +131,7 @@
   .emthread .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .emthread .dt{flex:none;color:var(--muted);font-size:12px}
   .emthread .t2{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
-  .msg.ok{color:var(--teal)}
+  .msg.ok{color:var(--teal-ink)}
   .code-input{max-width:150px;letter-spacing:.3em;font:600 18px ui-monospace,monospace;text-align:center}
   /* A checkbox row, not one of the uppercase field captions above it. */
   label.check{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;cursor:pointer;
@@ -201,7 +205,7 @@
   .nowrap{white-space:nowrap}
 
   .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700}
-  .pill.ok    { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal); }
+  .pill.ok    { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal-ink); }
   .pill.warn  { background: color-mix(in srgb, #C98A00 18%, transparent);     color: var(--warn-ink); }
   .pill.bad   { background: color-mix(in srgb, var(--red) 14%, transparent);  color: var(--bad); }
   .pill.muted { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
@@ -3643,7 +3647,7 @@ function onboardingTrack(c) {
     ? tr('onbUpRunning')
     : (anyDone ? tr('onbWaitingPrefix') : tr('onbNotStartedPrefix')) + (next ? next.label.toLowerCase() : '');
   return `<div style="display:flex;gap:4px;align-items:center">${beads}</div>
-    <span style="font-size:11.5px;color:${done ? 'var(--teal)' : 'var(--muted)'}">${esc(caption)}</span>`;
+    <span style="font-size:11.5px;color:${done ? 'var(--teal-ink)' : 'var(--muted)'}">${esc(caption)}</span>`;
 }
 
 /* Is this company actually using FenceFlowApp?

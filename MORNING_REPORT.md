@@ -2734,3 +2734,17 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked; deleting it needs approval. Please delete it.
 - **Not checked by eye:** no browser in this session.
 
+## Night shift 2026-12-11, cycle 19: the admin console's teal words read
+- **What changed:** admin.html now uses the office's text-safe teal (`--teal-ink`: deep teal in light, bright teal in dark) for the "ok" status pill, success messages and "Up and running". The bright `--teal` stays for beads, borders and tints. a339 guards it.
+- **Why:** teal as text was 4.2:1 on white, and less on the pill's tint at 11px. The page had no dark value for it, so dark mode was under AA too.
+- **Tests run:**
+  - a339 plus the related admin and colour tests: 35/35.
+  - Full sandboxed suite: **3828 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:**
+  - Darkening `--teal` itself. It's the shared fill and border colour.
+  - A new token name. The office's `--teal-ink` already exists.
+- **Needed approval (not worked around):** `node scripts/run-offline-tests.mjs`, `node -e` and shell redirects. I ran `node --test --import ./scripts/sandbox/register.mjs tests/` instead, which covers the same test files.
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
+- **Not checked by eye:** no browser in this session.
+

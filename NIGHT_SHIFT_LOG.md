@@ -796,3 +796,36 @@ Keep it as proposed. Also: a338 forbids any inline `style="…color:var(--orange
 3. **Move every inline `style="color:…"` in built markup into classes.**
    - *Against:* hundreds of sites in a 19k-line file, heavy merge risk with other branches, and little user-visible gain. a338's lint gets 90% of the protection for 5% of the work.
    - **Killed.**
+
+## 2026-12-11, cycle 19: the admin console's teal words read (a339)
+
+### 1. Proposal & competitor benchmark
+- **Change:** admin.html gets the office's `--teal-ink` (light #0B6E60, dark #2CC4AE) in all three theme forms. The three teal *words* use it: the "ok" status pill (Active, a successful sign-in), `.msg.ok` (saved / sent messages) and the onboarding caption "Up and running". `--teal` #0E8C7B stays for the onboarding beads, the email thread's borders and the pill's tint.
+- **Why:** `--teal` as text is 4.2:1 on white, and lower on the pill's own tint at 11px. The page never gave `--teal` a dark value, so on the dark surface #141C29 it was under 4.5:1 too (a339 asserts both). These are the words that tell the owner a company is healthy.
+- **Benchmark:** the same split as Primer and Stripe (`success.fg` vs `success.emphasis`), and as the office itself since cycle 5 (`--teal` / `--teal-ink`). Jobber's and Housecall Pro's green "Active" badges use deep green text on a pale green tint, not the fill green.
+
+### 2. Devil's advocate
+- **"It's an internal page one person reads."** Yes, fifteen times a day, often on a phone. The fix is three colour values, and it finishes the admin page's colour pass (cycles 15 and 17 did orange and red).
+- **"A new token is clutter."** It isn't new to the codebase. It's the office's token, with the same name and values (a339 ties them to dashboard.html). Inventing a name, or hardcoding #0B6E60, would be the clutter.
+- **Dark mode:** the dark ink is brighter than the old teal, so dark mode gets more readable.
+- **360px / ES/FR:** colour only. No size, text, wrap or id changed.
+- **Simpler option?** Darken `--teal` itself. Killed: it's the phone's SteelTeal40, used for beads and borders, and fills and words want different values in dark.
+- **Tests/ids/queries:** no test pinned `var(--teal)` in admin.html. No markup or handler changed.
+
+### 3. Refined solution
+As proposed. The pill's 11px size is left to the Phase 2 badge item (one change per cycle).
+
+### 4. Implement
+- `website/admin.html`: `--teal-ink` in light and both dark forms (with a comment on the split), and three `color` swaps.
+- New `tests/a339-admin-teal-words-read.test.mjs` (3 tests):
+  - the token exists in every theme form and matches the office's values;
+  - it clears 4.5:1 on the surface, the paper and the ok pill's tint in light and dark (and the old `--teal` fails on white and on the dark surface);
+  - every teal word uses it, and no `color: var(--teal)` remains, in CSS or in built markup.
+
+### 5. Test, re-check & bug hunt
+- a339 + a337 + a335 + a333 + a298: 35/35.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **3828 pass, 0 fail, 130 skipped, 3 todo** (cycle 18's 3825 plus a339's 3).
+- Gates: **28/28**.
+- `node scripts/run-offline-tests.mjs`, `node -e` and shell redirects needed approval this session. The direct `node --test` run above covers the same test files.
+- Re-read the diff line by line: 3 token lines, 3 colour swaps, one comment. The beads' `background:var(--teal)` is a graphic and correctly unchanged. admin.html has no print theme, so there's no print regression of the cycle-18 kind.
+- Not checked by eye: no browser in this session.
