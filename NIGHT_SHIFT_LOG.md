@@ -2848,3 +2848,47 @@ As proposed: two numbers. Logged the phone-scaling problem and the hardcoded Eng
 1. **Phone-only 18-unit chart labels.** **Killed** (cut names and overlapping week labels, as above).
 2. **Draw charts at their real width.** **Survives, medium**, queued. It's one function per cycle because each has hand-tuned padding.
 3. **Translate the hardcoded chart words now.** **Deferred** to its own cycle: it needs new keys in three languages.
+
+## 2026-12-11, cycle 69: the office charts' own words follow the office language (a389)
+
+### 1. Proposal & competitor benchmark
+Cycle 68 found English written straight into the chart SVGs: funnelV's "x% of the step above", the donut's "total", and all six chart `aria-label`s ("Trend over time", "Composition", "Conversion funnel", "Money in against what it cost", "Bar chart", "Column chart"). In es/fr, the funnel line shows in English under a translated title, and a screen reader reads every chart's name in English. The fix: eight `tr()` keys in en/es/fr, used through `esc(tr())`. This was picked ahead of the next 12px slice (the meta counters) because a Spanish or French owner actually sees it, while the counters are a 1px change.
+
+**How others handle it:** Jobber and Housecall Pro localise every visible word of their reports, chart labels included, in the languages they support. A sentence or two of English left in a Spanish screen is what makes a product feel machine-translated. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"Nobody reads aria-labels."** Most owners don't, but the funnel's drop line is plain visible text on two Reports panels and the business report. That half is a visible bug on its own.
+- **"The donut's 'total' is the same word in es and fr."** True: the key's value is 'total' in all three. It still goes through a key, so a later language (or a translator who prefers "Total" / "en tout") isn't blocked, and the sweep test can say "no English literal in any chart function" without an exception.
+- **ES/FR length:** "40 % del paso anterior" (22 characters) and "40 % de l’étape d’avant" (23) against "40% of the step above" (20). At 12 units that's about 15-20 units more. The drop line already relies on `overflow:visible` when a step's bar is nearly full width (pre-existing, logged as low). A shorter French "% de la précédente" was considered: it's ambiguous (the previous what?), and "étape d’avant" is plain.
+- **The space before %** in es/fr is the RAE and French typographic rule, and the French file already writes "3 %". A plain space could let a line break between "40" and "%" in HTML, but SVG `<text>` never wraps, so it can't split.
+- **Dark mode / 360px:** no colour or layout changes. The text keeps the same classes.
+- **Language switching:** the charts are drawn by Reports and the business report, which are in the data-tab repaint on a language change (line ~5649), so they redraw in the new language without a reload.
+- **Escaping:** the French values contain ’ (U+2019, not an ASCII quote), and the values go through `esc()` anyway, so an apostrophe in a future translation can't break the attribute.
+- **Tests / ids / queries / offline:** no ids, queries or sync touched. No test pinned the English strings. `office-language-parity` checks that all three files have the same keys.
+- **Simpler option:** translate only the visible funnel line. That's about the same work, and leaving six screen-reader names in English would just carry the bug forward.
+
+### 3. Refined solution
+As proposed, all eight. Two follow-ups were logged rather than done: the generic chart names (a "Bar chart" could be named after its panel) and the funnel line's overflow on a wide step.
+
+### 4. Implement
+- `website/js/i18n/{en,es,fr}.mjs`: added `chartFunnelOfAbove` (one `%s`), `chartDonutTotal`, and `chartAriaTrend` / `Donut` / `Funnel` / `Pair` / `Bars` / `Cols`.
+- `website/dashboard.html`: areaTrend, donut, funnelV, stackedPair, barsH and colsV use `esc(tr(key))` in place of the literals. trendPair already named itself from its translated series names.
+- New `tests/a389-office-chart-words-are-translated.test.mjs` (5 tests):
+  - every key is present and non-empty in all three languages;
+  - the funnel line has exactly one `%s` and reads "40% of the step above" / "40 % del paso anterior" / "40 % de l’étape d’avant" through the same `%s` pass as `tr()`;
+  - es/fr screen-reader names differ from the English ones;
+  - a sweep of all seven chart functions finds no literal word in an `aria-label` or an SVG `<text>`, covering both the template and the `' + … + '` style;
+  - a canary plants English in both styles and checks that code-only text passes.
+
+### 5. Test, re-check & bug hunt
+- a389 5/5, plus a388 and business-report (45/45 together). `office-language-parity` 11/11. Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4255 tests, 4122 pass, 0 fail**, 130 skipped, 3 known todos.
+- **First run of a389 failed on purpose-built ground:** the sweep flagged trendPair's string concatenation (`' + esc(fmt(v)) + '`) as words. The sweep now strips those segments, and the canary covers both that and a planted word in that style.
+- **Diff re-read:** eight literals replaced, each escaped. Three key lines per language, placed beside the existing chart keys. No other line moved.
+- **Edge cases:**
+  - Zero previous step: the old `: 0` fallback is kept, so the line reads "0 % …".
+  - Huge counts: the percentage is a whole number from `toFixed(0)`.
+  - Missing key in a language: `tr()` falls back to English (and parity would fail first).
+  - Keyboard and double-click don't apply.
+- **Not checked:** a real browser or screen reader (queued as a by-eye item). Live tests and Gradle weren't run (offline rule / not permitted).
+- **Not permitted:** a one-shot `node -e` replace script and a `grep` with escaped ` ` both needed approval, so the edits were made with the editor and the search with the Grep tool.

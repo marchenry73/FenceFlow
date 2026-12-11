@@ -3291,4 +3291,16 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Ideas:**
     - **Killed:** a phone-only bigger label size. It would cut bar names short and overlap week labels.
     - **Deferred:** translating the chart words (own cycle).
+- **Cycle 69: chart words now follow the office language (a389).**
+  - **What changed:** the funnel's "x% of the step above", the donut's "total" and all six chart screen-reader names were written in English inside the charts. They now come from eight new translation keys in en/es/fr (for example, "40 % del paso anterior", "40 % de l’étape d’avant").
+  - **Why:** a Spanish or French owner saw an English sentence under a translated title on the Reports funnel and the business report. This was taken before the next 12px slice because it's a visible bug, not a 1px change.
+  - **Tests:**
+    - a389 is new (5 tests: keys in all three languages, the `%s` wording, and a sweep of all seven chart functions for leftover English, with a canary).
+    - Language parity 11/11. Full sandboxed suite: 4255 tests, 0 fail, 130 skipped. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser or screen-reader check (queued as a by-eye item).
+  - **Not permitted:** a one-shot `node -e` replace and an escaped `grep` needed approval; the editor and the Grep tool were used instead.
+  - **Ideas:**
+    - **Rejected:** translating only the visible funnel line. It's the same work, and it would leave six English screen-reader names behind.
+    - **Rejected:** a shorter French "% de la précédente". It's ambiguous (the previous what?).
+    - **Logged:** name each chart after its panel instead of "Bar chart". Also, the funnel's drop line can start past the chart's edge on a wide step (an older issue; es/fr add 2-3 characters).
 

@@ -16136,7 +16136,7 @@ function areaTrend(el, rows, fmt){
       : '').join('');
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${w} ${h}" role="img"
-    aria-label="Trend over time">
+    aria-label="${esc(tr('chartAriaTrend'))}">
     <defs><linearGradient id="ar-${el}" x1="0" x2="0" y1="0" y2="1">
       <stop offset="0%" stop-color="${SERIES[0]}" stop-opacity=".22"/>
       <stop offset="100%" stop-color="${SERIES[0]}" stop-opacity="0"/>
@@ -16179,11 +16179,11 @@ function donut(el, rows, fmt){
   }).join('');
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${size} ${size}" role="img"
-      aria-label="Composition" style="max-width:250px;margin:0 auto">
+      aria-label="${esc(tr('chartAriaDonut'))}" style="max-width:250px;margin:0 auto">
       ${arcs}
       <text x="${cx}" y="${cy-2}" text-anchor="middle" class="val-label"
             style="font-size:17px">${esc(fmt(total))}</text>
-      <text x="${cx}" y="${cy+15}" text-anchor="middle" class="axis-label">total</text>
+      <text x="${cx}" y="${cy+15}" text-anchor="middle" class="axis-label">${esc(tr('chartDonutTotal'))}</text>
     </svg>
     <div class="legend">${live.map((r,i)=>
       `<span><i style="background:${SERIES[i%SERIES.length]}"></i>${esc(r.label)} ${esc(fmt(r.value))}</span>`
@@ -16209,7 +16209,7 @@ function funnelV(el, steps, fmt){
     const shade=[0.45,0.59,0.72,0.86,1][Math.min(i,4)];
     const drop = i>0
       ? `<text class="axis-label" x="${185+bw+10}" y="${y+34}">
-           ${live[i-1].value ? (100*s.value/live[i-1].value).toFixed(0) : 0}% of the step above</text>`
+           ${esc(tr('chartFunnelOfAbove', live[i-1].value ? (100*s.value/live[i-1].value).toFixed(0) : 0))}</text>`
       : '';
     return `<g><title>${esc(s.label)}: ${esc(fmt(s.value))}</title>
       <text class="axis-label" x="177" y="${y+22}" text-anchor="end">${esc(s.label)}</text>
@@ -16220,7 +16220,7 @@ function funnelV(el, steps, fmt){
   }).join('');
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${w} ${h}" role="img"
-    aria-label="Conversion funnel">${body}</svg>`;
+    aria-label="${esc(tr('chartAriaFunnel'))}">${body}</svg>`;
 }
 
 /** Two stacks side by side: what came in, and what it cost to earn it.
@@ -16253,7 +16253,7 @@ function stackedPair(el, left, right, fmt){
      text-anchor="middle">${esc(fmt(t))}</text>`;
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${w} ${h}" role="img"
-      aria-label="Money in against what it cost">
+      aria-label="${esc(tr('chartAriaPair'))}">
       <line class="grid-line" x1="24" y1="${base}" x2="${w-24}" y2="${base}"/>
       ${draw(left,left.parts,xs[0],0)}${total(xs[0],lTot)}
       ${draw(right,right.parts,xs[1],1)}${total(xs[1],rTot)}
@@ -16289,7 +16289,7 @@ function barsH(el,rows,fmt,colorFn){
   }).join('');
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${w} ${h}" role="img"
-    aria-label="Bar chart">${bars}</svg>`;
+    aria-label="${esc(tr('chartAriaBars'))}">${bars}</svg>`;
 }
 
 /** Columns over time. Single series, so no legend — the title names it. */
@@ -16319,7 +16319,7 @@ function colsV(el,rows,fmt){
   }).join('');
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${w} ${h}" role="img"
-    aria-label="Column chart">${ticks}${bars}</svg>`;
+    aria-label="${esc(tr('chartAriaCols'))}">${ticks}${bars}</svg>`;
 }
 
 /** Two series per month, side by side: what was signed against what came in
