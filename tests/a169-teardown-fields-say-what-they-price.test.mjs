@@ -34,7 +34,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = readFileSync(path.join(ROOT, 'website/dashboard.html'), 'utf8');
@@ -52,9 +52,19 @@ const grab = (name) => {
   throw new Error('unbalanced: ' + name);
 };
 
-const { teardownPricing, teardownNote } = new Function(
-  grab('teardownPricing') + '\n' + grab('teardownNote') +
-  '\nreturn { teardownPricing, teardownNote };')();
+// teardownNote's sentences come from the office's language files (pass 22,
+// a277), so it is handed a tr() over the real English strings: the wording
+// checks below read what an English office actually sees.
+const EN = (await import(pathToFileURL(path.join(ROOT, 'website/js/i18n/en.mjs')).href)).default;
+const trEn = (key, ...args) => {
+  let i = 0;
+  return String(EN[key] ?? '').replace(/%s/g, (m) => (i < args.length ? String(args[i++]) : m));
+};
+// Its figures go through the office's real money() (pass 24).
+const moneySrc = src.match(/^const money = .*$/m)[0];
+const { teardownPricing, teardownNote } = new Function('tr',
+  moneySrc + '\n' + grab('teardownPricing') + '\n' + grab('teardownNote') +
+  '\nreturn { teardownPricing, teardownNote };')(trEn);
 
 const vals = (o = {}) => ({ enabled: true, feet: 0, flat: 0, ratePerFt: 0, haul: 0, ...o });
 

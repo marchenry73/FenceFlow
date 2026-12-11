@@ -26,6 +26,7 @@ import * as quoteDeposit from "../supabase/functions/_shared/quote-deposit.ts";
 import * as jobPush from "../supabase/functions/_shared/job-push.ts";
 import * as pushRecipients from "../supabase/functions/_shared/push-recipients.ts";
 import * as paymentsReady from "../supabase/functions/_shared/payments-ready.ts";
+import { captureConsoleErrors, assertOnlyExpectedErrors } from "./_console-errors.mjs";
 
 const COMPANY = "c5000000-0000-4000-8000-000000000005";
 const JOB = "a5000000-0000-4000-8000-00000000000a"; // sync_id
@@ -98,6 +99,10 @@ function fakeDb(tables, { withoutSignatureColumn = false, failStorageUpload = fa
     order() { return this; }
     limit(n) { this.lim = n; return this; }
     update(p) { this.op = "update"; this.payload = p; return this; }
+    // quote-view writes a quote_approval_emails note when the contract email
+    // can't be sent. Without insert here that write threw a TypeError into
+    // quote-view's own catch on every approval, and these tests stayed green.
+    insert(p) { this.op = "insert"; this.payload = p; return this; }
     maybeSingle() { this.mode = "maybe"; return this.run(); }
     single() { this.mode = "one"; return this.run(); }
     then(ok, bad) { return this.run().then(ok, bad); }
@@ -108,6 +113,11 @@ function fakeDb(tables, { withoutSignatureColumn = false, failStorageUpload = fa
         return { data: null, error: { message: "column jobs.quote_approved_signature_path does not exist" } };
       }
       const rows = (t[this.table] ??= []);
+      if (this.op === "insert") {
+        const added = (Array.isArray(this.payload) ? this.payload : [this.payload]).map((r) => ({ ...r }));
+        rows.push(...added);
+        return { data: this.returning ? added : null, error: null };
+      }
       const hit = rows.filter((r) => this.filters.every((f) => f(r)));
       if (this.op === "update") {
         hit.forEach((r) => Object.assign(r, this.payload));
@@ -180,17 +190,31 @@ function quoteWorld({ job = {}, opts = {} } = {}) {
   return { handler, db };
 }
 
+// Every call fails on a console.error nobody expected, because quote-view
+// swallows its best-effort failures (see tests/_console-errors.mjs). The one
+// line always expected: these worlds set no NOTIFY_TRIGGER_SECRET, so every
+// fresh approval says the contract email was not sent.
+const NO_TRIGGER = /the contract email was NOT sent -- NOTIFY_TRIGGER_SECRET or SUPABASE_URL is not set/;
+
 async function view(w) {
-  const res = await w.handler(new Request(`https://fn.test/quote-view?t=${TOKEN}`));
-  return { status: res.status, body: await res.json() };
+  const { result, errors } = await captureConsoleErrors(async () => {
+    const res = await w.handler(new Request(`https://fn.test/quote-view?t=${TOKEN}`));
+    return { status: res.status, body: await res.json() };
+  });
+  assertOnlyExpectedErrors(errors, [], "view");
+  return result;
 }
-async function approve(w, extra = {}) {
-  const res = await w.handler(new Request(`https://fn.test/quote-view?t=${TOKEN}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action: "approve", name: "Pat Buyer", ...extra }),
-  }));
-  return { status: res.status, body: await res.json() };
+async function approve(w, extra = {}, { allowErrors = [] } = {}) {
+  const { result, errors } = await captureConsoleErrors(async () => {
+    const res = await w.handler(new Request(`https://fn.test/quote-view?t=${TOKEN}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "approve", name: "Pat Buyer", ...extra }),
+    }));
+    return { status: res.status, body: await res.json() };
+  });
+  assertOnlyExpectedErrors(errors, [NO_TRIGGER, ...allowErrors], "approve");
+  return { ...result, errors };
 }
 const jobRow = (w) => w.db.tables.jobs[0];
 
@@ -327,8 +351,39 @@ test("signatureCaptureReady is false without the migration, and a signature is r
 
 test("a failed storage upload refuses the approval instead of recording a name with a dangling path", async () => {
   const w = quoteWorld({ opts: { failStorageUpload: true } });
-  const r = await approve(w, { signatureDataUrl: smallSignature() });
+  const r = await approve(w, { signatureDataUrl: smallSignature() }, { allowErrors: [/planted: storage upload failed/] });
   assert.equal(r.status, 500);
   assert.equal(jobRow(w).quote_approved_at, null);
   assert.equal(jobRow(w).quote_approved_signature_path, null);
+});
+
+test("an approval with no contract-email sender leaves its 'not sent' note on the record, and logs nothing else", async () => {
+  const w = quoteWorld();
+  const r = await approve(w);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.errors.filter((l) => NO_TRIGGER.test(l)).length, 1, "the missing secret is said once");
+  const notes = w.db.tables.quote_approval_emails ?? [];
+  assert.equal(notes.length, 1, "one note, where the office reads it");
+  assert.equal(notes[0].state, "failed");
+  assert.equal(notes[0].reason_code, "sender_not_configured");
+  assert.equal(notes[0].company_id, COMPANY);
+  assert.equal(notes[0].job_sync_id, JOB);
+  assert.match(notes[0].contract_key, /^[0-9a-f]{64}$/);
+  // A second approve is a no-op: no second note.
+  await approve(w, { name: "Someone Else" });
+  assert.equal((w.db.tables.quote_approval_emails ?? []).length, 1);
+});
+
+test("PLANTED: a stand-in database with no insert is caught as a swallowed error, not passed", async () => {
+  // The state these tests were in before pass 52: quote-view's note write
+  // throws, its catch logs it, and the approval itself still answers 200.
+  const w = quoteWorld();
+  const realFrom = w.db.from;
+  w.db.from = (table) => { const q = realFrom(table); q.insert = undefined; return q; };
+  await assert.rejects(() => approve(w), (e) => {
+    assert.match(e.message, /unexpected console\.error/);
+    assert.match(e.message, /insert is not a function/);
+    return true;
+  });
+  assert.equal(jobRow(w).quote_approved_name, "Pat Buyer", "the approval itself still landed -- which is why only the log could tell");
 });

@@ -43,6 +43,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { captureConsoleErrors } from "./_console-errors.mjs";
 
 const src = readFileSync("website/dashboard.html", "utf8");
 
@@ -104,24 +105,40 @@ function makeLoadDb({ companyRow, settings }) {
   };
 }
 
-function buildLoadSettings(fnSrc, { companyRow, settings, role = "OWNER" }) {
+// renderCompanyLogo() is the LAST step inside loadSettings()'s try. Without a
+// stand-in it threw "renderCompanyLogo is not defined", the catch logged
+// "loadSettings failed" and set the failure note, and the load tests below
+// still passed because the boxes are filled before that line. So a load that ended
+// in the failure banner read as green. The spy records the path it is given,
+// and the tests below check that a good load gets there and leaves no
+// failure note.
+function buildLoadSettings(fnSrc, { companyRow, settings, role = "OWNER", db: dbOverride }) {
   const els = {};
   const $ = (id) => els[id] || (els[id] = fakeEl());
-  const db = makeLoadDb({ companyRow, settings });
+  const db = dbOverride || makeLoadDb({ companyRow, settings });
   const profile = { role, company_id: "co-1" };
   const tr = (key) => key;
+  const logoCalls = [];
+  const renderCompanyLogo = async (path) => { logoCalls.push(path); };
   const loadSettings = new Function(
-    "$", "db", "profile", "tr",
+    "$", "db", "profile", "tr", "renderCompanyLogo",
     grabConst("SET") + "\n" + fnSrc + "\nreturn loadSettings;"
-  )($, db, profile, tr);
-  return { loadSettings, els, $, db };
+  )($, db, profile, tr, renderCompanyLogo);
+  return { loadSettings, els, $, db, logoCalls };
 }
+
+// Runs fn with console.error captured, so an expected failure doesn't print
+// and an unexpected one can be asserted on. (Shared: tests/_console-errors.mjs.)
+const captureErrors = async (fn) => (await captureConsoleErrors(fn)).errors;
 
 // "Fence solutions" as it stands in production on 29 September: a real name on
 // the companies row, a DIFFERENT name plus a real phone and licence in the
 // blob, and '' in the companies phone/licence columns.
 const liveShapedCase = () => ({
-  companyRow: { email: "marc@fenceflowapp.com", name: "Fence solutions", phone: "", license_no: "" },
+  companyRow: {
+    email: "marc@fenceflowapp.com", name: "Fence solutions", phone: "", license_no: "",
+    logo_path: "co-1/logo.png",
+  },
   settings: {
     business_name: "Legacy solutions", phone: "8135779310", license_number: "1234567890",
     owner_name: "Marc", tax_rate: 7,
@@ -153,6 +170,49 @@ test("loadSettings asks the server for the columns it reads (a select that omits
     assert.match(db.state.selected, new RegExp("\\b" + col + "\\b"),
       `companies.${col} must be in the .select() list -- PostgREST returns only what is asked for`);
   }
+});
+
+test("a good load reaches the logo with companies.logo_path and leaves no failure note", async () => {
+  const { loadSettings, els, logoCalls } = buildLoadSettings(grab("loadSettings"), liveShapedCase());
+  const errors = await captureErrors(() => loadSettings());
+  assert.deepEqual(errors, [], "a good load must log nothing; a log here means the try ended in its catch");
+  assert.deepEqual(logoCalls, ["co-1/logo.png"],
+    "renderCompanyLogo is the last step of the load; it must run once, with the column's path");
+  assert.notEqual(els.setNote.className, "msg err");
+  assert.equal(els.setNote.textContent, "",
+    "the failure note must be cleared, not left saying the load failed over boxes that loaded");
+});
+
+test("a company with no logo still reaches the logo step, with an empty path (so it shows 'no logo')", async () => {
+  const c = liveShapedCase();
+  delete c.companyRow.logo_path;
+  const { loadSettings, logoCalls } = buildLoadSettings(grab("loadSettings"), c);
+  const errors = await captureErrors(() => loadSettings());
+  assert.deepEqual(errors, []);
+  assert.deepEqual(logoCalls, [""]);
+});
+
+test("PLANTED FAILURE: a failed companies read says so and never reaches the logo", async () => {
+  const failing = {
+    from: (table) => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: () => Promise.resolve(table === "companies"
+            ? { data: null, error: new Error("planted: companies read refused") }
+            : { data: { settings: {} }, error: null }),
+        }),
+      }),
+    }),
+  };
+  const { loadSettings, els, logoCalls } = buildLoadSettings(grab("loadSettings"), { db: failing });
+  const errors = await captureErrors(() => loadSettings());
+  assert.equal(errors.length, 1, "the failure is logged once");
+  assert.match(errors[0], /loadSettings failed/);
+  assert.equal(els.setNote.textContent, "settingsLoadFailed",
+    "sanity: the note the success tests check for really is what a failed load leaves, so their " +
+    "'no failure note' check can't pass by reading the wrong element");
+  assert.equal(els.setNote.className, "msg err");
+  assert.deepEqual(logoCalls, [], "a failed load must not enable the owner's logo controls");
 });
 
 test("PLANTED FAILURE: with the companies read dropped, the box shows the blob's stale name again", async () => {

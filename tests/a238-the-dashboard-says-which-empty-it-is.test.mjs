@@ -87,8 +87,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 
-const src = readFileSync("website/dashboard.html", "utf8");
+const src = pageWithTable(readFileSync("website/dashboard.html", "utf8"));
 
 /** `[async ]function name(...) { ... }`, whole. */
 const grab = (name) => {
@@ -428,7 +429,11 @@ test("PLANTED FAILURE: the pre-fix geocoder retired three good addresses on a 50
 
 test("DEFECT: the empty map does not blame the owner's addresses for a service that did not answer", () => {
   const body = code(grab("renderJobsMap"));
-  assert.match(body, /const geo\s*=\s*await geocodeMissingJobs\(\)/,
+  // Since 10 Dec 2026 the pass is shared between taps (mapGeoInFlight), so
+  // the report arrives through that promise rather than a direct call.
+  assert.match(body, /mapGeoInFlight\s*=\s*geocodeMissingJobs\(\)/,
+    "renderJobsMap must start (or join) the geocoding pass");
+  assert.match(body, /const geo\s*=\s*await mapGeoInFlight/,
     "renderJobsMap must read what the geocoding pass reported");
   assert.match(body, /geo\.failed \? tr\('mapGeocoderDownNote'\) : tr\('mapNoneNote'\)/,
     "a blank map after a failed lookup must say the lookup failed");
@@ -569,7 +574,11 @@ test("PLANTED FAILURE: the pre-fix initMail hid Mail for the rest of the session
 // an error stays an empty list"). Three were not, and all three are money:
 
 test("DEFECT: the Billing payment list does not say 'No payment requests yet' over a failed read", () => {
-  const body = code(grab("loadJobPayments"));
+  // Painted by paintJobPayments since pass 77 (so a language change can
+  // repaint it from memory); the loader must still keep the error for it.
+  assert.match(code(grab("loadJobPayments")), /jobPaymentsShown = \{ rows: error \? \[\] : \(data\|\|\[\]\), error: !!error \};\s*paintJobPayments\(\);/,
+    "the loader must hand the painter the failure, not an empty list");
+  const body = code(grab("paintJobPayments"));
   assert.match(body, /\$\('payEmpty'\)\.style\.display = \(rows\.length \|\| error\) \? 'none' : 'block'/,
     "the cheerful empty state must be suppressed when the READ is what was empty");
   assert.match(body, /tr\('billPayUnreadMsg'\)/, "and the real reason must be said");

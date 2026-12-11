@@ -13,6 +13,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 import { parseAddressList, cleanLine, mailTimeLabel } from "../website/js/lib/mail-render.mjs";
 // The REAL refusal strings, not a copy: updateJobMailBtn puts one in the quote button's
 // tooltip, and a test that hardcoded them would keep passing after they were reworded.
@@ -21,16 +22,11 @@ import { REFUSAL_REASON as QUOTE_REFUSAL_REASON } from "../website/js/lib/quote-
 const PAGE = readFileSync("website/dashboard.html", "utf8");
 const SQL = readFileSync("supabase_mail.sql", "utf8");
 
-function translations() {
-  const start = PAGE.indexOf("const TL = {");
-  let depth = 0, end = -1;
-  for (let i = PAGE.indexOf("{", start); i < PAGE.length; i++) {
-    if (PAGE[i] === "{") depth++;
-    else if (PAGE[i] === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
-  }
-  return eval("(" + PAGE.slice(PAGE.indexOf("{", start), end) + ")");
-}
-const TL = translations();
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL = loadTL(PAGE);
 
 function between(src, a, b) {
   const i = src.indexOf(a);

@@ -10,8 +10,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 
-const src = readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8");
+const src = pageWithTable(readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8"));
 
 function region(from, to) {
   const i = src.indexOf(from);
@@ -39,7 +40,7 @@ test("the structural filter is a separate layer, not a widened shared helper", (
   // catalogFilterItems is shared with the setup wizard's supplier step, which
   // knows nothing about these dropdowns. Widening it would quietly narrow
   // what the wizard answers.
-  const shared = region("function catalogFilterItems(items, filterText, supplierNameOf)", "function catalogSeedRowsToAdd");
+  const shared = region("function catalogFilterItems(items, filterText, supplierNameOf, roleLabelOf, categoryLabelOf, typeLabelOf)","function catalogSeedRowsToAdd");
   for (const key of ["catSel", "is_active", "catFType"]) {
     assert.ok(!shared.includes(key), `catalogFilterItems now mentions ${key}; the wizard calls it too`);
   }

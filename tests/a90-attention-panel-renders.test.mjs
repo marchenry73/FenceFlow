@@ -41,6 +41,7 @@ function makeScope({ canEditValue = true, canSeeMoneyValue = true } = {}) {
       ALERT_DEFS: [{ key: "no_deposit", labelKey: "alertNoDeposit" }],
       jobBySync: (sid) => (sid === "job-1" ? { customer_name: "Makayla" } : null),
       d: (x) => new Date(x),
+      dateLocale: () => "en-US",
       canSeeMoney: () => canSeeMoneyValue,
       isQuietHour,
       approximateUtcOffsetHours,

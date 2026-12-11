@@ -12,6 +12,7 @@
  * fallback is carrying weight it was never meant to carry.
  */
 import { readFileSync } from "node:fs";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {
@@ -19,22 +20,26 @@ const ok = (label, cond, detail = "") => {
   else { fail++; console.log(`  FAIL  ${label}${detail ? " -- " + detail : ""}`); }
 };
 
-const src = readFileSync("website/dashboard.html", "utf8");
+/* The office page, or whatever A27_PAGE names -- the convention the a27-*
+   tests use. This is the guard that stands behind every translated string on
+   the page, and until 7 Dec 2026 it read a fixed path, so no canary sweep
+   could point it at a copy with one locale's key removed and watch it go red.
+   A guard nobody can make fail is a guard nobody has measured. */
+const src = readFileSync(process.env.A27_PAGE || "website/dashboard.html", "utf8");
 
 // The table is extracted and evaluated rather than counted with a regex. A
 // regex would miscount any key whose value contains a brace or an apostrophe,
 // and French is full of apostrophes.
-const start = src.indexOf("const TL = {");
-if (start < 0) {
-  console.log("  FAIL  the TL translation table is missing from dashboard.html");
+/* The table is read through the shared lib, which finds it whether it is still
+   a literal on the page or the three website/js/i18n/<lang>.mjs modules.  A
+   missing table is a FAILURE and never a skip: this file is the only thing
+   standing between a half-translated page and the owner. */
+let TL;
+try { TL = loadTL(src); }
+catch (e) {
+  console.log("  FAIL  the translation table could not be read: " + e.message);
   process.exit(1);
 }
-let depth = 0, end = -1;
-for (let i = src.indexOf("{", start); i < src.length; i++) {
-  if (src[i] === "{") depth++;
-  else if (src[i] === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
-}
-const TL = eval("(" + src.slice(src.indexOf("{", start), end) + ")");
 
 const langs = Object.keys(TL);
 console.log(`\nLanguages found: ${langs.join(", ")}`);

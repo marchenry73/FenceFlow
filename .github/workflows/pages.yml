@@ -266,6 +266,60 @@ jobs:
       - name: Gate - the homepage only claims what we have
         run: node tests/a242-the-homepage-names-what-we-have.test.mjs
 
+      # Five customers had their approval withdrawn and nobody told them, the
+      # oldest for 80 days, because the letter existed and nothing recorded
+      # that it had been sent. This holds the record honest. The stamp is
+      # written ONLY from composeSent(), which a confirmed send is the one way
+      # to reach, so a refused or failed send can never leave the office
+      # believing a customer was written to -- a false "told" is worse than no
+      # record, because it stops anyone chasing her. It also covers every
+      # outstanding change on the job rather than only the newest, touches
+      # only the three columns r81 granted, and records a read it could not
+      # finish as UNKNOWN instead of publishing it as "not told".
+      #
+      # Added to this list by hand, as the note below requires. Proven to be a
+      # real gate before it was added: given a page with that write moved out
+      # of the confirmed-send path it exits 1 and names 1c and 1d, and it exits
+      # 0 on the page as it stands. Its own six canaries each spawn it against
+      # a differently broken page and require the NAMED check to go red, so a
+      # check here that quietly stops biting fails rather than passes.
+      - name: Gate - a customer is recorded as told only when the send was confirmed
+        run: node tests/a255-the-office-records-that-she-was-told.test.mjs
+
+      # The 3D studio draws on photorealistic terrain and hands the SHAPE back;
+      # everything money-bearing is derived downstream by the one implementation
+      # that owns each rule. This gate holds that boundary, which is the whole
+      # design: the page must import effectiveClosedLoop rather than re-deriving
+      # it, must count no corners (corners buy corner posts, and a second corner
+      # rule agrees on the day it is written and drifts after), must create no
+      # Supabase client -- it loads Google's code, which cannot be vendored, and
+      # a233 permits that only because no session is on the page -- must post the
+      # drawing to this site's own origin rather than '*' (the payload carries a
+      # customer's address), and must request nothing from Google before the key
+      # has been checked.
+      #
+      # Added by hand, as the note below requires, and proven first: against a
+      # page with the MAPS_KEY guard removed it exits 1 and names 5d. Its six
+      # canaries are RUN, each spawning the file against a differently broken
+      # page and requiring the NAMED check to go red -- one of them caught this
+      # test's own comment stripper eating `https://` and judging a string it
+      # could no longer see.
+      - name: Gate - the 3D studio measures and hands back, and prices nothing
+        run: node tests/a256-the-3d-studio-hands-back-an-honest-drawing.test.mjs
+
+      # A CSS rule written inside another rule's declarations balances its
+      # braces, so the page still renders, but the rule never applies: the
+      # quote page's deposit notes came out at full money-row size that way
+      # (a257). a298 holds every stylesheet the site ships to the same check:
+      # each page's <style> blocks, website/**/*.css, and the stylesheets
+      # scripts build from string literals (the quote's saved copy, the mail
+      # frame). a298 also plants a nested rule in the real pages and requires
+      # red, so it can't pass by reading the wrong thing.
+      - name: Gate - the quote page's deposit notes keep their own style
+        run: node --test tests/a257-quote-css-has-no-swallowed-rule.test.mjs
+      - name: Gate - no website CSS rule is swallowed by another
+        run: node --test tests/a298-no-website-css-rule-is-swallowed.test.mjs
+
       # NOT gated here: the whole offline suite. I added a step for it and took
       # it back out: `.github/workflows/tests.yml` already runs
       # `scripts/run-offline-tests.mjs` on push to main and dev -- the same

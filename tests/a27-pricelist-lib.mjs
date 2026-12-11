@@ -6,7 +6,7 @@
 // website/dashboard.html unless A27_PAGE names another file, which is how the
 // red runs are done -- the same tests pointed at a scratch copy of the page with
 // one guard removed, to prove each check can actually fail.
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -47,16 +47,149 @@ export function load(names, scope = {}, prelude = "", expose = {}, text = src) {
   return new Function(...keys, prelude + "\n" + code + "\nreturn {" + ret + "};")(...keys.map((k) => scope[k]));
 }
 
-/** The TL translation table, evaluated the way office-language-parity does. */
-export function loadTL(text = src) {
-  const start = text.indexOf("const TL = {");
-  const open = text.indexOf("{", start);
-  let depth = 0, end = -1;
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === "{") depth++;
-    else if (text[i] === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
+// ---- the translation table, wherever it now lives ------------------------------------------
+// TL was a 574 KB literal inside dashboard.html -- a quarter of the file -- until the i18n
+// split moved it into website/js/i18n/{en,es,fr}.mjs, one module per language so a browser
+// downloads only the language in use. Every harness that wants the table asks HERE instead of
+// slicing the page itself. A check that slices the page for `const TL = {` stops SEEING the
+// table the moment it moves, and a check that sees nothing passes: see the warning at the top
+// of docs/OFFICE_SPLIT_PLAN.md, which this helper exists to obey.
+
+export const I18N_LANGS = ["en", "es", "fr"];
+export const I18N_DIR = (process.env.A27_I18N_DIR || "website/js/i18n").replace(/[\/\\]$/, "");
+
+/** The key lines of one language module, as source text, or null if there is no such file. */
+function langFileBody(code, dir = I18N_DIR) {
+  const p = join(dir, code + ".mjs");
+  if (!existsSync(p)) return null;
+  const t = readFileSync(p, "utf8");
+  const marker = t.indexOf("export default");
+  if (marker < 0) throw new Error(p + " has no `export default`");
+  const open = t.indexOf("{", marker);
+  let depth = 0;
+  for (let i = open; i < t.length; i++) {
+    if (t[i] === "{") depth++;
+    else if (t[i] === "}") { depth--; if (depth === 0) return t.slice(open + 1, i); }
   }
-  return eval("(" + text.slice(open, end) + ")");
+  throw new Error("unbalanced braces in " + p);
+}
+
+/** The translation table as SOURCE TEXT, in the one shape the harnesses that read it as text
+    already expect -- `{\n  en: {...},\n  es: {...},\n  fr: {...},\n}` -- whether it is still a
+    literal on the page or three module files reassembled. Text and not an object because eval
+    silently collapses a duplicate key, and a duplicate key is a bug this page has shipped
+    (a246 section 7); a check that reads the eval'd object cannot see it. */
+export function tlRegionText(text = src, dir = I18N_DIR) {
+  /* Anchored to the start of a line. The note the split left behind on the page
+     QUOTES `const TL = {` to say where the table went, and an unanchored
+     indexOf found that comment, brace-walked off the end of the file and threw
+     (MEMORY.md, "My check matched my own comment"). */
+  const decl = /^const TL = \{/m.exec(text);
+  const start = decl ? decl.index : -1;
+  if (start >= 0) {
+    const open = text.indexOf("{", start);
+    let depth = 0;
+    for (let i = open; i < text.length; i++) {
+      if (text[i] === "{") depth++;
+      else if (text[i] === "}") { depth--; if (depth === 0) return text.slice(open, i + 1); }
+    }
+    throw new Error("unbalanced braces in the page's own TL literal");
+  }
+  const where = dir || I18N_DIR;
+  const bodies = I18N_LANGS.map((c) => [c, langFileBody(c, where)]);
+  const missing = bodies.filter((e) => e[1] === null).map((e) => e[0]);
+  if (missing.length === I18N_LANGS.length) {
+    throw new Error("the translation table is neither on the page (const TL = {) nor in " + where + "/");
+  }
+  if (missing.length) {
+    throw new Error("these language modules are missing from " + where + "/: " + missing.join(", "));
+  }
+  return "{\n" + bodies.map((e) => "  " + e[0] + ": {" + e[1] + "},").join("\n") + "\n}";
+}
+
+/** One language's block of the table, as source text, `\n  en: { ... }`. */
+export function tlLangText(code, text = src, dir = I18N_DIR) {
+  const region = tlRegionText(text, dir);
+  const a = region.indexOf("\n  " + code + ": {");
+  if (a < 0) throw new Error("the translation table has no " + code + " block");
+  let depth = 0;
+  for (let i = region.indexOf("{", a); i < region.length; i++) {
+    if (region[i] === "{") depth++;
+    else if (region[i] === "}") { depth--; if (depth === 0) return region.slice(a, i + 1); }
+  }
+  throw new Error("unbalanced braces in the " + code + " block of the translation table");
+}
+
+/** The office page's source WITH the translation table appended -- dashboard.html
+    the way it read before the i18n split.
+
+    For the harnesses that ask the page's TEXT a question about translations:
+    `src.split(key + ":").length - 1 === 3` is how roughly twenty files check
+    that a new label was written in all three languages, and the moment the
+    table moved into website/js/i18n/ every one of them counted zero.  Nothing
+    else they ask of the page changes, because the table is APPENDED: a match
+    that used to be found is still found, at the same index, and nothing is
+    taken away.  (A must-NOT-contain assertion is the one thing to think twice
+    about here -- a word that is innocent on the page may well appear in a
+    translation.)
+
+    js/i18n.mjs comes too, so `tr()` is still findable by name: several
+    harnesses lift its source and run it (`grab('tr')`), and `tr` left the page
+    along with the table.
+
+    Returns the text unchanged while the table is still inline, so it is
+    correct on both sides of the split and cannot double-count. */
+export function pageWithTable(text = src, dir = I18N_DIR) {
+  if (/^const TL = \{/m.test(text)) return text;
+  return text + "\n" + i18nSource(dir) + "\n" + tlRegionText(text, dir);
+}
+
+/** website/js/i18n.mjs -- the loader that owns LANG, tr() and i18nUse(). */
+export function i18nSource(dir = I18N_DIR) {
+  const p = (dir || I18N_DIR) + ".mjs";
+  if (!existsSync(p)) throw new Error("the i18n loader is not at " + p);
+  return readFileSync(p, "utf8");
+}
+
+/* A PAGE MUTATION HAS TO REACH THE TRANSLATION FILES TOO.
+ *
+ * The mutation harnesses (a84-, a86-, a90-mutate.mjs) break a COPY of
+ * dashboard.html one way at a time and require the named check to go red.
+ * While the TL table was inline, `src.split(from).join(to)` hit every
+ * occurrence of a key -- the call site AND its three table entries -- so
+ * renaming one erased it from the page entirely and the check failed.
+ *
+ * After the split the table is three separate files, and pageWithTable()
+ * appends the REAL ones back onto the mutated page. A mutation applied only to
+ * dashboard.html is then masked: the key is still present in the appended
+ * English table, the grep still finds it, and the check passes on a page that
+ * no longer uses it. a86's 4a mutation survived exactly that way and blocked a
+ * deploy -- which is the gate doing its job, and the only reason this was not
+ * a silently toothless check.
+ *
+ * So the mutant needs a mutated i18n tree beside it. This writes one under
+ * `dir`, laid out the way I18N_DIR expects -- the loader at `<dir>.mjs`, each
+ * language at `<dir>/<code>.mjs` -- and returns `dir`, ready for A27_I18N_DIR.
+ * `apply` is the same text transform the harness used on the page; pass
+ * `t => t` for a mutation aimed at some other file, so the check still reads a
+ * table from the scratch directory rather than the repository's.
+ */
+export function writeMutatedI18n(dir, apply) {
+  const want = (dir || "").replace(/[\/\\]$/, "");
+  if (!want) throw new Error("writeMutatedI18n needs a directory to write into");
+  mkdirSync(want, { recursive: true });
+  writeFileSync(want + ".mjs", apply(i18nSource(I18N_DIR)), "utf8");
+  for (const code of I18N_LANGS) {
+    const from = join(I18N_DIR, code + ".mjs");
+    if (!existsSync(from)) throw new Error("no translations to copy at " + from);
+    writeFileSync(join(want, code + ".mjs"), apply(readFileSync(from, "utf8")), "utf8");
+  }
+  return want;
+}
+
+/** The TL translation table, evaluated the way office-language-parity does. */
+export function loadTL(text = src, dir = I18N_DIR) {
+  return eval("(" + tlRegionText(text, dir) + ")");
 }
 
 /** The page's price-list section as text, for assertions about what it does NOT contain. */
@@ -333,7 +466,7 @@ export async function pdfDialog({ items = [], mfrs = [], text = src, extraScope 
   const scope = {
     $: el, db, profile: { company_id: "co-1" }, manufacturers: mfrs, catalog: items, canEdit: () => true,
     msg: (id, t, kind) => { msgs.push({ id, text: t, kind }); }, tr: makeTr(text),
-    plainError: (s) => s, catFenceTypeLabel: (s) => s, bizPretty: (s) => s, refreshCatalog: async () => {}, downloadCsv() {},
+    plainError: (s) => s, catFenceTypeLabel: (s) => s, bizPretty: (s) => s, catRoleLabel: (s) => s, refreshCatalog: async () => {}, downloadCsv() {},
     fetch: async (url) => {
       served.push(url);
       return { ok: true, status: 200, arrayBuffer: async () => toAB(String(url).endsWith("pdf.min.mjs") ? pdfjs.libBytes : pdfjs.workerBytes) };

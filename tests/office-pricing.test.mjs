@@ -18,7 +18,8 @@ const grab = (name) => {
 };
 
 const code = ['pricedByReadout', 'officePricingErrorMessage'].map(grab).join('\n\n');
-const M = new Function(code + '\nreturn {pricedByReadout, officePricingErrorMessage};')();
+// dateLocale(): the office language's locale; an English office here.
+const M = new Function('dateLocale', code + '\nreturn {pricedByReadout, officePricingErrorMessage};')(() => 'en-US');
 
 let pass = 0, fail = 0;
 const eq = (label, got, want) => {
@@ -48,14 +49,14 @@ eq('empty priced_by string (the DB default)', M.pricedByReadout({ priced_by: '' 
 
 {
   const job = { priced_by: 'APP', priced_at: '2026-10-05T12:00:00Z', pricing_engine_version: '2026.10.11' };
-  const when = new Date(job.priced_at).toLocaleDateString();
+  const when = new Date(job.priced_at).toLocaleDateString('en-US');
   eq('priced on the phone names the date and engine, exactly as the office branch does',
     M.pricedByReadout(job),
     'Priced on the phone on ' + when + ', engine 2026.10.11.');
 }
 eq('an app-priced job with no engine recorded falls back rather than saying "undefined"',
   M.pricedByReadout({ priced_by: 'APP', priced_at: '2026-10-05T12:00:00Z' }),
-  'Priced on the phone on ' + new Date('2026-10-05T12:00:00Z').toLocaleDateString() + ', engine unknown.');
+  'Priced on the phone on ' + new Date('2026-10-05T12:00:00Z').toLocaleDateString('en-US') + ', engine unknown.');
 // new Date(null) is 1 January 1970, which reads as a real date and a very old
 // one. A job with no stamp has to say it has no stamp.
 eq('an app-priced job with no timestamp says so instead of reading as 1970',
@@ -74,14 +75,14 @@ eq('an app-priced job with no timestamp says so instead of reading as 1970',
 
 {
   const job = { priced_by: 'OFFICE', priced_at: '2026-09-04T15:00:00Z', pricing_engine_version: '2026.09.1' };
-  const when = new Date(job.priced_at).toLocaleDateString();
+  const when = new Date(job.priced_at).toLocaleDateString('en-US');
   eq('priced at the office names the date and engine',
     M.pricedByReadout(job),
     'Priced at the office on ' + when + ', engine 2026.09.1.');
 }
 eq('priced at the office with no engine version recorded falls back rather than saying "undefined"',
   M.pricedByReadout({ priced_by: 'OFFICE', priced_at: '2026-09-04T15:00:00Z' }),
-  'Priced at the office on ' + new Date('2026-09-04T15:00:00Z').toLocaleDateString() + ', engine unknown.');
+  'Priced at the office on ' + new Date('2026-09-04T15:00:00Z').toLocaleDateString('en-US') + ', engine unknown.');
 eq('priced at the office with no timestamp does not crash on new Date(null)',
   M.pricedByReadout({ priced_by: 'OFFICE', pricing_engine_version: '2026.09.1' }),
   'Priced at the office on an unknown date, engine 2026.09.1.');

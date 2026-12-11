@@ -62,8 +62,22 @@
   #stageTop{position:absolute;top:10px;left:10px;right:10px;display:flex;
             flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
   #stageTop>*{pointer-events:auto}
-  #stageFoot{position:absolute;left:8px;right:8px;bottom:10px;display:flex;
+  /* The column starts ABOVE the view buttons' row at every width, not only
+     on a phone. On a desktop the centred hint used to share the buttons'
+     bottom:10px row, and in Spanish and French it is 525-560px wide: it ran
+     under "Recorrerla / Vista desde arriba" on any stage up to 800px. 50px
+     = the buttons' 10px offset + two lines of their 11px label (they wrap at
+     320px; see #viewCtl) + 16px padding + a 2px gap. */
+  #stageFoot{position:absolute;left:8px;right:8px;bottom:50px;display:flex;
              flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+  /* The view buttons own the bottom-right corner. Bounded on the left as
+     well, so when "Detener el recorrido" + "Vista desde arriba" (~290px) do
+     not fit a 320px phone's stage, the buttons shrink and wrap their labels
+     instead of sliding off the stage's left edge, where overflow:hidden
+     clipped them. */
+  #viewCtl{position:absolute;left:10px;right:10px;bottom:10px;display:flex;
+           justify-content:flex-end;align-items:flex-end;gap:6px;pointer-events:none}
+  #viewCtl>*{pointer-events:auto}
   /* The credit is the county's licence condition: restyle it, never hide it. */
   #mapCred{align-self:flex-start;max-width:62%;
            font-size:9.5px;color:rgba(15,24,38,.65);background:rgba(255,255,255,.55);
@@ -73,9 +87,14 @@
   #mapNote{text-align:center;max-width:94%;
            font-size:11px;color:rgba(11,18,32,.82);background:rgba(255,255,255,.62);
            padding:2px 7px;border-radius:5px}
-  #stageHint{text-align:center;
-             font-size:12.5px;color:rgba(11,18,32,.78);
-             text-shadow:0 1px 3px rgba(255,255,255,.75)}
+  /* The hint gets the same translucent pill as #mapNote. A text-shadow alone
+     left the 11.5px phone hint unreadable over dark roofs, trees and asphalt
+     once the satellite photo is under the stage. The pill shrinks to the
+     text (align-items:center on the column), so it covers no more photo
+     than the words do. */
+  #stageHint{text-align:center;max-width:94%;
+             font-size:12.5px;color:rgba(11,18,32,.82);background:rgba(255,255,255,.62);
+             padding:2px 7px;border-radius:5px}
   #stageBadge{background:rgba(11,18,32,.84);color:#fff;
               font:600 11px/1 var(--display);letter-spacing:.09em;
               text-transform:uppercase;padding:7px 11px;border-radius:7px}
@@ -120,10 +139,19 @@
   .totals{margin-top:18px;display:flex;flex-direction:column;gap:9px;align-items:stretch;
           font-variant-numeric:tabular-nums}
   .totals div{display:flex;justify-content:space-between;gap:22px;font-size:16px;
-    /* The paid-so-far note under the deposit: quieter, smaller, and allowed to
-       wrap, because it is a sentence rather than a figure in a column. */
-    .totals div.depnote{display:block;font-size:13px;color:var(--muted);margin-top:-4px}
               color:var(--muted)}
+  /* The deposit's sub-lines (paid so far, what the deposit is for): quieter,
+     smaller, and allowed to wrap, because each is a sentence rather than a
+     figure in a column.
+
+     A sibling rule, never inside the one above. Until 10 Dec 2026 it sat in
+     the middle of .totals div's own declarations: a browser with CSS nesting
+     read it as ".totals div .totals div.depnote", which matches nothing, and
+     one without nesting threw it away together with the colour after it. The
+     saved copy (buildQuoteDocument) always had it right, so the file she
+     downloaded looked better than the page she approved on.
+     tests/a257-quote-css-has-no-swallowed-rule.test.mjs keeps it flat. */
+  .totals div.depnote{display:block;font-size:13px;color:var(--muted);margin-top:-4px}
   .totals .grand{font:700 40px/1.05 var(--display);color:var(--text);
                  border-top:2px solid var(--line);padding-top:14px;margin-top:4px;
                  align-items:baseline}
@@ -185,7 +213,18 @@
               border-radius:9px;padding:11px 8px;font:600 13.5px/1.2 "IBM Plex Sans",sans-serif;
               cursor:pointer;transition:background .15s,border-color .15s}
   .sigModeBtn[aria-pressed="true"]{background:var(--orange);border-color:var(--orange);color:#fff}
-  #sigCanvas{width:100%;height:150px;display:block;background:#fff;border-radius:9px;
+  /* The box keeps the drawing buffer's own shape (600x240 in the markup), so
+     what she draws is what gets saved. Until 10 Dec 2026 it was width:100% by
+     a fixed 150px over a 600x200 buffer: at 390px that is a 328x150 box on a
+     3:1 buffer, so the saved PNG came out about 1.4x wider than the signature
+     she drew, with thin uprights and fat crossbars; on a laptop it was
+     squeezed the other way. point() below kept the pen under her finger,
+     which is why it never looked wrong on screen. Change the buffer and this
+     ratio together -- tests/a258-quote-signature-pad-keeps-its-shape.test.mjs
+     holds them to each other. max-width keeps a laptop's pad from turning
+     into a 290px-tall slab. */
+  #sigCanvas{width:100%;max-width:520px;aspect-ratio:600/240;height:auto;display:block;
+             background:#fff;border-radius:9px;
              border:1px solid #3A4A63;touch-action:none;cursor:crosshair}
   .sigHint{font-size:12.5px;color:#8593A8;margin:8px 0 0}
 
@@ -222,8 +261,8 @@
     .panel,.approve{padding:18px}
     .totals .grand{font-size:34px}
     /* Bottom of the stage at phone width: the view buttons keep the corner,
-       and the hint-over-credit column sits above them at full width. */
-    #stageFoot{bottom:46px}
+       and the hint-over-credit column sits above them at full width (the
+       base #stageFoot rule already starts it above the buttons' row). */
     #stageHint{font-size:11.5px}
     #mapCred{max-width:100%}
     /* Top of the stage at phone width: the turn panel is 265px of a 362px
@@ -642,8 +681,9 @@ let LANG = 'en';
 function tr(key) {
   const args = [].slice.call(arguments, 1);
   let out = (L[LANG] && L[LANG][key]) || L.en[key] || '';
-  args.forEach(a => { out = out.replace('%s', a); });
-  return out;
+  /* One pass with a replacer, so "$&" or "%s" in a typed name stays as typed. */
+  let i = 0;
+  return out.replace(/%s/g, m => (i < args.length ? String(args[i++]) : m));
 }
 
 function applyStaticText() {
@@ -689,8 +729,7 @@ function setLang(code) {
         <div id="mapCred" style="display:none">
           <span id="imageryCredit">Imagery &copy; Esri, Maxar, Earthstar Geographics &middot; US Census</span></div>
       </div>
-      <div id="viewCtl" style="position:absolute;right:10px;bottom:10px;
-           display:flex;gap:6px">
+      <div id="viewCtl">
         <button id="walkBtn" style="background:rgba(15,24,38,.82);border:none;color:#fff;
                 border-radius:8px;padding:8px 12px;cursor:pointer;
                 font:600 11px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;
@@ -778,15 +817,18 @@ function setLang(code) {
            above stays exactly as it is either way; drawing is an addition to
            it, never a replacement for it. -->
       <div id="signatureModeRow" style="display:none">
-        <div class="sigModeRow" role="tablist">
-          <button type="button" id="sigModeTypeBtn" class="sigModeBtn" role="tab"
+        <!-- Two toggle buttons (aria-pressed), not tabs: the tab role announces
+             its state through aria-selected, which nothing here sets, so a
+             screen reader read both as unselected tabs with no panel. -->
+        <div class="sigModeRow">
+          <button type="button" id="sigModeTypeBtn" class="sigModeBtn"
                   aria-pressed="true" data-t="sigModeType">Type my name</button>
-          <button type="button" id="sigModeDrawBtn" class="sigModeBtn" role="tab"
+          <button type="button" id="sigModeDrawBtn" class="sigModeBtn"
                   aria-pressed="false" data-t="sigModeDraw">Draw my signature</button>
         </div>
         <div id="sigCanvasWrap" style="display:none;margin-top:10px">
           <p class="sigHint" data-t="signatureHint">Sign with your finger or mouse, then press Clear to redo it.</p>
-          <canvas id="sigCanvas" width="600" height="200"></canvas>
+          <canvas id="sigCanvas" width="600" height="240"></canvas>
           <button type="button" class="btn quiet" id="sigClearBtn" style="margin-top:8px;padding:10px"
                   data-t="clearSignature">Clear</button>
         </div>
@@ -1581,30 +1623,48 @@ $('sigModeTypeBtn').addEventListener('click', ()=>setSigMode('type'));
 $('sigModeDrawBtn').addEventListener('click', ()=>setSigMode('draw'));
 
 let sigHasInk=false;
+/* Sharpness. The markup's width/height (600x240) is the pad's drawing space:
+   strokes, line width and the CSS aspect-ratio are all in those units. The
+   buffer underneath is that size times signatureBufferScale(), so on a 2x or
+   3x screen (a 390px phone shows the pad about 984 device pixels wide) the
+   saved strokes aren't a 600px image blown up and soft. Capped at 2x: 1200x480
+   already beats any box this pad is shown in, and keeps the PNG small. A
+   signature is a few dozen KB at 2x; quote-view refuses anything over 300 KB,
+   so signatureCanvasDataUrl() still falls back to the plain 600x240 copy if a
+   dense scribble ever gets near that. */
+const SIG_W=Number($('sigCanvas').getAttribute('width'))||600;
+const SIG_H=Number($('sigCanvas').getAttribute('height'))||240;
+function signatureBufferScale(dpr){
+  return Math.min(2, Math.max(1, Math.ceil(Number(dpr)||1)));
+}
 (function setupSignatureCanvas(){
   const canvas=$('sigCanvas');
+  const scale=signatureBufferScale(window.devicePixelRatio);
+  canvas.width=SIG_W*scale; canvas.height=SIG_H*scale;
   const ctx=canvas.getContext('2d');
+  ctx.setTransform(scale,0,0,scale,0,0);
   let drawing=false, last=null;
 
   function blank(){
     ctx.fillStyle='#fff';
-    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillRect(0,0,SIG_W,SIG_H);
     sigHasInk=false;
   }
   blank(); // starts opaque white, not transparent -- a transparent PNG reads
            // as a broken image wherever it lands on anything but a white
            // background (the downloaded copy, a future office view).
 
-  // The buffer is a fixed 600x200; CSS stretches it to fit the phone or
-  // laptop it is shown on. Pointer coordinates arrive in CSS pixels, so they
-  // are rescaled into the buffer's own space -- otherwise a signature drawn
+  // The drawing space is a fixed 600x240; CSS scales it, at the same ratio, to
+  // fit the phone or laptop it is shown on. Pointer coordinates arrive in CSS
+  // pixels, so they are rescaled into the drawing space (the context's
+  // transform then takes them on to the buffer) -- otherwise a signature drawn
   // on a 320px-wide screen would only ever reach the left third of what
   // actually gets uploaded.
   function point(e){
     const r=canvas.getBoundingClientRect();
     return {
-      x:(e.clientX-r.left)*(canvas.width/r.width),
-      y:(e.clientY-r.top)*(canvas.height/r.height),
+      x:(e.clientX-r.left)*(SIG_W/r.width),
+      y:(e.clientY-r.top)*(SIG_H/r.height),
     };
   }
   function start(e){
@@ -1633,7 +1693,22 @@ let sigHasInk=false;
     const err=$('approveErr'); if(err) err.style.display='none';
   });
 })();
-const signatureCanvasDataUrl=()=>$('sigCanvas').toDataURL('image/png');
+// quote-view caps the decoded PNG at 300 KB. Stay well clear of it: past
+// SIG_SEND_MAX_CHARS (about 200 KB decoded) send the 600x240 copy instead,
+// which is what every signature was before the buffer followed the screen.
+const SIG_SEND_MAX_CHARS=Math.ceil(200*1024*4/3);
+function signatureCanvasDataUrl(){
+  const canvas=$('sigCanvas');
+  const url=canvas.toDataURL('image/png');
+  if(url.length<=SIG_SEND_MAX_CHARS || canvas.width<=SIG_W) return url;
+  const small=document.createElement('canvas');
+  small.width=SIG_W; small.height=SIG_H;
+  const sctx=small.getContext('2d');
+  sctx.imageSmoothingEnabled=true;
+  sctx.imageSmoothingQuality='high';
+  sctx.drawImage(canvas,0,0,SIG_W,SIG_H);
+  return small.toDataURL('image/png');
+}
 
 // Kept only for the SAME page load that just drew and sent it: the download
 // then embeds those exact bytes with no second round trip. A page loaded

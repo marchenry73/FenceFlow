@@ -15,11 +15,12 @@
 // "nothing to do" from "nothing is looking".
 
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const page = readFileSync(process.env.A89_PAGE || join(ROOT, "website/dashboard.html"), "utf8");
+const page = pageWithTable(readFileSync(process.env.A89_PAGE || join(ROOT, "website/dashboard.html"), "utf8"));
 
 let passed = 0, failed = 0;
 const ok = (id, what, cond, detail) => {

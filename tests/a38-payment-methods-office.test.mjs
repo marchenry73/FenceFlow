@@ -30,6 +30,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 
 // A38_DASH_MUTANT points at a deliberately broken copy of dashboard.html so the
 // tests can be shown to FAIL when the page is wrong. Unset (every normal run)
@@ -58,14 +59,17 @@ const grabLine = (prefix) => {
 
 const FUNCTIONS = [
   "paymentMethodsFromForm", "canonPaymentMethods", "livePaymentMethodNames", "samePaymentMethods",
-  "readPayMethodsForm", "fillPayMethodsForm", "readStoredPaymentMethods", "loadPaymentMethods", "savePaymentMethods",
+  "readPayMethodsForm", "paintPayMethSummary", "fillPayMethodsForm", "readStoredPaymentMethods", "loadPaymentMethods", "savePaymentMethods",
   // "Other ways to pay": the free list beside the four fixed methods.
   "canonOtherMethods", "otherMethodsFromForm", "sameOtherMethods", "renderOtherMethods", "readOtherMethodsForm",
+  // The add button's label goes through setT (a313), so a language change keeps it.
+  "setT",
 ];
 const LIFTED = [
   grabLine("const PAY_INVISIBLE = "), grabLine("const PAY_TAG = "), grabLine("const PAY_LIMITS = "),
   grabLine("const PAY_OTHER_MAX = "), grabLine("const PAY_OTHER_NAME_MAX = "), grabLine("const PAY_OTHER_DETAIL_MAX = "),
   "let payMethodsLoaded = false;",
+  grabLine("let payMethShown = "),
   ...FUNCTIONS.map(grab),
 ].join("\n");
 
@@ -82,7 +86,8 @@ const IDS = ["pm_cashApp_on", "pm_cashApp_tag", "pm_zelle_on", "pm_zelle_to", "p
 function world({ role = "OWNER", settings, readFails: readFailsAtStart = false, dropWrites = false, readFailsAfterWrite = false, rpcError = null, mismatch = false } = {}) {
   const els = new Map();
   const $ = (id) => {
-    if (!els.has(id)) els.set(id, { id, value: "", checked: false, disabled: false, style: {}, textContent: "", className: "" });
+    if (!els.has(id)) els.set(id, { id, value: "", checked: false, disabled: false, style: {}, textContent: "", className: "",
+      attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; } });
     return els.get(id);
   };
   IDS.forEach($);
@@ -312,6 +317,22 @@ test("stored details come back into the form, the tag shown with its $", async (
   assert.equal(w.$("payMethSummary").textContent, "payMethSummaryOn|payMethCashAppLabel, payMethWireLabel, payMethNameCash");
 });
 
+test("the summary names the office's own methods on the FIRST load, not only after a second open", async () => {
+  // The summary used to read the custom rows out of the boxes, before
+  // renderOtherMethods had drawn them: on a first load the boxes were empty,
+  // so "Venmo" was missing from the line until Settings was opened again.
+  const w = world({ settings: {
+    payment_methods: { cash: { on: true } },
+    payment_methods_other: [{ name: "Venmo", detail: "@test-only" }],
+  } });
+  await w.api.loadPaymentMethods();
+  assert.equal(w.$("payMethSummary").textContent, "payMethSummaryOn|payMethNameCash, Venmo");
+  // A failed reload clears the line rather than leaving the old one standing.
+  w.flags.readFails = true;
+  await w.api.loadPaymentMethods();
+  assert.equal(w.$("payMethSummary").textContent, "");
+});
+
 test("someone who cannot change business settings never sees the panel, and nothing is read for them", async () => {
   for (const role of ["CREW", "FOREMAN", "SALES", "ACCOUNTANT"]) {
     const w = world({ role, settings: { payment_methods: { cash: { on: true } } } });
@@ -517,19 +538,15 @@ test("PLANTED FAILURE: the harness really does notice a save that goes to the wr
 
 // ================================================================ the wording =====
 
-const TL = (() => {
-  const start = src.indexOf("const TL = {");
-  let depth = 0, end = -1;
-  for (let i = src.indexOf("{", start); i < src.length; i++) {
-    if (src[i] === "{") depth++;
-    else if (src[i] === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
-  }
-  return eval("(" + src.slice(src.indexOf("{", start), end) + ")");
-})();
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL = loadTL(src);
 
 test("every payMeth string used by the page exists in English, Spanish and French, and is really translated", () => {
   const used = new Set([...src.matchAll(/data-t="(payMeth\w+)"/g)].map((m) => m[1]));
-  for (const code of grabAll(["paymentMethodsFromForm", "livePaymentMethodNames", "fillPayMethodsForm", "loadPaymentMethods", "savePaymentMethods"])) used.add(code);
+  for (const code of grabAll(["paymentMethodsFromForm", "livePaymentMethodNames", "paintPayMethSummary", "relabelOtherMethodRows", "fillPayMethodsForm", "loadPaymentMethods", "savePaymentMethods"])) used.add(code);
   assert.ok(used.size >= 20, "found too few keys to mean anything: " + used.size);
   for (const lang of ["en", "es", "fr"]) {
     for (const k of used) assert.ok(typeof TL[lang][k] === "string" && TL[lang][k].length > 0, `${lang} is missing ${k}`);

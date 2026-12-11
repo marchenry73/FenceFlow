@@ -29,7 +29,7 @@
 //   5. the bell marks what it opened
 //   6. the words
 
-import { src, loadTL, grab } from "./a27-pricelist-lib.mjs";
+import { src, loadTL, grab, tlRegionText } from "./a27-pricelist-lib.mjs";
 
 let passed = 0, failed = 0;
 const ok = (id, what, cond, detail) => {
@@ -254,14 +254,10 @@ console.log("\n7. ONE KEY, ONE DEFINITION");
      cannot see this: eval collapses the duplicate before the test gets it.
      So this reads the SOURCE TEXT, with the strings taken out first, since
      a translation may well contain "Note:" or ", total:". */
-  const start = src.indexOf("const TL = {");
-  const open = src.indexOf("{", start);
-  let depth = 0, end = -1;
-  for (let i = open; i < src.length; i++) {
-    if (src[i] === "{") depth++;
-    else if (src[i] === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
-  }
-  const REGION = src.slice(open, end);
+  /* tlRegionText() hands back the table in the one shape this scan reads --
+     `{ en: {...}, es: {...}, fr: {...} }` -- whether it is still a literal on
+     the page or the three website/js/i18n/<lang>.mjs files reassembled. */
+  const REGION = tlRegionText();
   const dupesIn = (text) => {
     const out = [];
     for (const lang of ["en", "es", "fr"]) {
@@ -340,15 +336,15 @@ console.log("\n8. THE PAGE'S OWN ENGLISH IS THE KEY'S ENGLISH");
   /* CANARY on the comparison itself: a scan whose normaliser flattened
      everything (or which never reached the dictionary) would report zero
      for any text at all. Plant a changed word and require it to be seen. */
-  const planted = scan(BODY.replace('data-t="jobSecPunch">Punch List<',
+  const planted = scan(BODY.replace('data-t="jobSecPunch">Punch list<',
                                     'data-t="jobSecPunch">Snag list<'), TLen);
   ok("8c", "CANARY: it does catch a label whose words changed",
     planted.out.length === 1 && planted.out[0].startsWith("jobSecPunch"),
     planted.out.join(" | "));
   /* ...and does NOT fire on the typography it is meant to forgive, or the
      exemption would be silently doing the catching. */
-  const typo = scan(BODY.replace('data-t="jobSecPunch">Punch List<',
-                                 'data-t="jobSecPunch">Punch List<'), TLen);
+  const typo = scan(BODY.replace('data-t="jobSecPunch">Punch list<',
+                                 'data-t="jobSecPunch">Punch list<'), TLen);
   ok("8d", "CANARY: and does not fire on a non-breaking space", typo.out.length === 0,
     typo.out.join(" | "));
 }

@@ -47,10 +47,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import { decodeRunPoints } from "../website/js/lib/pay.mjs";
 import { OLD_renderQuoteBlock, OLD_wizStepSendHtml, OLD_wizWireSend } from "./a19-office-old-snippets.mjs";
 
-const src = readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8");
+const src = pageWithTable(readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8"));
 
 // Same grab()/new Function() idiom as tests/a7-dashboard-money-regressions.
 // test.mjs, tests/a12-dash-zero-row-writes.test.mjs and

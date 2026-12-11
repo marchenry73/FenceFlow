@@ -2,8 +2,8 @@
 <resources>
 
     <!-- Item 7 -->
-    <string name="gate_impact_heading">Lo que cambiaron las puertas</string>
-    <string name="gate_impact_gate">Puerta de %1$s pies</string>
+    <string name="gate_impact_heading">Lo que cambiaron los portones</string>
+    <string name="gate_impact_gate">Portón de %1$s pies</string>
     <string name="gate_impact_fence">-%1$s pies de cerca</string>
     <string name="gate_impact_posts">+%1$s postes</string>
     <string name="gate_impact_add">+%1$s %2$s</string>

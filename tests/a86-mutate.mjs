@@ -12,6 +12,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { writeMutatedI18n } from "./a27-pricelist-lib.mjs";
 
 const FILES = {
   page: "website/dashboard.html",
@@ -71,6 +72,12 @@ for (const [i, m] of MUTATIONS.entries()) {
     writeFileSync(path, k === m.which ? src.split(m.from).join(m.to) : original[k], "utf8");
     env[ENV[k]] = path;
   }
+  /* The translation files take the same cut as the page. a86 reads the page
+     through pageWithTable(), which appends the table back; left pointing at
+     the repository's own copies, a renamed TL key would still be found there
+     and the mutation would survive on a page that no longer uses it. */
+  env.A27_I18N_DIR = writeMutatedI18n(join(OUT, `${i}-i18n`),
+    (t) => (m.which === "page" ? t.split(m.from).join(m.to) : t));
 
   let red = false, out = "";
   try {

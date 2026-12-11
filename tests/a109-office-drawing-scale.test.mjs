@@ -23,6 +23,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const DASH = "website/dashboard.html";
@@ -71,7 +72,7 @@ function braced(src, open) {
   return "";
 }
 
-const SRC = read(DASH);
+const SRC = pageWithTable(read(DASH));
 const CODE = stripComments(SRC);
 
 /** The office's own jobDrawingScale, lifted and run for real. */

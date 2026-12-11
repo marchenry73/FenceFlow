@@ -23,13 +23,19 @@
 //
 //   npx tsx tests/downstream-pay-overtime.test.mjs
 import { readFileSync } from "node:fs";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 
-const src = readFileSync("website/dashboard.html", "utf8");
+/* The office page and the pay library, or whatever A27_PAGE / A249_PAY name
+   -- the same convention the a27-* tests use, so a canary sweep can point
+   these checks at a scratch copy with the overtime premium removed and watch
+   them go red. Added 7 Dec 2026: this file read fixed paths, so a sweep
+   against a broken copy of the page reported it green and told me nothing. */
+const src = readFileSync(process.env.A27_PAGE || "website/dashboard.html", "utf8");
 // runBuiltFeet, jobBuiltFeet, shiftCountsForPay, perFootShareFeet,
 // perFootPayForJob and perFootCredits now live in website/js/lib/pay.mjs (the
 // first slice of the split -- see docs/OFFICE_SPLIT_PLAN.md), exported there
 // instead of declared as a bare `function name(...)`, so both are searched.
-const moduleSrc = readFileSync("website/js/lib/pay.mjs", "utf8");
+const moduleSrc = readFileSync(process.env.A249_PAY || "website/js/lib/pay.mjs", "utf8");
 
 const grabFn = (name) => {
   for (const [text, prefix] of [[src, "function "], [moduleSrc, "export function "]]) {
@@ -67,6 +73,13 @@ function withRenderPay(shifts, employees, ot = { otAfter: 40, otMult: 1.5 }) {
   const code = [
     grabConst("OT_AFTER_HOURS"),
     grabConst("OT_MULTIPLIER"),
+    // The rate cell's unit word, hourly and per-foot alike (a296). A one-line
+    // const, so lifted by its line; grabFn only finds `function NAME(`.
+    (() => {
+      const i = src.indexOf("const fmtRate =");
+      if (i < 0) throw new Error("not found: const fmtRate");
+      return src.slice(i, src.indexOf("\n", i));
+    })(),
     grabFn("weekStart"),
     grabFn("hoursOf"),
     // renderPay pays NET of a recorded unpaid break now, so it calls these
@@ -88,6 +101,12 @@ function withRenderPay(shifts, employees, ot = { otAfter: 40, otMult: 1.5 }) {
     grabFn("perFootCredits"),
     grabFn("isPerFootShift"),
     grabFn("perFootByWeek"),
+    // The arithmetic renderPay used to hold inline moved into payWeekRows on
+    // 7 Dec 2026, so that the payroll CSV could run the same arithmetic
+    // instead of only the same row predicate. Lifted, not stubbed, for the
+    // same reason as everything else in this list: the figures this file
+    // checks are produced in there now.
+    grabFn("payWeekRows"),
     // renderPay now asks ONE shared predicate whether a shift is payable,
     // rather than testing t.ended_at itself -- the Pay tab and the payroll CSV
     // had two different ideas of "payable" and the tab was paying shifts that
@@ -110,13 +129,7 @@ function withRenderPay(shifts, employees, ot = { otAfter: 40, otMult: 1.5 }) {
   // pay arithmetic it exists to guard. The real English table is lifted from
   // the page and read here, so the assertions still compare against the words
   // the page actually ships rather than a stub that could drift from them.
-  const tlStart = src.indexOf("const TL = {");
-  let tlDepth = 0, tlEnd = -1;
-  for (let i = src.indexOf("{", tlStart); i < src.length; i++) {
-    if (src[i] === "{") tlDepth++;
-    else if (src[i] === "}") { tlDepth--; if (tlDepth === 0) { tlEnd = i + 1; break; } }
-  }
-  const TL_EN = eval("(" + src.slice(src.indexOf("{", tlStart), tlEnd) + ")").en;
+  const TL_EN = loadTL(src).en;
   const tr = (k, ...a) => { let t = TL_EN[k] ?? k; for (const v of a) t = String(t).replace('%s', v); return t; };
 
   // timesInWholeWeeks() arrived with the Time tab's filter on 21 October
@@ -127,14 +140,14 @@ function withRenderPay(shifts, employees, ot = { otAfter: 40, otMult: 1.5 }) {
   // narrowed the fixture would quietly change which hours the sums run on.
   const fn = new Function(
     "times", "employees", "d", "$", "esc", "money", "ot", "tr", "jobs", "runs",
-    "timesInWholeWeeks",
+    "timesInWholeWeeks", "dateLocale",
     code + "\nrenderPay(ot);\nreturn {rowsHtml: $('payWeekRows').innerHTML};"
   );
   const d = (s) => (s ? new Date(s) : null);
   const esc = (s) => String(s ?? "");
   const money = (n) => "$" + Number(n).toFixed(2);
   const $ = el;
-  const result = fn(shifts, employees, d, $, esc, money, ot, tr, [], [], () => shifts);
+  const result = fn(shifts, employees, d, $, esc, money, ot, tr, [], [], () => shifts, () => "en-US");
   return { rowsHtml: result.rowsHtml };
 }
 
@@ -183,6 +196,9 @@ console.log("\n1. The 40-hour weekly threshold and 1.5x multiplier, run for real
   ok("gross pay includes the 1.5x overtime premium ($980.00, not $920.00 straight-time)",
     rowsHtml.includes("$980.00"),
     `rows: ${rowsHtml}`);
+  // The hourly rate names its unit, like a per-foot rate does (a296).
+  ok("the hourly rate cell reads $20.00/hr, not a bare $20.00",
+    rowsHtml.includes(">$20.00/hr<"), `rows: ${rowsHtml}`);
 }
 
 console.log("\n2. Under the 40-hour threshold: no overtime at all:");

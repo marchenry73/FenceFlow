@@ -31,6 +31,7 @@
  * restyle's own claims.
  */
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {
@@ -38,7 +39,7 @@ const ok = (label, cond, detail = "") => {
   else { fail++; console.log(`  FAIL  ${label}${detail ? " -- " + detail : ""}`); }
 };
 
-const page = readFileSync("website/dashboard.html", "utf8");
+const page = pageWithTable(readFileSync("website/dashboard.html", "utf8"));
 const has = t => page.includes(t);
 const count = t => page.split(t).length - 1;
 

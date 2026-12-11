@@ -33,6 +33,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
@@ -41,7 +42,7 @@ const read = (rel) => readFileSync(join(ROOT, rel), "utf8").replace(/\r\n/g, "\n
 
 const KT_SEED = read("app/src/main/java/com/fenceestimator/app/data/SeedData.kt");
 const KT_CAT = read("app/src/main/java/com/fenceestimator/app/ui/catalog/CatalogScreen.kt");
-const DASH = read("website/dashboard.html");
+const DASH = pageWithTable(read("website/dashboard.html"));
 
 const ktConst = (name) => {
   const m = new RegExp('const val ' + name + '\\s*=\\s*"((?:[^"\\\\]|\\\\.)*)"').exec(KT_SEED);

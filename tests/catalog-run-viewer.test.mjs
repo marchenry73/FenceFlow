@@ -6,6 +6,7 @@
    standalone, same grab()/new Function() idiom as
    tests/satellite-measure.test.mjs and tests/wizard-encoding.test.mjs. */
 import { readFileSync } from 'node:fs';
+import { loadTL } from './a27-pricelist-lib.mjs';
 const src = readFileSync('website/dashboard.html', 'utf8');
 // decodeRunPoints and runLengthFt now live in website/js/lib/pay.mjs (the
 // first slice of the split -- see docs/OFFICE_SPLIT_PLAN.md), exported there
@@ -67,17 +68,21 @@ const code = [
 // in the logic it exists to guard. The real TL table is lifted from the page
 // and read in English here, so the assertions still compare against the words
 // the page actually ships rather than a stub that could drift from them.
-const tlStart = src.indexOf("const TL = {");
-let tlDepth = 0, tlEnd = -1;
-for (let i = src.indexOf("{", tlStart); i < src.length; i++) {
-  if (src[i] === "{") tlDepth++;
-  else if (src[i] === "}") { tlDepth--; if (tlDepth === 0) { tlEnd = i + 1; break; } }
-}
-const TL_EN = eval("(" + src.slice(src.indexOf("{", tlStart), tlEnd) + ")").en;
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL_EN = loadTL(src).en;
 const trShim = "const tr = (k, ...a) => { let s = (" + JSON.stringify(TL_EN) +
   ")[k] ?? k; for (const v of a) s = s.replace('%s', v); return s; };";
 
-const M = new Function(trShim + code + `
+// runFootageLabel reads feet through the page's fmtFeet (office number style).
+const lineOf = (s) => { const i = src.indexOf(s); if (i < 0) throw new Error('missing: ' + s);
+  const end = src.slice(i).search(/;\r?\n/); return src.slice(i, i + end + 1); };
+const feetHelpers = "const LANG = 'en';\n" +
+  ['const HRS_LOCALE =', 'const fmtHrs =', 'const fmtFeet ='].map(lineOf).join('\n') + '\n';
+
+const M = new Function(trShim + feetHelpers + code + `
   return { CATALOG_FENCE_TYPES, MATERIAL_CATEGORIES, CATALOG_SEED,
     wizFenceTypeLabel, catFenceTypeLabel,
     catalogSeedCounts, catalogExpectedRoles, catalogMissingRoles,

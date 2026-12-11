@@ -29,6 +29,7 @@
 // Run: node tests/office-job-changes-merge.test.mjs
 
 import { readFileSync } from "node:fs";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {
@@ -54,13 +55,11 @@ const count = (needle) => src.split(needle).length - 1;
 // compares against the words the page actually ships. Comparing against a
 // hand-typed copy of a label is how a translation silently breaks a test that
 // still passes.
-const tlStart = src.indexOf("const TL = {");
-let tlDepth = 0, tlEnd = -1;
-for (let i = src.indexOf("{", tlStart); i < src.length; i++) {
-  if (src[i] === "{") tlDepth++;
-  else if (src[i] === "}") { tlDepth--; if (!tlDepth) { tlEnd = i + 1; break; } }
-}
-const TL = eval("(" + src.slice(src.indexOf("{", tlStart), tlEnd) + ")");
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL = loadTL(src);
 const trIn = (lang) => (k, ...a) => {
   let t = TL[lang][k] ?? k;
   for (const v of a) t = String(t).replace("%s", v);
@@ -157,8 +156,8 @@ function runRender(rows, { syncSrc = grabFn("syncJobChangesPanel") } = {}) {
   const dom = fakeDom();
   const code = grabFn("fieldChangeIsWaiting") + "\n" + grabFn("fieldHalfHead") + "\n"
     + grabFn("renderJobFieldChanges") + "\n" + syncSrc;
-  new Function("$", "d", "esc", "tr", "jobFieldChanges", code + "\nrenderJobFieldChanges();")(
-    dom.$, (x) => new Date(x), esc, tr, rows);
+  new Function("$", "d", "esc", "tr", "jobFieldChanges", "dateLocale", code + "\nrenderJobFieldChanges();")(
+    dom.$, (x) => new Date(x), esc, tr, rows, () => "en-US");
   return dom;
 }
 
@@ -205,8 +204,8 @@ const SETTLED_REQUEST = {
     ["who raised it", esc(tr("jobChangesRaisedBy", REPORT.changed_by))],
     ["the role they raised it as", esc(REPORT.changed_by_role)],
     ["whether it was a report or a question", esc(tr("repScReported"))],
-    ["that it has been marked seen", esc(tr("jobChangesSeenOn", new Date(REPORT.acknowledged_at).toLocaleDateString()))],
-    ["the date it came in", new Date(REPORT.at).toLocaleDateString()],
+    ["that it has been marked seen", esc(tr("jobChangesSeenOn", new Date(REPORT.acknowledged_at).toLocaleDateString("en-US")))],
+    ["the date it came in", new Date(REPORT.at).toLocaleDateString("en-US")],
   ]) ok(`a crew REPORT keeps ${what}`, shown(needle), `looked for: ${needle}`);
 
   for (const [what, needle] of [
@@ -306,7 +305,9 @@ console.log("\n3. The merge must not hide either half -- visibility, run for rea
 console.log("\n4. Actions: the one the drawing half had survived; the field half did not grow one:");
 // ===========================================================================
 {
-  const loadHist = grabFn("loadReapprovalHistory");
+  // The rows are drawn by paintReapprovalHistory since pass 66 (split out of
+  // the loader so a language change can repaint them without a read).
+  const loadHist = grabFn("paintReapprovalHistory");
   ok("the drawing half still offers its restore button, by the same data-reapprestore hook its " +
      "click handler listens for",
     loadHist.includes("data-reapprestore=") && loadHist.includes("tr('reapprovalRestoreBtn')"));

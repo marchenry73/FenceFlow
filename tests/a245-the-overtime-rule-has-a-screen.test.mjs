@@ -50,9 +50,30 @@
  * Every checker that could pass vacuously is run once on the text it replaced,
  * which it must fail.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 
-const page = readFileSync("website/dashboard.html", "utf8");
+import { join } from "node:path";
+/* EVERY READ IN THIS FILE GOES THROUGH read(), so the checks can be canaried
+   without touching a tracked file -- above all the Kotlin, which belongs to
+   the app half of this project and must not be edited from here to prove a
+   test bites.
+
+   A245_ROOT names an alternate root. A file that EXISTS under it is read from
+   there; anything else falls back to the real path, so a canary only has to
+   place the one file it is breaking rather than mirror the tree. Three guards
+   in this repository were once impossible to make fail for exactly the want
+   of this, and reported green while proving nothing. */
+const A245_ROOT = process.env.A245_ROOT || "";
+const read = (rel) => {
+  if (A245_ROOT) {
+    const alt = join(A245_ROOT, rel);
+    if (existsSync(alt)) return readFileSync(alt, "utf8");
+  }
+  return readFileSync(rel, "utf8");
+};
+
+const page = pageWithTable(read("website/dashboard.html"));
 
 let pass = 0, fail = 0;
 const ok = (label, cond, detail = "") => {
@@ -139,7 +160,7 @@ console.log("\n3. EVERY LABEL AND REFUSAL EXISTS IN ALL THREE LANGUAGES");
 console.log("\n4. THE GAP THE BOUNDS CLOSE IS REAL, READ OUT OF BOTH GUARDS");
 
 {
-  const crewPay = readFileSync("app/src/main/java/com/fenceestimator/app/estimate/CrewPay.kt", "utf8");
+  const crewPay = read("app/src/main/java/com/fenceestimator/app/estimate/CrewPay.kt");
   const phoneGuard = /takeIf\s*\{\s*it\s*>\s*0\.0\s*&&\s*it\.isFinite\(\)\s*\}/;
   ok("the phone obeys any company figure that is merely above zero",
      phoneGuard.test(crewPay),
@@ -166,28 +187,67 @@ console.log("\n4b. THE GATE RATE REACHES OFFICE JOBS ONLY, AND THE PAGE SAYS SO"
   ok("the page says which jobs the gate rate and waste reach",
      (page.match(/\ssettingsGateRateNote:/g) || []).length === 3);
 
-  const entities = readFileSync("app/src/main/java/com/fenceestimator/app/data/Entities.kt", "utf8");
+  const entities = read("app/src/main/java/com/fenceestimator/app/data/Entities.kt");
   ok("a phone job's gate rate is a per-JOB field defaulting to 20",
      /val gateRatePerFt: Double = 20\.0/.test(entities));
   ok("and its waste percentage defaults to 0",
      /val wastePercent: Double = 0\.0/.test(entities));
 
-  const jobsVm = readFileSync("app/src/main/java/com/fenceestimator/app/ui/jobs/JobsViewModel.kt", "utf8");
-  const at = jobsVm.indexOf("fun createJob(");
-  const create = jobsVm.slice(at, at + 1200);
-  ok("createJob was found", at > 0 && create.includes("val job = Job("));
-  ok("it carries the money defaults it DOES have -- positive control",
-     /laborRatePerFt = defaults\.defaultLaborRatePerFt/.test(create),
-     "if this fails the slice is wrong and the two checks below prove nothing");
-  ok("but it carries no gate rate, so an office figure does not reach a field-started job",
-     !/gateRatePerFt\s*=/.test(create),
-     "THE PHONE NOW CARRIES IT: update settingsGateRateNote in all three " +
-     "languages, and the comment above it in dashboard.html");
-  ok("and no waste percentage either",
-     !/wastePercent\s*=/.test(create),
-     "same -- the note on the Settings tab has gone stale");
+  const jobsVm = read("app/src/main/java/com/fenceestimator/app/ui/jobs/JobsViewModel.kt");
 
-  const engine = readFileSync("app/src/main/java/com/fenceestimator/app/estimate/EstimateEngine.kt", "utf8");
+  /* A FIXED-LENGTH SLICE IS A DARK CHECK, and this is where that was learnt.
+
+     This read `jobsVm.slice(at, at + 1200)`. On 7 Dec 2026 the gate rate
+     started reaching a phone job, by a line at offset 1278 -- 78 characters
+     past the end of that window. So "it carries no gate rate" kept PASSING,
+     not because the text was absent but because it was no longer inside the
+     text being searched, and this file went on telling the page its note was
+     still true. The positive control did not save it: that sits at offset
+     483, inside the window, so it proved the slice found SOMETHING while
+     covering none of the ground an absence was being claimed over.
+
+     A control has to reach at least as far as the thing it vouches for. So
+     the block is brace-matched to its real end now, and the last check in
+     here pins that it extends past the window that used to hide line 246. */
+  const jobCall = (() => {
+    const at = jobsVm.indexOf("fun createJob(");
+    if (at < 0) return null;
+    const open = jobsVm.indexOf("val job = Job(", at);
+    if (open < 0) return null;
+    let i = jobsVm.indexOf("(", open), depth = 0;
+    for (; i < jobsVm.length; i++) {
+      if (jobsVm[i] === "(") depth++;
+      else if (jobsVm[i] === ")") { depth--; if (depth === 0) { i++; break; } }
+    }
+    return jobsVm.slice(open, i);
+  })();
+  ok("the Job(...) that createJob builds was found, and whole",
+     !!jobCall && jobCall.startsWith("val job = Job(") && jobCall.endsWith(")"));
+  ok("it carries the labour rate -- positive control, inside the same block",
+     /laborRatePerFt = defaults\.defaultLaborRatePerFt/.test(jobCall),
+     "if this fails the block is wrong and nothing below proves anything");
+  ok("and the gate rate, so an office figure now DOES reach a field-started job",
+     /gateRatePerFt = defaults\.defaultGateRatePerFt/.test(jobCall),
+     "THE PHONE HAS STOPPED CARRYING IT: settingsGateRateNote must go back to " +
+     "warning that a field-started job begins at $20/ft");
+  ok("but still no waste percentage, which is the half the note still warns about",
+     !/wastePercent\s*=/.test(jobCall),
+     "the phone now carries waste too: update settingsGateRateNote in all three " +
+     "languages, and the comment above it in dashboard.html");
+  /* The control the old slice lacked, and the first version of THIS line got
+     it wrong too: it compared jobCall.length against 1200, when the 1200 was
+     measured from `fun createJob(` and this block starts well after it. What
+     has to be true is that the block's END, in the same coordinates the old
+     window used, lies past where that window stopped. */
+  ok("and the block reaches past the 1200-char window that used to hide the gate rate",
+     (() => {
+       const at = jobsVm.indexOf("fun createJob(");
+       const open = jobsVm.indexOf("val job = Job(", at);
+       return (open - at) + jobCall.length > 1200;
+     })(),
+     "the absence asserted above may be falling outside the text again");
+
+  const engine = read("app/src/main/java/com/fenceestimator/app/estimate/EstimateEngine.kt");
   ok("and the figure is money: the engine charges gate feet at the job's own rate",
      /gateFeet \* job\.gateRatePerFt/.test(engine));
   // What the divergence is worth on one gate, as a figure rather than as
@@ -207,7 +267,7 @@ console.log("\n4c. THE PACE BOX HAS A READER, WHICH IS WHY IT EXISTS AT ALL");
      merged. These checks are the licence for the box: if the cloud field or
      the merge goes, the box must go too, and whoever removes them lands here
      first. */
-  const sync = readFileSync("app/src/main/java/com/fenceestimator/app/cloud/SettingsSync.kt", "utf8");
+  const sync = read("app/src/main/java/com/fenceestimator/app/cloud/SettingsSync.kt");
 
   ok("CloudSettings carries the key the box writes",
      /@SerialName\("feet_per_day"\)\s+val feetPerDay: Double\? = null/.test(sync),
@@ -215,18 +275,31 @@ console.log("\n4c. THE PACE BOX HAS A READER, WHICH IS WHY IT EXISTS AT ALL");
   ok("and the merge takes the company figure only when it is above zero",
      /feetPerDay = cloud\.feetPerDay\?\.takeIf \{ it > 0\.0 \} \?: feetPerDay/.test(sync),
      "the refusal in saveSettings() is justified by THIS line");
-  // Positive control on the same file: a key the class really does not carry
-  // must read as absent, or the two checks above could be passing on nothing.
-  ok("the same search says gate_rate is NOT a cloud key -- positive control",
-     !/@SerialName\("gate_rate"\)/.test(sync),
-     "if gate_rate is a cloud key now, a25 and settingsGateRateNote are both stale");
+  /* Positive control on the same file: a key the class really does not carry
+     must read as absent, or the two checks above could be passing on nothing.
 
-  const dur = readFileSync("app/src/main/java/com/fenceestimator/app/estimate/DurationEstimator.kt", "utf8");
+     This control used to name gate_rate, and on 7 Dec 2026 it FIRED -- the
+     phone started carrying that key, so a key chosen for being absent stopped
+     being absent and the control went red. That is the control working, and it
+     is the only reason the stale note on the Settings tab was found: the other
+     guard watching the same change was dark (see 4b). Re-pointed at `waste`,
+     which is in neither door -- CloudSettings has 21 keys without it, and
+     CrewSettings 13. */
+  ok("the same search says waste is NOT a cloud key -- positive control",
+     !/@SerialName\("waste"\)/.test(sync),
+     "if waste is a cloud key now, settingsGateRateNote is stale: it says waste " +
+     "reaches no phone at all");
+  ok("and gate_rate IS one, which is what the note now tells the owner",
+     /@SerialName\("gate_rate"\)/.test(sync),
+     "the phone has stopped carrying the gate rate: settingsGateRateNote must " +
+     "warn about $20/ft again");
+
+  const dur = read("app/src/main/java/com/fenceestimator/app/estimate/DurationEstimator.kt");
   ok("and something actually divides by it -- the schedule, not a price",
      /runFeet \/ rates\.feetPerDay\.coerceAtLeast\(1\.0\)/.test(dur));
   ok("the figure a blank box leaves in place is 125, as the placeholder says",
      /val feetPerDay: Double = 125\.0/.test(
-       readFileSync("app/src/main/java/com/fenceestimator/app/data/SettingsStore.kt", "utf8")));
+       read("app/src/main/java/com/fenceestimator/app/data/SettingsStore.kt")));
 
   /* WHICH PHONES. A crew phone cannot read the company_settings row (hidden
      without SEE_MONEY) and falls back to crew_settings(), whose allowlist was

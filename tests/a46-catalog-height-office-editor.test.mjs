@@ -21,6 +21,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 // Line endings normalised: a checkout with core.autocrlf turns every file CRLF, and these checks match across line breaks.
@@ -62,13 +63,11 @@ function grabConst(src, name) {
 }
 
 // The page's own translation table, read in English (and the other two for the key checks).
-const tlStart = SRC.indexOf("const TL = {");
-let tlDepth = 0, tlEnd = -1;
-for (let i = SRC.indexOf("{", tlStart); i < SRC.length; i++) {
-  if (SRC[i] === "{") tlDepth++;
-  else if (SRC[i] === "}") { tlDepth--; if (tlDepth === 0) { tlEnd = i + 1; break; } }
-}
-const TL = eval("(" + SRC.slice(SRC.indexOf("{", tlStart), tlEnd) + ")");
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL = loadTL(SRC);
 const tr = (k, ...a) => {
   if (!(k in TL.en)) throw new Error("tr(): no such key in the English table: " + k);
   let s = TL.en[k];
@@ -80,7 +79,9 @@ const FUNCS = [
   "catalogItemPayload", "catalogHeightApplies", "catalogReadHeight", "catMoney", "catalogSortRows", "catalogFilterItems",
   "catalogHasHeight", "catalogHasSupplierPrice", "catalogHasSupplierSku", "manufacturerName",
   "catItemRowHtml", "catSectionHtml", "catFenceTypeLabel", "wizFenceTypeLabel", "isSeededUnverifiedPrice", "bizPretty",
-  "syncCatHeightField", "openCatItemDialog", "saveCatItemDialog",
+  "catRoleLabel", "catCategoryLabel", "syncCatHeightField", "openCatItemDialog", "saveCatItemDialog",
+  // The dialog title goes through setT (a313), so a language change keeps it.
+  "setT",
 ];
 const PAGE_CODE = [
   grabConst(SRC, "MATERIAL_CATEGORIES"), grabLine(SRC, "esc"), grabLine(SRC, "money"), grabLine(SRC, "num"),
@@ -105,6 +106,7 @@ function makeEnv() {
   const els = {}, upserts = [], msgs = [];
   const mkEl = () => {
     const el = { _v: "", checked: false, style: {}, className: "", textContent: "", innerHTML: "", validity: { badInput: false },
+      attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; },
       classList: { on: false, add(c) { if (c === "on") this.on = true; }, remove(c) { if (c === "on") this.on = false; }, contains(c) { return c === "on" && this.on; } } };
     Object.defineProperty(el, "value", { get() { return this._v; }, set(x) { this._v = x == null ? "" : String(x); } });
     return el;
@@ -542,7 +544,7 @@ const mutants = [
   { name: "the category band is one column short again", check: (mk) => listCases(mk().H),
     mutate: (s) => s.replace("const colCount = 9 +", "const colCount = 8 +") },
   { name: "the supplier is not searchable", check: (mk) => filterCases(mk().H),
-    mutate: (s) => s.replace("String(supplier(c.manufacturer_sync_id)||'').toLowerCase().includes(f)", "false") },
+    mutate: (s) => s.replace("has(supplier(c.manufacturer_sync_id))", "false") },
 ];
 for (const m of mutants) {
   test("TEETH: " + m.name + " is caught", async () => {

@@ -869,7 +869,20 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenInventory = { id -> navController.navigate(Routes.inventory(id)) },
                 onOpenCrewView = { id -> navController.navigate(Routes.crewJob(id)) },
                 onOpenPullSheet = { id -> navController.navigate(Routes.pullSheet(id)) },
+                onOpen3D = { id -> navController.navigate(Routes.earth3d(id)) },
                 onDeleted = { navController.popBackStack(Routes.JOBS, inclusive = false) }
+            )
+        }
+        // Looking only: the studio's Save to Job is shown, never written
+        // (Earth3DStudio.parseSaved), so this needs no edit permission.
+        composable(
+            Routes.EARTH_3D,
+            arguments = listOf(navArgument("jobId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val jobId = backStackEntry.arguments?.getLong("jobId") ?: 0L
+            com.fenceestimator.app.ui.earth3d.Earth3DScreen(
+                jobId = jobId,
+                onBack = { navController.popBackStack() }
             )
         }
         // The pull sheet. Built, tested and unreachable until now: the route

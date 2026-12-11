@@ -175,14 +175,15 @@ eq('a missing spec object still returns the extra fields',
   ];
   const groups = M.wizTemplateGroups(templates);
   const byLabel = Object.fromEntries(groups);
+  // Each group is named by its translation key; the picker reads it through tr().
   eq('groups appear in Recent, Company default, Your templates, FenceFlowApp order',
-    groups.map(([label])=>label), ['Recent','Company default','Your templates','FenceFlowApp templates']);
+    groups.map(([label])=>label), ['wizTplGroupRecent','wizTplGroupCompanyDefault','settingsTplYoursHead','settingsTplShippedHead']);
   eq('Recent is capped at 3, most recently used first',
-    byLabel['Recent'].map(t=>t.sync_id), ['c','d','f']);
-  eq('Company default holds every is_default row', byLabel['Company default'].map(t=>t.sync_id), ['b']);
+    byLabel['wizTplGroupRecent'].map(t=>t.sync_id), ['c','d','f']);
+  eq('Company default holds every is_default row', byLabel['wizTplGroupCompanyDefault'].map(t=>t.sync_id), ['b']);
   eq('Your templates excludes both the default and the shipped rows',
-    byLabel['Your templates'].map(t=>t.sync_id).sort(), ['c','d','e','f']);
-  eq('FenceFlowApp templates is exactly the shipped rows', byLabel['FenceFlowApp templates'].map(t=>t.sync_id), ['a']);
+    byLabel['settingsTplYoursHead'].map(t=>t.sync_id).sort(), ['c','d','e','f']);
+  eq('FenceFlowApp templates is exactly the shipped rows', byLabel['settingsTplShippedHead'].map(t=>t.sync_id), ['a']);
 }
 eq('an empty template list produces no groups at all (not four empty ones)',
   M.wizTemplateGroups([]), []);
@@ -191,8 +192,8 @@ eq('an empty template list produces no groups at all (not four empty ones)',
   // feature of a picker (find it either way), not a partition bug.
   const t = { sync_id:'z', name:'Z', is_shipped:false, is_default:true, my_last_used_at:'2026-09-05T00:00:00Z' };
   const groups = M.wizTemplateGroups([t]);
-  const inRecent = groups.find(([l])=>l==='Recent')[1][0].sync_id;
-  const inDefault = groups.find(([l])=>l==='Company default')[1][0].sync_id;
+  const inRecent = groups.find(([l])=>l==='wizTplGroupRecent')[1][0].sync_id;
+  const inDefault = groups.find(([l])=>l==='wizTplGroupCompanyDefault')[1][0].sync_id;
   eq('a template used recently and marked default appears in both groups', [inRecent, inDefault], ['z','z']);
 }
 

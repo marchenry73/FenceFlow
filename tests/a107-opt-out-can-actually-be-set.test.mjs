@@ -22,11 +22,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const DASH = readFileSync(join(ROOT, "website/dashboard.html"), "utf8");
+const DASH = pageWithTable(readFileSync(join(ROOT, "website/dashboard.html"), "utf8"));
 const SENDER = readFileSync(
   join(ROOT, "supabase/functions/send-follow-ups/index.ts"), "utf8");
 

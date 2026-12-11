@@ -14,6 +14,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { loadTL } from "./a27-pricelist-lib.mjs";
 
 const src = readFileSync("website/dashboard.html", "utf8");
 
@@ -34,13 +35,11 @@ const grabConst = (name) => {
 };
 
 // The real English table, so a message asserted here is the message shown.
-const tlStart = src.indexOf("const TL = {");
-let depth = 0, tlEnd = -1;
-for (let i = src.indexOf("{", tlStart); i < src.length; i++) {
-  if (src[i] === "{") depth++;
-  else if (src[i] === "}") { depth--; if (!depth) { tlEnd = i + 1; break; } }
-}
-const TL = eval("(" + src.slice(src.indexOf("{", tlStart), tlEnd) + ")");
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
+const TL = loadTL(src);
 const tr = (key, ...args) => { let out = TL.en[key] || ""; args.forEach((a) => { out = out.replace("%s", a); }); return out; };
 
 const classList = (on) => {
@@ -49,7 +48,9 @@ const classList = (on) => {
 };
 const el = (props = {}) => ({
   value: "", textContent: "", disabled: false, className: "", style: {}, focused: false,
-  focus() { this.focused = true; }, classList: classList(props.on), ...props,
+  focus() { this.focused = true; }, classList: classList(props.on),
+  attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; },
+  ...props,
 });
 const dom = (ids) => { const m = {}; ids.forEach((id) => { m[id] = el(); }); return (id) => m[id] || (m[id] = el()); };
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), dump: () => [...m.entries()] }; };
@@ -112,17 +113,19 @@ const makeContact = ({ rows, error = null, openJobId = 5 }) => {
   const $ = dom(["contactState", "markContacted", "contactMsg"]);
   const calls = { msg: [], dash: 0, header: 0 };
   const lib = new Function(
-    "db", "tr", "state", "$", "msg", "d", "sinceWords", "canEdit", "companyMembers", "profile", "renderDash", "renderJobHeader",
+    "db", "tr", "state", "$", "msg", "d", "sinceWords", "canEdit", "companyMembers", "profile", "renderDash", "renderJobHeader", "dateLocale",
     `let jobs = state.jobs, allJobsLoaded = state.allJobsLoaded, openJob = state.openJob;
      ${grab("contactedLabel")}
      ${grab("recordFirstContact")}
      ${grab("renderContact")}
+     ${grab("paintContactState")}
      ${grab("markContactedNow")}
-     return { recordFirstContact, markContactedNow, contactedLabel };`
+     ${grab("setT")}
+     return { recordFirstContact, markContactedNow, contactedLabel, renderContact, paintContactState };`
   )(db, tr, state, $, (id, text, kind) => calls.msg.push({ id, text, kind }),
     (s) => (s ? new Date(s) : null), () => "1 hour", () => true,
     [{ id: "u-1", full_name: "Dana Owner" }], { id: "u-1", full_name: "Dana Owner" },
-    () => { calls.dash++; }, () => { calls.header++; });
+    () => { calls.dash++; }, () => { calls.header++; }, () => "en-US");
   return { lib, captured, job, state, $, calls };
 };
 
@@ -164,6 +167,28 @@ test("a refused write leaves the button up and says why", async () => {
   assert.notEqual(c.$("markContacted").style.display, "none");
   assert.equal(c.$("markContacted").disabled, false);
   assert.deepEqual(c.calls.msg.at(-1), { id: "contactMsg", text: "permission denied for table jobs", kind: "err" });
+});
+
+test("a language change repaints the contact line but keeps the message under it", async () => {
+  // A refused write: the error is on screen under the still-visible button.
+  const c = makeContact({ rows: null, error: { message: "permission denied for table jobs" } });
+  await c.lib.markContactedNow();
+  const before = c.calls.msg.length;
+  // repaintJobSheetForLang calls paintContactState: the line is redrawn...
+  c.$("contactState").textContent = "stale";
+  c.lib.paintContactState();
+  assert.equal(c.$("contactState").textContent, tr("contactNotYet", "1 hour"));
+  // ...and the error is not wiped.
+  assert.equal(c.calls.msg.length, before, "paintContactState must not touch #contactMsg");
+  // Opening a job (renderContact) still starts with an empty message.
+  c.lib.renderContact();
+  assert.deepEqual(c.calls.msg.at(-1), { id: "contactMsg", text: "", kind: "" });
+});
+
+test("the job sheet's language repaint uses paintContactState, not renderContact", () => {
+  const body = grab("repaintJobSheetForLang");
+  assert.match(body, /\bpaintContactState\b/);
+  assert.doesNotMatch(body, /\brenderContact\b/, "renderContact clears the contact message");
 });
 
 test("no name on record says when, and nothing about who", () => {

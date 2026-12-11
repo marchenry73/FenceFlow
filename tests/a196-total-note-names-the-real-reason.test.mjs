@@ -23,6 +23,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { tlLangText } from "./a27-pricelist-lib.mjs";
 
 const src = readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8");
 
@@ -44,14 +45,18 @@ const LIVE = stripComments(src);
 
 test("the comment stripper did not eat the live code it is meant to leave", () => {
   // Without this, every must-not-contain below would pass on an empty string.
-  assert.match(LIVE, /function tr\(key\) \{/, "stripComments destroyed live code");
+  assert.match(LIVE, /function applyStaticText\(\) \{/, "stripComments destroyed live code");
   assert.match(LIVE, /opMinChargeNote/, "stripComments removed the key it must see");
 });
 
+/* The translation table comes from the shared lib, which knows where it lives:
+   it moved out of this page into website/js/i18n/<lang>.mjs so a browser
+   downloads only the language in use.  A slice that looked for `const TL = {`
+   HERE would find nothing, and a check that reads nothing passes. */
 const TABLES = {
-  en: region("const TL = {", "\n  es: {"),
-  es: region("\n  es: {", "\n  fr: {"),
-  fr: region("\n  fr: {", "let LANG = 'en'"),
+  en: tlLangText("en"),
+  es: tlLangText("es"),
+  fr: tlLangText("fr"),
 };
 
 const valueOf = (table, key) => {

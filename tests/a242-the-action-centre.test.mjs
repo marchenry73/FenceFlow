@@ -24,10 +24,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { pageWithTable } from "./a27-pricelist-lib.mjs";
 
 const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)),
                        "..", "website", "dashboard.html");
-const page = fs.readFileSync(PAGE, "utf8");
+const page = pageWithTable(fs.readFileSync(PAGE, "utf8"));
 const css = page.slice(page.indexOf("<style>"), page.indexOf("</style>"));
 const count = (s) => page.split(s).length - 1;
 const has = (s) => page.includes(s);

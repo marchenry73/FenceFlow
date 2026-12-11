@@ -1,39 +1,56 @@
 /**
- * THE JOB MAP MUST OPEN IN THE VIEW ITS BUTTON LIVES IN.
+ * THE JOB MAP MUST OPEN IN THE CONTAINER ITS BUTTON REVEALS.
  *
- * On 5 Dec 2026 the map moved "into the Jobs view bar" -- the BUTTON moved.
- * The box it opens, #mapBox, stayed where it had always been: inside
- * `<div id="tab-cal" style="display:none">`, the calendar panel.
+ * On 5 Dec 2026 the map "moved into the Jobs view bar" -- the BUTTON moved.
+ * The box it opens, #mapBox, stayed inside `<div id="tab-cal">`, the Schedule
+ * panel, which is display:none whenever Jobs is on screen. Clicking Map
+ * un-hid a box inside a container the browser was not drawing.
  *
- * Nothing threw. renderJobsMap() ran, geocoded, fetched sixteen tiles, drew
- * every pin and wrote its own note -- all inside a container the browser was
- * not rendering. #vtabMap even took the `on` class, so the bar showed Map as
- * the active view while the screen below it did not change. Measured in a
- * browser pane on the Jobs view: 0 x 0, offsetParent null.
+ * Nothing failed. renderJobsMap() geocoded, fetched sixteen tiles, painted
+ * every pin and wrote its own note, all in a hidden subtree -- clean console,
+ * busy network, and #vtabMap lit as the active view above a page that had not
+ * changed. Measured in a browser pane on the Jobs view: 0 x 0, offsetParent
+ * null. The only person who could see anything wrong was the one looking at
+ * the screen, which is how it was reported.
  *
- * That is the worst shape a bug can take. There is no error to search for,
- * the console is clean, the network tab is busy, and the only person who can
- * see anything wrong is the one looking at the screen -- who concludes the
- * map does not work, which is exactly what was reported.
+ * It was fixed twice, independently. This file first pinned the smaller fix
+ * -- the box moved into #tab-jobs and the handler switched to that panel --
+ * and then main landed the better one on 10 Dec: Map became a view like its
+ * three neighbours, with its own #jobsMapView container, shown in place of
+ * List, Pipeline or Production and closed again by switchTab(). The checks
+ * below were rewritten to pin THAT design, because it is the one that
+ * shipped. What survives unchanged is the invariant, which is older than
+ * either fix and belongs to neither:
+ *
+ *     the box must live inside the container its button reveals,
+ *     and that container must not be buried in a hidden panel.
  *
  * WHY a241 DID NOT CATCH IT. a241 checks that #vtabMap is not a .tab and
- * carries no data-tab, because the delegated listener would call
- * switchTab(undefined). Both were true then and are true now. It checked the
- * button's WIRING and never asked whether the thing the button reveals is
- * reachable from the view the button sits in. A control and its target can
- * each be perfectly formed and still be in different rooms.
+ * carries no data-tab, because the delegated .tab listener would call
+ * switchTab(undefined). That was true before the bug, during it, and after.
+ * It tested the button's WIRING and never asked whether the thing the button
+ * reveals is reachable. A control and its target can each be perfectly formed
+ * and still be in different rooms.
  *
- * So this file checks containment, structurally: it walks the container
- * nesting of the tab markup and reads #mapBox's real ancestor chain. A
- * positional test ("mapBox appears before tab-cal in the file") would pass
- * the day it was written and say nothing about nesting.
+ * So this file checks containment structurally: it walks the container
+ * nesting and reads #mapBox's real ancestor chain, and it takes the container
+ * name OUT OF THE HANDLER rather than hard-coding it, so the two cannot drift
+ * apart without a failure. A positional test ("#mapBox appears before
+ * #tab-cal in the file") would have passed the day it was written and said
+ * nothing about nesting.
  *
- * Section 4 is the canary. A scanner that silently matched nothing would
- * report a clean chain for every element and so "prove" the page correct,
- * which is the failure this repo has been bitten by before -- a refusal that
- * passes because its haystack was empty. It is therefore made to find
- * containers that ARE hidden, one div and one aside, before its silence
- * about #mapBox is believed.
+ * Check 2e exists because of a mistake this file's own branch made: merging
+ * the smaller fix into main produced TWO #mapBox elements, one in each
+ * author's container. Duplicate ids do not throw -- $('mapBox') silently
+ * returns the first, which the surviving handler never reveals, and the map
+ * goes blank again for a third reason. Nothing else in the suite looks for
+ * that.
+ *
+ * Section 4 is a canary. A walk that silently matched nothing would report a
+ * clean chain for every element and so "prove" the page correct, which is the
+ * failure this repo has been bitten by before: a refusal that passes because
+ * its haystack was empty. It is therefore made to find containers that ARE
+ * hidden -- one div and one aside -- before its silence about #mapBox counts.
  */
 import { readFileSync } from "node:fs";
 
@@ -48,11 +65,12 @@ const page = readFileSync("website/dashboard.html", "utf8");
 /* THE MARKUP REGION ONLY.
    The page's own scripts build HTML with innerHTML, so a nesting scan over
    the whole file would count a `<div>` out of a JavaScript string and
-   unbalance the stack. Every tab container lives in one stretch of real
-   markup, from #tab-dash to the first <script> after #tab-billing; the slice
-   is checked to be script-free below before it is trusted. Comments are
-   blanked rather than removed so offsets stay comparable, and because this
-   page's comments are long prose full of angle brackets. */
+   unbalance the stack. Every tab container and the map view live in one
+   stretch of real markup, from #tab-dash to the first <script> after
+   #tab-billing; the slice is checked to be script-free below before it is
+   trusted. Comments are blanked rather than removed so offsets stay
+   comparable, and because this page's comments are long prose full of angle
+   brackets. */
 const regionStart = page.indexOf('<div id="tab-dash">');
 const billingAt = page.indexOf('<div id="tab-billing"');
 const regionEnd = page.indexOf("<script", billingAt);   // the page has no </main>
@@ -113,90 +131,95 @@ ok("0e every tracked container balances, bar the two outer closes the slice ends
 console.log("\n1. THE BUTTON IS IN THE JOBS VIEW BAR");
 /* Not a restatement of a241: that file proves what the button is NOT (a .tab
    carrying a data-tab). This proves WHERE it is, which is the half that
-   decides where its box has to be. The bars sit ABOVE the tab panels, so
+   decides where its container has to be. The bars sit ABOVE the panels, so
    this reads the whole page, not the region. */
 const barAt = page.indexOf('<div class="vbar" data-ws="jobs"');
 const jobsBar = barAt < 0 ? "" : page.slice(barAt, page.indexOf("</div>", page.indexOf('id="vtabMap"', barAt)));
 ok("1a the jobs view bar exists and holds #vtabMap",
    barAt > 0 && jobsBar.includes('id="vtabMap"'),
    "if the button moved again, this file is checking the wrong room");
-ok("1b and that bar offers no calendar view, so a hidden #tab-cal is never what the user is looking at",
+ok("1b and that bar offers no Schedule view, so a hidden #tab-cal is never what the user is looking at",
    jobsBar !== "" && !/data-tab="cal"/.test(jobsBar));
 
-console.log("\n2. THE BOX OPENS WHERE THE BUTTON IS");
+console.log("\n2. THE BOX LIVES IN THE CONTAINER THE BUTTON REVEALS");
+/* The container is read OUT OF THE HANDLER. Hard-coding "jobsMapView" here
+   would let the markup and the handler drift apart in exactly the way that
+   caused the original bug, and this file would keep passing while they did. */
+const handlerAt = page.indexOf("$('vtabMap').addEventListener");
+const handler = handlerAt > 0 ? page.slice(handlerAt, handlerAt + 700) : "";
+const revealed = (handler.match(/\$\('([A-Za-z0-9_]+)'\)\.style\.display\s*=\s*'(?:block|flex|grid|)'/) || [])[1] || null;
+ok("2a the handler was found and names the container it reveals",
+   handler.includes("renderJobsMap") && revealed !== null,
+   `handler ${handlerAt > 0 ? "found" : "MISSING"}, reveals ${JSON.stringify(revealed)}`);
+
 const chain = chainTo("mapBox");
-ok("2a #mapBox was found by the walk",
+const ancestorIds = chain ? chain.slice(0, -1).map(d => d.id).filter(Boolean) : [];
+ok("2b #mapBox was found by the walk",
    chain !== null && chain.length > 0,
    "nothing was found, so every check below would pass on an empty chain");
-const ancestorIds = chain ? chain.slice(0, -1).map(d => d.id).filter(Boolean) : [];
-ok("2b it is inside #tab-jobs, the view whose bar carries the Map button",
-   ancestorIds.includes("tab-jobs"),
-   `ancestors: ${ancestorIds.join(" > ") || "(none carrying an id)"}`);
-ok("2c it is NOT inside #tab-cal, which is display:none whenever Jobs is on screen",
+ok("2c it sits inside the very container the handler reveals",
+   revealed !== null && ancestorIds.includes(revealed),
+   `handler reveals #${revealed}; box's ancestors are ${JSON.stringify(ancestorIds)}`);
+ok("2d it is NOT inside #tab-cal, the Schedule panel this bug started in",
    chain !== null && !ancestorIds.includes("tab-cal"),
    "the box would un-hide itself inside a container the browser is not " +
    "drawing: 0 x 0, offsetParent null, and no error anywhere");
-/* Every tab panel but the dashboard carries display:none in the markup --
-   switchTab un-hides the one it is showing. So the panel itself is the one
-   hidden ancestor the box is allowed; anything else is a container nothing
-   on the Jobs view will ever open. */
+/* A container that is display:none until something shows it is fine -- that
+   is what the Map button is for. What is not fine is a SECOND hidden
+   ancestor, because nothing on this screen opens that one. */
 const hidden = hiddenAncestorsOf("mapBox");
-ok("2d and its only display:none ancestor is #tab-jobs, which switchTab un-hides",
-   hidden !== null && hidden.length === 1 && hidden[0] === "tab-jobs",
-   `hidden ancestors: ${hidden === null ? "(walk found nothing)" : hidden.join(", ") || "(none)"}`);
+ok("2e and the container the handler reveals is its ONLY display:none ancestor",
+   hidden !== null && hidden.length === 1 && hidden[0] === revealed,
+   `hidden ancestors: ${hidden === null ? "(walk found nothing)" : JSON.stringify(hidden)}, ` +
+   `handler reveals ${JSON.stringify(revealed)}`);
+/* Merging the two independent fixes for this bug produced two #mapBox
+   elements, one per author's container. $('mapBox') takes the first; the
+   surviving handler reveals the other. The map goes blank for a third
+   reason and no test in this repo was looking. */
+ok("2f there is exactly one #mapBox and one container revealing it in the whole page",
+   (page.match(/id="mapBox"/g) || []).length === 1 &&
+   (page.match(new RegExp(`id="${revealed}"`, "g")) || []).length === 1,
+   `#mapBox x${(page.match(/id="mapBox"/g) || []).length}, ` +
+   `#${revealed} x${(page.match(new RegExp(`id="${revealed}"`, "g")) || []).length}`);
 
-console.log("\n3. THE HANDLER BRINGS THE PANEL THE BOX LIVES IN ON SCREEN");
-/* Putting the box in #tab-jobs fixes the List view and nothing else. The
-   same bar offers Pipeline and Production, and from either of those a bare
-   reveal un-hides the box inside a panel the browser is not drawing -- the
-   identical invisible failure, one view along. Measured from Pipeline
-   before this: 0 x 0 again. So the button must switch to the panel its box
-   lives in, and that panel must be the one section 2 found it in. */
-const handlerAt = page.indexOf("$('vtabMap').addEventListener");
-const handler = handlerAt > 0 ? page.slice(handlerAt, handlerAt + 420) : "";
-ok("3a the handler was found",
-   handler.includes("renderJobsMap"), "the wiring moved; 3b to 3d would mean nothing");
-ok("3b it brings #tab-jobs forward, so Map works from Pipeline and Production too",
-   /switchTab\('jobs'\)/.test(handler),
-   "without this the button does nothing at all on two of the bar's three views");
-ok("3c and it switches to no OTHER panel, which would take the map off screen with it",
-   (handler.match(/switchTab\('([a-z]+)'\)/g) || []).every(s => s === "switchTab('jobs')"),
-   `switchTab calls: ${JSON.stringify(handler.match(/switchTab\('[a-z]+'\)/g))}`);
-/* The panel it switches to must be the panel the box is actually in. These
-   are two separate facts in two separate places, and a move that updated
-   only one of them is exactly how this bug happened. */
-ok("3d the panel it opens is the panel #mapBox lives in",
-   ancestorIds.includes("tab-jobs") && /switchTab\('jobs'\)/.test(handler),
-   `box is in ${JSON.stringify(ancestorIds)}, handler opens ` +
-   `${JSON.stringify(handler.match(/switchTab\('[a-z]+'\)/g))}`);
-ok("3e and renderJobsMap un-hides the box itself, so the handler need not",
-   /async function renderJobsMap\(\)\{\s*\$\('mapBox'\)\.style\.display='';/.test(
-     page.replace(/\r\n/g, "\n")));
+console.log("\n3. OPENING IT PUTS THE OTHER VIEWS AWAY, AND LEAVING CLOSES IT");
+/* Map is a view among List, Pipeline and Production. Showing it without
+   hiding them stacks two views down one page; hiding them without a way back
+   strands the user on a map. Both halves, or neither. */
+ok("3a opening the map hides the other three views in the same bar",
+   /\['jobs','pipe','prod'\][\s\S]{0,120}display\s*=\s*'none'/.test(handler),
+   "the map would appear under or over whichever view was already open");
+ok("3b and switchTab closes the map view again, so leaving Jobs does not carry it along",
+   new RegExp(`\\$\\('${revealed}'\\)\\.style\\.display\\s*=\\s*'none'`).test(page) &&
+   page.indexOf(`$('${revealed}').style.display='none'`) < handlerAt,
+   `a #${revealed} left open would sit under the next tab the user picks`);
+ok("3c the bar's own buttons give up their mark when the map takes it",
+   /classList\.remove\('on'\)/.test(handler) && /\$\('vtabMap'\)\.classList\.add\('on'\)/.test(handler),
+   "two views marked at once is the state that made this look like it worked");
+ok("3d renderJobsMap is called, and a throw in it cannot leave the note blank",
+   /renderJobsMap\(\)/.test(handler) && /\.catch\(/.test(handler),
+   "an unhandled rejection here is a blank map with a clean screen, which is " +
+   "this bug's whole signature");
 
 console.log("\n4. THE WALK CAN ACTUALLY FIND A HIDDEN ANCESTOR (canary)");
-/* #cal is a plain div sitting directly inside the hidden calendar panel.
+/* #cal is a plain div sitting directly inside the hidden Schedule panel.
    #calUnsched sits inside #calSide, an ASIDE that is itself display:none,
-   inside that same panel -- so it must come back with BOTH. If either of
-   these reported a clean chain, section 2 would be vacuous. */
+   inside that same panel -- so it must come back with BOTH. If either
+   reported a clean chain, section 2 would be vacuous. */
 const calHidden = hiddenAncestorsOf("cal");
-ok("4a a div inside the hidden calendar panel is reported as hidden",
+ok("4a a div inside the hidden Schedule panel is reported as hidden",
    calHidden !== null && calHidden.includes("tab-cal"),
-   `got ${JSON.stringify(calHidden)} -- the walk is blind, so 2c and 2d prove nothing`);
+   `got ${JSON.stringify(calHidden)} -- the walk is blind, so 2d and 2e prove nothing`);
 const unschedHidden = hiddenAncestorsOf("calUnsched");
 ok("4b and a div inside a hidden ASIDE reports the aside too, not only the panel",
    unschedHidden !== null &&
    unschedHidden.includes("tab-cal") && unschedHidden.includes("calSide"),
    `got ${JSON.stringify(unschedHidden)} -- a non-div container that hides ` +
    "its contents would be invisible to this file");
-/* #acTabs is a div inside #actionCenter inside #tab-dash, and not one of
-   the three carries display:none. If even that came back hidden, the walk
-   would be calling everything hidden and 2d could not mean anything.
-   (Not #jobRows: that is a <tbody>, which this walk does not track, so it
-   answers null -- a nothing the canary would have read as a verdict.) */
 ok("4c while a div inside two panels that are both on screen has no hidden ancestor",
    JSON.stringify(hiddenAncestorsOf("acTabs")) === "[]",
    `#acTabs: ${JSON.stringify(hiddenAncestorsOf("acTabs"))} -- if everything ` +
-   "looks hidden, 2d is passing for the wrong reason");
+   "looks hidden, 2e is passing for the wrong reason");
 
 console.log(`\n${fail === 0 ? "PASS" : "FAIL"}  ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

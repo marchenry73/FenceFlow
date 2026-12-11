@@ -68,6 +68,18 @@ export function cleanLine(s) {
     .replace(/\s+/g, " ").trim();
 }
 
+/** cleanLine for text that is meant to have lines: an office note typed in
+    a textarea. Each line is cleaned the same way (so no control character,
+    direction override or stray tab survives), but the line breaks between
+    them stay. CRLF and CR read as one break; three or more breaks in a row
+    become one blank line, so a note can't push the panel down with empties.
+    Draw it in an element with `white-space:pre-wrap`. */
+export function cleanBlock(s) {
+  return String(s ?? "").replace(/\r\n?/g, "\n")
+    .split("\n").map(cleanLine).join("\n")
+    .replace(/\n{3,}/g, "\n\n").trim();
+}
+
 // ---------------------------------------------------------------------------
 // The frame.
 // ---------------------------------------------------------------------------

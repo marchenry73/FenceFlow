@@ -75,6 +75,9 @@ object Routes {
      */
     const val PULL_SHEET = "job/{jobId}/pull-sheet"
 
+    /** The job's property in Google's 3D Earth (the website's studio in a WebView). */
+    const val EARTH_3D = "job/{jobId}/3d"
+
     fun jobDetail(jobId: Long) = "job/$jobId"
     /**
      * [SURVEY] for [jobId], opened on [runId] when one is given.
@@ -95,4 +98,5 @@ object Routes {
     fun crewJob(jobId: Long) = "job/$jobId/crew"
     fun crewPlan(jobId: Long) = "job/$jobId/crew/plan"
     fun pullSheet(jobId: Long) = "job/$jobId/pull-sheet"
+    fun earth3d(jobId: Long) = "job/$jobId/3d"
 }
