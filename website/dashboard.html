@@ -33943,6 +33943,46 @@ function sheetTabTrap(e){
   if (document.activeElement === to) e.preventDefault();
 }
 document.addEventListener('keydown', sheetTabTrap);
+/* FOCUS GOES BACK TO THE OPENER (a370). When a sheet closed, focus was
+   left on its now-hidden Close button (or dropped to the page), so the
+   next Tab started from the top of the office and a keyboard user lost
+   their place. One observer watches every overlay's class: when a sheet
+   gains .on it remembers what had focus (the button that opened it), and
+   when it loses .on it puts focus back there. No opener changes. It only
+   steps in if focus is still inside the closed sheet or on the page body,
+   so code that moved focus on purpose wins; it skips an opener that has
+   since been re-rendered away, hidden or disabled, or that sits behind a
+   sheet still open (only the top sheet's own buttons qualify); and it
+   never refocuses a text field, which would pop a phone's keyboard. */
+const sheetOpeners = new Map();
+function sheetFocusReturn(records){
+  const seen = new Set();
+  for (const r of records) {
+    const o = r.target;
+    if (seen.has(o)) continue;
+    seen.add(o);
+    const on = o.classList.contains('on'), was = sheetOpeners.has(o);
+    const at = document.activeElement;
+    if (on && !was) {
+      sheetOpeners.set(o, at && at !== document.body && !o.contains(at) ? at : null);
+    } else if (!on && was) {
+      const back = sheetOpeners.get(o);
+      sheetOpeners.delete(o);
+      if (!back || !back.isConnected || back.disabled || !back.getClientRects().length) continue;
+      if (typeof back.matches === 'function' && back.matches(SHEET_ESC_TYPING)) continue;
+      if (at && at !== document.body && !o.contains(at)) continue;
+      const open = document.querySelectorAll('.overlay.on');
+      const top = open.length ? open[open.length - 1] : null;
+      if (top && !top.contains(back)) continue;
+      back.focus({ preventScroll: true });
+    }
+  }
+}
+{
+  const sheetWatch = new MutationObserver(sheetFocusReturn);
+  document.querySelectorAll('.overlay').forEach(o =>
+    sheetWatch.observe(o, { attributes: true, attributeFilter: ['class'] }));
+}
 
 document.querySelectorAll('#repPresets .chip').forEach(c=>c.addEventListener('click',()=>{
   document.querySelectorAll('#repPresets .chip').forEach(x=>x.classList.remove('on'));

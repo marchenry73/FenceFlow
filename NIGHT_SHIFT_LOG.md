@@ -2046,3 +2046,34 @@ The office's 14 overlay sheets cover the page with a backdrop, but nothing kept 
 1. **Focus return** (closing a sheet puts focus back on the button that opened it). **Survives, next cycle.** It can be done generically: remember `document.activeElement` when an overlay gains `.on`, and restore it when the overlay loses `.on` if focus is inside the closed sheet or on `body`. No opener needs to change.
 2. **Mark the page behind the sheet `inert`.** **Killed for now.** `inert` on `.wrap` would also block the satellite tool's map if it's ever rendered outside the overlay, and Safari support for `inert` is recent. The Tab trap already covers the keyboard.
 3. **Convert the sheets to `<dialog>`.** **Deferred** (see above). It's the long-term clean fix, but it's a multi-cycle markup migration with stacking risk.
+
+## 2026-12-11, cycle 50: focus goes back to the opener when a sheet closes (a370)
+
+### 1. Proposal & competitor benchmark
+With a368 (Escape) and a369 (Tab trap) in place, the last piece of the modal pattern was missing: after a sheet closed, focus was left on its now-hidden Close button or dropped to `<body>`, so the next Tab started from the top of the office and a keyboard user had to walk back to where they were. The change: one MutationObserver on every overlay's `class`. When a sheet gains `.on`, remember `document.activeElement`. When it loses `.on`, focus that element again. The WAI-ARIA modal dialog pattern requires this, native `<dialog>` does it by itself, and the modals in Jobber, Housecall Pro and ServiceTitan's web apps return focus to the trigger.
+
+### 2. Devil's advocate
+- **Fighting code that moves focus on purpose.** The observer runs as a microtask after the close, so it would override a close path that focused the search box. **Answer:** only step in if focus is still inside the closed sheet or on `<body>`.
+- **Stale openers.** Saving a job re-renders the jobs list, so the row that opened it is gone. A detached, hidden or disabled element can't take focus, so it's skipped.
+- **Stacked sheets.** The satellite tool's opener is the job sheet's Measure button, which is correct. But an opener behind a sheet that's still open (rare, and only possible with focus left behind) must not be focused, or Tab would start behind the backdrop. Only the top open sheet's own controls qualify.
+- **Phones.** Refocusing a text field would pop the keyboard after a close. Openers are buttons, but a text-field opener is skipped anyway. A button focused with `preventScroll` doesn't move the page.
+- **Mouse users seeing a ring.** Programmatic focus after a mouse click doesn't match `:focus-visible` in Chrome/Firefox, and the office's rings are all `:focus-visible`. Safari doesn't focus buttons on click, so there's no opener and nothing happens.
+- **Clutter, ES/FR, dark mode, 360px, ids, queries, offline:** no UI, string, style, id or query change.
+- **Simpler option:** each opener passes its button to a helper. 14 openers and more code for the same result. Rejected.
+
+### 3. Refined solution
+`sheetOpeners` (a Map) and `sheetFocusReturn(records)`, wired to one observer over `document.querySelectorAll('.overlay')`, right after the Tab trap. Each batch acts once per sheet on its final state, so a close-and-reopen inside one task does nothing.
+
+### 4. Implement
+- `website/dashboard.html`: +41 lines (comment, Map, one function, the observer).
+- New `tests/a370-focus-returns-to-the-opener.test.mjs` (10 tests): return from Close, return after a blur to body, a deliberate focus move wins, no opener, stale/hidden/disabled/text-field openers, the satellite tool over the job sheet and then the job sheet, an opener behind a still-open sheet, repeated records in one batch, a planted copy without the restore, and the wiring.
+
+### 5. Test, re-check & bug hunt
+- a370 10/10; a369, a368, a360, a241 and dashboard-undefined-calls green. Gates **28/28**.
+- Full sandboxed suite: **4137 tests, 4004 pass, 0 fail**, 130 skipped, 3 todo (+10, exactly a370's ten). The trace under "failing tests" is the long-standing `todo`.
+- Re-read of the diff: `sheetOpeners.has` is used for "was open", so a sheet opened with no opener (stored `null`) still clears on close (tested). No overlay starts with `.on` in the markup, and the script runs after the 14 overlays exist. No name collisions.
+- Not checked: real-browser behaviour (no browser run tonight). By-eye steps are in NIGHT_SHIFT.md.
+
+### New ideas debated
+1. **Restore by row `data-id` after a re-render.** Survives as a low backlog item; it would make the handler know about the jobs table.
+2. **Move focus into the sheet when it opens.** Still rejected (it would pop the phone keyboard on every open, and the Tab trap already moves a Tab in).
