@@ -19844,6 +19844,12 @@ async function saveTierDialog(){
   };
   if(!form.name){ msg('tierDialogMsg', tr('tierNameRequiredMsg'), 'err'); return; }
   const row = tierFormPayload(openTier, form, crypto.randomUUID());
+  // Held while the write is out, as the catalog dialogs' Save is: a new tier
+  // gets a fresh sync_id per call, so a double tap added it twice, and the
+  // copy showed up in every quote's tier picker. a351.
+  const saveBtn = $('tierDialogSave');
+  if (saveBtn) saveBtn.disabled = true;
+  try {
   // Upsert by (company_id, sync_id): a new tier inserts, an edited one
   // updates in place -- the same unique index the phone's own sync relies on.
   const { error } = await db.from('pricing_tiers')
@@ -19851,6 +19857,8 @@ async function saveTierDialog(){
   if(error){ msg('tierDialogMsg', error.message, 'err'); return; }
   $('tierOverlay').classList.remove('on');
   await refreshTiers();
+  } catch (e) { msg('tierDialogMsg', String(e?.message || e), 'err'); }
+  finally { if (saveBtn) saveBtn.disabled = false; }
 }
 
 async function retireTierRow(syncId, name){

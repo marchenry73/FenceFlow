@@ -1311,3 +1311,45 @@ As proposed, plus `if (openJob)` before the repaint. Without it, closing the she
 1. **Guard `saveTierDialog`, `addPunchItem` and `addStarterTiers` (all three mint ids per call).** **Survives** to the backlog, as the next cycle. The tier dialog comes first, because a duplicate tier shows up in every quote's picker.
 2. **Mint a new row's sync_id once per opened form, not per tap, and upsert on `(company_id, sync_id)`.** That way a retry after a lost answer (the insert landed but the response timed out, then Add came back) rewrites the same row instead of adding a second. The guard can't cover that case. **Survives, with a check first:** `expenses` and `punch_list_items` would need an update policy and a unique index that an upsert can use, and the a124 "a pull must not resurrect" rules must still hold. Verify against the schema files before any change; no migration overnight.
 3. **QuickBooks-style "possible duplicate" warning on job costs.** **Killed:** see the devil's advocate above. Two real same-amount deliveries are common, and a confirm dialog is clutter for the owner. Idea 2 covers the real failure without asking anything.
+
+## 2026-12-11, cycle 31: the pricing tier dialog's Save no longer adds a tier twice (a351)
+
+### 1. Proposal & competitor benchmark
+- **Change:** disable `#tierDialogSave` while `saveTierDialog`'s upsert is out, with try/catch/finally. It's the same pattern as a349's catalog dialogs.
+- **Why:** it was first on cycle 30's list. A new tier gets a fresh `crypto.randomUUID()` sync_id on every call, so a double tap upserted two different rows. The copy lands in every quote's Good/Better/Best tier picker, on the office and on every phone, and the owner has to find and retire it by hand.
+- **Benchmark:** QuoteIQ's and Jobber's Good/Better/Best option editors and Housecall Pro's price book dialogs hold Save with a spinner until the server answers. None of them lets a second tap through.
+
+### 2. Devil's advocate
+- **"A tier is set up once; who double taps it?"** Setup happens on a phone at the truck as often as at a desk. On site signal the upsert takes a few hundred ms, and nothing on screen changes in that time: the dialog only closes on success. A duplicate costs a lot, because it shows in every quote's picker.
+- **"Clutter, ES/FR, dark mode, 360px?"** There's no new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, queries, RLS, offline sync?"** The upsert payload and `onConflict` are byte-identical, only wrapped (not re-indented). settings-wizard.test.mjs lifts only `tierFormPayload`, which is untouched.
+- **"Bundle punch items and starter tiers?"** They're different features with different harnesses: one focused improvement per cycle.
+- **Simpler option:** this is it.
+
+### 3. Refined solution
+As proposed. Retire stays tappable while an edit's Save is out. That's logged as low: Retire asks first and is idempotent.
+
+### 4. Implement
+- `website/dashboard.html` `saveTierDialog`: Save is disabled around the upsert, close and refresh. A catch shows a thrown (offline) error in `#tierDialogMsg`, and `finally` gives Save back. A comment says why.
+- New `tests/a351-tier-dialog-saves-once.test.mjs` (6 tests). It lifts the real function and the real `tierFormPayload`, with a hand-answered upsert, a counting `randomUUID` and a click that respects `disabled`:
+  - a triple tap on a new tier gives one upsert with the right payload and `onConflict`; Save comes back and the dialog closes;
+  - an edit keeps its sync_id and is guarded the same way;
+  - an RLS error and an offline rejection both give Save back with a message and keep the dialog open;
+  - a blank or spaces-only name refuses without touching Save, and a read-only role's disabled Save stays disabled;
+  - **PLANTED:** with the guard stripped, a double tap writes two tiers with different sync_ids;
+  - Save exists once and is wired once.
+
+### 5. Test, re-check & bug hunt
+- a351: **6/6**. settings-wizard and a349: pass.
+- Full sandboxed suite: **4018 tests, 3885 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6). The only `not ok` is a26's known todo. Gates: **28/28**.
+- Re-read the diff line by line:
+  - The error `return` runs `finally`.
+  - `canEdit()` and the blank-name refusal return before the disable.
+  - The button is guarded in case the element is missing.
+  - Enter in a field doesn't submit: there's no `<form>`, and Save is `type="button"`.
+  - Huge numbers and long names never reach the guard.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Next: `addPunchItem`, then `addStarterTiers`.** `addStarterTiers` checks `tiers.length`, which refreshes only after the insert. **Survives**; both are already backlogged.
+2. **Disable Retire too while Save is out.** **Killed for now:** Retire confirms first and is idempotent. Holding it would add a second element to every test without fixing a real failure.
