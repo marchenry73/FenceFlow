@@ -33902,6 +33902,47 @@ function sheetEscape(e){
   btn.click();
 }
 document.addEventListener('keydown', sheetEscape);
+/* TAB STAYS INSIDE THE TOP SHEET (a369). The sheets are drawn over the
+   page, but Tab used to walk off the last field into the sidebar and the
+   jobs table hidden behind the backdrop, so a keyboard user lost their
+   place with no visible focus. Tab from the last control goes back to the
+   first, Shift+Tab from the first goes to the last, and a Tab while focus
+   is still behind the sheet (on the button that opened it, or on the page
+   after a click) moves into the sheet. Only the top sheet counts, the same
+   rule as sheetEscape. The confirm dialog is a modal <dialog> and traps
+   focus itself, so it is left alone. Nothing moves focus when a sheet
+   opens, so no opener changes. */
+const SHEET_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), '
+  + 'select:not([disabled]), textarea:not([disabled]), summary, [tabindex], '
+  + '[contenteditable=""], [contenteditable="true"]';
+function sheetTabStops(sheet){
+  return Array.from(sheet.querySelectorAll(SHEET_FOCUSABLE)).filter(el =>
+    el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0
+    // Only the checked radio of a group is a Tab stop.
+    && !(el.type === 'radio' && !el.checked && el.name
+         && sheet.querySelector('input[type=radio][name="' + CSS.escape(el.name) + '"]:checked')));
+}
+function sheetTabTrap(e){
+  if (e.key !== 'Tab' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  if ($('askDialog')?.open) return;
+  const open = document.querySelectorAll('.overlay.on');
+  const top = open.length ? open[open.length - 1] : null;
+  if (!top) return;
+  const stops = sheetTabStops(top);
+  if (!stops.length) return;
+  const first = stops[0], last = stops[stops.length - 1];
+  const at = document.activeElement;
+  let to = null;
+  if (!at || !top.contains(at)) to = e.shiftKey ? last : first;
+  else if (e.shiftKey && at === first) to = last;
+  else if (!e.shiftKey && at === last) to = first;
+  if (!to) return;
+  to.focus();
+  // Claim the key only if focus really moved; otherwise the browser's own
+  // Tab still runs, so a control that refuses focus can never leave Tab dead.
+  if (document.activeElement === to) e.preventDefault();
+}
+document.addEventListener('keydown', sheetTabTrap);
 
 document.querySelectorAll('#repPresets .chip').forEach(c=>c.addEventListener('click',()=>{
   document.querySelectorAll('#repPresets .chip').forEach(x=>x.classList.remove('on'));

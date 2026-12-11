@@ -2013,3 +2013,36 @@ The office has 14 overlay sheets (job, wizard, setup, compose, run editor, satel
 1. **A focus trap and focus return** (Tab stays in the sheet, and focus goes back to the button that opened it). **Survives, separate cycle.** It needs each opener to remember its button. It's the other half of the cycle-40 item.
 2. **An unsaved-changes guard on the job sheet's Close.** **Survives, for the owner.** It would let Escape work from inside fields too. But it changes a core flow (a confirm on every close with edits), so it's a product call.
 3. **Backdrop click to close every sheet**, like the explain sheet. **Killed.** On a phone, a mis-tap outside a long form would lose the form, and the job sheet has no guard.
+
+## 2026-12-11, cycle 49: Tab stays inside the top sheet (a369)
+
+### 1. Proposal & competitor benchmark
+The office's 14 overlay sheets cover the page with a backdrop, but nothing kept keyboard focus inside them. Tab from the last field of a job sheet walked into the sidebar and the jobs table behind the backdrop. Focus was then invisible, and the next Enter could press a hidden button. Also, after a sheet opened, focus stayed on its opener behind the backdrop, so the first Tab went somewhere on the page, not into the sheet. The change: one document `keydown` handler. Tab from the last stop wraps to the first, Shift+Tab from the first wraps to the last, and a Tab while focus is still behind the sheet moves into it. This is the "focus trap" half of the cycle-48 item. Jobber's, Housecall Pro's and ServiceTitan's modals all keep Tab inside the dialog (the WAI-ARIA modal dialog pattern). The native `<dialog>` the office already uses for confirms does this by itself.
+
+### 2. Devil's advocate
+- **Just convert the sheets to `<dialog showModal>`?** That gets the trap, inertness and Escape for free. But it's 14 markup changes, a change to the top-layer stacking (the satellite tool over the job sheet), and every `classList.add('on')` opener and every test that pins those would have to change. That's far too big for one cycle. A handler gets 90% of the value for 20% of the work.
+- **Moving focus when a sheet opens** (to its first field) is the textbook pattern. But each opener would need changing, and on a phone it would pop the keyboard up on every open. **Rejected for now.** The trap's "Tab from behind moves in" covers the keyboard user without touching openers.
+- **Hidden and disabled controls.** Sheets have many `display:none` panels (wizard steps, the satellite tool's states). A naive list would wrap to a hidden control and Tab would go dead. Stops are filtered by client rects, `tabIndex >= 0`, `disabled`, and the radio-group rule (only the checked radio is a stop; the template list has a radio group). A control that still refuses focus never kills Tab, because the key is claimed only if focus really moved.
+- **Stacked sheets:** only the top one (last `.overlay.on` in the DOM) counts, the same rule as a368.
+- **The confirm dialog** is modal and traps focus itself, so the handler skips while it's open. Alt/Ctrl/Meta+Tab (window switching) is never touched.
+- **Clutter, ES/FR, dark mode, 360px:** no UI, string or style change. Phones have no Tab key, so phone behaviour is unchanged.
+- **Tests, ids, queries, offline:** no id, query or payload change. a368 pins `sheetEscape`'s single wiring, and that's untouched.
+
+### 3. Refined solution
+`SHEET_FOCUSABLE`, `sheetTabStops(sheet)` and `sheetTabTrap(e)` go right after `sheetEscape`, on `document`. The handler never hides, closes or clicks anything. Focus return to the opener stays a separate item.
+
+### 4. Implement
+- `website/dashboard.html`: +42 lines (comment, selector, two functions, one listener).
+- New `tests/a369-tab-stays-in-the-top-sheet.test.mjs` (10 tests). It lifts the real functions and covers: wrap forward and back, the middle left to the browser, focus behind the sheet (opener or none), stacked sheets, hidden / tabindex=-1 / disabled / unchecked-grouped-radio exclusion, a control that refuses focus, no sheet / no stops / other keys / modifiers / confirm dialog / handled event, a planted copy without the wrap line (positive control), single wiring after sheetEscape, and every one of the 14 overlays having a sheet-head Close button, so a stop always exists.
+
+### 5. Test, re-check & bug hunt
+- a369 10/10, a368 7/7, a360 and a241 green. Gates **28/28**.
+- Full sandboxed suite: **4127 tests, 3994 pass, 0 fail**, 130 skipped, 3 todo (+10, exactly a369's ten). The trace under "failing tests" is a26's long-standing `todo`.
+- Bug hunt: the diff re-read found that a disabled button carrying a `tabindex` attribute would match `[tabindex]` and become the wrap target. `focus()` would then do nothing, and the prevented key would leave Tab dead. Fixed twice over: `!el.disabled` in the filter, and `preventDefault()` only after `document.activeElement === to`. Both are tested. I grepped for `visibility:hidden` and `inert` in the office (they would also defeat the client-rects check) and found none.
+- Command note: `node scripts/run-offline-tests.mjs` needed approval this cycle, so the full suite ran as `node --test --import ./scripts/sandbox/register.mjs`, the same sandboxed run as the memory note.
+- Not checked: real-browser Tab order (no browser run tonight). By eye on /dev/: open a job, then Tab past Save: focus goes back to Close at the top. Shift+Tab from Close goes to the last control. Open Measure from satellite over the job: Tab stays in the satellite tool.
+
+### New ideas debated
+1. **Focus return** (closing a sheet puts focus back on the button that opened it). **Survives, next cycle.** It can be done generically: remember `document.activeElement` when an overlay gains `.on`, and restore it when the overlay loses `.on` if focus is inside the closed sheet or on `body`. No opener needs to change.
+2. **Mark the page behind the sheet `inert`.** **Killed for now.** `inert` on `.wrap` would also block the satellite tool's map if it's ever rendered outside the overlay, and Safari support for `inert` is recent. The Tab trap already covers the keyboard.
+3. **Convert the sheets to `<dialog>`.** **Deferred** (see above). It's the long-term clean fix, but it's a multi-cycle markup migration with stacking risk.
