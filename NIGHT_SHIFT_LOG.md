@@ -1353,3 +1353,44 @@ As proposed. Retire stays tappable while an edit's Save is out. That's logged as
 ### New ideas debated
 1. **Next: `addPunchItem`, then `addStarterTiers`.** `addStarterTiers` checks `tiers.length`, which refreshes only after the insert. **Survives**; both are already backlogged.
 2. **Disable Retire too while Save is out.** **Killed for now:** Retire confirms first and is idempotent. Holding it would add a second element to every test without fixing a real failure.
+
+## 2026-12-11, cycle 32: a job's punch list "Add" no longer writes an item twice (a352)
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold `#punchAdd` while `addPunchItem`'s insert is out (try/catch/finally), and have the function refuse while Add is held. Also guard the reload against a sheet closed mid-insert.
+- **Why:** it was next on cycle 30/31's list. Each call mints a fresh `crypto.randomUUID()` sync_id, so a double tap wrote the item twice. This one has a second door: `#punchNew`'s Enter listener calls `addPunchItem` directly. A held Enter auto-repeats and fired three or four inserts. The crew then sees "Re-hang the gate" several times on the phone and has to resolve each copy.
+- **Benchmark:** Jobber's job checklists, Housecall Pro's job tasks and CompanyCam's checklist items all hold the add control until the server answers. Enter-to-add (Todoist, Trello) ignores repeats while the add is pending.
+
+### 2. Devil's advocate
+- **"Just disabling the button is enough, like a347–a351."** No. The Enter path never touches the button, and a held key repeats every ~30 ms. A button-only guard would leave the most likely duplicate open. The function has to check the flag itself.
+- **"Use a module-level `let punchBusy` flag instead of reading `disabled`."** That's one more piece of global state, and it can drift from what's on screen. The button's state is what the user sees, and a read-only role returns on `canEdit()` before the check, so a disabled read-only Add can't be confused with "in flight".
+- **"Clutter, ES/FR, dark mode, 360px?"** There's no new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, queries, RLS, offline sync?"** The insert row and `.select('sync_id')` are byte-identical, only wrapped (not re-indented). a238 slices only the loader's `punchMsg` line, which is untouched, and still passes.
+- **Simpler option:** this is it.
+
+### 3. Refined solution
+As proposed. The reload moved after `finally`, so a failed reload can't show as a failed add for an item that was saved.
+
+### 4. Implement
+- `website/dashboard.html` `addPunchItem`: there's an early return while `#punchAdd` is disabled, and Add is disabled around the insert. A catch shows a thrown (offline) error in `#punchMsg`, and `finally` gives Add back. The reload is null-safe. A comment says why the flag is checked in the function.
+- New `tests/a352-punch-item-adds-once.test.mjs` (7 tests). It lifts the real function with a hand-answered insert, a counting `randomUUID`, a click that respects `disabled` and an Enter that doesn't:
+  - a triple tap gives one insert with the exact row, then Add comes back, the box clears and the list reloads;
+  - a held Enter (three keydowns plus a click) gives one insert, and the next Enter refuses as blank;
+  - an RLS error, a filtered insert (no rows) and an offline rejection each give Add back with a message, keep the typed text and don't reload;
+  - no open job refuses up front, and the null-safe reload is pinned;
+  - blank or spaces refuse without touching Add; a read-only role writes nothing and its disabled Add stays disabled; a 5000-character item is sent once, trimmed;
+  - **PLANTED:** with the guard stripped, a tap plus an Enter writes two rows with different sync_ids;
+  - Add and the box exist once and are wired once.
+
+### 5. Test, re-check & bug hunt
+- a352: **7/7**. a238: pass.
+- Full sandboxed suite: **4025 tests, 3892 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7). The only `not ok` is a26's known todo. Gates: **28/28**.
+- Re-read the diff line by line:
+  - Every `return` inside the `try` runs `finally`.
+  - `canEdit()`, the no-job check, the in-flight check and the blank refusal all return before the disable, so none of them can leave Add stuck.
+  - If the sheet is closed and another job opened mid-insert, Add stays held only until the answer. The reload then loads the open job's list, which is harmless.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Next: `addStarterTiers`.** It's guarded only by `tiers.length`, which refreshes after the insert. **Survives**; already backlogged.
+2. **Sweep every other `keydown` Enter → write handler for the same bypass.** The earlier guards (a347–a351) are dialog Saves with no Enter listener, but a quick grep would confirm none of them has one. **Survives** as a backlog check.

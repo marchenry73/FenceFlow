@@ -2927,3 +2927,18 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Assumption:** the instructions were cut off again after "If NIGHT_SHIFT.md has no Competitor". The existing Benchmarks line serves as the competitor section.
   - **Not permitted:** appending to the log with a shell redirect needed approval, so I used the editor instead. `scripts/.cycle8-append.cjs` is still untracked and was not committed.
 
+- **Cycle 32 (a352): a job's punch list "Add" no longer writes an item twice.**
+  - **What changed:** `addPunchItem` gives each item a fresh id and had no in-flight guard. A double tap on Add wrote the item twice. Holding Enter in the box was worse: Enter calls the function directly and repeats, so one held key could write three or four copies for the crew to resolve. Add is now faded while the insert is out, and the function itself refuses while Add is held, which also closes the Enter path. A thrown (offline) insert now shows an error and keeps the typed text; before, it failed silently. Closing the sheet mid-insert no longer throws on the reload. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a352 (7 tests), including a held-Enter case and a planted copy without the guard that writes two items.
+    - a238 still passes.
+    - Full sandboxed suite: **4025 tests, 3892 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:** a separate module-level "busy" flag. The button's own disabled state is what the user sees, and it can't drift from it.
+  - **Backlogged:**
+    - a check by eye;
+    - grep the other Enter-to-save listeners for the same bypass;
+    - next up: starter tiers.
+  - **Not permitted:** deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
+

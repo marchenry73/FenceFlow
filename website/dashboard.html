@@ -23605,6 +23605,12 @@ function renderJobExtras(){
 
 async function addPunchItem(){
   if (!canEdit() || !openJob) return;
+  // Every call mints a fresh sync_id, so a second call while the insert is
+  // out writes a second, duplicate item. Add is held until the answer. Enter
+  // in the box calls this too (and a held Enter repeats), which a disabled
+  // button can't stop, so its disabled state is checked here as the flag.
+  const addBtn = $('punchAdd');
+  if (addBtn && addBtn.disabled) return;
   const text = ($('punchNew').value || '').trim();
   if (!text) return msg('punchMsg', tr('jobPunchNeedText'), 'err');
   const row = {
@@ -23616,6 +23622,8 @@ async function addPunchItem(){
     resolved: false,
     updated_at: new Date().toISOString()
   };
+  if (addBtn) addBtn.disabled = true;
+  try {
   const { data, error } = await db.from('punch_list_items').insert(row).select('sync_id');
   if (error) return msg('punchMsg', plainError(error.message || String(error)), 'err');
   // A policy that filters an INSERT returns no rows and no error, which
@@ -23624,7 +23632,12 @@ async function addPunchItem(){
   if (!data || !data.length) return msg('punchMsg', tr('jobPunchNoRows'), 'err');
   $('punchNew').value = '';
   msg('punchMsg', '', 'ok');
-  await loadJobExtras(openJob.sync_id);
+  } catch (e) {
+    return msg('punchMsg', plainError((e && e.message) || String(e)), 'err');
+  }
+  finally { if (addBtn) addBtn.disabled = false; }
+  // The sheet may have been closed while the insert was out.
+  if (openJob) await loadJobExtras(openJob.sync_id);
 }
 
 async function setPunchResolved(syncId, done){
