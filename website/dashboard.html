@@ -10298,7 +10298,7 @@ function renderTrash(){
   // for a catalog item, so the control is offered where it works instead of
   // everywhere and failing on six kinds out of seven.
   box.querySelectorAll('[data-purge]').forEach(b=>
-    b.addEventListener('click', ()=>purgeTrashRow(Number(b.dataset.purge))));
+    b.addEventListener('click', ()=>purgeTrashRow(Number(b.dataset.purge), b)));
   box.querySelectorAll('[data-restore]').forEach(b=>
     b.addEventListener('click', ()=>restoreTrashRow(Number(b.dataset.restore), b)));
 }
@@ -10318,7 +10318,12 @@ async function restoreTrashRow(i, btn){
   const row = trashRows[i];
   if(!row) return;
   if(btn) btn.disabled = true;
-  const { data, error } = await db.rpc('restore_deleted', { p_table: row.table, p_sync_id: row.syncId });
+  // A THROWN call (offline, a dropped connection) is handled like a refusal:
+  // a bare await left Restore dimmed with nothing said until the tab reloaded.
+  let data, error;
+  try {
+    ({ data, error } = await db.rpc('restore_deleted', { p_table: row.table, p_sync_id: row.syncId }));
+  } catch (e) { error = { message: plainError(String(e?.message || e)) }; }
   if(error){
     if(btn) btn.disabled = false;
     msg('trashMsg', error.message || tr('trashRestoreFailed'), 'err');
@@ -10331,7 +10336,7 @@ async function restoreTrashRow(i, btn){
   await loadTrash();
 }
 
-async function purgeTrashRow(i){
+async function purgeTrashRow(i, btn){
   const row = trashRows[i];
   if(!row || row.table !== 'jobs') return;
   const yes = await ask({
@@ -10347,8 +10352,16 @@ async function purgeTrashRow(i){
   // payment recorded against it -- "Permanent delete, but never money". Asking
   // the same questions on this side as well is how the two come to answer
   // differently, and the refusal already says exactly why in a sentence.
-  const { error } = await db.rpc('purge_job', { p_job_sync_id: row.syncId });
+  //
+  // Held while the call is out, so a second confirm can't send another and
+  // paint the server's "already gone" refusal over "deleted forever". A thrown
+  // call (offline) is handled like a refusal instead of failing silently.
+  if(btn) btn.disabled = true;
+  let error;
+  try { ({ error } = await db.rpc('purge_job', { p_job_sync_id: row.syncId })); }
+  catch (e) { error = { message: plainError(String(e?.message || e)) }; }
   if(error){
+    if(btn) btn.disabled = false;
     // The server's own words. Rewriting a refusal by code is what once
     // replaced 42 deliberate server messages with one wrong sentence.
     // The server's own words, and they survive the trip: plainError only

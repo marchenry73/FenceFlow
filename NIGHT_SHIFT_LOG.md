@@ -2077,3 +2077,33 @@ With a368 (Escape) and a369 (Tab trap) in place, the last piece of the modal pat
 ### New ideas debated
 1. **Restore by row `data-id` after a re-render.** Survives as a low backlog item; it would make the handler know about the jobs table.
 2. **Move focus into the sheet when it opens.** Still rejected (it would pop the phone keyboard on every open, and the Tab trap already moves a Tab in).
+
+## 2026-12-11, cycle 51: Trash's Restore and Delete forever recover from an offline failure (a371)
+
+### 1. Proposal & competitor benchmark
+This is the cycle-47 sweep item: find other office writes that leave a button dimmed when the request **throws** (offline, a dropped connection) instead of returning an error. Of the `if (x) x.disabled = true` holds, all but one were already in try/finally. The exception was the "Deleted items" tab's **Restore** (`restoreTrashRow`). It dims the button and then does a bare `await db.rpc('restore_deleted')`. Offline, the rejection escaped: Restore stayed dimmed, no message showed, and only a reload brought it back. **Delete forever** (`purgeTrashRow`) had the same bare await and no hold at all. Offline it failed silently. And a second confirm while the first call was still out sent a second `purge_job`, whose "That job is not deleted" refusal painted red over "deleted forever". The change: treat a throw like a refusal in both, with the translated network message, and hold Delete forever while its call is out. Jobber and Housecall Pro show a "couldn't reach the server, try again" message and keep the action available. Neither leaves a dead button.
+
+### 2. Devil's advocate
+- **Rare?** Trash is used seldom, and mostly at a desk. But it's a recovery screen. Someone restoring a job they deleted by accident is already anxious, and a button that dims and then does nothing reads like "it's gone".
+- **Clutter, ES/FR, dark mode, 360px:** no new UI, string or style. The message is `plainError`'s existing `errNetwork` (en/es/fr: "Could not reach FenceFlowApp…" / "No se pudo conectar…" / "Impossible de joindre…"). An unknown throw is shown as its own text, the same as a367.
+- **The server's words must survive** (a74 pins `msg('trashMsg', error.message || tr('trashPurgeFailed'), 'err')`). A refusal still goes through untouched. Only a *thrown* value goes through `plainError`, which rewords only the known technical shapes.
+- **a173 bans a copy of the restore rule** in `restoreTrashRow` (child tables, `60`, `.update(`). None was added. a74 bans `DELETE_RECORDS` / `deleted_at` / payment tables in purge code. Those words appear only in comments, which it strips.
+- **Lost reply, then a retry.** If the server restored or purged but the reply was lost, the retry gets "nothing to restore" or "not deleted". That's the same as a reload today, and the server's words explain it.
+- **Simpler option:** fix Restore only. Rejected, because the purge fix is the same three lines in the same block and closes a real double-confirm race.
+
+### 3. Refined solution
+Both calls are wrapped as `let …; try { ({ … } = await db.rpc(…)); } catch (e) { error = { message: plainError(String(e?.message || e)) }; }`. Delete forever gets the Restore button's `btn` argument, is dimmed after the confirm, and comes back on any error. On success the list re-renders anyway.
+
+### 4. Implement
+- `website/dashboard.html`: `restoreTrashRow` (+5 lines), `purgeTrashRow` (+btn argument, +8 lines), and `renderTrash` passes `b` to purge.
+- New `tests/a371-trash-restore-purge-recover-offline.test.mjs` (7 tests). It lifts the real functions against a stubbed `db` and covers: an offline throw then a retry, for both actions; a thrown non-Error; a refusal in the server's words; a job restored with its parts; a double tap; a missing row; a cancelled confirm; a non-job purge; the listener wiring; and a planted copy of the old bare restore await that leaves Restore stuck.
+
+### 5. Test, re-check & bug hunt
+- a371 7/7. a74 and a173 (offline parts) and dashboard-undefined-calls are green. Gates **28/28**.
+- Full sandboxed suite: **4144 tests, 4011 pass, 0 fail**, 130 skipped, 3 todo (+7, exactly a371's seven). The assertion trace in the output is the long-standing `todo`.
+- Diff re-read: the destructuring assignments are parenthesised. An empty `plainError` result falls back to `trashRestoreFailed` / `trashPurgeFailed`. Cancelling the confirm never dims the button. A detached button (the list re-rendered by a language switch mid-call) takes `disabled` harmlessly.
+- Not done: the rest of the sweep (the `$('id').disabled = true` forms). A one-line `node -e` scan needed approval tonight, so the remaining lines are listed in NIGHT_SHIFT.md. No real-browser run.
+
+### New ideas debated
+1. **A committed lint test** that flags any `disabled = true` followed by an un-tried `await db`. **Survives, as a backlog option.** It's heuristic, so it would need an allowlist, and a noisy lint is worse than none. Finish the hand sweep first.
+2. **Hold Delete forever before the confirm opens.** **Killed.** The modal dialog already blocks a second tap, and dimming before the confirm would flash the button on every cancel.
