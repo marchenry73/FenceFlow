@@ -3029,4 +3029,13 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Rejected:** an invisible ::after hit area. The chips sit 4-6px apart, so a tap meant for a job name could land on its unlink x. I also rejected a `boot()` reentrancy guard: no double boot was reproduced, and the sign-in path already can't cause one.
   - **Backlogged:** a check by eye on /dev/; one browser-measured sweep for phone tap targets; admin.html CSV filenames dated by the UTC day.
   - **Not checked by eye:** there's no browser here, and opening dashboard.html locally would reach the production project. Kotlin tests still need Gradle, which needs approval.
+- **Cycle 39, a359: the action centre's filters say which one is pressed.**
+  - **Changed:** Follow-ups / Deposits & risks / Production / All showed the chosen filter only by colour. Each now carries `aria-pressed`, in the markup and in `acPaintTabs`, so a screen reader hears "pressed" on the list that's showing. Nothing changes on screen.
+  - **Tests:** a359 (5 new), a242, a93 and a345 pass. Gates 28/28. Full sandboxed suite: 4067 tests, 3934 pass, 0 fail, 130 skipped, 3 todo (+5).
+  - **Rejected:**
+    - `role="tab"`: a half tab pattern with no arrow keys or panels.
+    - `aria-current`: that means a page, and these are filters.
+    - A radio group: it changes keyboard behaviour.
+    - A group name on the strip: dropped for now, because a242 pins the container tag exactly (backlogged).
+  - **Not checked with a screen reader:** there's no browser here (backlogged as a /dev/ check). An untracked `scripts/.cycle8-append.cjs` from an earlier cycle is still in the worktree. I left it alone and didn't commit it.
 

@@ -2650,10 +2650,10 @@
                every .vbar by workspace, so a strip with no data-ws would be
                hidden the first time any tab was clicked. -->
           <div class="acbar" id="acTabs">
-            <button class="vtab on" type="button" data-ac="follow"><span data-t="acTabFollow">Follow-ups</span><span class="ac-n" id="acNfollow"></span></button>
-            <button class="vtab" type="button" data-ac="money"><span data-t="acTabMoney">Deposits &amp; risks</span><span class="ac-n" id="acNmoney"></span></button>
-            <button class="vtab" type="button" data-ac="prod"><span data-t="acTabProd">Production</span><span class="ac-n" id="acNprod"></span></button>
-            <button class="vtab" type="button" data-ac="all"><span data-t="acTabAll">All</span><span class="ac-n" id="acNall"></span></button>
+            <button class="vtab on" type="button" data-ac="follow" aria-pressed="true"><span data-t="acTabFollow">Follow-ups</span><span class="ac-n" id="acNfollow"></span></button>
+            <button class="vtab" type="button" data-ac="money" aria-pressed="false"><span data-t="acTabMoney">Deposits &amp; risks</span><span class="ac-n" id="acNmoney"></span></button>
+            <button class="vtab" type="button" data-ac="prod" aria-pressed="false"><span data-t="acTabProd">Production</span><span class="ac-n" id="acNprod"></span></button>
+            <button class="vtab" type="button" data-ac="all" aria-pressed="false"><span data-t="acTabAll">All</span><span class="ac-n" id="acNall"></span></button>
           </div>
         </div>
         <!-- The "Loading…" placeholders below are an inner span, as in #stats,
@@ -11818,8 +11818,13 @@ function acPaintTabs(){
     const el = $('acN' + k);
     if (el) el.textContent = acCounts[k] ? String(acCounts[k]) : '';
   });
-  document.querySelectorAll('#acTabs .vtab').forEach(b =>
-    b.classList.toggle('on', b.dataset.ac === acTab));
+  // .on is only a colour. aria-pressed tells a screen reader which filter is
+  // showing; these filter one list, so they are toggles, not tabs or pages.
+  document.querySelectorAll('#acTabs .vtab').forEach(b => {
+    const on = b.dataset.ac === acTab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
   // Follow-ups is the ranked chase list; the other three are the alert list.
   // One of the two is on screen at a time, never both and never neither.
   const chase = $('chaseList'), att = $('attention');

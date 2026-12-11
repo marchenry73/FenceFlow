@@ -1660,3 +1660,38 @@ As proposed. `#mlb_list` gets the gap because its chips flowed inline with no ve
 1. **One phone tap-target sweep measured in a browser** (instead of a selector per cycle). **Survives**, backlogged. It needs a browser pass to find the real offenders.
 2. **admin.html CSV filenames use the UTC day.** **Survives** as low priority. It's cosmetic, but it's what the owner files the export under.
 3. **A reentrancy guard on `boot()`** (in case sign-in and `onAuthStateChange` both start it). **Killed for now.** The audit found the password-clear already stops the sign-in path from doing it twice. Adding a guard without a reproduced double boot risks hiding a real second load (sign-out, then sign-in).
+
+## 2026-12-11, cycle 39: the action centre's filters say which one is pressed (a359)
+
+### 1. Proposal & competitor benchmark
+- **Change:** the four action-centre filters (`#acTabs`: Follow-ups / Deposits & risks / Production / All) get `aria-pressed`. The markup starts each with the right value, and `acPaintTabs` sets it beside `.on`.
+- **Why:** the chosen filter showed only as `.on`, which is a colour. A screen reader read "Production, button" whether that list was showing or not. Cycle 25 fixed the same gap for the nav with `aria-current` and backlogged this one.
+- **Benchmark:** GitHub's segmented controls and Gmail's filter chips expose the selected one as pressed or selected. Jobber's and Housecall Pro's list filters also show it with more than colour (a check or a pressed state). WCAG 1.4.1 and 4.1.2 ask for this.
+
+### 2. Devil's advocate
+- **"Use role=tablist/tab, it's what they look like."** A tablist promises arrow-key movement and tabpanels, and there's one shared list here, not four panels. Half a tab pattern announces worse than plain toggles. a345 rejected `role="tab"` for the same reason.
+- **"aria-current, like cycle 25."** `aria-current="page"` means a page. These are filters inside one page, so it would be wrong.
+- **"Four toggles where only one can be on is really a radio group."** That's true in theory. But radios move with the arrow keys and take one tab stop, which changes keyboard behaviour that sighted keyboard users rely on today. `aria-pressed` adds the state and changes nothing else. This is the 90%-for-20% option.
+- **Clutter, ES/FR, dark mode, 360px:** nothing changes on screen. These are attributes only, and the labels stay on the `data-t` spans, so a language switch keeps them.
+- **Tests/ids:** a242 matches `<div class="acbar" id="acTabs">` exactly, so the first draft's `role="group"` + `aria-labelledby` on the container was dropped (backlogged with its test change). a93 stubs `document.querySelectorAll` as `[]`, so the new line never runs there. No query or sync changes.
+
+### 3. Refined solution
+`aria-pressed` on the buttons only. The group name is backlogged.
+
+### 4. Implement
+- `website/dashboard.html`: four `aria-pressed` attributes in the markup, and `acPaintTabs` sets the attribute from the same `on` value that toggles `.on`.
+- New `tests/a359-action-centre-filters-say-which-is-pressed.test.mjs` (5 tests): the markup's pressed value matches `.on`, with exactly one true. `acPaintTabs` (run from the page source) presses exactly the open filter for all four. Switching clears the old press. PLANTED: stripping the line leaves no state. They stay toggles (no `role="tab"`, no `aria-current`), and the lists still swap.
+
+### 5. Test, re-check & bug hunt
+- a359 + a242 + a93 + a345: all pass (5 + 36 + 15 + 4).
+- Gates: **28/28**.
+- Full sandboxed suite: **4067 tests, 3934 pass, 0 fail**, 130 skipped, 3 todo (+5 / +5, exactly a359's five).
+- Diff re-read:
+  - `acTab` is written only by the click handler, so no other path can leave the attribute stale.
+  - `applyStaticText` rewrites only the inner spans, and no CSS keys off `aria-pressed`.
+  - A double tap re-paints the same state.
+- Not checked with a screen reader: there's no browser here (backlogged).
+
+### New ideas debated
+1. **A group name for the strip.** **Survives**, low priority. It needs a242 changed in the same slice.
+2. **Convert to a radio group with arrow keys.** **Killed.** It changes keyboard behaviour for little gain over `aria-pressed`.
