@@ -2199,3 +2199,64 @@ As proposed, plus one sentence in the box's existing comment.
 
 ### New ideas debated
 1. **Make Apply a danger colour, since it rewrites many prices.** **Killed.** Undo exists right after, and red would read as "delete".
+
+## 2026-12-11, cycle 55 (adversarial audit): the wizard's "Add this run" recovers after an offline failure (a375)
+
+### 0. Audit
+- **Scope:** a367-a374, everything since the cycle-46 audit, plus a look back at the whole branch's i18n and public-page CSS diffs.
+- **Baseline before any change:** full sandboxed suite 4161 tests, 4028 pass, 0 fail, 130 skipped. Gates 28/28.
+- **Re-read with no regression found:**
+  - Keyboard (a368-a370): Escape only presses the top sheet's own Close. The Tab trap claims the key only when focus really moved. Focus return skips stale, hidden, disabled, text-field and behind-the-stack openers.
+  - a371 trash and a367 satellite.
+  - a372-a374: class-only changes.
+  - The CTA tokens on index.html and quote.html: white on #C43B08 inside the 3D stage's slide button reads 5.3:1, and `.btn.quiet` keeps its own hover inside the navy approve panel.
+  - The new fr.mjs strings: elisions are correct.
+- **One minor note:** while a sheet is open, the Tab trap also keeps keyboard focus off a toast's Undo button (toasts sit outside the overlay). Low. Logged, not fixed.
+- **The sweep (cycle-51 backlog), done this cycle:** all 69 `.disabled = true` holds. 58 are safe, because of try/finally or a helper that catches for them (`callPriceJob`, `mailFn`, `ppWriteRows`, `recordFirstContact`, `loadJobCrewAccess`, `readStoredPaymentMethods`). **11 are at risk**: a bare await between dim and un-dim. The full ranked list is in NIGHT_SHIFT.md.
+
+### 1. Proposal & competitor benchmark
+**The most serious finding:** `wizAddRun`, the new-job wizard's "Add this run". Every job made in the office goes through this button. It dims, shows "Saving…", then does a bare `await db.rpc('create_run_from_template')`. Offline, or on a dropped connection, the rejection escaped. "Saving…" stayed up and the button stayed dimmed until the wizard was closed, which throws away the wizard's place.
+
+**The second issue, found while reading:** after a successful save, `await loadAll()` ran *before* the form was cleared. If that reload threw, the old values stayed on screen, so a second tap added the same run again.
+
+**The change:** treat a throw like a refusal, using `plainError`'s translated `errNetwork`, and clear the form before the reload, guarded so a failed reload can't undo it.
+
+**How others handle it:** Jobber and Housecall Pro keep the form and the action live with a "couldn't connect, try again" message. Neither leaves a dead button. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **Why not the Production stage picker?** It's the other daily one, and it also *shows a stage that was never saved*, which is arguably worse. But a stuck wizard blocks creating the job at all, and the picker is one tap from right again after a reload. It's next in the queue, not skipped.
+- **A lost reply, then a retry, duplicates the run.** True. But that's already the case with a reload today, and the fix needs a server-side idempotency key (a migration). Logged for the owner.
+- **Clearing the form when the reload failed** means the runs list may not show the new run until the next load. That's better than a duplicate run on a customer's quote, and "Added" is true.
+- **Clutter, ES/FR, dark mode, 360px:** no UI, string, style or id change. `errNetwork` already exists in en/es/fr.
+- **Tests and ids:** a269 pins the stored-label line and the key set. Both are unchanged, and the test is green.
+- **Simpler 90% option:** try/finally only. Rejected, because then a throw is still an unhandled rejection with no message, so the owner doesn't know why nothing happened.
+
+### 3. Refined solution
+As proposed. The empty-message fallback is `tr('errNetwork')`, so the red line is never blank. A failed reload is logged with `console.warn`, not swallowed.
+
+### 4. Implement
+- `website/dashboard.html`, in `wizAddRun`: about 10 lines. The rpc is wrapped in try/catch, the form is cleared before the reload, and the reload is in a try.
+- New `tests/a375-wizard-add-run-recovers-offline.test.mjs` (7 tests). It lifts the real function against a stubbed `db` and covers:
+  - an offline throw, then a retry
+  - a thrown non-Error value, and an empty one
+  - a refusal in the server's own words
+  - a saved run whose reload throws
+  - a double tap
+  - "needs feet"
+  - a planted copy of the old bare await (positive control)
+  - the wiring and the key in all three languages
+
+### 5. Test, re-check & bug hunt
+- a375 7/7. a269 and dashboard-undefined-calls are green. Gates **28/28**.
+- Full sandboxed suite: **4168 tests, 4035 pass, 0 fail**, 130 skipped (+7, exactly a375's seven).
+- **Diff re-read:**
+  - The destructuring assignment is parenthesised.
+  - Disabling the button before the await still blocks a double tap.
+  - On a refusal, the typed run is kept.
+  - Pre-existing: a wizard closed mid-call makes `wiz` null when the call lands. That throws exactly as before; it's logged as a low backlog item and not changed here, to keep the diff to one fix.
+- **Not checked:** a real-browser run. The by-eye steps are in NIGHT_SHIFT.md.
+
+### New ideas debated
+1. **A committed lint test for "dim, then a bare await"**, now that the hand list is exact. **Survives as an option, after the ten remaining sites are fixed.** Then it can be strict, with no allowlist. Before that, it would be all allowlist.
+2. **A shared `holdWhile(btn, fn)` helper** (dim, try, give the button back, show `plainError` on a throw) that the remaining ten call. **Survives, small.** It turns each future fix into one line and makes the lint above trivial. Start with the stage picker so the helper is proven on a daily screen first.
+3. **A global "You're offline" banner, using `navigator.onLine` plus the online/offline events.** **Killed for now.** `navigator.onLine` lies on captive Wi-Fi, and the office already shows a per-action `errNetwork`. A banner would be a second voice saying the same thing, and a false "offline" on a working connection is worse than none.

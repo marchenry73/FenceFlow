@@ -25524,15 +25524,26 @@ async function wizAddRun(){
     manual_linear_feet: manualFeet, manual_corner_count: manualCorners,
   });
 
-  const { error } = await db.rpc('create_run_from_template', {
-    p_job_sync_id: wiz.job.sync_id, p_template_sync_id: wiz.templateSyncId, p_overrides: overrides,
-  });
+  // A thrown call (offline, a dropped connection) used to escape: "Saving…"
+  // stayed up and "Add this run" stayed dimmed until the wizard was closed.
+  // It now reads like a refusal, in the office's words. a375.
+  let error;
+  try {
+    ({ error } = await db.rpc('create_run_from_template', {
+      p_job_sync_id: wiz.job.sync_id, p_template_sync_id: wiz.templateSyncId, p_overrides: overrides,
+    }));
+  } catch (e) {
+    error = { message: plainError(String(e?.message || e)) || tr('errNetwork') };
+  }
   $('wz_add_run').disabled = false;
   if(error){ msg('wizRunMsg', error.message, 'err'); return; }
 
-  await loadAll();
-  wizRefreshJob();
+  // The run is saved. Clear the form even if the reload after it throws:
+  // otherwise the old values stay on screen and a second tap adds the same
+  // run again.
   wiz.currentRun = wizBlankRun();
+  try { await loadAll(); wizRefreshJob(); }
+  catch (e) { console.warn('wizAddRun: reload after a saved run failed', e); }
   msg('wizRunMsg', tr('wizRunAdded'), 'ok');
   await wizRenderStep();
 }
