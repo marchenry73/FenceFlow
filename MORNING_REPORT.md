@@ -3351,4 +3351,15 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Owner:**
     - The untracked `scanheld.tmp.mjs` is still in the night worktree. `rm` needs approval; it was never committed.
     - Three scratch files I made are in `%TEMP%\night72\` (outside the repo), and can be deleted.
+- **Cycle 73 (a393): Reports hero caption, movement chips and "Needs attention" reasons at 12px.**
+  - **What:** three sizes went to 12px:
+    - "COLLECTED" / "BY WEEK" on the Reports hero band (was 11px);
+    - the "▲ 12% vs last month" chip on the Dashboard tiles and the hero band (was 11.5px);
+    - the reason line under each "Needs attention" card (was 11.5px).
+  - Inks, uppercase and pill shapes are unchanged.
+  - **Why:** Phase 2's 12px floor. The calendar is next in the queue, but it needs a by-eye check before it's touched, so it was skipped.
+  - **Tests:** new a393 (6 tests). a333, a324, a241 and business-report green. Full sandboxed suite: 4284 tests, 4151 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28.
+  - **Not run:** live tests and Gradle. No real-browser check (queued as a by-eye item).
+  - **Ideas:**
+    - **Killed:** bumping the attention headline to 13px to keep a size step over the reason. Colour already separates them.
 

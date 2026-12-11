@@ -3067,3 +3067,49 @@ The comment that explained hiding headings in the phone strip now says why there
    - For: the same trap may exist elsewhere.
    - Against: proving a class is dead means checking JS string building, other pages and tests, one class at a time. That's a cycle of its own, and a blind sweep risks deleting something live.
    - **Survives (low)** as a backlog idea, done one class at a time.
+
+## 2026-12-11, cycle 73: Reports hero caption, movement chips and attention reasons meet the 12px floor (a393)
+
+### 1. Proposal & competitor benchmark
+The next Phase 2 12px slice. The calendar comes next in the queue, but it needs a by-eye check before anyone touches it (its 360px block deliberately drops to 10px to fit seven columns). That can't be done overnight, so this cycle took the next layout that can be judged from the code: the top of Reports and the Dashboard's movement chips.
+- `.hero-band .cap`: "COLLECTED" / "BY WEEK" on the dark hero band, 11px.
+- `.delta`: the "▲ 12% vs last month" chip on the Dashboard tiles and the hero band, 11.5px.
+- `.attn .a .why`: the one-line reason under each "Needs attention" card, 11.5px.
+
+All three go to 12px. Jobber's and Housecall Pro's report headers set the trend chip ("+12% vs last period") at body-small size, about 12px. It's the one word that says whether things are getting better, so it shouldn't be the smallest text on the screen.
+
+### 2. Devil's advocate
+- **Hierarchy:** the reason (`.why`, 12px muted) now sits 0.5px under the card's headline (`.attn .a span`, 12.5px). Is that too close? The headline is `--text` ink and the reason `--muted`, and the 21px figure above both carries the card. So colour keeps them apart, not size. `.attn .a .why` (0,3,0) still beats `.attn .a span` (0,2,1), so the reason really ends up 12px.
+- **ES/FR +30%:** the chip is `inline-block`, so a long "▲ 12 % vs. el mes pasado" wraps inside the pill instead of overflowing. It gets about 4% wider. The reasons are `display:block` in a `minmax(230px,1fr)` grid, so they wrap. The hero caption is one or two uppercase words.
+- **Dark mode / contrast:** no ink changed. The caption stays #8A93A3 on the fixed navy band (a324 and a333 still pass), and the chips keep their token pairs.
+- **360px:** each line grows about 1px. The hero band already wraps (`flex-wrap:wrap`), and so does the attention grid.
+- **Tests / ids / queries / offline:** CSS only. No id, query, string or JS changed.
+- **Simpler option:** just the chip. But the reason and the caption are on the same screen, and doing all three costs the same. It's still one layout.
+
+### 3. Refined solution
+Kept as proposed: three `font-size` values. The hero-band's own chip colours (`.hero-band .delta.up/down/flat`) set no size, so they inherit the 12px.
+
+### 4. Implement
+- `website/dashboard.html`: three font-size values.
+- New `tests/a393-report-hero-and-attention-keep-the-12px-floor.test.mjs` (6 tests):
+  - the exact three declarations;
+  - no rule ending on these selectors (state classes included) under 12px;
+  - the JS still writes the three classes (checked with `includes()`, so a failure doesn't print the whole page);
+  - a canary: planted small rules are caught; `.rd-item .why`, `.deltas` and `.capx` are not.
+
+### 5. Test, re-check & bug hunt
+- a393 6/6, with a333, a324, a241 and business-report green (58/58 together).
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4284 tests, 4151 pass, 0 fail**, 130 skipped, 3 todo (the known a26 items). Gates 28/28.
+- **My own test bugs, fixed before the commit:** the first draft checked for `'<div class="cap">'` (the page writes `'<div><div class="cap">'`) and for `'<span class="why">'` (the page writes it after `'</span>`). A failed `assert.match` on the whole page also dumped the HTML. Both fixed, and every check is `includes()` now.
+- **Diff re-read:** line by line. Three values changed and nothing else.
+- **Edge cases:**
+  - No previous period: "New" chip, same class.
+  - No attention items: the `.clear` card has no `.why`.
+  - A huge number: the 21px figure wraps first, and the chip isn't affected.
+  - Keyboard, double-click and offline don't apply (CSS only).
+- **Not checked:** a real browser (queued as a by-eye item). Live tests and Gradle not run.
+
+### New ideas debated
+1. **Bump `.attn .a span` to 13px so the headline stays a clear step above the reason.**
+   - Against: that's a size change for its own sake, outside the floor rule. Colour already separates them. It would also grow every attention card on a phone.
+   - **Killed.**
