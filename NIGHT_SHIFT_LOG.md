@@ -3259,3 +3259,40 @@ Kept, plus one adjacent bug found while reading: `saveDeviceLock`'s `finally` se
    - **Killed for now.** Revisit with the office-wide offline strip.
 2. **`saveDeviceLock` raw message → `plainError`.**
    - **Survives; next device-keys slice.**
+
+## 2026-12-11, cycle 77: KILLED the "raw Failed to fetch" finding; Reports > "Your people" cards and the crew scorecard keep the 12px floor (a397)
+
+### 1. Proposal & competitor benchmark
+First pick was cycle 76's queued item: `saveDeviceLock` shows `e.message` raw ("Failed to fetch", in English) inside `dkLockSaveFailed`.
+Second pick, after the kill below: the next 12px-floor slice that cycle 73 queued ("Team next"). The rules are in Reports > "Your people" (the crew cards) and the crew scorecard:
+- `.person .rl`, the role line, 11px uppercase.
+- `.person .fig span`, "hours / labour / jobs" under each figure, 11px.
+- `.sc-grid .m span`, the scorecard's "HOURS / LABOUR COST / …" words, 11px uppercase.
+
+All three go to 12px. Benchmark: Jobber's and Housecall Pro's team/timesheet summaries keep a 12px floor on their secondary labels and stack figures on a phone instead of shrinking them.
+
+### 2. Devil's advocate
+- **Against the first pick:** `msg()` already runs every `'err'` message through `plainError` (dashboard.html ~7698). That function matches `/failed to fetch|…/` against the **whole** composed line and swaps it for the translated `errNetwork`. A server refusal written for people passes through as written, which is plainError's deliberate design. So the bug doesn't exist. Wrapping `e.message` in `plainError` again would only double-report to `app_errors`. **KILLED.** The one residue is an empty `e.message`, which gives "Could not save that: " with nothing after it. That's cosmetic, and only for an error with no message at all.
+- **Against the second pick: "12px makes the cards overflow at 360px."** Checked. `.people` is `1fr 1fr` under 700px, so each card has about 129px inside. The figure row was a no-wrap flex row, and "$12,480" + "38.5" + "4" already overflowed at 11px, with fr "main-d'œuvre" under the middle one. That's pre-existing, and 12px makes it slightly worse. So refine (below), don't kill.
+- **Scorecard:** a 128px-min auto-fit grid. A long label ("COSTO DE MANO DE OBRA") is an inline span that wraps over two lines inside its cell, and the grid keeps the row heights equal.
+- **Dark mode / tokens:** no colour changes. `--muted` on `--surface` is unchanged, and a333 still measures it.
+- **Tests / ids:** no test pinned these rules (grep). No markup or ids changed.
+
+### 3. Refined solution
+The 12px change, plus `.person .fig` gets `flex-wrap:wrap; gap:6px 14px`. At 360px the third figure drops under the first instead of running past the card's border. On desktop (215px+ cards) the row is unchanged, because it fits.
+
+### 4. Implement
+- `website/dashboard.html`: three `font-size` values from 11px to 12px, plus wrap and a row gap on `.person .fig`, with a short comment.
+- New `tests/a397-people-cards-keep-the-12px-floor.test.mjs` (7 tests). It checks the three exact rules, that no rule in the slice is under 12px, the wrap/gap/tabular digits, that the figure sizes are unchanged, and that the card markup still renders the three words.
+
+### 5. Test, re-check & bug hunt
+- a397 7/7. a393, a387, a241 and a333 green. `node scripts/run-pages-gates.mjs`: **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4311 tests, 4178 pass, 0 fail**, 130 skipped, 3 todo (the known a26 items). That's +7, exactly a397.
+- **Diff re-read:** line by line. Three values, one wrap and one comment.
+- **Edge cases:**
+  - A huge number ("$1,234,567" labour): its own line now, still inside the card.
+  - A long name: `.nm` was already a flex row and is unchanged.
+  - The "waiting" pill row also uses `.fig`. It's a single item, so the wrap doesn't affect it.
+  - Keyboard: the card is still a `<button>`, unchanged.
+- **Found, not fixed (backlog):** `.dot.ina{background:#B9C0CA}` is a hardcoded colour (the inactive crew dot) with no dark-mode value. It sits beside the name, so it's a graphic (3:1 needed). Measure it on dark `--surface` and give it a token.
+- **Not run:** live tests, Gradle and a real-browser check.

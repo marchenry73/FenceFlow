@@ -3397,5 +3397,13 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Ideas:**
     - **Rejected:** reusing the generic "Could not reach FenceFlowApp" line. Right after a revoke it would read as "the revoke failed".
     - **Rejected for now:** a Retry link. Reload does the same.
-    - **Next:** the switch's save error shows the raw English "Failed to fetch".
+    - **Next:** the switch's save error shows the raw English "Failed to fetch". *(Cycle 77: this was wrong. It's already translated; see below.)*
+
+- **Cycle 77 (a397): Reports > "Your people" cards and the crew scorecard reach the 12px text floor.**
+  - **What:** a crew member's role line, the "hours / labour / jobs" words on their card, and the scorecard's figure words went from 11px to 12px. On a phone the card's three figures now wrap onto a second line instead of running past the card's edge, which a large labour figure already did before tonight.
+  - **Killed first:** cycle 76's "raw Failed to fetch" finding. Every error line already passes through `plainError` inside `msg()`, which replaces it with the translated network sentence. Nothing to fix.
+  - **Tests:** new a397 (7 tests). a393, a387, a241 and a333 still green. Full sandboxed suite: 4311 tests, 4178 pass, 0 fail, 130 skipped, 3 known todo. Gates 28/28.
+  - **Not run:** live tests, Gradle and a real-browser check (queued as a by-eye item).
+  - **Not permitted:** writing the suite output to a temp file with a chained `grep` needed approval, so I re-ran the suite and filtered it through a pipe instead.
+  - **Found:** the inactive crew dot is a raw hex (`#B9C0CA`) with no dark-mode value (backlog).
 
