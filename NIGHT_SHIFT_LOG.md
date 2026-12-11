@@ -3461,3 +3461,71 @@ As proposed. The label is a new key `repPeopleNotActive` rather than `repScNoLon
 - **Not run:**
   - A real-browser 360px check (queued by eye).
   - `scripts/run-offline-tests.mjs` (needs approval tonight). The equivalent sandboxed `node --test` run is above.
+
+## 2026-12-11, cycle 81 (ADVERSARIAL AUDIT): the quote's licence line no longer doubles a label the contractor typed (a405)
+
+### Audit sweep
+- **Scope:** the whole branch, d3bf0fab..HEAD (80 commits). Cycle 78 audited everything up to a398, so I read the two commits since then line by line: a403 (licence on the quote, quote-view edge function plus quote.html) and a404 (balance-on-completion note).
+- **Baseline before any change:** full sandboxed suite 4332 tests, 4199 pass, **0 fail**, 130 skipped, 3 todo (the listed ✖ is a26's known todo). Gates 28/28.
+- **a404, checked and clean:**
+  - String figures and a missing depositDue: handled.
+  - Part-paid deposit: the figure stays Total minus the deposit asked, which is right.
+  - The note reaches the downloaded copy through `$('totals').innerHTML`, and `.depnote` is in the copy's own style block.
+  - `--muted` 13px is the existing note style in both themes.
+- **a403, checked:**
+  - `tr()` is a one-pass replacer, so `$&` or `%s` in a typed licence stays as typed.
+  - The header uses `textContent`, and the file uses `esc()`.
+  - The edge-function read can't throw into the Promise.all.
+  - `header .sub` keeps its hardcoded #96A2B4. That's acceptable: the header is always the dark ink gradient in both themes.
+- **Bug found (a403, homeowner-facing):** the Settings field is free text labelled "License number" (dashboard `#s_license`, welcome `#bLicense`). Contractors routinely type the label or sign themselves: "Lic# 12345", "License 12345", "#12345", "No. 12345". a403 wraps every value in "License #%s", so the homeowner's quote and the downloaded copy read "License #Lic# 12345", "License ##12345", "License #License 12345". That is the most serious finding: it's on the one page a homeowner judges the contractor by, and it was meant as a trust signal.
+
+### 1. Proposal & competitor benchmark
+- **Change:** `contactLine()` shows a licence that already starts with "Lic" (Lic, Lic#, License, Licence, Licencia) as typed. Otherwise it drops a leading `#` or a `No.`/`N°`/`nº`/`n.º` that comes right before a digit, then adds the label once.
+- **Benchmark:** Jobber and Housecall Pro print the licence field verbatim in a "License #" slot and have the same double-label problem when people type the prefix (general product knowledge, not checked online). job-spec and hoa-letter print "License: X", which reads fine with any typed prefix.
+
+### 2. Devil's advocate
+- **"Just print the value verbatim, no label."** A bare "12345" after a phone and an email is meaningless to a homeowner. Most contractors type only the number, so the label is the common case.
+- **"Use 'License: %s' like job-spec."** That still doubles ("License: Lic# 12345"), and it changes three translated strings that a403's test pins. No better.
+- **"Regex guessing will eat real licence characters."**
+  - The number-sign strip only fires right before a digit.
+  - "NORTH-123", "NV 0071234" and "Nevada 12" keep every letter (asserted).
+  - "#C-123" loses only the `#`.
+  - A value that is only `#`s now shows no line. That's junk, and "License ##" is worse.
+- **"Normalise it on the server instead."** quote-view isn't deployed yet anyway, and the page is where the label lives. One place, and both the header and the file use it.
+- **ES/FR, dark, 360px:** no new string, colour or element. Same `licenseNo` keys, same wrapping header line. A self-labelled English "Lic# 123" stays English on an es/fr page. That's the contractor's own text, like their name.
+- **Tests and harnesses:** a54 and a403 lift `contactLine` by itself, so the logic stays inline (no new helper function for them to miss).
+
+### 3. Refined solution
+- Kept as proposed, inline in `contactLine()`.
+
+### 4. Implement
+- `website/quote.html`: `contactLine()` gains the two-step normalisation and a comment saying why.
+- `tests/a405-quote-licence-label-once.test.mjs`: 8 tests that run the page's real `contactLine()` with the page's real en/es/fr `licenseNo` strings:
+  - a bare number keeps a403's behaviour;
+  - eight self-labelled forms stay as typed in all three languages;
+  - ten `#`/No./N°/nº forms give the label once in all three;
+  - N-words keep their letters;
+  - only-`#` or blank gives no line;
+  - typed `$&` and `%s` stay as typed;
+  - phone and email order is unchanged.
+  - It fails on the old code by construction ("License #Lic# 12345").
+
+### 5. Test, re-check & bug hunt
+- **Regex slip caught before commit:** the first version needed the digit straight after "No." plus at most one `#`/`:`/`.`. That left "No. #12345" as "License #No. #12345". It's now `[\s#:.]*` before the lookahead, and that case is asserted.
+- **Results:**
+  - a405 + a403 + a404 + a54 + a38 + c2: 111/111.
+  - Gates: **28/28**.
+  - Full sandboxed suite: **4340 tests, 4207 pass, 0 fail**, 130 skipped, 3 todo. That is +8, exactly a405's tests.
+- **Edge cases:**
+  - null, undefined, blank or only `#`: no line.
+  - 60-character server cap: unchanged.
+  - Markup in the licence: `textContent` and `esc()`, unchanged.
+  - Double-click, offline, keyboard: no control.
+- **Not run:**
+  - A real-browser look at the header (by-eye queue).
+  - A Deno type-check (the edge function is unchanged this cycle).
+
+### New ideas debated
+1. **Settings hint under the licence field ("Just the number, e.g. 1012345")**: KILLED. a405 already copes with any typed form, and a hint adds text in three languages to a form the owner fills once.
+2. **Normalise the licence once in quote-view so the office PDF can reuse it later**: survives as low (backlog). It only matters once a second homeowner surface prints it with a "#" label.
+3. **The stale "Balance stays Total minus what was asked" comment above the quote's deposit row** (from cycle 80): survives as a trivial comment fix (already in the backlog). Not done here, to keep this cycle to one change.

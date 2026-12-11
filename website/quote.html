@@ -997,11 +997,21 @@ function canDownloadCopy(q){
 }
 
 /* The header's contact line, and the downloaded copy's: phone · email ·
-   licence, each only when set. One function so the two can never disagree. */
+   licence, each only when set. One function so the two can never disagree.
+   The licence is typed free-hand in Settings, so it may already carry its
+   own label or number sign: "Lic# 123", "License 123", "#123", "No. 123".
+   Wrapping those in "License #%s" printed "License #Lic# 123" and
+   "License ##123" on the homeowner's quote. A value that already says Lic…
+   is shown as typed; a leading # or No./N°/nº before a digit is dropped and
+   the label added once. */
 function contactLine(c){
   c=c||{};
-  const lic=String(c.license||'').trim();
-  return [c.phone,c.email,lic?tr('licenseNo',lic):''].filter(Boolean).join(' · ');
+  let lic=String(c.license||'').trim();
+  if(lic && !/^lic/i.test(lic)){
+    lic=lic.replace(/^#+\s*/,'').replace(/^n\.?\s?[º°o][\s#:.]*(?=\d)/i,'');
+    lic=lic?tr('licenseNo',lic):'';
+  }
+  return [c.phone,c.email,lic].filter(Boolean).join(' · ');
 }
 
 function render(){

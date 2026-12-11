@@ -3442,3 +3442,23 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - `node scripts/run-offline-tests.mjs` needed approval, so I ran the sandboxed `node --test` equivalent.
     - A heredoc append to the log needed approval, so I used plain edits.
 
+- **Cycle 81 (adversarial audit, a405): the quote's licence line no longer doubles a typed label.**
+  - **Audit:** I re-ran the full branch suite before any change: 4332 / 4199 pass / 0 fail. Then I read a403 and a404 line by line (everything before them was audited in cycle 78). a404 is clean.
+  - **Bug fixed (from a403):** the Settings licence field is free text. Anyone who typed "Lic# 12345", "#12345" or "No. 12345" got "License #Lic# 12345" / "License ##12345" on the homeowner's quote and its downloaded copy. Now:
+    - a value that already says "Lic…" shows as typed;
+    - a leading `#` or No./N°/nº before the number is dropped and the label added once;
+    - a plain number is unchanged.
+    - Page-only fix: no string, server or id change.
+  - **Tests:**
+    - a405: 8 new, using the page's real function and en/es/fr strings.
+    - Related quote tests: 111/111.
+    - Full sandboxed suite: 4340 / 4207 pass / 0 fail / 130 skipped / 3 todo.
+    - Gates: 28/28.
+  - **Ideas:**
+    - Killed: a Settings hint ("just the number"). The page now copes with any form, and the hint would be more text in three languages.
+    - Backlog: move the normalisation server-side if a second surface ever prints "License #".
+  - **Not run:**
+    - A real-browser check (queued by eye).
+    - Live tests (never offline).
+    - `scanheld.tmp.mjs` is still untracked: deleting it needs approval.
+
