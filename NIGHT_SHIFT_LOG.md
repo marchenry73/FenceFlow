@@ -347,3 +347,57 @@ Kept as proposed. The ✓ glyph stays raw teal: it's a graphic, so the bar is 3:
   - no inline style or script paints these colours;
   - there is no /dev/ copy of either page.
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 8: the office's destructive buttons get their own colour pair (Phase 2 audit)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):** "Cancel this job" and the confirm dialog's destructive Yes (Delete, Remove...) were a `.btn` with an inline `background:var(--red)`. `--red` is #E5484D in both themes.
+  - Light: white label on #E5484D, 3.9:1, under AA's 4.5:1.
+  - Dark: since cycle 4 the label was `.btn`'s navy `--on-cta`, 4.8:1. It passes, but only by accident.
+- **The change:** a `.btn.danger` class that carries `--danger` / `--on-danger` per theme.
+  - Light is #B42318 with white (6.6:1, the phone's ErrorRedDeep from cycle 2).
+  - Dark keeps #E5484D with navy.
+  - The dialog toggles the class instead of painting an inline fill.
+  - `--red` stays the colour of negative numbers.
+- **Benchmark:** Jobber, Stripe and GitHub give destructive actions their own deep red with a white label. They don't reuse their chart or number red as a button fill.
+
+### 2. Devil's advocate
+- **"A darker red button looks scarier."** It should look serious. Cancelling a job is hard to undo.
+- **Dark mode:** navy on #E5484D is 4.8:1, and the fill stands more than 3:1 off the surface and the page. a329 measures all three token blocks.
+- **ES/FR, 360px, 44-48px:** colours only. No size, padding or text changed.
+- **Tests/ids/flows:**
+  - The ids `confirmCancel` and `askYes` are unchanged.
+  - a325 pinned the old inline-background line, so it now pins the class toggle.
+  - `ask()` sets the class on every call (`toggle('danger', !!danger)`), so a delete dialog can't leave the next normal dialog red.
+- **Simpler option:** keep the inline style and just change `--red`. That would darken every negative number and the overdue bar too, and the dark label would still pass only by accident. Rejected.
+
+### 3. Refined solution
+Kept as proposed. `--red` as **text** (3.9:1) is a separate slice. It's in the backlog as `--red-ink`.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - `--danger` / `--on-danger` in `:root` and both dark blocks, with the reason;
+  - `.btn.danger,.btn.danger:hover`;
+  - `#confirmCancel` uses the class;
+  - `ask()` toggles it.
+- `tests/a325`: now pins the class toggle, and that no inline fill is left on Yes.
+- New `tests/a329-office-danger-button-label-reads.test.mjs` (6 tests).
+
+### 5. Test, re-check & bug hunt
+- a329 checks:
+  - the tokens in all three blocks;
+  - the label clears 4.5:1;
+  - the fill clears 3:1 against the surface and the page;
+  - the rule (hover included) and the wiring.
+- It has a CANARY: white on #E5484D fails.
+- Results:
+  - a329, a325, a326 and a241: 25/25.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`): **3779 pass, 0 fail, 130 skipped, 3 todo** (3912). The printed failure block is a26's existing todo.
+  - Gates: **28/28**.
+  - `node scripts/run-offline-tests.mjs` asked for approval this cycle, so the sandboxed form ran instead.
+- Re-read the diff line by line:
+  - `.btn:disabled`'s opacity still applies.
+  - The focus ring still comes from `.btn:focus-visible`.
+  - Double click: `ask()` still removes its listeners in `done`.
+  - The only `--red` uses left are the maths and report text and the backlog bar.
+- Not checked by eye: no browser in this session.

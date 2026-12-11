@@ -26,6 +26,12 @@
            white in light, the bright orange with navy ink in dark. a325
            measures both, hover included. */
         --cta:#C43B08;--on-cta:#FFFFFF;--cta-hover:#A33006;
+        /* THE DESTRUCTIVE BUTTON (Cancel this job, the confirm dialog's
+           "Delete"-style Yes). It was white on --red #E5484D: 3.9:1 in
+           both themes. Light takes the phone's ErrorRedDeep #B42318 with
+           white (6.6:1); dark keeps #E5484D with the CTA's navy ink
+           (4.8:1). --red stays the colour of negative numbers. a329. */
+        --danger:#B42318;--on-danger:#FFFFFF;
         /* TEAL TEXT. --teal (#0E8C7B, the phone's SteelTeal40) stays the
            fill and icon colour: graphics need 3:1 and it gives 4.2:1 on
            white. As small text (calendar hours, "Your plan") that misses
@@ -82,6 +88,7 @@
       --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
       --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--teal:#3FB9A6;--teal-ink:#2CC4AE;
       --cta:#FF7A45;--on-cta:#0B111C;--cta-hover:#FF9466;
+      --danger:#E5484D;--on-danger:#0B111C;
       --ok:#4FD1B0;--ok-bg:#123029;--ok-fg:#8FE7D0;
       --warn:#F2B544;--warn-bg:#3A2B12;--warn-fg:#FAD79A;
       --bad:#FF8A80;--bad-bg:#3E1A1A;--bad-fg:#FFBDB6;
@@ -100,6 +107,7 @@
     --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
     --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--teal:#3FB9A6;--teal-ink:#2CC4AE;
     --cta:#FF7A45;--on-cta:#0B111C;--cta-hover:#FF9466;
+    --danger:#E5484D;--on-danger:#0B111C;
     --ok:#4FD1B0;--ok-bg:#123029;--ok-fg:#8FE7D0;
     --warn:#F2B544;--warn-bg:#3A2B12;--warn-fg:#FAD79A;
     --bad:#FF8A80;--bad-bg:#3E1A1A;--bad-fg:#FFBDB6;
@@ -138,6 +146,7 @@
      it two pixels taller than the primary button next to it. */
   .btn{background:var(--cta);color:var(--on-cta);border:1px solid transparent;padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;font-family:inherit}
   .btn:hover{background:var(--cta-hover)}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.danger,.btn.danger:hover{background:var(--danger);color:var(--on-danger)}
   .btn:focus-visible,.btn-grey:focus-visible{outline:2px solid var(--graphite);outline-offset:2px}
   .btn-sm{padding:6px 12px;font-size:13px}
   /* A GHOST BUTTON TAKES ITS INK FROM THE PAGE, not from a dark bar. It was
@@ -4809,8 +4818,8 @@
           <p class="sub" id="cancelCooling" style="display:none;margin:0 0 8px"></p>
           <label data-t="cancelReasonLabel">Reason (optional)</label>
           <input id="j_cancel_reason" type="text" maxlength="300">
-          <button class="btn" id="confirmCancel" data-t="cancelConfirmBtn"
-                  style="background:var(--red);margin-top:8px">Cancel this job</button>
+          <button class="btn danger" id="confirmCancel" data-t="cancelConfirmBtn"
+                  style="margin-top:8px">Cancel this job</button>
         </div>
       </div>
       <div id="cancelMsg"></div>
@@ -5839,7 +5848,9 @@ function ask({ title, body, confirmLabel = tr('askConfirmBtn'), danger = false }
     $('askTitle').textContent = title;
     $('askBody').textContent = body;
     $('askYes').textContent = confirmLabel;
-    $('askYes').style.background = danger ? 'var(--red)' : 'var(--cta)';
+    // A class, not an inline background: the label colour has to change
+    // with the fill (.btn.danger carries both, per theme).
+    $('askYes').classList.toggle('danger', !!danger);
     const done = v => {
       $('askYes').removeEventListener('click', onYes);
       $('askNo').removeEventListener('click', onNo);

@@ -91,7 +91,10 @@ test(".btn paints with the CTA tokens, and the old --btn-hover is gone", () => {
 test("the confirm dialog's Yes button follows the CTA, not the brand orange", () => {
   // .btn's label is --on-cta (navy in dark), so a script that repaints a
   // .btn with --orange would put white-on-#FF5A1F (light) back on screen.
-  assert.match(html, /\$\('askYes'\)\.style\.background = danger \? 'var\(--red\)' : 'var\(--cta\)'/);
+  // Since a329 the dialog swaps a class (.btn.danger) instead of painting an
+  // inline background, so the label changes with the fill.
+  assert.match(html, /\$\('askYes'\)\.classList\.toggle\('danger', !!danger\)/);
+  assert.doesNotMatch(html, /\$\('askYes'\)\.style\.background/, "no inline fill left on Yes");
   assert.doesNotMatch(html, /\.style\.background\s*=[^;\n]*var\(--orange\)/, "no script paints a button with the brand orange");
 });
 
