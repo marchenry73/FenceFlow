@@ -1820,3 +1820,36 @@ The a355 pattern: refuse while Save is disabled, dim it around the write, and gi
 ### New ideas debated
 1. **Treat `!res.data` after an update as "template gone".** **Survives**, low. It's a one-line, honest-message fix, but it belongs in its own cycle with its own test.
 2. **Hold the template list's delete × while its delete is out.** **Killed.** A second delete of the same id matches 0 rows with no error, and the list just reloads, so no wrong message ever shows.
+
+## 2026-12-11, cycle 43: saving a mail template that was deleted elsewhere says so, not "Saved" (a363)
+
+### 1. Proposal & competitor benchmark
+In `saveTemplate`, when an update returns `data: null` with no error, show `setTplGone` ("That template is no longer there.", already translated in en/es/fr) instead of "Template saved." `mail_templates_rw`'s USING clause covers update and select alike, so null data after an update means no row matched: the template was deleted in another tab or by a colleague, or mail access was lost. Nothing was saved. Google Docs and Notion both say "this item was deleted" when you edit something that's gone, and they keep your text.
+
+### 2. Devil's advocate
+- **Rare:** it needs two tabs or two people. But being told "Saved" when nothing saved is the worst kind of wrong, and the template the owner just wrote disappears from the list with no explanation.
+- **A false "gone"?** Only if an update saved but couldn't read the row back. That can't happen here, because one policy covers both. Inserts are left alone: their read-back is the same policy, but there's no reason to change a path that works.
+- **Clutter, ES/FR, dark mode, 360px:** an existing translated string in the existing `#mtp_msg` line, with the existing `err` styling. No new element.
+- **Simpler option:** clear the form and say "gone". Rejected: that throws away what the owner typed. Keeping the text and forgetting the dead id lets one more tap save it as new.
+
+### 3. Refined solution
+Read `editId = tplEditing` once before the write, so opening another template mid-save can't change which id the check is about. The gone path: forget the id (only if it's still the one in the form), say `setTplGone`, reload the list, and keep the typed fields.
+
+### 4. Implement
+- `website/dashboard.html`: `saveTemplate` now uses `editId` and has the gone branch.
+- New `tests/a363-mail-template-gone-not-saved.test.mjs` (5 tests):
+  - Gone → message, text kept, id forgotten, list reloaded, and the next Save inserts.
+  - A normal update and an insert still say Saved.
+  - Opening another template mid-save: the right id is updated, and the opened one stays open.
+  - PLANTED: without the check, "Saved".
+  - `setTplGone` exists in en/es/fr.
+
+### 5. Test, re-check & bug hunt
+- a362 + a363 11/11. Gates **28/28**.
+- Full sandboxed suite: **4092 tests, 3959 pass, 0 fail**, 130 skipped, 3 todo (+5, exactly a363's five).
+- Diff re-read: `editId` is used for both the `.eq` and the check. The insert path is unchanged.
+- Found while checking strings: two French strings are missing apostrophes ("nexiste", "qu il"). Backlogged as a copy fix.
+
+### New ideas debated
+1. **Also refuse a gone template in the list's edit tap.** It already does (`setTplGone` on a null select). No change.
+2. **Turn the message into "…saved as new" with an automatic insert.** **Killed.** Writing a row the owner didn't ask for is surprising. One more tap is clearer.

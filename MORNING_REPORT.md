@@ -3053,4 +3053,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Tests:** a362 (6 new, including a planted copy without the guard, which fails as it should). Gates 28/28. Full sandboxed suite: 4087 tests, 3954 pass, 0 fail, 130 skipped, 3 todo. That's +9 for a362's 6, the known two-way drift.
   - **Rejected:** holding the template delete ×, because a second delete is harmless and shows no wrong message. Backlogged, both pre-existing: an edit to a template deleted elsewhere says "Saved" when nothing saved, and opening a template while a save is out gets it wiped.
   - **Permission note:** shell `>>` appends to the logs need approval in this session, so I made those edits with the editor tool instead.
+- **Cycle 43, a363: saving a mail template that was deleted elsewhere no longer says "Saved".**
+  - **Changed:** if another tab or a colleague deleted the template you're editing, the update matched nothing and the office still showed "Template saved." It now shows the existing translated "That template is no longer there." It keeps what you typed and forgets the dead id, so one more Save adds it as a new template. The id is now read once before the write, so opening another template mid-save can't confuse it. The insert path is unchanged.
+  - **Tests:** a363 (5 new, including a planted copy without the check). a362 still 6/6. Gates 28/28. Full sandboxed suite: 4092 tests, 3959 pass, 0 fail, 130 skipped, 3 todo (+5, exact).
+  - **Rejected:** auto-saving the gone template as new, because writing a row nobody asked for is surprising. Backlogged: two French strings are missing apostrophes ("nexiste", "qu il").
 

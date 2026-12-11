@@ -32131,10 +32131,13 @@ async function saveTemplate(){
     updated_at: new Date().toISOString(),
   };
   if (saveBtn) saveBtn.disabled = true;
+  // The id being saved, read once: a tap on another template while the write
+  // is out changes tplEditing.
+  const editId = tplEditing;
   let res;
   try {
-    res = tplEditing
-      ? await db.from('mail_templates').update(row).eq('id', tplEditing).select('id').maybeSingle()
+    res = editId
+      ? await db.from('mail_templates').update(row).eq('id', editId).select('id').maybeSingle()
       : await db.from('mail_templates').insert(row).select('id').maybeSingle();
   } catch (e) {
     // Offline: the request throws instead of answering. The form keeps what
@@ -32143,6 +32146,15 @@ async function saveTemplate(){
   }
   finally { if (saveBtn) saveBtn.disabled = false; }
   if (res.error) { msg('mtp_msg', plainError(res.error.message), 'err'); return; }
+  if (editId && !res.data) {
+    // The update matched no row: the template was deleted (another tab, a
+    // colleague) and nothing was saved. Said so instead of "Saved". The typed
+    // text stays, and the next Save adds it as a new template. a363.
+    if (tplEditing === editId) tplEditing = null;
+    msg('mtp_msg', tr('setTplGone'), 'err');
+    loadTemplateSettings();
+    return;
+  }
   msg('mtp_msg', tr('setTplSaved'), 'ok');
   tplFormFill(null);
   loadTemplateSettings();
