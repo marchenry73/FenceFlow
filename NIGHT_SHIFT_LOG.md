@@ -288,3 +288,62 @@ Kept as proposed. The footer logo's orange "Flow" stays a brand mark, and the te
   - the disabled state is still opacity;
   - no script sets these buttons' colours inline.
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 7: the welcome and lead pages' buttons and coloured words read (Phase 2, item 1, fourth slice)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):**
+  - lead.html is the homeowner's "get a quote" form. Its Send button is white on #FF5A1F: 3.1:1.
+  - welcome.html is the paying customer's first screen. Every Continue / Choose plan button is white on #FF5A1F (3.1:1), and 2.6:1 on hover.
+  - On welcome, the current step's label (10.5px) and the agreement's headings (12px) are #FF5A1F text: 3.1:1.
+  - Also on welcome, the done step's label and the "saved" message are teal #0E8C7B text: 4.2:1 on white, and less on the done step's #F1F9F6 tint.
+- **The change:** the same tokens as cycles 4-6.
+  - `--cta` #C43B08 with white (5.3:1), hover #A33006.
+  - `--teal-ink` #0B6E60 for teal words (6.1:1).
+  - `--orange` stays the brand mark (header rule, logo, step and focus borders), and `--teal` stays the ✓ and the plan bullets' rules.
+- **Benchmark:**
+  - mySalesman's instant-quote form and Jobber's request form both use one high-contrast filled submit button.
+  - Housecall Pro's and Stripe's onboarding steppers show the current step in a deep, AA accent and the finished steps in a deep green.
+
+### 2. Devil's advocate
+- **"Do index.html in the same commit."** a239 ties index's `--orange` to the share image. Most of its orange is on the navy hero, where it already reads. It needs its own measurements, so it gets its own slice.
+- **"A darker orange makes the form look less inviting."** It's still clearly orange. It's the same orange the office and the homeowner's quote now use. A homeowner who can't read the button label is the bigger loss.
+- **Dark mode:** neither page has one yet (Phase 4). This changes colours only, so there's no regression. When dark mode lands it only has to swap these tokens.
+- **ES/FR, 360px, 44-48px targets:** colours only. No size, padding or text changed.
+- **Tests/ids/flows:** no id, class or script changed, and no test pinned these colours. a204 (the logo's orange) and a239 (index only) are untouched.
+- **Simpler option:** darken `--orange` itself. That would dull the logo and header rule, the brand marks. Rejected.
+
+### 3. Refined solution
+Kept as proposed. The ✓ glyph stays raw teal: it's a graphic, so the bar is 3:1, and it gives about 3.9:1 on the tint. The red error text (#C0392B, about 5.4:1) and the done note (#0A6353) already pass.
+
+### 4. Implement
+- `website/lead.html`:
+  - the CTA tokens, with the reason;
+  - `.btn` and `.btn:hover` use them;
+  - the unused `--orange-dk` is removed.
+- `website/welcome.html`:
+  - the CTA tokens and `--teal-ink`, with the reason;
+  - `.btn` and its hover, `.step.on b` and `.terms h3` now use `--cta`;
+  - `.step.done b` and `.msg.ok` now use `--teal-ink`;
+  - `--orange-hot` is removed.
+- New `tests/a328-welcome-and-lead-buttons-read.test.mjs` (8 tests).
+
+### 5. Test, re-check & bug hunt
+- a328 checks, per page:
+  - the tokens match dashboard.html's;
+  - the label clears 4.5:1 at rest and on hover, and it's wired;
+  - only the logo mark still paints with `--orange`.
+- For welcome it also checks:
+  - the orange and teal words clear 4.5:1 on white, paper, the agreement box and the done tint;
+  - only the ✓ is raw teal.
+- It has a CANARY: the old pairs fail.
+- Results:
+  - a328: 8/8. a200, a202, a204 and a239: green.
+  - Full sandboxed suite: **3773 pass, 0 fail, 130 skipped, 3 todo** (3906). The printed failure block is a26's existing todo.
+  - Gates: **28/28**, including a257 and a298.
+- Re-read the diff line by line:
+  - `.btn.ghost` still overrides the fill and label;
+  - the disabled state is still opacity;
+  - no inline style or script paints these colours;
+  - there is no /dev/ copy of either page.
+- Not checked by eye: no browser in this session.

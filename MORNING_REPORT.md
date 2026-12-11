@@ -2549,3 +2549,24 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Assumption:** navy text on the bright orange Approve button is acceptable for the brand. It matches the office's dark mode. If you'd rather keep a white label, the panel needs a different, deeper fill; that's a look decision.
 - **Not run:** no browser check by eye (steps are in the backlog). quote.html has no dark mode yet (Phase 3).
 
+## Night shift 2026-12-11, cycle 7: the welcome and lead pages' buttons and coloured words are readable
+- **What changed:** `website/lead.html` (the homeowner's quote request form) and `website/welcome.html` (a new customer's sign-up steps) now use the office's colour tokens.
+  - Buttons are #C43B08 with white labels (hover #A33006).
+  - On welcome, the current step's label and the agreement's headings are #C43B08.
+  - The done step's label and the "saved" message are deep teal #0B6E60.
+  - The brand orange stays on the logo, the header rule and the borders.
+- **Why:**
+  - Both pages' main button was white on #FF5A1F: 3.1:1, and 2.6:1 on welcome's hover.
+  - Welcome's orange words were 3.1:1 and its teal words about 3.9-4.2:1.
+  - All of those were under AA's 4.5:1. They're now 5.3:1 or better.
+- **Tests:** new **a328** (8 tests). It checks contrast from each page's tokens, that the tokens match dashboard.html's, and the wiring. It includes a canary showing the old pairs fail.
+- **Tests run:**
+  - Full sandboxed suite: **3773 pass, 0 fail, 130 skipped, 3 todo** (3906).
+  - Gates: **28/28**.
+- **Rejected:**
+  - Doing index.html in the same commit. a239 ties its orange to the share image, and most of its orange sits on navy, where it already reads. It's the next slice.
+  - Darkening `--orange` itself. That would dull the logo.
+- **Not run:**
+  - No browser check by eye (steps are in the backlog).
+  - Neither page has a dark mode yet (Phase 4). This changes colours only, so there's nothing to regress there.
+
