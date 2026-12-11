@@ -20572,12 +20572,23 @@ async function addJobCost(){
     amount,
     spent_at: new Date().toISOString(),
   };
+  // Add is held while the insert is out. Each call mints a fresh sync_id, so a
+  // double tap logged the same delivery twice: two expense rows, the job's
+  // costs (and its profit in Reports) off by the whole amount. The boxes are
+  // cleared on success, so a tap after the answer refuses as empty. A thrown
+  // (offline) insert shows a message instead of failing silently. a350.
+  const addBtn = $('jcAdd');
+  if (addBtn) addBtn.disabled = true;
+  try {
   const { error } = await db.from('expenses').insert(row);
   if(error){ msg('jcMsg', error.message, 'err'); return; }
   expenses.push(row);
   $('jc_desc').value=''; $('jc_amount').value='';
   msg('jcMsg', tr('jobCostAddedMsg'), 'ok');
-  renderJobCosts(openJob.sync_id);
+  // The sheet may have been closed while the insert was out.
+  if (openJob) renderJobCosts(openJob.sync_id);
+  } catch (e) { msg('jcMsg', String(e?.message || e), 'err'); }
+  finally { if (addBtn) addBtn.disabled = false; }
 }
 
 /** Soft-delete, same convention as retireCatalogItem -- a cost logged in

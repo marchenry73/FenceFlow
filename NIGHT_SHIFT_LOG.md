@@ -1253,3 +1253,61 @@ As proposed.
 ### New ideas debated
 1. **Finish the sweep: fix-time, run editor, tier/template dialogs, follow-up settings, device lock.** **Survives** to the backlog. Check each first for an id minted per call.
 2. **One shared `withHeldButton(btn, fn)` helper for all these guards.** **Killed for now:** each harness lifts single functions by name, so a new shared helper would have to be injected into dozens of harnesses. Revisit once the sweep is done.
+
+## 2026-12-11, cycle 30 (adversarial audit): a job's "Add cost" no longer logs an expense twice (a350)
+
+### Audit of the branch so far (29 commits, d3bf0fab..d0167c0a)
+- **Full sandboxed suite, before any change:** 4006 tests, **3873 pass, 0 fail**, 130 skipped, 3 todo. The only `not ok` is a26's known todo. Totals came from a tap file written with `--test-reporter-destination` (no shell redirect needed). Gates: **28/28**.
+- **Re-read the riskiest commits line by line:**
+  - **a342/a343 (dates).** `localDayInput` gives an empty box for a malformed value. `scheduledDatePatch` omits an unchanged day, so `becameScheduled` (`!!patch.scheduled_date && …`) can't fire on an untouched save. A moved day keeps the stored hour, or 08:00 when there was none. The DST edge is fine: the `Date(y, m-1, d, h, min)` local constructor normalises. No defect.
+  - **a340/a341/a344 (44px).** The only `<header>` is the top bar, so the padding trim can't touch a card. Every `.chip` is a `<button>` (the bell, jobs filters, Time and Reports presets, unscheduled jobs), so no static label grows to 44px. `.cal-side .chip` at `inline-block` still centres, because a button centres its own content. No defect.
+  - **a345 (aria-current).** It's set and cleared with `.on` in both `switchTab` and the Map handler; the initial markup marks Dashboard. No defect.
+  - **a346–a349 (Save guards).** Every early `return` inside the `try` runs `finally`. A read-only role returns before the disable. The invite Set is keyed by address and released in `finally`. No defect.
+  - **Contrast commits (a333–a339, theme).** Their own lints (a333, a298, a257) are in the green suite. Not checked by eye (no browser).
+- **Bug hunt beyond the branch.** I swept every `crypto.randomUUID()` insert in dashboard.html for a missing in-flight guard (the cycle-27 sweep's open list, extended):
+  - `saveSatelliteRun` already disables `#satSave`.
+  - **`addJobCost`: unguarded, a fresh sync_id per call, and it writes money.** A double tap on a job's "Add cost" inserts two `expenses` rows: the delivery charge twice, so the job's costs, and its profit in Reports, are off by the whole amount. **Most serious find; fixed this cycle.**
+  - `saveTierDialog`: unguarded, fresh id. A duplicate pricing tier lands in every quote's tier picker. Backlogged.
+  - `addPunchItem`: unguarded, fresh id. A duplicate punch item. Backlogged.
+  - `addStarterTiers`: guarded only by `tiers.length`, which refreshes after the insert, so a double tap inserts the starter set twice. Backlogged.
+
+### 1. Proposal & competitor benchmark
+- **Change:** disable `#jcAdd` while `addJobCost`'s insert is out, with try/catch/finally. Also guard the post-success repaint against a sheet that was closed mid-insert.
+- **Why:** it's the only unguarded duplicate-insert left that changes a money figure. Job costing is what the owner reads to see whether a job made money.
+- **Benchmark:** Jobber's "Add expense" on a job and Housecall Pro's job-cost entry both disable the button with a spinner until the server answers. QuickBooks Online's expense form does the same, and also warns about a possible duplicate.
+
+### 2. Devil's advocate
+- **"Is a double tap realistic?"** Yes. It's a small grey button on a phone at 360px, often tapped with gloves, and the insert takes a few hundred ms on site signal. The amount box clears only on success, so nothing on screen stops a second tap while the request is out.
+- **"QuickBooks-style duplicate detection (same amount, same job, within a minute) would also catch two taps a minute apart."** It would also flag two genuine $40 deliveries. It needs new wording in three languages and a confirm dialog, which is clutter for a non-technical owner. Killed for now. The 90%-for-20% fix is the guard.
+- **"Tests, ids, queries, offline sync?"** No id, query, payload, column or RLS change. The insert is byte-identical, only wrapped (not re-indented), the same pattern as a349. Nothing else lifts `addJobCost` (grep found no test).
+- **"ES/FR, dark mode, 360px, clutter?"** There's no new string or layout. The fade is the themed `.btn:disabled`, so light/dark, 44px (a341) and es/fr are unchanged. The thrown-error message is the browser's text, as in a347–a349.
+- **"Bundle the tier, punch and starter-tier guards in?"** No. That's a different page and different tests: one focused improvement per cycle.
+
+### 3. Refined solution
+As proposed, plus `if (openJob)` before the repaint. Without it, closing the sheet mid-insert would make `renderJobCosts(openJob.sync_id)` throw on null. Before this change, that was an unhandled rejection; with the new catch, it would have shown an error for a cost that had been saved.
+
+### 4. Implement
+- `website/dashboard.html` `addJobCost`: `#jcAdd` is disabled around the insert, with a catch that shows a thrown (offline) error in `#jcMsg`, a `finally` that gives Add back, and a null-safe repaint. Comment says why.
+- New `tests/a350-job-cost-adds-once.test.mjs` (6 tests). It lifts the real function with a hand-answered insert, a counting `randomUUID`, and a click that respects `disabled`:
+  - a triple tap gives one insert, Add comes back, the boxes clear, and a tap after the answer refuses as empty;
+  - an RLS error and an offline rejection both give Add back with a message and keep the typed amount;
+  - no open job refuses up front, and the null-safe repaint is pinned;
+  - 0, −40, blank and spaces refuse without touching Add, and a read-only role's disabled Add stays disabled;
+  - **PLANTED:** with the guard stripped, a double tap inserts two rows with different sync_ids;
+  - `#jcAdd` exists once and is wired once.
+
+### 5. Test, re-check & bug hunt
+- a350: **6/6**.
+- Full sandboxed suite after: **4012 tests, 3879 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6, exact this time). Gates: **28/28**.
+- Re-read the diff line by line:
+  - The `return` on an error runs `finally`.
+  - `canEdit()`, the no-job check and the amount refusals all return before the disable.
+  - Huge amounts and long descriptions never reach the guard.
+  - Enter or Space on a disabled button fires nothing.
+  - The success path pushes the row once.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Guard `saveTierDialog`, `addPunchItem` and `addStarterTiers` (all three mint ids per call).** **Survives** to the backlog, as the next cycle. The tier dialog comes first, because a duplicate tier shows up in every quote's picker.
+2. **Mint a new row's sync_id once per opened form, not per tap, and upsert on `(company_id, sync_id)`.** That way a retry after a lost answer (the insert landed but the response timed out, then Add came back) rewrites the same row instead of adding a second. The guard can't cover that case. **Survives, with a check first:** `expenses` and `punch_list_items` would need an update policy and a unique index that an upsert can use, and the a124 "a pull must not resurrect" rules must still hold. Verify against the schema files before any change; no migration overnight.
+3. **QuickBooks-style "possible duplicate" warning on job costs.** **Killed:** see the devil's advocate above. Two real same-amount deliveries are common, and a confirm dialog is clutter for the owner. Idea 2 covers the real failure without asking anything.

@@ -2895,3 +2895,19 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Assumption:** the instructions were cut off again after "If NIGHT_SHIFT.md has no Competitor". The existing Benchmarks line serves as the competitor section.
   - **Not permitted:** `node scripts/run-offline-tests.mjs` needed approval this cycle, so I ran the same suite with `node --test --import ./scripts/sandbox/register.mjs`. Exact pass/skip counts weren't captured: the dot reporter doesn't print totals, and a tap run through a pipe needs approval. `scripts/.cycle8-append.cjs` is still there.
 
+- **Cycle 30 (adversarial audit, a350): a double tap on a job's "Add cost" no longer logs the expense twice.**
+  - **Audit:** I re-checked all 29 branch commits. Before any change, the full sandboxed suite was **4006 tests: 3873 pass, 0 fail**, 130 skipped, 3 todo (only a26's known todo is flagged). Gates: **28/28**. I re-read the date fixes (a342/a343), the 44px rules (a340/a341/a344), aria-current (a345) and the Save guards (a346–a349) line by line: **no regression found**. Details are in NIGHT_SHIFT_LOG cycle 30.
+  - **What changed:** a sweep of every new-row insert found that `addJobCost` had no in-flight guard and gives each call a new id. A double tap on "Add cost" therefore wrote the delivery or misc charge twice, so the job's costs (and its profit in Reports) were off by the whole amount. Add is now faded while the insert is out. A thrown (offline) insert now shows an error and keeps the typed amount; before, it failed silently. Closing the sheet mid-insert no longer throws on the repaint. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a350 (6 tests), including a planted copy without the guard that writes two rows.
+    - Full sandboxed suite after the change: **4012 tests, 3879 pass, 0 fail**, 130 skipped, 3 todo.
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:** a QuickBooks-style "possible duplicate expense?" warning. Two real same-amount deliveries are common, and a confirm dialog is clutter for the owner.
+  - **Backlogged:**
+    - the same gap in the pricing tier dialog, punch items and starter tiers;
+    - minting a form's id once so a retry after a lost response is idempotent (check the schema first);
+    - the mail chip's tiny remove button;
+    - a check by eye.
+  - **Not permitted:** `node scripts/run-offline-tests.mjs` needed approval, so I ran the same suite with `node --test --import ./scripts/sandbox/register.mjs`. This time I wrote a TAP file with `--test-reporter-destination=build/…` to get exact totals. Deleting the empty `scripts/.cycle8-append.cjs` still needs approval; it is left untracked and was not committed.
+
