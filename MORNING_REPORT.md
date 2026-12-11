@@ -2487,3 +2487,24 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Making the band follow the theme (a light card in light mode): that's a look change and would stop it matching the office.
 - **Not run:** Gradle (still blocked); no device check. Shell redirects (`>>`) need approval, so I edited the files with the editor tool instead.
 
+## Night shift 2026-12-11, cycle 4: the office's primary button label is readable
+- **What changed:** `website/dashboard.html` gives the primary button its own colours, three new tokens:
+  - `--cta` / `--on-cta` / `--cta-hover`: light #C43B08 with white (hover #A33006), dark #FF7A45 with navy #0B111C (hover #FF9466).
+  - `.btn` and the confirm dialog's Yes button use them.
+  - `--orange` (#FF5A1F) stays the brand mark: logo, header hairline, focus rings, active tab.
+  - The unused `--btn-hover` token is gone.
+- **Why:**
+  - Every Save / Send / New job button was white on the brand orange: 3.1:1 in light and about 2.6:1 in dark, both under AA's 4.5:1.
+  - It now passes AA in both themes, hover included.
+- **Tests:**
+  - New **a325** (7 tests). It computes contrast from all three token blocks and includes a canary showing white on the brand orange fails.
+  - **a246** 1e pinned the literal `.btn{background:var(--orange)`. It now checks the button paints with `--cta` and that every `--cta` value is an orange hue, so "the primary button is still orange" still holds.
+- **Tests run:**
+  - Full sandboxed suite: **3753 pass, 0 fail, 130 skipped, 3 todo** (3886).
+  - Gates: **28/28**.
+- **Rejected:**
+  - Darkening `--orange` itself. It would dull the logo and focus rings, and dark mode would still be white on orange.
+  - Doing the whole token item (teal, SENT pill, other pages) in one go. Those are separate slices.
+  - Restyling the danger confirm button (white on #E5484D, 3.9:1). That's a look decision, logged in the backlog.
+- **Not run:** no browser check by eye (steps in the backlog). Computing exact contrast figures with an inline `node -e` needed approval, so a325's assertions carry them instead.
+

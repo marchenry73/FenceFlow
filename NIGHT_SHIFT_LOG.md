@@ -128,3 +128,60 @@ Do the token move only: same values, no visual change. "Theme roles" is replaced
   - the imports are in alphabetical order;
   - I fixed one wrong figure in my own comment (1.1:1 → 1.3:1).
 - Not checkable tonight: compiling (Gradle is still blocked). The change is a rename of top-level vals, so the risk is low.
+
+## 2026-12-11, cycle 4: the office's primary button label reads (Phase 2, item 1, first slice)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):** dashboard.html's `.btn` (Save, Send, Create job, Approve and every other primary action) is white text on `--orange`.
+  - Light `--orange` is the brand mark #FF5A1F: white on it is 3.1:1.
+  - Dark `--orange` is #FF7A45: white on it is about 2.6:1.
+  - Both are under AA's 4.5:1 for a 14px label, on the most-pressed control in the office.
+- **The change:** the backlog's CTA values as their own tokens, `--cta` / `--on-cta` / `--cta-hover`.
+  - Light: #C43B08 with white, hover #A33006.
+  - Dark (both dark blocks): #FF7A45 with navy #0B111C, hover #FF9466.
+  - `.btn` and the confirm dialog's Yes button use them.
+  - `--orange` keeps every brand-mark job: logo, header hairline, focus rings, active tab, badges.
+  - The unused `--btn-hover` token is removed.
+- **Benchmark:**
+  - Jobber's primary green and Housecall Pro's primary blue are both deep enough for white labels at AA.
+  - Material 3 dark themes flip to a light primary with dark on-primary ink (tone 80 / tone 20), which is exactly the dark half here.
+  - Stripe, GitHub and Shopify Polaris all keep a brighter brand colour for marks and a deeper "interactive" shade for filled buttons.
+
+### 2. Devil's advocate
+- **"Navy text on an orange button in dark mode looks off-brand."** It's the Material 3 pattern, and it reads at about 7:1. White on that orange can't pass at any weight under 18.66px bold. A deeper dark-mode orange with white would sink into the navy page instead.
+- **"#C43B08 is browner than the brand."** It's the backlog's chosen CTA value, and it's still an orange hue (a246's "the primary button is still orange" now checks the hue). The logo and hairlines keep #FF5A1F.
+- **"Do the whole token item (teal, SENT pill, shared tokens.css) at once."** That's the giant CSS rewrite the backlog itself warns against. Teal and SENT are separate slices.
+- **ES/FR, 360px:** colours only, no text or size change.
+- **Tests / ids:** no DOM id or class changes. a246's 1e pinned the literal `var(--orange)`. It now checks the button paints with `--cta` and that every `--cta` value is orange, so its meaning is kept.
+- **Other `.btn` colour overrides that would now clash:** grepped markup, CSS rules, JS `.style.background` and fixed-white SVG strokes. The only one was `askYes`, now moved onto `--cta`. The ghost and grey buttons override both colour and background, and their `:hover` comes later in the cascade (a260).
+- **Simpler option:** change `--orange` itself. That would darken the logo, hairlines and focus rings too, and dark mode would still be white on orange. Rejected.
+
+### 3. Refined solution
+Keep it, plus the `askYes` fix found in the bug hunt. The danger variant (`var(--red)` #E5484D, white label 3.9:1 in light) is pre-existing and changing it is a separate look decision, so it's logged, not changed.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - the three `--cta*` tokens in the light block and both dark blocks, with the reason beside them;
+  - `.btn` and `.btn:hover` use them;
+  - `--btn-hover` removed;
+  - `ask()` paints Yes with `var(--cta)`.
+- New `tests/a325-office-primary-button-label-reads.test.mjs` (7 tests).
+- `tests/a246`: 1e follows the token (still asserts "orange").
+
+### 5. Test, re-check & bug hunt
+- a325 checks:
+  - the exact values in all three token blocks;
+  - the label clears 4.5:1 on the button and its hover, in both themes;
+  - the button clears 3:1 against the surface and the page;
+  - the `.btn` wiring, and that `--btn-hover` is gone;
+  - `askYes` uses the CTA, and no script paints with `--orange`;
+  - CANARY: white on either `--orange` fails.
+- Results:
+  - First full run: a246 went red on its literal pin. Fixed as above.
+  - Final full sandboxed suite: **3753 pass, 0 fail, 130 skipped, 3 todo** (3886).
+  - Gates: **28/28**.
+- Re-read the diff line by line:
+  - the dark values are identical in both dark blocks;
+  - disabled `.btn` still uses opacity;
+  - `askYes`'s inline background still beats `:hover` (pre-existing, unchanged).
+- Not checked by eye: no browser in this session.

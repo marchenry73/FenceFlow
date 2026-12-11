@@ -18,6 +18,14 @@
         /* Fixed in both themes: the header, sheet headers and hero bands are
            always this dark, and always carry white text. */
         --brand-ink:#0F1826;--brand-ink-2:#1E2A3D;--orange:#FF5A1F;--orange-dk:#B23800;
+        /* THE PRIMARY BUTTON. --orange (#FF5A1F) is the brand mark: logo,
+           hairlines, focus rings, the one-pixel "you are here". It is too
+           light to carry a label: white on it is 3.1:1 (light) and 2.6:1
+           on the dark theme's #FF7A45, both under AA's 4.5:1 for 14px
+           text. The button gets its own pair instead: a deeper orange with
+           white in light, the bright orange with navy ink in dark. a325
+           measures both, hover included. */
+        --cta:#C43B08;--on-cta:#FFFFFF;--cta-hover:#A33006;
         --teal:#0E8C7B;--paper:#F7F8FA;--line:#D7DEE8;--text:#0F1826;--muted:#5A6577;--red:#E5484D;
         --text-primary:#0F1826;--text-secondary:#5A6577;--grid:#E7ECF2;
         /* The sidebar's own three, fixed in both themes like --brand-ink
@@ -66,7 +74,8 @@
       --sel-on-bg:#54739F;--sel-on-line:#FF7A45;
       --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
       --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
-      --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
+      --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--teal:#3FB9A6;
+      --cta:#FF7A45;--on-cta:#0B111C;--cta-hover:#FF9466;
       --ok:#4FD1B0;--ok-bg:#123029;--ok-fg:#8FE7D0;
       --warn:#F2B544;--warn-bg:#3A2B12;--warn-fg:#FAD79A;
       --bad:#FF8A80;--bad-bg:#3E1A1A;--bad-fg:#FFBDB6;
@@ -83,7 +92,8 @@
       --sel-on-bg:#54739F;--sel-on-line:#FF7A45;
     --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
     --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
-    --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
+    --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--teal:#3FB9A6;
+    --cta:#FF7A45;--on-cta:#0B111C;--cta-hover:#FF9466;
     --ok:#4FD1B0;--ok-bg:#123029;--ok-fg:#8FE7D0;
     --warn:#F2B544;--warn-bg:#3A2B12;--warn-fg:#FAD79A;
     --bad:#FF8A80;--bad-bg:#3E1A1A;--bad-fg:#FFBDB6;
@@ -120,8 +130,8 @@
   /* A transparent 1px border on every button, so an orange one and a grey
      one side by side are the same height -- .btn-grey's border used to make
      it two pixels taller than the primary button next to it. */
-  .btn{background:var(--orange);color:#fff;border:1px solid transparent;padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;font-family:inherit}
-  .btn:hover{background:var(--btn-hover,var(--orange-dk))}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn{background:var(--cta);color:var(--on-cta);border:1px solid transparent;padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;font-family:inherit}
+  .btn:hover{background:var(--cta-hover)}.btn:disabled{opacity:.5;cursor:not-allowed}
   .btn:focus-visible,.btn-grey:focus-visible{outline:2px solid var(--graphite);outline-offset:2px}
   .btn-sm{padding:6px 12px;font-size:13px}
   /* A GHOST BUTTON TAKES ITS INK FROM THE PAGE, not from a dark bar. It was
@@ -5823,7 +5833,7 @@ function ask({ title, body, confirmLabel = tr('askConfirmBtn'), danger = false }
     $('askTitle').textContent = title;
     $('askBody').textContent = body;
     $('askYes').textContent = confirmLabel;
-    $('askYes').style.background = danger ? 'var(--red)' : 'var(--orange)';
+    $('askYes').style.background = danger ? 'var(--red)' : 'var(--cta)';
     const done = v => {
       $('askYes').removeEventListener('click', onYes);
       $('askNo').removeEventListener('click', onNo);
