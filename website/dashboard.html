@@ -10679,7 +10679,27 @@ function showMintedCode(code){
   $('dkNewCodeDismiss').addEventListener('click', () => { box.style.display = 'none'; box.innerHTML = ''; });
 }
 
+/* ONE CHECKOUT AT A TIME. A double tap on "Choose Crew" sent two requests at
+   once, and for a company with no Stripe customer yet each one created its
+   own customer (create-checkout-session makes one when none is stored), so
+   billing history split across two. A quick Crew-then-Pro raced two plan
+   changes. While a request is out, every plan button is disabled; a button
+   that was already disabled (a plan with no price id) is left alone. They
+   come back on any failure, and when the browser restores this page from its
+   back/forward cache after Stripe (pageshow, persisted). a332. */
+let checkoutBusy = false;
+function setCheckoutBusy(on){
+  checkoutBusy = on;
+  document.querySelectorAll('button[data-plan]').forEach(b => {
+    if (on && !b.disabled) { b.disabled = true; b.dataset.busy = '1'; }
+    else if (!on && b.dataset.busy) { b.disabled = false; delete b.dataset.busy; }
+  });
+}
+window.addEventListener('pageshow', e => { if (e.persisted) setCheckoutBusy(false); });
+
 async function startCheckout(plan){
+  if (checkoutBusy) return;
+  setCheckoutBusy(true);
   msg('billMsg', tr('billOpeningCheckoutMsg'), 'working');
   try {
     const { data: sess } = await db.auth.getSession();
@@ -10695,11 +10715,15 @@ async function startCheckout(plan){
       // the month, dropping down leaves a credit against the next invoice.
       // body.plan is the same stored plan name (Solo/Crew/Pro) -- untranslated.
       msg('billMsg', tr('billOnPlanNowMsg', body.plan), 'ok');
-      setTimeout(()=>location.reload(), 900);
+      setTimeout(()=>location.reload(), 900);   // still busy until the reload
     }
-    else if (body.url) location.href = body.url;
-    else msg('billMsg', body.error || tr('billCouldNotStartCheckoutMsg'), 'err');
+    else if (body.url) location.href = body.url; // still busy while it navigates
+    else {
+      setCheckoutBusy(false);
+      msg('billMsg', body.error || tr('billCouldNotStartCheckoutMsg'), 'err');
+    }
   } catch (e) {
+    setCheckoutBusy(false);
     msg('billMsg', String(e.message || e), 'err');
   }
 }

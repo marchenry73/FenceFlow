@@ -497,3 +497,42 @@ Reuse `--bad` and don't add `--red-ink`. That's simpler and has the same result.
   - Gates: **28/28**.
 - Re-read the diff line by line. The rows table sits in `.sheet-body` on `--surface`. A negative total row would sit on `--paper`, and that's covered. Empty amounts (`r.amount || ''`) are unaffected.
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 11: one checkout at a time (Real bugs: double-tap submits)
+
+### 1. Proposal & competitor benchmark
+- **The bug:** the office's `startCheckout` (trial-over screen and Billing tab) and welcome.html's `choosePlan` both POST to `create-checkout-session` with no in-flight guard. A double tap sends two requests. For a company with no stored Stripe customer, each request creates its own customer, so billing history splits in two. A quick Crew-then-Pro races two plan changes.
+- **Change:** while a request is out, disable every plan button and ignore any further calls. Give the buttons back on failure and when the page is restored from the back/forward cache after Stripe.
+- **Benchmark:** Stripe's own Checkout and Jobber/Housecall Pro's upgrade screens disable the pay or upgrade button the moment it's pressed. Stripe also recommends idempotency keys on the server for the same reason.
+
+### 2. Devil's advocate
+- **"Clutter?"** None. No new text or element; the buttons just use the existing `.btn:disabled` dimming (opacity, so it works in light and dark).
+- **ES/FR, 360px, 44-48px:** labels and sizes are unchanged.
+- **"Buttons stuck dead after Back from Stripe."** That's a real risk: Safari and Chrome restore the page from bfcache with the buttons still disabled. Covered by a `pageshow` (persisted) handler.
+- **"Re-enabling would wake a plan with no price id."** Covered: only buttons this guard disabled (`data-busy`) are re-enabled.
+- **"The server should fix it."** Yes, and that's the full fix (an idempotency key in the edge function), but it needs a deploy. The client guard is the 90%-for-20% option that's safe tonight. The server fix is logged in the backlog.
+- **Tests/ids/flows:** no ids, endpoints or bodies changed.
+
+### 3. Refined solution
+Keep it as proposed. In the office, an in-place upgrade stays busy until its reload 900 ms later, so nobody can fire a second plan change in that window. On welcome, an in-place upgrade frees the buttons right away, because `render()` moves on to the next step.
+
+### 4. Implement
+- `website/dashboard.html` and `website/welcome.html`: `checkoutBusy` + `setCheckoutBusy(on)` + a `pageshow` handler, with guards in `startCheckout` / `choosePlan`.
+- New `tests/a332-one-checkout-at-a-time.test.mjs` (11 tests). It lifts the real functions out of both pages and runs them against a fetch that answers only when the test releases it.
+
+### 5. Test, re-check & bug hunt
+- a332: 11/11. Covered:
+  - a second and third tap send nothing;
+  - errors and network failures give the buttons back;
+  - a plan that was already disabled stays disabled;
+  - going to Stripe stays busy;
+  - the pageshow handler is wired;
+  - in-place upgrades behave as described above.
+  - CANARY: the unguarded function sends two requests.
+- Full sandboxed suite: **3803 pass, 0 fail, 130 skipped, 3 todo** (3936). The printed failure block is a26's existing todo.
+- Gates: **28/28**.
+- Re-read the diff:
+  - Both office plan-button sets (trial-over screen and Billing cards) match `button[data-plan]`, and so do welcome's cards. No other `data-plan` buttons exist.
+  - If the Billing cards re-render while a request is out, the new buttons are enabled, but the click still returns early on `checkoutBusy`.
+  - Keyboard: a disabled button can't be activated.
+- Not checked by eye: no browser in this session.

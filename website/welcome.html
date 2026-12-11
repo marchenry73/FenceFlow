@@ -967,7 +967,24 @@ $('signBtn').addEventListener('click', async () => {
   render();
 });
 
+/* ONE CHECKOUT AT A TIME, the same guard as the office's startCheckout
+   (dashboard.html). A double tap sent two requests, and for a brand-new
+   company each created its own Stripe customer. The plan buttons stay
+   disabled while a request is out and come back on any failure, or when the
+   browser restores this page from its back/forward cache after Stripe. a332. */
+let checkoutBusy = false;
+function setCheckoutBusy(on) {
+  checkoutBusy = on;
+  document.querySelectorAll('button[data-plan]').forEach(b => {
+    if (on && !b.disabled) { b.disabled = true; b.dataset.busy = '1'; }
+    else if (!on && b.dataset.busy) { b.disabled = false; delete b.dataset.busy; }
+  });
+}
+window.addEventListener('pageshow', e => { if (e.persisted) setCheckoutBusy(false); });
+
 async function choosePlan(plan) {
+  if (checkoutBusy) return;
+  setCheckoutBusy(true);
   say('planMsg', tr('openingCheckout'));
   try {
     const { data: sess } = await db.auth.getSession();
@@ -977,10 +994,12 @@ async function choosePlan(plan) {
       body: JSON.stringify({ priceId: plan.id, from: 'welcome' })
     });
     const body = await res.json();
-    if (body.url) location.href = body.url;
-    else if (body.upgraded) { state.plan = true; render(); }
+    if (body.url) { location.href = body.url; return; } // busy while it navigates
+    setCheckoutBusy(false);
+    if (body.upgraded) { state.plan = true; render(); }
     else say('planMsg', body.error || tr('couldNotStartCheckout'), 'err');
   } catch (e) {
+    setCheckoutBusy(false);
     say('planMsg', String(e.message || e), 'err');
   }
 }

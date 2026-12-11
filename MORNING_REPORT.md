@@ -2618,3 +2618,13 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Rejected:** a new `--red-ink` token (the backlog's plan). `--bad` already is that token. The overdue bar keeps `--red`, because it's a graphic and 3:1 is enough there.
 - **Not run:** no browser check by eye. The empty untracked `scripts/.cycle8-append.cjs` is still there, because deleting it needs `rm` approval.
 
+## Night shift 2026-12-11, cycle 11: one checkout at a time
+- **What changed:** in the office (Billing tab and trial-over screen) and on the welcome page, tapping a plan now disables the plan buttons until the request comes back. They come back on any error, and when you press Back from Stripe.
+- **Why:** a double tap sent two checkout requests. For a brand-new company each request created its own Stripe customer, so billing split in two. A quick Crew-then-Pro raced two plan changes.
+- **Tests:** new **a332** (11 tests, including a canary that shows the old code sending two requests).
+- **Tests run:**
+  - Full sandboxed suite: **3803 pass, 0 fail, 130 skipped, 3 todo** (3936).
+  - Gates: **28/28**.
+- **Rejected for tonight:** the server-side fix (a Stripe idempotency key in `create-checkout-session`). It's the real cure for two tabs, but it's an edge function change that needs a deploy, so it's in the backlog.
+- **Not run:** no browser check by eye. `scripts/.cycle8-append.cjs` (empty, untracked) is still there, because `rm` needs approval.
+
