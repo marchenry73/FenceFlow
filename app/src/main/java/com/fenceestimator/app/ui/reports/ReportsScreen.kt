@@ -75,6 +75,10 @@ import com.fenceestimator.app.ui.components.labelRes
 import com.fenceestimator.app.ui.theme.Graphite20
 import com.fenceestimator.app.ui.theme.Graphite40
 import com.fenceestimator.app.ui.theme.Graphite80
+import com.fenceestimator.app.ui.theme.OnSteel
+import com.fenceestimator.app.ui.theme.OnSteelDown
+import com.fenceestimator.app.ui.theme.OnSteelMuted
+import com.fenceestimator.app.ui.theme.OnSteelUp
 import com.fenceestimator.app.ui.theme.SafetyOrange40
 import com.fenceestimator.app.ui.theme.Space
 import com.fenceestimator.app.ui.theme.semantic
@@ -1154,25 +1158,12 @@ private fun weeklyCollected(payments: List<com.fenceestimator.app.data.PaymentRe
 }
 
 /**
- * [HeroBand]'s own text colours, chosen against its fixed Graphite gradient
- * -- never against `MaterialTheme.colorScheme`. Named here instead of as
- * bare hex literals scattered through the composable so the choice reads as
- * deliberate (the card itself never changes with theme, see the doc comment
- * below) rather than as a forgotten light-mode-only value. Do NOT swap these
- * for `MaterialTheme.semantic` -- that palette is tuned against the current
- * theme's OWN surface (white in light mode), and would go low-contrast
- * against this always-dark band exactly the way the literals it would
- * replace never did.
- */
-private val HeroCaption = Color(0xFF8A93A3)
-private val HeroDeltaUp = Color(0xFF7DE0B9)
-private val HeroDeltaDown = Color(0xFFF1A1A4)
-
-/**
  * The one figure this screen is opened for, said once and said large, on the
  * brand's own steel -- deliberately the only dark surface on the page, which
  * is exactly why it reads as the headline. Single-look in both themes: a
- * brand band, not a theme surface.
+ * brand band, not a theme surface. So its text uses the palette's `OnSteel*`
+ * ink, never `MaterialTheme.colorScheme` or `.semantic`: those are tuned for
+ * the theme's own surface (white in light mode) and go unreadable here.
  */
 @Composable
 private fun HeroBand(collected: String, delta: Delta?, weekly: List<Double>, onTap: () -> Unit) {
@@ -1195,12 +1186,12 @@ private fun HeroBand(collected: String, delta: Delta?, weekly: List<Double>, onT
                 Text(
                     stringResource(R.string.rep_hero_cap),
                     style = MaterialTheme.typography.labelSmall,
-                    color = HeroCaption
+                    color = OnSteelMuted
                 )
                 Text(
                     collected,
                     style = MaterialTheme.typography.displaySmall,
-                    color = Color.White
+                    color = OnSteel
                 )
                 delta?.let {
                     Text(
@@ -1208,8 +1199,8 @@ private fun HeroBand(collected: String, delta: Delta?, weekly: List<Double>, onT
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = when (it.up) {
-                            true -> HeroDeltaUp
-                            false -> HeroDeltaDown
+                            true -> OnSteelUp
+                            false -> OnSteelDown
                             null -> Graphite80
                         },
                         modifier = Modifier.padding(top = Space.xs)
@@ -1237,7 +1228,7 @@ private fun HeroBand(collected: String, delta: Delta?, weekly: List<Double>, onT
                     Text(
                         stringResource(R.string.rep_by_week),
                         style = MaterialTheme.typography.labelSmall,
-                        color = HeroCaption
+                        color = OnSteelMuted
                     )
                 }
             }

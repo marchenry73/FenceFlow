@@ -40,3 +40,13 @@ val SteelTealMist = Color(0xFF9EECE0)
 // light theme uses the deeper red (6.6:1).
 val ErrorRed = Color(0xFFE5484D)
 val ErrorRedDeep = Color(0xFFB42318)
+
+// Ink for the steel band (the Graphite40 -> Graphite20 gradient behind the
+// Reports hero figure). That band looks the same in both themes, so its text
+// can't use colorScheme roles: light onSurface on it is about 1.3:1. Each one
+// clears 4.5:1 on both ends of the gradient, and they match the web's
+// .hero-band (.cap, .delta.up, .delta.down).
+val OnSteel = Color(0xFFFFFFFF)
+val OnSteelMuted = Color(0xFF8A93A3)
+val OnSteelUp = Color(0xFF7DE0B9)
+val OnSteelDown = Color(0xFFF1A1A4)

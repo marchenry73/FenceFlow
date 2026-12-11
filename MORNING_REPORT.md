@@ -2468,3 +2468,22 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Found, not changed:** light `secondary` orange with white on it is 3.1:1. That's fine for the FAB icon, but not for text (backlog).
 - **Not run:** Gradle (still blocked); no device check.
 
+## Night shift 2026-12-11, cycle 3: the Reports hero band's colours become palette tokens
+- **What changed:**
+  - `Color.kt` has four new tokens: `OnSteel` (white), `OnSteelMuted` #8A93A3, `OnSteelUp` #7DE0B9 and `OnSteelDown` #F1A1A4. They're the ink for the always-dark steel band.
+  - `ReportsScreen.kt`'s `HeroBand` uses them. Its three private hex values and its `Color.White` are gone, so the screen has no raw colours left.
+  - The values are the same as before, so nothing looks different.
+- **Why:**
+  - The backlog said "use theme roles", but the hero band is a fixed navy gradient in both themes.
+  - Light `onSurface` on it measures about 1.3:1, which nobody could read.
+  - So I killed the "theme roles" half. The colours now live in the palette, with the reason written beside them, and a test fails if someone "fixes" them to a theme role later.
+- **Tests:**
+  - New **a324** (5 tests). It checks there are no raw colours in the screen, that the band uses the tokens and no theme roles, and that each ink clears 4.5:1 on both ends of the gradient. A canary shows a theme role would fail, and it checks the inks still match the web's `.hero-band`.
+  - a322, a323 and a241: green.
+  - Gates: **28/28**.
+  - Full sandboxed suite: **3746 pass, 0 fail, 130 skipped, 3 todo** (3879).
+- **Rejected:**
+  - Theme roles: measured, they'd be unreadable.
+  - Making the band follow the theme (a light card in light mode): that's a look change and would stop it matching the office.
+- **Not run:** Gradle (still blocked); no device check. Shell redirects (`>>`) need approval, so I edited the files with the editor tool instead.
+

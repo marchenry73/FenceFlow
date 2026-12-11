@@ -83,4 +83,48 @@ Keep it. Add named colours (`SafetyOrangeDeep`, `SteelTealDeep`, `SteelTealMist`
   - canaries showing the old values fail;
   - `ErrorRed` itself is unchanged.
 - Results: a322 green; gates 28/28; full suite in MORNING_REPORT.
-- Found while measuring, **not changed**: the light theme's `secondary` (#FF5A1F) with `onSecondary` white is 3.1:1. That's fine for the FAB's icon (3:1 for graphics) but not for text on a `secondary` button. Logged in Discovered Backlog.
+- Found while measuring, **not changed** (see the backlog): the light theme's `secondary` (#FF5A1F) with `onSecondary` white is 3.1:1. That's fine for the FAB's icon (3:1 for graphics) but not for text on a `secondary` button. Logged in Discovered Backlog.
+
+## 2026-12-11, cycle 3: the Reports hero band's ink moves into the palette (Phase 1, item 3)
+
+### 1. Proposal & competitor benchmark
+- **The backlog line:** "Remove hardcoded colors in ReportsScreen.kt (use theme roles)."
+- **What's actually there:** four colours, all in `HeroBand`: the caption #8A93A3, the up/down delta #7DE0B9 / #F1A1A4, and `Color.White` for the big figure. Everything else on the screen already uses `colorScheme` or `semantic`.
+- **The catch:** `HeroBand` is a fixed `Graphite40 → Graphite20` gradient in both themes, on purpose: it's the page's one dark headline surface, like the web's `.hero-band`. Theme roles change with the theme, so light `onSurface` (Neutral10) would be dark ink on a dark band, about 1.3:1.
+- **Proposal:** keep the colours, but make them palette tokens in `Color.kt` (`OnSteel`, `OnSteelMuted`, `OnSteelUp`, `OnSteelDown`), the way `on*` roles pair with their surface. ReportsScreen.kt then has no raw hex. Guard contrast and web parity in a test.
+- **Benchmark:**
+  - Material 3 itself pairs every fixed surface with its own `on` colour; it never reuses `onSurface` on a different surface.
+  - Jobber's and Housecall Pro's dashboard hero cards keep the same brand fill and ink in both themes.
+  - Design systems (Material, Polaris, Carbon) keep raw values in one palette file, never in screens.
+
+### 2. Devil's advocate
+- **"It's already named and documented in the file; moving it is churn."** Mostly true, and it's why this is a small cycle. But the screen-level hex is exactly what the next audit (or the next agent) flags and "fixes" to `colorScheme.onSurface`, which breaks light mode. One palette home, plus a test that fails on that "fix", stops the trap.
+- **"Do what the backlog says: theme roles."** Measured: light onSurface on the band is about 1.3:1, unreadable. The CANARY test proves it. That half of the item is **killed**.
+- **"Make the band follow the theme instead (a light card in light mode)."** That's a look change the owner never asked for, and it would split the band from the office's. Not done.
+- **ES/FR, 360px, dark mode:** no text or layout change; the same pixels in both themes.
+- **Tests / ids / sync:** none touched.
+- **Simpler option:** leave it as it is and tick the item. Rejected, because the trap stays.
+
+### 3. Refined solution
+Do the token move only: same values, no visual change. "Theme roles" is replaced by "named palette ink", and the reason sits beside both the tokens and `HeroBand`.
+
+### 4. Implement
+- `Color.kt`: `OnSteel`, `OnSteelMuted`, `OnSteelUp`, `OnSteelDown`, with the reason.
+- `ReportsScreen.kt`: the three private hex vals and `Color.White` are gone. `HeroBand` uses the tokens, and its doc says why theme roles don't apply.
+
+### 5. Test, re-check & bug hunt
+- New **a324** (5 tests):
+  - no `Color(0x…)` or `Color.White/Black` left in ReportsScreen.kt;
+  - `HeroBand` uses all four tokens and no `colorScheme` or `semantic`;
+  - every ink, including the neutral delta `Graphite80`, clears 4.5:1 on both gradient ends;
+  - CANARY: light `onSurface` fails on the band;
+  - the inks equal dashboard.html's `.hero-band` `.cap`, `.delta.up` and `.delta.down`.
+- Results:
+  - a322, a323, a241: green.
+  - Gates: 28/28.
+  - Full sandboxed suite: 3746 pass, 0 fail, 130 skipped, 3 todo (3879). The one printed "failing" block is a26's existing `todo` (zeroQuoteBlocked); it's unrelated.
+- Re-read the diff line by line:
+  - the `Color` import is still needed (parameter types);
+  - the imports are in alphabetical order;
+  - I fixed one wrong figure in my own comment (1.1:1 → 1.3:1).
+- Not checkable tonight: compiling (Gradle is still blocked). The change is a rename of top-level vals, so the risk is low.
