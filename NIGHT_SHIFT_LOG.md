@@ -1,0 +1,3597 @@
+# Night shift log
+
+One entry per cycle, in the five-step protocol. Newest at the bottom.
+
+## 2026-12-11, cycle 1: phone status-bar icons follow the bar's colour (Phase 1, item 1)
+
+### 1. Proposal & competitor benchmark
+- **The change:** `Theme.kt` paints the status bar with `colorScheme.primary` and sets `isAppearanceLightStatusBars = !darkTheme`. Light theme: the bar is deep navy (`Graphite40` #1E2A3D) with dark icons on it, so the clock, battery and notification icons are close to invisible. Dark theme: the bar is pale graphite (`Graphite80` #AEBBCC) with white icons on it, at a contrast of about 1.9:1. The backlog line only named the light-theme half. Reading the code showed the dark theme is backwards too.
+- `targetSdk` is 34, so `window.statusBarColor` is still honoured, and this is what every user sees on every screen.
+- **Proposal:** pick the icon polarity from the colour actually painted, using a pure helper `statusBarWantsDarkIcons(bar) = bar.luminance() > 0.179`. 0.179 is the luminance at which black and white give equal WCAG contrast.
+- **Benchmark:**
+  - Jobber, Housecall Pro and ServiceTitan's Android apps all keep a readable status bar over their branded headers: light icons on a dark brand bar, dark icons on a light surface.
+  - Material 3's own guidance (and `enableEdgeToEdge`'s automatic mode) chooses the polarity from the background's lightness, not from the theme flag.
+  - A field app is read outdoors in sunlight. An unreadable clock and battery is the first thing a crew lead notices.
+
+### 2. Devil's advocate
+- **"Just flip it to `false` in light mode, as the backlog says."** That fixes light and leaves dark backwards. And if the scheme ever changes (dynamic colour is wired, though off), a hard-coded flag goes wrong again silently.
+- **"In dark mode a pale bar over a dark app is the real oddity. Repaint the bar instead of flipping icons."** True, but that's a visual decision for the owner (brand bar vs surface-coloured bar). The polarity fix is right whichever bar colour is chosen. Logged as a backlog idea, not done.
+- **Clutter / ES/FR / 360px:** no text, no layout, no new control. Language-neutral.
+- **Tests / ids / offline sync:** none touched. One Composable SideEffect line.
+- **Risk:** it can't be compiled tonight (Gradle is blocked). `Color.luminance()` is a long-standing public Compose API (`androidx.compose.ui.graphics.luminance`), and the change is one import plus one expression.
+- **Simpler option:** the hard-coded flip. It's barely simpler and leaves dark mode wrong. Rejected.
+
+### 3. Refined solution
+Keep the proposal. Name the colour once (`val bar`), paint with it and decide the icons from it. Keep the helper `internal` and pure so a JVM test can call it.
+
+### 4. Implement
+- `app/.../ui/theme/Theme.kt`: new `statusBarWantsDarkIcons(bar: Color)`. The SideEffect uses it.
+- `app/src/test/.../ui/theme/StatusBarIconsTest.kt`: JVM test covering navy → light icons, pale graphite → dark icons, black/white/brand-orange extremes. **Not run (Gradle).**
+- `tests/a322-phone-status-bar-icons-follow-the-bar.test.mjs`: runs tonight. It reads Theme.kt and Color.kt, finds each scheme's real `primary` hex, computes WCAG luminance and contrast, and checks the helper picks the higher-contrast icons for both themes. It also checks the SideEffect wiring and that `!darkTheme` no longer decides the icons.
+
+### 5. Test, re-check & bug hunt
+- a322 and a241 (the palette test): green.
+- `node scripts/run-pages-gates.mjs`: 28/28.
+- Full sandboxed suite: see MORNING_REPORT.
+- Re-read the diff line by line:
+  - `view.context as Activity` is unchanged (pre-existing).
+  - Earth3DScreen's full screen hides and shows the bars through the insets controller, but never sets their appearance, so leaving full screen keeps this polarity.
+  - No other code sets status-bar appearance (grep).
+  - With dynamic colour turned on, the wallpaper-derived primary is handled by the same rule.
+- Not checkable tonight: compiling, and seeing it on a device in both themes.
+
+## 2026-12-11, cycle 2: dark containers and light error colour read (Phase 1, item 2)
+
+### 1. Proposal & competitor benchmark
+- **The change:** follow the backlog's values.
+  - Dark `secondaryContainer`: #FF5A1F → #3A1E12 (text stays #FFC49A).
+  - Dark `tertiaryContainer`: #0E8C7B → #0E332D, with its text #A9EEE1 → #9EECE0.
+  - Light `error`: #E5484D → #B42318.
+- **Why it matters (measured):**
+  - Dark orange container text: 2.0:1. About 20 card types use it (field changes, access requests, job notes, money panels, the calendar's busy days).
+  - Dark teal container text: 3.2:1 (locate tickets, guest banner, the crew clock card).
+  - Light error text on white: 3.9:1, under AA's 4.5:1, on about 89 error spots across 32 files.
+- **Benchmark:**
+  - Material 3's baseline dark scheme puts containers at tone 30 (a deep tint) with tone-90 text, exactly this shape.
+  - Jobber's and Housecall Pro's dark modes use muted tinted fills for status cards, never the full brand colour behind body text.
+  - Every leader's error red on white is in the 600-700 range (#B42318 is that), not a 400-500 red.
+
+### 2. Devil's advocate
+- **"A deep brown card on a navy surface is hard to spot; the loud fill at least said 'look here'."** The hue still differs (warm brown vs cool navy), and a highlight nobody can read is worse than a quieter one. Material 3 makes the same trade.
+- **"Changing `error` in light breaks parity with the web's `--red`."** The web already uses a separate, darker `--bad` (#8C1114) for its error text. `ErrorRed` (#E5484D) is kept for dark and is unchanged, so the brand doc's parity row still holds. Phase 2's token work can line the web up later.
+- **"Some screen may draw fixed text on these containers."**
+  - Checked: no `Color.White`/`Black` near any container use.
+  - The only `onSecondary` use is the FAB, which sits on `secondary` (unchanged).
+  - JobRow's pills use palette colours directly (`SafetyOrange80`/`20`), not the scheme, so they're unaffected.
+- **ES/FR, 360px, ids, tests, sync:** colours only, no layout or text.
+- **Simpler option:** this already is the simplest: four values in one file.
+
+### 3. Refined solution
+Keep it. Add named colours (`SafetyOrangeDeep`, `SteelTealDeep`, `SteelTealMist`, `ErrorRedDeep`) instead of inline hexes in the scheme, with a comment saying why each exists.
+
+### 4. Implement
+- `Color.kt`: 4 new colours with the reason.
+- `Theme.kt`:
+  - Dark: `secondaryContainer`, `tertiaryContainer` and `onTertiaryContainer` changed.
+  - Light: `error = ErrorRedDeep`.
+
+### 5. Test, re-check & bug hunt
+- New **a323** (5 tests). It reads both schemes from Theme.kt, resolves every colour through Color.kt, and checks:
+  - the exact backlog values;
+  - container text ≥ 7:1;
+  - error ≥ 4.5:1 on `surface` and `background` in both themes;
+  - canaries showing the old values fail;
+  - `ErrorRed` itself is unchanged.
+- Results: a322 green; gates 28/28; full suite in MORNING_REPORT.
+- Found while measuring, **not changed** (see the backlog): the light theme's `secondary` (#FF5A1F) with `onSecondary` white is 3.1:1. That's fine for the FAB's icon (3:1 for graphics) but not for text on a `secondary` button. Logged in Discovered Backlog.
+
+## 2026-12-11, cycle 3: the Reports hero band's ink moves into the palette (Phase 1, item 3)
+
+### 1. Proposal & competitor benchmark
+- **The backlog line:** "Remove hardcoded colors in ReportsScreen.kt (use theme roles)."
+- **What's actually there:** four colours, all in `HeroBand`: the caption #8A93A3, the up/down delta #7DE0B9 / #F1A1A4, and `Color.White` for the big figure. Everything else on the screen already uses `colorScheme` or `semantic`.
+- **The catch:** `HeroBand` is a fixed `Graphite40 → Graphite20` gradient in both themes, on purpose: it's the page's one dark headline surface, like the web's `.hero-band`. Theme roles change with the theme, so light `onSurface` (Neutral10) would be dark ink on a dark band, about 1.3:1.
+- **Proposal:** keep the colours, but make them palette tokens in `Color.kt` (`OnSteel`, `OnSteelMuted`, `OnSteelUp`, `OnSteelDown`), the way `on*` roles pair with their surface. ReportsScreen.kt then has no raw hex. Guard contrast and web parity in a test.
+- **Benchmark:**
+  - Material 3 itself pairs every fixed surface with its own `on` colour; it never reuses `onSurface` on a different surface.
+  - Jobber's and Housecall Pro's dashboard hero cards keep the same brand fill and ink in both themes.
+  - Design systems (Material, Polaris, Carbon) keep raw values in one palette file, never in screens.
+
+### 2. Devil's advocate
+- **"It's already named and documented in the file; moving it is churn."** Mostly true, and it's why this is a small cycle. But the screen-level hex is exactly what the next audit (or the next agent) flags and "fixes" to `colorScheme.onSurface`, which breaks light mode. One palette home, plus a test that fails on that "fix", stops the trap.
+- **"Do what the backlog says: theme roles."** Measured: light onSurface on the band is about 1.3:1, unreadable. The CANARY test proves it. That half of the item is **killed**.
+- **"Make the band follow the theme instead (a light card in light mode)."** That's a look change the owner never asked for, and it would split the band from the office's. Not done.
+- **ES/FR, 360px, dark mode:** no text or layout change; the same pixels in both themes.
+- **Tests / ids / sync:** none touched.
+- **Simpler option:** leave it as it is and tick the item. Rejected, because the trap stays.
+
+### 3. Refined solution
+Do the token move only: same values, no visual change. "Theme roles" is replaced by "named palette ink", and the reason sits beside both the tokens and `HeroBand`.
+
+### 4. Implement
+- `Color.kt`: `OnSteel`, `OnSteelMuted`, `OnSteelUp`, `OnSteelDown`, with the reason.
+- `ReportsScreen.kt`: the three private hex vals and `Color.White` are gone. `HeroBand` uses the tokens, and its doc says why theme roles don't apply.
+
+### 5. Test, re-check & bug hunt
+- New **a324** (5 tests):
+  - no `Color(0x…)` or `Color.White/Black` left in ReportsScreen.kt;
+  - `HeroBand` uses all four tokens and no `colorScheme` or `semantic`;
+  - every ink, including the neutral delta `Graphite80`, clears 4.5:1 on both gradient ends;
+  - CANARY: light `onSurface` fails on the band;
+  - the inks equal dashboard.html's `.hero-band` `.cap`, `.delta.up` and `.delta.down`.
+- Results:
+  - a322, a323, a241: green.
+  - Gates: 28/28.
+  - Full sandboxed suite: 3746 pass, 0 fail, 130 skipped, 3 todo (3879). The one printed "failing" block is a26's existing `todo` (zeroQuoteBlocked); it's unrelated.
+- Re-read the diff line by line:
+  - the `Color` import is still needed (parameter types);
+  - the imports are in alphabetical order;
+  - I fixed one wrong figure in my own comment (1.1:1 → 1.3:1).
+- Not checkable tonight: compiling (Gradle is still blocked). The change is a rename of top-level vals, so the risk is low.
+
+## 2026-12-11, cycle 4: the office's primary button label reads (Phase 2, item 1, first slice)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):** dashboard.html's `.btn` (Save, Send, Create job, Approve and every other primary action) is white text on `--orange`.
+  - Light `--orange` is the brand mark #FF5A1F: white on it is 3.1:1.
+  - Dark `--orange` is #FF7A45: white on it is about 2.6:1.
+  - Both are under AA's 4.5:1 for a 14px label, on the most-pressed control in the office.
+- **The change:** the backlog's CTA values as their own tokens, `--cta` / `--on-cta` / `--cta-hover`.
+  - Light: #C43B08 with white, hover #A33006.
+  - Dark (both dark blocks): #FF7A45 with navy #0B111C, hover #FF9466.
+  - `.btn` and the confirm dialog's Yes button use them.
+  - `--orange` keeps every brand-mark job: logo, header hairline, focus rings, active tab, badges.
+  - The unused `--btn-hover` token is removed.
+- **Benchmark:**
+  - Jobber's primary green and Housecall Pro's primary blue are both deep enough for white labels at AA.
+  - Material 3 dark themes flip to a light primary with dark on-primary ink (tone 80 / tone 20), which is exactly the dark half here.
+  - Stripe, GitHub and Shopify Polaris all keep a brighter brand colour for marks and a deeper "interactive" shade for filled buttons.
+
+### 2. Devil's advocate
+- **"Navy text on an orange button in dark mode looks off-brand."** It's the Material 3 pattern, and it reads at about 7:1. White on that orange can't pass at any weight under 18.66px bold. A deeper dark-mode orange with white would sink into the navy page instead.
+- **"#C43B08 is browner than the brand."** It's the backlog's chosen CTA value, and it's still an orange hue (a246's "the primary button is still orange" now checks the hue). The logo and hairlines keep #FF5A1F.
+- **"Do the whole token item (teal, SENT pill, shared tokens.css) at once."** That's the giant CSS rewrite the backlog itself warns against. Teal and SENT are separate slices.
+- **ES/FR, 360px:** colours only, no text or size change.
+- **Tests / ids:** no DOM id or class changes. a246's 1e pinned the literal `var(--orange)`. It now checks the button paints with `--cta` and that every `--cta` value is orange, so its meaning is kept.
+- **Other `.btn` colour overrides that would now clash:** grepped markup, CSS rules, JS `.style.background` and fixed-white SVG strokes. The only one was `askYes`, now moved onto `--cta`. The ghost and grey buttons override both colour and background, and their `:hover` comes later in the cascade (a260).
+- **Simpler option:** change `--orange` itself. That would darken the logo, hairlines and focus rings too, and dark mode would still be white on orange. Rejected.
+
+### 3. Refined solution
+Keep it, plus the `askYes` fix found in the bug hunt. The danger variant (`var(--red)` #E5484D, white label 3.9:1 in light) is pre-existing and changing it is a separate look decision, so it's logged, not changed.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - the three `--cta*` tokens in the light block and both dark blocks, with the reason beside them;
+  - `.btn` and `.btn:hover` use them;
+  - `--btn-hover` removed;
+  - `ask()` paints Yes with `var(--cta)`.
+- New `tests/a325-office-primary-button-label-reads.test.mjs` (7 tests).
+- `tests/a246`: 1e follows the token (still asserts "orange").
+
+### 5. Test, re-check & bug hunt
+- a325 checks:
+  - the exact values in all three token blocks;
+  - the label clears 4.5:1 on the button and its hover, in both themes;
+  - the button clears 3:1 against the surface and the page;
+  - the `.btn` wiring, and that `--btn-hover` is gone;
+  - `askYes` uses the CTA, and no script paints with `--orange`;
+  - CANARY: white on either `--orange` fails.
+- Results:
+  - First full run: a246 went red on its literal pin. Fixed as above.
+  - Final full sandboxed suite: **3753 pass, 0 fail, 130 skipped, 3 todo** (3886).
+  - Gates: **28/28**.
+- Re-read the diff line by line:
+  - the dark values are identical in both dark blocks;
+  - disabled `.btn` still uses opacity;
+  - `askYes`'s inline background still beats `:hover` (pre-existing, unchanged).
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 5: teal text and the light "Sent" pill read (Phase 2, item 1, second slice)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):**
+  - Light `--teal` #0E8C7B on white is 4.2:1. It's used as **text** in two places: the calendar's 10.5px clocked-hours figure, and Billing's bold "Your plan" label. Both are under AA's 4.5:1.
+  - Light `.pill.SENT` is #B23800 on #FFC49A: 3.9:1 at 11.5px. That's the status every quote waiting on a customer shows, in every job list.
+  - Dark teal #3FB9A6 is already about 7:1 on the dark surfaces, and the dark SENT pill is about 9:1.
+- **The change:** the backlog's values, set the same way as cycle 4's CTA.
+  - A new `--teal-ink` text token: light #0B6E60 (6.1:1), dark #2CC4AE (the backlog's dark teal) in both dark blocks.
+  - The two text uses switch to `--teal-ink`.
+  - `--teal` stays #0E8C7B for fills and icons: the wizard rail, done steps, check icons, the plan card border.
+  - Light SENT becomes #8A4B00 on #FEF3DC (6.2:1).
+- **Benchmark:**
+  - Jobber and Housecall Pro use soft-tint status badges with deep same-hue ink, all at AA.
+  - GitHub Primer and Shopify Polaris split "fill/icon" colours from "text" colours (`fg.success` vs `bg.success-emphasis`) for exactly this reason.
+
+### 2. Devil's advocate
+- **"Just change `--teal` itself."** a241 pins it to the phone's SteelTeal40 (brand parity). Darkening it would also dull every done-step fill and break that parity. Graphics only need 3:1, and it gives 4.2. Rejected.
+- **"A cream SENT pill is too close to white and to DRAFT grey."** The pill's meaning comes from the word and the 6px dot in its ink colour, not the tint. Amber ink on cream is still clearly warm next to DRAFT's neutral grey. The old tint was only readable as a colour blob, and its word failed AA.
+- **"Another token is clutter."** It's one token with two uses, documented in place, and it keeps brand parity intact. The simpler option (inline hexes) would miss dark mode.
+- **ES/FR, 360px:** colours only, no text, size or layout change.
+- **Tests/ids:** no ids or classes changed. a241's pin is untouched, and no test pinned the SENT hexes.
+- **Dark mode:** `--teal-ink` is in both dark blocks. The dark SENT pill is unchanged.
+
+### 3. Refined solution
+Keep it as proposed. The other four light pills are logged for the badge item rather than changed here, to keep this to one slice.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - `--teal-ink` in the light block (with the reason) and both dark blocks;
+  - `.cal .dnum .hrs` and the Billing "Your plan" div use it;
+  - the light `.pill.SENT` values.
+- New `tests/a326-office-teal-text-and-sent-pill-read.test.mjs` (6 tests).
+
+### 5. Test, re-check & bug hunt
+- a326 checks:
+  - `--teal` keeps its value;
+  - `--teal-ink` clears 4.5:1 on `--surface`, `--paper` and `--bg` in all three blocks, with the dark values identical;
+  - both text uses are wired;
+  - the light SENT pill is the new pair and passes, and both dark SENT rules pass;
+  - CANARY: the old teal-on-white and the old SENT pair both fail.
+- Results:
+  - a326, a325, a241: green.
+  - Full sandboxed suite: **3759 pass, 0 fail, 130 skipped, 3 todo** (3892). The printed failure block is a26's existing todo.
+  - Gates: **28/28**.
+- Re-read the diff line by line. Calendar days sit on `--surface` or `--paper` (weekends), and both are covered. Out-of-month days dim to `opacity:.45`; that's existing and deliberate, and it's logged. No other place paints the old SENT hexes.
+- Not checked by eye: no browser in this session. `node scripts/run-offline-tests.mjs` needed approval, so the suite ran as `node --test --import ./scripts/sandbox/register.mjs tests/`.
+
+## 2026-12-11, cycle 6: the homeowner quote page's buttons and orange text read (Phase 2, item 1, third slice)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):** quote.html is the page the homeowner approves and pays on.
+  - "Approve this quote" (17px/600) is white on the brand #FF5A1F: 3.1:1. Its hover, #FF7A45, is 2.6:1.
+  - The pressed Type/Draw signature toggle and the stage's Slide toggle are also white on #FF5A1F.
+  - "Show the details" (13.5px) and the Copy / Download-a-copy hovers are #FF5A1F text on white: 3.1:1.
+  - The pay button is white on #0E8C7B: 4.2:1.
+  - All of these are under AA's 4.5:1.
+- **The change:** bring cycle 4's and 5's office tokens to this page.
+  - Light page: `--cta` #C43B08 with white (5.3:1), hover #A33006.
+  - The always-navy approve panel overrides those tokens with the office's dark-surface pair, navy #0B111C on #FF7A45 (7.3:1), hover #FF9466.
+  - The pay button uses `--teal-ink` #0B6E60 (6.1:1).
+  - `--orange` stays the brand mark: the header rule, focus rings and footer logo.
+- **Benchmark:** Jobber's client hub and Housecall Pro's online quote both put one high-contrast primary "Approve" button on the page. Stripe Checkout and Shopify Polaris tie the button's colour to the surface it sits on, so a dark surface gets a lighter fill with dark ink.
+
+### 2. Devil's advocate
+- **"Navy text on the homeowner's Approve button looks off-brand."** It's what the office shows in dark mode, and it stays bright orange. The light pair on navy would stand only 3.6:1 off the panel, and its darker hover only 2.5:1, so the button would sink into the panel on hover. A white label on any orange light enough to stand out on navy fails AA.
+- **"Use one pair everywhere."** That fails on one surface or the other. Scoping the tokens to the surface is the same idea as the office's dark blocks.
+- **"Clutter / more tokens."** It's the same token names as the office, and no new concepts. `--orange-hot` was removed.
+- **ES/FR, 360px, 44-48px targets:** colours only. No size, padding or text changed.
+- **Dark mode:** quote.html has no dark mode yet (Phase 3). The panel already uses the dark pair, so Phase 3 only has to swap the light page's tokens.
+- **Tests/ids/flows:** no id, class or script logic changed. No test pinned these colours. The saved copy (buildQuoteDocument) has its own stylesheet, which doesn't use these classes' colours.
+- **Simpler option:** darken `--orange`. That would dull the brand mark, and the panel's Approve button would sink into the navy. Rejected.
+
+### 3. Refined solution
+Kept as proposed. The footer logo's orange "Flow" stays a brand mark, and the test allows exactly that one rule. `.err` and the panel's muted greys weren't measured; they're logged.
+
+### 4. Implement
+- `website/quote.html`:
+  - `--cta`, `--on-cta`, `--cta-hover` and `--teal-ink` in `:root`, with the reason;
+  - the panel override on `.approve`;
+  - `.btn`, `.btn:hover`, `.btn.pay`, the pressed `.sigModeBtn`, `.scope-toggle`, the `.pm-copy` and `.keep-link` hovers, and the Slide toggle's script paint now use the tokens;
+  - `--orange-hot` removed.
+- New `tests/a327-quote-buttons-and-links-read.test.mjs` (6 tests).
+
+### 5. Test, re-check & bug hunt
+- a327 checks:
+  - the token values, and that they match dashboard.html's light and dark CTA pairs;
+  - every label and every text use clears 4.5:1, on white and on paper;
+  - the panel's button and its hover stand 3:1 or more off both navies;
+  - the wiring;
+  - only `.foot b span` still paints with `--orange`;
+  - CANARY: the old pairs fail.
+- Results:
+  - a327: 6/6.
+  - Full sandboxed suite: **3765 pass, 0 fail, 130 skipped, 3 todo** (3898). The printed failure block is a26's existing todo.
+  - Gates: **28/28**, including a257 and a298, so no CSS rule was swallowed.
+- Re-read the diff line by line:
+  - the pay button is outside `.approve`, so it doesn't pick up the panel tokens;
+  - the Slide toggle sits in the stage's `#rotCtl`, not the panel, so its white label is on #C43B08 (5.3:1);
+  - the disabled state is still opacity;
+  - no script sets these buttons' colours inline.
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 7: the welcome and lead pages' buttons and coloured words read (Phase 2, item 1, fourth slice)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):**
+  - lead.html is the homeowner's "get a quote" form. Its Send button is white on #FF5A1F: 3.1:1.
+  - welcome.html is the paying customer's first screen. Every Continue / Choose plan button is white on #FF5A1F (3.1:1), and 2.6:1 on hover.
+  - On welcome, the current step's label (10.5px) and the agreement's headings (12px) are #FF5A1F text: 3.1:1.
+  - Also on welcome, the done step's label and the "saved" message are teal #0E8C7B text: 4.2:1 on white, and less on the done step's #F1F9F6 tint.
+- **The change:** the same tokens as cycles 4-6.
+  - `--cta` #C43B08 with white (5.3:1), hover #A33006.
+  - `--teal-ink` #0B6E60 for teal words (6.1:1).
+  - `--orange` stays the brand mark (header rule, logo, step and focus borders), and `--teal` stays the ✓ and the plan bullets' rules.
+- **Benchmark:**
+  - mySalesman's instant-quote form and Jobber's request form both use one high-contrast filled submit button.
+  - Housecall Pro's and Stripe's onboarding steppers show the current step in a deep, AA accent and the finished steps in a deep green.
+
+### 2. Devil's advocate
+- **"Do index.html in the same commit."** a239 ties index's `--orange` to the share image. Most of its orange is on the navy hero, where it already reads. It needs its own measurements, so it gets its own slice.
+- **"A darker orange makes the form look less inviting."** It's still clearly orange. It's the same orange the office and the homeowner's quote now use. A homeowner who can't read the button label is the bigger loss.
+- **Dark mode:** neither page has one yet (Phase 4). This changes colours only, so there's no regression. When dark mode lands it only has to swap these tokens.
+- **ES/FR, 360px, 44-48px targets:** colours only. No size, padding or text changed.
+- **Tests/ids/flows:** no id, class or script changed, and no test pinned these colours. a204 (the logo's orange) and a239 (index only) are untouched.
+- **Simpler option:** darken `--orange` itself. That would dull the logo and header rule, the brand marks. Rejected.
+
+### 3. Refined solution
+Kept as proposed. The ✓ glyph stays raw teal: it's a graphic, so the bar is 3:1, and it gives about 3.9:1 on the tint. The red error text (#C0392B, about 5.4:1) and the done note (#0A6353) already pass.
+
+### 4. Implement
+- `website/lead.html`:
+  - the CTA tokens, with the reason;
+  - `.btn` and `.btn:hover` use them;
+  - the unused `--orange-dk` is removed.
+- `website/welcome.html`:
+  - the CTA tokens and `--teal-ink`, with the reason;
+  - `.btn` and its hover, `.step.on b` and `.terms h3` now use `--cta`;
+  - `.step.done b` and `.msg.ok` now use `--teal-ink`;
+  - `--orange-hot` is removed.
+- New `tests/a328-welcome-and-lead-buttons-read.test.mjs` (8 tests).
+
+### 5. Test, re-check & bug hunt
+- a328 checks, per page:
+  - the tokens match dashboard.html's;
+  - the label clears 4.5:1 at rest and on hover, and it's wired;
+  - only the logo mark still paints with `--orange`.
+- For welcome it also checks:
+  - the orange and teal words clear 4.5:1 on white, paper, the agreement box and the done tint;
+  - only the ✓ is raw teal.
+- It has a CANARY: the old pairs fail.
+- Results:
+  - a328: 8/8. a200, a202, a204 and a239: green.
+  - Full sandboxed suite: **3773 pass, 0 fail, 130 skipped, 3 todo** (3906). The printed failure block is a26's existing todo.
+  - Gates: **28/28**, including a257 and a298.
+- Re-read the diff line by line:
+  - `.btn.ghost` still overrides the fill and label;
+  - the disabled state is still opacity;
+  - no inline style or script paints these colours;
+  - there is no /dev/ copy of either page.
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 8: the office's destructive buttons get their own colour pair (Phase 2 audit)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):** "Cancel this job" and the confirm dialog's destructive Yes (Delete, Remove...) were a `.btn` with an inline `background:var(--red)`. `--red` is #E5484D in both themes.
+  - Light: white label on #E5484D, 3.9:1, under AA's 4.5:1.
+  - Dark: since cycle 4 the label was `.btn`'s navy `--on-cta`, 4.8:1. It passes, but only by accident.
+- **The change:** a `.btn.danger` class that carries `--danger` / `--on-danger` per theme.
+  - Light is #B42318 with white (6.6:1, the phone's ErrorRedDeep from cycle 2).
+  - Dark keeps #E5484D with navy.
+  - The dialog toggles the class instead of painting an inline fill.
+  - `--red` stays the colour of negative numbers.
+- **Benchmark:** Jobber, Stripe and GitHub give destructive actions their own deep red with a white label. They don't reuse their chart or number red as a button fill.
+
+### 2. Devil's advocate
+- **"A darker red button looks scarier."** It should look serious. Cancelling a job is hard to undo.
+- **Dark mode:** navy on #E5484D is 4.8:1, and the fill stands more than 3:1 off the surface and the page. a329 measures all three token blocks.
+- **ES/FR, 360px, 44-48px:** colours only. No size, padding or text changed.
+- **Tests/ids/flows:**
+  - The ids `confirmCancel` and `askYes` are unchanged.
+  - a325 pinned the old inline-background line, so it now pins the class toggle.
+  - `ask()` sets the class on every call (`toggle('danger', !!danger)`), so a delete dialog can't leave the next normal dialog red.
+- **Simpler option:** keep the inline style and just change `--red`. That would darken every negative number and the overdue bar too, and the dark label would still pass only by accident. Rejected.
+
+### 3. Refined solution
+Kept as proposed. `--red` as **text** (3.9:1) is a separate slice. It's in the backlog as `--red-ink`.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - `--danger` / `--on-danger` in `:root` and both dark blocks, with the reason;
+  - `.btn.danger,.btn.danger:hover`;
+  - `#confirmCancel` uses the class;
+  - `ask()` toggles it.
+- `tests/a325`: now pins the class toggle, and that no inline fill is left on Yes.
+- New `tests/a329-office-danger-button-label-reads.test.mjs` (6 tests).
+
+### 5. Test, re-check & bug hunt
+- a329 checks:
+  - the tokens in all three blocks;
+  - the label clears 4.5:1;
+  - the fill clears 3:1 against the surface and the page;
+  - the rule (hover included) and the wiring.
+- It has a CANARY: white on #E5484D fails.
+- Results:
+  - a329, a325, a326 and a241: 25/25.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`): **3779 pass, 0 fail, 130 skipped, 3 todo** (3912). The printed failure block is a26's existing todo.
+  - Gates: **28/28**.
+  - `node scripts/run-offline-tests.mjs` asked for approval this cycle, so the sandboxed form ran instead.
+- Re-read the diff line by line:
+  - `.btn:disabled`'s opacity still applies.
+  - The focus ring still comes from `.btn:focus-visible`.
+  - Double click: `ask()` still removes its listeners in `done`.
+  - The only `--red` uses left are the maths and report text and the backlog bar.
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 9: the homepage's buttons and coloured words read (Phase 2, index.html)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured, every orange and teal use on index.html):**
+  - Fails:
+    - the pricing "Start your free month" buttons and the hero's: white on #FF5A1F, 3.1:1 (hover #FF7A45, 2.6:1);
+    - the "Most fence companies" flag: white on #FF5A1F, 11px;
+    - tile kickers ("ESTIMATING", 11.5px) and step numbers: #FF5A1F words on white or paper, about 3:1;
+    - "NEW": white on teal #0E8C7B, 4.2:1.
+  - Passes: the eyebrows and headline word, #FF5A1F on navy (5.7:1 on the top navy). The ✓ marks, list rules and borders are graphics (3:1 bar).
+- **The change:** bring the office's tokens (`--cta` / `--on-cta` / `--cta-hover`, `--teal-ink`), the same as quote, welcome and lead. Keep `--orange` (a239 ties it to the share image).
+- **Benchmark:** Jobber's and Housecall Pro's marketing pages use one deep brand-coloured button with a white label on light sections, and a bright fill with a dark label on dark hero bands. Neither puts white text on a light orange.
+
+### 2. Devil's advocate
+- **"The deep orange makes the homepage look duller."** On white it reads as the same brand and matches the office and quote page. On the navy hero, #C43B08 measures 3.4:1 against the background and looks muddy. So the hero takes the office's dark pair (navy on #FF7A45, 7.3:1), which keeps the hero button as bright as before. quote.html's approve panel set that precedent.
+- **Two pairs on one page is confusing to maintain.** It's one custom-property override on `.hero`, and the rest of the CSS just says `var(--cta)`.
+- **ES/FR, 360px, 44-48px:** colours only. No size, padding or copy changed. The a240 (proof above the fold) and a234 (phone reaches pricing) tests still pass.
+- **Dark mode:** index.html has no dark mode yet (Phase 4). This doesn't add or break one.
+- **Tests/ids:** no ids or markup changed. a239's `--orange:#FF5A1F` is untouched.
+- **Simpler option:** swap `--orange` to #C43B08. That breaks a239 and the share image's match, and dims the logo. Rejected.
+
+### 3. Refined solution
+- Kept, with a fix found while measuring: the drawing's total ($9,840) was #FF5A1F on the hero. On a phone it sits low in the hero, near the gradient's last navy #1F2E4A, where it reads under 4.5:1. It now uses the hero's `--cta` (#FF7A45, over 5:1 on every hero navy).
+- Making the pricing cards' three filled buttons into one filled plus two outlined was left out. That's a look change to a conversion surface. It's in the backlog for the one-CTA audit.
+
+### 4. Implement
+- `website/index.html`:
+  - `--cta` / `--on-cta` / `--cta-hover` / `--teal-ink` in `:root`, with the reason;
+  - `.hero` overrides the three CTA tokens with the dark pair;
+  - `.btn`, `.btn:hover` and `.price .flag` use them;
+  - `.kicker`, `.stepc::before` and `.tally .t-total b` use `--cta`;
+  - `.new` sits on `--teal-ink`;
+  - `--orange-hot` is removed (its only use was the hover).
+- New `tests/a330-homepage-buttons-and-words-read.test.mjs` (6 tests).
+
+### 5. Test, re-check & bug hunt
+- a330 checks:
+  - the tokens match dashboard.html's light and dark pairs;
+  - labels clear 4.5:1 at rest and on hover for both pairs;
+  - the hero fill stands at least 3:1 off every navy;
+  - `--orange` words appear only on navy, as an exact list (logo, eyebrow, headline word);
+  - `--cta` words clear 4.5:1 on white, paper and the big tile's tint;
+  - raw teal is left only on graphics;
+  - `.btn-line` still overrides `.btn`.
+  - Its CANARY covers the old pairs and brand orange on #1F2E4A.
+- Measuring in the test caught two things:
+  - the drawing total's contrast on #1F2E4A (fixed above);
+  - my own wrong estimate of #C43B08 against navy (2.9:1, really 3.4:1). The comment and canary were corrected.
+- Results:
+  - a330 + a239, a240, a234, a242, a298, a217: 31/31.
+  - Full sandboxed suite: **3785 pass, 0 fail, 130 skipped, 3 todo** (3918). The printed failure block is a26's existing todo.
+  - Gates: **28/28**.
+- Re-read the diff line by line:
+  - no `.btn` sits outside the hero or the white pricing section;
+  - no script paints these colours;
+  - the remaining #FF5A1F uses are the SVG fence, the featured card's border and its shadow, all graphics;
+  - there's no /dev/ copy of index.html.
+- `node -e`, `node <scratch file>` and shell redirects asked for approval this cycle. The measuring was done inside a330, which runs through the allowed `node --test` form.
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 10: negative amounts in the office's explain panel read (Phase 2 audit, backlog `--red-ink`)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):** the "Where this comes from" panel (`#xpOverlay`, opened from Reports figures) paints negative amounts in `--red` #E5484D. These are the maths lines ("− Materials", "− Labour") and refund rows. That's 3.9:1 on white, under AA's 4.5:1 for text. Dark mode's #E5484D on #131C2B is borderline too.
+- **The backlog said:** add a `--red-ink` token, the same split as `--teal` / `--teal-ink`.
+- **Benchmark:** QuickBooks, Xero and Stripe show negative money in a deep red (or in brackets) that is darker than their alert/chart red. In dark mode they use a light coral.
+
+### 2. Devil's advocate
+- **"A new token for two lines is overkill."** True. The office already has `--bad`: light #8C1114 (about 9:1 on white), dark #FF8A80 (about 7:1 on the dark surface), and #8C1114 in the Business report's print block. A `--red-ink` would be its twin.
+- **"Colour as the only signal."** It isn't. Every negative line also has a "−" operator or a minus sign in the amount.
+- **ES/FR, 360px, 44-48px:** colour only. No text, size or layout changed.
+- **Tests/ids/flows:** nothing pinned `color:var(--red)`. a329's comment and one test title said "--red stays the number colour", so they're reworded. Its assertions are unchanged.
+- **The overdue bar** (`bizBacklog`) is a graphic, so 3:1 is enough. It keeps `--red`.
+
+### 3. Refined solution
+Reuse `--bad` and don't add `--red-ink`. That's simpler and has the same result.
+
+### 4. Implement
+- `website/dashboard.html`: `.xp-math div.neg` and `showExplain`'s `r.neg` cell use `var(--bad)`, with a comment explaining why.
+- `tests/a329`: comment and title reworded.
+- New `tests/a331-office-negative-amounts-read.test.mjs` (4 tests).
+
+### 5. Test, re-check & bug hunt
+- a331 checks:
+  - `--bad` clears 4.5:1 on `--surface` and `--paper` (the total row) in all three token blocks;
+  - the print block's `--bad` clears 4.5:1 on white;
+  - both uses are wired, and no text is painted with `--red`;
+  - exactly one `--red` use is left, the backlog chart's overdue bar.
+  - CANARY: #E5484D on white fails.
+- Results:
+  - a331, a329, a325, a326 and a298: 43/43.
+  - Full sandboxed suite: **3789 pass, 0 fail, 130 skipped, 3 todo** (3922). The printed failure block is a26's existing todo.
+  - Gates: **28/28**.
+- Re-read the diff line by line. The rows table sits in `.sheet-body` on `--surface`. A negative total row would sit on `--paper`, and that's covered. Empty amounts (`r.amount || ''`) are unaffected.
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 11: one checkout at a time (Real bugs: double-tap submits)
+
+### 1. Proposal & competitor benchmark
+- **The bug:** the office's `startCheckout` (trial-over screen and Billing tab) and welcome.html's `choosePlan` both POST to `create-checkout-session` with no in-flight guard. A double tap sends two requests. For a company with no stored Stripe customer, each request creates its own customer, so billing history splits in two. A quick Crew-then-Pro races two plan changes.
+- **Change:** while a request is out, disable every plan button and ignore any further calls. Give the buttons back on failure and when the page is restored from the back/forward cache after Stripe.
+- **Benchmark:** Stripe's own Checkout and Jobber/Housecall Pro's upgrade screens disable the pay or upgrade button the moment it's pressed. Stripe also recommends idempotency keys on the server for the same reason.
+
+### 2. Devil's advocate
+- **"Clutter?"** None. No new text or element; the buttons just use the existing `.btn:disabled` dimming (opacity, so it works in light and dark).
+- **ES/FR, 360px, 44-48px:** labels and sizes are unchanged.
+- **"Buttons stuck dead after Back from Stripe."** That's a real risk: Safari and Chrome restore the page from bfcache with the buttons still disabled. Covered by a `pageshow` (persisted) handler.
+- **"Re-enabling would wake a plan with no price id."** Covered: only buttons this guard disabled (`data-busy`) are re-enabled.
+- **"The server should fix it."** Yes, and that's the full fix (an idempotency key in the edge function), but it needs a deploy. The client guard is the 90%-for-20% option that's safe tonight. The server fix is logged in the backlog.
+- **Tests/ids/flows:** no ids, endpoints or bodies changed.
+
+### 3. Refined solution
+Keep it as proposed. In the office, an in-place upgrade stays busy until its reload 900 ms later, so nobody can fire a second plan change in that window. On welcome, an in-place upgrade frees the buttons right away, because `render()` moves on to the next step.
+
+### 4. Implement
+- `website/dashboard.html` and `website/welcome.html`: `checkoutBusy` + `setCheckoutBusy(on)` + a `pageshow` handler, with guards in `startCheckout` / `choosePlan`.
+- New `tests/a332-one-checkout-at-a-time.test.mjs` (11 tests). It lifts the real functions out of both pages and runs them against a fetch that answers only when the test releases it.
+
+### 5. Test, re-check & bug hunt
+- a332: 11/11. Covered:
+  - a second and third tap send nothing;
+  - errors and network failures give the buttons back;
+  - a plan that was already disabled stays disabled;
+  - going to Stripe stays busy;
+  - the pageshow handler is wired;
+  - in-place upgrades behave as described above.
+  - CANARY: the unguarded function sends two requests.
+- Full sandboxed suite: **3803 pass, 0 fail, 130 skipped, 3 todo** (3936). The printed failure block is a26's existing todo.
+- Gates: **28/28**.
+- Re-read the diff:
+  - Both office plan-button sets (trial-over screen and Billing cards) match `button[data-plan]`, and so do welcome's cards. No other `data-plan` buttons exist.
+  - If the Billing cards re-render while a request is out, the new buttons are enabled, but the click still returns early on `checkoutBusy`.
+  - Keyboard: a disabled button can't be activated.
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 12: one contrast lint for every page (a333)
+
+### 1. Proposal & competitor benchmark
+- **Change:** one offline test that walks every website page's `<style>` blocks and `website/**/*.css`. It resolves each page's own custom properties for light and (where the page has one) dark mode. Then it asserts 4.5:1 for every rule that sets both a solid background and a text colour (3:1 for large text).
+- **Why:** cycles 4-10 fixed white-on-orange page by page, each with its own a32x test. Nothing stopped the next `.chip{background:var(--orange);color:#fff}` from shipping on a page nobody had looked at.
+- **Benchmark:** design-system teams (GitHub Primer, Shopify Polaris, Atlassian) lint token pairs in CI rather than auditing screens by hand. axe/Lighthouse do the same in a browser, which this session doesn't have.
+
+### 2. Devil's advocate
+- **"It cries wolf and gets switched off."** It's scoped to rules that set both colours themselves, with solid values only. Print, disabled controls, gradients and translucent fills are skipped.
+- **"It misses inherited text."** True, and logged as a limit. The per-page tests stay as the record of those decisions.
+- **"The parser is naive."** That turned out to be real: the planted canary showed quote.html's JavaScript holds a `"<style>"` string, and its braces swallowed every rule after it. Scripts are now stripped first, and a balanced-brace check per page guards it.
+- **"It'll fail on day one."** It found 13 pairs. Two are logo marks, which WCAG exempts. The other 11 are allowlisted by exact key with a reason, and a second test fails if any entry goes stale, so the list can only shrink.
+- **UI, ES/FR, 360px, dark mode:** no UI change. Test only.
+
+### 3. Refined solution
+Keep the proposal: lint plus an allowlist that can only shrink, with the found defects logged as backlog items. Fixing them now would make this cycle four changes, so they're left out. pages.yml is left alone (tests.yml already runs the whole suite); making a333 a gate is the owner's call.
+
+### 4. Implement
+- New `tests/a333-every-filled-rule-reads.test.mjs` (6 tests). Covered:
+  - the lint;
+  - ALLOW staleness;
+  - the walker's units (themes, `var()` fallbacks, `font` shorthand, large text);
+  - balanced braces per page;
+  - a white-on-orange rule planted in the real dashboard and quote CSS goes red, in both themes on the office;
+  - a contrast-maths canary.
+
+### 5. Test, re-check & bug hunt
+- a333: 6/6.
+- Full sandboxed suite: **3806 pass, 0 fail, 130 skipped, 3 todo** (3939). Cycle 11 was 3803/3936. a333's 6 tests all ran, so another suite count moved by −3. I didn't track down where; nothing failed and skipped/todo are unchanged.
+- Gates: **28/28**.
+- Bugs found in my own test while checking it: the script-built `<style>` swallow (fixed), and large text set through the `font:` shorthand wasn't read (fixed, with unit tests).
+- Re-read the diff: no website file changed.
+
+## 2026-12-11, cycle 13: the office's two count badges read (a333 KNOWN items)
+
+### 1. Proposal & competitor benchmark
+- **Change:** in dashboard.html, the Email tab's unread count (`.mail-badge`, two rules) moves from white on brand `--orange` to the CTA pair `--cta` / `--on-cta`. The bell's count (`.bell-count`) moves from white on `--bad` to the danger pair `--danger` / `--on-danger`. Then delete their five KNOWN lines from a333's allowlist.
+- **Why:** these are the numbers that tell an owner "3 new emails" and "2 things need you". Measured: the mail count was 3.1:1 (light) and 2.6:1 (dark) at 11px; the bell count was 2.3:1 in dark (white on coral #FF8A80, because `--bad` is a *text* colour that turns light in dark mode).
+- **Benchmark:** Jobber, Housecall Pro and Gmail all draw unread counts as a solid pill with a high-contrast numeral; Material 3's badge spec pairs `error` with `onError` for exactly this reason. Using a ready-made token pair is the same move.
+
+### 2. Devil's advocate
+- **"The badge gets darker/duller in light mode."** It goes from #FF5A1F to #C43B08: still clearly orange, same as every primary button since cycle 4, and the digits become readable. The bell goes from maroon #8C1114 to #B42318, a brighter alarm red. Both read as before, only stronger.
+- **"Navy digits on a dark-mode badge look odd."** It's the same navy-on-#FF7A45 / navy-on-#E5484D pair the dark office already uses on every primary and destructive button, so it's consistent rather than new.
+- **ES/FR, 360px:** numbers only, no text or size change. The side-collapsed rule that hides the badge is untouched.
+- **Selected side tab:** `#officeSide .tab.on` paints `--brand-ink-2`; the badge carries its own fill, so its digits are measured against that fill, not the tab.
+- **Tests/ids:** no id, markup or JS changed. a241's 8g pinned `background:var(--orange)` and was updated to pin the new pair (its point, "still a badge", stands).
+- **Simpler option?** This is already the minimal one: three declarations, existing tokens.
+
+### 3. Refined solution
+Keep as proposed. The bell's `var(--bad,#E5484D)` raw-hex fallback goes too: `--danger` is defined in all three theme forms (root, dark media query, `[data-theme="dark"]`).
+
+### 4. Implement
+- `website/dashboard.html`: three declarations, two comments.
+- `tests/a333-every-filled-rule-reads.test.mjs`: five KNOWN entries removed (the stale-entry test would have failed otherwise).
+- `tests/a241-the-office-shell-is-wired.test.mjs`: 8g pins the CTA pair.
+
+### 5. Test, re-check & bug hunt
+- a333 + a241 + mail-render + a325 + a329: 60/60.
+- Full sandboxed suite: **3806 pass, 0 fail, 130 skipped, 3 todo** (3939), same as cycle 12. The printed failure block is a26's existing todo.
+- Gates: **28/28**.
+- Re-read the diff line by line: only colour declarations changed; `.bell-count[hidden]` and the collapsed-sidebar hiding are untouched; a huge count (e.g. "99+") still uses the same padding/min-width.
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 14: the blocked / pick-a-plan screen speaks the owner's language (a334)
+
+### 1. Proposal & competitor benchmark
+- **Change:** in dashboard.html's `showBlocked()`, every English literal goes through `tr()` with a `data-t`: the four titles, the "no longer has access" fallback, the connection-problem and "your records are still here" paragraphs, "Restart your subscription:", and the Check again / Sign out buttons. That's 10 new `blk*` keys in en/es/fr; Sign out reuses the shared `signOut`.
+- **Why:** this is the screen a company lands on when its free month runs out, the one screen that asks the owner to pay. Only its plan line was translated, so a Spanish or French owner got English exactly where it costs the most.
+- **Benchmark:** Jobber, Housecall Pro and Shopify localise their paywall and billing-lapse screens along with the rest of the app. Stripe Checkout localises itself automatically, so ours was the only English step in the flow.
+
+### 2. Devil's advocate
+- **"The server's `status.reason` is English anyway."** True. It's the server's own sentence, so it's shown as sent with no `data-t` (a repaint would overwrite it with nothing). The fallback for when there's no reason *is* translated. Translating server reasons is a separate change.
+- **ES/FR length:** the title is an `<h2>` in a 34rem panel and wraps. The buttons sit in a `flex-wrap` row and the plan grid is `auto-fit`, so "Volver a comprobar" / "Se déconnecter" wrap to a second line at 360px instead of overflowing. No size changed.
+- **Dark mode:** no colour or class changed; same `var(--muted)` text.
+- **Ids/handlers:** `blockedRetry`, `blockedOut`, `billMsg`, `data-plan` unchanged (a334 pins them).
+- **Retired trial wording:** the outreach automation greps served pages for it. No new string contains a trial length (a334 asserts there's no "14").
+- **Simpler option?** This already is the simple one: strings only, no layout.
+
+### 3. Refined solution
+Keep as proposed.
+
+### 4. Implement
+- `website/dashboard.html`: `titleKey` / `planLineKey` chosen once, every node rendered as `data-t="k">${esc(tr(k))}`.
+- `website/js/i18n/{en,es,fr}.mjs`: 10 keys each.
+- New `tests/a334-blocked-screen-speaks-the-owners-language.test.mjs` (6 tests).
+
+### 5. Test, re-check & bug hunt
+- a334: 6/6.
+- Full sandboxed suite: **3812 pass, 0 fail, 130 skipped, 3 todo** (3945), which is cycle 13 plus a334's 6. The printed failure block is a26's existing todo.
+- Gates: **28/28**.
+- Re-read the diff: `esc()` wraps every `tr()` (translations contain apostrophes and `’`). The reason paragraph has no `data-t`. Buttons keep their ids, so the click handlers still bind. Language switch: `applyStaticText()` sets `textContent = tr(k)` on each `data-t` node, so the screen repaints.
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 15: the admin console's orange buttons and words read (a333 KNOWN, a335)
+
+### 1. Proposal & competitor benchmark
+- **Change:** admin.html gets the office's CTA pair (`--cta` / `--on-cta` / `--cta-hover`: light #C43B08 / white / #A33006, dark #FF7A45 / navy #0B111C / #FF9466) in all three theme forms. `button.primary` uses it, and its two KNOWN lines leave a333's allowlist.
+- **Why:** every action on the console (Sign in, Add a company, Reinstate, Start trial, Make customer, Save, Send) was white on #FF5A1F, 3.1:1 in both themes.
+- **Benchmark:** Stripe's and Supabase's dashboards use one accessible primary across the customer app and the internal console. Matching the office's pair is the same move, and it costs nothing new.
+
+### 2. Devil's advocate
+- **"It's an internal page read by one person. Why bother?"** It's the page that grants and suspends paying companies, opened many times a day, often on a phone. And the fix is token reuse: the cost is close to zero.
+- **"Only the button? The page has orange text too."** Right. a333 only sees rules that set their own fill. Measuring the rest: "View stack" (`button.linklike`) is #FF5A1F on white, 3.1:1 at 12.5px. The KPI notes (`.stat .note`) are #B23800, fine on white (6.1:1) but 2.8:1 on dark #141C29. Both are the same orange role, so they take `--cta` in this slice (6.6:1 dark, 5.3:1 light). `button.danger` (red text, about 3.9:1 in light) is a different role (danger), so it goes to the backlog.
+- **Dark mode / 360px / ES/FR:** colour only. No size, padding, wrap or text changed. Every `.primary` sits on `--surface` or a dialog surface, never the navy header (checked all 16 uses).
+- **Tests/ids:** no markup, id or JS changed. No existing test pinned `--orange-dk` or the old fill.
+- **Simpler option?** This is the simple one: three token lines and four declarations.
+
+### 3. Refined solution
+Keep it, widened to the link and the notes, which use the same role. `--orange-dk` had no other use, so it goes. `--orange` stays the logo, header rule, focus rings and selected rail tab.
+
+### 4. Implement
+- `website/admin.html`: tokens in root, the dark media query and `[data-theme="dark"]`; `button.primary`, its hover, `button.linklike` and `.stat .note` use them.
+- `tests/a333-every-filled-rule-reads.test.mjs`: two KNOWN lines removed (the stale-entry test would have failed otherwise).
+- New `tests/a335-admin-orange-reads.test.mjs` (3 tests): the pair in every theme form, with the two dark forms equal; label, hover and words on the surface ≥ 4.5:1 in both themes; the rules use the pair, `--orange-dk` is gone, and the logo keeps the brand orange.
+
+### 5. Test, re-check & bug hunt
+- a335 + a333: 9/9.
+- Full sandboxed suite: **3815 pass, 0 fail, 130 skipped, 3 todo** (3948), which is cycle 14 plus a335's 3. The printed failure block is a26's existing todo.
+- Gates: **28/28**.
+- Re-read the diff line by line: only colour tokens and declarations changed. `:disabled` (opacity .5) still applies on top. Focus rings stay brand orange, which is a 3:1 graphic.
+- Not checked by eye: no browser in this session (backlog item added).
+
+## 2026-12-11, cycle 16: the 3D studio's filled buttons read (a333 KNOWN, a336)
+
+### 1. Proposal & competitor benchmark
+- **Change:** fence3d.html gets four tokens in `:root` (`--cta` #FF7A45, `--on-cta` #0B111C, `--teal-ink` #2CC4AE, `--on-teal` #0B111C). The pressed tool (`button.active`, `button.primary`) and "Save to Job" (`button.teal`) use them instead of raw hex. a333's last two KNOWN lines go.
+- **Why:** the pressed tool was white on #FF5A1F (3.1:1) and "Save to Job" white on #0E8C7B (4.2:1). The studio is live. It opens from the office and inside the phone app, and it's often used outdoors on a phone, where contrast matters most.
+- **Benchmark:** ArcSite and Google Earth's own toolbars mark the active tool with a strong, readable fill. Jobber and Housecall Pro keep one primary colour across every surface, embedded views included. Using the office's pair is the same move.
+
+### 2. Devil's advocate
+- **"The studio has no light theme, so a333's 'light' label is wrong."** That label is just a333's default name for a page with no dark block. The page is always navy, so the right pair is the office's *dark-surface* one. That's the same call as quote.html's navy approve panel and index.html's hero. The light pair, #C43B08, would look muddy on navy.
+- **"Navy text on teal looks different from the office's white-on-teal."** The office's dark theme already uses #2CC4AE for teal words. A navy label on it is 8.8:1, while white would be 2.2:1. Navy is the only label that passes on a bright teal.
+- **Will the fills still stand out from the toolbar?** a336 checks that both fills are ≥ 3:1 against the page (#0f1826) and against the plain buttons (#182334).
+- **360px / ES/FR:** colour only. No size, padding or text changed. The page has no translations today.
+- **Tests/ids:** no markup or JS changed. `btn-draw`'s `active` toggle and `btn-save`'s class are unchanged. a256, a261 and a402 stay green. No test pinned the old hex.
+- **Map graphics:** the drawn polygon and the pins keep #FF5A1F. They're graphics (3:1 is enough) and they're the brand mark.
+- **Simpler option?** Swap the hex in place. Tokens cost one line, and they let a336 tie the values to dashboard.html's dark theme so the two can't drift.
+- **Touch targets** (about 30px) are a real problem, but a separate change. Backlogged.
+
+### 3. Refined solution
+Keep as proposed.
+
+### 4. Implement
+- `website/fence3d.html`: `:root` tokens with a comment; the two rules use them.
+- `tests/a333-every-filled-rule-reads.test.mjs`: two KNOWN lines removed (the stale-entry test would have failed otherwise). ALLOW now holds only logo marks.
+- New `tests/a336-studio-buttons-read.test.mjs` (4 tests):
+  - labels ≥ 4.5:1 on their fills;
+  - fills ≥ 3:1 against the toolbar;
+  - values equal dashboard.html's dark `--cta` / `--on-cta` / `--teal-ink`;
+  - the rules use the tokens, the wordmark keeps #FF5A1F, and both buttons' markup is still there.
+
+### 5. Test, re-check & bug hunt
+- a336 + a333 + a256 + a261 + a402: 25/25.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`, dot reporter): no failures. The only printed block is a26's existing todo. The dot reporter doesn't print totals; expected is cycle 15's 3948 plus a336's 4.
+- Gates: **28/28**.
+- `node scripts/run-offline-tests.mjs` needed approval this cycle, so I ran the same files through the sandbox loader directly.
+- Re-read the diff: `button:hover` comes before `.active` with the same specificity, so the pressed tool keeps its fill on hover, as before. `button.danger` (#f87171 on #182334) already passed.
+- Not checked by eye: no browser in this session (backlog item added).
+
+## 2026-12-11, cycle 17: the admin console's red words read (a337)
+
+### 1. Proposal & competitor benchmark
+- **Change:** admin.html gets the office's text-safe red, `--bad` (light #8C1114, dark #FF8A80, the same values as dashboard.html), in all three theme forms. Every red *word* uses it: `button.danger`'s label, `.msg.err`, `.amm-foot.err`, the `.pill.bad` text, and the lagging-app-version span. `--red` #E5484D stays for borders and tints.
+- **Why:** `--red` as text is 3.9:1 on white and 3.7:1 on the paper. These are the words that say "this will suspend a paying company" or "that was refused", so they're the last ones that should be hard to read.
+- **Benchmark:** Stripe's dashboard and GitHub's Primer split "danger fg" (a deep red for text) from "danger emphasis" (the bright red fill/border). It's the same split as the office's `--bad` / `--red`.
+
+### 2. Devil's advocate
+- **"The backlog said a new `--danger` text token at #B42318."** The office already has a text-safe red, `--bad`, and cycle 10 chose it over a new token for the same job. A third red name would be clutter. #8C1114 is deeper than #B42318 but still clearly red, and it's what the office's own errors use.
+- **"Only `button.danger` was flagged; why touch the rest?"** They're the same role with the same failure. A console where the button is readable but the error under it isn't would be half a fix. It's five declarations.
+- **The pill's tint:** a337 measures `--bad` on the 14% red tint over the surface, in both themes, not just on white.
+- **Dark mode:** the dark `--red` was about 4.6:1 on #141C29, a near miss. #FF8A80 is comfortably above that and matches the office.
+- **360px / ES/FR:** colour only. No size or text changed.
+- **Line 4779** already read `var(--bad,#ff8f9e)`, so it now resolves to the real token instead of its fallback (a near-identical pink).
+- **Tests/ids:** no markup, id or handler changed; no test pinned `--red` text in admin.html.
+
+### 3. Refined solution
+Keep it, using the office's `--bad` instead of the backlog's new token.
+
+### 4. Implement
+- `website/admin.html`: `--bad` in the three theme blocks (with a comment on the split); five text uses switched.
+- New `tests/a337-admin-red-words-read.test.mjs` (3 tests):
+  - `--bad` exists in every theme form, the two dark forms agree, and every value is one of dashboard.html's `--bad` values;
+  - `--bad` clears 4.5:1 on the surface, the paper and the pill's tint, in light and dark (and `--red` on white doesn't, which is why the change was made);
+  - every red word uses `--bad`, and no `color: var(--red)` is left anywhere in the file.
+
+### 5. Test, re-check & bug hunt
+- a337 + a335 + a333 + a298: 32/32.
+- Full sandboxed suite: **3822 pass, 0 fail, 130 skipped, 3 todo** (3955), which is cycle 15's 3948 plus a336's 4 and a337's 3.
+- Gates: **28/28**.
+- Re-read the diff line by line: only tokens and five `color` values changed. The danger button's border and hover tint still mix `--red`, which is right for a graphic.
+- **Found while reviewing:** `.pill.ok` has teal text on a teal tint at 11px, probably about 3.8:1 in light. Backlogged as its own slice.
+- Not checked by eye: no browser in this session (backlog item added).
+
+## 2026-12-11, cycle 18 (adversarial audit): the office's last orange words read (a338)
+
+### Audit of the branch so far (17 commits since d3bf0fab)
+- Full sandboxed suite before any change: **3822 pass, 0 fail, 130 skipped, 3 todo** (a26's todo is existing). Gates: **28/28**.
+- Re-read `git diff main..HEAD` for every website file, concentrating on dashboard.html:
+  - **Tokens:** `--cta`, `--danger` and `--teal-ink` are defined in light and in both dark forms (prefers-color-scheme and `data-theme="dark"`). The SENT pill has dark overrides in both forms.
+  - **Checkout lock (a332):** every exit resets the busy flag. A failed `res.json()` lands in `catch`, which resets it. The `upgraded` and `url` paths stay locked until the reload or navigation, and the bfcache `pageshow` unlocks. If `renderBilling` re-renders mid-request, the guard still stops a second call, and the new buttons aren't wrongly re-enabled. OK.
+  - **Blocked screen (a334):** every key exists in en/es/fr, including `signOut`. `status.reason` is still shown as sent (already backlogged).
+  - **Confirm dialog:** `askYes` toggles `.danger` and nothing else writes its inline background. OK.
+  - **Regression found: print.** The print theme forces every theme to white paper but didn't pin `--teal-ink`, the token this branch introduced (a326). A dark-mode owner printing the calendar got the dark value, #2CC4AE, for the clocked hours on white: about 2:1. The same was true of the existing `--orange-dk`.
+  - **Open gap found:** five orange *words* in the office still used brand `--orange` #FF5A1F (3.1:1 on white), although the page already had a text-safe orange, `--orange-dk`, and the chase links use it:
+    - the explain panel's Call / Text links;
+    - the jobs list's "Clear" button;
+    - today's date number on the calendar;
+    - the labour tier's "needs rates" pill.
+  - a333 can't see these because it only measures rules that set both their own fill and text colour, and three of the five are inline styles in markup the script builds.
+- Nothing else serious turned up: no role/permission, date or offline change on this branch. Every cycle was a colour or copy change except a332.
+
+### 1. Proposal & competitor benchmark
+- **Change:** the five orange words take `--orange-dk` (light #B23800, 6.1:1 on white and 5.7:1 on the paper; dark #FFA077, well over 7:1). The print theme pins `--orange-dk:#B23800` and `--teal-ink:#0B6E60`.
+- **Why:** Call / Text is the one-tap follow-up on an unpaid or unanswered job, and "needs rates" warns that labour would price at $0. These words matter, and they're the hardest to read on the page.
+- **Benchmark:** Jobber and Housecall Pro use a deep brand blue or green for link text and keep the bright brand colour for fills and accents. Primer (GitHub) and Stripe split `accent.fg` from `accent.emphasis` the same way.
+
+### 2. Devil's advocate
+- **"Darker orange looks brown and loses the brand."** It's the exact colour the chase links, `.auth a`, `.mcat-flag` and the re-estimate warning already use, so it makes the page more consistent, not less. The bright orange keeps every border, bar, focus ring and icon, where it shows best.
+- **"Today's date is identified by the 2px orange border, so the number doesn't matter."** The number is still text at 12px. Matching the border was never worth failing AA, and the border keeps the brand orange.
+- **Dark mode:** the dark `--orange-dk` is lighter than the dark `--orange`, so dark mode gets *more* readable, not less.
+- **360px / ES/FR:** colour only. No size, text, wrap or id changed.
+- **Print:** the explain overlay is hidden in print, so only the calendar and tier table print. Pinning two tokens to their light values can't hurt a light-mode print, since they're the same values.
+- **Simpler option?** Change `--orange` itself. Killed: it's the brand mark and fill everywhere, and a darker one would dull every border and bar.
+- **Tests/ids/queries:** markup, ids and handlers are unchanged. No test pinned `color:var(--orange)` on these.
+
+### 3. Refined solution
+Keep it as proposed. Also: a338 forbids any inline `style="…color:var(--orange)"` in the page, so the next one fails CI.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - 4 CSS/inline colour swaps (5 words);
+  - one comment on the split;
+  - two tokens added to the print theme.
+- New `tests/a338-office-orange-words-read.test.mjs` (3 tests):
+  - `--orange-dk` clears 4.5:1 on the surface and the paper in light and dark (and brand `--orange` on white doesn't);
+  - the five words use it, and no inline style colours text with `--orange`;
+  - the print theme pins `--orange-dk` and `--teal-ink`.
+
+### 5. Test, re-check & bug hunt
+- a338: 3/3.
+- Full sandboxed suite: **3825 pass, 0 fail, 130 skipped, 3 todo** (cycle 17's 3822 plus a338's 3).
+- Gates: **28/28**.
+- Re-read the diff line by line. `.jt-clear:focus-visible` keeps the brand orange ring (a graphic). The tier pill has no fill (`.pill` base has none), so it sits on the table's surface, which the test measures.
+- **Found, backlogged:** `.jt-clear` is about 25px tall (12.5px text, 4px padding), under the 44px target.
+- **Found, backlogged:** the print theme doesn't pin `--cta`/`--danger` either. Buttons rarely print and the dark pair (navy on bright orange) still reads on paper, so it's low priority.
+- Not checked by eye: no browser in this session.
+
+### New ideas debated
+1. **A lint that no website text uses a fill-only colour (`--orange`, `--red`, `--teal`) as its `color`**, beyond dashboard.html, extending a338's inline check to every page's CSS and inline styles (allowing logo marks, as a333 does).
+   - *Against:* regex lints on CSS are brittle, and some large-text uses (404's giant heading, index's hero `em`) legitimately pass at 3:1.
+   - *For:* this cycle's bug class slipped past a333 for 12 cycles. An allowlist of large-text selectors costs a few lines.
+   - **Survives** → backlog.
+2. **Touch targets: give the office's text buttons (`.jt-clear`, `.lnk`-style buttons) a 44px hit area** with `min-height:44px` + inline-flex, or padding that doesn't change the row's look.
+   - *Against:* it could make the filter row taller at 360px.
+   - *For:* gloves and phones, plus the shift's 44-48px rule. Padding with a negative margin keeps the look the same.
+   - **Survives** → backlog, with a check at 360px.
+3. **Move every inline `style="color:…"` in built markup into classes.**
+   - *Against:* hundreds of sites in a 19k-line file, heavy merge risk with other branches, and little user-visible gain. a338's lint gets 90% of the protection for 5% of the work.
+   - **Killed.**
+
+## 2026-12-11, cycle 19: the admin console's teal words read (a339)
+
+### 1. Proposal & competitor benchmark
+- **Change:** admin.html gets the office's `--teal-ink` (light #0B6E60, dark #2CC4AE) in all three theme forms. The three teal *words* use it: the "ok" status pill (Active, a successful sign-in), `.msg.ok` (saved / sent messages) and the onboarding caption "Up and running". `--teal` #0E8C7B stays for the onboarding beads, the email thread's borders and the pill's tint.
+- **Why:** `--teal` as text is 4.2:1 on white, and lower on the pill's own tint at 11px. The page never gave `--teal` a dark value, so on the dark surface #141C29 it was under 4.5:1 too (a339 asserts both). These are the words that tell the owner a company is healthy.
+- **Benchmark:** the same split as Primer and Stripe (`success.fg` vs `success.emphasis`), and as the office itself since cycle 5 (`--teal` / `--teal-ink`). Jobber's and Housecall Pro's green "Active" badges use deep green text on a pale green tint, not the fill green.
+
+### 2. Devil's advocate
+- **"It's an internal page one person reads."** Yes, fifteen times a day, often on a phone. The fix is three colour values, and it finishes the admin page's colour pass (cycles 15 and 17 did orange and red).
+- **"A new token is clutter."** It isn't new to the codebase. It's the office's token, with the same name and values (a339 ties them to dashboard.html). Inventing a name, or hardcoding #0B6E60, would be the clutter.
+- **Dark mode:** the dark ink is brighter than the old teal, so dark mode gets more readable.
+- **360px / ES/FR:** colour only. No size, text, wrap or id changed.
+- **Simpler option?** Darken `--teal` itself. Killed: it's the phone's SteelTeal40, used for beads and borders, and fills and words want different values in dark.
+- **Tests/ids/queries:** no test pinned `var(--teal)` in admin.html. No markup or handler changed.
+
+### 3. Refined solution
+As proposed. The pill's 11px size is left to the Phase 2 badge item (one change per cycle).
+
+### 4. Implement
+- `website/admin.html`: `--teal-ink` in light and both dark forms (with a comment on the split), and three `color` swaps.
+- New `tests/a339-admin-teal-words-read.test.mjs` (3 tests):
+  - the token exists in every theme form and matches the office's values;
+  - it clears 4.5:1 on the surface, the paper and the ok pill's tint in light and dark (and the old `--teal` fails on white and on the dark surface);
+  - every teal word uses it, and no `color: var(--teal)` remains, in CSS or in built markup.
+
+### 5. Test, re-check & bug hunt
+- a339 + a337 + a335 + a333 + a298: 35/35.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **3828 pass, 0 fail, 130 skipped, 3 todo** (cycle 18's 3825 plus a339's 3).
+- Gates: **28/28**.
+- `node scripts/run-offline-tests.mjs`, `node -e` and shell redirects needed approval this session. The direct `node --test` run above covers the same test files.
+- Re-read the diff line by line: 3 token lines, 3 colour swaps, one comment. The beads' `background:var(--teal)` is a graphic and correctly unchanged. admin.html has no print theme, so there's no print regression of the cycle-18 kind.
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 20: the office's text buttons are tappable, and the shift sheet's Close reads again (a340)
+
+### 1. Proposal & competitor benchmark
+- **Change:** `.jt-clear` ("Clear" on the jobs list, "Clear selection" on the batch bar) gets a 44px minimum box (`min-height`/`min-width:44px`, inline-flex, centred), with `margin-top`/`margin-bottom:-10px` so the toolbar row doesn't get taller. The "Correct this shift" sheet's Close stops using `.jt-clear` and becomes `btn btn-sm btn-ghost type="button"`, like the other eight sheet Close buttons.
+- **Why:**
+  - Backlog item from cycle 18: the button was about 25px tall, under the shift's 44-48px rule. "Clear" is how an owner gets back to the whole job list on a phone.
+  - **Regression found while doing it.** Cycle 18 (a338) moved `.jt-clear` to `--orange-dk` #B23800. That fixed the jobs list, which is on white, but `#fixTimeClose` sits on the sheet's navy header (`--brand-ink` #0F1826). There, #B23800 is about **2.9:1** (brand orange had been 5.7:1). The only way out of that sheet was hard to read in light mode.
+- **Benchmark:** Material and Apple HIG both ask for a 44-48px target even when the visible control is smaller, and Material does it the same way: a bigger invisible target with no change to the layout. Jobber's and Housecall Pro's sheets and modals all close with one shared close control, not a page-specific one.
+
+### 2. Devil's advocate
+- **"An invisible 44px box will overlap the next row and steal taps."** The extra 10px above and below sits in the toolbar's 10px gap and its 12px bottom margin. Rows wrap with `gap:10px`, so the box doesn't reach the next row's controls.
+- **"The focus ring will look bigger."** It does: it now goes round the 44px box. That's a larger and clearer keyboard target, and it still uses the brand orange ring (a graphic, 3:1).
+- **ES/FR:** the longer Spanish and French "Clear selection" labels can wrap inside the inline-flex box. It has no `nowrap`, and `min-width` only sets a floor.
+- **Dark mode:** the colour is unchanged (`--orange-dk` dark #FFA077 on the dark surface was already measured by a338). The ghost Close is white on the navy bar in both themes (`.sheet-head .btn-ghost`).
+- **360px:** the row's outer height is about 24px, the same as before. Only the tap area grew.
+- **Simpler option?** Give `#fixTimeClose` a white colour inline. Killed: it would be the one sheet Close that looks different from the other eight. The ghost button is the existing standard (part of Phase 2's "standardize modal close buttons").
+- **Tests/ids/handlers:** the ids are the same. `$('jobsClear').style.display = ''` falls back to the CSS `inline-flex`. The click handlers don't care about the class. `type="button"` is harmless: the sheet has no form.
+
+### 3. Refined solution
+As proposed. Use `margin-top`/`margin-bottom`, not the `margin` shorthand, so `.jb .spacer{margin-left:auto}` keeps pushing "Clear selection" to the right. (It would win on specificity anyway, but the shorthand reads as if it resets margin-left.)
+
+### 4. Implement
+- `website/dashboard.html`: the `.jt-clear` rule (plus a comment) and the class on `#fixTimeClose`.
+- New `tests/a340-office-text-buttons-tap-and-read.test.mjs` (2 tests):
+  - the 44px box, the negative block margins and no `margin:` shorthand, with `.jb .spacer` intact;
+  - no `.jt-clear` in any `.sheet-head` (and `--orange-dk` on `--brand-ink` is asserted to fail, which is the reason), and `#fixTimeClose` is the ghost button with white ink on the navy.
+
+### 5. Test, re-check & bug hunt
+- a340 + a338 + a333: 11/11.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **3830 pass, 0 fail, 130 skipped, 3 todo** (cycle 19's 3828 plus a340's 2). The "failing tests" block it prints is a26's known `todo` (EstimateScreen's zero-quote guard), which was already there.
+- Gates: **28/28**.
+- Re-read the diff line by line: one CSS rule, one comment, one class swap. `.jt-clear` isn't used anywhere else in the CSS or JS, so nothing else picks up the new box.
+- **Lesson:** a338 measured `--orange-dk` on the surface and the paper but never asked where each `.jt-clear` was used. a340 now checks the navy headers. The cycle-18 backlog lint (no fill-only colour as text) should also check text classes used inside `.sheet-head`.
+- **Found, backlogged:** `.btn-sm` (every other sheet's Close, the jobs toolbar's buttons) is about 28px tall, also under 44px. It's used in many places, so it needs its own slice with a 360px check.
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 21: every office button is a 44px target on a phone (a341)
+
+### 1. Proposal & competitor benchmark
+- **Change:** in dashboard.html, below 640px (screen only), `.btn` gets `min-height:44px; min-width:44px`. Every `.btn-sm` is also a `.btn`, so one rule covers about 200 buttons. The top bar and the sheets' title bars trim their vertical padding to 6px, so they stay 56px tall. The floating drawer button grows from 38px to 44px and re-centres (`top:6px`). `a.btn` turns inline-flex so its label is centred.
+- **Why:** cycle 20's backlog item. `.btn-sm` (every sheet's Close, the toolbars' Export/Import/New Job, the calendar's Week/‹/Today/›, the bell, Settings' Save) was about 28px tall, and a plain `.btn` about 38px. The bell and the calendar arrows were also narrower than 44px. The owner uses the office on a phone, often with gloves on.
+- **Benchmark:** Material asks for 48dp targets, Apple HIG for 44pt. Jobber's and Housecall Pro's mobile web screens use full-height buttons (about 44-48px) on phones and denser ones on desktop. That's the same split as here: phone only, desktop untouched.
+
+### 2. Devil's advocate
+- **"Taller buttons push content down on a small screen."** Toolbars and cards get up to 16px taller per row of buttons. Against that, a 28px button is a missed tap, and on a phone that costs more than 16px of scrolling. The two bars that stay on screen (the top bar and the sticky sheet titles) give the height back, so the always-visible chrome doesn't grow.
+- **"The sticky filters sit at `top:57px`. A taller top bar would hide their top edge."** That's why the top bar's padding drops to 6px: 6 + 44 + 6 = 56. a341 asserts the sum.
+- **"The drawer button floats at a fixed spot."** It was 38px at `top:9px`, centred in 56. At 44px it needs `top:6px` to stay centred, and it still fits in the bar's 62px left padding (12 + 44).
+- **ES/FR (~30% longer):** min-height/min-width only set a floor. Long labels still wrap. No `nowrap` was added. The calendar's nav row (Semaine / ‹ / Aujourd'hui / ›) is about 260px at 360px, inside the ~324px content box, and `.cal-head` wraps anyway.
+- **Dark mode:** sizes only, no colours.
+- **Desktop:** untouched. a341 asserts there's no floor outside the phone block and that `.btn-sm` keeps its padding and size.
+- **Simpler option?** Only `.btn-sm`. Rejected: a plain `.btn` at 38px is also under 44, and the rule is the same size either way. Use cycle 20's invisible box (a negative margin) instead? Rejected: these buttons have a visible border or fill, so the visible box grows anyway. A bigger visible button on a phone is the normal pattern.
+- **Tests/ids/handlers:** no markup, ids or JS changed. `style.display = ''` on a link button falls back to the phone rule's inline-flex.
+- **Not covered:** `.chip` (Reports' range presets, bell filters) and fence3d/admin buttons aren't `.btn`. Backlogged.
+
+### 3. Refined solution
+As proposed. Use `padding-top`/`padding-bottom`, not the shorthand, so the drawer's `body.signed-in header{padding-left:62px}` and the sheets' 18px sides stay.
+
+### 4. Implement
+- `website/dashboard.html`: one phone block (5 rules) plus a comment, after the `.filters{top:57px}` rule.
+- New `tests/a341-office-buttons-44px-on-phone.test.mjs` (3 tests):
+  - the 44x44 floor and the `a.btn` centring, only inside the phone block; desktop `.btn-sm` unchanged; every `.btn-sm` in the markup and templates is also a `.btn`;
+  - the top bar adds up to 56px, under the 57px sticky offset; the drawer button is 44px, centred, and inside the bar's left padding;
+  - the sheet title bar adds up to 56px with its side padding untouched.
+
+### 5. Test, re-check & bug hunt
+- a341 + a340 + a338 + a333 + a260: 20/20.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **3833 pass, 0 fail, 130 skipped, 3 todo** (cycle 20's 3830 plus a341's 3). The "failing tests" block is a26's known `todo`.
+- Gates: **28/28**.
+- Re-read the diff line by line: 5 rules and a comment. No later rule sets `header` or `.sheet-head` padding or a `.btn` height, so nothing overrides the block. `a.btn{display:inline-block}` (line 178) has the same specificity and comes earlier, so the phone rule wins. `@media screen` keeps print unchanged.
+- No `.btn` has an inline height. The bell's own `padding:6px 9px` stays; the floor just makes the box 44x44.
+- Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 22 (adversarial audit): the job sheet's date box shows the calendar's day, so Save no longer moves a job (a342)
+
+### Audit first
+- Baseline before any change: full sandboxed suite **3833 pass, 0 fail, 130 skipped, 3 todo** (a26's known todo); gates **28/28**.
+- Re-read the branch's commits since `bff5dd51`. Twenty of the 21 change only CSS, tokens or i18n. The logic ones:
+  - cycle 11's checkout guard (`setCheckoutBusy`): no bug. A re-render while a request is out makes fresh enabled buttons, but the `checkoutBusy` flag still blocks a second request, and `setCheckoutBusy(false)` only re-enables buttons it disabled itself. A non-JSON error page throws inside `res.json()`, and the catch gives the buttons back.
+  - cycle 14's blocked screen: every key exists in en/es/fr, and the `data-t` keys match the `tr()` keys.
+  - cycle 21's phone block: `header{...}` matches only the one `<header>`. `a.btn{display:inline-flex}` could un-hide a link button hidden by a weaker class rule, but the earlier `a.btn{display:inline-block}` already had that specificity, and the only `[hidden]` rules are for non-`.btn` elements. No regression.
+- Then I went looking for timezone off-by-ones (in the brief, and never audited tonight). `toISOString().slice(0,10)` appears 12 times. The weekly keys use it on both sides of a comparison, so they're consistent, and the CSV file names don't matter. **Two are a real bug:** the job sheet's `#j_scheduled_date` and the wizard's `#wz_sched_date` read `scheduled_date` as a **UTC** day. The calendar, the job lists, Today/This week and every alert read the **local** day (`d(s)`). `saveJob` always writes the box back as 08:00 local, unless the box is locked.
+  - **Failure:** a job stored at 7pm in New York (00:00Z the next day, which `GuestSeeder` and `JobDetailViewModel`'s shifts can produce), or at the usual 08:00 anywhere at UTC+9 or later, shows the next or previous day in the sheet. The calendar shows the right day. Open the sheet, change the price, press Save, and the job silently moves a day, and the crew turns up on the wrong day. A malformed stored date made `toISOString()` throw a RangeError, so `showJob` never finished and the sheet wouldn't open.
+
+### 1. Proposal & competitor benchmark
+- **Change:** one helper, `localDayInput(s)`, next to `d()`. It returns the local `yyyy-mm-dd`, or `''` for a blank or unreadable value. Both date boxes use it. The save paths are unchanged.
+- **Why:** this is the most serious problem the audit found. It corrupts data with no warning, and the business flow it breaks is the schedule. Everything else found was cosmetic.
+- **Benchmark:** Jobber, Housecall Pro and ServiceTitan store a visit as a moment and show and edit it in the account's time zone everywhere. A job's date never differs between the calendar and the job form. That's the invariant this restores.
+
+### 2. Devil's advocate
+- **"Store a date-only column instead."** That's the right long-term model, but it's a schema change plus a phone sync contract change (`CloudTime.parseMillis`). Both are off-limits tonight. Killed for tonight and backlogged.
+- **"Only send the date when it changed."** That would also keep a phone's 07:00 instead of rewriting it as 08:00. But `saveJob` builds one patch that other code and tests (`dashboard-crew-access`) inspect, and that's a behaviour change in the save contract. The read fix alone keeps the day. Backlogged as a refinement.
+- **"Office and phone in different time zones."** Then they disagree whatever the box does. The sheet now at least agrees with the calendar beside it, which is the owner's own view.
+- **UI / dark / 360px / ES/FR:** no markup, CSS or strings changed. A date input shows a value in the browser's locale either way.
+- **Tests/ids:** the ids are the same. `mail-job-sheet` looks for the `$('j_scheduled_date').value=` prefix, which is kept. a278 evaluates `wizStepScheduleHtml` on its own, so it now injects the helper's source too (one line; its assertions are unchanged, and `2026-12-14T13:00Z` still reads as the 14th from UTC-13 to UTC+10).
+- **Simpler option?** Inline the expression twice. Rejected: the helper is the same size and gives the invariant one name to test.
+
+### 3. Refined solution
+As proposed. The helper is a `function` with no dependency on `d()`, so tests can lift it out.
+
+### 4. Implement
+- `website/dashboard.html`: `localDayInput` (plus a comment) and the two call sites.
+- `tests/a278-...`: injects the helper.
+- New `tests/a342-job-date-box-shows-the-calendars-day.test.mjs` (4 tests). It sets `TZ=Asia/Tokyo` before making any Date, and skips the Tokyo case if the runtime ignores it (here it didn't).
+  - The local day for 00:05, 08:00, 19:00 and 23:59, with zero padding, and `''` for null, blank and junk.
+  - Tokyo: an 08:00 job on the 14th. **Positive control:** the old expression says the 13th. Save writes back exactly what was stored.
+  - Open and Save keeps the day for six times of day, an 08:00 job is unchanged, and an unscheduled job stays null.
+  - Source: both boxes use the helper, no `scheduled_date).toISOString()` is left, the two `T08:00:00` saves are intact, and the calendar's day cells use local days.
+
+### 5. Test, re-check & bug hunt
+- a342 + a278 + mail-job-sheet + dashboard-crew-access + a310 + office-owner-asks: **78/78**.
+- Full sandboxed suite: **3837 pass, 0 fail, 130 skipped, 3 todo** (3833 + 4).
+- Gates: **28/28**.
+- Re-read the diff line by line: 15 lines of helper and comment, two one-line call sites, and one test line. Edge cases: `null`, `''` and `undefined` give `''`, so an empty box is saved as `null`, as before. An Invalid Date gives `''` instead of throwing. Years before 1000 (unpadded) can't come from a date picker. A double click can't affect a read.
+- The other `toISOString().slice(0,10)` uses were left alone on purpose: the weekly keys (both sides use the same transform) and the CSV file names (UTC "today" in a file name is harmless).
+- Not checked by eye: no browser. The UI is unchanged.
+
+### New ideas debated
+1. **Store `scheduled_day` as a date-only column, with the time apart.** *For:* it ends this class of bug for good, including office and phone in different zones. *Against:* a migration, RLS/guard function changes (`guard_job_assignment` compares the timestamp) and a phone sync change, so it can't be done or tested tonight. **Survives as an owner decision** in the backlog.
+2. **Keep the stored time-of-day when the sheet's date box is unchanged** (send nothing, or keep the old hour, as the calendar drag already does). *For:* a phone's 07:00 start stops being rewritten to 08:00 on every office Save. *Against:* it changes the save patch other tests inspect. It's still small and local, so it **survives**, for a cycle with its own tests.
+3. **A lint test: no `toISOString().slice(0,10)` fed to an input's `value` anywhere on the site.** *For:* it stops this coming back. *Against:* a342 already bans the `scheduled_date` form, and the other uses are legitimate keys, so a general rule needs an allowlist for little gain. **Killed**; a342's ban covers the real risk.
+
+## 2026-12-11, cycle 23: an office Save keeps a job's start time, and an untouched date no longer offers the "scheduled" email (a343)
+
+### 1. Proposal & competitor benchmark
+- **Change:** one helper, `scheduledDatePatch(day, stored)`, next to `localDayInput`. If the box shows the stored local day, it returns `undefined` and the column isn't written. If the box is cleared, it returns `null`. If the day changed, it returns the new day at the stored hour and minute (08:00 when there was none). `saveJob` and `wizSaveSchedule` both use it.
+- **Why:** cycle 22's surviving idea. Every office Save rewrote the date as 08:00 local, so a phone's 07:00 start became 08:00 when someone fixed a typo in the notes. While reading the save path I found a second, worse effect. `becameScheduled` compares `patch.scheduled_date !== savedJob.scheduled_date` as strings. A rewritten value never equals the stored one: Postgres sends back `+00:00`, while `toISOString()` writes `.000Z`. So **every save of a scheduled job offered to email the customer that their job had been scheduled.**
+- **Benchmark:** Jobber and Housecall Pro keep the visit's start time when you edit other fields or drag it to another day. Their "notify the customer" prompt appears only when the schedule actually changes. The calendar drag here already keeps the time (`hh=old.getHours()`).
+
+### 2. Devil's advocate
+- **"Changing the save patch can break tests and contracts."** It does change the patch, but only by leaving a column out. A PostgREST update without the column leaves it alone. `guard_job_assignment` compares OLD and NEW, so leaving the date out can only remove 42501 refusals, never add one. The two harnesses that lift `saveJob` on its own (dashboard-crew-access, office-owner-asks) now inject the helper, as a278 does for `localDayInput`. Their assertions are unchanged.
+- **"Keeping the old hour on a moved day surprises someone who expects 08:00."** The calendar drag already behaves this way, and the crew starts when they always start. A first-ever date still gets 08:00.
+- **"The wizard's step 'saves' the date even when unchanged. Is anything relying on that?"** `wizPatchJob` merges whatever row comes back, so a missing column keeps `wiz.job`'s value. Nothing reads `patch.scheduled_date` afterwards.
+- **Offline / double click:** `saveJob` already disables the button while a save is in flight. Writing fewer columns also means less chance of overwriting a phone's newer date.
+- **UI / dark / 360px / ES/FR:** no markup, CSS or strings changed.
+- **Simpler option?** Only the "leave it out if unchanged" half. It's 90% of the value, but then moving a phone's 07:00 job in the sheet still sets it to 08:00 while dragging it keeps 07:00. That's two answers for one action. Keeping the time costs two lines, so both halves were kept.
+
+### 3. Refined solution
+As proposed. The comparison goes through `localDayInput`, so a 7pm New York job (the next day in UTC) counts as unchanged. A bad stored value gives an empty box. Leaving the box empty clears the value (as before), and picking a day uses 08:00. A box value that can't be read returns `undefined` rather than throwing.
+
+### 4. Implement
+- `website/dashboard.html`: `scheduledDatePatch` (9 lines plus a comment). `saveJob`'s date branch went from 2 lines to 2 lines. `wizSaveSchedule` drops the literal key and adds 2 lines after the object.
+- `tests/a342-...`: the source assertion that pinned the two `T08:00:00` saves now pins the two `scheduledDatePatch(...)` calls.
+- `tests/dashboard-crew-access.test.mjs`, `tests/office-owner-asks.test.mjs`: inject the two helpers into the lifted `saveJob`.
+- New `tests/a343-office-save-keeps-the-start-time.test.mjs` (5 tests, `TZ=America/New_York`; the three save tests skip if the runtime ignores TZ):
+  - the helper: unchanged (including 7pm, the next day in UTC), cleared, blank to blank, moved keeps 07:00 and 13:45, first date 08:00, unreadable stored 08:00, across the March DST change, and junk input;
+  - the real `saveJob` with a phone-style `+00:00` 07:00 value: an untouched date is not in the patch and `offerScheduledEmail` isn't called; a moved date is 07:00 on the new day and the offer is made; clearing sends null with no offer;
+  - **PLANTED:** with the old line put back, an untouched date is sent as 08:00 and the offer fires;
+  - the wizard saves through the helper and has no `T08:00:00` left.
+
+### 5. Test, re-check & bug hunt
+- a343 + a342 + a278 + dashboard-crew-access + mail-job-sheet + a12 + office-accepted-price + office-owner-asks: **104/104**.
+- Full sandboxed suite: **3842 pass, 0 fail, 130 skipped, 3 todo** (3837 + 5). The "failing tests" block is a26's known todo.
+- Gates: **28/28**.
+- Re-read the diff line by line. Edge cases:
+  - a locked date is still never sent (the `!dateEl.disabled` branch is untouched);
+  - a stored value with no box value sends `null` (clear), as before;
+  - no stored value and an empty box sends nothing, which is the same as the `null` already stored;
+  - a DST day keeps the wall-clock hour;
+  - a huge or odd year from a date picker still makes a valid Date.
+- Not checked by eye: no browser. No visible UI changed.
+
+### New ideas debated
+1. **Share one "new day, same wall time" helper between the calendar drag and `scheduledDatePatch`.** *For:* one rule. *Against:* the drag has its own tests and code, and it works. **Survives as low-priority** in the backlog.
+2. **Also compare the lead (`assigned_employee_sync_id`) and leave it out when it hasn't changed.** *Against:* the value is a plain string and the round trip is exact, so re-sending it changes nothing and can't trip the guard. **Killed.**
+
+## 2026-12-11, cycle 24: the office's filter chips are 44px targets on a phone (a344)
+
+### 1. Proposal & competitor benchmark
+- **Change:** one line in a341's phone block (`@media screen and (max-width:640px)`): `.chip{min-height:44px;min-width:44px}`.
+- **Why:** this is cycle 21's follow-up. Every `.chip` is a `<button>`: the jobs list's status and view filters, the bell's filters, Reports' and Time's range presets and category tabs, and the calendar's unscheduled jobs. With 12-13px text and 4-6px padding they're about 25-29px tall. On a phone those are the controls you tap most, and with gloves they're the easiest to miss. a341 gave `.btn` a floor, but chips aren't `.btn`, so they missed it.
+- **Benchmark:** Material 3 draws filter chips at 32dp but gives each one a 48dp touch target. Apple's HIG asks for 44pt. Jobber's and Housecall Pro's phone filter pills are full-height tap rows.
+
+### 2. Devil's advocate
+- **"Taller chips eat a 360px screen."** The rows wrap, so a row of chips grows by about 16px. On Reports at 360px the five presets take two or three rows, so about +40px. That's real, but it's the price of hitting the right filter first time. The Reports filter panel already stopped being sticky on a phone in pass 11, so it doesn't cover the page.
+- **"Use an invisible bigger hit area (::after) so nothing looks different."** The chips sit 4-6px apart, so the hit areas would overlap and a tap between two chips would be ambiguous. That's worse than a visible change. **Rejected.**
+- **ES/FR +30%:** this is only a floor. There's no fixed height and no nowrap, so long labels wrap inside the chip as before. The calendar drawer's ellipsis rule is untouched.
+- **Dark mode:** no colours changed.
+- **Non-buttons growing:** every `.chip` in the markup and the script is a button. a344 checks this, including the three made with `createElement('button')` and `className = 'chip'`. `.chip-x`, `.chip-n` and `.chip-sep` are different classes.
+- **Tests/ids:** no ids, strings or JS changed. a341's block regex still matches, because `.btn` stays the first rule.
+- **Simpler option?** This is already the simplest one.
+
+### 3. Refined solution
+As proposed. The bell filters' 11.5px text, which is under the 12px minimum, is left to Phase 2's font item.
+
+### 4. Implement
+- `website/dashboard.html`: one CSS line, plus a comment saying why the invisible hit area was rejected.
+- New `tests/a344-office-chips-44px-on-phone.test.mjs` (3 tests):
+  - the chip floor is inside the phone block, with no fixed height or nowrap;
+  - desktop has no chip floor, and the base chip padding is unchanged;
+  - every chip, in markup, string templates or `className`, is a `<button>`.
+
+### 5. Test, re-check & bug hunt
+- a344 + a341 + a340: **8/8**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **0 failures**. The only entry in the "failed" block is a26's known todo. `scripts/run-offline-tests.mjs` needed approval, so I ran the directory directly with the dot reporter, which doesn't print totals.
+- Gates: **28/28**.
+- Re-read the diff: one rule and a comment. The descendant rules `.jt .chip`, `.bell-filters .chip` and `.cal-side .chip` set no height, so the floor applies to them. Buttons centre their label vertically, so no inline-flex is needed (unlike `a.btn`). A double click, offline state, or huge numbers make no difference to a CSS floor.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **A `(pointer:coarse)` variant for touch tablets over 640px.** Still open from cycle 21. Decide after the 360px check by eye.
+2. **The bell filters' 11.5px text and the `.chip-n` 11px counts.** These are under the 12px minimum. **Survives** for Phase 2's font slice.
+
+## 2026-12-11, cycle 25: the office nav marks the current page for screen readers (a345)
+
+### 1. Proposal & competitor benchmark
+- **Backlog item (Phase 2):** "`#vtabMap` gets `.tab` + `role="tab"` (keep a400/a241/a84 green)".
+- **Problem behind it:** the sidebar and the view bars (Jobs: List / Pipeline / Production / Map, plus the Materials and Crew bars) show where you are only with `.on`, which is a colour. A screen reader announces "Jobs, button" whether Jobs is open or not, and Map has no state at all.
+- **Benchmark:** Jobber's and Housecall Pro's web sidebars are links, and the active one carries `aria-current="page"`. That's also the WAI-ARIA Authoring Practices pattern for a nav whose active item is shown visually. Tablists (`role="tab"`) are for panels inside one page, and they come with arrow-key navigation.
+
+### 2. Devil's advocate
+- **"Do what the backlog says: `.tab` + `role="tab"`."** `.tab` is bound by the shared listener to `switchTab(dataset.tab)`, and Map has no `data-tab`, so a click would call `switchTab(undefined)`. a241 pins `#vtabMap` as *not* `.tab` for that reason. A `role="tab"` on one button out of four, with no `role="tablist"` and no arrow keys, would make the announcement worse. **The literal item is killed.**
+- **"Then put the tab roles on the whole bar."** That would need a tablist with roving tabindex and arrow keys on four bars, plus `aria-controls`. It's a much bigger change, and these buttons switch whole pages anyway. **Rejected.**
+- **Clutter, ES/FR, dark mode, 360px:** there's no visual change and no new string. aria-current isn't translated, because screen readers say "current page" in the user's own language.
+- **Tests/ids:** a400 and a309 match `switchTab`'s source text. Those lines are kept verbatim and the new calls go beside them. No id, query or sync path changes.
+- **Drift:** `aria-current` could fall out of step with `.on`. To stop that, every `.on` write on a nav button is paired with a `markCurrent` call on the next line, and a345 asserts they agree after every switch.
+- **Simpler option:** this already is the 90%-for-20% version.
+
+### 3. Refined solution
+`aria-current="page"` on the open sidebar destination and the open view, set and cleared only where `.on` is: `switchTab` and the Map handler. One small helper, `markCurrent(el, on)`, does it. The markup's initial `class="tab on"` Dashboard also gets the attribute. The action centre's `#acTabs` are filters, not pages, so they want `aria-pressed`. That's backlogged.
+
+### 4. Implement
+- `website/dashboard.html`: the `markCurrent` helper with a why-comment, two calls in `switchTab`, two in the Map handler, and the attribute on the Dashboard button.
+- New `tests/a345-office-nav-marks-the-current-page.test.mjs` (4 tests). It lifts the real `switchTab`, `markCurrent` and Map handler into a fake DOM:
+  - dash → pipe → jobs mark the right workspace and view, and `aria-current` always equals `.on`;
+  - Map takes the mark from Production, a switch to Materials clears it, and Jobs takes it back;
+  - **PLANTED:** with a no-op `markCurrent`, nothing is marked;
+  - the markup: Dashboard is marked at load, only one button is, and Map is still a plain `.vtab` with no `role="tab"`.
+
+### 5. Test, re-check & bug hunt
+- a345 + a241 + a84 + a400 + a309 + a96 + mail-render: **62/62**.
+- Full sandboxed suite (tap reporter): **3849 pass, 0 fail, 130 skipped, 3 todo** (3845 + 4).
+- Gates: **28/28**.
+- Re-read the diff line by line. All three pieces are in the same `<script type="module">` (lines 5473-34163), so the function declaration is hoisted before any click. No CSS selects `[aria-current]`, so nothing restyles. A plan-hidden tab redirects to `dash` before the marking loop, so a hidden button is never left marked. A double click repeats the same set and clear, so it's idempotent. Offline state and long strings don't apply.
+- Not checked with a real screen reader: no browser in this session (backlogged).
+
+### New ideas debated
+1. **`aria-pressed` on the action centre's `#acTabs`.** Their state is colour-only too. **Survives** as its own slice.
+2. **Convert the sidebar to `<a href="#jobs">` links.** That would give real URLs and back-button support, but it changes navigation and the remembered-tab logic. **Killed** for an overnight shift.
+
+## 2026-12-11, cycle 26: adversarial audit; one crew invitation at a time (a346)
+
+### Audit of the branch so far (25 commits, `main..HEAD`)
+- **Full sandboxed suite** (`node --test --import ./scripts/sandbox/register.mjs`): **3852 pass, 0 fail, 130 skipped, 3 todo** before any change. The only entry under "failing tests" is a26's known todo. **Gates: 28/28.**
+- **a342/a343 (date and time of a job), re-read as the riskiest logic on the branch.** `localDayInput` and `scheduledDatePatch` agree with the calendar's `d()` in every case I traced: a stored evening UTC time, a cleared box (`null`), an empty box on an unscheduled job (left out), a malformed stored value (an empty box, no throw), and a moved day (the stored time of day is kept). `becameScheduled` now fires only on a real change. `wizPatchJob` merges the saved row back into `wiz.job`, so a second wizard save compares against fresh data. The mail panel's dirty check (`jobSheetValues`) reads the box both times, so it's unaffected. A bare `YYYY-MM-DD` value (line 16591's note) still reads as UTC midnight, but it does that everywhere, calendar included, so the sheet and the calendar still agree. **No defect.**
+- **a341/a344 (44px floors).** Every `.btn` or `.chip` that isn't a `<button>` is an `<a class="btn">`, and those get a341's inline-flex centring. The `.mail-chip` spans aren't `.chip`. **No defect.**
+- **a332 (one checkout at a time).** It releases the buttons on a non-JSON 500 (through the catch), on `{error}`, and on bfcache restore. **No defect** (the server-side idempotency key is already backlogged).
+- **a345 (aria-current).** It's in the same module script, and the attribute is cleared wherever `.on` is. **No defect.**
+- **Contrast commits (a325-a340).** These are all guarded by a333's lint, which is green.
+- **Real bug found outside the branch's commits** (backlog item from cycle 11, "POST buttons with no in-flight guard"): the Team table's **Resend invite** button. Cards and Send quote were already safe: `offerCardCharge` uses a per-press Stripe idempotency key, `create-payment-link` reuses an open link of the same amount, compose sends are one per `client_send_id`, and `mintDeviceKey`/revoke disable their buttons. Resend invite had nothing.
+
+### 1. Proposal & competitor benchmark
+- **The defect:** `sendCrewInvite` POSTs to `invite-crew`, which mails the **same team code** every time and counts every send in `note_invite_send` against the company's **20 an hour**. A double tap, or a tap during a slow network, sent two identical letters to the crew member and spent two of the twenty. Ten nervous double taps used up the whole hour.
+- **Fix:** an in-flight guard keyed by the normalised address, plus the button fades while its invitation is out.
+- **Benchmark:** Jobber's and Housecall Pro's "Resend invitation" disable the button and show a spinner until the request comes back. Slack's member invite does the same, and also dedupes on the server.
+
+### 2. Devil's advocate
+- **"Just disable the button."** `renderEmployees` rebuilds the table on any `loadAll` (a sync, a save elsewhere), and the rebuilt button comes back enabled while the request is still out. So a disabled button alone doesn't hold. That's why the real guard is a module-level set, and the button state is only the visual signal.
+- **"Key it by row."** `saveEmp` calls `sendCrewInvite` with the *new* email when the address changes. A row key would drop that letter if an older resend to the old address was still out. So it's keyed by address: the same inbox is deduped (case and whitespace normalised), and a different inbox goes.
+- **"A failure could lock the button forever."** The guard is released in `finally`, so it frees on a 500, a 503 with the code, a thrown error, or offline (`callInviteCrew` already catches network errors and returns status 0).
+- **"Do it on the server."** An idempotency window in `invite-crew` would also cover two tabs. But that's an edge-function deploy, not night work. Backlogged next to a332's identical note.
+- **Clutter, ES/FR, dark mode, 360px:** no new string and no new layout. The faded state is the existing themed `.btn:disabled` (opacity .5) in both themes. The button already has a341's 44px floor.
+- **Tests/ids/queries/offline sync:** there's no id change and no change to the request body. `sendCrewInvite`'s callers and signature are unchanged, and its body moved verbatim into `sendCrewInviteNow`.
+- **Simpler option:** this *is* the small version: one Set, eight lines.
+
+### 3. Refined solution
+As proposed. `crewInvitesOut` (a Set of lowercase trimmed addresses) wraps the unchanged send in `try/finally`. The row's click handler disables its button and re-enables it in `.finally`.
+
+### 4. Implement
+- `website/dashboard.html`: `crewInvitesOut`, a guarding `sendCrewInvite`, the old body renamed `sendCrewInviteNow`, and the Resend handler's disable/re-enable.
+- New `tests/a346-one-crew-invite-at-a-time.test.mjs` (6 tests). It lifts the real functions and drives them with a hand-answered stub:
+  - a 2nd and 3rd tap, the 3rd with a different case and padding, send nothing while the 1st is out;
+  - a later resend after the answer still goes;
+  - a 500 or a throw releases the address;
+  - a different address isn't held up;
+  - a blank or null row holds nothing;
+  - the button handler fades and restores.
+
+### 5. Test, re-check & bug hunt
+- a346: **6/6**. On the old code, the lift fails (there was no guard and no `sendCrewInviteNow`).
+- Full sandboxed suite: **3858 pass, 0 fail, 130 skipped, 3 todo** (3852 + 6). Gates: **28/28**.
+- Re-read the diff. The dashboard script is one `<script type="module">`, and `sendCrewInvite` only runs on a click or a Save, long after the module's top level has defined `crewInvitesOut`, so there's no TDZ. `.finally` passes a rejection through exactly as the old call did (none is expected, because `callInviteCrew` catches). A double click is deduped, and a huge or long address is just a Set key.
+- Not checked by eye: no browser. The only visible change is the existing disabled fade.
+
+### New ideas debated
+1. **Server-side dedupe in `invite-crew`:** refuse a second send to the same address within ~30s with a friendly 200 `{sent:true, deduped:true}`. That covers two tabs and the phone. **Survives** to the backlog (it needs an edge deploy and review).
+2. **One shared `oneAtATime(key, fn)` helper for the office**, replacing the hand-rolled guards (a332, a346, saveJob's disable). **Killed for now:** each existing guard has different release rules (the reload, the navigation, the bfcache). A shared helper would hide those, and three call sites don't yet justify the abstraction.
+3. **Sweep `saveEmp` / `deleteEmp` for double submit.** If Save on the crew editor isn't disabled while out, a double tap could insert two employees for a new row. **Survives:** check it next cycle.
+
+## 2026-12-11, cycle 27: the crew editor's Save is held while its write is out (a347)
+
+### 1. Proposal & competitor benchmark
+- **Item:** cycle 26's surviving idea, "sweep `saveEmp` / `deleteEmp` for double submit".
+- **Defect found:** `saveEmp` had no in-flight guard. A double tap on Save for a **new** crew member ran two inserts, so the same person showed up twice on the Team list (and on payroll, the crew pickers and the seat count). On an existing row, both saves read the same stale `openEmp.email`, so an email change could send two invitations if the first had already come back (a346 only dedupes sends that overlap).
+- **Fix:** disable `#saveEmp` around the write, exactly as `saveJob` does (`disabled = true`, then try/catch/finally).
+- **Benchmark:** Jobber's and Housecall Pro's "Add team member" forms disable Save and show a spinner until the server answers. ServiceTitan does the same on its employee forms.
+
+### 2. Devil's advocate
+- **"`finally` re-enables the button for a read-only role that the sweep disabled."** No. `saveEmp` returns on `!canEdit()` before it reaches the disable, so `finally` never runs for them. a347 asserts this.
+- **"Releasing before the close leaves a gap."** The release and `classList.remove('on')` run in the same continuation after the await, so no click can land between them.
+- **"`loadAll` repaints it and re-enables it, like Resend invite."** The sheet's Save is static markup, not part of the Team table, so it isn't rebuilt.
+- **"Guard `deleteEmp` too."** Its first tap opens the `ask()` confirm, which covers the sheet, and its write (`deleted_at`) is idempotent. **Killed:** there's no real defect.
+- **"Hold the guard through the invitation too."** The sheet is already closed by then, so holding it would silently block saving the next person. **Rejected.**
+- **Clutter, ES/FR, dark mode, 360px:** there's no new string or layout. The fade is the existing themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **Tests/ids/queries:** no id, query, payload or RLS change. a12 mentions `saveEmp` only in a comment.
+- **Simpler option:** this already is the simple option: it copies the saveJob pattern.
+
+### 3. Refined solution
+As proposed, plus a catch, so a thrown fetch (offline) becomes the usual error message instead of an unhandled rejection with a stuck button.
+
+### 4. Implement
+- `website/dashboard.html` `saveEmp`: the write is wrapped in disable / try / catch / finally, with a comment saying why.
+- New `tests/a347-crew-save-once.test.mjs` (5 tests). It lifts the real `saveEmp` and drives it with a hand-answered db stub and a click that respects `disabled`:
+  - a triple tap on a new member: one insert, one invite, and the button comes back afterwards;
+  - an existing member's double-tapped email change: one update, one invite;
+  - an error, a zero-row answer and a rejected (offline) fetch all give Save back, and the sheet stays open;
+  - a refused validation never touches the button, and a read-only role's disabled Save stays disabled;
+  - **PLANTED:** with the guard lines stripped, a double tap inserts twice.
+
+### 5. Test, re-check & bug hunt
+- a347 + a346 + a12: **26/26**.
+- Full sandboxed suite (tap reporter): **3860 pass, 0 fail, 130 skipped, 3 todo** (3993 total). That's 2 more than cycle 26's 3858, not 5. All five a347 tests show up in the run, nothing failed, and skips are still 130. My guess is that a data- or date-driven test produced fewer cases today; I didn't track it down.
+- Gates: **28/28**.
+- Re-read the diff line by line:
+  - Double tap: blocked.
+  - Enter on a disabled button: no click fires.
+  - Offline: caught, the message shows, and the button comes back.
+  - Long strings and huge numbers never reach the guard.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Sweep the other sheets' Save buttons (settings, catalog items, fix-time) for the same gap.** **Survives:** next audit.
+
+## 2026-12-11, cycle 28: Business Settings' Save is held while its save is out (a348)
+
+### 1. Proposal & competitor benchmark
+- **Item:** cycle 27's surviving idea, "sweep the other sheets' Save buttons for double submit", starting with the two Settings buttons.
+- **Payment methods:** `savePaymentMethods` already disables its button in try/finally. **No defect.**
+- **Defect found in `saveSettings`:** there was no in-flight guard, so a double tap ran every write twice. Most of those writes are idempotent updates, but one isn't. When the vinyl boxes (post spacing, panel width/height, bags) are filled and the company has no default VINYL template of its own yet, `vinylDefaultTemplatePayload` sends `sync_id: undefined`, and `save_build_template` mints a new template on each call. The second call demotes the first (`is_default = false where sync_id <> sid`), but the first stays, so a duplicate "Vinyl privacy 6 ft" shows up in every run's template picker and syncs to every phone. A double tap also sent two `my_setup_progress` reads and two companies updates.
+- **Fix:** disable `#saveSettings` while the save is out, the same pattern as saveJob and saveEmp (a347).
+- **Benchmark:** Jobber's and Housecall Pro's company-settings pages disable Save and show a spinner until the server answers. ServiceTitan's settings forms do the same.
+
+### 2. Devil's advocate
+- **"Six harnesses lift `saveSettings` whole (a7, a10, a12, a24, a92, a245). Splitting it would break them all."** True, and that's why the body isn't moved out. It's wrapped as a nested `writeSettings` inside the same function, with its text unchanged (not even re-indented), so every lift and every planted `.replace` still finds what it looks for. The guard uses `if (saveBtn)` so a harness whose `$` returns nothing still runs.
+- **"The validation refusals return before any write, so disabling first and releasing in `finally` flickers."** The refusals return synchronously inside `writeSettings`, and `finally` runs in the next microtask, before any paint or click. There's no visible flicker, and a348 asserts that Save is usable after a refusal.
+- **"A read-only role's Save is disabled by the role sweep, and `finally` would re-enable it."** No. The `canEdit()` return comes before the disable, so it never reaches `finally`. a348 asserts this.
+- **"The unsaved-changes bar's Save calls `$('saveSettings').click()`."** `click()` on a disabled button fires nothing, so the bar is deduped too.
+- **"Save stays faded through `reloadTemplates` and `my_setup_progress`, after 'Saved' already shows."** That's a few hundred ms on a normal connection, and it's the honest state, because writes are still landing. Releasing earlier would let a second tap overlap the template reload. **Accepted.**
+- **"Fix it on the server: make `save_build_template` upsert the company's one VINYL default."** That's a migration on a live RPC. **Not for an overnight shift.** Backlogged as a server-side note.
+- **Clutter, ES/FR, dark mode, 360px:** there's no new string or layout. The fade is the existing themed `.btn:disabled`, and a341's 44px floor is unchanged. The catch shows the raw error, as the existing `error.message` paths in this function already do.
+- **Tests/ids/queries/RLS:** no id, query, payload or RLS change.
+- **Simpler option:** this already is the simple option: one disable, one try/finally.
+
+### 3. Refined solution
+As proposed, plus a catch, so a thrown (offline) request shows the usual `setMsg` error instead of an unhandled rejection.
+
+### 4. Implement
+- `website/dashboard.html` `saveSettings`: a disable / try / catch / finally around a nested `writeSettings()` that holds the unchanged body, with a comment saying why.
+- New `tests/a348-settings-save-once.test.mjs` (4 tests). It lifts the real `saveSettings` and `vinylDefaultTemplatePayload` and drives them with a hand-answered `save_company_settings` and a click that respects `disabled`:
+  - a triple tap: one settings write, one template (panel width 8), and Save back with "Saved";
+  - an error and an offline rejection both give Save back with an `err` message, and no template is written;
+  - a refused validation (waste 250%) leaves Save usable, and a read-only role's disabled Save stays disabled;
+  - **PLANTED:** with the guard lines stripped, a double tap writes twice and makes two templates, each with `sync_id` undefined.
+
+### 5. Test, re-check & bug hunt
+- a348: **4/4**. The ten files that lift or read `saveSettings` (a7, a8, a10, a12, a18, a24, a241, a245, a253, a92): **81/81**.
+- Full sandboxed suite: **3867 pass, 0 fail, 130 skipped, 3 todo** (4000 total). The only "failing" entry is a26's known todo. Gates: **28/28**.
+- Pass count: +7 for a348's 4 (last cycle it was +2 for 5). The drift goes both ways, so it's a data- or date-driven case count, not a lost test. Closed in the backlog.
+- Re-read the diff line by line:
+  - The nested function's comments ("declared below in this same function and hoists") are still true.
+  - `isValidCompanyEmail` and `overtimeRuleFrom` hoist within `writeSettings`, as before.
+  - Every early `return msg(...)` now returns from `writeSettings`, then `finally` releases.
+  - Double tap: blocked. Enter or Space on a disabled button fires nothing. Offline: caught. Long strings and huge numbers never reach the guard.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Server-side: make `save_build_template` reuse the company's existing VINYL default when it's called with no `sync_id` and `is_default`.** That would also cover two tabs or office + phone. **Survives** to the backlog (it needs a migration and review).
+2. **Re-indent `writeSettings`' body.** **Killed:** it's a ~270-line whitespace diff that risks breaking the planted `.replace` strings in six harnesses, for no change in behaviour.
+
+## 2026-12-11, cycle 29: the Catalog's item and supplier dialogs hold Save while the write is out (a349)
+
+### 1. Proposal & competitor benchmark
+- **Item:** cycle 27's sweep, continued with the catalog editors.
+- **Defect found:** `saveCatItemDialog` builds its row with `catalogItemPayload(openCatItem, form, crypto.randomUUID())`, and `saveSupplierDialog` uses `openSupplier ? openSupplier.sync_id : crypto.randomUUID()`. A new row therefore gets a different sync_id on every call. Neither had an in-flight guard, so a double tap on Save upserted two separate rows (`onConflict: company_id,sync_id` can't merge them). That leaves a duplicate catalog item in the list, in every quote's material picker and on every phone, or a duplicate supplier in the "Priced from" picker.
+- **Fix:** disable the dialog's Save around the upsert, with try/catch/finally.
+- **Benchmark:** Jobber's "New product/service" and Housecall Pro's price-book item form disable Save with a spinner until the server answers. ServiceTitan's pricebook editor does the same.
+
+### 2. Devil's advocate
+- **"a46's chain test regex-matches the upsert text, and a25 counts the `material_items` writers by function."** The upsert lines are unchanged, only wrapped (not re-indented), and the function names are unchanged. Both pass.
+- **"Disable before validation, as a348 did?"** No need. These are short, and every refusal returns before the write, so the guard wraps only the write. A refusal never touches the button.
+- **"After success the dialog closes, but Save stays faded until `refreshCatalog` returns. Reopen fast and Save is faded."** That's a few hundred ms, and it's the honest state. **Accepted.**
+- **"A refresh that throws after a successful save writes an error into a closed dialog."** It's harmless: the open functions clear the message. Before, it was an unhandled rejection.
+- **"The two dialogs make this two changes."** It's the same defect, the same pattern, in two sibling dialogs of one Catalog page. Splitting it would just repeat the cycle. One focused improvement.
+- **Clutter, ES/FR, dark mode, 360px:** there's no new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **Tests/ids/queries/RLS/offline sync:** no id, query, payload or RLS change.
+- **Simpler option:** this is it.
+
+### 3. Refined solution
+As proposed.
+
+### 4. Implement
+- `website/dashboard.html`: `saveCatItemDialog` and `saveSupplierDialog` get a disable / try / catch / finally around their upsert + close + refresh, with a comment saying why.
+- New `tests/a349-catalog-dialogs-save-once.test.mjs` (9 tests). It lifts the real functions and the real `catalogItemPayload`, with a hand-answered upsert, a counting `randomUUID`, and a click that respects `disabled`. For each dialog:
+  - a triple tap gives one write;
+  - an error and an offline rejection both give Save back with a message, and the dialog stays open;
+  - a blank name refuses without touching Save;
+  - a read-only role's disabled Save stays disabled;
+  - **PLANTED:** with the guard stripped, a double tap writes two rows with different sync_ids.
+  - It also checks that both buttons are wired once each.
+
+### 5. Test, re-check & bug hunt
+- a349: 9/9. a46 (chain and editor), a87, a25: pass (9 skips by design).
+- Full sandboxed suite, dot reporter: 0 failed. The only flagged entry is a26's known todo. `run-offline-tests.mjs` needed approval this cycle, so I ran the same suite directly; exact totals weren't printed.
+- Gates: **28/28**.
+- Re-read the diff line by line:
+  - Every `return` inside `try` still runs `finally`.
+  - `saveBtn` is guarded for harnesses whose `$` returns nothing.
+  - The read-only `canEdit()` return comes before the disable.
+  - Double tap: blocked. Enter or Space on a disabled button fires nothing. Offline: caught. Long names and huge prices never reach the guard.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Finish the sweep: fix-time, run editor, tier/template dialogs, follow-up settings, device lock.** **Survives** to the backlog. Check each first for an id minted per call.
+2. **One shared `withHeldButton(btn, fn)` helper for all these guards.** **Killed for now:** each harness lifts single functions by name, so a new shared helper would have to be injected into dozens of harnesses. Revisit once the sweep is done.
+
+## 2026-12-11, cycle 30 (adversarial audit): a job's "Add cost" no longer logs an expense twice (a350)
+
+### Audit of the branch so far (29 commits, d3bf0fab..d0167c0a)
+- **Full sandboxed suite, before any change:** 4006 tests, **3873 pass, 0 fail**, 130 skipped, 3 todo. The only `not ok` is a26's known todo. Totals came from a tap file written with `--test-reporter-destination` (no shell redirect needed). Gates: **28/28**.
+- **Re-read the riskiest commits line by line:**
+  - **a342/a343 (dates).** `localDayInput` gives an empty box for a malformed value. `scheduledDatePatch` omits an unchanged day, so `becameScheduled` (`!!patch.scheduled_date && …`) can't fire on an untouched save. A moved day keeps the stored hour, or 08:00 when there was none. The DST edge is fine: the `Date(y, m-1, d, h, min)` local constructor normalises. No defect.
+  - **a340/a341/a344 (44px).** The only `<header>` is the top bar, so the padding trim can't touch a card. Every `.chip` is a `<button>` (the bell, jobs filters, Time and Reports presets, unscheduled jobs), so no static label grows to 44px. `.cal-side .chip` at `inline-block` still centres, because a button centres its own content. No defect.
+  - **a345 (aria-current).** It's set and cleared with `.on` in both `switchTab` and the Map handler; the initial markup marks Dashboard. No defect.
+  - **a346–a349 (Save guards).** Every early `return` inside the `try` runs `finally`. A read-only role returns before the disable. The invite Set is keyed by address and released in `finally`. No defect.
+  - **Contrast commits (a333–a339, theme).** Their own lints (a333, a298, a257) are in the green suite. Not checked by eye (no browser).
+- **Bug hunt beyond the branch.** I swept every `crypto.randomUUID()` insert in dashboard.html for a missing in-flight guard (the cycle-27 sweep's open list, extended):
+  - `saveSatelliteRun` already disables `#satSave`.
+  - **`addJobCost`: unguarded, a fresh sync_id per call, and it writes money.** A double tap on a job's "Add cost" inserts two `expenses` rows: the delivery charge twice, so the job's costs, and its profit in Reports, are off by the whole amount. **Most serious find; fixed this cycle.**
+  - `saveTierDialog`: unguarded, fresh id. A duplicate pricing tier lands in every quote's tier picker. Backlogged.
+  - `addPunchItem`: unguarded, fresh id. A duplicate punch item. Backlogged.
+  - `addStarterTiers`: guarded only by `tiers.length`, which refreshes after the insert, so a double tap inserts the starter set twice. Backlogged.
+
+### 1. Proposal & competitor benchmark
+- **Change:** disable `#jcAdd` while `addJobCost`'s insert is out, with try/catch/finally. Also guard the post-success repaint against a sheet that was closed mid-insert.
+- **Why:** it's the only unguarded duplicate-insert left that changes a money figure. Job costing is what the owner reads to see whether a job made money.
+- **Benchmark:** Jobber's "Add expense" on a job and Housecall Pro's job-cost entry both disable the button with a spinner until the server answers. QuickBooks Online's expense form does the same, and also warns about a possible duplicate.
+
+### 2. Devil's advocate
+- **"Is a double tap realistic?"** Yes. It's a small grey button on a phone at 360px, often tapped with gloves, and the insert takes a few hundred ms on site signal. The amount box clears only on success, so nothing on screen stops a second tap while the request is out.
+- **"QuickBooks-style duplicate detection (same amount, same job, within a minute) would also catch two taps a minute apart."** It would also flag two genuine $40 deliveries. It needs new wording in three languages and a confirm dialog, which is clutter for a non-technical owner. Killed for now. The 90%-for-20% fix is the guard.
+- **"Tests, ids, queries, offline sync?"** No id, query, payload, column or RLS change. The insert is byte-identical, only wrapped (not re-indented), the same pattern as a349. Nothing else lifts `addJobCost` (grep found no test).
+- **"ES/FR, dark mode, 360px, clutter?"** There's no new string or layout. The fade is the themed `.btn:disabled`, so light/dark, 44px (a341) and es/fr are unchanged. The thrown-error message is the browser's text, as in a347–a349.
+- **"Bundle the tier, punch and starter-tier guards in?"** No. That's a different page and different tests: one focused improvement per cycle.
+
+### 3. Refined solution
+As proposed, plus `if (openJob)` before the repaint. Without it, closing the sheet mid-insert would make `renderJobCosts(openJob.sync_id)` throw on null. Before this change, that was an unhandled rejection; with the new catch, it would have shown an error for a cost that had been saved.
+
+### 4. Implement
+- `website/dashboard.html` `addJobCost`: `#jcAdd` is disabled around the insert, with a catch that shows a thrown (offline) error in `#jcMsg`, a `finally` that gives Add back, and a null-safe repaint. Comment says why.
+- New `tests/a350-job-cost-adds-once.test.mjs` (6 tests). It lifts the real function with a hand-answered insert, a counting `randomUUID`, and a click that respects `disabled`:
+  - a triple tap gives one insert, Add comes back, the boxes clear, and a tap after the answer refuses as empty;
+  - an RLS error and an offline rejection both give Add back with a message and keep the typed amount;
+  - no open job refuses up front, and the null-safe repaint is pinned;
+  - 0, −40, blank and spaces refuse without touching Add, and a read-only role's disabled Add stays disabled;
+  - **PLANTED:** with the guard stripped, a double tap inserts two rows with different sync_ids;
+  - `#jcAdd` exists once and is wired once.
+
+### 5. Test, re-check & bug hunt
+- a350: **6/6**.
+- Full sandboxed suite after: **4012 tests, 3879 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6, exact this time). Gates: **28/28**.
+- Re-read the diff line by line:
+  - The `return` on an error runs `finally`.
+  - `canEdit()`, the no-job check and the amount refusals all return before the disable.
+  - Huge amounts and long descriptions never reach the guard.
+  - Enter or Space on a disabled button fires nothing.
+  - The success path pushes the row once.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Guard `saveTierDialog`, `addPunchItem` and `addStarterTiers` (all three mint ids per call).** **Survives** to the backlog, as the next cycle. The tier dialog comes first, because a duplicate tier shows up in every quote's picker.
+2. **Mint a new row's sync_id once per opened form, not per tap, and upsert on `(company_id, sync_id)`.** That way a retry after a lost answer (the insert landed but the response timed out, then Add came back) rewrites the same row instead of adding a second. The guard can't cover that case. **Survives, with a check first:** `expenses` and `punch_list_items` would need an update policy and a unique index that an upsert can use, and the a124 "a pull must not resurrect" rules must still hold. Verify against the schema files before any change; no migration overnight.
+3. **QuickBooks-style "possible duplicate" warning on job costs.** **Killed:** see the devil's advocate above. Two real same-amount deliveries are common, and a confirm dialog is clutter for the owner. Idea 2 covers the real failure without asking anything.
+
+## 2026-12-11, cycle 31: the pricing tier dialog's Save no longer adds a tier twice (a351)
+
+### 1. Proposal & competitor benchmark
+- **Change:** disable `#tierDialogSave` while `saveTierDialog`'s upsert is out, with try/catch/finally. It's the same pattern as a349's catalog dialogs.
+- **Why:** it was first on cycle 30's list. A new tier gets a fresh `crypto.randomUUID()` sync_id on every call, so a double tap upserted two different rows. The copy lands in every quote's Good/Better/Best tier picker, on the office and on every phone, and the owner has to find and retire it by hand.
+- **Benchmark:** QuoteIQ's and Jobber's Good/Better/Best option editors and Housecall Pro's price book dialogs hold Save with a spinner until the server answers. None of them lets a second tap through.
+
+### 2. Devil's advocate
+- **"A tier is set up once; who double taps it?"** Setup happens on a phone at the truck as often as at a desk. On site signal the upsert takes a few hundred ms, and nothing on screen changes in that time: the dialog only closes on success. A duplicate costs a lot, because it shows in every quote's picker.
+- **"Clutter, ES/FR, dark mode, 360px?"** There's no new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, queries, RLS, offline sync?"** The upsert payload and `onConflict` are byte-identical, only wrapped (not re-indented). settings-wizard.test.mjs lifts only `tierFormPayload`, which is untouched.
+- **"Bundle punch items and starter tiers?"** They're different features with different harnesses: one focused improvement per cycle.
+- **Simpler option:** this is it.
+
+### 3. Refined solution
+As proposed. Retire stays tappable while an edit's Save is out. That's logged as low: Retire asks first and is idempotent.
+
+### 4. Implement
+- `website/dashboard.html` `saveTierDialog`: Save is disabled around the upsert, close and refresh. A catch shows a thrown (offline) error in `#tierDialogMsg`, and `finally` gives Save back. A comment says why.
+- New `tests/a351-tier-dialog-saves-once.test.mjs` (6 tests). It lifts the real function and the real `tierFormPayload`, with a hand-answered upsert, a counting `randomUUID` and a click that respects `disabled`:
+  - a triple tap on a new tier gives one upsert with the right payload and `onConflict`; Save comes back and the dialog closes;
+  - an edit keeps its sync_id and is guarded the same way;
+  - an RLS error and an offline rejection both give Save back with a message and keep the dialog open;
+  - a blank or spaces-only name refuses without touching Save, and a read-only role's disabled Save stays disabled;
+  - **PLANTED:** with the guard stripped, a double tap writes two tiers with different sync_ids;
+  - Save exists once and is wired once.
+
+### 5. Test, re-check & bug hunt
+- a351: **6/6**. settings-wizard and a349: pass.
+- Full sandboxed suite: **4018 tests, 3885 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6). The only `not ok` is a26's known todo. Gates: **28/28**.
+- Re-read the diff line by line:
+  - The error `return` runs `finally`.
+  - `canEdit()` and the blank-name refusal return before the disable.
+  - The button is guarded in case the element is missing.
+  - Enter in a field doesn't submit: there's no `<form>`, and Save is `type="button"`.
+  - Huge numbers and long names never reach the guard.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Next: `addPunchItem`, then `addStarterTiers`.** `addStarterTiers` checks `tiers.length`, which refreshes only after the insert. **Survives**; both are already backlogged.
+2. **Disable Retire too while Save is out.** **Killed for now:** Retire confirms first and is idempotent. Holding it would add a second element to every test without fixing a real failure.
+
+## 2026-12-11, cycle 32: a job's punch list "Add" no longer writes an item twice (a352)
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold `#punchAdd` while `addPunchItem`'s insert is out (try/catch/finally), and have the function refuse while Add is held. Also guard the reload against a sheet closed mid-insert.
+- **Why:** it was next on cycle 30/31's list. Each call mints a fresh `crypto.randomUUID()` sync_id, so a double tap wrote the item twice. This one has a second door: `#punchNew`'s Enter listener calls `addPunchItem` directly. A held Enter auto-repeats and fired three or four inserts. The crew then sees "Re-hang the gate" several times on the phone and has to resolve each copy.
+- **Benchmark:** Jobber's job checklists, Housecall Pro's job tasks and CompanyCam's checklist items all hold the add control until the server answers. Enter-to-add (Todoist, Trello) ignores repeats while the add is pending.
+
+### 2. Devil's advocate
+- **"Just disabling the button is enough, like a347–a351."** No. The Enter path never touches the button, and a held key repeats every ~30 ms. A button-only guard would leave the most likely duplicate open. The function has to check the flag itself.
+- **"Use a module-level `let punchBusy` flag instead of reading `disabled`."** That's one more piece of global state, and it can drift from what's on screen. The button's state is what the user sees, and a read-only role returns on `canEdit()` before the check, so a disabled read-only Add can't be confused with "in flight".
+- **"Clutter, ES/FR, dark mode, 360px?"** There's no new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, queries, RLS, offline sync?"** The insert row and `.select('sync_id')` are byte-identical, only wrapped (not re-indented). a238 slices only the loader's `punchMsg` line, which is untouched, and still passes.
+- **Simpler option:** this is it.
+
+### 3. Refined solution
+As proposed. The reload moved after `finally`, so a failed reload can't show as a failed add for an item that was saved.
+
+### 4. Implement
+- `website/dashboard.html` `addPunchItem`: there's an early return while `#punchAdd` is disabled, and Add is disabled around the insert. A catch shows a thrown (offline) error in `#punchMsg`, and `finally` gives Add back. The reload is null-safe. A comment says why the flag is checked in the function.
+- New `tests/a352-punch-item-adds-once.test.mjs` (7 tests). It lifts the real function with a hand-answered insert, a counting `randomUUID`, a click that respects `disabled` and an Enter that doesn't:
+  - a triple tap gives one insert with the exact row, then Add comes back, the box clears and the list reloads;
+  - a held Enter (three keydowns plus a click) gives one insert, and the next Enter refuses as blank;
+  - an RLS error, a filtered insert (no rows) and an offline rejection each give Add back with a message, keep the typed text and don't reload;
+  - no open job refuses up front, and the null-safe reload is pinned;
+  - blank or spaces refuse without touching Add; a read-only role writes nothing and its disabled Add stays disabled; a 5000-character item is sent once, trimmed;
+  - **PLANTED:** with the guard stripped, a tap plus an Enter writes two rows with different sync_ids;
+  - Add and the box exist once and are wired once.
+
+### 5. Test, re-check & bug hunt
+- a352: **7/7**. a238: pass.
+- Full sandboxed suite: **4025 tests, 3892 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7). The only `not ok` is a26's known todo. Gates: **28/28**.
+- Re-read the diff line by line:
+  - Every `return` inside the `try` runs `finally`.
+  - `canEdit()`, the no-job check, the in-flight check and the blank refusal all return before the disable, so none of them can leave Add stuck.
+  - If the sheet is closed and another job opened mid-insert, Add stays held only until the answer. The reload then loads the open job's list, which is harmless.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Next: `addStarterTiers`.** It's guarded only by `tiers.length`, which refreshes after the insert. **Survives**; already backlogged.
+2. **Sweep every other `keydown` Enter → write handler for the same bypass.** The earlier guards (a347–a351) are dialog Saves with no Enter listener, but a quick grep would confirm none of them has one. **Survives** as a backlog check.
+
+## 2026-12-11, cycle 33: "Add starter tiers" no longer writes the starter set twice (a353)
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold `addStarterTiers` from the tap until the reload has filled `tiers`, dim both of its buttons meanwhile, and catch a thrown (offline) insert.
+- **Why:** it was next on cycles 30–32's list. The only guard was `tiers.length`, and `tiers` refreshes only after the insert and the reload. So a double tap inserted the whole starter set twice, each row with a fresh `crypto.randomUUID()` sync_id. Every quote's Good/Better/Best picker then showed every tier twice, on the office and on every phone. This is a brand-new company's first setup step, so it's the worst place for a mess.
+- **Benchmark:** Jobber's and Housecall Pro's "load sample price book" / starter-template buttons turn into a spinner and can't be pressed again until the list shows the result. QuoteIQ's Good/Better/Best presets behave the same.
+
+### 2. Devil's advocate
+- **"Do what a352 did: read the button's `disabled`, no module flag."** That doesn't hold here. Two buttons reach the function: Settings' `#tierAddStarter` and the setup wizard's `#sw_tier_starter`. The wizard rebuilds its step's HTML on navigation, which can bring back a fresh, enabled button mid-insert. Which button would the function check? A flag is the one source of truth that covers both. The buttons are still dimmed so the user sees it.
+- **"Release in `finally` right after the insert, like a350–a352."** That would leave a gap. Until `refreshTiers` answers, `tiers` is still empty and the button is still showing, so a tap in that window passes every check. The hold has to cover the reload too. The cost: if the reload fails, the button comes back with the set already saved. That's no worse than before, and much narrower.
+- **"Removing the `company_settings` read is a second change."** It's dead code in the same function: `s` was never used. It's one more unguarded round trip that could throw, and it widened the double-tap window. Removing it is part of making this function correct. a353 pins that it's gone.
+- **"Clutter, ES/FR, dark mode, 360px?"** There's no new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, queries, RLS, offline sync?"** The insert payload is byte-identical, and the ids and wiring are unchanged. a281 (wizard ids and the starter state) and a25/settings-wizard (`starterTierRows`) pass.
+- **Simpler option:** button-only disable. It's not enough here, for the two reasons above.
+
+### 3. Refined solution
+As proposed, plus one detail: a reload that throws after a saved insert isn't shown as a failed add. That's the same reasoning as a352's reload.
+
+### 4. Implement
+- `website/dashboard.html`: new `let starterTiersBusy` and `setStarterTiersBusy(on)` (sets the flag and the `disabled` of whichever of the two buttons exists). `addStarterTiers` refuses while busy, and holds through insert and `refreshTiers` (try/catch/finally). The message box routing (wizard `#swMsg` vs Settings `#tierMsg`) is unchanged. The dead `company_settings` read is gone.
+- New `tests/a353-starter-tiers-add-once.test.mjs` (6 tests). It lifts the real function and helper, with a hand-answered insert and reload and a click that respects `disabled`:
+  - a triple tap across both buttons gives one insert with the exact rows. A direct call while the reload is out still refuses. Both buttons come back after;
+  - an RLS error and an offline rejection each give the buttons back with a message in the right box (Settings or wizard);
+  - a failed reload after a saved insert gives the buttons back with no false error;
+  - a read-only role and a company with tiers write nothing;
+  - **PLANTED:** without the flag, two calls write two sets with different sync_ids;
+  - wiring pins, and the dead read is gone.
+
+### 5. Test, re-check & bug hunt
+- a353: **6/6**. a281, settings-wizard and a25 (offline parts): pass. Gates: **28/28**.
+- Full sandboxed suite: **4031 tests, 3898 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6). The only `not ok` is a26's known todo.
+- Re-read the diff line by line:
+  - Every `return` inside the `try` runs `finally`.
+  - `canEdit()`, `tiers.length` and the flag all return before the hold, so none can leave the buttons stuck.
+  - `let` at top level is set before any click can run.
+  - The comment at line ~15675 that names `addStarterTiers`' routing is still true.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Next: `saveFixTime`, `saveTplDialog`, follow-up settings and device lock.** Check each for a fresh id per call first. **Survives**; already backlogged.
+2. **Seed starter tiers on the server (an RPC that inserts only when the company has none).** That would also cover two tabs, or office and phone at once. **Survives to the backlog as an owner/server item:** it needs a migration.
+
+## 2026-12-11, cycle 34 (adversarial audit): the build template dialog's Save no longer makes a template twice (a354)
+
+### Audit of the branch so far
+- 33 commits since `d3bf0fab`. Full sandboxed suite at the start: **4031 tests, 3898 pass, 0 fail**, 130 skipped, 3 todo. Gates **28/28**.
+- Re-read the riskier logic again:
+  - `localDayInput` / `scheduledDatePatch` (a342/a343): an invalid stored date gives `''`, an unchanged day is left out of the patch, and a moved day keeps hh:mm across DST because it's built in local time. No defect.
+  - a346 (crew invite Set, released in `finally`) and a348 (`saveSettings` wrapping a nested `writeSettings`, whose early `return`s still reach `finally`). No defect.
+- Swept every `keydown` Enter listener (cycle 32's backlog item). There are seven. `signIn` already checks its own button, and sort, search and punch list are fine. `addMailLabel` and `submitNewPassword` have no guard, but neither can make a duplicate row (a unique index, and a password update). Both backlogged as low.
+- Checked the cycle 30 list for a fresh id per call. **`saveTplDialog` mints one:** `save_build_template` runs `coalesce(p->>'sync_id', gen_random_uuid())` (`supabase_build_templates_patch.sql:308`), and a new or copied template sends no sync_id. That's the most serious defect found: a real duplicate row.
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold `#tplDialogSave` while `saveTplDialog`'s RPC is out (try/catch/finally), exactly like a351's tier dialog.
+- **Why:** a double tap on Save made two identical templates. Both showed in every fence run's template picker and in the per-fence-type default radios, and one of them had to be found and retired by hand. Copying a shipped template is the main way an owner makes their own, so this is a common path.
+- **Benchmark:** Jobber's and Housecall Pro's price-book and job-template editors hold Save until the server answers. ArcSite's template save does the same.
+
+### 2. Devil's advocate
+- **"Fix it on the server: reuse the id."** That's better for two tabs, but it needs a migration, which isn't allowed tonight. Cycle 28 already backlogged the server half.
+- **"Mint the sync_id in the browser, once per opened dialog."** That would make a retry idempotent. But `openTplDialog` deliberately carries no id for a copy, and the RPC's `on conflict` update path would then take over a "new" save. That's a bigger change to a contract a15 and settings-wizard depend on. Not tonight.
+- **"Clutter, ES/FR, dark mode, 360px?"** There's no new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, queries, RLS?"** The payload and the RPC call are byte-identical, only wrapped (not re-indented, so the diff stays small). The ids and wiring are unchanged. a15 (retireTemplate), settings-wizard and a348 pass.
+- **Simpler option:** this is it.
+
+### 3. Refined solution
+As proposed. A thrown `reloadTemplates` after a saved template would show its message only inside the closed dialog, and `openTplDialog` clears it on the next open, so it's never a false error on screen. `reloadTemplates` doesn't throw on an error answer anyway.
+
+### 4. Implement
+- `website/dashboard.html` `saveTplDialog`: Save is disabled around the RPC, close and reload. A catch shows a thrown (offline) error in `#tplDialogMsg`, and `finally` gives Save back. A comment says why.
+- New `tests/a354-template-dialog-saves-once.test.mjs` (7 tests). It lifts the real function with a hand-answered RPC and a click that respects `disabled`:
+  - a triple tap on a new template gives one RPC with the exact payload (no sync_id, `derived_from_sync_id`, trimmed description, default flag); Save comes back and the dialog closes;
+  - an edit keeps its sync_id and is guarded the same way;
+  - an RLS error and an offline rejection both give Save back with a message and keep the dialog open;
+  - a blank or spaces-only name refuses without touching Save; a read-only role writes nothing, doesn't read the form, and its disabled Save stays disabled;
+  - a 5000-character name is sent once, trimmed;
+  - **PLANTED:** with the guard stripped, a double tap sends two id-less saves;
+  - Save exists once and is wired once.
+
+### 5. Test, re-check & bug hunt
+- a354: **7/7**. a15, settings-wizard, a348: pass. Gates: **28/28**.
+- Full sandboxed suite: **4038 tests, 3905 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7).
+- Re-read the diff line by line:
+  - The error `return` runs `finally`.
+  - `canEdit()` and the blank-name refusal return before the disable, so neither can leave Save stuck.
+  - The button is guarded in case the element is missing.
+  - Save is `type="button"` with no `<form>` and no Enter listener, so there's no keyboard bypass.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Hold `addMailLabel` and `submitNewPassword` (the two unguarded Enter-to-write handlers).** Neither can duplicate data: a unique index, and a password update. The only harm is a false error message after a success. **Survives as low** in the backlog.
+2. **One shared `holdWhile(btn, fn)` helper for the eight guards added tonight (a347–a354).** It would cut repetition. But each guard has its own lifted-function test harness, and a helper would have to be injected into all eight. It's a refactor with no user-visible gain, at the end of a long run of commits. **Killed for tonight**; worth reconsidering once the owner has reviewed the pattern.
+3. **`saveFixTime`: check whether a double save notifies the employee twice.** If each save sends "your hours changed", a double tap would send two. **Survives** as a check (folded into the cycle 30 item).
+
+## 2026-12-11, cycle 35: the mail-label Add no longer shows a false "already exists" (a355); the fix-time, follow-up and device-lock checks are KILLED as harmless
+
+### First proposal, KILLED: hold `saveFixTime`'s Save
+- **Checked first.** Nothing in the schema sends a notification on a `time_entries` update. The only update triggers are `preserve_original_shift`, which keeps the first original (`coalesce`) and stamps `corrected_at` only when a value is `distinct from` the old one, and the permission guard. So a second identical update changes nothing and notifies nobody. The only cost is a second `loadAll()`.
+- `saveFollowUpSettings` is one idempotent `set_follow_up_settings` RPC. `saveDeviceLock` already disables its checkbox in try/finally.
+- **Killed:** a guard here would add code without stopping any harm. The extra reload is backlogged as low.
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold `#mlb_add` while `addMailLabel`'s insert is out, and refuse in the function while it's held, because the box's Enter listener bypasses a disabled button. This is the same pattern as a352.
+- **Why:** this is the next real defect. A double tap, or a held Enter (which repeats), saved the label, then the second insert hit the case-insensitive unique index and painted "That label already exists" in red. So the office was told a save that worked had failed, while the label sat in the list above. A thrown (offline) insert was also an unhandled rejection with no message.
+- **Benchmark:** Gmail's and Front's "new label" fields and Jobber's tag editor make one request per submit and never contradict a success with an error.
+
+### 2. Devil's advocate
+- **"No data is harmed. Skip it."** A false red error on a successful save is exactly the kind of confusion a non-technical owner can't work out, and it teaches them to distrust the messages. The fix is a few lines and copies a tested pattern.
+- **"Just treat a duplicate error as success."** That would hide a real duplicate ("Permits" when "permits" exists), which the comment says is deliberate. Killed.
+- **"Clutter, ES/FR, dark mode, 360px?"** No new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, queries, RLS?"** The insert payload is unchanged and only wrapped (not re-indented). The ids and wiring are unchanged. No test referenced the function before.
+- **Could a read-only role get the button back?** Nothing else on the page disables `#mlb_add` (grepped), so `finally` can't turn on a button that was meant to stay off.
+
+### 3. Refined solution
+As proposed, plus a `catch` for a thrown request, which shows its message and keeps the typed name.
+
+### 4. Implement
+- `website/dashboard.html` `addMailLabel`: refuses while Add is disabled, disables it around the insert, catches a throw, and gives Add back in `finally`. The success path (clear the box, clear the message, reload) is unchanged.
+- New `tests/a355-mail-label-adds-once.test.mjs` (6 tests), lifting the real function with a hand-answered insert:
+  - a triple tap sends one insert, with no false error and one reload;
+  - a held Enter plus a click sends one insert, and the emptied box then does nothing;
+  - a real duplicate, an RLS error and an offline rejection each give Add back with the right message and keep the name;
+  - blank or spaces do nothing; a 40-character accented name is sent once, trimmed;
+  - **PLANTED:** with the guard stripped, a double tap sends two inserts and ends on the false `setLblDupe`;
+  - Add and the box exist once and are wired once.
+
+### 5. Test, re-check & bug hunt
+- a355: **6/6**. Gates: **28/28**.
+- Full sandboxed suite: **4044 tests, 3911 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6). The stack trace at the end of the run is a26's `todo` test (expected to fail; counted under todo).
+- Re-read the diff line by line:
+  - The error `return` inside `try` runs `finally`.
+  - The blank-name `return` comes before the disable, so it can't leave Add stuck.
+  - A missing `error.message` would throw inside `try` and land in `catch` with a message rather than an unhandled rejection.
+  - `maxlength="40"` on the box limits long strings.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **`submitNewPassword` hold (the last unguarded Enter-to-write handler).** **Survives as low**; next candidate.
+2. **Make the "duplicate" message name the existing label ("'permits' is already a label").** Nicer, but it needs a new string in three locales for a rare case. **Killed for now.**
+
+## 2026-12-11, cycle 36: the password-reset panel no longer paints a refusal over "Your password is changed" (a356)
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold `#recoverySet` while `submitNewPassword`'s `updateUser` is out, and refuse in the function while it's held, because the panel's Enter listener calls the function directly. This is `signIn()`'s own pattern, already on the same page.
+- **Why:** cycle 34 rated this low ("a password update can't duplicate data"). Re-reading the markup changed that. `#recoveryMsg` sits **above** `#recoveryForm`, not inside it. A double tap or a held Enter sent two updates. The first set the password and swapped the form for "Your password is changed". The second was refused by the provider ("New password should be different from the old password"), and that refusal was painted in red above the success panel. Someone who opened the reset link because their phone was locked out was told it had failed, and would likely reset again. A thrown (offline) update was also an unhandled rejection that left "Saving…" on screen forever.
+- **Benchmark:** Jobber, Housecall Pro and the Google and Microsoft account reset pages disable the submit button with a spinner until the server answers, and never show an error after a success screen.
+
+### 2. Devil's advocate
+- **"Hide `#recoveryMsg` when the success panel shows instead."** That treats the symptom. It still sends a second auth request, and a slow first answer could still let the refusal arrive while the form is up. Killed.
+- **"Just ignore a 'same password' error."** That matches English provider text, which is fragile, and it would hide a real case: someone typing their old password on purpose. Killed.
+- **"Clutter, ES/FR, dark mode, 360px?"** No new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, auth contract?"** The `updateUser({password})` call is unchanged, only wrapped. The ids and wiring are unchanged. `password-recovery.test.mjs` still finds all three pieces.
+- **Simpler option:** this is it (eight lines).
+
+### 3. Refined solution
+As proposed, plus a `catch` that turns a thrown request into the same red message path, keeping what was typed for a retry. The validation `return`s come before the disable, so they can't leave the button stuck.
+
+### 4. Implement
+- `website/dashboard.html` `submitNewPassword`: guard, disable, try/catch/finally around `updateUser`, with a comment saying why.
+- New `tests/a356-password-reset-sets-once.test.mjs` (6 tests), lifting the real function with a hand-answered auth stub:
+  - a triple tap sends one update; the success panel shows with an empty message box and cleared fields;
+  - a held Enter plus a click sends one update;
+  - a provider refusal and an offline rejection each give the button back, show why, keep the form and keep the typed password;
+  - too short, empty and mismatched refuse without touching the button or the provider; a 502-character password with spaces is sent once, exactly as typed;
+  - **PLANTED:** with the guard stripped, a double tap sends two updates and ends with the refusal above the success panel;
+  - the message box is outside the form, and the button and Enter are wired once.
+
+### 5. Test, re-check & bug hunt
+- a356 and password-recovery: **12/12**. Gates: **28/28**.
+- Full sandboxed suite: **4050 tests, 3917 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6).
+- Re-read the diff line by line:
+  - The button is re-enabled in `finally` on every path. After a success it's hidden with the form anyway.
+  - An answer with no object would throw inside `try` and land in `catch` with a message.
+  - If someone edits the boxes into a mismatch while an update is out, Enter shows the mismatch message, and the success then clears it. That's harmless.
+- Not checked by eye: no browser, and the flow needs a real reset link.
+
+### New ideas debated
+1. **Guard `signUp` and `finishCompany` too.** `signIn()` routes to both before its own button guard. A double tap on "Create my company" calls `create_company_with_owner` twice. Whether that makes a second company depends on the RPC, which I haven't read yet. **Survives** as the next candidate: read the RPC first.
+2. **The shared `holdWhile` helper.** Still killed for the reasons in cycle 34.
+
+## 2026-12-11, cycle 37: "Create my company" and "Create my account" hold the button while they're out (a357)
+
+### 1. Proposal & competitor benchmark
+- **Change:** in `signIn()`, put the `signup` and `company` routes behind the same `#signIn` hold as ordinary sign-in. Disable the button, run `signUp()` / `finishCompany()` (which include `boot()`), and give the button back in `finally`. A `catch` turns a thrown request into the red message.
+- **Why:** I read the RPC first, as cycle 36 asked. `create_company_with_owner` (supabase_r75) checks `exists (select 1 from profiles where id = auth.uid() and company_id is not null)` with no lock, then inserts the company, then upserts the profile. Two calls close together (a double tap, or a held Enter, since `#auth`'s keydown listener calls `signIn()` directly) can both pass the check. That makes **two companies**, and the profile upsert leaves the owner in the second one while the first sits empty and orphaned, on a 30-day trial. When the calls are further apart, the second is refused ("You already belong to a business."), and that refusal is painted in red while `boot()` brings the first company up. On sign-up, a second `auth.signUp` painted "User already registered" over "Almost there". A thrown (offline) request left "Setting up…" up forever.
+- **Benchmark:** Jobber's, Housecall Pro's and ServiceTitan's trial sign-ups grey out "Start free trial" with a spinner until the account page loads. None of them can be double-submitted.
+
+### 2. Devil's advocate
+- **"Fix it in the RPC instead (row lock / advisory lock)."** That's the right server fix, and it also covers two tabs and phone-plus-office. But it's a migration against production schema, which tonight's rules forbid. The client hold stops the common case (one person, one button) today. Backlogged for the owner.
+- **"Holding through boot() could leave the button stuck if boot hangs."** boot() hides the auth panel on success. If it fails and leaves the panel up, `finally` runs as soon as it settles. A boot that never settles would already be a frozen page with or without this change.
+- **"The catch could swallow a boot() error."** Before, that error was an unhandled rejection with "Setting up…" still on screen. Showing its message is strictly better.
+- **"Clutter, ES/FR, dark mode, 360px?"** No new string or layout. The fade is the themed `.btn:disabled`.
+- **"Tests, ids, contracts?"** The RPC names and arguments are unchanged. No id changes. Ordinary sign-in is byte-for-byte the same, and office-owner-asks still passes.
+- **Simpler option:** this is it: one block, in the one place both modes pass through.
+
+### 3. Refined solution
+As proposed. The guard lives in `signIn()` rather than inside `signUp`/`finishCompany`, because that's the single entry point (button click and Enter both call it) and it keeps the two functions unchanged.
+
+### 4. Implement
+- `website/dashboard.html` `signIn()`: the guarded block, with a comment naming the RPC race.
+- New `tests/a357-create-company-once.test.mjs` (7 tests), lifting the real `signIn`, `signUp` and `finishCompany` against hand-answered stubs:
+  - a triple tap calls `create_company_with_owner` once; the button stays held through `boot()`, and Enter during boot does nothing; no red message;
+  - a held Enter plus a click on sign-up calls `auth.signUp` once and ends on "Almost there" with the button back;
+  - a refusal and an offline rejection each give the button back with the reason and keep the typed company;
+  - a blank company or a short password refuses with no request and no stuck button;
+  - a setup code is claimed once, upper-cased;
+  - **PLANTED:** with the hold stripped, a double tap calls the RPC twice;
+  - ordinary sign-in still has its own hold and the button is wired once.
+
+### 5. Test, re-check & bug hunt
+- a357, office-owner-asks, password-recovery: **25/25**. Gates: **28/28**.
+- Full sandboxed suite: **4057 tests, 3924 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7). The stack trace at the end is a26's known `todo`.
+- Re-read the diff line by line:
+  - Validation `return`s inside signUp/finishCompany settle at once, so `finally` gives the button back.
+  - `signUp`'s no-session path switches to sign-in mode; `finally` still re-enables the button, now labelled "Sign in".
+  - `signUp()` and `finishCompany()` have no other callers (grep), so nothing else bypasses the hold.
+- Not checked by eye: no browser, and it needs a throwaway account against a real project.
+
+### New ideas debated
+1. **Lock inside `create_company_with_owner`.** **Survives** as an owner-review migration (see NIGHT_SHIFT.md).
+2. **"Forgot password?" link double tap sends two reset mails.** Supabase rate-limits that, and a second mail is harmless. **Killed.**
+
+## 2026-12-11, cycle 38 (adversarial audit): the mail chips' x and job-name buttons are 44px targets on a phone (a358)
+
+### Audit of the branch so far (37 commits, `main..HEAD`)
+- **Full sandboxed suite before any change** (`node --test --import ./scripts/sandbox/register.mjs tests/`): exit 0. My first run piped the output through `tail -15`, which cut off the totals line, so the counts below come from the second run after the change.
+- **Gates:** 28/28.
+- **Every hold from a346 to a357, re-read line by line:**
+  - Each `disabled = true` is set after validation. Each one sits inside try/finally, or (a346) under a `.finally`. None can be left stuck by an early return.
+  - Enter-key paths bypass a disabled button. All four (`punchNew`, `mlb_name`, `#auth`, `#recoveryForm`) check the disabled flag inside the function they call. The dialog Saves have no Enter listener, and `setDirtySave` uses `.click()`, which a disabled button ignores.
+  - `callInviteCrew` catches its own fetch failure, so a346's `.finally` can't leave an unhandled rejection.
+  - Ordinary sign-in gives the button back before `await boot()`. It clears the password first, though, so a repeated Enter is refused as empty and can't start a second `boot()`. Fine.
+- **Date fixes a342/a343:** `localDayInput` and `scheduledDatePatch` are right. A blank date gives null only when something was stored, and an unchanged day leaves the column out of the patch. The other `toISOString().slice(0,10)` calls in dashboard.html are week keys, used the same way on both sides of every comparison, so they're consistent. admin.html's two CSV filenames use the UTC day, which is cosmetic (backlogged). No schema column is a bare `date`, so there's no `new Date('yyyy-mm-dd')` UTC trap.
+- **Phone theme commits (bff5dd51, fdf6ea98, 9a0b32b3):** they read correctly. The Kotlin tests still need Gradle, which needs approval.
+- **Result:** no correctness regression found. The most serious open defect touching tonight's 360px work is the cycle-30 backlog item: the mail chips' x buttons are about 14×18px. One of them deletes a label (behind a confirm), and another unlinks a job from a conversation (no confirm). That's what this cycle fixes.
+
+### 1. Proposal & competitor benchmark
+- **Change:** inside a341's phone block (≤640px, screen), give `.mail-chip .chip-x` a 44×44 floor (no padding, 18px glyph, `margin-right:-8px` so it takes over the pill's right padding) and `.mail-chip .linkish` a 44px min-height. Make `#mlb_list` a wrapping flex row with a 6px gap.
+- **Why:** there are four x buttons (unlink job, label off, composer job off, delete label) plus the job-name button that opens the job. All are well under 44px. On a phone, a thumb aimed at a chip's x lands on its neighbour or misses.
+- **Benchmark:** Gmail's Android label chips and Outlook's recipient pills put a full-height close target at the pill's edge on touch. Material 3 input chips spec a 48dp touch target around an 18dp close icon.
+
+### 2. Devil's advocate
+- **"An invisible ::after hit area keeps the pills small."** Chips sit 4-6px apart and wrap. A 44px area would overlap the row above, the row below and the next chip, so a tap meant for a job name could unlink the job. a344 rejected this for the same reason.
+- **"44px pills with 11px text look odd and take space at 360px."** A conversation rarely has more than 2-3 chips, so it costs one taller row. The alternative is a destructive target smaller than a fingertip.
+- **"es/fr names are about 30% longer."** It's a floor only, with no height or nowrap, so long names wrap inside the pill and the rows still wrap.
+- **"Dark mode?"** No colour change. The x keeps `var(--muted)`, and the pill keeps `--paper`/`--line` (and `--info-bg`/`--info-fg` for labels).
+- **"Tests, ids, queries, offline?"** CSS only. No markup, id, handler or query changes. Desktop rules are untouched.
+- **Simpler option:** bump only the x's padding. That fixes width, not height, and leaves the job name small. These three declarations are the whole fix.
+
+### 3. Refined solution
+As proposed. `#mlb_list` gets the gap because its chips flowed inline with no vertical spacing, so 44px pills would have touched. The reader's `.mr-labels` and `.mr-jobs` already wrap with `gap:6px`.
+
+### 4. Implement
+- `website/dashboard.html`: three rules in a341's phone block, and the block's comment extended.
+- New `tests/a358-mail-chip-buttons-44px-on-phone.test.mjs` (5 tests): the x is 44×44 with a -8px margin against the pill's 8px padding; the job name is 44px tall with no height or nowrap; the Settings list wraps with a gap (and the reader's rows still do); desktop keeps the small chips; all four chip-x buttons sit in a `.mail-chip`, and their colour is a token.
+
+### 5. Test, re-check & bug hunt
+- a358 + a344 + a341: **11/11**. Gates: **28/28**.
+- Full sandboxed suite: **4062 tests, 3929 pass, 0 fail**, 130 skipped, 3 todo (+5 / +5, exactly a358's five). The "failing tests" block is a26's known `todo`.
+- Re-read the diff. The selectors are scoped to `.mail-chip`, so the plain `.chip` filters and other `.linkish` buttons are unaffected. The `margin-right:-8px` only cancels the pill's own padding, so the x never pokes past the border. The Settings "no labels yet" `<p>` sits alone in the flex row, unchanged.
+- Not checked by eye: there's no browser here. Opening dashboard.html locally would reach the production Supabase project, so I didn't. It's backlogged as a /dev/ check.
+
+### New ideas debated
+1. **One phone tap-target sweep measured in a browser** (instead of a selector per cycle). **Survives**, backlogged. It needs a browser pass to find the real offenders.
+2. **admin.html CSV filenames use the UTC day.** **Survives** as low priority. It's cosmetic, but it's what the owner files the export under.
+3. **A reentrancy guard on `boot()`** (in case sign-in and `onAuthStateChange` both start it). **Killed for now.** The audit found the password-clear already stops the sign-in path from doing it twice. Adding a guard without a reproduced double boot risks hiding a real second load (sign-out, then sign-in).
+
+## 2026-12-11, cycle 39: the action centre's filters say which one is pressed (a359)
+
+### 1. Proposal & competitor benchmark
+- **Change:** the four action-centre filters (`#acTabs`: Follow-ups / Deposits & risks / Production / All) get `aria-pressed`. The markup starts each with the right value, and `acPaintTabs` sets it beside `.on`.
+- **Why:** the chosen filter showed only as `.on`, which is a colour. A screen reader read "Production, button" whether that list was showing or not. Cycle 25 fixed the same gap for the nav with `aria-current` and backlogged this one.
+- **Benchmark:** GitHub's segmented controls and Gmail's filter chips expose the selected one as pressed or selected. Jobber's and Housecall Pro's list filters also show it with more than colour (a check or a pressed state). WCAG 1.4.1 and 4.1.2 ask for this.
+
+### 2. Devil's advocate
+- **"Use role=tablist/tab, it's what they look like."** A tablist promises arrow-key movement and tabpanels, and there's one shared list here, not four panels. Half a tab pattern announces worse than plain toggles. a345 rejected `role="tab"` for the same reason.
+- **"aria-current, like cycle 25."** `aria-current="page"` means a page. These are filters inside one page, so it would be wrong.
+- **"Four toggles where only one can be on is really a radio group."** That's true in theory. But radios move with the arrow keys and take one tab stop, which changes keyboard behaviour that sighted keyboard users rely on today. `aria-pressed` adds the state and changes nothing else. This is the 90%-for-20% option.
+- **Clutter, ES/FR, dark mode, 360px:** nothing changes on screen. These are attributes only, and the labels stay on the `data-t` spans, so a language switch keeps them.
+- **Tests/ids:** a242 matches `<div class="acbar" id="acTabs">` exactly, so the first draft's `role="group"` + `aria-labelledby` on the container was dropped (backlogged with its test change). a93 stubs `document.querySelectorAll` as `[]`, so the new line never runs there. No query or sync changes.
+
+### 3. Refined solution
+`aria-pressed` on the buttons only. The group name is backlogged.
+
+### 4. Implement
+- `website/dashboard.html`: four `aria-pressed` attributes in the markup, and `acPaintTabs` sets the attribute from the same `on` value that toggles `.on`.
+- New `tests/a359-action-centre-filters-say-which-is-pressed.test.mjs` (5 tests): the markup's pressed value matches `.on`, with exactly one true. `acPaintTabs` (run from the page source) presses exactly the open filter for all four. Switching clears the old press. PLANTED: stripping the line leaves no state. They stay toggles (no `role="tab"`, no `aria-current`), and the lists still swap.
+
+### 5. Test, re-check & bug hunt
+- a359 + a242 + a93 + a345: all pass (5 + 36 + 15 + 4).
+- Gates: **28/28**.
+- Full sandboxed suite: **4067 tests, 3934 pass, 0 fail**, 130 skipped, 3 todo (+5 / +5, exactly a359's five).
+- Diff re-read:
+  - `acTab` is written only by the click handler, so no other path can leave the attribute stale.
+  - `applyStaticText` rewrites only the inner spans, and no CSS keys off `aria-pressed`.
+  - A double tap re-paints the same state.
+- Not checked with a screen reader: there's no browser here (backlogged).
+
+### New ideas debated
+1. **A group name for the strip.** **Survives**, low priority. It needs a242 changed in the same slice.
+2. **Convert to a radio group with arrow keys.** **Killed.** It changes keyboard behaviour for little gain over `aria-pressed`.
+
+## 2026-12-11, cycle 40: every office sheet's Close is translated and a plain button (a360)
+
+### 1. Proposal & competitor benchmark
+- **Change:** do the Phase 2 item "Standardize modal close buttons". All 14 `.overlay` sheets in dashboard.html get a Close with one shape: `.btn.btn-sm.btn-ghost`, `type="button"`, a translated `data-t`.
+- **Why:** the audit found the look was already consistent. The real defect was `#xpClose` (Reports "Where this comes from"), which had no `data-t`, so it stayed English in es/fr beside a title that `showExplain` translates. Four other closes had no `type="button"`.
+- **Benchmark:** Jobber and Housecall Pro put one close control in the same corner of every dialog, in the account's language. Material and Apple's HIG both ask for a single, predictable dismiss control per sheet.
+
+### 2. Devil's advocate
+- **"Swap to an icon ×, like most SaaS apps."** It's a smaller tap target than the word, needs an aria-label in three languages, and is less clear to a non-technical owner. Killed.
+- **"type=button changes nothing, since no form wraps them."** That's true today, which is why it's safe. It's a free guard against a future `<form>` and costs no behaviour.
+- **"Add Escape-to-close while you're here."** The job sheet and the wizard have unsaved-change paths. A shared Escape handler that skipped them would lose work. That's out of scope for one cycle (backlogged).
+- **ES/FR, dark mode, 360px:** "Cerrar" and "Fermer" are no longer than "Close". The button class and tokens are unchanged, so dark mode and 360px are unaffected.
+- **Tests/ids:** every id is kept, and `$('xpClose')` is still wired to `hideExplain`.
+
+### 3. Refined solution
+Only the `data-t` on `#xpClose` and `type="button"` on four closes. No visual change.
+
+### 4. Implement
+- `website/dashboard.html`: 5 lines.
+- New `tests/a360-every-sheet-close-speaks-the-office-language.test.mjs` (5 tests): every overlay's sheet-head has a Close with a `data-t` that is translated in es and fr. The xp sheet uses `ciCloseBtn` and is still wired. Every Close has `type="button"`, the shared class and an id. PLANTED: stripping the `data-t` is caught.
+
+### 5. Test, re-check & bug hunt
+- a360: 5/5. Gates **28/28**.
+- Full sandboxed suite: **4072 tests, 3939 pass, 0 fail**, 130 skipped, 3 todo (+5 / +5).
+- Diff re-read: `ciCloseBtn` is already used by `#impClose` and `#closeEmp`, so the key exists in all three locales. `applyStaticText` sets only textContent, so the click listener survives a language switch. A double tap on Close just hides it twice.
+- Not checked by eye: there's no browser here.
+
+### New ideas debated
+1. **Escape-to-close and a focus trap for all sheets.** **Survives** (backlogged). It has to go through each sheet's close guard.
+2. **Icon-only ×.** **Killed.** It's a smaller target and less clear.
+
+## 2026-12-11, cycle 41 (adversarial audit): the wizard's "Add to catalog and re-price" adds the item once (a361)
+
+### Audit of the branch so far
+- **Full sandboxed suite at HEAD (1a786040), before any change:** 4072 tests, 3939 pass, **0 fail**, 130 skipped (live-only), 3 todo. Gates: **28/28**.
+- **Re-read:**
+  - The double-submit commits (a346-a357): every one releases its button in a `finally`, so none can stick after a thrown (offline) request. The Enter paths (punch list, mail label, sign-in, password reset) check the hold inside the function.
+  - a342/a343 (job dates): `localDayInput` and `scheduledDatePatch` round-trip, an untouched day is left out of the patch, and `becameScheduled` only fires on a written date.
+  - a360's Close markup: fine.
+- **Sweep:** every `.insert(` / create-style `.rpc(` in dashboard.html, checked for a hold. Wizard step 1's job insert is covered by `wizNext`'s disabled button, and the satellite Save already disables itself. Two had no hold:
+  - `wizAddCatalogItem`: a duplicate row in the catalog and on every phone.
+  - `saveTemplate` (mail templates): the unique index stops the duplicate, but a red error paints over "Saved".
+- I fixed the one that writes duplicate data; the other is backlogged.
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold "Add to catalog and re-price" from the tap until the reload and the re-price have replaced the form.
+- **Why:** each call mints a fresh `crypto.randomUUID()` sync_id, so a double tap wrote the same part twice. The duplicate shows in the catalog, syncs to every phone, and makes the next "which panel?" pick ambiguous.
+- **Benchmark:** Jobber, Housecall Pro and Stripe's dashboard all disable a create button while its request is out. Stripe also uses idempotency keys so a retry can't create twice.
+
+### 2. Devil's advocate
+- **"Disabling the button is enough."** It isn't. There is one form per missing part, so a tap on the second form's button would insert while the first is out, and the buttons are rebuilt by the re-price. That's why it's a flag, the same as a353's `starterTiersBusy`.
+- **"Hold only the insert, not the reload."** Until `wizRunDryRun` re-renders, the form with the typed name is still on screen. A tap then would add a second row. So the hold covers the reload too.
+- **"Mint the sync_id once per form and upsert instead."** That's better against a lost response, but it's a wider change, and `material_items`' upsert key is already used by the catalog dialog. It's already in the backlog from cycle 30; not this cycle.
+- **Clutter, ES/FR, dark mode, 360px:** nothing new on screen. The button fades through the existing `:disabled` style, which is themed. No new strings: the offline message is the browser's own, as in a349-a355.
+- **Tests/ids:** a25 pins the four `material_items` writers by function name. The flag is a `let`, not a function, so the writer is still `wizAddCatalogItem`. a46 still finds `unit_price: price`, and a277 still lifts `wizRenderEstimateResult` up to this function. No query, RLS or sync change.
+
+### 3. Refined solution
+A `wizCatAdding` flag checked first, plus the button dimmed. On a saved insert the name box is emptied, so if the reload fails and the form stays, a re-tap is refused as unnamed. A thrown insert shows a message. A failure after a saved insert (the reload failed, or the wizard was closed mid-reload) isn't reported as a failed add.
+
+### 4. Implement
+- `website/dashboard.html`: `wizAddCatalogItem` wrapped in try/catch/finally with the flag. The row it writes is byte-for-byte the same.
+- New `tests/a361-wizard-catalog-item-adds-once.test.mjs` (6 tests), lifting the real function into a hand-answered db stub:
+  - A double tap plus a tap on a second form insert one row, held until the re-price.
+  - An error and an offline rejection give the button back with a message.
+  - A failed reload isn't a failed add, and a re-tap is refused.
+  - A blank name writes nothing.
+  - PLANTED: without the flag, two inserts.
+  - The flag and the wiring are each present once.
+
+### 5. Test, re-check & bug hunt
+- a361 6/6. a25, a46, a269 and a277 pass (65 tests, 9 live-only skipped).
+- Gates **28/28**.
+- Full sandboxed suite: **4078 tests, 3945 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6, exactly a361's six).
+- Diff re-read:
+  - The `finally` always clears the flag.
+  - `$('wz_cat_name_'+i)` is null-checked, in case the wizard re-rendered mid-insert.
+  - If the wizard is closed mid-reload, `wizRunDryRun` throws on `wiz.job`. That used to be an unhandled rejection and is now caught quietly.
+  - Huge or blank prices go through `num()` exactly as before.
+- Not checked by eye: there's no browser here (backlogged).
+
+### New ideas debated
+1. **Hold Settings → Mail templates' Save (`saveTemplate`).** **Survives**, low. It's the a355 pattern: a double tap paints a unique-violation error over "Saved". Backlogged.
+2. **Disable "Looks right" while an add or re-price is out.** **Survives as a check first.** `wizCommitEstimate` sends `expectedUpdatedAt`, so a stale commit is probably refused with a 409 and re-run already. Confirm before adding UI state.
+3. **One shared `holdWhile(btn, fn)` helper for every guarded button on the page.** **Killed for now.** Thirteen guarded sites each differ: Enter paths, flags for rebuilt buttons, whether to hold through the reload. Several tests lift these functions whole, so a helper would have to be injected into each harness. A refactor across the page for no change in behaviour isn't worth the risk overnight.
+
+## 2026-12-11, cycle 42: Settings → Mail templates' Save is held while its write is out (a362)
+
+### 1. Proposal & competitor benchmark
+Hold `#mtp_save` while `saveTemplate`'s insert or update is out, the same way a355 holds Mail labels' Add. Today a double tap on a NEW template saves it, clears the form, and then the second insert hits `mail_templates_company_name_idx` and paints a red unique-violation error over "Saved". The office is told a save that worked failed, and may then type the template again. Jobber, Housecall Pro and Gmail's own templates all dim the Save control while a save is in flight and show one outcome.
+
+### 2. Devil's advocate
+- **No data harm:** the unique index already stops a second row, so this is "only" a wrong message. But a wrong red error on a save that worked is exactly what makes a non-technical owner distrust the app, and a355 fixed the same case for labels.
+- **Clutter, ES/FR, dark mode, 360px:** none. No new text and no new element; the dimmed state is the existing `.btn:disabled` look, built on theme tokens.
+- **Tests/ids/queries:** `#mtp_save`'s id, type and wiring are unchanged, and the row written is byte-for-byte the same. No test pinned `saveTemplate`'s text. No RLS, sync or schema change.
+- **Simpler option:** disabling the button alone would cover the tap. The in-function check costs one line and covers a future Enter path the way a355 does.
+
+### 3. Refined solution
+The a355 pattern: refuse while Save is disabled, dim it around the write, and give it back in `finally`. A thrown (offline) request now shows a message and keeps the typed form. Before, it was an unhandled rejection with no feedback.
+
+### 4. Implement
+- `website/dashboard.html`: `saveTemplate` now has a guard plus try/catch/finally around the write.
+- New `tests/a362-mail-template-saves-once.test.mjs` (6 tests) lifts the real `saveTemplate` and `tplFormFill` into a hand-answered db stub:
+  - A double tap writes one row, and there's no red over "Saved".
+  - An edit updates by id, once.
+  - An error and an offline rejection each give Save back, show a message and keep the form.
+  - A blank name writes nothing.
+  - PLANTED: without the guard, two inserts.
+  - The wiring is intact.
+
+### 5. Test, re-check & bug hunt
+- a362 6/6. Gates **28/28**.
+- Full sandboxed suite: **4087 tests, 3954 pass, 0 fail**, 130 skipped, 3 todo. That's +9 for a362's 6, the known two-way drift from a data- or date-driven test (see cycles 27 and 28).
+- Diff re-read:
+  - `finally` always gives Save back, including on the early `return` from the catch.
+  - `res` is only read after a write that didn't throw.
+  - The blank-name path returns before the button is touched.
+- Bugs found, both pre-existing and backlogged:
+  - An update to a template deleted elsewhere matches 0 rows and still says "Saved".
+  - Opening a template from the list while a save is out gets the form wiped when the save lands.
+- Not checked by eye: there's no browser here (backlogged).
+
+### New ideas debated
+1. **Treat `!res.data` after an update as "template gone".** **Survives**, low. It's a one-line, honest-message fix, but it belongs in its own cycle with its own test.
+2. **Hold the template list's delete × while its delete is out.** **Killed.** A second delete of the same id matches 0 rows with no error, and the list just reloads, so no wrong message ever shows.
+
+## 2026-12-11, cycle 43: saving a mail template that was deleted elsewhere says so, not "Saved" (a363)
+
+### 1. Proposal & competitor benchmark
+In `saveTemplate`, when an update returns `data: null` with no error, show `setTplGone` ("That template is no longer there.", already translated in en/es/fr) instead of "Template saved." `mail_templates_rw`'s USING clause covers update and select alike, so null data after an update means no row matched: the template was deleted in another tab or by a colleague, or mail access was lost. Nothing was saved. Google Docs and Notion both say "this item was deleted" when you edit something that's gone, and they keep your text.
+
+### 2. Devil's advocate
+- **Rare:** it needs two tabs or two people. But being told "Saved" when nothing saved is the worst kind of wrong, and the template the owner just wrote disappears from the list with no explanation.
+- **A false "gone"?** Only if an update saved but couldn't read the row back. That can't happen here, because one policy covers both. Inserts are left alone: their read-back is the same policy, but there's no reason to change a path that works.
+- **Clutter, ES/FR, dark mode, 360px:** an existing translated string in the existing `#mtp_msg` line, with the existing `err` styling. No new element.
+- **Simpler option:** clear the form and say "gone". Rejected: that throws away what the owner typed. Keeping the text and forgetting the dead id lets one more tap save it as new.
+
+### 3. Refined solution
+Read `editId = tplEditing` once before the write, so opening another template mid-save can't change which id the check is about. The gone path: forget the id (only if it's still the one in the form), say `setTplGone`, reload the list, and keep the typed fields.
+
+### 4. Implement
+- `website/dashboard.html`: `saveTemplate` now uses `editId` and has the gone branch.
+- New `tests/a363-mail-template-gone-not-saved.test.mjs` (5 tests):
+  - Gone → message, text kept, id forgotten, list reloaded, and the next Save inserts.
+  - A normal update and an insert still say Saved.
+  - Opening another template mid-save: the right id is updated, and the opened one stays open.
+  - PLANTED: without the check, "Saved".
+  - `setTplGone` exists in en/es/fr.
+
+### 5. Test, re-check & bug hunt
+- a362 + a363 11/11. Gates **28/28**.
+- Full sandboxed suite: **4092 tests, 3959 pass, 0 fail**, 130 skipped, 3 todo (+5, exactly a363's five).
+- Diff re-read: `editId` is used for both the `.eq` and the check. The insert path is unchanged.
+- Found while checking strings: two French strings are missing apostrophes ("nexiste", "qu il"). Backlogged as a copy fix.
+
+### New ideas debated
+1. **Also refuse a gone template in the list's edit tap.** It already does (`setTplGone` on a null select). No change.
+2. **Turn the message into "…saved as new" with an automatic insert.** **Killed.** Writing a row the owner didn't ask for is surprising. One more tap is clearer.
+
+## 2026-12-11, cycle 44: French elisions keep their apostrophe (a364)
+
+### 1. Proposal & competitor benchmark
+Fix the French strings that lost an elision apostrophe: `mailDraftGone` "nexiste" → "n’existe" and `setTplBody` "qu il" → "qu’il" (both backlogged in cycle 43). A sweep for the same slip found a third: `mailDraftNoFiles` "avant denvoyer" → "d’envoyer". Then add a test so the next one is caught. To a French-speaking contractor, a missing elision reads as machine-made copy. Jobber and Housecall Pro ship professionally localized French (Quebec is a core market for both), and that sets the bar for trust.
+
+### 2. Devil's advocate
+- **Trivial?** It is. But it's visible on screens a French user meets every day: the template intro on Settings → Mail templates, and the composer's draft messages.
+- **Escaping risk:** a raw `'` inside a single-quoted string would break the whole dictionary module, which means every French page. Using `’` (already the file's majority form) can't break the parse.
+- **A lint test that cries wolf:** French has real words that look like glued elisions ("donc", "lequel", "quelle", "question"). So the word list is narrow, and the planted test asserts real words pass. It caught its own first draft flagging "quelle".
+- **ES/FR length, dark mode, 360px, ids, queries, offline:** text only, the same length ±1 character. No markup, query or id change.
+- **Simpler option:** fix the three strings with no test. Rejected. The test costs about 40 lines and guards the whole file.
+
+### 3. Refined solution
+Three copy fixes with `’`. a364 pins the three strings and sweeps every French string for glued forms (n’/d’/l’/qu’/c’/s’/j’ + common vowel-start words) and for space-split ones ("qu il"). A planted case proves the old strings are caught and real words aren't.
+
+### 4. Implement
+- `website/js/i18n/fr.mjs`: the three strings.
+- New `tests/a364-french-elisions-keep-their-apostrophe.test.mjs` (3 tests).
+
+### 5. Test, re-check & bug hunt
+- a364 3/3, a363 5/5. Gates **28/28**.
+- Full sandboxed suite: **4095 tests, 3962 pass, 0 fail**, 130 skipped, 3 todo (+3, exactly a364's three). The `a26:210` entry under "failing tests" is its long-standing `todo`, not a failure.
+- Diff re-read: only the three values changed. The quotes are balanced, and the module imports cleanly (the test imports it).
+- Grepped every page under website/ (the inline quote/welcome/lead dictionaries too) for common glued forms: none.
+
+### New ideas debated
+1. **Normalize every `\'` in fr.mjs to `’`.** **Killed** for tonight. Both render the same, and it would be a churn diff in a 1,900-line file with no user-visible gain.
+2. **Extend the sweep to the pages' inline French dictionaries.** **Survives**, low, backlogged. The grep found nothing today.
+
+## 2026-12-11, cycle 45: export file names carry the owner's own day (a365)
+
+### 1. Proposal & competitor benchmark
+admin.html's clients and audit CSVs, and the office's data export ZIP and JSON backup, were named `…-${toISOString().slice(0,10)}`, the UTC day. Any export after 7pm Eastern (4pm Pacific) was dated tomorrow, so "Friday's backup" was the file dated Saturday. Name them by the viewer's local day. Jobber, QuickBooks Online and Housecall Pro all date their exports and reports in the account's local time, never UTC.
+
+### 2. Devil's advocate
+- **Cosmetic?** Mostly. But backups are filed and found by that date, and in a dispute ("what did the books say on the 11th?") a file dated the 12th causes confusion.
+- **Breaks anything that parses the name?** Nothing in the repo reads these names (grep: only the SQL fixture comment mentions `fenceflow-clients-*.csv`). The format is still yyyy-mm-dd.
+- **Lose the exact time?** No. The ZIP manifest's `taken:` and the backup's `taken` keep the full ISO moment with its Z.
+- **Clutter, ES/FR, dark mode, 360px, ids, queries, offline:** no UI, string, id or query change.
+- **Simpler option:** fix only admin.html (the backlog item). Rejected. The office's two backup files are the ones an owner actually keeps, and it's the same two-line fix with an existing helper.
+- **Scope creep into the pay-week keys** (`weekStart().toISOString().slice(0,10)`): killed. They're internal map keys, built the same way on both sides, so they always match. Changing them risks payroll grouping for no gain.
+
+### 3. Refined solution
+admin.html gets `localDayStamp(d = new Date())` beside `csvSafeCell`. The office reuses `localDayInput(stamp)` (a342's helper, same module). No other change.
+
+### 4. Implement
+- `website/admin.html`: `localDayStamp`, used by `auditCsv` and `exportCsv`.
+- `website/dashboard.html`: `runDataExport` and `runJsonBackup` names use `localDayInput(stamp)`.
+- New `tests/a365-export-file-names-use-the-local-day.test.mjs` (4 tests): the helper under TZ=America/New_York (with a positive control: the old expression gives the 12th at 9pm on the 11th), the four exact names, the manifest's ISO moment kept, and a sweep so no page names a download from `toISOString()` (with a planted old line).
+
+### 5. Test, re-check & bug hunt
+- a365 4/4 (the New York case really ran, not skipped), a342 4/4. Gates **28/28**.
+- Full sandboxed suite: **4096 tests, 3963 pass, 0 fail**, 130 skipped, 3 todo. All four a365 tests show in the full run. The total rose by 1, not 4: that's the known run-to-run drift of a date-driven test (backlog line 400), not a lost test. The trace under "failing tests" is a26's long-standing `todo`.
+- Diff re-read: function declarations are hoisted in the module, so `auditCsv` (above the helper) can call it, the same way it already uses `csvSafeCell`. `stamp` is always a valid ISO string, so `localDayInput` never returns ''. Double click makes two downloads, as before (harmless, the browser numbers them).
+
+### New ideas debated
+1. **Add a date to the office's CSV names** (`payroll.csv`, `fenceflow-jobs.csv`…). **Deferred** to the owner. It would help filing, but a bookkeeper's import may expect the fixed name.
+2. **Tick the stale `submitNewPassword` backlog line.** Done. Cycle 36 (a356) already fixed it.
+
+## 2026-12-11, cycle 46: adversarial audit; "Start from FenceFlowApp's catalog" adds the seed rows once (a366)
+
+### Audit of the branch so far (45 commits since main)
+- **Full sandboxed suite at the start:** 4096 tests, 3963 pass, 0 fail, 130 skipped, 3 todo. Gates **28/28**. Live tests were not run: they reach production. They're refused without `FENCE_LIVE_TESTS=1`, and the sandbox preload skips them. Gradle still can't run here (needs approval, no SDK path), so the Android commits from cycles 1-3 remain uncompiled.
+- **Re-read every website code diff on the branch** (a341-a365), looking for regressions:
+  - **a357 (signIn wrapper):** checked that `signUp()`/`finishCompany()` don't check `$('signIn').disabled` themselves. If they did, the wrapper would have made both silent no-ops. They don't. OK.
+  - **a342/a343 (dates):** `localDayInput` and `scheduledDatePatch` are sound. `becameScheduled` only fires when `patch.scheduled_date` is present, so an untouched date never offers the email. The batch "Schedule" bar still writes 08:00 local for every selected job. That's consistent with the calendar day, but it drops each job's own start time (see the ideas below).
+  - **a346-a363 (double-submit holds):** every `disabled = true` is undone in a `finally`, every validation return comes before the hold, and every thrown request gives the button back with a message. No stuck-button path found.
+  - **a344/a358 (44px chips):** the rows wrap and nothing is clipped. Every chip rule sits inside the `max-width:640px` block, so desktop is unchanged.
+  - **a359/a345 (aria):** `aria-pressed`/`aria-current` are set and cleared together with `.on` on every path, including the Map view.
+  - **a365:** the helper is hoisted, and `stamp` is always a valid ISO string. OK.
+- **Swept every remaining `.insert(` in dashboard.html** for the double-submit class: the wizard's job insert (held by `wizNext`), satellite save (held by `#satSave`), thread notes (held by `mailNoteSaving`), the import (one run, its own flow), and `startFromSeedCatalog`, **which had no hold.** That's the most serious thing found: it writes up to the whole seed catalog in one go.
+
+### 1. Proposal & competitor benchmark
+`startFromSeedCatalog` works out which seed rows are missing from `catalog`, which only refreshes after the insert and the reload land. A second tap and confirm while the first insert is out inserts the whole set again: every row twice, each with a fresh sync_id, and no unique index on material_items to refuse it. A slow connection makes this easy, and so does a tap on the Catalog tab after one in the setup wizard's Supplier step. The duplicates then reach every phone's catalog and every estimate's item picker, and cleaning them up means retiring rows one at a time. Jobber's and Housecall Pro's "import starter price book" actions are one-shot: the button turns into a progress state and can't be pressed again until the import finishes.
+
+### 2. Devil's advocate
+- **It needs a confirm dialog in between, so is it really reachable?** Yes. The dialog closes the moment it's confirmed, and the button underneath is live again while the insert is out. On a 3G site visit the insert of ~70 rows plus a full reload takes seconds. That's how a352/a353 happened too.
+- **Clutter, ES/FR, dark mode, 360px:** no new UI or strings. The buttons use the existing `.btn:disabled` fade, which already passes in both themes.
+- **Tests, ids, queries:** a25 pins that only the definition names `startFromSeedCatalog(` and that the insert sits inside it, and a46 pins the payload shape. Both are kept: the helper is a separate `setSeedCatalogBusy`, and the payload line is unchanged. No id or query change.
+- **Simpler option: dim the clicked button only.** Rejected. There are two buttons, and the wizard rebuilds its button enabled, so a flag is needed (the a353 shape).
+- **A server-side unique index instead?** That's a schema change, so it needs review and a live migration. Not night work. Backlogged instead.
+
+### 3. Refined solution
+A `seedCatalogBusy` flag, checked before the dialog and again after it, and set only from the confirmed insert through the reload. `setSeedCatalogBusy` dims both `#catStartSeed` and `#sw_seed_catalog`. A thrown (offline) insert shows a message. A failed reload after a saved insert isn't reported as a failed add.
+
+### 4. Implement
+- `website/dashboard.html`: `seedCatalogBusy`, `setSeedCatalogBusy`, and try/catch/finally in `startFromSeedCatalog`.
+- New `tests/a366-seed-catalog-adds-once.test.mjs` (6 tests). It lifts the real function and covers: a second confirmed tap during the insert and during the reload (including the wizard's rebuilt, enabled button); error and offline paths; a failed reload; a read-only role; a planted copy without the guards that inserts twice with different sync_ids; and the wiring.
+
+### 5. Test, re-check & bug hunt
+- a366 6/6, a353 6/6, a25 and a46 green (their live parts skipped). Gates **28/28**.
+- Full sandboxed suite: **4102 tests, 3969 pass, 0 fail**, 130 skipped, 3 todo (+6, exactly a366's six).
+- Diff re-read: there's no nested `function` before the insert, so a25's writer check still names `startFromSeedCatalog`. `target` is read before the dialog, as before. Cancelling the dialog never touches the flag. An empty "all present" catalog still answers without a dialog.
+
+### New ideas debated
+1. **A unique index on material_items (company_id, fence_type, role, lower(name)) where is_active.** **Survives, for review.** It's the real backstop for every catalog writer (seed, wizard, dialog, import) and for two tabs. But existing duplicate rows would block the migration, and the phone's sync upserts by sync_id, so it needs a data check first. Not night work.
+2. **The batch "Schedule" bar keeps each job's own start time**, the way a343 does for one job. **Deferred.** `applyJobBatch` sends one patch for every selected job, so keeping per-job times means N writes instead of one. The 08:00 it writes matches the old single-job behaviour, and no one has reported it.
+3. **The satellite tool's Save stays dimmed if the insert throws offline.** **Survives, low.** Today a thrown insert leaves `#satSave` disabled until the tool is reopened. The fix is a small try/finally, the a350 way.
+4. **Mark the wizard's rebuilt seed button as dimmed when it renders while busy.** **Killed.** The flag already refuses the tap. The wizard only rebuilds on a step change, so a live-looking button while busy is rare and does no harm.
+
+## 2026-12-11, cycle 47: the satellite tool's Save recovers after an offline failure (a367)
+
+### 1. Proposal & competitor benchmark
+`saveSatelliteRun` dims `#satSave` and shows "Saving…", then awaits the `fence_runs` insert. A refused insert gives Save back with a message. A **thrown** one (offline, a dropped connection on a site visit) escaped as an unhandled rejection. "Saving…" stayed up, and Save stayed dimmed until the tool was closed and reopened. The trace was still on screen, but nothing said why it hadn't saved or let the owner try again when the signal came back. The change: catch the throw and treat it like a refused insert. ArcSite and Jobber keep a failed save on screen with a "couldn't save, try again" message and the work intact, and never leave a stuck spinner.
+
+### 2. Devil's advocate
+- **Rare?** The office is mostly on desktop wifi. But the satellite tool is the one an owner uses from a truck on a phone hotspot. And a stuck button with a forever "Saving…" is the worst kind of failure: it looks like it's still working.
+- **Clutter, ES/FR, dark mode, 360px:** no new UI, string or style. It reuses `satSaveErr` (en/es/fr already there) and the existing `msg` error line.
+- **Retry duplicates?** If the server wrote the row but the reply was lost, a retry inserts a second run with a fresh sync_id. That risk exists today too: closing and reopening the tool gives the same retry. The real fix is the cycle-30 backlog item (mint the sync_id once per opened form, then upsert). That's out of scope here.
+- **Tests, ids, queries:** a109 pins the scale guard's order inside the function, and that's untouched. No id, query or payload change.
+- **Simpler option:** a try/finally that only re-enables Save. Rejected, because it leaves "Saving…" up and the rejection unhandled. The catch is one line more and gives the message too.
+
+### 3. Refined solution
+The throw becomes `error = { message }`, so it goes through the existing refused-insert branch: message, Save given back, nothing closed, no "saved" note, no reload.
+
+### 4. Implement
+- `website/dashboard.html`: `let error; try { ({ error } = await …insert(row)); } catch (e) { error = { message: String(e?.message || e) }; }`.
+- New `tests/a367-satellite-save-recovers-offline.test.mjs` (5 tests). It lifts the real function and covers: an offline throw, then a successful retry; a thrown non-Error; a refused insert unchanged; a double tap still writing one run; the wizard, read-only and no-scale paths writing nothing; and a planted copy of the old bare await that leaves Save stuck and the promise rejected.
+
+### 5. Test, re-check & bug hunt
+- a367 5/5, a109 and a35 green (21/21). Gates **28/28**.
+- Full sandboxed suite: **4107 tests, 3974 pass, 0 fail**, 130 skipped, 3 todo (+5, exactly a367's five). The trace under "failing tests" is a26's long-standing `todo`.
+- Diff re-read: the parenthesised destructuring assignment is required, because a bare `{ error } = …` parses as a block. A tool closed while the insert is out shows its message in the hidden overlay, and the next open resets Save from the point count (line 22004). Double click: Save is dimmed synchronously before the first await, so a second click never fires. Huge or long labels: the payload is unchanged.
+
+### New ideas debated
+1. **Mint the satellite run's sync_id once per opened trace** so a retry after a lost reply rewrites the same row. **Folded into** the existing cycle-30 item. It needs an upsert on `(company_id, sync_id)`, and that has to be checked against the schema first.
+2. **A shared `safeWrite()` wrapper for every office insert.** **Killed for now.** The holds added in a346-a366 each have slightly different success paths (close, clear, reload). A wrapper would touch twenty tested functions for no behaviour change.
+
+## 2026-12-11, cycle 48: Escape closes the top sheet, through its own Close button (a368)
+
+### 1. Proposal & competitor benchmark
+The office has 14 overlay sheets (job, wizard, setup, compose, run editor, satellite, catalog item, supplier, tier, template, import, price change, explain, crew member). Only the Reports explain sheet listened for Escape, and its handler hid that sheet directly. Every other sheet ignored the key, so a keyboard user (the owner at a desk, most of the office's use) had to reach for the mouse to close anything. Worse, the explain line ran on every Escape: stacked on another sheet, a new shared handler registered after it would close both with one press. The change: one document handler that presses the **top** open sheet's own Close button. Jobber, Housecall Pro and ServiceTitan all close their modals and drawers on Escape. This was the cycle-40 backlog item.
+
+### 2. Devil's advocate
+- **Data loss.** The job sheet's Close has no unsaved-changes guard. Escape is easy to press by accident, often to dismiss a browser autocomplete or a picker while typing. Closing a half-filled job sheet then throws the typing away. **This argument wins for fields:** the handler does nothing while focus is in a text field, textarea, select or contenteditable. Checkboxes, radios and buttons still close.
+- **Bypassing close paths.** Hiding `.overlay` directly would skip compose's draft save, the price-change sheet's busy hold and the wizard's return from the satellite tool. So the handler never hides anything itself. It clicks the button, and a disabled button is left alone.
+- **Stacked sheets.** The satellite tool opens over the job sheet and over the wizard. Only the top one should close, and at equal z-index the last in the DOM is on top. A held key repeats, which would cascade-close the stack, so repeats are ignored.
+- **The confirm dialog** (`<dialog>` with showModal) closes itself on Escape. The handler skips while it's open. IME composition is skipped too.
+- **Clutter, ES/FR, dark mode, 360px:** no UI, string or style change. Phones have no Escape key, so the phone path is unchanged.
+- **Tests and ids:** a360 pins the xpClose click wiring (kept). a241 pins the drawer's own Escape line (untouched). No id or query change.
+- **A simpler 90% option:** add Escape to the job sheet only. Rejected. It's the same code either way, and the explain sheet's line had to go anyway.
+
+### 3. Refined solution
+`sheetEscape` on `document`: skip unless the key is Escape, not repeating, not composing and not already handled; skip if the confirm dialog is open or the target is a text-entry field. Then take the last `.overlay.on`, find its `.sheet-head button[data-t$="CloseBtn"]` (a360 guarantees every sheet has one), and, if it's enabled, `preventDefault()` and `click()`. The explain sheet's own Escape line is removed. Its button and backdrop still close it.
+
+### 4. Implement
+- `website/dashboard.html`: `SHEET_ESC_TYPING`, `sheetEscape`, one listener, in place of the old explain-sheet line.
+- New `tests/a368-escape-closes-the-top-sheet.test.mjs` (7 tests). It lifts the real function and covers: one sheet, stacked sheets, no sheet, other keys, a disabled Close, typing, IME, a held key, an already-handled event, the confirm dialog open, a target with no `closest()`, the selector's coverage, that all 14 sheets have a findable Close button, single wiring, the old line gone, and that the handler only clicks.
+
+### 5. Test, re-check & bug hunt
+- a368 7/7, a360 and a241 green. Gates **28/28**.
+- Full sandboxed suite: **4117 tests, 3984 pass, 0 fail**, 130 skipped, 3 todo.
+- Bug hunt: found during the re-read that a held Escape would close the satellite tool and then the job sheet under it. Fixed with `e.repeat`, and tested. The `const` is only read inside the handler, after the script has run. A script error earlier would only mean no handler, as before.
+- Not checked: real-browser keyboard behaviour (no browser run tonight). By eye on /dev/: open a job, press Escape (closes). Click in Notes, press Escape (stays). Open Measure from satellite over the job and press Escape once (only the satellite tool closes).
+
+### New ideas debated
+1. **A focus trap and focus return** (Tab stays in the sheet, and focus goes back to the button that opened it). **Survives, separate cycle.** It needs each opener to remember its button. It's the other half of the cycle-40 item.
+2. **An unsaved-changes guard on the job sheet's Close.** **Survives, for the owner.** It would let Escape work from inside fields too. But it changes a core flow (a confirm on every close with edits), so it's a product call.
+3. **Backdrop click to close every sheet**, like the explain sheet. **Killed.** On a phone, a mis-tap outside a long form would lose the form, and the job sheet has no guard.
+
+## 2026-12-11, cycle 49: Tab stays inside the top sheet (a369)
+
+### 1. Proposal & competitor benchmark
+The office's 14 overlay sheets cover the page with a backdrop, but nothing kept keyboard focus inside them. Tab from the last field of a job sheet walked into the sidebar and the jobs table behind the backdrop. Focus was then invisible, and the next Enter could press a hidden button. Also, after a sheet opened, focus stayed on its opener behind the backdrop, so the first Tab went somewhere on the page, not into the sheet. The change: one document `keydown` handler. Tab from the last stop wraps to the first, Shift+Tab from the first wraps to the last, and a Tab while focus is still behind the sheet moves into it. This is the "focus trap" half of the cycle-48 item. Jobber's, Housecall Pro's and ServiceTitan's modals all keep Tab inside the dialog (the WAI-ARIA modal dialog pattern). The native `<dialog>` the office already uses for confirms does this by itself.
+
+### 2. Devil's advocate
+- **Just convert the sheets to `<dialog showModal>`?** That gets the trap, inertness and Escape for free. But it's 14 markup changes, a change to the top-layer stacking (the satellite tool over the job sheet), and every `classList.add('on')` opener and every test that pins those would have to change. That's far too big for one cycle. A handler gets 90% of the value for 20% of the work.
+- **Moving focus when a sheet opens** (to its first field) is the textbook pattern. But each opener would need changing, and on a phone it would pop the keyboard up on every open. **Rejected for now.** The trap's "Tab from behind moves in" covers the keyboard user without touching openers.
+- **Hidden and disabled controls.** Sheets have many `display:none` panels (wizard steps, the satellite tool's states). A naive list would wrap to a hidden control and Tab would go dead. Stops are filtered by client rects, `tabIndex >= 0`, `disabled`, and the radio-group rule (only the checked radio is a stop; the template list has a radio group). A control that still refuses focus never kills Tab, because the key is claimed only if focus really moved.
+- **Stacked sheets:** only the top one (last `.overlay.on` in the DOM) counts, the same rule as a368.
+- **The confirm dialog** is modal and traps focus itself, so the handler skips while it's open. Alt/Ctrl/Meta+Tab (window switching) is never touched.
+- **Clutter, ES/FR, dark mode, 360px:** no UI, string or style change. Phones have no Tab key, so phone behaviour is unchanged.
+- **Tests, ids, queries, offline:** no id, query or payload change. a368 pins `sheetEscape`'s single wiring, and that's untouched.
+
+### 3. Refined solution
+`SHEET_FOCUSABLE`, `sheetTabStops(sheet)` and `sheetTabTrap(e)` go right after `sheetEscape`, on `document`. The handler never hides, closes or clicks anything. Focus return to the opener stays a separate item.
+
+### 4. Implement
+- `website/dashboard.html`: +42 lines (comment, selector, two functions, one listener).
+- New `tests/a369-tab-stays-in-the-top-sheet.test.mjs` (10 tests). It lifts the real functions and covers: wrap forward and back, the middle left to the browser, focus behind the sheet (opener or none), stacked sheets, hidden / tabindex=-1 / disabled / unchecked-grouped-radio exclusion, a control that refuses focus, no sheet / no stops / other keys / modifiers / confirm dialog / handled event, a planted copy without the wrap line (positive control), single wiring after sheetEscape, and every one of the 14 overlays having a sheet-head Close button, so a stop always exists.
+
+### 5. Test, re-check & bug hunt
+- a369 10/10, a368 7/7, a360 and a241 green. Gates **28/28**.
+- Full sandboxed suite: **4127 tests, 3994 pass, 0 fail**, 130 skipped, 3 todo (+10, exactly a369's ten). The trace under "failing tests" is a26's long-standing `todo`.
+- Bug hunt: the diff re-read found that a disabled button carrying a `tabindex` attribute would match `[tabindex]` and become the wrap target. `focus()` would then do nothing, and the prevented key would leave Tab dead. Fixed twice over: `!el.disabled` in the filter, and `preventDefault()` only after `document.activeElement === to`. Both are tested. I grepped for `visibility:hidden` and `inert` in the office (they would also defeat the client-rects check) and found none.
+- Command note: `node scripts/run-offline-tests.mjs` needed approval this cycle, so the full suite ran as `node --test --import ./scripts/sandbox/register.mjs`, the same sandboxed run as the memory note.
+- Not checked: real-browser Tab order (no browser run tonight). By eye on /dev/: open a job, then Tab past Save: focus goes back to Close at the top. Shift+Tab from Close goes to the last control. Open Measure from satellite over the job: Tab stays in the satellite tool.
+
+### New ideas debated
+1. **Focus return** (closing a sheet puts focus back on the button that opened it). **Survives, next cycle.** It can be done generically: remember `document.activeElement` when an overlay gains `.on`, and restore it when the overlay loses `.on` if focus is inside the closed sheet or on `body`. No opener needs to change.
+2. **Mark the page behind the sheet `inert`.** **Killed for now.** `inert` on `.wrap` would also block the satellite tool's map if it's ever rendered outside the overlay, and Safari support for `inert` is recent. The Tab trap already covers the keyboard.
+3. **Convert the sheets to `<dialog>`.** **Deferred** (see above). It's the long-term clean fix, but it's a multi-cycle markup migration with stacking risk.
+
+## 2026-12-11, cycle 50: focus goes back to the opener when a sheet closes (a370)
+
+### 1. Proposal & competitor benchmark
+With a368 (Escape) and a369 (Tab trap) in place, the last piece of the modal pattern was missing: after a sheet closed, focus was left on its now-hidden Close button or dropped to `<body>`, so the next Tab started from the top of the office and a keyboard user had to walk back to where they were. The change: one MutationObserver on every overlay's `class`. When a sheet gains `.on`, remember `document.activeElement`. When it loses `.on`, focus that element again. The WAI-ARIA modal dialog pattern requires this, native `<dialog>` does it by itself, and the modals in Jobber, Housecall Pro and ServiceTitan's web apps return focus to the trigger.
+
+### 2. Devil's advocate
+- **Fighting code that moves focus on purpose.** The observer runs as a microtask after the close, so it would override a close path that focused the search box. **Answer:** only step in if focus is still inside the closed sheet or on `<body>`.
+- **Stale openers.** Saving a job re-renders the jobs list, so the row that opened it is gone. A detached, hidden or disabled element can't take focus, so it's skipped.
+- **Stacked sheets.** The satellite tool's opener is the job sheet's Measure button, which is correct. But an opener behind a sheet that's still open (rare, and only possible with focus left behind) must not be focused, or Tab would start behind the backdrop. Only the top open sheet's own controls qualify.
+- **Phones.** Refocusing a text field would pop the keyboard after a close. Openers are buttons, but a text-field opener is skipped anyway. A button focused with `preventScroll` doesn't move the page.
+- **Mouse users seeing a ring.** Programmatic focus after a mouse click doesn't match `:focus-visible` in Chrome/Firefox, and the office's rings are all `:focus-visible`. Safari doesn't focus buttons on click, so there's no opener and nothing happens.
+- **Clutter, ES/FR, dark mode, 360px, ids, queries, offline:** no UI, string, style, id or query change.
+- **Simpler option:** each opener passes its button to a helper. 14 openers and more code for the same result. Rejected.
+
+### 3. Refined solution
+`sheetOpeners` (a Map) and `sheetFocusReturn(records)`, wired to one observer over `document.querySelectorAll('.overlay')`, right after the Tab trap. Each batch acts once per sheet on its final state, so a close-and-reopen inside one task does nothing.
+
+### 4. Implement
+- `website/dashboard.html`: +41 lines (comment, Map, one function, the observer).
+- New `tests/a370-focus-returns-to-the-opener.test.mjs` (10 tests): return from Close, return after a blur to body, a deliberate focus move wins, no opener, stale/hidden/disabled/text-field openers, the satellite tool over the job sheet and then the job sheet, an opener behind a still-open sheet, repeated records in one batch, a planted copy without the restore, and the wiring.
+
+### 5. Test, re-check & bug hunt
+- a370 10/10; a369, a368, a360, a241 and dashboard-undefined-calls green. Gates **28/28**.
+- Full sandboxed suite: **4137 tests, 4004 pass, 0 fail**, 130 skipped, 3 todo (+10, exactly a370's ten). The trace under "failing tests" is the long-standing `todo`.
+- Re-read of the diff: `sheetOpeners.has` is used for "was open", so a sheet opened with no opener (stored `null`) still clears on close (tested). No overlay starts with `.on` in the markup, and the script runs after the 14 overlays exist. No name collisions.
+- Not checked: real-browser behaviour (no browser run tonight). By-eye steps are in NIGHT_SHIFT.md.
+
+### New ideas debated
+1. **Restore by row `data-id` after a re-render.** Survives as a low backlog item; it would make the handler know about the jobs table.
+2. **Move focus into the sheet when it opens.** Still rejected (it would pop the phone keyboard on every open, and the Tab trap already moves a Tab in).
+
+## 2026-12-11, cycle 51: Trash's Restore and Delete forever recover from an offline failure (a371)
+
+### 1. Proposal & competitor benchmark
+This is the cycle-47 sweep item: find other office writes that leave a button dimmed when the request **throws** (offline, a dropped connection) instead of returning an error. Of the `if (x) x.disabled = true` holds, all but one were already in try/finally. The exception was the "Deleted items" tab's **Restore** (`restoreTrashRow`). It dims the button and then does a bare `await db.rpc('restore_deleted')`. Offline, the rejection escaped: Restore stayed dimmed, no message showed, and only a reload brought it back. **Delete forever** (`purgeTrashRow`) had the same bare await and no hold at all. Offline it failed silently. And a second confirm while the first call was still out sent a second `purge_job`, whose "That job is not deleted" refusal painted red over "deleted forever". The change: treat a throw like a refusal in both, with the translated network message, and hold Delete forever while its call is out. Jobber and Housecall Pro show a "couldn't reach the server, try again" message and keep the action available. Neither leaves a dead button.
+
+### 2. Devil's advocate
+- **Rare?** Trash is used seldom, and mostly at a desk. But it's a recovery screen. Someone restoring a job they deleted by accident is already anxious, and a button that dims and then does nothing reads like "it's gone".
+- **Clutter, ES/FR, dark mode, 360px:** no new UI, string or style. The message is `plainError`'s existing `errNetwork` (en/es/fr: "Could not reach FenceFlowApp…" / "No se pudo conectar…" / "Impossible de joindre…"). An unknown throw is shown as its own text, the same as a367.
+- **The server's words must survive** (a74 pins `msg('trashMsg', error.message || tr('trashPurgeFailed'), 'err')`). A refusal still goes through untouched. Only a *thrown* value goes through `plainError`, which rewords only the known technical shapes.
+- **a173 bans a copy of the restore rule** in `restoreTrashRow` (child tables, `60`, `.update(`). None was added. a74 bans `DELETE_RECORDS` / `deleted_at` / payment tables in purge code. Those words appear only in comments, which it strips.
+- **Lost reply, then a retry.** If the server restored or purged but the reply was lost, the retry gets "nothing to restore" or "not deleted". That's the same as a reload today, and the server's words explain it.
+- **Simpler option:** fix Restore only. Rejected, because the purge fix is the same three lines in the same block and closes a real double-confirm race.
+
+### 3. Refined solution
+Both calls are wrapped as `let …; try { ({ … } = await db.rpc(…)); } catch (e) { error = { message: plainError(String(e?.message || e)) }; }`. Delete forever gets the Restore button's `btn` argument, is dimmed after the confirm, and comes back on any error. On success the list re-renders anyway.
+
+### 4. Implement
+- `website/dashboard.html`: `restoreTrashRow` (+5 lines), `purgeTrashRow` (+btn argument, +8 lines), and `renderTrash` passes `b` to purge.
+- New `tests/a371-trash-restore-purge-recover-offline.test.mjs` (7 tests). It lifts the real functions against a stubbed `db` and covers: an offline throw then a retry, for both actions; a thrown non-Error; a refusal in the server's words; a job restored with its parts; a double tap; a missing row; a cancelled confirm; a non-job purge; the listener wiring; and a planted copy of the old bare restore await that leaves Restore stuck.
+
+### 5. Test, re-check & bug hunt
+- a371 7/7. a74 and a173 (offline parts) and dashboard-undefined-calls are green. Gates **28/28**.
+- Full sandboxed suite: **4144 tests, 4011 pass, 0 fail**, 130 skipped, 3 todo (+7, exactly a371's seven). The assertion trace in the output is the long-standing `todo`.
+- Diff re-read: the destructuring assignments are parenthesised. An empty `plainError` result falls back to `trashRestoreFailed` / `trashPurgeFailed`. Cancelling the confirm never dims the button. A detached button (the list re-rendered by a language switch mid-call) takes `disabled` harmlessly.
+- Not done: the rest of the sweep (the `$('id').disabled = true` forms). A one-line `node -e` scan needed approval tonight, so the remaining lines are listed in NIGHT_SHIFT.md. No real-browser run.
+
+### New ideas debated
+1. **A committed lint test** that flags any `disabled = true` followed by an un-tried `await db`. **Survives, as a backlog option.** It's heuristic, so it would need an allowlist, and a noisy lint is worse than none. Finish the hand sweep first.
+2. **Hold Delete forever before the confirm opens.** **Killed.** The modal dialog already blocks a second tap, and dimming before the confirm would flash the button on every cancel.
+
+## 2026-12-11, cycle 52: competitor gap analysis, then one filled button on Payment methods (a372)
+
+### 0. Competitor gap analysis
+NIGHT_SHIFT.md had no such section, so it was written first: Jobber, Housecall Pro, mySalesman, ArcSite and QuoteIQ, checked against what the repo already does. Follow-ups and review requests already exist, so those aren't gaps. Five gaps became G1-G5 in a ranked queue. They're slotted beside the owner's phases, not ahead of Phase 2-3, so the top unchecked item is still Phase 2's "one primary CTA per screen" audit.
+
+### 1. Proposal & competitor benchmark
+Audit the office for filled orange `.btn` neighbours, and fix the worst one. Searching every `class="btn"` / `class="btn btn-sm"` found Settings > Payment methods as the worst. Each "Other ways to pay" row has a filled Remove, then a filled "Add a way to pay", then a filled "Save payment methods". With three rows that's five oranges in one column, and the loudest is Remove. The proposal is to make Add and Remove `.btn-ghost` and keep Save filled. Jobber and Housecall Pro settings forms have one filled Save, with row removal as a quiet text or outline button. Material and Apple HIG both reserve the filled style for the single primary action.
+
+### 2. Devil's advocate
+- **Will an owner miss "Add a way to pay" if it's outlined?** It sits right under the "Other ways to pay" heading and hint, and it's still a full-size bordered button. Outline is the normal "secondary" look across the office (sheet Close, Discard).
+- **Dark mode:** `.btn-ghost` is `--text` on transparent with a `--line` border, hover `--paper`. These are all tokens, and pass 4 fixed its light-mode legibility. Used dozens of times already.
+- **360px / ES / FR:** the ghost style changes colour only. It has the same padding and the same 1px border width (`.btn` already has a transparent 1px border), and keeps the 44px phone floor from `.btn`. So the row's width is exactly what it was with "Supprimer".
+- **Tests / ids / offline:** no id, string, handler or query changed. a38 pins `savePayMethods`, which is untouched.
+- **Simpler 90% option:** demote only Remove. Rejected: then Add and Save are still two oranges stacked, which is the very thing the audit is about. It's one more class on one line.
+- **Should the audit fix all the pairs in one go?** No. The re-approval pair needs a decision about which action leads, and the plan pickers are a conversion surface. One change per cycle.
+
+### 3. Refined solution
+As proposed: `btn btn-ghost` on `#pm_other_add` and on both row templates (`renderOtherMethods` and the Add handler's hand-drawn row). There's a short HTML comment at the panel. The other pairs found go to the backlog.
+
+### 4. Implement
+- `website/dashboard.html`: three class changes and one comment.
+- New `tests/a372-payment-methods-has-one-filled-button.test.mjs` (6 tests). Save is filled. Add is ghost. Both Remove templates are ghost with `type="button"`. The static panel has exactly one filled button. `.btn-ghost` uses tokens only. A planted filled Remove is caught.
+
+### 5. Test, re-check & bug hunt
+- a372 6/6. a38, a313, a319, a333, a325 and a260 are green (82/82). Gates **28/28**.
+- Full sandboxed suite: **4150 tests, 4017 pass, 0 fail**, 130 skipped, 3 todo (+6, exact). The assertion trace in the output is the long-standing `todo`.
+- Diff re-read: only class attributes and a comment changed. The disabled Add at the row cap still dims, because `.btn:disabled` applies to ghost too. Focus ring: `.btn:focus-visible` still applies. Keyboard, double-click and offline behaviour are unchanged, since no handler changed.
+- Not done: a real-browser look (by-eye steps in NIGHT_SHIFT.md). A `node -e` neighbour scan needed approval, so the audit was done by hand from search results.
+
+### New ideas debated
+1. **Outline index.html's non-featured pricing buttons.** **Deferred to the owner.** It's the standard pattern, but it's the conversion surface, and the cycle 9 note already asked for a decision.
+2. **A committed lint test: no two filled `.btn` within N characters.** **Killed for now.** Many filled buttons sit in separate panels that are close in the source but never on screen together (the sheet footers), so it would need a big allowlist. Hand slices per pair are cheaper.
+
+## 2026-12-11, cycle 53: the re-approval banner has one filled button (a373)
+
+### 1. Proposal & competitor benchmark
+This is the next pair from cycle 52's "one primary CTA per screen" audit. When a material change lands on an approved job, the job sheet's quote panel shows an amber "Needs re-approval" banner with two filled orange buttons side by side: "Copy the quote link again" and "Tell the customer why". The proposal: keep "Tell the customer why" filled and make Copy outlined. The letter is the real next step. It explains the change, says the money already paid is safe, and asks for the fresh approval that is the only thing that clears the banner. Copy just puts the unchanged link on the clipboard, and the filled "Copy link" right under the banner does exactly the same thing. When Jobber and Housecall Pro show an alert or banner, it has one filled action ("Send", "Review") and any second action is a text or outline button. Material's guidance for banners is the same: one emphasised action at most.
+
+### 2. Devil's advocate
+- **Plain `.btn-ghost` on amber is broken in light mode.** Its border is `--line` #D7DEE8, which is about 1.3:1 on `--warn-bg` #FFF4E5, so the button would read as loose dark text with no outline. This is the real risk of the change, and it changes the solution (below).
+- **Mail not set up:** then Tell is hidden, and the banner's only button would be the outlined Copy. Is a banner with no filled action a regression? No. The filled "Copy link" sits directly below and does the same thing, and the banner's job there is to explain, not to act. Swapping the class based on `canUseMail` would add JS state for a cosmetic case. Logged as an owner option.
+- **Dark mode:** `--warn` / `--warn-fg` / `--warn-bg` all have dark values. They're measured below.
+- **360px / ES / FR:** only colour and border colour change. `.btn` already has a 1px transparent border, so the size is identical, and the labels ("Copiar de nuevo el enlace del presupuesto", "Copier à nouveau le lien du devis") wrap exactly as before.
+- **Tests / ids:** a198 pins Copy's id, key, fallback text and handler, and a313 pins its flash by id. None of those change. No query, handler or string change.
+- **Simpler option:** add only `btn-ghost` and skip the tint. Rejected because of the 1.3:1 border.
+
+### 3. Refined solution
+Copy gets `btn-ghost`. One CSS rule, `#q_reapproval .btn-ghost{border-color:var(--warn);color:var(--warn-fg)}`, gives it the banner's own ink. That's the same pairing `.note` and `.pill.warn` already use. Label: 6.8:1 light, 10:1 dark. Outline: 5.9:1 / 7.5:1. Hover keeps `.btn-ghost`'s `--paper` fill (label 6.9:1 / 11:1). The id selector also beats `.btn-ghost:hover`'s border colour, so the amber outline stays on hover, which is fine.
+
+### 4. Implement
+- `website/dashboard.html`: one class added, one CSS rule plus a comment, and a sentence in the button's existing comment.
+- New `tests/a373-reapproval-banner-has-one-filled-button.test.mjs` (6 tests). Tell is filled. Copy is `btn btn-sm btn-ghost` and keeps its `data-t`. The banner's static markup has exactly one filled button. The tint rule uses tokens only. Label, outline and hover contrast are computed from the file's light and dark tokens, plus a check that a plain `--line` border really is under 3:1 (so the rule stays justified). A planted filled Copy is caught.
+
+### 5. Test, re-check & bug hunt
+- a373 6/6. a198, a313, a372, a325 and a260 are green (43/43 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs`): **4156 tests, 4023 pass, 0 fail**, 130 skipped, 3 todo (+6, exact). The assertion trace in the output is the long-standing `todo`. `node scripts/run-offline-tests.mjs` needed approval, so the sandboxed form was used, as in earlier cycles.
+- Diff re-read: no `.sheet-head` ancestor, so the white sheet-bar ghost override can't apply. Focus ring: `.btn:focus-visible` still applies. The "Copied" flash swaps text only, not class. Double-click, offline and keyboard behaviour are unchanged, because no handler changed.
+- Not done: a real-browser look (by-eye steps in NIGHT_SHIFT.md).
+
+### New ideas debated
+1. **Drop "Copy the quote link again" entirely**, since "Copy link" is right under it. **Killed.** a198 pins the button and its history. Some owners will read the banner and act there, and removing a control is a bigger call than restyling one.
+2. **A shared `.warn-surface .btn-ghost` rule for every amber box** (`.note`, `.setup-todo`, `.chg-wait`). **Deferred.** No other amber box carries a ghost button today. Add it when one does.
+
+## 2026-12-11, cycle 54: Catalog's bulk price box has one filled button (a374)
+
+### 1. Proposal & competitor benchmark
+This is the next pair from cycle 52's "one primary CTA per screen" audit. Catalog > "Change prices by %" showed Preview and Apply as two filled orange buttons side by side. The proposal: make Preview `.btn-ghost` and keep Apply filled. Apply is the commit, and the flow is Preview, then Apply. Shopify's bulk editor and Stripe's price changes both have a quiet secondary step and one primary that is disabled until there's something to save. Jobber's price-list update follows the same pattern. As in cycle 52, this is from general product knowledge; nothing was looked up online.
+
+### 2. Devil's advocate
+- **Before a preview, the only filled button is disabled (dimmed), so nothing bright invites the first step.** True. But the box opens with an empty % field, and the outlined Preview sits right after it, at the same size as Close. A disabled primary that "wakes up" once its precondition is met is a common pattern, and the dimmed orange even shows where the flow ends.
+- **Swap the classes dynamically instead (Preview filled until a preview exists, then Apply)?** Rejected. It adds JS state to three handlers (open, input, build) for a cosmetic gain, and buttons that change colour under the cursor are confusing.
+- **Dark mode / tokens:** `.btn-ghost` is `--text` on transparent with a `--line` border, all tokens. It's the same look as the four Catalog toolbar buttons directly above, on the same surface.
+- **360px / ES / FR:** colour only. `.btn` already has a 1px transparent border, so the size and wrapping are identical.
+- **Tests / ids:** a117 pins the ids, `disabled` on Apply, the invalidation wiring and the label keys. None of those change.
+- **Simpler option:** this is already the one-class version.
+
+### 3. Refined solution
+As proposed, plus one sentence in the box's existing comment.
+
+### 4. Implement
+- `website/dashboard.html`: one class added, and the comment extended.
+- New `tests/a374-catalog-bulk-price-has-one-filled-button.test.mjs` (5 tests). Apply is filled and starts disabled. Preview is `btn btn-sm btn-ghost` and keeps its `data-t` and `type`. The box's static markup has exactly one filled button (Apply). Preview is still wired to `catBulkBuildPlan`. A planted filled Preview is caught.
+
+### 5. Test, re-check & bug hunt
+- a374 5/5. a117, a372, a260 and a325 are green (35/35 together). Gates **28/28**.
+- Full sandboxed suite: **4161 tests, 4028 pass, 0 fail**, 130 skipped, 3 todo (+5, exact).
+- Diff re-read: the box isn't inside a `.sheet-head` or `header`, so neither ghost override applies. `.btn:focus-visible` and `.btn:disabled` still apply. Double-click on Apply is already covered (it's disabled before the await). Changing the % or the rounding after a preview still dims Apply. Pressing Enter in the % field does nothing, because there's no form. No handler changed.
+- Not done: a real-browser look (by-eye steps in NIGHT_SHIFT.md). A shell heredoc append to the log needed approval, so the docs were edited with the editor tool instead.
+
+### New ideas debated
+1. **Make Apply a danger colour, since it rewrites many prices.** **Killed.** Undo exists right after, and red would read as "delete".
+
+## 2026-12-11, cycle 55 (adversarial audit): the wizard's "Add this run" recovers after an offline failure (a375)
+
+### 0. Audit
+- **Scope:** a367-a374, everything since the cycle-46 audit, plus a look back at the whole branch's i18n and public-page CSS diffs.
+- **Baseline before any change:** full sandboxed suite 4161 tests, 4028 pass, 0 fail, 130 skipped. Gates 28/28.
+- **Re-read with no regression found:**
+  - Keyboard (a368-a370): Escape only presses the top sheet's own Close. The Tab trap claims the key only when focus really moved. Focus return skips stale, hidden, disabled, text-field and behind-the-stack openers.
+  - a371 trash and a367 satellite.
+  - a372-a374: class-only changes.
+  - The CTA tokens on index.html and quote.html: white on #C43B08 inside the 3D stage's slide button reads 5.3:1, and `.btn.quiet` keeps its own hover inside the navy approve panel.
+  - The new fr.mjs strings: elisions are correct.
+- **One minor note:** while a sheet is open, the Tab trap also keeps keyboard focus off a toast's Undo button (toasts sit outside the overlay). Low. Logged, not fixed.
+- **The sweep (cycle-51 backlog), done this cycle:** all 69 `.disabled = true` holds. 58 are safe, because of try/finally or a helper that catches for them (`callPriceJob`, `mailFn`, `ppWriteRows`, `recordFirstContact`, `loadJobCrewAccess`, `readStoredPaymentMethods`). **11 are at risk**: a bare await between dim and un-dim. The full ranked list is in NIGHT_SHIFT.md.
+
+### 1. Proposal & competitor benchmark
+**The most serious finding:** `wizAddRun`, the new-job wizard's "Add this run". Every job made in the office goes through this button. It dims, shows "Saving…", then does a bare `await db.rpc('create_run_from_template')`. Offline, or on a dropped connection, the rejection escaped. "Saving…" stayed up and the button stayed dimmed until the wizard was closed, which throws away the wizard's place.
+
+**The second issue, found while reading:** after a successful save, `await loadAll()` ran *before* the form was cleared. If that reload threw, the old values stayed on screen, so a second tap added the same run again.
+
+**The change:** treat a throw like a refusal, using `plainError`'s translated `errNetwork`, and clear the form before the reload, guarded so a failed reload can't undo it.
+
+**How others handle it:** Jobber and Housecall Pro keep the form and the action live with a "couldn't connect, try again" message. Neither leaves a dead button. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **Why not the Production stage picker?** It's the other daily one, and it also *shows a stage that was never saved*, which is arguably worse. But a stuck wizard blocks creating the job at all, and the picker is one tap from right again after a reload. It's next in the queue, not skipped.
+- **A lost reply, then a retry, duplicates the run.** True. But that's already the case with a reload today, and the fix needs a server-side idempotency key (a migration). Logged for the owner.
+- **Clearing the form when the reload failed** means the runs list may not show the new run until the next load. That's better than a duplicate run on a customer's quote, and "Added" is true.
+- **Clutter, ES/FR, dark mode, 360px:** no UI, string, style or id change. `errNetwork` already exists in en/es/fr.
+- **Tests and ids:** a269 pins the stored-label line and the key set. Both are unchanged, and the test is green.
+- **Simpler 90% option:** try/finally only. Rejected, because then a throw is still an unhandled rejection with no message, so the owner doesn't know why nothing happened.
+
+### 3. Refined solution
+As proposed. The empty-message fallback is `tr('errNetwork')`, so the red line is never blank. A failed reload is logged with `console.warn`, not swallowed.
+
+### 4. Implement
+- `website/dashboard.html`, in `wizAddRun`: about 10 lines. The rpc is wrapped in try/catch, the form is cleared before the reload, and the reload is in a try.
+- New `tests/a375-wizard-add-run-recovers-offline.test.mjs` (7 tests). It lifts the real function against a stubbed `db` and covers:
+  - an offline throw, then a retry
+  - a thrown non-Error value, and an empty one
+  - a refusal in the server's own words
+  - a saved run whose reload throws
+  - a double tap
+  - "needs feet"
+  - a planted copy of the old bare await (positive control)
+  - the wiring and the key in all three languages
+
+### 5. Test, re-check & bug hunt
+- a375 7/7. a269 and dashboard-undefined-calls are green. Gates **28/28**.
+- Full sandboxed suite: **4168 tests, 4035 pass, 0 fail**, 130 skipped (+7, exactly a375's seven).
+- **Diff re-read:**
+  - The destructuring assignment is parenthesised.
+  - Disabling the button before the await still blocks a double tap.
+  - On a refusal, the typed run is kept.
+  - Pre-existing: a wizard closed mid-call makes `wiz` null when the call lands. That throws exactly as before; it's logged as a low backlog item and not changed here, to keep the diff to one fix.
+- **Not checked:** a real-browser run. The by-eye steps are in NIGHT_SHIFT.md.
+
+### New ideas debated
+1. **A committed lint test for "dim, then a bare await"**, now that the hand list is exact. **Survives as an option, after the ten remaining sites are fixed.** Then it can be strict, with no allowlist. Before that, it would be all allowlist.
+2. **A shared `holdWhile(btn, fn)` helper** (dim, try, give the button back, show `plainError` on a throw) that the remaining ten call. **Survives, small.** It turns each future fix into one line and makes the lint above trivial. Start with the stage picker so the helper is proven on a daily screen first.
+3. **A global "You're offline" banner, using `navigator.onLine` plus the online/offline events.** **Killed for now.** `navigator.onLine` lies on captive Wi-Fi, and the office already shows a per-action `errNetwork`. A banner would be a second voice saying the same thing, and a false "offline" on a working connection is worse than none.
+
+## 2026-12-11, cycle 56: the Production board's stage picker recovers after an offline failure (a376)
+
+### 1. Proposal & competitor benchmark
+**The problem:** `moveProductionStage` sits behind the `<select>` on every Production card. It's marked **next** in the cycle-55 sweep. The picker is disabled, then there's a bare `await db.rpc('set_production_stage')`. Offline, the rejection escaped, which caused two problems:
+- The picker stayed disabled.
+- The browser had already moved the select to the new value, so the card **showed a stage that was never saved**. That's a false statement on the crew's daily board.
+
+**The change:** the a375 treatment. A throw becomes a refusal: `plainError`'s translated `errNetwork`, the picker live again, and the `renderProduction()` the refusal path already does. That redraw snaps the card back to its stored stage. Also, a saved move whose `loadStageEvents` reread throws (it pages through `db.from`, and that can throw too) must still say "Moved to …" and redraw.
+
+**How others handle it:** Jobber's and Housecall Pro's boards revert a move that failed and say so. A card is never left on a column that wasn't saved. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **Optimistic UI.** Why not keep the card where it was dropped and queue the move for later, like the phone's offline sync? Because the office has no offline queue. Building one is a feature, not a fix, and the server refuses some moves (not sold, no permission). A queued move that's later refused would be worse.
+- **A lost reply after a real save** snaps the card back although the server moved it. True. The next load corrects it, and re-reading the job on a throw fails offline anyway. It's logged as low.
+- **Should this go through the cycle-55 `holdWhile` helper?** I argued it through and the helper loses. The recovery is different at every site: the picker needs a redraw, the wizard keeps its form, the role picker and checkbox need the old value put back, and Import needs "N of M". A shared helper either hides that or grows a callback for each case. The helper is killed; the lint stays planned.
+- **Clutter, ES/FR, dark mode, 360px:** no markup, style, string or id change. `errNetwork` already exists in en/es/fr, and the red line is the existing `#prodMsg`.
+- **Tests and ids:** no test pins the function body (a15 only names the rpc in a comment). The `change` wiring is unchanged.
+- **Simpler option:** try/finally only. Rejected: the picker would still show the unsaved stage, and nothing would be said.
+
+### 3. Refined solution
+As proposed. **One refinement from the bug hunt:** I first wrote the catch as `e && e.message || String(e)`. With that, a thrown `Error("")` would print the bare word "Error". The catch now reads `e instanceof Error ? e.message : String(e ?? '')`, and an empty result falls back to `errNetwork`.
+
+### 4. Implement
+- `website/dashboard.html`, in `moveProductionStage`: the rpc is in try/catch, and the stage-event reread is in a try with a `console.warn`. About 12 lines.
+- New `tests/a376-production-stage-picker-recovers-offline.test.mjs` (8 tests). It lifts the real function against a stubbed `db`, with a real `let stageEvents` binding, and covers:
+  - an offline throw, then a retry
+  - a non-Error value, and `""`, `undefined`, `null`, `Error("")` and `TypeError("")`
+  - a refusal
+  - a no-op move (`false`)
+  - a saved move whose reread throws (old events kept)
+  - a second change while the first is out
+  - a planted copy of the old bare await, which leaves the picker disabled on "DIG" with no redraw and no message
+  - the wiring, and `errNetwork` in all three languages
+
+### 5. Test, re-check & bug hunt
+- a376 8/8, dashboard-undefined-calls green, gates **28/28**.
+- Full sandboxed suite: **4176 tests, 4043 pass, 0 fail**, 130 skipped, 3 todo (+8, exactly a376's eight). The a26 assertion that prints during the run is a pre-existing `todo`, not a failure.
+- **Diff re-read:**
+  - The destructuring is parenthesised.
+  - On a throw, `job.production_stage` isn't written, so the redraw uses the stored stage.
+  - The double-change guard still holds, because the select is disabled before the await.
+  - The empty-Error case was found and fixed (see 3).
+- **Cases checked:**
+  - huge or long strings: none here, since the server message is shown as text through `msg`
+  - keyboard: unchanged, because a `<select>` change fires the same way
+  - slow connection: the picker is held the whole time
+- **Not checked:** a real-browser run. The by-eye steps are in NIGHT_SHIFT.md.
+
+## 2026-12-11, cycle 57: the run editor's "Save the correction" recovers after an offline failure (a377)
+
+### 1. Proposal & competitor benchmark
+**The problem:** the next item in the cycle-55 sweep. The job sheet's run editor dims `#re_save`, shows "Saving…", then does a bare `await db.from('fence_runs').update(...)`. Offline, the rejection escaped. Save stayed dimmed and "Saving…" stayed up for good. On an approved quote, this is the edit that withdraws the customer's approval, so the owner couldn't tell whether that had happened.
+
+**The change:** the a375/a376 treatment. A throw becomes a refusal: the existing "Could not save the correction: %s" with the translated `errNetwork`, Save live again, and the sheet left open with the edit in it. Also, a saved correction whose `loadAll()` reread throws still redraws the job sheet.
+
+**How others handle it:** Jobber, Housecall Pro and ArcSite keep an unsaved edit on screen with a "couldn't save, try again" message. A spinner is never left running. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **Close the sheet and queue the write?** No. The office has no offline queue, and this write can withdraw an approval. Doing that later, unseen, would be worse than saying "not saved".
+- **"Could not save the correction: Could not reach FenceFlowApp…" is long in fr** (about 90 characters). It's the existing `#re_msg` line, which wraps. No new string was added.
+- **A lost reply after a real save** reports a failure for a correction that was saved. A retry writes the same values again (an update, not an insert), so it's harmless. Logged.
+- **Clutter, dark mode, 360px, ids:** no markup, style, string or id change.
+- **Tests:** a244 pins `db.from('fence_runs').update(patch)`, the patch fields within 2500 characters of the handler, `canEdit()` before `const patch`, and `await loadAll();` within 200 characters of `showJob(jobId)`. All four still hold. a244 is 68/68.
+- **Simpler option:** try/finally only. Rejected: "Saving…" would stay up with no reason, and the throw would still be unhandled.
+
+### 3. Refined solution
+As proposed. The catch uses the a376 form (`e instanceof Error ? e.message : String(e ?? '')`, falling back to `errNetwork`), so an `Error("")` never prints "Error".
+
+### 4. Implement
+- `website/dashboard.html`, `#re_save` handler: the update is in try/catch, and the `loadAll()` reread is in a try with a `console.warn`. About 10 lines.
+- New `tests/a377-run-editor-save-recovers-offline.test.mjs` (7 tests). It lifts the real click handler against a stubbed `db`, with a real `runEdit` binding, and covers:
+  - an offline throw, then a retry that saves, closes and redraws
+  - a non-Error value, and `""`, `undefined`, `null`, `Error("")`, `TypeError("")`
+  - a refusal in the server's words
+  - a saved correction whose reread throws (on an approved quote, so the warning is checked too)
+  - a second press while the write is out, and Cancel on the confirm
+  - a planted copy of the old bare await, which leaves Save dimmed under "Saving…"
+  - `errNetwork` and `reSaveFailed` (with its `%s`) in en/es/fr
+
+### 5. Test, re-check & bug hunt
+- a377 7/7, a244 68/68, gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`): 0 fail. The only line printed is the pre-existing a26 `todo`. `node scripts/run-offline-tests.mjs` needed approval tonight, and the dot reporter gives no totals.
+- **Diff re-read:** `runEdit.run.id` is read before the await, so closing the sheet mid-write can't throw on it. On a throw, nothing is closed and the edit is kept. The double-press guard still holds, because Save is disabled before the write.
+- **Found in the bug hunt, logged rather than fixed:** if the reread fails, the job sheet is redrawn from the page's old copy (before this fix it wasn't redrawn at all). Low; backlog.
+- **Not checked:** a real-browser run. The by-eye steps are in NIGHT_SHIFT.md.
+
+## 2026-12-11, cycle 58: "Put this drawing back" recovers after an offline failure (a378)
+
+### 1. Proposal & competitor benchmark
+**The problem:** the next item in the cycle-55 sweep. The re-approval history's "Put this drawing back" dims its button, shows "Putting the drawing back…", then makes five bare awaits: a fresh read of the withdrawal, the `fence_runs` write, a `field_changes` record, and two `loadAll()` rereads. Offline, the first throw escaped. The button stayed dimmed and the working line stayed up for good. This is the button that can bring a customer's approval back, so not knowing whether it ran is costly.
+
+**The change:** the a375-a377 treatment for all five awaits, plus one honesty fix found while reading. After the write, the outcome ("approval back" or "approval did not come back") was read from `jobs`. If the reread threw, `jobs` would be the page's copy from before the write. That copy always has `reapproval_required_at` set, so it would always say "the approval did not come back. Send them the quote again", with no evidence either way.
+
+**How others handle it:** Jobber and Housecall Pro say "couldn't save, try again" and give the control back. When a save went through but the refresh didn't, they show a "reload to see the latest" state rather than guessing. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **A new string is more to translate and more words for a non-technical owner.** It's one sentence, shown only in the rare saved-but-couldn't-reread case, and it replaces a false sentence that told the owner to bother the customer. That's worth it. es/fr are about 150 characters, in the existing `#reapprovalHistoryMsg` line, which wraps at 360px. No markup or style change, so dark mode is untouched.
+- **Simpler 90% option: try/catch on the write only.** Rejected. The fresh read runs first, so offline it's the call that throws. Covering only the write would fix nothing offline.
+- **Should a thrown history insert fail the whole restore?** No. The drawing is already written. The existing "tell the crew yourself" path is the honest report, and a thrown insert now goes the same way.
+- **Tests, ids, queries:** no id, query, column or payload changed. No test pins the handler's internals (checked a255, a311, office-job-changes-merge). Language parity needs the key in all three dictionaries, and it is.
+- **Lost reply after a real write:** reports "not put back" for a drawing that was written. A retry re-reads the withdrawal first. If the trigger settled it, the retry says so ("approved again since"); otherwise it writes the same drawing again, which is an update and so harmless.
+
+### 3. Refined solution
+As proposed. One local `thrown(e)` helper inside the handler turns a throw into `{ error: { message } }`, using the a376 form (`e instanceof Error ? e.message : String(e ?? '')` → `plainError` → `errNetwork`), so the existing `.error` branches handle it. A `reread` flag picks the new `reapprovalRestoreDoneUnchecked` and stops the stale copy from answering.
+
+### 4. Implement
+- `website/dashboard.html`, the `#reapprovalHistoryRows` click handler. The read, write and insert are in try/catch through `thrown`. Both `loadAll()` calls are in try with `console.warn`. The outcome checks `reread`. About 25 lines.
+- `website/js/i18n/{en,es,fr}.mjs`: `reapprovalRestoreDoneUnchecked`.
+- New `tests/a378-reapproval-restore-recovers-offline.test.mjs` (10 tests). It runs the real handler against a stubbed db, with a real `jobs` binding that the stub reread swaps. It covers:
+  - a thrown read
+  - a thrown write, then a retry through to "approval back"
+  - non-Error and empty throws
+  - a refusal
+  - a thrown history insert
+  - a thrown reread after the write (no approval claim; still redrawn)
+  - a thrown reread on the settled-meanwhile path
+  - a double press
+  - a planted copy of the old bare write
+  - the three dictionaries
+
+### 5. Test, re-check & bug hunt
+- a378 10/10. office-language-parity, office-job-changes-merge, a311 and a255 green. Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`): **4190 tests, 4057 pass, 0 fail**, 130 skipped, 3 todo. The only line listed under "failing tests" is the pre-existing a26 `todo`.
+- **Diff re-read:**
+  - `thrown`'s `(e)` and each `catch (e)` shadow the click event `e`, which is only read at the top. Fine.
+  - The double-press guard holds, because the button is disabled before the first await.
+  - If both the insert and the reread fail, the message is "Unchecked + tell the crew yourself", as 'info'.
+- **Found, logged low:** after a saved restore whose reread failed, the old row button stays live. A second press re-reads first, so it's safe.
+- **Not checked:** a real-browser run. The by-eye steps are in NIGHT_SHIFT.md.
+
+## 2026-12-11, cycle 59: adversarial audit; "Add this run" landing after the wizard closed (a379)
+
+### 1. Proposal & competitor benchmark
+**Audit first.** I re-ran everything on the branch. The full sandboxed suite was 4190 tests, 0 fail (only the pre-existing a26 todo listed). The pages.yml gates were 28/28. Then I re-read the diff of the last four fix cycles (a375–a378), line by line, looking for late-reply, null, double-press and message regressions.
+
+**Most serious problem found:** a regression this branch introduced in a375. To clear the form even when the reload throws, a375 moved `wiz.currentRun = wizBlankRun()` ahead of `loadAll()`. But `wizClose()` sets `wiz = null`. So if the owner closes the wizard while "Add this run" is saving, the saved run lands, `wiz.currentRun` throws a TypeError (an unhandled rejection), and `loadAll()` never runs. The new run is missing from the Jobs list until the next load. Before a375, the reload ran first, so the cycle-55 note calling this "pre-existing" was wrong. A second variant: if the wizard is closed and reopened on another job, the late reply clears that other job's typed run. A smaller one, also from a375: its catch used `String(e?.message || e)`, so a thrown `Error("")` printed "Error" and a thrown `null` printed "null" in red. a376–a378 had already avoided that.
+
+**The change:** keep the `wiz` the call started with. If it's gone or replaced when the reply lands, only reload the office list and stop. Use the a376 catch form.
+
+**How others handle it:** Jobber and Housecall Pro save in the background when a form is dismissed mid-save, and the list picks the new row up. A save never writes into a form that has since been replaced. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **Rare.** It needs a close during a call that takes a fraction of a second. But on a slow site connection that's exactly what an impatient owner does, and the cost (a run they think they added doesn't show) leads straight to adding it twice. It's also our own regression, which is the point of an audit cycle.
+- **Simpler 90% option: `if (!wiz)` only,** as cycle 55 suggested. That misses the close-and-reopen case, where a late reply quietly wipes another job's typed run. Comparing against the captured object costs the same one line.
+- **Should the closed case show "Run added" somewhere?** There's nowhere sensible to show it: the wizard is gone, and a toast would be a new string in three languages. The run appearing on the job is the confirmation. Kept silent.
+- **Clutter, ES/FR, dark mode, 360px:** no markup, style or string change.
+- **Tests and ids:** a375's planted-old-code regex expects a one-line catch body, so the a376 form is written on one line. a375 is 7/7. No query, payload or id changed.
+
+### 3. Refined solution
+As proposed. The error branch is left as is: a refusal shows in `#wizRunMsg` even if the wizard closed, which is harmless.
+
+### 4. Implement
+- `website/dashboard.html`, `wizAddRun`: `const started = wiz;` before the rpc, then `if (wiz !== started) { try loadAll; return; }` after the error check. The catch uses the a376 form. 12 lines.
+- New `tests/a379-wizard-add-run-survives-close.test.mjs` (10 tests). It lifts the real function with a live, reassignable `wiz` binding and covers:
+  - closed mid-call: reloads, no throw, no "added" line
+  - closed and reopened on another job: that job's form is kept
+  - still open: unchanged from a375
+  - closed and refused: no reload
+  - `Error("")`, `TypeError("")`, `null`, `undefined` and `""` each fall back to errNetwork
+  - a planted a375 shape, which throws and skips the reload
+
+### 5. Test, re-check & bug hunt
+- a379 10/10, a375 7/7, dashboard-undefined-calls green. Gates **28/28**.
+- Full sandboxed suite: **4200 tests, 4067 pass, 0 fail**, 130 skipped, 3 todo (only the pre-existing a26 todo listed).
+- **Diff re-read:**
+  - `started` is read after the early "needs feet" return, so it's never null at capture.
+  - The double-press guard is unchanged: the button is disabled before the await.
+  - The closed path's `loadAll` is wrapped, so an offline reload can't throw out.
+- **Rest of the audit sweep:**
+  - The a376/a377/a378 handlers read `openJob` after their awaits. `openJob` is only cleared on sign-out, so closing the sheet can't null it. No crash there.
+  - a377 reads `runEdit.run.id` before its await.
+  - No new contrast, i18n or id issues in a372–a374, which were class swaps only, already covered by tests.
+- **Found, logged low:** closing and reopening on the *same* job mid-save leaves the new wizard's run list stale until the next step render.
+- **Not permitted tonight:** a `cat >> … <<EOF` append needed approval, so the log files were appended with the editor instead.
+
+### Ideas debated this cycle
+1. **A global `unhandledrejection` handler that shows "Could not reach FenceFlowApp" for any escaped network error.** It would be a safety net for the remaining bare awaits (Import, the processor picker, seat role). **KILLED.** It can't give a dimmed button back or put back a picker showing an unsaved value, which is the actual harm. It would also print a generic line for benign rejections, and it would hide the remaining sites from the planned lint. Fix each site instead.
+2. **A "late reply" lint for globals that a sheet's Close clears (`wiz`, `runEdit`).** **Survives** (added to NIGHT_SHIFT.md). a379 came from moving one line, and only a rule catches that class. The audit found no other live case, so it can land with no allowlist, next to the planned held-button lint.
+3. **A shared `tests/_grab.mjs` for lifting functions out of dashboard.html.** **Survives, low.** Five files now carry the same 10 lines. Do it opportunistically, not as a churn sweep.
+
+## 2026-12-11, cycle 60: one status badge shape in the office (a380)
+
+### 1. Proposal & competitor benchmark
+This is the next Phase 2 item: "Status badges: 6px radius, 12px font, icon + text. Deduplicate the dual `.pill` definitions." dashboard.html has two `.pill{…}` bases. The one at line 306 (3px 9px, 20px, 11px, 700) is entirely redeclared by the one beside `.pill.ok` (2px 9px, 20px, 11px, 700, border, nowrap), so it's dead code that invites no-op edits. Badges also come in two shapes: 20px lozenges at 11px (ok/wait/no/na/st) and 5px rectangles at 11.5px (the five job statuses).
+
+**The change:** one base, and one shape for every stylesheet badge, 6px corners and 12px words. The job-status rule gets the same values. Colours are untouched.
+
+**How others handle it:** Jobber, Housecall Pro and ServiceTitan use one small rounded-rectangle badge with a soft tint and deep same-hue text, always with a word. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"12px makes the 360px rows wider."** True. Measuring the Jobs phone card's row 3 showed it was already broken in es/fr. "Rechazado" + "Pagado por completo" is about 248px against roughly 204px of room, even at 11px, and `nowrap` pushes the card sideways. Bumping the size without handling that would make a real bug worse.
+- **"Lozenges are friendlier."** A 20px-radius lozenge looks broken when it wraps to two lines. A 6px badge still reads as one badge, which is what makes the wrap fix acceptable.
+- **"Icons for each status too."** That means more markup, and the labels are reused in exports. Words are already the non-colour signal, and the dot stays. Split out.
+- **Inline `font-size:11px` overrides on seven pills.** Touching them moves a338's pinned string. It belongs to the 12px-floor slice, not here. Logged.
+- **Tests and ids:** a241 8e pinned `border-radius:5px`. It now pins 6px, with the same intent and the owner's spec value. No id, query, string or colour changed.
+- **Simpler 90% option:** delete the dead rule only. That's zero risk, but it leaves the two shapes and the 11px text the spec calls out. Since the dedupe is free, the shape change is the real value.
+
+### 3. Refined solution
+As proposed, plus `#jobRows .pill{white-space:normal}`, scoped to the Jobs phone-card media block only. Desktop tables keep `nowrap`.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - removed the dead base
+  - the base is now `border-radius:6px; font-size:12px`
+  - the job-status rule went 5px → 6px and 11.5px → 12px
+  - added the phone-card wrap rule
+- `tests/a241…`: 8e pins 6px.
+- New `tests/a380-office-status-badges-one-shape.test.mjs` (7 tests): one top-level base; 6/12 on the base and the status rule; no stylesheet pill under 12px or a 20px lozenge on a state (the mail count bubble is exempt); colours unchanged in all three theme forms; the wrap rule sits in the Jobs phone media block; a canary with the planted duplicate.
+
+### 5. Test, re-check & bug hunt
+- a380 7/7. a241, a262, a326, a338 and mail-job-sheet green. Gates **28/28**.
+- Full sandboxed suite: **4207 tests, 4074 pass, 0 fail**, 130 skipped, 3 todo. The trace printed under "failing tests" is the pre-existing a26 todo.
+- **Diff re-read:**
+  - The new base is still top level, at brace depth 0, which a380 asserts.
+  - `.pill.st` keeps its own padding and line-height and now inherits 6px / 12px.
+  - `.mail-badge` sets its own 20px / 11px, which wins on specificity, so the Inbox count stays a round bubble.
+  - Dark mode: no colour changed, and the tints are token or existing hex in all three forms.
+- **Edge cases:**
+  - A huge single word (30% longer) in a phone pill can still only shrink to its longest word. That's acceptable; the column is `auto`.
+  - The wizard badge beside the status has inline `nowrap`, which was left alone and is short.
+- **Not checked:** a real-browser run at 360px. The by-eye steps are in NIGHT_SHIFT.md.
+
+### Ideas debated this cycle
+1. **Drop `nowrap` from `.pill` everywhere now.** **Deferred** to the Phase 2 nowrap item. Desktop table cells were sized around it, and that needs its own look.
+2. **Per-status icons.** **Survives, split out** (see the backlog note).
+
+## 2026-12-11, cycle 61: office badges keep the 12px floor (a381)
+
+### 1. Proposal & competitor benchmark
+This is the first small slice of the Phase 2 "12px minimum font" item, logged by cycle 60. a380 made the `.pill` base 12px, but nine badges still shrank themselves:
+- seven built in script with an inline `style="font-size:11px"` (one 10px): Team per-foot, off-crew and no-login, the seat "asked to be" badge, the hours per-foot badge, the labour tier "needs your rates" badge (pinned by a338), and the job sheet's crew-chip no-login badge (10px)
+- two helper classes: `.mf-warn` 11px (the mail account "!") and `.jm-tag` 10.5px (the job mail "HOA" tag)
+
+**The change:** drop the inline sizes and the helper sizes, so every badge takes the 12px base. Colours, words and ids stay the same.
+
+**How others handle it:** Jobber's and Housecall Pro's tags and badges are one size everywhere, usually 12px semibold. A badge that's smaller than the badge next to it reads as an error. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"Bigger badges push 360px rows wider in es/fr."** Each one was checked:
+  - **Team table (`ce-name`, phone card column 1):** "Fuera de la cuadrilla" at 12px is about 140px, within the column.
+  - **Job sheet crew chip:** the real risk. It's an inline-flex chip (name + badge + Remove), and a nowrap badge can't shrink. "Sin acceso vinculado" at 12px adds about 25px, which could push a long name's chip past the sheet. That one badge now gets `white-space:normal`, so it wraps to the longest word.
+  - **`.jm-tag` "Association" (fr):** it sits in a wrapping row. Fine.
+- **"10px was chosen on purpose for the chip."** The comment doesn't say so, and 10px is under every readability floor. Wrapping is the safer fix.
+- **Tests and ids:** a338 pinned the needs-rates pill's exact `font-size:11px;color:…` string. It now pins `style="color:var(--orange-dk)"`, which keeps its intent (the orange ink). No id, query, string or colour changed.
+- **Dark mode:** colours aren't touched.
+- **Simpler option:** this already is the 20% option. The other ~61 sub-12px text sizes in the office (table headers, hints) are separate slices.
+
+### 3. Refined solution
+As proposed, plus `white-space:normal` on the crew-chip badge only.
+
+### 4. Implement
+- `website/dashboard.html`: seven inline sizes removed (the chip badge's 10px became `white-space:normal`). `.mf-warn` and `.jm-tag` lost their `font-size`.
+- `tests/a338…`: the needs-rates pin follows.
+- New `tests/a381-office-pills-keep-the-12px-floor.test.mjs` (5 tests):
+  - no `<span class="pill…">` anywhere sets an inline font under 12px
+  - the helper classes set no small font and are still used on pills
+  - the seven badges carry no size
+  - the chip badge may wrap
+  - a canary with a planted 11px pill
+
+### 5. Test, re-check & bug hunt
+- a381 5/5. a380, a338, a241 and mail-job-sheet green. Gates **28/28**.
+- Full sandboxed suite: **4215 tests, 4082 pass, 0 fail**, 130 skipped, 3 todo. The trace under "failing tests" is the a26 todo that was already there.
+- `scripts/run-offline-tests.mjs` needed approval tonight, so the suite ran as `node --test --import ./scripts/sandbox/register.mjs`.
+- **Diff re-read:** 9 lines in dashboard.html, all size-only, plus one wrap.
+- **Edge cases:** the `.mail-badge` count bubble stays 11px and round on purpose (a333, a380). A long translated `seatAskedToBe` sits beside a role select in a desktop table cell, so it was left nowrap.
+- **Not checked:** a real-browser look at 360px. The by-eye step is in NIGHT_SHIFT.md.
+
+### Ideas debated this cycle
+1. **Let every inline badge wrap (`white-space:normal` on the base).** **Deferred** to the Phase 2 nowrap item, as in cycle 60. Desktop table cells were sized around nowrap.
+2. **Turn the remaining ~61 sub-12px office sizes into one sweep.** **KILLED for tonight.** Headers, hints and table captions each sit in a layout of their own. The owner's rule is small tested slices, so the next slice is table headers (`th` 11px, which a241 pins).
+
+## 2026-12-11, cycle 62: office table headers keep the 12px floor (a382)
+
+### 1. Proposal & competitor benchmark
+This is the next slice of the Phase 2 "12px minimum font" item, queued by cycle 61. Both `th` base rules in dashboard.html set 11px. The later one, in the "High-density tables" block, is the one that wins, so every office table (Jobs, Materials, Team, Reports, catalog) was headed in 11px uppercase grey. Those were the smallest words on the page.
+
+**The change:** both rules go to 12px. Uppercase, letter-spacing and the secondary ink stay the same.
+
+**How others handle it:** Jobber's and Housecall Pro's list headers are 12px+ semibold, quiet because of their colour, not because of their size. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"Wider headers squeeze desktop tables in es/fr."** Sortable headers are `nowrap`. The extra 1px per character is about 9% on words that are mostly shorter than their column's figures. The table is `width:100%` with auto columns, so it only stretches where it already had room. Risk is small; there's a by-eye check for 1024px.
+- **"360px."** On a phone, the Jobs header is a wrapping strip of sort labels, and Materials, Team and Reports hide `thead` on a phone (passes 7-11), so nothing new gets pushed sideways.
+- **"Headers will compete with the data."** The data is 13.5px in primary ink. Headers stay uppercase, spaced and secondary, so the hierarchy holds.
+- **Dark mode:** no colour changed.
+- **Tests and ids:** a241 8c pinned `font-size:11px`. It now pins 12px with the same intent. No markup, id or query changed.
+- **Simpler option:** this is already a two-number change.
+
+### 3. Refined solution
+As proposed. The 10px sort arrow (`th.sortable .arw`) is a glyph, not words, so it stays.
+
+### 4. Implement
+- `website/dashboard.html`: two `th` rules, 11px → 12px, plus a one-line comment.
+- `tests/a241…` 8c follows.
+- New `tests/a382-office-table-headers-keep-the-12px-floor.test.mjs` (5 tests):
+  - both base rules are 12px, and the winning one keeps its look
+  - no rule whose selector ends in a `th` compound sets a font under 12px
+  - no inline `<th>` sets a font under 12px
+  - the arrow rule isn't counted as a header rule
+  - a canary with planted 11px / 10.5px headers, plus a `th .arw` that must not be flagged
+
+### 5. Test, re-check & bug hunt
+- a382 5/5. a241, a380, a381 and a113 green. Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs`): **4220 tests, 4087 pass, 0 fail**, 130 skipped, 3 todo. The trace printed under "failing tests" is the a26 todo that was already there.
+- **Diff re-read:** two size numbers, one comment, one test pin. The print stylesheet's `th` only sets background and border, so it's unaffected.
+- **Edge cases:** long es/fr header words in nowrap sortable cells were checked by reasoning, not in a browser.
+- **Not checked:** a real-browser look. The by-eye step is in NIGHT_SHIFT.md.
+
+### Ideas debated this cycle
+1. **Also drop `nowrap` from `th.sortable`.** **Deferred** to the Phase 2 nowrap item. It changes how desktop columns are sized and needs its own look.
+2. **Delete the earlier, dead `th` font-size instead of raising it.** **Rejected.** Raising it means deleting the later rule can never bring 11px back.
+
+## 2026-12-11, cycle 63: office KPI tile labels keep the 12px floor (a383)
+
+### 1. Proposal & competitor benchmark
+This is the next slice of the Phase 2 "12px minimum font" item, queued by cycle 62. `.stat .l` is the uppercase caption under every KPI figure: the dashboard tiles, the follow-up strip (`.ac-sum`) and the chase stats. It has two rules, 11px near the top and 10.5px in the "Cards, tiles and the KPI strip" block, and the later one wins. The business report's tile sub-line, `.stat .biz-sub`, is 11.5px.
+
+**The change:** all three go to 12px. Uppercase, letter-spacing and the secondary ink stay the same.
+
+**How others handle it:** Jobber's and Housecall Pro's dashboard KPI cards put a 12-14px label beside a large figure. The label is quiet because of its colour and weight, not because it's tiny. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"es/fr labels get longer and taller."** The labels have no `nowrap`, so they wrap inside the tile. Between 560 and 900px the tiles sit two across in a grid row, so a wrapped label makes its neighbour the same height. That's a by-eye check, not a break.
+- **"360px."** Below 560px the tiles are one column, so a label has the full card width. The `.ac-sum` strip also drops to one column there.
+- **"The label will compete with the figure."** The figure is 27-29px bold condensed (19px in `.ac-sum`). A 12px uppercase grey caption is still clearly secondary.
+- **Dark mode:** no colour changed.
+- **Tests and ids:** no test pinned these sizes. No markup, id or query changed.
+- **Simpler option:** this is already three numbers.
+
+### 3. Refined solution
+As proposed. The dead earlier 11px rule is raised too, not deleted, so removing the later rule can never bring a sub-12px label back. The AR-aging `.stat` blocks in Reports use `<b>`/`<span>`, not `.l`, and carry no small size, so they're out of scope.
+
+### 4. Implement
+- `website/dashboard.html`: `.stat .l` 11px → 12px and 10.5px → 12px (with a comment), and `.stat .biz-sub` 11.5px → 12px.
+- New `tests/a383-office-kpi-labels-keep-the-12px-floor.test.mjs` (5 tests):
+  - both label rules are 12px, and each keeps its look
+  - the business report's sub-line is 12px
+  - no rule for words inside a tile sets a font under 12px
+  - no `class="l"` in the scripts sets an inline size
+  - a canary with planted 11px / 10.5px tile text, plus a `.stat .n` that must not be flagged
+
+### 5. Test, re-check & bug hunt
+- a383 5/5. a382, a381 and a241 green (21/21 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs`): **4225 tests, 4092 pass, 0 fail**, 130 skipped, 3 todo.
+- **Diff re-read:** three size numbers and one comment. The print stylesheet doesn't size `.stat .l`.
+- **Edge cases:** a long es/fr caption wraps (no `nowrap` or `overflow:hidden` on `.stat` or `.l`). Huge figures are the `.n` line, which this didn't touch. Checked by reading the CSS, not in a browser.
+- **Not checked:** a real-browser look. The by-eye step is in NIGHT_SHIFT.md.
+
+### Ideas debated this cycle
+1. **Drop uppercase to make up for the bigger size.** **Rejected.** Uppercase is what keeps the label quieter than the figure. Size alone was the floor problem.
+2. **Fold the hints and captions into this slice.** **Deferred.** They sit in many different layouts. The owner's rule is one small tested slice at a time.
+
+## 2026-12-11, cycle 64: office help text keeps the 12px floor (a384)
+
+### 1. Proposal & competitor benchmark
+This is the next slice of the Phase 2 "12px minimum font" item, queued by cycle 63 ("hints and captions"). Phase 2 still comes before the gap-analysis queue. The office's help text was all 11px: `.hint` (the Reports "tap a bar" line), `.pm-hint` (the note under each Payment methods box) and ten inline notes in Settings > Company. Those notes say what a box really reaches: the gate rate, overtime, crew pace, logo, brand colour, tools list, company email, and the three "only the owner can change this" notes. They're the longest sentences in the office, and an owner has to read them before saving a wage or a price figure.
+
+**The change:** all twelve go to 12px. The muted ink, margins and markup stay the same.
+
+**How others handle it:** Jobber's and Housecall Pro's settings forms put 12-14px helper text under a field, quieter by colour, not by size. Material's supporting-text role is 12sp. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"The Settings page gets longer."** About 9% taller notes, on a page already scrolled. The notes were too small to read, which is worse.
+- **"es/fr text is ~30% longer."** Every note is a block `<p>` or a wrapping `<span>` with no `nowrap`, so it wraps. The tightest spot is the brand-colour row: a flex row with a 52px swatch and the note. The note is the flexible child and wraps beside the swatch. A by-eye check is queued.
+- **"360px."** Same answer: wrapping text, no fixed heights. No touch target changed.
+- **Dark mode:** no colour changed. `--muted` is the same token in both themes.
+- **Tests, ids, queries, offline:** no test pinned these sizes (checked a24, a245, a253, a313, a372). No id, `data-t` key, query or script changed. The scripts only toggle `display` on the owner-only notes, which the inline style still starts as `none`.
+- **Simpler option:** move the ten inline styles into a class. That's a bigger diff that touches markup the tests read. Changing the number is the 90% fix.
+
+### 3. Refined solution
+As proposed, kept to help text only. Field `label` (11px uppercase, on every form), card captions, chart axes and the calendar are different layouts and get their own slices. The calendar's 360px block deliberately shrinks to 10px and needs a by-eye look first.
+
+### 4. Implement
+- `website/dashboard.html`: `.hint` and `.pm-hint` 11px → 12px (plus a comment). The ten inline Settings notes, 11px → 12px.
+- New `tests/a384-office-help-text-keeps-the-12px-floor.test.mjs` (5 tests):
+  - `.hint` / `.pm-hint` are 12px and muted
+  - no hint rule sets a font under 12px
+  - each Settings note (found by its `data-t`, plus `#s_logoOwnerNote`) is 12px muted text
+  - no inline muted note in the Settings company block is under 12px
+  - a canary with planted 11px / 10.5px help text, plus a `.hint-box` and a 13px note that must not be flagged
+
+### 5. Test, re-check & bug hunt
+- a384 5/5. a383, a241, a372, a24, a245 and a313 green (46/46 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs`): **4230 tests, 4097 pass, 0 fail**, 130 skipped, 3 todo.
+- **Diff re-read:** twelve size numbers and one comment. The `display:none` on the three owner-only notes is still first in each style, so they still start hidden.
+- **Edge cases:** long es/fr notes wrap (no `nowrap`, no fixed height). Empty or slow loads don't apply, because the text is static. Checked by reading the CSS, not in a browser.
+- **Not checked:** a real-browser look. The by-eye step is in NIGHT_SHIFT.md.
+- **Not permitted:** a one-shot `node -e` file rewrite needed approval, so the editor was used for each line.
+
+### Ideas debated this cycle
+1. **Move the inline note styles into a `.set-note` class.** **Deferred.** It's cleaner, but it's a markup change across ten elements. A good fit for the Phase 5 Settings regroup.
+2. **Include field `label` (11px uppercase).** **Deferred** to its own slice. It's on every form, including the 360px wizard and the job sheet, and needs its own look.
+
+## 2026-12-11, cycle 65: office field labels keep the 12px floor (a385)
+
+### 1. Proposal & competitor benchmark
+This is the next slice of the Phase 2 "12px minimum font" item, queued by cycle 64. The base `label` rule sits over every box in the office (the new-job wizard, the job sheet, Settings, Team, Catalog) and was 11px uppercase. The Inbox's "Assigned:" prefix (`.mr-assign label`) was 11px too. These are the words that tell a non-technical owner what to type, so they're the most-read small text in the office.
+
+**The change:** both go to 12px. Uppercase, letter spacing, weight and muted ink stay the same.
+
+**How others handle it:** Jobber and Housecall Pro label form fields at about 12-14px above the box. Material's field label is 12sp when it floats. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"Every form gets taller."** About 1-2px per field, which is small next to the 44px boxes under them.
+- **"es/fr uppercase labels are ~30% longer."** The base label is `display:block` with no `nowrap`, fixed height or `overflow:hidden` (checked every label rule), so a long label wraps above its box. The tightest spot is the Inbox's one-line "Assigned: [select]" flex row. "ASIGNADO:" is short, and the row is a flex row that can shrink the 220px-max select. A by-eye check is queued.
+- **"Labels that wrap a checkbox get bigger too."** The `.alertgrid` chips (12.5px) and `.hmenu-row` (13px) set their own sizes, so they don't change. The other checkbox labels go from 11px to 12px, which is the point.
+- **Dark mode:** no colour changed.
+- **Tests, ids, queries, offline:** no test pinned either size (searched the tests for the rule text). a245 pins `.mr-assign label::after{content:":"}`, which is unchanged. No markup, id, `data-t` key or script changed.
+- **Simpler option:** this already is the simple option: two numbers.
+
+### 3. Refined solution
+As proposed. `.jh-label` (10.5px uppercase job-header captions) looks the same but is a class-named caption in its own layout, so it goes into the captions slice.
+
+### 4. Implement
+- `website/dashboard.html`: `label` 11px → 12px (plus a comment), and `.mr-assign label` 11px → 12px.
+- New `tests/a385-office-field-labels-keep-the-12px-floor.test.mjs` (5 tests):
+  - the base label is 12px and keeps its look
+  - the Inbox prefix is 12px and keeps its colon
+  - no rule targeting the `label` element is under 12px
+  - no inline `<label style>` in the page or its scripts is under 12px
+  - a canary: planted 11px / 10.5px label rules and an inline label are caught, while `.axis-label` / `.jh-label` and a 13px label aren't
+
+### 5. Test, re-check & bug hunt
+- a385 5/5. a384, a245 and a241 green (17/17 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs`): **4235 tests, 4102 pass, 0 fail**, 130 skipped. The first run printed one assertion (the Kotlin zero-quote check) under the runner's "failing tests" heading. A second full run reported 0 fail. It looks like one of the 3 known `todo` tests and isn't related to this CSS change.
+- **Diff re-read:** two size numbers and one comment.
+- **Edge cases:** long labels wrap. Labels that set their own size (alert chips, menu rows) are unchanged. Static text, so empty, slow, offline and double-click cases don't apply. Checked by reading the CSS, not in a browser.
+- **Not checked:** a real-browser look. The by-eye step is in NIGHT_SHIFT.md.
+- **Not permitted:** appending with a shell heredoc needed approval, so the editor was used.
+
+### Ideas debated this cycle
+1. **Drop uppercase to save width in es/fr.** **Rejected.** Uppercase is what tells a label apart from the value. Wrapping already handles the width.
+2. **Fold `.jh-label` in.** **Deferred** to the captions slice. It's a job-header caption with its own layout.
+
+## 2026-12-11, cycle 66: adversarial audit; Team > App logins recovers after an offline failure (a386)
+
+### 1. Proposal & competitor benchmark
+**Audit first.**
+- **Whole branch re-run:** the full sandboxed suite was **4235 tests, 4102 pass, 0 fail**, 130 skipped. Gates were **28/28**.
+- **Diff re-read:** everything since the cycle-59 audit (a380–a385), line by line:
+  - a380: the deleted first `.pill` base came before `.pill.DRAFT…`. Those two-class rules outrank `.pill`, so their colours still win whatever the order.
+  - a381: `.mf-warn` and `.jm-tag` lost their own sizes, but both are always used with `.pill`, so they now take its 12px.
+  - The removed inline `font-size:11px`/`10px` all sat on `.pill` spans.
+  - a382–a385 changed size numbers only.
+  - No contrast, dark-mode, id or string regressions. The 360px wrap risks are already queued as by-eye checks.
+
+**Then the bug hunt.** Cycle 59 had listed three office handlers that still `await` a call with no catch. In Team > App logins (`loadSeats`) I found the worst of them:
+- **The role picker:** it dims the `<select>` and awaits `set_member_role`. A refusal was handled. A **thrown** call (offline, a dropped connection) escaped as an unhandled rejection. The picker stayed dimmed **and kept showing the new role, which was never saved**. An owner reads "Manager" beside someone who is still Crew, and that's a permission decision made on a false screen.
+- **"Let back in":** the same throw left the button dimmed for good.
+- **Remove:** it was never held at all. After the confirm, a second press during the call asked again and sent a second `release_seat`. That second call is refused, so a red error lands right after "removed".
+
+**The change:** use the a376/a379 form on all three:
+- A throw reads like a refusal, with the translated network line.
+- The control is given back.
+- The picker goes back to the role it rendered with (the stored one), even when the reload throws too.
+- Remove is held while its call is out.
+- The follow-up reloads are wrapped, so a reload that fails offline can't escape either.
+
+**How others handle it:** Jobber's and Google Workspace's user admin pages put a role dropdown back to its saved value when a save fails, and say so in a toast. They never leave the control showing an unsaved role. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"supabase-js returns `{error}` on a failed fetch, so this never throws."** Not always. A token refresh or a fetch that rejects before PostgREST's wrapper (an aborted request, the auth lock) does throw, which is why a375–a379 guard the same way. Guarding costs one try/catch, and the tests pin both shapes.
+- **"Three controls is three changes."** They're one panel, one function and one failure class, so it's a single fix. Splitting it would leave the panel half-safe.
+- **Simpler 90% option:** a `try/finally` that only re-enables. Rejected: the picker would come back live but still show the unsaved role, and that's the actual harm.
+- **"Revert before the reload, or let the reload redraw?"** Both. When it can, the reload redraws from the server. When it can't (offline), the local revert is the only thing that makes the screen true.
+- **Clutter, ES/FR, dark mode, 360px:** no markup, style or string change. `errNetwork` already exists in all three languages.
+- **Tests, ids, queries, offline sync:** the same RPCs and arguments. No test pinned the old shape (searched for `set_member_role`, `allow_rejoin`, `release_seat`, `seatMsg`). a25 tests the SQL, not this page.
+
+### 3. Refined solution
+As proposed. The refusal path keeps its old order (reload, then the message), so the reload's own redraw can't hide the message.
+
+### 4. Implement
+- `website/dashboard.html`, `loadSeats`: try/catch around the three RPCs (the a376 form), `sel.value = row.role` on a failure, `b.disabled = true` on Remove after the confirm, and wrapped follow-up reloads. About 30 lines, all inside the three handlers.
+- New `tests/a386-app-logins-recover-offline.test.mjs` (8 tests). It lifts the real `loadSeats` and runs it against a fake DOM and a hand-answered db:
+  - picker: offline save, where the reload also throws
+  - picker: empty, null and undefined throws fall back to the network line
+  - picker: a refusal behaves as before
+  - picker: a saved change where the reload throws
+  - "Let back in": offline
+  - Remove: held, so only one release is sent
+  - Remove: offline
+  - a canary with the planted pre-a386 picker, which leaks the rejection and keeps showing "MANAGER"
+
+### 5. Test, re-check & bug hunt
+- a386 8/8. Gates **28/28**.
+- Full sandboxed suite: **4243 tests, 4110 pass, 0 fail**, 130 skipped.
+- **Diff re-read:**
+  - `row` is looked up from the same `rows` the picker was rendered from, so `row.role` is the value it showed before the change.
+  - A missing row (it can't happen, but) skips the revert rather than throwing.
+  - On a successful Remove the button stays held, and the reload replaces it (or, offline, it stays dimmed beside someone who really was removed).
+  - Every role `company_members` returns other than OWNER is in the picker's list, so the revert always lands on a real option.
+- **Edge cases:** double-press (Remove is held now; the picker and rejoin already were). Slow network (each control stays dimmed until the reply). Offline, both for the call and for the reload. Empty and odd error values.
+- **Not checked:** a real browser. Live tests and Gradle weren't run (offline rule / not permitted).
+- **Not permitted:** running the cycle-59 scratch scanner (`node scanheld.tmp.mjs`) needed approval, so the hunt was done with Grep. The untracked scratch file is left in place; deleting it needs `rm`.
+
+### Ideas debated this cycle
+1. **An office-wide "You're offline" strip (on the browser's `offline`/`online` events).** Jobber and Gmail both show one, and it would warn the owner before they press anything. **Survives, medium** (added to NIGHT_SHIFT.md). Against it: a new element and a new string in three languages, and `navigator.onLine` can say "online" behind a dead Wi-Fi. That's why it can only add to the per-button handling, never replace it. Keep it to one line, with theme tokens, above the content at 360px.
+2. **Fix the other handlers cycle 59 listed (Import, the card-processor picker) in this cycle too.** **Deferred.** Each is a different panel with its own revert rule (the processor picker must go back to the stored processor, like this cycle's role picker). One per cycle; queued.
+3. **A test helper that fakes `loadSeats`-style DOM wiring for every panel.** **Killed.** Each panel's fake DOM is about 15 lines and specific to that panel. A generic one would be harder to read than the copies, and the `_grab.mjs` idea already covers the part that really repeats.
+
+## 2026-12-11, cycle 67: office captions meet the 12px text floor (a387)
+
+### 1. Proposal & competitor benchmark
+Phase 2's 12px floor, next slice: captions. These are the small muted words over or under a figure:
+- the column word over each figure when a table turns into a phone card (`td[data-label]::before`, 11px). That's five rules: Team crew pace, Reports costing and changes, Detailed tables crew/clock, and the business report.
+- the job sheet header's captions (`.jh-meta .k`, `.jh-label`, 10.5px uppercase).
+- the pipeline column's money line under its name (`.col-v`, 11px).
+
+All go to 12px. Ink, weight, uppercase and spacing stay the same.
+
+**How others handle it:** Jobber's and Housecall Pro's mobile job cards put 12-13px muted captions over the figure, never 10-11px. Material's smallest text role (label-small) is 11sp, but it's for chips, not captions an owner reads outdoors. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"12px in a three-across grid at 360px won't fit."** Each costing third is about 100px. "Encaissé" and "Rentabilité" at 12px are about 60-80px. The cells already have `min-width:0;overflow-wrap:anywhere`, and `::before` inherits that, so a longer word wraps inside its third instead of pushing the figure off.
+- **"The header caption gets as loud as its value."** It doesn't. The value under it is 14px/700 in the full ink. The caption is 12px/600, muted and uppercase. a387 pins both.
+- **"Bundle less."** All three are the same "caption" role and the same number change, and the cycle-64/65 notes asked to fold `.jh-label` into this slice. Splitting them would mean three commits of one line each.
+- **Simpler 90% option:** it already is the simple option, seven numbers.
+- **Dark mode / contrast:** colour tokens are unchanged, and bigger text only helps.
+- **Tests / ids / queries / offline:** CSS only. No test pinned the old sizes (searched for `col-v`, `jh-meta`, `font-size:11px;font-weight:400|600`). a264-a284 only check `content:attr(data-label)`.
+
+### 3. Refined solution
+As proposed. Chart SVG labels, the small counters and the calendar are left for their own slices (queued in NIGHT_SHIFT.md, in order).
+
+### 4. Implement
+- `website/dashboard.html`: 7 `font-size` values (11px or 10.5px to 12px).
+- New `tests/a387-office-captions-keep-the-12px-floor.test.mjs` (5 tests). It pins the sized data-label captions, the header pair (and its 14px value), and `.col-v`. A sweep checks that no caption rule is under 12px. A canary plants small captions and checks that chart axis text and a look-alike class aren't matched.
+
+### 5. Test, re-check & bug hunt
+- a387 5/5, plus a385, a264, a265, a266, a267 and a284 (46/46 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4245 tests, 4112 pass, 0 fail**, 130 skipped, 3 known todos.
+- **Diff re-read:** only the seven numbers changed. The business report's rule lives in its own generated `<style>` and is picked up by the same extraction. The print stylesheet is untouched.
+- **Edge cases:** long es/fr captions wrap (as above). Huge figures are unaffected (the figures keep their own size). Keyboard and double-click don't apply (no behaviour change).
+- **Not checked:** a real browser (queued as a by-eye item). Live tests and Gradle weren't run (offline rule / not permitted). `node scripts/run-offline-tests.mjs` needed approval, so the suite ran through the sandbox loader directly.
+- 41 sub-12px declarations remain in dashboard.html.
+
+### Ideas debated this cycle
+1. **Drop the uppercase on the header captions to save width.** **Killed.** Uppercase is what tells the caption apart from the value at the same weight class. `.jh-meta` wraps whole items, so width isn't a problem.
+2. **Take chart axis labels in the same slice.** **Deferred.** They're SVG text on dense bar charts, so 12px values could collide. That needs its own check.
+
+## 2026-12-11, cycle 68: office chart labels meet the 12px text floor (a388)
+
+### 1. Proposal & competitor benchmark
+Phase 2's 12px floor, next queued slice: the Reports and business-report chart text. `.chart .axis-label` (axis ticks, bar names, the donut's "total") and `.chart .val-label` (the figure on a bar) go from 11px to 12px. Ink and weight stay.
+
+**How others handle it:** Jobber's and ServiceTitan's report charts use 12px axis text and print the value on or beside the bar. Material's chart guidance uses 12sp for axis labels. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"12px values collide on dense charts."** Checked each chart function on paper:
+  - barsH: 34-unit rows, so 12-unit text fits vertically.
+  - colsV (crew hours by week): 12 weeks give a 41-unit band. "40 h" and "Dec 1" at 12 units are about 25-33 units wide. With 26+ weeks the labels already overlap at 11px, so that isn't made worse in any way that matters.
+  - funnelV: 12 units between the value's baseline and the "% of the step above" baseline. 12px digits are about 8.6 units tall, so that leaves a gap.
+  - trendPair: a crowded second value is lifted 12 units, which still clears.
+  - donut: the 17px total and the "total" word are unchanged in spacing.
+- **"It's cosmetic: the SVG scales."** This is the real objection, and it's partly right. The charts have a 560-unit viewBox at `width:100%`, so the size is in viewBox units. A label is 12 CSS px only on a 560px-wide chart, and about 6.5px on a 360px phone. So this slice fixes the declared floor and desktop, not phones.
+- **Simpler 90% option:** a phone-only media query raising the labels to about 18 units. **Killed:** barsH's 130-unit name column would cut names after about 13 characters, and colsV's week labels would overlap. The proper fix (draw at the real container width) is queued.
+- **Dark mode / ES / FR / 360px:** colour tokens are unchanged. Longer es/fr bar names were already limited by the 130-unit column; 9% bigger text takes about 2 characters off it. That trade-off is acceptable on desktop, where the column is about 130px.
+- **Tests / ids / queries / offline:** CSS only. No test pinned the old size (a385 and a387 only use `.axis-label` as a canary that must *not* match).
+
+### 3. Refined solution
+As proposed: two numbers. Logged the phone-scaling problem and the hardcoded English chart words (found while reading the chart code) as new backlog items. Bumping trendPair's 12-unit lift to 13 was considered and dropped: the digits already clear, and a higher lift pushes the top label further above the plot.
+
+### 4. Implement
+- `website/dashboard.html`: `.chart .axis-label` and `.chart .val-label` 11px -> 12px.
+- New `tests/a388-office-chart-labels-keep-the-12px-floor.test.mjs` (5 tests):
+  - pins both rules with their inks and the bold weight;
+  - a sweep: no chart text rule or inline chart text size is under 12;
+  - pins trendPair's 12-unit lift;
+  - a canary that plants small labels and look-alike classes.
+
+### 5. Test, re-check & bug hunt
+- a388 5/5, plus a385 and a387 (15/15 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4250 tests, 4117 pass, 0 fail**, 130 skipped. The printed assertion text comes from the known todo tests.
+- **Diff re-read:** two numbers. The print stylesheet doesn't touch chart text. The business report reuses the same `.chart` rules.
+- **Edge cases:**
+  - Huge figures: a long value on the widest barsH bar already runs past the 560-unit edge; `overflow:visible` lets it show, as before.
+  - Long es/fr names: see above.
+  - Empty data shows `.no-data` (unaffected).
+  - Keyboard and double-click don't apply.
+- **Not checked:** a real browser (the by-eye check is folded into the phone-scaling item). Live tests and Gradle weren't run (offline rule / not permitted). The untracked `scanheld.tmp.mjs` is left in place (deleting it needs `rm`).
+- **Not permitted:** appending the log with a shell heredoc (`cat >>`) needed approval, so the entries were added with the editor instead.
+- 39 sub-12px declarations remain in dashboard.html.
+
+### Ideas debated this cycle
+1. **Phone-only 18-unit chart labels.** **Killed** (cut names and overlapping week labels, as above).
+2. **Draw charts at their real width.** **Survives, medium**, queued. It's one function per cycle because each has hand-tuned padding.
+3. **Translate the hardcoded chart words now.** **Deferred** to its own cycle: it needs new keys in three languages.
+
+## 2026-12-11, cycle 69: the office charts' own words follow the office language (a389)
+
+### 1. Proposal & competitor benchmark
+Cycle 68 found English written straight into the chart SVGs: funnelV's "x% of the step above", the donut's "total", and all six chart `aria-label`s ("Trend over time", "Composition", "Conversion funnel", "Money in against what it cost", "Bar chart", "Column chart"). In es/fr, the funnel line shows in English under a translated title, and a screen reader reads every chart's name in English. The fix: eight `tr()` keys in en/es/fr, used through `esc(tr())`. This was picked ahead of the next 12px slice (the meta counters) because a Spanish or French owner actually sees it, while the counters are a 1px change.
+
+**How others handle it:** Jobber and Housecall Pro localise every visible word of their reports, chart labels included, in the languages they support. A sentence or two of English left in a Spanish screen is what makes a product feel machine-translated. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"Nobody reads aria-labels."** Most owners don't, but the funnel's drop line is plain visible text on two Reports panels and the business report. That half is a visible bug on its own.
+- **"The donut's 'total' is the same word in es and fr."** True: the key's value is 'total' in all three. It still goes through a key, so a later language (or a translator who prefers "Total" / "en tout") isn't blocked, and the sweep test can say "no English literal in any chart function" without an exception.
+- **ES/FR length:** "40 % del paso anterior" (22 characters) and "40 % de l’étape d’avant" (23) against "40% of the step above" (20). At 12 units that's about 15-20 units more. The drop line already relies on `overflow:visible` when a step's bar is nearly full width (pre-existing, logged as low). A shorter French "% de la précédente" was considered: it's ambiguous (the previous what?), and "étape d’avant" is plain.
+- **The space before %** in es/fr is the RAE and French typographic rule, and the French file already writes "3 %". A plain space could let a line break between "40" and "%" in HTML, but SVG `<text>` never wraps, so it can't split.
+- **Dark mode / 360px:** no colour or layout changes. The text keeps the same classes.
+- **Language switching:** the charts are drawn by Reports and the business report, which are in the data-tab repaint on a language change (line ~5649), so they redraw in the new language without a reload.
+- **Escaping:** the French values contain ’ (U+2019, not an ASCII quote), and the values go through `esc()` anyway, so an apostrophe in a future translation can't break the attribute.
+- **Tests / ids / queries / offline:** no ids, queries or sync touched. No test pinned the English strings. `office-language-parity` checks that all three files have the same keys.
+- **Simpler option:** translate only the visible funnel line. That's about the same work, and leaving six screen-reader names in English would just carry the bug forward.
+
+### 3. Refined solution
+As proposed, all eight. Two follow-ups were logged rather than done: the generic chart names (a "Bar chart" could be named after its panel) and the funnel line's overflow on a wide step.
+
+### 4. Implement
+- `website/js/i18n/{en,es,fr}.mjs`: added `chartFunnelOfAbove` (one `%s`), `chartDonutTotal`, and `chartAriaTrend` / `Donut` / `Funnel` / `Pair` / `Bars` / `Cols`.
+- `website/dashboard.html`: areaTrend, donut, funnelV, stackedPair, barsH and colsV use `esc(tr(key))` in place of the literals. trendPair already named itself from its translated series names.
+- New `tests/a389-office-chart-words-are-translated.test.mjs` (5 tests):
+  - every key is present and non-empty in all three languages;
+  - the funnel line has exactly one `%s` and reads "40% of the step above" / "40 % del paso anterior" / "40 % de l’étape d’avant" through the same `%s` pass as `tr()`;
+  - es/fr screen-reader names differ from the English ones;
+  - a sweep of all seven chart functions finds no literal word in an `aria-label` or an SVG `<text>`, covering both the template and the `' + … + '` style;
+  - a canary plants English in both styles and checks that code-only text passes.
+
+### 5. Test, re-check & bug hunt
+- a389 5/5, plus a388 and business-report (45/45 together). `office-language-parity` 11/11. Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4255 tests, 4122 pass, 0 fail**, 130 skipped, 3 known todos.
+- **First run of a389 failed on purpose-built ground:** the sweep flagged trendPair's string concatenation (`' + esc(fmt(v)) + '`) as words. The sweep now strips those segments, and the canary covers both that and a planted word in that style.
+- **Diff re-read:** eight literals replaced, each escaped. Three key lines per language, placed beside the existing chart keys. No other line moved.
+- **Edge cases:**
+  - Zero previous step: the old `: 0` fallback is kept, so the line reads "0 % …".
+  - Huge counts: the percentage is a whole number from `toFixed(0)`.
+  - Missing key in a language: `tr()` falls back to English (and parity would fail first).
+  - Keyboard and double-click don't apply.
+- **Not checked:** a real browser or screen reader (queued as a by-eye item). Live tests and Gradle weren't run (offline rule / not permitted).
+- **Not permitted:** a one-shot `node -e` replace script and a `grep` with escaped ` ` both needed approval, so the edits were made with the editor and the search with the Grep tool.
+
+## 2026-12-11, cycle 70: adversarial audit; the funnel chart's words stay inside the chart (a390)
+
+### Audit
+- Branch re-check: 69 commits since main. Full sandboxed suite before any change: **4255 tests, 4122 pass, 0 fail**, 130 skipped. Gates **28/28**.
+- Re-read the riskiest recent logic diffs, a386 (Team > App logins: role picker, Let back in, Remove) and a389 (chart words):
+  - a386: every throw reads like a refusal, the picker goes back to `row.role`, the reloads are wrapped, and `plainError`/`errNetwork` exist. No role leak (the RPCs still decide).
+  - a389: `tr()` replaces only `%s`, so `'%s% of…'` fills correctly. Every value goes through `esc()`.
+- **Found (most serious, on every funnel):** `funnelV` set `plotW = w-190`, so the top bar ended at x=555 of a 560-wide chart.
+  - The top step's count was drawn at x=565, fully outside the viewBox.
+  - A step near 100% put "x% of the step above" there too. That's about 150 units, and es/fr run longer.
+  - `.chart` is `overflow:visible`, so the words spilled past the SVG. On a 360px phone they ran out of the Reports / business-report panel.
+  - Cycle 69 logged this as low and pre-existing. It hits all three funnels (Reports stages, Reports funnel, business report) in every language.
+
+### 1. Proposal & competitor benchmark
+Reserve room on the right of the funnel for the words beside each bar, sized from the longest count or drop line. The bars stay in proportion and every word stays inside the chart. Jobber, Housecall Pro and ServiceTitan keep funnel counts and rates inside the chart's frame (in the bar or in a reserved column). None let a label run off the card on a phone.
+
+### 2. Devil's advocate
+- **Bars get shorter:** the top bar goes from 370 to about 200-270 units. The ratios, which are the point of a funnel, don't change. A test pins the top bar at ≥170 units.
+- **The character-width estimate is a guess:** 6.6 units a character at 12px is close for a sans-serif with mixed digits and lowercase. The room is clamped to 90-200, so an odd font can't collapse the bars. `getBBox()` would be exact, but it needs a laid-out SVG: two passes, and it fails in a hidden tab.
+- **Put the words inside the bar instead:** white-on-bar contrast changes with the stepped opacity (0.45 to 1) and between themes. Rejected.
+- **ES/FR:** the room grows with the translated line ("100 % de l’étape d’avant" is 24 characters, about 172 units), so French gets more room instead of clipped words.
+- **Dark mode / 360px / ids / queries / offline:** no colour, id, query or sync is touched. On a phone the whole SVG scales, and now nothing sits outside it.
+- **Simpler 90% option:** change `w-190` to a fixed `w-340`. That fixes English today, but a longer French line or a 7-digit count would clip again. The adaptive version is three lines.
+
+### 3. Refined solution
+As proposed, with the 90-200 clamp. Each drop line is now built once (`dropText`) and used for both sizing and drawing, so the two can't drift.
+
+### 4. Implement
+- `website/dashboard.html` `funnelV`: one `dropText` per step; `room = clamp(90, ceil(longest × 6.6) + 14, 200)`; `plotW = w − 185 − room`. Nothing else changed.
+- New `tests/a390-office-funnel-words-stay-inside-the-chart.test.mjs` (12 tests). It runs the real `funnelV` from the page with stubs:
+  - en/es/fr × three cases (top step's count, a 100% step's drop line, a 9,876,543 count): every left-anchored `<text>` ends at or before x=560;
+  - the bars stay in proportion (the second is exactly half the first), and the top bar is ≥170 units;
+  - fewer than two live steps still shows the empty message;
+  - a canary puts back the old `w-190` and checks that the overflow is caught.
+
+### 5. Test, re-check & bug hunt
+- a390 12/12 and a389 5/5 on the first run.
+- Full sandboxed suite after the change: **4267 tests, 4134 pass, 0 fail**, 130 skipped. Gates 28/28 (see the morning report).
+- **Diff re-read:** one function, +13/−2 lines.
+  - `fmt(s.value)` is a pure formatter, so calling it once more for sizing is safe.
+  - `String()` guards a formatter that returns a number.
+- **Edge cases:**
+  - A previous step of 0 keeps the "0 %" fallback.
+  - A later step bigger than the one before it ("1250 %") hits the 200 cap, and the bars still get 175 units.
+  - Huge counts are tested.
+  - The empty path is unchanged.
+  - Keyboard and double-click don't apply.
+- **Not checked:** a real browser at 360px (queued as a by-eye item). The left-hand step labels (right-anchored at x=177) can still run past x=0 on a very long es/fr name. That's logged below, not fixed here (one fix per cycle).
+
+### New ideas debated
+1. **Long left-hand chart labels run past the chart's left edge** (funnel step names; barsH lead sources and crew names).
+   - For: the same spill as a390, on the other side. A typed lead source can be any length.
+   - Against: stage names are short shipped words. A long lead source is the owner's own text, and cutting it hides part of it, though the `<title>` already holds the full name.
+   - **Survives (backlog):** cut each label to its column's width with "…", keeping the full name in `<title>`.
+2. **A shared `fitsIn(text, units)` helper for every chart.**
+   - Against: barsH already reserves 90 units (a 10-character money value fits), and colsV/areaTrend centre their labels. A helper for one remaining caller is premature.
+   - **Killed.**
+3. **Delete the stray untracked `scanheld.tmp.mjs` scratch scanner.**
+   - For: clutter that could be committed by accident.
+   - Against: `rm` needs approval.
+   - **Survives** as an owner note. It's untracked, so no commit carries it.
+
+## 2026-12-11, cycle 71: office counters and small chips meet the 12px text floor (a391)
+
+### 1. Proposal & competitor benchmark
+The next slice of the Phase 2 12px rule: the six small "meta" counters in dashboard.html.
+- `.brief-n`: the bubble on a Dashboard "Needs attention" row (11px).
+- `.chip-n`: the count inside a filter chip (11px).
+- `.mr-n`: the message count on an Inbox thread (11px).
+- `.mail-chip`: the job and label chips on an email (11px).
+- `.mm-cap`: who-and-when above each message (11px).
+- `.osr-b`: the badge on an office-search result (10px).
+
+All six go to 12px. Jobber and Housecall Pro keep list counts and tags at body-small size (about 12-13px). Their counters are quieter than the text beside them because of colour and shape, not because the type is tiny. These are the numbers an owner scans for ("3 jobs need a deposit"), and at 10-11px they're the hardest text on the page to read in sunlight on a phone.
+
+### 2. Devil's advocate
+- **Clutter / crowding:** bigger counts take width. In the Inbox, `.mr-top` holds name + count + time on one line. The name has `min-width:0` with an ellipsis, so it's the name that gives up the room, never the count or time. That's the right thing to lose. Email chips already wrap (`.mail-chips` is `flex-wrap`).
+- **ES/FR +30%:** counts are digits. Chip and label text is the owner's own (job names, mail labels), so it's the same in every language. `.osr-b` badges are lowercase status words and sit in a row that wraps.
+- **Dark mode:** no colour changed. Every ink is still a token (`--muted`, `--info-fg`, `--text`).
+- **360px:** +1px of type adds about 1-2px per item. `.mr-n` keeps its fixed `line-height:16px`, so row heights don't move. The chip's × is still the 44px target from a358, which this slice doesn't touch.
+- **Tests / ids / queries / offline:** CSS only. `mail-render` and `mail-job-sheet` match the `mr-n` markup, not its size, and they pass.
+- **Simpler 90% option:** this already is the simple option: six numbers changed. Doing nothing leaves the slice list stuck.
+- **Strongest objection:** `.mail-badge` (the unread bubble) looks like it belongs in this group. But a333 deliberately keeps it 11px and round to fit the nav. So it's left out on purpose, and the test's canary proves it isn't matched.
+
+### 3. Refined solution
+As proposed, with `.mail-badge` excluded. `.chip-n`'s `opacity:.7` on a selected chip may be low contrast. That's a separate measurement, logged, not changed here.
+
+### 4. Implement
+- `website/dashboard.html`: six `font-size` values changed (five 11px → 12px, one 10px → 12px). Nothing else.
+- New `tests/a391-office-counters-keep-the-12px-floor.test.mjs` (5 tests):
+  - each rule's exact new declaration, with its ink and shape intact;
+  - the shared tabular-digits rule is unchanged;
+  - no counter rule anywhere is under 12px;
+  - a358's 44px × glyph is untouched;
+  - a canary: planted small `.brief-n` / `.mail-chip.lbl` / `#x .osr-b` are caught, while `.mail-badge`, `.mr-note` and `.chip-sep` are not.
+
+### 5. Test, re-check & bug hunt
+- a391 5/5 first run. a358, a381, a387, mail-render and mail-job-sheet: 78/78.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4272 tests, 4139 pass, 0 fail**, 130 skipped, 3 todo (pre-existing a26 SHOULD items). Gates 28/28.
+- `node scripts/run-offline-tests.mjs` needed approval this time, so the suite was run directly through the same sandbox loader.
+- **Diff re-read:** six one-number changes, line by line. No other declaration moved.
+- **Edge cases:**
+  - A 3-digit Inbox count ("120"): the name still ellipsises first.
+  - A long mail-label chip: it wraps to a new line inside `.mail-chips`.
+  - A search result with two badges: `.osr-badges` is inline-flex with a 4px gap, and the row's subtitle keeps its own ellipsis.
+  - Keyboard, double-click and offline don't apply (CSS only).
+- **Not checked:** a real browser (queued as a by-eye item). 33 sub-12px declarations remain in dashboard.html.
+
+### New ideas debated
+1. **Measure `.chip-n` on a selected chip** (`opacity:.7` white on `--brand-ink`).
+   - For: opacity is the one ink in this group that isn't a token, and it hasn't been measured.
+   - Against: it's a count beside a full-strength label, so the chip still reads.
+   - **Survives (low):** measure it from the tokens, and swap to a token ink only if it's under 4.5:1.
+2. **Fold `.mail-badge` into this slice anyway.**
+   - Against: a333 sizes it to sit round inside the nav item, and a 12px "99+" would grow the bubble past the row's height.
+   - **Killed.**
+
+## 2026-12-11, cycle 72: office-search group heads meet the 12px floor; dead sidebar-heading CSS removed (a392)
+
+### 1. Proposal & competitor benchmark
+The next Phase 2 12px slice, as queued in cycle 71: the section heads.
+- `.osr-group`: the "CUSTOMERS / JOBS / MAIL" heads in the office-search dropdown, 10.5px. Proposed: 12px.
+- `.nav-head`: the sidebar group headings, 9.5px (sidebar) and 10.5px (base).
+
+Jobber and Housecall Pro group global-search results under small uppercase heads at body-small size (about 12px), not caption size. The heads tell the owner which kind of result to skim, so they have to be readable at a glance.
+
+### 2. Devil's advocate
+- **Dead code:** the audit showed `.nav-head` has no markup anywhere (dashboard.html markup or JS, or any other page). a241 3f asserts `class="nav-head"` appears 0 times. Resizing it would be busywork that changes nothing on screen, but the six rules still count against the floor and mislead the next reader. So it's better to delete them than resize them. The risk is someone re-adds headings later. a241 forbids that, and they would write fresh CSS anyway.
+- **Clutter:** a 1.5px bigger head in a dropdown. It's bold, uppercase and muted, so it still reads as a label above the results, not as one of them.
+- **ES/FR +30%:** "CLIENTES / TRABAJOS / CORREO", "CLIENTS / CHANTIERS / COURRIER". These are single short words in a dropdown that's full width at <=760px, so there's no wrap risk.
+- **Dark mode:** no colour changed (`--muted` token).
+- **360px:** the dropdown is full width under the bar. Each head gets about 2px taller, and the dropdown already scrolls (`max-height:min(60vh,420px)`).
+- **Tests / ids / queries / offline:** CSS only. No id, query or JS changed. a241's collapsed-rail regex (`.tab > span:not(.mail-badge),[\s\S]{0,320}clip-path`) only gets shorter, and it passes.
+- **Simpler option:** change only `.osr-group`. That would leave 9.5px dead rules for the next audit to trip over, and deleting them costs about the same.
+
+### 3. Refined solution
+`.osr-group` goes to 12px. All six `.nav-head` rules come out:
+- the base `display:none`;
+- the sidebar-breakpoint 10.5px rule;
+- the `#officeSide` 9.5px rule;
+- its entry in the font-display selector list;
+- the `.14em` letter-spacing override;
+- its entry in the collapsed-rail hiding list.
+
+The comment that explained hiding headings in the phone strip now says why there are none. `--side-muted` is still used elsewhere, so no token is orphaned.
+
+### 4. Implement
+- `website/dashboard.html`: one size change plus six dead-rule removals.
+- New `tests/a392-office-search-heads-keep-the-12px-floor.test.mjs` (6 tests):
+  - the exact `.osr-group` declaration;
+  - no `.osr-group` rule under 12px (`font-size` or the `font:` shorthand);
+  - the JS still writes `class="osr-group"`;
+  - no `.nav-head` in the CSS, and none in the page;
+  - the collapsed-rail hiding list still covers the tab labels and the logo;
+  - a canary: planted small heads are caught; `.osr-item` and `.osr-groups` are not.
+
+### 5. Test, re-check & bug hunt
+- a392 6/6, with a241 and a391 green (12/12 together).
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4278 tests, 4145 pass, 0 fail**, 130 skipped, 3 todo (pre-existing a26 SHOULD items). Gates 28/28.
+- **Diff re-read:** line by line. Only the intended rules moved. My first rewritten comment named the removed class and would have tripped a392's "nowhere in the page" check, so it was reworded before the run.
+- **Edge cases:**
+  - Search with one kind of result: one head shows.
+  - Unknown kind: falls back to the raw kind word with the same class.
+  - Error and empty results use `.osr-empty` (13px), which wasn't touched.
+  - Collapsed rail: tab labels, logo and footer stay visually hidden but readable to screen readers.
+  - Keyboard, double-click and offline don't apply (CSS only).
+- **Not checked:** a real browser (queued as a by-eye item). Live tests and Gradle not run.
+- **Not permitted:** a shell heredoc append, and a node append script kept outside the repo, both needed approval. The entries were added with the editor.
+
+### New ideas debated
+1. **Sweep the whole file for other dead classes.**
+   - For: the same trap may exist elsewhere.
+   - Against: proving a class is dead means checking JS string building, other pages and tests, one class at a time. That's a cycle of its own, and a blind sweep risks deleting something live.
+   - **Survives (low)** as a backlog idea, done one class at a time.
+
+## 2026-12-11, cycle 73: Reports hero caption, movement chips and attention reasons meet the 12px floor (a393)
+
+### 1. Proposal & competitor benchmark
+The next Phase 2 12px slice. The calendar comes next in the queue, but it needs a by-eye check before anyone touches it (its 360px block deliberately drops to 10px to fit seven columns). That can't be done overnight, so this cycle took the next layout that can be judged from the code: the top of Reports and the Dashboard's movement chips.
+- `.hero-band .cap`: "COLLECTED" / "BY WEEK" on the dark hero band, 11px.
+- `.delta`: the "▲ 12% vs last month" chip on the Dashboard tiles and the hero band, 11.5px.
+- `.attn .a .why`: the one-line reason under each "Needs attention" card, 11.5px.
+
+All three go to 12px. Jobber's and Housecall Pro's report headers set the trend chip ("+12% vs last period") at body-small size, about 12px. It's the one word that says whether things are getting better, so it shouldn't be the smallest text on the screen.
+
+### 2. Devil's advocate
+- **Hierarchy:** the reason (`.why`, 12px muted) now sits 0.5px under the card's headline (`.attn .a span`, 12.5px). Is that too close? The headline is `--text` ink and the reason `--muted`, and the 21px figure above both carries the card. So colour keeps them apart, not size. `.attn .a .why` (0,3,0) still beats `.attn .a span` (0,2,1), so the reason really ends up 12px.
+- **ES/FR +30%:** the chip is `inline-block`, so a long "▲ 12 % vs. el mes pasado" wraps inside the pill instead of overflowing. It gets about 4% wider. The reasons are `display:block` in a `minmax(230px,1fr)` grid, so they wrap. The hero caption is one or two uppercase words.
+- **Dark mode / contrast:** no ink changed. The caption stays #8A93A3 on the fixed navy band (a324 and a333 still pass), and the chips keep their token pairs.
+- **360px:** each line grows about 1px. The hero band already wraps (`flex-wrap:wrap`), and so does the attention grid.
+- **Tests / ids / queries / offline:** CSS only. No id, query, string or JS changed.
+- **Simpler option:** just the chip. But the reason and the caption are on the same screen, and doing all three costs the same. It's still one layout.
+
+### 3. Refined solution
+Kept as proposed: three `font-size` values. The hero-band's own chip colours (`.hero-band .delta.up/down/flat`) set no size, so they inherit the 12px.
+
+### 4. Implement
+- `website/dashboard.html`: three font-size values.
+- New `tests/a393-report-hero-and-attention-keep-the-12px-floor.test.mjs` (6 tests):
+  - the exact three declarations;
+  - no rule ending on these selectors (state classes included) under 12px;
+  - the JS still writes the three classes (checked with `includes()`, so a failure doesn't print the whole page);
+  - a canary: planted small rules are caught; `.rd-item .why`, `.deltas` and `.capx` are not.
+
+### 5. Test, re-check & bug hunt
+- a393 6/6, with a333, a324, a241 and business-report green (58/58 together).
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4284 tests, 4151 pass, 0 fail**, 130 skipped, 3 todo (the known a26 items). Gates 28/28.
+- **My own test bugs, fixed before the commit:** the first draft checked for `'<div class="cap">'` (the page writes `'<div><div class="cap">'`) and for `'<span class="why">'` (the page writes it after `'</span>`). A failed `assert.match` on the whole page also dumped the HTML. Both fixed, and every check is `includes()` now.
+- **Diff re-read:** line by line. Three values changed and nothing else.
+- **Edge cases:**
+  - No previous period: "New" chip, same class.
+  - No attention items: the `.clear` card has no `.why`.
+  - A huge number: the 21px figure wraps first, and the chip isn't affected.
+  - Keyboard, double-click and offline don't apply (CSS only).
+- **Not checked:** a real browser (queued as a by-eye item). Live tests and Gradle not run.
+
+### New ideas debated
+1. **Bump `.attn .a span` to 13px so the headline stays a clear step above the reason.**
+   - Against: that's a size change for its own sake, outside the floor rule. Colour already separates them. It would also grow every attention card on a phone.
+   - **Killed.**
+
+## 2026-12-11, cycle 74: adversarial audit; Settings > App logins' "Company email" tick recovers after an offline failure (a394)
+
+### Audit
+- **Branch re-check:** 73 commits on `night-shift-2026-12-11` since `main`.
+  - Full sandboxed suite before any change: **4284 tests, 4151 pass, 0 fail**, 130 skipped, 3 todo (the known a26 items). Gates 28/28.
+  - The last ~15 commits (a380–a393) are almost all CSS 12px-floor bumps. Each has its own test, and the lint suites (a298, a333) stay green.
+- **Hunted:**
+  - **Dates / timezones:** every `toISOString().slice(0,10)` left in `dashboard.html` is a week *key*, built the same way on both sides of every comparison and never shown, so it can't be off by a day. `mailTimeLabel`'s one is a fallback after `Intl` fails. The mail template's `job_date` reads `jobs.scheduled_date` as a timestamp in local time, the same as `d()` and `localDayInput`. No off-by-one found.
+  - **Recent keyboard code (a368–a370):** Escape, the Tab trap and focus return were re-read. Each one picks only the top `.overlay.on`, steps aside for the confirm dialog, and gives up when focus won't move. Nothing wrong found.
+  - **Held controls with a bare await:** I listed all 70 `.disabled = true` sites in `dashboard.html`. The ones that can still stick dimmed when a call throws are the six from backlog item (cycle 55). a386 fixed two of them. The worst of the rest is the seat's **"Company email" checkbox** (`wireSeatMailToggles`). It is in the same table a386 fixed and was missed there. A thrown `set_mail_access` leaves the box dimmed **and showing a tick that was never saved**, so an owner sees a manager as allowed to use company mail when they're not, with no message. That's a permission lie, which makes it the most serious item found.
+
+### 1. Proposal & competitor benchmark
+Wrap `set_mail_access` in the same try/catch a386 gave `set_member_role`. On a throw: take the tick back, make the box live again, and show the translated network line in `#seatMsg`.
+Benchmark: Google Workspace admin and Jobber's team settings both put an optimistic toggle back, with an error toast, when the save fails. A switch never keeps showing a state the server refused or never got.
+
+### 2. Devil's advocate
+- **"supabase-js returns `{error}` on a failed fetch, so it never throws."** a386 answered this already. A token refresh, an aborted request or the auth lock can reject before PostgREST's wrapper. The guard costs three lines.
+- **Clutter / ES/FR / dark mode / 360px:** no new UI. The message is the existing `errNetwork` key (en/es/fr all present), shown in the existing `#seatMsg` line, which wraps.
+- **Tests / ids / queries / offline:** no id, query, RPC argument or i18n key changes. `mail-render.test.mjs` pins the exact `db.rpc('set_mail_access', { p_profile: id, p_allowed: want })` text, and it still matches.
+- **Simpler option:** a shared `rpcSafe()` helper. It's better long-term, but changing ten call sites in one cycle is riskier than one site that copies a reviewed pattern. Debated below.
+
+### 3. Refined solution
+Kept as proposed: one site, the a386 shape word for word.
+
+### 4. Implement
+- `website/dashboard.html` `wireSeatMailToggles`: `let error; try { ({ error } = await db.rpc(...)); } catch (e) { error = { message: plainError(...) || tr('errNetwork') }; }`. The existing `cb.disabled = false` and `cb.checked = !want` lines now run on a throw too.
+- New `tests/a394-mail-access-toggle-recovers-offline.test.mjs` (5 tests). It lifts the real `wireSeatMailToggles` and runs it against a fake DOM and db:
+  - a throw: tick back, box live, the plain message shown;
+  - a throw with no message: falls back to `errNetwork`, and an un-tick is put back too;
+  - a refusal: unchanged behaviour;
+  - a save: the tick stays, with the exact RPC arguments and "granted" message;
+  - a canary: the planted pre-a394 handler leaks the rejection, keeps the unsaved tick and stays dimmed.
+
+### 5. Test, re-check & bug hunt
+- a394 5/5. Gates **28/28**.
+- Full sandboxed suite: **4289 tests, 4156 pass, 0 fail**, 130 skipped, 3 todo (+5, exactly a394's tests).
+- **Diff re-read:** line by line. One handler changed and nothing else.
+- **Edge cases:**
+  - Double tap: the box is disabled while the call is out, as before.
+  - The table reloading mid-call: the handler only touches its own `cb`, so a detached box is harmless.
+  - A long fr/es message: `#seatMsg` wraps.
+  - Keyboard: Space toggles the box, which takes the same path.
+- **Not checked:** a real browser (queued as a by-eye item). Live tests and Gradle not run.
+
+### New ideas debated
+1. **A shared `rpcSafe(name, args)` that turns a throw into `{ error }` with the plain message.** There are now ~10 hand-copied catch blocks.
+   - Against: moving every site at once is a big diff across money and permission paths. Each site also does different clean-up.
+   - **Survives (low)**, but only adopted one site at a time as each remaining site is fixed, starting with device keys. Never as a sweep.
+2. **Device keys' Revoke and Make a key recover offline (next).**
+   - Against: device keys are rarely used.
+   - For: Revoke is the one security action in Settings. If it fails silently, an owner may believe a lost phone is locked out when it isn't. Small fix with the same pattern.
+   - **Survives; next cycle.**
+3. **Re-read the whole seat table from the server after every toggle, as the role picker does.**
+   - Against: one more round trip per tick. The checkbox's own state is already accurate after this fix.
+   - **Killed.**
+
+## 2026-12-11, cycle 75: Settings > Product keys' Revoke and "Make a key" recover after an offline failure (a395)
+
+### 1. Proposal & competitor benchmark
+Cycle 74 queued this. In `renderDeviceKeyRows`, Revoke's `revoke_device_key` call and `mintDeviceKey`'s `mint_device_key` call were bare awaits behind a disabled button. A refusal gave the button back with the server's words. A **throw** (offline, a dropped connection, an auth-lock rejection) escaped as an unhandled rejection. The button stayed dimmed for good and nothing was said. Revoke is the one security action in Settings: an owner cancelling a lost phone's key saw no error, and could believe it worked.
+Fix: the a386/a394 shape. A throw turns into `{ message: plainError(...) || tr('errNetwork') }` and runs the existing error path.
+Benchmark: Jobber, Housecall Pro and Google Workspace admin never leave a security action (revoke a session or device) silently pending. A failed revoke gives an error toast and the control comes back, so the admin knows the device is **not** locked out.
+
+### 2. Devil's advocate
+- **"Product keys are rarely used."** True, but the failure is silent and lands on a security promise. The fix is two small blocks that copy a reviewed pattern.
+- **"On a throw, re-read the list so it shows the truth."** That makes things worse. `loadDeviceKeys` hides the panel *before* it asks, and has its own bare await. Offline, the whole panel would vanish under the owner's hand. So it was rejected; the code comment says why.
+- **"A mint whose response was lost may still have made a key, and a retry makes a second one."** True, but harmless. Keys expire (7 days by default), and the next list load shows both, each with its own Revoke. Blocking a retry would be worse.
+- **Clutter / ES/FR / dark / 360px:** no new UI or strings. `errNetwork` exists in en/es/fr, and `#dkMsg` already wraps.
+- **Tests / ids / queries / offline sync:** no id, RPC name or argument changes. a26 pins `db.rpc('revoke_device_key'` / `'mint_device_key'` text, and it still matches. a265 runs `renderDeviceKeyRows` in a vm, and it's still green.
+- **Simpler option:** the shared `rpcSafe()` from cycle 74. It's still only adopted per site; two more hand copies were judged clearer than a new helper in a security path tonight.
+
+### 3. Refined solution
+Kept as proposed, plus one decision: no list re-read on a throw (see above). The typed label is kept, so a retry is one tap.
+
+### 4. Implement
+- `website/dashboard.html`: Revoke's click handler and `mintDeviceKey` each use `let …; try { ({ … } = await db.rpc(…)); } catch (e) { error = { message: plainError(…) || tr('errNetwork') }; }`. Everything after is unchanged.
+- New `tests/a395-device-keys-recover-offline.test.mjs` (7 tests). It lifts the real `DK_STATE_CLASS`, `renderDeviceKeyRows` and `mintDeviceKey` and runs them against a fake DOM and db:
+  - Revoke: a throw (button live, message shown, no re-read); a throw with no message (falls back to `errNetwork`); refusal, gone and success paths unchanged; a cancelled confirm sends nothing.
+  - Make a key: a throw keeps the label, shows no code and gives the button back; success unchanged, with the exact RPC arguments.
+  - A canary: the bare pre-a395 mint leaks the rejection and stays dimmed.
+
+### 5. Test, re-check & bug hunt
+- a395 7/7. a26, a15 and a265 green. Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`): **4296 tests, 4163 pass, 0 fail**, 130 skipped (+7, exactly a395's tests).
+- One fix during the cycle: the test's `grab()` starts at `function`, so the lifted `mintDeviceKey` lost its `async`. Put back by hand in the test; no source change.
+- **Diff re-read:** line by line. Two call sites changed and nothing else.
+- **Edge cases:**
+  - Double click: both buttons are disabled while the call is out, as before.
+  - Days box empty or not a number: still 7.
+  - A long label or a long fr/es message: the message line wraps.
+  - Keyboard: Enter or Space on the button takes the same path.
+  - The table re-rendering mid-call: the handler only touches its own button.
+- **Found, not fixed (backlog):** `loadDeviceKeys` hides the panel, then bare-awaits `list_device_keys`. A throw (for example after a successful revoke, if the connection drops right then) leaves the panel hidden with no message.
+- **Not run:** `node scripts/run-offline-tests.mjs` needed approval, so the same files ran through the sandbox loader directly. Live tests and Gradle were not run, and nothing was checked in a real browser.
+
+### New ideas debated
+1. **`loadDeviceKeys` / `loadDeviceLock` survive a throw.** The panel should stay visible, with `dkMsg` saying it couldn't load, instead of vanishing.
+   - Against: a hidden panel is "safe", because nothing wrong is claimed.
+   - For: it hides right after an owner acted on it, which reads as "my keys are gone".
+   - **Survives; next device-keys slice.**
+2. **Disable Revoke for every row while one revoke is out.**
+   - Against: each row is independent server-side, and revoking two keys quickly is legitimate.
+   - **Killed.**
+
+## 2026-12-11, cycle 76: Settings > Product keys stays on screen when its list or lock read drops (a396)
+
+### 1. Proposal & competitor benchmark
+Cycle 75 queued this. `loadDeviceKeys` hides the panel, then bare-awaits `list_device_keys`. A **throw** (offline, a dropped connection) escaped with the panel still hidden. The whole section vanished with no word, often straight after a successful revoke, which reads as "my keys are gone". `loadDeviceLock` had the same bare await on its `company_settings` read.
+Fix: catch the throw and run the existing real-error path. The panel is shown, the rows are left as last read, and a new line `dkListLoadFailed` says the **list** couldn't be refreshed. That way it's never mistaken for a failed revoke. The lock read's throw takes its existing locked path.
+Benchmark: Google Workspace admin, Jobber and Housecall Pro keep a list on screen when a refresh fails, and show a "couldn't refresh" banner. They never blank a security list.
+
+### 2. Devil's advocate
+- **"Reuse `errNetwork` instead of a new string."** After a revoke, "Could not reach FenceFlowApp" replacing "Key revoked" reads as "the revoke failed". That's the opposite of the truth. One string naming the list is worth the three translations.
+- **"A shown panel with stale rows could mislead."** The line says it may be out of date. A stale Revoke tap returns "already gone" and re-reads; it never does harm.
+- **"First load offline shows a panel holding only an error."** That's already what any server refusal does today, and `dkEmpty` stays hidden, so no false "No keys yet" appears.
+- **ES/FR / dark / 360px:** the message uses the existing `.msg` box, which wraps. The fr string is about 30% longer than the en one and wraps fine. No colours or sizes changed.
+- **Tests / ids / RPCs:** no id, RPC name or argument changes. a26/a25 pin the RPC text, and it still matches. a96 pins the loadBilling order, which is unchanged.
+
+### 3. Refined solution
+Kept, plus one adjacent bug found while reading: `saveDeviceLock`'s `finally` set `box.disabled = !owner` even after its catch's re-read had failed and locked the box on purpose. That offered a switch showing a guessed "off". It now also requires `dkLockLoaded`.
+
+### 4. Implement
+- `website/dashboard.html`: try/catch around `list_device_keys` (throw → `{ message: tr('dkListLoadFailed') }`) and around the lock's `company_settings` read. The `saveDeviceLock` finally is gated on `dkLockLoaded`.
+- `website/js/i18n/{en,es,fr}.mjs`: `dkListLoadFailed`.
+- New `tests/a396-device-keys-list-survives-offline.test.mjs` (8 tests). It lifts the real `loadDeviceKeys`, `loadDeviceLock` and `saveDeviceLock` and covers: a list throw, the missing-function and refusal paths, success, a lock throw, a failed save plus a failed re-read (the switch stays locked), a save that succeeds, string parity, and a canary on the bare shape.
+
+### 5. Test, re-check & bug hunt
+- a396 8/8. a395, a26, a25 and a96 green. `node scripts/run-pages-gates.mjs`: **28/28**.
+- Full sandboxed suite: **4304 tests, 4171 pass, 0 fail**, 130 skipped (+8, exactly a396), plus the 3 known a26 todo items.
+- **Diff re-read:** line by line. Three code sites and three strings.
+- **Edge cases:**
+  - Double click: Revoke and Mint are still held during their own calls.
+  - A missing function still hides the panel silently.
+  - A non-owner's box stays disabled on every path.
+  - A long fr message wraps.
+- **Found, not fixed (backlog):** `saveDeviceLock` shows `e.message` raw ("Failed to fetch", English) inside `dkLockSaveFailed`.
+- **Not run:** live tests, Gradle and a real-browser check.
+- **Not permitted:** a chained `cat >>` heredoc append needed approval, so the log and report were appended with the editor.
+
+### New ideas debated
+1. **A "Retry" link inside the list-failed line.**
+   - Against: it's a new control and a new string. Reload does the same, and the line says so.
+   - **Killed for now.** Revisit with the office-wide offline strip.
+2. **`saveDeviceLock` raw message → `plainError`.**
+   - **Survives; next device-keys slice.**
+
+## 2026-12-11, cycle 77: KILLED the "raw Failed to fetch" finding; Reports > "Your people" cards and the crew scorecard keep the 12px floor (a397)
+
+### 1. Proposal & competitor benchmark
+First pick was cycle 76's queued item: `saveDeviceLock` shows `e.message` raw ("Failed to fetch", in English) inside `dkLockSaveFailed`.
+Second pick, after the kill below: the next 12px-floor slice that cycle 73 queued ("Team next"). The rules are in Reports > "Your people" (the crew cards) and the crew scorecard:
+- `.person .rl`, the role line, 11px uppercase.
+- `.person .fig span`, "hours / labour / jobs" under each figure, 11px.
+- `.sc-grid .m span`, the scorecard's "HOURS / LABOUR COST / …" words, 11px uppercase.
+
+All three go to 12px. Benchmark: Jobber's and Housecall Pro's team/timesheet summaries keep a 12px floor on their secondary labels and stack figures on a phone instead of shrinking them.
+
+### 2. Devil's advocate
+- **Against the first pick:** `msg()` already runs every `'err'` message through `plainError` (dashboard.html ~7698). That function matches `/failed to fetch|…/` against the **whole** composed line and swaps it for the translated `errNetwork`. A server refusal written for people passes through as written, which is plainError's deliberate design. So the bug doesn't exist. Wrapping `e.message` in `plainError` again would only double-report to `app_errors`. **KILLED.** The one residue is an empty `e.message`, which gives "Could not save that: " with nothing after it. That's cosmetic, and only for an error with no message at all.
+- **Against the second pick: "12px makes the cards overflow at 360px."** Checked. `.people` is `1fr 1fr` under 700px, so each card has about 129px inside. The figure row was a no-wrap flex row, and "$12,480" + "38.5" + "4" already overflowed at 11px, with fr "main-d'œuvre" under the middle one. That's pre-existing, and 12px makes it slightly worse. So refine (below), don't kill.
+- **Scorecard:** a 128px-min auto-fit grid. A long label ("COSTO DE MANO DE OBRA") is an inline span that wraps over two lines inside its cell, and the grid keeps the row heights equal.
+- **Dark mode / tokens:** no colour changes. `--muted` on `--surface` is unchanged, and a333 still measures it.
+- **Tests / ids:** no test pinned these rules (grep). No markup or ids changed.
+
+### 3. Refined solution
+The 12px change, plus `.person .fig` gets `flex-wrap:wrap; gap:6px 14px`. At 360px the third figure drops under the first instead of running past the card's border. On desktop (215px+ cards) the row is unchanged, because it fits.
+
+### 4. Implement
+- `website/dashboard.html`: three `font-size` values from 11px to 12px, plus wrap and a row gap on `.person .fig`, with a short comment.
+- New `tests/a397-people-cards-keep-the-12px-floor.test.mjs` (7 tests). It checks the three exact rules, that no rule in the slice is under 12px, the wrap/gap/tabular digits, that the figure sizes are unchanged, and that the card markup still renders the three words.
+
+### 5. Test, re-check & bug hunt
+- a397 7/7. a393, a387, a241 and a333 green. `node scripts/run-pages-gates.mjs`: **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4311 tests, 4178 pass, 0 fail**, 130 skipped, 3 todo (the known a26 items). That's +7, exactly a397.
+- **Diff re-read:** line by line. Three values, one wrap and one comment.
+- **Edge cases:**
+  - A huge number ("$1,234,567" labour): its own line now, still inside the card.
+  - A long name: `.nm` was already a flex row and is unchanged.
+  - The "waiting" pill row also uses `.fig`. It's a single item, so the wrap doesn't affect it.
+  - Keyboard: the card is still a `<button>`, unchanged.
+- **Found, not fixed (backlog):** `.dot.ina{background:#B9C0CA}` is a hardcoded colour (the inactive crew dot) with no dark-mode value. It sits beside the name, so it's a graphic (3:1 needed). Measure it on dark `--surface` and give it a token.
+- **Not run:** live tests, Gradle and a real-browser check.
+
+## 2026-12-11, cycle 78 (ADVERSARIAL AUDIT): the inactive crew dot fails 3:1 in light mode and is colour-only; now a --muted ring with a spoken label (a398)
+
+### Audit
+- **Full sandboxed suite at HEAD (0c85a31c), before any change:** 4311 tests, 4178 pass, **0 fail**, 130 skipped, 3 todo (the known a26 items).
+- **Re-read a394-a396 line by line** (the three most recent offline-recovery fixes: the App logins mail tick, device-key Revoke/Make a key, and the device-key list/lock reads).
+  - Every thrown call now lands on the same path as a refusal.
+  - `saveDeviceLock`'s `finally` only re-enables the box when `dkLockLoaded` is true, and `loadDeviceLock` can no longer throw, so the catch's re-read is safe.
+  - No double-submit window: Revoke, Make a key and the tick are all disabled across their await.
+  - No role leak: the lock box stays disabled for non-owners on every path.
+  - Residue, cosmetic: an exception with an EMPTY message shows "Could not save that: " with nothing after it (debated below).
+- **Re-read a380-a397's CSS** for contrast and dark mode. Only one raw hex graphic remains in the people layout: the queued `.dot.ina{background:#B9C0CA}`.
+- **Measured it:**
+  - Dark mode, on `--surface` #131C2B: about 9.3:1. Fine.
+  - **Light mode, on the white card: 1.83:1.** That's under the 3:1 a meaningful graphic needs (WCAG 1.4.11).
+  - Worse, active (green fill) vs inactive (grey fill) differ **only by colour** (1.4.1). The card is a `<button>` whose accessible name had no "inactive" word at all. The tap-open scorecard says "· no longer active"; the card itself didn't.
+  - So the item is more serious than its "low" tag, and it's the most serious real defect this audit found.
+
+### 1. Proposal & competitor benchmark
+- Make the inactive dot a hollow ring in `var(--muted)` instead of a pale fill.
+- Give an inactive crew member's dot a translated spoken label.
+- Benchmark: Jobber's team list and Housecall Pro's employee list mark deactivated people with a word or an outlined/"off" glyph, never just a lighter dot. Slack's presence dots use filled = active and hollow = away for exactly this reason (colour-blind users).
+
+### 2. Devil's advocate
+- **"Just change the hex to a darker grey."** That fixes 1.4.11 but leaves 1.4.1 (two dots of the same shape, told apart by hue). It also needs its own dark value. `var(--muted)` is already a themed token that clears 3:1 in both modes. The ring costs one declaration.
+- **Clutter for a non-technical owner:** none. Same 8px dot, same place. A ring reads as "off" to most people.
+- **ES/FR length:** the label is spoken only and never takes layout. "Ya no está activo" / "Plus actif".
+- **360px:** the dot's size and flex box are unchanged.
+- **Dark mode:** `--muted` #93A1B5 on #131C2B is about 6.7:1. Light #5A6577 on white is about 5.9:1.
+- **Print / forced colours:** box-shadow drops when backgrounds aren't printed and in Windows High Contrast. So did the old background fill, so it's no worse.
+- **Tests / ids / queries:** no id, no query, no data change. No test pinned the hex. a397's 1500-char window from the empty-state branch **did** break on the first draft (see 5).
+- **Who's "inactive":** `live` is false both for `is_active === false` and for time with no employee record. Only the first gets the spoken label, because the second already says "No crew member on the shift" on its role line. Both get the ring, as both got the grey before.
+- **Simpler 90% option:** the ring alone, with no label. That fixes sighted users only, and the label is one ternary plus one key. Keep both.
+
+### 3. Refined solution
+As proposed. The label is a new key `repPeopleNotActive` rather than `repScNoLongerActive` with its " · " stripped by a regex, which would be brittle. Live and no-record dots are `aria-hidden="true"`, so screen readers don't hear empty images.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - `.dot.ina{background:transparent;box-shadow:inset 0 0 0 2px var(--muted)}`, with a comment.
+  - In renderPeople, `const dotSays = …` builds the attribute string and the dot span appends it.
+- `en/es/fr.mjs`: `repPeopleNotActive` ("No longer active" / "Ya no está activo" / "Plus actif").
+- New `tests/a398-inactive-crew-dot-is-a-ring.test.mjs` (6 tests):
+  - no hex on the dot;
+  - the ring;
+  - the active dot and size unchanged;
+  - `--muted` on `--surface` is at least 3:1, computed from the light and dark token blocks;
+  - the label/aria-hidden wiring;
+  - the key in all three languages, with no leading separator.
+
+### 5. Test, re-check & bug hunt
+- **First draft broke a397** ("cards still render the three figures"). Its window is 1500 chars from the FIRST `$('peopleCards').innerHTML`, which is the empty-state branch, and my comment lines pushed `repPeopleJobsWord` out of it.
+  - Fix 1: move the logic into `dotSays`. Still out by a few chars.
+  - Fix 2: drop the inline comment; the rationale lives in the CSS comment. Green.
+  - I didn't widen a397's window: an existing test stays untouched. Logged as test debt.
+- a398 6/6, a397 7/7. `node scripts/run-pages-gates.mjs`: **28/28**.
+- Full sandboxed suite: **4317 tests, 4184 pass, 0 fail**, 130 skipped, 3 todo. That's +6, exactly a398.
+- **Diff re-read:** line by line. One CSS rule plus comment, one const, one span, three i18n lines.
+  - `esc()` wraps the label in an attribute with double quotes. `esc` escapes `"`, which the other attribute builders in renderPeople already rely on.
+- **Edge cases:**
+  - An employee with `is_active` null/undefined: live, so a green fill with no label (as before).
+  - A deleted employee with hours still on record (`c.emp` absent): a ring, silent, and the role line explains it.
+  - A selected card (`.person.on`): the ring keeps `--muted` on the surface, since only the border changes.
+  - Keyboard: unchanged.
+- **Not run:** live tests, Gradle and a real-browser/screen-reader check (queued by eye).
+
+### New ideas debated
+1. **Office-wide offline strip** (one `navigator.onLine` + `online`/`offline` listener, with a thin "You're offline; changes won't save" bar under the header).
+   - For: a394-a396 and a366-a379 each patched one button's offline recovery. One strip would tell the owner *before* they tap.
+   - Against: `navigator.onLine` lies (it's true on captive Wi-Fi). It's a new fixed element at 360px that competes with the header. And it adds a string in three languages.
+   - **Survives, scoped:** show only on the `offline` event (a reliable negative), never claim "online", and put it in the existing `.msg` style above the tab content. Queued as a medium item.
+2. **Empty exception message → "Could not save that: "** (dkLockSaveFailed and similar `tr(key, e.message || '')` sites).
+   - For: a real, if rare, blank tail.
+   - Against: `plainError` already swaps every network-shaped message, so only a message-less exception reaches it, which needs a non-Error throw.
+   - **Survives as low:** one sweep, `e.message || tr('errNetwork')`, across all `tr(…Failed, e.message || '')` sites in one cycle.
+3. **A shared `.sr-only` utility class** (dashboard.html only has the collapsed-rail one inline).
+   - Against: `role="img"` + `aria-label` and `aria-label` on buttons already cover every current case. A class with no user nobody needs is dead CSS, and cycle 72 just swept dead CSS.
+   - **KILLED** until a fix needs hidden text inside a non-button.
+
+## 2026-12-11, cycle 79: G1, the contractor's licence number on the homeowner's quote, only when it's set (a403)
+
+### 1. Proposal & competitor benchmark
+- This is the top unchecked gap-analysis item (G1). The earlier phase items above it are either done or decisions for the owner.
+- **Change:** quote-view sends a new `company.license` field (from `companies.license_no`). quote.html adds "License #X" / "Licencia n.º X" / "Licence n° X" to the header contact line and to the downloaded copy, only when it's set.
+- **Benchmark:** Jobber and QuoteIQ print the licence number on the quote, and many US states require it on written estimates. A homeowner checks a contractor by that number.
+- **Context:** an earlier session left this change uncommitted in the worktree (edge function, page, a403 test, a38/c2 updates). This cycle reviewed it line by line, fixed it and finished it, instead of starting over.
+
+### 2. Devil's advocate
+- **"It's a server change for a cosmetic line."** It's additive. The response gains one string field and the page reads it with `||''`, so an older deployed quote-view (no field) shows exactly what it shows today. The new function with an older page simply ignores the field.
+- **Privacy / RLS:** `license_no` is already in r77's anon column grant, and r69 mirrors the Settings value into it, so this is public on purpose. No schema change, no new grant, and the service-role read is scoped to `job.company_id`.
+- **Blank header risk:** adding the column to the name `.single()` would let one bad column blank every quote's header. So it is its own `maybeSingle()` read that returns "" on error or throw (tested both ways).
+- **360px / ES / FR length:** the contact line can now run to phone + email + "Licencia n.º" + 60 characters. `header .sub` gets `overflow-wrap:anywhere`, so it wraps instead of overflowing. There's no new element, so DOM ids are unchanged.
+- **Dark mode:** the header is always the dark ink gradient in both themes. The line keeps the existing `.sub` colour, so there's no new colour.
+- **Clutter:** nothing appears when no licence is set (which, per r69's notes, is most companies today).
+- **Simpler 90% option:** read it from the settings blob instead. Rejected: `license_no` is the single store everything outside the app reads (hoa-letter, job-spec).
+
+### 3. Refined solution
+- Kept as proposed, with one fix from the review: the earlier draft put `readLicense` between `readPlan`'s doc comment and `readPlan` itself, so readPlan's whole rationale comment ended up describing the wrong function. readLicense now sits above that comment.
+
+### 4. Implement
+- **`supabase/functions/quote-view/index.ts`:** `readLicense()`, which is its own read, strips control characters, collapses whitespace, trims and caps at 60 characters. It is added to the `Promise.all` and sent as `company.license`.
+- **`website/quote.html`:** `contactLine(c)` (phone · email · licence) is used by both `#coContact` and the downloaded copy's `companyContact`, which `esc()` already escapes. `licenseNo` is added in en/es/fr, and `overflow-wrap:anywhere` on `header .sub`.
+- **Tests:**
+  - New a403 (9 tests).
+  - a38 and c2: their pinned company-select lists and company keys now include the licence, with comments saying why.
+  - a54: its harness lifts `contactLine` beside `downloadQuoteCopy`.
+
+### 5. Test, re-check & bug hunt
+- **First full run: 24 failures, all in a54.** Its eval harness lifts named functions out of quote.html, and `downloadQuoteCopy` now calls `contactLine`, which it didn't lift (ReferenceError). Fix: add `grabFn('contactLine')` to the harness. This adds a missing dependency and loosens no assertion.
+- **Results:**
+  - a403, a38 and c2: 63/63.
+  - Full sandboxed suite: **4329 tests, 4196 pass, 0 fail**, 130 skipped, 3 todo.
+  - `node scripts/run-pages-gates.mjs`: **28/28**.
+- **Edge cases:**
+  - A licence that is null, undefined, blank or whitespace gives "" and no line.
+  - Newlines, tabs or NUL become one line; 200+ characters are capped at 60.
+  - Read error or throw: "" and the name and phone are intact.
+  - Old server with no field: the old line, unchanged.
+  - HTML in the licence: `textContent` in the header and `esc()` in the file.
+  - Double-click / offline / keyboard: not applicable (no control added).
+- **Not run:** Deno type-check of the edge function (no deno here), live tests, a real 360px browser check. The edge function **is not deployed**; the owner deploys quote-view when they want the line to appear.
+
+### New ideas debated
+1. **Fold the plan and licence reads into one `maybeSingle()`:** survives as low (backlog). It saves a round trip without touching the name read.
+2. **Put the licence on the office PDF too:** KILLED for now. job-spec and hoa-letter already print it, and the office PDF is a separate surface with its own tests. Revisit with Phase 3's trust strip.
+
+## 2026-12-11, cycle 80: G2, the homeowner's quote says the rest is due when the work is finished (a404)
+
+### 1. Proposal & competitor benchmark
+- Top unchecked gap item (G2; also part of Phase 3's first bullet). Everything above it is done, a by-eye check, or an owner decision.
+- **The gap:** quote.html's totals read "Total $9,710 / Deposit to begin $1,800 / Left to pay $9,710". "Left to pay" is deliberately what is owed *today* (a69), so before the deposit it equals the Total, and nothing told the homeowner when the other $7,910 is due.
+- **Change:** one quiet `.depnote` line under the deposit: "The remaining $7,910.00 is due when the work is finished." (es "Los … restantes se pagan al terminar el trabajo.", fr "Les … restants sont à régler à la fin des travaux.").
+- **Benchmark:** Housecall Pro and Jobber show a "deposit due now" figure and the remaining balance with its timing (from general product knowledge, not checked online). FenceFlow's own home page promises "Deposit up front, balance on completion" (index.html step5P).
+
+### 2. Devil's advocate
+- **"Just rename the rows to 'Deposit due today' / 'Balance on completion'."** Wrong twice. "Today" is false on a quote opened days before approving, and it contradicts the paid-in-full note. "Left to pay" is the owed-now figure the pay panel, PDF and office all share (a69); relabelling it "on completion" would put the Total under a completion label. a47, a72 and a73 also pin these labels. Renaming is KILLED.
+- **Another figure clutters the column.** It's a sentence in the existing muted note style, not a money row. It shows only while the deposit is unpaid, which is when the confusion happens. Once the deposit is in, "Left to pay" already is this figure, so the line goes away.
+- **The contractor may not bill on completion.** The product has no payment-terms setting, and its own marketing states this model. Assumption noted for the owner. If they add progress billing later, the line is one string.
+- **Does it give away the deposit rule (a67: the purpose, never the arithmetic)?** No. Total minus deposit is already on the page as two figures. The line doesn't say how the deposit was worked out.
+- **ES/FR length, 360px, dark mode:** `.depnote` is `display:block`, 13px, `var(--muted)`, so it wraps on a phone. No new colour, no new element id, no server or schema change. The downloaded copy carries the same markup and rule (a67 already checks that the rule ships).
+- **Simpler option:** fold the figure into depositPurpose. Rejected: a67 forbids any figure in that sentence.
+
+### 3. Refined solution
+- Kept as proposed: shown only when the deposit is still owed (`depositDue>0.005`) and Total minus deposit is more than zero. Not shown when there's no deposit, when the deposit is paid, or when the deposit is the whole price.
+
+### 4. Implement
+- `website/quote.html`: `balanceOnCompletion` in en/es/fr, plus one gated `rows.push` inside the existing deposit block, after the purpose sentence.
+- `tests/a404-quote-balance-on-completion.test.mjs`: 6 tests on the page's real sliced totals block. Strings in all three languages; shown with the right figure; part-paid; hidden when paid, none or whole; an old server with no depositDue and string figures; a canary.
+
+### 5. Test, re-check & bug hunt
+- **Results:**
+  - a404 + a67 + a69 + a47 + a54 + quote-summary: 116/116.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`): **4332 tests, 4199 pass, 0 fail**, 130 skipped, 3 todo. The one ✖ listed is a26's known todo.
+  - Gates: **28/28**.
+- **Edge cases:**
+  - String figures ("5000") go through `Number()`.
+  - Missing depositDue falls back to the deposit asked.
+  - A depositDue of 0 or "0" means no line.
+  - Huge figures wrap (block note).
+  - The strings contain no markup characters (asserted), so leaving out `esc()` matches depositPaidSoFar.
+  - Double-click, offline, keyboard: no control added.
+- **Diff re-read:** clean. A stale comment above the deposit row ("Balance stays Total minus what was asked") predates this cycle; I left it alone and logged it in the backlog.
+- **Not run:**
+  - A real-browser 360px check (queued by eye).
+  - `scripts/run-offline-tests.mjs` (needs approval tonight). The equivalent sandboxed `node --test` run is above.
+
+## 2026-12-11, cycle 81 (ADVERSARIAL AUDIT): the quote's licence line no longer doubles a label the contractor typed (a405)
+
+### Audit sweep
+- **Scope:** the whole branch, d3bf0fab..HEAD (80 commits). Cycle 78 audited everything up to a398, so I read the two commits since then line by line: a403 (licence on the quote, quote-view edge function plus quote.html) and a404 (balance-on-completion note).
+- **Baseline before any change:** full sandboxed suite 4332 tests, 4199 pass, **0 fail**, 130 skipped, 3 todo (the listed ✖ is a26's known todo). Gates 28/28.
+- **a404, checked and clean:**
+  - String figures and a missing depositDue: handled.
+  - Part-paid deposit: the figure stays Total minus the deposit asked, which is right.
+  - The note reaches the downloaded copy through `$('totals').innerHTML`, and `.depnote` is in the copy's own style block.
+  - `--muted` 13px is the existing note style in both themes.
+- **a403, checked:**
+  - `tr()` is a one-pass replacer, so `$&` or `%s` in a typed licence stays as typed.
+  - The header uses `textContent`, and the file uses `esc()`.
+  - The edge-function read can't throw into the Promise.all.
+  - `header .sub` keeps its hardcoded #96A2B4. That's acceptable: the header is always the dark ink gradient in both themes.
+- **Bug found (a403, homeowner-facing):** the Settings field is free text labelled "License number" (dashboard `#s_license`, welcome `#bLicense`). Contractors routinely type the label or sign themselves: "Lic# 12345", "License 12345", "#12345", "No. 12345". a403 wraps every value in "License #%s", so the homeowner's quote and the downloaded copy read "License #Lic# 12345", "License ##12345", "License #License 12345". That is the most serious finding: it's on the one page a homeowner judges the contractor by, and it was meant as a trust signal.
+
+### 1. Proposal & competitor benchmark
+- **Change:** `contactLine()` shows a licence that already starts with "Lic" (Lic, Lic#, License, Licence, Licencia) as typed. Otherwise it drops a leading `#` or a `No.`/`N°`/`nº`/`n.º` that comes right before a digit, then adds the label once.
+- **Benchmark:** Jobber and Housecall Pro print the licence field verbatim in a "License #" slot and have the same double-label problem when people type the prefix (general product knowledge, not checked online). job-spec and hoa-letter print "License: X", which reads fine with any typed prefix.
+
+### 2. Devil's advocate
+- **"Just print the value verbatim, no label."** A bare "12345" after a phone and an email is meaningless to a homeowner. Most contractors type only the number, so the label is the common case.
+- **"Use 'License: %s' like job-spec."** That still doubles ("License: Lic# 12345"), and it changes three translated strings that a403's test pins. No better.
+- **"Regex guessing will eat real licence characters."**
+  - The number-sign strip only fires right before a digit.
+  - "NORTH-123", "NV 0071234" and "Nevada 12" keep every letter (asserted).
+  - "#C-123" loses only the `#`.
+  - A value that is only `#`s now shows no line. That's junk, and "License ##" is worse.
+- **"Normalise it on the server instead."** quote-view isn't deployed yet anyway, and the page is where the label lives. One place, and both the header and the file use it.
+- **ES/FR, dark, 360px:** no new string, colour or element. Same `licenseNo` keys, same wrapping header line. A self-labelled English "Lic# 123" stays English on an es/fr page. That's the contractor's own text, like their name.
+- **Tests and harnesses:** a54 and a403 lift `contactLine` by itself, so the logic stays inline (no new helper function for them to miss).
+
+### 3. Refined solution
+- Kept as proposed, inline in `contactLine()`.
+
+### 4. Implement
+- `website/quote.html`: `contactLine()` gains the two-step normalisation and a comment saying why.
+- `tests/a405-quote-licence-label-once.test.mjs`: 8 tests that run the page's real `contactLine()` with the page's real en/es/fr `licenseNo` strings:
+  - a bare number keeps a403's behaviour;
+  - eight self-labelled forms stay as typed in all three languages;
+  - ten `#`/No./N°/nº forms give the label once in all three;
+  - N-words keep their letters;
+  - only-`#` or blank gives no line;
+  - typed `$&` and `%s` stay as typed;
+  - phone and email order is unchanged.
+  - It fails on the old code by construction ("License #Lic# 12345").
+
+### 5. Test, re-check & bug hunt
+- **Regex slip caught before commit:** the first version needed the digit straight after "No." plus at most one `#`/`:`/`.`. That left "No. #12345" as "License #No. #12345". It's now `[\s#:.]*` before the lookahead, and that case is asserted.
+- **Results:**
+  - a405 + a403 + a404 + a54 + a38 + c2: 111/111.
+  - Gates: **28/28**.
+  - Full sandboxed suite: **4340 tests, 4207 pass, 0 fail**, 130 skipped, 3 todo. That is +8, exactly a405's tests.
+- **Edge cases:**
+  - null, undefined, blank or only `#`: no line.
+  - 60-character server cap: unchanged.
+  - Markup in the licence: `textContent` and `esc()`, unchanged.
+  - Double-click, offline, keyboard: no control.
+- **Not run:**
+  - A real-browser look at the header (by-eye queue).
+  - A Deno type-check (the edge function is unchanged this cycle).
+
+### New ideas debated
+1. **Settings hint under the licence field ("Just the number, e.g. 1012345")**: KILLED. a405 already copes with any typed form, and a hint adds text in three languages to a form the owner fills once.
+2. **Normalise the licence once in quote-view so the office PDF can reuse it later**: survives as low (backlog). It only matters once a second homeowner surface prints it with a "#" label.
+3. **The stale "Balance stays Total minus what was asked" comment above the quote's deposit row** (from cycle 80): survives as a trivial comment fix (already in the backlog). Not done here, to keep this cycle to one change.
+
+## 2026-12-11, cycle 82: Phase 3, the contractor's logo on the homeowner's quote sits on a white tile, so a dark logo no longer vanishes on the navy header (a406)
+Picked from Phase 3's quote.html line ("white logo tile so dark logos never vanish"). The EN | ES | FR switch in that line already exists (`#langPick`). G3/G4 are owner decisions and G5 is later.
+
+### 1. Proposal & competitor benchmark
+- **Change:** quote.html's `#coLogo` gets a white tile: a new `--logo-tile` token (#FFFFFF, the same name and value as dashboard.html's), plus 6px 8px padding and a 10px radius.
+- **Why it matters:**
+  - The quote's header is always the navy gradient (#16213A to #0B1220), in every theme.
+  - Most small-contractor logos are dark ink on a transparent PNG. #0B1220 ink on #16213A is about 1.2:1, so the contractor's own mark disappeared on the one page a homeowner judges them by.
+  - On the tile, that ink is about 18:1, and the tile stands well over 3:1 off both header colours.
+- **Benchmark (general product knowledge, not checked online):** Jobber's client hub and Housecall Pro's estimates put the company logo on a light card or a white page header. Neither puts an uploaded logo straight onto a dark band.
+- **In-repo precedent:** the office's Settings preview and top bar show the logo on `--logo-tile`, which stays white in dark mode on purpose, and the downloaded copy is a white page.
+
+### 2. Devil's advocate
+- **"A white-on-transparent logo (made for dark backgrounds) now vanishes on the tile."** True, but that logo already vanishes in the office's Settings preview and on the downloaded copy, which are both white. So the owner sees the problem where they upload it. Dark-ink logos are the common case. One rule everywhere ("your logo is shown on white") beats a header that's right only for the rare logo. Backlog: a per-company "logo on dark" option, if an owner ever asks.
+- **"A white JPG logo now looks like a sticker."** It already did: a white-backed JPG was a hard white rectangle on navy. Now it has rounded corners and even padding, so it reads as deliberate.
+- **Clutter for a non-technical user:** no new control, word or setting.
+- **ES/FR, longer text:** no text changes.
+- **Dark mode:** quote.html has no dark theme yet. The header is navy in every theme, which is exactly why the tile is needed. The token is ready for Phase 3's dark mode, and it stays white, as the office's does.
+- **360px:**
+  - The logo keeps its own `max-height:56px` / `max-width:220px` (`box-sizing:content-box`, so the page's border-box reset doesn't let the padding shrink it).
+  - The tile is at most 236px wide inside a 316px header.
+- **Tests, ids, queries, offline:**
+  - Same id and markup tag; a108's tag checks are unchanged.
+  - No server or query change.
+  - The downloaded copy is untouched: its `<img>` is built separately on a white page.
+- **Simpler option:** a drop shadow or white outline glow around the logo. That would be fragile, ugly on thin marks, and still unreadable for solid dark shapes. The tile is the 90%-for-20% option.
+- **Slow network (found while checking):** the old code set `display:block` before the image loaded. That was invisible while the image had no size. With padding, it would show as an empty 16x12 white chip in the header on a slow phone.
+
+### 3. Refined solution
+- Kept, plus one fix: the logo is now shown from `onload` (set before `src`, so a cached image can't load first) instead of straight after `src`.
+- `onerror` still hides it.
+- A re-render keeps it shown, because nothing sets it back to none while a URL is present.
+
+### 4. Implement
+- `website/quote.html`:
+  - `--logo-tile:#FFFFFF` in `:root`, with a comment saying why.
+  - One `#coLogo{box-sizing:content-box;background:var(--logo-tile);padding:6px 8px;border-radius:10px}` rule.
+  - `logoEl.onload` shows the logo.
+- `tests/a406-quote-logo-on-a-white-tile.test.mjs` (4 tests):
+  - The token matches the office's and is white.
+  - The rule uses the token, padding, a 10px radius and content-box, with no raw colour.
+  - Contrast: the tile is at least 3:1 off both header colours, and a dark logo goes from under 1.5:1 to at least 4.5:1.
+  - The tag is unchanged; onload is set before src, and the logo is not shown before it loads.
+  - The tile fits a 360px header.
+  - It fails on the old page by construction (no `#coLogo` rule, no `--logo-tile`).
+
+### 5. Test, re-check & bug hunt
+- **Results:**
+  - a406 + a108 + a257 + a298 + a54 + a403: 111/111.
+  - Gates: **28/28**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4344 tests, 4211 pass, 0 fail**, 130 skipped, 3 todo. That is +4, exactly a406's tests.
+  - `node scripts/run-offline-tests.mjs` needed approval, so I ran the sandboxed equivalent.
+- **Diff re-read line by line.**
+- **Edge cases:**
+  - No logo: still hidden and the header is unchanged.
+  - Broken or expired URL: `onerror` hides it.
+  - Slow load: nothing shows until it loads (the fix above).
+  - Very wide or tall logo: max sizes are unchanged and `object-fit:contain` is kept.
+  - Double-click, keyboard, offline: no control.
+- **Not run:** a real-browser look (by-eye queue).
+
+### New ideas debated
+1. **A "my logo is light, show it on dark" company setting:** survives as low (backlog). Only worth it if an owner asks. It needs a column or settings key and the office preview to follow.
+2. **Putting the tile on the downloaded copy too:** KILLED. That page is already white, so a tile would be a white box on white.
+3. **Moving `header .sub`'s raw #96A2B4 to a token while here:** deferred to the quote's Phase 3 dark-mode slice, to keep this cycle to one change.

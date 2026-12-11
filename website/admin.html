@@ -22,8 +22,20 @@
      times a day rather than a customer who opens it once. */
   :root{
     --graphite:#0F1826; --graphite2:#1E2A3D;
-    --orange:#FF5A1F; --orange-dk:#B23800;
+    --orange:#FF5A1F;
+    /* CTA pair, the office's values (dashboard.html). --orange stays the brand
+       mark (logo, header rule, focus rings, the selected rail tab); anything you
+       read -- a button label, a link, a stat's note -- uses --cta. */
+    --cta:#C43B08; --on-cta:#FFFFFF; --cta-hover:#A33006;
     --teal:#0E8C7B; --red:#E5484D;
+    /* Teal you read (the "ok" pill, a success message, "up and running"):
+       the office's --teal-ink. --teal stays for beads, borders and tints;
+       as text it is 4.2:1 on white and under 4.5:1 on the dark surface. */
+    --teal-ink:#0B6E60;
+    /* Red you read (danger buttons, errors, the "bad" pill, a lagging app
+       version): the office's --bad. --red stays for borders and tints only;
+       as text it is 3.9:1 on white. */
+    --bad:#8C1114;
     --paper:#F7F8FA; --surface:#ffffff; --line:#E3E7ED;
     --text:#12151A; --muted:#5A6472;
     --warn-ink:#8A5A00;
@@ -33,11 +45,15 @@
     :root:not([data-theme="light"]){
       --paper:#0B121C; --surface:#141C29; --line:#243044; --text:#EDF1F6; --muted:#93A0B4;
       --warn-ink:#E8B04A;
+      --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
+      --bad:#FF8A80; --teal-ink:#2CC4AE;
     }
   }
   :root[data-theme="dark"]{
     --paper:#0B121C; --surface:#141C29; --line:#243044; --text:#EDF1F6; --muted:#93A0B4;
     --warn-ink:#E8B04A;
+    --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
+    --bad:#FF8A80; --teal-ink:#2CC4AE;
   }
 
   *{box-sizing:border-box}
@@ -67,14 +83,14 @@
 
   button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--surface);
          color:var(--text);padding:8px 13px;cursor:pointer}
-  button.primary{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:600}
-  button.primary:hover{background:var(--orange-dk);border-color:var(--orange-dk)}
-  button.danger{color:var(--red);border-color:color-mix(in srgb, var(--red) 45%, var(--line))}
+  button.primary{background:var(--cta);border-color:var(--cta);color:var(--on-cta);font-weight:600}
+  button.primary:hover{background:var(--cta-hover);border-color:var(--cta-hover)}
+  button.danger{color:var(--bad);border-color:color-mix(in srgb, var(--red) 45%, var(--line))}
   button.danger:hover{background:color-mix(in srgb, var(--red) 10%, transparent)}
   button.ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff}
   button.ghost:hover{background:rgba(255,255,255,.12)}
   button.small{padding:5px 10px;font-size:12.5px}
-  button.linklike{background:none;border:none;padding:0;color:var(--orange);
+  button.linklike{background:none;border:none;padding:0;color:var(--cta);
         text-decoration:underline;cursor:pointer;font-size:12.5px}
   button:disabled{opacity:.5;cursor:default}
   button:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
@@ -87,7 +103,7 @@
   .msg{color:var(--muted);font-size:13px;min-height:18px}
   /* msg(id, text, kind): a refusal has to look like one. Both colours come
      from the console's own tokens, so they follow its light and dark. */
-  .msg.err{color:var(--red)}
+  .msg.err{color:var(--bad)}
   /* A CONVERSATION, NOT A TABLE. Same shape as the office's thread view so
      the two read alike: the message sits on the speaker's side, squared off
      on that corner, with a thin accent edge so the side survives a narrow
@@ -101,7 +117,7 @@
   .amm-head{padding:10px 12px 0;font-size:14px;font-weight:600;overflow-wrap:anywhere}
   .amm-body{padding:4px 12px 11px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
   .amm-foot{padding:0 12px 10px;font-size:12px;color:var(--muted)}
-  .amm-foot.err{color:var(--red)}
+  .amm-foot.err{color:var(--bad)}
   /* The client list beside the conversation, and stacked when there is no room
      for two columns. */
   .emwrap{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:16px;align-items:start}
@@ -115,7 +131,7 @@
   .emthread .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .emthread .dt{flex:none;color:var(--muted);font-size:12px}
   .emthread .t2{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
-  .msg.ok{color:var(--teal)}
+  .msg.ok{color:var(--teal-ink)}
   .code-input{max-width:150px;letter-spacing:.3em;font:600 18px ui-monospace,monospace;text-align:center}
   /* A checkbox row, not one of the uppercase field captions above it. */
   label.check{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;cursor:pointer;
@@ -140,7 +156,7 @@
   .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
   .stat b{display:block;font:700 27px/1.15 var(--display);font-variant-numeric:tabular-nums}
   .stat span{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}
-  .stat .note{display:block;font-size:11px;color:var(--orange-dk);margin-top:3px;text-transform:none;letter-spacing:0}
+  .stat .note{display:block;font-size:11px;color:var(--cta);margin-top:3px;text-transform:none;letter-spacing:0}
 
   .scroll{overflow-x:auto}
   table{width:100%;border-collapse:collapse;font-size:13.5px}
@@ -189,9 +205,9 @@
   .nowrap{white-space:nowrap}
 
   .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700}
-  .pill.ok    { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal); }
+  .pill.ok    { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal-ink); }
   .pill.warn  { background: color-mix(in srgb, #C98A00 18%, transparent);     color: var(--warn-ink); }
-  .pill.bad   { background: color-mix(in srgb, var(--red) 14%, transparent);  color: var(--red); }
+  .pill.bad   { background: color-mix(in srgb, var(--red) 14%, transparent);  color: var(--bad); }
   .pill.muted { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
 
   /* ---------------------------------------------------------- shell ---- */
@@ -3354,7 +3370,7 @@ function auditCsv(){
     .map(r => r.map(v => `"${csvSafeCell(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = `fenceflow-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `fenceflow-audit-${localDayStamp()}.csv`;
   a.click();
 }
 
@@ -3631,7 +3647,7 @@ function onboardingTrack(c) {
     ? tr('onbUpRunning')
     : (anyDone ? tr('onbWaitingPrefix') : tr('onbNotStartedPrefix')) + (next ? next.label.toLowerCase() : '');
   return `<div style="display:flex;gap:4px;align-items:center">${beads}</div>
-    <span style="font-size:11.5px;color:${done ? 'var(--teal)' : 'var(--muted)'}">${esc(caption)}</span>`;
+    <span style="font-size:11.5px;color:${done ? 'var(--teal-ink)' : 'var(--muted)'}">${esc(caption)}</span>`;
 }
 
 /* Is this company actually using FenceFlowApp?
@@ -3735,7 +3751,7 @@ function versionCell(c) {
   const spread = behind
     ? `${esc(c.oldest_app_version)}–${esc(c.newest_app_version)}`
     : esc(c.newest_app_version);
-  return `<span style="font-size:12.5px;color:${behind ? 'var(--red)' : 'inherit'}"
+  return `<span style="font-size:12.5px;color:${behind ? 'var(--bad)' : 'inherit'}"
     title="${esc(tr('versionTitle'))}">v${spread}</span>`;
 }
 
@@ -5308,6 +5324,14 @@ function csvSafeCell(v) {
   return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
 }
 
+/* yyyy-mm-dd of the viewer's own day, for export file names. Not
+   toISOString().slice(0,10): that is the UTC day, so an export taken after
+   7pm in New York would be filed under tomorrow. */
+function localDayStamp(d = new Date()) {
+  const p2 = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+}
+
 // Column headers stay in English on purpose. They are machine-facing --
 // the row underneath is what a spreadsheet or a script keys off of by
 // name -- not console prose, so there is no data-t/tr() here the way there
@@ -5337,7 +5361,7 @@ function exportCsv() {
   // A blob download, because the file is generated here and never leaves the browser.
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = `fenceflow-clients-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `fenceflow-clients-${localDayStamp()}.csv`;
   a.click();
 }
 

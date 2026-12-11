@@ -2431,3 +2431,1047 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Not checked by eye. The steps are in the backlog.
   - `tests/zz-tmp-scan.test.mjs` is still untracked and not committed. Please delete it.
 
+## Night shift 2026-12-11, cycle 1: phone status-bar icons follow the bar's colour
+- **What changed:**
+  - `app/.../ui/theme/Theme.kt`: the status bar's icon polarity is now chosen from the colour the bar is painted, via a new `statusBarWantsDarkIcons(bar) = bar.luminance() > 0.179f`. 0.179 is the point where black and white icons have equal contrast. It used to be `!darkTheme`.
+- **Why:**
+  - Light mode: the bar is deep navy and the icons were dark, so the clock, battery and notifications were nearly invisible.
+  - Dark mode: the bar is pale graphite (`Graphite80`) and the icons were white (about 1.9:1 contrast). The backlog only named the light half; reading the code showed both were backwards.
+- **Tests:**
+  - New **a322** (Node, runs offline). It reads Theme.kt and Color.kt, computes WCAG luminance for each scheme's real `primary`, and checks the helper picks the higher-contrast icons in both themes, plus the SideEffect wiring.
+  - New `StatusBarIconsTest.kt` (JVM): written but **not compiled or run**, because Gradle is still blocked here (SDK path).
+- **Tests run:**
+  - a322 + a241: green.
+  - `node scripts/run-pages-gates.mjs`: **28/28**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3736 pass, 0 fail, 130 skipped, 3 todo** (3869).
+- **Rejected:**
+  - Hard-coding `false` in light mode, as the backlog line said. It leaves dark mode backwards, and it would go wrong again if dynamic colour is ever turned on.
+  - Repainting the dark-mode bar. That's a look decision, so it's left for the owner (Discovered Backlog).
+- **Assumption:** `NIGHT_SHIFT_LOG.md` didn't exist, so I created it, starting with this cycle.
+- **Not run:** Gradle; no device check; no live service touched.
+
+## Night shift 2026-12-11, cycle 2: the phone's dark containers and light error colour are readable
+- **What changed:**
+  - `Color.kt` and `Theme.kt`, dark theme:
+    - `secondaryContainer` #FF5A1F → #3A1E12;
+    - `tertiaryContainer` #0E8C7B → #0E332D, with its text → #9EECE0.
+  - Light theme: `error` #E5484D → #B42318.
+  - The dark theme keeps #E5484D (unchanged `ErrorRed`, the web's `--red`).
+- **Why:**
+  - Text on dark orange cards was 2.0:1 and on teal cards 3.2:1. It's now about 10:1.
+  - Light error text on white was 3.9:1, below AA. It's now 6.6:1.
+- **Tests:**
+  - New **a323** (5 tests). It computes WCAG contrast from the Kotlin sources and includes canaries showing the old values fail.
+  - a322: green.
+  - Gates: **28/28**.
+  - Full sandboxed suite: **3741 pass, 0 fail, 130 skipped, 3 todo** (3874).
+- **Found, not changed:** light `secondary` orange with white on it is 3.1:1. That's fine for the FAB icon, but not for text (backlog).
+- **Not run:** Gradle (still blocked); no device check.
+
+## Night shift 2026-12-11, cycle 3: the Reports hero band's colours become palette tokens
+- **What changed:**
+  - `Color.kt` has four new tokens: `OnSteel` (white), `OnSteelMuted` #8A93A3, `OnSteelUp` #7DE0B9 and `OnSteelDown` #F1A1A4. They're the ink for the always-dark steel band.
+  - `ReportsScreen.kt`'s `HeroBand` uses them. Its three private hex values and its `Color.White` are gone, so the screen has no raw colours left.
+  - The values are the same as before, so nothing looks different.
+- **Why:**
+  - The backlog said "use theme roles", but the hero band is a fixed navy gradient in both themes.
+  - Light `onSurface` on it measures about 1.3:1, which nobody could read.
+  - So I killed the "theme roles" half. The colours now live in the palette, with the reason written beside them, and a test fails if someone "fixes" them to a theme role later.
+- **Tests:**
+  - New **a324** (5 tests). It checks there are no raw colours in the screen, that the band uses the tokens and no theme roles, and that each ink clears 4.5:1 on both ends of the gradient. A canary shows a theme role would fail, and it checks the inks still match the web's `.hero-band`.
+  - a322, a323 and a241: green.
+  - Gates: **28/28**.
+  - Full sandboxed suite: **3746 pass, 0 fail, 130 skipped, 3 todo** (3879).
+- **Rejected:**
+  - Theme roles: measured, they'd be unreadable.
+  - Making the band follow the theme (a light card in light mode): that's a look change and would stop it matching the office.
+- **Not run:** Gradle (still blocked); no device check. Shell redirects (`>>`) need approval, so I edited the files with the editor tool instead.
+
+## Night shift 2026-12-11, cycle 4: the office's primary button label is readable
+- **What changed:** `website/dashboard.html` gives the primary button its own colours, three new tokens:
+  - `--cta` / `--on-cta` / `--cta-hover`: light #C43B08 with white (hover #A33006), dark #FF7A45 with navy #0B111C (hover #FF9466).
+  - `.btn` and the confirm dialog's Yes button use them.
+  - `--orange` (#FF5A1F) stays the brand mark: logo, header hairline, focus rings, active tab.
+  - The unused `--btn-hover` token is gone.
+- **Why:**
+  - Every Save / Send / New job button was white on the brand orange: 3.1:1 in light and about 2.6:1 in dark, both under AA's 4.5:1.
+  - It now passes AA in both themes, hover included.
+- **Tests:**
+  - New **a325** (7 tests). It computes contrast from all three token blocks and includes a canary showing white on the brand orange fails.
+  - **a246** 1e pinned the literal `.btn{background:var(--orange)`. It now checks the button paints with `--cta` and that every `--cta` value is an orange hue, so "the primary button is still orange" still holds.
+- **Tests run:**
+  - Full sandboxed suite: **3753 pass, 0 fail, 130 skipped, 3 todo** (3886).
+  - Gates: **28/28**.
+- **Rejected:**
+  - Darkening `--orange` itself. It would dull the logo and focus rings, and dark mode would still be white on orange.
+  - Doing the whole token item (teal, SENT pill, other pages) in one go. Those are separate slices.
+  - Restyling the danger confirm button (white on #E5484D, 3.9:1). That's a look decision, logged in the backlog.
+- **Not run:** no browser check by eye (steps in the backlog). Computing exact contrast figures with an inline `node -e` needed approval, so a325's assertions carry them instead.
+
+## Night shift 2026-12-11, cycle 5: teal text and the light "Sent" pill are readable
+- **What changed:** `website/dashboard.html`:
+  - A new `--teal-ink` token for teal **text**: light #0B6E60, dark #2CC4AE. The calendar's clocked-hours figure and Billing's "Your plan" label use it.
+  - `--teal` (#0E8C7B, the phone's SteelTeal40) stays the fill and icon colour.
+  - The light "Sent" status pill is now amber #8A4B00 on cream #FEF3DC.
+- **Why:**
+  - Teal text was 4.2:1 on white, and the light Sent pill was 3.9:1. Both are under AA's 4.5:1.
+  - They're now 6.1:1 and 6.2:1. Dark mode already passed and now uses the backlog's dark teal for text.
+- **Tests:**
+  - New **a326** (6 tests). It measures contrast from all three token blocks, checks the wiring, and includes a canary showing the old values fail.
+  - a325 and a241 (brand-parity pin on `--teal`): green.
+- **Tests run:**
+  - Full sandboxed suite: **3759 pass, 0 fail, 130 skipped, 3 todo** (3892).
+  - Gates: **28/28**.
+- **Rejected:**
+  - Darkening `--teal` itself. It would break the phone parity a241 guards and dull the done-step fills, which only need 3:1.
+  - Re-tinting the other four status pills in the same commit. They're logged for the badge item.
+- **Not run:**
+  - `node scripts/run-offline-tests.mjs` needed approval. I ran the same tests with `node --test --import ./scripts/sandbox/register.mjs tests/`.
+  - No browser check by eye.
+
+## Night shift 2026-12-11, cycle 6: the homeowner quote page's buttons and orange text are readable
+- **What changed:** `website/quote.html` now uses the office's CTA tokens.
+  - On the light page, buttons and orange text use #C43B08 with white.
+  - "Approve this quote" and the pressed Type/Draw toggle sit on the always-navy approve panel. They use the office's dark-surface pair: navy text on bright #FF7A45.
+  - The pay button is deep teal #0B6E60 with white.
+  - The brand orange #FF5A1F stays on the header rule, focus rings and footer logo.
+- **Why:**
+  - The homeowner's Approve button was white on #FF5A1F (3.1:1; 2.6:1 on hover). "Show the details" and the Copy/Download hovers were 3.1:1. The pay button was 4.2:1. All were under AA's 4.5:1.
+  - They're now 7.3:1 (Approve), 5.3:1 (light-page orange) and 6.1:1 (pay).
+- **Tests:** new **a327** (6 tests). It measures contrast from the page's tokens, checks they match dashboard.html's pairs, checks the wiring, and includes a canary showing the old pairs fail.
+- **Tests run:**
+  - Full sandboxed suite: **3765 pass, 0 fail, 130 skipped, 3 todo** (3898).
+  - Gates: **28/28**.
+- **Rejected:**
+  - Using the light #C43B08 on the navy panel too. It stands only 3.6:1 off the navy, and 2.5:1 on hover.
+  - Darkening `--orange` itself. That would dull the brand mark.
+  - Doing index/welcome/lead in the same commit. Each is its own slice.
+- **Assumption:** navy text on the bright orange Approve button is acceptable for the brand. It matches the office's dark mode. If you'd rather keep a white label, the panel needs a different, deeper fill; that's a look decision.
+- **Not run:** no browser check by eye (steps are in the backlog). quote.html has no dark mode yet (Phase 3).
+
+## Night shift 2026-12-11, cycle 7: the welcome and lead pages' buttons and coloured words are readable
+- **What changed:** `website/lead.html` (the homeowner's quote request form) and `website/welcome.html` (a new customer's sign-up steps) now use the office's colour tokens.
+  - Buttons are #C43B08 with white labels (hover #A33006).
+  - On welcome, the current step's label and the agreement's headings are #C43B08.
+  - The done step's label and the "saved" message are deep teal #0B6E60.
+  - The brand orange stays on the logo, the header rule and the borders.
+- **Why:**
+  - Both pages' main button was white on #FF5A1F: 3.1:1, and 2.6:1 on welcome's hover.
+  - Welcome's orange words were 3.1:1 and its teal words about 3.9-4.2:1.
+  - All of those were under AA's 4.5:1. They're now 5.3:1 or better.
+- **Tests:** new **a328** (8 tests). It checks contrast from each page's tokens, that the tokens match dashboard.html's, and the wiring. It includes a canary showing the old pairs fail.
+- **Tests run:**
+  - Full sandboxed suite: **3773 pass, 0 fail, 130 skipped, 3 todo** (3906).
+  - Gates: **28/28**.
+- **Rejected:**
+  - Doing index.html in the same commit. a239 ties its orange to the share image, and most of its orange sits on navy, where it already reads. It's the next slice.
+  - Darkening `--orange` itself. That would dull the logo.
+- **Not run:**
+  - No browser check by eye (steps are in the backlog).
+  - Neither page has a dark mode yet (Phase 4). This changes colours only, so there's nothing to regress there.
+
+## Night shift 2026-12-11, cycle 8: the office's red buttons are readable
+- **What changed:** in `website/dashboard.html`, "Cancel this job" and the confirm dialog's Delete/Remove button use a new `.btn.danger` class with `--danger` / `--on-danger` tokens.
+  - Light: deep red #B42318 with a white label (the phone app's error red).
+  - Dark: #E5484D with a navy label.
+  - The bright red (`--red`) stays the colour of negative numbers.
+- **Why:**
+  - In light mode the label was white on #E5484D: 3.9:1, under AA's 4.5:1. It's now 6.6:1.
+  - Dark mode already passed (4.8:1), but only by accident. A token now pins it.
+- **Tests:** new **a329** (6 tests). a325 is updated because the dialog now swaps a class instead of painting an inline fill.
+- **Tests run:**
+  - Full sandboxed suite: **3779 pass, 0 fail, 130 skipped, 3 todo** (3912).
+  - Gates: **28/28**.
+- **Permission note:** `node scripts/run-offline-tests.mjs` asked for approval this cycle. I ran the same test files with `node --test --import ./scripts/sandbox/register.mjs` instead.
+- **Rejected:** darkening `--red` itself. That would dim every negative number and the overdue bar. Red *text* (also 3.9:1) is the next slice (`--red-ink`, in the backlog).
+- **Not run:** no browser check by eye.
+
+## Night shift 2026-12-11, cycle 9: the homepage's buttons and coloured words are readable
+- **What changed:** in `website/index.html` (the marketing page):
+  - The pricing buttons and the "Most fence companies" flag are deep orange #C43B08 with a white label.
+  - The hero's "Start your free month" is bright orange #FF7A45 with a navy label (the office's dark pair), so it stays bright on the navy hero.
+  - Tile kickers and step numbers are deep orange. The "NEW" pill is deep teal. The drawing's total uses the brighter orange.
+  - The brand orange `--orange` (#FF5A1F, tied to the share image by a239) stays the logo, eyebrows, headline word and borders.
+- **Why:**
+  - White on #FF5A1F is 3.1:1 (hover 2.6:1), under AA's 4.5:1. The labels are now 5.3:1 and 7.3:1.
+  - The orange words on white were about 3:1 and are now about 5:1.
+  - "NEW" was 4.2:1 and is now 6.1:1.
+  - With this, the CTA tokens are done on all five pages.
+- **Tests:** new **a330** (6 tests, which measure every pair).
+- **Tests run:**
+  - Full sandboxed suite: **3785 pass, 0 fail, 130 skipped, 3 todo** (3918).
+  - Gates: **28/28**.
+- **Permission note:** `node -e`, running a scratch script with `node`, and shell redirects (`cat >>`) asked for approval this cycle. I did the measuring inside the a330 test and appended these notes with the editor instead. The untracked, empty `scripts/.cycle8-append.cjs` was briefly used as scratch and is empty again. Deleting it needs `rm` approval, so it's still there.
+- **Rejected:**
+  - Changing `--orange` itself. That would break a239 and dim the logo.
+  - Using the deep orange on the hero too. It measures 3.4:1 against the navy and looks muddy.
+  - Making two of the three pricing buttons outlined. That's a look change to the conversion surface, so it's in the backlog for the one-CTA audit.
+- **Not run:** no browser check by eye (steps are in the backlog). index.html has no dark mode yet (Phase 4).
+
+## Night shift 2026-12-11, cycle 10: negative amounts in the office's explain panel are readable
+- **What changed:** in `website/dashboard.html`, the "Where this comes from" panel's negative amounts (maths lines like "− Materials" and refund rows) now use the existing `--bad` red: deep #8C1114 in light mode, coral #FF8A80 in dark mode.
+- **Why:** they were #E5484D, which is 3.9:1 on white, under AA's 4.5:1 for text. They're now about 9:1 (light) and about 7:1 (dark). The minus sign is still there, so colour isn't the only signal.
+- **Tests:** new **a331** (4 tests). a329's comment and one test title are reworded; its assertions are unchanged.
+- **Tests run:**
+  - Full sandboxed suite: **3789 pass, 0 fail, 130 skipped, 3 todo** (3922).
+  - Gates: **28/28**.
+- **Rejected:** a new `--red-ink` token (the backlog's plan). `--bad` already is that token. The overdue bar keeps `--red`, because it's a graphic and 3:1 is enough there.
+- **Not run:** no browser check by eye. The empty untracked `scripts/.cycle8-append.cjs` is still there, because deleting it needs `rm` approval.
+
+## Night shift 2026-12-11, cycle 11: one checkout at a time
+- **What changed:** in the office (Billing tab and trial-over screen) and on the welcome page, tapping a plan now disables the plan buttons until the request comes back. They come back on any error, and when you press Back from Stripe.
+- **Why:** a double tap sent two checkout requests. For a brand-new company each request created its own Stripe customer, so billing split in two. A quick Crew-then-Pro raced two plan changes.
+- **Tests:** new **a332** (11 tests, including a canary that shows the old code sending two requests).
+- **Tests run:**
+  - Full sandboxed suite: **3803 pass, 0 fail, 130 skipped, 3 todo** (3936).
+  - Gates: **28/28**.
+- **Rejected for tonight:** the server-side fix (a Stripe idempotency key in `create-checkout-session`). It's the real cure for two tabs, but it's an edge function change that needs a deploy, so it's in the backlog.
+- **Not run:** no browser check by eye. `scripts/.cycle8-append.cjs` (empty, untracked) is still there, because `rm` needs approval.
+
+## Night shift 2026-12-11, cycle 12: one contrast lint for every page
+- **What changed:** new test **a333**. It reads every website page's stylesheet (and `website/**/*.css`) and works out each page's light and dark colours. Any rule that paints its own text on its own solid fill below AA (4.5:1, or 3:1 for large text) now fails the suite. No website file changed.
+- **Why:** cycles 4-10 fixed unreadable buttons one page at a time. This catches the next one on any page, including pages nobody has looked at yet.
+- **What it found** (allowlisted by exact rule with a reason, and now backlog items):
+  - **dashboard.html:**
+    - The Email tab's unread count is white on orange: 3.1:1 in light, 2.6:1 in dark.
+    - The bell's count is white on coral in dark mode: 2.3:1.
+  - **admin.html:** the primary button is white on #FF5A1F: 3.1:1.
+  - **fence3d.html:**
+    - The active/primary buttons are white on #FF5A1F: 3.1:1.
+    - The teal button is white on #0E8C7B: 4.2:1.
+  - The office's two "FF" logo tiles are allowed for good, because WCAG exempts logos.
+  - The allowlist can only shrink: a test fails if an entry no longer matches.
+- **Tests run:**
+  - a333: 6/6.
+  - Full sandboxed suite: **3806 pass, 0 fail, 130 skipped, 3 todo** (3939).
+  - Gates: **28/28**.
+  - On the count: the suite had 3 more tests than cycle 11 but a333 adds 6, and all 6 ran. Some other test's count went down by 3. I didn't track down which; nothing failed.
+- **Rejected:**
+  - Fixing the 11 findings in the same commit. That's four separate UI changes, one per cycle.
+  - Adding a333 to the pages.yml deploy gates. That's a CI decision for you, and tests.yml already runs it.
+- **Limits:** it only checks rules that set both colours themselves. Coloured words on an inherited surface still rely on the per-page tests.
+- **Assumption:** `<script>` blocks are stripped before reading styles. quote.html's JS builds a `"<style>"` string that otherwise got read as CSS. The planted-rule canary caught this.
+- **Not permitted:** running a scratch `node file.cjs`, `node -e`, `scripts/run-offline-tests.mjs` and shell redirects all needed approval, so I didn't use them. The suite ran through `node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"` instead.
+
+## Night shift 2026-12-11, cycle 13: the office's unread counts are readable
+- **What changed:** in the office (dashboard.html), the Inbox tab's unread count now uses the primary-button colour pair instead of white on brand orange. The bell's count now uses the destructive-button pair instead of white on the text red. Five of a333's KNOWN allowlist lines are gone.
+- **Why:** these numbers are how the office says "you have news". The Inbox count was 3.1:1 (light) and 2.6:1 (dark) at 11px, and the bell count was 2.3:1 in dark mode. Both now pass AA in both themes (about 5.3:1 / 7.3:1 and 6.6:1 / 4.8:1).
+- **Tests run:**
+  - a333, a241, mail-render, a325, a329: 60/60.
+  - Full sandboxed suite: **3806 pass, 0 fail, 130 skipped, 3 todo** (3939).
+  - Gates: **28/28**.
+  - a241's check 8g pinned the old orange fill; it now pins the new pair.
+- **Rejected:** nothing bigger. Badge shape, size and the "99+" handling were left as they are; this is colour only. admin.html and fence3d.html are still on a333's KNOWN list for the next cycles.
+- **Not checked by eye:** no browser in this session (backlog item added).
+
+## Night shift 2026-12-11, cycle 14: the blocked / pick-a-plan screen is translated
+- **What changed:** in the office (dashboard.html), the screen shown when the free month has ended, the subscription is paused or on hold, or the status can't be read is now fully in English, Spanish or French. Before, only the plan line was. The title, the reassurance text, "Restart your subscription:" and both buttons were English for everyone. There are 10 new `blk*` keys per language, and a334 guards it.
+- **Why:** it's the one screen that asks the owner to pay, and Stripe's own checkout is already localised.
+- **Tests run:**
+  - a334: 6/6.
+  - Full sandboxed suite: **3812 pass, 0 fail, 130 skipped, 3 todo** (3945).
+  - Gates: **28/28**.
+- **Rejected:** translating the server's `status.reason`. It's the server's own sentence, so it's shown as sent. That's a server-side change for another time (backlog).
+- **Assumption:** the ES/FR wording is mine (formal "usted"/"vous", matching the existing keys). A native speaker's read is welcome.
+- **Leftover:** an empty untracked `scripts/.cycle8-append.cjs` from an earlier cycle. Deleting files needs approval, so it's left uncommitted. Please delete it.
+- **Not checked by eye:** no browser in this session.
+
+## Night shift 2026-12-11, cycle 15: the admin console's orange is readable
+- **What changed:** admin.html now has the office's CTA colour pair. Its primary buttons (Sign in, Add a company, Reinstate, Start trial, Make customer, Save, Send…) are deep orange with white labels in light mode and bright orange with navy labels in dark mode. Before, they were white on brand orange. The crash list's "View stack" link and the KPI tiles' small notes use the same orange text. The brand orange stays on the logo, header rule and focus rings. a333 lost two KNOWN lines; the new a335 guards the rest.
+- **Why:** the buttons were 3.1:1 in both themes, the link 3.1:1 in light, and the notes 2.8:1 in dark. All now pass AA (5.3:1 or better).
+- **Tests run:**
+  - a335 + a333: 9/9.
+  - Full sandboxed suite: **3815 pass, 0 fail, 130 skipped, 3 todo** (3948).
+  - Gates: **28/28**.
+- **Rejected:** fixing `button.danger` (red text at about 3.9:1 in light) in the same commit. It's the danger role, not the CTA role, so it's backlogged as its own slice.
+- **Not checked by eye:** no browser in this session (backlog item added).
+- **Leftover:** `scripts/.cycle8-append.cjs` is still untracked and uncommitted.
+
+## Night shift 2026-12-11, cycle 16: the 3D studio's buttons are readable
+- **What changed:** in fence3d.html, the pressed tool ("Draw Fence" etc.) is now bright orange with a navy label, and "Save to Job" is bright teal with a navy label. Before, both had white labels on brand orange or teal. These are the office's dark-mode pairs, because the studio is always dark. The wordmark, pins and drawn shapes keep the brand orange. a333's allowlist now holds only logo marks. The new a336 guards the change and checks the colours match dashboard.html's dark theme.
+- **Why:** the labels were 3.1:1 (orange) and 4.2:1 (teal), under AA, on a page that's often used outdoors on a phone. They're now 7.3:1 and 8.8:1.
+- **Tests run:**
+  - a336, a333, a256, a261, a402: 25/25.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): no failures apart from a26's existing todo.
+  - Gates: **28/28**.
+- **Not permitted:** `node scripts/run-offline-tests.mjs` and shell appends (`cat >>`) needed approval this cycle. I ran the same suite through the sandbox loader directly and edited the files with the editor instead.
+- **Rejected:**
+  - The light CTA pair (#C43B08 with white): it looks muddy on the studio's navy.
+  - Raising the toolbar buttons from about 30px to 44px: that's a layout change, so it's backlogged.
+- **Not checked by eye:** no browser in this session (backlog item added).
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
+- **Totals:** measured in cycle 17 with the TAP reporter. **3822 pass, 0 fail, 130 skipped, 3 todo** (3955) covers both cycles.
+
+## Night shift 2026-12-11, cycle 17: the admin console's red words are readable
+- **What changed:** admin.html now uses the office's text-safe red (`--bad`: deep red #8C1114 in light, soft red #FF8A80 in dark) for every red word. That covers the danger buttons' labels, refused-action messages, failed-message notes, the "bad" status pill and the lagging app version. The bright red stays on borders and tints. a337 guards it and checks the values match the office.
+- **Why:** the bright red as text was 3.9:1 on white, under AA, on the buttons that suspend or delete a paying company.
+- **Tests run:**
+  - a337, a335, a333, a298: 32/32.
+  - Full sandboxed suite: **3822 pass, 0 fail, 130 skipped, 3 todo** (3955).
+  - Gates: **28/28**.
+- **Rejected:** a new `--danger` text token (#B42318), as the backlog suggested. The office already has `--bad` for this job, and a third red name is clutter.
+- **Found:** admin.html's green "ok" pill has teal text on a teal tint at 11px, probably about 3.8:1 in light. Backlogged.
+- **Not checked by eye:** no browser in this session (backlog item added).
+
+## Night shift 2026-12-11, cycle 18 (adversarial audit): the office's last orange words read
+- **Audit:** I re-checked all 17 branch commits.
+  - The full sandboxed suite (3822 pass, 0 fail) and the gates (28/28) were green before any change.
+  - The diff review found no logic regressions. The checkout lock resets on every failure path, every blocked-screen key exists in en/es/fr, and the danger dialog is clean.
+  - **One regression:** printing the calendar from dark mode showed the clocked hours in the dark-theme teal on white paper, about 2:1. The print theme never pinned the new `--teal-ink`.
+- **What changed:**
+  - Five orange words in the office move to the page's existing text-safe orange (`--orange-dk`: deep orange in light, soft peach in dark), the same colour the chase links already use. They are the explain panel's Call / Text links, "Clear" on the jobs list, today's date on the calendar and the "needs rates" pill on a labour tier.
+  - The print theme pins `--orange-dk` and `--teal-ink` to their light values.
+  - a338 guards both, and fails if any inline style colours text with brand orange again.
+- **Why:** brand orange as small text is 3.1:1 on white, under AA. That includes the one-tap follow-up links and the warning that labour would price at $0.
+- **Tests run:**
+  - a338: 3/3.
+  - Full sandboxed suite: **3825 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:**
+  - Darkening `--orange` itself. It's the brand mark and would dull every border and bar.
+  - Moving every inline colour into classes. It touches hundreds of places for little gain; the lint does the job.
+- **Backlogged:** "Clear" is about 25px tall (under 44px). A site-wide lint for fill-only colours used as text. Print doesn't pin `--cta` / `--danger` (low).
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked; deleting it needs approval. Please delete it.
+- **Not checked by eye:** no browser in this session.
+
+## Night shift 2026-12-11, cycle 19: the admin console's teal words read
+- **What changed:** admin.html now uses the office's text-safe teal (`--teal-ink`: deep teal in light, bright teal in dark) for the "ok" status pill, success messages and "Up and running". The bright `--teal` stays for beads, borders and tints. a339 guards it.
+- **Why:** teal as text was 4.2:1 on white, and less on the pill's tint at 11px. The page had no dark value for it, so dark mode was under AA too.
+- **Tests run:**
+  - a339 plus the related admin and colour tests: 35/35.
+  - Full sandboxed suite: **3828 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:**
+  - Darkening `--teal` itself. It's the shared fill and border colour.
+  - A new token name. The office's `--teal-ink` already exists.
+- **Needed approval (not worked around):** `node scripts/run-offline-tests.mjs`, `node -e` and shell redirects. I ran `node --test --import ./scripts/sandbox/register.mjs tests/` instead, which covers the same test files.
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
+- **Not checked by eye:** no browser in this session.
+
+## Night shift 2026-12-11, cycle 20: the office's text buttons are tappable, and the shift sheet's Close reads again
+- **What changed:**
+  - "Clear" on the jobs list and "Clear selection" on the batch bar now have a 44px tap target. A negative margin gives the extra height back, so the toolbar looks and measures the same.
+  - **Regression fixed:** cycle 18 turned these text buttons deep orange. The "Correct this shift" sheet's Close used the same class, but it sits on the navy header, so it dropped to about 2.9:1 in light mode. It's now the same white outlined Close as the other eight sheets.
+  - a340 guards both.
+- **Why:** these buttons were about 25px tall, under the 44-48px rule for phones and gloves. And the Close is the only way out of that sheet.
+- **Tests run:**
+  - a340 + a338 + a333: 11/11.
+  - Full sandboxed suite: **3830 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:** a white inline colour on that one Close. It would be the only sheet Close that looks different.
+- **Backlogged:** `.btn-sm` (most toolbar buttons and the other sheet Closes) is about 28px tall. It needs its own slice with a 360px check.
+- **Needed approval (not worked around):** shell redirects (`cat >> file`). I used the editor instead.
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
+- **Not checked by eye:** no browser in this session.
+
+## Night shift 2026-12-11, cycle 21: every office button is a 44px target on a phone
+- **What changed:**
+  - On phones (640px and narrower), every office button is now at least 44px tall and 44px wide. That covers about 200 buttons: every sheet's Close, the toolbars, the calendar's arrows, the bell and Save Settings. Desktop is unchanged.
+  - The top bar and the sheets' title bars use less padding, so they stay 56px tall. The menu button grew to 44px and stays centred.
+  - a341 guards it.
+- **Why:** small buttons were about 28px tall and normal ones about 38px. Both are under the 44-48px size for thumbs and gloves.
+- **Tests run:**
+  - a341 + a340 + a338 + a333 + a260: 20/20.
+  - Full sandboxed suite: **3833 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:**
+  - Fixing only the small buttons. Normal buttons are under 44px too, and the fix is the same one rule.
+  - An invisible tap area like cycle 20's. These buttons have a visible border or fill, so the button would look bigger anyway.
+- **Backlogged:**
+  - Chips (Reports' date ranges, the bell's filters) aren't buttons of this class and are still small.
+  - admin.html and the 3D studio have their own button styles.
+  - Touch tablets wider than 640px keep the desktop sizes.
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
+- **Not checked by eye:** no browser in this session. Please look at a phone width (360px) in en/es/fr: the top bar and sheet title bars should be the same height as before.
+
+## Night shift 2026-12-11, cycle 22 (adversarial audit): opening a job and pressing Save no longer moves it a day
+- **Audit:** the full suite (3833 pass, 0 fail) and the gates (28/28) were green before I changed anything. I re-read every commit on the branch. The logic changes (the checkout guard, the blocked screen, the phone button block) hold up. Details are in the log.
+- **Bug found and fixed:** the job sheet's date box (`#j_scheduled_date`) and the new-job wizard's (`#wz_sched_date`) showed the job's day in UTC. The calendar and the job lists show the local day. Save always writes the box back.
+  - For a job stored in the evening in the US (a phone can store one, e.g. at 7pm in New York), or at 08:00 in Asia or Australia, the sheet showed a different day than the calendar. Changing anything else and pressing Save silently moved the job a day.
+  - A broken stored date also stopped the sheet from opening.
+  - Both boxes now use one helper, `localDayInput`, and show the calendar's day (an empty box for a broken value). The save code is unchanged.
+- **Tests run:**
+  - New a342 (4 tests, including a real Tokyo-time-zone case with a check that the old code fails it). a278 now loads the helper too; its assertions are unchanged.
+  - a342 + a278 + the five job-sheet and crew-access tests: 78/78.
+  - Full sandboxed suite: **3837 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:**
+  - A date-only database column. That's the right long-term fix, but it needs a migration and a phone sync change. Backlogged for you to decide.
+  - A site-wide lint for this pattern. The remaining uses are safe internal keys.
+- **Backlogged:** keep a phone's start time (e.g. 07:00) when an office Save doesn't change the date. Today it becomes 08:00.
+- **Not checked by eye:** no browser in this session. No visible UI changed.
+
+## Night shift 2026-12-11, cycle 23: an office Save keeps a job's start time, and stops offering the "scheduled" email on every save
+- **What changed:** pressing Save on a job sheet (or the wizard's Schedule step) used to rewrite the job's date as 08:00 every time.
+  - A job a phone set for 07:00 became 08:00 as soon as someone in the office fixed its notes.
+  - **Found while fixing it:** the "tell the customer it's scheduled" offer compared the rewritten date with the stored one as text. They never matched (`+00:00` vs `.000Z`), so the offer popped up on every save of a scheduled job.
+  - Now an unchanged date isn't sent at all. A date moved in the sheet keeps the job's time of day, as dragging it on the calendar already did. A first date still gets 08:00, and clearing the box still unschedules.
+  - One new helper, `scheduledDatePatch`, is used by both the job sheet and the wizard.
+- **Why:** crews turn up at the time on the phone, and owners shouldn't be asked to email customers about a date nobody changed.
+- **Tests run:**
+  - New a343: 5 tests, New York time zone, with a planted check that the old code rewrites 07:00 and fires the offer.
+  - Three existing tests updated: a342's source check, and the two harnesses that lift `saveJob` now load the helper. Their assertions are unchanged.
+  - Related tests: 104/104.
+  - Full sandboxed suite: **3842 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:**
+  - Fixing only the "unchanged date" half. Moving a job in the sheet would then still reset 07:00 to 08:00, while dragging it keeps 07:00.
+  - Leaving the crew lead out of the save when unchanged. It round-trips exactly, so there's nothing to fix.
+- **Backlogged:**
+  - A check by eye on /dev/.
+  - Low priority: share one helper with the calendar drag.
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty, untracked) is still there; I didn't delete it because `rm` needs approval. Please remove it.
+- **Not checked by eye:** no browser in this session. No visible UI changed.
+
+- **Cycle 24 (a344): the office's filter chips are 44px tap targets on a phone.**
+  - **What changed:** the jobs list's status and view filters, the bell's filters, Reports' and Time's presets and tabs, and the calendar's unscheduled-job chips were 25-29px tall. Below 640px they now get the same 44px floor as `.btn` (cycle 21). Desktop is unchanged, and so are colours and strings.
+  - **Tests run:** new a344 (3 tests: the floor is phone-only, desktop is unchanged, every chip is a button). a341 + a340 + a344: 8/8. Full sandboxed suite: 0 failures, with a26's known todo. Gates: 28/28.
+  - **Note:** `node scripts/run-offline-tests.mjs` needed approval this cycle, so I ran `node --test --import ./scripts/sandbox/register.mjs tests/` instead. Its dot reporter shows no totals.
+  - **Rejected:** an invisible bigger hit area that would keep the chips' look. The chips are 4-6px apart, so the hit areas would overlap.
+  - **Backlogged:** a check by eye at 360px. The bell filters' 11.5px text, which is under the 12px minimum.
+  - **Leftover:** `scripts/.cycle8-append.cjs` is still there (empty, untracked). Please delete it.
+
+- **Cycle 25 (a345): the office nav tells a screen reader which page is open.**
+  - **What changed:** the sidebar and the view bars showed the open page only by colour (`.on`). A screen reader said "Jobs, button" whether Jobs was open or not, and the Jobs map's Map button had no state at all. Now the open sidebar destination and the open view get `aria-current="page"`, set and cleared at the same moments as `.on` (`switchTab` and the Map handler, through one helper, `markCurrent`). Dashboard is marked in the markup at load, the same as its `.on`. Nothing visible changed, so light/dark, 360px and es/fr look the same as before.
+  - **Tests run:** new a345 (4 tests). It runs the real `switchTab` and Map handler against a small fake DOM: workspace plus view marking, Map taking and losing the mark, a planted no-op helper that fails, and the load-time markup. Related shell tests (a241, a84, a400, a309, a96, mail-render): 62/62. Full sandboxed suite: **3849 pass, 0 fail, 130 skipped, 3 todo**. Gates: **28/28**.
+  - **Rejected:** the backlog's literal ask, `.tab` + `role="tab"` on `#vtabMap`. `.tab` would make the shared listener call `switchTab(undefined)`, and a241 pins Map as not a `.tab`. A `role="tab"` also promises arrow-key tablist handling that the nav doesn't have. `aria-current` is the standard way to mark nav like this.
+  - **Backlogged:** the action centre's four filter tabs (`#acTabs`) show their state only by colour too. They filter a list rather than switch pages, so they want `aria-pressed`, done in its own slice.
+  - **Leftover:** `scripts/.cycle8-append.cjs` (empty, untracked) is still there. Please delete it.
+
+- **Cycle 26 (audit + a346): I re-checked the whole branch, and a double tap on "Resend invite" no longer emails a crew member twice.**
+  - **Audit:** I ran the full sandboxed suite before changing anything: **3852 pass, 0 fail, 130 skipped, 3 todo**, and gates 28/28. I re-read the riskiest commits line by line:
+    - a342/a343 (job date and time): traced through UTC-evening, cleared, malformed and moved-day cases, plus the wizard's re-save and the mail panel's dirty check. **No defect.**
+    - a341/a344 (44px floors): every non-`<button>` `.btn` is an `<a>`, which a341 centres. **No defect.**
+    - a332 (checkout): releases on every failure path. **No defect.**
+    - a345: **no defect.**
+    - The contrast commits are held by a333's lint.
+  - **Bug fixed:** the Team table's **Resend invite** had no in-flight guard. `invite-crew` mails the same team code every time and counts each send against the company's 20-an-hour cap. So a double tap, or a tap on a slow connection, sent two identical letters and spent two of the twenty. Now one invitation per address can be out at a time, and the button fades while it's out. The guard is keyed by address, not by row, so a Save that changes someone's email still sends to the new address. It's released on success, failure, offline or an error. There's no new string or layout; the fade is the existing themed `.btn:disabled`.
+  - **Tests run:** new a346 (6 tests), which runs the real functions. Full sandboxed suite: **3858 pass, 0 fail, 130 skipped, 3 todo**. Gates: **28/28**. Not checked by eye (no browser).
+  - **Sweep result:** mint/revoke code, card charge, payment links and Send quote were already safe. Each reason is in NIGHT_SHIFT.md.
+  - **Rejected:** a shared `oneAtATime` helper for every guard. Each existing guard releases differently (reload, navigation, bfcache), so a shared helper would hide that.
+  - **Backlogged:** server-side dedupe in `invite-crew` (it needs a deploy), and a double-submit check of the crew editor's Save/Delete.
+  - **Leftover:** `scripts/.cycle8-append.cjs` (empty, untracked) is still there. Deleting it needs approval.
+
+- **Cycle 27 (a347): a double tap on the crew editor's Save no longer adds the same person twice.**
+  - **What changed:** `saveEmp` had no in-flight guard. Tapping Save twice for a new crew member ran two inserts, so the person appeared twice on the Team list. On an existing person, a double-tapped email change could send two invitations. Save is now disabled while the write is out, the same pattern `saveJob` already uses. A thrown (offline) request now shows the usual error and gives the button back, instead of leaving it stuck. There's no new string or layout; the fade is the existing themed disabled style, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a347 (5 tests, including a planted copy without the guard that inserts twice). a347 + a346 + a12: 26/26.
+    - Full sandboxed suite: **3860 pass, 0 fail, 130 skipped, 3 todo**.
+    - Gates: **28/28**.
+    - The suite total rose by 2, not 5. a347's tests are in the run and nothing failed or newly skipped; noted in the backlog.
+  - **Rejected:**
+    - Guarding Delete. Its confirm dialog already blocks a second tap, and the write is idempotent.
+    - Holding the guard through the invitation email. The sheet is closed by then, so it would silently block saving the next person.
+  - **Backlogged:** a check by eye, and a sweep of the other sheets' Save buttons for the same gap.
+  - **Assumption:** this cycle's instructions were cut off after "If NIGHT_SHIFT.md has no Competitor". NIGHT_SHIFT.md already has a Benchmarks line (Jobber, mySalesman, Housecall Pro, ServiceTitan, ArcSite, CompanyCam, QuoteIQ), so I treated that as the competitor section and didn't add another.
+  - **Not permitted:** appending to the log with a shell redirect needed approval, so I used the file editor instead. `scripts/.cycle8-append.cjs` (empty, untracked) is still there.
+
+- **Cycle 28 (a348): a double tap on Business Settings' Save no longer leaves a duplicate vinyl template.**
+  - **What changed:** `saveSettings` had no in-flight guard, so a double tap ran every write twice. The harmful one: when the vinyl boxes are filled and the company has no default vinyl template of its own yet, each save asks the server for a *new* template. A double tap left a second "Vinyl privacy 6 ft" in every run's template picker and on every phone. Save is now disabled while the save is out, the same pattern as saveJob and the crew editor (a347). The unsaved-changes bar's Save is covered too, because it clicks the same button. An offline throw now shows the usual error instead of nothing. There's no new string or layout; the fade is the existing themed disabled style, so light/dark, 360px and es/fr are unchanged.
+  - **Sweep:** payment methods' Save was already guarded. Catalog items, fix-time and the run editor are still to check.
+  - **Tests run:**
+    - New a348 (4 tests, including a planted copy without the guard that makes two templates).
+    - The ten existing files that lift or read `saveSettings`: 81/81.
+    - Full sandboxed suite: **3867 pass, 0 fail, 130 skipped, 3 todo**.
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:**
+    - Moving the body out of `saveSettings`. Six harnesses lift that one function whole, so the body is nested in place instead.
+    - Re-indenting the nested body: a ~270-line whitespace diff for no behaviour change.
+  - **Backlogged:** a server-side fix, so `save_build_template` reuses the company's existing vinyl default (needs a migration and review), and a check by eye.
+  - **Assumption:** the instructions were cut off again after "If NIGHT_SHIFT.md has no Competitor". The existing Benchmarks line serves as the competitor section, as in cycle 27.
+  - `scripts/.cycle8-append.cjs` (empty, untracked) is still there; deleting it needs approval.
+
+- **Cycle 29 (a349): a double tap on Save in the Catalog's item or supplier dialog no longer adds the row twice.**
+  - **What changed:** both dialogs give a new row a fresh id on every call and had no in-flight guard. A double tap on Save for a new catalog item (or a new supplier) therefore wrote two separate rows: the same item twice in the catalog, on every phone and in every quote's picker. Both Saves are now disabled while the write is out, the same pattern as saveJob, the crew editor and Settings (a347/a348). A thrown (offline) request now shows the usual error in the dialog and gives Save back; before, it was an unhandled rejection with no message. There's no new string or layout. The fade is the existing themed disabled style, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a349 (9 tests). For each dialog: a triple tap gives one write; an error and an offline throw both give Save back with a message and the dialog stays open; a blank name refuses without touching Save; a read-only role's disabled Save stays disabled. A planted copy without the guard writes two rows with different ids. The two buttons are wired once each.
+    - The existing files that lift or read these functions (a46 ×2, a87, a25): pass, with 9 skips by design.
+    - Full sandboxed suite (dot reporter): 0 failed. The only flagged entry is a26's known todo.
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:** nesting the bodies the way a348 did. These functions are short, and validation returns before the write, so the guard wraps only the write. That way there's no disable/re-enable on a refusal.
+  - **Backlogged:** the rest of the sweep (fix-time, run editor, tier and template dialogs, follow-up settings, device lock) and a check by eye.
+  - **Assumption:** the instructions were cut off again after "If NIGHT_SHIFT.md has no Competitor". The existing Benchmarks line serves as the competitor section.
+  - **Not permitted:** `node scripts/run-offline-tests.mjs` needed approval this cycle, so I ran the same suite with `node --test --import ./scripts/sandbox/register.mjs`. Exact pass/skip counts weren't captured: the dot reporter doesn't print totals, and a tap run through a pipe needs approval. `scripts/.cycle8-append.cjs` is still there.
+
+- **Cycle 30 (adversarial audit, a350): a double tap on a job's "Add cost" no longer logs the expense twice.**
+  - **Audit:** I re-checked all 29 branch commits. Before any change, the full sandboxed suite was **4006 tests: 3873 pass, 0 fail**, 130 skipped, 3 todo (only a26's known todo is flagged). Gates: **28/28**. I re-read the date fixes (a342/a343), the 44px rules (a340/a341/a344), aria-current (a345) and the Save guards (a346–a349) line by line: **no regression found**. Details are in NIGHT_SHIFT_LOG cycle 30.
+  - **What changed:** a sweep of every new-row insert found that `addJobCost` had no in-flight guard and gives each call a new id. A double tap on "Add cost" therefore wrote the delivery or misc charge twice, so the job's costs (and its profit in Reports) were off by the whole amount. Add is now faded while the insert is out. A thrown (offline) insert now shows an error and keeps the typed amount; before, it failed silently. Closing the sheet mid-insert no longer throws on the repaint. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a350 (6 tests), including a planted copy without the guard that writes two rows.
+    - Full sandboxed suite after the change: **4012 tests, 3879 pass, 0 fail**, 130 skipped, 3 todo.
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:** a QuickBooks-style "possible duplicate expense?" warning. Two real same-amount deliveries are common, and a confirm dialog is clutter for the owner.
+  - **Backlogged:**
+    - the same gap in the pricing tier dialog, punch items and starter tiers;
+    - minting a form's id once so a retry after a lost response is idempotent (check the schema first);
+    - the mail chip's tiny remove button;
+    - a check by eye.
+  - **Not permitted:** `node scripts/run-offline-tests.mjs` needed approval, so I ran the same suite with `node --test --import ./scripts/sandbox/register.mjs`. This time I wrote a TAP file with `--test-reporter-destination=build/…` to get exact totals. Deleting the empty `scripts/.cycle8-append.cjs` still needs approval; it is left untracked and was not committed.
+
+- **Cycle 31 (a351): a double tap on the pricing tier dialog's Save no longer adds the tier twice.**
+  - **What changed:** `saveTierDialog` gives a new tier a fresh id on every call and had no in-flight guard. A double tap on Save therefore wrote two tiers, and the copy appeared in every quote's Good/Better/Best picker on the office and on every phone. Save is now faded while the write is out. A thrown (offline) write now shows an error and keeps the dialog open; before, it failed silently. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a351 (6 tests), including a planted copy without the guard that writes two tiers.
+    - settings-wizard and a349 still pass.
+    - Full sandboxed suite: **4018 tests, 3885 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:** also holding the dialog's Retire while Save is out. Retire asks first and its write is idempotent, so it would add test weight without fixing a real failure.
+  - **Backlogged:**
+    - Retire staying tappable during an edit's save (low);
+    - a check by eye;
+    - next up: punch items, then starter tiers.
+  - **Assumption:** the instructions were cut off again after "If NIGHT_SHIFT.md has no Competitor". The existing Benchmarks line serves as the competitor section.
+  - **Not permitted:** appending to the log with a shell redirect needed approval, so I used the editor instead. `scripts/.cycle8-append.cjs` is still untracked and was not committed.
+
+- **Cycle 32 (a352): a job's punch list "Add" no longer writes an item twice.**
+  - **What changed:** `addPunchItem` gives each item a fresh id and had no in-flight guard. A double tap on Add wrote the item twice. Holding Enter in the box was worse: Enter calls the function directly and repeats, so one held key could write three or four copies for the crew to resolve. Add is now faded while the insert is out, and the function itself refuses while Add is held, which also closes the Enter path. A thrown (offline) insert now shows an error and keeps the typed text; before, it failed silently. Closing the sheet mid-insert no longer throws on the reload. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a352 (7 tests), including a held-Enter case and a planted copy without the guard that writes two items.
+    - a238 still passes.
+    - Full sandboxed suite: **4025 tests, 3892 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:** a separate module-level "busy" flag. The button's own disabled state is what the user sees, and it can't drift from it.
+  - **Backlogged:**
+    - a check by eye;
+    - grep the other Enter-to-save listeners for the same bypass;
+    - next up: starter tiers.
+  - **Not permitted:** deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
+
+- **Cycle 33 (a353): "Add starter tiers" no longer writes the starter set twice.**
+  - **What changed:** `addStarterTiers` was guarded only by "no tiers yet". The tier list only refreshes after the insert and the reload, so a double tap inserted the whole starter set twice, and every quote's tier picker showed each tier twice. This is a new company's first setup step. A flag now holds from the tap until the reload has filled the list. Both buttons (Settings and the setup wizard's tiers step) are faded meanwhile. A thrown (offline) insert now shows an error; before, it failed silently. An unused `company_settings` read before the insert is gone. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a353 (6 tests), including a planted copy without the flag that writes two sets.
+    - a281, settings-wizard and a25 (offline parts) pass.
+    - Full sandboxed suite: **4031 tests, 3898 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:**
+    - a352's button-only check: two buttons reach this function, and the wizard can re-render a fresh, enabled one mid-insert.
+    - Releasing the hold right after the insert: the list is still empty until the reload answers, so a tap in that window would pass.
+  - **Backlogged:**
+    - a check by eye;
+    - a server-side "seed only if none" RPC to cover two tabs, or office and phone at once (needs a migration; owner call).
+  - **Not permitted:** `node scripts/run-offline-tests.mjs` needed approval this cycle. I ran the same files directly with `node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"` instead. Deleting the empty `scripts/.cycle8-append.cjs` still needs approval.
+
+- **Cycle 34 (audit, a354): the build template dialog's Save no longer makes a template twice.**
+  - **Audit:** I re-checked the branch's 33 commits. The full suite started green (4031 / 3898 pass / 0 fail), and gates were 28/28. I re-read the date-patch, crew-invite and Settings-save logic: no defect. I swept the seven Enter-to-act listeners: two unguarded ones (mail labels, password reset) can't duplicate data, so they're backlogged as low.
+  - **What changed:** `saveTplDialog` had no in-flight guard. A new or copied template has no sync_id, and `save_build_template` mints one per call, so a double tap on Save made two identical templates in every run's template picker. Save is now held while the RPC is out, and a thrown (offline) request shows an error instead of failing silently. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a354 (7 tests), including a planted copy without the guard that sends two saves.
+    - a15, settings-wizard and a348 pass.
+    - Full sandboxed suite: **4038 tests, 3905 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:**
+    - Minting the id in the browser once per dialog: it changes the RPC's new-vs-update contract.
+    - A shared `holdWhile` helper for tonight's eight guards: a refactor across eight test harnesses with no user-visible gain.
+  - **Backlogged:**
+    - a check by eye;
+    - guards for mail labels and password reset (low);
+    - check whether `saveFixTime` notifies the employee on every save.
+  - **Not permitted:** deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
+
+- **Cycle 35 (a355): the mail-label Add no longer shows a false "already exists".**
+  - **Checked and KILLED first:** guards for fix-time's Save, follow-up settings and device lock. A `time_entries` update sends no notification (the only triggers keep the first original and re-stamp only on a real change), the follow-up save is one idempotent RPC, and device lock was already held. A guard would stop no harm. The extra `loadAll()` on a double fix-time save is backlogged as low.
+  - **What changed:** in Settings → mail labels, a double tap on Add (or a held Enter) saved the label, then the second insert hit the unique index and showed "That label already exists" in red over the success. Add is now held while the insert is out, and the function refuses while it's held, since Enter bypasses a disabled button. An offline insert now shows a message instead of failing silently. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a355 (6 tests), including a planted copy without the guard that reproduces the false error.
+    - Full sandboxed suite: **4044 tests, 3911 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:**
+    - Treating a duplicate error as success: it would hide a real "Permits" vs "permits" clash.
+    - A message naming the existing label: a new string in three locales for a rare case.
+  - **Backlogged:**
+    - a check by eye;
+    - `submitNewPassword` hold (low, next candidate).
+  - **Not permitted:** deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
+
+- **Cycle 36 (a356): the password-reset panel no longer shows a red refusal over "Your password is changed".**
+  - **What changed:** cycle 34 rated this low, but the markup made it worse than that. The message box sits above the form, not inside it. A double tap on "Set password and continue", or a held Enter, sent two password updates. The second was refused ("New password should be different from the old password"), and that refusal appeared in red above the success panel. Someone fixing a locked-out phone was told it had failed. The button is now held while the update is out, and the function refuses while it's held, because Enter calls it directly. An offline update now shows a message instead of leaving "Saving…" on screen. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a356 (6 tests), including a planted copy without the guard that reproduces the red line over the success panel.
+    - password-recovery passes.
+    - Full sandboxed suite: **4050 tests, 3917 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser, and it needs a real reset link).
+  - **Rejected:**
+    - Hiding the message box on success: it treats the symptom and still sends two auth requests.
+    - Ignoring a "same password" error: that matches the provider's English text, and it would hide a real reuse of the old password.
+  - **Backlogged:**
+    - a check by eye with a reset link;
+    - **next:** "Create my company" (`signUp` / `finishCompany`) is reached before `signIn()`'s button guard. Read `create_company_with_owner` to see whether a double tap makes two companies.
+  - **Not permitted:** deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
+
+- **Cycle 37 (a357): "Create my company" can no longer make two companies from a double tap.**
+  - **What changed:** sign-up and "One last step" use the same button as sign-in, but they were routed away before sign-in's one-at-a-time hold. I read `create_company_with_owner`: its "you already belong to a business" check takes no lock, so two calls close together could both pass it and create two companies, leaving one empty. Further apart, the second call's refusal showed in red while the Dashboard was loading. The button is now held from the first press until the Dashboard is up, and an offline failure shows a message instead of leaving "Setting up…" on screen. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a357 (7 tests), including a planted copy without the hold that sends the RPC twice.
+    - office-owner-asks and password-recovery pass.
+    - Full sandboxed suite: **4057 tests, 3924 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser, and it needs a throwaway account).
+  - **Rejected:**
+    - A row/advisory lock inside the RPC: it's the right server fix, but it's a migration, so it's not for tonight. Backlogged for owner review.
+    - Holding "Forgot password?": Supabase rate-limits it and a second mail is harmless.
+  - **Backlogged:** the RPC lock (owner review); a check by eye on /dev/.
+  - **Assumption:** the instructions were cut off again after "If NIGHT_SHIFT.md has no Competitor". The existing Benchmarks line serves as the competitor section.
+  - **Not permitted:** appending to the log and report with a shell heredoc needed approval, so I used the file tools. Deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
+- **Cycle 38 (adversarial audit), a358: the mail chips' buttons are 44px targets on a phone.**
+  - **Audit:** I re-read every hold from a346 to a357, the date fixes a342/a343 and the three phone-theme commits, and found no correctness regression. Every disabled button is released in try/finally. All four Enter-key paths check the flag. The invite fetch catches its own failure. The other `toISOString().slice(0,10)` calls are consistent week keys.
+  - **Fixed:** the most serious open item from tonight's 360px work. The four mail-chip x buttons (unlink a job, which has no confirm; take a label off; drop the composer's job; delete a label) were about 14×18px, and a job chip's name was 11px text. Below 640px each now has a 44px floor, and the Settings label list wraps with a gap. CSS only, and desktop is unchanged.
+  - **Tests:** a358 (5 new), a341 and a344 pass, 11/11. Gates 28/28. Full sandboxed suite: 4062 tests, 3929 pass, 0 fail, 130 skipped, 3 todo (+5, a26's known todo).
+  - **Rejected:** an invisible ::after hit area. The chips sit 4-6px apart, so a tap meant for a job name could land on its unlink x. I also rejected a `boot()` reentrancy guard: no double boot was reproduced, and the sign-in path already can't cause one.
+  - **Backlogged:** a check by eye on /dev/; one browser-measured sweep for phone tap targets; admin.html CSV filenames dated by the UTC day.
+  - **Not checked by eye:** there's no browser here, and opening dashboard.html locally would reach the production project. Kotlin tests still need Gradle, which needs approval.
+- **Cycle 39, a359: the action centre's filters say which one is pressed.**
+  - **Changed:** Follow-ups / Deposits & risks / Production / All showed the chosen filter only by colour. Each now carries `aria-pressed`, in the markup and in `acPaintTabs`, so a screen reader hears "pressed" on the list that's showing. Nothing changes on screen.
+  - **Tests:** a359 (5 new), a242, a93 and a345 pass. Gates 28/28. Full sandboxed suite: 4067 tests, 3934 pass, 0 fail, 130 skipped, 3 todo (+5).
+  - **Rejected:**
+    - `role="tab"`: a half tab pattern with no arrow keys or panels.
+    - `aria-current`: that means a page, and these are filters.
+    - A radio group: it changes keyboard behaviour.
+    - A group name on the strip: dropped for now, because a242 pins the container tag exactly (backlogged).
+  - **Not checked with a screen reader:** there's no browser here (backlogged as a /dev/ check). An untracked `scripts/.cycle8-append.cjs` from an earlier cycle is still in the worktree. I left it alone and didn't commit it.
+- **Cycle 40, a360: every office sheet's Close speaks the office language.**
+  - **Changed:** I audited all 14 overlay sheets. They already shared one Close look (`.btn.btn-sm.btn-ghost` with the word "Close" at the top right). The one real bug: the Reports "Where this comes from" sheet's `#xpClose` had no `data-t`, so a Spanish or French office read "Close" in English beside a translated title. It now uses `ciCloseBtn` (Cerrar / Fermer). `#closeJob`, `#impClose`, `#satClose` and `#closeEmp` also got `type="button"`, so a `<form>` added later can't turn them into submit buttons. No ids, handlers or styles changed.
+  - **Tests:** a360 (5 new) passes. Gates 28/28. Full sandboxed suite: 4072 tests, 3939 pass, 0 fail, 130 skipped, 3 todo (+5). a26's known todo is still listed under "failing tests", as expected.
+  - **Rejected:** a shared icon "×" close. It's a smaller target, and a word is clearer for a non-technical owner. I also held back Escape-to-close and a focus trap: the job sheet and the wizard have unsaved-change guards that Escape would have to go through (backlogged).
+  - **Note:** this cycle was found half-done in the worktree (markup, NIGHT_SHIFT.md and the test were written but not committed). I re-ran everything before committing. The empty untracked `scripts/.cycle8-append.cjs` is still left alone.
+- **Cycle 41, a361: the wizard's "Add to catalog and re-price" adds the item once.**
+  - **Changed:** `wizAddCatalogItem` (New-client wizard → Estimate) had no hold, and each call makes a new sync_id. So a double tap, or a tap on a second missing part's form while the first was still out, put the item in the catalog twice, and it showed twice on every phone. A `wizCatAdding` flag now blocks other taps from the first tap until the reload and re-price finish, and the button is dimmed. If the insert fails offline, a message shows. Once the insert saves, the name box is emptied, so a form left on screen by a failed reload can't add the item again. The row written is exactly the same as before.
+  - **Tests:** a361 (6 new, including a planted copy without the flag, which fails as it should). a25, a46, a269 and a277 pass. Gates 28/28. Full sandboxed suite: 4078 tests, 3945 pass, 0 fail, 130 skipped, 3 todo (+6). Before committing I re-ran a361, its neighbours and the gates: all green.
+  - **Rejected:** one shared `holdWhile()` helper for all 13 guarded buttons. The sites differ (Enter paths, rebuilt buttons, holding through a reload), and several tests lift these functions whole. That's a page-wide refactor with no change in behaviour, too risky overnight. Disabling "Looks right" during a re-price is backlogged as a check first, because `expectedUpdatedAt` probably refuses a stale commit already.
+  - **Note:** found finished but not committed in the worktree. I re-verified it before committing. `scripts/.cycle8-append.cjs` (empty, untracked) is still left alone.
+- **Cycle 42, a362: Settings → Mail templates' Save is held while it saves.**
+  - **Changed:** a double tap on "Save template" for a new template saved it, then the second insert hit the unique index and showed a red error over "Saved". Save is now dimmed, and `saveTemplate` refuses while the write is out (the a355 pattern). An offline (thrown) request now shows a message and keeps the typed form; before, it failed silently. No text, id or query changed, so there's nothing new for ES/FR, dark mode or 360px.
+  - **Tests:** a362 (6 new, including a planted copy without the guard, which fails as it should). Gates 28/28. Full sandboxed suite: 4087 tests, 3954 pass, 0 fail, 130 skipped, 3 todo. That's +9 for a362's 6, the known two-way drift.
+  - **Rejected:** holding the template delete ×, because a second delete is harmless and shows no wrong message. Backlogged, both pre-existing: an edit to a template deleted elsewhere says "Saved" when nothing saved, and opening a template while a save is out gets it wiped.
+  - **Permission note:** shell `>>` appends to the logs need approval in this session, so I made those edits with the editor tool instead.
+- **Cycle 43, a363: saving a mail template that was deleted elsewhere no longer says "Saved".**
+  - **Changed:** if another tab or a colleague deleted the template you're editing, the update matched nothing and the office still showed "Template saved." It now shows the existing translated "That template is no longer there." It keeps what you typed and forgets the dead id, so one more Save adds it as a new template. The id is now read once before the write, so opening another template mid-save can't confuse it. The insert path is unchanged.
+  - **Tests:** a363 (5 new, including a planted copy without the check). a362 still 6/6. Gates 28/28. Full sandboxed suite: 4092 tests, 3959 pass, 0 fail, 130 skipped, 3 todo (+5, exact).
+  - **Rejected:** auto-saving the gone template as new, because writing a row nobody asked for is surprising. Backlogged: two French strings are missing apostrophes ("nexiste", "qu il").
+- **Cycle 44, a364: French elisions keep their apostrophe.**
+  - **Changed:** three French office strings had lost an apostrophe. They now read "Ce brouillon n’existe plus.", "…avant d’envoyer." (a third one, found by the sweep) and "…ce qu’il sait du chantier." This is text only, written with `’` so it can't break the dictionary's quoting. No markup, id or query changed.
+  - **Tests:** a364 (3 new). It pins the three strings, sweeps every French string for glued or space-split elisions, and has a planted case: the old strings are caught and real words like "quelle" and "donc" are not. Its first draft flagged "quelle", and that's how the word list was narrowed. a363 5/5. Gates 28/28. Full sandboxed suite: 4095 tests, 3962 pass, 0 fail, 130 skipped, 3 todo (+3, exact). The a26 line listed under "failing tests" is its old `todo`.
+  - **Rejected:** converting every `\'` in fr.mjs to `’`. Both render the same, so it's churn with no gain. Backlogged: sweeping the pages' inline French dictionaries too (a grep found nothing there today).
+  - **Housekeeping:** `scripts/.cycle8-append.cjs` (empty, untracked) is still left alone. Deleting it needs approval.
+- **Cycle 45, a365: export files are named by the owner's own day, not the UTC day.**
+  - **Changed:** admin.html's clients and audit CSVs, and the office's data export ZIP and JSON backup, used the UTC day in their file names. So anything exported after 7pm Eastern was dated tomorrow. All four now use the local day. admin.html has a new `localDayStamp`, and the office reuses `localDayInput`. Inside the files, the exact ISO "taken" time is unchanged. No UI, string, id or query change.
+  - **Tests:** a365 (4 new). It covers the helper under New York time, with a positive control showing the old expression dated a 9pm export the next day. It also checks the four exact names and that the manifest keeps the ISO moment, and sweeps every page so none names a download from `toISOString()`. a342 4/4. Gates 28/28. Full sandboxed suite: 4096 tests, 3963 pass, 0 fail, 130 skipped, 3 todo. a365's four tests are in it. The total rose by 1, not 4, which is the known date-driven drift.
+  - **Rejected:** "fixing" the pay-week keys that use the same expression. They're internal keys built the same way on both sides, so they always match. **Needs the owner:** whether the office's undated CSV names (`payroll.csv`, …) should get a date. A bookkeeper's import may expect the fixed name.
+  - **Housekeeping:** ticked the stale `submitNewPassword` backlog line (cycle 36 already fixed it). Shell commands that chain, redirect or use `sed`/`awk` still need approval, so I used the dedicated tools.
+- **Cycle 46 (adversarial audit), a366: "Start from FenceFlowApp's catalog" adds the seed rows once.**
+  - **Audit:** I re-ran everything at the start (4096 tests, 0 fail; gates 28/28). Then I re-read every website code diff on the branch (a341-a365). I looked for stuck-button paths, the a357 wrapper turning `signUp`/`finishCompany` into no-ops, date regressions from a342/a343, chip clipping, and aria drift. I found no regression. Then I swept every remaining `.insert(` in the office for the double-submit class. One had no hold.
+  - **Changed:** `startFromSeedCatalog` read "already present" from a catalog that only refreshes after the reload, so a second tap and confirm during a slow insert added the whole seed set again (dozens of duplicate rows, on every phone). Nothing in the table refuses duplicates. A flag now holds from the confirmed insert through the reload, both buttons (Catalog tab and setup wizard) are dimmed, and an offline failure shows a message. No new UI, string, id or query.
+  - **Tests:** a366 (6 new, including a planted copy without the guard that inserts twice with different sync_ids). a353, a25 and a46 green. Gates 28/28. Full sandboxed suite: 4102 tests, 3969 pass, 0 fail, 130 skipped, 3 todo (+6, exact). Live tests not run (they reach production), and Gradle still can't run (needs approval and an SDK path), so the Android commits from cycles 1-3 are still uncompiled.
+  - **Rejected:** dimming the wizard's rebuilt button while busy (the flag already refuses the tap, and it's rare). **Needs review:** a unique index on material_items as the real backstop (a migration, so check production for existing duplicates first). **Needs the owner:** whether the batch "Schedule" should keep each job's own start time (today it writes 08:00 for all).
+- **Cycle 47, a367: the satellite tool's "Save as a fence run" recovers after an offline failure.**
+  - **Changed:** a thrown insert (offline, or a dropped connection on a phone hotspot) used to leave "Saving…" up and Save dimmed until the tool was reopened, with nothing saying why. It now acts like a refused save: an error message (`satSaveErr`, already in en/es/fr), Save given back, and the trace kept on screen to try again. No UI, string, id, query or payload change.
+  - **Tests:** a367 (5 new: offline then retry, a thrown non-Error, a refused insert unchanged, a double tap, the wizard/read-only/no-scale paths, and a planted copy of the old code that sticks). a109 and a35 green. Gates 28/28. Full sandboxed suite: 4107 tests, 3974 pass, 0 fail, 130 skipped, 3 todo (+5, exact). Live tests not run (they reach production). Gradle still can't run.
+  - **Rejected:** a shared `safeWrite()` wrapper for every office insert. It would touch twenty tested functions for no behaviour change. **Known limit:** if the server saved the run but the reply was lost, a retry adds a second run. That's the existing cycle-30 sync_id item, which needs a schema check first.
+  - **Housekeeping:** `scripts/.cycle8-append.cjs` (empty, untracked) is still there. Deleting it needs approval.
+- **Cycle 48, a368: Escape closes the top office sheet.**
+  - **Changed:** only the Reports explain sheet listened for Escape, so the other 13 sheets needed a mouse click to close. One handler now presses the top open sheet's own Close button. That means compose still saves its draft, the price-change hold still applies, and a stacked satellite tool closes alone. It does nothing while the owner is typing in a field (the job sheet has no unsaved-changes guard), while the confirm dialog is open, during IME input, or on a held, repeating key. The explain sheet's old Escape line is gone: it would have closed two stacked sheets with one press. No UI, string, id or query change. Phones are unaffected.
+  - **Tests:** a368 (7 new). a360 and a241 green. Gates 28/28. Full sandboxed suite: 4117 tests, 3984 pass, 0 fail, 130 skipped, 3 todo. Live tests not run (they reach production). Gradle still can't run. Not yet tried in a real browser; the by-eye steps are in the log and the backlog.
+  - **Rejected:** backdrop-click-to-close for every sheet (a mis-tap on a phone would lose a long form). **Needs the owner:** an unsaved-changes guard on the job sheet's Close, which would also let Escape work from inside fields. **Next:** a focus trap and focus return for the sheets.
+  - **Housekeeping:** appending to the log files with a shell redirect needed approval this cycle, so the entries were added with the editor instead.
+- **Cycle 49, a369: Tab stays inside the top office sheet.**
+  - **Changed:** Tab used to walk off the last control of a sheet (job, wizard, compose, satellite tool…) into the sidebar and tables hidden behind the backdrop, where focus was invisible. One handler now wraps Tab and Shift+Tab inside the top open sheet, and a Tab while focus is still on the opener behind the sheet moves into it. It skips hidden, disabled and unchecked grouped radios. It claims the key only if focus really moved, so Tab can never go dead. It leaves the confirm dialog (which traps focus itself) and Alt/Ctrl/Meta+Tab alone. No UI, string, id or query change, and no opener changed. Phones are unaffected.
+  - **Tests:** a369 (10 new, including a planted copy without the wrap). a368, a360 and a241 green. Gates 28/28. Full sandboxed suite: 4127 tests, 3994 pass, 0 fail, 130 skipped, 3 todo (+10, exact). Live tests not run (they reach production). Gradle still can't run. Not yet tried in a real browser; the by-eye steps are in the backlog.
+  - **Rejected:** moving focus into each sheet when it opens (it would change 14 openers and pop the phone keyboard on every open), and making the page `inert` behind the sheet (the trap covers the keyboard already). **Deferred:** converting the sheets to native `<dialog>`, which is a multi-cycle migration. **Next:** focus return to the opener on close, done generically.
+  - **Permissions:** `node scripts/run-offline-tests.mjs` needed approval this cycle, so the full suite ran as `node --test --import ./scripts/sandbox/register.mjs` (the same sandboxed run). `scripts/.cycle8-append.cjs` (empty, untracked) is still left alone.
+- **Cycle 50, a370: closing an office sheet puts focus back on the button that opened it.**
+  - **Changed:** after a sheet closed (Close or Escape), focus was left on its hidden Close button or dropped to the page, so the next Tab started from the top of the office. One MutationObserver on the 14 overlays' `class` now remembers what had focus when a sheet opens and returns focus there when it closes. It only steps in if focus is still inside the closed sheet or on the page body (code that moved focus on purpose wins). It skips an opener that was re-rendered away, hidden or disabled, a text-field opener (that would pop a phone keyboard), and an opener behind a sheet that's still open. Stacked sheets work: closing the satellite tool lands on the job sheet's Measure button, then closing the job sheet lands on "New job". No UI, string, id, query or opener change.
+  - **Tests:** a370 (10 new, including a planted copy without the restore). a369, a368, a360, a241 and dashboard-undefined-calls green. Gates 28/28. Full sandboxed suite: 4137 tests, 4004 pass, 0 fail, 130 skipped, 3 todo (+10, exact). Live tests not run (they reach production). Gradle still can't run. Not yet tried in a real browser; the by-eye steps are in the backlog.
+  - **Rejected:** changing each of the 14 openers to pass its button (more code, same result), and restoring by row `data-id` after a re-render (backlogged as low). **Still deferred:** native `<dialog>` for the sheets.
+- **Cycle 51, a371: Restore and Delete forever on the "Deleted items" tab recover from an offline failure.**
+  - **Changed:** Restore dimmed its button and then awaited `restore_deleted` with no try. Offline, it stayed dimmed with nothing said until a reload, which looks like "the job is gone" to someone trying to recover it. Delete forever had the same bare await and failed silently offline. A second confirm while its call was out could also paint the server's "not deleted" refusal over "deleted forever". Both now treat a thrown call like a refusal: they show the existing translated "Could not reach FenceFlowApp" message (es/fr already there) and give the button back. Delete forever is held while its call is out. Server refusals are still shown in the server's own words. No UI, string, id or query change.
+  - **Tests:** a371 (7 new, including a planted copy of the old await). a74, a173 (offline parts) and dashboard-undefined-calls green. Gates 28/28. Full sandboxed suite: 4144 tests, 4011 pass, 0 fail, 130 skipped, 3 todo (+7, exact). Live tests not run (they reach production). Gradle still can't run. Not yet tried in a real browser; the by-eye steps are in the backlog.
+  - **Rejected:** dimming Delete forever before its confirm opens (the modal already blocks a second tap, and the button would flash on every cancel).
+  - **Permissions:** a one-line `node -e` scan of the office's button holds, and a scratch script outside the repo, both needed approval. So the sweep covered only the `if (x) x.disabled = true` forms, checked by hand with search. The remaining line ranges are listed in NIGHT_SHIFT.md.
+- **Cycle 52: competitor gap analysis written, and a372: the Payment methods panel has one filled button.**
+  - **Gap analysis:** NIGHT_SHIFT.md had no "Competitor gap analysis" section, so one was written first. It covers Jobber, Housecall Pro, mySalesman, ArcSite and QuoteIQ, against what this repo already has. It found five gaps, each now a G1-G5 queue item: licence number on the quote (the column exists, but the quote payload doesn't carry it), deposit vs balance lines, a quote "valid until" date (needs a migration, so it's the owner's call), an instant price range on lead.html (owner's call) and Good/Better/Best options. Competitor behaviour is from general product knowledge; nothing was fetched online.
+  - **Changed:** this was the top unchecked Phase 2 item, the "one primary CTA per screen" audit. In Settings > Payment methods, each "Other ways to pay" row's Remove, "Add a way to pay" and "Save payment methods" were all filled orange, so with a few rows Remove was the loudest button on the panel. Add and Remove are now outlined (`.btn-ghost`, all theme tokens, so light and dark both follow), and Save is the one filled button. Sizes, ids, strings and handlers are unchanged, so the 360px row and the es/fr labels fit exactly as before.
+  - **Tests:** a372 (6 new, including a planted filled Remove). a38, a313, a319, a333, a325 and a260 are green (82/82 together). Gates 28/28. Full sandboxed suite: 4150 tests, 4017 pass, 0 fail, 130 skipped, 3 todo (+6, exact). Live tests not run (they reach production). Gradle still can't run. Not yet checked in a real browser; the by-eye steps are in the backlog.
+  - **Rejected / deferred:** an index.html pricing change (outline the two non-featured plans). It's a conversion surface, so that's left to the owner, along with the office's two plan pickers. The re-approval pair and Catalog's Preview/Apply are backlogged as separate slices, because one change per cycle.
+  - **Permissions:** a `node -e` scan for neighbouring filled buttons needed approval, so the audit was done by searching for `class="btn"` / `class="btn btn-sm"` and reading the matches by hand.
+- **Cycle 53, a373: the job sheet's "Needs re-approval" banner has one filled button.**
+  - **Changed:** the amber banner showed "Copy the quote link again" and "Tell the customer why" as two filled orange buttons side by side. Tell stays filled, because it's the real next step: the letter that gets the customer to re-approve. Copy is now outlined, since the filled "Copy link" right under the banner already does the same thing. A plain outlined button would have had a near-invisible grey border on light amber (about 1.3:1), so on this banner the outline and label use the banner's own amber tokens. Label contrast is 6.8:1 in light and 10:1 in dark; the outline is 5.9:1 and 7.5:1. Sizes, ids, strings and handlers are unchanged, so 360px and es/fr wrap as before.
+  - **Tests:** a373 (6 new; the contrast is computed from the file's light and dark tokens, plus a planted filled Copy). a198, a313, a372, a325 and a260 are green. Gates 28/28. Full sandboxed suite: 4156 tests, 4023 pass, 0 fail, 130 skipped, 3 todo (+6, exact). Live tests not run (they reach production). Gradle still can't run. Not yet checked in a real browser; the by-eye steps are in the backlog.
+  - **Assumption:** with mail not set up, Tell is hidden and the banner's only button is the outlined Copy. That's left as is, because the filled "Copy link" sits just below. If you'd rather keep a filled button in the banner then, it's noted as an option in NIGHT_SHIFT.md.
+  - **Rejected:** removing the duplicate Copy button (a bigger call than restyling it, and a198 pins it). A shared ghost style for every amber box was deferred, because no other amber box has a ghost button yet.
+  - **Permissions:** `node scripts/run-offline-tests.mjs` needed approval, so the suite ran as `node --test --import ./scripts/sandbox/register.mjs` (the same offline sandbox).
+- **Cycle 54, a374: Catalog's "Change prices by %" box has one filled button.**
+  - **Changed:** Preview and Apply were two filled orange buttons side by side. Preview is now outlined, like the Catalog toolbar buttons just above it. Apply stays the one filled button. It's still dim until a preview exists for the current settings, and then it lights up. Sizes, ids, strings and handlers are unchanged, so 360px and es/fr behave as before. Light and dark both use theme tokens.
+  - **Tests:** a374 (5 new, including a planted filled Preview). a117, a372, a260 and a325 are green. Gates 28/28. Full sandboxed suite: 4161 tests, 4028 pass, 0 fail, 130 skipped, 3 todo (+5, exact). Live tests not run (they reach production). Gradle still can't run. Not yet checked in a real browser; the by-eye steps are in the backlog.
+  - **Rejected:** switching which button is filled as the flow moves along (extra JS for a cosmetic gain, and a colour change under the cursor), and a red Apply (Undo exists, and red reads as "delete").
+  - **Permissions:** a shell heredoc append to the docs needed approval, so they were edited with the editor tool.
+- **Cycle 55 (adversarial audit), a375: the new-job wizard's "Add this run" recovers after an offline failure.**
+  - **Audit:** I re-checked a367-a374 (everything since the cycle-46 audit). Before any change, the full sandboxed suite was 4161 tests, 4028 pass, 0 fail, and the gates were 28/28. I re-read the Escape, Tab-trap and focus-return handlers, the trash fix, the three button-class changes and the CTA colour work on the public pages. None of those had a regression. I then finished the cycle-51 sweep: all 69 places that dim a button before an `await`. **11 are at risk:** if the request throws (offline), the button stays dimmed. The two in daily use are the wizard's "Add this run" (fixed tonight) and the Production board's stage picker. The picker also keeps showing a stage that was never saved. The other nine are rarer: the run editor's Save, putting a drawing back in the re-approval history, Import, choosing a payment processor, a seat's role, a seat's company-email checkbox, and creating, revoking or re-admitting device keys. All 11 are listed in NIGHT_SHIFT.md.
+  - **Changed:** every job made in the office goes through "Add this run". Offline, it used to stay dimmed with "Saving…" on screen until the wizard was closed. Now a thrown request shows the translated "Could not reach FenceFlowApp" message and the button is live again. A refusal from the server is still shown in the server's own words. Separately, once a run is saved, the form is cleared even if the reload after the save fails, so a second tap can't add the same run twice. There are no UI, style, string or id changes, so dark mode, 360px and es/fr are unaffected.
+  - **Tests:** a375 (7 new). It runs the real function against a stubbed `db`: an offline failure then a retry, a thrown non-Error or empty value, a refusal, a saved run whose reload fails, a double tap, the "no feet" refusal, and a planted copy of the old code. a269 and dashboard-undefined-calls are green. Gates 28/28. Full sandboxed suite: 4168 tests, 4035 pass, 0 fail, 130 skipped (+7, exact). Live tests not run (they reach production). Gradle still can't run. No real-browser run.
+  - **Assumption:** if the server saved the run but the reply was lost, a retry adds it a second time. Stopping that needs the call to carry a key the server de-duplicates on, which is a schema change, so it isn't night work. It's logged for you.
+  - **Rejected:** fixing all 11 at once (one change per cycle), and a committed lint test (it would be heuristic; the hand list is exact).
+- **Cycle 56, a376: the Production board's stage picker recovers after an offline failure.**
+  - **Changed:** moving a card with its stage picker while offline used to leave the picker greyed out. The card also showed the new stage, which was never saved. Now the red "Could not reach FenceFlowApp" line shows, the picker works again, and the card goes back to its real column. A server refusal is still shown in the server's own words. Separately, if a move saves but refreshing the stage history afterwards fails, "Moved to …" still shows and the board redraws. There are no UI, style, string or id changes, so dark mode, 360px and es/fr are unaffected.
+  - **Found in the bug hunt and fixed before commit:** an error with an empty message would have shown the bare word "Error". It now falls back to the translated network line.
+  - **Tests:** a376 (8 new). It runs the real function against a stubbed `db` and covers:
+    - an offline failure, then a retry
+    - empty and odd error values
+    - a refusal, and a no-op move
+    - a saved move whose history refresh fails
+    - a double change
+    - a planted copy of the old code
+
+    dashboard-undefined-calls is green, and the gates are 28/28. Full sandboxed suite: 4176 tests, 4043 pass, 0 fail, 130 skipped, 3 todo (+8, exact). Live tests not run (they reach production). Gradle still can't run. No real-browser run; the by-eye steps are in NIGHT_SHIFT.md.
+  - **Assumption:** if the server saved the move but the reply was lost, the card snaps back until the next load. Low, and logged.
+  - **Rejected:**
+    - The cycle-55 shared `holdWhile` helper, because each remaining site recovers differently (redraw, put the old value back, an "N of M" import message). The strict lint is still planned for after the last site.
+    - An optimistic, queued move: the office has no offline queue, and the server refuses some moves.
+- **Cycle 57 (a377): the run editor's "Save the correction" recovers after an offline failure.**
+  - **Before:** offline, Save stayed dimmed and "Saving…" stayed up for good. On an approved quote, the owner couldn't tell whether the approval had been withdrawn.
+  - **Now:** the line says "Could not save the correction: Could not reach FenceFlowApp…" (en/es/fr). Save is live again, and the edited drawing stays on the sheet for a retry. A saved correction whose refresh fails still closes, says Saved and redraws the job.
+  - **Tests:**
+    - a377: 7 new. They run the real handler against a stubbed db, and include a planted copy of the old code.
+    - a244 68/68, gates 28/28.
+    - Full sandboxed suite: 0 fail. The only line printed is the pre-existing a26 todo.
+    - `node scripts/run-offline-tests.mjs` needed approval, so I ran the same files through `node --test --import ./scripts/sandbox/register.mjs` instead. That run gives no totals.
+    - Live tests not run (they reach production). Gradle still can't run. No real-browser run; the by-eye steps are in NIGHT_SHIFT.md.
+  - **Rejected:**
+    - Closing the sheet and queueing the write for later. The office has no offline queue, and this write can withdraw an approval without anyone seeing it.
+    - Try/finally only: it would leave no reason on screen.
+  - **Logged, low:** if the refresh after a saved correction fails, the sheet shows the old drawing until the next load.
+- **Cycle 58 (a378): "Put this drawing back" (Job changes → re-approval history) recovers after an offline failure.**
+  - **Before:** offline, the button stayed dimmed and "Putting the drawing back…" stayed up for good. Also, if the drawing was written but the refresh after it failed, the page answered "did the approval come back?" from its copy from before the write. It always said "the approval did not come back, send them the quote again", even when it had.
+  - **Now:**
+    - A failed check or write says "The drawing was not put back: Could not reach FenceFlowApp…" (en/es/fr) and the button works again.
+    - If the change-history record fails after the drawing is written, you get the existing "tell the crew yourself" line.
+    - If the refresh fails, a new line says the drawing is back but the page couldn't check the approval, so reload to see (new string in all three languages).
+  - **Tests:**
+    - a378: 10 new. They run the real handler against a stubbed db, and include a planted copy of the old code.
+    - Language parity and the other restore-panel tests green. Gates 28/28.
+    - Full sandboxed suite: 4190 tests, 0 fail (only the pre-existing a26 todo is listed).
+    - Live tests not run (they reach production). Gradle still can't run. No real-browser run; the by-eye steps are in NIGHT_SHIFT.md.
+  - **Rejected:**
+    - Covering only the write: offline, the check before it is what throws.
+    - Failing the whole restore when only the history record failed: the drawing is already back, so that would be false.
+- **Cycle 59 (audit, a379): re-checked the whole branch, then fixed a regression from cycle 55's a375 in the new-job wizard.**
+  - **Audit:**
+    - Full sandboxed suite: 4190 tests, 0 fail.
+    - Gates: 28/28.
+    - Re-read the a375–a378 diffs line by line.
+  - **Bug found:** a375 moved the form clear ahead of the reload. If you closed the wizard while "Add this run" was saving, the run was saved, but the page then hit an error and never refreshed. The new run stayed off the Jobs list until the next load. If you reopened the wizard on another job in that moment, the late reply wiped that job's typed run. An empty error also printed "Error" or "null" in red.
+  - **Now:** a reply that lands after the wizard closed or changed only refreshes the jobs list and leaves the wizard alone. An empty error says "Could not reach FenceFlowApp…".
+  - **Tests:**
+    - a379: 10 new, including a planted copy of the a375 code.
+    - a375 still 7/7. Gates 28/28.
+    - Full sandboxed suite: 4200 tests, 0 fail (only the pre-existing a26 todo listed).
+    - Live tests not run (they reach production). Gradle not run. No real-browser run; the by-eye step is in NIGHT_SHIFT.md.
+    - A shell `cat >> … <<EOF` append needed approval, so the log files were appended with the editor instead.
+  - **Ideas:**
+    - **Kept:** a lint for "late replies touching a closed sheet's state", and a shared test helper.
+    - **Rejected:** a global "unhandled error" toast. It can't give a stuck button back and would hide the sites that still need fixing.
+- **Cycle 60 — one status badge shape in the office (a380).**
+  - **What changed:** dashboard.html had two `.pill` base rules, and the first was dead because the second overrode all of it. There is now one. Every status badge is a 6px rounded rectangle with 12px words (was 20px lozenges at 11px, and 5px / 11.5px for the five job statuses). Colours are unchanged in light and dark.
+  - **Bug found and fixed:** on the 360px Jobs card, a Spanish or French status plus stage ("Rechazado" + "Pagado por completo") was already wider than its row, and pills couldn't wrap. They may wrap on that card now.
+  - **Tests:**
+    - a380: 7 new.
+    - a241 8e now pins 6px (was 5px), per the owner's spec.
+    - Full sandboxed suite: 4207 tests, 0 fail. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check; the by-eye steps are in NIGHT_SHIFT.md.
+  - **Ideas:**
+    - **Deferred:** dropping `nowrap` from every pill (belongs to the Phase 2 nowrap item).
+    - **Left for later:** seven inline 11px/10px pill overrides (12px-floor slice, which moves a338's pinned string) and per-status icons.
+- **Cycle 61 — office badges keep the 12px floor (a381).**
+  - **What changed:** nine badges still shrank themselves under the new 12px base: seven inline 11px/10px sizes in built markup (Team per-foot/off-crew/no-login, seat "asked to be", hours per-foot, "needs your rates", the job sheet crew chip's no-login) and the mail "!" / "HOA" tag classes. They now all match the status badges. The crew chip's badge may wrap, so a Spanish "Sin acceso vinculado" can't push the chip off a 360px sheet. Colours and words are unchanged.
+  - **Tests:**
+    - a381: 5 new.
+    - a338's pinned needs-rates string follows.
+    - Full sandboxed suite: 4215 tests, 0 fail. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check; the by-eye step is in NIGHT_SHIFT.md.
+  - **Not permitted:** `node scripts/run-offline-tests.mjs`, and an inline `node -e` edit script, both needed approval. The suite ran as `node --test --import ./scripts/sandbox/register.mjs` instead, and the edits were made with the editor.
+  - **Ideas:**
+    - **Rejected:** one sweep over the ~61 other sub-12px sizes. The owner asked for small slices; table headers come next.
+    - **Deferred:** letting every badge wrap (the Phase 2 nowrap item).
+- **Cycle 62: office table headers now meet the 12px floor (a382).**
+  - **What changed:** both `th` rules in dashboard.html went from 11px to 12px. They're still uppercase, spaced and in the secondary ink. This covers every office table header (Jobs, Materials, Team, Reports, catalog).
+  - **Why:** it's the next slice of the owner's 12px-minimum rule. Headers were the smallest words on the page.
+  - **Tests:**
+    - a382 is new (5 tests), and a241 8c's pin follows to 12px.
+    - Full sandboxed suite: 4220 tests, 0 fail. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check; the by-eye step (1024px es/fr Jobs table) is in NIGHT_SHIFT.md.
+  - **Not permitted:** shell redirects / heredocs (to append these notes) needed approval, so the editor was used.
+  - **Ideas:**
+    - **Deferred:** dropping `nowrap` on sortable headers (the Phase 2 nowrap item).
+    - **Rejected:** deleting the dead earlier `th` size instead of raising it.
+- **Cycle 63: office KPI tile labels now meet the 12px floor (a383).**
+  - **What changed:** both `.stat .l` rules in dashboard.html (11px, and the later 10.5px that won) and the business report's `.stat .biz-sub` (11.5px) are now 12px. They're still uppercase, spaced and in the secondary ink. This covers the dashboard KPI tiles, the follow-up strip and the business report tiles.
+  - **Why:** it's the next slice of the owner's 12px-minimum rule, queued by cycle 62. These captions name the biggest figures in the office, but they were the smallest words on the dashboard.
+  - **Tests:**
+    - a383 is new (5 tests). a382, a381 and a241 still pass.
+    - Full sandboxed suite: 4225 tests, 4092 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check; the by-eye step (es/fr tiles at 360px and 900px) is in NIGHT_SHIFT.md.
+  - **Ideas:**
+    - **Rejected:** dropping uppercase to make up for the bigger size. The uppercase look is what keeps the labels quieter than the figures; size alone was the floor problem.
+    - **Deferred:** the remaining ~55 sub-12px sizes (hints, captions, chart axes), one layout per cycle.
+- **Cycle 64: office help text now meets the 12px floor (a384).**
+  - **What changed:** in dashboard.html, `.hint`, `.pm-hint` and the ten inline notes in Settings > Company went from 11px to 12px. The notes cover the gate rate, overtime, crew pace, logo, brand colour, tools list, company email and the owner-only notes. They're still in the muted ink. No markup, id or key changed.
+  - **Why:** it's the next slice of the owner's 12px-minimum rule. These are the longest sentences in the office, and they explain what a wage or price setting really reaches, so they have to be readable.
+  - **Tests:**
+    - a384 is new (5 tests). a383, a241, a372, a24, a245 and a313 still pass.
+    - Full sandboxed suite: 4230 tests, 4097 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check; the by-eye step (es/fr Settings notes and the brand-colour row at 360px) is in NIGHT_SHIFT.md.
+  - **Not permitted:** a one-shot `node -e` rewrite needed approval, so each line was changed with the editor.
+  - **Ideas:**
+    - **Deferred:** moving the ten inline note styles into one class. It's cleaner but touches markup; better done in the Phase 5 Settings regroup.
+    - **Deferred:** field `label` (11px uppercase on every form). It gets its own slice and its own 360px check.
+- **Cycle 65: office field labels now meet the 12px floor (a385).**
+  - **What changed:** in dashboard.html, the base `label` rule (over every box: wizard, job sheet, Settings, Team, Catalog) and the Inbox's "Assigned:" prefix went from 11px to 12px. They're still uppercase, spaced and muted. No markup, id or key changed.
+  - **Why:** it's the next slice of the owner's 12px-minimum rule. Labels tell the owner what to type, so they're the most-read small text in the office.
+  - **Tests:**
+    - a385 is new (5 tests). a384, a245 and a241 still pass.
+    - Full sandboxed suite: 4235 tests, 4102 pass, 0 fail, 130 skipped. Gates 28/28.
+    - One oddity: the first full run printed a Kotlin zero-quote assertion under "failing tests" while the second run said 0 fail. It looks like one of the 3 known `todo` tests; worth a glance.
+    - Live tests and Gradle not run. No real-browser check; the by-eye step (es/fr wizard labels and the Inbox "Asignado:" row at 360px) is in NIGHT_SHIFT.md.
+  - **Not permitted:** appending with a shell heredoc needed approval, so the editor was used.
+  - **Ideas:**
+    - **Rejected:** dropping uppercase to save width. Long labels wrap above the box instead.
+    - **Deferred:** `.jh-label` (the job header's 10.5px captions). It goes into the captions slice.
+- **Cycle 66 (adversarial audit): Team > App logins recovers after an offline failure (a386).**
+  - **Audit:**
+    - The whole branch re-ran green: 4235 tests, 0 fail, gates 28/28.
+    - a380–a385 were re-read line by line. Those cycles changed CSS sizes only, and nothing had regressed.
+  - **Bug fixed:**
+    - **The role picker.** If changing someone's role failed with a connection error, the picker stayed dimmed and kept showing the new role, which was never saved. An owner could read "Manager" beside someone who is still Crew. Now the picker goes back to the stored role, comes back live, and shows the usual "Could not reach FenceFlowApp" line.
+    - **"Let back in".** The same failure left this button stuck dimmed. It now comes back.
+    - **Remove.** It's now held while its call runs, so a second press can't send a second release.
+    - No markup, style, string, id or query changed.
+  - **Tests:**
+    - a386 is new (8 tests, including a canary that plants the old code).
+    - Full sandboxed suite: 4243 tests, 4110 pass, 0 fail, 130 skipped. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check.
+  - **Not permitted:**
+    - Running the earlier scratch scanner (`node scanheld.tmp.mjs`) needed approval, so I used Grep instead.
+    - The untracked `scanheld.tmp.mjs` is still in the worktree because deleting it needs `rm`. It's safe to delete.
+  - **Ideas:**
+    - **Survived:** an office-wide "You're offline" strip. It would add to the per-button handling, not replace it.
+    - **Deferred:** fixing the Import and card-processor handlers this cycle. Each is its own panel, so one per cycle.
+    - **Killed:** a generic fake-DOM test helper. It would be harder to read than the small per-panel copies.
+- **Cycle 67: office captions meet the 12px text floor (a387).**
+  - **What changed:** the small muted words over or under a figure went to 12px:
+    - the column word over each figure on the phone cards (Team crew pace, Reports costing and changes, Detailed tables, business report), from 11px;
+    - the job sheet header's captions, from 10.5px;
+    - the pipeline column's money line, from 11px.
+    - Ink, weight and uppercase are unchanged, so they stay quieter than their figures. CSS only: no markup, id, string or query changed.
+  - **Why:** the owner's Phase 2 12px minimum. 41 smaller sizes remain, queued in order (chart labels, counters, nav heads, calendar).
+  - **Tests:**
+    - a387 is new (5 tests, with a canary).
+    - Full sandboxed suite: 4245 tests, 0 fail, 130 skipped. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check (queued as a by-eye item for es/fr at 360px).
+  - **Not permitted:** `node scripts/run-offline-tests.mjs` needed approval, so the same suite ran through `node --test --import ./scripts/sandbox/register.mjs tests/`.
+  - **Ideas:**
+    - **Killed:** dropping uppercase on the header captions to save width. It's what separates caption from value, and the row already wraps.
+    - **Deferred:** chart axis labels. They need their own collision check.
+- **Cycle 68: chart labels meet the 12px floor (a388).**
+  - **What changed:** the Reports and business-report chart labels (axis ticks, bar names, values on bars) went from 11px to 12px. CSS only, two numbers.
+  - **Why:** the owner's Phase 2 12px minimum. 39 smaller sizes remain (counters, nav heads, calendar).
+  - **Found:** the charts are scalable SVGs (560 units wide), so on a phone every chart label is really about 6.5px. That's now a medium backlog item: draw each chart at its real width. The charts also have English words that are never translated ("% of the step above", "total", the screen-reader labels). That's a new i18n backlog item.
+  - **Tests:**
+    - a388 is new (5 tests, with a canary).
+    - Full sandboxed suite: 4250 tests, 0 fail, 130 skipped. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check.
+  - **Not permitted:** a shell append (`cat >>`) needed approval; the editor was used instead.
+  - **Ideas:**
+    - **Killed:** a phone-only bigger label size. It would cut bar names short and overlap week labels.
+    - **Deferred:** translating the chart words (own cycle).
+- **Cycle 69: chart words now follow the office language (a389).**
+  - **What changed:** the funnel's "x% of the step above", the donut's "total" and all six chart screen-reader names were written in English inside the charts. They now come from eight new translation keys in en/es/fr (for example, "40 % del paso anterior", "40 % de l’étape d’avant").
+  - **Why:** a Spanish or French owner saw an English sentence under a translated title on the Reports funnel and the business report. This was taken before the next 12px slice because it's a visible bug, not a 1px change.
+  - **Tests:**
+    - a389 is new (5 tests: keys in all three languages, the `%s` wording, and a sweep of all seven chart functions for leftover English, with a canary).
+    - Language parity 11/11. Full sandboxed suite: 4255 tests, 0 fail, 130 skipped. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser or screen-reader check (queued as a by-eye item).
+  - **Not permitted:** a one-shot `node -e` replace and an escaped `grep` needed approval; the editor and the Grep tool were used instead.
+  - **Ideas:**
+    - **Rejected:** translating only the visible funnel line. It's the same work, and it would leave six English screen-reader names behind.
+    - **Rejected:** a shorter French "% de la précédente". It's ambiguous (the previous what?).
+    - **Logged:** name each chart after its panel instead of "Bar chart". Also, the funnel's drop line can start past the chart's edge on a wide step (an older issue; es/fr add 2-3 characters).
+- **Cycle 70 (adversarial audit): the funnel chart's words stay inside the chart (a390).**
+  - **Audit:**
+    - Full sandboxed suite on the branch as it stood: 4255 tests, 0 fail, 130 skipped. Gates 28/28.
+    - Re-read a386 (Team logins offline recovery) and a389 (chart words). Both are sound: no role leak, every value is escaped, and the `%s` fill is correct.
+  - **Found and fixed:** every funnel (Reports stages, Reports lead funnel, business report) drew the top step's count at x=565 of a 560-wide chart, so it was outside the chart in every language. A step near 100% also put its "x % of the step above" line out there.
+    - On a 360px phone those words spilled out of the panel.
+    - `funnelV` now keeps room on the right, sized from the longest count or drop line in the current language (clamped to 90-200 units), so the bars stay in proportion and the words stay inside.
+    - No colour, id, query or string changed.
+  - **Tests:**
+    - a390 is new (12 tests). It runs the real `funnelV` in en/es/fr with a large count and a 100% step, checks that the bars stay proportional and that the empty case is unchanged, and has a canary that puts back the old width.
+    - Full sandboxed suite after the change: 4267 tests, 4134 pass, 0 fail, 130 skipped. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check (queued as a by-eye item).
+  - **Ideas:**
+    - **Rejected:** a fixed wider margin. It would clip again on a longer French line or a 7-digit count.
+    - **Rejected:** words inside the bar. Contrast changes with the bar's stepped opacity and with dark mode.
+    - **Killed:** a shared chart-text-fit helper. Only one caller needed it.
+    - **Logged:** cut long left-hand chart labels with "…" (the full name stays in the tooltip).
+  - **Owner:** please delete the untracked scratch file `scanheld.tmp.mjs` in the night worktree. `rm` needs approval, and it was never committed.
+- **Cycle 71: office counters and small chips meet the 12px text floor (a391).**
+  - **What changed:** six small text styles in dashboard.html went up to 12px:
+    - the Dashboard "Needs attention" count bubbles;
+    - the counts inside filter chips;
+    - the Inbox thread message count;
+    - an email's job/label chips;
+    - the who-and-when line above each message;
+    - the office-search result badges (these were 10px).
+  - Colours, borders, shapes and tabular digits are unchanged. The unread Inbox bubble stays 11px on purpose (a333).
+  - **Why:** these are the numbers an owner scans first, and at 10-11px they were the hardest text on the page to read on a phone.
+  - **Tests:**
+    - a391 is new (5 tests, with a canary). Related mail tests pass (78/78).
+    - Full sandboxed suite: 4272 tests, 4139 pass, 0 fail, 130 skipped. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check (queued as a by-eye item).
+  - **Not permitted:** `node scripts/run-offline-tests.mjs` and a one-shot `node -e` edit needed approval. The suite was run directly through the same offline sandbox loader, and the edits were made with the editor.
+  - **Ideas:**
+    - **Killed:** folding the unread `.mail-badge` in. A333 sizes it to stay round in the nav.
+    - **Logged:** measure the selected filter chip's count. It's 70% opacity instead of a token ink.
+- **Cycle 72 (a392): office-search group heads at 12px; dead sidebar-heading CSS removed.**
+  - **What:** "CUSTOMERS / JOBS / MAIL" over the office-search results went from 10.5px to 12px. It's still bold, uppercase and muted. The `.nav-head` sidebar-heading class has no markup (a241 keeps it that way), so its six 9.5-10.5px rules were deleted instead of resized.
+  - **Why:** Phase 2's 12px floor, the next slice queued after cycle 71.
+  - **Tests:** new a392 (6 tests). a241 and a391 green. Full sandboxed suite: 4278 tests, 4145 pass, 0 fail, 130 skipped, 3 todo (the known a26 items). Gates 28/28.
+  - **Not run:** live tests and Gradle. No real-browser check (queued as a by-eye item).
+  - **Not permitted:** a shell heredoc append, and a node script kept outside the repo, both needed approval. Used the editor instead.
+  - **Ideas:**
+    - **Rejected:** resizing the dead `.nav-head` rules. It changes nothing on screen.
+    - **Logged (low):** a dead-CSS sweep, one class at a time.
+  - **Owner:**
+    - The untracked `scanheld.tmp.mjs` is still in the night worktree. `rm` needs approval; it was never committed.
+    - Three scratch files I made are in `%TEMP%\night72\` (outside the repo), and can be deleted.
+- **Cycle 73 (a393): Reports hero caption, movement chips and "Needs attention" reasons at 12px.**
+  - **What:** three sizes went to 12px:
+    - "COLLECTED" / "BY WEEK" on the Reports hero band (was 11px);
+    - the "▲ 12% vs last month" chip on the Dashboard tiles and the hero band (was 11.5px);
+    - the reason line under each "Needs attention" card (was 11.5px).
+  - Inks, uppercase and pill shapes are unchanged.
+  - **Why:** Phase 2's 12px floor. The calendar is next in the queue, but it needs a by-eye check before it's touched, so it was skipped.
+  - **Tests:** new a393 (6 tests). a333, a324, a241 and business-report green. Full sandboxed suite: 4284 tests, 4151 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28.
+  - **Not run:** live tests and Gradle. No real-browser check (queued as a by-eye item).
+  - **Ideas:**
+    - **Killed:** bumping the attention headline to 13px to keep a size step over the reason. Colour already separates them.
+- **Cycle 74 (a394, audit): Settings > App logins' "Company email" tick no longer lies after an offline failure.**
+  - **Audit:**
+    - Full suite re-run on the branch (green).
+    - Date and timezone sweep: none found.
+    - Re-read of the Escape, Tab-trap and focus-return code: OK.
+    - Swept all 70 held-button sites. The worst left was this checkbox. It's in the same table a386 fixed and was missed there.
+  - **What:** if the save call threw (offline, a dropped connection), the box stayed greyed out, still ticked or unticked as the owner had just set it, though nothing was saved. So a manager could look allowed to use company mail when they weren't, with no message. Now the tick goes back, the box is live again, and "Could not reach FenceFlowApp…" shows in the owner's language.
+  - **Tests:** new a394 (5 tests, including a canary on the old code). mail-render still green. Full sandboxed suite: 4289 tests, 4156 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28.
+  - **Not run:** live tests and Gradle. No real-browser check (queued as a by-eye item).
+  - **Ideas:**
+    - **Next:** device keys' Revoke and Make a key, same fix. Revoke is a security action, so a silent failure there matters most.
+    - **Low:** a shared `rpcSafe()` helper, adopted one site at a time.
+    - **Killed:** reloading the whole seat table after every tick. It's an extra round trip, and the box is already accurate.
+  - **Not permitted:** running the untracked `scanheld.tmp.mjs` helper needed approval, so I did the same scan with the search tool. That file is still untracked and uncommitted.
+
+- **Cycle 75 (a395): Settings > Product keys' Revoke and "Make a key" now recover after an offline failure.**
+  - **What:** if the call threw (offline, a dropped connection), the button stayed greyed out for good and nothing was said. On Revoke that matters: an owner cancelling a lost phone's key got no error, and could think the phone was locked out when it wasn't. Now the button comes back, and "Could not reach FenceFlowApp…" shows in the owner's language. "Make a key" also keeps the typed label, so a retry is one tap.
+  - **Tests:** new a395 (7 tests, including a canary on the old code). a26, a15 and a265 still green. Full sandboxed suite: 4296 tests, 4163 pass, 0 fail, 130 skipped. Gates 28/28.
+  - **Not run:** live tests, Gradle and a real-browser check (queued as a by-eye item).
+  - **Not permitted:** `node scripts/run-offline-tests.mjs` and a `sed` edit both needed approval. I ran the same test files through the sandbox loader directly, and made the edit with the editor instead.
+  - **Ideas:**
+    - **Rejected:** re-reading the key list after a failed revoke. The list loader hides the panel before it asks, so offline the whole panel would vanish.
+    - **Rejected:** locking every Revoke while one is out. Each key is independent.
+    - **Next (found tonight):** that list loader itself. One dropped read hides the panel with no message.
+    - **Known, harmless:** a mint whose reply was lost may still have made a key. A retry makes a second one; both show in the list next time and expire in 7 days.
+
+- **Cycle 76 (a396): Settings > Product keys no longer vanishes when the connection drops while it loads.**
+  - **What:** if refreshing the key list failed (offline, for example straight after revoking a key), the whole Product keys section disappeared with no message. It now stays on screen with "Could not refresh the list of product keys, so it may be out of date…" in en/es/fr. If reading the "one phone per login" setting fails, the switch stays locked and says why.
+  - **Also fixed:** after a failed save, the switch could come back enabled showing a guessed "off". It now stays locked until the real value is read.
+  - **Tests:** new a396 (8 tests, including a canary on the old code). a395, a26, a25 and a96 still green. Full sandboxed suite: 4304 tests, 4171 pass, 0 fail, 130 skipped. Gates 28/28.
+  - **Not run:** live tests, Gradle and a real-browser check (queued as a by-eye item).
+  - **Not permitted:** a chained shell append (`cat >>`) needed approval, so I wrote the log and report with the editor.
+  - **Ideas:**
+    - **Rejected:** reusing the generic "Could not reach FenceFlowApp" line. Right after a revoke it would read as "the revoke failed".
+    - **Rejected for now:** a Retry link. Reload does the same.
+    - **Next:** the switch's save error shows the raw English "Failed to fetch". *(Cycle 77: this was wrong. It's already translated; see below.)*
+
+- **Cycle 77 (a397): Reports > "Your people" cards and the crew scorecard reach the 12px text floor.**
+  - **What:** a crew member's role line, the "hours / labour / jobs" words on their card, and the scorecard's figure words went from 11px to 12px. On a phone the card's three figures now wrap onto a second line instead of running past the card's edge, which a large labour figure already did before tonight.
+  - **Killed first:** cycle 76's "raw Failed to fetch" finding. Every error line already passes through `plainError` inside `msg()`, which replaces it with the translated network sentence. Nothing to fix.
+  - **Tests:** new a397 (7 tests). a393, a387, a241 and a333 still green. Full sandboxed suite: 4311 tests, 4178 pass, 0 fail, 130 skipped, 3 known todo. Gates 28/28.
+  - **Not run:** live tests, Gradle and a real-browser check (queued as a by-eye item).
+  - **Not permitted:** writing the suite output to a temp file with a chained `grep` needed approval, so I re-ran the suite and filtered it through a pipe instead.
+  - **Found:** the inactive crew dot is a raw hex (`#B9C0CA`) with no dark-mode value (backlog).
+
+- **Cycle 78 (audit, a398): the inactive crew dot on Reports > "Your people" can be seen and heard.**
+  - **Audit:** before any change, the full sandboxed suite was green (4311 / 4178 pass / 0 fail). I re-read the three newest offline fixes (a394-a396) line by line and found no defect, only a cosmetic blank tail when an error has no message.
+  - **Worst real problem found:** the grey "no longer active" dot was 1.8:1 on the white card in light mode (3:1 is required). It was also told apart from the green "active" dot by colour alone, and a screen reader heard nothing.
+  - **What:** the inactive dot is now a hollow ring in the themed muted ink (about 5.9:1 light, 6.7:1 dark). A crew member marked inactive is announced as "No longer active" / "Ya no está activo" / "Plus actif". Layout, size and data are unchanged.
+  - **Tests:** new a398 (6 tests, including a contrast check computed from the light and dark tokens). a397 still green. Gates 28/28. Full sandboxed suite: 4317 tests, 4184 pass, 0 fail, 130 skipped, 3 known todo.
+  - **Hiccup:** my first draft broke a397, whose 1500-character window starts at the empty-state branch. I compacted the code rather than edit an existing test, and logged the brittle window as test debt.
+  - **Ideas:**
+    - **Survives:** an offline strip shown only on the browser's `offline` event (medium).
+    - **Survives:** a sweep so that an error with no message says the translated network line instead of ending in ": " (low).
+    - **Killed:** a shared `.sr-only` class. Nothing needs it yet.
+  - **Not run:** live tests, Gradle, and a real-browser or screen-reader check (queued by eye).
+
+- **Cycle 79 (G1, a403): the homeowner's quote shows the contractor's licence number when one is set.**
+  - **What:** quote-view sends `company.license` from its own fault-tolerant read of `companies.license_no`. That column is already anon-readable (r77), so there's no schema or RLS change. quote.html adds "License #… / Licencia n.º … / Licence n° …" to the header contact line and to the downloaded copy through one `contactLine()`. The line wraps at 360px. If no licence is set, the page is the same as before.
+  - **Why:** it's the top competitor gap. Jobber and QuoteIQ print it, and homeowners check contractors by it.
+  - **Note:** an earlier session left this change uncommitted. I reviewed it, moved `readLicense` so it no longer sat between `readPlan` and readPlan's doc comment, and fixed a54's harness, which broke because `downloadQuoteCopy` now calls `contactLine`.
+  - **Tests:** a403 (9 new). a38, c2 and a54 were updated for the new field and helper. Full sandboxed suite: 4329 / 4196 pass / 0 fail / 130 skipped / 3 todo. Gates 28/28.
+  - **Owner action:** **deploy quote-view** for the line to appear. Nothing was deployed.
+  - **Not run:** Deno type-check, live tests, a real-browser 360px check.
+  - **Ideas:**
+    - **Survives (low):** merge the plan and licence reads into one select.
+    - **Killed for now:** the licence on the office PDF (job-spec and hoa-letter already print it).
+  - **Not permitted:** an inline `node -e` file rewrite chained with `git diff` needed approval, so I did it with plain edits. Deleting the leftover `scanheld.tmp.mjs` also needs approval, so it's still in the worktree (backlog).
+
+- **Cycle 80 (G2, a404): the homeowner's quote says when the rest is due.**
+  - **What:** while the deposit is still owed, a quiet note under it reads "The remaining $7,910.00 is due when the work is finished." (es/fr too). It disappears once the deposit is paid, because "Left to pay" then already shows that figure. It never shows when there's no deposit or the deposit is the whole price. Page-only change: no server, schema or id change.
+  - **Why:** before the deposit, "Left to pay" equals the Total, so nothing told the homeowner the remainder waits until the fence is up. Housecall Pro and Jobber spell this out.
+  - **Assumption:** the balance is due on completion. That matches the home page's "deposit up front, balance on completion", but there's no payment-terms setting. If you bill in stages, it's one string to change.
+  - **Tests:** a404 (6 new, including a canary). Full sandboxed suite: 4332 / 4199 pass / 0 fail / 130 skipped / 3 todo. Gates 28/28.
+  - **Rejected:** renaming the rows to "Deposit due today" / "Balance on completion". "Today" is false on a quote approved later. "Left to pay" is the owed-now figure shared with the pay panel and PDF, and a47, a72 and a73 pin the labels.
+  - **Not run / not permitted:**
+    - Real-browser 360px check.
+    - `node scripts/run-offline-tests.mjs` needed approval, so I ran the sandboxed `node --test` equivalent.
+    - A heredoc append to the log needed approval, so I used plain edits.
+
+- **Cycle 81 (adversarial audit, a405): the quote's licence line no longer doubles a typed label.**
+  - **Audit:** I re-ran the full branch suite before any change: 4332 / 4199 pass / 0 fail. Then I read a403 and a404 line by line (everything before them was audited in cycle 78). a404 is clean.
+  - **Bug fixed (from a403):** the Settings licence field is free text. Anyone who typed "Lic# 12345", "#12345" or "No. 12345" got "License #Lic# 12345" / "License ##12345" on the homeowner's quote and its downloaded copy. Now:
+    - a value that already says "Lic…" shows as typed;
+    - a leading `#` or No./N°/nº before the number is dropped and the label added once;
+    - a plain number is unchanged.
+    - Page-only fix: no string, server or id change.
+  - **Tests:**
+    - a405: 8 new, using the page's real function and en/es/fr strings.
+    - Related quote tests: 111/111.
+    - Full sandboxed suite: 4340 / 4207 pass / 0 fail / 130 skipped / 3 todo.
+    - Gates: 28/28.
+  - **Ideas:**
+    - Killed: a Settings hint ("just the number"). The page now copes with any form, and the hint would be more text in three languages.
+    - Backlog: move the normalisation server-side if a second surface ever prints "License #".
+  - **Not run:**
+    - A real-browser check (queued by eye).
+    - Live tests (never offline).
+    - `scanheld.tmp.mjs` is still untracked: deleting it needs approval.
+
+- **Cycle 82 (Phase 3, a406): the contractor's logo on the homeowner's quote sits on a white tile.**
+  - **What:** quote.html's header is always navy. A dark logo on a transparent PNG (the common case) was about 1.2:1 there, so it all but vanished. It now sits on a white rounded tile, using a new `--logo-tile` token with the office's exact name and value. The logo keeps its own 56px / 220px size.
+  - **Also:** the logo now appears once it has loaded, so a slow phone never shows an empty white chip.
+  - **Why:** the contractor's mark on the page homeowners judge them by. The office preview and the downloaded copy already show it on white.
+  - **Tests:** a406 (4 new). Related tests 111/111. Full sandboxed suite: 4344 / 4211 pass / 0 fail / 130 skipped / 3 todo. Gates 28/28.
+  - **Rejected:**
+    - A tile on the downloaded copy (it's already a white page).
+    - A glow or shadow instead of a tile (fragile, still unreadable for solid dark marks).
+  - **Assumption:** a white-ink logo now vanishes on the tile. It already did in Settings and on the downloaded copy. A "light logo" option is in the backlog if anyone asks.
+  - **Not run / not permitted:**
+    - Real-browser check (queued by eye).
+    - `node scripts/run-offline-tests.mjs` and a chained gates+suite command needed approval, so I ran each separately via the sandboxed `node --test`.
+

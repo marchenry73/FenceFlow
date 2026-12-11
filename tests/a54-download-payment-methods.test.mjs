@@ -98,6 +98,8 @@ const PIECES = [
   // network -- what it tests is what the DOCUMENT says, not how the two
   // images got there.
   'const logoForDownload=async()=>null;',
+  // The header's and the file's contact line (a403: phone · email · licence).
+  grabFn('contactLine'),
   grabFn('downloadQuoteCopy'),
 ].join('\n');
 

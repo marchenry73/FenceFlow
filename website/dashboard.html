@@ -18,6 +18,26 @@
         /* Fixed in both themes: the header, sheet headers and hero bands are
            always this dark, and always carry white text. */
         --brand-ink:#0F1826;--brand-ink-2:#1E2A3D;--orange:#FF5A1F;--orange-dk:#B23800;
+        /* THE PRIMARY BUTTON. --orange (#FF5A1F) is the brand mark: logo,
+           hairlines, focus rings, the one-pixel "you are here". It is too
+           light to carry a label: white on it is 3.1:1 (light) and 2.6:1
+           on the dark theme's #FF7A45, both under AA's 4.5:1 for 14px
+           text. The button gets its own pair instead: a deeper orange with
+           white in light, the bright orange with navy ink in dark. a325
+           measures both, hover included. */
+        --cta:#C43B08;--on-cta:#FFFFFF;--cta-hover:#A33006;
+        /* THE DESTRUCTIVE BUTTON (Cancel this job, the confirm dialog's
+           "Delete"-style Yes). It was white on --red #E5484D: 3.9:1 in
+           both themes. Light takes the phone's ErrorRedDeep #B42318 with
+           white (6.6:1); dark keeps #E5484D with the CTA's navy ink
+           (4.8:1). --red stays the colour of negative numbers. a329. */
+        --danger:#B42318;--on-danger:#FFFFFF;
+        /* TEAL TEXT. --teal (#0E8C7B, the phone's SteelTeal40) stays the
+           fill and icon colour: graphics need 3:1 and it gives 4.2:1 on
+           white. As small text (calendar hours, "Your plan") that misses
+           AA's 4.5:1, so text takes --teal-ink: #0B6E60 here (6.1:1),
+           #2CC4AE on the dark themes. a326 measures both. */
+        --teal-ink:#0B6E60;
         --teal:#0E8C7B;--paper:#F7F8FA;--line:#D7DEE8;--text:#0F1826;--muted:#5A6577;--red:#E5484D;
         --text-primary:#0F1826;--text-secondary:#5A6577;--grid:#E7ECF2;
         /* The sidebar's own three, fixed in both themes like --brand-ink
@@ -66,7 +86,9 @@
       --sel-on-bg:#54739F;--sel-on-line:#FF7A45;
       --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
       --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
-      --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
+      --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--teal:#3FB9A6;--teal-ink:#2CC4AE;
+      --cta:#FF7A45;--on-cta:#0B111C;--cta-hover:#FF9466;
+      --danger:#E5484D;--on-danger:#0B111C;
       --ok:#4FD1B0;--ok-bg:#123029;--ok-fg:#8FE7D0;
       --warn:#F2B544;--warn-bg:#3A2B12;--warn-fg:#FAD79A;
       --bad:#FF8A80;--bad-bg:#3E1A1A;--bad-fg:#FFBDB6;
@@ -83,7 +105,9 @@
       --sel-on-bg:#54739F;--sel-on-line:#FF7A45;
     --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
     --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
-    --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--btn-hover:#E4602A;--teal:#3FB9A6;
+    --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--teal:#3FB9A6;--teal-ink:#2CC4AE;
+    --cta:#FF7A45;--on-cta:#0B111C;--cta-hover:#FF9466;
+    --danger:#E5484D;--on-danger:#0B111C;
     --ok:#4FD1B0;--ok-bg:#123029;--ok-fg:#8FE7D0;
     --warn:#F2B544;--warn-bg:#3A2B12;--warn-fg:#FAD79A;
     --bad:#FF8A80;--bad-bg:#3E1A1A;--bad-fg:#FFBDB6;
@@ -120,8 +144,9 @@
   /* A transparent 1px border on every button, so an orange one and a grey
      one side by side are the same height -- .btn-grey's border used to make
      it two pixels taller than the primary button next to it. */
-  .btn{background:var(--orange);color:#fff;border:1px solid transparent;padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;font-family:inherit}
-  .btn:hover{background:var(--btn-hover,var(--orange-dk))}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn{background:var(--cta);color:var(--on-cta);border:1px solid transparent;padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;font-family:inherit}
+  .btn:hover{background:var(--cta-hover)}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.danger,.btn.danger:hover{background:var(--danger);color:var(--on-danger)}
   .btn:focus-visible,.btn-grey:focus-visible{outline:2px solid var(--graphite);outline-offset:2px}
   .btn-sm{padding:6px 12px;font-size:13px}
   /* A GHOST BUTTON TAKES ITS INK FROM THE PAGE, not from a dark bar. It was
@@ -158,7 +183,9 @@
   .btn-grey:disabled:hover{background:var(--surface);border-color:var(--line)}
   input,select,textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;background:var(--surface);color:var(--text)}
   textarea{min-height:70px;resize:vertical}
-  label{display:block;font-size:11px;font-weight:600;margin:10px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  /* Field labels meet the 12px text floor (a385); uppercase, spacing and muted
+     ink keep them quieter than the value typed under them. */
+  label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
   /* Headings speak in the display face; running text stays system. */
   h2{font:600 19px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;
      letter-spacing:.02em;text-transform:uppercase}
@@ -180,10 +207,9 @@
   /* Below the sidebar breakpoint the groups vanish as boxes -- display:contents
      drops the wrapper out of layout entirely, so the tabs are direct flex
      children of .tabs again and the narrow strip behaves exactly as it did
-     before grouping. The headings are hidden there because a heading inside a
-     horizontally scrolling strip is noise you have to scroll past. */
+     before grouping. (The groups have no headings: a241 3f keeps it that
+     way, so the old heading rules were removed in a392.) */
   .nav-group{display:contents}
-  .nav-head{display:none}
   .tabs{display:flex;gap:2px;border-bottom:2px solid var(--line);margin-bottom:18px;overflow-x:auto}
   .tab{background:none;border:none;padding:11px 15px;font-size:13.5px;font-weight:600;color:var(--muted);
        cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-family:inherit;
@@ -219,8 +245,6 @@
       align-items:start;
     }
     .nav-group{display:block;margin-bottom:10px}
-    .nav-head{display:block;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
-              color:var(--muted);padding:0 12px 4px;margin-top:2px}
     .tabs{
       display:block;
       border-bottom:none;
@@ -269,18 +293,18 @@
   .stat.click{cursor:pointer}.stat.click:hover{border-color:var(--muted)}
   .stat .n{font:700 27px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;
            font-variant-numeric:tabular-nums;letter-spacing:.01em}
-  .stat .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+  .stat .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
   .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
   .panel h2{font-size:16px;margin-bottom:10px}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
   table{width:100%;border-collapse:collapse}
-  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:8px 6px;border-bottom:2px solid var(--line)}
+  th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:8px 6px;border-bottom:2px solid var(--line)}
   td{padding:10px 6px;border-bottom:1px solid var(--line);font-size:14px}
   tbody tr.click{cursor:pointer}tbody tr.click:hover td{background:var(--paper)}
-  .pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700}
+  /* The .pill base lives once, beside .pill.ok further down (a380). */
   .pill.DRAFT{background:#E3E7ED;color:#3A4048}
-  .pill.SENT{background:#FFC49A;color:#B23800}
+  .pill.SENT{background:#FEF3DC;color:#8A4B00}
   .pill.ACCEPTED{background:#A9EEE1;color:#07473D}
   .pill.COMPLETED{background:#D7DEE8;color:#1E2A3D}
   .pill.DECLINED{background:#FBD3D4;color:#8C1114}
@@ -349,6 +373,10 @@
   .wiz-rail .seg.now{background:var(--orange)}
   .wiz-tpl-btn{white-space:normal;text-align:left;max-width:220px;overflow:hidden;text-overflow:ellipsis}
   .note{background:var(--warn-bg);border:1px solid var(--warn);color:var(--warn-fg);padding:10px;border-radius:8px;font-size:13px;margin-bottom:12px}
+  /* An outlined button on the amber re-approval banner takes the banner's
+     own ink. The page's --line border is about 1.3:1 on --warn-bg in the
+     light theme, so a plain .btn-ghost would read as loose text there. */
+  #q_reapproval .btn-ghost{border-color:var(--warn);color:var(--warn-fg)}
   /* Calendar */
   .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px;flex-wrap:wrap}
   .cal-head .nav{display:flex;gap:6px}
@@ -365,12 +393,16 @@
   .cal .day.wkend{background:var(--paper)}
   .cal .day.out{opacity:.45}
   .cal .day.today{border-color:var(--orange);border-width:2px;box-shadow:0 1px 6px rgba(255,90,31,.18)}
-  .cal .day.today .dnum{color:var(--orange)}
+  /* ORANGE WORDS TAKE --orange-dk (light #B23800, 6.1:1 on white; dark
+     #FFA077), the same as the chase links. Brand --orange is 3.1:1 as
+     12px text; it stays for borders, bars and icons, where 3:1 is enough.
+     a338 measures it. */
+  .cal .day.today .dnum{color:var(--orange-dk)}
   .cal .day.drop{outline:2px solid var(--orange);outline-offset:-2px}
   .cal .dnum{font-weight:700;color:var(--muted);margin-bottom:3px;display:flex;justify-content:space-between;align-items:baseline}
   /* Hours the crew actually clocked that day — the schedule is the plan, this
      is what happened. A calendar showing both is the one worth opening. */
-  .cal .dnum .hrs{font-weight:600;font-size:10.5px;color:var(--teal);font-variant-numeric:tabular-nums}
+  .cal .dnum .hrs{font-weight:600;font-size:10.5px;color:var(--teal-ink);font-variant-numeric:tabular-nums}
   .cal .ev{border-radius:5px;padding:3px 6px;margin-bottom:3px;cursor:pointer;font-size:11px;line-height:1.3;
            overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#fff;display:flex;gap:5px;align-items:baseline}
   .cal .ev .who{font-weight:700;font-size:9.5px;opacity:.85;flex:none}
@@ -424,7 +456,7 @@
   /* What the column is worth, under its name rather than beside the count:
      the count answers "how many" and the money answers "how much", and side
      by side in one line the eye reads them as one figure. */
-  .col-v{display:block;font-size:11px;font-weight:600;color:var(--muted);
+  .col-v{display:block;font-size:12px;font-weight:600;color:var(--muted);
          font-variant-numeric:tabular-nums;margin-top:2px}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:7px;cursor:pointer;font-size:13px}
   .card:hover{border-color:var(--muted)}
@@ -468,8 +500,14 @@
      still looks plausible. Without it, a search that quietly matched nothing
      and a company with no jobs look identical. */
   .jt-count{font-size:12.5px;color:var(--muted);margin-left:auto;white-space:nowrap}
-  .jt-clear{font-size:12.5px;color:var(--orange);background:none;border:none;
-            cursor:pointer;font-family:inherit;font-weight:600;padding:4px}
+  /* A text button still gets a 44px tap target (thumbs, gloves). The
+     negative block margin hands the extra height back, so the toolbar row
+     is no taller than it was with the old 25px button. Only margin-top and
+     -bottom: .jb .spacer owns margin-left. */
+  .jt-clear{font-size:12.5px;color:var(--orange-dk);background:none;border:none;
+            cursor:pointer;font-family:inherit;font-weight:600;padding:0 6px;
+            min-height:44px;min-width:44px;margin-top:-10px;margin-bottom:-10px;
+            display:inline-flex;align-items:center;justify-content:center}
   .jt-clear:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:4px}
 
   /* Sortable headers. The arrow is the only thing that says which column is
@@ -526,6 +564,10 @@
     /* Two sums stacked with no header above them are two unlabelled
        numbers. The label is the column's own word, set by renderJobs. */
     #jobRows td.jc-paid::before{content:attr(data-label) " "}
+    /* es/fr status + stage ("Rechazado" + "Pagado por completo") is wider
+       than row 3 at 360px; a nowrap pill pushed the card sideways. Here a
+       badge may wrap to two lines -- 6px corners still read as one badge. a380 */
+    #jobRows .pill{white-space:normal}
   }
   /* THE MATERIALS TAB ON A PHONE IS TWO LISTS OF CARDS, NOT TWO TABLES.
      "What to buy" is five columns and "By job" four; at 390px both
@@ -600,7 +642,7 @@
     #crewProdRows td.num{text-align:left}
     #crewProdRows td.cp-none{display:none}
     #crewProdRows td[data-label]::before{content:attr(data-label);display:block;
-      font-size:11px;color:var(--muted);margin-bottom:1px}
+      font-size:12px;color:var(--muted);margin-bottom:1px}
     #seatRows td.st-name{grid-column:1;grid-row:1;font-weight:700;overflow-wrap:anywhere}
     #seatRows td.st-act{grid-column:2;grid-row:1}
     #seatRows td.st-role{grid-column:1 / -1;grid-row:2;padding-top:6px}
@@ -648,7 +690,7 @@
     #costingRows td.rc-hours{grid-column:3;grid-row:3}
     #costingRows td.rc-lab{grid-column:1 / -1;grid-row:4;font-size:13px}
     #costingRows td[data-label]::before{content:attr(data-label);display:block;
-      font-size:11px;font-weight:400;color:var(--muted);margin-bottom:1px}
+      font-size:12px;font-weight:400;color:var(--muted);margin-bottom:1px}
     #auditRows tr{grid-template-columns:repeat(2,minmax(0,1fr))}
     #auditRows td.au-what{grid-column:1;grid-row:1;font-weight:700}
     #auditRows td.au-when{grid-column:2;grid-row:1;text-align:right;font-size:12.5px;color:var(--muted)}
@@ -657,7 +699,7 @@
     #auditRows td.au-from{grid-column:1;grid-row:4}
     #auditRows td.au-to{grid-column:2;grid-row:4}
     #auditRows td[data-label]::before{content:attr(data-label);display:block;
-      font-size:11px;font-weight:400;color:var(--muted);margin-bottom:1px}
+      font-size:12px;font-weight:400;color:var(--muted);margin-bottom:1px}
     #arRows tr{grid-template-columns:minmax(0,1fr) auto}
     #arRows td.num{text-align:left}
     #arRows td.ar-cust{grid-column:1;grid-row:1}
@@ -692,7 +734,7 @@
     #repTimeRows td.dt-out{grid-column:2;grid-row:3}
     #repTimeRows td.dt-hours{grid-column:3;grid-row:3}
     #repCrew td[data-label]::before,#repTimeRows td[data-label]::before{content:attr(data-label);
-      display:block;font-size:11px;font-weight:400;color:var(--muted);margin-bottom:1px}
+      display:block;font-size:12px;font-weight:400;color:var(--muted);margin-bottom:1px}
     #repOwed tr{grid-template-columns:minmax(0,1fr) auto}
     #repOwed td.dt-cust{grid-column:1;grid-row:1;font-weight:700}
     #repOwed td.dt-owed{grid-column:2;grid-row:1;text-align:right;white-space:nowrap}
@@ -745,7 +787,7 @@
      small uppercase muted text, which is wrong for a thing you switch on. */
   .pm-switch{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text);margin:16px 0 6px;cursor:pointer}
   .pm-switch input{width:auto}
-  .pm-hint{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+  .pm-hint{display:block;font-size:12px;color:var(--muted);margin-top:4px}
   .pm-h3{font-size:13px;font-weight:700;letter-spacing:.3px;margin:22px 0 2px;color:var(--text)}
   .pm-row{display:flex;gap:8px;align-items:flex-start;margin-top:8px}
   .pm-row input{flex:1 1 0;min-width:0}
@@ -759,11 +801,11 @@
              border-radius:14px;padding:20px 24px;margin-bottom:14px;display:flex;
              justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;
              cursor:pointer;border-top:3px solid var(--orange)}
-  .hero-band .cap{font-size:11px;color:#8A93A3;text-transform:uppercase;letter-spacing:.6px}
+  .hero-band .cap{font-size:12px;color:#8A93A3;text-transform:uppercase;letter-spacing:.6px}
   .hero-band .big{font:700 clamp(34px,5vw,46px)/1.05 "Barlow Condensed","Arial Narrow",sans-serif;
                   font-variant-numeric:tabular-nums;margin-top:2px}
   .hero-band svg{display:block}
-  .delta{display:inline-block;font-size:11.5px;font-weight:700;border-radius:12px;
+  .delta{display:inline-block;font-size:12px;font-weight:700;border-radius:12px;
          padding:2px 9px;margin-top:6px;font-variant-numeric:tabular-nums}
   .delta.up{background:var(--ok-bg);color:var(--ok-fg)}
   .delta.down{background:var(--bad-bg);color:var(--bad-fg)}
@@ -782,7 +824,7 @@
   .attn .a b{font:700 21px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;
              font-variant-numeric:tabular-nums;display:block}
   .attn .a span{font-size:12.5px;color:var(--text)}
-  .attn .a .why{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+  .attn .a .why{display:block;font-size:12px;color:var(--muted);margin-top:2px}
   .attn .clear{border-left-color:#1baf7a;cursor:default}
   .attn .clear b{color:var(--ok-fg)}
   /* ---- chase list rows: rank, who and why, a bar, then the next step.
@@ -817,8 +859,8 @@
   }
   .chart{width:100%;overflow:visible;display:block}
   .chart .grid-line{stroke:var(--grid);stroke-width:1}
-  .chart .axis-label{fill:var(--text-secondary);font-size:11px}
-  .chart .val-label{fill:var(--text-primary);font-size:11px;font-weight:700}
+  .chart .axis-label{fill:var(--text-secondary);font-size:12px}
+  .chart .val-label{fill:var(--text-primary);font-size:12px;font-weight:700}
   .chart .bar{transition:opacity .12s}
   .chart g:hover .bar{opacity:.78}
   .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--text-secondary)}
@@ -939,13 +981,22 @@
   .person:hover{border-color:var(--muted)}
   .person.on{border-color:var(--graphite);box-shadow:inset 0 0 0 1px var(--graphite)}
   .person .nm{font-weight:700;font-size:15px;color:var(--text);display:flex;align-items:center;gap:7px}
-  .person .rl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-top:2px}
-  .person .fig{margin-top:9px;display:flex;gap:14px;font-variant-numeric:tabular-nums}
+  .person .rl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-top:2px}
+  /* Wraps (a397): at 360px two cards share the row, about 129px inside each,
+     and "$12,480" + "38.5" + "main-d'œuvre" do not fit on one line, so the
+     third figure drops under the first instead of running past the card. */
+  .person .fig{margin-top:9px;display:flex;flex-wrap:wrap;gap:6px 14px;font-variant-numeric:tabular-nums}
   .person .fig b{display:block;font-size:17px;font-weight:700;line-height:1.15}
-  .person .fig span{font-size:11px;color:var(--muted)}
+  .person .fig span{font-size:12px;color:var(--muted)}
   /* A dot, not a coloured name: colour alone is never the only carrier. */
   .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
-  .dot.act{background:var(--series-3)}.dot.ina{background:#B9C0CA}
+  .dot.act{background:var(--series-3)}
+  /* Inactive is a HOLLOW ring in --muted, not a pale fill: #B9C0CA was 1.8:1 on
+     a white card and told active from inactive by colour alone. The ring is a
+     shape cue (colour-blind safe) and --muted clears 3:1 in light and dark. An
+     inactive record's dot also carries role=img + repPeopleNotActive (renderPeople),
+     since the card is a button and the dot was its only "left" cue. a398 */
+  .dot.ina{background:transparent;box-shadow:inset 0 0 0 2px var(--muted)}
 
   .scorecard{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
   .sc-head{background:var(--brand-ink);color:#fff;padding:16px 18px;display:flex;
@@ -958,14 +1009,16 @@
   .sc-grid .m{padding:13px 15px;border-right:1px solid var(--line)}
   .sc-grid .m:last-child{border-right:none}
   .sc-grid .m b{display:block;font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
-  .sc-grid .m span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .sc-grid .m span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
   .sc-body{padding:16px 18px}
   .sc-body h4{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);
               margin:18px 0 8px}
   .sc-body h4:first-child{margin-top:0}
   .num{font-variant-numeric:tabular-nums;text-align:right}
-  /* State is a shape and a word as well as a colour. */
-  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;
+  /* State is a shape and a word as well as a colour. The ONE .pill base (a380):
+     a second copy near the table rules was fully overridden by this one. One
+     badge shape everywhere: 6px corners, 12px words (the 12px floor). */
+  .pill{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:700;
         border:1px solid transparent;white-space:nowrap}
   .pill.ok{background:var(--ok-bg);color:var(--ok-fg);border-color:var(--ok)}
   .pill.wait{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn)}
@@ -998,7 +1051,7 @@
   .jh-verdict.is-blocked{background:var(--bad-bg);color:var(--bad-fg);border-color:var(--bad)}
   .jh-meta{display:flex;flex-wrap:wrap;gap:10px 28px}
   .jh-meta:empty{display:none}
-  .jh-meta .k,.jh-label{font-size:10.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.45px}
+  .jh-meta .k,.jh-label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.45px}
   .jh-meta .v{font-weight:700;font-size:14px;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
   .jh-label{margin:0 0 7px}
   /* The linear path: one segment per step, filled as the job moves along --
@@ -1106,14 +1159,18 @@
   .chart .pick{cursor:pointer}
   .chart .pick:hover .bar,.chart .pick:hover path,.chart .pick:hover rect{opacity:.72}
   .stat.askable:hover,.person:hover{border-color:var(--muted)}
-  .hint{font-size:11px;color:var(--muted);margin-top:6px}
+  /* Help text keeps the 12px floor (a384); the muted ink is what keeps it quieter than a label. */
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
   .xp-how{background:var(--info-bg);border-radius:10px;padding:13px 15px;font-size:14px;line-height:1.5}
   .xp-math{margin:14px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
   .xp-math div{display:flex;justify-content:space-between;gap:16px;padding:9px 14px;
                border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
   .xp-math div:last-child{border-bottom:none}
   .xp-math div.tot{background:var(--paper);font-weight:700}
-  .xp-math div.neg span:last-child{color:var(--red)}
+  /* Negative amounts are text, so they take --bad (light #8C1114, dark
+     #FF8A80, print #8C1114), not --red #E5484D: 3.9:1 on white, under AA.
+     --red stays the overdue bar's fill (a graphic, 3:1). a331 measures it. */
+  .xp-math div.neg span:last-child{color:var(--bad)}
   .xp-math .op{color:var(--muted);font-weight:400;padding-right:8px}
   /* Was a hardcoded light peach (#FFF6F2) with no text colour of its own, so
      it inherited whatever --text was -- fine in light mode, but in dark mode
@@ -1139,7 +1196,7 @@
      a time on a phone with a Back button. The message itself is never in
      this page's DOM: it sits in a sandboxed frame (.mail-frame) with a
      white page of its own, because senders design for white. */
-  .tab .mail-badge{margin-left:4px;padding:1px 7px;font-size:11px;background:var(--orange);color:#fff;border-color:transparent}
+  .tab .mail-badge{margin-left:4px;padding:1px 7px;font-size:11px;background:var(--cta);color:var(--on-cta);border-color:transparent}
   /* FULL WIDTH UNTIL SOMETHING IS OPEN, which is what Gmail does.
      The list used to sit in a 360px column at every width, including when
      the reader held nothing but "Select an email to read it" -- a quarter
@@ -1195,7 +1252,7 @@
   .mf-item:hover{background:var(--paper)}
   .mf-item.on{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff}
   .mf-n{font-weight:700;font-size:12px}
-  .mf-warn{padding:0 6px;font-size:11px}
+  .mf-warn{padding:0 6px}
   .mail-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
   .mail-toolbar input{flex:1 1 180px;width:auto}
   .mail-sync{font-size:12px;color:var(--muted);min-height:16px;margin:2px 0 6px}
@@ -1213,7 +1270,7 @@
   /* "Assigned: [name]" on one line, the label a quiet prefix rather than a
      heading over a field of its own. */
   .mr-assign{display:flex;align-items:baseline;gap:6px;margin:4px 0 0}
-  .mr-assign label{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  .mr-assign label{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
   .mr-assign label::after{content:":"}
   .mr-assign select{max-width:220px;font-size:13px;padding:3px 6px}
   /* THE SLIM NOTICE BAR at the top of the Email tab. One line, an action at
@@ -1260,7 +1317,9 @@
   .osearch-results{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:60;
     background:var(--surface-2);border:1px solid var(--line);border-radius:10px;
     box-shadow:0 10px 30px rgba(0,0,0,.28);max-height:min(60vh,420px);overflow:auto;padding:4px}
-  .osr-group{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+  /* 12px, the office's text floor (a392); was 10.5px. Uppercase, bold and
+     muted keep it a heading over the results, not one of them. */
+  .osr-group{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
     color:var(--muted);padding:8px 10px 4px}
   .osr-item{display:block;width:100%;text-align:left;background:none;border:none;cursor:pointer;
     color:var(--text);font:inherit;padding:7px 10px;border-radius:7px}
@@ -1268,7 +1327,7 @@
   .osr-t{font-size:13.5px}
   .osr-s{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .osr-badges{display:inline-flex;gap:4px;margin-left:6px}
-  .osr-b{font-size:10px;padding:1px 6px;border-radius:20px;background:var(--info-bg);color:var(--info-fg)}
+  .osr-b{font-size:12px;padding:1px 6px;border-radius:20px;background:var(--info-bg);color:var(--info-fg)}
   .osr-empty{padding:12px 10px;color:var(--muted);font-size:13px}
   @media(max-width:760px){ .osearch-wrap{order:3;flex-basis:100%;margin:6px 0 0;max-width:none} }
   .hmenu{position:relative}
@@ -1299,7 +1358,7 @@
   .brief-row.urgent .brief-dot{background:var(--bad-fg,#b3261e);border-color:var(--bad-fg,#b3261e)}
   .brief-row.urgent .brief-text{color:var(--bad-fg,#b3261e)}
   .brief-text{flex:1;min-width:0}
-  .brief-n{font-size:11px;color:var(--muted);background:var(--surface);border:1px solid var(--line);
+  .brief-n{font-size:12px;color:var(--muted);background:var(--surface);border:1px solid var(--line);
     border-radius:20px;padding:0 7px;flex:none}
   /* The chevron appears on hover and focus, so a calm list stays calm, but it
      is never display:none -- it carries no information a screen reader needs
@@ -1307,7 +1366,7 @@
   .brief-go{color:var(--muted);opacity:0;flex:none}
   .brief-row:hover .brief-go,.brief-row:focus-visible .brief-go{opacity:1}
   .chip-sep{display:inline-block;width:1px;height:18px;background:var(--line);margin:0 6px;vertical-align:middle}
-  .chip-n{opacity:.7;font-size:11px}
+  .chip-n{opacity:.7;font-size:12px}
   .mail-row:last-child{border-bottom:none}
   /* The row holds the open-button and the actions side by side. Relative so the
      actions can sit over the row's right edge without reserving width that the
@@ -1343,7 +1402,7 @@
   .mr-top{display:flex;gap:6px;align-items:center}
   .mr-dot{width:8px;height:8px;border-radius:50%;background:var(--orange);flex:none}
   .mr-who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .mr-n{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:0 6px;line-height:16px}
+  .mr-n{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:0 6px;line-height:16px}
   .mr-time{font-size:12px;color:var(--muted);white-space:nowrap}
   .mr-subj,.mr-snip{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mr-subj{margin-top:2px}
@@ -1351,7 +1410,7 @@
   .mail-row.unread .mr-who,.mail-row.unread .mr-subj{font-weight:700}
   .mr-clip .ico{width:12px;height:12px;margin-right:4px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:1.5}
   .mail-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-  .mail-chip{display:inline-flex;align-items:center;gap:2px;font-size:11px;border:1px solid var(--line);border-radius:20px;padding:1px 8px;background:var(--paper);color:var(--text)}
+  .mail-chip{display:inline-flex;align-items:center;gap:2px;font-size:12px;border:1px solid var(--line);border-radius:20px;padding:1px 8px;background:var(--paper);color:var(--text)}
   .mail-chip .linkish{background:none;border:none;color:inherit;font:inherit;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px}
   .mail-chip .chip-x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 0 0 4px}
   .mail-reader{min-width:0;position:sticky;top:10px}
@@ -1383,7 +1442,7 @@
      colour and its tail so it is still obvious who said it. */
   .mm.open{max-width:100%}
   /* Who and when, above the words rather than inside them. */
-  .mm-cap{display:block;font-size:11px;color:var(--muted);margin:0 0 2px 2px}
+  .mm-cap{display:block;font-size:12px;color:var(--muted);margin:0 0 2px 2px}
   .mm[data-dir="out"] .mm-cap{text-align:right;margin-right:2px}
   .mm.collapsed{display:flex;gap:8px;width:100%;text-align:left;padding:8px 11px;cursor:pointer;color:var(--text);font-family:inherit;font-size:13px;align-items:center}
   .mm.collapsed:hover{background:var(--paper)}
@@ -1459,7 +1518,7 @@
   .jm-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .jm-bar .sub{margin:0}
   .jm-rows{margin-top:10px;max-height:340px}
-  .jm-tag{padding:0 7px;font-size:10.5px;flex:none}
+  .jm-tag{padding:0 7px;flex:none}
   .jm-rows .mr-open{display:block;margin-top:3px;font-size:12px;color:var(--info);text-decoration:underline;text-underline-offset:2px}
   @media(max-width:900px){
     .mail-grid{grid-template-columns:1fr}
@@ -1497,7 +1556,7 @@
      ===================================================================== */
 
   body{font-family:var(--font-body)}
-  h1,h2,h3,.nav-head,.ms-h3{font-family:var(--font-display)}
+  h1,h2,h3,.ms-h3{font-family:var(--font-display)}
   h2,.sheet-head b{letter-spacing:.04em}
   /* Figures line up because they are monospaced AND tabular: proportional
      digits in a right-aligned column still wander by a pixel a row. */
@@ -1532,9 +1591,6 @@
      margin-top:auto is why .tabs had to stop being display:block. */
   #officeSide .nav-pinned{margin-top:auto;margin-bottom:0;padding-top:10px;
     border-top:1px solid var(--ink-deep)}
-  #officeSide .nav-head{display:block;font:700 9.5px/1 var(--font-display);
-    letter-spacing:.17em;text-transform:uppercase;color:var(--side-muted);
-    padding:0 10px 7px;margin:0}
   /* The workspace view bar: a quiet row of views, not a second nav. One
      underline marks where you are, in the one accent this page uses for
      "active". No fill, no border, no card -- it sits under the page title as
@@ -1727,9 +1783,10 @@
   .panel,.stat,.sheet,.cal-sum div,.ms-acct{border-radius:6px;box-shadow:none}
   .panel{border-color:var(--line)}
   .stat{border-color:var(--line);padding:13px 15px}
-  .stat .l{font-size:10.5px;letter-spacing:.09em;color:var(--text-secondary)}
+  /* 12px, the office's text floor (a383); was 10.5px. Uppercase, spaced and
+     secondary ink keep it quieter than the figure above it. */
+  .stat .l{font-size:12px;letter-spacing:.09em;color:var(--text-secondary)}
   .stat .n{font-size:29px}
-  .nav-head{letter-spacing:.14em}
   /* Four across, which is what the dashboard's rows actually hold -- the
      auto-fit grid above gave five on a wide monitor and the fifth tile was
      always the odd one out. */
@@ -1748,7 +1805,9 @@
   .ac-sum .stat .n{font-size:19px}
 
   /* ---- High-density tables ------------------------------------------- */
-  th{background:var(--paper);font-size:11px;letter-spacing:.08em;
+  /* 12px, the office's text floor (a382); was 11px. Still the quietest
+     words in a table: uppercase, spaced, secondary ink. */
+  th{background:var(--paper);font-size:12px;letter-spacing:.08em;
      color:var(--text-secondary);padding:8px 10px;border-bottom:1px solid var(--line)}
   td{padding:9px 10px;border-bottom:1px solid var(--divider);font-size:13.5px}
   tbody tr.click:hover td{background:var(--row-hover)}
@@ -1761,8 +1820,9 @@
      cannot override it, and for a while this file said the lozenge was back
      while the page still showed flat words.
      The count badge on the Email tab stays a badge: a number floating beside
-     a word is not a status. */
-  .tab .mail-badge,.pill.mail-badge{background:var(--orange);color:#fff;
+     a word is not a status. Its 11px digits sit on the CTA pair, not on
+     brand --orange: white on #FF5A1F is 3.1:1 (2.6:1 in dark). a333. */
+  .tab .mail-badge,.pill.mail-badge{background:var(--cta);color:var(--on-cta);
     border-radius:20px;padding:1px 7px;font-size:11px}
 
   /* ---- Segmented filters and search boxes ---------------------------- */
@@ -1782,6 +1842,42 @@
   .btn,.btn-sm{border-radius:6px}
   /* The filter bar sticks UNDER the top bar, not behind it. */
   .filters{top:57px}
+  /* ON A PHONE EVERY BUTTON IS A 44px TARGET. .btn-sm (6px padding, 13px
+     text) was about 28px tall and a plain .btn about 38px -- under the
+     44-48px rule for thumbs and gloves -- and the bell and the calendar's
+     arrows were narrower still. min-height/min-width only set a floor, so
+     long es/fr labels still wrap and nothing on a desktop moves.
+     The two bars that carry buttons give the height back in padding, so the
+     top bar stays at 56px (the 57px sticky offset above still holds) and a
+     sheet's title bar doesn't eat more of a small screen. The drawer button
+     floats over the top bar's left end, so it grows to match and re-centres.
+     a.btn is inline-block, which would leave its label at the top of the
+     taller box; inline-flex centres it the way a <button> centres itself.
+     a341.
+     The filter chips are buttons too (the jobs list's status and view
+     filters, the bell's filters, Reports' and Time's range presets and
+     category tabs, the calendar's unscheduled jobs), and at 12-13px text
+     with 4-6px padding they were 25-29px tall. They get the same floor. Their
+     rows wrap, so a row grows a little taller instead of anything being
+     clipped; a bigger invisible hit area was ruled out because the chips sit
+     4-6px apart and the areas would overlap. a344.
+     The mail chips' buttons get the same floor: the x that unlinks a job,
+     takes a label off a conversation, drops the composer's job or deletes a
+     label in Settings was a 14px glyph with 4px of padding, and a job chip's
+     name (which opens the job) was 11px text. The x eats the pill's right
+     padding so it sits at the edge, and the Settings list wraps with a gap
+     like the reader's rows, so taller pills never touch. a358. */
+  @media screen and (max-width:640px){
+    .btn{min-height:44px;min-width:44px}
+    .chip{min-height:44px;min-width:44px}
+    .mail-chip .chip-x{min-height:44px;min-width:44px;padding:0;margin-right:-8px;font-size:18px}
+    .mail-chip .linkish{min-height:44px}
+    #mlb_list{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    a.btn{display:inline-flex;align-items:center;justify-content:center}
+    header{padding-top:6px;padding-bottom:6px}
+    #officeMenuBtn{top:6px;width:44px;height:44px}
+    .sheet-head{padding-top:6px;padding-bottom:6px;min-height:56px}
+  }
 
   /* ---- The bell, and the toast stack --------------------------------- */
   .bell-btn{position:relative;padding:6px 9px}
@@ -1789,9 +1885,10 @@
     stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:block}
   /* The count is a NUMBER, not a dot: "3 things" and "something" are
      different pieces of news, and the dot version made people open it to
-     find out which. */
+     find out which. It uses the danger PAIR: --bad is a text colour, and in
+     dark mode (#FF8A80) white on it was 2.3:1. a333. */
   .bell-count{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;
-    padding:0 4px;border-radius:9px;background:var(--bad,#E5484D);color:#fff;
+    padding:0 4px;border-radius:9px;background:var(--danger);color:var(--on-danger);
     font:700 10.5px/17px var(--font-body);text-align:center}
   .bell-count[hidden]{display:none}
   .bell-pop{width:min(420px,calc(100vw - 24px));padding:0;max-height:min(72vh,560px);
@@ -1931,7 +2028,6 @@
        make the rail fifteen unnamed buttons to a screen reader, which is not
        a smaller sidebar -- it is a broken one. */
     body.side-collapsed #officeSide .tab > span:not(.mail-badge),
-    body.side-collapsed #officeSide .nav-head,
     body.side-collapsed #officeSide .logo,
     body.side-collapsed .side-foot .side-co,
     body.side-collapsed .side-foot .side-me{
@@ -1970,8 +2066,8 @@
      word's OWN colour: the five states keep the exact hexes they already
      carry in both themes, and this adds no sixth hex to maintain. */
   .pill.DRAFT,.pill.SENT,.pill.ACCEPTED,.pill.COMPLETED,.pill.DECLINED{
-    display:inline-flex;align-items:center;gap:6px;border-radius:5px;
-    padding:2px 8px;font-size:11.5px;font-weight:600;line-height:1.5}
+    display:inline-flex;align-items:center;gap:6px;border-radius:6px;
+    padding:2px 8px;font-size:12px;font-weight:600;line-height:1.5}
   .pill.DRAFT::before,.pill.SENT::before,.pill.ACCEPTED::before,
   .pill.COMPLETED::before,.pill.DECLINED::before{
     content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
@@ -2430,7 +2526,7 @@
            every [data-t], so a key on the button itself would delete the
            icon on the first language pass. -->
       <div class="nav-group" data-group="main">
-        <button class="tab on" data-tab="dash"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg><span data-t="tabDash">Dashboard</span></button>
+        <button class="tab on" data-tab="dash" aria-current="page"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg><span data-t="tabDash">Dashboard</span></button>
         <button class="tab" data-tab="jobs"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h7v11h-7zM6.5 3V1.8h3V3M6.5 7h3M6.5 10h3"/></svg><span data-t="tabJobs">Jobs</span></button>
         <button class="tab" data-tab="cal"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v10h-11zM2.5 7h11M5.5 2v2.5M10.5 2v2.5"/></svg><span data-t="tabCal">Schedule</span></button>
         <!-- Company email. Hidden until can_use_company_mail() answers exactly
@@ -2574,10 +2670,10 @@
                every .vbar by workspace, so a strip with no data-ws would be
                hidden the first time any tab was clicked. -->
           <div class="acbar" id="acTabs">
-            <button class="vtab on" type="button" data-ac="follow"><span data-t="acTabFollow">Follow-ups</span><span class="ac-n" id="acNfollow"></span></button>
-            <button class="vtab" type="button" data-ac="money"><span data-t="acTabMoney">Deposits &amp; risks</span><span class="ac-n" id="acNmoney"></span></button>
-            <button class="vtab" type="button" data-ac="prod"><span data-t="acTabProd">Production</span><span class="ac-n" id="acNprod"></span></button>
-            <button class="vtab" type="button" data-ac="all"><span data-t="acTabAll">All</span><span class="ac-n" id="acNall"></span></button>
+            <button class="vtab on" type="button" data-ac="follow" aria-pressed="true"><span data-t="acTabFollow">Follow-ups</span><span class="ac-n" id="acNfollow"></span></button>
+            <button class="vtab" type="button" data-ac="money" aria-pressed="false"><span data-t="acTabMoney">Deposits &amp; risks</span><span class="ac-n" id="acNmoney"></span></button>
+            <button class="vtab" type="button" data-ac="prod" aria-pressed="false"><span data-t="acTabProd">Production</span><span class="ac-n" id="acNprod"></span></button>
+            <button class="vtab" type="button" data-ac="all" aria-pressed="false"><span data-t="acTabAll">All</span><span class="ac-n" id="acNall"></span></button>
           </div>
         </div>
         <!-- The "Loading…" placeholders below are an inner span, as in #stats,
@@ -3053,7 +3149,7 @@
          why"), so it gets the same flow instead of a competing one. -->
     <div class="sheet" id="fixTimeSheet" style="display:none">
       <div class="sheet-head"><h2 data-t="fixTimeHead">Correct this shift</h2>
-        <button class="jt-clear" id="fixTimeClose" data-t="fixTimeCloseBtn">Close</button></div>
+        <button class="btn btn-sm btn-ghost" id="fixTimeClose" type="button" data-t="fixTimeCloseBtn">Close</button></div>
       <div class="sheet-body">
         <p class="sub" id="fixTimeWho"></p>
         <p class="sub" id="fixTimeWasOriginal" style="display:none"></p>
@@ -3251,7 +3347,9 @@
              It acts on the filtered view and nothing else, so the way to
              limit the damage is the same control that limits what you can
              see. Apply stays disabled until a preview has been produced for
-             these exact settings. -->
+             these exact settings. Apply is the one filled button: Preview
+             is the outlined step before it, so the orange lights up only
+             once there is something to apply. -->
         <div id="catBulkBox" class="panel" style="display:none;margin:0 0 12px">
           <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
             <div><label data-t="catBulkPct">Change by (%)</label>
@@ -3261,7 +3359,7 @@
                 <option value="cent" data-t="catBulkRoundCent">The cent</option>
                 <option value="dollar" data-t="catBulkRoundDollar">The dollar</option>
               </select></div>
-            <button class="btn btn-sm" type="button" id="catBulkPreview" data-t="catBulkPreviewBtn">Preview</button>
+            <button class="btn btn-sm btn-ghost" type="button" id="catBulkPreview" data-t="catBulkPreviewBtn">Preview</button>
             <button class="btn btn-sm" type="button" id="catBulkApply" disabled data-t="catBulkApplyBtn">Apply</button>
             <button class="btn btn-sm btn-ghost" type="button" id="catBulkCancel" data-t="catBulkCancelBtn">Close</button>
           </div>
@@ -3446,7 +3544,7 @@
             .biz-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
             .biz-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
             .biz-head h2{margin:0}
-            .stat .biz-sub{font-size:11.5px;color:var(--muted);margin-top:3px}
+            .stat .biz-sub{font-size:12px;color:var(--muted);margin-top:3px}
             .biz-line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
             .biz-line:last-child{border-bottom:none}
             .biz-table td.num,.biz-table th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -3487,14 +3585,15 @@
               #bizSection table.biz-table td.bt-solo{grid-column:1 / -1}
               #bizSection table.biz-table td.bt-key{grid-column:3;grid-row:1;text-align:right;font-weight:700}
               #bizSection table.biz-table td[data-label]::before{content:attr(data-label);display:block;
-                font-size:11px;font-weight:400;color:var(--muted);margin-bottom:1px}
+                font-size:12px;font-weight:400;color:var(--muted);margin-bottom:1px}
             }
             @media print{
               :root,:root[data-theme="dark"],:root:not([data-theme="light"]){
                 --bg:#fff;--paper:#F7F8FA;--surface:#fff;--surface-2:#fff;--line:#D5DAE1;--grid:#E6E9EE;
                 --text:#12151A;--muted:#4A5260;--text-primary:#12151A;--text-secondary:#4A5260;--red:#C62828;
                 --ok-bg:#E6F6F3;--ok-fg:#07473D;--bad:#8C1114;--bad-bg:#FDECEC;--bad-fg:#8C1114;
-                --warn-bg:#FFF4E5;--warn-fg:#7A4B00;--info-bg:#EEF2F7;color-scheme:light}
+                --warn-bg:#FFF4E5;--warn-fg:#7A4B00;--info-bg:#EEF2F7;color-scheme:light;
+                --orange-dk:#B23800;--teal-ink:#0B6E60}
               body{background:#fff !important;color:#12151A !important}
               *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
               header,.tabs,#loadWarnings,#serviceBanner,#booting,#xpOverlay,
@@ -3878,7 +3977,7 @@
              capability away from managers; saying so is the honest middle. Shown
              only once loadSettings() has confirmed a non-OWNER, same as
              #s_emailOwnerNote. -->
-        <p id="s_companyOwnerNote" style="display:none;font-size:11px;color:var(--muted);margin:0 0 8px" data-t="settingsCompanyOwnerOnly">Business name, phone and license number save to your phones from here, but the copy your customers see — on quote pages, crew invitations and payment links — can only be changed by the owner.</p>
+        <p id="s_companyOwnerNote" style="display:none;font-size:12px;color:var(--muted);margin:0 0 8px" data-t="settingsCompanyOwnerOnly">Business name, phone and license number save to your phones from here, but the copy your customers see — on quote pages, crew invitations and payment links — can only be changed by the owner.</p>
         <div class="row2">
           <div><label data-t="settingsLabelBizName">Business name</label><input id="s_businessName"></div>
           <div><label data-t="settingsLabelOwnerName">Owner name</label><input id="s_ownerName"></div>
@@ -3894,8 +3993,8 @@
                makes the failure mode "cannot type into it" instead of "typed into it,
                told Saved, nothing happened." -->
           <div><label data-t="settingsLabelEmail">Company email (customers see it)</label><input id="s_email" type="email" disabled>
-            <span style="font-size:11px;color:var(--muted)" data-t="settingsEmailNote">Printed on your quotes, and the reply-to on crew invitations, follow-ups and FenceFlowApp mail until you connect your own inbox. Your company's own address, not a personal one.</span>
-            <span id="s_emailOwnerNote" style="display:none;font-size:11px;color:var(--muted)" data-t="settingsEmailOwnerOnly">Only the owner can change this.</span>
+            <span style="font-size:12px;color:var(--muted)" data-t="settingsEmailNote">Printed on your quotes, and the reply-to on crew invitations, follow-ups and FenceFlowApp mail until you connect your own inbox. Your company's own address, not a personal one.</span>
+            <span id="s_emailOwnerNote" style="display:none;font-size:12px;color:var(--muted)" data-t="settingsEmailOwnerOnly">Only the owner can change this.</span>
           </div>
           <div><label data-t="settingsLabelLicense">License number</label><input id="s_license"></div>
           <div><label data-t="settingsLabelTax">Tax rate (%)</label><input id="s_tax" type="number" step="0.1"></div>
@@ -3954,7 +4053,7 @@
              covering none of the ground the absence was claimed over. The
              slice is brace-matched now and the control asserts the block
              reaches past what the absence is claimed about. -->
-        <p style="font-size:11px;color:var(--muted);margin:-4px 0 10px" data-t="settingsGateRateNote">Gate rate starts every new job -- in the office, and on your own or a manager's phone. A crew member's phone still starts a job at $20/ft, because the crew settings carry no money figures. Waste reaches no phone at all, so a job started on any phone begins with no waste allowance: set that one on the job. Jobs that already exist keep the figures they were created with.</p>
+        <p style="font-size:12px;color:var(--muted);margin:-4px 0 10px" data-t="settingsGateRateNote">Gate rate starts every new job -- in the office, and on your own or a manager's phone. A crew member's phone still starts a job at $20/ft, because the crew settings carry no money figures. Waste reaches no phone at all, so a job started on any phone begins with no waste allowance: set that one on the job. Jobs that already exist keep the figures they were created with.</p>
         <!-- THE OVERTIME RULE. Its own block rather than two more boxes in the
              grid above, because the grid is headed "the starting values for
              every new job" and these two are not that: they are CREW PAY, they
@@ -3977,7 +4076,7 @@
              letting it through to a wage. -->
         <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
           <label data-t="settingsOtHead">Overtime, as you pay it</label>
-          <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsOtNote">This is crew pay, not a price a customer sees. Leave both boxes empty and FenceFlowApp uses the federal rule -- over 40 hours in a week at one and a half times -- which is what the Estimated pay table says on screen. Several states start overtime after 8 hours in a day instead; if that is your rule, put it here so the office and your phones split a week the same way. The two numbers are one rule: fill in both, or neither.</p>
+          <p style="font-size:12px;color:var(--muted);margin:2px 0 8px" data-t="settingsOtNote">This is crew pay, not a price a customer sees. Leave both boxes empty and FenceFlowApp uses the federal rule -- over 40 hours in a week at one and a half times -- which is what the Estimated pay table says on screen. Several states start overtime after 8 hours in a day instead; if that is your rule, put it here so the office and your phones split a week the same way. The two numbers are one rule: fill in both, or neither.</p>
           <div class="row2">
             <div><label data-t="settingsLabelOtAfter">Overtime after (hours a week)</label><input id="s_ot_after" type="number" step="0.5" min="1" max="168" data-t="settingsPhOtAfter"></div>
             <div><label data-t="settingsLabelOtMult">Overtime multiplier</label><input id="s_ot_mult" type="number" step="0.05" min="1" max="3" data-t="settingsPhOtMult"></div>
@@ -4013,7 +4112,7 @@
              it from a schedule. -->
         <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
           <label data-t="settingsPaceHead">How fast your crew installs</label>
-          <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsPaceNote">A schedule, not a price. FenceFlowApp divides a job's fence feet by this to say how many days the work takes, and it reaches no quote and nobody's wage. Leave it empty and a phone uses 125 feet a day. It reaches an owner's or a manager's phone -- a crew member's phone stays on 125, because the short list of settings a crew phone is allowed to read does not include this one. Hours in a workday and break time stay on each phone.</p>
+          <p style="font-size:12px;color:var(--muted);margin:2px 0 8px" data-t="settingsPaceNote">A schedule, not a price. FenceFlowApp divides a job's fence feet by this to say how many days the work takes, and it reaches no quote and nobody's wage. Leave it empty and a phone uses 125 feet a day. It reaches an owner's or a manager's phone -- a crew member's phone stays on 125, because the short list of settings a crew phone is allowed to read does not include this one. Hours in a workday and break time stay on each phone.</p>
           <div class="row2">
             <div><label data-t="settingsLabelFeetPerDay">Feet per day</label><input id="s_feet_per_day" type="number" step="5" min="1" max="5000" data-t="settingsPhFeetPerDay"></div>
           </div>
@@ -4032,14 +4131,14 @@
              pick a file, upload it, and be told nothing. -->
         <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
           <label data-t="settingsLabelLogo">Company logo</label>
-          <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsLogoNote">Printed on your PDF quotes and contracts, shown on the quote page your customer opens, and at the top of the emails FenceFlowApp sends them. PNG, JPG or WEBP, up to 20&nbsp;MB -- it is shrunk here before it is sent, so a big file straight off a camera is fine. A wide logo on a light background reads best.</p>
+          <p style="font-size:12px;color:var(--muted);margin:2px 0 8px" data-t="settingsLogoNote">Printed on your PDF quotes and contracts, shown on the quote page your customer opens, and at the top of the emails FenceFlowApp sends them. PNG, JPG or WEBP, up to 20&nbsp;MB -- it is shrunk here before it is sent, so a big file straight off a camera is fine. A wide logo on a light background reads best.</p>
           <!-- Two spans, not one data-t on the <p>: the second sentence names the
                account and role, and a key on the <p> made a language change drop it. -->
-          <p id="s_logoOwnerNote" style="display:none;font-size:11px;color:var(--muted);margin:0 0 8px"><span data-t="settingsLogoOwnerOnly">Only the owner can change the logo.</span> <span id="s_logoWhoYouAre"></span></p>
+          <p id="s_logoOwnerNote" style="display:none;font-size:12px;color:var(--muted);margin:0 0 8px"><span data-t="settingsLogoOwnerOnly">Only the owner can change the logo.</span> <span id="s_logoWhoYouAre"></span></p>
           <div style="display:flex;align-items:center;gap:10px;margin:6px 0 10px">
             <label for="s_brandColor" style="margin:0" data-t="settingsBrandColor">Your colour</label>
             <input id="s_brandColor" type="color" value="#1f3b57" style="width:52px;height:34px;padding:2px;cursor:pointer">
-            <span style="font-size:11px;color:var(--muted)" data-t="settingsBrandColorNote">Used on the button, the line under your logo and a light wash behind the emails FenceFlowApp sends your customers. Leave it as it is and they stay the FenceFlowApp blue.</span>
+            <span style="font-size:12px;color:var(--muted)" data-t="settingsBrandColorNote">Used on the button, the line under your logo and a light wash behind the emails FenceFlowApp sends your customers. Leave it as it is and they stay the FenceFlowApp blue.</span>
           </div>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
             <!-- A checkered-ish neutral tile behind it, so a white logo with a
@@ -4080,7 +4179,7 @@
              mangling it: the phone splits on comma and there is no escape. -->
         <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
           <label data-t="settingsToolsHead">Tools to load on the truck</label>
-          <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsToolsNote">One line per tool, or separate them with commas. This is the checklist a phone shows before a crew leaves, and it reaches every phone -- an owner's, a manager's and a crew member's. Leave it empty and each phone keeps the list it already has, so emptying this box does not clear anybody's list. Avoid commas inside a tool's name: a comma starts a new tool.</p>
+          <p style="font-size:12px;color:var(--muted);margin:2px 0 8px" data-t="settingsToolsNote">One line per tool, or separate them with commas. This is the checklist a phone shows before a crew leaves, and it reaches every phone -- an owner's, a manager's and a crew member's. Leave it empty and each phone keeps the list it already has, so emptying this box does not clear anybody's list. Avoid commas inside a tool's name: a comma starts a new tool.</p>
           <textarea id="s_tools_list" rows="4" data-t="settingsPhToolsList"></textarea>
         </div>
         <div style="margin-top:14px"><button class="btn" id="saveSettings" data-t="settingsSaveBtn">Save Settings</button></div>
@@ -4146,7 +4245,11 @@
         <h3 class="pm-h3" data-t="payMethOtherHead">Other ways to pay</h3>
         <span class="pm-hint" data-t="payMethOtherHint">Venmo, PayPal, a cheque made out to the business — anything else you take. A row with no name is not saved and never reaches a customer.</span>
         <div id="pm_other_rows"></div>
-        <div style="margin-top:8px"><button class="btn" id="pm_other_add" type="button" data-t="payMethOtherAdd">Add a way to pay</button></div>
+        <!-- Add and each row's Remove are outlined (btn-ghost): Save below is
+             this panel's one filled button, so it is the one that reads as
+             "do this". Four filled oranges in a column made Remove look like
+             the main action (a372). -->
+        <div style="margin-top:8px"><button class="btn btn-ghost" id="pm_other_add" type="button" data-t="payMethOtherAdd">Add a way to pay</button></div>
 
         <p class="pm-hint" style="margin-top:14px" data-t="payMethCardNote">Card payments run through your connected card processor and are not set up here. No card fee is added to what a customer pays, so none is shown to them.</p>
         <div style="margin-top:14px"><button class="btn" id="savePayMethods" type="button" data-t="payMethSaveBtn" disabled>Save payment methods</button></div>
@@ -4402,7 +4505,7 @@
 <div class="overlay" id="jobOverlay"><div class="sheet">
   <div class="sheet-head">
     <strong id="jobTitle" data-t="jobTitleFallback">Job</strong>
-    <button class="btn btn-sm btn-ghost" id="closeJob" data-t="jobCloseBtn">Close</button>
+    <button class="btn btn-sm btn-ghost" id="closeJob" type="button" data-t="jobCloseBtn">Close</button>
   </div>
   <div class="sheet-body">
     <div class="msg" id="jobMsg"></div><div id="jobReadonly"></div>
@@ -4593,8 +4696,11 @@
              element id is left as q_reapproval_resend so the handler and this
              button stay paired; the data-t key was renamed with the text,
              because a key called resend is the next reader's reason to
-             believe it sends. Making it actually send is the owner's call. -->
-        <button class="btn btn-sm" id="q_reapproval_resend" style="margin-top:8px" data-t="reapprovalCopyLinkBtn">Copy the quote link again</button>
+             believe it sends. Making it actually send is the owner's call.
+             It is outlined: "Tell the customer why" is the banner's one
+             filled button (the real next step), and the filled "Copy link"
+             under the banner already does what this one does. -->
+        <button class="btn btn-sm btn-ghost" id="q_reapproval_resend" style="margin-top:8px" data-t="reapprovalCopyLinkBtn">Copy the quote link again</button>
         <!-- The letter that says WHY the approval went away. Copying the
              link above hands over the same link and says nothing; this
              explains the change, names the day it landed, and tells her the
@@ -4793,8 +4899,8 @@
           <p class="sub" id="cancelCooling" style="display:none;margin:0 0 8px"></p>
           <label data-t="cancelReasonLabel">Reason (optional)</label>
           <input id="j_cancel_reason" type="text" maxlength="300">
-          <button class="btn" id="confirmCancel" data-t="cancelConfirmBtn"
-                  style="background:var(--red);margin-top:8px">Cancel this job</button>
+          <button class="btn danger" id="confirmCancel" data-t="cancelConfirmBtn"
+                  style="margin-top:8px">Cancel this job</button>
         </div>
       </div>
       <div id="cancelMsg"></div>
@@ -5167,7 +5273,7 @@
 <div class="overlay" id="impOverlay"><div class="sheet" style="max-width:720px">
   <div class="sheet-head">
     <b data-t="impTitle">Import their data</b>
-    <button class="btn btn-sm btn-ghost" id="impClose" data-t="ciCloseBtn">Close</button>
+    <button class="btn btn-sm btn-ghost" id="impClose" type="button" data-t="ciCloseBtn">Close</button>
   </div>
   <div class="sheet-body">
     <div class="msg" id="impMsg"></div>
@@ -5283,7 +5389,7 @@
 <div class="overlay" id="satOverlay"><div class="sheet" style="max-width:900px">
   <div class="sheet-head">
     <b data-t="jobMeasureSatBtn">Measure from satellite</b>
-    <button class="btn btn-sm btn-ghost" id="satClose" data-t="jobCloseBtn">Close</button>
+    <button class="btn btn-sm btn-ghost" id="satClose" type="button" data-t="jobCloseBtn">Close</button>
   </div>
   <div class="sheet-body">
     <div class="msg" id="satMsg"></div>
@@ -5359,14 +5465,14 @@
 <div class="overlay" id="xpOverlay"><div class="sheet" style="max-width:620px">
   <div class="sheet-head">
     <b id="xpTitle">Where this comes from</b>
-    <button class="btn btn-sm btn-ghost" id="xpClose">Close</button>
+    <button class="btn btn-sm btn-ghost" id="xpClose" type="button" data-t="ciCloseBtn">Close</button>
   </div>
   <div class="sheet-body" id="xpBody"></div>
 </div></div>
 
 <div class="overlay" id="empOverlay"><div class="sheet" style="max-width:520px">
   <div class="sheet-head"><strong id="empTitle" data-t="empTitleFallback">Crew Member</strong>
-    <button class="btn btn-sm btn-ghost" id="closeEmp" data-t="ciCloseBtn">Close</button></div>
+    <button class="btn btn-sm btn-ghost" id="closeEmp" type="button" data-t="ciCloseBtn">Close</button></div>
   <div class="sheet-body"><div class="msg" id="empMsg"></div>
     <div class="panel">
       <label data-t="crewColName">Name</label><input id="e_name">
@@ -5823,7 +5929,9 @@ function ask({ title, body, confirmLabel = tr('askConfirmBtn'), danger = false }
     $('askTitle').textContent = title;
     $('askBody').textContent = body;
     $('askYes').textContent = confirmLabel;
-    $('askYes').style.background = danger ? 'var(--red)' : 'var(--orange)';
+    // A class, not an inline background: the label colour has to change
+    // with the fill (.btn.danger carries both, per theme).
+    $('askYes').classList.toggle('danger', !!danger);
     const done = v => {
       $('askYes').removeEventListener('click', onYes);
       $('askNo').removeEventListener('click', onNo);
@@ -5941,9 +6049,39 @@ const payCell = (rate) => employeesHavePay
 // payCell always did; a per-foot crew member shows their $/ft instead.
 const empPayCell = (e) => (employeesHavePay && e.pay_type === 'PER_FOOT')
   ? (Number(e.per_foot_rate) ? fmtRate(e.per_foot_rate, true) : '—')
-    + ` <span class="pill" style="font-size:11px">${esc(tr('empPayPerFoot'))}</span>`
+    + ` <span class="pill">${esc(tr('empPayPerFoot'))}</span>`
   : payCell(e.hourly_rate);
 const d = s => s ? new Date(s) : null;
+/* THE DAY A JOB IS ON, AS A DATE BOX SHOWS IT: yyyy-mm-dd in the office's own
+   time zone, the day the calendar, the lists and every alert put it on (they
+   all read d(s) in local time). The job sheet and the wizard used
+   toISOString().slice(0,10), the UTC day. That is a different day whenever
+   the stored moment sits across UTC midnight from local time -- a job a phone
+   saved at 7pm in New York, or the usual 08:00 anywhere east of UTC+8 -- and
+   because Save always writes the box back (as 08:00 local), opening the sheet
+   and pressing Save moved the job a day. An unreadable value gives an empty
+   box instead of throwing, which used to stop the sheet opening at all. */
+function localDayInput(s){
+  const x = s ? new Date(s) : null;
+  if (!x || isNaN(x.getTime())) return '';
+  const p2 = n => String(n).padStart(2, '0');
+  return x.getFullYear() + '-' + p2(x.getMonth() + 1) + '-' + p2(x.getDate());
+}
+
+/* What a date box's yyyy-mm-dd means for jobs.scheduled_date on Save.
+   undefined = the box shows the stored day: leave the column out, so a phone's
+   07:00 start is not rewritten as 08:00 and an untouched date never reads as
+   "newly scheduled". null = cleared. Otherwise the new day at the stored
+   time of day (08:00 for a job that had none), as a calendar drag does. */
+function scheduledDatePatch(day, stored){
+  if (!day) return stored ? null : undefined;
+  if (day === localDayInput(stored)) return undefined;
+  const old = stored ? new Date(stored) : null;
+  const keep = old && !isNaN(old.getTime());
+  const [y, m, dd] = day.split('-').map(Number);
+  const next = new Date(y, m - 1, dd, keep ? old.getHours() : 8, keep ? old.getMinutes() : 0);
+  return isNaN(next.getTime()) ? undefined : next.toISOString();
+}
 
 /* Test-fixture jobs (jobs.is_test_fixture) are hidden from every office view.
    Filtering happens once, where jobs are loaded, so every tab follows. Only
@@ -7946,8 +8084,20 @@ function rememberEmail(email){ try { localStorage.setItem(LAST_EMAIL_KEY, email)
 function rememberedEmail(){ try { return localStorage.getItem(LAST_EMAIL_KEY) || ''; } catch (e) { return ''; } }
 
 async function signIn(){
-  if(authMode==='signup')  return signUp();
-  if(authMode==='company') return finishCompany();
+  // "Create my account" and "Create my company" are this same button, so they
+  // get the same one-at-a-time hold. Without it a double tap (or a held Enter)
+  // called create_company_with_owner twice: its "already belong to a business"
+  // check takes no lock, so two calls close together could both pass it and
+  // make two companies, and a later one painted that refusal in red over the
+  // first one's success. Held until boot() has run, so the new company is up
+  // before the button can be pressed again.
+  if(authMode==='signup' || authMode==='company'){
+    if($('signIn').disabled) return;
+    $('signIn').disabled = true;
+    try { return await (authMode==='signup' ? signUp() : finishCompany()); }
+    catch (e) { return msg('authMsg', String((e && e.message) || e), 'err'); }
+    finally { $('signIn').disabled = false; }
+  }
   const email=$('email').value.trim(), password=$('password').value;
   if(!email||!password) return msg('authMsg',tr('authErrEnterEmailPassword'),'err');
   // Enter in a field and a click on the button both land here; one attempt at
@@ -8121,8 +8271,19 @@ async function submitNewPassword(){
   // on this page cannot disagree about what the account will accept.
   if(p1.length<8) return msg('recoveryMsg',tr('authErrPasswordLength'),'err');
   if(p1!==p2)     return msg('recoveryMsg',tr('recoveryErrMismatch'),'err');
+  // One attempt at a time, same as signIn(). The panel's Enter listener calls
+  // this directly, so the button alone can't stop a held Enter. A second
+  // updateUser with the password just set is refused ("should be different
+  // from the old password"), and #recoveryMsg sits outside #recoveryForm, so
+  // that refusal used to paint red above "Your password is changed".
+  const setBtn=$('recoverySet');
+  if(setBtn && setBtn.disabled) return;
+  if(setBtn) setBtn.disabled=true;
   msg('recoveryMsg',tr('recoverySaving'),'working');
-  const {error}=await db.auth.updateUser({password:p1});
+  let error;
+  try { ({error}=await db.auth.updateUser({password:p1})); }
+  catch(e){ error={message:String((e&&e.message)||e)}; }
+  finally { if(setBtn) setBtn.disabled=false; }
   // The provider's own words, not a sentence of ours guessing at them. It is
   // the only thing that knows why it refused -- too weak, previously leaked,
   // or a recovery session that expired while this form sat open -- and a
@@ -8594,9 +8755,17 @@ function showBlocked(status){
   // 'none', or an older row with no dates) has no number and keeps the plain
   // invitation.
   const monthEnded = typeof status.trial_days_left === 'number' && status.trial_days_left <= 0;
+  // EVERY WORD ON THIS SCREEN GOES THROUGH tr(), with a data-t so the header's
+  // language switch repaints it. Until 11 Dec 2026 only the plan line did; a
+  // Spanish or French owner whose free month ran out got the title, the
+  // reassurance and both buttons in English, on the one screen that asks them
+  // to pay. status.reason is the server's own sentence and is shown as sent.
+  const planLineKey = fresh ? (monthEnded ? 'blkMonthEnded' : 'blkPickPlan') : 'blkRestartPlan';
+  const titleKey = status.unknown ? 'blkTitleUnknown'
+    : !canSelfServe ? 'blkTitleOnHold'
+    : fresh ? 'blkTitleFresh' : 'blkTitlePaused';
   const ownerPay = (!status.unknown && canSelfServe && profile && profile.role === 'OWNER') ? `
-      <p style="margin-top:20px;font-weight:600">${
-        fresh ? esc(tr(monthEnded ? 'blkMonthEnded' : 'blkPickPlan')) : 'Restart your subscription:'}</p>
+      <p style="margin-top:20px;font-weight:600" data-t="${planLineKey}">${esc(tr(planLineKey))}</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">
         ${PLANS.map((p,i)=>`<button class="btn" data-plan="${i}"${p.id?'':' disabled'}>${p.name} — ${p.price}</button>`).join('')}
       </div>
@@ -8619,22 +8788,16 @@ function showBlocked(status){
   }
   $('app').innerHTML = `
     <div class="panel" style="max-width:34rem;margin:3rem auto">
-      <h2 style="margin-top:0">${
-        status.unknown ? "Couldn't check your subscription"
-        : !canSelfServe ? 'Your account is on hold'
-        : fresh ? 'Almost there' : 'FenceFlowApp is paused'}</h2>
-      <p style="color:var(--muted)">${esc(status.reason || 'This company no longer has access.')}</p>
-      ${status.unknown ? `<p style="color:var(--muted)">
-        This is almost always the connection rather than your account. Check
-        again in a moment — nothing has changed on your side.
-      </p>` : fresh ? '' : `<p style="color:var(--muted)">
-        Your jobs, payments and records are all still here in your account.
-        Sorting out the subscription switches everything back on.
-      </p>`}
+      <h2 style="margin-top:0" data-t="${titleKey}">${esc(tr(titleKey))}</h2>
+      ${status.reason
+        ? `<p style="color:var(--muted)">${esc(status.reason)}</p>`
+        : `<p style="color:var(--muted)" data-t="blkNoAccess">${esc(tr('blkNoAccess'))}</p>`}
+      ${status.unknown ? `<p style="color:var(--muted)" data-t="blkUnknownBody">${esc(tr('blkUnknownBody'))}</p>`
+        : fresh ? '' : `<p style="color:var(--muted)" data-t="blkStillHere">${esc(tr('blkStillHere'))}</p>`}
       ${ownerPay}
       <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-grey" id="blockedRetry">Check again</button>
-        <button class="btn btn-grey" id="blockedOut">Sign out</button>
+        <button class="btn btn-grey" id="blockedRetry" data-t="blkCheckAgain">${esc(tr('blkCheckAgain'))}</button>
+        <button class="btn btn-grey" id="blockedOut" data-t="signOut">${esc(tr('signOut'))}</button>
       </div>
     </div>`;
   document.querySelectorAll('button[data-plan]').forEach(b=>
@@ -10164,7 +10327,7 @@ function renderTrash(){
   // for a catalog item, so the control is offered where it works instead of
   // everywhere and failing on six kinds out of seven.
   box.querySelectorAll('[data-purge]').forEach(b=>
-    b.addEventListener('click', ()=>purgeTrashRow(Number(b.dataset.purge))));
+    b.addEventListener('click', ()=>purgeTrashRow(Number(b.dataset.purge), b)));
   box.querySelectorAll('[data-restore]').forEach(b=>
     b.addEventListener('click', ()=>restoreTrashRow(Number(b.dataset.restore), b)));
 }
@@ -10184,7 +10347,12 @@ async function restoreTrashRow(i, btn){
   const row = trashRows[i];
   if(!row) return;
   if(btn) btn.disabled = true;
-  const { data, error } = await db.rpc('restore_deleted', { p_table: row.table, p_sync_id: row.syncId });
+  // A THROWN call (offline, a dropped connection) is handled like a refusal:
+  // a bare await left Restore dimmed with nothing said until the tab reloaded.
+  let data, error;
+  try {
+    ({ data, error } = await db.rpc('restore_deleted', { p_table: row.table, p_sync_id: row.syncId }));
+  } catch (e) { error = { message: plainError(String(e?.message || e)) }; }
   if(error){
     if(btn) btn.disabled = false;
     msg('trashMsg', error.message || tr('trashRestoreFailed'), 'err');
@@ -10197,7 +10365,7 @@ async function restoreTrashRow(i, btn){
   await loadTrash();
 }
 
-async function purgeTrashRow(i){
+async function purgeTrashRow(i, btn){
   const row = trashRows[i];
   if(!row || row.table !== 'jobs') return;
   const yes = await ask({
@@ -10213,8 +10381,16 @@ async function purgeTrashRow(i){
   // payment recorded against it -- "Permanent delete, but never money". Asking
   // the same questions on this side as well is how the two come to answer
   // differently, and the refusal already says exactly why in a sentence.
-  const { error } = await db.rpc('purge_job', { p_job_sync_id: row.syncId });
+  //
+  // Held while the call is out, so a second confirm can't send another and
+  // paint the server's "already gone" refusal over "deleted forever". A thrown
+  // call (offline) is handled like a refusal instead of failing silently.
+  if(btn) btn.disabled = true;
+  let error;
+  try { ({ error } = await db.rpc('purge_job', { p_job_sync_id: row.syncId })); }
+  catch (e) { error = { message: plainError(String(e?.message || e)) }; }
   if(error){
+    if(btn) btn.disabled = false;
     // The server's own words. Rewriting a refusal by code is what once
     // replaced 42 deliberate server messages with one wrong sentence.
     // The server's own words, and they survive the trip: plainError only
@@ -10309,7 +10485,7 @@ function renderBilling(){
     // p.name (Solo/Crew/Pro) is the stored plan name and stays untranslated
     // wherever it appears below, same rule as everywhere else in this file.
     const btn =
-      mine ? `<div style="display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;color:var(--teal);padding:9px 0">${uiIcon('check')}${esc(tr('billYourPlanWord'))}</div>` :
+      mine ? `<div style="display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;color:var(--teal-ink);padding:9px 0">${uiIcon('check')}${esc(tr('billYourPlanWord'))}</div>` :
       `<button class="btn" style="width:100%" data-plan="${i}"${p.id?'':' disabled'}>
          ${esc(!subscribed ? tr('billChoosePlanBtn',p.name) : below ? tr('billSwitchDownBtn',p.name) : tr('billUpgradeBtn',p.name))}
        </button>`;
@@ -10396,10 +10572,17 @@ async function loadSeats(){
     document.querySelectorAll('[data-rejoin]').forEach(b =>
       b.addEventListener('click', async () => {
         b.disabled = true;
-        const { error } = await db.rpc('allow_rejoin', { member_id: b.dataset.rejoin });
+        // A thrown call (offline) reads like a refusal and gives the button
+        // back, instead of leaving it dimmed for good. a386.
+        let error;
+        try {
+          ({ error } = await db.rpc('allow_rejoin', { member_id: b.dataset.rejoin }));
+        } catch (e) {
+          error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+        }
         if (error) { b.disabled = false; return msg('seatMsg', error.message, 'err'); }
         msg('seatMsg', tr('seatRejoinOk'), 'ok');
-        await loadSeats();
+        try { await loadSeats(); } catch (e) { /* allowed back in; the list catches up on the next load */ }
       }));
   } else {
     $('removedPanel').style.display = 'none';
@@ -10414,7 +10597,7 @@ async function loadSeats(){
           ROLES.map(x => `<option value="${x}"${x === r.role ? ' selected' : ''}>${
             esc(seatRoleLabel(x))}</option>`).join('')
         }</select>${r.requested_role && r.requested_role !== r.role
-          ? ` <span class="pill warn" style="font-size:11px">${
+          ? ` <span class="pill warn">${
               esc(tr('seatAskedToBe', seatRoleLabel(r.requested_role)))}</span>`
           : ''}`
       : `${esc(seatRoleLabel(r.role))}`;
@@ -10432,15 +10615,30 @@ async function loadSeats(){
 
   document.querySelectorAll('#seatRows select[data-role]').forEach(sel =>
     sel.addEventListener('change', async () => {
-      const who = rows.find(r => r.id === sel.dataset.role)?.full_name || tr('seatThey');
+      const row = rows.find(r => r.id === sel.dataset.role);
+      const who = row?.full_name || tr('seatThey');
       const wanted = sel.value;
       sel.disabled = true;
-      const { error } = await db.rpc('set_member_role',
-        { member_id: sel.dataset.role, new_role: wanted });
+      // A THROWN call (offline, a dropped connection) used to escape: the
+      // picker stayed dimmed AND kept showing the new role, which was never
+      // saved -- an owner reads "Manager" beside someone who is still Crew.
+      // Now a throw reads like a refusal and the picker goes back to the role
+      // that is stored, even when the reload can't run either. a386.
+      let error;
+      try {
+        ({ error } = await db.rpc('set_member_role',
+          { member_id: sel.dataset.role, new_role: wanted }));
+      } catch (e) {
+        error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+      }
       sel.disabled = false;
-      if (error) { await loadSeats(); return msg('seatMsg', error.message, 'err'); }
+      if (error) {
+        if (row) sel.value = row.role;
+        try { await loadSeats(); } catch (e) { /* the picker already shows the stored role */ }
+        return msg('seatMsg', error.message, 'err');
+      }
       msg('seatMsg', tr('seatNowRole', who, seatRoleLabel(wanted)), 'ok');
-      await loadSeats();
+      try { await loadSeats(); } catch (e) { /* saved; the list catches up on the next load */ }
     }));
 
   document.querySelectorAll('#seatRows button[data-seat]').forEach(b =>
@@ -10453,10 +10651,18 @@ async function loadSeats(){
         confirmLabel: tr('seatRemoveBtn'), danger: true
       });
       if (!okRemove) return;
-      const { error } = await db.rpc('release_seat', { member_id: b.dataset.seat });
-      if (error) return msg('seatMsg', error.message, 'err');
+      // Held while the call is out, so a second press can't ask again and send
+      // a second release; a thrown call gives it back with a message. a386.
+      b.disabled = true;
+      let error;
+      try {
+        ({ error } = await db.rpc('release_seat', { member_id: b.dataset.seat }));
+      } catch (e) {
+        error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+      }
+      if (error) { b.disabled = false; return msg('seatMsg', error.message, 'err'); }
       msg('seatMsg', tr('seatRemovedOk', who), 'ok');
-      await loadSeats();
+      try { await loadSeats(); } catch (e) { /* removed; the list catches up on the next load */ }
     }));
 }
 
@@ -10489,7 +10695,19 @@ async function loadDeviceKeys(){
   // find the function". A feature that exists solely to show an error is
   // worse than one that is not there yet -- so a missing function is treated
   // as "not available here", and anything else is a real error worth showing.
-  const { data, error } = await db.rpc('list_device_keys');
+  // A THROWN read (offline, a dropped connection) used to escape with the
+  // panel already hidden, so the whole section vanished -- often right after
+  // a revoke, which reads as "my keys are gone". It now takes the real-error
+  // path below: panel shown, rows left as last read, and a line that says
+  // the LIST could not be refreshed, so it is never mistaken for a failed
+  // revoke or mint. a396.
+  let data, error;
+  try {
+    ({ data, error } = await db.rpc('list_device_keys'));
+  } catch (e) {
+    console.error('loadDeviceKeys failed:', e);
+    error = { message: tr('dkListLoadFailed') };
+  }
   if (error) {
     const why = String(error.message || '') + ' ' + String(error.code || '');
     if (/could not find the function|in the schema cache|PGRST20[0-9]/i.test(why)) return;
@@ -10520,9 +10738,16 @@ async function loadDeviceLock(){
   dkLockLoaded = false;
   box.disabled = true;
   $('dkLockOwnerOnly').style.display = owner ? 'none' : '';
-  const { data, error } = await db.from('company_settings')
-    .select('require_device_key:settings->require_device_key')
-    .eq('company_id', profile.company_id).maybeSingle();
+  // A throw takes the same locked path as a refusal (a396): box disabled,
+  // dkLockLoaded false, and the reason said, instead of escaping.
+  let data, error;
+  try {
+    ({ data, error } = await db.from('company_settings')
+      .select('require_device_key:settings->require_device_key')
+      .eq('company_id', profile.company_id).maybeSingle());
+  } catch (e) {
+    error = e || new Error('loadDeviceLock threw');
+  }
   if (error) {
     console.error('loadDeviceLock failed:', error);
     box.checked = false;
@@ -10563,7 +10788,10 @@ async function saveDeviceLock(){
     await loadDeviceLock();
     return msg('dkLockMsg', tr('dkLockSaveFailed', e.message || ''), 'err');
   } finally {
-    box.disabled = !(profile && profile.role === 'OWNER');
+    // Only live again if what is stored was actually read back: after a
+    // failed re-read loadDeviceLock has locked the box on purpose, and
+    // re-enabling it here would offer a switch showing a guessed "off". a396.
+    box.disabled = !(dkLockLoaded && profile && profile.role === 'OWNER');
   }
 }
 
@@ -10603,7 +10831,15 @@ function renderDeviceKeyRows(rows){
       });
       if (!okRevoke) return;
       b.disabled = true;
-      const { data: revoked, error } = await db.rpc('revoke_device_key', { p_code: code });
+      // A thrown call (offline, a dropped connection) used to escape and
+      // leave Revoke dimmed with no word, so an owner could believe a lost
+      // phone's key was cancelled when nothing reached the server. a395.
+      let revoked, error;
+      try {
+        ({ data: revoked, error } = await db.rpc('revoke_device_key', { p_code: code }));
+      } catch (e) {
+        error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+      }
       if (error) { b.disabled = false; return msg('dkMsg', error.message, 'err'); }
       if (!revoked) { msg('dkMsg', tr('dkRevokeGoneMsg'), 'err'); return loadDeviceKeys(); }
       msg('dkMsg', tr('dkRevokedOk'), 'ok');
@@ -10616,7 +10852,15 @@ async function mintDeviceKey(){
   const daysRaw = parseInt($('dkDaysInput').value, 10);
   const days = Number.isFinite(daysRaw) ? daysRaw : 7;
   $('dkMintBtn').disabled = true;
-  const { data: code, error } = await db.rpc('mint_device_key', { p_label: label, p_days: days });
+  // Same a395 guard as Revoke: a throw gives the button back with a reason
+  // instead of leaving it dimmed for good. The list is NOT re-read here --
+  // loadDeviceKeys hides the panel before it asks, so offline it would vanish.
+  let code, error;
+  try {
+    ({ data: code, error } = await db.rpc('mint_device_key', { p_label: label, p_days: days }));
+  } catch (e) {
+    error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+  }
   $('dkMintBtn').disabled = false;
   if (error) return msg('dkMsg', error.message, 'err');
   $('dkLabelInput').value = '';
@@ -10649,7 +10893,27 @@ function showMintedCode(code){
   $('dkNewCodeDismiss').addEventListener('click', () => { box.style.display = 'none'; box.innerHTML = ''; });
 }
 
+/* ONE CHECKOUT AT A TIME. A double tap on "Choose Crew" sent two requests at
+   once, and for a company with no Stripe customer yet each one created its
+   own customer (create-checkout-session makes one when none is stored), so
+   billing history split across two. A quick Crew-then-Pro raced two plan
+   changes. While a request is out, every plan button is disabled; a button
+   that was already disabled (a plan with no price id) is left alone. They
+   come back on any failure, and when the browser restores this page from its
+   back/forward cache after Stripe (pageshow, persisted). a332. */
+let checkoutBusy = false;
+function setCheckoutBusy(on){
+  checkoutBusy = on;
+  document.querySelectorAll('button[data-plan]').forEach(b => {
+    if (on && !b.disabled) { b.disabled = true; b.dataset.busy = '1'; }
+    else if (!on && b.dataset.busy) { b.disabled = false; delete b.dataset.busy; }
+  });
+}
+window.addEventListener('pageshow', e => { if (e.persisted) setCheckoutBusy(false); });
+
 async function startCheckout(plan){
+  if (checkoutBusy) return;
+  setCheckoutBusy(true);
   msg('billMsg', tr('billOpeningCheckoutMsg'), 'working');
   try {
     const { data: sess } = await db.auth.getSession();
@@ -10665,11 +10929,15 @@ async function startCheckout(plan){
       // the month, dropping down leaves a credit against the next invoice.
       // body.plan is the same stored plan name (Solo/Crew/Pro) -- untranslated.
       msg('billMsg', tr('billOnPlanNowMsg', body.plan), 'ok');
-      setTimeout(()=>location.reload(), 900);
+      setTimeout(()=>location.reload(), 900);   // still busy until the reload
     }
-    else if (body.url) location.href = body.url;
-    else msg('billMsg', body.error || tr('billCouldNotStartCheckoutMsg'), 'err');
+    else if (body.url) location.href = body.url; // still busy while it navigates
+    else {
+      setCheckoutBusy(false);
+      msg('billMsg', body.error || tr('billCouldNotStartCheckoutMsg'), 'err');
+    }
   } catch (e) {
+    setCheckoutBusy(false);
     msg('billMsg', String(e.message || e), 'err');
   }
 }
@@ -11660,8 +11928,13 @@ function acPaintTabs(){
     const el = $('acN' + k);
     if (el) el.textContent = acCounts[k] ? String(acCounts[k]) : '';
   });
-  document.querySelectorAll('#acTabs .vtab').forEach(b =>
-    b.classList.toggle('on', b.dataset.ac === acTab));
+  // .on is only a colour. aria-pressed tells a screen reader which filter is
+  // showing; these filter one list, so they are toggles, not tabs or pages.
+  document.querySelectorAll('#acTabs .vtab').forEach(b => {
+    const on = b.dataset.ac === acTab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
   // Follow-ups is the ranked chase list; the other three are the alert list.
   // One of the two is on screen at a time, never both and never neither.
   const chase = $('chaseList'), att = $('attention');
@@ -13388,17 +13661,29 @@ async function moveProductionStage(sel){
   const next = sel.value;
   const job = jobs.find(j=>j.sync_id===sid);
   sel.disabled = true;
-  const { data, error } = await db.rpc('set_production_stage',
-    { job_sid: sid, next_stage: next });
+  // A THROWN call (offline, a dropped connection) is a failure like a
+  // refusal: the picker comes back live and the board is redrawn from the
+  // stage that is really stored, so it never shows a move that was not saved.
+  let data, error;
+  try {
+    ({ data, error } = await db.rpc('set_production_stage',
+      { job_sid: sid, next_stage: next }));
+  } catch (e) {
+    const raw = e instanceof Error ? e.message : String(e ?? '');
+    error = { message: plainError(raw) || tr('errNetwork') };
+  }
   sel.disabled = false;
   if (error) { msg('prodMsg', error.message, 'err'); renderProduction(); return; }
   if (data === false) { renderProduction(); return; }
   if (job) job.production_stage = next;
   // The new job_stage_events row was written server-side, not here -- reread
   // it rather than fabricate one, so "time in stage" keeps coming out of
-  // rows that actually exist.
-  const res = await loadStageEvents();
-  if (!res.error) stageEvents = res.data || [];
+  // rows that actually exist. The move is saved either way, so a reread that
+  // throws must not swallow the "moved" line or the redraw.
+  try {
+    const res = await loadStageEvents();
+    if (!res.error) stageEvents = res.data || [];
+  } catch (e) { console.warn('loadStageEvents after a stage move failed:', e); }
   msg('prodMsg', tr('prodMovedMsg', prodStageLabel(next)), 'ok');
   renderProduction();
 }
@@ -13467,11 +13752,11 @@ function renderEmployees(){
   $('empRows').innerHTML=employees.map(e=>`
     <tr class="click" data-id="${e.id}"${active(e)?'':' style="opacity:.55"'}>
       <td class="ce-name"><strong>${esc(e.name)||esc(tr('crewUnnamed'))}</strong>${active(e)?''
-        :` <span class="pill" style="font-size:11px">${esc(tr('crewOffCrew'))}</span>`}${workingNow(e)}${
+        :` <span class="pill">${esc(tr('crewOffCrew'))}</span>`}${workingNow(e)}${
         // Nothing assigned to them reaches a phone. Said only when the row
         // itself says so -- see employeeLoginState().
         active(e) && employeeLoginState(e) === 'none'
-          ? ` <span class="pill warn" style="font-size:11px" title="${esc(tr('crewNoLoginTitle'))}">${esc(tr('crewNoLoginBadge'))}</span>` : ''}</td><td class="ce-role${e.role?'':' ce-none'}">${esc(e.role)||'—'}</td>
+          ? ` <span class="pill warn" title="${esc(tr('crewNoLoginTitle'))}">${esc(tr('crewNoLoginBadge'))}</span>` : ''}</td><td class="ce-role${e.role?'':' ce-none'}">${esc(e.role)||'—'}</td>
       <td class="ce-phone${e.phone?'':' ce-none'}">${esc(e.phone)||'—'}</td><td class="ce-email${e.email?'':' ce-none'}">${esc(e.email)||'—'}</td>
       <td class="ce-pay">${empPayCell(e)}</td>
       <td class="ce-act">${e.email?`<button class="btn btn-sm btn-grey resend-invite" data-id="${e.id}">${esc(tr('crewResendInviteBtn'))}</button>`:''}</td>
@@ -13485,7 +13770,11 @@ function renderEmployees(){
     b.addEventListener('click',(ev)=>{
       ev.stopPropagation();
       const emp=employees.find(x=>String(x.id)===String(b.dataset.id));
-      if(emp) sendCrewInvite(emp);
+      if(!emp) return;
+      // Faded while it is out, so a second tap visibly does nothing; the
+      // real guard is crewInvitesOut inside sendCrewInvite.
+      b.disabled = true;
+      sendCrewInvite(emp).finally(()=>{ b.disabled = false; });
     }));
 }
 
@@ -14360,7 +14649,7 @@ function renderPay(ot){
       : r.pfJobs ? money(r.gross) + '<div class="sub">' + esc(tr('payPerFootLine', fmtFeet(r.feet), r.pfJobs)) + '</div>'
       : '<span class="sub">' + esc(tr('payPerFootNoneDone')) + '</span>';
     return `<tr>
-      <td>${esc(r.who)}${r.perFoot ? ` <span class="pill" style="font-size:11px">${esc(tr('empPayPerFoot'))}</span>` : ''}</td>
+      <td>${esc(r.who)}${r.perFoot ? ` <span class="pill">${esc(tr('empPayPerFoot'))}</span>` : ''}</td>
       <td>${r.ws.toLocaleDateString(dateLocale())}</td>
       <td class="num">${r.reg.toFixed(2)}</td>
       <td class="num">${r.ot > 0 ? r.ot.toFixed(2) : '—'}</td>
@@ -15671,11 +15960,20 @@ async function saveCatItemDialog(){
     // like a real part number on the phone that has to quote it.
     row.supplier_sku = $('ci_sku').value.trim() || null;
   }
+  // Save is held while the write is out. A new item gets a fresh sync_id on
+  // every call, so a double tap upserted two rows: the same item twice in the
+  // catalog and on every phone. Validation above refuses without touching the
+  // button. A thrown (offline) request shows the usual message. a349.
+  const saveBtn = $('catItemDialogSave');
+  if (saveBtn) saveBtn.disabled = true;
+  try {
   const { error } = await db.from('material_items')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
   if(error){ msg('catItemDialogMsg', error.message, 'err'); return; }
   $('catItemOverlay').classList.remove('on');
   await refreshCatalog();
+  } catch (e) { msg('catItemDialogMsg', String(e?.message || e), 'err'); }
+  finally { if (saveBtn) saveBtn.disabled = false; }
 }
 
 /* ---------- Suppliers (manufacturers table) ----------
@@ -15741,11 +16039,18 @@ async function saveSupplierDialog(){
     address: $('sup_address').value.trim(), hours: $('sup_hours').value.trim(),
     notes: $('sup_notes').value.trim(),
   };
+  // Held while the write is out, as the catalog item's Save is: a new supplier
+  // gets a fresh sync_id per call, so a double tap added it twice. a349.
+  const saveBtn = $('supDialogSave');
+  if (saveBtn) saveBtn.disabled = true;
+  try {
   const { error } = await db.from('manufacturers')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
   if(error){ msg('supDialogMsg', error.message, 'err'); return; }
   $('supOverlay').classList.remove('on');
   await refreshManufacturers();
+  } catch (e) { msg('supDialogMsg', String(e?.message || e), 'err'); }
+  finally { if (saveBtn) saveBtn.disabled = false; }
 }
 
 async function retireSupplierDialog(){
@@ -15767,9 +16072,21 @@ async function retireSupplierDialog(){
 /** Owner ask #1's "Start from FenceFlowApp's catalog" button, and its copy on
     the Business setup wizard's Supplier step. Inserts every CATALOG_SEED
     row this company does not already have (by fence_type, role, name) --
-    never touches or replaces an existing row. */
+    never touches or replaces an existing row.
+    One run at a time (a366). "Already present" is read from `catalog`, which
+    only refreshes after the insert and the reload land, so a second tap and
+    confirm while the first insert was out (a slow connection, or one tap here
+    and one in the setup wizard) inserted the whole seed set again: every row
+    twice, each with a fresh sync_id, in the catalog and on every phone, and
+    nothing unique in the table to refuse it. A flag rather than the button
+    alone, as addStarterTiers does: the wizard rebuilds its button enabled. */
+let seedCatalogBusy = false;
+function setSeedCatalogBusy(on){
+  seedCatalogBusy = on;
+  for (const id of ['catStartSeed', 'sw_seed_catalog']) { const b = $(id); if (b) b.disabled = on; }
+}
 async function startFromSeedCatalog(){
-  if(!canEdit()) return;
+  if(!canEdit() || seedCatalogBusy) return;
   const toAdd = catalogSeedRowsToAdd(catalog, CATALOG_SEED);
   const target = catBackgroundMsgId();
   if(!toAdd.length){
@@ -15787,12 +16104,23 @@ async function startFromSeedCatalog(){
     body: tr('catSeedAskBody'),
     confirmLabel: tr('catSeedAskConfirm'),
   });
-  if(!ok) return;
+  if(!ok || seedCatalogBusy) return;
   const payload = toAdd.map(s => ({ ...s, sync_id: crypto.randomUUID(), company_id: profile.company_id }));
-  const { error } = await db.from('material_items').insert(payload);
-  if(error){ msg(target, error.message, 'err'); return; }
-  msg(target, payload.length === 1 ? tr('catSeedAddedOne') : tr('catSeedAddedMany', payload.length), 'ok');
-  await refreshCatalog();
+  // Held through the reload too: until refreshCatalog fills `catalog`, a tap
+  // would offer the same rows again.
+  let inserted = false;
+  setSeedCatalogBusy(true);
+  try {
+    const { error } = await db.from('material_items').insert(payload);
+    if(error){ msg(target, error.message, 'err'); return; }
+    inserted = true;
+    msg(target, payload.length === 1 ? tr('catSeedAddedOne') : tr('catSeedAddedMany', payload.length), 'ok');
+    await refreshCatalog();
+  } catch (e) {
+    // A thrown (offline) insert says so; a failed reload after a saved
+    // insert is not a failed add.
+    if(!inserted) msg(target, String(e?.message || e), 'err');
+  } finally { setSeedCatalogBusy(false); }
 }
 
 /* ---------- charts ----------
@@ -15849,7 +16177,7 @@ function areaTrend(el, rows, fmt){
       : '').join('');
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${w} ${h}" role="img"
-    aria-label="Trend over time">
+    aria-label="${esc(tr('chartAriaTrend'))}">
     <defs><linearGradient id="ar-${el}" x1="0" x2="0" y1="0" y2="1">
       <stop offset="0%" stop-color="${SERIES[0]}" stop-opacity=".22"/>
       <stop offset="100%" stop-color="${SERIES[0]}" stop-opacity="0"/>
@@ -15892,11 +16220,11 @@ function donut(el, rows, fmt){
   }).join('');
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${size} ${size}" role="img"
-      aria-label="Composition" style="max-width:250px;margin:0 auto">
+      aria-label="${esc(tr('chartAriaDonut'))}" style="max-width:250px;margin:0 auto">
       ${arcs}
       <text x="${cx}" y="${cy-2}" text-anchor="middle" class="val-label"
             style="font-size:17px">${esc(fmt(total))}</text>
-      <text x="${cx}" y="${cy+15}" text-anchor="middle" class="axis-label">total</text>
+      <text x="${cx}" y="${cy+15}" text-anchor="middle" class="axis-label">${esc(tr('chartDonutTotal'))}</text>
     </svg>
     <div class="legend">${live.map((r,i)=>
       `<span><i style="background:${SERIES[i%SERIES.length]}"></i>${esc(r.label)} ${esc(fmt(r.value))}</span>`
@@ -15910,7 +16238,19 @@ function funnelV(el, steps, fmt){
   if(live.length<2) return noData(el,tr('chartFunnelTooFew'));
   const w=560, rowH=54, pad=10;
   const h=live.length*rowH+pad*2;
-  const max=live[0].value, plotW=w-190;
+  const max=live[0].value;
+  const dropText=live.map((s,i)=>i>0
+    ? tr('chartFunnelOfAbove', live[i-1].value ? (100*s.value/live[i-1].value).toFixed(0) : 0)
+    : '');
+  // Room on the right for the words beside each bar. The bars used to fill
+  // to x=555, so the top step's count started at 565 -- past the 560-wide
+  // chart -- and a near-100% step's drop line ran ~150 units further; on a
+  // phone that spilled out of the panel. Size the room from the longest text
+  // (about 6.6 units a character at 12px; es/fr run longer), so bars stay in
+  // proportion and the words stay inside. a390.
+  const longest=Math.max(...live.map((s,i)=>Math.max(String(fmt(s.value)).length, dropText[i].length)));
+  const room=Math.min(200,Math.max(90,Math.ceil(longest*6.6)+14));
+  const plotW=w-185-room;
 
   const body=live.map((s,i)=>{
     const y=pad+i*rowH;
@@ -15922,7 +16262,7 @@ function funnelV(el, steps, fmt){
     const shade=[0.45,0.59,0.72,0.86,1][Math.min(i,4)];
     const drop = i>0
       ? `<text class="axis-label" x="${185+bw+10}" y="${y+34}">
-           ${live[i-1].value ? (100*s.value/live[i-1].value).toFixed(0) : 0}% of the step above</text>`
+           ${esc(dropText[i])}</text>`
       : '';
     return `<g><title>${esc(s.label)}: ${esc(fmt(s.value))}</title>
       <text class="axis-label" x="177" y="${y+22}" text-anchor="end">${esc(s.label)}</text>
@@ -15933,7 +16273,7 @@ function funnelV(el, steps, fmt){
   }).join('');
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${w} ${h}" role="img"
-    aria-label="Conversion funnel">${body}</svg>`;
+    aria-label="${esc(tr('chartAriaFunnel'))}">${body}</svg>`;
 }
 
 /** Two stacks side by side: what came in, and what it cost to earn it.
@@ -15966,7 +16306,7 @@ function stackedPair(el, left, right, fmt){
      text-anchor="middle">${esc(fmt(t))}</text>`;
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${w} ${h}" role="img"
-      aria-label="Money in against what it cost">
+      aria-label="${esc(tr('chartAriaPair'))}">
       <line class="grid-line" x1="24" y1="${base}" x2="${w-24}" y2="${base}"/>
       ${draw(left,left.parts,xs[0],0)}${total(xs[0],lTot)}
       ${draw(right,right.parts,xs[1],1)}${total(xs[1],rTot)}
@@ -16002,7 +16342,7 @@ function barsH(el,rows,fmt,colorFn){
   }).join('');
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${w} ${h}" role="img"
-    aria-label="Bar chart">${bars}</svg>`;
+    aria-label="${esc(tr('chartAriaBars'))}">${bars}</svg>`;
 }
 
 /** Columns over time. Single series, so no legend — the title names it. */
@@ -16032,7 +16372,7 @@ function colsV(el,rows,fmt){
   }).join('');
 
   $(el).innerHTML=`<svg class="chart" viewBox="0 0 ${w} ${h}" role="img"
-    aria-label="Column chart">${ticks}${bars}</svg>`;
+    aria-label="${esc(tr('chartAriaCols'))}">${ticks}${bars}</svg>`;
 }
 
 /** Two series per month, side by side: what was signed against what came in
@@ -17364,8 +17704,10 @@ function renderPeople(timesIn){
       ? '<div class="fig" style="margin-top:8px"><span class="pill wait">'
         + esc(tr('repPeopleWaitingWord', fmtHrs(c.pendingH))) + '</span></div>'
       : '';
+    const dotSays = c.emp && c.emp.is_active === false
+      ? ' role="img" aria-label="' + esc(tr('repPeopleNotActive')) + '"' : ' aria-hidden="true"';
     return '<button class="person' + (openPerson === c.key ? ' on' : '') + '" data-person="' + esc(c.key) + '">'
-      + '<div class="nm"><span class="dot ' + (live ? 'act' : 'ina') + '"></span>' + esc(c.name) + '</div>'
+      + '<div class="nm"><span class="dot ' + (live ? 'act' : 'ina') + '"' + dotSays + '></span>' + esc(c.name) + '</div>'
       + '<div class="rl">' + esc(c.emp?.role || (c.emp ? tr('repCrewNoRole') : tr('repCrewNoOneOnShift'))) + '</div>'
       + '<div class="fig">'
       +   '<div><b>' + fmtHrs(c.hours) + '</b><span>' + esc(tr('repPeopleHoursWord')) + '</span></div>'
@@ -17666,10 +18008,10 @@ function showExplain(spec){
     const tel = (r.phone || '').replace(/[^0-9+]/g, '');
     const acts = tel.length >= 7
       ? `<div class="sub" style="margin:3px 0 0">
-           <a href="tel:${tel}" style="color:var(--orange);font-weight:600">${esc(tr('repCallBtn'))}</a>
+           <a href="tel:${tel}" style="color:var(--orange-dk);font-weight:600">${esc(tr('repCallBtn'))}</a>
            &nbsp;·&nbsp;
            <a href="sms:${tel}${r.smsBody ? '?&body=' + encodeURIComponent(r.smsBody) : ''}"
-              style="color:var(--orange);font-weight:600">${esc(tr('repChaseTextBtn'))}</a></div>`
+              style="color:var(--orange-dk);font-weight:600">${esc(tr('repChaseTextBtn'))}</a></div>`
       : '';
     // A row can carry one action back into the page. Used by the orphan-shifts
     // item, which listed shifts belonging to nobody read-only and told the
@@ -17687,7 +18029,7 @@ function showExplain(spec){
             type="button" data-xp-fix="${esc(String(r.fixShiftId))}">${esc(tr('repAttnOrphanAssignBtn'))}</button></div>`
       : '';
     return `<tr><td>${esc(r.label)}${r.sub ? `<div class="sub" style="margin:2px 0 0">${esc(r.sub)}</div>` : ''}${acts}${fix}</td>
-       <td class="num" style="${r.neg ? 'color:var(--red)' : ''}">${esc(r.amount || '')}</td></tr>`;
+       <td class="num" style="${r.neg ? 'color:var(--bad)' : ''}">${esc(r.amount || '')}</td></tr>`;
   }).join('');
 
   $('xpBody').innerHTML =
@@ -19431,7 +19773,7 @@ async function runDataExport(){
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `fenceflow-export-${stamp.slice(0, 10)}.zip`;
+    a.download = `fenceflow-export-${localDayInput(stamp)}.zip`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
 
@@ -19528,7 +19870,7 @@ async function runJsonBackup(){
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `fenceflow-backup-${stamp.slice(0, 10)}.json`;
+    a.download = `fenceflow-backup-${localDayInput(stamp)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
 
@@ -19555,7 +19897,7 @@ function tierRowHtml(t){
   const needs = tierNeedsRates(t);
   return `<tr>
     <td>${esc(t.name)}${needs
-      ? ' <span class="pill" style="font-size:11px;color:var(--orange)"'
+      ? ' <span class="pill" style="color:var(--orange-dk)"'
         + ' title="' + esc(tr('tierNeedsRatesTitle')) + '">'
         + esc(tr('tierNeedsRatesPill')) + '</span>'
       : ''}</td>
@@ -19698,6 +20040,12 @@ async function saveTierDialog(){
   };
   if(!form.name){ msg('tierDialogMsg', tr('tierNameRequiredMsg'), 'err'); return; }
   const row = tierFormPayload(openTier, form, crypto.randomUUID());
+  // Held while the write is out, as the catalog dialogs' Save is: a new tier
+  // gets a fresh sync_id per call, so a double tap added it twice, and the
+  // copy showed up in every quote's tier picker. a351.
+  const saveBtn = $('tierDialogSave');
+  if (saveBtn) saveBtn.disabled = true;
+  try {
   // Upsert by (company_id, sync_id): a new tier inserts, an edited one
   // updates in place -- the same unique index the phone's own sync relies on.
   const { error } = await db.from('pricing_tiers')
@@ -19705,6 +20053,8 @@ async function saveTierDialog(){
   if(error){ msg('tierDialogMsg', error.message, 'err'); return; }
   $('tierOverlay').classList.remove('on');
   await refreshTiers();
+  } catch (e) { msg('tierDialogMsg', String(e?.message || e), 'err'); }
+  finally { if (saveBtn) saveBtn.disabled = false; }
 }
 
 async function retireTierRow(syncId, name){
@@ -19729,19 +20079,37 @@ async function retireTierRow(syncId, name){
   await refreshTiers();
 }
 
+// `tiers` only refreshes after the insert lands, so `tiers.length` alone let
+// a double tap insert the whole starter set twice (fresh sync_ids each
+// time). Two buttons reach it (Settings and the setup wizard), and the
+// wizard can re-render its button mid-insert, so the hold is a flag, with
+// both buttons dimmed while it is set.
+let starterTiersBusy = false;
+function setStarterTiersBusy(on){
+  starterTiersBusy = on;
+  for (const id of ['tierAddStarter', 'sw_tier_starter']) { const b = $(id); if (b) b.disabled = on; }
+}
 async function addStarterTiers(){
-  if(!canEdit() || tiers.length) return;
-  const { data } = await db.from('company_settings').select('settings')
-    .eq('company_id', profile.company_id).maybeSingle();
-  const s = data?.settings || {};
+  if(!canEdit() || tiers.length || starterTiersBusy) return;
   const rows = starterTierRows();
   const payload = rows.map(r => ({ ...r, sync_id: crypto.randomUUID(), company_id: profile.company_id }));
-  const { error } = await db.from('pricing_tiers').insert(payload);
   // Reachable from the Settings panel directly, or from inside the setup
   // wizard's own Pricing tiers step -- #tierMsg sits on the Settings tab,
   // which the wizard's overlay covers, so the wizard's own #swMsg gets it.
-  if(error){ msg((sw && swCurrentKey()==='tiers') ? 'swMsg' : 'tierMsg', error.message, 'err'); return; }
-  await refreshTiers();
+  const box = () => (sw && swCurrentKey()==='tiers') ? 'swMsg' : 'tierMsg';
+  // Held through the reload too: until refreshTiers fills `tiers` and hides
+  // the buttons, a tap would pass the `tiers.length` check again.
+  let inserted = false;
+  setStarterTiersBusy(true);
+  try {
+    const { error } = await db.from('pricing_tiers').insert(payload);
+    if(error){ msg(box(), error.message, 'err'); return; }
+    inserted = true;
+    await refreshTiers();
+  } catch (e) {
+    // A failed reload after a saved insert is not a failed add.
+    if(!inserted) msg(box(), String(e?.message || e), 'err');
+  } finally { setStarterTiersBusy(false); }
 }
 
 /* ===================== Settings: build templates ==========================
@@ -19906,10 +20274,18 @@ async function saveTplDialog(){
     sync_id: openTpl ? openTpl.sync_id : undefined,
     derived_from_sync_id: tplDerivedFrom,
   });
+  // Held while the write is out, as the tier dialog's Save is (a351): a new
+  // template has no sync_id yet and save_build_template mints one per call,
+  // so a double tap left two copies in every run's template picker. a354.
+  const saveBtn = $('tplDialogSave');
+  if (saveBtn) saveBtn.disabled = true;
+  try {
   const { error } = await db.rpc('save_build_template', { p: payload });
   if(error){ msg('tplDialogMsg', error.message, 'err'); return; }
   $('tplOverlay').classList.remove('on');
   await reloadTemplates();
+  } catch (e) { msg('tplDialogMsg', String(e?.message || e), 'err'); }
+  finally { if (saveBtn) saveBtn.disabled = false; }
 }
 
 async function retireTemplate(syncId){
@@ -20426,12 +20802,23 @@ async function addJobCost(){
     amount,
     spent_at: new Date().toISOString(),
   };
+  // Add is held while the insert is out. Each call mints a fresh sync_id, so a
+  // double tap logged the same delivery twice: two expense rows, the job's
+  // costs (and its profit in Reports) off by the whole amount. The boxes are
+  // cleared on success, so a tap after the answer refuses as empty. A thrown
+  // (offline) insert shows a message instead of failing silently. a350.
+  const addBtn = $('jcAdd');
+  if (addBtn) addBtn.disabled = true;
+  try {
   const { error } = await db.from('expenses').insert(row);
   if(error){ msg('jcMsg', error.message, 'err'); return; }
   expenses.push(row);
   $('jc_desc').value=''; $('jc_amount').value='';
   msg('jcMsg', tr('jobCostAddedMsg'), 'ok');
-  renderJobCosts(openJob.sync_id);
+  // The sheet may have been closed while the insert was out.
+  if (openJob) renderJobCosts(openJob.sync_id);
+  } catch (e) { msg('jcMsg', String(e?.message || e), 'err'); }
+  finally { if (addBtn) addBtn.disabled = false; }
 }
 
 /** Soft-delete, same convention as retireCatalogItem -- a cost logged in
@@ -22229,7 +22616,13 @@ async function saveSatelliteRun(){
     split_rail_count: 2,
     is_teardown: false,
   };
-  const { error } = await db.from('fence_runs').insert(row);
+  // A thrown request (offline, a dropped connection) used to escape as an
+  // unhandled rejection: "Saving…" stayed up and Save stayed dimmed until the
+  // tool was reopened, with the trace still on screen. It now reads like a
+  // refused insert: a message, Save given back, nothing closed. a367.
+  let error;
+  try { ({ error } = await db.from('fence_runs').insert(row)); }
+  catch (e) { error = { message: String(e?.message || e) }; }
   if(error){
     msg('satMsg', tr('satSaveErr', error.message), 'err');
     $('satSave').disabled = false;
@@ -23159,7 +23552,16 @@ $('re_save').addEventListener('click', async () => {
     start_joint: runEdit.startJoint,
     end_joint: runEdit.endJoint,
   };
-  const wr = await db.from('fence_runs').update(patch).eq('id', runEdit.run.id);
+  // A THROWN write (offline, a dropped connection) is a failure like a
+  // refusal: Save comes back live, "Saving…" is replaced by the reason, and
+  // the sheet stays open with the edit in it, so a retry needs no redrawing.
+  let wr;
+  try {
+    wr = await db.from('fence_runs').update(patch).eq('id', runEdit.run.id);
+  } catch (e) {
+    const raw = e instanceof Error ? e.message : String(e ?? '');
+    wr = { error: { message: plainError(raw) || tr('errNetwork') } };
+  }
   $('re_save').disabled = false;
   if (wr.error) { msg('re_msg', tr('reSaveFailed', wr.error.message), 'err'); return; }
   const jobId = openJob ? openJob.id : null;
@@ -23167,8 +23569,10 @@ $('re_save').addEventListener('click', async () => {
   msg('jobRunsMsg', tr('reSaved'), 'ok');
   // Re-read rather than patch this page's copy: the trigger may have just
   // withdrawn the approval and bumped the job's own columns, and the sheet
-  // must show what the row actually says now.
-  await loadAll();
+  // must show what the row actually says now. The correction IS saved, so a
+  // reread that throws must not swallow the redraw below.
+  try { await loadAll(); }
+  catch (e) { console.warn('loadAll after a run correction failed:', e); }
   if (jobId && $('jobOverlay').classList.contains('on')) showJob(jobId);
 });
 
@@ -23222,7 +23626,7 @@ function renderJobCrewAccess(){
   }
   const nameOf = sid => { const e = workerBySync(sid); return (e && e.name) || tr('jobCrewGone'); };
   const badge = sid => employeeLoginState(workerBySync(sid)) === 'none'
-    ? ` <span class="pill warn" style="font-size:10px" title="${esc(tr('jobCrewNoLogin'))}">${esc(tr('crewNoLoginBadge'))}</span>` : '';
+    ? ` <span class="pill warn" style="white-space:normal" title="${esc(tr('jobCrewNoLogin'))}">${esc(tr('crewNoLoginBadge'))}</span>` : '';
   const chip = a => {
     const who = nameOf(a.employee_sync_id);
     return `<span style="${JCA_CHIP}">${esc(who)}${badge(a.employee_sync_id)}` +
@@ -23440,6 +23844,12 @@ function renderJobExtras(){
 
 async function addPunchItem(){
   if (!canEdit() || !openJob) return;
+  // Every call mints a fresh sync_id, so a second call while the insert is
+  // out writes a second, duplicate item. Add is held until the answer. Enter
+  // in the box calls this too (and a held Enter repeats), which a disabled
+  // button can't stop, so its disabled state is checked here as the flag.
+  const addBtn = $('punchAdd');
+  if (addBtn && addBtn.disabled) return;
   const text = ($('punchNew').value || '').trim();
   if (!text) return msg('punchMsg', tr('jobPunchNeedText'), 'err');
   const row = {
@@ -23451,6 +23861,8 @@ async function addPunchItem(){
     resolved: false,
     updated_at: new Date().toISOString()
   };
+  if (addBtn) addBtn.disabled = true;
+  try {
   const { data, error } = await db.from('punch_list_items').insert(row).select('sync_id');
   if (error) return msg('punchMsg', plainError(error.message || String(error)), 'err');
   // A policy that filters an INSERT returns no rows and no error, which
@@ -23459,7 +23871,12 @@ async function addPunchItem(){
   if (!data || !data.length) return msg('punchMsg', tr('jobPunchNoRows'), 'err');
   $('punchNew').value = '';
   msg('punchMsg', '', 'ok');
-  await loadJobExtras(openJob.sync_id);
+  } catch (e) {
+    return msg('punchMsg', plainError((e && e.message) || String(e)), 'err');
+  }
+  finally { if (addBtn) addBtn.disabled = false; }
+  // The sheet may have been closed while the insert was out.
+  if (openJob) await loadJobExtras(openJob.sync_id);
 }
 
 async function setPunchResolved(syncId, done){
@@ -23556,8 +23973,7 @@ async function showJob(id){
   // priced-by readouts. See paintJobReadouts.
   paintJobReadouts();
 
-  $('j_scheduled_date').value=openJob.scheduled_date
-    ? new Date(openJob.scheduled_date).toISOString().slice(0,10) : '';
+  $('j_scheduled_date').value=localDayInput(openJob.scheduled_date);
   // Only people still on the crew can be given new work.
   const sel = $('j_assigned_employee_id');
   // Someone who assigns work is offered the whole crew, not whatever rows the
@@ -23904,8 +24320,8 @@ async function saveJob(){
   // -SCHEDULE_AND_ASSIGN. Left out, the columns are simply not written.
   const dateEl = $('j_scheduled_date'), leadEl = $('j_assigned_employee_id');
   if (!dateEl.disabled) {
-    const dt = dateEl.value;
-    patch.scheduled_date = dt ? new Date(dt+'T08:00:00').toISOString() : null;
+    const sd = scheduledDatePatch(dateEl.value, openJob.scheduled_date);
+    if (sd !== undefined) patch.scheduled_date = sd;
   }
   // By sync id: the old column held the app's local row id, which means
   // nothing on any other device -- dashboard assignments never reached a phone.
@@ -25229,15 +25645,39 @@ async function wizAddRun(){
     manual_linear_feet: manualFeet, manual_corner_count: manualCorners,
   });
 
-  const { error } = await db.rpc('create_run_from_template', {
-    p_job_sync_id: wiz.job.sync_id, p_template_sync_id: wiz.templateSyncId, p_overrides: overrides,
-  });
+  // A thrown call (offline, a dropped connection) used to escape: "Saving…"
+  // stayed up and "Add this run" stayed dimmed until the wizard was closed.
+  // It now reads like a refusal, in the office's words. a375.
+  // The a376 form, so an Error("") or a thrown null never prints "Error" or
+  // "null" in red. a379.
+  const started = wiz;
+  let error;
+  try {
+    ({ error } = await db.rpc('create_run_from_template', {
+      p_job_sync_id: wiz.job.sync_id, p_template_sync_id: wiz.templateSyncId, p_overrides: overrides,
+    }));
+  } catch (e) {
+    error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+  }
   $('wz_add_run').disabled = false;
   if(error){ msg('wizRunMsg', error.message, 'err'); return; }
 
-  await loadAll();
-  wizRefreshJob();
+  // Closed (or closed and reopened on another job) while the call was out:
+  // the run IS saved, so reload the office list, but leave the wizard alone.
+  // `wiz` is null or someone else's now, and touching it threw before the
+  // reload ran, so the new run stayed off the jobs list until the next load. a379.
+  if (wiz !== started) {
+    try { await loadAll(); }
+    catch (e) { console.warn('wizAddRun: reload after the wizard closed failed', e); }
+    return;
+  }
+
+  // The run is saved. Clear the form even if the reload after it throws:
+  // otherwise the old values stay on screen and a second tap adds the same
+  // run again.
   wiz.currentRun = wizBlankRun();
+  try { await loadAll(); wizRefreshJob(); }
+  catch (e) { console.warn('wizAddRun: reload after a saved run failed', e); }
   msg('wizRunMsg', tr('wizRunAdded'), 'ok');
   await wizRenderStep();
 }
@@ -25438,7 +25878,15 @@ function wizRenderEstimateResult(){
   $('wizReprice').addEventListener('click', wizRunDryRun);
 }
 
+/* One "Add to catalog and re-price" at a time. Each call mints a fresh
+   sync_id, so a double tap inserted the same item twice: two rows in the
+   catalog and on every phone. Held through the reload and the re-price too,
+   because the form stays on screen until wizRenderEstimateResult replaces it.
+   A flag rather than the button alone: there is one form per missing part,
+   and a second form's button is not dimmed by the first. a361. */
+let wizCatAdding = false;
 async function wizAddCatalogItem(i, role, fenceType){
+  if(wizCatAdding) return;
   const name = $('wz_cat_name_'+i).value.trim();
   const unit = $('wz_cat_unit_'+i).value.trim() || 'EA';
   const price = num($('wz_cat_price_'+i).value);
@@ -25448,11 +25896,30 @@ async function wizAddCatalogItem(i, role, fenceType){
     name, role, fence_type: fenceType, unit, unit_price: price,
     taxable: true, is_active: true,
   };
-  const {error} = await db.from('material_items').insert(row);
-  if(error){ msg('wizEstMsg', error.message, 'err'); return; }
-  await loadAll();
-  wizRefreshJob();
-  await wizRunDryRun();
+  const btn = document.querySelector('[data-add-cat="' + i + '"]');
+  wizCatAdding = true;
+  if(btn) btn.disabled = true;
+  let inserted = false;
+  try {
+    const {error} = await db.from('material_items').insert(row);
+    if(error){ msg('wizEstMsg', error.message, 'err'); return; }
+    inserted = true;
+    // Saved: emptied, so if the reload below fails and the form stays, a
+    // second tap is refused as unnamed instead of adding it again.
+    const nameEl = $('wz_cat_name_'+i);
+    if(nameEl) nameEl.value = '';
+    await loadAll();
+    wizRefreshJob();
+    await wizRunDryRun();
+  } catch (e) {
+    // A thrown (offline) insert says so. After a saved insert -- the wizard
+    // closed mid-reload, or the reload failed -- the item is in the catalog,
+    // so it is not reported as a failed add.
+    if(!inserted) msg('wizEstMsg', String(e?.message || e), 'err');
+  } finally {
+    wizCatAdding = false;
+    if(btn) btn.disabled = false;
+  }
 }
 
 async function wizCommitEstimate(){
@@ -25497,7 +25964,7 @@ async function wizCommitEstimate(){
 
 function wizStepScheduleHtml(){
   const j = wiz.job;
-  const dateVal = j.scheduled_date ? new Date(j.scheduled_date).toISOString().slice(0,10) : '';
+  const dateVal = localDayInput(j.scheduled_date);
   const crewOpts = employees.filter(e=>e.is_active!==false)
     .map(e=>`<option value="${esc(String(e.sync_id))}" ${j.assigned_employee_sync_id===e.sync_id?'selected':''}>${esc(e.name)||esc(tr('jobCrewUnnamed'))}</option>`).join('');
   // Labels reuse the job sheet's keys: these inputs write the same job columns.
@@ -25536,9 +26003,7 @@ function wizStepScheduleHtml(){
 }
 
 async function wizSaveSchedule(){
-  const dt = $('wz_sched_date').value;
   const patch = {
-    scheduled_date: dt ? new Date(dt+'T08:00:00').toISOString() : null,
     estimated_duration_hours: num($('wz_sched_hours').value),
     assigned_employee_sync_id: $('wz_sched_crew').value || null,
     deposit_amount: num($('wz_deposit').value),
@@ -25546,6 +26011,8 @@ async function wizSaveSchedule(){
     hoa_approval_status: $('wz_hoa_status').value,
     permit_number: $('wz_permit_number').value, permit_status: $('wz_permit_status').value,
   };
+  const sd = scheduledDatePatch($('wz_sched_date').value, wiz.job.scheduled_date);
+  if (sd !== undefined) patch.scheduled_date = sd;
   if(!wiz.revisit) patch.wizard_step = 7;
   const {error} = await wizPatchJob(patch);
   if(error){ msg('wizMsg', error.message, 'err'); return false; }
@@ -28617,8 +29084,23 @@ function showCrewInviteNotice(html, kind){
   el.className = 'msg ' + (kind||'info');
 }
 
+/* ONE INVITATION AT A TIME PER ADDRESS. A double tap on "Resend invite" sent
+   two requests, and invite-crew mails the same team code each time: the crew
+   member got two identical letters and the company spent two of its twenty
+   invitations an hour. Keyed by address, not by row, so Save sending to a
+   just-changed email is never held up by an older one still out. The set
+   survives the crew table repainting underneath, which a disabled button
+   alone would not (the button is rebuilt enabled). a346. */
+const crewInvitesOut = new Set();
 async function sendCrewInvite(emp){
   if(!emp || !emp.email) return;
+  const key = String(emp.email).trim().toLowerCase();
+  if(crewInvitesOut.has(key)) return;
+  crewInvitesOut.add(key);
+  try { await sendCrewInviteNow(emp); }
+  finally { crewInvitesOut.delete(key); }
+}
+async function sendCrewInviteNow(emp){
   showCrewInviteNotice(esc(tr('empEmailingMsg', emp.name||emp.email)), 'working');
   const { body, status } = await callInviteCrew({
     employee_sync_id: emp.sync_id, name: emp.name, email: emp.email, role: emp.role,
@@ -28789,11 +29271,24 @@ async function saveEmp(){
   // gets no error at all.
   // The sheet closes on a good save, so closing on that announced a pay rate
   // or phone number that was never written.
-  const res = openEmp
-    ? await db.from('employees').update(patch).eq('id',openEmp.id).select('id')
-    // sync_id back, so a brand-new crew member can be invited by the same
-    // call below without a second round trip to find their row again.
-    : await db.from('employees').insert({...patch,company_id:profile.company_id}).select('sync_id');
+  // Save is held while the write is out, as saveJob does: a double tap on a
+  // NEW crew member inserted two rows (the same person twice on the Team
+  // list), and on an existing one both saves still saw the old email and
+  // could each send an invitation. Released before the sheet closes, in the same
+  // turn, so no click lands in between. The sheet's button is static markup,
+  // so loadAll repainting the Team table never re-enables it early. a347.
+  const saveBtn = $('saveEmp');
+  saveBtn.disabled = true;
+  let res;
+  try {
+    res = openEmp
+      ? await db.from('employees').update(patch).eq('id',openEmp.id).select('id')
+      // sync_id back, so a brand-new crew member can be invited by the same
+      // call below without a second round trip to find their row again.
+      : await db.from('employees').insert({...patch,company_id:profile.company_id}).select('sync_id');
+  }
+  catch (e) { res = { error: { message: String(e?.message || e) } }; }
+  finally { saveBtn.disabled = false; }
   if(res.error){
     // 23505 is the unique-violation code Postgres uses once
     // supabase_employee_profile_link_unique.sql is applied -- the honest
@@ -28988,6 +29483,20 @@ async function loadSettings(){
 
 async function saveSettings(){
   if(!canEdit()) return;
+  // Save is held while the save is out, as saveJob and saveEmp are. A double
+  // tap ran every write twice, and on a company's first vinyl defaults each
+  // save_build_template call minted its own template (no sync_id yet), so a
+  // second "Vinyl privacy 6 ft" was left in every run's template picker. The
+  // body stays nested in here because six test harnesses lift this one
+  // function whole. A thrown (offline) request becomes the usual message
+  // instead of a stuck button. a348.
+  const saveBtn = $('saveSettings');
+  if (saveBtn) saveBtn.disabled = true;
+  try { await writeSettings(); }
+  catch (e) { msg('setMsg', String(e?.message || e), 'err'); }
+  finally { if (saveBtn) saveBtn.disabled = false; }
+
+  async function writeSettings(){
   // A blank number field is "I did not set this", not "set this to zero".
   //
   // num('') is 0, so leaving a box empty used to write a real zero over a real
@@ -29260,6 +29769,7 @@ async function saveSettings(){
   const sp = await db.rpc('my_setup_progress');
   setupSteps = sp.error ? [] : (sp.data || []);
   renderSetup();
+  } // writeSettings
 }
 
 /* ---------- the company's logo ----------
@@ -29680,7 +30190,7 @@ function renderOtherMethods(list){
              autocomplete="off" spellcheck="false" placeholder="${esc(tr('payMethOtherNamePh'))}">
       <input class="pm_other_detail" maxlength="${PAY_OTHER_DETAIL_MAX}" value="${esc(r.detail)}"
              autocomplete="off" spellcheck="false" placeholder="${esc(tr('payMethOtherDetailPh'))}">
-      <button class="btn" type="button" data-pm-other-del="${i}">${esc(tr('payMethOtherRemove'))}</button>
+      <button class="btn btn-ghost" type="button" data-pm-other-del="${i}">${esc(tr('payMethOtherRemove'))}</button>
     </div>`).join('');
   box.querySelectorAll('[data-pm-other-del]').forEach(b => b.addEventListener('click', () => {
     const cur = readOtherMethodsForm();
@@ -31694,8 +32204,16 @@ function paintMailLabels(){
 }
 
 async function addMailLabel(){
+  // Add is held while the insert is out. Without it a double tap (or a held
+  // Enter, which repeats and bypasses a disabled button, hence the check here)
+  // saved the label, then the second insert hit the unique index and painted
+  // "That label already exists" over the success.
+  const addBtn = $('mlb_add');
+  if (addBtn && addBtn.disabled) return;
   const name = $('mlb_name').value.trim();
   if (!name) return;
+  if (addBtn) addBtn.disabled = true;
+  try {
   const { error } = await db.from('mail_labels')
     .insert({ company_id: profile.company_id, created_by: profile.id, name });
   if (error) {
@@ -31704,6 +32222,10 @@ async function addMailLabel(){
     msg('mlb_msg', /duplicate|unique/i.test(error.message) ? tr('setLblDupe') : plainError(error.message), 'err');
     return;
   }
+  } catch (e) {
+    return msg('mlb_msg', plainError((e && e.message) || String(e)), 'err');
+  }
+  finally { if (addBtn) addBtn.disabled = false; }
   $('mlb_name').value = '';
   msg('mlb_msg', '', '');
   loadMailLabels();
@@ -31793,6 +32315,12 @@ function tplFormFill(t){
 }
 
 async function saveTemplate(){
+  // Save is held while the write is out. Without it a double tap on a new
+  // template saved it, then the second insert hit mail_templates_company_name_idx
+  // and painted a red unique violation over "Saved". The check here as well as
+  // the dimmed button, the a355 way, so any later Enter path is held too. a362.
+  const saveBtn = $('mtp_save');
+  if (saveBtn && saveBtn.disabled) return;
   const name = $('mtp_name').value.trim();
   // A template with no name cannot be picked out of a list later, so it is
   // refused here rather than saved as "(untitled)" three times over.
@@ -31802,10 +32330,31 @@ async function saveTemplate(){
     name, subject: $('mtp_subject').value.trim(), body: $('mtp_body').value,
     updated_at: new Date().toISOString(),
   };
-  const res = tplEditing
-    ? await db.from('mail_templates').update(row).eq('id', tplEditing).select('id').maybeSingle()
-    : await db.from('mail_templates').insert(row).select('id').maybeSingle();
+  if (saveBtn) saveBtn.disabled = true;
+  // The id being saved, read once: a tap on another template while the write
+  // is out changes tplEditing.
+  const editId = tplEditing;
+  let res;
+  try {
+    res = editId
+      ? await db.from('mail_templates').update(row).eq('id', editId).select('id').maybeSingle()
+      : await db.from('mail_templates').insert(row).select('id').maybeSingle();
+  } catch (e) {
+    // Offline: the request throws instead of answering. The form keeps what
+    // was typed.
+    return msg('mtp_msg', plainError((e && e.message) || String(e)), 'err');
+  }
+  finally { if (saveBtn) saveBtn.disabled = false; }
   if (res.error) { msg('mtp_msg', plainError(res.error.message), 'err'); return; }
+  if (editId && !res.data) {
+    // The update matched no row: the template was deleted (another tab, a
+    // colleague) and nothing was saved. Said so instead of "Saved". The typed
+    // text stays, and the next Save adds it as a new template. a363.
+    if (tplEditing === editId) tplEditing = null;
+    msg('mtp_msg', tr('setTplGone'), 'err');
+    loadTemplateSettings();
+    return;
+  }
   msg('mtp_msg', tr('setTplSaved'), 'ok');
   tplFormFill(null);
   loadTemplateSettings();
@@ -32057,7 +32606,16 @@ function wireSeatMailToggles(rows){
       const who = rows.find(r => r.id === id)?.full_name || tr('seatThisPerson');
       const want = cb.checked;
       cb.disabled = true;
-      const { error } = await db.rpc('set_mail_access', { p_profile: id, p_allowed: want });
+      // A THROWN call (offline, a dropped connection) used to escape: the box
+      // stayed dimmed AND kept the new tick, which was never saved -- an owner
+      // read "allowed" beside someone who still can't use company mail. Now a
+      // throw reads like a refusal: the tick goes back and the box is live. a394.
+      let error;
+      try {
+        ({ error } = await db.rpc('set_mail_access', { p_profile: id, p_allowed: want }));
+      } catch (e) {
+        error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+      }
       cb.disabled = false;
       if (error) { cb.checked = !want; return msg('seatMsg', error.message, 'err'); }
       msg('seatMsg', tr(want ? 'setMailAccessGranted' : 'setMailAccessRevoked', who), 'ok');
@@ -32990,6 +33548,7 @@ function switchTab(name){
     // A sidebar button marks the workspace; a view button marks the view.
     const want = t.closest('#officeSide') ? ws : name;
     t.classList.toggle('on', t.dataset.tab === want);
+    markCurrent(t, t.dataset.tab === want);
   });
   // One bar visible at a time, and only for a workspace that has views.
   document.querySelectorAll('.vbar').forEach(b=>{
@@ -32998,6 +33557,7 @@ function switchTab(name){
   // Any real tab switch closes the Jobs map view, which is not a switchTab
   // target itself (see the #vtabMap handler).
   $('vtabMap').classList.remove('on');
+  markCurrent($('vtabMap'), false);
   $('jobsMapView').style.display='none';
   ['dash','jobs','mail','cal','pipe','prod','materials','crew','time','catalog','reports','automation','settings','billing','trash']
     .forEach(n=>$('tab-'+n).style.display=(n===name)?'block':'none');
@@ -33041,6 +33601,18 @@ function switchTab(name){
 }
 document.querySelectorAll('.tab').forEach(t=>
   t.addEventListener('click',()=>switchTab(t.dataset.tab)));
+
+/* WHICH PAGE YOU ARE ON, FOR A SCREEN READER. `.on` is only a colour, so a
+   blind user heard "Jobs, button" whether or not Jobs was open. aria-current
+   is the nav pattern (not role="tab": these switch whole pages, and a tablist
+   would promise arrow-key handling that a sidebar of fifteen doesn't have).
+   The sidebar marks the workspace and the view bar the view, the same two
+   things `.on` marks. Set and cleared together with `.on`, never alone. */
+function markCurrent(el, on){
+  if (!el) return;
+  if (on) el.setAttribute('aria-current', 'page');
+  else el.removeAttribute('aria-current');
+}
 
 /* The action centre's tabs. Bound once at load, like the nav above: these
    four buttons exist in the markup, they are never rebuilt, and rebinding
@@ -33215,8 +33787,17 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
   // approved again while this sheet sat open the withdrawal is settled, and
   // writing the old drawing back would take that new approval away instead of
   // putting the old one back.
-  const check = await db.from('quote_reapprovals')
-    .select('id,resolved_at').eq('id', row.id).maybeSingle();
+  //
+  // A THROWN call (offline, a dropped connection) is a failure like a refusal:
+  // the button comes back and "Putting the drawing back…" is replaced by the
+  // reason, instead of both staying up for good.
+  const thrown = (e) => ({ error: { message:
+    plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') } });
+  let check;
+  try {
+    check = await db.from('quote_reapprovals')
+      .select('id,resolved_at').eq('id', row.id).maybeSingle();
+  } catch (e) { check = thrown(e); }
   if (check.error) {
     btn.disabled = false;
     msg('reapprovalHistoryMsg', tr('reapprovalRestoreFailed', check.error.message), 'err');
@@ -33224,7 +33805,8 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
   }
   if (!check.data || check.data.resolved_at) {
     const stale = openJob.id;
-    await loadAll();
+    try { await loadAll(); }
+    catch (e) { console.warn('loadAll after a settled withdrawal failed:', e); }
     if ($('jobOverlay').classList.contains('on')) showJob(stale);
     msg('reapprovalHistoryMsg', tr('reapprovalRestoreResolvedMeanwhile'), 'info');
     return;
@@ -33243,7 +33825,9 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
     patch.manual_corner_count = st.corners;
     patch.is_teardown         = st.teardown;
   }
-  const wr = await db.from('fence_runs').update(patch).eq('id', st.run.id);
+  let wr;
+  try { wr = await db.from('fence_runs').update(patch).eq('id', st.run.id); }
+  catch (e) { wr = thrown(e); }
   if (wr.error) {
     btn.disabled = false;
     msg('reapprovalHistoryMsg', tr('reapprovalRestoreFailed', wr.error.message), 'err');
@@ -33264,7 +33848,10 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
   // purpose -- the database writes its own rows in this table in English, and a
   // history whose language depends on which chair typed it reads as two systems
   // rather than one.
-  const logged = await db.from('field_changes').insert({
+  // The drawing IS written by now, so a thrown insert is reported the way a
+  // refused one is ("tell the crew yourself"), never as the restore failing.
+  let logged;
+  try { logged = await db.from('field_changes').insert({
     company_id: profile.company_id,
     sync_id: crypto.randomUUID(),
     job_sync_id: openJob.sync_id,
@@ -33279,7 +33866,7 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
           + ' was put back.'),
     changed_by: profile.full_name || 'The office',
     changed_by_role: profile.role || '',
-  });
+  }); } catch (e) { logged = thrown(e); }
   if (logged.error)
     console.warn('restore: field_changes row not written', logged.error.message);
 
@@ -33289,13 +33876,19 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
   // was re-priced since, the ordinary outcome is that the drawing goes back and
   // the approval does not -- a success with a second half to explain, not a
   // failure, so it must not be shown as one.
+  //
+  // If that reread throws, this page's copy of the job is the one from BEFORE
+  // the write, so reading it would say "the approval did not come back" with
+  // no evidence either way. Say only what is known: the drawing is back.
   const reopen = openJob.id;
-  await loadAll();
+  let reread = true;
+  try { await loadAll(); }
+  catch (e) { reread = false; console.warn('loadAll after a drawing restore failed:', e); }
   if ($('jobOverlay').classList.contains('on')) showJob(reopen);
   const after = jobs.find(x => String(x.id) === String(reopen));
-  const approvalBack = !!after && !after.reapproval_required_at;
-  const outcome = approvalBack
-    ? tr('reapprovalRestoreDoneApproved') : tr('reapprovalRestoreDoneWaiting');
+  const approvalBack = reread && !!after && !after.reapproval_required_at;
+  const outcome = !reread ? tr('reapprovalRestoreDoneUnchecked')
+    : approvalBack ? tr('reapprovalRestoreDoneApproved') : tr('reapprovalRestoreDoneWaiting');
   // A record that was not written is the crew not being told, so it is said out
   // loud rather than left in the console. It also drops the message out of 'ok':
   // msg() strips an 'ok' message's styling after a couple of seconds -- it
@@ -33388,8 +33981,10 @@ $('openImport').addEventListener('click',()=>{ $('impOverlay').classList.add('on
 $('vtabMap').addEventListener('click',()=>{
   ['jobs','pipe','prod'].forEach(n=>{ $('tab-'+n).style.display='none'; });
   document.querySelectorAll('.vbar[data-ws="jobs"] .tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.vbar[data-ws="jobs"] .tab').forEach(t=>markCurrent(t, false));
   $('jobsMapView').style.display='block';
   $('vtabMap').classList.add('on');
+  markCurrent($('vtabMap'), true);
   renderJobsMap().catch(e=>{
     console.error('renderJobsMap threw:', e);
     $('mapNote').textContent=tr('mapGeocoderDownNote');
@@ -33459,7 +34054,7 @@ $('pm_other_add')?.addEventListener('click',()=>{
              autocomplete="off" spellcheck="false" placeholder="${esc(tr('payMethOtherNamePh'))}">
       <input class="pm_other_detail" maxlength="${PAY_OTHER_DETAIL_MAX}" value=""
              autocomplete="off" spellcheck="false" placeholder="${esc(tr('payMethOtherDetailPh'))}">
-      <button class="btn" type="button" data-pm-other-del="${cur.length - 1}">${esc(tr('payMethOtherRemove'))}</button>
+      <button class="btn btn-ghost" type="button" data-pm-other-del="${cur.length - 1}">${esc(tr('payMethOtherRemove'))}</button>
     </div>`);
   box.lastElementChild.querySelector('[data-pm-other-del]').addEventListener('click', () => {
     const now = readOtherMethodsForm();
@@ -33480,7 +34075,115 @@ $('catFilter').addEventListener('input',renderCatalog);
 // Report filters
 $('xpClose').addEventListener('click', hideExplain);
 $('xpOverlay').addEventListener('click', e => { if(e.target.id === 'xpOverlay') hideExplain(); });
-document.addEventListener('keydown', e => { if(e.key === 'Escape') hideExplain(); });
+/* ESCAPE CLOSES THE TOP SHEET (a368). One handler for every overlay sheet
+   (this one included -- it used to have its own Escape line, which ran
+   before this and let one key press close two stacked sheets). It never
+   hides a sheet itself: it presses that sheet's own Close button, so the
+   compose draft save, the price-change busy hold and the wizard's return
+   from the satellite tool all run exactly as for a tap. Only the TOP sheet
+   closes: at equal z-index the later one in the DOM paints on top (see
+   the wizOverlay comment). It stays out of the way while the owner is
+   typing in a field (Escape there must not throw away a half-filled job
+   sheet, which has no unsaved-changes guard), while an IME is composing,
+   and while the confirm dialog is up (that one closes itself on Escape). */
+const SHEET_ESC_TYPING = 'textarea, select, [contenteditable=""], [contenteditable="true"], '
+  + 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])'
+  + ':not([type=reset]):not([type=range]):not([type=color]):not([type=file])';
+function sheetEscape(e){
+  // e.repeat: a held key must not close the stacked sheets one after another.
+  if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || e.isComposing) return;
+  if ($('askDialog')?.open) return;
+  const t = e.target;
+  if (t && typeof t.closest === 'function' && t.closest(SHEET_ESC_TYPING)) return;
+  const open = document.querySelectorAll('.overlay.on');
+  const top = open.length ? open[open.length - 1] : null;
+  const btn = top && top.querySelector('.sheet-head button[data-t$="CloseBtn"]');
+  if (!btn || btn.disabled) return;
+  e.preventDefault();
+  btn.click();
+}
+document.addEventListener('keydown', sheetEscape);
+/* TAB STAYS INSIDE THE TOP SHEET (a369). The sheets are drawn over the
+   page, but Tab used to walk off the last field into the sidebar and the
+   jobs table hidden behind the backdrop, so a keyboard user lost their
+   place with no visible focus. Tab from the last control goes back to the
+   first, Shift+Tab from the first goes to the last, and a Tab while focus
+   is still behind the sheet (on the button that opened it, or on the page
+   after a click) moves into the sheet. Only the top sheet counts, the same
+   rule as sheetEscape. The confirm dialog is a modal <dialog> and traps
+   focus itself, so it is left alone. Nothing moves focus when a sheet
+   opens, so no opener changes. */
+const SHEET_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), '
+  + 'select:not([disabled]), textarea:not([disabled]), summary, [tabindex], '
+  + '[contenteditable=""], [contenteditable="true"]';
+function sheetTabStops(sheet){
+  return Array.from(sheet.querySelectorAll(SHEET_FOCUSABLE)).filter(el =>
+    el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0
+    // Only the checked radio of a group is a Tab stop.
+    && !(el.type === 'radio' && !el.checked && el.name
+         && sheet.querySelector('input[type=radio][name="' + CSS.escape(el.name) + '"]:checked')));
+}
+function sheetTabTrap(e){
+  if (e.key !== 'Tab' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  if ($('askDialog')?.open) return;
+  const open = document.querySelectorAll('.overlay.on');
+  const top = open.length ? open[open.length - 1] : null;
+  if (!top) return;
+  const stops = sheetTabStops(top);
+  if (!stops.length) return;
+  const first = stops[0], last = stops[stops.length - 1];
+  const at = document.activeElement;
+  let to = null;
+  if (!at || !top.contains(at)) to = e.shiftKey ? last : first;
+  else if (e.shiftKey && at === first) to = last;
+  else if (!e.shiftKey && at === last) to = first;
+  if (!to) return;
+  to.focus();
+  // Claim the key only if focus really moved; otherwise the browser's own
+  // Tab still runs, so a control that refuses focus can never leave Tab dead.
+  if (document.activeElement === to) e.preventDefault();
+}
+document.addEventListener('keydown', sheetTabTrap);
+/* FOCUS GOES BACK TO THE OPENER (a370). When a sheet closed, focus was
+   left on its now-hidden Close button (or dropped to the page), so the
+   next Tab started from the top of the office and a keyboard user lost
+   their place. One observer watches every overlay's class: when a sheet
+   gains .on it remembers what had focus (the button that opened it), and
+   when it loses .on it puts focus back there. No opener changes. It only
+   steps in if focus is still inside the closed sheet or on the page body,
+   so code that moved focus on purpose wins; it skips an opener that has
+   since been re-rendered away, hidden or disabled, or that sits behind a
+   sheet still open (only the top sheet's own buttons qualify); and it
+   never refocuses a text field, which would pop a phone's keyboard. */
+const sheetOpeners = new Map();
+function sheetFocusReturn(records){
+  const seen = new Set();
+  for (const r of records) {
+    const o = r.target;
+    if (seen.has(o)) continue;
+    seen.add(o);
+    const on = o.classList.contains('on'), was = sheetOpeners.has(o);
+    const at = document.activeElement;
+    if (on && !was) {
+      sheetOpeners.set(o, at && at !== document.body && !o.contains(at) ? at : null);
+    } else if (!on && was) {
+      const back = sheetOpeners.get(o);
+      sheetOpeners.delete(o);
+      if (!back || !back.isConnected || back.disabled || !back.getClientRects().length) continue;
+      if (typeof back.matches === 'function' && back.matches(SHEET_ESC_TYPING)) continue;
+      if (at && at !== document.body && !o.contains(at)) continue;
+      const open = document.querySelectorAll('.overlay.on');
+      const top = open.length ? open[open.length - 1] : null;
+      if (top && !top.contains(back)) continue;
+      back.focus({ preventScroll: true });
+    }
+  }
+}
+{
+  const sheetWatch = new MutationObserver(sheetFocusReturn);
+  document.querySelectorAll('.overlay').forEach(o =>
+    sheetWatch.observe(o, { attributes: true, attributeFilter: ['class'] }));
+}
 
 document.querySelectorAll('#repPresets .chip').forEach(c=>c.addEventListener('click',()=>{
   document.querySelectorAll('#repPresets .chip').forEach(x=>x.classList.remove('on'));

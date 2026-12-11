@@ -308,8 +308,8 @@ ok("8a2 panels and KPI tiles then lift by exactly one token, defined in both the
 }
 ok("8b no thick left accent bar is left on the setup panel",
    !/id="setupPanel" style="display:none;border-left:3px/.test(page));
-ok("8c table headers are a quiet uppercase 11px on the canvas colour",
-   /th\{background:var\(--paper\);font-size:11px/.test(css));
+ok("8c table headers are a quiet uppercase 12px (the text floor, a382) on the canvas colour",
+   /th\{background:var\(--paper\);font-size:12px/.test(css));
 ok("8d rows are divided by the divider token, not the card border",
    /td\{[^}]*border-bottom:1px solid var\(--divider\)/.test(css));
 /* STATUS IS STILL METADATA, and on 3 Dec 2026 it got its ground back.
@@ -322,7 +322,7 @@ ok("8d rows are divided by the divider token, not the card border",
    outrank a bare .pill.DRAFT no longer have to be fought at all --
    nothing here touches background or color. */
 ok("8e the five statuses are one compact tinted badge rule, not five",
-   /\.pill\.DRAFT,\.pill\.SENT,\.pill\.ACCEPTED,\.pill\.COMPLETED,\.pill\.DECLINED\{\s*display:inline-flex;align-items:center;gap:6px;border-radius:5px;/.test(css));
+   /\.pill\.DRAFT,\.pill\.SENT,\.pill\.ACCEPTED,\.pill\.COMPLETED,\.pill\.DECLINED\{\s*display:inline-flex;align-items:center;gap:6px;border-radius:6px;/.test(css));
 ok("8f each carries a 6px dot in its own text colour, so both themes follow",
    /\.pill\.DECLINED::before\{\s*content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor\}/.test(css));
 ok("8f2 and the badge rule sets no colour of its own, so the tints survive",
@@ -333,8 +333,8 @@ ok("8f3 the per-state tints are still there, all three theme forms",
    /:root:not\(\[data-theme="light"\]\) \.pill\.DECLINED\{background:#3E1A1A/.test(css));
 ok("8f4 CANARY: the old flattening really is gone, not merely outranked",
    !/\.pill\.DECLINED\{\s*background:none/.test(css) && !css.includes("background:none;border-radius:0;padding:0"));
-ok("8g while the Email tab's unread count stays a badge",
-   /\.tab \.mail-badge,\.pill\.mail-badge\{background:var\(--orange\)/.test(css));
+ok("8g while the Email tab's unread count stays a badge (on the CTA pair since cycle 13, a333)",
+   /\.tab \.mail-badge,\.pill\.mail-badge\{background:var\(--cta\);color:var\(--on-cta\)/.test(css));
 /* MONEY IN A TABLE IS A COLUMN. `.num` already said so and already existed;
    it was simply on 7 of the 32 cells that render money(). This asks the
    question of the templates rather than of the stylesheet, so a new table
