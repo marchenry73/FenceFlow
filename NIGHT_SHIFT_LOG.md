@@ -3421,3 +3421,43 @@ As proposed. The label is a new key `repPeopleNotActive` rather than `repScNoLon
 ### New ideas debated
 1. **Fold the plan and licence reads into one `maybeSingle()`:** survives as low (backlog). It saves a round trip without touching the name read.
 2. **Put the licence on the office PDF too:** KILLED for now. job-spec and hoa-letter already print it, and the office PDF is a separate surface with its own tests. Revisit with Phase 3's trust strip.
+
+## 2026-12-11, cycle 80: G2, the homeowner's quote says the rest is due when the work is finished (a404)
+
+### 1. Proposal & competitor benchmark
+- Top unchecked gap item (G2; also part of Phase 3's first bullet). Everything above it is done, a by-eye check, or an owner decision.
+- **The gap:** quote.html's totals read "Total $9,710 / Deposit to begin $1,800 / Left to pay $9,710". "Left to pay" is deliberately what is owed *today* (a69), so before the deposit it equals the Total, and nothing told the homeowner when the other $7,910 is due.
+- **Change:** one quiet `.depnote` line under the deposit: "The remaining $7,910.00 is due when the work is finished." (es "Los … restantes se pagan al terminar el trabajo.", fr "Les … restants sont à régler à la fin des travaux.").
+- **Benchmark:** Housecall Pro and Jobber show a "deposit due now" figure and the remaining balance with its timing (from general product knowledge, not checked online). FenceFlow's own home page promises "Deposit up front, balance on completion" (index.html step5P).
+
+### 2. Devil's advocate
+- **"Just rename the rows to 'Deposit due today' / 'Balance on completion'."** Wrong twice. "Today" is false on a quote opened days before approving, and it contradicts the paid-in-full note. "Left to pay" is the owed-now figure the pay panel, PDF and office all share (a69); relabelling it "on completion" would put the Total under a completion label. a47, a72 and a73 also pin these labels. Renaming is KILLED.
+- **Another figure clutters the column.** It's a sentence in the existing muted note style, not a money row. It shows only while the deposit is unpaid, which is when the confusion happens. Once the deposit is in, "Left to pay" already is this figure, so the line goes away.
+- **The contractor may not bill on completion.** The product has no payment-terms setting, and its own marketing states this model. Assumption noted for the owner. If they add progress billing later, the line is one string.
+- **Does it give away the deposit rule (a67: the purpose, never the arithmetic)?** No. Total minus deposit is already on the page as two figures. The line doesn't say how the deposit was worked out.
+- **ES/FR length, 360px, dark mode:** `.depnote` is `display:block`, 13px, `var(--muted)`, so it wraps on a phone. No new colour, no new element id, no server or schema change. The downloaded copy carries the same markup and rule (a67 already checks that the rule ships).
+- **Simpler option:** fold the figure into depositPurpose. Rejected: a67 forbids any figure in that sentence.
+
+### 3. Refined solution
+- Kept as proposed: shown only when the deposit is still owed (`depositDue>0.005`) and Total minus deposit is more than zero. Not shown when there's no deposit, when the deposit is paid, or when the deposit is the whole price.
+
+### 4. Implement
+- `website/quote.html`: `balanceOnCompletion` in en/es/fr, plus one gated `rows.push` inside the existing deposit block, after the purpose sentence.
+- `tests/a404-quote-balance-on-completion.test.mjs`: 6 tests on the page's real sliced totals block. Strings in all three languages; shown with the right figure; part-paid; hidden when paid, none or whole; an old server with no depositDue and string figures; a canary.
+
+### 5. Test, re-check & bug hunt
+- **Results:**
+  - a404 + a67 + a69 + a47 + a54 + quote-summary: 116/116.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`): **4332 tests, 4199 pass, 0 fail**, 130 skipped, 3 todo. The one ✖ listed is a26's known todo.
+  - Gates: **28/28**.
+- **Edge cases:**
+  - String figures ("5000") go through `Number()`.
+  - Missing depositDue falls back to the deposit asked.
+  - A depositDue of 0 or "0" means no line.
+  - Huge figures wrap (block note).
+  - The strings contain no markup characters (asserted), so leaving out `esc()` matches depositPaidSoFar.
+  - Double-click, offline, keyboard: no control added.
+- **Diff re-read:** clean. A stale comment above the deposit row ("Balance stays Total minus what was asked") predates this cycle; I left it alone and logged it in the backlog.
+- **Not run:**
+  - A real-browser 360px check (queued by eye).
+  - `scripts/run-offline-tests.mjs` (needs approval tonight). The equivalent sandboxed `node --test` run is above.

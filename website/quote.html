@@ -357,6 +357,12 @@ const L = {
        work himself and the weather moves it. Shown only when a deposit is
        actually asked for. */
     depositPurpose: 'Your deposit reserves your place on the schedule and pays for the materials. The rest covers the labor.',
+    /* WHEN the rest is paid (gap G2). "Left to pay" is what is still owed
+       today, so before the deposit comes in it equals the Total, and nothing
+       on the page said the remainder waits until the fence is up. The
+       product's own promise is "deposit up front, balance on completion"
+       (index.html step5P). %s is Total minus the deposit asked for. */
+    balanceOnCompletion: 'The remaining %s is due when the work is finished.',
     balanceDue: 'Left to pay',
     nothingLeftToPay: 'Nothing left to pay',
     totalLength: '%s ft total',
@@ -485,6 +491,7 @@ const L = {
     depositPaidSoFar: 'Ya se pagó %s — faltan %s antes de empezar.',
     depositPaidInFull: 'Pagado por completo — gracias. Recibimos %s.',
     depositPurpose: 'Su depósito aparta su turno en la agenda y paga los materiales. El resto cubre la mano de obra.',
+    balanceOnCompletion: 'Los %s restantes se pagan al terminar el trabajo.',
     balanceDue: 'Queda por pagar',
     nothingLeftToPay: 'Nada pendiente de pago',
     totalLength: '%s pies en total',
@@ -594,6 +601,7 @@ const L = {
     depositPaidSoFar: '%s déjà versé — il reste %s avant de commencer.',
     depositPaidInFull: 'Intégralement versé — merci. %s reçu.',
     depositPurpose: 'Votre acompte réserve votre place dans le planning et paie les matériaux. Le reste couvre la main-d’œuvre.',
+    balanceOnCompletion: 'Les %s restants sont à régler à la fin des travaux.',
     balanceDue: 'Reste à payer',
     nothingLeftToPay: 'Rien à payer',
     totalLength: '%s pi au total',
@@ -1140,6 +1148,15 @@ function render(){
     // sentence.test.mjs holds it to that on all three languages and all four
     // surfaces.
     rows.push('<div class="depnote"><span>'+esc(tr('depositPurpose'))+'</span></div>');
+    // WHEN the rest is due, with its figure (gap G2: deposit now, balance on
+    // completion). Only while some of the deposit is still owed: that is
+    // when "Left to pay" below still includes the deposit and so reads as the
+    // Total. Once the deposit is in, "Left to pay" IS this figure, and saying
+    // it twice is noise. Never when the deposit is the whole price.
+    const afterDeposit=(Number(q.total)||0)-(Number(q.deposit)||0);
+    if(depositDue>0.005 && afterDeposit>0.005){
+      rows.push('<div class="depnote"><span>'+tr('balanceOnCompletion', money(afterDeposit))+'</span></div>');
+    }
   }
   // OUTSIDE the deposit block on purpose. A job with no deposit asked for
   // showed no balance at all -- the same defect with the opposite sign.

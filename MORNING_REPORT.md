@@ -3431,3 +3431,14 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - **Killed for now:** the licence on the office PDF (job-spec and hoa-letter already print it).
   - **Not permitted:** an inline `node -e` file rewrite chained with `git diff` needed approval, so I did it with plain edits. Deleting the leftover `scanheld.tmp.mjs` also needs approval, so it's still in the worktree (backlog).
 
+- **Cycle 80 (G2, a404): the homeowner's quote says when the rest is due.**
+  - **What:** while the deposit is still owed, a quiet note under it reads "The remaining $7,910.00 is due when the work is finished." (es/fr too). It disappears once the deposit is paid, because "Left to pay" then already shows that figure. It never shows when there's no deposit or the deposit is the whole price. Page-only change: no server, schema or id change.
+  - **Why:** before the deposit, "Left to pay" equals the Total, so nothing told the homeowner the remainder waits until the fence is up. Housecall Pro and Jobber spell this out.
+  - **Assumption:** the balance is due on completion. That matches the home page's "deposit up front, balance on completion", but there's no payment-terms setting. If you bill in stages, it's one string to change.
+  - **Tests:** a404 (6 new, including a canary). Full sandboxed suite: 4332 / 4199 pass / 0 fail / 130 skipped / 3 todo. Gates 28/28.
+  - **Rejected:** renaming the rows to "Deposit due today" / "Balance on completion". "Today" is false on a quote approved later. "Left to pay" is the owed-now figure shared with the pay panel and PDF, and a47, a72 and a73 pin the labels.
+  - **Not run / not permitted:**
+    - Real-browser 360px check.
+    - `node scripts/run-offline-tests.mjs` needed approval, so I ran the sandboxed `node --test` equivalent.
+    - A heredoc append to the log needed approval, so I used plain edits.
+

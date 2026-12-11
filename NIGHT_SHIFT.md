@@ -22,7 +22,10 @@ FenceFlow already has: an online homeowner quote with signature and deposit pay 
 
 ### Gap-analysis Priority Queue (ranked; slot in beside the owner's phases, never ahead of Phase 2-3)
 - [x] G1 (cycle 79, a403: `company.license` from its own `license_no` read; shown in the header and the downloaded copy through one `contactLine()`; edge function needs a deploy by the owner). Show the contractor's licence number on quote.html, only when it's set. This needs an additive `company.license` in the quote payload (an edge function change; no schema change). Check the function's tests run offline first.
-- [ ] G2 (Phase 3). "Deposit due today" vs "Balance on completion" lines on quote.html, worded from the numbers the page already has.
+- [x] G2 (cycle 80, a404: a `.depnote` "The remaining $X is due when the work is finished." while the deposit is owed; the rows are not renamed, see the log). "Deposit due today" vs "Balance on completion" lines on quote.html, worded from the numbers the page already has.
+  - [ ] (cycle 80) By eye on /dev/ quote.html, light and dark, at 360px and desktop, en/es/fr: an unpaid-deposit quote shows the note under the deposit purpose sentence, wrapping in fr ("Les … restants sont à régler à la fin des travaux."). A paid-deposit quote shows no note.
+  - [ ] (cycle 80, owner decision) Is the balance always due on completion? If some jobs are billed in stages, a company setting would pick the wording.
+  - [ ] (cycle 80, low) quote.html's comment above the deposit row says "Balance stays Total minus what was asked". It predates a69's owed-now rule and is stale; reword it.
 - [ ] G3 (owner decision). A quote "valid until" date: a column plus a company default (for example 30 days), shown on quote.html and the PDF. Needs a migration, so not for overnight.
 - [ ] G4 (owner decision). An instant price range on lead.html (mySalesman-style), from the company's per-foot tiers.
 - [ ] G5 (Phase 3 / later). Side-by-side Good/Better/Best options on quote.html, built on the tiers the office already stores (`tierAdd`).
