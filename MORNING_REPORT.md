@@ -3038,4 +3038,9 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - A radio group: it changes keyboard behaviour.
     - A group name on the strip: dropped for now, because a242 pins the container tag exactly (backlogged).
   - **Not checked with a screen reader:** there's no browser here (backlogged as a /dev/ check). An untracked `scripts/.cycle8-append.cjs` from an earlier cycle is still in the worktree. I left it alone and didn't commit it.
+- **Cycle 40, a360: every office sheet's Close speaks the office language.**
+  - **Changed:** I audited all 14 overlay sheets. They already shared one Close look (`.btn.btn-sm.btn-ghost` with the word "Close" at the top right). The one real bug: the Reports "Where this comes from" sheet's `#xpClose` had no `data-t`, so a Spanish or French office read "Close" in English beside a translated title. It now uses `ciCloseBtn` (Cerrar / Fermer). `#closeJob`, `#impClose`, `#satClose` and `#closeEmp` also got `type="button"`, so a `<form>` added later can't turn them into submit buttons. No ids, handlers or styles changed.
+  - **Tests:** a360 (5 new) passes. Gates 28/28. Full sandboxed suite: 4072 tests, 3939 pass, 0 fail, 130 skipped, 3 todo (+5). a26's known todo is still listed under "failing tests", as expected.
+  - **Rejected:** a shared icon "×" close. It's a smaller target, and a word is clearer for a non-technical owner. I also held back Escape-to-close and a focus trap: the job sheet and the wizard have unsaved-change guards that Escape would have to go through (backlogged).
+  - **Note:** this cycle was found half-done in the worktree (markup, NIGHT_SHIFT.md and the test were written but not committed). I re-ran everything before committing. The empty untracked `scripts/.cycle8-append.cjs` is still left alone.
 

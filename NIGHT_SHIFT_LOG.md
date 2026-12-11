@@ -1695,3 +1695,34 @@ As proposed. `#mlb_list` gets the gap because its chips flowed inline with no ve
 ### New ideas debated
 1. **A group name for the strip.** **Survives**, low priority. It needs a242 changed in the same slice.
 2. **Convert to a radio group with arrow keys.** **Killed.** It changes keyboard behaviour for little gain over `aria-pressed`.
+
+## 2026-12-11, cycle 40: every office sheet's Close is translated and a plain button (a360)
+
+### 1. Proposal & competitor benchmark
+- **Change:** do the Phase 2 item "Standardize modal close buttons". All 14 `.overlay` sheets in dashboard.html get a Close with one shape: `.btn.btn-sm.btn-ghost`, `type="button"`, a translated `data-t`.
+- **Why:** the audit found the look was already consistent. The real defect was `#xpClose` (Reports "Where this comes from"), which had no `data-t`, so it stayed English in es/fr beside a title that `showExplain` translates. Four other closes had no `type="button"`.
+- **Benchmark:** Jobber and Housecall Pro put one close control in the same corner of every dialog, in the account's language. Material and Apple's HIG both ask for a single, predictable dismiss control per sheet.
+
+### 2. Devil's advocate
+- **"Swap to an icon ×, like most SaaS apps."** It's a smaller tap target than the word, needs an aria-label in three languages, and is less clear to a non-technical owner. Killed.
+- **"type=button changes nothing, since no form wraps them."** That's true today, which is why it's safe. It's a free guard against a future `<form>` and costs no behaviour.
+- **"Add Escape-to-close while you're here."** The job sheet and the wizard have unsaved-change paths. A shared Escape handler that skipped them would lose work. That's out of scope for one cycle (backlogged).
+- **ES/FR, dark mode, 360px:** "Cerrar" and "Fermer" are no longer than "Close". The button class and tokens are unchanged, so dark mode and 360px are unaffected.
+- **Tests/ids:** every id is kept, and `$('xpClose')` is still wired to `hideExplain`.
+
+### 3. Refined solution
+Only the `data-t` on `#xpClose` and `type="button"` on four closes. No visual change.
+
+### 4. Implement
+- `website/dashboard.html`: 5 lines.
+- New `tests/a360-every-sheet-close-speaks-the-office-language.test.mjs` (5 tests): every overlay's sheet-head has a Close with a `data-t` that is translated in es and fr. The xp sheet uses `ciCloseBtn` and is still wired. Every Close has `type="button"`, the shared class and an id. PLANTED: stripping the `data-t` is caught.
+
+### 5. Test, re-check & bug hunt
+- a360: 5/5. Gates **28/28**.
+- Full sandboxed suite: **4072 tests, 3939 pass, 0 fail**, 130 skipped, 3 todo (+5 / +5).
+- Diff re-read: `ciCloseBtn` is already used by `#impClose` and `#closeEmp`, so the key exists in all three locales. `applyStaticText` sets only textContent, so the click listener survives a language switch. A double tap on Close just hides it twice.
+- Not checked by eye: there's no browser here.
+
+### New ideas debated
+1. **Escape-to-close and a focus trap for all sheets.** **Survives** (backlogged). It has to go through each sheet's close guard.
+2. **Icon-only ×.** **Killed.** It's a smaller target and less clear.
