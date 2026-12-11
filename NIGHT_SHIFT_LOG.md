@@ -1726,3 +1726,57 @@ Only the `data-t` on `#xpClose` and `type="button"` on four closes. No visual ch
 ### New ideas debated
 1. **Escape-to-close and a focus trap for all sheets.** **Survives** (backlogged). It has to go through each sheet's close guard.
 2. **Icon-only ×.** **Killed.** It's a smaller target and less clear.
+
+## 2026-12-11, cycle 41 (adversarial audit): the wizard's "Add to catalog and re-price" adds the item once (a361)
+
+### Audit of the branch so far
+- **Full sandboxed suite at HEAD (1a786040), before any change:** 4072 tests, 3939 pass, **0 fail**, 130 skipped (live-only), 3 todo. Gates: **28/28**.
+- **Re-read:**
+  - The double-submit commits (a346-a357): every one releases its button in a `finally`, so none can stick after a thrown (offline) request. The Enter paths (punch list, mail label, sign-in, password reset) check the hold inside the function.
+  - a342/a343 (job dates): `localDayInput` and `scheduledDatePatch` round-trip, an untouched day is left out of the patch, and `becameScheduled` only fires on a written date.
+  - a360's Close markup: fine.
+- **Sweep:** every `.insert(` / create-style `.rpc(` in dashboard.html, checked for a hold. Wizard step 1's job insert is covered by `wizNext`'s disabled button, and the satellite Save already disables itself. Two had no hold:
+  - `wizAddCatalogItem`: a duplicate row in the catalog and on every phone.
+  - `saveTemplate` (mail templates): the unique index stops the duplicate, but a red error paints over "Saved".
+- I fixed the one that writes duplicate data; the other is backlogged.
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold "Add to catalog and re-price" from the tap until the reload and the re-price have replaced the form.
+- **Why:** each call mints a fresh `crypto.randomUUID()` sync_id, so a double tap wrote the same part twice. The duplicate shows in the catalog, syncs to every phone, and makes the next "which panel?" pick ambiguous.
+- **Benchmark:** Jobber, Housecall Pro and Stripe's dashboard all disable a create button while its request is out. Stripe also uses idempotency keys so a retry can't create twice.
+
+### 2. Devil's advocate
+- **"Disabling the button is enough."** It isn't. There is one form per missing part, so a tap on the second form's button would insert while the first is out, and the buttons are rebuilt by the re-price. That's why it's a flag, the same as a353's `starterTiersBusy`.
+- **"Hold only the insert, not the reload."** Until `wizRunDryRun` re-renders, the form with the typed name is still on screen. A tap then would add a second row. So the hold covers the reload too.
+- **"Mint the sync_id once per form and upsert instead."** That's better against a lost response, but it's a wider change, and `material_items`' upsert key is already used by the catalog dialog. It's already in the backlog from cycle 30; not this cycle.
+- **Clutter, ES/FR, dark mode, 360px:** nothing new on screen. The button fades through the existing `:disabled` style, which is themed. No new strings: the offline message is the browser's own, as in a349-a355.
+- **Tests/ids:** a25 pins the four `material_items` writers by function name. The flag is a `let`, not a function, so the writer is still `wizAddCatalogItem`. a46 still finds `unit_price: price`, and a277 still lifts `wizRenderEstimateResult` up to this function. No query, RLS or sync change.
+
+### 3. Refined solution
+A `wizCatAdding` flag checked first, plus the button dimmed. On a saved insert the name box is emptied, so if the reload fails and the form stays, a re-tap is refused as unnamed. A thrown insert shows a message. A failure after a saved insert (the reload failed, or the wizard was closed mid-reload) isn't reported as a failed add.
+
+### 4. Implement
+- `website/dashboard.html`: `wizAddCatalogItem` wrapped in try/catch/finally with the flag. The row it writes is byte-for-byte the same.
+- New `tests/a361-wizard-catalog-item-adds-once.test.mjs` (6 tests), lifting the real function into a hand-answered db stub:
+  - A double tap plus a tap on a second form insert one row, held until the re-price.
+  - An error and an offline rejection give the button back with a message.
+  - A failed reload isn't a failed add, and a re-tap is refused.
+  - A blank name writes nothing.
+  - PLANTED: without the flag, two inserts.
+  - The flag and the wiring are each present once.
+
+### 5. Test, re-check & bug hunt
+- a361 6/6. a25, a46, a269 and a277 pass (65 tests, 9 live-only skipped).
+- Gates **28/28**.
+- Full sandboxed suite: **4078 tests, 3945 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6, exactly a361's six).
+- Diff re-read:
+  - The `finally` always clears the flag.
+  - `$('wz_cat_name_'+i)` is null-checked, in case the wizard re-rendered mid-insert.
+  - If the wizard is closed mid-reload, `wizRunDryRun` throws on `wiz.job`. That used to be an unhandled rejection and is now caught quietly.
+  - Huge or blank prices go through `num()` exactly as before.
+- Not checked by eye: there's no browser here (backlogged).
+
+### New ideas debated
+1. **Hold Settings → Mail templates' Save (`saveTemplate`).** **Survives**, low. It's the a355 pattern: a double tap paints a unique-violation error over "Saved". Backlogged.
+2. **Disable "Looks right" while an add or re-price is out.** **Survives as a check first.** `wizCommitEstimate` sends `expectedUpdatedAt`, so a stale commit is probably refused with a 409 and re-run already. Confirm before adding UI state.
+3. **One shared `holdWhile(btn, fn)` helper for every guarded button on the page.** **Killed for now.** Thirteen guarded sites each differ: Enter paths, flags for rebuilt buttons, whether to hold through the reload. Several tests lift these functions whole, so a helper would have to be injected into each harness. A refactor across the page for no change in behaviour isn't worth the risk overnight.

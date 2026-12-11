@@ -25678,7 +25678,15 @@ function wizRenderEstimateResult(){
   $('wizReprice').addEventListener('click', wizRunDryRun);
 }
 
+/* One "Add to catalog and re-price" at a time. Each call mints a fresh
+   sync_id, so a double tap inserted the same item twice: two rows in the
+   catalog and on every phone. Held through the reload and the re-price too,
+   because the form stays on screen until wizRenderEstimateResult replaces it.
+   A flag rather than the button alone: there is one form per missing part,
+   and a second form's button is not dimmed by the first. a361. */
+let wizCatAdding = false;
 async function wizAddCatalogItem(i, role, fenceType){
+  if(wizCatAdding) return;
   const name = $('wz_cat_name_'+i).value.trim();
   const unit = $('wz_cat_unit_'+i).value.trim() || 'EA';
   const price = num($('wz_cat_price_'+i).value);
@@ -25688,11 +25696,30 @@ async function wizAddCatalogItem(i, role, fenceType){
     name, role, fence_type: fenceType, unit, unit_price: price,
     taxable: true, is_active: true,
   };
-  const {error} = await db.from('material_items').insert(row);
-  if(error){ msg('wizEstMsg', error.message, 'err'); return; }
-  await loadAll();
-  wizRefreshJob();
-  await wizRunDryRun();
+  const btn = document.querySelector('[data-add-cat="' + i + '"]');
+  wizCatAdding = true;
+  if(btn) btn.disabled = true;
+  let inserted = false;
+  try {
+    const {error} = await db.from('material_items').insert(row);
+    if(error){ msg('wizEstMsg', error.message, 'err'); return; }
+    inserted = true;
+    // Saved: emptied, so if the reload below fails and the form stays, a
+    // second tap is refused as unnamed instead of adding it again.
+    const nameEl = $('wz_cat_name_'+i);
+    if(nameEl) nameEl.value = '';
+    await loadAll();
+    wizRefreshJob();
+    await wizRunDryRun();
+  } catch (e) {
+    // A thrown (offline) insert says so. After a saved insert -- the wizard
+    // closed mid-reload, or the reload failed -- the item is in the catalog,
+    // so it is not reported as a failed add.
+    if(!inserted) msg('wizEstMsg', String(e?.message || e), 'err');
+  } finally {
+    wizCatAdding = false;
+    if(btn) btn.disabled = false;
+  }
 }
 
 async function wizCommitEstimate(){
