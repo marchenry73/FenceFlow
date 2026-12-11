@@ -4223,7 +4223,11 @@
         <h3 class="pm-h3" data-t="payMethOtherHead">Other ways to pay</h3>
         <span class="pm-hint" data-t="payMethOtherHint">Venmo, PayPal, a cheque made out to the business — anything else you take. A row with no name is not saved and never reaches a customer.</span>
         <div id="pm_other_rows"></div>
-        <div style="margin-top:8px"><button class="btn" id="pm_other_add" type="button" data-t="payMethOtherAdd">Add a way to pay</button></div>
+        <!-- Add and each row's Remove are outlined (btn-ghost): Save below is
+             this panel's one filled button, so it is the one that reads as
+             "do this". Four filled oranges in a column made Remove look like
+             the main action (a372). -->
+        <div style="margin-top:8px"><button class="btn btn-ghost" id="pm_other_add" type="button" data-t="payMethOtherAdd">Add a way to pay</button></div>
 
         <p class="pm-hint" style="margin-top:14px" data-t="payMethCardNote">Card payments run through your connected card processor and are not set up here. No card fee is added to what a customer pays, so none is shown to them.</p>
         <div style="margin-top:14px"><button class="btn" id="savePayMethods" type="button" data-t="payMethSaveBtn" disabled>Save payment methods</button></div>
@@ -30032,7 +30036,7 @@ function renderOtherMethods(list){
              autocomplete="off" spellcheck="false" placeholder="${esc(tr('payMethOtherNamePh'))}">
       <input class="pm_other_detail" maxlength="${PAY_OTHER_DETAIL_MAX}" value="${esc(r.detail)}"
              autocomplete="off" spellcheck="false" placeholder="${esc(tr('payMethOtherDetailPh'))}">
-      <button class="btn" type="button" data-pm-other-del="${i}">${esc(tr('payMethOtherRemove'))}</button>
+      <button class="btn btn-ghost" type="button" data-pm-other-del="${i}">${esc(tr('payMethOtherRemove'))}</button>
     </div>`).join('');
   box.querySelectorAll('[data-pm-other-del]').forEach(b => b.addEventListener('click', () => {
     const cur = readOtherMethodsForm();
@@ -33866,7 +33870,7 @@ $('pm_other_add')?.addEventListener('click',()=>{
              autocomplete="off" spellcheck="false" placeholder="${esc(tr('payMethOtherNamePh'))}">
       <input class="pm_other_detail" maxlength="${PAY_OTHER_DETAIL_MAX}" value=""
              autocomplete="off" spellcheck="false" placeholder="${esc(tr('payMethOtherDetailPh'))}">
-      <button class="btn" type="button" data-pm-other-del="${cur.length - 1}">${esc(tr('payMethOtherRemove'))}</button>
+      <button class="btn btn-ghost" type="button" data-pm-other-del="${cur.length - 1}">${esc(tr('payMethOtherRemove'))}</button>
     </div>`);
   box.lastElementChild.querySelector('[data-pm-other-del]').addEventListener('click', () => {
     const now = readOtherMethodsForm();

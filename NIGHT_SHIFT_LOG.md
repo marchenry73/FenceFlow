@@ -2107,3 +2107,36 @@ Both calls are wrapped as `let …; try { ({ … } = await db.rpc(…)); } catch
 ### New ideas debated
 1. **A committed lint test** that flags any `disabled = true` followed by an un-tried `await db`. **Survives, as a backlog option.** It's heuristic, so it would need an allowlist, and a noisy lint is worse than none. Finish the hand sweep first.
 2. **Hold Delete forever before the confirm opens.** **Killed.** The modal dialog already blocks a second tap, and dimming before the confirm would flash the button on every cancel.
+
+## 2026-12-11, cycle 52: competitor gap analysis, then one filled button on Payment methods (a372)
+
+### 0. Competitor gap analysis
+NIGHT_SHIFT.md had no such section, so it was written first: Jobber, Housecall Pro, mySalesman, ArcSite and QuoteIQ, checked against what the repo already does. Follow-ups and review requests already exist, so those aren't gaps. Five gaps became G1-G5 in a ranked queue. They're slotted beside the owner's phases, not ahead of Phase 2-3, so the top unchecked item is still Phase 2's "one primary CTA per screen" audit.
+
+### 1. Proposal & competitor benchmark
+Audit the office for filled orange `.btn` neighbours, and fix the worst one. Searching every `class="btn"` / `class="btn btn-sm"` found Settings > Payment methods as the worst. Each "Other ways to pay" row has a filled Remove, then a filled "Add a way to pay", then a filled "Save payment methods". With three rows that's five oranges in one column, and the loudest is Remove. The proposal is to make Add and Remove `.btn-ghost` and keep Save filled. Jobber and Housecall Pro settings forms have one filled Save, with row removal as a quiet text or outline button. Material and Apple HIG both reserve the filled style for the single primary action.
+
+### 2. Devil's advocate
+- **Will an owner miss "Add a way to pay" if it's outlined?** It sits right under the "Other ways to pay" heading and hint, and it's still a full-size bordered button. Outline is the normal "secondary" look across the office (sheet Close, Discard).
+- **Dark mode:** `.btn-ghost` is `--text` on transparent with a `--line` border, hover `--paper`. These are all tokens, and pass 4 fixed its light-mode legibility. Used dozens of times already.
+- **360px / ES / FR:** the ghost style changes colour only. It has the same padding and the same 1px border width (`.btn` already has a transparent 1px border), and keeps the 44px phone floor from `.btn`. So the row's width is exactly what it was with "Supprimer".
+- **Tests / ids / offline:** no id, string, handler or query changed. a38 pins `savePayMethods`, which is untouched.
+- **Simpler 90% option:** demote only Remove. Rejected: then Add and Save are still two oranges stacked, which is the very thing the audit is about. It's one more class on one line.
+- **Should the audit fix all the pairs in one go?** No. The re-approval pair needs a decision about which action leads, and the plan pickers are a conversion surface. One change per cycle.
+
+### 3. Refined solution
+As proposed: `btn btn-ghost` on `#pm_other_add` and on both row templates (`renderOtherMethods` and the Add handler's hand-drawn row). There's a short HTML comment at the panel. The other pairs found go to the backlog.
+
+### 4. Implement
+- `website/dashboard.html`: three class changes and one comment.
+- New `tests/a372-payment-methods-has-one-filled-button.test.mjs` (6 tests). Save is filled. Add is ghost. Both Remove templates are ghost with `type="button"`. The static panel has exactly one filled button. `.btn-ghost` uses tokens only. A planted filled Remove is caught.
+
+### 5. Test, re-check & bug hunt
+- a372 6/6. a38, a313, a319, a333, a325 and a260 are green (82/82). Gates **28/28**.
+- Full sandboxed suite: **4150 tests, 4017 pass, 0 fail**, 130 skipped, 3 todo (+6, exact). The assertion trace in the output is the long-standing `todo`.
+- Diff re-read: only class attributes and a comment changed. The disabled Add at the row cap still dims, because `.btn:disabled` applies to ghost too. Focus ring: `.btn:focus-visible` still applies. Keyboard, double-click and offline behaviour are unchanged, since no handler changed.
+- Not done: a real-browser look (by-eye steps in NIGHT_SHIFT.md). A `node -e` neighbour scan needed approval, so the audit was done by hand from search results.
+
+### New ideas debated
+1. **Outline index.html's non-featured pricing buttons.** **Deferred to the owner.** It's the standard pattern, but it's the conversion surface, and the cycle 9 note already asked for a decision.
+2. **A committed lint test: no two filled `.btn` within N characters.** **Killed for now.** Many filled buttons sit in separate panels that are close in the source but never on screen together (the sheet footers), so it would need a big allowlist. Hand slices per pair are cheaper.
