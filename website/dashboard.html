@@ -10686,7 +10686,19 @@ async function loadDeviceKeys(){
   // find the function". A feature that exists solely to show an error is
   // worse than one that is not there yet -- so a missing function is treated
   // as "not available here", and anything else is a real error worth showing.
-  const { data, error } = await db.rpc('list_device_keys');
+  // A THROWN read (offline, a dropped connection) used to escape with the
+  // panel already hidden, so the whole section vanished -- often right after
+  // a revoke, which reads as "my keys are gone". It now takes the real-error
+  // path below: panel shown, rows left as last read, and a line that says
+  // the LIST could not be refreshed, so it is never mistaken for a failed
+  // revoke or mint. a396.
+  let data, error;
+  try {
+    ({ data, error } = await db.rpc('list_device_keys'));
+  } catch (e) {
+    console.error('loadDeviceKeys failed:', e);
+    error = { message: tr('dkListLoadFailed') };
+  }
   if (error) {
     const why = String(error.message || '') + ' ' + String(error.code || '');
     if (/could not find the function|in the schema cache|PGRST20[0-9]/i.test(why)) return;
@@ -10717,9 +10729,16 @@ async function loadDeviceLock(){
   dkLockLoaded = false;
   box.disabled = true;
   $('dkLockOwnerOnly').style.display = owner ? 'none' : '';
-  const { data, error } = await db.from('company_settings')
-    .select('require_device_key:settings->require_device_key')
-    .eq('company_id', profile.company_id).maybeSingle();
+  // A throw takes the same locked path as a refusal (a396): box disabled,
+  // dkLockLoaded false, and the reason said, instead of escaping.
+  let data, error;
+  try {
+    ({ data, error } = await db.from('company_settings')
+      .select('require_device_key:settings->require_device_key')
+      .eq('company_id', profile.company_id).maybeSingle());
+  } catch (e) {
+    error = e || new Error('loadDeviceLock threw');
+  }
   if (error) {
     console.error('loadDeviceLock failed:', error);
     box.checked = false;
@@ -10760,7 +10779,10 @@ async function saveDeviceLock(){
     await loadDeviceLock();
     return msg('dkLockMsg', tr('dkLockSaveFailed', e.message || ''), 'err');
   } finally {
-    box.disabled = !(profile && profile.role === 'OWNER');
+    // Only live again if what is stored was actually read back: after a
+    // failed re-read loadDeviceLock has locked the box on purpose, and
+    // re-enabling it here would offer a switch showing a guessed "off". a396.
+    box.disabled = !(dkLockLoaded && profile && profile.role === 'OWNER');
   }
 }
 

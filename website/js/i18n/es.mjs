@@ -1348,6 +1348,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     dkLockSwitchHint:'Iniciar sesión con el mismo usuario en un segundo teléfono se rechaza a menos que se escriba una clave de producto de esta página. Esto también se aplica a sus propios inicios de sesión de propietario, y solo un teléfono de propietario está activo en toda la empresa a la vez.',
     dkLockOwnerOnly:'Solo el propietario puede activarlo o desactivarlo. Usted todavía puede emitir y cancelar claves de producto más abajo.',
     dkLockLoadFailed:'No se pudo leer si esto está activado, así que el interruptor queda bloqueado para no desactivar un bloqueo real. Recargue la página e inténtelo de nuevo.',
+    dkListLoadFailed:'No se pudo actualizar la lista de claves de producto, así que puede no estar al día. Revise su conexión a internet y recargue la página.',
     dkLockSaveFailed:'No se pudo guardar: %s',
     dkLockSaveMismatch:'El cambio no se aplicó: lo guardado sigue siendo el ajuste anterior. Nada ha cambiado; inténtelo de nuevo.',
     dkLockNowOn:'Activado. Cada inicio de sesión funciona ahora en un solo teléfono, incluido el suyo, y solo un teléfono de propietario está activo en toda la empresa. Emita una clave de producto para cualquier teléfono que deba cambiar.',

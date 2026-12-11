@@ -1348,6 +1348,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     dkLockSwitchHint:'La connexion d’un même identifiant sur un deuxième téléphone est refusée, sauf si la personne saisit une clé de produit issue de cette page. Cela vaut aussi pour vos propres identifiants de propriétaire, et un seul téléphone de propriétaire est actif dans toute l’entreprise à la fois.',
     dkLockOwnerOnly:'Seul le propriétaire peut l’activer ou le désactiver. Vous pouvez toujours émettre et annuler des clés de produit ci-dessous.',
     dkLockLoadFailed:'Impossible de lire si ceci est actif ; l’interrupteur est donc verrouillé pour ne pas désactiver un vrai verrou. Rechargez la page et réessayez.',
+    dkListLoadFailed:'Impossible d’actualiser la liste des clés de produit ; elle n’est peut-être plus à jour. Vérifiez votre connexion internet et rechargez la page.',
     dkLockSaveFailed:'Enregistrement impossible : %s',
     dkLockSaveMismatch:'La modification n’a pas été appliquée : le réglage enregistré est toujours l’ancien. Rien n’a changé ; réessayez.',
     dkLockNowOn:'Activé. Chaque identifiant ne fonctionne plus que sur un seul téléphone, le vôtre compris, et un seul téléphone de propriétaire est actif dans toute l’entreprise. Émettez une clé de produit pour tout téléphone qui doit changer.',

@@ -1362,6 +1362,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     dkLockSwitchHint:'Signing a login in on a second phone is refused unless whoever does it types a product key from this page. This applies to your own owner logins too, and only one owner phone is active across the business at a time.',
     dkLockOwnerOnly:'Only the owner can turn this on or off. You can still issue and cancel product keys below.',
     dkLockLoadFailed:'Could not read whether this is on, so the switch is locked rather than risk turning a real lock off. Reload the page and try again.',
+    dkListLoadFailed:'Could not refresh the list of product keys, so it may be out of date. Check your internet connection and reload the page.',
     dkLockSaveFailed:'Could not save that: %s',
     dkLockSaveMismatch:'The change did not stick — what is stored is still the old setting. Nothing has changed; try again.',
     dkLockNowOn:'On. Each login now works on one phone at a time, yours included, and only one owner phone is active across the business. Issue a product key for any phone that needs to move.',

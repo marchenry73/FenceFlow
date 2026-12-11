@@ -3217,3 +3217,45 @@ Kept as proposed, plus one decision: no list re-read on a throw (see above). The
 2. **Disable Revoke for every row while one revoke is out.**
    - Against: each row is independent server-side, and revoking two keys quickly is legitimate.
    - **Killed.**
+
+## 2026-12-11, cycle 76: Settings > Product keys stays on screen when its list or lock read drops (a396)
+
+### 1. Proposal & competitor benchmark
+Cycle 75 queued this. `loadDeviceKeys` hides the panel, then bare-awaits `list_device_keys`. A **throw** (offline, a dropped connection) escaped with the panel still hidden. The whole section vanished with no word, often straight after a successful revoke, which reads as "my keys are gone". `loadDeviceLock` had the same bare await on its `company_settings` read.
+Fix: catch the throw and run the existing real-error path. The panel is shown, the rows are left as last read, and a new line `dkListLoadFailed` says the **list** couldn't be refreshed. That way it's never mistaken for a failed revoke. The lock read's throw takes its existing locked path.
+Benchmark: Google Workspace admin, Jobber and Housecall Pro keep a list on screen when a refresh fails, and show a "couldn't refresh" banner. They never blank a security list.
+
+### 2. Devil's advocate
+- **"Reuse `errNetwork` instead of a new string."** After a revoke, "Could not reach FenceFlowApp" replacing "Key revoked" reads as "the revoke failed". That's the opposite of the truth. One string naming the list is worth the three translations.
+- **"A shown panel with stale rows could mislead."** The line says it may be out of date. A stale Revoke tap returns "already gone" and re-reads; it never does harm.
+- **"First load offline shows a panel holding only an error."** That's already what any server refusal does today, and `dkEmpty` stays hidden, so no false "No keys yet" appears.
+- **ES/FR / dark / 360px:** the message uses the existing `.msg` box, which wraps. The fr string is about 30% longer than the en one and wraps fine. No colours or sizes changed.
+- **Tests / ids / RPCs:** no id, RPC name or argument changes. a26/a25 pin the RPC text, and it still matches. a96 pins the loadBilling order, which is unchanged.
+
+### 3. Refined solution
+Kept, plus one adjacent bug found while reading: `saveDeviceLock`'s `finally` set `box.disabled = !owner` even after its catch's re-read had failed and locked the box on purpose. That offered a switch showing a guessed "off". It now also requires `dkLockLoaded`.
+
+### 4. Implement
+- `website/dashboard.html`: try/catch around `list_device_keys` (throw → `{ message: tr('dkListLoadFailed') }`) and around the lock's `company_settings` read. The `saveDeviceLock` finally is gated on `dkLockLoaded`.
+- `website/js/i18n/{en,es,fr}.mjs`: `dkListLoadFailed`.
+- New `tests/a396-device-keys-list-survives-offline.test.mjs` (8 tests). It lifts the real `loadDeviceKeys`, `loadDeviceLock` and `saveDeviceLock` and covers: a list throw, the missing-function and refusal paths, success, a lock throw, a failed save plus a failed re-read (the switch stays locked), a save that succeeds, string parity, and a canary on the bare shape.
+
+### 5. Test, re-check & bug hunt
+- a396 8/8. a395, a26, a25 and a96 green. `node scripts/run-pages-gates.mjs`: **28/28**.
+- Full sandboxed suite: **4304 tests, 4171 pass, 0 fail**, 130 skipped (+8, exactly a396), plus the 3 known a26 todo items.
+- **Diff re-read:** line by line. Three code sites and three strings.
+- **Edge cases:**
+  - Double click: Revoke and Mint are still held during their own calls.
+  - A missing function still hides the panel silently.
+  - A non-owner's box stays disabled on every path.
+  - A long fr message wraps.
+- **Found, not fixed (backlog):** `saveDeviceLock` shows `e.message` raw ("Failed to fetch", English) inside `dkLockSaveFailed`.
+- **Not run:** live tests, Gradle and a real-browser check.
+- **Not permitted:** a chained `cat >>` heredoc append needed approval, so the log and report were appended with the editor.
+
+### New ideas debated
+1. **A "Retry" link inside the list-failed line.**
+   - Against: it's a new control and a new string. Reload does the same, and the line says so.
+   - **Killed for now.** Revisit with the office-wide offline strip.
+2. **`saveDeviceLock` raw message → `plainError`.**
+   - **Survives; next device-keys slice.**

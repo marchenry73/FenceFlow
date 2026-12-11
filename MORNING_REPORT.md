@@ -3388,3 +3388,14 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - **Next (found tonight):** that list loader itself. One dropped read hides the panel with no message.
     - **Known, harmless:** a mint whose reply was lost may still have made a key. A retry makes a second one; both show in the list next time and expire in 7 days.
 
+- **Cycle 76 (a396): Settings > Product keys no longer vanishes when the connection drops while it loads.**
+  - **What:** if refreshing the key list failed (offline, for example straight after revoking a key), the whole Product keys section disappeared with no message. It now stays on screen with "Could not refresh the list of product keys, so it may be out of date…" in en/es/fr. If reading the "one phone per login" setting fails, the switch stays locked and says why.
+  - **Also fixed:** after a failed save, the switch could come back enabled showing a guessed "off". It now stays locked until the real value is read.
+  - **Tests:** new a396 (8 tests, including a canary on the old code). a395, a26, a25 and a96 still green. Full sandboxed suite: 4304 tests, 4171 pass, 0 fail, 130 skipped. Gates 28/28.
+  - **Not run:** live tests, Gradle and a real-browser check (queued as a by-eye item).
+  - **Not permitted:** a chained shell append (`cat >>`) needed approval, so I wrote the log and report with the editor.
+  - **Ideas:**
+    - **Rejected:** reusing the generic "Could not reach FenceFlowApp" line. Right after a revoke it would read as "the revoke failed".
+    - **Rejected for now:** a Retry link. Reload does the same.
+    - **Next:** the switch's save error shows the raw English "Failed to fetch".
+
