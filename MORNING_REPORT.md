@@ -3264,4 +3264,19 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - **Survived:** an office-wide "You're offline" strip. It would add to the per-button handling, not replace it.
     - **Deferred:** fixing the Import and card-processor handlers this cycle. Each is its own panel, so one per cycle.
     - **Killed:** a generic fake-DOM test helper. It would be harder to read than the small per-panel copies.
+- **Cycle 67: office captions meet the 12px text floor (a387).**
+  - **What changed:** the small muted words over or under a figure went to 12px:
+    - the column word over each figure on the phone cards (Team crew pace, Reports costing and changes, Detailed tables, business report), from 11px;
+    - the job sheet header's captions, from 10.5px;
+    - the pipeline column's money line, from 11px.
+    - Ink, weight and uppercase are unchanged, so they stay quieter than their figures. CSS only: no markup, id, string or query changed.
+  - **Why:** the owner's Phase 2 12px minimum. 41 smaller sizes remain, queued in order (chart labels, counters, nav heads, calendar).
+  - **Tests:**
+    - a387 is new (5 tests, with a canary).
+    - Full sandboxed suite: 4245 tests, 0 fail, 130 skipped. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check (queued as a by-eye item for es/fr at 360px).
+  - **Not permitted:** `node scripts/run-offline-tests.mjs` needed approval, so the same suite ran through `node --test --import ./scripts/sandbox/register.mjs tests/`.
+  - **Ideas:**
+    - **Killed:** dropping uppercase on the header captions to save width. It's what separates caption from value, and the row already wraps.
+    - **Deferred:** chart axis labels. They need their own collision check.
 

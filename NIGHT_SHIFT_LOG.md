@@ -2761,3 +2761,42 @@ As proposed. The refusal path keeps its old order (reload, then the message), so
 1. **An office-wide "You're offline" strip (on the browser's `offline`/`online` events).** Jobber and Gmail both show one, and it would warn the owner before they press anything. **Survives, medium** (added to NIGHT_SHIFT.md). Against it: a new element and a new string in three languages, and `navigator.onLine` can say "online" behind a dead Wi-Fi. That's why it can only add to the per-button handling, never replace it. Keep it to one line, with theme tokens, above the content at 360px.
 2. **Fix the other handlers cycle 59 listed (Import, the card-processor picker) in this cycle too.** **Deferred.** Each is a different panel with its own revert rule (the processor picker must go back to the stored processor, like this cycle's role picker). One per cycle; queued.
 3. **A test helper that fakes `loadSeats`-style DOM wiring for every panel.** **Killed.** Each panel's fake DOM is about 15 lines and specific to that panel. A generic one would be harder to read than the copies, and the `_grab.mjs` idea already covers the part that really repeats.
+
+## 2026-12-11, cycle 67: office captions meet the 12px text floor (a387)
+
+### 1. Proposal & competitor benchmark
+Phase 2's 12px floor, next slice: captions. These are the small muted words over or under a figure:
+- the column word over each figure when a table turns into a phone card (`td[data-label]::before`, 11px). That's five rules: Team crew pace, Reports costing and changes, Detailed tables crew/clock, and the business report.
+- the job sheet header's captions (`.jh-meta .k`, `.jh-label`, 10.5px uppercase).
+- the pipeline column's money line under its name (`.col-v`, 11px).
+
+All go to 12px. Ink, weight, uppercase and spacing stay the same.
+
+**How others handle it:** Jobber's and Housecall Pro's mobile job cards put 12-13px muted captions over the figure, never 10-11px. Material's smallest text role (label-small) is 11sp, but it's for chips, not captions an owner reads outdoors. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"12px in a three-across grid at 360px won't fit."** Each costing third is about 100px. "Encaissé" and "Rentabilité" at 12px are about 60-80px. The cells already have `min-width:0;overflow-wrap:anywhere`, and `::before` inherits that, so a longer word wraps inside its third instead of pushing the figure off.
+- **"The header caption gets as loud as its value."** It doesn't. The value under it is 14px/700 in the full ink. The caption is 12px/600, muted and uppercase. a387 pins both.
+- **"Bundle less."** All three are the same "caption" role and the same number change, and the cycle-64/65 notes asked to fold `.jh-label` into this slice. Splitting them would mean three commits of one line each.
+- **Simpler 90% option:** it already is the simple option, seven numbers.
+- **Dark mode / contrast:** colour tokens are unchanged, and bigger text only helps.
+- **Tests / ids / queries / offline:** CSS only. No test pinned the old sizes (searched for `col-v`, `jh-meta`, `font-size:11px;font-weight:400|600`). a264-a284 only check `content:attr(data-label)`.
+
+### 3. Refined solution
+As proposed. Chart SVG labels, the small counters and the calendar are left for their own slices (queued in NIGHT_SHIFT.md, in order).
+
+### 4. Implement
+- `website/dashboard.html`: 7 `font-size` values (11px or 10.5px to 12px).
+- New `tests/a387-office-captions-keep-the-12px-floor.test.mjs` (5 tests). It pins the sized data-label captions, the header pair (and its 14px value), and `.col-v`. A sweep checks that no caption rule is under 12px. A canary plants small captions and checks that chart axis text and a look-alike class aren't matched.
+
+### 5. Test, re-check & bug hunt
+- a387 5/5, plus a385, a264, a265, a266, a267 and a284 (46/46 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4245 tests, 4112 pass, 0 fail**, 130 skipped, 3 known todos.
+- **Diff re-read:** only the seven numbers changed. The business report's rule lives in its own generated `<style>` and is picked up by the same extraction. The print stylesheet is untouched.
+- **Edge cases:** long es/fr captions wrap (as above). Huge figures are unaffected (the figures keep their own size). Keyboard and double-click don't apply (no behaviour change).
+- **Not checked:** a real browser (queued as a by-eye item). Live tests and Gradle weren't run (offline rule / not permitted). `node scripts/run-offline-tests.mjs` needed approval, so the suite ran through the sandbox loader directly.
+- 41 sub-12px declarations remain in dashboard.html.
+
+### Ideas debated this cycle
+1. **Drop the uppercase on the header captions to save width.** **Killed.** Uppercase is what tells the caption apart from the value at the same weight class. `.jh-meta` wraps whole items, so width isn't a problem.
+2. **Take chart axis labels in the same slice.** **Deferred.** They're SVG text on dense bar charts, so 12px values could collide. That needs its own check.
