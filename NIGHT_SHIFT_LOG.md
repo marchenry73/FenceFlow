@@ -950,3 +950,47 @@ As proposed. The helper is a `function` with no dependency on `d()`, so tests ca
 1. **Store `scheduled_day` as a date-only column, with the time apart.** *For:* it ends this class of bug for good, including office and phone in different zones. *Against:* a migration, RLS/guard function changes (`guard_job_assignment` compares the timestamp) and a phone sync change, so it can't be done or tested tonight. **Survives as an owner decision** in the backlog.
 2. **Keep the stored time-of-day when the sheet's date box is unchanged** (send nothing, or keep the old hour, as the calendar drag already does). *For:* a phone's 07:00 start stops being rewritten to 08:00 on every office Save. *Against:* it changes the save patch other tests inspect. It's still small and local, so it **survives**, for a cycle with its own tests.
 3. **A lint test: no `toISOString().slice(0,10)` fed to an input's `value` anywhere on the site.** *For:* it stops this coming back. *Against:* a342 already bans the `scheduled_date` form, and the other uses are legitimate keys, so a general rule needs an allowlist for little gain. **Killed**; a342's ban covers the real risk.
+
+## 2026-12-11, cycle 23: an office Save keeps a job's start time, and an untouched date no longer offers the "scheduled" email (a343)
+
+### 1. Proposal & competitor benchmark
+- **Change:** one helper, `scheduledDatePatch(day, stored)`, next to `localDayInput`. If the box shows the stored local day, it returns `undefined` and the column isn't written. If the box is cleared, it returns `null`. If the day changed, it returns the new day at the stored hour and minute (08:00 when there was none). `saveJob` and `wizSaveSchedule` both use it.
+- **Why:** cycle 22's surviving idea. Every office Save rewrote the date as 08:00 local, so a phone's 07:00 start became 08:00 when someone fixed a typo in the notes. While reading the save path I found a second, worse effect. `becameScheduled` compares `patch.scheduled_date !== savedJob.scheduled_date` as strings. A rewritten value never equals the stored one: Postgres sends back `+00:00`, while `toISOString()` writes `.000Z`. So **every save of a scheduled job offered to email the customer that their job had been scheduled.**
+- **Benchmark:** Jobber and Housecall Pro keep the visit's start time when you edit other fields or drag it to another day. Their "notify the customer" prompt appears only when the schedule actually changes. The calendar drag here already keeps the time (`hh=old.getHours()`).
+
+### 2. Devil's advocate
+- **"Changing the save patch can break tests and contracts."** It does change the patch, but only by leaving a column out. A PostgREST update without the column leaves it alone. `guard_job_assignment` compares OLD and NEW, so leaving the date out can only remove 42501 refusals, never add one. The two harnesses that lift `saveJob` on its own (dashboard-crew-access, office-owner-asks) now inject the helper, as a278 does for `localDayInput`. Their assertions are unchanged.
+- **"Keeping the old hour on a moved day surprises someone who expects 08:00."** The calendar drag already behaves this way, and the crew starts when they always start. A first-ever date still gets 08:00.
+- **"The wizard's step 'saves' the date even when unchanged. Is anything relying on that?"** `wizPatchJob` merges whatever row comes back, so a missing column keeps `wiz.job`'s value. Nothing reads `patch.scheduled_date` afterwards.
+- **Offline / double click:** `saveJob` already disables the button while a save is in flight. Writing fewer columns also means less chance of overwriting a phone's newer date.
+- **UI / dark / 360px / ES/FR:** no markup, CSS or strings changed.
+- **Simpler option?** Only the "leave it out if unchanged" half. It's 90% of the value, but then moving a phone's 07:00 job in the sheet still sets it to 08:00 while dragging it keeps 07:00. That's two answers for one action. Keeping the time costs two lines, so both halves were kept.
+
+### 3. Refined solution
+As proposed. The comparison goes through `localDayInput`, so a 7pm New York job (the next day in UTC) counts as unchanged. A bad stored value gives an empty box. Leaving the box empty clears the value (as before), and picking a day uses 08:00. A box value that can't be read returns `undefined` rather than throwing.
+
+### 4. Implement
+- `website/dashboard.html`: `scheduledDatePatch` (9 lines plus a comment). `saveJob`'s date branch went from 2 lines to 2 lines. `wizSaveSchedule` drops the literal key and adds 2 lines after the object.
+- `tests/a342-...`: the source assertion that pinned the two `T08:00:00` saves now pins the two `scheduledDatePatch(...)` calls.
+- `tests/dashboard-crew-access.test.mjs`, `tests/office-owner-asks.test.mjs`: inject the two helpers into the lifted `saveJob`.
+- New `tests/a343-office-save-keeps-the-start-time.test.mjs` (5 tests, `TZ=America/New_York`; the three save tests skip if the runtime ignores TZ):
+  - the helper: unchanged (including 7pm, the next day in UTC), cleared, blank to blank, moved keeps 07:00 and 13:45, first date 08:00, unreadable stored 08:00, across the March DST change, and junk input;
+  - the real `saveJob` with a phone-style `+00:00` 07:00 value: an untouched date is not in the patch and `offerScheduledEmail` isn't called; a moved date is 07:00 on the new day and the offer is made; clearing sends null with no offer;
+  - **PLANTED:** with the old line put back, an untouched date is sent as 08:00 and the offer fires;
+  - the wizard saves through the helper and has no `T08:00:00` left.
+
+### 5. Test, re-check & bug hunt
+- a343 + a342 + a278 + dashboard-crew-access + mail-job-sheet + a12 + office-accepted-price + office-owner-asks: **104/104**.
+- Full sandboxed suite: **3842 pass, 0 fail, 130 skipped, 3 todo** (3837 + 5). The "failing tests" block is a26's known todo.
+- Gates: **28/28**.
+- Re-read the diff line by line. Edge cases:
+  - a locked date is still never sent (the `!dateEl.disabled` branch is untouched);
+  - a stored value with no box value sends `null` (clear), as before;
+  - no stored value and an empty box sends nothing, which is the same as the `null` already stored;
+  - a DST day keeps the wall-clock hour;
+  - a huge or odd year from a date picker still makes a valid Date.
+- Not checked by eye: no browser. No visible UI changed.
+
+### New ideas debated
+1. **Share one "new day, same wall time" helper between the calendar drag and `scheduledDatePatch`.** *For:* one rule. *Against:* the drag has its own tests and code, and it works. **Survives as low-priority** in the backlog.
+2. **Also compare the lead (`assigned_employee_sync_id`) and leave it out when it hasn't changed.** *Against:* the value is a plain string and the round trip is exact, so re-sending it changes nothing and can't trip the guard. **Killed.**

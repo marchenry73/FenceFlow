@@ -20,7 +20,8 @@
 //   2. The box's value, saved the way saveJob / wizSaveSchedule save it, lands
 //      on the same local day; an 08:00 job comes back exactly as stored.
 //   3. Both date boxes use it, nothing reads scheduled_date as a UTC day, and
-//      the save paths and the calendar's day cells are unchanged.
+//      the save paths (now scheduledDatePatch, a343) and the calendar's day
+//      cells read local days.
 
 // Set before any Date is made so the Tokyo case is real where the platform
 // honours a runtime TZ; the Tokyo assertions are skipped where it doesn't.
@@ -80,7 +81,9 @@ test("both date boxes read the local day; the saves and the calendar are unchang
   assert.match(html, /\$\('j_scheduled_date'\)\.value=localDayInput\(openJob\.scheduled_date\);/);
   assert.match(html, /const dateVal = localDayInput\(j\.scheduled_date\);/);
   assert.doesNotMatch(html, /scheduled_date\)\.toISOString\(\)/, "a date box still reads the UTC day");
-  assert.equal((html.match(/new Date\(dt\+'T08:00:00'\)\.toISOString\(\)/g) || []).length, 2, "saveJob and wizSaveSchedule");
+  // Since a343 both saves go through scheduledDatePatch (an unchanged day is
+  // not written at all; a343 tests that). They must not go back to the UTC day.
+  assert.equal((html.match(/scheduledDatePatch\((dateEl\.value, openJob|\$\('wz_sched_date'\)\.value, wiz\.job)\.scheduled_date\)/g) || []).length, 2, "saveJob and wizSaveSchedule");
   assert.match(html, /const isoDate=cur\.getFullYear\(\)\+'-'\+pad2\(cur\.getMonth\(\)\+1\)\+'-'\+pad2\(cur\.getDate\(\)\);/,
     "the calendar's day cells are local days");
 });

@@ -2801,3 +2801,25 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Backlogged:** keep a phone's start time (e.g. 07:00) when an office Save doesn't change the date. Today it becomes 08:00.
 - **Not checked by eye:** no browser in this session. No visible UI changed.
 
+## Night shift 2026-12-11, cycle 23: an office Save keeps a job's start time, and stops offering the "scheduled" email on every save
+- **What changed:** pressing Save on a job sheet (or the wizard's Schedule step) used to rewrite the job's date as 08:00 every time.
+  - A job a phone set for 07:00 became 08:00 as soon as someone in the office fixed its notes.
+  - **Found while fixing it:** the "tell the customer it's scheduled" offer compared the rewritten date with the stored one as text. They never matched (`+00:00` vs `.000Z`), so the offer popped up on every save of a scheduled job.
+  - Now an unchanged date isn't sent at all. A date moved in the sheet keeps the job's time of day, as dragging it on the calendar already did. A first date still gets 08:00, and clearing the box still unschedules.
+  - One new helper, `scheduledDatePatch`, is used by both the job sheet and the wizard.
+- **Why:** crews turn up at the time on the phone, and owners shouldn't be asked to email customers about a date nobody changed.
+- **Tests run:**
+  - New a343: 5 tests, New York time zone, with a planted check that the old code rewrites 07:00 and fires the offer.
+  - Three existing tests updated: a342's source check, and the two harnesses that lift `saveJob` now load the helper. Their assertions are unchanged.
+  - Related tests: 104/104.
+  - Full sandboxed suite: **3842 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:**
+  - Fixing only the "unchanged date" half. Moving a job in the sheet would then still reset 07:00 to 08:00, while dragging it keeps 07:00.
+  - Leaving the crew lead out of the save when unchanged. It round-trips exactly, so there's nothing to fix.
+- **Backlogged:**
+  - A check by eye on /dev/.
+  - Low priority: share one helper with the calendar drag.
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty, untracked) is still there; I didn't delete it because `rm` needs approval. Please remove it.
+- **Not checked by eye:** no browser in this session. No visible UI changed.
+

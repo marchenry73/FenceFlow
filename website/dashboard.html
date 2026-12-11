@@ -6022,6 +6022,21 @@ function localDayInput(s){
   return x.getFullYear() + '-' + p2(x.getMonth() + 1) + '-' + p2(x.getDate());
 }
 
+/* What a date box's yyyy-mm-dd means for jobs.scheduled_date on Save.
+   undefined = the box shows the stored day: leave the column out, so a phone's
+   07:00 start is not rewritten as 08:00 and an untouched date never reads as
+   "newly scheduled". null = cleared. Otherwise the new day at the stored
+   time of day (08:00 for a job that had none), as a calendar drag does. */
+function scheduledDatePatch(day, stored){
+  if (!day) return stored ? null : undefined;
+  if (day === localDayInput(stored)) return undefined;
+  const old = stored ? new Date(stored) : null;
+  const keep = old && !isNaN(old.getTime());
+  const [y, m, dd] = day.split('-').map(Number);
+  const next = new Date(y, m - 1, dd, keep ? old.getHours() : 8, keep ? old.getMinutes() : 0);
+  return isNaN(next.getTime()) ? undefined : next.toISOString();
+}
+
 /* Test-fixture jobs (jobs.is_test_fixture) are hidden from every office view.
    Filtering happens once, where jobs are loaded, so every tab follows. Only
    the OWNER may show them, via Settings (localStorage 'ff_show_test'). A row
@@ -24006,8 +24021,8 @@ async function saveJob(){
   // -SCHEDULE_AND_ASSIGN. Left out, the columns are simply not written.
   const dateEl = $('j_scheduled_date'), leadEl = $('j_assigned_employee_id');
   if (!dateEl.disabled) {
-    const dt = dateEl.value;
-    patch.scheduled_date = dt ? new Date(dt+'T08:00:00').toISOString() : null;
+    const sd = scheduledDatePatch(dateEl.value, openJob.scheduled_date);
+    if (sd !== undefined) patch.scheduled_date = sd;
   }
   // By sync id: the old column held the app's local row id, which means
   // nothing on any other device -- dashboard assignments never reached a phone.
@@ -25638,9 +25653,7 @@ function wizStepScheduleHtml(){
 }
 
 async function wizSaveSchedule(){
-  const dt = $('wz_sched_date').value;
   const patch = {
-    scheduled_date: dt ? new Date(dt+'T08:00:00').toISOString() : null,
     estimated_duration_hours: num($('wz_sched_hours').value),
     assigned_employee_sync_id: $('wz_sched_crew').value || null,
     deposit_amount: num($('wz_deposit').value),
@@ -25648,6 +25661,8 @@ async function wizSaveSchedule(){
     hoa_approval_status: $('wz_hoa_status').value,
     permit_number: $('wz_permit_number').value, permit_status: $('wz_permit_status').value,
   };
+  const sd = scheduledDatePatch($('wz_sched_date').value, wiz.job.scheduled_date);
+  if (sd !== undefined) patch.scheduled_date = sd;
   if(!wiz.revisit) patch.wizard_step = 7;
   const {error} = await wizPatchJob(patch);
   if(error){ msg('wizMsg', error.message, 'err'); return false; }

@@ -210,7 +210,8 @@ const makeSaveJob = ({ rows, error = null }) => {
   const saveJob = new Function(
     "$", "db", "tr", "msg", "savedNote", "loadAll", "showJob", "callPriceJob", "money", "officePricingErrorMessage",
     "num", "canEdit", "J_TEXT", "J_NUM", "J_SEL", "openJob",
-    grab("saveJob") + "\nreturn saveJob;"
+    // saveJob turns the date box into a patch through these two (a343).
+    grab("localDayInput") + "\n" + grab("scheduledDatePatch") + "\n" + grab("saveJob") + "\nreturn saveJob;"
   )(get, db, tr, (id, text, kind) => calls.msg.push({ id, text, kind }),
     (text, kind) => calls.notes.push({ text, kind }), async () => { calls.loadAll++; }, () => {},
     async () => { calls.price++; return { status: 200, body: { output: { totals: { grand_total: 1 } } } }; },
