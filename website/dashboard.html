@@ -207,10 +207,9 @@
   /* Below the sidebar breakpoint the groups vanish as boxes -- display:contents
      drops the wrapper out of layout entirely, so the tabs are direct flex
      children of .tabs again and the narrow strip behaves exactly as it did
-     before grouping. The headings are hidden there because a heading inside a
-     horizontally scrolling strip is noise you have to scroll past. */
+     before grouping. (The groups have no headings: a241 3f keeps it that
+     way, so the old heading rules were removed in a392.) */
   .nav-group{display:contents}
-  .nav-head{display:none}
   .tabs{display:flex;gap:2px;border-bottom:2px solid var(--line);margin-bottom:18px;overflow-x:auto}
   .tab{background:none;border:none;padding:11px 15px;font-size:13.5px;font-weight:600;color:var(--muted);
        cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-family:inherit;
@@ -246,8 +245,6 @@
       align-items:start;
     }
     .nav-group{display:block;margin-bottom:10px}
-    .nav-head{display:block;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
-              color:var(--muted);padding:0 12px 4px;margin-top:2px}
     .tabs{
       display:block;
       border-bottom:none;
@@ -1311,7 +1308,9 @@
   .osearch-results{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:60;
     background:var(--surface-2);border:1px solid var(--line);border-radius:10px;
     box-shadow:0 10px 30px rgba(0,0,0,.28);max-height:min(60vh,420px);overflow:auto;padding:4px}
-  .osr-group{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+  /* 12px, the office's text floor (a392); was 10.5px. Uppercase, bold and
+     muted keep it a heading over the results, not one of them. */
+  .osr-group{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
     color:var(--muted);padding:8px 10px 4px}
   .osr-item{display:block;width:100%;text-align:left;background:none;border:none;cursor:pointer;
     color:var(--text);font:inherit;padding:7px 10px;border-radius:7px}
@@ -1548,7 +1547,7 @@
      ===================================================================== */
 
   body{font-family:var(--font-body)}
-  h1,h2,h3,.nav-head,.ms-h3{font-family:var(--font-display)}
+  h1,h2,h3,.ms-h3{font-family:var(--font-display)}
   h2,.sheet-head b{letter-spacing:.04em}
   /* Figures line up because they are monospaced AND tabular: proportional
      digits in a right-aligned column still wander by a pixel a row. */
@@ -1583,9 +1582,6 @@
      margin-top:auto is why .tabs had to stop being display:block. */
   #officeSide .nav-pinned{margin-top:auto;margin-bottom:0;padding-top:10px;
     border-top:1px solid var(--ink-deep)}
-  #officeSide .nav-head{display:block;font:700 9.5px/1 var(--font-display);
-    letter-spacing:.17em;text-transform:uppercase;color:var(--side-muted);
-    padding:0 10px 7px;margin:0}
   /* The workspace view bar: a quiet row of views, not a second nav. One
      underline marks where you are, in the one accent this page uses for
      "active". No fill, no border, no card -- it sits under the page title as
@@ -1782,7 +1778,6 @@
      secondary ink keep it quieter than the figure above it. */
   .stat .l{font-size:12px;letter-spacing:.09em;color:var(--text-secondary)}
   .stat .n{font-size:29px}
-  .nav-head{letter-spacing:.14em}
   /* Four across, which is what the dashboard's rows actually hold -- the
      auto-fit grid above gave five on a wide monitor and the fifth tile was
      always the odd one out. */
@@ -2024,7 +2019,6 @@
        make the rail fifteen unnamed buttons to a screen reader, which is not
        a smaller sidebar -- it is a broken one. */
     body.side-collapsed #officeSide .tab > span:not(.mail-badge),
-    body.side-collapsed #officeSide .nav-head,
     body.side-collapsed #officeSide .logo,
     body.side-collapsed .side-foot .side-co,
     body.side-collapsed .side-foot .side-me{

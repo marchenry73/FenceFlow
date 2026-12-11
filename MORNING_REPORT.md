@@ -3339,4 +3339,16 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Ideas:**
     - **Killed:** folding the unread `.mail-badge` in. A333 sizes it to stay round in the nav.
     - **Logged:** measure the selected filter chip's count. It's 70% opacity instead of a token ink.
+- **Cycle 72 (a392): office-search group heads at 12px; dead sidebar-heading CSS removed.**
+  - **What:** "CUSTOMERS / JOBS / MAIL" over the office-search results went from 10.5px to 12px. It's still bold, uppercase and muted. The `.nav-head` sidebar-heading class has no markup (a241 keeps it that way), so its six 9.5-10.5px rules were deleted instead of resized.
+  - **Why:** Phase 2's 12px floor, the next slice queued after cycle 71.
+  - **Tests:** new a392 (6 tests). a241 and a391 green. Full sandboxed suite: 4278 tests, 4145 pass, 0 fail, 130 skipped, 3 todo (the known a26 items). Gates 28/28.
+  - **Not run:** live tests and Gradle. No real-browser check (queued as a by-eye item).
+  - **Not permitted:** a shell heredoc append, and a node script kept outside the repo, both needed approval. Used the editor instead.
+  - **Ideas:**
+    - **Rejected:** resizing the dead `.nav-head` rules. It changes nothing on screen.
+    - **Logged (low):** a dead-CSS sweep, one class at a time.
+  - **Owner:**
+    - The untracked `scanheld.tmp.mjs` is still in the night worktree. `rm` needs approval; it was never committed.
+    - Three scratch files I made are in `%TEMP%\night72\` (outside the repo), and can be deleted.
 

@@ -3009,3 +3009,61 @@ As proposed, with `.mail-badge` excluded. `.chip-n`'s `opacity:.7` on a selected
 2. **Fold `.mail-badge` into this slice anyway.**
    - Against: a333 sizes it to sit round inside the nav item, and a 12px "99+" would grow the bubble past the row's height.
    - **Killed.**
+
+## 2026-12-11, cycle 72: office-search group heads meet the 12px floor; dead sidebar-heading CSS removed (a392)
+
+### 1. Proposal & competitor benchmark
+The next Phase 2 12px slice, as queued in cycle 71: the section heads.
+- `.osr-group`: the "CUSTOMERS / JOBS / MAIL" heads in the office-search dropdown, 10.5px. Proposed: 12px.
+- `.nav-head`: the sidebar group headings, 9.5px (sidebar) and 10.5px (base).
+
+Jobber and Housecall Pro group global-search results under small uppercase heads at body-small size (about 12px), not caption size. The heads tell the owner which kind of result to skim, so they have to be readable at a glance.
+
+### 2. Devil's advocate
+- **Dead code:** the audit showed `.nav-head` has no markup anywhere (dashboard.html markup or JS, or any other page). a241 3f asserts `class="nav-head"` appears 0 times. Resizing it would be busywork that changes nothing on screen, but the six rules still count against the floor and mislead the next reader. So it's better to delete them than resize them. The risk is someone re-adds headings later. a241 forbids that, and they would write fresh CSS anyway.
+- **Clutter:** a 1.5px bigger head in a dropdown. It's bold, uppercase and muted, so it still reads as a label above the results, not as one of them.
+- **ES/FR +30%:** "CLIENTES / TRABAJOS / CORREO", "CLIENTS / CHANTIERS / COURRIER". These are single short words in a dropdown that's full width at <=760px, so there's no wrap risk.
+- **Dark mode:** no colour changed (`--muted` token).
+- **360px:** the dropdown is full width under the bar. Each head gets about 2px taller, and the dropdown already scrolls (`max-height:min(60vh,420px)`).
+- **Tests / ids / queries / offline:** CSS only. No id, query or JS changed. a241's collapsed-rail regex (`.tab > span:not(.mail-badge),[\s\S]{0,320}clip-path`) only gets shorter, and it passes.
+- **Simpler option:** change only `.osr-group`. That would leave 9.5px dead rules for the next audit to trip over, and deleting them costs about the same.
+
+### 3. Refined solution
+`.osr-group` goes to 12px. All six `.nav-head` rules come out:
+- the base `display:none`;
+- the sidebar-breakpoint 10.5px rule;
+- the `#officeSide` 9.5px rule;
+- its entry in the font-display selector list;
+- the `.14em` letter-spacing override;
+- its entry in the collapsed-rail hiding list.
+
+The comment that explained hiding headings in the phone strip now says why there are none. `--side-muted` is still used elsewhere, so no token is orphaned.
+
+### 4. Implement
+- `website/dashboard.html`: one size change plus six dead-rule removals.
+- New `tests/a392-office-search-heads-keep-the-12px-floor.test.mjs` (6 tests):
+  - the exact `.osr-group` declaration;
+  - no `.osr-group` rule under 12px (`font-size` or the `font:` shorthand);
+  - the JS still writes `class="osr-group"`;
+  - no `.nav-head` in the CSS, and none in the page;
+  - the collapsed-rail hiding list still covers the tab labels and the logo;
+  - a canary: planted small heads are caught; `.osr-item` and `.osr-groups` are not.
+
+### 5. Test, re-check & bug hunt
+- a392 6/6, with a241 and a391 green (12/12 together).
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4278 tests, 4145 pass, 0 fail**, 130 skipped, 3 todo (pre-existing a26 SHOULD items). Gates 28/28.
+- **Diff re-read:** line by line. Only the intended rules moved. My first rewritten comment named the removed class and would have tripped a392's "nowhere in the page" check, so it was reworded before the run.
+- **Edge cases:**
+  - Search with one kind of result: one head shows.
+  - Unknown kind: falls back to the raw kind word with the same class.
+  - Error and empty results use `.osr-empty` (13px), which wasn't touched.
+  - Collapsed rail: tab labels, logo and footer stay visually hidden but readable to screen readers.
+  - Keyboard, double-click and offline don't apply (CSS only).
+- **Not checked:** a real browser (queued as a by-eye item). Live tests and Gradle not run.
+- **Not permitted:** a shell heredoc append, and a node append script kept outside the repo, both needed approval. The entries were added with the editor.
+
+### New ideas debated
+1. **Sweep the whole file for other dead classes.**
+   - For: the same trap may exist elsewhere.
+   - Against: proving a class is dead means checking JS string building, other pages and tests, one class at a time. That's a cycle of its own, and a blind sweep risks deleting something live.
+   - **Survives (low)** as a backlog idea, done one class at a time.
