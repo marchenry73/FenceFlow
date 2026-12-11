@@ -8046,8 +8046,20 @@ function rememberEmail(email){ try { localStorage.setItem(LAST_EMAIL_KEY, email)
 function rememberedEmail(){ try { return localStorage.getItem(LAST_EMAIL_KEY) || ''; } catch (e) { return ''; } }
 
 async function signIn(){
-  if(authMode==='signup')  return signUp();
-  if(authMode==='company') return finishCompany();
+  // "Create my account" and "Create my company" are this same button, so they
+  // get the same one-at-a-time hold. Without it a double tap (or a held Enter)
+  // called create_company_with_owner twice: its "already belong to a business"
+  // check takes no lock, so two calls close together could both pass it and
+  // make two companies, and a later one painted that refusal in red over the
+  // first one's success. Held until boot() has run, so the new company is up
+  // before the button can be pressed again.
+  if(authMode==='signup' || authMode==='company'){
+    if($('signIn').disabled) return;
+    $('signIn').disabled = true;
+    try { return await (authMode==='signup' ? signUp() : finishCompany()); }
+    catch (e) { return msg('authMsg', String((e && e.message) || e), 'err'); }
+    finally { $('signIn').disabled = false; }
+  }
   const email=$('email').value.trim(), password=$('password').value;
   if(!email||!password) return msg('authMsg',tr('authErrEnterEmailPassword'),'err');
   // Enter in a field and a click on the button both land here; one attempt at

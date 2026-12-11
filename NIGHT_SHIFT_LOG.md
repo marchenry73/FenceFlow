@@ -1573,3 +1573,45 @@ As proposed, plus a `catch` that turns a thrown request into the same red messag
 ### New ideas debated
 1. **Guard `signUp` and `finishCompany` too.** `signIn()` routes to both before its own button guard. A double tap on "Create my company" calls `create_company_with_owner` twice. Whether that makes a second company depends on the RPC, which I haven't read yet. **Survives** as the next candidate: read the RPC first.
 2. **The shared `holdWhile` helper.** Still killed for the reasons in cycle 34.
+
+## 2026-12-11, cycle 37: "Create my company" and "Create my account" hold the button while they're out (a357)
+
+### 1. Proposal & competitor benchmark
+- **Change:** in `signIn()`, put the `signup` and `company` routes behind the same `#signIn` hold as ordinary sign-in. Disable the button, run `signUp()` / `finishCompany()` (which include `boot()`), and give the button back in `finally`. A `catch` turns a thrown request into the red message.
+- **Why:** I read the RPC first, as cycle 36 asked. `create_company_with_owner` (supabase_r75) checks `exists (select 1 from profiles where id = auth.uid() and company_id is not null)` with no lock, then inserts the company, then upserts the profile. Two calls close together (a double tap, or a held Enter, since `#auth`'s keydown listener calls `signIn()` directly) can both pass the check. That makes **two companies**, and the profile upsert leaves the owner in the second one while the first sits empty and orphaned, on a 30-day trial. When the calls are further apart, the second is refused ("You already belong to a business."), and that refusal is painted in red while `boot()` brings the first company up. On sign-up, a second `auth.signUp` painted "User already registered" over "Almost there". A thrown (offline) request left "Setting up…" up forever.
+- **Benchmark:** Jobber's, Housecall Pro's and ServiceTitan's trial sign-ups grey out "Start free trial" with a spinner until the account page loads. None of them can be double-submitted.
+
+### 2. Devil's advocate
+- **"Fix it in the RPC instead (row lock / advisory lock)."** That's the right server fix, and it also covers two tabs and phone-plus-office. But it's a migration against production schema, which tonight's rules forbid. The client hold stops the common case (one person, one button) today. Backlogged for the owner.
+- **"Holding through boot() could leave the button stuck if boot hangs."** boot() hides the auth panel on success. If it fails and leaves the panel up, `finally` runs as soon as it settles. A boot that never settles would already be a frozen page with or without this change.
+- **"The catch could swallow a boot() error."** Before, that error was an unhandled rejection with "Setting up…" still on screen. Showing its message is strictly better.
+- **"Clutter, ES/FR, dark mode, 360px?"** No new string or layout. The fade is the themed `.btn:disabled`.
+- **"Tests, ids, contracts?"** The RPC names and arguments are unchanged. No id changes. Ordinary sign-in is byte-for-byte the same, and office-owner-asks still passes.
+- **Simpler option:** this is it: one block, in the one place both modes pass through.
+
+### 3. Refined solution
+As proposed. The guard lives in `signIn()` rather than inside `signUp`/`finishCompany`, because that's the single entry point (button click and Enter both call it) and it keeps the two functions unchanged.
+
+### 4. Implement
+- `website/dashboard.html` `signIn()`: the guarded block, with a comment naming the RPC race.
+- New `tests/a357-create-company-once.test.mjs` (7 tests), lifting the real `signIn`, `signUp` and `finishCompany` against hand-answered stubs:
+  - a triple tap calls `create_company_with_owner` once; the button stays held through `boot()`, and Enter during boot does nothing; no red message;
+  - a held Enter plus a click on sign-up calls `auth.signUp` once and ends on "Almost there" with the button back;
+  - a refusal and an offline rejection each give the button back with the reason and keep the typed company;
+  - a blank company or a short password refuses with no request and no stuck button;
+  - a setup code is claimed once, upper-cased;
+  - **PLANTED:** with the hold stripped, a double tap calls the RPC twice;
+  - ordinary sign-in still has its own hold and the button is wired once.
+
+### 5. Test, re-check & bug hunt
+- a357, office-owner-asks, password-recovery: **25/25**. Gates: **28/28**.
+- Full sandboxed suite: **4057 tests, 3924 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7). The stack trace at the end is a26's known `todo`.
+- Re-read the diff line by line:
+  - Validation `return`s inside signUp/finishCompany settle at once, so `finally` gives the button back.
+  - `signUp`'s no-session path switches to sign-in mode; `finally` still re-enables the button, now labelled "Sign in".
+  - `signUp()` and `finishCompany()` have no other callers (grep), so nothing else bypasses the hold.
+- Not checked by eye: no browser, and it needs a throwaway account against a real project.
+
+### New ideas debated
+1. **Lock inside `create_company_with_owner`.** **Survives** as an owner-review migration (see NIGHT_SHIFT.md).
+2. **"Forgot password?" link double tap sends two reset mails.** Supabase rate-limits that, and a second mail is harmless. **Killed.**

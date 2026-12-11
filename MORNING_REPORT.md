@@ -3008,3 +3008,18 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - **next:** "Create my company" (`signUp` / `finishCompany`) is reached before `signIn()`'s button guard. Read `create_company_with_owner` to see whether a double tap makes two companies.
   - **Not permitted:** deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
 
+- **Cycle 37 (a357): "Create my company" can no longer make two companies from a double tap.**
+  - **What changed:** sign-up and "One last step" use the same button as sign-in, but they were routed away before sign-in's one-at-a-time hold. I read `create_company_with_owner`: its "you already belong to a business" check takes no lock, so two calls close together could both pass it and create two companies, leaving one empty. Further apart, the second call's refusal showed in red while the Dashboard was loading. The button is now held from the first press until the Dashboard is up, and an offline failure shows a message instead of leaving "Setting up…" on screen. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a357 (7 tests), including a planted copy without the hold that sends the RPC twice.
+    - office-owner-asks and password-recovery pass.
+    - Full sandboxed suite: **4057 tests, 3924 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser, and it needs a throwaway account).
+  - **Rejected:**
+    - A row/advisory lock inside the RPC: it's the right server fix, but it's a migration, so it's not for tonight. Backlogged for owner review.
+    - Holding "Forgot password?": Supabase rate-limits it and a second mail is harmless.
+  - **Backlogged:** the RPC lock (owner review); a check by eye on /dev/.
+  - **Assumption:** the instructions were cut off again after "If NIGHT_SHIFT.md has no Competitor". The existing Benchmarks line serves as the competitor section.
+  - **Not permitted:** appending to the log and report with a shell heredoc needed approval, so I used the file tools. Deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
+
