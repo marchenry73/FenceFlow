@@ -13577,17 +13577,29 @@ async function moveProductionStage(sel){
   const next = sel.value;
   const job = jobs.find(j=>j.sync_id===sid);
   sel.disabled = true;
-  const { data, error } = await db.rpc('set_production_stage',
-    { job_sid: sid, next_stage: next });
+  // A THROWN call (offline, a dropped connection) is a failure like a
+  // refusal: the picker comes back live and the board is redrawn from the
+  // stage that is really stored, so it never shows a move that was not saved.
+  let data, error;
+  try {
+    ({ data, error } = await db.rpc('set_production_stage',
+      { job_sid: sid, next_stage: next }));
+  } catch (e) {
+    const raw = e instanceof Error ? e.message : String(e ?? '');
+    error = { message: plainError(raw) || tr('errNetwork') };
+  }
   sel.disabled = false;
   if (error) { msg('prodMsg', error.message, 'err'); renderProduction(); return; }
   if (data === false) { renderProduction(); return; }
   if (job) job.production_stage = next;
   // The new job_stage_events row was written server-side, not here -- reread
   // it rather than fabricate one, so "time in stage" keeps coming out of
-  // rows that actually exist.
-  const res = await loadStageEvents();
-  if (!res.error) stageEvents = res.data || [];
+  // rows that actually exist. The move is saved either way, so a reread that
+  // throws must not swallow the "moved" line or the redraw.
+  try {
+    const res = await loadStageEvents();
+    if (!res.error) stageEvents = res.data || [];
+  } catch (e) { console.warn('loadStageEvents after a stage move failed:', e); }
   msg('prodMsg', tr('prodMovedMsg', prodStageLabel(next)), 'ok');
   renderProduction();
 }

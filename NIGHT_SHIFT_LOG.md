@@ -2260,3 +2260,51 @@ As proposed. The empty-message fallback is `tr('errNetwork')`, so the red line i
 1. **A committed lint test for "dim, then a bare await"**, now that the hand list is exact. **Survives as an option, after the ten remaining sites are fixed.** Then it can be strict, with no allowlist. Before that, it would be all allowlist.
 2. **A shared `holdWhile(btn, fn)` helper** (dim, try, give the button back, show `plainError` on a throw) that the remaining ten call. **Survives, small.** It turns each future fix into one line and makes the lint above trivial. Start with the stage picker so the helper is proven on a daily screen first.
 3. **A global "You're offline" banner, using `navigator.onLine` plus the online/offline events.** **Killed for now.** `navigator.onLine` lies on captive Wi-Fi, and the office already shows a per-action `errNetwork`. A banner would be a second voice saying the same thing, and a false "offline" on a working connection is worse than none.
+
+## 2026-12-11, cycle 56: the Production board's stage picker recovers after an offline failure (a376)
+
+### 1. Proposal & competitor benchmark
+**The problem:** `moveProductionStage` sits behind the `<select>` on every Production card. It's marked **next** in the cycle-55 sweep. The picker is disabled, then there's a bare `await db.rpc('set_production_stage')`. Offline, the rejection escaped, which caused two problems:
+- The picker stayed disabled.
+- The browser had already moved the select to the new value, so the card **showed a stage that was never saved**. That's a false statement on the crew's daily board.
+
+**The change:** the a375 treatment. A throw becomes a refusal: `plainError`'s translated `errNetwork`, the picker live again, and the `renderProduction()` the refusal path already does. That redraw snaps the card back to its stored stage. Also, a saved move whose `loadStageEvents` reread throws (it pages through `db.from`, and that can throw too) must still say "Moved to …" and redraw.
+
+**How others handle it:** Jobber's and Housecall Pro's boards revert a move that failed and say so. A card is never left on a column that wasn't saved. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **Optimistic UI.** Why not keep the card where it was dropped and queue the move for later, like the phone's offline sync? Because the office has no offline queue. Building one is a feature, not a fix, and the server refuses some moves (not sold, no permission). A queued move that's later refused would be worse.
+- **A lost reply after a real save** snaps the card back although the server moved it. True. The next load corrects it, and re-reading the job on a throw fails offline anyway. It's logged as low.
+- **Should this go through the cycle-55 `holdWhile` helper?** I argued it through and the helper loses. The recovery is different at every site: the picker needs a redraw, the wizard keeps its form, the role picker and checkbox need the old value put back, and Import needs "N of M". A shared helper either hides that or grows a callback for each case. The helper is killed; the lint stays planned.
+- **Clutter, ES/FR, dark mode, 360px:** no markup, style, string or id change. `errNetwork` already exists in en/es/fr, and the red line is the existing `#prodMsg`.
+- **Tests and ids:** no test pins the function body (a15 only names the rpc in a comment). The `change` wiring is unchanged.
+- **Simpler option:** try/finally only. Rejected: the picker would still show the unsaved stage, and nothing would be said.
+
+### 3. Refined solution
+As proposed. **One refinement from the bug hunt:** I first wrote the catch as `e && e.message || String(e)`. With that, a thrown `Error("")` would print the bare word "Error". The catch now reads `e instanceof Error ? e.message : String(e ?? '')`, and an empty result falls back to `errNetwork`.
+
+### 4. Implement
+- `website/dashboard.html`, in `moveProductionStage`: the rpc is in try/catch, and the stage-event reread is in a try with a `console.warn`. About 12 lines.
+- New `tests/a376-production-stage-picker-recovers-offline.test.mjs` (8 tests). It lifts the real function against a stubbed `db`, with a real `let stageEvents` binding, and covers:
+  - an offline throw, then a retry
+  - a non-Error value, and `""`, `undefined`, `null`, `Error("")` and `TypeError("")`
+  - a refusal
+  - a no-op move (`false`)
+  - a saved move whose reread throws (old events kept)
+  - a second change while the first is out
+  - a planted copy of the old bare await, which leaves the picker disabled on "DIG" with no redraw and no message
+  - the wiring, and `errNetwork` in all three languages
+
+### 5. Test, re-check & bug hunt
+- a376 8/8, dashboard-undefined-calls green, gates **28/28**.
+- Full sandboxed suite: **4176 tests, 4043 pass, 0 fail**, 130 skipped, 3 todo (+8, exactly a376's eight). The a26 assertion that prints during the run is a pre-existing `todo`, not a failure.
+- **Diff re-read:**
+  - The destructuring is parenthesised.
+  - On a throw, `job.production_stage` isn't written, so the redraw uses the stored stage.
+  - The double-change guard still holds, because the select is disabled before the await.
+  - The empty-Error case was found and fixed (see 3).
+- **Cases checked:**
+  - huge or long strings: none here, since the server message is shown as text through `msg`
+  - keyboard: unchanged, because a `<select>` change fires the same way
+  - slow connection: the picker is held the whole time
+- **Not checked:** a real-browser run. The by-eye steps are in NIGHT_SHIFT.md.

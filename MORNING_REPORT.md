@@ -3119,4 +3119,20 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Tests:** a375 (7 new). It runs the real function against a stubbed `db`: an offline failure then a retry, a thrown non-Error or empty value, a refusal, a saved run whose reload fails, a double tap, the "no feet" refusal, and a planted copy of the old code. a269 and dashboard-undefined-calls are green. Gates 28/28. Full sandboxed suite: 4168 tests, 4035 pass, 0 fail, 130 skipped (+7, exact). Live tests not run (they reach production). Gradle still can't run. No real-browser run.
   - **Assumption:** if the server saved the run but the reply was lost, a retry adds it a second time. Stopping that needs the call to carry a key the server de-duplicates on, which is a schema change, so it isn't night work. It's logged for you.
   - **Rejected:** fixing all 11 at once (one change per cycle), and a committed lint test (it would be heuristic; the hand list is exact).
+- **Cycle 56, a376: the Production board's stage picker recovers after an offline failure.**
+  - **Changed:** moving a card with its stage picker while offline used to leave the picker greyed out. The card also showed the new stage, which was never saved. Now the red "Could not reach FenceFlowApp" line shows, the picker works again, and the card goes back to its real column. A server refusal is still shown in the server's own words. Separately, if a move saves but refreshing the stage history afterwards fails, "Moved to …" still shows and the board redraws. There are no UI, style, string or id changes, so dark mode, 360px and es/fr are unaffected.
+  - **Found in the bug hunt and fixed before commit:** an error with an empty message would have shown the bare word "Error". It now falls back to the translated network line.
+  - **Tests:** a376 (8 new). It runs the real function against a stubbed `db` and covers:
+    - an offline failure, then a retry
+    - empty and odd error values
+    - a refusal, and a no-op move
+    - a saved move whose history refresh fails
+    - a double change
+    - a planted copy of the old code
+
+    dashboard-undefined-calls is green, and the gates are 28/28. Full sandboxed suite: 4176 tests, 4043 pass, 0 fail, 130 skipped, 3 todo (+8, exact). Live tests not run (they reach production). Gradle still can't run. No real-browser run; the by-eye steps are in NIGHT_SHIFT.md.
+  - **Assumption:** if the server saved the move but the reply was lost, the card snaps back until the next load. Low, and logged.
+  - **Rejected:**
+    - The cycle-55 shared `holdWhile` helper, because each remaining site recovers differently (redraw, put the old value back, an "N of M" import message). The strict lint is still planned for after the last site.
+    - An optimistic, queued move: the office has no offline queue, and the server refuses some moves.
 
