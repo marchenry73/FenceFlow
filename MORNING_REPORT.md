@@ -2748,3 +2748,19 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
 - **Not checked by eye:** no browser in this session.
 
+## Night shift 2026-12-11, cycle 20: the office's text buttons are tappable, and the shift sheet's Close reads again
+- **What changed:**
+  - "Clear" on the jobs list and "Clear selection" on the batch bar now have a 44px tap target. A negative margin gives the extra height back, so the toolbar looks and measures the same.
+  - **Regression fixed:** cycle 18 turned these text buttons deep orange. The "Correct this shift" sheet's Close used the same class, but it sits on the navy header, so it dropped to about 2.9:1 in light mode. It's now the same white outlined Close as the other eight sheets.
+  - a340 guards both.
+- **Why:** these buttons were about 25px tall, under the 44-48px rule for phones and gloves. And the Close is the only way out of that sheet.
+- **Tests run:**
+  - a340 + a338 + a333: 11/11.
+  - Full sandboxed suite: **3830 pass, 0 fail, 130 skipped, 3 todo**.
+  - Gates: **28/28**.
+- **Rejected:** a white inline colour on that one Close. It would be the only sheet Close that looks different.
+- **Backlogged:** `.btn-sm` (most toolbar buttons and the other sheet Closes) is about 28px tall. It needs its own slice with a 360px check.
+- **Needed approval (not worked around):** shell redirects (`cat >> file`). I used the editor instead.
+- **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
+- **Not checked by eye:** no browser in this session.
+

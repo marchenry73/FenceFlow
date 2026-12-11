@@ -829,3 +829,39 @@ As proposed. The pill's 11px size is left to the Phase 2 badge item (one change 
 - `node scripts/run-offline-tests.mjs`, `node -e` and shell redirects needed approval this session. The direct `node --test` run above covers the same test files.
 - Re-read the diff line by line: 3 token lines, 3 colour swaps, one comment. The beads' `background:var(--teal)` is a graphic and correctly unchanged. admin.html has no print theme, so there's no print regression of the cycle-18 kind.
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 20: the office's text buttons are tappable, and the shift sheet's Close reads again (a340)
+
+### 1. Proposal & competitor benchmark
+- **Change:** `.jt-clear` ("Clear" on the jobs list, "Clear selection" on the batch bar) gets a 44px minimum box (`min-height`/`min-width:44px`, inline-flex, centred), with `margin-top`/`margin-bottom:-10px` so the toolbar row doesn't get taller. The "Correct this shift" sheet's Close stops using `.jt-clear` and becomes `btn btn-sm btn-ghost type="button"`, like the other eight sheet Close buttons.
+- **Why:**
+  - Backlog item from cycle 18: the button was about 25px tall, under the shift's 44-48px rule. "Clear" is how an owner gets back to the whole job list on a phone.
+  - **Regression found while doing it.** Cycle 18 (a338) moved `.jt-clear` to `--orange-dk` #B23800. That fixed the jobs list, which is on white, but `#fixTimeClose` sits on the sheet's navy header (`--brand-ink` #0F1826). There, #B23800 is about **2.9:1** (brand orange had been 5.7:1). The only way out of that sheet was hard to read in light mode.
+- **Benchmark:** Material and Apple HIG both ask for a 44-48px target even when the visible control is smaller, and Material does it the same way: a bigger invisible target with no change to the layout. Jobber's and Housecall Pro's sheets and modals all close with one shared close control, not a page-specific one.
+
+### 2. Devil's advocate
+- **"An invisible 44px box will overlap the next row and steal taps."** The extra 10px above and below sits in the toolbar's 10px gap and its 12px bottom margin. Rows wrap with `gap:10px`, so the box doesn't reach the next row's controls.
+- **"The focus ring will look bigger."** It does: it now goes round the 44px box. That's a larger and clearer keyboard target, and it still uses the brand orange ring (a graphic, 3:1).
+- **ES/FR:** the longer Spanish and French "Clear selection" labels can wrap inside the inline-flex box. It has no `nowrap`, and `min-width` only sets a floor.
+- **Dark mode:** the colour is unchanged (`--orange-dk` dark #FFA077 on the dark surface was already measured by a338). The ghost Close is white on the navy bar in both themes (`.sheet-head .btn-ghost`).
+- **360px:** the row's outer height is about 24px, the same as before. Only the tap area grew.
+- **Simpler option?** Give `#fixTimeClose` a white colour inline. Killed: it would be the one sheet Close that looks different from the other eight. The ghost button is the existing standard (part of Phase 2's "standardize modal close buttons").
+- **Tests/ids/handlers:** the ids are the same. `$('jobsClear').style.display = ''` falls back to the CSS `inline-flex`. The click handlers don't care about the class. `type="button"` is harmless: the sheet has no form.
+
+### 3. Refined solution
+As proposed. Use `margin-top`/`margin-bottom`, not the `margin` shorthand, so `.jb .spacer{margin-left:auto}` keeps pushing "Clear selection" to the right. (It would win on specificity anyway, but the shorthand reads as if it resets margin-left.)
+
+### 4. Implement
+- `website/dashboard.html`: the `.jt-clear` rule (plus a comment) and the class on `#fixTimeClose`.
+- New `tests/a340-office-text-buttons-tap-and-read.test.mjs` (2 tests):
+  - the 44px box, the negative block margins and no `margin:` shorthand, with `.jb .spacer` intact;
+  - no `.jt-clear` in any `.sheet-head` (and `--orange-dk` on `--brand-ink` is asserted to fail, which is the reason), and `#fixTimeClose` is the ghost button with white ink on the navy.
+
+### 5. Test, re-check & bug hunt
+- a340 + a338 + a333: 11/11.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **3830 pass, 0 fail, 130 skipped, 3 todo** (cycle 19's 3828 plus a340's 2). The "failing tests" block it prints is a26's known `todo` (EstimateScreen's zero-quote guard), which was already there.
+- Gates: **28/28**.
+- Re-read the diff line by line: one CSS rule, one comment, one class swap. `.jt-clear` isn't used anywhere else in the CSS or JS, so nothing else picks up the new box.
+- **Lesson:** a338 measured `--orange-dk` on the surface and the paper but never asked where each `.jt-clear` was used. a340 now checks the navy headers. The cycle-18 backlog lint (no fill-only colour as text) should also check text classes used inside `.sheet-head`.
+- **Found, backlogged:** `.btn-sm` (every other sheet's Close, the jobs toolbar's buttons) is about 28px tall, also under 44px. It's used in many places, so it needs its own slice with a 360px check.
+- Not checked by eye: no browser in this session.

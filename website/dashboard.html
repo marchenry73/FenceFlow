@@ -497,8 +497,14 @@
      still looks plausible. Without it, a search that quietly matched nothing
      and a company with no jobs look identical. */
   .jt-count{font-size:12.5px;color:var(--muted);margin-left:auto;white-space:nowrap}
+  /* A text button still gets a 44px tap target (thumbs, gloves). The
+     negative block margin hands the extra height back, so the toolbar row
+     is no taller than it was with the old 25px button. Only margin-top and
+     -bottom: .jb .spacer owns margin-left. */
   .jt-clear{font-size:12.5px;color:var(--orange-dk);background:none;border:none;
-            cursor:pointer;font-family:inherit;font-weight:600;padding:4px}
+            cursor:pointer;font-family:inherit;font-weight:600;padding:0 6px;
+            min-height:44px;min-width:44px;margin-top:-10px;margin-bottom:-10px;
+            display:inline-flex;align-items:center;justify-content:center}
   .jt-clear:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:4px}
 
   /* Sortable headers. The arrow is the only thing that says which column is
@@ -3087,7 +3093,7 @@
          why"), so it gets the same flow instead of a competing one. -->
     <div class="sheet" id="fixTimeSheet" style="display:none">
       <div class="sheet-head"><h2 data-t="fixTimeHead">Correct this shift</h2>
-        <button class="jt-clear" id="fixTimeClose" data-t="fixTimeCloseBtn">Close</button></div>
+        <button class="btn btn-sm btn-ghost" id="fixTimeClose" type="button" data-t="fixTimeCloseBtn">Close</button></div>
       <div class="sheet-body">
         <p class="sub" id="fixTimeWho"></p>
         <p class="sub" id="fixTimeWasOriginal" style="display:none"></p>
