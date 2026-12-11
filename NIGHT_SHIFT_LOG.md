@@ -401,3 +401,63 @@ Kept as proposed. `--red` as **text** (3.9:1) is a separate slice. It's in the b
   - Double click: `ask()` still removes its listeners in `done`.
   - The only `--red` uses left are the maths and report text and the backlog bar.
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 9: the homepage's buttons and coloured words read (Phase 2, index.html)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured, every orange and teal use on index.html):**
+  - Fails:
+    - the pricing "Start your free month" buttons and the hero's: white on #FF5A1F, 3.1:1 (hover #FF7A45, 2.6:1);
+    - the "Most fence companies" flag: white on #FF5A1F, 11px;
+    - tile kickers ("ESTIMATING", 11.5px) and step numbers: #FF5A1F words on white or paper, about 3:1;
+    - "NEW": white on teal #0E8C7B, 4.2:1.
+  - Passes: the eyebrows and headline word, #FF5A1F on navy (5.7:1 on the top navy). The ✓ marks, list rules and borders are graphics (3:1 bar).
+- **The change:** bring the office's tokens (`--cta` / `--on-cta` / `--cta-hover`, `--teal-ink`), the same as quote, welcome and lead. Keep `--orange` (a239 ties it to the share image).
+- **Benchmark:** Jobber's and Housecall Pro's marketing pages use one deep brand-coloured button with a white label on light sections, and a bright fill with a dark label on dark hero bands. Neither puts white text on a light orange.
+
+### 2. Devil's advocate
+- **"The deep orange makes the homepage look duller."** On white it reads as the same brand and matches the office and quote page. On the navy hero, #C43B08 measures 3.4:1 against the background and looks muddy. So the hero takes the office's dark pair (navy on #FF7A45, 7.3:1), which keeps the hero button as bright as before. quote.html's approve panel set that precedent.
+- **Two pairs on one page is confusing to maintain.** It's one custom-property override on `.hero`, and the rest of the CSS just says `var(--cta)`.
+- **ES/FR, 360px, 44-48px:** colours only. No size, padding or copy changed. The a240 (proof above the fold) and a234 (phone reaches pricing) tests still pass.
+- **Dark mode:** index.html has no dark mode yet (Phase 4). This doesn't add or break one.
+- **Tests/ids:** no ids or markup changed. a239's `--orange:#FF5A1F` is untouched.
+- **Simpler option:** swap `--orange` to #C43B08. That breaks a239 and the share image's match, and dims the logo. Rejected.
+
+### 3. Refined solution
+- Kept, with a fix found while measuring: the drawing's total ($9,840) was #FF5A1F on the hero. On a phone it sits low in the hero, near the gradient's last navy #1F2E4A, where it reads under 4.5:1. It now uses the hero's `--cta` (#FF7A45, over 5:1 on every hero navy).
+- Making the pricing cards' three filled buttons into one filled plus two outlined was left out. That's a look change to a conversion surface. It's in the backlog for the one-CTA audit.
+
+### 4. Implement
+- `website/index.html`:
+  - `--cta` / `--on-cta` / `--cta-hover` / `--teal-ink` in `:root`, with the reason;
+  - `.hero` overrides the three CTA tokens with the dark pair;
+  - `.btn`, `.btn:hover` and `.price .flag` use them;
+  - `.kicker`, `.stepc::before` and `.tally .t-total b` use `--cta`;
+  - `.new` sits on `--teal-ink`;
+  - `--orange-hot` is removed (its only use was the hover).
+- New `tests/a330-homepage-buttons-and-words-read.test.mjs` (6 tests).
+
+### 5. Test, re-check & bug hunt
+- a330 checks:
+  - the tokens match dashboard.html's light and dark pairs;
+  - labels clear 4.5:1 at rest and on hover for both pairs;
+  - the hero fill stands at least 3:1 off every navy;
+  - `--orange` words appear only on navy, as an exact list (logo, eyebrow, headline word);
+  - `--cta` words clear 4.5:1 on white, paper and the big tile's tint;
+  - raw teal is left only on graphics;
+  - `.btn-line` still overrides `.btn`.
+  - Its CANARY covers the old pairs and brand orange on #1F2E4A.
+- Measuring in the test caught two things:
+  - the drawing total's contrast on #1F2E4A (fixed above);
+  - my own wrong estimate of #C43B08 against navy (2.9:1, really 3.4:1). The comment and canary were corrected.
+- Results:
+  - a330 + a239, a240, a234, a242, a298, a217: 31/31.
+  - Full sandboxed suite: **3785 pass, 0 fail, 130 skipped, 3 todo** (3918). The printed failure block is a26's existing todo.
+  - Gates: **28/28**.
+- Re-read the diff line by line:
+  - no `.btn` sits outside the hero or the white pricing section;
+  - no script paints these colours;
+  - the remaining #FF5A1F uses are the SVG fence, the featured card's border and its shadow, all graphics;
+  - there's no /dev/ copy of index.html.
+- `node -e`, `node <scratch file>` and shell redirects asked for approval this cycle. The measuring was done inside a330, which runs through the allowed `node --test` form.
+- Not checked by eye: no browser in this session.

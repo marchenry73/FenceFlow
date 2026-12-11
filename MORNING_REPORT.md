@@ -2586,3 +2586,25 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Rejected:** darkening `--red` itself. That would dim every negative number and the overdue bar. Red *text* (also 3.9:1) is the next slice (`--red-ink`, in the backlog).
 - **Not run:** no browser check by eye.
 
+## Night shift 2026-12-11, cycle 9: the homepage's buttons and coloured words are readable
+- **What changed:** in `website/index.html` (the marketing page):
+  - The pricing buttons and the "Most fence companies" flag are deep orange #C43B08 with a white label.
+  - The hero's "Start your free month" is bright orange #FF7A45 with a navy label (the office's dark pair), so it stays bright on the navy hero.
+  - Tile kickers and step numbers are deep orange. The "NEW" pill is deep teal. The drawing's total uses the brighter orange.
+  - The brand orange `--orange` (#FF5A1F, tied to the share image by a239) stays the logo, eyebrows, headline word and borders.
+- **Why:**
+  - White on #FF5A1F is 3.1:1 (hover 2.6:1), under AA's 4.5:1. The labels are now 5.3:1 and 7.3:1.
+  - The orange words on white were about 3:1 and are now about 5:1.
+  - "NEW" was 4.2:1 and is now 6.1:1.
+  - With this, the CTA tokens are done on all five pages.
+- **Tests:** new **a330** (6 tests, which measure every pair).
+- **Tests run:**
+  - Full sandboxed suite: **3785 pass, 0 fail, 130 skipped, 3 todo** (3918).
+  - Gates: **28/28**.
+- **Permission note:** `node -e`, running a scratch script with `node`, and shell redirects (`cat >>`) asked for approval this cycle. I did the measuring inside the a330 test and appended these notes with the editor instead. The untracked, empty `scripts/.cycle8-append.cjs` was briefly used as scratch and is empty again. Deleting it needs `rm` approval, so it's still there.
+- **Rejected:**
+  - Changing `--orange` itself. That would break a239 and dim the logo.
+  - Using the deep orange on the hero too. It measures 3.4:1 against the navy and looks muddy.
+  - Making two of the three pricing buttons outlined. That's a look change to the conversion surface, so it's in the backlog for the one-CTA audit.
+- **Not run:** no browser check by eye (steps are in the backlog). index.html has no dark mode yet (Phase 4).
+
