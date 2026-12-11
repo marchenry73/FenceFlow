@@ -1912,3 +1912,44 @@ admin.html gets `localDayStamp(d = new Date())` beside `csvSafeCell`. The office
 ### New ideas debated
 1. **Add a date to the office's CSV names** (`payroll.csv`, `fenceflow-jobs.csv`…). **Deferred** to the owner. It would help filing, but a bookkeeper's import may expect the fixed name.
 2. **Tick the stale `submitNewPassword` backlog line.** Done. Cycle 36 (a356) already fixed it.
+
+## 2026-12-11, cycle 46: adversarial audit; "Start from FenceFlowApp's catalog" adds the seed rows once (a366)
+
+### Audit of the branch so far (45 commits since main)
+- **Full sandboxed suite at the start:** 4096 tests, 3963 pass, 0 fail, 130 skipped, 3 todo. Gates **28/28**. Live tests were not run: they reach production. They're refused without `FENCE_LIVE_TESTS=1`, and the sandbox preload skips them. Gradle still can't run here (needs approval, no SDK path), so the Android commits from cycles 1-3 remain uncompiled.
+- **Re-read every website code diff on the branch** (a341-a365), looking for regressions:
+  - **a357 (signIn wrapper):** checked that `signUp()`/`finishCompany()` don't check `$('signIn').disabled` themselves. If they did, the wrapper would have made both silent no-ops. They don't. OK.
+  - **a342/a343 (dates):** `localDayInput` and `scheduledDatePatch` are sound. `becameScheduled` only fires when `patch.scheduled_date` is present, so an untouched date never offers the email. The batch "Schedule" bar still writes 08:00 local for every selected job. That's consistent with the calendar day, but it drops each job's own start time (see the ideas below).
+  - **a346-a363 (double-submit holds):** every `disabled = true` is undone in a `finally`, every validation return comes before the hold, and every thrown request gives the button back with a message. No stuck-button path found.
+  - **a344/a358 (44px chips):** the rows wrap and nothing is clipped. Every chip rule sits inside the `max-width:640px` block, so desktop is unchanged.
+  - **a359/a345 (aria):** `aria-pressed`/`aria-current` are set and cleared together with `.on` on every path, including the Map view.
+  - **a365:** the helper is hoisted, and `stamp` is always a valid ISO string. OK.
+- **Swept every remaining `.insert(` in dashboard.html** for the double-submit class: the wizard's job insert (held by `wizNext`), satellite save (held by `#satSave`), thread notes (held by `mailNoteSaving`), the import (one run, its own flow), and `startFromSeedCatalog`, **which had no hold.** That's the most serious thing found: it writes up to the whole seed catalog in one go.
+
+### 1. Proposal & competitor benchmark
+`startFromSeedCatalog` works out which seed rows are missing from `catalog`, which only refreshes after the insert and the reload land. A second tap and confirm while the first insert is out inserts the whole set again: every row twice, each with a fresh sync_id, and no unique index on material_items to refuse it. A slow connection makes this easy, and so does a tap on the Catalog tab after one in the setup wizard's Supplier step. The duplicates then reach every phone's catalog and every estimate's item picker, and cleaning them up means retiring rows one at a time. Jobber's and Housecall Pro's "import starter price book" actions are one-shot: the button turns into a progress state and can't be pressed again until the import finishes.
+
+### 2. Devil's advocate
+- **It needs a confirm dialog in between, so is it really reachable?** Yes. The dialog closes the moment it's confirmed, and the button underneath is live again while the insert is out. On a 3G site visit the insert of ~70 rows plus a full reload takes seconds. That's how a352/a353 happened too.
+- **Clutter, ES/FR, dark mode, 360px:** no new UI or strings. The buttons use the existing `.btn:disabled` fade, which already passes in both themes.
+- **Tests, ids, queries:** a25 pins that only the definition names `startFromSeedCatalog(` and that the insert sits inside it, and a46 pins the payload shape. Both are kept: the helper is a separate `setSeedCatalogBusy`, and the payload line is unchanged. No id or query change.
+- **Simpler option: dim the clicked button only.** Rejected. There are two buttons, and the wizard rebuilds its button enabled, so a flag is needed (the a353 shape).
+- **A server-side unique index instead?** That's a schema change, so it needs review and a live migration. Not night work. Backlogged instead.
+
+### 3. Refined solution
+A `seedCatalogBusy` flag, checked before the dialog and again after it, and set only from the confirmed insert through the reload. `setSeedCatalogBusy` dims both `#catStartSeed` and `#sw_seed_catalog`. A thrown (offline) insert shows a message. A failed reload after a saved insert isn't reported as a failed add.
+
+### 4. Implement
+- `website/dashboard.html`: `seedCatalogBusy`, `setSeedCatalogBusy`, and try/catch/finally in `startFromSeedCatalog`.
+- New `tests/a366-seed-catalog-adds-once.test.mjs` (6 tests). It lifts the real function and covers: a second confirmed tap during the insert and during the reload (including the wizard's rebuilt, enabled button); error and offline paths; a failed reload; a read-only role; a planted copy without the guards that inserts twice with different sync_ids; and the wiring.
+
+### 5. Test, re-check & bug hunt
+- a366 6/6, a353 6/6, a25 and a46 green (their live parts skipped). Gates **28/28**.
+- Full sandboxed suite: **4102 tests, 3969 pass, 0 fail**, 130 skipped, 3 todo (+6, exactly a366's six).
+- Diff re-read: there's no nested `function` before the insert, so a25's writer check still names `startFromSeedCatalog`. `target` is read before the dialog, as before. Cancelling the dialog never touches the flag. An empty "all present" catalog still answers without a dialog.
+
+### New ideas debated
+1. **A unique index on material_items (company_id, fence_type, role, lower(name)) where is_active.** **Survives, for review.** It's the real backstop for every catalog writer (seed, wizard, dialog, import) and for two tabs. But existing duplicate rows would block the migration, and the phone's sync upserts by sync_id, so it needs a data check first. Not night work.
+2. **The batch "Schedule" bar keeps each job's own start time**, the way a343 does for one job. **Deferred.** `applyJobBatch` sends one patch for every selected job, so keeping per-job times means N writes instead of one. The 08:00 it writes matches the old single-job behaviour, and no one has reported it.
+3. **The satellite tool's Save stays dimmed if the insert throws offline.** **Survives, low.** Today a thrown insert leaves `#satSave` disabled until the tool is reopened. The fix is a small try/finally, the a350 way.
+4. **Mark the wizard's rebuilt seed button as dimmed when it renders while busy.** **Killed.** The flag already refuses the tap. The wizard only rebuilds on a step change, so a live-looking button while busy is rare and does no harm.

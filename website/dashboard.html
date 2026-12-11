@@ -15950,9 +15950,21 @@ async function retireSupplierDialog(){
 /** Owner ask #1's "Start from FenceFlowApp's catalog" button, and its copy on
     the Business setup wizard's Supplier step. Inserts every CATALOG_SEED
     row this company does not already have (by fence_type, role, name) --
-    never touches or replaces an existing row. */
+    never touches or replaces an existing row.
+    One run at a time (a366). "Already present" is read from `catalog`, which
+    only refreshes after the insert and the reload land, so a second tap and
+    confirm while the first insert was out (a slow connection, or one tap here
+    and one in the setup wizard) inserted the whole seed set again: every row
+    twice, each with a fresh sync_id, in the catalog and on every phone, and
+    nothing unique in the table to refuse it. A flag rather than the button
+    alone, as addStarterTiers does: the wizard rebuilds its button enabled. */
+let seedCatalogBusy = false;
+function setSeedCatalogBusy(on){
+  seedCatalogBusy = on;
+  for (const id of ['catStartSeed', 'sw_seed_catalog']) { const b = $(id); if (b) b.disabled = on; }
+}
 async function startFromSeedCatalog(){
-  if(!canEdit()) return;
+  if(!canEdit() || seedCatalogBusy) return;
   const toAdd = catalogSeedRowsToAdd(catalog, CATALOG_SEED);
   const target = catBackgroundMsgId();
   if(!toAdd.length){
@@ -15970,12 +15982,23 @@ async function startFromSeedCatalog(){
     body: tr('catSeedAskBody'),
     confirmLabel: tr('catSeedAskConfirm'),
   });
-  if(!ok) return;
+  if(!ok || seedCatalogBusy) return;
   const payload = toAdd.map(s => ({ ...s, sync_id: crypto.randomUUID(), company_id: profile.company_id }));
-  const { error } = await db.from('material_items').insert(payload);
-  if(error){ msg(target, error.message, 'err'); return; }
-  msg(target, payload.length === 1 ? tr('catSeedAddedOne') : tr('catSeedAddedMany', payload.length), 'ok');
-  await refreshCatalog();
+  // Held through the reload too: until refreshCatalog fills `catalog`, a tap
+  // would offer the same rows again.
+  let inserted = false;
+  setSeedCatalogBusy(true);
+  try {
+    const { error } = await db.from('material_items').insert(payload);
+    if(error){ msg(target, error.message, 'err'); return; }
+    inserted = true;
+    msg(target, payload.length === 1 ? tr('catSeedAddedOne') : tr('catSeedAddedMany', payload.length), 'ok');
+    await refreshCatalog();
+  } catch (e) {
+    // A thrown (offline) insert says so; a failed reload after a saved
+    // insert is not a failed add.
+    if(!inserted) msg(target, String(e?.message || e), 'err');
+  } finally { setSeedCatalogBusy(false); }
 }
 
 /* ---------- charts ----------
