@@ -40,7 +40,7 @@ test("the structural filter is a separate layer, not a widened shared helper", (
   // catalogFilterItems is shared with the setup wizard's supplier step, which
   // knows nothing about these dropdowns. Widening it would quietly narrow
   // what the wizard answers.
-  const shared = region("function catalogFilterItems(items, filterText, supplierNameOf)", "function catalogSeedRowsToAdd");
+  const shared = region("function catalogFilterItems(items, filterText, supplierNameOf, roleLabelOf, categoryLabelOf, typeLabelOf)","function catalogSeedRowsToAdd");
   for (const key of ["catSel", "is_active", "catFType"]) {
     assert.ok(!shared.includes(key), `catalogFilterItems now mentions ${key}; the wizard calls it too`);
   }

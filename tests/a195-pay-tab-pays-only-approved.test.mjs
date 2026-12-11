@@ -138,6 +138,12 @@ const grabConst = (name) => {
   return m[0];
 };
 
+const grabLine = (startsWith) => {
+  const i = src.indexOf(startsWith);
+  assert.ok(i >= 0, `${startsWith} is gone from the page`);
+  return src.slice(i, src.indexOf("\n", i));
+};
+
 /** renderPay() run for real over `shifts`; returns the rendered row HTML. */
 function renderPayRows(shifts) {
   const elements = new Map();
@@ -147,6 +153,9 @@ function renderPayRows(shifts) {
   };
   const code = [
     grabConst("OT_AFTER_HOURS"), grabConst("OT_MULTIPLIER"),
+    // The rate cell's unit word, for hourly and per-foot rows alike (a296).
+    // A one-line const, so lifted by its line rather than by grabFn.
+    grabLine("const fmtRate ="),
     ...["weekStart", "hoursOf", "breakRecorded", "breakHoursOf", "paidHoursOf", "shiftWhoName",
       "runBuiltFeet", "jobBuiltFeet", "shiftCountsForPay", "perFootShareFeet", "perFootPayForJob",
       // renderOtReadNote is new (26 Nov 2026): renderPay calls it to say
@@ -164,12 +173,12 @@ function renderPayRows(shifts) {
       "renderOtReadNote", "renderPay"].map(grabFn),
   ].join("\n\n");
   const fn = new Function("times", "employees", "d", "$", "esc", "money", "ot", "tr", "jobs", "runs",
-    "timesInWholeWeeks",
+    "timesInWholeWeeks", "dateLocale",
     code + "\nrenderPay(ot);\nreturn $('payWeekRows').innerHTML;");
   return fn(shifts, [{ sync_id: "e1", name: "Alex" }],
     (s) => (s ? new Date(s) : null), $, (s) => String(s ?? ""),
     (n) => "$" + Number(n).toFixed(2), { otAfter: 40, otMult: 1.5 },
-    (k) => k, [], [], () => shifts);
+    (k) => k, [], [], () => shifts, () => "en-US");
 }
 
 const shift = (startIso, hours, rate, extra = {}) => ({

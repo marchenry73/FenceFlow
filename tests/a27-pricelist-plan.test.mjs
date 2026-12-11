@@ -312,7 +312,7 @@ console.log("\n-- the preview and the failure list escape everything a file can 
 {
   const evil = '<img src=x onerror=alert(1)>';
   const P = load(["ppPreviewHtml", "ppFailHtml", "ppFailText", "ppMoney", "ppPct", "ppNorm", "ppTr"],
-    { tr: (k, ...a) => k + ":" + a.join("|"), catFenceTypeLabel: (s) => s, bizPretty: (s) => s, plainError: (s) => s }, grabConstLine("esc"));
+    { tr: (k, ...a) => k + ":" + a.join("|"), catFenceTypeLabel: (s) => s, bizPretty: (s) => s, catRoleLabel: (s) => s, plainError: (s) => s }, grabConstLine("esc"));
   const items = [item({ name: evil, unit_price: 5, manufacturer_sync_id: A }), item({ name: "Quiet", unit_price: 5, manufacturer_sync_id: A })];
   const rows = [row(evil, 6, { sku: "<script>alert(2)</script>" }), row('"><svg onload=alert(3)>', 7), { name: "<u>bad</u>", priceRaw: "<b>x</b>", price: null, why: "bad", sku: "", unitRaw: "" }];
   const plan = build(items, rows);

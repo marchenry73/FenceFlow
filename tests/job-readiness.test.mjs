@@ -28,8 +28,10 @@ const d = s => s ? new Date(s) : null;
 const netPaid = j => Math.max(0, (j.amount_paid || 0) - (j.refunded_amount || 0));
 
 // depositAskedOf() comes with it: the deposit cap is the page's one copy.
-const lib = new Function('money', 'd', 'netPaid',
-  grab('depositAskedOf') + '\n' + grab('jobReadiness') + '\nreturn { jobReadiness };')(money, d, netPaid);
+// dateLocale(): the office language's locale (en-US for an English office).
+const dateLocale = () => 'en-US';
+const lib = new Function('money', 'd', 'netPaid', 'dateLocale',
+  grab('depositAskedOf') + '\n' + grab('jobReadiness') + '\nreturn { jobReadiness };')(money, d, netPaid, dateLocale);
 const { jobReadiness } = lib;
 
 const run = (jobSyncId, overrides = {}) => ({ job_sync_id: jobSyncId, deleted_at: null, ...overrides });

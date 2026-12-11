@@ -47,6 +47,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// The LIVE tests below are skipped unless the run opted in (FENCE_LIVE_TESTS=1);
+// the source checks always run. See _live-gate.mjs.
+import { LIVE_SKIP } from './_live-gate.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROJECT = 'newcrgafcptspmapacrx';
@@ -157,7 +160,7 @@ async function preflight(fn) {
 }
 
 for (const fn of ADMIN_FNS) {
-  test(`LIVE: ${fn} accepts a real browser preflight`, async () => {
+  test(`LIVE: ${fn} accepts a real browser preflight`, { skip: LIVE_SKIP }, async () => {
     const r = await preflight(fn);
     assert.ok(r.status >= 200 && r.status < 300,
       `the deployed ${fn} answers the preflight with ${r.status}; the admin ` +
@@ -172,7 +175,7 @@ for (const fn of ADMIN_FNS) {
   });
 }
 
-test('LIVE CONTROL: a function known to answer preflights still does', async () => {
+test('LIVE CONTROL: a function known to answer preflights still does', { skip: LIVE_SKIP }, async () => {
   // If the network, the project or the gateway is down, the two tests above
   // fail for a reason that has nothing to do with this fix. This says which.
   const r = await preflight('quote-view');

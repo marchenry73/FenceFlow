@@ -107,6 +107,7 @@
       <button id="btn-undo">Undo</button>
       <button id="btn-clear" class="danger">Clear</button>
       <button id="btn-save" class="teal">Save to Job</button>
+      <button id="btn-full" hidden>Full Screen</button>
     </div>
   </div>
   <div class="stage">
@@ -143,7 +144,15 @@ const MAPS_VERSION = CFG.MAPS_VERSION || 'beta';
 
 const $ = (id) => document.getElementById(id);
 
-function showSetup(reason) {
+/* Inside the phone app (app/ ui/earth3d/Earth3DScreen.kt) the page is opened
+   by crew, not by whoever owns the Google account, so the app shows its own
+   "3D map not configured" (or "could not load") notice instead of these
+   Cloud Console steps. 'no-key' is the one code the app reads as "not set
+   up"; anything else it treats as a connection problem worth retrying. */
+function showSetup(reason, code) {
+  if (window.AndroidFence3D && window.AndroidFence3D.onSetupNeeded) {
+    try { window.AndroidFence3D.onSetupNeeded(code || 'failed'); } catch (_) { /* the page below still explains */ }
+  }
   document.querySelector('.shell').innerHTML =
     '<div class="setup">' +
     '<h1>3D Fence Studio needs a Google Maps key</h1>' +
@@ -346,15 +355,47 @@ async function init() {
   ({ Polygon3DElement, Polyline3DElement, Marker3DElement } = maps3d);
   ({ PinElement } = marker);
 
+  /* WHERE TO START. The office opens this page with the job's ?lat=&lng= and
+     ?address=. A coordinate is used only if it is a real one. parseFloat took
+     "999" as given and "12abc" as 12, and a centre off the globe is a blank
+     map, not an error. Number() refuses trailing junk; the limit refuses the
+     rest. 0 (and a missing value, which Number reads as 0) counts as "not
+     placed", the same as the office reads it.
+     A placed property starts closer (120 m, not 160 m). The photorealistic
+     tiles load their finest level only once the camera is near, so the first
+     view of the yard is a sharp one, not a blurry one waiting to refine. */
   const urlParams = new URLSearchParams(location.search);
-  const startLat = parseFloat(urlParams.get('lat')) || 27.8661;
-  const startLng = parseFloat(urlParams.get('lng')) || -82.3265;
+  const coord = (v, limit) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n !== 0 && Math.abs(n) <= limit ? n : null;
+  };
+  const qLat = coord(urlParams.get('lat'), 90);
+  const qLng = coord(urlParams.get('lng'), 180);
+  const placed = qLat !== null && qLng !== null;
+  const startLat = placed ? qLat : 27.8661;
+  const startLng = placed ? qLng : -82.3265;
+  currentAddress = (urlParams.get('address') || '').trim().slice(0, 200);
 
   map3d = new maps3d.Map3DElement({
     center: { lat: startLat, lng: startLng, altitude: 0 },
-    range: 160, tilt: 60, heading: 15, mode: 'HYBRID',
+    range: placed ? 120 : 160, tilt: 60, heading: 15, mode: 'HYBRID',
   });
   $('map-host').append(map3d);
+
+  /* ONE GOOGLE 3D VIEW STARTED. This page holds no session, so it cannot
+     count itself: it tells whoever opened it, and that page records the open
+     (supabase_map3d_views.sql, shown in the office's Reports against Google's
+     free allowance). Only reached once the key checked out and Google's map
+     was built, so a "not configured" or failed open is never counted. The
+     message carries nothing but its type, and goes to this site's own origin
+     only, like the save below. */
+  try {
+    if (window.AndroidFence3D && window.AndroidFence3D.onMapStarted) {
+      window.AndroidFence3D.onMapStarted();
+    } else if (window.opener) {
+      window.opener.postMessage({ type: 'FENCEFLOW_3D_OPENED' }, { targetOrigin: location.origin });
+    }
+  } catch (_) { /* counting must never stop the map */ }
 
   const ac = new places.PlaceAutocompleteElement({});
   ac.placeholder = 'Search property address...';
@@ -473,10 +514,9 @@ async function init() {
     if (points.length < 2) { say('Draw at least two corners before saving.'); return; }
     const payload = buildPayload();
 
-    /* The Android bridge DOES NOT EXIST YET. There is no AndroidFence3D
-       interface in the app (grep says so), so this branch is dormant rather
-       than dead: the app session adds the @JavascriptInterface and this starts
-       working, with no change here. */
+    /* The phone app's bridge (app/ ui/earth3d/Earth3DScreen.kt). The app
+       shows the measurement and, like the office, does not write it into
+       the job (Earth3DStudio.parseSaved says why). */
     if (window.AndroidFence3D && window.AndroidFence3D.onSaveFenceLayout) {
       window.AndroidFence3D.onSaveFenceLayout(JSON.stringify(payload));
       say(`Sent ${payload.linearFeet} LF to the app.`);
@@ -503,13 +543,77 @@ async function init() {
     }
   };
 
+  /* FULL SCREEN, where the browser allows it. The map already draws at the
+     screen's full pixel ratio; this only gives it the whole screen. Hidden
+     where the Fullscreen API is missing (iPhone Safari allows it only for
+     video), because a button that does nothing is worse than no button.
+     Hidden in the phone app too: the app has its own Full Screen in its top
+     bar, and a WebView with no custom-view handler cannot honour this one. */
+  const fsBtn = $('btn-full');
+  if (document.fullscreenEnabled && document.documentElement.requestFullscreen && !window.AndroidFence3D) {
+    fsBtn.hidden = false;
+    fsBtn.onclick = () => {
+      const go = document.fullscreenElement
+        ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen();
+      Promise.resolve(go).catch((err) =>
+        say(`Full screen was refused: ${err && err.message ? err.message : 'the browser said no'}.`));
+    };
+    document.addEventListener('fullscreenchange', () => {
+      fsBtn.textContent = document.fullscreenElement ? 'Exit Full Screen' : 'Full Screen';
+    });
+  }
+
   render3D();
+  if (currentAddress) {
+    say(placed
+      ? `${currentAddress}: click corners on the 3D ground to build fence walls at real height.`
+      : `${currentAddress}: this job has no map position yet. Search the address above to fly there, then click corners.`);
+  }
+}
+
+/* THE MONTHLY STOP (supabase_map3d_cap.sql). Before anything is fetched from
+   Google, ask the server for one of this month's starts; it answers no once
+   the month is near Google's free allowance. Fails closed: no answer, no map,
+   because a paused 3D view costs minutes and a missed stop costs money. A
+   plain fetch with the publishable key -- this page still holds no session. */
+async function askForStart() {
+  try {
+    const r = await fetch(CFG.SUPABASE_URL + '/rest/v1/rpc/map3d_start', {
+      method: 'POST',
+      headers: { apikey: CFG.SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!r.ok) return { allowed: false, why: 'unreachable' };
+    const d = await r.json();
+    return d && d.allowed === true ? { allowed: true } : { allowed: false, why: 'cap' };
+  } catch (_) {
+    return { allowed: false, why: 'unreachable' };
+  }
+}
+
+function showPaused(why) {
+  if (window.AndroidFence3D && window.AndroidFence3D.onSetupNeeded) {
+    try { window.AndroidFence3D.onSetupNeeded(why === 'cap' ? 'limit' : 'failed'); } catch (_) { /* the page below still explains */ }
+  }
+  document.querySelector('.shell').innerHTML =
+    '<div class="setup">' +
+    (why === 'cap'
+      ? '<h1>3D view paused until the 1st</h1>' +
+        '<div class="warn">This month’s free 3D views from Google are used up, so the 3D view is off to keep it free.</div>' +
+        '<p>It switches back on by itself on the 1st of next month (Pacific time). Nothing was requested from Google on this page load.</p>'
+      : '<h1>3D view could not start</h1>' +
+        '<div class="warn">FenceFlow could not check this month’s 3D allowance, so the map was not loaded.</div>' +
+        '<p>Check the connection and try again. Nothing was requested from Google on this page load.</p>') +
+    '</div>';
 }
 
 /* Order matters: refuse before loading. */
 if (!MAPS_KEY) {
-  showSetup('No <code>MAPS_KEY</code> in <code>config.js</code>, so the 3D map has not been loaded.');
+  showSetup('No <code>MAPS_KEY</code> in <code>config.js</code>, so the 3D map has not been loaded.', 'no-key');
 } else {
+  askForStart().then(start => {
+  if (!start.allowed) { showPaused(start.why); return; }
   const params = new URLSearchParams({
     key: MAPS_KEY, v: MAPS_VERSION, language: 'en', region: 'US',
     libraries: 'maps3d,places,marker', callback: '__fenceflowMapsReady',
@@ -520,6 +624,7 @@ if (!MAPS_KEY) {
   s.async = true;
   s.onerror = () => showSetup('The Google Maps script could not be loaded. Check the key, its referrer restrictions, and that the Map Tiles, Maps JavaScript and Places APIs are enabled.');
   document.head.append(s);
+  });
 }
 
 </script>

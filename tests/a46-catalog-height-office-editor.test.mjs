@@ -79,7 +79,9 @@ const FUNCS = [
   "catalogItemPayload", "catalogHeightApplies", "catalogReadHeight", "catMoney", "catalogSortRows", "catalogFilterItems",
   "catalogHasHeight", "catalogHasSupplierPrice", "catalogHasSupplierSku", "manufacturerName",
   "catItemRowHtml", "catSectionHtml", "catFenceTypeLabel", "wizFenceTypeLabel", "isSeededUnverifiedPrice", "bizPretty",
-  "syncCatHeightField", "openCatItemDialog", "saveCatItemDialog",
+  "catRoleLabel", "catCategoryLabel", "syncCatHeightField", "openCatItemDialog", "saveCatItemDialog",
+  // The dialog title goes through setT (a313), so a language change keeps it.
+  "setT",
 ];
 const PAGE_CODE = [
   grabConst(SRC, "MATERIAL_CATEGORIES"), grabLine(SRC, "esc"), grabLine(SRC, "money"), grabLine(SRC, "num"),
@@ -104,6 +106,7 @@ function makeEnv() {
   const els = {}, upserts = [], msgs = [];
   const mkEl = () => {
     const el = { _v: "", checked: false, style: {}, className: "", textContent: "", innerHTML: "", validity: { badInput: false },
+      attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; },
       classList: { on: false, add(c) { if (c === "on") this.on = true; }, remove(c) { if (c === "on") this.on = false; }, contains(c) { return c === "on" && this.on; } } };
     Object.defineProperty(el, "value", { get() { return this._v; }, set(x) { this._v = x == null ? "" : String(x); } });
     return el;
@@ -541,7 +544,7 @@ const mutants = [
   { name: "the category band is one column short again", check: (mk) => listCases(mk().H),
     mutate: (s) => s.replace("const colCount = 9 +", "const colCount = 8 +") },
   { name: "the supplier is not searchable", check: (mk) => filterCases(mk().H),
-    mutate: (s) => s.replace("String(supplier(c.manufacturer_sync_id)||'').toLowerCase().includes(f)", "false") },
+    mutate: (s) => s.replace("has(supplier(c.manufacturer_sync_id))", "false") },
 ];
 for (const m of mutants) {
   test("TEETH: " + m.name + " is caught", async () => {

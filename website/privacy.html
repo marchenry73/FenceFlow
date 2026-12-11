@@ -520,8 +520,9 @@ let LANG = 'en';
 function tr(key) {
   const args = [].slice.call(arguments, 1);
   let out = (L[LANG] && L[LANG][key]) || L.en[key] || '';
-  args.forEach(a => { out = out.replace('%s', a); });
-  return out;
+  /* One pass with a replacer, so "$&" or "%s" in a typed name stays as typed. */
+  let i = 0;
+  return out.replace(/%s/g, m => (i < args.length ? String(args[i++]) : m));
 }
 
 function applyStaticText() {

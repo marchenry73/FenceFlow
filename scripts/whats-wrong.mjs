@@ -62,6 +62,11 @@ const REPO_ROOT = resolve(import.meta.dirname, "..");
 // machine that still has the drive the docs describe.
 const BACKUP_ROOTS = ["D:/FenceFlowBackups", "C:/Users/march/FenceFlowBackups"];
 
+// Every check here is live on purpose, so the tests it launches get the opt-in
+// tests/_live-only.mjs asks for (children inherit it). Without it they would
+// all refuse with exit 2 and read as "could not run".
+process.env.FENCE_LIVE_TESTS = "1";
+
 let bad = 0;
 const sections = [];
 

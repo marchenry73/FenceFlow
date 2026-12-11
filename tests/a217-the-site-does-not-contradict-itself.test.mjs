@@ -123,15 +123,23 @@ for (const page of ['website/terms.html', 'website/privacy.html']) {
   // required rather than optional: a check that silently skips reports the same
   // green as a check that passed, which is the bug class this repo keeps
   // meeting.
-  let lastCommit;
-  try {
-    lastCommit = execSync(`git log -1 --format=%cs -- ${page}`,
-      { encoding: 'utf8' }).trim();
-  } catch (e) {
-    lastCommit = null;
+  //
+  // Three tries, and the error kept: under a full parallel `node --test` run
+  // this check went red about one run in three (passes alone every time),
+  // and the swallowed error left nothing to diagnose it by. A git that fails
+  // three times in a row is still a FAIL, now with its reason.
+  let lastCommit = null, gitErr = '';
+  for (let attempt = 0; attempt < 3 && !lastCommit; attempt++) {
+    try {
+      lastCommit = execSync(`git log -1 --format=%cs -- ${page}`,
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() || null;
+      if (!lastCommit) gitErr = 'git log printed nothing';
+    } catch (e) {
+      gitErr = String((e.stderr || '') + ' ' + (e.message || e)).trim().slice(0, 300);
+    }
   }
   ok(`${page} — git could answer when it last changed`, !!lastCommit,
-     'git log failed; staleness is unproven, which is not the same as fine');
+     `git log failed; staleness is unproven, which is not the same as fine. (${gitErr})`);
   if (lastCommit) {
     /* A TOLERANCE, and the reason for it.
 
@@ -213,9 +221,20 @@ ok('found the shipped pages', htmlPages.length >= 8, `${htmlPages.length} pages`
     .filter(p => p.endsWith('.html'))
     .sort();
   const fromGit = [...htmlPages].sort();
+  // The walk reads the live folder, so in a parallel full run it could also see
+  // a page another test had planted for a moment: a222 used to write
+  // website/zz-a222-control.html while it built the site, which made this
+  // check fail about one full run in three (passes 32-38) and never alone.
+  // a222 now builds from a temporary copy (pass 50), so nothing plants here
+  // today; this allowance stays as a second line of defence.
+  // Test-planted files are named zz-*, so an untracked zz-* page found by the
+  // walk is allowed; every tracked page must still be found, and nothing else
+  // extra may appear.
+  const isProbe = p => /^zz-/.test(p.split('/').pop());
+  const walkedReal = walked.filter(p => !isProbe(p) || fromGit.includes(p));
   ok('the no-git fallback finds the same pages git does',
-     JSON.stringify(walked) === JSON.stringify(fromGit),
-     `walked ${walked.length}: ${walked.join(' ')}\n       git    ${fromGit.length}: ${fromGit.join(' ')}`);
+     JSON.stringify(walkedReal) === JSON.stringify(fromGit),
+     `walked ${walkedReal.length}: ${walkedReal.join(' ')}\n       git    ${fromGit.length}: ${fromGit.join(' ')}`);
   ok('and that is more than the top-level pages, so subdirectories are reached',
      walked.some(p => p.split('/').length > 2),
      `nothing below website/ was found: ${walked.join(' ')}`);

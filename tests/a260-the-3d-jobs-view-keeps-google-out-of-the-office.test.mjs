@@ -112,8 +112,29 @@ ok("3b", "and never names a Maps host, by script tag or any other means",
 ok("3e", "the pins are POSTED, with this origin as the target",
    /postMessage\(\s*\n?\s*\{\s*type:'FENCEFLOW_JOBS_PINS'[\s\S]{0,120}?location\.origin\s*\)/.test(dash) ||
    (/FENCEFLOW_JOBS_PINS/.test(dash) && /location\.origin\)/.test(dash)));
-ok("3f", "and the office refuses messages from any other origin",
-   /e\.origin!==location\.origin/.test(dash) || /e\.origin\s*!==\s*location\.origin/.test(dash));
+/* SCOPED TO THIS FEATURE'S OWN LISTENER. dashboard.html has two message
+   handlers since the 3D studio landed -- the studio's and this one -- and a
+   check that merely found "e.origin !== location.origin" SOMEWHERE in the file
+   was satisfied by the studio's while this one's was mutated away. The canary
+   caught it. Judge the handler that answers FENCEFLOW_JOBS3D_READY. */
+{
+  const at = dash.indexOf("FENCEFLOW_JOBS3D_READY");
+  const from = dash.lastIndexOf("addEventListener('message'", at);
+  const mine = from >= 0 && at >= 0 ? dash.slice(from, at) : "";
+  ok("3f", "and this feature's own handler refuses messages from any other origin",
+     /e\.origin\s*!==\s*location\.origin/.test(mine),
+     mine ? "its origin check is gone" : "could not find this handler -- the check cannot see what it judges");
+  ok("3g", "and refuses any sender but the frame it built",
+     /e\.source\s*!==\s*map3dFrame\.contentWindow/.test(mine),
+     "same origin is not the same sender: another frame could feed pins or open a job by id");
+  /* The chain, not just the endpoint: the studio's handler drops anything
+     whose source is not studio3d.win, so a view opened from the Jobs map was
+     sent, matched a type, and counted nowhere. */
+  ok("3h", "a view started in the jobs frame reaches the counter",
+     /FENCEFLOW_3D_OPENED'\)\{\s*recordMap3dView\(\)/.test(mine.replace(/\s+/g, " ").replace(/ \{/g, "{")) ||
+     /d\.type===.FENCEFLOW_3D_OPENED.\)\{ recordMap3dView\(\)/.test(mine),
+     "the jobs frame's start is not recorded by this handler, and the studio's refuses its source");
+}
 
 console.log("\n4. ONE SET OF JOBS, ONE SET OF STAGE COLOURS");
 ok("4a", "the 3D pins come from the same stage colours as the flat map",
@@ -217,8 +238,12 @@ if (!process.env.A260_CHILD) {
     ["dash", "3d", "the pins are passed in the frame's URL instead",
       "    map3dFrame.src='jobs3d.html';",
       "    map3dFrame.src='jobs3d.html?pins='+encodeURIComponent(JSON.stringify(jobsMapPins()));"],
-    ["dash", "3f", "the office trusts a message from any origin",
-      "  if(e.origin!==location.origin) return;", "  if(false) return;"],
+    ["dash", "3f", "this handler trusts a message from any origin",
+      "  if(e.origin!==location.origin) return;", "  if(0) return;"],
+    ["dash", "3g", "this handler trusts any sender on this site",
+      "  if(!map3dFrame || e.source!==map3dFrame.contentWindow) return;", "  if(0) return;"],
+    ["dash", "3h", "a view from the jobs frame is counted nowhere",
+      "  if(d.type==='FENCEFLOW_3D_OPENED'){ recordMap3dView(); return; }", "  void 0;"],
     ["dash", "5a", "an unavailable frame leaves a blank 3D panel up",
       "    show3dMap(false);", "    return;"],
     ["dash", "4a", "the 3D pins invent their own stage colours",

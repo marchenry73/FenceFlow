@@ -46,6 +46,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PER_TEST_MS = Number(process.env.TEST_TIMEOUT_MS || 300_000);
 const SLOW_MS = 10_000;
 
+// This runner is the deliberate full pass, live tests included, so it gives
+// them the opt-in that tests/_live-only.mjs asks for. Children inherit it.
+// Without it every live test would refuse (exit 2) and report as FAIL here.
+process.env.FENCE_LIVE_TESTS = "1";
+
 /* THE MUTATION HARNESSES ARE NOT *.test.mjs, AND THEY ARE DEPLOY GATES.
  *
  * tests/a84-mutate.mjs, a86-mutate.mjs and a90-mutate.mjs break a copy of the

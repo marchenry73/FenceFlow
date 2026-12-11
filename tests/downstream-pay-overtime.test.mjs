@@ -73,6 +73,13 @@ function withRenderPay(shifts, employees, ot = { otAfter: 40, otMult: 1.5 }) {
   const code = [
     grabConst("OT_AFTER_HOURS"),
     grabConst("OT_MULTIPLIER"),
+    // The rate cell's unit word, hourly and per-foot alike (a296). A one-line
+    // const, so lifted by its line; grabFn only finds `function NAME(`.
+    (() => {
+      const i = src.indexOf("const fmtRate =");
+      if (i < 0) throw new Error("not found: const fmtRate");
+      return src.slice(i, src.indexOf("\n", i));
+    })(),
     grabFn("weekStart"),
     grabFn("hoursOf"),
     // renderPay pays NET of a recorded unpaid break now, so it calls these
@@ -133,14 +140,14 @@ function withRenderPay(shifts, employees, ot = { otAfter: 40, otMult: 1.5 }) {
   // narrowed the fixture would quietly change which hours the sums run on.
   const fn = new Function(
     "times", "employees", "d", "$", "esc", "money", "ot", "tr", "jobs", "runs",
-    "timesInWholeWeeks",
+    "timesInWholeWeeks", "dateLocale",
     code + "\nrenderPay(ot);\nreturn {rowsHtml: $('payWeekRows').innerHTML};"
   );
   const d = (s) => (s ? new Date(s) : null);
   const esc = (s) => String(s ?? "");
   const money = (n) => "$" + Number(n).toFixed(2);
   const $ = el;
-  const result = fn(shifts, employees, d, $, esc, money, ot, tr, [], [], () => shifts);
+  const result = fn(shifts, employees, d, $, esc, money, ot, tr, [], [], () => shifts, () => "en-US");
   return { rowsHtml: result.rowsHtml };
 }
 
@@ -189,6 +196,9 @@ console.log("\n1. The 40-hour weekly threshold and 1.5x multiplier, run for real
   ok("gross pay includes the 1.5x overtime premium ($980.00, not $920.00 straight-time)",
     rowsHtml.includes("$980.00"),
     `rows: ${rowsHtml}`);
+  // The hourly rate names its unit, like a per-foot rate does (a296).
+  ok("the hourly rate cell reads $20.00/hr, not a bare $20.00",
+    rowsHtml.includes(">$20.00/hr<"), `rows: ${rowsHtml}`);
 }
 
 console.log("\n2. Under the 40-hour threshold: no overtime at all:");

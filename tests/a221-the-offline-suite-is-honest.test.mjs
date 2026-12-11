@@ -78,11 +78,12 @@ ok('the live half is not empty (the detector still detects)', nLive > 20,
 /** Re-derive the classification the way the runner does, so the cases below
  *  test the RULE and not just the summary line. */
 const LIVE_MARKERS = [
-  /_supabase-cli\.mjs|supabase@\d|db\s+query|apply-migrations\.mjs/,
+  /_supabase-cli(-core)?\.mjs|supabase@\d|db\s+query|apply-migrations\.mjs/,
   /\bfetch\s*\(|https?:\/\/(?!localhost|127\.0\.0\.1)/,
   /createClient\s*\(|@supabase\/supabase-js/,
   /SERVICE_ROLE|SUPABASE_KEY|SUPABASE_URL|ANON_KEY/,
   /\bgh\s+api\b|curl\s/,
+  /_live-only\.mjs/,
 ];
 const strip = (s) => s
   .replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, ' '))

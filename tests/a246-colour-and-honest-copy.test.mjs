@@ -336,15 +336,15 @@ console.log("\n8. THE PAGE'S OWN ENGLISH IS THE KEY'S ENGLISH");
   /* CANARY on the comparison itself: a scan whose normaliser flattened
      everything (or which never reached the dictionary) would report zero
      for any text at all. Plant a changed word and require it to be seen. */
-  const planted = scan(BODY.replace('data-t="jobSecPunch">Punch List<',
+  const planted = scan(BODY.replace('data-t="jobSecPunch">Punch list<',
                                     'data-t="jobSecPunch">Snag list<'), TLen);
   ok("8c", "CANARY: it does catch a label whose words changed",
     planted.out.length === 1 && planted.out[0].startsWith("jobSecPunch"),
     planted.out.join(" | "));
   /* ...and does NOT fire on the typography it is meant to forgive, or the
      exemption would be silently doing the catching. */
-  const typo = scan(BODY.replace('data-t="jobSecPunch">Punch List<',
-                                 'data-t="jobSecPunch">Punch List<'), TLen);
+  const typo = scan(BODY.replace('data-t="jobSecPunch">Punch list<',
+                                 'data-t="jobSecPunch">Punch list<'), TLen);
   ok("8d", "CANARY: and does not fire on a non-breaking space", typo.out.length === 0,
     typo.out.join(" | "));
 }

@@ -42,7 +42,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import * as recordPayment from "../supabase/functions/_shared/record-payment.ts";
 import * as pushRecipients from "../supabase/functions/_shared/push-recipients.ts";
-import { CLI_CMD, CLI_PREFIX } from './_supabase-cli.mjs';
+import { CLI_CMD, CLI_PREFIX } from './_supabase-cli-core.mjs'; // unguarded: every live call here is behind A26_TRIAL_LIVE=1
 
 const PROJECT = "newcrgafcptspmapacrx";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));

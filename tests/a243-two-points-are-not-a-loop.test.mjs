@@ -70,8 +70,17 @@ const names = ["effectiveClosedLoop", "decodeRunPoints", "runLengthFt", "runBuil
   "jobBuiltFeet", "perFootShareFeet", "perFootPayForJob", "classifyRunVertices",
   "runFootageLabel", "nearestPointOnSegment", "nearestPointOnPolyline",
   "autoPlaceGateMarkers", "encodePointsList"];
+// runFootageLabel reads feet through the page's fmtFeet and words through tr;
+// this stand-in tr fills %s the way the real one does, in English.
+const lineOf = (s) => { const i = src.indexOf(s); if (i < 0) throw new Error("missing: " + s);
+  const end = src.slice(i).search(/;\r?\n/); return src.slice(i, i + end + 1); };
+const EN = (await import(new URL("../website/js/i18n/en.mjs", import.meta.url).href)).default;
 const M = new Function(
-  "const tr = (k) => k;\n" + names.map(grab).join("\n") +
+  "const LANG = 'en';\n" +
+  ["const HRS_LOCALE =", "const fmtHrs =", "const fmtFeet ="].map(lineOf).join("\n") + "\n" +
+  "const EN = " + JSON.stringify(EN) + ";\n" +
+  "const tr = (k, ...a) => { let i = 0; return (EN[k] ?? k).replace(/%s/g, m => i < a.length ? String(a[i++]) : m); };\n" +
+  names.map(grab).join("\n") +
   `\nreturn {${names.join(",")}};`
 )();
 

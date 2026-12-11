@@ -27,7 +27,13 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { cli, cliPath, PIN } from './_supabase-cli.mjs';
+
+// The core, not ./_supabase-cli.mjs: that one adds the live-test guard, which
+// refuses without FENCE_LIVE_TESTS=1. This file queries nothing -- it inspects
+// the helper and asks the cached binary for `--version`, which is local -- so
+// the guard has nothing to protect here. The exports are the same objects.
+import { cli, cliPath, PIN } from './_supabase-cli-core.mjs';
+import { inSandbox } from './_live-gate.mjs';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => {
@@ -42,7 +48,13 @@ ok('PIN is an exact three-part version', /^\d+\.\d+\.\d+$/.test(PIN), PIN);
 const path = cliPath();
 console.log(`resolved: ${path || '(none -- npx fallback)'}`);
 
-if (path) {
+if (path && inSandbox()) {
+  // scripts/sandbox/ blocks every supabase.exe spawn, `--version` included
+  // (it can't tell a local question from a query). Say so rather than fail:
+  // a whole-suite sandboxed run read red on this alone. Sections 2 and 3
+  // below still run; outside the sandbox this check runs as before.
+  console.log(`skip the resolved binary IS the pin (${PIN}) -- inside scripts/sandbox/, which blocks running the CLI at all`);
+} else if (path) {
   // Ask the BINARY what it is. Reading the version from the package.json beside
   // it is what the helper already did; repeating that here would only prove the
   // helper agrees with itself.
