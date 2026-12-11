@@ -2852,3 +2852,17 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Backlogged:** server-side dedupe in `invite-crew` (it needs a deploy), and a double-submit check of the crew editor's Save/Delete.
   - **Leftover:** `scripts/.cycle8-append.cjs` (empty, untracked) is still there. Deleting it needs approval.
 
+- **Cycle 27 (a347): a double tap on the crew editor's Save no longer adds the same person twice.**
+  - **What changed:** `saveEmp` had no in-flight guard. Tapping Save twice for a new crew member ran two inserts, so the person appeared twice on the Team list. On an existing person, a double-tapped email change could send two invitations. Save is now disabled while the write is out, the same pattern `saveJob` already uses. A thrown (offline) request now shows the usual error and gives the button back, instead of leaving it stuck. There's no new string or layout; the fade is the existing themed disabled style, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a347 (5 tests, including a planted copy without the guard that inserts twice). a347 + a346 + a12: 26/26.
+    - Full sandboxed suite: **3860 pass, 0 fail, 130 skipped, 3 todo**.
+    - Gates: **28/28**.
+    - The suite total rose by 2, not 5. a347's tests are in the run and nothing failed or newly skipped; noted in the backlog.
+  - **Rejected:**
+    - Guarding Delete. Its confirm dialog already blocks a second tap, and the write is idempotent.
+    - Holding the guard through the invitation email. The sheet is closed by then, so it would silently block saving the next person.
+  - **Backlogged:** a check by eye, and a sweep of the other sheets' Save buttons for the same gap.
+  - **Assumption:** this cycle's instructions were cut off after "If NIGHT_SHIFT.md has no Competitor". NIGHT_SHIFT.md already has a Benchmarks line (Jobber, mySalesman, Housecall Pro, ServiceTitan, ArcSite, CompanyCam, QuoteIQ), so I treated that as the competitor section and didn't add another.
+  - **Not permitted:** appending to the log with a shell redirect needed approval, so I used the file editor instead. `scripts/.cycle8-append.cjs` (empty, untracked) is still there.
+

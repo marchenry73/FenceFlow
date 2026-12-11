@@ -28933,11 +28933,24 @@ async function saveEmp(){
   // gets no error at all.
   // The sheet closes on a good save, so closing on that announced a pay rate
   // or phone number that was never written.
-  const res = openEmp
-    ? await db.from('employees').update(patch).eq('id',openEmp.id).select('id')
-    // sync_id back, so a brand-new crew member can be invited by the same
-    // call below without a second round trip to find their row again.
-    : await db.from('employees').insert({...patch,company_id:profile.company_id}).select('sync_id');
+  // Save is held while the write is out, as saveJob does: a double tap on a
+  // NEW crew member inserted two rows (the same person twice on the Team
+  // list), and on an existing one both saves still saw the old email and
+  // could each send an invitation. Released before the sheet closes, in the same
+  // turn, so no click lands in between. The sheet's button is static markup,
+  // so loadAll repainting the Team table never re-enables it early. a347.
+  const saveBtn = $('saveEmp');
+  saveBtn.disabled = true;
+  let res;
+  try {
+    res = openEmp
+      ? await db.from('employees').update(patch).eq('id',openEmp.id).select('id')
+      // sync_id back, so a brand-new crew member can be invited by the same
+      // call below without a second round trip to find their row again.
+      : await db.from('employees').insert({...patch,company_id:profile.company_id}).select('sync_id');
+  }
+  catch (e) { res = { error: { message: String(e?.message || e) } }; }
+  finally { saveBtn.disabled = false; }
   if(res.error){
     // 23505 is the unique-violation code Postgres uses once
     // supabase_employee_profile_link_unique.sql is applied -- the honest

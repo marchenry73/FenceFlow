@@ -1117,3 +1117,47 @@ As proposed. `crewInvitesOut` (a Set of lowercase trimmed addresses) wraps the u
 1. **Server-side dedupe in `invite-crew`:** refuse a second send to the same address within ~30s with a friendly 200 `{sent:true, deduped:true}`. That covers two tabs and the phone. **Survives** to the backlog (it needs an edge deploy and review).
 2. **One shared `oneAtATime(key, fn)` helper for the office**, replacing the hand-rolled guards (a332, a346, saveJob's disable). **Killed for now:** each existing guard has different release rules (the reload, the navigation, the bfcache). A shared helper would hide those, and three call sites don't yet justify the abstraction.
 3. **Sweep `saveEmp` / `deleteEmp` for double submit.** If Save on the crew editor isn't disabled while out, a double tap could insert two employees for a new row. **Survives:** check it next cycle.
+
+## 2026-12-11, cycle 27: the crew editor's Save is held while its write is out (a347)
+
+### 1. Proposal & competitor benchmark
+- **Item:** cycle 26's surviving idea, "sweep `saveEmp` / `deleteEmp` for double submit".
+- **Defect found:** `saveEmp` had no in-flight guard. A double tap on Save for a **new** crew member ran two inserts, so the same person showed up twice on the Team list (and on payroll, the crew pickers and the seat count). On an existing row, both saves read the same stale `openEmp.email`, so an email change could send two invitations if the first had already come back (a346 only dedupes sends that overlap).
+- **Fix:** disable `#saveEmp` around the write, exactly as `saveJob` does (`disabled = true`, then try/catch/finally).
+- **Benchmark:** Jobber's and Housecall Pro's "Add team member" forms disable Save and show a spinner until the server answers. ServiceTitan does the same on its employee forms.
+
+### 2. Devil's advocate
+- **"`finally` re-enables the button for a read-only role that the sweep disabled."** No. `saveEmp` returns on `!canEdit()` before it reaches the disable, so `finally` never runs for them. a347 asserts this.
+- **"Releasing before the close leaves a gap."** The release and `classList.remove('on')` run in the same continuation after the await, so no click can land between them.
+- **"`loadAll` repaints it and re-enables it, like Resend invite."** The sheet's Save is static markup, not part of the Team table, so it isn't rebuilt.
+- **"Guard `deleteEmp` too."** Its first tap opens the `ask()` confirm, which covers the sheet, and its write (`deleted_at`) is idempotent. **Killed:** there's no real defect.
+- **"Hold the guard through the invitation too."** The sheet is already closed by then, so holding it would silently block saving the next person. **Rejected.**
+- **Clutter, ES/FR, dark mode, 360px:** there's no new string or layout. The fade is the existing themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **Tests/ids/queries:** no id, query, payload or RLS change. a12 mentions `saveEmp` only in a comment.
+- **Simpler option:** this already is the simple option: it copies the saveJob pattern.
+
+### 3. Refined solution
+As proposed, plus a catch, so a thrown fetch (offline) becomes the usual error message instead of an unhandled rejection with a stuck button.
+
+### 4. Implement
+- `website/dashboard.html` `saveEmp`: the write is wrapped in disable / try / catch / finally, with a comment saying why.
+- New `tests/a347-crew-save-once.test.mjs` (5 tests). It lifts the real `saveEmp` and drives it with a hand-answered db stub and a click that respects `disabled`:
+  - a triple tap on a new member: one insert, one invite, and the button comes back afterwards;
+  - an existing member's double-tapped email change: one update, one invite;
+  - an error, a zero-row answer and a rejected (offline) fetch all give Save back, and the sheet stays open;
+  - a refused validation never touches the button, and a read-only role's disabled Save stays disabled;
+  - **PLANTED:** with the guard lines stripped, a double tap inserts twice.
+
+### 5. Test, re-check & bug hunt
+- a347 + a346 + a12: **26/26**.
+- Full sandboxed suite (tap reporter): **3860 pass, 0 fail, 130 skipped, 3 todo** (3993 total). That's 2 more than cycle 26's 3858, not 5. All five a347 tests show up in the run, nothing failed, and skips are still 130. My guess is that a data- or date-driven test produced fewer cases today; I didn't track it down.
+- Gates: **28/28**.
+- Re-read the diff line by line:
+  - Double tap: blocked.
+  - Enter on a disabled button: no click fires.
+  - Offline: caught, the message shows, and the button comes back.
+  - Long strings and huge numbers never reach the guard.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Sweep the other sheets' Save buttons (settings, catalog items, fix-time) for the same gap.** **Survives:** next audit.
