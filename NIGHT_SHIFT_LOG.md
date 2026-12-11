@@ -2613,3 +2613,44 @@ As proposed. The dead earlier 11px rule is raised too, not deleted, so removing 
 ### Ideas debated this cycle
 1. **Drop uppercase to make up for the bigger size.** **Rejected.** Uppercase is what keeps the label quieter than the figure. Size alone was the floor problem.
 2. **Fold the hints and captions into this slice.** **Deferred.** They sit in many different layouts. The owner's rule is one small tested slice at a time.
+
+## 2026-12-11, cycle 64: office help text keeps the 12px floor (a384)
+
+### 1. Proposal & competitor benchmark
+This is the next slice of the Phase 2 "12px minimum font" item, queued by cycle 63 ("hints and captions"). Phase 2 still comes before the gap-analysis queue. The office's help text was all 11px: `.hint` (the Reports "tap a bar" line), `.pm-hint` (the note under each Payment methods box) and ten inline notes in Settings > Company. Those notes say what a box really reaches: the gate rate, overtime, crew pace, logo, brand colour, tools list, company email, and the three "only the owner can change this" notes. They're the longest sentences in the office, and an owner has to read them before saving a wage or a price figure.
+
+**The change:** all twelve go to 12px. The muted ink, margins and markup stay the same.
+
+**How others handle it:** Jobber's and Housecall Pro's settings forms put 12-14px helper text under a field, quieter by colour, not by size. Material's supporting-text role is 12sp. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"The Settings page gets longer."** About 9% taller notes, on a page already scrolled. The notes were too small to read, which is worse.
+- **"es/fr text is ~30% longer."** Every note is a block `<p>` or a wrapping `<span>` with no `nowrap`, so it wraps. The tightest spot is the brand-colour row: a flex row with a 52px swatch and the note. The note is the flexible child and wraps beside the swatch. A by-eye check is queued.
+- **"360px."** Same answer: wrapping text, no fixed heights. No touch target changed.
+- **Dark mode:** no colour changed. `--muted` is the same token in both themes.
+- **Tests, ids, queries, offline:** no test pinned these sizes (checked a24, a245, a253, a313, a372). No id, `data-t` key, query or script changed. The scripts only toggle `display` on the owner-only notes, which the inline style still starts as `none`.
+- **Simpler option:** move the ten inline styles into a class. That's a bigger diff that touches markup the tests read. Changing the number is the 90% fix.
+
+### 3. Refined solution
+As proposed, kept to help text only. Field `label` (11px uppercase, on every form), card captions, chart axes and the calendar are different layouts and get their own slices. The calendar's 360px block deliberately shrinks to 10px and needs a by-eye look first.
+
+### 4. Implement
+- `website/dashboard.html`: `.hint` and `.pm-hint` 11px → 12px (plus a comment). The ten inline Settings notes, 11px → 12px.
+- New `tests/a384-office-help-text-keeps-the-12px-floor.test.mjs` (5 tests):
+  - `.hint` / `.pm-hint` are 12px and muted
+  - no hint rule sets a font under 12px
+  - each Settings note (found by its `data-t`, plus `#s_logoOwnerNote`) is 12px muted text
+  - no inline muted note in the Settings company block is under 12px
+  - a canary with planted 11px / 10.5px help text, plus a `.hint-box` and a 13px note that must not be flagged
+
+### 5. Test, re-check & bug hunt
+- a384 5/5. a383, a241, a372, a24, a245 and a313 green (46/46 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs`): **4230 tests, 4097 pass, 0 fail**, 130 skipped, 3 todo.
+- **Diff re-read:** twelve size numbers and one comment. The `display:none` on the three owner-only notes is still first in each style, so they still start hidden.
+- **Edge cases:** long es/fr notes wrap (no `nowrap`, no fixed height). Empty or slow loads don't apply, because the text is static. Checked by reading the CSS, not in a browser.
+- **Not checked:** a real-browser look. The by-eye step is in NIGHT_SHIFT.md.
+- **Not permitted:** a one-shot `node -e` file rewrite needed approval, so the editor was used for each line.
+
+### Ideas debated this cycle
+1. **Move the inline note styles into a `.set-note` class.** **Deferred.** It's cleaner, but it's a markup change across ten elements. A good fit for the Phase 5 Settings regroup.
+2. **Include field `label` (11px uppercase).** **Deferred** to its own slice. It's on every form, including the 360px wizard and the job sheet, and needs its own look.

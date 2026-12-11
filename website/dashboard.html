@@ -788,7 +788,7 @@
      small uppercase muted text, which is wrong for a thing you switch on. */
   .pm-switch{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text);margin:16px 0 6px;cursor:pointer}
   .pm-switch input{width:auto}
-  .pm-hint{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+  .pm-hint{display:block;font-size:12px;color:var(--muted);margin-top:4px}
   .pm-h3{font-size:13px;font-weight:700;letter-spacing:.3px;margin:22px 0 2px;color:var(--text)}
   .pm-row{display:flex;gap:8px;align-items:flex-start;margin-top:8px}
   .pm-row input{flex:1 1 0;min-width:0}
@@ -1151,7 +1151,8 @@
   .chart .pick{cursor:pointer}
   .chart .pick:hover .bar,.chart .pick:hover path,.chart .pick:hover rect{opacity:.72}
   .stat.askable:hover,.person:hover{border-color:var(--muted)}
-  .hint{font-size:11px;color:var(--muted);margin-top:6px}
+  /* Help text keeps the 12px floor (a384); the muted ink is what keeps it quieter than a label. */
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
   .xp-how{background:var(--info-bg);border-radius:10px;padding:13px 15px;font-size:14px;line-height:1.5}
   .xp-math{margin:14px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
   .xp-math div{display:flex;justify-content:space-between;gap:16px;padding:9px 14px;
@@ -3971,7 +3972,7 @@
              capability away from managers; saying so is the honest middle. Shown
              only once loadSettings() has confirmed a non-OWNER, same as
              #s_emailOwnerNote. -->
-        <p id="s_companyOwnerNote" style="display:none;font-size:11px;color:var(--muted);margin:0 0 8px" data-t="settingsCompanyOwnerOnly">Business name, phone and license number save to your phones from here, but the copy your customers see — on quote pages, crew invitations and payment links — can only be changed by the owner.</p>
+        <p id="s_companyOwnerNote" style="display:none;font-size:12px;color:var(--muted);margin:0 0 8px" data-t="settingsCompanyOwnerOnly">Business name, phone and license number save to your phones from here, but the copy your customers see — on quote pages, crew invitations and payment links — can only be changed by the owner.</p>
         <div class="row2">
           <div><label data-t="settingsLabelBizName">Business name</label><input id="s_businessName"></div>
           <div><label data-t="settingsLabelOwnerName">Owner name</label><input id="s_ownerName"></div>
@@ -3987,8 +3988,8 @@
                makes the failure mode "cannot type into it" instead of "typed into it,
                told Saved, nothing happened." -->
           <div><label data-t="settingsLabelEmail">Company email (customers see it)</label><input id="s_email" type="email" disabled>
-            <span style="font-size:11px;color:var(--muted)" data-t="settingsEmailNote">Printed on your quotes, and the reply-to on crew invitations, follow-ups and FenceFlowApp mail until you connect your own inbox. Your company's own address, not a personal one.</span>
-            <span id="s_emailOwnerNote" style="display:none;font-size:11px;color:var(--muted)" data-t="settingsEmailOwnerOnly">Only the owner can change this.</span>
+            <span style="font-size:12px;color:var(--muted)" data-t="settingsEmailNote">Printed on your quotes, and the reply-to on crew invitations, follow-ups and FenceFlowApp mail until you connect your own inbox. Your company's own address, not a personal one.</span>
+            <span id="s_emailOwnerNote" style="display:none;font-size:12px;color:var(--muted)" data-t="settingsEmailOwnerOnly">Only the owner can change this.</span>
           </div>
           <div><label data-t="settingsLabelLicense">License number</label><input id="s_license"></div>
           <div><label data-t="settingsLabelTax">Tax rate (%)</label><input id="s_tax" type="number" step="0.1"></div>
@@ -4047,7 +4048,7 @@
              covering none of the ground the absence was claimed over. The
              slice is brace-matched now and the control asserts the block
              reaches past what the absence is claimed about. -->
-        <p style="font-size:11px;color:var(--muted);margin:-4px 0 10px" data-t="settingsGateRateNote">Gate rate starts every new job -- in the office, and on your own or a manager's phone. A crew member's phone still starts a job at $20/ft, because the crew settings carry no money figures. Waste reaches no phone at all, so a job started on any phone begins with no waste allowance: set that one on the job. Jobs that already exist keep the figures they were created with.</p>
+        <p style="font-size:12px;color:var(--muted);margin:-4px 0 10px" data-t="settingsGateRateNote">Gate rate starts every new job -- in the office, and on your own or a manager's phone. A crew member's phone still starts a job at $20/ft, because the crew settings carry no money figures. Waste reaches no phone at all, so a job started on any phone begins with no waste allowance: set that one on the job. Jobs that already exist keep the figures they were created with.</p>
         <!-- THE OVERTIME RULE. Its own block rather than two more boxes in the
              grid above, because the grid is headed "the starting values for
              every new job" and these two are not that: they are CREW PAY, they
@@ -4070,7 +4071,7 @@
              letting it through to a wage. -->
         <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
           <label data-t="settingsOtHead">Overtime, as you pay it</label>
-          <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsOtNote">This is crew pay, not a price a customer sees. Leave both boxes empty and FenceFlowApp uses the federal rule -- over 40 hours in a week at one and a half times -- which is what the Estimated pay table says on screen. Several states start overtime after 8 hours in a day instead; if that is your rule, put it here so the office and your phones split a week the same way. The two numbers are one rule: fill in both, or neither.</p>
+          <p style="font-size:12px;color:var(--muted);margin:2px 0 8px" data-t="settingsOtNote">This is crew pay, not a price a customer sees. Leave both boxes empty and FenceFlowApp uses the federal rule -- over 40 hours in a week at one and a half times -- which is what the Estimated pay table says on screen. Several states start overtime after 8 hours in a day instead; if that is your rule, put it here so the office and your phones split a week the same way. The two numbers are one rule: fill in both, or neither.</p>
           <div class="row2">
             <div><label data-t="settingsLabelOtAfter">Overtime after (hours a week)</label><input id="s_ot_after" type="number" step="0.5" min="1" max="168" data-t="settingsPhOtAfter"></div>
             <div><label data-t="settingsLabelOtMult">Overtime multiplier</label><input id="s_ot_mult" type="number" step="0.05" min="1" max="3" data-t="settingsPhOtMult"></div>
@@ -4106,7 +4107,7 @@
              it from a schedule. -->
         <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
           <label data-t="settingsPaceHead">How fast your crew installs</label>
-          <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsPaceNote">A schedule, not a price. FenceFlowApp divides a job's fence feet by this to say how many days the work takes, and it reaches no quote and nobody's wage. Leave it empty and a phone uses 125 feet a day. It reaches an owner's or a manager's phone -- a crew member's phone stays on 125, because the short list of settings a crew phone is allowed to read does not include this one. Hours in a workday and break time stay on each phone.</p>
+          <p style="font-size:12px;color:var(--muted);margin:2px 0 8px" data-t="settingsPaceNote">A schedule, not a price. FenceFlowApp divides a job's fence feet by this to say how many days the work takes, and it reaches no quote and nobody's wage. Leave it empty and a phone uses 125 feet a day. It reaches an owner's or a manager's phone -- a crew member's phone stays on 125, because the short list of settings a crew phone is allowed to read does not include this one. Hours in a workday and break time stay on each phone.</p>
           <div class="row2">
             <div><label data-t="settingsLabelFeetPerDay">Feet per day</label><input id="s_feet_per_day" type="number" step="5" min="1" max="5000" data-t="settingsPhFeetPerDay"></div>
           </div>
@@ -4125,14 +4126,14 @@
              pick a file, upload it, and be told nothing. -->
         <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
           <label data-t="settingsLabelLogo">Company logo</label>
-          <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsLogoNote">Printed on your PDF quotes and contracts, shown on the quote page your customer opens, and at the top of the emails FenceFlowApp sends them. PNG, JPG or WEBP, up to 20&nbsp;MB -- it is shrunk here before it is sent, so a big file straight off a camera is fine. A wide logo on a light background reads best.</p>
+          <p style="font-size:12px;color:var(--muted);margin:2px 0 8px" data-t="settingsLogoNote">Printed on your PDF quotes and contracts, shown on the quote page your customer opens, and at the top of the emails FenceFlowApp sends them. PNG, JPG or WEBP, up to 20&nbsp;MB -- it is shrunk here before it is sent, so a big file straight off a camera is fine. A wide logo on a light background reads best.</p>
           <!-- Two spans, not one data-t on the <p>: the second sentence names the
                account and role, and a key on the <p> made a language change drop it. -->
-          <p id="s_logoOwnerNote" style="display:none;font-size:11px;color:var(--muted);margin:0 0 8px"><span data-t="settingsLogoOwnerOnly">Only the owner can change the logo.</span> <span id="s_logoWhoYouAre"></span></p>
+          <p id="s_logoOwnerNote" style="display:none;font-size:12px;color:var(--muted);margin:0 0 8px"><span data-t="settingsLogoOwnerOnly">Only the owner can change the logo.</span> <span id="s_logoWhoYouAre"></span></p>
           <div style="display:flex;align-items:center;gap:10px;margin:6px 0 10px">
             <label for="s_brandColor" style="margin:0" data-t="settingsBrandColor">Your colour</label>
             <input id="s_brandColor" type="color" value="#1f3b57" style="width:52px;height:34px;padding:2px;cursor:pointer">
-            <span style="font-size:11px;color:var(--muted)" data-t="settingsBrandColorNote">Used on the button, the line under your logo and a light wash behind the emails FenceFlowApp sends your customers. Leave it as it is and they stay the FenceFlowApp blue.</span>
+            <span style="font-size:12px;color:var(--muted)" data-t="settingsBrandColorNote">Used on the button, the line under your logo and a light wash behind the emails FenceFlowApp sends your customers. Leave it as it is and they stay the FenceFlowApp blue.</span>
           </div>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
             <!-- A checkered-ish neutral tile behind it, so a white logo with a
@@ -4173,7 +4174,7 @@
              mangling it: the phone splits on comma and there is no escape. -->
         <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
           <label data-t="settingsToolsHead">Tools to load on the truck</label>
-          <p style="font-size:11px;color:var(--muted);margin:2px 0 8px" data-t="settingsToolsNote">One line per tool, or separate them with commas. This is the checklist a phone shows before a crew leaves, and it reaches every phone -- an owner's, a manager's and a crew member's. Leave it empty and each phone keeps the list it already has, so emptying this box does not clear anybody's list. Avoid commas inside a tool's name: a comma starts a new tool.</p>
+          <p style="font-size:12px;color:var(--muted);margin:2px 0 8px" data-t="settingsToolsNote">One line per tool, or separate them with commas. This is the checklist a phone shows before a crew leaves, and it reaches every phone -- an owner's, a manager's and a crew member's. Leave it empty and each phone keeps the list it already has, so emptying this box does not clear anybody's list. Avoid commas inside a tool's name: a comma starts a new tool.</p>
           <textarea id="s_tools_list" rows="4" data-t="settingsPhToolsList"></textarea>
         </div>
         <div style="margin-top:14px"><button class="btn" id="saveSettings" data-t="settingsSaveBtn">Save Settings</button></div>

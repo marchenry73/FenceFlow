@@ -3221,4 +3221,15 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Ideas:**
     - **Rejected:** dropping uppercase to make up for the bigger size. The uppercase look is what keeps the labels quieter than the figures; size alone was the floor problem.
     - **Deferred:** the remaining ~55 sub-12px sizes (hints, captions, chart axes), one layout per cycle.
+- **Cycle 64: office help text now meets the 12px floor (a384).**
+  - **What changed:** in dashboard.html, `.hint`, `.pm-hint` and the ten inline notes in Settings > Company went from 11px to 12px. The notes cover the gate rate, overtime, crew pace, logo, brand colour, tools list, company email and the owner-only notes. They're still in the muted ink. No markup, id or key changed.
+  - **Why:** it's the next slice of the owner's 12px-minimum rule. These are the longest sentences in the office, and they explain what a wage or price setting really reaches, so they have to be readable.
+  - **Tests:**
+    - a384 is new (5 tests). a383, a241, a372, a24, a245 and a313 still pass.
+    - Full sandboxed suite: 4230 tests, 4097 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check; the by-eye step (es/fr Settings notes and the brand-colour row at 360px) is in NIGHT_SHIFT.md.
+  - **Not permitted:** a one-shot `node -e` rewrite needed approval, so each line was changed with the editor.
+  - **Ideas:**
+    - **Deferred:** moving the ten inline note styles into one class. It's cleaner but touches markup; better done in the Phase 5 Settings regroup.
+    - **Deferred:** field `label` (11px uppercase on every form). It gets its own slice and its own 360px check.
 
