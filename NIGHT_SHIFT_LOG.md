@@ -1533,3 +1533,43 @@ As proposed, plus a `catch` for a thrown request, which shows its message and ke
 ### New ideas debated
 1. **`submitNewPassword` hold (the last unguarded Enter-to-write handler).** **Survives as low**; next candidate.
 2. **Make the "duplicate" message name the existing label ("'permits' is already a label").** Nicer, but it needs a new string in three locales for a rare case. **Killed for now.**
+
+## 2026-12-11, cycle 36: the password-reset panel no longer paints a refusal over "Your password is changed" (a356)
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold `#recoverySet` while `submitNewPassword`'s `updateUser` is out, and refuse in the function while it's held, because the panel's Enter listener calls the function directly. This is `signIn()`'s own pattern, already on the same page.
+- **Why:** cycle 34 rated this low ("a password update can't duplicate data"). Re-reading the markup changed that. `#recoveryMsg` sits **above** `#recoveryForm`, not inside it. A double tap or a held Enter sent two updates. The first set the password and swapped the form for "Your password is changed". The second was refused by the provider ("New password should be different from the old password"), and that refusal was painted in red above the success panel. Someone who opened the reset link because their phone was locked out was told it had failed, and would likely reset again. A thrown (offline) update was also an unhandled rejection that left "Saving…" on screen forever.
+- **Benchmark:** Jobber, Housecall Pro and the Google and Microsoft account reset pages disable the submit button with a spinner until the server answers, and never show an error after a success screen.
+
+### 2. Devil's advocate
+- **"Hide `#recoveryMsg` when the success panel shows instead."** That treats the symptom. It still sends a second auth request, and a slow first answer could still let the refusal arrive while the form is up. Killed.
+- **"Just ignore a 'same password' error."** That matches English provider text, which is fragile, and it would hide a real case: someone typing their old password on purpose. Killed.
+- **"Clutter, ES/FR, dark mode, 360px?"** No new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, auth contract?"** The `updateUser({password})` call is unchanged, only wrapped. The ids and wiring are unchanged. `password-recovery.test.mjs` still finds all three pieces.
+- **Simpler option:** this is it (eight lines).
+
+### 3. Refined solution
+As proposed, plus a `catch` that turns a thrown request into the same red message path, keeping what was typed for a retry. The validation `return`s come before the disable, so they can't leave the button stuck.
+
+### 4. Implement
+- `website/dashboard.html` `submitNewPassword`: guard, disable, try/catch/finally around `updateUser`, with a comment saying why.
+- New `tests/a356-password-reset-sets-once.test.mjs` (6 tests), lifting the real function with a hand-answered auth stub:
+  - a triple tap sends one update; the success panel shows with an empty message box and cleared fields;
+  - a held Enter plus a click sends one update;
+  - a provider refusal and an offline rejection each give the button back, show why, keep the form and keep the typed password;
+  - too short, empty and mismatched refuse without touching the button or the provider; a 502-character password with spaces is sent once, exactly as typed;
+  - **PLANTED:** with the guard stripped, a double tap sends two updates and ends with the refusal above the success panel;
+  - the message box is outside the form, and the button and Enter are wired once.
+
+### 5. Test, re-check & bug hunt
+- a356 and password-recovery: **12/12**. Gates: **28/28**.
+- Full sandboxed suite: **4050 tests, 3917 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6).
+- Re-read the diff line by line:
+  - The button is re-enabled in `finally` on every path. After a success it's hidden with the form anyway.
+  - An answer with no object would throw inside `try` and land in `catch` with a message.
+  - If someone edits the boxes into a mismatch while an update is out, Enter shows the mismatch message, and the success then clears it. That's harmless.
+- Not checked by eye: no browser, and the flow needs a real reset link.
+
+### New ideas debated
+1. **Guard `signUp` and `finishCompany` too.** `signIn()` routes to both before its own button guard. A double tap on "Create my company" calls `create_company_with_owner` twice. Whether that makes a second company depends on the RPC, which I haven't read yet. **Survives** as the next candidate: read the RPC first.
+2. **The shared `holdWhile` helper.** Still killed for the reasons in cycle 34.

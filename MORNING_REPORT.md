@@ -2992,3 +2992,19 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - `submitNewPassword` hold (low, next candidate).
   - **Not permitted:** deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
 
+- **Cycle 36 (a356): the password-reset panel no longer shows a red refusal over "Your password is changed".**
+  - **What changed:** cycle 34 rated this low, but the markup made it worse than that. The message box sits above the form, not inside it. A double tap on "Set password and continue", or a held Enter, sent two password updates. The second was refused ("New password should be different from the old password"), and that refusal appeared in red above the success panel. Someone fixing a locked-out phone was told it had failed. The button is now held while the update is out, and the function refuses while it's held, because Enter calls it directly. An offline update now shows a message instead of leaving "Saving…" on screen. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a356 (6 tests), including a planted copy without the guard that reproduces the red line over the success panel.
+    - password-recovery passes.
+    - Full sandboxed suite: **4050 tests, 3917 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser, and it needs a real reset link).
+  - **Rejected:**
+    - Hiding the message box on success: it treats the symptom and still sends two auth requests.
+    - Ignoring a "same password" error: that matches the provider's English text, and it would hide a real reuse of the old password.
+  - **Backlogged:**
+    - a check by eye with a reset link;
+    - **next:** "Create my company" (`signUp` / `finishCompany`) is reached before `signIn()`'s button guard. Read `create_company_with_owner` to see whether a double tap makes two companies.
+  - **Not permitted:** deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
+

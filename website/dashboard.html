@@ -8221,8 +8221,19 @@ async function submitNewPassword(){
   // on this page cannot disagree about what the account will accept.
   if(p1.length<8) return msg('recoveryMsg',tr('authErrPasswordLength'),'err');
   if(p1!==p2)     return msg('recoveryMsg',tr('recoveryErrMismatch'),'err');
+  // One attempt at a time, same as signIn(). The panel's Enter listener calls
+  // this directly, so the button alone can't stop a held Enter. A second
+  // updateUser with the password just set is refused ("should be different
+  // from the old password"), and #recoveryMsg sits outside #recoveryForm, so
+  // that refusal used to paint red above "Your password is changed".
+  const setBtn=$('recoverySet');
+  if(setBtn && setBtn.disabled) return;
+  if(setBtn) setBtn.disabled=true;
   msg('recoveryMsg',tr('recoverySaving'),'working');
-  const {error}=await db.auth.updateUser({password:p1});
+  let error;
+  try { ({error}=await db.auth.updateUser({password:p1})); }
+  catch(e){ error={message:String((e&&e.message)||e)}; }
+  finally { if(setBtn) setBtn.disabled=false; }
   // The provider's own words, not a sentence of ours guessing at them. It is
   // the only thing that knows why it refused -- too weak, previously leaked,
   // or a recovery session that expired while this form sat open -- and a
