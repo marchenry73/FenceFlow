@@ -2653,3 +2653,14 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Assumption:** `<script>` blocks are stripped before reading styles. quote.html's JS builds a `"<style>"` string that otherwise got read as CSS. The planted-rule canary caught this.
 - **Not permitted:** running a scratch `node file.cjs`, `node -e`, `scripts/run-offline-tests.mjs` and shell redirects all needed approval, so I didn't use them. The suite ran through `node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"` instead.
 
+## Night shift 2026-12-11, cycle 13: the office's unread counts are readable
+- **What changed:** in the office (dashboard.html), the Inbox tab's unread count now uses the primary-button colour pair instead of white on brand orange. The bell's count now uses the destructive-button pair instead of white on the text red. Five of a333's KNOWN allowlist lines are gone.
+- **Why:** these numbers are how the office says "you have news". The Inbox count was 3.1:1 (light) and 2.6:1 (dark) at 11px, and the bell count was 2.3:1 in dark mode. Both now pass AA in both themes (about 5.3:1 / 7.3:1 and 6.6:1 / 4.8:1).
+- **Tests run:**
+  - a333, a241, mail-render, a325, a329: 60/60.
+  - Full sandboxed suite: **3806 pass, 0 fail, 130 skipped, 3 todo** (3939).
+  - Gates: **28/28**.
+  - a241's check 8g pinned the old orange fill; it now pins the new pair.
+- **Rejected:** nothing bigger. Badge shape, size and the "99+" handling were left as they are; this is colour only. admin.html and fence3d.html are still on a333's KNOWN list for the next cycles.
+- **Not checked by eye:** no browser in this session (backlog item added).
+

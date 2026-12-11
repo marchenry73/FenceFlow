@@ -569,3 +569,33 @@ Keep the proposal: lint plus an allowlist that can only shrink, with the found d
 - Gates: **28/28**.
 - Bugs found in my own test while checking it: the script-built `<style>` swallow (fixed), and large text set through the `font:` shorthand wasn't read (fixed, with unit tests).
 - Re-read the diff: no website file changed.
+
+## 2026-12-11, cycle 13: the office's two count badges read (a333 KNOWN items)
+
+### 1. Proposal & competitor benchmark
+- **Change:** in dashboard.html, the Email tab's unread count (`.mail-badge`, two rules) moves from white on brand `--orange` to the CTA pair `--cta` / `--on-cta`. The bell's count (`.bell-count`) moves from white on `--bad` to the danger pair `--danger` / `--on-danger`. Then delete their five KNOWN lines from a333's allowlist.
+- **Why:** these are the numbers that tell an owner "3 new emails" and "2 things need you". Measured: the mail count was 3.1:1 (light) and 2.6:1 (dark) at 11px; the bell count was 2.3:1 in dark (white on coral #FF8A80, because `--bad` is a *text* colour that turns light in dark mode).
+- **Benchmark:** Jobber, Housecall Pro and Gmail all draw unread counts as a solid pill with a high-contrast numeral; Material 3's badge spec pairs `error` with `onError` for exactly this reason. Using a ready-made token pair is the same move.
+
+### 2. Devil's advocate
+- **"The badge gets darker/duller in light mode."** It goes from #FF5A1F to #C43B08: still clearly orange, same as every primary button since cycle 4, and the digits become readable. The bell goes from maroon #8C1114 to #B42318, a brighter alarm red. Both read as before, only stronger.
+- **"Navy digits on a dark-mode badge look odd."** It's the same navy-on-#FF7A45 / navy-on-#E5484D pair the dark office already uses on every primary and destructive button, so it's consistent rather than new.
+- **ES/FR, 360px:** numbers only, no text or size change. The side-collapsed rule that hides the badge is untouched.
+- **Selected side tab:** `#officeSide .tab.on` paints `--brand-ink-2`; the badge carries its own fill, so its digits are measured against that fill, not the tab.
+- **Tests/ids:** no id, markup or JS changed. a241's 8g pinned `background:var(--orange)` and was updated to pin the new pair (its point, "still a badge", stands).
+- **Simpler option?** This is already the minimal one: three declarations, existing tokens.
+
+### 3. Refined solution
+Keep as proposed. The bell's `var(--bad,#E5484D)` raw-hex fallback goes too: `--danger` is defined in all three theme forms (root, dark media query, `[data-theme="dark"]`).
+
+### 4. Implement
+- `website/dashboard.html`: three declarations, two comments.
+- `tests/a333-every-filled-rule-reads.test.mjs`: five KNOWN entries removed (the stale-entry test would have failed otherwise).
+- `tests/a241-the-office-shell-is-wired.test.mjs`: 8g pins the CTA pair.
+
+### 5. Test, re-check & bug hunt
+- a333 + a241 + mail-render + a325 + a329: 60/60.
+- Full sandboxed suite: **3806 pass, 0 fail, 130 skipped, 3 todo** (3939), same as cycle 12. The printed failure block is a26's existing todo.
+- Gates: **28/28**.
+- Re-read the diff line by line: only colour declarations changed; `.bell-count[hidden]` and the collapsed-sidebar hiding are untouched; a huge count (e.g. "99+") still uses the same padding/min-width.
+- Not checked by eye: no browser in this session.

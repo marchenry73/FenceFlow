@@ -333,8 +333,8 @@ ok("8f3 the per-state tints are still there, all three theme forms",
    /:root:not\(\[data-theme="light"\]\) \.pill\.DECLINED\{background:#3E1A1A/.test(css));
 ok("8f4 CANARY: the old flattening really is gone, not merely outranked",
    !/\.pill\.DECLINED\{\s*background:none/.test(css) && !css.includes("background:none;border-radius:0;padding:0"));
-ok("8g while the Email tab's unread count stays a badge",
-   /\.tab \.mail-badge,\.pill\.mail-badge\{background:var\(--orange\)/.test(css));
+ok("8g while the Email tab's unread count stays a badge (on the CTA pair since cycle 13, a333)",
+   /\.tab \.mail-badge,\.pill\.mail-badge\{background:var\(--cta\);color:var\(--on-cta\)/.test(css));
 /* MONEY IN A TABLE IS A COLUMN. `.num` already said so and already existed;
    it was simply on 7 of the 32 cells that render money(). This asks the
    question of the templates rather than of the stylesheet, so a new table

@@ -211,13 +211,6 @@ const ALLOW = {
   "dashboard.html | .side-mark | dark": LOGO,
   "dashboard.html | .auth-badge | light": LOGO,
   "dashboard.html | .auth-badge | dark": LOGO,
-  // The Email tab's unread count: white on --orange.
-  "dashboard.html | .tab .mail-badge | light": KNOWN,
-  "dashboard.html | .tab .mail-badge | dark": KNOWN,
-  "dashboard.html | .tab .mail-badge,.pill.mail-badge | light": KNOWN,
-  "dashboard.html | .tab .mail-badge,.pill.mail-badge | dark": KNOWN,
-  // The bell's count: white on --bad, fine in light (#8C1114), 2.3:1 on dark's coral #FF8A80.
-  "dashboard.html | .bell-count | dark": KNOWN,
   // Internal admin page: white on #FF5A1F; the page has no --cta token yet.
   "admin.html | button.primary | light": KNOWN,
   "admin.html | button.primary | dark": KNOWN,
