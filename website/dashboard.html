@@ -22480,7 +22480,13 @@ async function saveSatelliteRun(){
     split_rail_count: 2,
     is_teardown: false,
   };
-  const { error } = await db.from('fence_runs').insert(row);
+  // A thrown request (offline, a dropped connection) used to escape as an
+  // unhandled rejection: "Saving…" stayed up and Save stayed dimmed until the
+  // tool was reopened, with the trace still on screen. It now reads like a
+  // refused insert: a message, Save given back, nothing closed. a367.
+  let error;
+  try { ({ error } = await db.from('fence_runs').insert(row)); }
+  catch (e) { error = { message: String(e?.message || e) }; }
   if(error){
     msg('satMsg', tr('satSaveErr', error.message), 'err');
     $('satSave').disabled = false;

@@ -1953,3 +1953,31 @@ A `seedCatalogBusy` flag, checked before the dialog and again after it, and set 
 2. **The batch "Schedule" bar keeps each job's own start time**, the way a343 does for one job. **Deferred.** `applyJobBatch` sends one patch for every selected job, so keeping per-job times means N writes instead of one. The 08:00 it writes matches the old single-job behaviour, and no one has reported it.
 3. **The satellite tool's Save stays dimmed if the insert throws offline.** **Survives, low.** Today a thrown insert leaves `#satSave` disabled until the tool is reopened. The fix is a small try/finally, the a350 way.
 4. **Mark the wizard's rebuilt seed button as dimmed when it renders while busy.** **Killed.** The flag already refuses the tap. The wizard only rebuilds on a step change, so a live-looking button while busy is rare and does no harm.
+
+## 2026-12-11, cycle 47: the satellite tool's Save recovers after an offline failure (a367)
+
+### 1. Proposal & competitor benchmark
+`saveSatelliteRun` dims `#satSave` and shows "Saving…", then awaits the `fence_runs` insert. A refused insert gives Save back with a message. A **thrown** one (offline, a dropped connection on a site visit) escaped as an unhandled rejection. "Saving…" stayed up, and Save stayed dimmed until the tool was closed and reopened. The trace was still on screen, but nothing said why it hadn't saved or let the owner try again when the signal came back. The change: catch the throw and treat it like a refused insert. ArcSite and Jobber keep a failed save on screen with a "couldn't save, try again" message and the work intact, and never leave a stuck spinner.
+
+### 2. Devil's advocate
+- **Rare?** The office is mostly on desktop wifi. But the satellite tool is the one an owner uses from a truck on a phone hotspot. And a stuck button with a forever "Saving…" is the worst kind of failure: it looks like it's still working.
+- **Clutter, ES/FR, dark mode, 360px:** no new UI, string or style. It reuses `satSaveErr` (en/es/fr already there) and the existing `msg` error line.
+- **Retry duplicates?** If the server wrote the row but the reply was lost, a retry inserts a second run with a fresh sync_id. That risk exists today too: closing and reopening the tool gives the same retry. The real fix is the cycle-30 backlog item (mint the sync_id once per opened form, then upsert). That's out of scope here.
+- **Tests, ids, queries:** a109 pins the scale guard's order inside the function, and that's untouched. No id, query or payload change.
+- **Simpler option:** a try/finally that only re-enables Save. Rejected, because it leaves "Saving…" up and the rejection unhandled. The catch is one line more and gives the message too.
+
+### 3. Refined solution
+The throw becomes `error = { message }`, so it goes through the existing refused-insert branch: message, Save given back, nothing closed, no "saved" note, no reload.
+
+### 4. Implement
+- `website/dashboard.html`: `let error; try { ({ error } = await …insert(row)); } catch (e) { error = { message: String(e?.message || e) }; }`.
+- New `tests/a367-satellite-save-recovers-offline.test.mjs` (5 tests). It lifts the real function and covers: an offline throw, then a successful retry; a thrown non-Error; a refused insert unchanged; a double tap still writing one run; the wizard, read-only and no-scale paths writing nothing; and a planted copy of the old bare await that leaves Save stuck and the promise rejected.
+
+### 5. Test, re-check & bug hunt
+- a367 5/5, a109 and a35 green (21/21). Gates **28/28**.
+- Full sandboxed suite: **4107 tests, 3974 pass, 0 fail**, 130 skipped, 3 todo (+5, exactly a367's five). The trace under "failing tests" is a26's long-standing `todo`.
+- Diff re-read: the parenthesised destructuring assignment is required, because a bare `{ error } = …` parses as a block. A tool closed while the insert is out shows its message in the hidden overlay, and the next open resets Save from the point count (line 22004). Double click: Save is dimmed synchronously before the first await, so a second click never fires. Huge or long labels: the payload is unchanged.
+
+### New ideas debated
+1. **Mint the satellite run's sync_id once per opened trace** so a retry after a lost reply rewrites the same row. **Folded into** the existing cycle-30 item. It needs an upsert on `(company_id, sync_id)`, and that has to be checked against the schema first.
+2. **A shared `safeWrite()` wrapper for every office insert.** **Killed for now.** The holds added in a346-a366 each have slightly different success paths (close, clear, reload). A wrapper would touch twenty tested functions for no behaviour change.
