@@ -2823,3 +2823,11 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Leftover:** `scripts/.cycle8-append.cjs` (empty, untracked) is still there; I didn't delete it because `rm` needs approval. Please remove it.
 - **Not checked by eye:** no browser in this session. No visible UI changed.
 
+- **Cycle 24 (a344): the office's filter chips are 44px tap targets on a phone.**
+  - **What changed:** the jobs list's status and view filters, the bell's filters, Reports' and Time's presets and tabs, and the calendar's unscheduled-job chips were 25-29px tall. Below 640px they now get the same 44px floor as `.btn` (cycle 21). Desktop is unchanged, and so are colours and strings.
+  - **Tests run:** new a344 (3 tests: the floor is phone-only, desktop is unchanged, every chip is a button). a341 + a340 + a344: 8/8. Full sandboxed suite: 0 failures, with a26's known todo. Gates: 28/28.
+  - **Note:** `node scripts/run-offline-tests.mjs` needed approval this cycle, so I ran `node --test --import ./scripts/sandbox/register.mjs tests/` instead. Its dot reporter shows no totals.
+  - **Rejected:** an invisible bigger hit area that would keep the chips' look. The chips are 4-6px apart, so the hit areas would overlap.
+  - **Backlogged:** a check by eye at 360px. The bell filters' 11.5px text, which is under the 12px minimum.
+  - **Leftover:** `scripts/.cycle8-append.cjs` is still there (empty, untracked). Please delete it.
+

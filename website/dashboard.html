@@ -1832,9 +1832,17 @@
      floats over the top bar's left end, so it grows to match and re-centres.
      a.btn is inline-block, which would leave its label at the top of the
      taller box; inline-flex centres it the way a <button> centres itself.
-     a341. */
+     a341.
+     The filter chips are buttons too (the jobs list's status and view
+     filters, the bell's filters, Reports' and Time's range presets and
+     category tabs, the calendar's unscheduled jobs), and at 12-13px text
+     with 4-6px padding they were 25-29px tall. They get the same floor. Their
+     rows wrap, so a row grows a little taller instead of anything being
+     clipped; a bigger invisible hit area was ruled out because the chips sit
+     4-6px apart and the areas would overlap. a344. */
   @media screen and (max-width:640px){
     .btn{min-height:44px;min-width:44px}
+    .chip{min-height:44px;min-width:44px}
     a.btn{display:inline-flex;align-items:center;justify-content:center}
     header{padding-top:6px;padding-bottom:6px}
     #officeMenuBtn{top:6px;width:44px;height:44px}

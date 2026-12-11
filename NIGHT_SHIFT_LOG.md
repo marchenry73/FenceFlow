@@ -994,3 +994,40 @@ As proposed. The comparison goes through `localDayInput`, so a 7pm New York job 
 ### New ideas debated
 1. **Share one "new day, same wall time" helper between the calendar drag and `scheduledDatePatch`.** *For:* one rule. *Against:* the drag has its own tests and code, and it works. **Survives as low-priority** in the backlog.
 2. **Also compare the lead (`assigned_employee_sync_id`) and leave it out when it hasn't changed.** *Against:* the value is a plain string and the round trip is exact, so re-sending it changes nothing and can't trip the guard. **Killed.**
+
+## 2026-12-11, cycle 24: the office's filter chips are 44px targets on a phone (a344)
+
+### 1. Proposal & competitor benchmark
+- **Change:** one line in a341's phone block (`@media screen and (max-width:640px)`): `.chip{min-height:44px;min-width:44px}`.
+- **Why:** this is cycle 21's follow-up. Every `.chip` is a `<button>`: the jobs list's status and view filters, the bell's filters, Reports' and Time's range presets and category tabs, and the calendar's unscheduled jobs. With 12-13px text and 4-6px padding they're about 25-29px tall. On a phone those are the controls you tap most, and with gloves they're the easiest to miss. a341 gave `.btn` a floor, but chips aren't `.btn`, so they missed it.
+- **Benchmark:** Material 3 draws filter chips at 32dp but gives each one a 48dp touch target. Apple's HIG asks for 44pt. Jobber's and Housecall Pro's phone filter pills are full-height tap rows.
+
+### 2. Devil's advocate
+- **"Taller chips eat a 360px screen."** The rows wrap, so a row of chips grows by about 16px. On Reports at 360px the five presets take two or three rows, so about +40px. That's real, but it's the price of hitting the right filter first time. The Reports filter panel already stopped being sticky on a phone in pass 11, so it doesn't cover the page.
+- **"Use an invisible bigger hit area (::after) so nothing looks different."** The chips sit 4-6px apart, so the hit areas would overlap and a tap between two chips would be ambiguous. That's worse than a visible change. **Rejected.**
+- **ES/FR +30%:** this is only a floor. There's no fixed height and no nowrap, so long labels wrap inside the chip as before. The calendar drawer's ellipsis rule is untouched.
+- **Dark mode:** no colours changed.
+- **Non-buttons growing:** every `.chip` in the markup and the script is a button. a344 checks this, including the three made with `createElement('button')` and `className = 'chip'`. `.chip-x`, `.chip-n` and `.chip-sep` are different classes.
+- **Tests/ids:** no ids, strings or JS changed. a341's block regex still matches, because `.btn` stays the first rule.
+- **Simpler option?** This is already the simplest one.
+
+### 3. Refined solution
+As proposed. The bell filters' 11.5px text, which is under the 12px minimum, is left to Phase 2's font item.
+
+### 4. Implement
+- `website/dashboard.html`: one CSS line, plus a comment saying why the invisible hit area was rejected.
+- New `tests/a344-office-chips-44px-on-phone.test.mjs` (3 tests):
+  - the chip floor is inside the phone block, with no fixed height or nowrap;
+  - desktop has no chip floor, and the base chip padding is unchanged;
+  - every chip, in markup, string templates or `className`, is a `<button>`.
+
+### 5. Test, re-check & bug hunt
+- a344 + a341 + a340: **8/8**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **0 failures**. The only entry in the "failed" block is a26's known todo. `scripts/run-offline-tests.mjs` needed approval, so I ran the directory directly with the dot reporter, which doesn't print totals.
+- Gates: **28/28**.
+- Re-read the diff: one rule and a comment. The descendant rules `.jt .chip`, `.bell-filters .chip` and `.cal-side .chip` set no height, so the floor applies to them. Buttons centre their label vertically, so no inline-flex is needed (unlike `a.btn`). A double click, offline state, or huge numbers make no difference to a CSS floor.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **A `(pointer:coarse)` variant for touch tablets over 640px.** Still open from cycle 21. Decide after the 360px check by eye.
+2. **The bell filters' 11.5px text and the `.chip-n` 11px counts.** These are under the 12px minimum. **Survives** for Phase 2's font slice.
