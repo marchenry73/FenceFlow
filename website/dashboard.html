@@ -31940,8 +31940,16 @@ function paintMailLabels(){
 }
 
 async function addMailLabel(){
+  // Add is held while the insert is out. Without it a double tap (or a held
+  // Enter, which repeats and bypasses a disabled button, hence the check here)
+  // saved the label, then the second insert hit the unique index and painted
+  // "That label already exists" over the success.
+  const addBtn = $('mlb_add');
+  if (addBtn && addBtn.disabled) return;
   const name = $('mlb_name').value.trim();
   if (!name) return;
+  if (addBtn) addBtn.disabled = true;
+  try {
   const { error } = await db.from('mail_labels')
     .insert({ company_id: profile.company_id, created_by: profile.id, name });
   if (error) {
@@ -31950,6 +31958,10 @@ async function addMailLabel(){
     msg('mlb_msg', /duplicate|unique/i.test(error.message) ? tr('setLblDupe') : plainError(error.message), 'err');
     return;
   }
+  } catch (e) {
+    return msg('mlb_msg', plainError((e && e.message) || String(e)), 'err');
+  }
+  finally { if (addBtn) addBtn.disabled = false; }
   $('mlb_name').value = '';
   msg('mlb_msg', '', '');
   loadMailLabels();

@@ -2976,3 +2976,19 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - check whether `saveFixTime` notifies the employee on every save.
   - **Not permitted:** deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
 
+- **Cycle 35 (a355): the mail-label Add no longer shows a false "already exists".**
+  - **Checked and KILLED first:** guards for fix-time's Save, follow-up settings and device lock. A `time_entries` update sends no notification (the only triggers keep the first original and re-stamp only on a real change), the follow-up save is one idempotent RPC, and device lock was already held. A guard would stop no harm. The extra `loadAll()` on a double fix-time save is backlogged as low.
+  - **What changed:** in Settings → mail labels, a double tap on Add (or a held Enter) saved the label, then the second insert hit the unique index and showed "That label already exists" in red over the success. Add is now held while the insert is out, and the function refuses while it's held, since Enter bypasses a disabled button. An offline insert now shows a message instead of failing silently. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a355 (6 tests), including a planted copy without the guard that reproduces the false error.
+    - Full sandboxed suite: **4044 tests, 3911 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:**
+    - Treating a duplicate error as success: it would hide a real "Permits" vs "permits" clash.
+    - A message naming the existing label: a new string in three locales for a rare case.
+  - **Backlogged:**
+    - a check by eye;
+    - `submitNewPassword` hold (low, next candidate).
+  - **Not permitted:** deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
+

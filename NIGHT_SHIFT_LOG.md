@@ -1487,3 +1487,49 @@ As proposed. A thrown `reloadTemplates` after a saved template would show its me
 1. **Hold `addMailLabel` and `submitNewPassword` (the two unguarded Enter-to-write handlers).** Neither can duplicate data: a unique index, and a password update. The only harm is a false error message after a success. **Survives as low** in the backlog.
 2. **One shared `holdWhile(btn, fn)` helper for the eight guards added tonight (a347–a354).** It would cut repetition. But each guard has its own lifted-function test harness, and a helper would have to be injected into all eight. It's a refactor with no user-visible gain, at the end of a long run of commits. **Killed for tonight**; worth reconsidering once the owner has reviewed the pattern.
 3. **`saveFixTime`: check whether a double save notifies the employee twice.** If each save sends "your hours changed", a double tap would send two. **Survives** as a check (folded into the cycle 30 item).
+
+## 2026-12-11, cycle 35: the mail-label Add no longer shows a false "already exists" (a355); the fix-time, follow-up and device-lock checks are KILLED as harmless
+
+### First proposal, KILLED: hold `saveFixTime`'s Save
+- **Checked first.** Nothing in the schema sends a notification on a `time_entries` update. The only update triggers are `preserve_original_shift`, which keeps the first original (`coalesce`) and stamps `corrected_at` only when a value is `distinct from` the old one, and the permission guard. So a second identical update changes nothing and notifies nobody. The only cost is a second `loadAll()`.
+- `saveFollowUpSettings` is one idempotent `set_follow_up_settings` RPC. `saveDeviceLock` already disables its checkbox in try/finally.
+- **Killed:** a guard here would add code without stopping any harm. The extra reload is backlogged as low.
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold `#mlb_add` while `addMailLabel`'s insert is out, and refuse in the function while it's held, because the box's Enter listener bypasses a disabled button. This is the same pattern as a352.
+- **Why:** this is the next real defect. A double tap, or a held Enter (which repeats), saved the label, then the second insert hit the case-insensitive unique index and painted "That label already exists" in red. So the office was told a save that worked had failed, while the label sat in the list above. A thrown (offline) insert was also an unhandled rejection with no message.
+- **Benchmark:** Gmail's and Front's "new label" fields and Jobber's tag editor make one request per submit and never contradict a success with an error.
+
+### 2. Devil's advocate
+- **"No data is harmed. Skip it."** A false red error on a successful save is exactly the kind of confusion a non-technical owner can't work out, and it teaches them to distrust the messages. The fix is a few lines and copies a tested pattern.
+- **"Just treat a duplicate error as success."** That would hide a real duplicate ("Permits" when "permits" exists), which the comment says is deliberate. Killed.
+- **"Clutter, ES/FR, dark mode, 360px?"** No new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, queries, RLS?"** The insert payload is unchanged and only wrapped (not re-indented). The ids and wiring are unchanged. No test referenced the function before.
+- **Could a read-only role get the button back?** Nothing else on the page disables `#mlb_add` (grepped), so `finally` can't turn on a button that was meant to stay off.
+
+### 3. Refined solution
+As proposed, plus a `catch` for a thrown request, which shows its message and keeps the typed name.
+
+### 4. Implement
+- `website/dashboard.html` `addMailLabel`: refuses while Add is disabled, disables it around the insert, catches a throw, and gives Add back in `finally`. The success path (clear the box, clear the message, reload) is unchanged.
+- New `tests/a355-mail-label-adds-once.test.mjs` (6 tests), lifting the real function with a hand-answered insert:
+  - a triple tap sends one insert, with no false error and one reload;
+  - a held Enter plus a click sends one insert, and the emptied box then does nothing;
+  - a real duplicate, an RLS error and an offline rejection each give Add back with the right message and keep the name;
+  - blank or spaces do nothing; a 40-character accented name is sent once, trimmed;
+  - **PLANTED:** with the guard stripped, a double tap sends two inserts and ends on the false `setLblDupe`;
+  - Add and the box exist once and are wired once.
+
+### 5. Test, re-check & bug hunt
+- a355: **6/6**. Gates: **28/28**.
+- Full sandboxed suite: **4044 tests, 3911 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6). The stack trace at the end of the run is a26's `todo` test (expected to fail; counted under todo).
+- Re-read the diff line by line:
+  - The error `return` inside `try` runs `finally`.
+  - The blank-name `return` comes before the disable, so it can't leave Add stuck.
+  - A missing `error.message` would throw inside `try` and land in `catch` with a message rather than an unhandled rejection.
+  - `maxlength="40"` on the box limits long strings.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **`submitNewPassword` hold (the last unguarded Enter-to-write handler).** **Survives as low**; next candidate.
+2. **Make the "duplicate" message name the existing label ("'permits' is already a label").** Nicer, but it needs a new string in three locales for a rare case. **Killed for now.**
