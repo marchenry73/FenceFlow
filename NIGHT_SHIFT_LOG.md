@@ -39,3 +39,48 @@ Keep the proposal. Name the colour once (`val bar`), paint with it and decide th
   - No other code sets status-bar appearance (grep).
   - With dynamic colour turned on, the wallpaper-derived primary is handled by the same rule.
 - Not checkable tonight: compiling, and seeing it on a device in both themes.
+
+## 2026-12-11, cycle 2: dark containers and light error colour read (Phase 1, item 2)
+
+### 1. Proposal & competitor benchmark
+- **The change:** follow the backlog's values.
+  - Dark `secondaryContainer`: #FF5A1F → #3A1E12 (text stays #FFC49A).
+  - Dark `tertiaryContainer`: #0E8C7B → #0E332D, with its text #A9EEE1 → #9EECE0.
+  - Light `error`: #E5484D → #B42318.
+- **Why it matters (measured):**
+  - Dark orange container text: 2.0:1. About 20 card types use it (field changes, access requests, job notes, money panels, the calendar's busy days).
+  - Dark teal container text: 3.2:1 (locate tickets, guest banner, the crew clock card).
+  - Light error text on white: 3.9:1, under AA's 4.5:1, on about 89 error spots across 32 files.
+- **Benchmark:**
+  - Material 3's baseline dark scheme puts containers at tone 30 (a deep tint) with tone-90 text, exactly this shape.
+  - Jobber's and Housecall Pro's dark modes use muted tinted fills for status cards, never the full brand colour behind body text.
+  - Every leader's error red on white is in the 600-700 range (#B42318 is that), not a 400-500 red.
+
+### 2. Devil's advocate
+- **"A deep brown card on a navy surface is hard to spot; the loud fill at least said 'look here'."** The hue still differs (warm brown vs cool navy), and a highlight nobody can read is worse than a quieter one. Material 3 makes the same trade.
+- **"Changing `error` in light breaks parity with the web's `--red`."** The web already uses a separate, darker `--bad` (#8C1114) for its error text. `ErrorRed` (#E5484D) is kept for dark and is unchanged, so the brand doc's parity row still holds. Phase 2's token work can line the web up later.
+- **"Some screen may draw fixed text on these containers."**
+  - Checked: no `Color.White`/`Black` near any container use.
+  - The only `onSecondary` use is the FAB, which sits on `secondary` (unchanged).
+  - JobRow's pills use palette colours directly (`SafetyOrange80`/`20`), not the scheme, so they're unaffected.
+- **ES/FR, 360px, ids, tests, sync:** colours only, no layout or text.
+- **Simpler option:** this already is the simplest: four values in one file.
+
+### 3. Refined solution
+Keep it. Add named colours (`SafetyOrangeDeep`, `SteelTealDeep`, `SteelTealMist`, `ErrorRedDeep`) instead of inline hexes in the scheme, with a comment saying why each exists.
+
+### 4. Implement
+- `Color.kt`: 4 new colours with the reason.
+- `Theme.kt`:
+  - Dark: `secondaryContainer`, `tertiaryContainer` and `onTertiaryContainer` changed.
+  - Light: `error = ErrorRedDeep`.
+
+### 5. Test, re-check & bug hunt
+- New **a323** (5 tests). It reads both schemes from Theme.kt, resolves every colour through Color.kt, and checks:
+  - the exact backlog values;
+  - container text ≥ 7:1;
+  - error ≥ 4.5:1 on `surface` and `background` in both themes;
+  - canaries showing the old values fail;
+  - `ErrorRed` itself is unchanged.
+- Results: a322 green; gates 28/28; full suite in MORNING_REPORT.
+- Found while measuring, **not changed**: the light theme's `secondary` (#FF5A1F) with `onSecondary` white is 3.1:1. That's fine for the FAB's icon (3:1 for graphics) but not for text on a `secondary` button. Logged in Discovered Backlog.

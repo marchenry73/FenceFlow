@@ -2450,3 +2450,21 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Assumption:** `NIGHT_SHIFT_LOG.md` didn't exist, so I created it, starting with this cycle.
 - **Not run:** Gradle; no device check; no live service touched.
 
+## Night shift 2026-12-11, cycle 2: the phone's dark containers and light error colour are readable
+- **What changed:**
+  - `Color.kt` and `Theme.kt`, dark theme:
+    - `secondaryContainer` #FF5A1F → #3A1E12;
+    - `tertiaryContainer` #0E8C7B → #0E332D, with its text → #9EECE0.
+  - Light theme: `error` #E5484D → #B42318.
+  - The dark theme keeps #E5484D (unchanged `ErrorRed`, the web's `--red`).
+- **Why:**
+  - Text on dark orange cards was 2.0:1 and on teal cards 3.2:1. It's now about 10:1.
+  - Light error text on white was 3.9:1, below AA. It's now 6.6:1.
+- **Tests:**
+  - New **a323** (5 tests). It computes WCAG contrast from the Kotlin sources and includes canaries showing the old values fail.
+  - a322: green.
+  - Gates: **28/28**.
+  - Full sandboxed suite: **3741 pass, 0 fail, 130 skipped, 3 todo** (3874).
+- **Found, not changed:** light `secondary` orange with white on it is 3.1:1. That's fine for the FAB icon, but not for text (backlog).
+- **Not run:** Gradle (still blocked); no device check.
+

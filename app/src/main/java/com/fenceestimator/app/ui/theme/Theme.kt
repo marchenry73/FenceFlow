@@ -40,7 +40,7 @@ private val LightColors = lightColorScheme(
     onSurface = Neutral10,
     surfaceVariant = Neutral95,
     onSurfaceVariant = Neutral30,
-    error = ErrorRed,
+    error = ErrorRedDeep,
 )
 
 private val DarkColors = darkColorScheme(
@@ -50,12 +50,12 @@ private val DarkColors = darkColorScheme(
     onPrimaryContainer = Graphite90,
     secondary = SafetyOrange80,
     onSecondary = SafetyOrange20,
-    secondaryContainer = SafetyOrange40,
+    secondaryContainer = SafetyOrangeDeep,
     onSecondaryContainer = SafetyOrange80,
     tertiary = SteelTeal80,
     onTertiary = SteelTeal20,
-    tertiaryContainer = SteelTeal40,
-    onTertiaryContainer = SteelTeal80,
+    tertiaryContainer = SteelTealDeep,
+    onTertiaryContainer = SteelTealMist,
     background = Graphite10,
     onBackground = Neutral95,
     surface = Graphite20,
