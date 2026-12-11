@@ -19883,19 +19883,37 @@ async function retireTierRow(syncId, name){
   await refreshTiers();
 }
 
+// `tiers` only refreshes after the insert lands, so `tiers.length` alone let
+// a double tap insert the whole starter set twice (fresh sync_ids each
+// time). Two buttons reach it (Settings and the setup wizard), and the
+// wizard can re-render its button mid-insert, so the hold is a flag, with
+// both buttons dimmed while it is set.
+let starterTiersBusy = false;
+function setStarterTiersBusy(on){
+  starterTiersBusy = on;
+  for (const id of ['tierAddStarter', 'sw_tier_starter']) { const b = $(id); if (b) b.disabled = on; }
+}
 async function addStarterTiers(){
-  if(!canEdit() || tiers.length) return;
-  const { data } = await db.from('company_settings').select('settings')
-    .eq('company_id', profile.company_id).maybeSingle();
-  const s = data?.settings || {};
+  if(!canEdit() || tiers.length || starterTiersBusy) return;
   const rows = starterTierRows();
   const payload = rows.map(r => ({ ...r, sync_id: crypto.randomUUID(), company_id: profile.company_id }));
-  const { error } = await db.from('pricing_tiers').insert(payload);
   // Reachable from the Settings panel directly, or from inside the setup
   // wizard's own Pricing tiers step -- #tierMsg sits on the Settings tab,
   // which the wizard's overlay covers, so the wizard's own #swMsg gets it.
-  if(error){ msg((sw && swCurrentKey()==='tiers') ? 'swMsg' : 'tierMsg', error.message, 'err'); return; }
-  await refreshTiers();
+  const box = () => (sw && swCurrentKey()==='tiers') ? 'swMsg' : 'tierMsg';
+  // Held through the reload too: until refreshTiers fills `tiers` and hides
+  // the buttons, a tap would pass the `tiers.length` check again.
+  let inserted = false;
+  setStarterTiersBusy(true);
+  try {
+    const { error } = await db.from('pricing_tiers').insert(payload);
+    if(error){ msg(box(), error.message, 'err'); return; }
+    inserted = true;
+    await refreshTiers();
+  } catch (e) {
+    // A failed reload after a saved insert is not a failed add.
+    if(!inserted) msg(box(), String(e?.message || e), 'err');
+  } finally { setStarterTiersBusy(false); }
 }
 
 /* ===================== Settings: build templates ==========================

@@ -1394,3 +1394,45 @@ As proposed. The reload moved after `finally`, so a failed reload can't show as 
 ### New ideas debated
 1. **Next: `addStarterTiers`.** It's guarded only by `tiers.length`, which refreshes after the insert. **Survives**; already backlogged.
 2. **Sweep every other `keydown` Enter → write handler for the same bypass.** The earlier guards (a347–a351) are dialog Saves with no Enter listener, but a quick grep would confirm none of them has one. **Survives** as a backlog check.
+
+## 2026-12-11, cycle 33: "Add starter tiers" no longer writes the starter set twice (a353)
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold `addStarterTiers` from the tap until the reload has filled `tiers`, dim both of its buttons meanwhile, and catch a thrown (offline) insert.
+- **Why:** it was next on cycles 30–32's list. The only guard was `tiers.length`, and `tiers` refreshes only after the insert and the reload. So a double tap inserted the whole starter set twice, each row with a fresh `crypto.randomUUID()` sync_id. Every quote's Good/Better/Best picker then showed every tier twice, on the office and on every phone. This is a brand-new company's first setup step, so it's the worst place for a mess.
+- **Benchmark:** Jobber's and Housecall Pro's "load sample price book" / starter-template buttons turn into a spinner and can't be pressed again until the list shows the result. QuoteIQ's Good/Better/Best presets behave the same.
+
+### 2. Devil's advocate
+- **"Do what a352 did: read the button's `disabled`, no module flag."** That doesn't hold here. Two buttons reach the function: Settings' `#tierAddStarter` and the setup wizard's `#sw_tier_starter`. The wizard rebuilds its step's HTML on navigation, which can bring back a fresh, enabled button mid-insert. Which button would the function check? A flag is the one source of truth that covers both. The buttons are still dimmed so the user sees it.
+- **"Release in `finally` right after the insert, like a350–a352."** That would leave a gap. Until `refreshTiers` answers, `tiers` is still empty and the button is still showing, so a tap in that window passes every check. The hold has to cover the reload too. The cost: if the reload fails, the button comes back with the set already saved. That's no worse than before, and much narrower.
+- **"Removing the `company_settings` read is a second change."** It's dead code in the same function: `s` was never used. It's one more unguarded round trip that could throw, and it widened the double-tap window. Removing it is part of making this function correct. a353 pins that it's gone.
+- **"Clutter, ES/FR, dark mode, 360px?"** There's no new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, queries, RLS, offline sync?"** The insert payload is byte-identical, and the ids and wiring are unchanged. a281 (wizard ids and the starter state) and a25/settings-wizard (`starterTierRows`) pass.
+- **Simpler option:** button-only disable. It's not enough here, for the two reasons above.
+
+### 3. Refined solution
+As proposed, plus one detail: a reload that throws after a saved insert isn't shown as a failed add. That's the same reasoning as a352's reload.
+
+### 4. Implement
+- `website/dashboard.html`: new `let starterTiersBusy` and `setStarterTiersBusy(on)` (sets the flag and the `disabled` of whichever of the two buttons exists). `addStarterTiers` refuses while busy, and holds through insert and `refreshTiers` (try/catch/finally). The message box routing (wizard `#swMsg` vs Settings `#tierMsg`) is unchanged. The dead `company_settings` read is gone.
+- New `tests/a353-starter-tiers-add-once.test.mjs` (6 tests). It lifts the real function and helper, with a hand-answered insert and reload and a click that respects `disabled`:
+  - a triple tap across both buttons gives one insert with the exact rows. A direct call while the reload is out still refuses. Both buttons come back after;
+  - an RLS error and an offline rejection each give the buttons back with a message in the right box (Settings or wizard);
+  - a failed reload after a saved insert gives the buttons back with no false error;
+  - a read-only role and a company with tiers write nothing;
+  - **PLANTED:** without the flag, two calls write two sets with different sync_ids;
+  - wiring pins, and the dead read is gone.
+
+### 5. Test, re-check & bug hunt
+- a353: **6/6**. a281, settings-wizard and a25 (offline parts): pass. Gates: **28/28**.
+- Full sandboxed suite: **4031 tests, 3898 pass, 0 fail**, 130 skipped, 3 todo (+6 / +6). The only `not ok` is a26's known todo.
+- Re-read the diff line by line:
+  - Every `return` inside the `try` runs `finally`.
+  - `canEdit()`, `tiers.length` and the flag all return before the hold, so none can leave the buttons stuck.
+  - `let` at top level is set before any click can run.
+  - The comment at line ~15675 that names `addStarterTiers`' routing is still true.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Next: `saveFixTime`, `saveTplDialog`, follow-up settings and device lock.** Check each for a fresh id per call first. **Survives**; already backlogged.
+2. **Seed starter tiers on the server (an RPC that inserts only when the company has none).** That would also cover two tabs, or office and phone at once. **Survives to the backlog as an owner/server item:** it needs a migration.
