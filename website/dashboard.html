@@ -33453,7 +33453,12 @@ function show3dMap(on){
   flat.style.display=on?'none':'';
   if(legend) legend.style.display=on?'none':'';
   $('map3dBtn').classList.toggle('on',on);
-  $('map3dBtn').textContent=tr(on?'map2dBtn':'map3dBtn');
+  /* setT, NOT textContent. The button carries data-t, and a language change
+     rewrites every [data-t] element from its key -- so a plain textContent
+     here read "3D earth" again while the 3D view was still open, inviting a
+     press that switched nothing. setT moves the key with the label, so the
+     translation pass rewrites it to the state it is actually in. a313. */
+  setT($('map3dBtn'), on?'map2dBtn':'map3dBtn');
   // Already loaded and shown again: it will not re-announce itself.
   if(on) sendPinsTo3d();
 }

@@ -150,6 +150,14 @@ ok("5a", "an unavailable frame falls back to the flat map",
    /FENCEFLOW_JOBS3D_UNAVAILABLE[\s\S]{0,400}?show3dMap\(false\)/.test(dash));
 ok("5b", "and says why rather than showing an empty panel",
    /FENCEFLOW_JOBS3D_UNAVAILABLE[\s\S]{0,400}?map3dNoKeyNote/.test(dash));
+/* Measured on 10 Dec 2026, not assumed: loaded from a host the key's referrer
+   list does not allow, the script loads fine, onerror never fires, Google logs
+   RefererNotAllowedMapError and the library then throws from inside itself --
+   leaving the frame on "Waiting for the office to send your jobs" for ever and
+   the office showing an empty 3D panel with no reason given. */
+ok("5d", "a key Google refuses is handled, not left waiting",
+   /window\.gm_authFailure\s*=/.test(jobs),
+   "onerror does not fire for RefererNotAllowedMapError");
 ok("5c", "the frame is the one that reports it, since only it knows",
    /FENCEFLOW_JOBS3D_UNAVAILABLE/.test(jobs));
 
@@ -202,6 +210,14 @@ console.log("\n5M. THE 3D VIEW IS METERED, AND BOTH ROUTES PASS THE SAME GATE");
      /d\.reason\s*===\s*'unreachable'\s*\?\s*'map3dUnreachableNote'/.test(dash));
 }
 
+/* a313 caught this one: the toggle carried data-t AND set its own textContent,
+   so a language change rewrote it from its key and the button said "3D earth"
+   while the 3D view was open. Pinned here too, beside the feature it belongs
+   to, because a313 judges the whole page and would not say which button. */
+ok("6z", "the toggle's label moves with its key, so a language change keeps it",
+   /setT\(\$\('map3dBtn'\),\s*on\?'map2dBtn':'map3dBtn'\)/.test(dash),
+   "a plain textContent is reverted by the translation pass");
+
 console.log("\n6. ALL FOUR LABELS, IN ALL THREE LANGUAGES");
 {
   const KEYS = ["map3dBtn", "map2dBtn", "map3dFrameTitle", "map3dNoKeyNote",
@@ -242,6 +258,9 @@ if (!process.env.A260_CHILD) {
       "  if(e.origin!==location.origin) return;", "  if(0) return;"],
     ["dash", "3g", "this handler trusts any sender on this site",
       "  if(!map3dFrame || e.source!==map3dFrame.contentWindow) return;", "  if(0) return;"],
+    ["dash", "6z", "the toggle writes its label past the translation pass",
+      "  setT($('map3dBtn'), on?'map2dBtn':'map3dBtn');",
+      "  $('map3dBtn').textContent=tr(on?'map2dBtn':'map3dBtn');"],
     ["dash", "3h", "a view from the jobs frame is counted nowhere",
       "  if(d.type==='FENCEFLOW_3D_OPENED'){ recordMap3dView(); return; }", "  void 0;"],
     ["dash", "5a", "an unavailable frame leaves a blank 3D panel up",
@@ -253,6 +272,8 @@ if (!process.env.A260_CHILD) {
     ["jobs", "2c", "pins with broken coordinates are drawn",
       "  const usable = d.pins.filter((p) => p &&\n    Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon)));",
       "  const usable = d.pins.slice();"],
+    ["jobs", "5d", "a refused key leaves the frame waiting for ever",
+      "  window.gm_authFailure = () => {", "  window.__unused = () => {"],
     ["jobs", "1d", "the frame loads Google before checking for a key",
       "if (!MAPS_KEY) {", "if (false) {"],
     ["jobs", "5m-a", "the frame loads paid tiles without asking the monthly stop",

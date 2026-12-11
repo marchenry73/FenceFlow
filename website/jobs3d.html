@@ -254,6 +254,19 @@ if (!MAPS_KEY) {
     key: MAPS_KEY, v: MAPS_VERSION, language: 'en', region: 'US',
     libraries: 'maps3d,marker', callback: '__fenceflowJobs3dReady',
   });
+  /* GOOGLE REFUSING THE KEY IS NOT A SCRIPT THAT FAILED TO LOAD, and onerror
+     below never fires for it. Observed on 10 Dec 2026: loaded from a host that
+     the key's referrer list does not allow, the script arrives fine, logs
+     RefererNotAllowedMapError to the console, and the library then throws from
+     inside itself -- leaving this frame sitting on "Waiting for the office to
+     send your jobs" for ever, with the office showing an empty 3D panel and no
+     reason. gm_authFailure is the documented hook for it. The office falls back
+     to the flat map, which is the only view that can work in that state. */
+  window.gm_authFailure = () => {
+    showSetup('Google refused the Maps key for this address. Check the key\u2019s ' +
+      'referrer restrictions include this site, and that Map Tiles and Maps ' +
+      'JavaScript are enabled on its billing account.');
+  };
   window.__fenceflowJobs3dReady = () => { init(); };
   const s = document.createElement('script');
   s.src = 'https://maps.googleapis.com/maps/api/js?' + params;
