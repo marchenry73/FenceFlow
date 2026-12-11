@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -81,6 +82,17 @@ val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(Radius.xl),
 )
 
+/**
+ * True when the status bar's icons should be dark (Android's
+ * "light status bar" appearance) over a bar painted [bar].
+ *
+ * 0.179 is the relative luminance at which black and white text have the
+ * same WCAG contrast against the background, so this always picks the icon
+ * colour that reads better. It holds for a dynamic-colour scheme too, whose
+ * bar colour comes from the wallpaper.
+ */
+internal fun statusBarWantsDarkIcons(bar: Color): Boolean = bar.luminance() > 0.179f
+
 @Composable
 fun FenceEstimatorTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -100,8 +112,14 @@ fun FenceEstimatorTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.primary.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            val bar = colorScheme.primary
+            window.statusBarColor = bar.toArgb()
+            // Icons follow the bar we just painted, not the theme. The light
+            // theme's bar is deep navy (it needs white icons) and the dark
+            // theme's is pale graphite (it needs dark ones), so `!darkTheme`
+            // had both backwards: the clock and battery vanished into the bar.
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
+                statusBarWantsDarkIcons(bar)
         }
     }
 

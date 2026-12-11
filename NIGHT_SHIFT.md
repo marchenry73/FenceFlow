@@ -16,7 +16,7 @@
 Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman (instant fence quote, lead capture), Housecall Pro & ServiceTitan (crew ergonomics, job costing, pipeline, follow-ups), ArcSite (gloved drawing, takeoff), CompanyCam (field photos), QuoteIQ (Good/Better/Best).
 
 ### Phase 1 - Android Theme.kt correctness (small, high value, do first)
-- [ ] Status bar icon polarity over the dark navy bar (`isAppearanceLightStatusBars = false` there).
+- [x] Status bar icon polarity over the dark navy bar (`isAppearanceLightStatusBars = false` there). (2026-12-11 cycle 1: both themes were backwards. Dark mode's pale `Graphite80` bar had white icons too. The icons now follow the painted bar's luminance through `statusBarWantsDarkIcons`. a322 guards it; `StatusBarIconsTest.kt` is written but not compiled, because Gradle is blocked.)
 - [ ] Dark `secondaryContainer` #3A1E12 / on #FFC49A; dark `tertiaryContainer` #0E332D / on #9EECE0; light ErrorRed #B42318.
 - [ ] Remove hardcoded colors in ReportsScreen.kt (use theme roles).
 
@@ -80,6 +80,8 @@ Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman 
 
 ## Discovered Backlog
 - [ ] (Claude adds newly discovered bugs, polish, and UX improvements here every pass)
+- [ ] (2026-12-11 cycle 1) Compile and run `StatusBarIconsTest.kt` with `./gradlew testDebugUnitTest`. Then check on a phone in light mode (white clock/battery on the navy bar) and dark mode (dark icons on the pale bar).
+- [ ] Decide (owner): in dark mode the status bar is pale graphite (`Graphite80`, the dark scheme's `primary`) above a near-black app. Painting it with `background`/`surface` (or navy `Graphite20`) would sit better in a dark UI. The icon polarity now follows whichever colour is chosen, so this is purely a look decision.
 - [ ] Night-shift sessions can't run `node` or `./gradlew`: node isn't on the Git Bash PATH (it's at `%LOCALAPPDATA%\Programs\nodejs\node.exe`), and calling it by full path or running `./gradlew` needs approval. Allow both, or add node to PATH, so the gates actually run overnight.
 - [x] Run `node --test tests/a257-quote-css-has-no-swallowed-rule.test.mjs` and `node scripts/run-pages-gates.mjs` once by hand (both written 2026-12-10, never executed). If green, add a257 to pages.yml as a deploy gate. (Pass 48: a257 green, now a pages.yml gate beside a298; gates 28/28.)
 - [x] (Pass 73: already done. The old item was struck through and folded into the top item in pass 6, which names the real files.) The priority item names `website/earth3d.html` and `Earth3DSurveyScreen.kt`, but neither file exists. The 3D studio is `website/fence3d.html` (commit 5671dbf1). Reword that item against the real files before working on it.

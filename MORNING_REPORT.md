@@ -2431,3 +2431,22 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Not checked by eye. The steps are in the backlog.
   - `tests/zz-tmp-scan.test.mjs` is still untracked and not committed. Please delete it.
 
+## Night shift 2026-12-11, cycle 1: phone status-bar icons follow the bar's colour
+- **What changed:**
+  - `app/.../ui/theme/Theme.kt`: the status bar's icon polarity is now chosen from the colour the bar is painted, via a new `statusBarWantsDarkIcons(bar) = bar.luminance() > 0.179f`. 0.179 is the point where black and white icons have equal contrast. It used to be `!darkTheme`.
+- **Why:**
+  - Light mode: the bar is deep navy and the icons were dark, so the clock, battery and notifications were nearly invisible.
+  - Dark mode: the bar is pale graphite (`Graphite80`) and the icons were white (about 1.9:1 contrast). The backlog only named the light half; reading the code showed both were backwards.
+- **Tests:**
+  - New **a322** (Node, runs offline). It reads Theme.kt and Color.kt, computes WCAG luminance for each scheme's real `primary`, and checks the helper picks the higher-contrast icons in both themes, plus the SideEffect wiring.
+  - New `StatusBarIconsTest.kt` (JVM): written but **not compiled or run**, because Gradle is still blocked here (SDK path).
+- **Tests run:**
+  - a322 + a241: green.
+  - `node scripts/run-pages-gates.mjs`: **28/28**.
+  - Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): **3736 pass, 0 fail, 130 skipped, 3 todo** (3869).
+- **Rejected:**
+  - Hard-coding `false` in light mode, as the backlog line said. It leaves dark mode backwards, and it would go wrong again if dynamic colour is ever turned on.
+  - Repainting the dark-mode bar. That's a look decision, so it's left for the owner (Discovered Backlog).
+- **Assumption:** `NIGHT_SHIFT_LOG.md` didn't exist, so I created it, starting with this cycle.
+- **Not run:** Gradle; no device check; no live service touched.
+
