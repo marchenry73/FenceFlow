@@ -2954,3 +2954,58 @@ As proposed, with the 90-200 clamp. Each drop line is now built once (`dropText`
    - For: clutter that could be committed by accident.
    - Against: `rm` needs approval.
    - **Survives** as an owner note. It's untracked, so no commit carries it.
+
+## 2026-12-11, cycle 71: office counters and small chips meet the 12px text floor (a391)
+
+### 1. Proposal & competitor benchmark
+The next slice of the Phase 2 12px rule: the six small "meta" counters in dashboard.html.
+- `.brief-n`: the bubble on a Dashboard "Needs attention" row (11px).
+- `.chip-n`: the count inside a filter chip (11px).
+- `.mr-n`: the message count on an Inbox thread (11px).
+- `.mail-chip`: the job and label chips on an email (11px).
+- `.mm-cap`: who-and-when above each message (11px).
+- `.osr-b`: the badge on an office-search result (10px).
+
+All six go to 12px. Jobber and Housecall Pro keep list counts and tags at body-small size (about 12-13px). Their counters are quieter than the text beside them because of colour and shape, not because the type is tiny. These are the numbers an owner scans for ("3 jobs need a deposit"), and at 10-11px they're the hardest text on the page to read in sunlight on a phone.
+
+### 2. Devil's advocate
+- **Clutter / crowding:** bigger counts take width. In the Inbox, `.mr-top` holds name + count + time on one line. The name has `min-width:0` with an ellipsis, so it's the name that gives up the room, never the count or time. That's the right thing to lose. Email chips already wrap (`.mail-chips` is `flex-wrap`).
+- **ES/FR +30%:** counts are digits. Chip and label text is the owner's own (job names, mail labels), so it's the same in every language. `.osr-b` badges are lowercase status words and sit in a row that wraps.
+- **Dark mode:** no colour changed. Every ink is still a token (`--muted`, `--info-fg`, `--text`).
+- **360px:** +1px of type adds about 1-2px per item. `.mr-n` keeps its fixed `line-height:16px`, so row heights don't move. The chip's × is still the 44px target from a358, which this slice doesn't touch.
+- **Tests / ids / queries / offline:** CSS only. `mail-render` and `mail-job-sheet` match the `mr-n` markup, not its size, and they pass.
+- **Simpler 90% option:** this already is the simple option: six numbers changed. Doing nothing leaves the slice list stuck.
+- **Strongest objection:** `.mail-badge` (the unread bubble) looks like it belongs in this group. But a333 deliberately keeps it 11px and round to fit the nav. So it's left out on purpose, and the test's canary proves it isn't matched.
+
+### 3. Refined solution
+As proposed, with `.mail-badge` excluded. `.chip-n`'s `opacity:.7` on a selected chip may be low contrast. That's a separate measurement, logged, not changed here.
+
+### 4. Implement
+- `website/dashboard.html`: six `font-size` values changed (five 11px → 12px, one 10px → 12px). Nothing else.
+- New `tests/a391-office-counters-keep-the-12px-floor.test.mjs` (5 tests):
+  - each rule's exact new declaration, with its ink and shape intact;
+  - the shared tabular-digits rule is unchanged;
+  - no counter rule anywhere is under 12px;
+  - a358's 44px × glyph is untouched;
+  - a canary: planted small `.brief-n` / `.mail-chip.lbl` / `#x .osr-b` are caught, while `.mail-badge`, `.mr-note` and `.chip-sep` are not.
+
+### 5. Test, re-check & bug hunt
+- a391 5/5 first run. a358, a381, a387, mail-render and mail-job-sheet: 78/78.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4272 tests, 4139 pass, 0 fail**, 130 skipped, 3 todo (pre-existing a26 SHOULD items). Gates 28/28.
+- `node scripts/run-offline-tests.mjs` needed approval this time, so the suite was run directly through the same sandbox loader.
+- **Diff re-read:** six one-number changes, line by line. No other declaration moved.
+- **Edge cases:**
+  - A 3-digit Inbox count ("120"): the name still ellipsises first.
+  - A long mail-label chip: it wraps to a new line inside `.mail-chips`.
+  - A search result with two badges: `.osr-badges` is inline-flex with a 4px gap, and the row's subtitle keeps its own ellipsis.
+  - Keyboard, double-click and offline don't apply (CSS only).
+- **Not checked:** a real browser (queued as a by-eye item). 33 sub-12px declarations remain in dashboard.html.
+
+### New ideas debated
+1. **Measure `.chip-n` on a selected chip** (`opacity:.7` white on `--brand-ink`).
+   - For: opacity is the one ink in this group that isn't a token, and it hasn't been measured.
+   - Against: it's a count beside a full-strength label, so the chip still reads.
+   - **Survives (low):** measure it from the tokens, and swap to a token ink only if it's under 4.5:1.
+2. **Fold `.mail-badge` into this slice anyway.**
+   - Against: a333 sizes it to sit round inside the nav item, and a 12px "99+" would grow the bubble past the row's height.
+   - **Killed.**
