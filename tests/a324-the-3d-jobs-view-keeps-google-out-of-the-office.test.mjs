@@ -23,15 +23,15 @@
  * holds this feature's end of it, including the part a233 cannot see -- that
  * the frame itself is wired safely.
  *
- *   node tests/a322-the-3d-jobs-view-keeps-google-out-of-the-office.test.mjs
+ *   node tests/a324-the-3d-jobs-view-keeps-google-out-of-the-office.test.mjs
  */
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-const DASH_PATH = process.env.A322_DASH || "website/dashboard.html";
-const JOBS_PATH = process.env.A322_JOBS3D || "website/jobs3d.html";
+const DASH_PATH = process.env.A324_DASH || "website/dashboard.html";
+const JOBS_PATH = process.env.A324_JOBS3D || "website/jobs3d.html";
 const dashSrc = readFileSync(DASH_PATH, "utf8");
 const jobsSrc = readFileSync(JOBS_PATH, "utf8");
 
@@ -240,7 +240,7 @@ console.log("\n6. ALL FOUR LABELS, IN ALL THREE LANGUAGES");
 /* ------------------------------------------------------------- the canaries
  * Each breaks one file one way, spawns this test against it, and requires the
  * NAMED check to go red. Red on its own would also be true of a crash. */
-if (!process.env.A322_CHILD) {
+if (!process.env.A324_CHILD) {
   console.log("\n7. CANARIES -- EACH ONE RUN");
   const dir = mkdtempSync(join(tmpdir(), "a257-mutants-"));
   const MUTATIONS = [
@@ -301,8 +301,8 @@ if (!process.env.A322_CHILD) {
     }
     const p = join(dir, `mutant-${which}-${id}.html`);
     writeFileSync(p, base.split(from).join(to), "utf8");
-    const env = { ...process.env, A322_CHILD: "1" };
-    env[which === "dash" ? "A322_DASH" : "A322_JOBS3D"] = p;
+    const env = { ...process.env, A324_CHILD: "1" };
+    env[which === "dash" ? "A324_DASH" : "A324_JOBS3D"] = p;
     let out = "", red = false;
     try {
       out = execFileSync(process.execPath, [process.argv[1]], { env, encoding: "utf8" });
