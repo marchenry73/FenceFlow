@@ -2508,3 +2508,24 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Restyling the danger confirm button (white on #E5484D, 3.9:1). That's a look decision, logged in the backlog.
 - **Not run:** no browser check by eye (steps in the backlog). Computing exact contrast figures with an inline `node -e` needed approval, so a325's assertions carry them instead.
 
+## Night shift 2026-12-11, cycle 5: teal text and the light "Sent" pill are readable
+- **What changed:** `website/dashboard.html`:
+  - A new `--teal-ink` token for teal **text**: light #0B6E60, dark #2CC4AE. The calendar's clocked-hours figure and Billing's "Your plan" label use it.
+  - `--teal` (#0E8C7B, the phone's SteelTeal40) stays the fill and icon colour.
+  - The light "Sent" status pill is now amber #8A4B00 on cream #FEF3DC.
+- **Why:**
+  - Teal text was 4.2:1 on white, and the light Sent pill was 3.9:1. Both are under AA's 4.5:1.
+  - They're now 6.1:1 and 6.2:1. Dark mode already passed and now uses the backlog's dark teal for text.
+- **Tests:**
+  - New **a326** (6 tests). It measures contrast from all three token blocks, checks the wiring, and includes a canary showing the old values fail.
+  - a325 and a241 (brand-parity pin on `--teal`): green.
+- **Tests run:**
+  - Full sandboxed suite: **3759 pass, 0 fail, 130 skipped, 3 todo** (3892).
+  - Gates: **28/28**.
+- **Rejected:**
+  - Darkening `--teal` itself. It would break the phone parity a241 guards and dull the done-step fills, which only need 3:1.
+  - Re-tinting the other four status pills in the same commit. They're logged for the badge item.
+- **Not run:**
+  - `node scripts/run-offline-tests.mjs` needed approval. I ran the same tests with `node --test --import ./scripts/sandbox/register.mjs tests/`.
+  - No browser check by eye.
+

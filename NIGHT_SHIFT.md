@@ -23,7 +23,8 @@ Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman 
 ### Phase 2 - Web design tokens & accessibility (dashboard.html first, then the other pages)
 - [ ] One token set (root variables or a shared tokens.css): light primary CTA #C43B08 on #FFFFFF; dark primary #FF7A45 on #0B111C; #FF5A1F only for brand marks; one primary CTA per screen. Light teal #0B6E60 on #FFFFFF; dark teal #2CC4AE on #071A17. Light `.pill.SENT` #FEF3DC / #8A4B00.
   - [x] (2026-12-11 cycle 4) dashboard.html primary CTA: new `--cta` / `--on-cta` / `--cta-hover` tokens. Light is #C43B08 with white, dark is #FF7A45 with navy #0B111C. `.btn` and the confirm dialog's Yes use them, and `--orange` stays the brand mark. The label went from 3.1:1 (light) and 2.6:1 (dark) to AA. a325 guards it.
-  - [ ] Teal pair, light `.pill.SENT`, then the same CTA tokens on the other pages (quote.html, index, welcome, lead each have their own `.btn`).
+  - [x] (2026-12-11 cycle 5) Teal pair and light `.pill.SENT` in dashboard.html. `--teal` (#0E8C7B) stays the phone's SteelTeal40 for fills and icons (a241 pins it; 4.2:1 is enough for graphics). The new `--teal-ink` (light #0B6E60, 6.1:1; dark #2CC4AE) is used for teal text: the calendar's hours and Billing's "Your plan". Light `.pill.SENT` is #8A4B00 on #FEF3DC (3.9:1 → 6.2:1). a326 guards it.
+  - [ ] The same CTA / teal-ink / SENT tokens on the other pages (quote.html, index, welcome, lead each have their own `.btn`).
   - [ ] "One primary CTA per screen": an audit of which screens show two filled orange buttons side by side.
 - [ ] Status badges: 6px radius, 12px font, icon + text (colour never the only signal). Deduplicate the dual `.pill` definitions.
 - [ ] 12px minimum font; collapse font sizes toward 7, radii to 6/10/14/999px, breakpoints to <640 / 640-1023 / >=1024. Do this in small, tested slices, never one giant CSS rewrite.
@@ -83,6 +84,7 @@ Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman 
 
 ## Discovered Backlog
 - [ ] (Claude adds newly discovered bugs, polish, and UX improvements here every pass)
+- [ ] (2026-12-11 cycle 5) The light status pills other than SENT haven't been measured yet: DRAFT #3A4048 on #E3E7ED, ACCEPTED #07473D on #A9EEE1, COMPLETED #1E2A3D on #D7DEE8, DECLINED #8C1114 on #FBD3D4. They look comfortably above 4.5:1, but a326 could assert them too when the badge item (6px radius, 12px, icon + text) is done. On the calendar, out-of-month days dim everything with `opacity:.45`, hours text included. That's an existing, deliberate "not this month" signal, so it was left alone.
 - [ ] (2026-12-11 cycle 1) Compile and run `StatusBarIconsTest.kt` with `./gradlew testDebugUnitTest`. Then check on a phone in light mode (white clock/battery on the navy bar) and dark mode (dark icons on the pale bar).
 - [ ] Decide (owner): in dark mode the status bar is pale graphite (`Graphite80`, the dark scheme's `primary`) above a near-black app. Painting it with `background`/`surface` (or navy `Graphite20`) would sit better in a dark UI. The icon polarity now follows whichever colour is chosen, so this is purely a look decision.
 - [ ] (2026-12-11 cycle 2) The phone's light `secondary` (#FF5A1F) with white `onSecondary` is 3.1:1. That's fine for the new-job FAB's icon (3:1 is the bar for graphics), but under 4.5:1 for text. Before anything puts a text label on a `secondary` fill (JobDetailQuoteSections.kt uses `secondary` twice; check what those are), use the CTA orange the web is moving to (#C43B08, Phase 2) for that role.

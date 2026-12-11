@@ -26,6 +26,12 @@
            white in light, the bright orange with navy ink in dark. a325
            measures both, hover included. */
         --cta:#C43B08;--on-cta:#FFFFFF;--cta-hover:#A33006;
+        /* TEAL TEXT. --teal (#0E8C7B, the phone's SteelTeal40) stays the
+           fill and icon colour: graphics need 3:1 and it gives 4.2:1 on
+           white. As small text (calendar hours, "Your plan") that misses
+           AA's 4.5:1, so text takes --teal-ink: #0B6E60 here (6.1:1),
+           #2CC4AE on the dark themes. a326 measures both. */
+        --teal-ink:#0B6E60;
         --teal:#0E8C7B;--paper:#F7F8FA;--line:#D7DEE8;--text:#0F1826;--muted:#5A6577;--red:#E5484D;
         --text-primary:#0F1826;--text-secondary:#5A6577;--grid:#E7ECF2;
         /* The sidebar's own three, fixed in both themes like --brand-ink
@@ -74,7 +80,7 @@
       --sel-on-bg:#54739F;--sel-on-line:#FF7A45;
       --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
       --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
-      --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--teal:#3FB9A6;
+      --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--teal:#3FB9A6;--teal-ink:#2CC4AE;
       --cta:#FF7A45;--on-cta:#0B111C;--cta-hover:#FF9466;
       --ok:#4FD1B0;--ok-bg:#123029;--ok-fg:#8FE7D0;
       --warn:#F2B544;--warn-bg:#3A2B12;--warn-fg:#FAD79A;
@@ -92,7 +98,7 @@
       --sel-on-bg:#54739F;--sel-on-line:#FF7A45;
     --line:#2B3646;--grid:#223044;--divider:#2B3646;--row-hover:#1A2433;
     --text:#EEF0F4;--muted:#93A1B5;--text-primary:#EEF0F4;--text-secondary:#93A1B5;
-    --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--teal:#3FB9A6;
+    --graphite:#AEBBCC;--orange:#FF7A45;--orange-dk:#FFA077;--teal:#3FB9A6;--teal-ink:#2CC4AE;
     --cta:#FF7A45;--on-cta:#0B111C;--cta-hover:#FF9466;
     --ok:#4FD1B0;--ok-bg:#123029;--ok-fg:#8FE7D0;
     --warn:#F2B544;--warn-bg:#3A2B12;--warn-fg:#FAD79A;
@@ -290,7 +296,7 @@
   tbody tr.click{cursor:pointer}tbody tr.click:hover td{background:var(--paper)}
   .pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700}
   .pill.DRAFT{background:#E3E7ED;color:#3A4048}
-  .pill.SENT{background:#FFC49A;color:#B23800}
+  .pill.SENT{background:#FEF3DC;color:#8A4B00}
   .pill.ACCEPTED{background:#A9EEE1;color:#07473D}
   .pill.COMPLETED{background:#D7DEE8;color:#1E2A3D}
   .pill.DECLINED{background:#FBD3D4;color:#8C1114}
@@ -380,7 +386,7 @@
   .cal .dnum{font-weight:700;color:var(--muted);margin-bottom:3px;display:flex;justify-content:space-between;align-items:baseline}
   /* Hours the crew actually clocked that day — the schedule is the plan, this
      is what happened. A calendar showing both is the one worth opening. */
-  .cal .dnum .hrs{font-weight:600;font-size:10.5px;color:var(--teal);font-variant-numeric:tabular-nums}
+  .cal .dnum .hrs{font-weight:600;font-size:10.5px;color:var(--teal-ink);font-variant-numeric:tabular-nums}
   .cal .ev{border-radius:5px;padding:3px 6px;margin-bottom:3px;cursor:pointer;font-size:11px;line-height:1.3;
            overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#fff;display:flex;gap:5px;align-items:baseline}
   .cal .ev .who{font-weight:700;font-size:9.5px;opacity:.85;flex:none}
@@ -10319,7 +10325,7 @@ function renderBilling(){
     // p.name (Solo/Crew/Pro) is the stored plan name and stays untranslated
     // wherever it appears below, same rule as everywhere else in this file.
     const btn =
-      mine ? `<div style="display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;color:var(--teal);padding:9px 0">${uiIcon('check')}${esc(tr('billYourPlanWord'))}</div>` :
+      mine ? `<div style="display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;color:var(--teal-ink);padding:9px 0">${uiIcon('check')}${esc(tr('billYourPlanWord'))}</div>` :
       `<button class="btn" style="width:100%" data-plan="${i}"${p.id?'':' disabled'}>
          ${esc(!subscribed ? tr('billChoosePlanBtn',p.name) : below ? tr('billSwitchDownBtn',p.name) : tr('billUpgradeBtn',p.name))}
        </button>`;

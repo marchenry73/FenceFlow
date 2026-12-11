@@ -185,3 +185,51 @@ Keep it, plus the `askYes` fix found in the bug hunt. The danger variant (`var(-
   - disabled `.btn` still uses opacity;
   - `askYes`'s inline background still beats `:hover` (pre-existing, unchanged).
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 5: teal text and the light "Sent" pill read (Phase 2, item 1, second slice)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):**
+  - Light `--teal` #0E8C7B on white is 4.2:1. It's used as **text** in two places: the calendar's 10.5px clocked-hours figure, and Billing's bold "Your plan" label. Both are under AA's 4.5:1.
+  - Light `.pill.SENT` is #B23800 on #FFC49A: 3.9:1 at 11.5px. That's the status every quote waiting on a customer shows, in every job list.
+  - Dark teal #3FB9A6 is already about 7:1 on the dark surfaces, and the dark SENT pill is about 9:1.
+- **The change:** the backlog's values, set the same way as cycle 4's CTA.
+  - A new `--teal-ink` text token: light #0B6E60 (6.1:1), dark #2CC4AE (the backlog's dark teal) in both dark blocks.
+  - The two text uses switch to `--teal-ink`.
+  - `--teal` stays #0E8C7B for fills and icons: the wizard rail, done steps, check icons, the plan card border.
+  - Light SENT becomes #8A4B00 on #FEF3DC (6.2:1).
+- **Benchmark:**
+  - Jobber and Housecall Pro use soft-tint status badges with deep same-hue ink, all at AA.
+  - GitHub Primer and Shopify Polaris split "fill/icon" colours from "text" colours (`fg.success` vs `bg.success-emphasis`) for exactly this reason.
+
+### 2. Devil's advocate
+- **"Just change `--teal` itself."** a241 pins it to the phone's SteelTeal40 (brand parity). Darkening it would also dull every done-step fill and break that parity. Graphics only need 3:1, and it gives 4.2. Rejected.
+- **"A cream SENT pill is too close to white and to DRAFT grey."** The pill's meaning comes from the word and the 6px dot in its ink colour, not the tint. Amber ink on cream is still clearly warm next to DRAFT's neutral grey. The old tint was only readable as a colour blob, and its word failed AA.
+- **"Another token is clutter."** It's one token with two uses, documented in place, and it keeps brand parity intact. The simpler option (inline hexes) would miss dark mode.
+- **ES/FR, 360px:** colours only, no text, size or layout change.
+- **Tests/ids:** no ids or classes changed. a241's pin is untouched, and no test pinned the SENT hexes.
+- **Dark mode:** `--teal-ink` is in both dark blocks. The dark SENT pill is unchanged.
+
+### 3. Refined solution
+Keep it as proposed. The other four light pills are logged for the badge item rather than changed here, to keep this to one slice.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - `--teal-ink` in the light block (with the reason) and both dark blocks;
+  - `.cal .dnum .hrs` and the Billing "Your plan" div use it;
+  - the light `.pill.SENT` values.
+- New `tests/a326-office-teal-text-and-sent-pill-read.test.mjs` (6 tests).
+
+### 5. Test, re-check & bug hunt
+- a326 checks:
+  - `--teal` keeps its value;
+  - `--teal-ink` clears 4.5:1 on `--surface`, `--paper` and `--bg` in all three blocks, with the dark values identical;
+  - both text uses are wired;
+  - the light SENT pill is the new pair and passes, and both dark SENT rules pass;
+  - CANARY: the old teal-on-white and the old SENT pair both fail.
+- Results:
+  - a326, a325, a241: green.
+  - Full sandboxed suite: **3759 pass, 0 fail, 130 skipped, 3 todo** (3892). The printed failure block is a26's existing todo.
+  - Gates: **28/28**.
+- Re-read the diff line by line. Calendar days sit on `--surface` or `--paper` (weekends), and both are covered. Out-of-month days dim to `opacity:.45`; that's existing and deliberate, and it's logged. No other place paints the old SENT hexes.
+- Not checked by eye: no browser in this session. `node scripts/run-offline-tests.mjs` needed approval, so the suite ran as `node --test --import ./scripts/sandbox/register.mjs tests/`.
