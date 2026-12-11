@@ -3135,4 +3135,17 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Rejected:**
     - The cycle-55 shared `holdWhile` helper, because each remaining site recovers differently (redraw, put the old value back, an "N of M" import message). The strict lint is still planned for after the last site.
     - An optimistic, queued move: the office has no offline queue, and the server refuses some moves.
+- **Cycle 57 (a377): the run editor's "Save the correction" recovers after an offline failure.**
+  - **Before:** offline, Save stayed dimmed and "Saving…" stayed up for good. On an approved quote, the owner couldn't tell whether the approval had been withdrawn.
+  - **Now:** the line says "Could not save the correction: Could not reach FenceFlowApp…" (en/es/fr). Save is live again, and the edited drawing stays on the sheet for a retry. A saved correction whose refresh fails still closes, says Saved and redraws the job.
+  - **Tests:**
+    - a377: 7 new. They run the real handler against a stubbed db, and include a planted copy of the old code.
+    - a244 68/68, gates 28/28.
+    - Full sandboxed suite: 0 fail. The only line printed is the pre-existing a26 todo.
+    - `node scripts/run-offline-tests.mjs` needed approval, so I ran the same files through `node --test --import ./scripts/sandbox/register.mjs` instead. That run gives no totals.
+    - Live tests not run (they reach production). Gradle still can't run. No real-browser run; the by-eye steps are in NIGHT_SHIFT.md.
+  - **Rejected:**
+    - Closing the sheet and queueing the write for later. The office has no offline queue, and this write can withdraw an approval without anyone seeing it.
+    - Try/finally only: it would leave no reason on screen.
+  - **Logged, low:** if the refresh after a saved correction fails, the sheet shows the old drawing until the next load.
 

@@ -23454,7 +23454,16 @@ $('re_save').addEventListener('click', async () => {
     start_joint: runEdit.startJoint,
     end_joint: runEdit.endJoint,
   };
-  const wr = await db.from('fence_runs').update(patch).eq('id', runEdit.run.id);
+  // A THROWN write (offline, a dropped connection) is a failure like a
+  // refusal: Save comes back live, "Saving…" is replaced by the reason, and
+  // the sheet stays open with the edit in it, so a retry needs no redrawing.
+  let wr;
+  try {
+    wr = await db.from('fence_runs').update(patch).eq('id', runEdit.run.id);
+  } catch (e) {
+    const raw = e instanceof Error ? e.message : String(e ?? '');
+    wr = { error: { message: plainError(raw) || tr('errNetwork') } };
+  }
   $('re_save').disabled = false;
   if (wr.error) { msg('re_msg', tr('reSaveFailed', wr.error.message), 'err'); return; }
   const jobId = openJob ? openJob.id : null;
@@ -23462,8 +23471,10 @@ $('re_save').addEventListener('click', async () => {
   msg('jobRunsMsg', tr('reSaved'), 'ok');
   // Re-read rather than patch this page's copy: the trigger may have just
   // withdrawn the approval and bumped the job's own columns, and the sheet
-  // must show what the row actually says now.
-  await loadAll();
+  // must show what the row actually says now. The correction IS saved, so a
+  // reread that throws must not swallow the redraw below.
+  try { await loadAll(); }
+  catch (e) { console.warn('loadAll after a run correction failed:', e); }
   if (jobId && $('jobOverlay').classList.contains('on')) showJob(jobId);
 });
 

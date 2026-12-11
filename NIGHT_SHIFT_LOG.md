@@ -2308,3 +2308,41 @@ As proposed. **One refinement from the bug hunt:** I first wrote the catch as `e
   - keyboard: unchanged, because a `<select>` change fires the same way
   - slow connection: the picker is held the whole time
 - **Not checked:** a real-browser run. The by-eye steps are in NIGHT_SHIFT.md.
+
+## 2026-12-11, cycle 57: the run editor's "Save the correction" recovers after an offline failure (a377)
+
+### 1. Proposal & competitor benchmark
+**The problem:** the next item in the cycle-55 sweep. The job sheet's run editor dims `#re_save`, shows "Saving…", then does a bare `await db.from('fence_runs').update(...)`. Offline, the rejection escaped. Save stayed dimmed and "Saving…" stayed up for good. On an approved quote, this is the edit that withdraws the customer's approval, so the owner couldn't tell whether that had happened.
+
+**The change:** the a375/a376 treatment. A throw becomes a refusal: the existing "Could not save the correction: %s" with the translated `errNetwork`, Save live again, and the sheet left open with the edit in it. Also, a saved correction whose `loadAll()` reread throws still redraws the job sheet.
+
+**How others handle it:** Jobber, Housecall Pro and ArcSite keep an unsaved edit on screen with a "couldn't save, try again" message. A spinner is never left running. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **Close the sheet and queue the write?** No. The office has no offline queue, and this write can withdraw an approval. Doing that later, unseen, would be worse than saying "not saved".
+- **"Could not save the correction: Could not reach FenceFlowApp…" is long in fr** (about 90 characters). It's the existing `#re_msg` line, which wraps. No new string was added.
+- **A lost reply after a real save** reports a failure for a correction that was saved. A retry writes the same values again (an update, not an insert), so it's harmless. Logged.
+- **Clutter, dark mode, 360px, ids:** no markup, style, string or id change.
+- **Tests:** a244 pins `db.from('fence_runs').update(patch)`, the patch fields within 2500 characters of the handler, `canEdit()` before `const patch`, and `await loadAll();` within 200 characters of `showJob(jobId)`. All four still hold. a244 is 68/68.
+- **Simpler option:** try/finally only. Rejected: "Saving…" would stay up with no reason, and the throw would still be unhandled.
+
+### 3. Refined solution
+As proposed. The catch uses the a376 form (`e instanceof Error ? e.message : String(e ?? '')`, falling back to `errNetwork`), so an `Error("")` never prints "Error".
+
+### 4. Implement
+- `website/dashboard.html`, `#re_save` handler: the update is in try/catch, and the `loadAll()` reread is in a try with a `console.warn`. About 10 lines.
+- New `tests/a377-run-editor-save-recovers-offline.test.mjs` (7 tests). It lifts the real click handler against a stubbed `db`, with a real `runEdit` binding, and covers:
+  - an offline throw, then a retry that saves, closes and redraws
+  - a non-Error value, and `""`, `undefined`, `null`, `Error("")`, `TypeError("")`
+  - a refusal in the server's words
+  - a saved correction whose reread throws (on an approved quote, so the warning is checked too)
+  - a second press while the write is out, and Cancel on the confirm
+  - a planted copy of the old bare await, which leaves Save dimmed under "Saving…"
+  - `errNetwork` and `reSaveFailed` (with its `%s`) in en/es/fr
+
+### 5. Test, re-check & bug hunt
+- a377 7/7, a244 68/68, gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`): 0 fail. The only line printed is the pre-existing a26 `todo`. `node scripts/run-offline-tests.mjs` needed approval tonight, and the dot reporter gives no totals.
+- **Diff re-read:** `runEdit.run.id` is read before the await, so closing the sheet mid-write can't throw on it. On a throw, nothing is closed and the edit is kept. The double-press guard still holds, because Save is disabled before the write.
+- **Found in the bug hunt, logged rather than fixed:** if the reread fails, the job sheet is redrawn from the page's old copy (before this fix it wasn't redrawn at all). Low; backlog.
+- **Not checked:** a real-browser run. The by-eye steps are in NIGHT_SHIFT.md.
