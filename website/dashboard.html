@@ -19614,7 +19614,7 @@ async function runDataExport(){
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `fenceflow-export-${stamp.slice(0, 10)}.zip`;
+    a.download = `fenceflow-export-${localDayInput(stamp)}.zip`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
 
@@ -19711,7 +19711,7 @@ async function runJsonBackup(){
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `fenceflow-backup-${stamp.slice(0, 10)}.json`;
+    a.download = `fenceflow-backup-${localDayInput(stamp)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
 

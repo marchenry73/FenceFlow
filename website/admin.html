@@ -3370,7 +3370,7 @@ function auditCsv(){
     .map(r => r.map(v => `"${csvSafeCell(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = `fenceflow-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `fenceflow-audit-${localDayStamp()}.csv`;
   a.click();
 }
 
@@ -5324,6 +5324,14 @@ function csvSafeCell(v) {
   return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
 }
 
+/* yyyy-mm-dd of the viewer's own day, for export file names. Not
+   toISOString().slice(0,10): that is the UTC day, so an export taken after
+   7pm in New York would be filed under tomorrow. */
+function localDayStamp(d = new Date()) {
+  const p2 = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+}
+
 // Column headers stay in English on purpose. They are machine-facing --
 // the row underneath is what a spreadsheet or a script keys off of by
 // name -- not console prose, so there is no data-t/tr() here the way there
@@ -5353,7 +5361,7 @@ function exportCsv() {
   // A blob download, because the file is generated here and never leaves the browser.
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = `fenceflow-clients-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `fenceflow-clients-${localDayStamp()}.csv`;
   a.click();
 }
 

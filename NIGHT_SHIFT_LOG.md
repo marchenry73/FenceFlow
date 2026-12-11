@@ -1882,3 +1882,33 @@ Three copy fixes with `’`. a364 pins the three strings and sweeps every French
 ### New ideas debated
 1. **Normalize every `\'` in fr.mjs to `’`.** **Killed** for tonight. Both render the same, and it would be a churn diff in a 1,900-line file with no user-visible gain.
 2. **Extend the sweep to the pages' inline French dictionaries.** **Survives**, low, backlogged. The grep found nothing today.
+
+## 2026-12-11, cycle 45: export file names carry the owner's own day (a365)
+
+### 1. Proposal & competitor benchmark
+admin.html's clients and audit CSVs, and the office's data export ZIP and JSON backup, were named `…-${toISOString().slice(0,10)}`, the UTC day. Any export after 7pm Eastern (4pm Pacific) was dated tomorrow, so "Friday's backup" was the file dated Saturday. Name them by the viewer's local day. Jobber, QuickBooks Online and Housecall Pro all date their exports and reports in the account's local time, never UTC.
+
+### 2. Devil's advocate
+- **Cosmetic?** Mostly. But backups are filed and found by that date, and in a dispute ("what did the books say on the 11th?") a file dated the 12th causes confusion.
+- **Breaks anything that parses the name?** Nothing in the repo reads these names (grep: only the SQL fixture comment mentions `fenceflow-clients-*.csv`). The format is still yyyy-mm-dd.
+- **Lose the exact time?** No. The ZIP manifest's `taken:` and the backup's `taken` keep the full ISO moment with its Z.
+- **Clutter, ES/FR, dark mode, 360px, ids, queries, offline:** no UI, string, id or query change.
+- **Simpler option:** fix only admin.html (the backlog item). Rejected. The office's two backup files are the ones an owner actually keeps, and it's the same two-line fix with an existing helper.
+- **Scope creep into the pay-week keys** (`weekStart().toISOString().slice(0,10)`): killed. They're internal map keys, built the same way on both sides, so they always match. Changing them risks payroll grouping for no gain.
+
+### 3. Refined solution
+admin.html gets `localDayStamp(d = new Date())` beside `csvSafeCell`. The office reuses `localDayInput(stamp)` (a342's helper, same module). No other change.
+
+### 4. Implement
+- `website/admin.html`: `localDayStamp`, used by `auditCsv` and `exportCsv`.
+- `website/dashboard.html`: `runDataExport` and `runJsonBackup` names use `localDayInput(stamp)`.
+- New `tests/a365-export-file-names-use-the-local-day.test.mjs` (4 tests): the helper under TZ=America/New_York (with a positive control: the old expression gives the 12th at 9pm on the 11th), the four exact names, the manifest's ISO moment kept, and a sweep so no page names a download from `toISOString()` (with a planted old line).
+
+### 5. Test, re-check & bug hunt
+- a365 4/4 (the New York case really ran, not skipped), a342 4/4. Gates **28/28**.
+- Full sandboxed suite: **4096 tests, 3963 pass, 0 fail**, 130 skipped, 3 todo. All four a365 tests show in the full run. The total rose by 1, not 4: that's the known run-to-run drift of a date-driven test (backlog line 400), not a lost test. The trace under "failing tests" is a26's long-standing `todo`.
+- Diff re-read: function declarations are hoisted in the module, so `auditCsv` (above the helper) can call it, the same way it already uses `csvSafeCell`. `stamp` is always a valid ISO string, so `localDayInput` never returns ''. Double click makes two downloads, as before (harmless, the browser numbers them).
+
+### New ideas debated
+1. **Add a date to the office's CSV names** (`payroll.csv`, `fenceflow-jobs.csv`…). **Deferred** to the owner. It would help filing, but a bookkeeper's import may expect the fixed name.
+2. **Tick the stale `submitNewPassword` backlog line.** Done. Cycle 36 (a356) already fixed it.
