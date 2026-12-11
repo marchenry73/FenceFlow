@@ -144,6 +144,38 @@ ok('and some of them hold a session', sessionPages.length >= 3,
 
 console.log(`\n     session-holding pages: ${sessionPages.map((p) => p.file).join(', ')}\n`);
 
+/* A SCRIPT ELEMENT BUILT IN CODE IS STILL A SCRIPT TAG.
+ *
+ * codeUrlsIn reads `<script src>` attributes and literal import specifiers. It
+ * cannot see
+ *
+ *     const s = document.createElement('script');
+ *     s.src = 'https://maps.googleapis.com/maps/api/js?' + params;
+ *     document.head.append(s);
+ *
+ * which is how the Google Maps API arrives, and how most third-party SDKs
+ * arrive. Note also that `/maps/api/js?key=...` has no `.js` EXTENSION, so even
+ * written as a plain `<script src>` the literal scan would have missed it.
+ *
+ * Two of this site's pages load Maps exactly that way on purpose --
+ * fence3d.html and jobs3d.html -- and that is allowed precisely because they
+ * hold no session. The moment someone does the same on dashboard.html to put a
+ * map in the office, the session token shares a window with code fetched from
+ * a host we do not control, and until this check existed nothing would have
+ * said a word. Added 10 Dec 2026 while deliberately keeping Maps OUT of the
+ * office page: a design decision with no checker is a comment, not a rule. */
+const injectedCodeUrlsIn = (html) => {
+  const urls = [];
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+    const body = m[2];
+    /* Scoped to bodies that actually build a script element, so an <img src>
+       or a link to our own docs is not accused of being code. */
+    if (!/createElement\s*\(\s*["']script["']\s*\)/.test(body)) continue;
+    for (const u of body.matchAll(/["'](https?:\/\/[^"'\s]+)["']/g)) urls.push(u[1]);
+  }
+  return urls;
+};
+
 for (const { file, html } of sessionPages) {
   const offenders = [...new Set(codeUrlsIn(html).filter((u) => !ALLOWED_CODE_HOSTS.has(hostOf(u))))];
   ok(`${file}: runs no code from a third party`, offenders.length === 0,
@@ -151,7 +183,27 @@ for (const { file, html } of sessionPages) {
      `\n       -- this page holds the session token. Code fetched from another ` +
      `host at run time can read it, and an outage there locks the owner out. ` +
      `Vendor it: node scripts/build-vendor-supabase.mjs`);
+
+  const injected = [...new Set(injectedCodeUrlsIn(html).filter((u) => !ALLOWED_CODE_HOSTS.has(hostOf(u))))];
+  ok(`${file}: and appends no third-party script element in code`, injected.length === 0,
+     injected.map((u) => `  ${u}`).join('\n') +
+     `\n       -- a script built with createElement is a script. If this is a ` +
+     `map or a widget, put it in its own page that holds no session and embed ` +
+     `that in an iframe (website/jobs3d.html is the worked example).`);
 }
+
+ok('teeth: the injected-script detector fires',
+   injectedCodeUrlsIn(
+     `<script type="module">const s=document.createElement('script');` +
+     `s.src='https://maps.googleapis.com/maps/api/js?key=x';</script>`
+   ).length === 1);
+ok('teeth: and does not accuse a body that builds no script element',
+   injectedCodeUrlsIn(
+     `<script>const i=new Image();i.src='https://example.com/a.png';</script>`
+   ).length === 0);
+ok('teeth: it sees the Maps URL that the literal scan cannot',
+   codeUrlsIn(`<script>const s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key=x';</script>`).length === 0 &&
+   injectedCodeUrlsIn(`<script>const s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key=x';</script>`).length === 1);
 
 /* The customer's page is not a session page, and the rule still applies to it
  * -- it renders a quote and takes a deposit. Checked separately so that

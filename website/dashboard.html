@@ -2380,9 +2380,24 @@
         <div class="panel" id="mapBox" style="display:none">
         <h2 style="margin:0 0 8px" data-t="mapHead">Jobs on the map</h2>
         <p class="sub" id="mapNote" style="margin:0 0 10px"></p>
+        <!-- 3D IS A SEPARATE DOCUMENT IN AN IFRAME, not a library on this page.
+             The Maps 3D API fetches its own modules from Google at run time and
+             cannot be vendored, and THIS page creates a Supabase client and
+             holds a signed-in session. Loading it here would run code we do not
+             control alongside the session token and every database read, which
+             is the exact failure tests/a233 was written for. website/jobs3d.html
+             holds no session, so it may. The pins are POSTED into the frame --
+             never put in its URL, because a pin is a customer's address. -->
+        <div class="row" style="gap:6px;margin:0 0 10px">
+          <button type="button" class="btn btn-sm btn-grey" id="map3dBtn" data-t="map3dBtn">3D earth</button>
+        </div>
         <div id="mapCanvasWrap" style="position:relative;border-radius:10px;overflow:hidden">
           <canvas id="mapCanvas" style="display:block;width:100%"></canvas>
         </div>
+        <!-- Empty until the button is pressed: an iframe with a src loads the
+             moment it is parsed, key or no key, and a billable Google load for
+             a map nobody asked to see is not acceptable. -->
+        <div id="map3dWrap" style="display:none;border-radius:10px;overflow:hidden;height:460px"></div>
         <div class="cal-legend" id="mapLegend"></div>
       </div>
       <div class="cal-layout">
@@ -31580,6 +31595,82 @@ $('vtabMap').addEventListener('click',()=>{
   const box=$('mapBox');
   if(box.style.display==='none'){ renderJobsMap(); } else { box.style.display='none'; }
   $('vtabMap').classList.toggle('on', $('mapBox').style.display !== 'none');
+});
+
+/* ===================== THE 3D EARTH VIEW OF THE SAME JOBS ==================
+   The flat map stays exactly as it was and remains the default. This is a
+   second view of the same pins, in a child document, for the reason written
+   beside the markup: Google's code must not share a window with the session.
+
+   What crosses the boundary, and nothing else: pins in, a job id back. The
+   frame cannot read the database -- it has no client and no session -- so
+   every number on it came from this page. */
+let map3dFrame=null, map3dReady=false;
+
+/* The same pins the flat map draws, from the same stage colours, so the two
+   views can never disagree about which jobs exist or what colour a stage is.
+   A job with no coordinates is absent from both. */
+function jobsMapPins(){
+  return jobs.filter(j=>j.site_lat&&j.site_lon).map(j=>({
+    id:j.id,
+    label:(j.customer_name||tr('jobUntitled')).slice(0,40),
+    lat:j.site_lat, lon:j.site_lon,
+    color:CAL_STAGE[stageOf(j)]||'#8A93A3',
+  }));
+}
+
+function sendPinsTo3d(){
+  if(!map3dFrame||!map3dReady||!map3dFrame.contentWindow) return;
+  // location.origin, never '*': these carry customer names and locations.
+  map3dFrame.contentWindow.postMessage(
+    {type:'FENCEFLOW_JOBS_PINS',pins:jobsMapPins()}, location.origin);
+}
+
+function show3dMap(on){
+  const wrap=$('map3dWrap'), flat=$('mapCanvasWrap'), legend=$('mapLegend');
+  if(on && !map3dFrame){
+    map3dFrame=document.createElement('iframe');
+    map3dFrame.src='jobs3d.html';
+    map3dFrame.title=tr('map3dFrameTitle');
+    map3dFrame.style.cssText='display:block;width:100%;height:100%;border:0';
+    wrap.append(map3dFrame);
+  }
+  wrap.style.display=on?'':'none';
+  flat.style.display=on?'none':'';
+  if(legend) legend.style.display=on?'none':'';
+  $('map3dBtn').classList.toggle('on',on);
+  $('map3dBtn').textContent=tr(on?'map2dBtn':'map3dBtn');
+  // Already loaded and shown again: it will not re-announce itself.
+  if(on) sendPinsTo3d();
+}
+
+$('map3dBtn').addEventListener('click',()=>{
+  show3dMap($('map3dWrap').style.display==='none');
+});
+
+/* ONLY FROM THIS ORIGIN. A window accepts messages from anybody who can get a
+   handle on it, so the origin check is the whole guard -- without it any page
+   that opened this one could ask for a job to be opened, or feed it pins. */
+window.addEventListener('message',e=>{
+  if(e.origin!==location.origin) return;
+  const d=e.data;
+  if(!d||typeof d.type!=='string') return;
+  if(d.type==='FENCEFLOW_JOBS3D_READY'){ map3dReady=true; sendPinsTo3d(); }
+  else if(d.type==='FENCEFLOW_JOBS3D_PIN_CLICK'){ if(d.id) showJob(d.id); }
+  else if(d.type==='FENCEFLOW_JOBS3D_UNAVAILABLE'){
+    /* FALL BACK TO THE MAP THAT WORKS, and say why. The frame explaining
+       itself inside a 460px box the owner has to scroll is not telling
+       anybody anything -- and silently showing a blank 3D panel would read
+       as "you have no jobs". */
+    show3dMap(false);
+    /* THE REASON DECIDES THE WORDS. "Needs a key" sent to Google Cloud
+       somebody whose key is fine and whose month is simply used up, and it
+       read as a setup fault when the real answer was "wait for the 1st" or
+       "check the connection". The frame knows which; it says so. */
+    msg('mapNote', tr(d.reason === 'cap' ? 'map3dPausedNote'
+                    : d.reason === 'unreachable' ? 'map3dUnreachableNote'
+                    : 'map3dNoKeyNote'), 'err');
+  }
 });
 $('qboExport').addEventListener('click',exportQuickBooks);
 $('copyLeadLink').addEventListener('click',async ()=>{

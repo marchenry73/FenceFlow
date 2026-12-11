@@ -476,17 +476,72 @@ function frameProblems(src) {
   }
   if (/<iframe\b/i.test(src.replace(/<script[\s\S]*?<\/script>/gi, ""))) out.push("an <iframe> in the markup");
   if (/\.sandbox\s*=|sandbox\.add\(/.test(src)) out.push("sandbox set some other way");
+  /* THE MAIL FRAME IS IDENTIFIED BY WHERE IT IS BUILT, NOT BY COUNTING FRAMES.
+     This used to demand that the page create EXACTLY ONE iframe, and that
+     every iframe it created carry mailSandboxAttr(). That was right while the
+     mail frame was the only frame on the page, and it went wrong the moment a
+     second, unrelated frame arrived (the 3D jobs view, 10 Dec 2026): the guard
+     reported "a frame without mailSandboxAttr()" and "srcdoc assigned outside
+     mailFrame" about a frame that holds no mail and needs no sandbox.
+
+     Counting was never the property worth keeping. What matters is that THE
+     FRAME MAIL GOES INTO is sandboxed before it is fed, and that no other
+     frame is ever fed mail. So: find the frame built inside mailFrame(), judge
+     it strictly, and hold every other frame to the rules that actually apply
+     to it -- no srcdoc, and a same-origin relative src.
+
+     Classified by enclosing function, deliberately. Classifying by "does it
+     have a sandbox" would let a mail frame that LOST its sandbox pass as an
+     ordinary frame -- the guard would excuse exactly the bug it exists for. */
+  const mailFnAt = src.indexOf("function mailFrame(");
+  let mailRegion = [-1, -1];
+  if (mailFnAt >= 0) {
+    /* Brace-matched, NOT "up to the next \nfunction". That cheaper rule read
+       the whole rest of the text as part of mailFrame() whenever no newline
+       followed -- which is true of this test's own one-line fixture, so the
+       planted "srcdoc outside mailFrame" mutation landed INSIDE the region and
+       the canary stopped biting. The fixture caught it; dashboard.html would
+       not have. */
+    const open = src.indexOf("{", mailFnAt);
+    let depth = 0, end = src.length;
+    for (let i = open; i >= 0 && i < src.length; i++) {
+      if (src[i] === "{") depth++;
+      else if (src[i] === "}") { depth--; if (depth === 0) { end = i + 1; break; } }
+    }
+    mailRegion = [mailFnAt, end];
+  } else {
+    out.push("no mailFrame() to judge");
+  }
+  const inMail = (i) => i >= mailRegion[0] && i < mailRegion[1] && mailRegion[0] >= 0;
+
   const makes = [...src.matchAll(/createElement\(\s*['"]iframe['"]\s*\)/g)];
-  if (makes.length !== 1) out.push(`${makes.length} places create a frame`);
-  for (const m of makes) {
+  const mailMakes = makes.filter((m) => inMail(m.index));
+  const otherMakes = makes.filter((m) => !inMail(m.index));
+  if (mailMakes.length !== 1) out.push(`${mailMakes.length} frames built inside mailFrame()`);
+
+  for (const m of mailMakes) {
     const after = src.slice(m.index, m.index + 600);
     const sb = after.indexOf("setAttribute('sandbox', mailSandboxAttr())");
     const doc = after.indexOf(".srcdoc");
     if (sb < 0) out.push("a frame without mailSandboxAttr()");
     else if (doc >= 0 && doc < sb) out.push("srcdoc set before the sandbox");
   }
+
+  /* Any other frame: it must not be fed a document, and its source must be a
+     relative path on this site. An absolute URL would be a third party running
+     in a frame of the office page, which is what tests/a233 forbids. */
+  for (const m of otherMakes) {
+    const after = src.slice(m.index, m.index + 600);
+    if (/\.srcdoc\s*=/.test(after)) out.push("a frame outside mailFrame() is fed srcdoc");
+    const srcSet = after.match(/\.src\s*=\s*(['"`])([^'"`]*)\1/);
+    if (!srcSet) out.push("a frame outside mailFrame() with no literal src");
+    else if (/^[a-z]+:|^\/\//i.test(srcSet[2])) out.push(`a frame points off-site: ${srcSet[2]}`);
+  }
+
   const srcdocs = [...src.matchAll(/\.srcdoc\s*=/g)];
-  if (srcdocs.length !== makes.length) out.push("srcdoc assigned outside mailFrame");
+  const mailSrcdocs = srcdocs.filter((m) => inMail(m.index));
+  if (srcdocs.length !== mailSrcdocs.length) out.push("srcdoc assigned outside mailFrame");
+  if (mailSrcdocs.length !== mailMakes.length) out.push("the mail frame is not fed exactly once");
   if (/srcdoc\s*=\s*["'`]/.test(src) || /setAttribute\(\s*['"]srcdoc/.test(src)) out.push("srcdoc from a string");
   if (!/mailFrame\(buildSrcdoc\(/.test(src)) out.push("mailFrame is not fed by buildSrcdoc");
   // Mail HTML goes to the sanitizer, or through htmlToPlain into textToHtml
@@ -514,6 +569,28 @@ test("dashboard.html shows mail only through mailFrame(): sandboxed first, fed b
   assert.ok(frameProblems(good + " el.innerHTML = ans.html;").length > 0);
   assert.ok(frameProblems(good + " <div><iframe src=x></iframe></div>").length > 0);
   assert.ok(frameProblems(good + " g.srcdoc = raw;").includes("srcdoc assigned outside mailFrame"));
+
+  /* PLANTED, for the frames that are NOT the mail frame. The rules above got
+     looser so a second frame could exist at all; these are the rules that
+     replaced the count, and each is checked by breaking it. */
+  const second = good + " function show3dMap(on){ const q = document.createElement('iframe'); q.src = 'jobs3d.html'; wrap.append(q); }";
+  assert.deepEqual(frameProblems(second), [], "a same-origin frame that holds no mail is allowed");
+  assert.ok(frameProblems(second.replace("q.src = 'jobs3d.html';", "q.srcdoc = raw;"))
+    .includes("a frame outside mailFrame() is fed srcdoc"),
+    "mail must not reach a frame just because it is not called mailFrame");
+  assert.ok(frameProblems(second.replace("'jobs3d.html'", "'https://maps.googleapis.com/x.html'"))
+    .some((p) => p.startsWith("a frame points off-site")),
+    "a third party in a frame of the office page is what a233 forbids");
+  assert.ok(frameProblems(second.replace("q.src = 'jobs3d.html';", ""))
+    .includes("a frame outside mailFrame() with no literal src"));
+  /* The one the cheap classifier would have excused: strip the mail frame's
+     sandbox and it must still be judged AS the mail frame. */
+  assert.ok(frameProblems(good.replace("f.setAttribute('sandbox', mailSandboxAttr()); ", ""))
+    .includes("a frame without mailSandboxAttr()"),
+    "a mail frame that lost its sandbox must not be reclassified as an ordinary frame");
+  assert.ok(frameProblems(good.replace("const f = document.createElement('iframe');",
+    "const f = document.createElement('iframe'); const f2 = document.createElement('iframe');"))
+    .some((p) => p.includes("frames built inside mailFrame()")));
 });
 
 test("the HTML body is sanitized with a fresh DOMPurify instance, and plain text is the fallback", () => {

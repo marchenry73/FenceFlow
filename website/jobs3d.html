@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FenceFlow — Jobs in 3D</title>
+
+<!--
+  YOUR JOBS ON PHOTOREALISTIC 3D EARTH.
+  A SEPARATE PAGE ON PURPOSE, AND THAT IS THE WHOLE POINT OF IT.
+
+  The office (dashboard.html) creates a Supabase client and holds a signed-in
+  session. The Maps 3D API cannot be vendored -- it fetches its own modules at
+  run time from Google -- so putting it on the office page would run code we do
+  not control on the page that carries the session token and every database
+  read. tests/a233 exists because that already happened once with the auth
+  client itself, resolved from semver ranges on a CDN.
+
+  So the 3D view lives here, in a page that holds NO session, and the office
+  embeds it in an iframe. Same origin, so the two can talk; different document,
+  so Google's code never shares a window with the session.
+
+  THE PINS ARRIVE BY postMessage, NEVER IN THE URL.
+  A job pin is a customer's property location and name. Query strings are
+  logged by proxies, kept in history, and handed on in referrers. The office
+  posts the pins into this frame once it has loaded, and this page fetches
+  nothing and knows nothing until it does.
+
+  WHAT THIS PAGE WILL NOT DO: read the database, count anything, or price
+  anything. It receives pins and shows them. Clicking one posts the job id back
+  and the office decides what that means.
+-->
+
+<script src="config.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: system-ui, -apple-system, sans-serif; background: #0f1826; color: #f8fafc; overflow: hidden; }
+  #map-host { width: 100%; height: 100%; }
+  gmp-map-3d { display: block; width: 100%; height: 100%; }
+  .bar { position: absolute; left: 10px; top: 10px; right: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+  .pill { pointer-events: auto; background: rgba(15,24,38,.92); border: 1px solid #2c3e57; border-radius: 6px; padding: 7px 11px; font-size: 12px; }
+  button { pointer-events: auto; background: #182334; color: #f8fafc; border: 1px solid #2c3e57; border-radius: 6px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  button:hover { background: #22324a; }
+  .setup { padding: 18px 20px; overflow-y: auto; height: 100%; }
+  .setup h1 { font-size: 16px; color: #ff5a1f; margin-bottom: 10px; }
+  .setup p { font-size: 13px; line-height: 1.55; color: #cbd5e1; margin-bottom: 10px; }
+  .setup code { background: #182334; border: 1px solid #2c3e57; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="map-host"></div>
+<div class="bar" id="bar" hidden>
+  <div class="pill" id="status">Waiting for the office to send your jobs…</div>
+  <button id="btn-tilt" type="button">Top-down</button>
+  <button id="btn-fit" type="button">Fit all jobs</button>
+</div>
+
+<script type="module">
+const CFG = (typeof window !== 'undefined' && window.FENCEFLOW_CONFIG) || {};
+const MAPS_KEY = CFG.MAPS_KEY || '';
+/* maps3d ships only in the beta channel today, so this is not pinnable to a
+   numbered release and claiming otherwise in a comment would be a lie. It is a
+   config value so the day it stabilises, one edit stops the drift. */
+const MAPS_VERSION = CFG.MAPS_VERSION || 'beta';
+
+const $ = (id) => document.getElementById(id);
+const M_PER_DEG = 111320;
+
+let map3d, Marker3DElement, PinElement, pinEls = [], lastPins = [], topDown = false;
+
+function showSetup(reason) {
+  document.body.innerHTML =
+    '<div class="setup"><h1>3D view needs a Google Maps key</h1>' +
+    '<p>' + reason + '</p>' +
+    '<p>Nothing was requested from Google on this load. Enable <code>Map Tiles API</code> ' +
+    '(photorealistic 3D) and <code>Maps JavaScript API</code>, create a browser key ' +
+    'restricted to <code>fenceflowapp.com/*</code>, and add <code>MAPS_KEY</code> to ' +
+    '<code>website/config.js</code> &mdash; and to the <code>/dev/</code> generator in ' +
+    '<code>scripts/build-dev-site.mjs</code>, which writes that file from scratch and ' +
+    'drops keys it does not know about.</p>' +
+    '<p>The flat map in the office keeps working either way.</p></div>';
+  /* Tell the office, so it can keep showing the flat map rather than an
+     iframe that silently explains itself where nobody scrolls. */
+  post({ type: 'FENCEFLOW_JOBS3D_UNAVAILABLE', reason: 'no-key' });
+}
+
+/* Paused is not broken, and the two reasons are not the same thing: one waits
+   for the 1st, the other is a connection problem the owner can retry. Saying
+   "no key" for either would send him to Google Cloud to fix a key that is
+   already fine. */
+function showPaused(why) {
+  document.body.innerHTML =
+    '<div class="setup">' +
+    (why === 'cap'
+      ? '<h1>3D view paused until the 1st</h1>' +
+        '<p>This month\u2019s free 3D views from Google are used up, so the 3D view is off to keep it free. ' +
+        'It switches back on by itself on the 1st (Pacific time).</p>'
+      : '<h1>3D view could not start</h1>' +
+        '<p>FenceFlow could not check this month\u2019s 3D allowance, so the map was not loaded. ' +
+        'Check the connection and try again.</p>') +
+    '<p>Nothing was requested from Google on this page load. The flat map in the office keeps working.</p></div>';
+  post({ type: 'FENCEFLOW_JOBS3D_UNAVAILABLE', reason: why });
+}
+
+function post(msg) {
+  const target = window.parent !== window ? window.parent : window.opener;
+  /* location.origin, never '*': these messages carry job ids, and the frame's
+     parent is this same site by construction. */
+  if (target) target.postMessage(msg, location.origin);
+}
+
+/* A camera that holds every pin. range is roughly the diagonal of the spread
+   with headroom; a single job gets a neighbourhood rather than a telescope. */
+function cameraFor(pins) {
+  if (!pins.length) return null;
+  const lats = pins.map((p) => p.lat);
+  const lons = pins.map((p) => p.lon);
+  const cLat = (Math.min(...lats) + Math.max(...lats)) / 2;
+  const cLon = (Math.min(...lons) + Math.max(...lons)) / 2;
+  const dLatM = (Math.max(...lats) - Math.min(...lats)) * M_PER_DEG;
+  const dLonM = (Math.max(...lons) - Math.min(...lons)) * M_PER_DEG * Math.cos(cLat * Math.PI / 180);
+  const spread = Math.hypot(dLatM, dLonM);
+  return {
+    center: { lat: cLat, lng: cLon, altitude: 0 },
+    range: Math.max(220, Math.min(2_000_000, spread * 1.8)),
+    tilt: topDown ? 0 : 55,
+    heading: 0, roll: 0,
+  };
+}
+
+function fit() {
+  const cam = cameraFor(lastPins);
+  if (cam && map3d) map3d.flyCameraTo({ endCamera: cam, durationMillis: 900 });
+}
+
+function drawPins(pins) {
+  pinEls.forEach((el) => el.remove());
+  pinEls = [];
+  pins.forEach((p) => {
+    const m = new Marker3DElement({
+      position: { lat: p.lat, lng: p.lon, altitude: 12 },
+      altitudeMode: 'RELATIVE_TO_GROUND',
+      extruded: true,
+      label: p.label || '',
+    });
+    m.append(new PinElement({
+      background: p.color || '#8A93A3',
+      borderColor: '#FFFFFF',
+      glyphColor: '#FFFFFF',
+      scale: 1.1,
+    }));
+    /* Clicking a pin does not navigate here. The office owns what a job id
+       means -- this page has no session and could not open one. */
+    m.addEventListener('gmp-click', () => post({ type: 'FENCEFLOW_JOBS3D_PIN_CLICK', id: p.id }));
+    map3d.append(m);
+    pinEls.push(m);
+  });
+}
+
+/* ONLY FROM THIS ORIGIN, and only the shape we expect. A frame accepts
+   messages from anyone who can reach it, so the origin check is the whole
+   guard; and a pin without finite coordinates would put NaN into the camera
+   and blank the map, so unusable pins are counted and reported rather than
+   drawn. */
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin) return;
+  const d = e.data;
+  if (!d || d.type !== 'FENCEFLOW_JOBS_PINS' || !Array.isArray(d.pins)) return;
+  const usable = d.pins.filter((p) => p &&
+    Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon)));
+  lastPins = usable.map((p) => ({
+    id: p.id, label: String(p.label || ''),
+    lat: Number(p.lat), lon: Number(p.lon),
+    color: typeof p.color === 'string' ? p.color : '#8A93A3',
+  }));
+  const dropped = d.pins.length - lastPins.length;
+  if (!map3d) return;
+  drawPins(lastPins);
+  fit();
+  $('status').textContent = lastPins.length === 1
+    ? '1 job on the map'
+    : `${lastPins.length} jobs on the map${dropped ? ` — ${dropped} had no usable location` : ''}`;
+});
+
+/* THE MONTHLY STOP, THE SAME ONE fence3d.html ASKS (supabase_map3d_cap.sql).
+   Before a byte is fetched from Google, ask the server for one of this month's
+   starts; it answers no once the month is near Google's free allowance. FAILS
+   CLOSED -- no answer, no map -- because a paused 3D view costs minutes and a
+   missed stop costs money.
+
+   This page was first written without it, which would have been a real bill:
+   a key is live in config.js now, so every press of the office's 3D button
+   would have loaded paid tiles, uncounted, straight past the stop that
+   fence3d.html respects. A second route to a metered service has to pass
+   through the same gate as the first.
+
+   A plain fetch with the publishable key -- this page still holds no session. */
+async function askForStart() {
+  try {
+    const r = await fetch(CFG.SUPABASE_URL + '/rest/v1/rpc/map3d_start', {
+      method: 'POST',
+      headers: { apikey: CFG.SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!r.ok) return { allowed: false, why: 'unreachable' };
+    const d = await r.json();
+    return d && d.allowed === true ? { allowed: true } : { allowed: false, why: 'cap' };
+  } catch (_) {
+    return { allowed: false, why: 'unreachable' };
+  }
+}
+
+async function init() {
+  const maps3d = await google.maps.importLibrary('maps3d');
+  const markerLib = await google.maps.importLibrary('marker');
+  ({ Marker3DElement } = maps3d);
+  ({ PinElement } = markerLib);
+
+  map3d = new maps3d.Map3DElement({
+    center: { lat: 27.8661, lng: -82.3265, altitude: 0 },
+    range: 2000, tilt: 55, heading: 0, mode: 'HYBRID',
+  });
+  $('map-host').append(map3d);
+  $('bar').hidden = false;
+
+  /* ONE GOOGLE 3D VIEW STARTED. This page holds no session, so it cannot count
+     itself: it tells the office, which records it (supabase_map3d_views.sql,
+     shown in Reports against Google's free allowance) -- the same message type
+     fence3d.html sends, so there is one counter and not two. Only reached once
+     the key checked out, the stop allowed it, and Google's map was built, so a
+     refusal is never counted. */
+  try { post({ type: 'FENCEFLOW_3D_OPENED' }); } catch (_) { /* counting must never stop the map */ }
+
+  $('btn-fit').onclick = fit;
+  $('btn-tilt').onclick = () => {
+    topDown = !topDown;
+    $('btn-tilt').textContent = topDown ? 'Perspective' : 'Top-down';
+    fit();
+  };
+
+  /* Say we are ready, so the office sends the pins rather than racing us. A
+     frame that posts into a document still loading its libraries loses the
+     message silently. */
+  post({ type: 'FENCEFLOW_JOBS3D_READY' });
+}
+
+/* Order matters: refuse, then ask the stop, and only then load. */
+if (!MAPS_KEY) {
+  showSetup('No <code>MAPS_KEY</code> in <code>config.js</code>, so the 3D map was not loaded.');
+} else {
+  askForStart().then((start) => {
+  if (!start.allowed) { showPaused(start.why); return; }
+  const params = new URLSearchParams({
+    key: MAPS_KEY, v: MAPS_VERSION, language: 'en', region: 'US',
+    libraries: 'maps3d,marker', callback: '__fenceflowJobs3dReady',
+  });
+  window.__fenceflowJobs3dReady = () => { init(); };
+  const s = document.createElement('script');
+  s.src = 'https://maps.googleapis.com/maps/api/js?' + params;
+  s.async = true;
+  s.onerror = () => showSetup('The Google Maps script could not be loaded. Check the key and its referrer restrictions.');
+  document.head.append(s);
+  });
+}
+</script>
+</body>
+</html>
