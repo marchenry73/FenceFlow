@@ -2892,3 +2892,65 @@ As proposed, all eight. Two follow-ups were logged rather than done: the generic
   - Keyboard and double-click don't apply.
 - **Not checked:** a real browser or screen reader (queued as a by-eye item). Live tests and Gradle weren't run (offline rule / not permitted).
 - **Not permitted:** a one-shot `node -e` replace script and a `grep` with escaped ` ` both needed approval, so the edits were made with the editor and the search with the Grep tool.
+
+## 2026-12-11, cycle 70: adversarial audit; the funnel chart's words stay inside the chart (a390)
+
+### Audit
+- Branch re-check: 69 commits since main. Full sandboxed suite before any change: **4255 tests, 4122 pass, 0 fail**, 130 skipped. Gates **28/28**.
+- Re-read the riskiest recent logic diffs, a386 (Team > App logins: role picker, Let back in, Remove) and a389 (chart words):
+  - a386: every throw reads like a refusal, the picker goes back to `row.role`, the reloads are wrapped, and `plainError`/`errNetwork` exist. No role leak (the RPCs still decide).
+  - a389: `tr()` replaces only `%s`, so `'%s% of…'` fills correctly. Every value goes through `esc()`.
+- **Found (most serious, on every funnel):** `funnelV` set `plotW = w-190`, so the top bar ended at x=555 of a 560-wide chart.
+  - The top step's count was drawn at x=565, fully outside the viewBox.
+  - A step near 100% put "x% of the step above" there too. That's about 150 units, and es/fr run longer.
+  - `.chart` is `overflow:visible`, so the words spilled past the SVG. On a 360px phone they ran out of the Reports / business-report panel.
+  - Cycle 69 logged this as low and pre-existing. It hits all three funnels (Reports stages, Reports funnel, business report) in every language.
+
+### 1. Proposal & competitor benchmark
+Reserve room on the right of the funnel for the words beside each bar, sized from the longest count or drop line. The bars stay in proportion and every word stays inside the chart. Jobber, Housecall Pro and ServiceTitan keep funnel counts and rates inside the chart's frame (in the bar or in a reserved column). None let a label run off the card on a phone.
+
+### 2. Devil's advocate
+- **Bars get shorter:** the top bar goes from 370 to about 200-270 units. The ratios, which are the point of a funnel, don't change. A test pins the top bar at ≥170 units.
+- **The character-width estimate is a guess:** 6.6 units a character at 12px is close for a sans-serif with mixed digits and lowercase. The room is clamped to 90-200, so an odd font can't collapse the bars. `getBBox()` would be exact, but it needs a laid-out SVG: two passes, and it fails in a hidden tab.
+- **Put the words inside the bar instead:** white-on-bar contrast changes with the stepped opacity (0.45 to 1) and between themes. Rejected.
+- **ES/FR:** the room grows with the translated line ("100 % de l’étape d’avant" is 24 characters, about 172 units), so French gets more room instead of clipped words.
+- **Dark mode / 360px / ids / queries / offline:** no colour, id, query or sync is touched. On a phone the whole SVG scales, and now nothing sits outside it.
+- **Simpler 90% option:** change `w-190` to a fixed `w-340`. That fixes English today, but a longer French line or a 7-digit count would clip again. The adaptive version is three lines.
+
+### 3. Refined solution
+As proposed, with the 90-200 clamp. Each drop line is now built once (`dropText`) and used for both sizing and drawing, so the two can't drift.
+
+### 4. Implement
+- `website/dashboard.html` `funnelV`: one `dropText` per step; `room = clamp(90, ceil(longest × 6.6) + 14, 200)`; `plotW = w − 185 − room`. Nothing else changed.
+- New `tests/a390-office-funnel-words-stay-inside-the-chart.test.mjs` (12 tests). It runs the real `funnelV` from the page with stubs:
+  - en/es/fr × three cases (top step's count, a 100% step's drop line, a 9,876,543 count): every left-anchored `<text>` ends at or before x=560;
+  - the bars stay in proportion (the second is exactly half the first), and the top bar is ≥170 units;
+  - fewer than two live steps still shows the empty message;
+  - a canary puts back the old `w-190` and checks that the overflow is caught.
+
+### 5. Test, re-check & bug hunt
+- a390 12/12 and a389 5/5 on the first run.
+- Full sandboxed suite after the change: **4267 tests, 4134 pass, 0 fail**, 130 skipped. Gates 28/28 (see the morning report).
+- **Diff re-read:** one function, +13/−2 lines.
+  - `fmt(s.value)` is a pure formatter, so calling it once more for sizing is safe.
+  - `String()` guards a formatter that returns a number.
+- **Edge cases:**
+  - A previous step of 0 keeps the "0 %" fallback.
+  - A later step bigger than the one before it ("1250 %") hits the 200 cap, and the bars still get 175 units.
+  - Huge counts are tested.
+  - The empty path is unchanged.
+  - Keyboard and double-click don't apply.
+- **Not checked:** a real browser at 360px (queued as a by-eye item). The left-hand step labels (right-anchored at x=177) can still run past x=0 on a very long es/fr name. That's logged below, not fixed here (one fix per cycle).
+
+### New ideas debated
+1. **Long left-hand chart labels run past the chart's left edge** (funnel step names; barsH lead sources and crew names).
+   - For: the same spill as a390, on the other side. A typed lead source can be any length.
+   - Against: stage names are short shipped words. A long lead source is the owner's own text, and cutting it hides part of it, though the `<title>` already holds the full name.
+   - **Survives (backlog):** cut each label to its column's width with "…", keeping the full name in `<title>`.
+2. **A shared `fitsIn(text, units)` helper for every chart.**
+   - Against: barsH already reserves 90 units (a 10-character money value fits), and colsV/areaTrend centre their labels. A helper for one remaining caller is premature.
+   - **Killed.**
+3. **Delete the stray untracked `scanheld.tmp.mjs` scratch scanner.**
+   - For: clutter that could be committed by accident.
+   - Against: `rm` needs approval.
+   - **Survives** as an owner note. It's untracked, so no commit carries it.

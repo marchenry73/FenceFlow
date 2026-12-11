@@ -16197,7 +16197,19 @@ function funnelV(el, steps, fmt){
   if(live.length<2) return noData(el,tr('chartFunnelTooFew'));
   const w=560, rowH=54, pad=10;
   const h=live.length*rowH+pad*2;
-  const max=live[0].value, plotW=w-190;
+  const max=live[0].value;
+  const dropText=live.map((s,i)=>i>0
+    ? tr('chartFunnelOfAbove', live[i-1].value ? (100*s.value/live[i-1].value).toFixed(0) : 0)
+    : '');
+  // Room on the right for the words beside each bar. The bars used to fill
+  // to x=555, so the top step's count started at 565 -- past the 560-wide
+  // chart -- and a near-100% step's drop line ran ~150 units further; on a
+  // phone that spilled out of the panel. Size the room from the longest text
+  // (about 6.6 units a character at 12px; es/fr run longer), so bars stay in
+  // proportion and the words stay inside. a390.
+  const longest=Math.max(...live.map((s,i)=>Math.max(String(fmt(s.value)).length, dropText[i].length)));
+  const room=Math.min(200,Math.max(90,Math.ceil(longest*6.6)+14));
+  const plotW=w-185-room;
 
   const body=live.map((s,i)=>{
     const y=pad+i*rowH;
@@ -16209,7 +16221,7 @@ function funnelV(el, steps, fmt){
     const shade=[0.45,0.59,0.72,0.86,1][Math.min(i,4)];
     const drop = i>0
       ? `<text class="axis-label" x="${185+bw+10}" y="${y+34}">
-           ${esc(tr('chartFunnelOfAbove', live[i-1].value ? (100*s.value/live[i-1].value).toFixed(0) : 0))}</text>`
+           ${esc(dropText[i])}</text>`
       : '';
     return `<g><title>${esc(s.label)}: ${esc(fmt(s.value))}</title>
       <text class="axis-label" x="177" y="${y+22}" text-anchor="end">${esc(s.label)}</text>

@@ -3303,4 +3303,22 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - **Rejected:** translating only the visible funnel line. It's the same work, and it would leave six English screen-reader names behind.
     - **Rejected:** a shorter French "% de la précédente". It's ambiguous (the previous what?).
     - **Logged:** name each chart after its panel instead of "Bar chart". Also, the funnel's drop line can start past the chart's edge on a wide step (an older issue; es/fr add 2-3 characters).
+- **Cycle 70 (adversarial audit): the funnel chart's words stay inside the chart (a390).**
+  - **Audit:**
+    - Full sandboxed suite on the branch as it stood: 4255 tests, 0 fail, 130 skipped. Gates 28/28.
+    - Re-read a386 (Team logins offline recovery) and a389 (chart words). Both are sound: no role leak, every value is escaped, and the `%s` fill is correct.
+  - **Found and fixed:** every funnel (Reports stages, Reports lead funnel, business report) drew the top step's count at x=565 of a 560-wide chart, so it was outside the chart in every language. A step near 100% also put its "x % of the step above" line out there.
+    - On a 360px phone those words spilled out of the panel.
+    - `funnelV` now keeps room on the right, sized from the longest count or drop line in the current language (clamped to 90-200 units), so the bars stay in proportion and the words stay inside.
+    - No colour, id, query or string changed.
+  - **Tests:**
+    - a390 is new (12 tests). It runs the real `funnelV` in en/es/fr with a large count and a 100% step, checks that the bars stay proportional and that the empty case is unchanged, and has a canary that puts back the old width.
+    - Full sandboxed suite after the change: 4267 tests, 4134 pass, 0 fail, 130 skipped. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check (queued as a by-eye item).
+  - **Ideas:**
+    - **Rejected:** a fixed wider margin. It would clip again on a longer French line or a 7-digit count.
+    - **Rejected:** words inside the bar. Contrast changes with the bar's stepped opacity and with dark mode.
+    - **Killed:** a shared chart-text-fit helper. Only one caller needed it.
+    - **Logged:** cut long left-hand chart labels with "…" (the full name stays in the tooltip).
+  - **Owner:** please delete the untracked scratch file `scanheld.tmp.mjs` in the night worktree. `rm` needs approval, and it was never committed.
 
