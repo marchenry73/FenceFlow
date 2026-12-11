@@ -2440,3 +2440,49 @@ As proposed. The error branch is left as is: a refusal shows in `#wizRunMsg` eve
 1. **A global `unhandledrejection` handler that shows "Could not reach FenceFlowApp" for any escaped network error.** It would be a safety net for the remaining bare awaits (Import, the processor picker, seat role). **KILLED.** It can't give a dimmed button back or put back a picker showing an unsaved value, which is the actual harm. It would also print a generic line for benign rejections, and it would hide the remaining sites from the planned lint. Fix each site instead.
 2. **A "late reply" lint for globals that a sheet's Close clears (`wiz`, `runEdit`).** **Survives** (added to NIGHT_SHIFT.md). a379 came from moving one line, and only a rule catches that class. The audit found no other live case, so it can land with no allowlist, next to the planned held-button lint.
 3. **A shared `tests/_grab.mjs` for lifting functions out of dashboard.html.** **Survives, low.** Five files now carry the same 10 lines. Do it opportunistically, not as a churn sweep.
+
+## 2026-12-11, cycle 60: one status badge shape in the office (a380)
+
+### 1. Proposal & competitor benchmark
+This is the next Phase 2 item: "Status badges: 6px radius, 12px font, icon + text. Deduplicate the dual `.pill` definitions." dashboard.html has two `.pill{…}` bases. The one at line 306 (3px 9px, 20px, 11px, 700) is entirely redeclared by the one beside `.pill.ok` (2px 9px, 20px, 11px, 700, border, nowrap), so it's dead code that invites no-op edits. Badges also come in two shapes: 20px lozenges at 11px (ok/wait/no/na/st) and 5px rectangles at 11.5px (the five job statuses).
+
+**The change:** one base, and one shape for every stylesheet badge, 6px corners and 12px words. The job-status rule gets the same values. Colours are untouched.
+
+**How others handle it:** Jobber, Housecall Pro and ServiceTitan use one small rounded-rectangle badge with a soft tint and deep same-hue text, always with a word. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"12px makes the 360px rows wider."** True. Measuring the Jobs phone card's row 3 showed it was already broken in es/fr. "Rechazado" + "Pagado por completo" is about 248px against roughly 204px of room, even at 11px, and `nowrap` pushes the card sideways. Bumping the size without handling that would make a real bug worse.
+- **"Lozenges are friendlier."** A 20px-radius lozenge looks broken when it wraps to two lines. A 6px badge still reads as one badge, which is what makes the wrap fix acceptable.
+- **"Icons for each status too."** That means more markup, and the labels are reused in exports. Words are already the non-colour signal, and the dot stays. Split out.
+- **Inline `font-size:11px` overrides on seven pills.** Touching them moves a338's pinned string. It belongs to the 12px-floor slice, not here. Logged.
+- **Tests and ids:** a241 8e pinned `border-radius:5px`. It now pins 6px, with the same intent and the owner's spec value. No id, query, string or colour changed.
+- **Simpler 90% option:** delete the dead rule only. That's zero risk, but it leaves the two shapes and the 11px text the spec calls out. Since the dedupe is free, the shape change is the real value.
+
+### 3. Refined solution
+As proposed, plus `#jobRows .pill{white-space:normal}`, scoped to the Jobs phone-card media block only. Desktop tables keep `nowrap`.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - removed the dead base
+  - the base is now `border-radius:6px; font-size:12px`
+  - the job-status rule went 5px → 6px and 11.5px → 12px
+  - added the phone-card wrap rule
+- `tests/a241…`: 8e pins 6px.
+- New `tests/a380-office-status-badges-one-shape.test.mjs` (7 tests): one top-level base; 6/12 on the base and the status rule; no stylesheet pill under 12px or a 20px lozenge on a state (the mail count bubble is exempt); colours unchanged in all three theme forms; the wrap rule sits in the Jobs phone media block; a canary with the planted duplicate.
+
+### 5. Test, re-check & bug hunt
+- a380 7/7. a241, a262, a326, a338 and mail-job-sheet green. Gates **28/28**.
+- Full sandboxed suite: **4207 tests, 4074 pass, 0 fail**, 130 skipped, 3 todo. The trace printed under "failing tests" is the pre-existing a26 todo.
+- **Diff re-read:**
+  - The new base is still top level, at brace depth 0, which a380 asserts.
+  - `.pill.st` keeps its own padding and line-height and now inherits 6px / 12px.
+  - `.mail-badge` sets its own 20px / 11px, which wins on specificity, so the Inbox count stays a round bubble.
+  - Dark mode: no colour changed, and the tints are token or existing hex in all three forms.
+- **Edge cases:**
+  - A huge single word (30% longer) in a phone pill can still only shrink to its longest word. That's acceptable; the column is `auto`.
+  - The wizard badge beside the status has inline `nowrap`, which was left alone and is short.
+- **Not checked:** a real-browser run at 360px. The by-eye steps are in NIGHT_SHIFT.md.
+
+### Ideas debated this cycle
+1. **Drop `nowrap` from `.pill` everywhere now.** **Deferred** to the Phase 2 nowrap item. Desktop table cells were sized around it, and that needs its own look.
+2. **Per-status icons.** **Survives, split out** (see the backlog note).

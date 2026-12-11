@@ -3178,4 +3178,15 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Ideas:**
     - **Kept:** a lint for "late replies touching a closed sheet's state", and a shared test helper.
     - **Rejected:** a global "unhandled error" toast. It can't give a stuck button back and would hide the sites that still need fixing.
+- **Cycle 60 — one status badge shape in the office (a380).**
+  - **What changed:** dashboard.html had two `.pill` base rules, and the first was dead because the second overrode all of it. There is now one. Every status badge is a 6px rounded rectangle with 12px words (was 20px lozenges at 11px, and 5px / 11.5px for the five job statuses). Colours are unchanged in light and dark.
+  - **Bug found and fixed:** on the 360px Jobs card, a Spanish or French status plus stage ("Rechazado" + "Pagado por completo") was already wider than its row, and pills couldn't wrap. They may wrap on that card now.
+  - **Tests:**
+    - a380: 7 new.
+    - a241 8e now pins 6px (was 5px), per the owner's spec.
+    - Full sandboxed suite: 4207 tests, 0 fail. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check; the by-eye steps are in NIGHT_SHIFT.md.
+  - **Ideas:**
+    - **Deferred:** dropping `nowrap` from every pill (belongs to the Phase 2 nowrap item).
+    - **Left for later:** seven inline 11px/10px pill overrides (12px-floor slice, which moves a338's pinned string) and per-status icons.
 

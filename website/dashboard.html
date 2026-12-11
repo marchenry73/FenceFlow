@@ -303,7 +303,7 @@
   th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:8px 6px;border-bottom:2px solid var(--line)}
   td{padding:10px 6px;border-bottom:1px solid var(--line);font-size:14px}
   tbody tr.click{cursor:pointer}tbody tr.click:hover td{background:var(--paper)}
-  .pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700}
+  /* The .pill base lives once, beside .pill.ok further down (a380). */
   .pill.DRAFT{background:#E3E7ED;color:#3A4048}
   .pill.SENT{background:#FEF3DC;color:#8A4B00}
   .pill.ACCEPTED{background:#A9EEE1;color:#07473D}
@@ -565,6 +565,10 @@
     /* Two sums stacked with no header above them are two unlabelled
        numbers. The label is the column's own word, set by renderJobs. */
     #jobRows td.jc-paid::before{content:attr(data-label) " "}
+    /* es/fr status + stage ("Rechazado" + "Pagado por completo") is wider
+       than row 3 at 360px; a nowrap pill pushed the card sideways. Here a
+       badge may wrap to two lines -- 6px corners still read as one badge. a380 */
+    #jobRows .pill{white-space:normal}
   }
   /* THE MATERIALS TAB ON A PHONE IS TWO LISTS OF CARDS, NOT TWO TABLES.
      "What to buy" is five columns and "By job" four; at 390px both
@@ -1003,8 +1007,10 @@
               margin:18px 0 8px}
   .sc-body h4:first-child{margin-top:0}
   .num{font-variant-numeric:tabular-nums;text-align:right}
-  /* State is a shape and a word as well as a colour. */
-  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;
+  /* State is a shape and a word as well as a colour. The ONE .pill base (a380):
+     a second copy near the table rules was fully overridden by this one. One
+     badge shape everywhere: 6px corners, 12px words (the 12px floor). */
+  .pill{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:700;
         border:1px solid transparent;white-space:nowrap}
   .pill.ok{background:var(--ok-bg);color:var(--ok-fg);border-color:var(--ok)}
   .pill.wait{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn)}
@@ -2050,8 +2056,8 @@
      word's OWN colour: the five states keep the exact hexes they already
      carry in both themes, and this adds no sixth hex to maintain. */
   .pill.DRAFT,.pill.SENT,.pill.ACCEPTED,.pill.COMPLETED,.pill.DECLINED{
-    display:inline-flex;align-items:center;gap:6px;border-radius:5px;
-    padding:2px 8px;font-size:11.5px;font-weight:600;line-height:1.5}
+    display:inline-flex;align-items:center;gap:6px;border-radius:6px;
+    padding:2px 8px;font-size:12px;font-weight:600;line-height:1.5}
   .pill.DRAFT::before,.pill.SENT::before,.pill.ACCEPTED::before,
   .pill.COMPLETED::before,.pill.DECLINED::before{
     content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}

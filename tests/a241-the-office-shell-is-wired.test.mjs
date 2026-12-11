@@ -322,7 +322,7 @@ ok("8d rows are divided by the divider token, not the card border",
    outrank a bare .pill.DRAFT no longer have to be fought at all --
    nothing here touches background or color. */
 ok("8e the five statuses are one compact tinted badge rule, not five",
-   /\.pill\.DRAFT,\.pill\.SENT,\.pill\.ACCEPTED,\.pill\.COMPLETED,\.pill\.DECLINED\{\s*display:inline-flex;align-items:center;gap:6px;border-radius:5px;/.test(css));
+   /\.pill\.DRAFT,\.pill\.SENT,\.pill\.ACCEPTED,\.pill\.COMPLETED,\.pill\.DECLINED\{\s*display:inline-flex;align-items:center;gap:6px;border-radius:6px;/.test(css));
 ok("8f each carries a 6px dot in its own text colour, so both themes follow",
    /\.pill\.DECLINED::before\{\s*content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor\}/.test(css));
 ok("8f2 and the badge rule sets no colour of its own, so the tints survive",
