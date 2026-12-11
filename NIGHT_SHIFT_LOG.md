@@ -2140,3 +2140,33 @@ As proposed: `btn btn-ghost` on `#pm_other_add` and on both row templates (`rend
 ### New ideas debated
 1. **Outline index.html's non-featured pricing buttons.** **Deferred to the owner.** It's the standard pattern, but it's the conversion surface, and the cycle 9 note already asked for a decision.
 2. **A committed lint test: no two filled `.btn` within N characters.** **Killed for now.** Many filled buttons sit in separate panels that are close in the source but never on screen together (the sheet footers), so it would need a big allowlist. Hand slices per pair are cheaper.
+
+## 2026-12-11, cycle 53: the re-approval banner has one filled button (a373)
+
+### 1. Proposal & competitor benchmark
+This is the next pair from cycle 52's "one primary CTA per screen" audit. When a material change lands on an approved job, the job sheet's quote panel shows an amber "Needs re-approval" banner with two filled orange buttons side by side: "Copy the quote link again" and "Tell the customer why". The proposal: keep "Tell the customer why" filled and make Copy outlined. The letter is the real next step. It explains the change, says the money already paid is safe, and asks for the fresh approval that is the only thing that clears the banner. Copy just puts the unchanged link on the clipboard, and the filled "Copy link" right under the banner does exactly the same thing. When Jobber and Housecall Pro show an alert or banner, it has one filled action ("Send", "Review") and any second action is a text or outline button. Material's guidance for banners is the same: one emphasised action at most.
+
+### 2. Devil's advocate
+- **Plain `.btn-ghost` on amber is broken in light mode.** Its border is `--line` #D7DEE8, which is about 1.3:1 on `--warn-bg` #FFF4E5, so the button would read as loose dark text with no outline. This is the real risk of the change, and it changes the solution (below).
+- **Mail not set up:** then Tell is hidden, and the banner's only button would be the outlined Copy. Is a banner with no filled action a regression? No. The filled "Copy link" sits directly below and does the same thing, and the banner's job there is to explain, not to act. Swapping the class based on `canUseMail` would add JS state for a cosmetic case. Logged as an owner option.
+- **Dark mode:** `--warn` / `--warn-fg` / `--warn-bg` all have dark values. They're measured below.
+- **360px / ES / FR:** only colour and border colour change. `.btn` already has a 1px transparent border, so the size is identical, and the labels ("Copiar de nuevo el enlace del presupuesto", "Copier à nouveau le lien du devis") wrap exactly as before.
+- **Tests / ids:** a198 pins Copy's id, key, fallback text and handler, and a313 pins its flash by id. None of those change. No query, handler or string change.
+- **Simpler option:** add only `btn-ghost` and skip the tint. Rejected because of the 1.3:1 border.
+
+### 3. Refined solution
+Copy gets `btn-ghost`. One CSS rule, `#q_reapproval .btn-ghost{border-color:var(--warn);color:var(--warn-fg)}`, gives it the banner's own ink. That's the same pairing `.note` and `.pill.warn` already use. Label: 6.8:1 light, 10:1 dark. Outline: 5.9:1 / 7.5:1. Hover keeps `.btn-ghost`'s `--paper` fill (label 6.9:1 / 11:1). The id selector also beats `.btn-ghost:hover`'s border colour, so the amber outline stays on hover, which is fine.
+
+### 4. Implement
+- `website/dashboard.html`: one class added, one CSS rule plus a comment, and a sentence in the button's existing comment.
+- New `tests/a373-reapproval-banner-has-one-filled-button.test.mjs` (6 tests). Tell is filled. Copy is `btn btn-sm btn-ghost` and keeps its `data-t`. The banner's static markup has exactly one filled button. The tint rule uses tokens only. Label, outline and hover contrast are computed from the file's light and dark tokens, plus a check that a plain `--line` border really is under 3:1 (so the rule stays justified). A planted filled Copy is caught.
+
+### 5. Test, re-check & bug hunt
+- a373 6/6. a198, a313, a372, a325 and a260 are green (43/43 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs`): **4156 tests, 4023 pass, 0 fail**, 130 skipped, 3 todo (+6, exact). The assertion trace in the output is the long-standing `todo`. `node scripts/run-offline-tests.mjs` needed approval, so the sandboxed form was used, as in earlier cycles.
+- Diff re-read: no `.sheet-head` ancestor, so the white sheet-bar ghost override can't apply. Focus ring: `.btn:focus-visible` still applies. The "Copied" flash swaps text only, not class. Double-click, offline and keyboard behaviour are unchanged, because no handler changed.
+- Not done: a real-browser look (by-eye steps in NIGHT_SHIFT.md).
+
+### New ideas debated
+1. **Drop "Copy the quote link again" entirely**, since "Copy link" is right under it. **Killed.** a198 pins the button and its history. Some owners will read the banner and act there, and removing a control is a bigger call than restyling one.
+2. **A shared `.warn-surface .btn-ghost` rule for every amber box** (`.note`, `.setup-todo`, `.chg-wait`). **Deferred.** No other amber box carries a ghost button today. Add it when one does.

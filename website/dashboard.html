@@ -374,6 +374,10 @@
   .wiz-rail .seg.now{background:var(--orange)}
   .wiz-tpl-btn{white-space:normal;text-align:left;max-width:220px;overflow:hidden;text-overflow:ellipsis}
   .note{background:var(--warn-bg);border:1px solid var(--warn);color:var(--warn-fg);padding:10px;border-radius:8px;font-size:13px;margin-bottom:12px}
+  /* An outlined button on the amber re-approval banner takes the banner's
+     own ink. The page's --line border is about 1.3:1 on --warn-bg in the
+     light theme, so a plain .btn-ghost would read as loose text there. */
+  #q_reapproval .btn-ghost{border-color:var(--warn);color:var(--warn-fg)}
   /* Calendar */
   .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px;flex-wrap:wrap}
   .cal-head .nav{display:flex;gap:6px}
@@ -4674,8 +4678,11 @@
              element id is left as q_reapproval_resend so the handler and this
              button stay paired; the data-t key was renamed with the text,
              because a key called resend is the next reader's reason to
-             believe it sends. Making it actually send is the owner's call. -->
-        <button class="btn btn-sm" id="q_reapproval_resend" style="margin-top:8px" data-t="reapprovalCopyLinkBtn">Copy the quote link again</button>
+             believe it sends. Making it actually send is the owner's call.
+             It is outlined: "Tell the customer why" is the banner's one
+             filled button (the real next step), and the filled "Copy link"
+             under the banner already does what this one does. -->
+        <button class="btn btn-sm btn-ghost" id="q_reapproval_resend" style="margin-top:8px" data-t="reapprovalCopyLinkBtn">Copy the quote link again</button>
         <!-- The letter that says WHY the approval went away. Copying the
              link above hands over the same link and says nothing; this
              explains the change, names the day it landed, and tells her the
