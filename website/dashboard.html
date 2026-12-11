@@ -10800,7 +10800,15 @@ function renderDeviceKeyRows(rows){
       });
       if (!okRevoke) return;
       b.disabled = true;
-      const { data: revoked, error } = await db.rpc('revoke_device_key', { p_code: code });
+      // A thrown call (offline, a dropped connection) used to escape and
+      // leave Revoke dimmed with no word, so an owner could believe a lost
+      // phone's key was cancelled when nothing reached the server. a395.
+      let revoked, error;
+      try {
+        ({ data: revoked, error } = await db.rpc('revoke_device_key', { p_code: code }));
+      } catch (e) {
+        error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+      }
       if (error) { b.disabled = false; return msg('dkMsg', error.message, 'err'); }
       if (!revoked) { msg('dkMsg', tr('dkRevokeGoneMsg'), 'err'); return loadDeviceKeys(); }
       msg('dkMsg', tr('dkRevokedOk'), 'ok');
@@ -10813,7 +10821,15 @@ async function mintDeviceKey(){
   const daysRaw = parseInt($('dkDaysInput').value, 10);
   const days = Number.isFinite(daysRaw) ? daysRaw : 7;
   $('dkMintBtn').disabled = true;
-  const { data: code, error } = await db.rpc('mint_device_key', { p_label: label, p_days: days });
+  // Same a395 guard as Revoke: a throw gives the button back with a reason
+  // instead of leaving it dimmed for good. The list is NOT re-read here --
+  // loadDeviceKeys hides the panel before it asks, so offline it would vanish.
+  let code, error;
+  try {
+    ({ data: code, error } = await db.rpc('mint_device_key', { p_label: label, p_days: days }));
+  } catch (e) {
+    error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+  }
   $('dkMintBtn').disabled = false;
   if (error) return msg('dkMsg', error.message, 'err');
   $('dkLabelInput').value = '';

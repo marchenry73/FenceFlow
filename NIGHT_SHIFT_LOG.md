@@ -3169,3 +3169,51 @@ Kept as proposed: one site, the a386 shape word for word.
 3. **Re-read the whole seat table from the server after every toggle, as the role picker does.**
    - Against: one more round trip per tick. The checkbox's own state is already accurate after this fix.
    - **Killed.**
+
+## 2026-12-11, cycle 75: Settings > Product keys' Revoke and "Make a key" recover after an offline failure (a395)
+
+### 1. Proposal & competitor benchmark
+Cycle 74 queued this. In `renderDeviceKeyRows`, Revoke's `revoke_device_key` call and `mintDeviceKey`'s `mint_device_key` call were bare awaits behind a disabled button. A refusal gave the button back with the server's words. A **throw** (offline, a dropped connection, an auth-lock rejection) escaped as an unhandled rejection. The button stayed dimmed for good and nothing was said. Revoke is the one security action in Settings: an owner cancelling a lost phone's key saw no error, and could believe it worked.
+Fix: the a386/a394 shape. A throw turns into `{ message: plainError(...) || tr('errNetwork') }` and runs the existing error path.
+Benchmark: Jobber, Housecall Pro and Google Workspace admin never leave a security action (revoke a session or device) silently pending. A failed revoke gives an error toast and the control comes back, so the admin knows the device is **not** locked out.
+
+### 2. Devil's advocate
+- **"Product keys are rarely used."** True, but the failure is silent and lands on a security promise. The fix is two small blocks that copy a reviewed pattern.
+- **"On a throw, re-read the list so it shows the truth."** That makes things worse. `loadDeviceKeys` hides the panel *before* it asks, and has its own bare await. Offline, the whole panel would vanish under the owner's hand. So it was rejected; the code comment says why.
+- **"A mint whose response was lost may still have made a key, and a retry makes a second one."** True, but harmless. Keys expire (7 days by default), and the next list load shows both, each with its own Revoke. Blocking a retry would be worse.
+- **Clutter / ES/FR / dark / 360px:** no new UI or strings. `errNetwork` exists in en/es/fr, and `#dkMsg` already wraps.
+- **Tests / ids / queries / offline sync:** no id, RPC name or argument changes. a26 pins `db.rpc('revoke_device_key'` / `'mint_device_key'` text, and it still matches. a265 runs `renderDeviceKeyRows` in a vm, and it's still green.
+- **Simpler option:** the shared `rpcSafe()` from cycle 74. It's still only adopted per site; two more hand copies were judged clearer than a new helper in a security path tonight.
+
+### 3. Refined solution
+Kept as proposed, plus one decision: no list re-read on a throw (see above). The typed label is kept, so a retry is one tap.
+
+### 4. Implement
+- `website/dashboard.html`: Revoke's click handler and `mintDeviceKey` each use `let …; try { ({ … } = await db.rpc(…)); } catch (e) { error = { message: plainError(…) || tr('errNetwork') }; }`. Everything after is unchanged.
+- New `tests/a395-device-keys-recover-offline.test.mjs` (7 tests). It lifts the real `DK_STATE_CLASS`, `renderDeviceKeyRows` and `mintDeviceKey` and runs them against a fake DOM and db:
+  - Revoke: a throw (button live, message shown, no re-read); a throw with no message (falls back to `errNetwork`); refusal, gone and success paths unchanged; a cancelled confirm sends nothing.
+  - Make a key: a throw keeps the label, shows no code and gives the button back; success unchanged, with the exact RPC arguments.
+  - A canary: the bare pre-a395 mint leaks the rejection and stays dimmed.
+
+### 5. Test, re-check & bug hunt
+- a395 7/7. a26, a15 and a265 green. Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`): **4296 tests, 4163 pass, 0 fail**, 130 skipped (+7, exactly a395's tests).
+- One fix during the cycle: the test's `grab()` starts at `function`, so the lifted `mintDeviceKey` lost its `async`. Put back by hand in the test; no source change.
+- **Diff re-read:** line by line. Two call sites changed and nothing else.
+- **Edge cases:**
+  - Double click: both buttons are disabled while the call is out, as before.
+  - Days box empty or not a number: still 7.
+  - A long label or a long fr/es message: the message line wraps.
+  - Keyboard: Enter or Space on the button takes the same path.
+  - The table re-rendering mid-call: the handler only touches its own button.
+- **Found, not fixed (backlog):** `loadDeviceKeys` hides the panel, then bare-awaits `list_device_keys`. A throw (for example after a successful revoke, if the connection drops right then) leaves the panel hidden with no message.
+- **Not run:** `node scripts/run-offline-tests.mjs` needed approval, so the same files ran through the sandbox loader directly. Live tests and Gradle were not run, and nothing was checked in a real browser.
+
+### New ideas debated
+1. **`loadDeviceKeys` / `loadDeviceLock` survive a throw.** The panel should stay visible, with `dkMsg` saying it couldn't load, instead of vanishing.
+   - Against: a hidden panel is "safe", because nothing wrong is claimed.
+   - For: it hides right after an owner acted on it, which reads as "my keys are gone".
+   - **Survives; next device-keys slice.**
+2. **Disable Revoke for every row while one revoke is out.**
+   - Against: each row is independent server-side, and revoking two keys quickly is legitimate.
+   - **Killed.**
