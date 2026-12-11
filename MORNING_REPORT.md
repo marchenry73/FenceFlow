@@ -2700,4 +2700,16 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Raising the toolbar buttons from about 30px to 44px: that's a layout change, so it's backlogged.
 - **Not checked by eye:** no browser in this session (backlog item added).
 - **Leftover:** `scripts/.cycle8-append.cjs` (empty) is still untracked. Please delete it.
+- **Totals:** measured in cycle 17 with the TAP reporter. **3822 pass, 0 fail, 130 skipped, 3 todo** (3955) covers both cycles.
+
+## Night shift 2026-12-11, cycle 17: the admin console's red words are readable
+- **What changed:** admin.html now uses the office's text-safe red (`--bad`: deep red #8C1114 in light, soft red #FF8A80 in dark) for every red word. That covers the danger buttons' labels, refused-action messages, failed-message notes, the "bad" status pill and the lagging app version. The bright red stays on borders and tints. a337 guards it and checks the values match the office.
+- **Why:** the bright red as text was 3.9:1 on white, under AA, on the buttons that suspend or delete a paying company.
+- **Tests run:**
+  - a337, a335, a333, a298: 32/32.
+  - Full sandboxed suite: **3822 pass, 0 fail, 130 skipped, 3 todo** (3955).
+  - Gates: **28/28**.
+- **Rejected:** a new `--danger` text token (#B42318), as the backlog suggested. The office already has `--bad` for this job, and a third red name is clutter.
+- **Found:** admin.html's green "ok" pill has teal text on a teal tint at 11px, probably about 3.8:1 in light. Backlogged.
+- **Not checked by eye:** no browser in this session (backlog item added).
 

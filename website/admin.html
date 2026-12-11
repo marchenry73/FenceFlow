@@ -28,6 +28,10 @@
        read -- a button label, a link, a stat's note -- uses --cta. */
     --cta:#C43B08; --on-cta:#FFFFFF; --cta-hover:#A33006;
     --teal:#0E8C7B; --red:#E5484D;
+    /* Red you read (danger buttons, errors, the "bad" pill, a lagging app
+       version): the office's --bad. --red stays for borders and tints only;
+       as text it is 3.9:1 on white. */
+    --bad:#8C1114;
     --paper:#F7F8FA; --surface:#ffffff; --line:#E3E7ED;
     --text:#12151A; --muted:#5A6472;
     --warn-ink:#8A5A00;
@@ -38,12 +42,14 @@
       --paper:#0B121C; --surface:#141C29; --line:#243044; --text:#EDF1F6; --muted:#93A0B4;
       --warn-ink:#E8B04A;
       --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
+      --bad:#FF8A80;
     }
   }
   :root[data-theme="dark"]{
     --paper:#0B121C; --surface:#141C29; --line:#243044; --text:#EDF1F6; --muted:#93A0B4;
     --warn-ink:#E8B04A;
     --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
+    --bad:#FF8A80;
   }
 
   *{box-sizing:border-box}
@@ -75,7 +81,7 @@
          color:var(--text);padding:8px 13px;cursor:pointer}
   button.primary{background:var(--cta);border-color:var(--cta);color:var(--on-cta);font-weight:600}
   button.primary:hover{background:var(--cta-hover);border-color:var(--cta-hover)}
-  button.danger{color:var(--red);border-color:color-mix(in srgb, var(--red) 45%, var(--line))}
+  button.danger{color:var(--bad);border-color:color-mix(in srgb, var(--red) 45%, var(--line))}
   button.danger:hover{background:color-mix(in srgb, var(--red) 10%, transparent)}
   button.ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff}
   button.ghost:hover{background:rgba(255,255,255,.12)}
@@ -93,7 +99,7 @@
   .msg{color:var(--muted);font-size:13px;min-height:18px}
   /* msg(id, text, kind): a refusal has to look like one. Both colours come
      from the console's own tokens, so they follow its light and dark. */
-  .msg.err{color:var(--red)}
+  .msg.err{color:var(--bad)}
   /* A CONVERSATION, NOT A TABLE. Same shape as the office's thread view so
      the two read alike: the message sits on the speaker's side, squared off
      on that corner, with a thin accent edge so the side survives a narrow
@@ -107,7 +113,7 @@
   .amm-head{padding:10px 12px 0;font-size:14px;font-weight:600;overflow-wrap:anywhere}
   .amm-body{padding:4px 12px 11px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
   .amm-foot{padding:0 12px 10px;font-size:12px;color:var(--muted)}
-  .amm-foot.err{color:var(--red)}
+  .amm-foot.err{color:var(--bad)}
   /* The client list beside the conversation, and stacked when there is no room
      for two columns. */
   .emwrap{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:16px;align-items:start}
@@ -197,7 +203,7 @@
   .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700}
   .pill.ok    { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal); }
   .pill.warn  { background: color-mix(in srgb, #C98A00 18%, transparent);     color: var(--warn-ink); }
-  .pill.bad   { background: color-mix(in srgb, var(--red) 14%, transparent);  color: var(--red); }
+  .pill.bad   { background: color-mix(in srgb, var(--red) 14%, transparent);  color: var(--bad); }
   .pill.muted { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
 
   /* ---------------------------------------------------------- shell ---- */
@@ -3741,7 +3747,7 @@ function versionCell(c) {
   const spread = behind
     ? `${esc(c.oldest_app_version)}–${esc(c.newest_app_version)}`
     : esc(c.newest_app_version);
-  return `<span style="font-size:12.5px;color:${behind ? 'var(--red)' : 'inherit'}"
+  return `<span style="font-size:12.5px;color:${behind ? 'var(--bad)' : 'inherit'}"
     title="${esc(tr('versionTitle'))}">v${spread}</span>`;
 }
 

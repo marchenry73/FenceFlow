@@ -695,3 +695,37 @@ Keep as proposed.
 - `node scripts/run-offline-tests.mjs` needed approval this cycle, so I ran the same files through the sandbox loader directly.
 - Re-read the diff: `button:hover` comes before `.active` with the same specificity, so the pressed tool keeps its fill on hover, as before. `button.danger` (#f87171 on #182334) already passed.
 - Not checked by eye: no browser in this session (backlog item added).
+
+## 2026-12-11, cycle 17: the admin console's red words read (a337)
+
+### 1. Proposal & competitor benchmark
+- **Change:** admin.html gets the office's text-safe red, `--bad` (light #8C1114, dark #FF8A80, the same values as dashboard.html), in all three theme forms. Every red *word* uses it: `button.danger`'s label, `.msg.err`, `.amm-foot.err`, the `.pill.bad` text, and the lagging-app-version span. `--red` #E5484D stays for borders and tints.
+- **Why:** `--red` as text is 3.9:1 on white and 3.7:1 on the paper. These are the words that say "this will suspend a paying company" or "that was refused", so they're the last ones that should be hard to read.
+- **Benchmark:** Stripe's dashboard and GitHub's Primer split "danger fg" (a deep red for text) from "danger emphasis" (the bright red fill/border). It's the same split as the office's `--bad` / `--red`.
+
+### 2. Devil's advocate
+- **"The backlog said a new `--danger` text token at #B42318."** The office already has a text-safe red, `--bad`, and cycle 10 chose it over a new token for the same job. A third red name would be clutter. #8C1114 is deeper than #B42318 but still clearly red, and it's what the office's own errors use.
+- **"Only `button.danger` was flagged; why touch the rest?"** They're the same role with the same failure. A console where the button is readable but the error under it isn't would be half a fix. It's five declarations.
+- **The pill's tint:** a337 measures `--bad` on the 14% red tint over the surface, in both themes, not just on white.
+- **Dark mode:** the dark `--red` was about 4.6:1 on #141C29, a near miss. #FF8A80 is comfortably above that and matches the office.
+- **360px / ES/FR:** colour only. No size or text changed.
+- **Line 4779** already read `var(--bad,#ff8f9e)`, so it now resolves to the real token instead of its fallback (a near-identical pink).
+- **Tests/ids:** no markup, id or handler changed; no test pinned `--red` text in admin.html.
+
+### 3. Refined solution
+Keep it, using the office's `--bad` instead of the backlog's new token.
+
+### 4. Implement
+- `website/admin.html`: `--bad` in the three theme blocks (with a comment on the split); five text uses switched.
+- New `tests/a337-admin-red-words-read.test.mjs` (3 tests):
+  - `--bad` exists in every theme form, the two dark forms agree, and every value is one of dashboard.html's `--bad` values;
+  - `--bad` clears 4.5:1 on the surface, the paper and the pill's tint, in light and dark (and `--red` on white doesn't, which is why the change was made);
+  - every red word uses `--bad`, and no `color: var(--red)` is left anywhere in the file.
+
+### 5. Test, re-check & bug hunt
+- a337 + a335 + a333 + a298: 32/32.
+- Full sandboxed suite: **3822 pass, 0 fail, 130 skipped, 3 todo** (3955), which is cycle 15's 3948 plus a336's 4 and a337's 3.
+- Gates: **28/28**.
+- Re-read the diff line by line: only tokens and five `color` values changed. The danger button's border and hover tint still mix `--red`, which is right for a graphic.
+- **Found while reviewing:** `.pill.ok` has teal text on a teal tint at 11px, probably about 3.8:1 in light. Backlogged as its own slice.
+- Not checked by eye: no browser in this session (backlog item added).
