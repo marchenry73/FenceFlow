@@ -2608,3 +2608,13 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Making two of the three pricing buttons outlined. That's a look change to the conversion surface, so it's in the backlog for the one-CTA audit.
 - **Not run:** no browser check by eye (steps are in the backlog). index.html has no dark mode yet (Phase 4).
 
+## Night shift 2026-12-11, cycle 10: negative amounts in the office's explain panel are readable
+- **What changed:** in `website/dashboard.html`, the "Where this comes from" panel's negative amounts (maths lines like "− Materials" and refund rows) now use the existing `--bad` red: deep #8C1114 in light mode, coral #FF8A80 in dark mode.
+- **Why:** they were #E5484D, which is 3.9:1 on white, under AA's 4.5:1 for text. They're now about 9:1 (light) and about 7:1 (dark). The minus sign is still there, so colour isn't the only signal.
+- **Tests:** new **a331** (4 tests). a329's comment and one test title are reworded; its assertions are unchanged.
+- **Tests run:**
+  - Full sandboxed suite: **3789 pass, 0 fail, 130 skipped, 3 todo** (3922).
+  - Gates: **28/28**.
+- **Rejected:** a new `--red-ink` token (the backlog's plan). `--bad` already is that token. The overdue bar keeps `--red`, because it's a graphic and 3:1 is enough there.
+- **Not run:** no browser check by eye. The empty untracked `scripts/.cycle8-append.cjs` is still there, because deleting it needs `rm` approval.
+

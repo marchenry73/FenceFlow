@@ -7,7 +7,8 @@
 // on #E5484D (4.8:1) only by accident. Now a `.btn.danger` class carries both
 // the fill and the label per theme: --danger / --on-danger. Light is the
 // phone's ErrorRedDeep #B42318 with white (6.6:1); dark keeps #E5484D with
-// navy ink. --red stays the colour of negative numbers and overdue bars.
+// navy ink. --red stays the overdue bar's fill (negative-number text moved to
+// --bad in a331).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -82,7 +83,7 @@ test("Cancel this job and the dialog's Yes use the class, not an inline --red fi
   assert.doesNotMatch(html, /\.style\.background\s*=[^;\n]*var\(--red\)/, "no script paints --red as a fill");
 });
 
-test("--red stays the number colour; CANARY: white on it fails as a label", () => {
+test("--red is unchanged; CANARY: white on it fails as a label", () => {
   assert.equal(LIGHT["--red"], "#E5484D", "--red unchanged");
   assert.ok(contrast("#FFFFFF", LIGHT["--red"]) < 4.5, "white on #E5484D is under AA (why the button moved off it)");
 });

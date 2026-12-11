@@ -1138,7 +1138,10 @@
                border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
   .xp-math div:last-child{border-bottom:none}
   .xp-math div.tot{background:var(--paper);font-weight:700}
-  .xp-math div.neg span:last-child{color:var(--red)}
+  /* Negative amounts are text, so they take --bad (light #8C1114, dark
+     #FF8A80, print #8C1114), not --red #E5484D: 3.9:1 on white, under AA.
+     --red stays the overdue bar's fill (a graphic, 3:1). a331 measures it. */
+  .xp-math div.neg span:last-child{color:var(--bad)}
   .xp-math .op{color:var(--muted);font-weight:400;padding-right:8px}
   /* Was a hardcoded light peach (#FFF6F2) with no text colour of its own, so
      it inherited whatever --text was -- fine in light mode, but in dark mode
@@ -17714,7 +17717,7 @@ function showExplain(spec){
             type="button" data-xp-fix="${esc(String(r.fixShiftId))}">${esc(tr('repAttnOrphanAssignBtn'))}</button></div>`
       : '';
     return `<tr><td>${esc(r.label)}${r.sub ? `<div class="sub" style="margin:2px 0 0">${esc(r.sub)}</div>` : ''}${acts}${fix}</td>
-       <td class="num" style="${r.neg ? 'color:var(--red)' : ''}">${esc(r.amount || '')}</td></tr>`;
+       <td class="num" style="${r.neg ? 'color:var(--bad)' : ''}">${esc(r.amount || '')}</td></tr>`;
   }).join('');
 
   $('xpBody').innerHTML =

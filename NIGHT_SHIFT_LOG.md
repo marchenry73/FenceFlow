@@ -461,3 +461,39 @@ Kept as proposed. `--red` as **text** (3.9:1) is a separate slice. It's in the b
   - there's no /dev/ copy of index.html.
 - `node -e`, `node <scratch file>` and shell redirects asked for approval this cycle. The measuring was done inside a330, which runs through the allowed `node --test` form.
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 10: negative amounts in the office's explain panel read (Phase 2 audit, backlog `--red-ink`)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):** the "Where this comes from" panel (`#xpOverlay`, opened from Reports figures) paints negative amounts in `--red` #E5484D. These are the maths lines ("− Materials", "− Labour") and refund rows. That's 3.9:1 on white, under AA's 4.5:1 for text. Dark mode's #E5484D on #131C2B is borderline too.
+- **The backlog said:** add a `--red-ink` token, the same split as `--teal` / `--teal-ink`.
+- **Benchmark:** QuickBooks, Xero and Stripe show negative money in a deep red (or in brackets) that is darker than their alert/chart red. In dark mode they use a light coral.
+
+### 2. Devil's advocate
+- **"A new token for two lines is overkill."** True. The office already has `--bad`: light #8C1114 (about 9:1 on white), dark #FF8A80 (about 7:1 on the dark surface), and #8C1114 in the Business report's print block. A `--red-ink` would be its twin.
+- **"Colour as the only signal."** It isn't. Every negative line also has a "−" operator or a minus sign in the amount.
+- **ES/FR, 360px, 44-48px:** colour only. No text, size or layout changed.
+- **Tests/ids/flows:** nothing pinned `color:var(--red)`. a329's comment and one test title said "--red stays the number colour", so they're reworded. Its assertions are unchanged.
+- **The overdue bar** (`bizBacklog`) is a graphic, so 3:1 is enough. It keeps `--red`.
+
+### 3. Refined solution
+Reuse `--bad` and don't add `--red-ink`. That's simpler and has the same result.
+
+### 4. Implement
+- `website/dashboard.html`: `.xp-math div.neg` and `showExplain`'s `r.neg` cell use `var(--bad)`, with a comment explaining why.
+- `tests/a329`: comment and title reworded.
+- New `tests/a331-office-negative-amounts-read.test.mjs` (4 tests).
+
+### 5. Test, re-check & bug hunt
+- a331 checks:
+  - `--bad` clears 4.5:1 on `--surface` and `--paper` (the total row) in all three token blocks;
+  - the print block's `--bad` clears 4.5:1 on white;
+  - both uses are wired, and no text is painted with `--red`;
+  - exactly one `--red` use is left, the backlog chart's overdue bar.
+  - CANARY: #E5484D on white fails.
+- Results:
+  - a331, a329, a325, a326 and a298: 43/43.
+  - Full sandboxed suite: **3789 pass, 0 fail, 130 skipped, 3 todo** (3922). The printed failure block is a26's existing todo.
+  - Gates: **28/28**.
+- Re-read the diff line by line. The rows table sits in `.sheet-body` on `--surface`. A negative total row would sit on `--paper`, and that's covered. Empty amounts (`r.amount || ''`) are unaffected.
+- Not checked by eye: no browser in this session.
