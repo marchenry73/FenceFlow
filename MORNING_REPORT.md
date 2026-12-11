@@ -2958,3 +2958,21 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - a server-side "seed only if none" RPC to cover two tabs, or office and phone at once (needs a migration; owner call).
   - **Not permitted:** `node scripts/run-offline-tests.mjs` needed approval this cycle. I ran the same files directly with `node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"` instead. Deleting the empty `scripts/.cycle8-append.cjs` still needs approval.
 
+- **Cycle 34 (audit, a354): the build template dialog's Save no longer makes a template twice.**
+  - **Audit:** I re-checked the branch's 33 commits. The full suite started green (4031 / 3898 pass / 0 fail), and gates were 28/28. I re-read the date-patch, crew-invite and Settings-save logic: no defect. I swept the seven Enter-to-act listeners: two unguarded ones (mail labels, password reset) can't duplicate data, so they're backlogged as low.
+  - **What changed:** `saveTplDialog` had no in-flight guard. A new or copied template has no sync_id, and `save_build_template` mints one per call, so a double tap on Save made two identical templates in every run's template picker. Save is now held while the RPC is out, and a thrown (offline) request shows an error instead of failing silently. There's no new string or layout, so light/dark, 360px and es/fr are unchanged.
+  - **Tests run:**
+    - New a354 (7 tests), including a planted copy without the guard that sends two saves.
+    - a15, settings-wizard and a348 pass.
+    - Full sandboxed suite: **4038 tests, 3905 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7).
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:**
+    - Minting the id in the browser once per dialog: it changes the RPC's new-vs-update contract.
+    - A shared `holdWhile` helper for tonight's eight guards: a refactor across eight test harnesses with no user-visible gain.
+  - **Backlogged:**
+    - a check by eye;
+    - guards for mail labels and password reset (low);
+    - check whether `saveFixTime` notifies the employee on every save.
+  - **Not permitted:** deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
+

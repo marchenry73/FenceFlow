@@ -1436,3 +1436,54 @@ As proposed, plus one detail: a reload that throws after a saved insert isn't sh
 ### New ideas debated
 1. **Next: `saveFixTime`, `saveTplDialog`, follow-up settings and device lock.** Check each for a fresh id per call first. **Survives**; already backlogged.
 2. **Seed starter tiers on the server (an RPC that inserts only when the company has none).** That would also cover two tabs, or office and phone at once. **Survives to the backlog as an owner/server item:** it needs a migration.
+
+## 2026-12-11, cycle 34 (adversarial audit): the build template dialog's Save no longer makes a template twice (a354)
+
+### Audit of the branch so far
+- 33 commits since `d3bf0fab`. Full sandboxed suite at the start: **4031 tests, 3898 pass, 0 fail**, 130 skipped, 3 todo. Gates **28/28**.
+- Re-read the riskier logic again:
+  - `localDayInput` / `scheduledDatePatch` (a342/a343): an invalid stored date gives `''`, an unchanged day is left out of the patch, and a moved day keeps hh:mm across DST because it's built in local time. No defect.
+  - a346 (crew invite Set, released in `finally`) and a348 (`saveSettings` wrapping a nested `writeSettings`, whose early `return`s still reach `finally`). No defect.
+- Swept every `keydown` Enter listener (cycle 32's backlog item). There are seven. `signIn` already checks its own button, and sort, search and punch list are fine. `addMailLabel` and `submitNewPassword` have no guard, but neither can make a duplicate row (a unique index, and a password update). Both backlogged as low.
+- Checked the cycle 30 list for a fresh id per call. **`saveTplDialog` mints one:** `save_build_template` runs `coalesce(p->>'sync_id', gen_random_uuid())` (`supabase_build_templates_patch.sql:308`), and a new or copied template sends no sync_id. That's the most serious defect found: a real duplicate row.
+
+### 1. Proposal & competitor benchmark
+- **Change:** hold `#tplDialogSave` while `saveTplDialog`'s RPC is out (try/catch/finally), exactly like a351's tier dialog.
+- **Why:** a double tap on Save made two identical templates. Both showed in every fence run's template picker and in the per-fence-type default radios, and one of them had to be found and retired by hand. Copying a shipped template is the main way an owner makes their own, so this is a common path.
+- **Benchmark:** Jobber's and Housecall Pro's price-book and job-template editors hold Save until the server answers. ArcSite's template save does the same.
+
+### 2. Devil's advocate
+- **"Fix it on the server: reuse the id."** That's better for two tabs, but it needs a migration, which isn't allowed tonight. Cycle 28 already backlogged the server half.
+- **"Mint the sync_id in the browser, once per opened dialog."** That would make a retry idempotent. But `openTplDialog` deliberately carries no id for a copy, and the RPC's `on conflict` update path would then take over a "new" save. That's a bigger change to a contract a15 and settings-wizard depend on. Not tonight.
+- **"Clutter, ES/FR, dark mode, 360px?"** There's no new string or layout. The fade is the themed `.btn:disabled`, and a341's 44px floor is unchanged.
+- **"Tests, ids, queries, RLS?"** The payload and the RPC call are byte-identical, only wrapped (not re-indented, so the diff stays small). The ids and wiring are unchanged. a15 (retireTemplate), settings-wizard and a348 pass.
+- **Simpler option:** this is it.
+
+### 3. Refined solution
+As proposed. A thrown `reloadTemplates` after a saved template would show its message only inside the closed dialog, and `openTplDialog` clears it on the next open, so it's never a false error on screen. `reloadTemplates` doesn't throw on an error answer anyway.
+
+### 4. Implement
+- `website/dashboard.html` `saveTplDialog`: Save is disabled around the RPC, close and reload. A catch shows a thrown (offline) error in `#tplDialogMsg`, and `finally` gives Save back. A comment says why.
+- New `tests/a354-template-dialog-saves-once.test.mjs` (7 tests). It lifts the real function with a hand-answered RPC and a click that respects `disabled`:
+  - a triple tap on a new template gives one RPC with the exact payload (no sync_id, `derived_from_sync_id`, trimmed description, default flag); Save comes back and the dialog closes;
+  - an edit keeps its sync_id and is guarded the same way;
+  - an RLS error and an offline rejection both give Save back with a message and keep the dialog open;
+  - a blank or spaces-only name refuses without touching Save; a read-only role writes nothing, doesn't read the form, and its disabled Save stays disabled;
+  - a 5000-character name is sent once, trimmed;
+  - **PLANTED:** with the guard stripped, a double tap sends two id-less saves;
+  - Save exists once and is wired once.
+
+### 5. Test, re-check & bug hunt
+- a354: **7/7**. a15, settings-wizard, a348: pass. Gates: **28/28**.
+- Full sandboxed suite: **4038 tests, 3905 pass, 0 fail**, 130 skipped, 3 todo (+7 / +7).
+- Re-read the diff line by line:
+  - The error `return` runs `finally`.
+  - `canEdit()` and the blank-name refusal return before the disable, so neither can leave Save stuck.
+  - The button is guarded in case the element is missing.
+  - Save is `type="button"` with no `<form>` and no Enter listener, so there's no keyboard bypass.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Hold `addMailLabel` and `submitNewPassword` (the two unguarded Enter-to-write handlers).** Neither can duplicate data: a unique index, and a password update. The only harm is a false error message after a success. **Survives as low** in the backlog.
+2. **One shared `holdWhile(btn, fn)` helper for the eight guards added tonight (a347–a354).** It would cut repetition. But each guard has its own lifted-function test harness, and a helper would have to be injected into all eight. It's a refactor with no user-visible gain, at the end of a long run of commits. **Killed for tonight**; worth reconsidering once the owner has reviewed the pattern.
+3. **`saveFixTime`: check whether a double save notifies the employee twice.** If each save sends "your hours changed", a double tap would send two. **Survives** as a check (folded into the cycle 30 item).

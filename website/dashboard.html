@@ -20078,10 +20078,18 @@ async function saveTplDialog(){
     sync_id: openTpl ? openTpl.sync_id : undefined,
     derived_from_sync_id: tplDerivedFrom,
   });
+  // Held while the write is out, as the tier dialog's Save is (a351): a new
+  // template has no sync_id yet and save_build_template mints one per call,
+  // so a double tap left two copies in every run's template picker. a354.
+  const saveBtn = $('tplDialogSave');
+  if (saveBtn) saveBtn.disabled = true;
+  try {
   const { error } = await db.rpc('save_build_template', { p: payload });
   if(error){ msg('tplDialogMsg', error.message, 'err'); return; }
   $('tplOverlay').classList.remove('on');
   await reloadTemplates();
+  } catch (e) { msg('tplDialogMsg', String(e?.message || e), 'err'); }
+  finally { if (saveBtn) saveBtn.disabled = false; }
 }
 
 async function retireTemplate(syncId){
