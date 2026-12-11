@@ -34,6 +34,10 @@ Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman 
 - [ ] 44-48px touch targets and 16px inputs on mobile; remove `white-space: nowrap` from buttons, tabs, pills and `<th>`; desktop sidebar 206px -> 232px for ES/FR.
 - [ ] `tabular-nums` on every currency, footage and numeric column.
 - [ ] `#vtabMap` gets `.tab` + `role="tab"` (keep a400/a241/a84 green); standardize modal close buttons.
+  - [x] (2026-12-11 cycle 25) `#vtabMap` half, refined. The literal `.tab` + `role="tab"` was killed: `.tab` would make the shared listener call `switchTab(undefined)`, a241 pins Map as not `.tab`, and a lone `role="tab"` with no tablist or arrow keys announces worse. The real gap was that the nav showed the open page only by colour. The open sidebar destination and the open view (Map included) now carry `aria-current="page"`, set and cleared with `.on` through `markCurrent`. a345 guards it.
+    - [ ] (cycle 25) Check with a screen reader (NVDA or VoiceOver) on /dev/: Jobs → Pipeline → Map should each be announced as "current page", and only one view at a time.
+    - [ ] (cycle 25) The action centre's `#acTabs` (Follow-ups / Money / Production / All) show their state only by colour. They filter a list, so give them `aria-pressed` in `acPaintTabs`.
+  - [ ] Standardize modal close buttons.
 
 ### Phase 3 - Homeowner quote page (quote.html)
 - [ ] EN | ES | FR switch in the header; white logo tile so dark logos never vanish; clear "Deposit due today" vs "Balance on completion"; trust strip (license #, phone, quote valid until); touch-locked signature canvas; hide `#rotCtl` from the default homeowner view; dark mode.

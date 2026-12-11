@@ -2831,3 +2831,10 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Backlogged:** a check by eye at 360px. The bell filters' 11.5px text, which is under the 12px minimum.
   - **Leftover:** `scripts/.cycle8-append.cjs` is still there (empty, untracked). Please delete it.
 
+- **Cycle 25 (a345): the office nav tells a screen reader which page is open.**
+  - **What changed:** the sidebar and the view bars showed the open page only by colour (`.on`). A screen reader said "Jobs, button" whether Jobs was open or not, and the Jobs map's Map button had no state at all. Now the open sidebar destination and the open view get `aria-current="page"`, set and cleared at the same moments as `.on` (`switchTab` and the Map handler, through one helper, `markCurrent`). Dashboard is marked in the markup at load, the same as its `.on`. Nothing visible changed, so light/dark, 360px and es/fr look the same as before.
+  - **Tests run:** new a345 (4 tests). It runs the real `switchTab` and Map handler against a small fake DOM: workspace plus view marking, Map taking and losing the mark, a planted no-op helper that fails, and the load-time markup. Related shell tests (a241, a84, a400, a309, a96, mail-render): 62/62. Full sandboxed suite: **3849 pass, 0 fail, 130 skipped, 3 todo**. Gates: **28/28**.
+  - **Rejected:** the backlog's literal ask, `.tab` + `role="tab"` on `#vtabMap`. `.tab` would make the shared listener call `switchTab(undefined)`, and a241 pins Map as not a `.tab`. A `role="tab"` also promises arrow-key tablist handling that the nav doesn't have. `aria-current` is the standard way to mark nav like this.
+  - **Backlogged:** the action centre's four filter tabs (`#acTabs`) show their state only by colour too. They filter a list rather than switch pages, so they want `aria-pressed`, done in its own slice.
+  - **Leftover:** `scripts/.cycle8-append.cjs` (empty, untracked) is still there. Please delete it.
+

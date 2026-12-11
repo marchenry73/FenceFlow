@@ -1031,3 +1031,40 @@ As proposed. The bell filters' 11.5px text, which is under the 12px minimum, is 
 ### New ideas debated
 1. **A `(pointer:coarse)` variant for touch tablets over 640px.** Still open from cycle 21. Decide after the 360px check by eye.
 2. **The bell filters' 11.5px text and the `.chip-n` 11px counts.** These are under the 12px minimum. **Survives** for Phase 2's font slice.
+
+## 2026-12-11, cycle 25: the office nav marks the current page for screen readers (a345)
+
+### 1. Proposal & competitor benchmark
+- **Backlog item (Phase 2):** "`#vtabMap` gets `.tab` + `role="tab"` (keep a400/a241/a84 green)".
+- **Problem behind it:** the sidebar and the view bars (Jobs: List / Pipeline / Production / Map, plus the Materials and Crew bars) show where you are only with `.on`, which is a colour. A screen reader announces "Jobs, button" whether Jobs is open or not, and Map has no state at all.
+- **Benchmark:** Jobber's and Housecall Pro's web sidebars are links, and the active one carries `aria-current="page"`. That's also the WAI-ARIA Authoring Practices pattern for a nav whose active item is shown visually. Tablists (`role="tab"`) are for panels inside one page, and they come with arrow-key navigation.
+
+### 2. Devil's advocate
+- **"Do what the backlog says: `.tab` + `role="tab"`."** `.tab` is bound by the shared listener to `switchTab(dataset.tab)`, and Map has no `data-tab`, so a click would call `switchTab(undefined)`. a241 pins `#vtabMap` as *not* `.tab` for that reason. A `role="tab"` on one button out of four, with no `role="tablist"` and no arrow keys, would make the announcement worse. **The literal item is killed.**
+- **"Then put the tab roles on the whole bar."** That would need a tablist with roving tabindex and arrow keys on four bars, plus `aria-controls`. It's a much bigger change, and these buttons switch whole pages anyway. **Rejected.**
+- **Clutter, ES/FR, dark mode, 360px:** there's no visual change and no new string. aria-current isn't translated, because screen readers say "current page" in the user's own language.
+- **Tests/ids:** a400 and a309 match `switchTab`'s source text. Those lines are kept verbatim and the new calls go beside them. No id, query or sync path changes.
+- **Drift:** `aria-current` could fall out of step with `.on`. To stop that, every `.on` write on a nav button is paired with a `markCurrent` call on the next line, and a345 asserts they agree after every switch.
+- **Simpler option:** this already is the 90%-for-20% version.
+
+### 3. Refined solution
+`aria-current="page"` on the open sidebar destination and the open view, set and cleared only where `.on` is: `switchTab` and the Map handler. One small helper, `markCurrent(el, on)`, does it. The markup's initial `class="tab on"` Dashboard also gets the attribute. The action centre's `#acTabs` are filters, not pages, so they want `aria-pressed`. That's backlogged.
+
+### 4. Implement
+- `website/dashboard.html`: the `markCurrent` helper with a why-comment, two calls in `switchTab`, two in the Map handler, and the attribute on the Dashboard button.
+- New `tests/a345-office-nav-marks-the-current-page.test.mjs` (4 tests). It lifts the real `switchTab`, `markCurrent` and Map handler into a fake DOM:
+  - dash → pipe → jobs mark the right workspace and view, and `aria-current` always equals `.on`;
+  - Map takes the mark from Production, a switch to Materials clears it, and Jobs takes it back;
+  - **PLANTED:** with a no-op `markCurrent`, nothing is marked;
+  - the markup: Dashboard is marked at load, only one button is, and Map is still a plain `.vtab` with no `role="tab"`.
+
+### 5. Test, re-check & bug hunt
+- a345 + a241 + a84 + a400 + a309 + a96 + mail-render: **62/62**.
+- Full sandboxed suite (tap reporter): **3849 pass, 0 fail, 130 skipped, 3 todo** (3845 + 4).
+- Gates: **28/28**.
+- Re-read the diff line by line. All three pieces are in the same `<script type="module">` (lines 5473-34163), so the function declaration is hoisted before any click. No CSS selects `[aria-current]`, so nothing restyles. A plan-hidden tab redirects to `dash` before the marking loop, so a hidden button is never left marked. A double click repeats the same set and clear, so it's idempotent. Offline state and long strings don't apply.
+- Not checked with a real screen reader: no browser in this session (backlogged).
+
+### New ideas debated
+1. **`aria-pressed` on the action centre's `#acTabs`.** Their state is colour-only too. **Survives** as its own slice.
+2. **Convert the sidebar to `<a href="#jobs">` links.** That would give real URLs and back-button support, but it changes navigation and the remembered-tab logic. **Killed** for an overnight shift.

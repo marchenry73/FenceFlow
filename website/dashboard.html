@@ -2497,7 +2497,7 @@
            every [data-t], so a key on the button itself would delete the
            icon on the first language pass. -->
       <div class="nav-group" data-group="main">
-        <button class="tab on" data-tab="dash"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg><span data-t="tabDash">Dashboard</span></button>
+        <button class="tab on" data-tab="dash" aria-current="page"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg><span data-t="tabDash">Dashboard</span></button>
         <button class="tab" data-tab="jobs"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h7v11h-7zM6.5 3V1.8h3V3M6.5 7h3M6.5 10h3"/></svg><span data-t="tabJobs">Jobs</span></button>
         <button class="tab" data-tab="cal"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v10h-11zM2.5 7h11M5.5 2v2.5M10.5 2v2.5"/></svg><span data-t="tabCal">Schedule</span></button>
         <!-- Company email. Hidden until can_use_company_mail() answers exactly
@@ -33115,6 +33115,7 @@ function switchTab(name){
     // A sidebar button marks the workspace; a view button marks the view.
     const want = t.closest('#officeSide') ? ws : name;
     t.classList.toggle('on', t.dataset.tab === want);
+    markCurrent(t, t.dataset.tab === want);
   });
   // One bar visible at a time, and only for a workspace that has views.
   document.querySelectorAll('.vbar').forEach(b=>{
@@ -33123,6 +33124,7 @@ function switchTab(name){
   // Any real tab switch closes the Jobs map view, which is not a switchTab
   // target itself (see the #vtabMap handler).
   $('vtabMap').classList.remove('on');
+  markCurrent($('vtabMap'), false);
   $('jobsMapView').style.display='none';
   ['dash','jobs','mail','cal','pipe','prod','materials','crew','time','catalog','reports','automation','settings','billing','trash']
     .forEach(n=>$('tab-'+n).style.display=(n===name)?'block':'none');
@@ -33166,6 +33168,18 @@ function switchTab(name){
 }
 document.querySelectorAll('.tab').forEach(t=>
   t.addEventListener('click',()=>switchTab(t.dataset.tab)));
+
+/* WHICH PAGE YOU ARE ON, FOR A SCREEN READER. `.on` is only a colour, so a
+   blind user heard "Jobs, button" whether or not Jobs was open. aria-current
+   is the nav pattern (not role="tab": these switch whole pages, and a tablist
+   would promise arrow-key handling that a sidebar of fifteen doesn't have).
+   The sidebar marks the workspace and the view bar the view, the same two
+   things `.on` marks. Set and cleared together with `.on`, never alone. */
+function markCurrent(el, on){
+  if (!el) return;
+  if (on) el.setAttribute('aria-current', 'page');
+  else el.removeAttribute('aria-current');
+}
 
 /* The action centre's tabs. Bound once at load, like the nav above: these
    four buttons exist in the markup, they are never rebuilt, and rebinding
@@ -33513,8 +33527,10 @@ $('openImport').addEventListener('click',()=>{ $('impOverlay').classList.add('on
 $('vtabMap').addEventListener('click',()=>{
   ['jobs','pipe','prod'].forEach(n=>{ $('tab-'+n).style.display='none'; });
   document.querySelectorAll('.vbar[data-ws="jobs"] .tab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.vbar[data-ws="jobs"] .tab').forEach(t=>markCurrent(t, false));
   $('jobsMapView').style.display='block';
   $('vtabMap').classList.add('on');
+  markCurrent($('vtabMap'), true);
   renderJobsMap().catch(e=>{
     console.error('renderJobsMap threw:', e);
     $('mapNote').textContent=tr('mapGeocoderDownNote');
