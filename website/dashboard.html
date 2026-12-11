@@ -1243,7 +1243,7 @@
   .mf-item:hover{background:var(--paper)}
   .mf-item.on{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff}
   .mf-n{font-weight:700;font-size:12px}
-  .mf-warn{padding:0 6px;font-size:11px}
+  .mf-warn{padding:0 6px}
   .mail-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
   .mail-toolbar input{flex:1 1 180px;width:auto}
   .mail-sync{font-size:12px;color:var(--muted);min-height:16px;margin:2px 0 6px}
@@ -1507,7 +1507,7 @@
   .jm-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .jm-bar .sub{margin:0}
   .jm-rows{margin-top:10px;max-height:340px}
-  .jm-tag{padding:0 7px;font-size:10.5px;flex:none}
+  .jm-tag{padding:0 7px;flex:none}
   .jm-rows .mr-open{display:block;margin-top:3px;font-size:12px;color:var(--info);text-decoration:underline;text-underline-offset:2px}
   @media(max-width:900px){
     .mail-grid{grid-template-columns:1fr}
@@ -6039,7 +6039,7 @@ const payCell = (rate) => employeesHavePay
 // payCell always did; a per-foot crew member shows their $/ft instead.
 const empPayCell = (e) => (employeesHavePay && e.pay_type === 'PER_FOOT')
   ? (Number(e.per_foot_rate) ? fmtRate(e.per_foot_rate, true) : '—')
-    + ` <span class="pill" style="font-size:11px">${esc(tr('empPayPerFoot'))}</span>`
+    + ` <span class="pill">${esc(tr('empPayPerFoot'))}</span>`
   : payCell(e.hourly_rate);
 const d = s => s ? new Date(s) : null;
 /* THE DAY A JOB IS ON, AS A DATE BOX SHOWS IT: yyyy-mm-dd in the office's own
@@ -10580,7 +10580,7 @@ async function loadSeats(){
           ROLES.map(x => `<option value="${x}"${x === r.role ? ' selected' : ''}>${
             esc(seatRoleLabel(x))}</option>`).join('')
         }</select>${r.requested_role && r.requested_role !== r.role
-          ? ` <span class="pill warn" style="font-size:11px">${
+          ? ` <span class="pill warn">${
               esc(tr('seatAskedToBe', seatRoleLabel(r.requested_role)))}</span>`
           : ''}`
       : `${esc(seatRoleLabel(r.role))}`;
@@ -13674,11 +13674,11 @@ function renderEmployees(){
   $('empRows').innerHTML=employees.map(e=>`
     <tr class="click" data-id="${e.id}"${active(e)?'':' style="opacity:.55"'}>
       <td class="ce-name"><strong>${esc(e.name)||esc(tr('crewUnnamed'))}</strong>${active(e)?''
-        :` <span class="pill" style="font-size:11px">${esc(tr('crewOffCrew'))}</span>`}${workingNow(e)}${
+        :` <span class="pill">${esc(tr('crewOffCrew'))}</span>`}${workingNow(e)}${
         // Nothing assigned to them reaches a phone. Said only when the row
         // itself says so -- see employeeLoginState().
         active(e) && employeeLoginState(e) === 'none'
-          ? ` <span class="pill warn" style="font-size:11px" title="${esc(tr('crewNoLoginTitle'))}">${esc(tr('crewNoLoginBadge'))}</span>` : ''}</td><td class="ce-role${e.role?'':' ce-none'}">${esc(e.role)||'—'}</td>
+          ? ` <span class="pill warn" title="${esc(tr('crewNoLoginTitle'))}">${esc(tr('crewNoLoginBadge'))}</span>` : ''}</td><td class="ce-role${e.role?'':' ce-none'}">${esc(e.role)||'—'}</td>
       <td class="ce-phone${e.phone?'':' ce-none'}">${esc(e.phone)||'—'}</td><td class="ce-email${e.email?'':' ce-none'}">${esc(e.email)||'—'}</td>
       <td class="ce-pay">${empPayCell(e)}</td>
       <td class="ce-act">${e.email?`<button class="btn btn-sm btn-grey resend-invite" data-id="${e.id}">${esc(tr('crewResendInviteBtn'))}</button>`:''}</td>
@@ -14571,7 +14571,7 @@ function renderPay(ot){
       : r.pfJobs ? money(r.gross) + '<div class="sub">' + esc(tr('payPerFootLine', fmtFeet(r.feet), r.pfJobs)) + '</div>'
       : '<span class="sub">' + esc(tr('payPerFootNoneDone')) + '</span>';
     return `<tr>
-      <td>${esc(r.who)}${r.perFoot ? ` <span class="pill" style="font-size:11px">${esc(tr('empPayPerFoot'))}</span>` : ''}</td>
+      <td>${esc(r.who)}${r.perFoot ? ` <span class="pill">${esc(tr('empPayPerFoot'))}</span>` : ''}</td>
       <td>${r.ws.toLocaleDateString(dateLocale())}</td>
       <td class="num">${r.reg.toFixed(2)}</td>
       <td class="num">${r.ot > 0 ? r.ot.toFixed(2) : '—'}</td>
@@ -19805,7 +19805,7 @@ function tierRowHtml(t){
   const needs = tierNeedsRates(t);
   return `<tr>
     <td>${esc(t.name)}${needs
-      ? ' <span class="pill" style="font-size:11px;color:var(--orange-dk)"'
+      ? ' <span class="pill" style="color:var(--orange-dk)"'
         + ' title="' + esc(tr('tierNeedsRatesTitle')) + '">'
         + esc(tr('tierNeedsRatesPill')) + '</span>'
       : ''}</td>
@@ -23534,7 +23534,7 @@ function renderJobCrewAccess(){
   }
   const nameOf = sid => { const e = workerBySync(sid); return (e && e.name) || tr('jobCrewGone'); };
   const badge = sid => employeeLoginState(workerBySync(sid)) === 'none'
-    ? ` <span class="pill warn" style="font-size:10px" title="${esc(tr('jobCrewNoLogin'))}">${esc(tr('crewNoLoginBadge'))}</span>` : '';
+    ? ` <span class="pill warn" style="white-space:normal" title="${esc(tr('jobCrewNoLogin'))}">${esc(tr('crewNoLoginBadge'))}</span>` : '';
   const chip = a => {
     const who = nameOf(a.employee_sync_id);
     return `<span style="${JCA_CHIP}">${esc(who)}${badge(a.employee_sync_id)}` +

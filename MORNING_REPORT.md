@@ -3189,4 +3189,15 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Ideas:**
     - **Deferred:** dropping `nowrap` from every pill (belongs to the Phase 2 nowrap item).
     - **Left for later:** seven inline 11px/10px pill overrides (12px-floor slice, which moves a338's pinned string) and per-status icons.
+- **Cycle 61 — office badges keep the 12px floor (a381).**
+  - **What changed:** nine badges still shrank themselves under the new 12px base: seven inline 11px/10px sizes in built markup (Team per-foot/off-crew/no-login, seat "asked to be", hours per-foot, "needs your rates", the job sheet crew chip's no-login) and the mail "!" / "HOA" tag classes. They now all match the status badges. The crew chip's badge may wrap, so a Spanish "Sin acceso vinculado" can't push the chip off a 360px sheet. Colours and words are unchanged.
+  - **Tests:**
+    - a381: 5 new.
+    - a338's pinned needs-rates string follows.
+    - Full sandboxed suite: 4215 tests, 0 fail. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check; the by-eye step is in NIGHT_SHIFT.md.
+  - **Not permitted:** `node scripts/run-offline-tests.mjs`, and an inline `node -e` edit script, both needed approval. The suite ran as `node --test --import ./scripts/sandbox/register.mjs` instead, and the edits were made with the editor.
+  - **Ideas:**
+    - **Rejected:** one sweep over the ~61 other sub-12px sizes. The owner asked for small slices; table headers come next.
+    - **Deferred:** letting every badge wrap (the Phase 2 nowrap item).
 

@@ -47,7 +47,8 @@ test("the five orange words use --orange-dk", () => {
   assert.match(css, /\.jt-clear\{[^}]*(?:^|[;{\s])color:var\(--orange-dk\)/);
   assert.match(html, /<a href="tel:\$\{tel\}" style="color:var\(--orange-dk\)/, "Call link");
   assert.match(html, /encodeURIComponent\(r\.smsBody\)[^`]*?style="color:var\(--orange-dk\)/, "Text link");
-  assert.match(html, /<span class="pill" style="font-size:11px;color:var\(--orange-dk\)"/, "needs-rates pill");
+  // (2026-12-11 cycle 61: the pill's inline 11px went; it takes the 12px base, a381.)
+  assert.match(html, /<span class="pill" style="color:var\(--orange-dk\)"/, "needs-rates pill");
   // No text anywhere in the office takes brand orange as its colour any more
   // except the logo mark, the active tab underline helpers and icons, which
   // are graphics (3:1). Inline styles in built markup are the easy ones to miss.

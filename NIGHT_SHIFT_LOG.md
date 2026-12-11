@@ -2486,3 +2486,49 @@ As proposed, plus `#jobRows .pill{white-space:normal}`, scoped to the Jobs phone
 ### Ideas debated this cycle
 1. **Drop `nowrap` from `.pill` everywhere now.** **Deferred** to the Phase 2 nowrap item. Desktop table cells were sized around it, and that needs its own look.
 2. **Per-status icons.** **Survives, split out** (see the backlog note).
+
+## 2026-12-11, cycle 61: office badges keep the 12px floor (a381)
+
+### 1. Proposal & competitor benchmark
+This is the first small slice of the Phase 2 "12px minimum font" item, logged by cycle 60. a380 made the `.pill` base 12px, but nine badges still shrank themselves:
+- seven built in script with an inline `style="font-size:11px"` (one 10px): Team per-foot, off-crew and no-login, the seat "asked to be" badge, the hours per-foot badge, the labour tier "needs your rates" badge (pinned by a338), and the job sheet's crew-chip no-login badge (10px)
+- two helper classes: `.mf-warn` 11px (the mail account "!") and `.jm-tag` 10.5px (the job mail "HOA" tag)
+
+**The change:** drop the inline sizes and the helper sizes, so every badge takes the 12px base. Colours, words and ids stay the same.
+
+**How others handle it:** Jobber's and Housecall Pro's tags and badges are one size everywhere, usually 12px semibold. A badge that's smaller than the badge next to it reads as an error. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"Bigger badges push 360px rows wider in es/fr."** Each one was checked:
+  - **Team table (`ce-name`, phone card column 1):** "Fuera de la cuadrilla" at 12px is about 140px, within the column.
+  - **Job sheet crew chip:** the real risk. It's an inline-flex chip (name + badge + Remove), and a nowrap badge can't shrink. "Sin acceso vinculado" at 12px adds about 25px, which could push a long name's chip past the sheet. That one badge now gets `white-space:normal`, so it wraps to the longest word.
+  - **`.jm-tag` "Association" (fr):** it sits in a wrapping row. Fine.
+- **"10px was chosen on purpose for the chip."** The comment doesn't say so, and 10px is under every readability floor. Wrapping is the safer fix.
+- **Tests and ids:** a338 pinned the needs-rates pill's exact `font-size:11px;color:…` string. It now pins `style="color:var(--orange-dk)"`, which keeps its intent (the orange ink). No id, query, string or colour changed.
+- **Dark mode:** colours aren't touched.
+- **Simpler option:** this already is the 20% option. The other ~61 sub-12px text sizes in the office (table headers, hints) are separate slices.
+
+### 3. Refined solution
+As proposed, plus `white-space:normal` on the crew-chip badge only.
+
+### 4. Implement
+- `website/dashboard.html`: seven inline sizes removed (the chip badge's 10px became `white-space:normal`). `.mf-warn` and `.jm-tag` lost their `font-size`.
+- `tests/a338…`: the needs-rates pin follows.
+- New `tests/a381-office-pills-keep-the-12px-floor.test.mjs` (5 tests):
+  - no `<span class="pill…">` anywhere sets an inline font under 12px
+  - the helper classes set no small font and are still used on pills
+  - the seven badges carry no size
+  - the chip badge may wrap
+  - a canary with a planted 11px pill
+
+### 5. Test, re-check & bug hunt
+- a381 5/5. a380, a338, a241 and mail-job-sheet green. Gates **28/28**.
+- Full sandboxed suite: **4215 tests, 4082 pass, 0 fail**, 130 skipped, 3 todo. The trace under "failing tests" is the a26 todo that was already there.
+- `scripts/run-offline-tests.mjs` needed approval tonight, so the suite ran as `node --test --import ./scripts/sandbox/register.mjs`.
+- **Diff re-read:** 9 lines in dashboard.html, all size-only, plus one wrap.
+- **Edge cases:** the `.mail-badge` count bubble stays 11px and round on purpose (a333, a380). A long translated `seatAskedToBe` sits beside a role select in a desktop table cell, so it was left nowrap.
+- **Not checked:** a real-browser look at 360px. The by-eye step is in NIGHT_SHIFT.md.
+
+### Ideas debated this cycle
+1. **Let every inline badge wrap (`white-space:normal` on the base).** **Deferred** to the Phase 2 nowrap item, as in cycle 60. Desktop table cells were sized around nowrap.
+2. **Turn the remaining ~61 sub-12px office sizes into one sweep.** **KILLED for tonight.** Headers, hints and table captions each sit in a layout of their own. The owner's rule is small tested slices, so the next slice is table headers (`th` 11px, which a241 pins).
