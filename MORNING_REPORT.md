@@ -3162,4 +3162,20 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Rejected:**
     - Covering only the write: offline, the check before it is what throws.
     - Failing the whole restore when only the history record failed: the drawing is already back, so that would be false.
+- **Cycle 59 (audit, a379): re-checked the whole branch, then fixed a regression from cycle 55's a375 in the new-job wizard.**
+  - **Audit:**
+    - Full sandboxed suite: 4190 tests, 0 fail.
+    - Gates: 28/28.
+    - Re-read the a375–a378 diffs line by line.
+  - **Bug found:** a375 moved the form clear ahead of the reload. If you closed the wizard while "Add this run" was saving, the run was saved, but the page then hit an error and never refreshed. The new run stayed off the Jobs list until the next load. If you reopened the wizard on another job in that moment, the late reply wiped that job's typed run. An empty error also printed "Error" or "null" in red.
+  - **Now:** a reply that lands after the wizard closed or changed only refreshes the jobs list and leaves the wizard alone. An empty error says "Could not reach FenceFlowApp…".
+  - **Tests:**
+    - a379: 10 new, including a planted copy of the a375 code.
+    - a375 still 7/7. Gates 28/28.
+    - Full sandboxed suite: 4200 tests, 0 fail (only the pre-existing a26 todo listed).
+    - Live tests not run (they reach production). Gradle not run. No real-browser run; the by-eye step is in NIGHT_SHIFT.md.
+    - A shell `cat >> … <<EOF` append needed approval, so the log files were appended with the editor instead.
+  - **Ideas:**
+    - **Kept:** a lint for "late replies touching a closed sheet's state", and a shared test helper.
+    - **Rejected:** a global "unhandled error" toast. It can't give a stuck button back and would hide the sites that still need fixing.
 

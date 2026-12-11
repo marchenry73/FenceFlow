@@ -2390,3 +2390,53 @@ As proposed. One local `thrown(e)` helper inside the handler turns a throw into 
   - If both the insert and the reread fail, the message is "Unchecked + tell the crew yourself", as 'info'.
 - **Found, logged low:** after a saved restore whose reread failed, the old row button stays live. A second press re-reads first, so it's safe.
 - **Not checked:** a real-browser run. The by-eye steps are in NIGHT_SHIFT.md.
+
+## 2026-12-11, cycle 59: adversarial audit; "Add this run" landing after the wizard closed (a379)
+
+### 1. Proposal & competitor benchmark
+**Audit first.** I re-ran everything on the branch. The full sandboxed suite was 4190 tests, 0 fail (only the pre-existing a26 todo listed). The pages.yml gates were 28/28. Then I re-read the diff of the last four fix cycles (a375–a378), line by line, looking for late-reply, null, double-press and message regressions.
+
+**Most serious problem found:** a regression this branch introduced in a375. To clear the form even when the reload throws, a375 moved `wiz.currentRun = wizBlankRun()` ahead of `loadAll()`. But `wizClose()` sets `wiz = null`. So if the owner closes the wizard while "Add this run" is saving, the saved run lands, `wiz.currentRun` throws a TypeError (an unhandled rejection), and `loadAll()` never runs. The new run is missing from the Jobs list until the next load. Before a375, the reload ran first, so the cycle-55 note calling this "pre-existing" was wrong. A second variant: if the wizard is closed and reopened on another job, the late reply clears that other job's typed run. A smaller one, also from a375: its catch used `String(e?.message || e)`, so a thrown `Error("")` printed "Error" and a thrown `null` printed "null" in red. a376–a378 had already avoided that.
+
+**The change:** keep the `wiz` the call started with. If it's gone or replaced when the reply lands, only reload the office list and stop. Use the a376 catch form.
+
+**How others handle it:** Jobber and Housecall Pro save in the background when a form is dismissed mid-save, and the list picks the new row up. A save never writes into a form that has since been replaced. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **Rare.** It needs a close during a call that takes a fraction of a second. But on a slow site connection that's exactly what an impatient owner does, and the cost (a run they think they added doesn't show) leads straight to adding it twice. It's also our own regression, which is the point of an audit cycle.
+- **Simpler 90% option: `if (!wiz)` only,** as cycle 55 suggested. That misses the close-and-reopen case, where a late reply quietly wipes another job's typed run. Comparing against the captured object costs the same one line.
+- **Should the closed case show "Run added" somewhere?** There's nowhere sensible to show it: the wizard is gone, and a toast would be a new string in three languages. The run appearing on the job is the confirmation. Kept silent.
+- **Clutter, ES/FR, dark mode, 360px:** no markup, style or string change.
+- **Tests and ids:** a375's planted-old-code regex expects a one-line catch body, so the a376 form is written on one line. a375 is 7/7. No query, payload or id changed.
+
+### 3. Refined solution
+As proposed. The error branch is left as is: a refusal shows in `#wizRunMsg` even if the wizard closed, which is harmless.
+
+### 4. Implement
+- `website/dashboard.html`, `wizAddRun`: `const started = wiz;` before the rpc, then `if (wiz !== started) { try loadAll; return; }` after the error check. The catch uses the a376 form. 12 lines.
+- New `tests/a379-wizard-add-run-survives-close.test.mjs` (10 tests). It lifts the real function with a live, reassignable `wiz` binding and covers:
+  - closed mid-call: reloads, no throw, no "added" line
+  - closed and reopened on another job: that job's form is kept
+  - still open: unchanged from a375
+  - closed and refused: no reload
+  - `Error("")`, `TypeError("")`, `null`, `undefined` and `""` each fall back to errNetwork
+  - a planted a375 shape, which throws and skips the reload
+
+### 5. Test, re-check & bug hunt
+- a379 10/10, a375 7/7, dashboard-undefined-calls green. Gates **28/28**.
+- Full sandboxed suite: **4200 tests, 4067 pass, 0 fail**, 130 skipped, 3 todo (only the pre-existing a26 todo listed).
+- **Diff re-read:**
+  - `started` is read after the early "needs feet" return, so it's never null at capture.
+  - The double-press guard is unchanged: the button is disabled before the await.
+  - The closed path's `loadAll` is wrapped, so an offline reload can't throw out.
+- **Rest of the audit sweep:**
+  - The a376/a377/a378 handlers read `openJob` after their awaits. `openJob` is only cleared on sign-out, so closing the sheet can't null it. No crash there.
+  - a377 reads `runEdit.run.id` before its await.
+  - No new contrast, i18n or id issues in a372–a374, which were class swaps only, already covered by tests.
+- **Found, logged low:** closing and reopening on the *same* job mid-save leaves the new wizard's run list stale until the next step render.
+- **Not permitted tonight:** a `cat >> … <<EOF` append needed approval, so the log files were appended with the editor instead.
+
+### Ideas debated this cycle
+1. **A global `unhandledrejection` handler that shows "Could not reach FenceFlowApp" for any escaped network error.** It would be a safety net for the remaining bare awaits (Import, the processor picker, seat role). **KILLED.** It can't give a dimmed button back or put back a picker showing an unsaved value, which is the actual harm. It would also print a generic line for benign rejections, and it would hide the remaining sites from the planned lint. Fix each site instead.
+2. **A "late reply" lint for globals that a sheet's Close clears (`wiz`, `runEdit`).** **Survives** (added to NIGHT_SHIFT.md). a379 came from moving one line, and only a rule catches that class. The audit found no other live case, so it can land with no allowlist, next to the planned held-button lint.
+3. **A shared `tests/_grab.mjs` for lifting functions out of dashboard.html.** **Survives, low.** Five files now carry the same 10 lines. Do it opportunistically, not as a churn sweep.
