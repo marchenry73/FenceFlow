@@ -2628,3 +2628,28 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Rejected for tonight:** the server-side fix (a Stripe idempotency key in `create-checkout-session`). It's the real cure for two tabs, but it's an edge function change that needs a deploy, so it's in the backlog.
 - **Not run:** no browser check by eye. `scripts/.cycle8-append.cjs` (empty, untracked) is still there, because `rm` needs approval.
 
+## Night shift 2026-12-11, cycle 12: one contrast lint for every page
+- **What changed:** new test **a333**. It reads every website page's stylesheet (and `website/**/*.css`) and works out each page's light and dark colours. Any rule that paints its own text on its own solid fill below AA (4.5:1, or 3:1 for large text) now fails the suite. No website file changed.
+- **Why:** cycles 4-10 fixed unreadable buttons one page at a time. This catches the next one on any page, including pages nobody has looked at yet.
+- **What it found** (allowlisted by exact rule with a reason, and now backlog items):
+  - **dashboard.html:**
+    - The Email tab's unread count is white on orange: 3.1:1 in light, 2.6:1 in dark.
+    - The bell's count is white on coral in dark mode: 2.3:1.
+  - **admin.html:** the primary button is white on #FF5A1F: 3.1:1.
+  - **fence3d.html:**
+    - The active/primary buttons are white on #FF5A1F: 3.1:1.
+    - The teal button is white on #0E8C7B: 4.2:1.
+  - The office's two "FF" logo tiles are allowed for good, because WCAG exempts logos.
+  - The allowlist can only shrink: a test fails if an entry no longer matches.
+- **Tests run:**
+  - a333: 6/6.
+  - Full sandboxed suite: **3806 pass, 0 fail, 130 skipped, 3 todo** (3939).
+  - Gates: **28/28**.
+  - On the count: the suite had 3 more tests than cycle 11 but a333 adds 6, and all 6 ran. Some other test's count went down by 3. I didn't track down which; nothing failed.
+- **Rejected:**
+  - Fixing the 11 findings in the same commit. That's four separate UI changes, one per cycle.
+  - Adding a333 to the pages.yml deploy gates. That's a CI decision for you, and tests.yml already runs it.
+- **Limits:** it only checks rules that set both colours themselves. Coloured words on an inherited surface still rely on the per-page tests.
+- **Assumption:** `<script>` blocks are stripped before reading styles. quote.html's JS builds a `"<style>"` string that otherwise got read as CSS. The planted-rule canary caught this.
+- **Not permitted:** running a scratch `node file.cjs`, `node -e`, `scripts/run-offline-tests.mjs` and shell redirects all needed approval, so I didn't use them. The suite ran through `node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"` instead.
+

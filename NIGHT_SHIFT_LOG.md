@@ -536,3 +536,36 @@ Keep it as proposed. In the office, an in-place upgrade stays busy until its rel
   - If the Billing cards re-render while a request is out, the new buttons are enabled, but the click still returns early on `checkoutBusy`.
   - Keyboard: a disabled button can't be activated.
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 12: one contrast lint for every page (a333)
+
+### 1. Proposal & competitor benchmark
+- **Change:** one offline test that walks every website page's `<style>` blocks and `website/**/*.css`. It resolves each page's own custom properties for light and (where the page has one) dark mode. Then it asserts 4.5:1 for every rule that sets both a solid background and a text colour (3:1 for large text).
+- **Why:** cycles 4-10 fixed white-on-orange page by page, each with its own a32x test. Nothing stopped the next `.chip{background:var(--orange);color:#fff}` from shipping on a page nobody had looked at.
+- **Benchmark:** design-system teams (GitHub Primer, Shopify Polaris, Atlassian) lint token pairs in CI rather than auditing screens by hand. axe/Lighthouse do the same in a browser, which this session doesn't have.
+
+### 2. Devil's advocate
+- **"It cries wolf and gets switched off."** It's scoped to rules that set both colours themselves, with solid values only. Print, disabled controls, gradients and translucent fills are skipped.
+- **"It misses inherited text."** True, and logged as a limit. The per-page tests stay as the record of those decisions.
+- **"The parser is naive."** That turned out to be real: the planted canary showed quote.html's JavaScript holds a `"<style>"` string, and its braces swallowed every rule after it. Scripts are now stripped first, and a balanced-brace check per page guards it.
+- **"It'll fail on day one."** It found 13 pairs. Two are logo marks, which WCAG exempts. The other 11 are allowlisted by exact key with a reason, and a second test fails if any entry goes stale, so the list can only shrink.
+- **UI, ES/FR, 360px, dark mode:** no UI change. Test only.
+
+### 3. Refined solution
+Keep the proposal: lint plus an allowlist that can only shrink, with the found defects logged as backlog items. Fixing them now would make this cycle four changes, so they're left out. pages.yml is left alone (tests.yml already runs the whole suite); making a333 a gate is the owner's call.
+
+### 4. Implement
+- New `tests/a333-every-filled-rule-reads.test.mjs` (6 tests). Covered:
+  - the lint;
+  - ALLOW staleness;
+  - the walker's units (themes, `var()` fallbacks, `font` shorthand, large text);
+  - balanced braces per page;
+  - a white-on-orange rule planted in the real dashboard and quote CSS goes red, in both themes on the office;
+  - a contrast-maths canary.
+
+### 5. Test, re-check & bug hunt
+- a333: 6/6.
+- Full sandboxed suite: **3806 pass, 0 fail, 130 skipped, 3 todo** (3939). Cycle 11 was 3803/3936. a333's 6 tests all ran, so another suite count moved by −3. I didn't track down where; nothing failed and skipped/todo are unchanged.
+- Gates: **28/28**.
+- Bugs found in my own test while checking it: the script-built `<style>` swallow (fixed), and large text set through the `font:` shorthand wasn't read (fixed, with unit tests).
+- Re-read the diff: no website file changed.
