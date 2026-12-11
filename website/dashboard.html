@@ -990,7 +990,13 @@
   .person .fig span{font-size:12px;color:var(--muted)}
   /* A dot, not a coloured name: colour alone is never the only carrier. */
   .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
-  .dot.act{background:var(--series-3)}.dot.ina{background:#B9C0CA}
+  .dot.act{background:var(--series-3)}
+  /* Inactive is a HOLLOW ring in --muted, not a pale fill: #B9C0CA was 1.8:1 on
+     a white card and told active from inactive by colour alone. The ring is a
+     shape cue (colour-blind safe) and --muted clears 3:1 in light and dark. An
+     inactive record's dot also carries role=img + repPeopleNotActive (renderPeople),
+     since the card is a button and the dot was its only "left" cue. a398 */
+  .dot.ina{background:transparent;box-shadow:inset 0 0 0 2px var(--muted)}
 
   .scorecard{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
   .sc-head{background:var(--brand-ink);color:#fff;padding:16px 18px;display:flex;
@@ -17698,8 +17704,10 @@ function renderPeople(timesIn){
       ? '<div class="fig" style="margin-top:8px"><span class="pill wait">'
         + esc(tr('repPeopleWaitingWord', fmtHrs(c.pendingH))) + '</span></div>'
       : '';
+    const dotSays = c.emp && c.emp.is_active === false
+      ? ' role="img" aria-label="' + esc(tr('repPeopleNotActive')) + '"' : ' aria-hidden="true"';
     return '<button class="person' + (openPerson === c.key ? ' on' : '') + '" data-person="' + esc(c.key) + '">'
-      + '<div class="nm"><span class="dot ' + (live ? 'act' : 'ina') + '"></span>' + esc(c.name) + '</div>'
+      + '<div class="nm"><span class="dot ' + (live ? 'act' : 'ina') + '"' + dotSays + '></span>' + esc(c.name) + '</div>'
       + '<div class="rl">' + esc(c.emp?.role || (c.emp ? tr('repCrewNoRole') : tr('repCrewNoOneOnShift'))) + '</div>'
       + '<div class="fig">'
       +   '<div><b>' + fmtHrs(c.hours) + '</b><span>' + esc(tr('repPeopleHoursWord')) + '</span></div>'

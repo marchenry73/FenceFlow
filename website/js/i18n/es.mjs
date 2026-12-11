@@ -1709,6 +1709,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     repCashNegNoteWord:'El pago no es visible para su cuenta',
     repScPerFoot:'%s por pie', repScPerHour:'%s por hora',
     repScNoLongerActive:' · ya no está activo',
+    repPeopleNotActive:'Ya no está activo',
     repScHoursLabel:'Horas', repScLabourCostLabel:'Costo de mano de obra', repScJobsLabel:'Trabajos',
     repScDaysLabel:'Días en obra', repScShiftsLabel:'Turnos',
     repScAvgShiftLabel:'Turno prom. (h)', repScLongestLabel:'Más largo (h)',

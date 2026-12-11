@@ -1709,6 +1709,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     repCashNegNoteWord:'La paie n\'est pas visible pour votre compte',
     repScPerFoot:'%s par pied', repScPerHour:'%s de l\'heure',
     repScNoLongerActive:' · plus actif',
+    repPeopleNotActive:'Plus actif',
     repScHoursLabel:'Heures', repScLabourCostLabel:'Coût de main-d\'œuvre', repScJobsLabel:'Chantiers',
     repScDaysLabel:'Jours sur place', repScShiftsLabel:'Quarts',
     repScAvgShiftLabel:'Quart moy. (h)', repScLongestLabel:'Plus long (h)',

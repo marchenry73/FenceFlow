@@ -3296,3 +3296,81 @@ The 12px change, plus `.person .fig` gets `flex-wrap:wrap; gap:6px 14px`. At 360
   - Keyboard: the card is still a `<button>`, unchanged.
 - **Found, not fixed (backlog):** `.dot.ina{background:#B9C0CA}` is a hardcoded colour (the inactive crew dot) with no dark-mode value. It sits beside the name, so it's a graphic (3:1 needed). Measure it on dark `--surface` and give it a token.
 - **Not run:** live tests, Gradle and a real-browser check.
+
+## 2026-12-11, cycle 78 (ADVERSARIAL AUDIT): the inactive crew dot fails 3:1 in light mode and is colour-only; now a --muted ring with a spoken label (a398)
+
+### Audit
+- **Full sandboxed suite at HEAD (0c85a31c), before any change:** 4311 tests, 4178 pass, **0 fail**, 130 skipped, 3 todo (the known a26 items).
+- **Re-read a394-a396 line by line** (the three most recent offline-recovery fixes: the App logins mail tick, device-key Revoke/Make a key, and the device-key list/lock reads).
+  - Every thrown call now lands on the same path as a refusal.
+  - `saveDeviceLock`'s `finally` only re-enables the box when `dkLockLoaded` is true, and `loadDeviceLock` can no longer throw, so the catch's re-read is safe.
+  - No double-submit window: Revoke, Make a key and the tick are all disabled across their await.
+  - No role leak: the lock box stays disabled for non-owners on every path.
+  - Residue, cosmetic: an exception with an EMPTY message shows "Could not save that: " with nothing after it (debated below).
+- **Re-read a380-a397's CSS** for contrast and dark mode. Only one raw hex graphic remains in the people layout: the queued `.dot.ina{background:#B9C0CA}`.
+- **Measured it:**
+  - Dark mode, on `--surface` #131C2B: about 9.3:1. Fine.
+  - **Light mode, on the white card: 1.83:1.** That's under the 3:1 a meaningful graphic needs (WCAG 1.4.11).
+  - Worse, active (green fill) vs inactive (grey fill) differ **only by colour** (1.4.1). The card is a `<button>` whose accessible name had no "inactive" word at all. The tap-open scorecard says "· no longer active"; the card itself didn't.
+  - So the item is more serious than its "low" tag, and it's the most serious real defect this audit found.
+
+### 1. Proposal & competitor benchmark
+- Make the inactive dot a hollow ring in `var(--muted)` instead of a pale fill.
+- Give an inactive crew member's dot a translated spoken label.
+- Benchmark: Jobber's team list and Housecall Pro's employee list mark deactivated people with a word or an outlined/"off" glyph, never just a lighter dot. Slack's presence dots use filled = active and hollow = away for exactly this reason (colour-blind users).
+
+### 2. Devil's advocate
+- **"Just change the hex to a darker grey."** That fixes 1.4.11 but leaves 1.4.1 (two dots of the same shape, told apart by hue). It also needs its own dark value. `var(--muted)` is already a themed token that clears 3:1 in both modes. The ring costs one declaration.
+- **Clutter for a non-technical owner:** none. Same 8px dot, same place. A ring reads as "off" to most people.
+- **ES/FR length:** the label is spoken only and never takes layout. "Ya no está activo" / "Plus actif".
+- **360px:** the dot's size and flex box are unchanged.
+- **Dark mode:** `--muted` #93A1B5 on #131C2B is about 6.7:1. Light #5A6577 on white is about 5.9:1.
+- **Print / forced colours:** box-shadow drops when backgrounds aren't printed and in Windows High Contrast. So did the old background fill, so it's no worse.
+- **Tests / ids / queries:** no id, no query, no data change. No test pinned the hex. a397's 1500-char window from the empty-state branch **did** break on the first draft (see 5).
+- **Who's "inactive":** `live` is false both for `is_active === false` and for time with no employee record. Only the first gets the spoken label, because the second already says "No crew member on the shift" on its role line. Both get the ring, as both got the grey before.
+- **Simpler 90% option:** the ring alone, with no label. That fixes sighted users only, and the label is one ternary plus one key. Keep both.
+
+### 3. Refined solution
+As proposed. The label is a new key `repPeopleNotActive` rather than `repScNoLongerActive` with its " · " stripped by a regex, which would be brittle. Live and no-record dots are `aria-hidden="true"`, so screen readers don't hear empty images.
+
+### 4. Implement
+- `website/dashboard.html`:
+  - `.dot.ina{background:transparent;box-shadow:inset 0 0 0 2px var(--muted)}`, with a comment.
+  - In renderPeople, `const dotSays = …` builds the attribute string and the dot span appends it.
+- `en/es/fr.mjs`: `repPeopleNotActive` ("No longer active" / "Ya no está activo" / "Plus actif").
+- New `tests/a398-inactive-crew-dot-is-a-ring.test.mjs` (6 tests):
+  - no hex on the dot;
+  - the ring;
+  - the active dot and size unchanged;
+  - `--muted` on `--surface` is at least 3:1, computed from the light and dark token blocks;
+  - the label/aria-hidden wiring;
+  - the key in all three languages, with no leading separator.
+
+### 5. Test, re-check & bug hunt
+- **First draft broke a397** ("cards still render the three figures"). Its window is 1500 chars from the FIRST `$('peopleCards').innerHTML`, which is the empty-state branch, and my comment lines pushed `repPeopleJobsWord` out of it.
+  - Fix 1: move the logic into `dotSays`. Still out by a few chars.
+  - Fix 2: drop the inline comment; the rationale lives in the CSS comment. Green.
+  - I didn't widen a397's window: an existing test stays untouched. Logged as test debt.
+- a398 6/6, a397 7/7. `node scripts/run-pages-gates.mjs`: **28/28**.
+- Full sandboxed suite: **4317 tests, 4184 pass, 0 fail**, 130 skipped, 3 todo. That's +6, exactly a398.
+- **Diff re-read:** line by line. One CSS rule plus comment, one const, one span, three i18n lines.
+  - `esc()` wraps the label in an attribute with double quotes. `esc` escapes `"`, which the other attribute builders in renderPeople already rely on.
+- **Edge cases:**
+  - An employee with `is_active` null/undefined: live, so a green fill with no label (as before).
+  - A deleted employee with hours still on record (`c.emp` absent): a ring, silent, and the role line explains it.
+  - A selected card (`.person.on`): the ring keeps `--muted` on the surface, since only the border changes.
+  - Keyboard: unchanged.
+- **Not run:** live tests, Gradle and a real-browser/screen-reader check (queued by eye).
+
+### New ideas debated
+1. **Office-wide offline strip** (one `navigator.onLine` + `online`/`offline` listener, with a thin "You're offline; changes won't save" bar under the header).
+   - For: a394-a396 and a366-a379 each patched one button's offline recovery. One strip would tell the owner *before* they tap.
+   - Against: `navigator.onLine` lies (it's true on captive Wi-Fi). It's a new fixed element at 360px that competes with the header. And it adds a string in three languages.
+   - **Survives, scoped:** show only on the `offline` event (a reliable negative), never claim "online", and put it in the existing `.msg` style above the tab content. Queued as a medium item.
+2. **Empty exception message → "Could not save that: "** (dkLockSaveFailed and similar `tr(key, e.message || '')` sites).
+   - For: a real, if rare, blank tail.
+   - Against: `plainError` already swaps every network-shaped message, so only a message-less exception reaches it, which needs a non-Error throw.
+   - **Survives as low:** one sweep, `e.message || tr('errNetwork')`, across all `tr(…Failed, e.message || '')` sites in one cycle.
+3. **A shared `.sr-only` utility class** (dashboard.html only has the collapsed-rail one inline).
+   - Against: `role="img"` + `aria-label` and `aria-label` on buttons already cover every current case. A class with no user nobody needs is dead CSS, and cycle 72 just swept dead CSS.
+   - **KILLED** until a fix needs hidden text inside a non-button.

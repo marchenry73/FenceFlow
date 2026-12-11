@@ -3407,3 +3407,15 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Not permitted:** writing the suite output to a temp file with a chained `grep` needed approval, so I re-ran the suite and filtered it through a pipe instead.
   - **Found:** the inactive crew dot is a raw hex (`#B9C0CA`) with no dark-mode value (backlog).
 
+- **Cycle 78 (audit, a398): the inactive crew dot on Reports > "Your people" can be seen and heard.**
+  - **Audit:** before any change, the full sandboxed suite was green (4311 / 4178 pass / 0 fail). I re-read the three newest offline fixes (a394-a396) line by line and found no defect, only a cosmetic blank tail when an error has no message.
+  - **Worst real problem found:** the grey "no longer active" dot was 1.8:1 on the white card in light mode (3:1 is required). It was also told apart from the green "active" dot by colour alone, and a screen reader heard nothing.
+  - **What:** the inactive dot is now a hollow ring in the themed muted ink (about 5.9:1 light, 6.7:1 dark). A crew member marked inactive is announced as "No longer active" / "Ya no está activo" / "Plus actif". Layout, size and data are unchanged.
+  - **Tests:** new a398 (6 tests, including a contrast check computed from the light and dark tokens). a397 still green. Gates 28/28. Full sandboxed suite: 4317 tests, 4184 pass, 0 fail, 130 skipped, 3 known todo.
+  - **Hiccup:** my first draft broke a397, whose 1500-character window starts at the empty-state branch. I compacted the code rather than edit an existing test, and logged the brittle window as test debt.
+  - **Ideas:**
+    - **Survives:** an offline strip shown only on the browser's `offline` event (medium).
+    - **Survives:** a sweep so that an error with no message says the translated network line instead of ending in ": " (low).
+    - **Killed:** a shared `.sr-only` class. Nothing needs it yet.
+  - **Not run:** live tests, Gradle, and a real-browser or screen-reader check (queued by eye).
+

@@ -1737,6 +1737,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     repCashNegNoteWord:'Pay is not visible to your account',
     repScPerFoot:'%s per foot', repScPerHour:'%s an hour',
     repScNoLongerActive:' · no longer active',
+    repPeopleNotActive:'No longer active',
     repScHoursLabel:'Hours', repScLabourCostLabel:'Labour cost', repScJobsLabel:'Jobs',
     repScDaysLabel:'Days on site', repScShiftsLabel:'Shifts',
     repScAvgShiftLabel:'Avg shift (h)', repScLongestLabel:'Longest (h)',
