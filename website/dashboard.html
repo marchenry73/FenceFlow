@@ -32115,6 +32115,12 @@ function tplFormFill(t){
 }
 
 async function saveTemplate(){
+  // Save is held while the write is out. Without it a double tap on a new
+  // template saved it, then the second insert hit mail_templates_company_name_idx
+  // and painted a red unique violation over "Saved". The check here as well as
+  // the dimmed button, the a355 way, so any later Enter path is held too. a362.
+  const saveBtn = $('mtp_save');
+  if (saveBtn && saveBtn.disabled) return;
   const name = $('mtp_name').value.trim();
   // A template with no name cannot be picked out of a list later, so it is
   // refused here rather than saved as "(untitled)" three times over.
@@ -32124,9 +32130,18 @@ async function saveTemplate(){
     name, subject: $('mtp_subject').value.trim(), body: $('mtp_body').value,
     updated_at: new Date().toISOString(),
   };
-  const res = tplEditing
-    ? await db.from('mail_templates').update(row).eq('id', tplEditing).select('id').maybeSingle()
-    : await db.from('mail_templates').insert(row).select('id').maybeSingle();
+  if (saveBtn) saveBtn.disabled = true;
+  let res;
+  try {
+    res = tplEditing
+      ? await db.from('mail_templates').update(row).eq('id', tplEditing).select('id').maybeSingle()
+      : await db.from('mail_templates').insert(row).select('id').maybeSingle();
+  } catch (e) {
+    // Offline: the request throws instead of answering. The form keeps what
+    // was typed.
+    return msg('mtp_msg', plainError((e && e.message) || String(e)), 'err');
+  }
+  finally { if (saveBtn) saveBtn.disabled = false; }
   if (res.error) { msg('mtp_msg', plainError(res.error.message), 'err'); return; }
   msg('mtp_msg', tr('setTplSaved'), 'ok');
   tplFormFill(null);

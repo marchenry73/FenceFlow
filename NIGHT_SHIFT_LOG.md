@@ -1780,3 +1780,43 @@ A `wizCatAdding` flag checked first, plus the button dimmed. On a saved insert t
 1. **Hold Settings → Mail templates' Save (`saveTemplate`).** **Survives**, low. It's the a355 pattern: a double tap paints a unique-violation error over "Saved". Backlogged.
 2. **Disable "Looks right" while an add or re-price is out.** **Survives as a check first.** `wizCommitEstimate` sends `expectedUpdatedAt`, so a stale commit is probably refused with a 409 and re-run already. Confirm before adding UI state.
 3. **One shared `holdWhile(btn, fn)` helper for every guarded button on the page.** **Killed for now.** Thirteen guarded sites each differ: Enter paths, flags for rebuilt buttons, whether to hold through the reload. Several tests lift these functions whole, so a helper would have to be injected into each harness. A refactor across the page for no change in behaviour isn't worth the risk overnight.
+
+## 2026-12-11, cycle 42: Settings → Mail templates' Save is held while its write is out (a362)
+
+### 1. Proposal & competitor benchmark
+Hold `#mtp_save` while `saveTemplate`'s insert or update is out, the same way a355 holds Mail labels' Add. Today a double tap on a NEW template saves it, clears the form, and then the second insert hits `mail_templates_company_name_idx` and paints a red unique-violation error over "Saved". The office is told a save that worked failed, and may then type the template again. Jobber, Housecall Pro and Gmail's own templates all dim the Save control while a save is in flight and show one outcome.
+
+### 2. Devil's advocate
+- **No data harm:** the unique index already stops a second row, so this is "only" a wrong message. But a wrong red error on a save that worked is exactly what makes a non-technical owner distrust the app, and a355 fixed the same case for labels.
+- **Clutter, ES/FR, dark mode, 360px:** none. No new text and no new element; the dimmed state is the existing `.btn:disabled` look, built on theme tokens.
+- **Tests/ids/queries:** `#mtp_save`'s id, type and wiring are unchanged, and the row written is byte-for-byte the same. No test pinned `saveTemplate`'s text. No RLS, sync or schema change.
+- **Simpler option:** disabling the button alone would cover the tap. The in-function check costs one line and covers a future Enter path the way a355 does.
+
+### 3. Refined solution
+The a355 pattern: refuse while Save is disabled, dim it around the write, and give it back in `finally`. A thrown (offline) request now shows a message and keeps the typed form. Before, it was an unhandled rejection with no feedback.
+
+### 4. Implement
+- `website/dashboard.html`: `saveTemplate` now has a guard plus try/catch/finally around the write.
+- New `tests/a362-mail-template-saves-once.test.mjs` (6 tests) lifts the real `saveTemplate` and `tplFormFill` into a hand-answered db stub:
+  - A double tap writes one row, and there's no red over "Saved".
+  - An edit updates by id, once.
+  - An error and an offline rejection each give Save back, show a message and keep the form.
+  - A blank name writes nothing.
+  - PLANTED: without the guard, two inserts.
+  - The wiring is intact.
+
+### 5. Test, re-check & bug hunt
+- a362 6/6. Gates **28/28**.
+- Full sandboxed suite: **4087 tests, 3954 pass, 0 fail**, 130 skipped, 3 todo. That's +9 for a362's 6, the known two-way drift from a data- or date-driven test (see cycles 27 and 28).
+- Diff re-read:
+  - `finally` always gives Save back, including on the early `return` from the catch.
+  - `res` is only read after a write that didn't throw.
+  - The blank-name path returns before the button is touched.
+- Bugs found, both pre-existing and backlogged:
+  - An update to a template deleted elsewhere matches 0 rows and still says "Saved".
+  - Opening a template from the list while a save is out gets the form wiped when the save lands.
+- Not checked by eye: there's no browser here (backlogged).
+
+### New ideas debated
+1. **Treat `!res.data` after an update as "template gone".** **Survives**, low. It's a one-line, honest-message fix, but it belongs in its own cycle with its own test.
+2. **Hold the template list's delete × while its delete is out.** **Killed.** A second delete of the same id matches 0 rows with no error, and the list just reloads, so no wrong message ever shows.
