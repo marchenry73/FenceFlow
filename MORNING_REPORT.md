@@ -2866,3 +2866,19 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Assumption:** this cycle's instructions were cut off after "If NIGHT_SHIFT.md has no Competitor". NIGHT_SHIFT.md already has a Benchmarks line (Jobber, mySalesman, Housecall Pro, ServiceTitan, ArcSite, CompanyCam, QuoteIQ), so I treated that as the competitor section and didn't add another.
   - **Not permitted:** appending to the log with a shell redirect needed approval, so I used the file editor instead. `scripts/.cycle8-append.cjs` (empty, untracked) is still there.
 
+- **Cycle 28 (a348): a double tap on Business Settings' Save no longer leaves a duplicate vinyl template.**
+  - **What changed:** `saveSettings` had no in-flight guard, so a double tap ran every write twice. The harmful one: when the vinyl boxes are filled and the company has no default vinyl template of its own yet, each save asks the server for a *new* template. A double tap left a second "Vinyl privacy 6 ft" in every run's template picker and on every phone. Save is now disabled while the save is out, the same pattern as saveJob and the crew editor (a347). The unsaved-changes bar's Save is covered too, because it clicks the same button. An offline throw now shows the usual error instead of nothing. There's no new string or layout; the fade is the existing themed disabled style, so light/dark, 360px and es/fr are unchanged.
+  - **Sweep:** payment methods' Save was already guarded. Catalog items, fix-time and the run editor are still to check.
+  - **Tests run:**
+    - New a348 (4 tests, including a planted copy without the guard that makes two templates).
+    - The ten existing files that lift or read `saveSettings`: 81/81.
+    - Full sandboxed suite: **3867 pass, 0 fail, 130 skipped, 3 todo**.
+    - Gates: **28/28**.
+    - Not checked by eye (no browser).
+  - **Rejected:**
+    - Moving the body out of `saveSettings`. Six harnesses lift that one function whole, so the body is nested in place instead.
+    - Re-indenting the nested body: a ~270-line whitespace diff for no behaviour change.
+  - **Backlogged:** a server-side fix, so `save_build_template` reuses the company's existing vinyl default (needs a migration and review), and a check by eye.
+  - **Assumption:** the instructions were cut off again after "If NIGHT_SHIFT.md has no Competitor". The existing Benchmarks line serves as the competitor section, as in cycle 27.
+  - `scripts/.cycle8-append.cjs` (empty, untracked) is still there; deleting it needs approval.
+

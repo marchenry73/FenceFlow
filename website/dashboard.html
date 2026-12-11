@@ -29145,6 +29145,20 @@ async function loadSettings(){
 
 async function saveSettings(){
   if(!canEdit()) return;
+  // Save is held while the save is out, as saveJob and saveEmp are. A double
+  // tap ran every write twice, and on a company's first vinyl defaults each
+  // save_build_template call minted its own template (no sync_id yet), so a
+  // second "Vinyl privacy 6 ft" was left in every run's template picker. The
+  // body stays nested in here because six test harnesses lift this one
+  // function whole. A thrown (offline) request becomes the usual message
+  // instead of a stuck button. a348.
+  const saveBtn = $('saveSettings');
+  if (saveBtn) saveBtn.disabled = true;
+  try { await writeSettings(); }
+  catch (e) { msg('setMsg', String(e?.message || e), 'err'); }
+  finally { if (saveBtn) saveBtn.disabled = false; }
+
+  async function writeSettings(){
   // A blank number field is "I did not set this", not "set this to zero".
   //
   // num('') is 0, so leaving a box empty used to write a real zero over a real
@@ -29417,6 +29431,7 @@ async function saveSettings(){
   const sp = await db.rpc('my_setup_progress');
   setupSteps = sp.error ? [] : (sp.data || []);
   renderSetup();
+  } // writeSettings
 }
 
 /* ---------- the company's logo ----------

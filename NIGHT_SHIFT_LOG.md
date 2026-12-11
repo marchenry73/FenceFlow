@@ -1161,3 +1161,49 @@ As proposed, plus a catch, so a thrown fetch (offline) becomes the usual error m
 
 ### New ideas debated
 1. **Sweep the other sheets' Save buttons (settings, catalog items, fix-time) for the same gap.** **Survives:** next audit.
+
+## 2026-12-11, cycle 28: Business Settings' Save is held while its save is out (a348)
+
+### 1. Proposal & competitor benchmark
+- **Item:** cycle 27's surviving idea, "sweep the other sheets' Save buttons for double submit", starting with the two Settings buttons.
+- **Payment methods:** `savePaymentMethods` already disables its button in try/finally. **No defect.**
+- **Defect found in `saveSettings`:** there was no in-flight guard, so a double tap ran every write twice. Most of those writes are idempotent updates, but one isn't. When the vinyl boxes (post spacing, panel width/height, bags) are filled and the company has no default VINYL template of its own yet, `vinylDefaultTemplatePayload` sends `sync_id: undefined`, and `save_build_template` mints a new template on each call. The second call demotes the first (`is_default = false where sync_id <> sid`), but the first stays, so a duplicate "Vinyl privacy 6 ft" shows up in every run's template picker and syncs to every phone. A double tap also sent two `my_setup_progress` reads and two companies updates.
+- **Fix:** disable `#saveSettings` while the save is out, the same pattern as saveJob and saveEmp (a347).
+- **Benchmark:** Jobber's and Housecall Pro's company-settings pages disable Save and show a spinner until the server answers. ServiceTitan's settings forms do the same.
+
+### 2. Devil's advocate
+- **"Six harnesses lift `saveSettings` whole (a7, a10, a12, a24, a92, a245). Splitting it would break them all."** True, and that's why the body isn't moved out. It's wrapped as a nested `writeSettings` inside the same function, with its text unchanged (not even re-indented), so every lift and every planted `.replace` still finds what it looks for. The guard uses `if (saveBtn)` so a harness whose `$` returns nothing still runs.
+- **"The validation refusals return before any write, so disabling first and releasing in `finally` flickers."** The refusals return synchronously inside `writeSettings`, and `finally` runs in the next microtask, before any paint or click. There's no visible flicker, and a348 asserts that Save is usable after a refusal.
+- **"A read-only role's Save is disabled by the role sweep, and `finally` would re-enable it."** No. The `canEdit()` return comes before the disable, so it never reaches `finally`. a348 asserts this.
+- **"The unsaved-changes bar's Save calls `$('saveSettings').click()`."** `click()` on a disabled button fires nothing, so the bar is deduped too.
+- **"Save stays faded through `reloadTemplates` and `my_setup_progress`, after 'Saved' already shows."** That's a few hundred ms on a normal connection, and it's the honest state, because writes are still landing. Releasing earlier would let a second tap overlap the template reload. **Accepted.**
+- **"Fix it on the server: make `save_build_template` upsert the company's one VINYL default."** That's a migration on a live RPC. **Not for an overnight shift.** Backlogged as a server-side note.
+- **Clutter, ES/FR, dark mode, 360px:** there's no new string or layout. The fade is the existing themed `.btn:disabled`, and a341's 44px floor is unchanged. The catch shows the raw error, as the existing `error.message` paths in this function already do.
+- **Tests/ids/queries/RLS:** no id, query, payload or RLS change.
+- **Simpler option:** this already is the simple option: one disable, one try/finally.
+
+### 3. Refined solution
+As proposed, plus a catch, so a thrown (offline) request shows the usual `setMsg` error instead of an unhandled rejection.
+
+### 4. Implement
+- `website/dashboard.html` `saveSettings`: a disable / try / catch / finally around a nested `writeSettings()` that holds the unchanged body, with a comment saying why.
+- New `tests/a348-settings-save-once.test.mjs` (4 tests). It lifts the real `saveSettings` and `vinylDefaultTemplatePayload` and drives them with a hand-answered `save_company_settings` and a click that respects `disabled`:
+  - a triple tap: one settings write, one template (panel width 8), and Save back with "Saved";
+  - an error and an offline rejection both give Save back with an `err` message, and no template is written;
+  - a refused validation (waste 250%) leaves Save usable, and a read-only role's disabled Save stays disabled;
+  - **PLANTED:** with the guard lines stripped, a double tap writes twice and makes two templates, each with `sync_id` undefined.
+
+### 5. Test, re-check & bug hunt
+- a348: **4/4**. The ten files that lift or read `saveSettings` (a7, a8, a10, a12, a18, a24, a241, a245, a253, a92): **81/81**.
+- Full sandboxed suite: **3867 pass, 0 fail, 130 skipped, 3 todo** (4000 total). The only "failing" entry is a26's known todo. Gates: **28/28**.
+- Pass count: +7 for a348's 4 (last cycle it was +2 for 5). The drift goes both ways, so it's a data- or date-driven case count, not a lost test. Closed in the backlog.
+- Re-read the diff line by line:
+  - The nested function's comments ("declared below in this same function and hoists") are still true.
+  - `isValidCompanyEmail` and `overtimeRuleFrom` hoist within `writeSettings`, as before.
+  - Every early `return msg(...)` now returns from `writeSettings`, then `finally` releases.
+  - Double tap: blocked. Enter or Space on a disabled button fires nothing. Offline: caught. Long strings and huge numbers never reach the guard.
+- Not checked by eye: no browser.
+
+### New ideas debated
+1. **Server-side: make `save_build_template` reuse the company's existing VINYL default when it's called with no `sync_id` and `is_default`.** That would also cover two tabs or office + phone. **Survives** to the backlog (it needs a migration and review).
+2. **Re-indent `writeSettings`' body.** **Killed:** it's a ~270-line whitespace diff that risks breaking the planted `.replace` strings in six harnesses, for no change in behaviour.
