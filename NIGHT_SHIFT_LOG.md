@@ -629,3 +629,32 @@ Keep as proposed.
 - Gates: **28/28**.
 - Re-read the diff: `esc()` wraps every `tr()` (translations contain apostrophes and `’`). The reason paragraph has no `data-t`. Buttons keep their ids, so the click handlers still bind. Language switch: `applyStaticText()` sets `textContent = tr(k)` on each `data-t` node, so the screen repaints.
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 15: the admin console's orange buttons and words read (a333 KNOWN, a335)
+
+### 1. Proposal & competitor benchmark
+- **Change:** admin.html gets the office's CTA pair (`--cta` / `--on-cta` / `--cta-hover`: light #C43B08 / white / #A33006, dark #FF7A45 / navy #0B111C / #FF9466) in all three theme forms. `button.primary` uses it, and its two KNOWN lines leave a333's allowlist.
+- **Why:** every action on the console (Sign in, Add a company, Reinstate, Start trial, Make customer, Save, Send) was white on #FF5A1F, 3.1:1 in both themes.
+- **Benchmark:** Stripe's and Supabase's dashboards use one accessible primary across the customer app and the internal console. Matching the office's pair is the same move, and it costs nothing new.
+
+### 2. Devil's advocate
+- **"It's an internal page read by one person. Why bother?"** It's the page that grants and suspends paying companies, opened many times a day, often on a phone. And the fix is token reuse: the cost is close to zero.
+- **"Only the button? The page has orange text too."** Right. a333 only sees rules that set their own fill. Measuring the rest: "View stack" (`button.linklike`) is #FF5A1F on white, 3.1:1 at 12.5px. The KPI notes (`.stat .note`) are #B23800, fine on white (6.1:1) but 2.8:1 on dark #141C29. Both are the same orange role, so they take `--cta` in this slice (6.6:1 dark, 5.3:1 light). `button.danger` (red text, about 3.9:1 in light) is a different role (danger), so it goes to the backlog.
+- **Dark mode / 360px / ES/FR:** colour only. No size, padding, wrap or text changed. Every `.primary` sits on `--surface` or a dialog surface, never the navy header (checked all 16 uses).
+- **Tests/ids:** no markup, id or JS changed. No existing test pinned `--orange-dk` or the old fill.
+- **Simpler option?** This is the simple one: three token lines and four declarations.
+
+### 3. Refined solution
+Keep it, widened to the link and the notes, which use the same role. `--orange-dk` had no other use, so it goes. `--orange` stays the logo, header rule, focus rings and selected rail tab.
+
+### 4. Implement
+- `website/admin.html`: tokens in root, the dark media query and `[data-theme="dark"]`; `button.primary`, its hover, `button.linklike` and `.stat .note` use them.
+- `tests/a333-every-filled-rule-reads.test.mjs`: two KNOWN lines removed (the stale-entry test would have failed otherwise).
+- New `tests/a335-admin-orange-reads.test.mjs` (3 tests): the pair in every theme form, with the two dark forms equal; label, hover and words on the surface ≥ 4.5:1 in both themes; the rules use the pair, `--orange-dk` is gone, and the logo keeps the brand orange.
+
+### 5. Test, re-check & bug hunt
+- a335 + a333: 9/9.
+- Full sandboxed suite: **3815 pass, 0 fail, 130 skipped, 3 todo** (3948), which is cycle 14 plus a335's 3. The printed failure block is a26's existing todo.
+- Gates: **28/28**.
+- Re-read the diff line by line: only colour tokens and declarations changed. `:disabled` (opacity .5) still applies on top. Focus rings stay brand orange, which is a 3:1 graphic.
+- Not checked by eye: no browser in this session (backlog item added).

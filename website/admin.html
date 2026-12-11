@@ -22,7 +22,11 @@
      times a day rather than a customer who opens it once. */
   :root{
     --graphite:#0F1826; --graphite2:#1E2A3D;
-    --orange:#FF5A1F; --orange-dk:#B23800;
+    --orange:#FF5A1F;
+    /* CTA pair, the office's values (dashboard.html). --orange stays the brand
+       mark (logo, header rule, focus rings, the selected rail tab); anything you
+       read -- a button label, a link, a stat's note -- uses --cta. */
+    --cta:#C43B08; --on-cta:#FFFFFF; --cta-hover:#A33006;
     --teal:#0E8C7B; --red:#E5484D;
     --paper:#F7F8FA; --surface:#ffffff; --line:#E3E7ED;
     --text:#12151A; --muted:#5A6472;
@@ -33,11 +37,13 @@
     :root:not([data-theme="light"]){
       --paper:#0B121C; --surface:#141C29; --line:#243044; --text:#EDF1F6; --muted:#93A0B4;
       --warn-ink:#E8B04A;
+      --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
     }
   }
   :root[data-theme="dark"]{
     --paper:#0B121C; --surface:#141C29; --line:#243044; --text:#EDF1F6; --muted:#93A0B4;
     --warn-ink:#E8B04A;
+    --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
   }
 
   *{box-sizing:border-box}
@@ -67,14 +73,14 @@
 
   button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--surface);
          color:var(--text);padding:8px 13px;cursor:pointer}
-  button.primary{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:600}
-  button.primary:hover{background:var(--orange-dk);border-color:var(--orange-dk)}
+  button.primary{background:var(--cta);border-color:var(--cta);color:var(--on-cta);font-weight:600}
+  button.primary:hover{background:var(--cta-hover);border-color:var(--cta-hover)}
   button.danger{color:var(--red);border-color:color-mix(in srgb, var(--red) 45%, var(--line))}
   button.danger:hover{background:color-mix(in srgb, var(--red) 10%, transparent)}
   button.ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff}
   button.ghost:hover{background:rgba(255,255,255,.12)}
   button.small{padding:5px 10px;font-size:12.5px}
-  button.linklike{background:none;border:none;padding:0;color:var(--orange);
+  button.linklike{background:none;border:none;padding:0;color:var(--cta);
         text-decoration:underline;cursor:pointer;font-size:12.5px}
   button:disabled{opacity:.5;cursor:default}
   button:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
@@ -140,7 +146,7 @@
   .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
   .stat b{display:block;font:700 27px/1.15 var(--display);font-variant-numeric:tabular-nums}
   .stat span{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}
-  .stat .note{display:block;font-size:11px;color:var(--orange-dk);margin-top:3px;text-transform:none;letter-spacing:0}
+  .stat .note{display:block;font-size:11px;color:var(--cta);margin-top:3px;text-transform:none;letter-spacing:0}
 
   .scroll{overflow-x:auto}
   table{width:100%;border-collapse:collapse;font-size:13.5px}

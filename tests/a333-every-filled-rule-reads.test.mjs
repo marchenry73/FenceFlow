@@ -211,9 +211,6 @@ const ALLOW = {
   "dashboard.html | .side-mark | dark": LOGO,
   "dashboard.html | .auth-badge | light": LOGO,
   "dashboard.html | .auth-badge | dark": LOGO,
-  // Internal admin page: white on #FF5A1F; the page has no --cta token yet.
-  "admin.html | button.primary | light": KNOWN,
-  "admin.html | button.primary | dark": KNOWN,
   // 3D studio toolbar: raw hex, white on #FF5A1F and on #0E8C7B.
   "fence3d.html | button.active, button.primary | light": KNOWN,
   "fence3d.html | button.teal | light": KNOWN,

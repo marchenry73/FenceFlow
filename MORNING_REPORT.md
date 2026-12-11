@@ -2676,3 +2676,14 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Leftover:** an empty untracked `scripts/.cycle8-append.cjs` from an earlier cycle. Deleting files needs approval, so it's left uncommitted. Please delete it.
 - **Not checked by eye:** no browser in this session.
 
+## Night shift 2026-12-11, cycle 15: the admin console's orange is readable
+- **What changed:** admin.html now has the office's CTA colour pair. Its primary buttons (Sign in, Add a company, Reinstate, Start trial, Make customer, Save, Send…) are deep orange with white labels in light mode and bright orange with navy labels in dark mode. Before, they were white on brand orange. The crash list's "View stack" link and the KPI tiles' small notes use the same orange text. The brand orange stays on the logo, header rule and focus rings. a333 lost two KNOWN lines; the new a335 guards the rest.
+- **Why:** the buttons were 3.1:1 in both themes, the link 3.1:1 in light, and the notes 2.8:1 in dark. All now pass AA (5.3:1 or better).
+- **Tests run:**
+  - a335 + a333: 9/9.
+  - Full sandboxed suite: **3815 pass, 0 fail, 130 skipped, 3 todo** (3948).
+  - Gates: **28/28**.
+- **Rejected:** fixing `button.danger` (red text at about 3.9:1 in light) in the same commit. It's the danger role, not the CTA role, so it's backlogged as its own slice.
+- **Not checked by eye:** no browser in this session (backlog item added).
+- **Leftover:** `scripts/.cycle8-append.cjs` is still untracked and uncommitted.
+
