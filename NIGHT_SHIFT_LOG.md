@@ -2654,3 +2654,44 @@ As proposed, kept to help text only. Field `label` (11px uppercase, on every for
 ### Ideas debated this cycle
 1. **Move the inline note styles into a `.set-note` class.** **Deferred.** It's cleaner, but it's a markup change across ten elements. A good fit for the Phase 5 Settings regroup.
 2. **Include field `label` (11px uppercase).** **Deferred** to its own slice. It's on every form, including the 360px wizard and the job sheet, and needs its own look.
+
+## 2026-12-11, cycle 65: office field labels keep the 12px floor (a385)
+
+### 1. Proposal & competitor benchmark
+This is the next slice of the Phase 2 "12px minimum font" item, queued by cycle 64. The base `label` rule sits over every box in the office (the new-job wizard, the job sheet, Settings, Team, Catalog) and was 11px uppercase. The Inbox's "Assigned:" prefix (`.mr-assign label`) was 11px too. These are the words that tell a non-technical owner what to type, so they're the most-read small text in the office.
+
+**The change:** both go to 12px. Uppercase, letter spacing, weight and muted ink stay the same.
+
+**How others handle it:** Jobber and Housecall Pro label form fields at about 12-14px above the box. Material's field label is 12sp when it floats. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"Every form gets taller."** About 1-2px per field, which is small next to the 44px boxes under them.
+- **"es/fr uppercase labels are ~30% longer."** The base label is `display:block` with no `nowrap`, fixed height or `overflow:hidden` (checked every label rule), so a long label wraps above its box. The tightest spot is the Inbox's one-line "Assigned: [select]" flex row. "ASIGNADO:" is short, and the row is a flex row that can shrink the 220px-max select. A by-eye check is queued.
+- **"Labels that wrap a checkbox get bigger too."** The `.alertgrid` chips (12.5px) and `.hmenu-row` (13px) set their own sizes, so they don't change. The other checkbox labels go from 11px to 12px, which is the point.
+- **Dark mode:** no colour changed.
+- **Tests, ids, queries, offline:** no test pinned either size (searched the tests for the rule text). a245 pins `.mr-assign label::after{content:":"}`, which is unchanged. No markup, id, `data-t` key or script changed.
+- **Simpler option:** this already is the simple option: two numbers.
+
+### 3. Refined solution
+As proposed. `.jh-label` (10.5px uppercase job-header captions) looks the same but is a class-named caption in its own layout, so it goes into the captions slice.
+
+### 4. Implement
+- `website/dashboard.html`: `label` 11px → 12px (plus a comment), and `.mr-assign label` 11px → 12px.
+- New `tests/a385-office-field-labels-keep-the-12px-floor.test.mjs` (5 tests):
+  - the base label is 12px and keeps its look
+  - the Inbox prefix is 12px and keeps its colon
+  - no rule targeting the `label` element is under 12px
+  - no inline `<label style>` in the page or its scripts is under 12px
+  - a canary: planted 11px / 10.5px label rules and an inline label are caught, while `.axis-label` / `.jh-label` and a 13px label aren't
+
+### 5. Test, re-check & bug hunt
+- a385 5/5. a384, a245 and a241 green (17/17 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs`): **4235 tests, 4102 pass, 0 fail**, 130 skipped. The first run printed one assertion (the Kotlin zero-quote check) under the runner's "failing tests" heading. A second full run reported 0 fail. It looks like one of the 3 known `todo` tests and isn't related to this CSS change.
+- **Diff re-read:** two size numbers and one comment.
+- **Edge cases:** long labels wrap. Labels that set their own size (alert chips, menu rows) are unchanged. Static text, so empty, slow, offline and double-click cases don't apply. Checked by reading the CSS, not in a browser.
+- **Not checked:** a real-browser look. The by-eye step is in NIGHT_SHIFT.md.
+- **Not permitted:** appending with a shell heredoc needed approval, so the editor was used.
+
+### Ideas debated this cycle
+1. **Drop uppercase to save width in es/fr.** **Rejected.** Uppercase is what tells a label apart from the value. Wrapping already handles the width.
+2. **Fold `.jh-label` in.** **Deferred** to the captions slice. It's a job-header caption with its own layout.

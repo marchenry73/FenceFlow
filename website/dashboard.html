@@ -183,7 +183,9 @@
   .btn-grey:disabled:hover{background:var(--surface);border-color:var(--line)}
   input,select,textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;background:var(--surface);color:var(--text)}
   textarea{min-height:70px;resize:vertical}
-  label{display:block;font-size:11px;font-weight:600;margin:10px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  /* Field labels meet the 12px text floor (a385); uppercase, spacing and muted
+     ink keep them quieter than the value typed under them. */
+  label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
   /* Headings speak in the display face; running text stays system. */
   h2{font:600 19px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;
      letter-spacing:.02em;text-transform:uppercase}
@@ -1262,7 +1264,7 @@
   /* "Assigned: [name]" on one line, the label a quiet prefix rather than a
      heading over a field of its own. */
   .mr-assign{display:flex;align-items:baseline;gap:6px;margin:4px 0 0}
-  .mr-assign label{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  .mr-assign label{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
   .mr-assign label::after{content:":"}
   .mr-assign select{max-width:220px;font-size:13px;padding:3px 6px}
   /* THE SLIM NOTICE BAR at the top of the Email tab. One line, an action at

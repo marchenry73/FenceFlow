@@ -3232,4 +3232,16 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Ideas:**
     - **Deferred:** moving the ten inline note styles into one class. It's cleaner but touches markup; better done in the Phase 5 Settings regroup.
     - **Deferred:** field `label` (11px uppercase on every form). It gets its own slice and its own 360px check.
+- **Cycle 65: office field labels now meet the 12px floor (a385).**
+  - **What changed:** in dashboard.html, the base `label` rule (over every box: wizard, job sheet, Settings, Team, Catalog) and the Inbox's "Assigned:" prefix went from 11px to 12px. They're still uppercase, spaced and muted. No markup, id or key changed.
+  - **Why:** it's the next slice of the owner's 12px-minimum rule. Labels tell the owner what to type, so they're the most-read small text in the office.
+  - **Tests:**
+    - a385 is new (5 tests). a384, a245 and a241 still pass.
+    - Full sandboxed suite: 4235 tests, 4102 pass, 0 fail, 130 skipped. Gates 28/28.
+    - One oddity: the first full run printed a Kotlin zero-quote assertion under "failing tests" while the second run said 0 fail. It looks like one of the 3 known `todo` tests; worth a glance.
+    - Live tests and Gradle not run. No real-browser check; the by-eye step (es/fr wizard labels and the Inbox "Asignado:" row at 360px) is in NIGHT_SHIFT.md.
+  - **Not permitted:** appending with a shell heredoc needed approval, so the editor was used.
+  - **Ideas:**
+    - **Rejected:** dropping uppercase to save width. Long labels wrap above the box instead.
+    - **Deferred:** `.jh-label` (the job header's 10.5px captions). It goes into the captions slice.
 
