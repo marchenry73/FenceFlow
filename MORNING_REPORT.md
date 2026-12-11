@@ -3244,4 +3244,24 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Ideas:**
     - **Rejected:** dropping uppercase to save width. Long labels wrap above the box instead.
     - **Deferred:** `.jh-label` (the job header's 10.5px captions). It goes into the captions slice.
+- **Cycle 66 (adversarial audit): Team > App logins recovers after an offline failure (a386).**
+  - **Audit:**
+    - The whole branch re-ran green: 4235 tests, 0 fail, gates 28/28.
+    - a380–a385 were re-read line by line. Those cycles changed CSS sizes only, and nothing had regressed.
+  - **Bug fixed:**
+    - **The role picker.** If changing someone's role failed with a connection error, the picker stayed dimmed and kept showing the new role, which was never saved. An owner could read "Manager" beside someone who is still Crew. Now the picker goes back to the stored role, comes back live, and shows the usual "Could not reach FenceFlowApp" line.
+    - **"Let back in".** The same failure left this button stuck dimmed. It now comes back.
+    - **Remove.** It's now held while its call runs, so a second press can't send a second release.
+    - No markup, style, string, id or query changed.
+  - **Tests:**
+    - a386 is new (8 tests, including a canary that plants the old code).
+    - Full sandboxed suite: 4243 tests, 4110 pass, 0 fail, 130 skipped. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check.
+  - **Not permitted:**
+    - Running the earlier scratch scanner (`node scanheld.tmp.mjs`) needed approval, so I used Grep instead.
+    - The untracked `scanheld.tmp.mjs` is still in the worktree because deleting it needs `rm`. It's safe to delete.
+  - **Ideas:**
+    - **Survived:** an office-wide "You're offline" strip. It would add to the per-button handling, not replace it.
+    - **Deferred:** fixing the Import and card-processor handlers this cycle. Each is its own panel, so one per cycle.
+    - **Killed:** a generic fake-DOM test helper. It would be harder to read than the small per-panel copies.
 

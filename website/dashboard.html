@@ -10569,10 +10569,17 @@ async function loadSeats(){
     document.querySelectorAll('[data-rejoin]').forEach(b =>
       b.addEventListener('click', async () => {
         b.disabled = true;
-        const { error } = await db.rpc('allow_rejoin', { member_id: b.dataset.rejoin });
+        // A thrown call (offline) reads like a refusal and gives the button
+        // back, instead of leaving it dimmed for good. a386.
+        let error;
+        try {
+          ({ error } = await db.rpc('allow_rejoin', { member_id: b.dataset.rejoin }));
+        } catch (e) {
+          error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+        }
         if (error) { b.disabled = false; return msg('seatMsg', error.message, 'err'); }
         msg('seatMsg', tr('seatRejoinOk'), 'ok');
-        await loadSeats();
+        try { await loadSeats(); } catch (e) { /* allowed back in; the list catches up on the next load */ }
       }));
   } else {
     $('removedPanel').style.display = 'none';
@@ -10605,15 +10612,30 @@ async function loadSeats(){
 
   document.querySelectorAll('#seatRows select[data-role]').forEach(sel =>
     sel.addEventListener('change', async () => {
-      const who = rows.find(r => r.id === sel.dataset.role)?.full_name || tr('seatThey');
+      const row = rows.find(r => r.id === sel.dataset.role);
+      const who = row?.full_name || tr('seatThey');
       const wanted = sel.value;
       sel.disabled = true;
-      const { error } = await db.rpc('set_member_role',
-        { member_id: sel.dataset.role, new_role: wanted });
+      // A THROWN call (offline, a dropped connection) used to escape: the
+      // picker stayed dimmed AND kept showing the new role, which was never
+      // saved -- an owner reads "Manager" beside someone who is still Crew.
+      // Now a throw reads like a refusal and the picker goes back to the role
+      // that is stored, even when the reload can't run either. a386.
+      let error;
+      try {
+        ({ error } = await db.rpc('set_member_role',
+          { member_id: sel.dataset.role, new_role: wanted }));
+      } catch (e) {
+        error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+      }
       sel.disabled = false;
-      if (error) { await loadSeats(); return msg('seatMsg', error.message, 'err'); }
+      if (error) {
+        if (row) sel.value = row.role;
+        try { await loadSeats(); } catch (e) { /* the picker already shows the stored role */ }
+        return msg('seatMsg', error.message, 'err');
+      }
       msg('seatMsg', tr('seatNowRole', who, seatRoleLabel(wanted)), 'ok');
-      await loadSeats();
+      try { await loadSeats(); } catch (e) { /* saved; the list catches up on the next load */ }
     }));
 
   document.querySelectorAll('#seatRows button[data-seat]').forEach(b =>
@@ -10626,10 +10648,18 @@ async function loadSeats(){
         confirmLabel: tr('seatRemoveBtn'), danger: true
       });
       if (!okRemove) return;
-      const { error } = await db.rpc('release_seat', { member_id: b.dataset.seat });
-      if (error) return msg('seatMsg', error.message, 'err');
+      // Held while the call is out, so a second press can't ask again and send
+      // a second release; a thrown call gives it back with a message. a386.
+      b.disabled = true;
+      let error;
+      try {
+        ({ error } = await db.rpc('release_seat', { member_id: b.dataset.seat }));
+      } catch (e) {
+        error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
+      }
+      if (error) { b.disabled = false; return msg('seatMsg', error.message, 'err'); }
       msg('seatMsg', tr('seatRemovedOk', who), 'ok');
-      await loadSeats();
+      try { await loadSeats(); } catch (e) { /* removed; the list catches up on the next load */ }
     }));
 }
 

@@ -2695,3 +2695,69 @@ As proposed. `.jh-label` (10.5px uppercase job-header captions) looks the same b
 ### Ideas debated this cycle
 1. **Drop uppercase to save width in es/fr.** **Rejected.** Uppercase is what tells a label apart from the value. Wrapping already handles the width.
 2. **Fold `.jh-label` in.** **Deferred** to the captions slice. It's a job-header caption with its own layout.
+
+## 2026-12-11, cycle 66: adversarial audit; Team > App logins recovers after an offline failure (a386)
+
+### 1. Proposal & competitor benchmark
+**Audit first.**
+- **Whole branch re-run:** the full sandboxed suite was **4235 tests, 4102 pass, 0 fail**, 130 skipped. Gates were **28/28**.
+- **Diff re-read:** everything since the cycle-59 audit (a380–a385), line by line:
+  - a380: the deleted first `.pill` base came before `.pill.DRAFT…`. Those two-class rules outrank `.pill`, so their colours still win whatever the order.
+  - a381: `.mf-warn` and `.jm-tag` lost their own sizes, but both are always used with `.pill`, so they now take its 12px.
+  - The removed inline `font-size:11px`/`10px` all sat on `.pill` spans.
+  - a382–a385 changed size numbers only.
+  - No contrast, dark-mode, id or string regressions. The 360px wrap risks are already queued as by-eye checks.
+
+**Then the bug hunt.** Cycle 59 had listed three office handlers that still `await` a call with no catch. In Team > App logins (`loadSeats`) I found the worst of them:
+- **The role picker:** it dims the `<select>` and awaits `set_member_role`. A refusal was handled. A **thrown** call (offline, a dropped connection) escaped as an unhandled rejection. The picker stayed dimmed **and kept showing the new role, which was never saved**. An owner reads "Manager" beside someone who is still Crew, and that's a permission decision made on a false screen.
+- **"Let back in":** the same throw left the button dimmed for good.
+- **Remove:** it was never held at all. After the confirm, a second press during the call asked again and sent a second `release_seat`. That second call is refused, so a red error lands right after "removed".
+
+**The change:** use the a376/a379 form on all three:
+- A throw reads like a refusal, with the translated network line.
+- The control is given back.
+- The picker goes back to the role it rendered with (the stored one), even when the reload throws too.
+- Remove is held while its call is out.
+- The follow-up reloads are wrapped, so a reload that fails offline can't escape either.
+
+**How others handle it:** Jobber's and Google Workspace's user admin pages put a role dropdown back to its saved value when a save fails, and say so in a toast. They never leave the control showing an unsaved role. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"supabase-js returns `{error}` on a failed fetch, so this never throws."** Not always. A token refresh or a fetch that rejects before PostgREST's wrapper (an aborted request, the auth lock) does throw, which is why a375–a379 guard the same way. Guarding costs one try/catch, and the tests pin both shapes.
+- **"Three controls is three changes."** They're one panel, one function and one failure class, so it's a single fix. Splitting it would leave the panel half-safe.
+- **Simpler 90% option:** a `try/finally` that only re-enables. Rejected: the picker would come back live but still show the unsaved role, and that's the actual harm.
+- **"Revert before the reload, or let the reload redraw?"** Both. When it can, the reload redraws from the server. When it can't (offline), the local revert is the only thing that makes the screen true.
+- **Clutter, ES/FR, dark mode, 360px:** no markup, style or string change. `errNetwork` already exists in all three languages.
+- **Tests, ids, queries, offline sync:** the same RPCs and arguments. No test pinned the old shape (searched for `set_member_role`, `allow_rejoin`, `release_seat`, `seatMsg`). a25 tests the SQL, not this page.
+
+### 3. Refined solution
+As proposed. The refusal path keeps its old order (reload, then the message), so the reload's own redraw can't hide the message.
+
+### 4. Implement
+- `website/dashboard.html`, `loadSeats`: try/catch around the three RPCs (the a376 form), `sel.value = row.role` on a failure, `b.disabled = true` on Remove after the confirm, and wrapped follow-up reloads. About 30 lines, all inside the three handlers.
+- New `tests/a386-app-logins-recover-offline.test.mjs` (8 tests). It lifts the real `loadSeats` and runs it against a fake DOM and a hand-answered db:
+  - picker: offline save, where the reload also throws
+  - picker: empty, null and undefined throws fall back to the network line
+  - picker: a refusal behaves as before
+  - picker: a saved change where the reload throws
+  - "Let back in": offline
+  - Remove: held, so only one release is sent
+  - Remove: offline
+  - a canary with the planted pre-a386 picker, which leaks the rejection and keeps showing "MANAGER"
+
+### 5. Test, re-check & bug hunt
+- a386 8/8. Gates **28/28**.
+- Full sandboxed suite: **4243 tests, 4110 pass, 0 fail**, 130 skipped.
+- **Diff re-read:**
+  - `row` is looked up from the same `rows` the picker was rendered from, so `row.role` is the value it showed before the change.
+  - A missing row (it can't happen, but) skips the revert rather than throwing.
+  - On a successful Remove the button stays held, and the reload replaces it (or, offline, it stays dimmed beside someone who really was removed).
+  - Every role `company_members` returns other than OWNER is in the picker's list, so the revert always lands on a real option.
+- **Edge cases:** double-press (Remove is held now; the picker and rejoin already were). Slow network (each control stays dimmed until the reply). Offline, both for the call and for the reload. Empty and odd error values.
+- **Not checked:** a real browser. Live tests and Gradle weren't run (offline rule / not permitted).
+- **Not permitted:** running the cycle-59 scratch scanner (`node scanheld.tmp.mjs`) needed approval, so the hunt was done with Grep. The untracked scratch file is left in place; deleting it needs `rm`.
+
+### Ideas debated this cycle
+1. **An office-wide "You're offline" strip (on the browser's `offline`/`online` events).** Jobber and Gmail both show one, and it would warn the owner before they press anything. **Survives, medium** (added to NIGHT_SHIFT.md). Against it: a new element and a new string in three languages, and `navigator.onLine` can say "online" behind a dead Wi-Fi. That's why it can only add to the per-button handling, never replace it. Keep it to one line, with theme tokens, above the content at 360px.
+2. **Fix the other handlers cycle 59 listed (Import, the card-processor picker) in this cycle too.** **Deferred.** Each is a different panel with its own revert rule (the processor picker must go back to the stored processor, like this cycle's role picker). One per cycle; queued.
+3. **A test helper that fakes `loadSeats`-style DOM wiring for every panel.** **Killed.** Each panel's fake DOM is about 15 lines and specific to that panel. A generic one would be harder to read than the copies, and the `_grab.mjs` idea already covers the part that really repeats.
