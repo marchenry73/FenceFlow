@@ -2800,3 +2800,51 @@ As proposed. Chart SVG labels, the small counters and the calendar are left for 
 ### Ideas debated this cycle
 1. **Drop the uppercase on the header captions to save width.** **Killed.** Uppercase is what tells the caption apart from the value at the same weight class. `.jh-meta` wraps whole items, so width isn't a problem.
 2. **Take chart axis labels in the same slice.** **Deferred.** They're SVG text on dense bar charts, so 12px values could collide. That needs its own check.
+
+## 2026-12-11, cycle 68: office chart labels meet the 12px text floor (a388)
+
+### 1. Proposal & competitor benchmark
+Phase 2's 12px floor, next queued slice: the Reports and business-report chart text. `.chart .axis-label` (axis ticks, bar names, the donut's "total") and `.chart .val-label` (the figure on a bar) go from 11px to 12px. Ink and weight stay.
+
+**How others handle it:** Jobber's and ServiceTitan's report charts use 12px axis text and print the value on or beside the bar. Material's chart guidance uses 12sp for axis labels. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"12px values collide on dense charts."** Checked each chart function on paper:
+  - barsH: 34-unit rows, so 12-unit text fits vertically.
+  - colsV (crew hours by week): 12 weeks give a 41-unit band. "40 h" and "Dec 1" at 12 units are about 25-33 units wide. With 26+ weeks the labels already overlap at 11px, so that isn't made worse in any way that matters.
+  - funnelV: 12 units between the value's baseline and the "% of the step above" baseline. 12px digits are about 8.6 units tall, so that leaves a gap.
+  - trendPair: a crowded second value is lifted 12 units, which still clears.
+  - donut: the 17px total and the "total" word are unchanged in spacing.
+- **"It's cosmetic: the SVG scales."** This is the real objection, and it's partly right. The charts have a 560-unit viewBox at `width:100%`, so the size is in viewBox units. A label is 12 CSS px only on a 560px-wide chart, and about 6.5px on a 360px phone. So this slice fixes the declared floor and desktop, not phones.
+- **Simpler 90% option:** a phone-only media query raising the labels to about 18 units. **Killed:** barsH's 130-unit name column would cut names after about 13 characters, and colsV's week labels would overlap. The proper fix (draw at the real container width) is queued.
+- **Dark mode / ES / FR / 360px:** colour tokens are unchanged. Longer es/fr bar names were already limited by the 130-unit column; 9% bigger text takes about 2 characters off it. That trade-off is acceptable on desktop, where the column is about 130px.
+- **Tests / ids / queries / offline:** CSS only. No test pinned the old size (a385 and a387 only use `.axis-label` as a canary that must *not* match).
+
+### 3. Refined solution
+As proposed: two numbers. Logged the phone-scaling problem and the hardcoded English chart words (found while reading the chart code) as new backlog items. Bumping trendPair's 12-unit lift to 13 was considered and dropped: the digits already clear, and a higher lift pushes the top label further above the plot.
+
+### 4. Implement
+- `website/dashboard.html`: `.chart .axis-label` and `.chart .val-label` 11px -> 12px.
+- New `tests/a388-office-chart-labels-keep-the-12px-floor.test.mjs` (5 tests):
+  - pins both rules with their inks and the bold weight;
+  - a sweep: no chart text rule or inline chart text size is under 12;
+  - pins trendPair's 12-unit lift;
+  - a canary that plants small labels and look-alike classes.
+
+### 5. Test, re-check & bug hunt
+- a388 5/5, plus a385 and a387 (15/15 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs tests/`): **4250 tests, 4117 pass, 0 fail**, 130 skipped. The printed assertion text comes from the known todo tests.
+- **Diff re-read:** two numbers. The print stylesheet doesn't touch chart text. The business report reuses the same `.chart` rules.
+- **Edge cases:**
+  - Huge figures: a long value on the widest barsH bar already runs past the 560-unit edge; `overflow:visible` lets it show, as before.
+  - Long es/fr names: see above.
+  - Empty data shows `.no-data` (unaffected).
+  - Keyboard and double-click don't apply.
+- **Not checked:** a real browser (the by-eye check is folded into the phone-scaling item). Live tests and Gradle weren't run (offline rule / not permitted). The untracked `scanheld.tmp.mjs` is left in place (deleting it needs `rm`).
+- **Not permitted:** appending the log with a shell heredoc (`cat >>`) needed approval, so the entries were added with the editor instead.
+- 39 sub-12px declarations remain in dashboard.html.
+
+### Ideas debated this cycle
+1. **Phone-only 18-unit chart labels.** **Killed** (cut names and overlapping week labels, as above).
+2. **Draw charts at their real width.** **Survives, medium**, queued. It's one function per cycle because each has hand-tuned padding.
+3. **Translate the hardcoded chart words now.** **Deferred** to its own cycle: it needs new keys in three languages.

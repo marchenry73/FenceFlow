@@ -3279,4 +3279,16 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Ideas:**
     - **Killed:** dropping uppercase on the header captions to save width. It's what separates caption from value, and the row already wraps.
     - **Deferred:** chart axis labels. They need their own collision check.
+- **Cycle 68: chart labels meet the 12px floor (a388).**
+  - **What changed:** the Reports and business-report chart labels (axis ticks, bar names, values on bars) went from 11px to 12px. CSS only, two numbers.
+  - **Why:** the owner's Phase 2 12px minimum. 39 smaller sizes remain (counters, nav heads, calendar).
+  - **Found:** the charts are scalable SVGs (560 units wide), so on a phone every chart label is really about 6.5px. That's now a medium backlog item: draw each chart at its real width. The charts also have English words that are never translated ("% of the step above", "total", the screen-reader labels). That's a new i18n backlog item.
+  - **Tests:**
+    - a388 is new (5 tests, with a canary).
+    - Full sandboxed suite: 4250 tests, 0 fail, 130 skipped. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check.
+  - **Not permitted:** a shell append (`cat >>`) needed approval; the editor was used instead.
+  - **Ideas:**
+    - **Killed:** a phone-only bigger label size. It would cut bar names short and overlap week labels.
+    - **Deferred:** translating the chart words (own cycle).
 
