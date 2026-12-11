@@ -2573,3 +2573,43 @@ As proposed. The 10px sort arrow (`th.sortable .arw`) is a glyph, not words, so 
 ### Ideas debated this cycle
 1. **Also drop `nowrap` from `th.sortable`.** **Deferred** to the Phase 2 nowrap item. It changes how desktop columns are sized and needs its own look.
 2. **Delete the earlier, dead `th` font-size instead of raising it.** **Rejected.** Raising it means deleting the later rule can never bring 11px back.
+
+## 2026-12-11, cycle 63: office KPI tile labels keep the 12px floor (a383)
+
+### 1. Proposal & competitor benchmark
+This is the next slice of the Phase 2 "12px minimum font" item, queued by cycle 62. `.stat .l` is the uppercase caption under every KPI figure: the dashboard tiles, the follow-up strip (`.ac-sum`) and the chase stats. It has two rules, 11px near the top and 10.5px in the "Cards, tiles and the KPI strip" block, and the later one wins. The business report's tile sub-line, `.stat .biz-sub`, is 11.5px.
+
+**The change:** all three go to 12px. Uppercase, letter-spacing and the secondary ink stay the same.
+
+**How others handle it:** Jobber's and Housecall Pro's dashboard KPI cards put a 12-14px label beside a large figure. The label is quiet because of its colour and weight, not because it's tiny. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"es/fr labels get longer and taller."** The labels have no `nowrap`, so they wrap inside the tile. Between 560 and 900px the tiles sit two across in a grid row, so a wrapped label makes its neighbour the same height. That's a by-eye check, not a break.
+- **"360px."** Below 560px the tiles are one column, so a label has the full card width. The `.ac-sum` strip also drops to one column there.
+- **"The label will compete with the figure."** The figure is 27-29px bold condensed (19px in `.ac-sum`). A 12px uppercase grey caption is still clearly secondary.
+- **Dark mode:** no colour changed.
+- **Tests and ids:** no test pinned these sizes. No markup, id or query changed.
+- **Simpler option:** this is already three numbers.
+
+### 3. Refined solution
+As proposed. The dead earlier 11px rule is raised too, not deleted, so removing the later rule can never bring a sub-12px label back. The AR-aging `.stat` blocks in Reports use `<b>`/`<span>`, not `.l`, and carry no small size, so they're out of scope.
+
+### 4. Implement
+- `website/dashboard.html`: `.stat .l` 11px → 12px and 10.5px → 12px (with a comment), and `.stat .biz-sub` 11.5px → 12px.
+- New `tests/a383-office-kpi-labels-keep-the-12px-floor.test.mjs` (5 tests):
+  - both label rules are 12px, and each keeps its look
+  - the business report's sub-line is 12px
+  - no rule for words inside a tile sets a font under 12px
+  - no `class="l"` in the scripts sets an inline size
+  - a canary with planted 11px / 10.5px tile text, plus a `.stat .n` that must not be flagged
+
+### 5. Test, re-check & bug hunt
+- a383 5/5. a382, a381 and a241 green (21/21 together). Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs`): **4225 tests, 4092 pass, 0 fail**, 130 skipped, 3 todo.
+- **Diff re-read:** three size numbers and one comment. The print stylesheet doesn't size `.stat .l`.
+- **Edge cases:** a long es/fr caption wraps (no `nowrap` or `overflow:hidden` on `.stat` or `.l`). Huge figures are the `.n` line, which this didn't touch. Checked by reading the CSS, not in a browser.
+- **Not checked:** a real-browser look. The by-eye step is in NIGHT_SHIFT.md.
+
+### Ideas debated this cycle
+1. **Drop uppercase to make up for the bigger size.** **Rejected.** Uppercase is what keeps the label quieter than the figure. Size alone was the floor problem.
+2. **Fold the hints and captions into this slice.** **Deferred.** They sit in many different layouts. The owner's rule is one small tested slice at a time.

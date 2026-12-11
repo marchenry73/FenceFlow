@@ -3211,4 +3211,14 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Ideas:**
     - **Deferred:** dropping `nowrap` on sortable headers (the Phase 2 nowrap item).
     - **Rejected:** deleting the dead earlier `th` size instead of raising it.
+- **Cycle 63: office KPI tile labels now meet the 12px floor (a383).**
+  - **What changed:** both `.stat .l` rules in dashboard.html (11px, and the later 10.5px that won) and the business report's `.stat .biz-sub` (11.5px) are now 12px. They're still uppercase, spaced and in the secondary ink. This covers the dashboard KPI tiles, the follow-up strip and the business report tiles.
+  - **Why:** it's the next slice of the owner's 12px-minimum rule, queued by cycle 62. These captions name the biggest figures in the office, but they were the smallest words on the dashboard.
+  - **Tests:**
+    - a383 is new (5 tests). a382, a381 and a241 still pass.
+    - Full sandboxed suite: 4225 tests, 4092 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check; the by-eye step (es/fr tiles at 360px and 900px) is in NIGHT_SHIFT.md.
+  - **Ideas:**
+    - **Rejected:** dropping uppercase to make up for the bigger size. The uppercase look is what keeps the labels quieter than the figures; size alone was the floor problem.
+    - **Deferred:** the remaining ~55 sub-12px sizes (hints, captions, chart axes), one layout per cycle.
 

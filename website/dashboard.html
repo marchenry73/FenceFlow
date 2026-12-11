@@ -294,7 +294,7 @@
   .stat.click{cursor:pointer}.stat.click:hover{border-color:var(--muted)}
   .stat .n{font:700 27px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;
            font-variant-numeric:tabular-nums;letter-spacing:.01em}
-  .stat .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+  .stat .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
   .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
   .panel h2{font-size:16px;margin-bottom:10px}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1775,7 +1775,9 @@
   .panel,.stat,.sheet,.cal-sum div,.ms-acct{border-radius:6px;box-shadow:none}
   .panel{border-color:var(--line)}
   .stat{border-color:var(--line);padding:13px 15px}
-  .stat .l{font-size:10.5px;letter-spacing:.09em;color:var(--text-secondary)}
+  /* 12px, the office's text floor (a383); was 10.5px. Uppercase, spaced and
+     secondary ink keep it quieter than the figure above it. */
+  .stat .l{font-size:12px;letter-spacing:.09em;color:var(--text-secondary)}
   .stat .n{font-size:29px}
   .nav-head{letter-spacing:.14em}
   /* Four across, which is what the dashboard's rows actually hold -- the
@@ -3536,7 +3538,7 @@
             .biz-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
             .biz-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
             .biz-head h2{margin:0}
-            .stat .biz-sub{font-size:11.5px;color:var(--muted);margin-top:3px}
+            .stat .biz-sub{font-size:12px;color:var(--muted);margin-top:3px}
             .biz-line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
             .biz-line:last-child{border-bottom:none}
             .biz-table td.num,.biz-table th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
