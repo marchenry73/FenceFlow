@@ -233,3 +233,58 @@ Keep it as proposed. The other four light pills are logged for the badge item ra
   - Gates: **28/28**.
 - Re-read the diff line by line. Calendar days sit on `--surface` or `--paper` (weekends), and both are covered. Out-of-month days dim to `opacity:.45`; that's existing and deliberate, and it's logged. No other place paints the old SENT hexes.
 - Not checked by eye: no browser in this session. `node scripts/run-offline-tests.mjs` needed approval, so the suite ran as `node --test --import ./scripts/sandbox/register.mjs tests/`.
+
+## 2026-12-11, cycle 6: the homeowner quote page's buttons and orange text read (Phase 2, item 1, third slice)
+
+### 1. Proposal & competitor benchmark
+- **The problem (measured):** quote.html is the page the homeowner approves and pays on.
+  - "Approve this quote" (17px/600) is white on the brand #FF5A1F: 3.1:1. Its hover, #FF7A45, is 2.6:1.
+  - The pressed Type/Draw signature toggle and the stage's Slide toggle are also white on #FF5A1F.
+  - "Show the details" (13.5px) and the Copy / Download-a-copy hovers are #FF5A1F text on white: 3.1:1.
+  - The pay button is white on #0E8C7B: 4.2:1.
+  - All of these are under AA's 4.5:1.
+- **The change:** bring cycle 4's and 5's office tokens to this page.
+  - Light page: `--cta` #C43B08 with white (5.3:1), hover #A33006.
+  - The always-navy approve panel overrides those tokens with the office's dark-surface pair, navy #0B111C on #FF7A45 (7.3:1), hover #FF9466.
+  - The pay button uses `--teal-ink` #0B6E60 (6.1:1).
+  - `--orange` stays the brand mark: the header rule, focus rings and footer logo.
+- **Benchmark:** Jobber's client hub and Housecall Pro's online quote both put one high-contrast primary "Approve" button on the page. Stripe Checkout and Shopify Polaris tie the button's colour to the surface it sits on, so a dark surface gets a lighter fill with dark ink.
+
+### 2. Devil's advocate
+- **"Navy text on the homeowner's Approve button looks off-brand."** It's what the office shows in dark mode, and it stays bright orange. The light pair on navy would stand only 3.6:1 off the panel, and its darker hover only 2.5:1, so the button would sink into the panel on hover. A white label on any orange light enough to stand out on navy fails AA.
+- **"Use one pair everywhere."** That fails on one surface or the other. Scoping the tokens to the surface is the same idea as the office's dark blocks.
+- **"Clutter / more tokens."** It's the same token names as the office, and no new concepts. `--orange-hot` was removed.
+- **ES/FR, 360px, 44-48px targets:** colours only. No size, padding or text changed.
+- **Dark mode:** quote.html has no dark mode yet (Phase 3). The panel already uses the dark pair, so Phase 3 only has to swap the light page's tokens.
+- **Tests/ids/flows:** no id, class or script logic changed. No test pinned these colours. The saved copy (buildQuoteDocument) has its own stylesheet, which doesn't use these classes' colours.
+- **Simpler option:** darken `--orange`. That would dull the brand mark, and the panel's Approve button would sink into the navy. Rejected.
+
+### 3. Refined solution
+Kept as proposed. The footer logo's orange "Flow" stays a brand mark, and the test allows exactly that one rule. `.err` and the panel's muted greys weren't measured; they're logged.
+
+### 4. Implement
+- `website/quote.html`:
+  - `--cta`, `--on-cta`, `--cta-hover` and `--teal-ink` in `:root`, with the reason;
+  - the panel override on `.approve`;
+  - `.btn`, `.btn:hover`, `.btn.pay`, the pressed `.sigModeBtn`, `.scope-toggle`, the `.pm-copy` and `.keep-link` hovers, and the Slide toggle's script paint now use the tokens;
+  - `--orange-hot` removed.
+- New `tests/a327-quote-buttons-and-links-read.test.mjs` (6 tests).
+
+### 5. Test, re-check & bug hunt
+- a327 checks:
+  - the token values, and that they match dashboard.html's light and dark CTA pairs;
+  - every label and every text use clears 4.5:1, on white and on paper;
+  - the panel's button and its hover stand 3:1 or more off both navies;
+  - the wiring;
+  - only `.foot b span` still paints with `--orange`;
+  - CANARY: the old pairs fail.
+- Results:
+  - a327: 6/6.
+  - Full sandboxed suite: **3765 pass, 0 fail, 130 skipped, 3 todo** (3898). The printed failure block is a26's existing todo.
+  - Gates: **28/28**, including a257 and a298, so no CSS rule was swallowed.
+- Re-read the diff line by line:
+  - the pay button is outside `.approve`, so it doesn't pick up the panel tokens;
+  - the Slide toggle sits in the stage's `#rotCtl`, not the panel, so its white label is on #C43B08 (5.3:1);
+  - the disabled state is still opacity;
+  - no script sets these buttons' colours inline.
+- Not checked by eye: no browser in this session.

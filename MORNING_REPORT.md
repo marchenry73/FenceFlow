@@ -2529,3 +2529,23 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - `node scripts/run-offline-tests.mjs` needed approval. I ran the same tests with `node --test --import ./scripts/sandbox/register.mjs tests/`.
   - No browser check by eye.
 
+## Night shift 2026-12-11, cycle 6: the homeowner quote page's buttons and orange text are readable
+- **What changed:** `website/quote.html` now uses the office's CTA tokens.
+  - On the light page, buttons and orange text use #C43B08 with white.
+  - "Approve this quote" and the pressed Type/Draw toggle sit on the always-navy approve panel. They use the office's dark-surface pair: navy text on bright #FF7A45.
+  - The pay button is deep teal #0B6E60 with white.
+  - The brand orange #FF5A1F stays on the header rule, focus rings and footer logo.
+- **Why:**
+  - The homeowner's Approve button was white on #FF5A1F (3.1:1; 2.6:1 on hover). "Show the details" and the Copy/Download hovers were 3.1:1. The pay button was 4.2:1. All were under AA's 4.5:1.
+  - They're now 7.3:1 (Approve), 5.3:1 (light-page orange) and 6.1:1 (pay).
+- **Tests:** new **a327** (6 tests). It measures contrast from the page's tokens, checks they match dashboard.html's pairs, checks the wiring, and includes a canary showing the old pairs fail.
+- **Tests run:**
+  - Full sandboxed suite: **3765 pass, 0 fail, 130 skipped, 3 todo** (3898).
+  - Gates: **28/28**.
+- **Rejected:**
+  - Using the light #C43B08 on the navy panel too. It stands only 3.6:1 off the navy, and 2.5:1 on hover.
+  - Darkening `--orange` itself. That would dull the brand mark.
+  - Doing index/welcome/lead in the same commit. Each is its own slice.
+- **Assumption:** navy text on the bright orange Approve button is acceptable for the brand. It matches the office's dark mode. If you'd rather keep a white label, the panel needs a different, deeper fill; that's a look decision.
+- **Not run:** no browser check by eye (steps are in the backlog). quote.html has no dark mode yet (Phase 3).
+

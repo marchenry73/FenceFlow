@@ -23,9 +23,19 @@
      Those never reach this page at all -- not hidden here, never sent. */
   :root{
     --ink:#0B1220; --ink-2:#16213A;
-    --orange:#FF5A1F; --orange-hot:#FF7A45;
+    --orange:#FF5A1F;
     --paper:#F6F7F5; --line:#E1E5E1; --text:#11151C; --muted:#5C6672;
     --ok:#0E8C7B; --ok-dk:#0A6353; --ok-soft:#F1F9F6; --ok-line:#BFE0D8;
+    /* Labels and text never sit on, or in, --orange (#FF5A1F): white on it
+       is 3.1:1, under AA's 4.5:1. --orange stays the brand mark (header
+       rule, focus rings, the footer logo). Buttons and orange text take the
+       same CTA tokens as the office (dashboard.html): #C43B08 with white
+       (5.3:1) on this light page. The navy approve panel overrides them with
+       the office's dark-surface pair (.approve below). --teal-ink #0B6E60
+       carries the pay button's white label (6.1:1; --ok gives 4.2:1).
+       tests/a327-quote-buttons-and-links-read.test.mjs measures them. */
+    --cta:#C43B08; --on-cta:#FFFFFF; --cta-hover:#A33006;
+    --teal-ink:#0B6E60;
     --display:"Barlow Condensed","Arial Narrow",sans-serif;
   }
   *{box-sizing:border-box;margin:0;padding:0}
@@ -126,7 +136,7 @@
      per-run breakdown is everything, correct and complete, one tap away --
      never the resting state. */
   .scope-toggle{display:inline-block;background:none;border:none;padding:6px 0 2px;
-        margin:0 0 2px;color:var(--orange);font:600 13.5px/1 "IBM Plex Sans",sans-serif;
+        margin:0 0 2px;color:var(--cta);font:600 13.5px/1 "IBM Plex Sans",sans-serif;
         cursor:pointer}
   .scope-toggle:hover{text-decoration:underline}
   .scope-toggle::after{content:'\25BE';display:inline-block;margin-left:5px;
@@ -186,7 +196,7 @@
   .pm-copy{flex:0 0 auto;min-height:40px;background:#fff;border:1px solid var(--line);
            color:var(--text);border-radius:9px;padding:9px 14px;cursor:pointer;
            font:600 13.5px/1 "IBM Plex Sans",sans-serif}
-  .pm-copy:hover{border-color:var(--orange);color:var(--orange)}
+  .pm-copy:hover{border-color:var(--cta);color:var(--cta)}
   .pm-copy:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
   .pm-status{font-size:12.5px;color:var(--muted)}
   .pm-status:not(:empty){margin-top:6px}
@@ -195,7 +205,11 @@
   /* ------- saying yes ------- */
   .approve{background:linear-gradient(170deg,var(--ink-2),var(--ink));color:#fff;
            border-radius:14px;padding:24px;margin-bottom:16px;
-           border-top:3px solid var(--orange);box-shadow:0 8px 30px rgba(11,18,32,.14)}
+           border-top:3px solid var(--orange);box-shadow:0 8px 30px rgba(11,18,32,.14);
+           /* Dark surface: the office's dark CTA pair, navy on #FF7A45 (7.3:1).
+              The light #C43B08 would stand only 3.6:1 off this navy, and its
+              darker hover 2.5:1. */
+           --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466}
   .approve h2{color:#fff}
   .approve input{width:100%;padding:14px;border-radius:9px;border:1px solid #3A4A63;
                  background:rgba(255,255,255,.06);color:#fff;font-size:16.5px;
@@ -212,7 +226,7 @@
   .sigModeBtn{flex:1;background:none;border:1px solid #3A4A63;color:#AEBBCC;
               border-radius:9px;padding:11px 8px;font:600 13.5px/1.2 "IBM Plex Sans",sans-serif;
               cursor:pointer;transition:background .15s,border-color .15s}
-  .sigModeBtn[aria-pressed="true"]{background:var(--orange);border-color:var(--orange);color:#fff}
+  .sigModeBtn[aria-pressed="true"]{background:var(--cta);border-color:var(--cta);color:var(--on-cta)}
   /* The box keeps the drawing buffer's own shape (600x240 in the markup), so
      what she draws is what gets saved. Until 10 Dec 2026 it was width:100% by
      a fixed 150px over a 600x200 buffer: at 390px that is a 328x150 box on a
@@ -228,12 +242,12 @@
              border:1px solid #3A4A63;touch-action:none;cursor:crosshair}
   .sigHint{font-size:12.5px;color:#8593A8;margin:8px 0 0}
 
-  .btn{display:block;width:100%;background:var(--orange);color:#fff;border:none;
+  .btn{display:block;width:100%;background:var(--cta);color:var(--on-cta);border:none;
        padding:16px;border-radius:10px;font-weight:600;font-size:17px;cursor:pointer;
        font-family:inherit;transition:background .15s,transform .15s}
-  .btn:hover{background:var(--orange-hot);transform:translateY(-1px)}
+  .btn:hover{background:var(--cta-hover);transform:translateY(-1px)}
   .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
-  .btn.pay{background:var(--ok);margin-top:12px}
+  .btn.pay{background:var(--teal-ink);color:#fff;margin-top:12px}
   .btn.pay:hover{background:var(--ok-dk)}
   .btn.quiet{background:none;color:#AEBBCC;border:1px solid #3A4A63;font-size:15px;
              padding:13px;margin-top:10px;font-weight:500}
@@ -247,7 +261,7 @@
   .keep-link{display:inline-block;margin-top:16px;background:none;
         border:1px solid var(--line);color:var(--text);padding:10px 16px;
         border-radius:9px;font:600 14px/1 "IBM Plex Sans",sans-serif;cursor:pointer}
-  .keep-link:hover{border-color:var(--orange);color:var(--orange)}
+  .keep-link:hover{border-color:var(--cta);color:var(--cta)}
   .err{background:#FDECEC;color:#8C1114;border-radius:9px;padding:12px 15px;
        font-size:14.5px;margin-top:12px;display:none}
 
@@ -3770,7 +3784,7 @@ function build3D(runs,attempt){
     slideBtn.style.display='';
     slideBtn.addEventListener('click',()=>{
       slideMode=!slideMode;
-      slideBtn.style.background=slideMode?'var(--orange)':'transparent';
+      slideBtn.style.background=slideMode?'var(--cta)':'transparent';
       // The button beside this already read tr('slideIn'); its hint was the
       // one line on the page still written in English only.
       hintEl.textContent=slideMode
