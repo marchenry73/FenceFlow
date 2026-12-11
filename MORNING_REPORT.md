@@ -3022,4 +3022,11 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Backlogged:** the RPC lock (owner review); a check by eye on /dev/.
   - **Assumption:** the instructions were cut off again after "If NIGHT_SHIFT.md has no Competitor". The existing Benchmarks line serves as the competitor section.
   - **Not permitted:** appending to the log and report with a shell heredoc needed approval, so I used the file tools. Deleting the empty, untracked `scripts/.cycle8-append.cjs` still needs approval. It was not committed.
+- **Cycle 38 (adversarial audit), a358: the mail chips' buttons are 44px targets on a phone.**
+  - **Audit:** I re-read every hold from a346 to a357, the date fixes a342/a343 and the three phone-theme commits, and found no correctness regression. Every disabled button is released in try/finally. All four Enter-key paths check the flag. The invite fetch catches its own failure. The other `toISOString().slice(0,10)` calls are consistent week keys.
+  - **Fixed:** the most serious open item from tonight's 360px work. The four mail-chip x buttons (unlink a job, which has no confirm; take a label off; drop the composer's job; delete a label) were about 14×18px, and a job chip's name was 11px text. Below 640px each now has a 44px floor, and the Settings label list wraps with a gap. CSS only, and desktop is unchanged.
+  - **Tests:** a358 (5 new), a341 and a344 pass, 11/11. Gates 28/28. Full sandboxed suite: 4062 tests, 3929 pass, 0 fail, 130 skipped, 3 todo (+5, a26's known todo).
+  - **Rejected:** an invisible ::after hit area. The chips sit 4-6px apart, so a tap meant for a job name could land on its unlink x. I also rejected a `boot()` reentrancy guard: no double boot was reproduced, and the sign-in path already can't cause one.
+  - **Backlogged:** a check by eye on /dev/; one browser-measured sweep for phone tap targets; admin.html CSV filenames dated by the UTC day.
+  - **Not checked by eye:** there's no browser here, and opening dashboard.html locally would reach the production project. Kotlin tests still need Gradle, which needs approval.
 

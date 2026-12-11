@@ -1839,10 +1839,19 @@
      with 4-6px padding they were 25-29px tall. They get the same floor. Their
      rows wrap, so a row grows a little taller instead of anything being
      clipped; a bigger invisible hit area was ruled out because the chips sit
-     4-6px apart and the areas would overlap. a344. */
+     4-6px apart and the areas would overlap. a344.
+     The mail chips' buttons get the same floor: the x that unlinks a job,
+     takes a label off a conversation, drops the composer's job or deletes a
+     label in Settings was a 14px glyph with 4px of padding, and a job chip's
+     name (which opens the job) was 11px text. The x eats the pill's right
+     padding so it sits at the edge, and the Settings list wraps with a gap
+     like the reader's rows, so taller pills never touch. a358. */
   @media screen and (max-width:640px){
     .btn{min-height:44px;min-width:44px}
     .chip{min-height:44px;min-width:44px}
+    .mail-chip .chip-x{min-height:44px;min-width:44px;padding:0;margin-right:-8px;font-size:18px}
+    .mail-chip .linkish{min-height:44px}
+    #mlb_list{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
     a.btn{display:inline-flex;align-items:center;justify-content:center}
     header{padding-top:6px;padding-bottom:6px}
     #officeMenuBtn{top:6px;width:44px;height:44px}

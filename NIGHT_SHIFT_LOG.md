@@ -1615,3 +1615,48 @@ As proposed. The guard lives in `signIn()` rather than inside `signUp`/`finishCo
 ### New ideas debated
 1. **Lock inside `create_company_with_owner`.** **Survives** as an owner-review migration (see NIGHT_SHIFT.md).
 2. **"Forgot password?" link double tap sends two reset mails.** Supabase rate-limits that, and a second mail is harmless. **Killed.**
+
+## 2026-12-11, cycle 38 (adversarial audit): the mail chips' x and job-name buttons are 44px targets on a phone (a358)
+
+### Audit of the branch so far (37 commits, `main..HEAD`)
+- **Full sandboxed suite before any change** (`node --test --import ./scripts/sandbox/register.mjs tests/`): exit 0. My first run piped the output through `tail -15`, which cut off the totals line, so the counts below come from the second run after the change.
+- **Gates:** 28/28.
+- **Every hold from a346 to a357, re-read line by line:**
+  - Each `disabled = true` is set after validation. Each one sits inside try/finally, or (a346) under a `.finally`. None can be left stuck by an early return.
+  - Enter-key paths bypass a disabled button. All four (`punchNew`, `mlb_name`, `#auth`, `#recoveryForm`) check the disabled flag inside the function they call. The dialog Saves have no Enter listener, and `setDirtySave` uses `.click()`, which a disabled button ignores.
+  - `callInviteCrew` catches its own fetch failure, so a346's `.finally` can't leave an unhandled rejection.
+  - Ordinary sign-in gives the button back before `await boot()`. It clears the password first, though, so a repeated Enter is refused as empty and can't start a second `boot()`. Fine.
+- **Date fixes a342/a343:** `localDayInput` and `scheduledDatePatch` are right. A blank date gives null only when something was stored, and an unchanged day leaves the column out of the patch. The other `toISOString().slice(0,10)` calls in dashboard.html are week keys, used the same way on both sides of every comparison, so they're consistent. admin.html's two CSV filenames use the UTC day, which is cosmetic (backlogged). No schema column is a bare `date`, so there's no `new Date('yyyy-mm-dd')` UTC trap.
+- **Phone theme commits (bff5dd51, fdf6ea98, 9a0b32b3):** they read correctly. The Kotlin tests still need Gradle, which needs approval.
+- **Result:** no correctness regression found. The most serious open defect touching tonight's 360px work is the cycle-30 backlog item: the mail chips' x buttons are about 14×18px. One of them deletes a label (behind a confirm), and another unlinks a job from a conversation (no confirm). That's what this cycle fixes.
+
+### 1. Proposal & competitor benchmark
+- **Change:** inside a341's phone block (≤640px, screen), give `.mail-chip .chip-x` a 44×44 floor (no padding, 18px glyph, `margin-right:-8px` so it takes over the pill's right padding) and `.mail-chip .linkish` a 44px min-height. Make `#mlb_list` a wrapping flex row with a 6px gap.
+- **Why:** there are four x buttons (unlink job, label off, composer job off, delete label) plus the job-name button that opens the job. All are well under 44px. On a phone, a thumb aimed at a chip's x lands on its neighbour or misses.
+- **Benchmark:** Gmail's Android label chips and Outlook's recipient pills put a full-height close target at the pill's edge on touch. Material 3 input chips spec a 48dp touch target around an 18dp close icon.
+
+### 2. Devil's advocate
+- **"An invisible ::after hit area keeps the pills small."** Chips sit 4-6px apart and wrap. A 44px area would overlap the row above, the row below and the next chip, so a tap meant for a job name could unlink the job. a344 rejected this for the same reason.
+- **"44px pills with 11px text look odd and take space at 360px."** A conversation rarely has more than 2-3 chips, so it costs one taller row. The alternative is a destructive target smaller than a fingertip.
+- **"es/fr names are about 30% longer."** It's a floor only, with no height or nowrap, so long names wrap inside the pill and the rows still wrap.
+- **"Dark mode?"** No colour change. The x keeps `var(--muted)`, and the pill keeps `--paper`/`--line` (and `--info-bg`/`--info-fg` for labels).
+- **"Tests, ids, queries, offline?"** CSS only. No markup, id, handler or query changes. Desktop rules are untouched.
+- **Simpler option:** bump only the x's padding. That fixes width, not height, and leaves the job name small. These three declarations are the whole fix.
+
+### 3. Refined solution
+As proposed. `#mlb_list` gets the gap because its chips flowed inline with no vertical spacing, so 44px pills would have touched. The reader's `.mr-labels` and `.mr-jobs` already wrap with `gap:6px`.
+
+### 4. Implement
+- `website/dashboard.html`: three rules in a341's phone block, and the block's comment extended.
+- New `tests/a358-mail-chip-buttons-44px-on-phone.test.mjs` (5 tests): the x is 44×44 with a -8px margin against the pill's 8px padding; the job name is 44px tall with no height or nowrap; the Settings list wraps with a gap (and the reader's rows still do); desktop keeps the small chips; all four chip-x buttons sit in a `.mail-chip`, and their colour is a token.
+
+### 5. Test, re-check & bug hunt
+- a358 + a344 + a341: **11/11**. Gates: **28/28**.
+- Full sandboxed suite: **4062 tests, 3929 pass, 0 fail**, 130 skipped, 3 todo (+5 / +5, exactly a358's five). The "failing tests" block is a26's known `todo`.
+- Re-read the diff. The selectors are scoped to `.mail-chip`, so the plain `.chip` filters and other `.linkish` buttons are unaffected. The `margin-right:-8px` only cancels the pill's own padding, so the x never pokes past the border. The Settings "no labels yet" `<p>` sits alone in the flex row, unchanged.
+- Not checked by eye: there's no browser here. Opening dashboard.html locally would reach the production Supabase project, so I didn't. It's backlogged as a /dev/ check.
+
+### New ideas debated
+1. **One phone tap-target sweep measured in a browser** (instead of a selector per cycle). **Survives**, backlogged. It needs a browser pass to find the real offenders.
+2. **admin.html CSV filenames use the UTC day.** **Survives** as low priority. It's cosmetic, but it's what the owner files the export under.
+3. **A reentrancy guard on `boot()`** (in case sign-in and `onAuthStateChange` both start it). **Killed for now.** The audit found the password-clear already stops the sign-in path from doing it twice. Adding a guard without a reproduced double boot risks hiding a real second load (sign-out, then sign-in).
