@@ -1068,3 +1068,52 @@ As proposed. The bell filters' 11.5px text, which is under the 12px minimum, is 
 ### New ideas debated
 1. **`aria-pressed` on the action centre's `#acTabs`.** Their state is colour-only too. **Survives** as its own slice.
 2. **Convert the sidebar to `<a href="#jobs">` links.** That would give real URLs and back-button support, but it changes navigation and the remembered-tab logic. **Killed** for an overnight shift.
+
+## 2026-12-11, cycle 26: adversarial audit; one crew invitation at a time (a346)
+
+### Audit of the branch so far (25 commits, `main..HEAD`)
+- **Full sandboxed suite** (`node --test --import ./scripts/sandbox/register.mjs`): **3852 pass, 0 fail, 130 skipped, 3 todo** before any change. The only entry under "failing tests" is a26's known todo. **Gates: 28/28.**
+- **a342/a343 (date and time of a job), re-read as the riskiest logic on the branch.** `localDayInput` and `scheduledDatePatch` agree with the calendar's `d()` in every case I traced: a stored evening UTC time, a cleared box (`null`), an empty box on an unscheduled job (left out), a malformed stored value (an empty box, no throw), and a moved day (the stored time of day is kept). `becameScheduled` now fires only on a real change. `wizPatchJob` merges the saved row back into `wiz.job`, so a second wizard save compares against fresh data. The mail panel's dirty check (`jobSheetValues`) reads the box both times, so it's unaffected. A bare `YYYY-MM-DD` value (line 16591's note) still reads as UTC midnight, but it does that everywhere, calendar included, so the sheet and the calendar still agree. **No defect.**
+- **a341/a344 (44px floors).** Every `.btn` or `.chip` that isn't a `<button>` is an `<a class="btn">`, and those get a341's inline-flex centring. The `.mail-chip` spans aren't `.chip`. **No defect.**
+- **a332 (one checkout at a time).** It releases the buttons on a non-JSON 500 (through the catch), on `{error}`, and on bfcache restore. **No defect** (the server-side idempotency key is already backlogged).
+- **a345 (aria-current).** It's in the same module script, and the attribute is cleared wherever `.on` is. **No defect.**
+- **Contrast commits (a325-a340).** These are all guarded by a333's lint, which is green.
+- **Real bug found outside the branch's commits** (backlog item from cycle 11, "POST buttons with no in-flight guard"): the Team table's **Resend invite** button. Cards and Send quote were already safe: `offerCardCharge` uses a per-press Stripe idempotency key, `create-payment-link` reuses an open link of the same amount, compose sends are one per `client_send_id`, and `mintDeviceKey`/revoke disable their buttons. Resend invite had nothing.
+
+### 1. Proposal & competitor benchmark
+- **The defect:** `sendCrewInvite` POSTs to `invite-crew`, which mails the **same team code** every time and counts every send in `note_invite_send` against the company's **20 an hour**. A double tap, or a tap during a slow network, sent two identical letters to the crew member and spent two of the twenty. Ten nervous double taps used up the whole hour.
+- **Fix:** an in-flight guard keyed by the normalised address, plus the button fades while its invitation is out.
+- **Benchmark:** Jobber's and Housecall Pro's "Resend invitation" disable the button and show a spinner until the request comes back. Slack's member invite does the same, and also dedupes on the server.
+
+### 2. Devil's advocate
+- **"Just disable the button."** `renderEmployees` rebuilds the table on any `loadAll` (a sync, a save elsewhere), and the rebuilt button comes back enabled while the request is still out. So a disabled button alone doesn't hold. That's why the real guard is a module-level set, and the button state is only the visual signal.
+- **"Key it by row."** `saveEmp` calls `sendCrewInvite` with the *new* email when the address changes. A row key would drop that letter if an older resend to the old address was still out. So it's keyed by address: the same inbox is deduped (case and whitespace normalised), and a different inbox goes.
+- **"A failure could lock the button forever."** The guard is released in `finally`, so it frees on a 500, a 503 with the code, a thrown error, or offline (`callInviteCrew` already catches network errors and returns status 0).
+- **"Do it on the server."** An idempotency window in `invite-crew` would also cover two tabs. But that's an edge-function deploy, not night work. Backlogged next to a332's identical note.
+- **Clutter, ES/FR, dark mode, 360px:** no new string and no new layout. The faded state is the existing themed `.btn:disabled` (opacity .5) in both themes. The button already has a341's 44px floor.
+- **Tests/ids/queries/offline sync:** there's no id change and no change to the request body. `sendCrewInvite`'s callers and signature are unchanged, and its body moved verbatim into `sendCrewInviteNow`.
+- **Simpler option:** this *is* the small version: one Set, eight lines.
+
+### 3. Refined solution
+As proposed. `crewInvitesOut` (a Set of lowercase trimmed addresses) wraps the unchanged send in `try/finally`. The row's click handler disables its button and re-enables it in `.finally`.
+
+### 4. Implement
+- `website/dashboard.html`: `crewInvitesOut`, a guarding `sendCrewInvite`, the old body renamed `sendCrewInviteNow`, and the Resend handler's disable/re-enable.
+- New `tests/a346-one-crew-invite-at-a-time.test.mjs` (6 tests). It lifts the real functions and drives them with a hand-answered stub:
+  - a 2nd and 3rd tap, the 3rd with a different case and padding, send nothing while the 1st is out;
+  - a later resend after the answer still goes;
+  - a 500 or a throw releases the address;
+  - a different address isn't held up;
+  - a blank or null row holds nothing;
+  - the button handler fades and restores.
+
+### 5. Test, re-check & bug hunt
+- a346: **6/6**. On the old code, the lift fails (there was no guard and no `sendCrewInviteNow`).
+- Full sandboxed suite: **3858 pass, 0 fail, 130 skipped, 3 todo** (3852 + 6). Gates: **28/28**.
+- Re-read the diff. The dashboard script is one `<script type="module">`, and `sendCrewInvite` only runs on a click or a Save, long after the module's top level has defined `crewInvitesOut`, so there's no TDZ. `.finally` passes a rejection through exactly as the old call did (none is expected, because `callInviteCrew` catches). A double click is deduped, and a huge or long address is just a Set key.
+- Not checked by eye: no browser. The only visible change is the existing disabled fade.
+
+### New ideas debated
+1. **Server-side dedupe in `invite-crew`:** refuse a second send to the same address within ~30s with a friendly 200 `{sent:true, deduped:true}`. That covers two tabs and the phone. **Survives** to the backlog (it needs an edge deploy and review).
+2. **One shared `oneAtATime(key, fn)` helper for the office**, replacing the hand-rolled guards (a332, a346, saveJob's disable). **Killed for now:** each existing guard has different release rules (the reload, the navigation, the bfcache). A shared helper would hide those, and three call sites don't yet justify the abstraction.
+3. **Sweep `saveEmp` / `deleteEmp` for double submit.** If Save on the crew editor isn't disabled while out, a double tap could insert two employees for a new row. **Survives:** check it next cycle.

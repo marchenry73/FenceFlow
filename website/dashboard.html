@@ -13611,7 +13611,11 @@ function renderEmployees(){
     b.addEventListener('click',(ev)=>{
       ev.stopPropagation();
       const emp=employees.find(x=>String(x.id)===String(b.dataset.id));
-      if(emp) sendCrewInvite(emp);
+      if(!emp) return;
+      // Faded while it is out, so a second tap visibly does nothing; the
+      // real guard is crewInvitesOut inside sendCrewInvite.
+      b.disabled = true;
+      sendCrewInvite(emp).finally(()=>{ b.disabled = false; });
     }));
 }
 
@@ -28742,8 +28746,23 @@ function showCrewInviteNotice(html, kind){
   el.className = 'msg ' + (kind||'info');
 }
 
+/* ONE INVITATION AT A TIME PER ADDRESS. A double tap on "Resend invite" sent
+   two requests, and invite-crew mails the same team code each time: the crew
+   member got two identical letters and the company spent two of its twenty
+   invitations an hour. Keyed by address, not by row, so Save sending to a
+   just-changed email is never held up by an older one still out. The set
+   survives the crew table repainting underneath, which a disabled button
+   alone would not (the button is rebuilt enabled). a346. */
+const crewInvitesOut = new Set();
 async function sendCrewInvite(emp){
   if(!emp || !emp.email) return;
+  const key = String(emp.email).trim().toLowerCase();
+  if(crewInvitesOut.has(key)) return;
+  crewInvitesOut.add(key);
+  try { await sendCrewInviteNow(emp); }
+  finally { crewInvitesOut.delete(key); }
+}
+async function sendCrewInviteNow(emp){
   showCrewInviteNotice(esc(tr('empEmailingMsg', emp.name||emp.email)), 'working');
   const { body, status } = await callInviteCrew({
     employee_sync_id: emp.sync_id, name: emp.name, email: emp.email, role: emp.role,

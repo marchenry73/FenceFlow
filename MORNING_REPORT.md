@@ -2838,3 +2838,17 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Backlogged:** the action centre's four filter tabs (`#acTabs`) show their state only by colour too. They filter a list rather than switch pages, so they want `aria-pressed`, done in its own slice.
   - **Leftover:** `scripts/.cycle8-append.cjs` (empty, untracked) is still there. Please delete it.
 
+- **Cycle 26 (audit + a346): I re-checked the whole branch, and a double tap on "Resend invite" no longer emails a crew member twice.**
+  - **Audit:** I ran the full sandboxed suite before changing anything: **3852 pass, 0 fail, 130 skipped, 3 todo**, and gates 28/28. I re-read the riskiest commits line by line:
+    - a342/a343 (job date and time): traced through UTC-evening, cleared, malformed and moved-day cases, plus the wizard's re-save and the mail panel's dirty check. **No defect.**
+    - a341/a344 (44px floors): every non-`<button>` `.btn` is an `<a>`, which a341 centres. **No defect.**
+    - a332 (checkout): releases on every failure path. **No defect.**
+    - a345: **no defect.**
+    - The contrast commits are held by a333's lint.
+  - **Bug fixed:** the Team table's **Resend invite** had no in-flight guard. `invite-crew` mails the same team code every time and counts each send against the company's 20-an-hour cap. So a double tap, or a tap on a slow connection, sent two identical letters and spent two of the twenty. Now one invitation per address can be out at a time, and the button fades while it's out. The guard is keyed by address, not by row, so a Save that changes someone's email still sends to the new address. It's released on success, failure, offline or an error. There's no new string or layout; the fade is the existing themed `.btn:disabled`.
+  - **Tests run:** new a346 (6 tests), which runs the real functions. Full sandboxed suite: **3858 pass, 0 fail, 130 skipped, 3 todo**. Gates: **28/28**. Not checked by eye (no browser).
+  - **Sweep result:** mint/revoke code, card charge, payment links and Send quote were already safe. Each reason is in NIGHT_SHIFT.md.
+  - **Rejected:** a shared `oneAtATime` helper for every guard. Each existing guard releases differently (reload, navigation, bfcache), so a shared helper would hide that.
+  - **Backlogged:** server-side dedupe in `invite-crew` (it needs a deploy), and a double-submit check of the crew editor's Save/Delete.
+  - **Leftover:** `scripts/.cycle8-append.cjs` (empty, untracked) is still there. Deleting it needs approval.
+
