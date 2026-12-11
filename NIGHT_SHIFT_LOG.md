@@ -599,3 +599,33 @@ Keep as proposed. The bell's `var(--bad,#E5484D)` raw-hex fallback goes too: `--
 - Gates: **28/28**.
 - Re-read the diff line by line: only colour declarations changed; `.bell-count[hidden]` and the collapsed-sidebar hiding are untouched; a huge count (e.g. "99+") still uses the same padding/min-width.
 - Not checked by eye: no browser in this session.
+
+## 2026-12-11, cycle 14: the blocked / pick-a-plan screen speaks the owner's language (a334)
+
+### 1. Proposal & competitor benchmark
+- **Change:** in dashboard.html's `showBlocked()`, every English literal goes through `tr()` with a `data-t`: the four titles, the "no longer has access" fallback, the connection-problem and "your records are still here" paragraphs, "Restart your subscription:", and the Check again / Sign out buttons. That's 10 new `blk*` keys in en/es/fr; Sign out reuses the shared `signOut`.
+- **Why:** this is the screen a company lands on when its free month runs out, the one screen that asks the owner to pay. Only its plan line was translated, so a Spanish or French owner got English exactly where it costs the most.
+- **Benchmark:** Jobber, Housecall Pro and Shopify localise their paywall and billing-lapse screens along with the rest of the app. Stripe Checkout localises itself automatically, so ours was the only English step in the flow.
+
+### 2. Devil's advocate
+- **"The server's `status.reason` is English anyway."** True. It's the server's own sentence, so it's shown as sent with no `data-t` (a repaint would overwrite it with nothing). The fallback for when there's no reason *is* translated. Translating server reasons is a separate change.
+- **ES/FR length:** the title is an `<h2>` in a 34rem panel and wraps. The buttons sit in a `flex-wrap` row and the plan grid is `auto-fit`, so "Volver a comprobar" / "Se déconnecter" wrap to a second line at 360px instead of overflowing. No size changed.
+- **Dark mode:** no colour or class changed; same `var(--muted)` text.
+- **Ids/handlers:** `blockedRetry`, `blockedOut`, `billMsg`, `data-plan` unchanged (a334 pins them).
+- **Retired trial wording:** the outreach automation greps served pages for it. No new string contains a trial length (a334 asserts there's no "14").
+- **Simpler option?** This already is the simple one: strings only, no layout.
+
+### 3. Refined solution
+Keep as proposed.
+
+### 4. Implement
+- `website/dashboard.html`: `titleKey` / `planLineKey` chosen once, every node rendered as `data-t="k">${esc(tr(k))}`.
+- `website/js/i18n/{en,es,fr}.mjs`: 10 keys each.
+- New `tests/a334-blocked-screen-speaks-the-owners-language.test.mjs` (6 tests).
+
+### 5. Test, re-check & bug hunt
+- a334: 6/6.
+- Full sandboxed suite: **3812 pass, 0 fail, 130 skipped, 3 todo** (3945), which is cycle 13 plus a334's 6. The printed failure block is a26's existing todo.
+- Gates: **28/28**.
+- Re-read the diff: `esc()` wraps every `tr()` (translations contain apostrophes and `’`). The reason paragraph has no `data-t`. Buttons keep their ids, so the click handlers still bind. Language switch: `applyStaticText()` sets `textContent = tr(k)` on each `data-t` node, so the screen repaints.
+- Not checked by eye: no browser in this session.

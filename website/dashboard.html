@@ -8626,9 +8626,17 @@ function showBlocked(status){
   // 'none', or an older row with no dates) has no number and keeps the plain
   // invitation.
   const monthEnded = typeof status.trial_days_left === 'number' && status.trial_days_left <= 0;
+  // EVERY WORD ON THIS SCREEN GOES THROUGH tr(), with a data-t so the header's
+  // language switch repaints it. Until 11 Dec 2026 only the plan line did; a
+  // Spanish or French owner whose free month ran out got the title, the
+  // reassurance and both buttons in English, on the one screen that asks them
+  // to pay. status.reason is the server's own sentence and is shown as sent.
+  const planLineKey = fresh ? (monthEnded ? 'blkMonthEnded' : 'blkPickPlan') : 'blkRestartPlan';
+  const titleKey = status.unknown ? 'blkTitleUnknown'
+    : !canSelfServe ? 'blkTitleOnHold'
+    : fresh ? 'blkTitleFresh' : 'blkTitlePaused';
   const ownerPay = (!status.unknown && canSelfServe && profile && profile.role === 'OWNER') ? `
-      <p style="margin-top:20px;font-weight:600">${
-        fresh ? esc(tr(monthEnded ? 'blkMonthEnded' : 'blkPickPlan')) : 'Restart your subscription:'}</p>
+      <p style="margin-top:20px;font-weight:600" data-t="${planLineKey}">${esc(tr(planLineKey))}</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">
         ${PLANS.map((p,i)=>`<button class="btn" data-plan="${i}"${p.id?'':' disabled'}>${p.name} — ${p.price}</button>`).join('')}
       </div>
@@ -8651,22 +8659,16 @@ function showBlocked(status){
   }
   $('app').innerHTML = `
     <div class="panel" style="max-width:34rem;margin:3rem auto">
-      <h2 style="margin-top:0">${
-        status.unknown ? "Couldn't check your subscription"
-        : !canSelfServe ? 'Your account is on hold'
-        : fresh ? 'Almost there' : 'FenceFlowApp is paused'}</h2>
-      <p style="color:var(--muted)">${esc(status.reason || 'This company no longer has access.')}</p>
-      ${status.unknown ? `<p style="color:var(--muted)">
-        This is almost always the connection rather than your account. Check
-        again in a moment — nothing has changed on your side.
-      </p>` : fresh ? '' : `<p style="color:var(--muted)">
-        Your jobs, payments and records are all still here in your account.
-        Sorting out the subscription switches everything back on.
-      </p>`}
+      <h2 style="margin-top:0" data-t="${titleKey}">${esc(tr(titleKey))}</h2>
+      ${status.reason
+        ? `<p style="color:var(--muted)">${esc(status.reason)}</p>`
+        : `<p style="color:var(--muted)" data-t="blkNoAccess">${esc(tr('blkNoAccess'))}</p>`}
+      ${status.unknown ? `<p style="color:var(--muted)" data-t="blkUnknownBody">${esc(tr('blkUnknownBody'))}</p>`
+        : fresh ? '' : `<p style="color:var(--muted)" data-t="blkStillHere">${esc(tr('blkStillHere'))}</p>`}
       ${ownerPay}
       <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-grey" id="blockedRetry">Check again</button>
-        <button class="btn btn-grey" id="blockedOut">Sign out</button>
+        <button class="btn btn-grey" id="blockedRetry" data-t="blkCheckAgain">${esc(tr('blkCheckAgain'))}</button>
+        <button class="btn btn-grey" id="blockedOut" data-t="signOut">${esc(tr('signOut'))}</button>
       </div>
     </div>`;
   document.querySelectorAll('button[data-plan]').forEach(b=>

@@ -2664,3 +2664,15 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **Rejected:** nothing bigger. Badge shape, size and the "99+" handling were left as they are; this is colour only. admin.html and fence3d.html are still on a333's KNOWN list for the next cycles.
 - **Not checked by eye:** no browser in this session (backlog item added).
 
+## Night shift 2026-12-11, cycle 14: the blocked / pick-a-plan screen is translated
+- **What changed:** in the office (dashboard.html), the screen shown when the free month has ended, the subscription is paused or on hold, or the status can't be read is now fully in English, Spanish or French. Before, only the plan line was. The title, the reassurance text, "Restart your subscription:" and both buttons were English for everyone. There are 10 new `blk*` keys per language, and a334 guards it.
+- **Why:** it's the one screen that asks the owner to pay, and Stripe's own checkout is already localised.
+- **Tests run:**
+  - a334: 6/6.
+  - Full sandboxed suite: **3812 pass, 0 fail, 130 skipped, 3 todo** (3945).
+  - Gates: **28/28**.
+- **Rejected:** translating the server's `status.reason`. It's the server's own sentence, so it's shown as sent. That's a server-side change for another time (backlog).
+- **Assumption:** the ES/FR wording is mine (formal "usted"/"vous", matching the existing keys). A native speaker's read is welcome.
+- **Leftover:** an empty untracked `scripts/.cycle8-append.cjs` from an earlier cycle. Deleting files needs approval, so it's left uncommitted. Please delete it.
+- **Not checked by eye:** no browser in this session.
+
