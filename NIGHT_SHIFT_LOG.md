@@ -2532,3 +2532,44 @@ As proposed, plus `white-space:normal` on the crew-chip badge only.
 ### Ideas debated this cycle
 1. **Let every inline badge wrap (`white-space:normal` on the base).** **Deferred** to the Phase 2 nowrap item, as in cycle 60. Desktop table cells were sized around nowrap.
 2. **Turn the remaining ~61 sub-12px office sizes into one sweep.** **KILLED for tonight.** Headers, hints and table captions each sit in a layout of their own. The owner's rule is small tested slices, so the next slice is table headers (`th` 11px, which a241 pins).
+
+## 2026-12-11, cycle 62: office table headers keep the 12px floor (a382)
+
+### 1. Proposal & competitor benchmark
+This is the next slice of the Phase 2 "12px minimum font" item, queued by cycle 61. Both `th` base rules in dashboard.html set 11px. The later one, in the "High-density tables" block, is the one that wins, so every office table (Jobs, Materials, Team, Reports, catalog) was headed in 11px uppercase grey. Those were the smallest words on the page.
+
+**The change:** both rules go to 12px. Uppercase, letter-spacing and the secondary ink stay the same.
+
+**How others handle it:** Jobber's and Housecall Pro's list headers are 12px+ semibold, quiet because of their colour, not because of their size. (General product knowledge, not looked up tonight.)
+
+### 2. Devil's advocate
+- **"Wider headers squeeze desktop tables in es/fr."** Sortable headers are `nowrap`. The extra 1px per character is about 9% on words that are mostly shorter than their column's figures. The table is `width:100%` with auto columns, so it only stretches where it already had room. Risk is small; there's a by-eye check for 1024px.
+- **"360px."** On a phone, the Jobs header is a wrapping strip of sort labels, and Materials, Team and Reports hide `thead` on a phone (passes 7-11), so nothing new gets pushed sideways.
+- **"Headers will compete with the data."** The data is 13.5px in primary ink. Headers stay uppercase, spaced and secondary, so the hierarchy holds.
+- **Dark mode:** no colour changed.
+- **Tests and ids:** a241 8c pinned `font-size:11px`. It now pins 12px with the same intent. No markup, id or query changed.
+- **Simpler option:** this is already a two-number change.
+
+### 3. Refined solution
+As proposed. The 10px sort arrow (`th.sortable .arw`) is a glyph, not words, so it stays.
+
+### 4. Implement
+- `website/dashboard.html`: two `th` rules, 11px → 12px, plus a one-line comment.
+- `tests/a241…` 8c follows.
+- New `tests/a382-office-table-headers-keep-the-12px-floor.test.mjs` (5 tests):
+  - both base rules are 12px, and the winning one keeps its look
+  - no rule whose selector ends in a `th` compound sets a font under 12px
+  - no inline `<th>` sets a font under 12px
+  - the arrow rule isn't counted as a header rule
+  - a canary with planted 11px / 10.5px headers, plus a `th .arw` that must not be flagged
+
+### 5. Test, re-check & bug hunt
+- a382 5/5. a241, a380, a381 and a113 green. Gates **28/28**.
+- Full sandboxed suite (`node --test --import ./scripts/sandbox/register.mjs`): **4220 tests, 4087 pass, 0 fail**, 130 skipped, 3 todo. The trace printed under "failing tests" is the a26 todo that was already there.
+- **Diff re-read:** two size numbers, one comment, one test pin. The print stylesheet's `th` only sets background and border, so it's unaffected.
+- **Edge cases:** long es/fr header words in nowrap sortable cells were checked by reasoning, not in a browser.
+- **Not checked:** a real-browser look. The by-eye step is in NIGHT_SHIFT.md.
+
+### Ideas debated this cycle
+1. **Also drop `nowrap` from `th.sortable`.** **Deferred** to the Phase 2 nowrap item. It changes how desktop columns are sized and needs its own look.
+2. **Delete the earlier, dead `th` font-size instead of raising it.** **Rejected.** Raising it means deleting the later rule can never bring 11px back.

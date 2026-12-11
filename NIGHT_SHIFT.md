@@ -62,7 +62,9 @@ Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman 
     - [ ] (cycle 60, low) admin.html still has its own 20px / 11px `.pill`. Align it when admin gets its Phase 2 pass.
 - [ ] 12px minimum font; collapse font sizes toward 7, radii to 6/10/14/999px, breakpoints to <640 / 640-1023 / >=1024. Do this in small, tested slices, never one giant CSS rewrite.
   - [x] (2026-12-11 cycle 61) Badges: no `.pill` sets its own size under 12px (a381).
-  - [ ] (cycle 61) Next slice: table headers. `th` is 11px uppercase, and a241 pins `th{background:var(--paper);font-size:11px`. Then hints and captions. About 61 sub-12px `font-size` declarations remain in dashboard.html; take them one layout at a time.
+  - [x] (cycle 61) Next slice: table headers. `th` is 11px uppercase, and a241 pins `th{background:var(--paper);font-size:11px`. Then hints and captions. About 61 sub-12px `font-size` declarations remain in dashboard.html; take them one layout at a time. (2026-12-11 cycle 62: both `th` base rules are now 12px; the later "High-density tables" one is the one that wins. They keep uppercase, spacing and secondary ink. a241 8c follows; a382 guards every header rule and inline `<th>`. The 10px sort arrow is a glyph and stays.)
+    - [ ] (cycle 62) By eye on /dev/, light and dark, at 1024px desktop in es/fr: the Jobs table's sortable headers (`nowrap`) should still fit without pushing Total/Paid off the right edge. Reports > Detailed tables at 1280px: no new sideways scroll.
+    - [ ] (cycle 62) Next slices: `.stat .l` KPI labels (11px uppercase, line 297), then hints/captions. About 58 sub-12px sizes remain.
 - [ ] 44-48px touch targets and 16px inputs on mobile; remove `white-space: nowrap` from buttons, tabs, pills and `<th>`; desktop sidebar 206px -> 232px for ES/FR.
 - [ ] `tabular-nums` on every currency, footage and numeric column.
 - [ ] `#vtabMap` gets `.tab` + `role="tab"` (keep a400/a241/a84 green); standardize modal close buttons.

@@ -300,7 +300,7 @@
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
   table{width:100%;border-collapse:collapse}
-  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:8px 6px;border-bottom:2px solid var(--line)}
+  th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:8px 6px;border-bottom:2px solid var(--line)}
   td{padding:10px 6px;border-bottom:1px solid var(--line);font-size:14px}
   tbody tr.click{cursor:pointer}tbody tr.click:hover td{background:var(--paper)}
   /* The .pill base lives once, beside .pill.ok further down (a380). */
@@ -1796,7 +1796,9 @@
   .ac-sum .stat .n{font-size:19px}
 
   /* ---- High-density tables ------------------------------------------- */
-  th{background:var(--paper);font-size:11px;letter-spacing:.08em;
+  /* 12px, the office's text floor (a382); was 11px. Still the quietest
+     words in a table: uppercase, spaced, secondary ink. */
+  th{background:var(--paper);font-size:12px;letter-spacing:.08em;
      color:var(--text-secondary);padding:8px 10px;border-bottom:1px solid var(--line)}
   td{padding:9px 10px;border-bottom:1px solid var(--divider);font-size:13.5px}
   tbody tr.click:hover td{background:var(--row-hover)}

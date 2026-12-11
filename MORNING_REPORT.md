@@ -3200,4 +3200,15 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Ideas:**
     - **Rejected:** one sweep over the ~61 other sub-12px sizes. The owner asked for small slices; table headers come next.
     - **Deferred:** letting every badge wrap (the Phase 2 nowrap item).
+- **Cycle 62: office table headers now meet the 12px floor (a382).**
+  - **What changed:** both `th` rules in dashboard.html went from 11px to 12px. They're still uppercase, spaced and in the secondary ink. This covers every office table header (Jobs, Materials, Team, Reports, catalog).
+  - **Why:** it's the next slice of the owner's 12px-minimum rule. Headers were the smallest words on the page.
+  - **Tests:**
+    - a382 is new (5 tests), and a241 8c's pin follows to 12px.
+    - Full sandboxed suite: 4220 tests, 0 fail. Gates 28/28.
+    - Live tests and Gradle not run. No real-browser check; the by-eye step (1024px es/fr Jobs table) is in NIGHT_SHIFT.md.
+  - **Not permitted:** shell redirects / heredocs (to append these notes) needed approval, so the editor was used.
+  - **Ideas:**
+    - **Deferred:** dropping `nowrap` on sortable headers (the Phase 2 nowrap item).
+    - **Rejected:** deleting the dead earlier `th` size instead of raising it.
 

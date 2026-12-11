@@ -308,8 +308,8 @@ ok("8a2 panels and KPI tiles then lift by exactly one token, defined in both the
 }
 ok("8b no thick left accent bar is left on the setup panel",
    !/id="setupPanel" style="display:none;border-left:3px/.test(page));
-ok("8c table headers are a quiet uppercase 11px on the canvas colour",
-   /th\{background:var\(--paper\);font-size:11px/.test(css));
+ok("8c table headers are a quiet uppercase 12px (the text floor, a382) on the canvas colour",
+   /th\{background:var\(--paper\);font-size:12px/.test(css));
 ok("8d rows are divided by the divider token, not the card border",
    /td\{[^}]*border-bottom:1px solid var\(--divider\)/.test(css));
 /* STATUS IS STILL METADATA, and on 3 Dec 2026 it got its ground back.
