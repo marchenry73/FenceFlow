@@ -796,6 +796,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     reSaving:'Saving the correction\u2026',
     reSaved:'Run corrected.',
     reSaveFailed:'Could not save the correction: %s',
+    reRunMoved:'This run was changed somewhere else after you opened it. Cancel, open it again and check the new drawing first.',
     rcBtn:'Colour', rcHead:'Fence colour', rcOther:'Another colour', rcSave:'Save the colour',
     rcSub:'%s: the colours in your catalog.', rcEmpty:'%s: your catalog has no colours for this fence. Type one below.',
     rcPanelFrom:'Panel from %s', rcNoPanel:'No priced panel in this colour.',

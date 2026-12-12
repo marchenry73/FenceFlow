@@ -253,12 +253,20 @@ test("a page opened before the quote ran out tells her in her own language when 
 
 test("emailing the quote again writes the first date back, which is what restarts the 30 days", async () => {
   const run = async (job) => {
-    const writes = [];
-    const db = { from: () => ({ update: (p) => { writes.push(p); return { eq: async () => ({ error: null }) }; } }) };
+    // Everything the row ends up with: the date, and the status, which is its
+    // own write because the database checks nobody has agreed (a543).
+    const wrote = {};
+    const db = { from: () => ({ update: (p) => {
+      Object.assign(wrote, p);
+      const q = { then: (a, b) => Promise.resolve({ data: [{ id: 1 }], error: null }).then(a, b) };
+      for (const m of ["eq", "in", "is", "select"]) q[m] = () => q;
+      return q;
+    } }) };
     await new Function("db", "jobs", "openJob", "tr", "msg", "renderQuoteBlock", "parseAddressList",
-      `return (async ${grab(DASH, "markQuoteSentAfterEmail")})("s1", []);`)(
+      `async ${grab(DASH, "markSentUnlessAgreed")}
+       return (async ${grab(DASH, "markQuoteSentAfterEmail")})("s1", []);`)(
       db, [job], null, String, () => {}, () => {}, () => ({ ok: [], bad: [] }));
-    return writes[0];
+    return wrote;
   };
   assert.deepEqual(await run({ sync_id: "s1", status: "ACCEPTED", quote_sent_at: "2026-11-01T10:00:00Z" }),
     { quote_sent_at: "2026-11-01T10:00:00Z" });

@@ -782,6 +782,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     reSaving:'Guardando la correcci\u00f3n\u2026',
     reSaved:'Tramo corregido.',
     reSaveFailed:'No se pudo guardar la correcci\u00f3n: %s',
+    reRunMoved:'Este tramo se cambi\u00f3 en otro lugar despu\u00e9s de que usted lo abri\u00f3. Cancele, \u00e1bralo de nuevo y revise primero el dibujo nuevo.',
     rcBtn:'Color', rcHead:'Color de la cerca', rcOther:'Otro color', rcSave:'Guardar el color',
     rcSub:'%s: los colores de su catálogo.', rcEmpty:'%s: su catálogo no tiene colores para esta cerca. Escriba uno abajo.',
     rcPanelFrom:'Panel desde %s', rcNoPanel:'No hay panel con precio en este color.',

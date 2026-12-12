@@ -97,6 +97,7 @@ function office({ job = {}, priceFails = null, noScale = false, approvedPoints =
         insert: async (r) => (table === "fence_runs" ? writeRun({ points_encoded: r.points_encoded }) : { error: null }),
       }),
     },
+    runChangedElsewhere: async () => "",   // a544's
     showJob: (id) => world.shown.push(id),
     reapprovalRows: [{ id: "w-1", at: "2026-12-02T10:00:00Z" }],
     reapprovalRestoreState: () => ({ kind: "ok", run: { id: "run-7", label: "Back" }, points: "OLD", gates: "", closed: false, full: false }),

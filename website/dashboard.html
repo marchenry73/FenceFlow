@@ -24192,6 +24192,30 @@ $('jobRuns').addEventListener('click', (e) => {
   runEditOpen(btn.dataset.runedit);
 });
 
+/** Why this run must not be written over, or '' when it is still the drawing the
+    editor was opened on. The crew draw runs in the field: one deleted there was
+    "corrected" here all the same, and one they had just re-measured was replaced
+    by the office's older copy. A colour or a label changed elsewhere is no
+    reason, since Save does not write those. Never throws. */
+async function runChangedElsewhere(run){
+  let res;
+  try { res = await db.from('fence_runs').select('*').eq('id', run.id).maybeSingle(); }
+  catch (e) { res = { error: { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') } }; }
+  if (res.error) return res.error.message;
+  const now = res.data;
+  const drawing = ['points_encoded', 'gates_encoded', 'closed_loop', 'is_teardown',
+    'start_joint', 'end_joint', 'manual_linear_feet', 'manual_corner_count'];
+  const why = !now || now.deleted_at ? tr('reRunGone')
+    : drawing.some(k => String(now[k] ?? '') !== String(run[k] ?? '')) ? tr('reRunMoved') : '';
+  if (why) {
+    // So that opening it again shows the new drawing. The runs only: redrawing
+    // the whole sheet would wipe what is typed in it.
+    try { await loadAll(); paintJobRuns(); }
+    catch (e) { console.warn('loadAll after a refused run correction failed:', e); }
+  }
+  return why;
+}
+
 $('re_save').addEventListener('click', async () => {
   if (!runEdit) return;
   /* Again, because the sheet can be open across a role change and because
@@ -24216,6 +24240,15 @@ $('re_save').addEventListener('click', async () => {
     start_joint: runEdit.startJoint,
     end_joint: runEdit.endJoint,
   };
+  const editing = runEdit;
+  const changed = await runChangedElsewhere(editing.run);
+  // Cancelled while that was asked: nothing is written.
+  if (runEdit !== editing) { $('re_save').disabled = false; return; }
+  if (changed) {
+    $('re_save').disabled = false;
+    msg('re_msg', tr('reSaveFailed', changed), 'err');
+    return;
+  }
   // A THROWN write (offline, a dropped connection) is a failure like a
   // refusal: Save comes back live, "Saving…" is replaced by the reason, and
   // the sheet stays open with the edit in it, so a retry needs no redrawing.
@@ -24872,6 +24905,7 @@ async function showJob(id){
   loadJobPhotoPick(sid);
   // Every field above is filled by now, which is what renderJobMail()
   // remembers to tell a later unsaved edit apart from the job as opened.
+  rememberJobSheetFill();
   renderJobMail();
   paintJobRuns();
 
@@ -25133,33 +25167,49 @@ function relabelJobLeadPicker(){
   if (payEl && payEl.disabled) payEl.title = tr('jobPayStatusNeedsPerm');
 }
 
+/** Notes on every box saveJob reads what showJob just put in it, as the browser
+    holds it, so Save can tell an edit from a value that was only shown. */
+function rememberJobSheetFill(){
+  [...J_TEXT, ...J_NUM, ...J_SEL, 'assigned_employee_id', 'locate_not_required', 'opted_out'].forEach(k => {
+    const el = $('j_' + k);
+    if (el) el.filledWith = el.type === 'checkbox' ? el.checked : el.value;
+  });
+}
+
 async function saveJob(){
   if(!openJob||!canEdit()) return;
   const patch={};
-  J_TEXT.forEach(k=>{const el=$('j_'+k); if(el) patch[k]=el.value;});
+  // ONLY WHAT WAS EDITED HERE. The whole sheet used to go back, so adding a
+  // note to a job opened an hour ago also wrote back its old status over the
+  // customer's approval (or their no), and "Unpaid" over a payment, when those
+  // had landed while the sheet was open. showJob notes what each box was filled
+  // with; one with no such note is always sent.
+  const edited = el => el.filledWith === undefined
+    || (el.type === 'checkbox' ? el.checked : el.value) !== el.filledWith;
+  J_TEXT.forEach(k=>{const el=$('j_'+k); if(el && edited(el)) patch[k]=el.value;});
   // Booleans are not in J_TEXT/J_NUM/J_SEL, so this one is named. `=== true`
   // rather than a bare .checked so a missing element saves false instead of
   // undefined, which PostgREST would refuse on a NOT NULL column.
   {
     const noLocate = $('j_locate_not_required');
-    if (noLocate) patch.locate_not_required = noLocate.checked === true;
+    if (noLocate && edited(noLocate)) patch.locate_not_required = noLocate.checked === true;
   }
   // Ticked -> a timestamp, KEEPING the original if there already is one, so
   // the date he asked is not rewritten by an unrelated save. Unticked ->
   // null, which is what lets somebody be put back on the list.
   {
     const box = $('j_opted_out');
-    if (box) patch.opted_out_at = box.checked
+    if (box && edited(box)) patch.opted_out_at = box.checked
       ? (openJob.opted_out_at || new Date().toISOString())
       : null;
   }
-  J_NUM.forEach(k=>{const el=$('j_'+k); if(el) patch[k]=num(el.value);});
+  J_NUM.forEach(k=>{const el=$('j_'+k); if(el && edited(el)) patch[k]=num(el.value);});
   // `!el.disabled` for the same reason the date and the lead are left out
   // below: a locked control must not be sent. #j_payment_status is locked for
   // anyone without RECORD_MONEY, and hold_money_columns() reverts that column
   // while returning 200 -- so sending it makes the office report a save the
   // database threw away.
-  J_SEL.forEach(k=>{const el=$('j_'+k); if(el && !el.disabled) patch[k]=el.value;});
+  J_SEL.forEach(k=>{const el=$('j_'+k); if(el && !el.disabled && edited(el)) patch[k]=el.value;});
   // A locked control is not sent. showJob locks the date and the lead for
   // anyone without SCHEDULE_AND_ASSIGN (assignLocked), and
   // guard_job_assignment() refuses the WHOLE update (42501) when either one
@@ -25174,7 +25224,15 @@ async function saveJob(){
   }
   // By sync id: the old column held the app's local row id, which means
   // nothing on any other device -- dashboard assignments never reached a phone.
-  if (!leadEl.disabled) patch.assigned_employee_sync_id = leadEl.value || null;
+  if (edited(leadEl)) {
+    if (!leadEl.disabled) patch.assigned_employee_sync_id = leadEl.value || null;
+  }
+  // Nothing edited is nothing to write: an empty update answers with no rows,
+  // which reads below as a save that failed.
+  if (!Object.keys(patch).length) {
+    $('jobOverlay').classList.remove('on');
+    return savedNote(tr('jobSavedNote'), 'ok');
+  }
   // A rate change used to leave the total stale until whichever phone holds
   // this job's estimate happened to pull the new rate AND push a total back
   // -- two syncs, during which "Saved" sat next to a figure that had not
@@ -27004,9 +27062,24 @@ function wizWireSend(){
     }));
 }
 
+/** A quote that has just gone out is waiting for an answer: Draft, or a no from
+    before it, becomes Quote Sent. The database checks the row as it is NOW. The
+    customer can approve while this page still shows the old status, and that
+    answer is never taken back. `moved` says whether it changed anything. */
+async function markSentUnlessAgreed(syncId){
+  const { data, error } = await db.from('jobs').update({ status: 'SENT' })
+    .eq('sync_id', syncId).in('status', ['DRAFT', 'DECLINED'])
+    .is('quote_approved_at', null).is('signed_at', null).is('cancelled_at', null).select('id');
+  return { error, moved: !!(data || []).length };
+}
+
 async function wizMarkSent(announce){
-  const patch = { quote_sent_at: wiz.job.quote_sent_at || new Date().toISOString(), status: 'SENT' };
-  const {error} = await wizPatchJob(patch);
+  let {error} = await wizPatchJob({ quote_sent_at: wiz.job.quote_sent_at || new Date().toISOString() });
+  if(!error){
+    const job = wiz.job, sent = await markSentUnlessAgreed(job.sync_id);
+    error = sent.error;
+    if(sent.moved) job.status = 'SENT';
+  }
   if(error){ if(announce) msg('wizMsg', error.message, 'err'); return; }
   if(announce) await wizRenderStep();
 }
@@ -34191,13 +34264,13 @@ async function jobQuoteMailCompose(){
    A resend keeps the first send's date, and writes that same date back: the
    database sees the write and restarts the quote's 30 days
    (supabase_r83_quotes_expire.sql). wizMarkSent and the phone's markQuoteSent
-   both do the same. The status only advances out of DRAFT: an ACCEPTED or COMPLETED
+   both do the same. The status only advances out of DRAFT or DECLINED
+   (markSentUnlessAgreed): an ACCEPTED or COMPLETED
    job must not be dragged back to 'Quote Sent' by emailing the quote again. */
 async function markQuoteSentAfterEmail(syncId, sentTo){
   const j = (jobs || []).find(x => x && x.sync_id === syncId) || (openJob && openJob.sync_id === syncId ? openJob : null);
   const patch = {};
   patch.quote_sent_at = !j || !j.quote_sent_at ? new Date().toISOString() : j.quote_sent_at;
-  if (j && j.status === 'DRAFT') patch.status = 'SENT';
   // The address the quote WENT to, stored, because the recipient came from
   // the live j_email input and nothing else writes it back. Without this a
   // corrected typo sends to the right person and leaves the wrong one on the
@@ -34219,6 +34292,13 @@ async function markQuoteSentAfterEmail(syncId, sentTo){
   // did not land the job will still read "not sent yet" and the follow-up
   // rules will not know it went out.
   if (error) { msg('jobMsg', tr('quoteSentStampFailed'), 'err'); return; }
+  // A new quote after a no is a live quote again. Left at Declined, the customer
+  // opened it to read that they are not going ahead, and it stayed under Lost.
+  if (j && (j.status === 'DRAFT' || j.status === 'DECLINED')) {
+    const sent = await markSentUnlessAgreed(syncId);
+    if (sent.error) msg('jobMsg', tr('quoteSentStampFailed'), 'err');
+    else if (sent.moved) patch.status = 'SENT';
+  }
   Object.assign(j || {}, patch);
   // renderQuoteBlock, not showJob: it is the one that draws q_status ("Sent
   // ...") and the quote buttons, and it reads openJob rather than reloading.

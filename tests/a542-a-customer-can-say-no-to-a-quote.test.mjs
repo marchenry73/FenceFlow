@@ -135,6 +135,8 @@ test("only a quote nobody agreed to can be declined, and the server agrees with 
     ["signed in person", { signed_at: AT }, false], ["waiting for a new approval", { reapproval_required_at: AT }, false],
     ["accepted by the office", { status: "ACCEPTED" }, false], ["finished", { status: "COMPLETED" }, false],
     ["cancelled", { cancelled_at: AT }, false],
+    ["paid on, so a no would not cost nothing", { amount_paid: 500 }, false],
+    ["paid and given back", { amount_paid: 500, refunded_amount: 500 }, true],
     ["declined by the office, so not the customer's word", { status: "DECLINED" }, false],
   ]) {
     const w = world(job), was = w.t.jobs[0].status;

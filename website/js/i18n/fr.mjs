@@ -782,6 +782,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     reSaving:'Enregistrement de la correction\u2026',
     reSaved:'Section corrig\u00e9e.',
     reSaveFailed:'Impossible d\u2019enregistrer la correction\u00a0: %s',
+    reRunMoved:'Cette section a \u00e9t\u00e9 modifi\u00e9e ailleurs apr\u00e8s que vous l\u2019avez ouverte. Annulez, rouvrez-la et v\u00e9rifiez d\u2019abord le nouveau dessin.',
     rcBtn:'Couleur', rcHead:'Couleur de la clôture', rcOther:'Autre couleur', rcSave:'Enregistrer la couleur',
     rcSub:'%s : les couleurs de votre catalogue.', rcEmpty:'%s : votre catalogue n’a aucune couleur pour cette clôture. Saisissez-en une ci-dessous.',
     rcPanelFrom:'Panneau à partir de %s', rcNoPanel:'Aucun panneau avec un prix dans cette couleur.',

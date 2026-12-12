@@ -1320,8 +1320,12 @@ async function askToCancel(
 // Only to a quote nobody agreed to; after that it is a request to cancel. There
 // is nothing to confirm, so the job becomes DECLINED at once, which also stops
 // the follow-up emails. Approving later still works and takes it back.
+//
+// Money counts as agreeing, as it does for the expiry: the page says a no "costs
+// nothing", which is not its to promise while the company holds a payment.
 // ---------------------------------------------------------------------------
 const neverAgreed = (job: Record<string, unknown>) =>
+  !(Number(job.amount_paid ?? 0) - Number(job.refunded_amount ?? 0) > 0.005) &&
   !job.cancelled_at && !job.quote_approved_at && !job.signed_at && !job.reapproval_required_at &&
   ["DRAFT", "SENT", "DECLINED"].includes(String(job.status));
 

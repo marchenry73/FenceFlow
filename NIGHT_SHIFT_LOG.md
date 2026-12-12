@@ -3931,3 +3931,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
   - **Tests:** 12 new. It is a new feature, so there was no earlier version for them to fail on. One existing test changed: a38 holds the exact list of fields the public quote page receives, and it failed until the new field `decline` was added to it. It now also checks that the field carries only a date. Full suite after that: 540 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
   - **Not checked:** r87 on a real Postgres, a deployed function, a browser, light/dark or 360px by eye, a native reading of the Spanish and French.
 - **Left behind:** `edit-a540.tmp.mjs` (empty), `webhook-edit.tmp.mjs` (empty) and `dash-before.tmp.html`, none committed. Running an edit script was refused, and deleting needs approval. Safe to delete.
+
+## 2026-12-12, cycle 20: independent review (a543, a542)
+- **Reviewed:** the commits since the last review (cycles 17-19), read as a diff. Earlier commits had their own reviews in cycles 4, 8, 12 and 16 and were not read again.
+- **Also found and fixed (a544):** "Correct this run" replaced a drawing the crew had changed meanwhile, or "corrected" a run they had deleted. It reads the run again just before writing. A change in the moment between that read and the write can still be lost. 5 new tests; a377 and a536 gained a stand-in for the new check, no assertion changed.
+- **Found and fixed:** Save on a job sheet wrote the whole sheet back, so it could undo an approval, a no, a payment status or an opt-out that landed while it was open. Sending a quote could put an approved job back to Quote Sent, and left a declined one Declined. A customer who had paid could decline and was told it costs nothing.
+- **How:** showJob notes what each box was filled with, and Save sends only the ones that differ. Sending a quote moves the status in its own write, which the database does only on a Draft or Declined job nobody approved, signed or cancelled.
+- **Strongest argument against:** a save used to repeat the whole sheet, so it also "repaired" a field changed elsewhere. Answer: nobody can see that happening, and the fields it overwrote include the customer's own answers.
+- **Tests:** 6 new in a543, with a control showing the old loss, and two new cases in a542. a509's fake database now accepts the separate status write; its assertions are unchanged.
+- **Not checked:** a browser, the live database, a deployed function. `./gradlew testDebugUnitTest` stops at "SDK location not found", as before.
