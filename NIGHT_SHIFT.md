@@ -12,10 +12,11 @@
 - [x] (cycle 2, a501) The office treated a cancelled job as live work. Alerts, calendar, pipeline, materials, production board, backlog, automation rules and money owed now all read `cancelled_at`. OWNER: deploy the website.
 - [x] (cycle 2, a502) An email scheduled before a cancellation still went out. Reproduced, fixed. OWNER: deploy mail-send.
 - [x] (cycle 2, a503) The server had the same gap in SQL: phone alerts for cancelled jobs, and `ar_aging()` billing them in full. Migration written, NOT applied. OWNER: run `supabase_r82_cancelled_jobs_are_over.sql`. (An earlier note here said the crew alert reads a column nothing writes. `supabase_crew_job_scope.sql` already fixes that.)
-- [ ] NEXT (cycle 2) The QuickBooks export still writes a full-price invoice for a cancelled job (dashboard.html, `quickbooks-invoices.csv`).
-- [ ] (cycle 2) After a job is cancelled, its sheet no longer shows what was kept and what to refund (`showCancellationState` hides the whole box). The new refund alert gives the amount.
+- [x] (cycle 2, a504) The QuickBooks export wrote a full-price invoice for a cancelled job. It now invoices the amount kept.
+- [x] (cycle 2, a504) A cancelled job's sheet did not show what was kept and what to refund, and the Cancel button stayed up after cancelling, so a second press moved the date. Both fixed. By eye: the three figures on a cancelled job's sheet, light and dark, at 360px.
+- [ ] (cycle 2) The QuickBooks payments file leaves refunds out (`p.amount>0`), so a refunded customer looks overpaid there.
 - [ ] (cycle 2) OWNER DECISION: Reports still counts a cancelled job as won in the month it was signed, at its full price. Should it?
-- [ ] A Stripe or Square link that was already open when the job was cancelled can still be paid. Cancelling should close it.
+- [ ] NEXT: A Stripe or Square link that was already open when the job was cancelled can still be paid. Cancelling should close it.
 - [ ] An office payment link on a cancelled job is capped at the full balance, not at the amount kept on cancellation.
 - [ ] Charging the saved card on completion can never happen: the card is kept only when `companies.auto_charge_balance` is true, and no screen sets it. Needs a setting, plus consent wording approved by the owner.
 - [ ] (r) A scheduled balance email drops its pay link (dashboard.html ~31743). Deliberate, but it defeats the reason for sending it.

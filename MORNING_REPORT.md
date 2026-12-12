@@ -3498,5 +3498,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** check that the live `jobs` table has a `cancellation_retained` column before you deploy the website. The office now reads it, and I could not check the live database.
   - **You need to:** then deploy the website and mail-send. Nothing is live yet.
   - **You need to:** run `supabase_r82_cancelled_jobs_are_over.sql` in the Supabase SQL editor, and check that every row it returns says true. It stops phone alerts for cancelled jobs and corrects the server's "who owes you" figures. It has only been tested on a stand-in database, not on Postgres. If it stops with "Not touched", send me the message.
+  - Also fixed: the QuickBooks file invoiced cancelled jobs at full price. If you imported one before, check those invoices. A cancelled job's page now shows what was kept, paid and is still to refund.
+  - **You need to:** delete `dash-before.tmp.html` from the night folder. It is a leftover copy of mine that I was not allowed to remove.
   - **Your decision:** Reports still counts a cancelled job as won, at full price, in the month it was signed. Should it?
 

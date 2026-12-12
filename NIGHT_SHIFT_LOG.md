@@ -3677,3 +3677,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** it edits the live text of a function, so a changed line stops it. Answer: it then raises and changes nothing in that function, which is safer than overwriting a newer body with the repo's copy.
 - **Tests:** a503 makes the same edits to the repo's bodies and runs them in SQLite, 10 of 10. The bodies before the edit raise six false alerts and bill $5,000 instead of $120.
 - **Not checked:** Postgres itself. The file has never run on a real server, and the live bodies may differ from the repo's.
+
+## 2026-12-12, cycle 2, third item: the QuickBooks export and the job sheet (a504)
+- **What:** a cancelled job is exported to QuickBooks at the amount kept. Its sheet shows kept, paid and refund, and switches to "Cancelled" as soon as you cancel.
+- **Why:** the export invoiced the full contract. The sheet kept its old copy of the job, so Cancel could be pressed twice and the second press moved the date.
+- **Strongest argument against:** the exported line still says "Fence installation" for money kept on a cancelled job. I left it because a new item name may need mapping to an account in QuickBooks.
+- **Tests:** with the fixes switched off, 3 of 6 a504 tests fail; with them on, all pass. Full suite 502 files pass, 0 fail. Gates 28/28.
+- **Not checked:** a browser, or a real QuickBooks import. `dash-before.tmp.html` is a stray copy of the page I could not delete (needs approval). It is untracked; do not commit it.

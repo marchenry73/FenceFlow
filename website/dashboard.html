@@ -13185,7 +13185,10 @@ async function renderJobsMap(){
    go out in their own file and QuickBooks applies them against the invoice --
    sending a net figure here would book the same money twice. This called a
    netTotal() that does not exist anywhere in this file, so the whole export
-   threw before writing a line and the three buttons did nothing at all. */
+   threw before writing a line and the three buttons did nothing at all.
+
+   A cancelled job is invoiced for what was kept, and not at all when nothing
+   was: its contract is money nobody will ever collect. */
 async function exportQuickBooks(){
   // An accounting export that silently drops payments older than loadAll()'s
   // recent window is exactly the failure this page is trying to stop being
@@ -13196,12 +13199,12 @@ async function exportQuickBooks(){
   downloadCsv('quickbooks-customers.csv',
     ['Name','Phone','Email','Billing Address'],
     jobs.filter(j=>j.customer_name).map(j=>[j.customer_name,j.phone||'',j.email||'',j.address||'']));
-  const won=jobs.filter(j=>(j.status==='ACCEPTED'||j.status==='COMPLETED')&&contractTotalOf(j)>0);
+  const won=jobs.filter(j=>(j.status==='ACCEPTED'||j.status==='COMPLETED')&&owedAgainstOf(j)>0);
   downloadCsv('quickbooks-invoices.csv',
     ['*InvoiceNo','*Customer','*InvoiceDate','*DueDate','Item(Product/Service)','ItemAmount'],
     won.map((j,i)=>['FF-'+String(j.id).padStart(4,'0'),j.customer_name,
       dt(j.updated_at||j.created_at),dt(j.updated_at||j.created_at),
-      'Fence installation',contractTotalOf(j).toFixed(2)]));
+      'Fence installation',owedAgainstOf(j).toFixed(2)]));
   downloadCsv('quickbooks-payments.csv',
     ['Customer','Payment Date','Amount','Ref No.'],
     payments.filter(p=>p.amount>0).map(p=>{
@@ -29126,18 +29129,30 @@ async function cancelJob(){
     confirmLabel: tr('cancelConfirmBtn'), danger: true,
   });
   if(!ok) return;
+  const job = openJob;
   const { data: who } = await db.auth.getUser();
-  /* A DATE, NOT A STATUS -- see r45. The status is left exactly as it is, so
-     an old phone that has never heard of these columns cannot push a stale
-     one back and undo the cancellation. */
-  const {error} = await db.from('jobs').update({
+  const gone = {
     cancelled_at: new Date().toISOString(),
     cancelled_by: who?.user?.id ?? null,
     cancellation_reason: ($('j_cancel_reason').value || '').trim() || null,
-  }).eq('id', openJob.id);
+  };
+  /* A DATE, NOT A STATUS -- see r45. The status is left exactly as it is, so
+     an old phone that has never heard of these columns cannot push a stale
+     one back and undo the cancellation. */
+  const {error} = await db.from('jobs').update(gone).eq('id', job.id);
   if(error) return msg('cancelMsg', plainError(error.message), 'err');
   msg('cancelMsg', tr('cancelDone'), 'ok');
   await loadAll();
+  /* loadAll() replaces the list, not the job this sheet holds. Without this
+     the Cancel button stayed up, and a second press moved the date. Only the
+     cancellation is copied: the rest of the sheet may hold unsaved edits. */
+  const fresh = jobs.find(j => String(j.id) === String(job.id));
+  Object.assign(job, gone, fresh && fresh.cancelled_at ? {
+    cancelled_at: fresh.cancelled_at, cancellation_reason: fresh.cancellation_reason,
+    cancellation_retained: fresh.cancellation_retained } : {});
+  if(openJob !== job) return;
+  showCancellationState();
+  msg('cancelMsg', tr('cancelDone'), 'ok');
 }
 
 /** Already cancelled: say so and put the buttons away. */
@@ -29162,7 +29177,15 @@ function paintCancelledNote(){
   const when = openJob && openJob.cancelled_at;
   if(!note || !when) return;
   const why = (openJob.cancellation_reason||'').trim();
-  note.textContent = tr('cancelAlready', new Date(when).toLocaleDateString(dateLocale())) + (why ? ' ' + why : '');
+  const said = tr('cancelAlready', new Date(when).toLocaleDateString(dateLocale())) + (why ? ' ' + why : '');
+  // The figures that were on screen before cancelling, as they stand now: the
+  // refund drops to zero once it is recorded. No kept amount, no figures.
+  const kept = hasPerm('SEE_MONEY') ? cancelledKeptOf(openJob) : null;
+  const rows = kept == null ? [] : [['cancelKept', kept], ['cancelPaid', netPaid(openJob)],
+    ['cancelRefund', cancelledRefundDueOf(openJob)]];
+  note.innerHTML = esc(said) + (rows.length ? '<table style="width:100%;margin-top:8px">' + rows.map(([k,v])=>
+    `<tr><td>${esc(tr(k))}</td><td class="num">${esc(money(v))}</td></tr>`
+  ).join('') + '</table>' : '');
 }
 
 /* ---------- crew invites ----------
