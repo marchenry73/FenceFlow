@@ -3497,5 +3497,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 2: the office kept treating cancelled jobs as live, and scheduled emails still went out.** A cancelled job now shows as Lost, owes only the amount you kept, and stops raising deposit, crew and permit alerts. If you owe the customer money back, a new alert says how much. A scheduled quote is stopped if the job was cancelled or declined. Tests pass (500 files, 0 fail); not yet looked at in a browser.
   - **You need to:** check that the live `jobs` table has a `cancellation_retained` column before you deploy the website. The office now reads it, and I could not check the live database.
   - **You need to:** then deploy the website and mail-send. Nothing is live yet.
+  - **You need to:** run `supabase_r82_cancelled_jobs_are_over.sql` in the Supabase SQL editor, and check that every row it returns says true. It stops phone alerts for cancelled jobs and corrects the server's "who owes you" figures. It has only been tested on a stand-in database, not on Postgres. If it stops with "Not touched", send me the message.
   - **Your decision:** Reports still counts a cancelled job as won, at full price, in the month it was signed. Should it?
 

@@ -3670,3 +3670,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** one filter drops every alert for a cancelled job unless it is on a short keep list, so a future alert that does matter would be hidden. Answer: the list sits beside the filter, and the opposite default produced 11 false alerts in the test.
 - **Tests:** with the guards switched off, 3 of 11 a501 tests and 4 of 6 a502 tests fail; with them on, all pass. Full suite 500 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. No existing test was changed.
 - **Not checked:** any browser or phone view, light/dark or 360px by eye, Android, anything live. The office now reads `jobs.cancellation_retained`; the migration that adds `cancelled_at` adds it too, but I could not confirm it exists in production.
+
+## 2026-12-12, cycle 2, second item: the server's alerts and aging report (a503)
+- **What:** `supabase_r82_cancelled_jobs_are_over.sql`, not applied. It edits `attention_sweep_candidates()` and `ar_aging()` in place so a cancelled job stops alerting phones and owes only the amount kept. It adds a refund-due alert.
+- **Why:** both functions looked only at the status, which cancelling does not change.
+- **Strongest argument against:** it edits the live text of a function, so a changed line stops it. Answer: it then raises and changes nothing in that function, which is safer than overwriting a newer body with the repo's copy.
+- **Tests:** a503 makes the same edits to the repo's bodies and runs them in SQLite, 10 of 10. The bodies before the edit raise six false alerts and bill $5,000 instead of $120.
+- **Not checked:** Postgres itself. The file has never run on a real server, and the live bodies may differ from the repo's.
