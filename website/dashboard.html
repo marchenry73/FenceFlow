@@ -25271,6 +25271,9 @@ async function saveJob(){
   // Read from the pre-save snapshot, which still holds the status this job had
   // a moment ago.
   const becameDeclined = patch.status === 'DECLINED' && savedJob.status !== 'DECLINED';
+  // A no ends the asking for money too. Not on a cancelled job: its open link
+  // may be for the part that was kept. Not waited for; it speaks if it fails.
+  if (becameDeclined && !savedJob.cancelled_at) closeLinksOfDeletedJob(savedJob, 'jobDeclinedLinksOpen');
   const becameCompleted = patch.status === 'COMPLETED' && savedJob.status !== 'COMPLETED';
   /* A date that is now set and was not, or was a different day. Moving a job
      in the calendar does not come through here, which is deliberate: a drag
@@ -29955,7 +29958,7 @@ async function deleteJob(){
 /** A payment link outlives the job it was made for, and a deleted job has no
     sheet left to show it on. The read first, so a job that never had a link
     never reports one it could not close. */
-async function closeLinksOfDeletedJob(job){
+async function closeLinksOfDeletedJob(job, failed = 'jobDeleteLinksOpen'){
   // Payments are hidden from whoever may not see money: their list is always
   // empty, which is not "no links". The server may still close them.
   if(hasPerm('SEE_MONEY')){
@@ -29965,7 +29968,7 @@ async function closeLinksOfDeletedJob(job){
   }
   const end = await closeCancelledLinks(job);
   if(end === 'failed' || end === 'stuck')
-    savedNote(tr('jobDeleteLinksOpen', job.customer_name || tr('jobUntitled')), 'err');
+    savedNote(tr(failed, job.customer_name || tr('jobUntitled')), 'err');
 }
 
 /* ---------- cancelling a job ----------
@@ -30182,11 +30185,11 @@ function setCancelLinks(job, state, n, total){
   return state;
 }
 
-/** What is still open on a cancelled job. Asks nothing on a live one. */
+/** What is still open on a cancelled or declined job. Asks nothing on a live one. */
 async function loadCancelledLinks(job){
   cancelLinks = null;
   paintCancelLinks();
-  if(!job || !job.cancelled_at || !canEdit() || !hasPerm('SEE_MONEY')) return;
+  if(!job || !(job.cancelled_at || job.status === 'DECLINED') || !canEdit() || !hasPerm('SEE_MONEY')) return;
   const { data, error } = await db.from('job_payments').select('amount_cents, payment_url')
     .eq('job_sync_id', job.sync_id).eq('status', 'pending');
   // A close started meanwhile knows more than this read does.

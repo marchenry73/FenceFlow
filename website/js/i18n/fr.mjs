@@ -542,7 +542,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     jobCancelledBadge:'Annulé', jobCancelledNoWork:'Ce chantier est annulé : il n’y a rien à préparer.',
     jobDeleteAskTitle:'Supprimer le chantier de %s ?', jobDeleteAskConfirm:'Supprimer le chantier',
     jobDeleteAskBody:'Il va dans la corbeille et disparaît des téléphones. Vous pouvez le restaurer depuis la corbeille.',
-    jobDeleteLinksOpen:'Le chantier de %s a été supprimé, mais un lien de paiement est peut-être encore ouvert et le client pourrait le payer. Restaurez le chantier depuis la corbeille, puis supprimez-le à nouveau pour réessayer.',
+    jobDeclinedLinksOpen:'Le chantier de %s est marqué comme refusé, mais un lien de paiement est peut-être encore ouvert et le client pourrait le payer. Ouvrez le chantier et appuyez sur « Fermer les liens de paiement ».', jobDeleteLinksOpen:'Le chantier de %s a été supprimé, mais un lien de paiement est peut-être encore ouvert et le client pourrait le payer. Restaurez le chantier depuis la corbeille, puis supprimez-le à nouveau pour réessayer.',
     jobWizardBadge:'Configuration à terminer', jobUntitled:'Sans nom', jobNoValue:'—',
     jobBatchSelectedSing:'%s chantier sélectionné', jobBatchSelectedPlur:'%s chantiers sélectionnés',
     jobBatchHidden:'(%s non affichés par ce filtre)',

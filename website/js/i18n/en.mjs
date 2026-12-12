@@ -553,7 +553,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     jobCancelledBadge:'Cancelled', jobCancelledNoWork:'This job is cancelled, so there is nothing to get ready.',
     jobDeleteAskTitle:'Delete the job for %s?', jobDeleteAskConfirm:'Delete job',
     jobDeleteAskBody:'It moves to the trash and disappears from the phones. You can restore it from the trash.',
-    jobDeleteLinksOpen:'The job for %s was deleted, but a payment link may still be open and the customer could pay it. Restore the job from the trash and delete it again to retry.',
+    jobDeclinedLinksOpen:'The job for %s is marked Declined, but a payment link may still be open and the customer could pay it. Open the job and press “Close payment links”.', jobDeleteLinksOpen:'The job for %s was deleted, but a payment link may still be open and the customer could pay it. Restore the job from the trash and delete it again to retry.',
     jobWizardBadge:'Finish setting up', jobUntitled:'Untitled', jobNoValue:'—',
     jobBatchSelectedSing:'%s job selected', jobBatchSelectedPlur:'%s jobs selected',
     jobBatchHidden:'(%s not shown by this filter)',

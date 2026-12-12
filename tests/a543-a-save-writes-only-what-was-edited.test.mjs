@@ -24,6 +24,7 @@ async function save({ set = {}, meanwhile = {}, remember = true } = {}) {
     J_TEXT: ["notes"], J_NUM: ["discount_percent"], J_SEL: ["status", "payment_status"],
     msg: (id, text, kind) => msgs.push({ id, text, kind }), savedNote: (text, kind) => notes.push({ text, kind }), loadAll: async () => {},
     repricedNote: () => "", officePricingErrorMessage: () => "", callPriceJob: async () => ({ status: 200, body: { output: {} } }),
+    closeLinksOfDeletedJob: async () => {},
     offerToHideDeclined: async () => offers.push("hide"), offerBalanceEmail: async () => offers.push("balance"), offerScheduledEmail: async () => offers.push("date"),
     db: { from: () => ({ update: (patch) => { sent.push(patch); Object.assign(row, patch);
       return { eq: () => ({ select: async () => ({ data: [{ id: 1, sync_id: "J1", updated_at: "x" }], error: null }) }) }; } }) },

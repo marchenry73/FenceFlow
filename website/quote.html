@@ -1396,7 +1396,9 @@ function render(){
     $('approvedText').textContent=tr('approvedOn', q.approvedBy,
       new Date(q.approvedAt).toLocaleDateString(LANG),
       q.company.name||tr('yourContractor'));
-    $('nextSteps').textContent=tr(nextStepsKey(q));
+    // The office has since marked the job Declined: nobody is waiting for a
+    // deposit to schedule the work.
+    $('nextSteps').textContent=q.paymentsStopped ? '' : tr(nextStepsKey(q));
     renderApprovedSignature();
     // Already approved on an earlier visit: the deposit is the only thing
     // left, so it stands on its own.

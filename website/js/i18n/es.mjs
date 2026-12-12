@@ -542,7 +542,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     jobCancelledBadge:'Cancelado', jobCancelledNoWork:'Este trabajo está cancelado, así que no hay nada que preparar.',
     jobDeleteAskTitle:'¿Eliminar el trabajo de %s?', jobDeleteAskConfirm:'Eliminar trabajo',
     jobDeleteAskBody:'Pasa a la papelera y desaparece de los teléfonos. Puede restaurarlo desde la papelera.',
-    jobDeleteLinksOpen:'El trabajo de %s se eliminó, pero puede quedar abierto un enlace de pago y el cliente podría pagarlo. Restaure el trabajo desde la papelera y elimínelo otra vez para reintentarlo.',
+    jobDeclinedLinksOpen:'El trabajo de %s está marcado como rechazado, pero puede quedar abierto un enlace de pago y el cliente podría pagarlo. Abra el trabajo y pulse «Cerrar enlaces de pago».', jobDeleteLinksOpen:'El trabajo de %s se eliminó, pero puede quedar abierto un enlace de pago y el cliente podría pagarlo. Restaure el trabajo desde la papelera y elimínelo otra vez para reintentarlo.',
     jobWizardBadge:'Falta terminar la configuración', jobUntitled:'Sin nombre', jobNoValue:'—',
     jobBatchSelectedSing:'%s trabajo seleccionado', jobBatchSelectedPlur:'%s trabajos seleccionados',
     jobBatchHidden:'(%s no se muestran con este filtro)',

@@ -1362,6 +1362,7 @@ async function declineQuote(
   // deno-lint-ignore no-explicit-any
   job: any,
   body: Record<string, unknown>,
+  token: string,
 ): Promise<Response> {
   const notSaved = () =>
     json({ error: "We could not send your answer just now. Please try again, or call your contractor." }, 500);
@@ -1403,6 +1404,8 @@ async function declineQuote(
     const { data: now } = await admin.from("jobs").select("status").eq("id", job.id).maybeSingle();
     return now?.status === "DECLINED" ? json({ ok: true, declinedAt }) : notHere();
   }
+  // After the write: create-payment-link looks for the status itself.
+  closeLinksAlreadySent(token);
   const who = String(job.customer_name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "A customer";
   await alarmOffice(admin, job, false, {
     title: "A customer said no to a quote",
@@ -1500,7 +1503,7 @@ Deno.serve(async (req) => {
   if (req.method === "POST") {
     const body = await req.json().catch(() => ({}));
     if (body?.action === "ask_to_cancel") return await askToCancel(admin, job, body, token);
-    if (body?.action === "decline") return await declineQuote(admin, job, body);
+    if (body?.action === "decline") return await declineQuote(admin, job, body, token);
     if (body?.action !== "approve") return json({ error: "Unknown action." }, 400);
     const name = String(body?.name ?? "").trim().slice(0, 120);
     if (name.length < 2) return json({ error: "Type your name to approve." }, 400);
@@ -2013,8 +2016,12 @@ Deno.serve(async (req) => {
   // Nothing due means nothing to pay, and payHowModel hides the whole section
   // in that case anyway; the link is dropped here too so the page is never
   // handed one it would have to know not to draw.
+  // She approved, and the office then marked the job Declined: the price stays,
+  // and nothing asks for money. Declined with no approval is different: she may
+  // still approve, which makes the job Accepted, and then pay.
+  const declinedAfterYes = job.status === "DECLINED" && !!job.quote_approved_at;
   const payLink = (() => {
-    if (!jobPayLink || closed) return null;
+    if (!jobPayLink || closed || declinedAfterYes) return null;
     const due = Number(workFinished ? money.balance : money.due);
     if (!(due > 0.005)) return null;
     const amount = Number(jobPayLink.amount);
@@ -2030,7 +2037,7 @@ Deno.serve(async (req) => {
   // create-payment-link's own branches are written out and the reason the
   // Stripe arm reads backwards from the obvious is given at length.
   // A cancelled job or an expired quote asks for nothing, whatever is connected.
-  const paymentsReady = !closed && paymentsReadyFrom(conn, plan);
+  const paymentsReady = !closed && !declinedAfterYes && paymentsReadyFrom(conn, plan);
 
   // Signed here rather than in the Promise.all above because it needs the
   // company row that read answers with. One extra round trip on a page that
@@ -2120,7 +2127,9 @@ Deno.serve(async (req) => {
     // or pay. The methods go out empty (over the line above), so a page cached
     // from before cancelledAt existed draws no way to pay either.
     ...(cancelled ? { cancelledAt: job.cancelled_at } : {}),
-    ...(closed ? { paymentMethods: publicPaymentMethods(null) } : {}),
+    ...(closed || declinedAfterYes ? { paymentMethods: publicPaymentMethods(null) } : {}),
+    // Only when true: the page then promises no next step after the deposit.
+    ...(declinedAfterYes ? { paymentsStopped: true } : {}),
     // Only when true: the page's pay button then asks for balanceDue.
     ...(workFinished ? { workFinished } : {}),
     // Only on a finished job signed in person: the page says so instead of
