@@ -445,23 +445,39 @@ fun JobDetailScreen(
                     IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
                 }
             )
+        },
+        // THE FOUR THINGS THE JOB IS FOR, UNDER THE THUMB.
+        //
+        // The same four actions, the same gates and the same handlers as when
+        // this strip sat above the tab row; only the place is new, and the
+        // place is the point. See JobQuickActions for why the bottom, and for
+        // the list of what is deliberately kept out of a bar a resting thumb
+        // can reach -- nothing here deletes, cancels, takes money or signs
+        // anything, and Back undoes all four.
+        //
+        // Send quote SCROLLS to the quote section rather than sending: the
+        // send flow mints a payment link and watches the share sheet for an
+        // answer, and a second copy of that started from a bar is how one
+        // balance comes to have two payment links.
+        bottomBar = {
+            JobQuickActions(
+                canSeeMoney = session.canSeeMoney,
+                onDraw = { onOpenSurvey(jobId) },
+                onEstimate = { onOpenEstimate(jobId) },
+                onSendQuote = { scrollTo(SECTION_SEND_QUOTE) },
+                onPullSheet = { onOpenPullSheet(jobId) },
+            )
         }
     ) { padding ->
-      // A Column so the strip can sit OUTSIDE the LazyColumn. Inside it, it
+      // A Column so the tab row can sit OUTSIDE the LazyColumn. Inside it, it
       // would be item zero and would scroll away, which is the one thing it
-      // must not do: its whole value is being under the thumb at the punch
-      // list as much as at the top.
+      // must not do: its whole value is being reachable at the punch list as
+      // much as at the top.
+      //
+      // `padding` is what keeps the last card off the bar. Scaffold reports
+      // the bottom bar's height in it, this Column is inset by it, and the
+      // list therefore ends where the bar begins rather than running under it.
       Column(modifier = Modifier.fillMaxWidth().padding(padding)) {
-        JobQuickActions(
-            canSeeMoney = session.canSeeMoney,
-            onDraw = { onOpenSurvey(jobId) },
-            onEstimate = { onOpenEstimate(jobId) },
-            onSendQuote = { scrollTo(SECTION_SEND_QUOTE) },
-            onPullSheet = { onOpenPullSheet(jobId) },
-        )
-        // Under the strip and outside the list, for the same reason the strip
-        // is: a tab row that scrolls away is a tab row you cannot get back to
-        // without scrolling up through the cards you were trying to skip.
         JobDetailTabRow(
             tabs = tabs,
             selected = activeTab,
