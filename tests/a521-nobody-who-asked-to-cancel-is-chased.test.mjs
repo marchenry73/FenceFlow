@@ -111,7 +111,7 @@ test("the office's list and counts leave out a customer who asked to cancel", ()
       FOLLOW_UP_DEFAULT_SETTINGS: SETTINGS, canEdit: () => true, esc: String, tr: (k, ...a) => [k, ...a].join(":"), setT() {},
       FOLLOW_UP_KIND_DEFS: [{ key: "approved_no_deposit", enabledField: "approved_no_deposit_enabled", delayField: "approved_no_deposit_days" }],
       untoldDrawingChanges: () => null, jobBySync: () => ({ customer_name: "Pat" }), fuKindLabel: (k) => k, dateLocale: () => "en-US",
-      dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps };
+      dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps, countSentToday: office.countSentToday };
     new Function(...Object.keys(scope), body + "\nrenderFollowUps();")(...Object.values(scope));
     return [/fuRuleWaiting:1/.test(els.fuRulesRows.innerHTML), /Pat/.test(els.fuPreviewRows.innerHTML)];
   };

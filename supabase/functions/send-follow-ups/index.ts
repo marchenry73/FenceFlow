@@ -265,7 +265,7 @@ function dateFor(iso: string, lang: string, timeZone: string): string {
 
 function buildEmail(
   kind: string,
-  job: { customer_name?: string | null },
+  job: { customer_name?: string | null; status?: string },
   companyName: string,
   quoteUrl: string | null,
   /**
@@ -286,7 +286,9 @@ function buildEmail(
 ): { subject: string; html: string; text: string } {
   const name = (job.customer_name || "").trim().split(" ")[0] || "there";
   const company = companyName || "your fence contractor";
-  const subject = SUBJECT[kind] ?? "Following up";
+  // The money is still owed, but this customer is not waiting for a date.
+  const built = kind === "approved_no_deposit" && job.status === "COMPLETED";
+  const subject = built ? "A payment is still open for your fence" : SUBJECT[kind] ?? "Following up";
 
   const lines: Record<string, string> = {
     new_lead_not_contacted:
@@ -301,10 +303,13 @@ function buildEmail(
       `Hi ${name}, thanks for taking a look at the fence quote from ${company}. ` +
       `Let us know if you have any questions -- we're happy to walk through ` +
       `it with you. You can review and approve it any time below.`,
-    approved_no_deposit:
-      `Hi ${name}, thanks for approving your fence quote with ${company}! ` +
-      `To get your job on the schedule, the next step is the deposit -- you ` +
-      `can take care of that using the link below.`,
+    approved_no_deposit: built
+      ? `Hi ${name}, your fence from ${company} is finished, and our records ` +
+        `show a payment is still open. You can see what is left and pay it ` +
+        `using the link below. If you have already paid, just reply and tell us.`
+      : `Hi ${name}, thanks for approving your fence quote with ${company}! ` +
+        `To get your job on the schedule, the next step is the deposit -- you ` +
+        `can take care of that using the link below.`,
     job_done_review:
       `Hi ${name}, thanks for choosing ${company} -- your fence is finished, ` +
       `and we hope you're happy with how it came out. If you have a minute, ` +

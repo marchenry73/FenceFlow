@@ -5602,7 +5602,7 @@ import {
   shiftCountsForPay, perFootShareFeet, perFootPayForJob, perFootCredits,
 } from './js/lib/pay.mjs';
 import {
-  FOLLOW_UP_KINDS, DEFAULT_SETTINGS as FOLLOW_UP_DEFAULT_SETTINGS, previewDueFollowUps, dueFollowUp,
+  FOLLOW_UP_KINDS, DEFAULT_SETTINGS as FOLLOW_UP_DEFAULT_SETTINGS, previewDueFollowUps, dueFollowUp, countSentToday,
   isQuietHour, approximateUtcOffsetHours,
 } from './js/lib/follow-ups.mjs';
 import {
@@ -7849,11 +7849,8 @@ function renderFollowUps(){
   // itself skips deleted_at/is_test_fixture/opted_out_at, the exact set
   // send-follow-ups skips, so the preview cannot show a job the real send
   // would refuse to touch.
-  const sentToday = followUpLog.filter(r => {
-    const day = new Date(r.sent_at); const today = new Date();
-    return day.getUTCFullYear() === today.getUTCFullYear() && day.getUTCMonth() === today.getUTCMonth() && day.getUTCDate() === today.getUTCDate();
-  }).length;
-  const preview = previewDueFollowUps(chasedJobs, s, new Date(), sentToday, untold);
+  const sentToday = countSentToday(followUpLog, s, nowForPreview);
+  const preview = previewDueFollowUps(chasedJobs, s, nowForPreview, sentToday, untold);
   const previewEl = $('fuPreviewRows'), previewEmpty = $('fuPreviewEmpty');
   if (previewEl) {
     previewEl.innerHTML = preview.map(p => {

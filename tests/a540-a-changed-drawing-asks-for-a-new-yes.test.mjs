@@ -224,7 +224,7 @@ function panel({ settings = SETTINGS, outstanding = [change("a"), change("b", { 
     $: (id) => (els[id] ??= { style: {}, options: { length: 1 }, innerHTML: "" }), cancelAsks: [], runOutQuotes: new Set(),
     followUpSettings: settings, followUpSettingsReadFailed: false, followUpLog: [], FOLLOW_UP_DEFAULT_SETTINGS: office.DEFAULT_SETTINGS,
     canEdit: () => true, esc: String, tr: (k, ...a) => [k, ...a].join(":"), setT() {}, jobBySync: (id) => ({ customer_name: `<${id}>` }),
-    fuKindLabel: (k) => k, dateLocale: () => "en-US", dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps };
+    fuKindLabel: (k) => k, dateLocale: () => "en-US", dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps, countSentToday: office.countSentToday };
   new Function(...Object.keys(scope), `${fn("untoldDrawingChanges")}\n${fn("renderFollowUps")}\nrenderFollowUps();`)(...Object.values(scope));
   return { rows: els.fuRulesRows.innerHTML, preview: els.fuPreviewRows.innerHTML };
 }

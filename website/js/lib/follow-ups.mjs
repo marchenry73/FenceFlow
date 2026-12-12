@@ -186,6 +186,15 @@ export function underDailyCap(sentToday, dailyCap) {
   return sentToday < dailyCap;
 }
 
+/** How many of these follow_up_log rows were sent today, on the COMPANY's
+    calendar: the day the sender's cap is counted in (localDayStartUtc). */
+export function countSentToday(log, settings, now) {
+  const offset = approximateUtcOffsetHours(settings.timezone, now);
+  const dayOf = (t) => Math.floor((t + offset * 3_600_000) / 86_400_000);
+  const today = dayOf(now.getTime());
+  return (log || []).filter((r) => dayOf(new Date(r.sent_at).getTime()) === today).length;
+}
+
 /** Office-preview convenience: which jobs would get a follow-up sent right
     now if the rules were live, in the same order the edge function would
     reach them (jobs array order), honoring quiet hours and the daily cap
