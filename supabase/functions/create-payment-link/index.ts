@@ -601,12 +601,17 @@ function openLinkDeps(
  *
  * Every link is tried, one at a time, so one Stripe refuses does not leave the
  * rest open. A row with no payment_url is a saved-card charge already under
- * way, not a link, and is left for the webhook. Safe to repeat.
+ * way, not a link, and is left for the webhook. Safe to repeat, and safe to
+ * run twice at once: the office page and the database both ask.
+ *
+ * `openedBefore` (ms) leaves newer links alone. The database's request can land
+ * late, and the office may by then have sent a link for the part that was kept.
  */
 async function closeLinksOnCancelledJob(
   admin: ReturnType<typeof createClient>,
   companyId: string,
   jobSyncId: string,
+  openedBefore = Infinity,
 ): Promise<Response> {
   const { data: job, error: jobError } = await admin.from("jobs")
     .select("cancelled_at, deleted_at")
@@ -614,7 +619,7 @@ async function closeLinksOnCancelledJob(
     .eq("sync_id", jobSyncId)
     .maybeSingle();
   const { data: rows, error: rowsError } = await admin.from("job_payments")
-    .select("id, kind, amount_cents, processor, livemode, stripe_id, external_id, payment_url")
+    .select("id, kind, amount_cents, processor, livemode, stripe_id, external_id, payment_url, created_at")
     .eq("company_id", companyId)
     .eq("job_sync_id", jobSyncId)
     .eq("status", "pending");
@@ -639,12 +644,24 @@ async function closeLinksOnCancelledJob(
   const deps = openLinkDeps(admin, companyId, liveNow(), squareToken);
   let closed = 0;
   const stillOpen: { kind: string; amountCents: number }[] = [];
-  for (const row of (rows as ReuseCandidate[]).filter((r) => r.payment_url)) {
-    const done = await supersedeOpenLinks([row], deps);
+  const toClose = (rows as RacingLink[])
+    // An unreadable date counts as old: on a job that is over, closing is the safe side.
+    .filter((r) => r.payment_url && !(Date.parse(String(r.created_at ?? "")) > openedBefore));
+  for (const row of toClose) {
+    let done = await supersedeOpenLinks([row], deps);
+    // Once more: the other request may have closed it at the processor between
+    // our read and our write, which Square answers with an error.
+    if (!done.ok && done.code === "old_link_still_open") done = await supersedeOpenLinks([row], deps);
     if (done.ok) { closed++; continue; }
     console.error("create-payment-link close links", done.code, row.id, done.detail);
     // Paid or replaced in the moment between reading and writing: not open.
-    if (done.code === "open_link_changed") continue;
+    // Closed by the other request counts as closed, so the office is told so.
+    if (done.code === "open_link_changed") {
+      const { data: after } = await admin.from("job_payments").select("status")
+        .eq("id", row.id).eq("company_id", companyId).maybeSingle();
+      if (after?.status === "superseded") closed++;
+      continue;
+    }
     stillOpen.push({ kind: String(row.kind), amountCents: Number(row.amount_cents) || 0 });
   }
   return json({ closed, stillOpen });
@@ -821,6 +838,26 @@ Deno.serve(async (req) => {
         description: "Fence work — " + (qjob.customer_name || "deposit"),
         publicDoor: true,
       });
+    }
+
+    // ---- door three: the database, when a job is cancelled or deleted ------
+    //
+    // supabase_r85_cancelling_anywhere_closes_the_links.sql. A phone cancels
+    // and deletes with a plain write to jobs, so no office page is there to ask.
+    // The secret lives in Vault and is checked there. It opens one thing:
+    // closing links on a job the database itself says is over.
+    const triggerSecret = req.headers.get("x-fenceflow-close-links");
+    if (triggerSecret !== null) {
+      const { data: allowed, error: doorError } = await admin
+        .rpc("close_links_door_ok", { p_secret: triggerSecret.trim() });
+      if (doorError) console.error("create-payment-link close links door", doorError.message);
+      if (doorError || allowed !== true) return json({ error: "unauthorized" }, 401);
+      const openedBefore = Date.parse(String(body?.openedBefore ?? ""));
+      if (!body?.companyId || !body?.jobSyncId || !Number.isFinite(openedBefore)) {
+        return json({ error: "companyId, jobSyncId and openedBefore are required" }, 400);
+      }
+      return await closeLinksOnCancelledJob(
+        admin, String(body.companyId), String(body.jobSyncId), openedBefore);
     }
 
     // ---- door one: the office, signed in ---------------------------------
