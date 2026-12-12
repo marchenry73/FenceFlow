@@ -66,7 +66,7 @@ test("Reports shows the month's 3D views, and an unreadable count is not a zero"
   const at = office.indexOf("async function renderMap3dViews(){");
   const fn = office.slice(at, office.indexOf("\n}\n", at));
   assert.match(fn, /db\.rpc\('map3d_view_counts'\)/);
-  assert.match(fn, /tr\('rep3dLine', month, MAP3D_FREE_PER_MONTH, today, last\)/);
+  assert.match(fn, /tr\('rep3dLine', month, MAP3D_MONTHLY_CAP, today, last\)/);
   assert.equal((fn.match(/tr\('rep3dUnreadable'\)/g) || []).length, 2, "both a missing row and an error say unreadable");
   const rr = office.indexOf("async function renderReports(){");
   assert.match(office.slice(rr, rr + 200), /renderMap3dViews\(\);/, "Reports draws it every time it opens");

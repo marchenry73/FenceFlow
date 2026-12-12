@@ -17756,8 +17756,27 @@ function repHeroBandHtml(seeMoney, v, fx){
    count is the one that bills (it counts imagery loaded, so a lot of flying
    around in one view can count more than once); this counts opens, which is
    what the owner can act on. Months follow Google's clock (Pacific). A failed
-   read says so rather than showing 0, which would read as "nothing used". */
-const MAP3D_FREE_PER_MONTH = 1000;
+   read says so rather than showing 0, which would read as "nothing used".
+
+   THIS FIGURE IS A FLOOR, NOT A COUNT, and the wording now says so.
+   record_map3d_view() returns early when auth.uid() is null, and skips any
+   open within 10 seconds of the same viewer's last, so a lapsed sign-in, a
+   failed send, or a quick second open costs a paid start and records nothing.
+   public.map3d_starts holds the exact number -- one advisory-locked row per
+   start, written in the same transaction that grants permission, before Google
+   is asked for anything -- but no read-only function exists over it, so the
+   office cannot show it. A map3d_usage() returning {used, cap} from that table
+   is the real fix and needs SQL applied to the live database, which is the
+   owner's to run.
+
+   THE SAME NUMBER THE SERVER STOPS AT, named after it so the two cannot drift
+   apart unnoticed. This read 1000 while supabase_map3d_cap.sql has always
+   enforced 800, so the 80%-of-allowance warning below fired at 800 of 1000 --
+   exactly where map3d_start() had already begun refusing and 3D was already
+   paused. A warning that can only appear after the thing it warns about is not
+   a warning. tests/a325 reads the cap out of the SQL and fails if they
+   disagree. */
+const MAP3D_MONTHLY_CAP = 800;
 async function renderMap3dViews(){
   const line = $('rep3dLine');
   if(!line) return;
@@ -17768,8 +17787,13 @@ async function renderMap3dViews(){
     const row = Array.isArray(data) ? data[0] : data;
     if(!row){ line.textContent = tr('rep3dUnreadable'); return; }
     const today = Number(row.today)||0, month = Number(row.this_month)||0, last = Number(row.last_month)||0;
-    line.textContent = tr('rep3dLine', month, MAP3D_FREE_PER_MONTH, today, last)
-      + (month >= MAP3D_FREE_PER_MONTH * 0.8 ? ' ' + tr('rep3dNearCap') : '');
+    /* AT the cap and NEAR it are different facts and need different words. At
+       the cap, 3D is off until the 1st -- the old single message said "Google
+       may charge for more", which is the one thing that cannot happen, because
+       map3d_start() refuses instead of letting it. */
+    line.textContent = tr('rep3dLine', month, MAP3D_MONTHLY_CAP, today, last)
+      + (month >= MAP3D_MONTHLY_CAP ? ' ' + tr('rep3dAtCap')
+       : month >= MAP3D_MONTHLY_CAP * 0.8 ? ' ' + tr('rep3dNearCap') : '');
   }catch(e){
     console.warn('map3d_view_counts:', e && e.message || e);
     line.textContent = tr('rep3dUnreadable');

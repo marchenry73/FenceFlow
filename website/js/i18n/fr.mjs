@@ -1585,7 +1585,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     // ---- Reports tab ----
     repLast7:'7 derniers jours', repLast30:'30 derniers jours', repLast90:'90 derniers jours', repLast365:'12 derniers mois', repAllTime:'Depuis toujours',
     rep3dHead:'Vues de la Terre en 3D', rep3dLoading:'Comptage des vues de la Terre en 3D…', rep3dUnreadable:'Le nombre de vues en 3D n’a pas pu être lu pour l’instant.',
-    rep3dLine:'%s ce mois-ci sur environ %s gratuites chez Google (aujourd’hui : %s, mois dernier : %s). Selon l’horloge de Google (Pacifique).', rep3dNearCap:'Proche de la quantité gratuite — Google peut facturer au-delà ce mois-ci.',
+    rep3dLine:'Au moins %s ce mois-ci sur %s gratuites chez Google (aujourd’hui : au moins %s, mois dernier : %s). Selon l’horloge de Google (Pacifique), et seulement pendant qu’une session était ouverte, donc le nombre réel peut être plus élevé.', rep3dNearCap:'Proche de la limite mensuelle — la 3D s’éteint d’elle-même lorsqu’elle est atteinte, jusqu’au 1er.', rep3dAtCap:'La limite mensuelle est atteinte, la 3D est donc désactivée jusqu’au 1er. Rien de plus n’est facturé.',
     repFromLabel:'De', repToLabel:'À', repHoursOfDayLabel:'Heures de la journée',
     repHoursAll:'Toutes les heures', repHoursEarly:'Avant 8 h', repHoursWork:'8 h – 17 h', repHoursLate:'Après 17 h',
     repApplyBtn:'Appliquer',
