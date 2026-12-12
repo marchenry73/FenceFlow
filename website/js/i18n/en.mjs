@@ -2110,7 +2110,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     wizMsgTemplateSaveFailed:'Could not save the template: %s',
     wizMsgDefaultFailed:'Could not set the default: %s',
     wizMsgRunRemoveFailed:'Could not remove that run: %s',
-    wizMsgNeedRun:'Add at least one fence run before continuing.',
+    wizMsgRunNotAdded:'The run you typed below is not on the job yet. Press Add this run, or clear it, then continue.', wizMsgNeedRun:'Add at least one fence run before continuing.',
     wizRunNeedsFeet:'Type a footage or measure the run from satellite first.',
     wizRunSaving:'Saving…', wizRunAdded:'Run added.',
     wizEstPricing:'Pricing… the first call of the day can take a couple of seconds.',

@@ -61,6 +61,7 @@ function harness({ plant = false, feet = "120", reloadThrows = false } = {}) {
     wizRefreshJob: () => { refreshes++; },
     wizBlankRun: () => ({ points: null, gates: [], manual_linear_feet: "", manual_corner_count: "", label: "" }),
     wizRenderStep: async () => { renders++; },
+    wizPriceIsStale: async () => {},
     console: { warn: (...a) => warns.push(a) },
   };
   const names = Object.keys(env);

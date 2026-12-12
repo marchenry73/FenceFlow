@@ -2065,7 +2065,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     wizMsgTemplateSaveFailed:'No se pudo guardar la plantilla: %s',
     wizMsgDefaultFailed:'No se pudo establecer la predeterminada: %s',
     wizMsgRunRemoveFailed:'No se pudo quitar ese tramo: %s',
-    wizMsgNeedRun:'Agregue al menos un tramo de cerca antes de continuar.',
+    wizMsgRunNotAdded:'El tramo que escribió abajo todavía no está en el trabajo. Presione Agregar este tramo, o bórrelo, y continúe.', wizMsgNeedRun:'Agregue al menos un tramo de cerca antes de continuar.',
     wizRunNeedsFeet:'Escriba los pies o mida el tramo en la vista satelital primero.',
     wizRunSaving:'Guardando…', wizRunAdded:'Tramo agregado.',
     wizEstPricing:'Calculando el precio… la primera consulta del día puede tardar unos segundos.',

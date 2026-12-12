@@ -11,7 +11,10 @@
 - JobSync.statusToPush: an edit on a phone that missed an online approval no longer puts the job back to Quote Sent.
 - The phone's job page shows a customer's request to cancel. Quote page buttons are 44px (a606), two stale sentences gone (a607), the Spanish front page fits a phone.
 - [ ] The phone is not told whether materials were ordered or what a cancellation kept, so its Reports leave out both on a cancelled job. Needs `materials_ordered_at` and `cancellation_retained` in CloudJob.
-- [ ] A customer's online no can still be overwritten by an edit on a phone that missed it: the phone has no mark for it.
+- [x] A customer's online no is no longer overwritten by an edit on a phone that missed it (`statusToPush`, `cloudMovedOn` from `lastSyncedAt`). Not tried on a phone.
+- The office was opened in a real browser on a made-up company (desktop, tablet, 360px; en/es/fr). Fixed, NOT live: every tab slid sideways on a phone, the Jobs list cut its prices off, the email window's Discard was off the screen, small buttons, an untranslated search box, an old error staying up after the thing worked (a609).
+- New client wizard walked end to end. Fixed, NOT live (a610): a typed run was dropped by Next; "Change Fence line" or "Change Pricing" went back to Send at the OLD price; no templates was a dead end.
+- [ ] New client wizard: "Change Build" from the Send step does nothing to runs already added (they keep the old type and colour), and the screen does not say so.
 
 ## Inventory 2026-12-12
 **Measured tonight**

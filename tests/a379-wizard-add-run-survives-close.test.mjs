@@ -60,6 +60,7 @@ function harness({ plant = false } = {}) {
     wizRefreshJob: () => {},
     wizBlankRun: () => ({ points: null, gates: [], manual_linear_feet: "", manual_corner_count: "", label: "" }),
     wizRenderStep: async () => { renders++; },
+    wizPriceIsStale: async () => {},
     console: { warn: (...a) => warns.push(a) },
     __w0: newWiz(7),
   };

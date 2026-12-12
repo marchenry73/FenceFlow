@@ -2065,7 +2065,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     wizMsgTemplateSaveFailed:'Impossible d’enregistrer le modèle : %s',
     wizMsgDefaultFailed:'Impossible de définir le modèle par défaut : %s',
     wizMsgRunRemoveFailed:'Impossible de retirer cette section : %s',
-    wizMsgNeedRun:'Ajoutez au moins une section de clôture avant de continuer.',
+    wizMsgRunNotAdded:'La section saisie ci-dessous n’est pas encore sur le chantier. Appuyez sur Ajouter cette section, ou effacez-la, puis continuez.', wizMsgNeedRun:'Ajoutez au moins une section de clôture avant de continuer.',
     wizRunNeedsFeet:'Saisissez une longueur ou mesurez la section sur la vue satellite d’abord.',
     wizRunSaving:'Enregistrement…', wizRunAdded:'Section ajoutée.',
     wizEstPricing:'Calcul du prix… le premier appel de la journée peut prendre quelques secondes.',

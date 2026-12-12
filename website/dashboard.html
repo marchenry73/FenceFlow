@@ -26134,6 +26134,8 @@ async function wizRenderStep(){
   $('wizRail').innerHTML = wizRailHtml();
   wizPaintFrame();
   $('wizMsg').className='msg'; $('wizMsg').textContent='';
+  // Its copy in the corner is about the step being left.
+  [...($('toasts')?.children || [])].forEach(x => { if((x.dataset.from || '').startsWith('wizMsg|')) x.remove(); });
   // Templates are loaded once and cached for the session -- needed by both
   // step 2 (the picker) and step 3 (create_run_from_template needs a
   // template id whether or not the office ever revisited step 2).
@@ -26170,6 +26172,9 @@ function wizPaintFrame(){
 
 function wizBack(){
   if(!wiz || wiz.step<=1) return;
+  // Going back is not throwing away: keep what was typed for the way forward.
+  if(wiz.step===2) wizSyncSpecFromDom();
+  if(wiz.step===3) wizSyncRunFieldsFromDom();
   wiz.step -= 1;
   wizRenderStep();
 }
@@ -26186,7 +26191,13 @@ async function wizNext(){
     else if(wiz.step===6) ok = await wizSaveSchedule();
     else if(wiz.step===7) ok = await wizFinish();
     if(!ok) return;
-    if(wiz.revisit && wiz.step!==7){ wiz.step=7; wiz.revisit=false; await wizRenderStep(); return; }
+    if(wiz.revisit && wiz.step!==7){
+      // Straight back to Send, unless the change moved the price: then through
+      // the estimate, whose "Looks right" saves the new total and returns here.
+      if(wiz.priceStale) wiz.step=5;
+      else { wiz.step=7; wiz.revisit=false; }
+      await wizRenderStep(); return;
+    }
     if(wiz.step===7){ wizClose(); await loadAll(); return; }
     wiz.step += 1;
     await wizRenderStep();
@@ -26538,12 +26549,22 @@ function wizWireColour(){
 
 async function wizSaveBuild(){
   wizSyncSpecFromDom();
-  if(!wiz.templateSyncId){
+  // The list can be empty because it failed to load. "Pick one above" over an
+  // empty list was a dead end, so ask for it again before deciding.
+  if(!wiz.templateSyncId && !wiz.templates.length){
+    const { data, error } = await db.rpc('my_build_templates');
+    if(error){ msg('wizMsg', tr('wizMsgTemplatesLoadFailed', error.message), 'err'); return false; }
+    wiz.templates = data || [];
+    if(wiz.templates.length) await wizRenderStep();
+  }
+  // Truly none: what is typed here becomes the first, as the empty list says.
+  const firstTemplate = !wiz.templateSyncId && !wiz.templates.length;
+  const saveAsTemplate = firstTemplate || $('wz_save_tpl').checked;
+  if(!wiz.templateSyncId && !saveAsTemplate){
     msg('wizMsg', tr('wizMsgPickTemplate'), 'err');
     return false;
   }
 
-  const saveAsTemplate = $('wz_save_tpl').checked;
   const makeDefault = $('wz_make_default').checked;
   const selected = wiz.templates.find(t=>t.sync_id===wiz.templateSyncId);
   // A shipped template (company_id null) has no update policy at all, so
@@ -26773,6 +26794,21 @@ function wizUseSatelliteTrace(){
   wizRenderStep();
 }
 
+/** The job changed in a way its saved price does not know about. "Change Fence
+    line" on the Send step used to go straight back there, and the link went out
+    at the old price. Written on the job too: a wizard closed here must reopen
+    on the estimate, not on Send. */
+async function wizPriceIsStale(){
+  if(!wiz) return;
+  wiz.priceStale = true;
+  if((wiz.job?.wizard_step || 0) > 5) await wizPatchJob({ wizard_step: 5 });
+}
+
+/** A run in the form that "Add this run" was never pressed for. A name alone does not count. */
+function wizRunPending(cr){
+  return !!cr && (!!cr.points || num(cr.manual_linear_feet) > 0 || (cr.gates || []).length > 0);
+}
+
 async function wizAddRun(){
   wizSyncRunFieldsFromDom();
   const cr = wiz.currentRun;
@@ -26848,6 +26884,7 @@ async function wizAddRun(){
   wiz.currentRun = wizBlankRun();
   try { await loadAll(); wizRefreshJob(); }
   catch (e) { console.warn('wizAddRun: reload after a saved run failed', e); }
+  if (wiz === started) await wizPriceIsStale();
   msg('wizRunMsg', tr('wizRunAdded'), 'ok');
   await wizRenderStep();
 }
@@ -26865,6 +26902,7 @@ async function wizRemoveRun(id, label){
   if(error){ msg('wizMsg', tr('wizMsgRunRemoveFailed', error.message), 'err'); return; }
   await loadAll();
   wizRefreshJob();
+  await wizPriceIsStale();
   await wizRenderStep();
 }
 
@@ -26872,6 +26910,10 @@ async function wizSaveRunsStep(){
   // Same style as wizSaveWho's missing-name check: a job with no fence runs
   // has nothing for step 4 (pricing) to price, so refuse to move past it.
   const jr = wiz.job ? runs.filter(r=>r.job_sync_id===wiz.job.sync_id) : [];
+  // Typed but never added: Next used to drop it without a word, so the job was
+  // priced short by that whole run.
+  wizSyncRunFieldsFromDom();
+  if(wizRunPending(wiz.currentRun)){ msg('wizMsg', tr('wizMsgRunNotAdded'), 'err'); return false; }
   if(!jr.length){ msg('wizMsg', tr('wizMsgNeedRun'), 'err'); return false; }
   if(wiz.revisit) return true; // runs are written as they are added, not on Next
   const {error} = await wizPatchJob({ wizard_step: 4 });
@@ -26966,6 +27008,7 @@ async function wizSavePricing(){
   if(!wiz.revisit) patch.wizard_step = 5;
   const {error} = await wizPatchJob(patch);
   if(error){ msg('wizMsg', error.message, 'err'); return false; }
+  await wizPriceIsStale();
   return true;
 }
 
@@ -27110,7 +27153,8 @@ async function wizCommitEstimate(){
   await loadAll();
   wizRefreshJob();
   wiz.officePricing = null;
-  if(wiz.revisit){ wiz.step = 7; wiz.revisit = false; }
+  wiz.priceStale = false;
+  if(wiz.revisit){ await wizPatchJob({ wizard_step: 7 }); wiz.step = 7; wiz.revisit = false; }
   else {
     // Same bookkeeping every other step does via wizPatchJob(wizard_step) --
     // without it, a wizard closed right after committing the estimate
