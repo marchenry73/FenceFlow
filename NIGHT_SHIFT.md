@@ -91,7 +91,7 @@
   - [x] (cycle 6) r84 also counts the three business days to the day the customer asked, not the day the office confirmed. Without it, a late confirmation would charge somebody who cancelled in time.
   - [x] (cycle 12 review, a528) After asking to cancel, the customer was still offered "Approve and pay"; a request nobody closed refused the balance on a finished fence, and made a contract signed afterwards refundable in full for ever. r84 is corrected too, and now hides requests from a suspended company like every other table.
     - [ ] (cycle 12) OWNER: if the customer asks to cancel after signing and is talked round, press "Keep the job". Until somebody does, a later cancellation still counts from the day she first asked, so it can refund everything. The office shows a red alert the whole time.
-  - [ ] (cycle 6) OWNER DECISION: the shipped contract says "There is no fixed cancellation fee", but the office works out $1 a foot on a cancellation. One of them is wrong. Until that is settled the customer is told cancelling can cost money, with no figure.
+  - [ ] (cycle 6; OWNER ANSWERED 2026-12-12: $1 per foot is right, see 'Owner decisions' item 5) The shipped contract says "There is no fixed cancellation fee", but the office works out $1 a foot on a cancellation. One of them is wrong. Until that is settled the customer is told cancelling can cost money, with no figure.
   - [ ] (cycle 6) OWNER DECISION: should the job become cancelled by itself when the customer asks? Built so the office confirms, because a forwarded link must not be able to stop a crew.
   - [ ] (cycle 6) A job approved only online seems to have no signed footage, so its $1 a foot comes to $0. Read in the code, not tested. The three business days also run from `signed_at` only, so an online-only approval never gets them: ordered materials would be charged on day one. (cycle 8: confirmed by reading the SQL. OWNER DECISION, because the optional right-to-cancel clause promises those days: count from `coalesce(signed_at, quote_approved_at)` instead?)
   - [x] (cycle 19, a542) Declining a quote that was never approved. At the bottom of the quote page, "Not going ahead?" asks why (optional) and checks the last 4 digits. The job becomes Declined at once, follow-ups stop, and the office gets a push, an alert for two weeks and the reason on the job sheet. The customer can still approve later. OFF until the owner runs `supabase_r87_customer_says_no_to_a_quote.sql` (NOT applied); then deploy quote-view and the website. Any order is safe.
@@ -158,6 +158,13 @@
    - No usable prices: show no range, and the lead form still works. Same migration rule as above.
 3. **The balance is always due when the job is finished.** Keep today's wording. No stage billing setting.
 4. **The 3D "Save to Job" must NOT add a fence run to the job**, because that would withdraw an approved quote's approval. Keep it measure-only.
+5. **(2026-12-12) The cancellation fee is $1 per foot. The contract text is what is wrong. TAKE THIS NEXT.**
+   - Replace "There is no fixed cancellation fee" in the default contract (ContractTemplate.kt, en/es, and every other copy, including the website's) with plain wording for $1 per foot of fence in the agreement, on top of the costs already listed. "Your deposit is refunded in full" before materials are ordered must change too, because the office keeps $1 a foot there as well. This is contract text, not a screen, so editing ContractTemplate.kt is allowed.
+   - The legal right to cancel within three business days stays free of any fee. Do not touch that text.
+   - Follow how isDefaultContractTerms recognises older default texts, so untouched copies move to the new wording and a company's own edited contract is never changed. Check what happens to contracts already signed: their stored text must not change.
+   - A job signed under the old wording was promised no fixed fee. Do not change its figure silently; show the office a clear warning before it keeps the $1 a foot, and list this in MORNING_REPORT.md as an owner question.
+   - The quote page may now name the $1 a foot when a customer asks to cancel, but only where it applies. Update a42 to the new rule (the owner changed the rule; this is not weakening a test).
+   - Any SQL: additive migration file, NOT applied.
 
 Also done since these notes were written: Phase 6 (four-tab bar, job action bar, estimate bar, drawing targets, settings groups) was built by other sessions and merged in 45049946. The owner is checking it on a phone. Do not redo it.
 
