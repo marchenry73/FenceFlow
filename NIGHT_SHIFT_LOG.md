@@ -3699,3 +3699,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** a fourth file is one more manual step. Answer: the alternative is books that are wrong with no warning.
 - **Tests:** a506, 2 of 2 (not run against the old code, which never wrote this file). Full suite 504 files pass, 0 fail. Gates 28/28.
 - **Not checked:** a real QuickBooks import. I assumed its payments import will not take a negative amount.
+
+## 2026-12-12, cycle 4: independent review (a507, a508)
+- **What:** two groups of faults found by re-reading the branch as an outsider. (a507) Cancelled and deleted jobs: double cancel from a stale tab, live-looking header, checklist and balance, busy crew, links left open after a delete, a delete that reported success on no row. (a508) Send later: the letter on screen is saved before it gets a time, what the sweep would refuse is refused at once, sent letters leave Drafts, and a reopened one keeps its quote and send id.
+- **Why:** each could lose a record, take money on a dead job, or send a customer the wrong letter.
+- **Strongest argument against:** refusing Send later for a connected mailbox takes away something the button seemed to allow. Answer: the server never sent those; it failed hours later with nobody watching.
+- **Tests:** with four of the fixes removed, 5 of the 17 a507/a508 tests fail; the other fixes were not each removed in turn. Full suite 506 files pass, 0 fail. Gates 28/28. Fakes in a316, a504 and a505 follow the new query shape; no assertion was weakened.
+- **Not checked:** a browser, light/dark or 360px by eye, a live database, real Stripe or Square. Android does not build here (`sdk.dir` is missing).

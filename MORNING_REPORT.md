@@ -3507,3 +3507,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - If you cancel from the phone, the links stay open. Open that job in the office and press "Close payment links".
   - Also fixed: the QuickBooks export silently left out refunds. They now come in their own file, to enter by hand. If you exported before and had refunds, those customers look overpaid in QuickBooks.
 
+- **2026-12-12, cycle 4 (review of the earlier work): cancelled jobs and "Send later" still had real gaps.** A cancelled job's page now says it is cancelled, shows only what is still owed, and can't be cancelled twice from an old tab. Deleting a job now closes its payment links too. "Send later" now sends exactly what is on your screen, and says straight away if it can't (replies, attachments, or your own mailbox as the sender). Tests pass (506 files, 0 fail); not looked at in a browser.
+  - **You need to:** deploy create-payment-link first, then the website (the same two as above).
+  - If your own mailbox is connected, "Send later" asks you to switch From to FenceFlowApp first.
+  - **You need to:** fix `sdk.dir` in this folder's `local.properties`. The Android app can't be built or tested here until you do.
+

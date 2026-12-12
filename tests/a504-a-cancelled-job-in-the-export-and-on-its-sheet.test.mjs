@@ -47,8 +47,10 @@ function sheet(openJob, { lang = "en", seeMoney = true, refuse = null, reload = 
     closeCancelledLinks: async () => {}, // run for real in a505
     db: {
       auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
-      from: () => ({ update: (row) => ({ eq: async (_c, id) => { updates.push({ id, row }); return { error: refuse }; } }) }),
+      from: () => ({ update: (row) => ({ eq: (_c, id) => ({ is: () => ({ select: async () => {
+        updates.push({ id, row }); return { data: refuse ? null : [{ id }], error: refuse }; } }) }) }) }),
     },
+    repaintJobSheetForLang() {}, loadCancelledLinks: async () => {}, // run in a507
   }, `let openJob = state.jobs[0], jobs = state.jobs;
       async function loadAll(){ jobs = jobs.map(j => ({ ...j, ...state.row, ...state.reload })); if (state.switchTo) openJob = state.switchTo; }`,
   { openJob: "() => openJob" });

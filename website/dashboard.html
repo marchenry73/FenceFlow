@@ -1101,6 +1101,8 @@
   .jh-more-btn:hover span{text-decoration:underline;text-underline-offset:2px}
   .jh-more-btn:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:6px}
   .jh-money{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+  /* A cancelled job: the verdict and the money, no steps and no checks. */
+  .is-over .jh-label,.is-over .jh-path,.is-over .jh-checks,.is-over .jh-blockers{display:none}
   /* The full checklist further down the sheet. */
   .rd-verdict{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;padding:12px 14px;border-radius:10px;
               border:1px solid var(--line);margin-bottom:6px}
@@ -13918,8 +13920,9 @@ function renderCrewAvailability(){
   const weekEnd=new Date(today.getTime()+7*864e5);
   const active=employees.filter(e=>e.is_active!==false);
   const rows=active.map(e=>{
+    // A cancelled job keeps its date and crew but takes nobody's day (renderCal).
     const onJobs = e.sync_id ? jobs.filter(j=>j.assigned_employee_sync_id===e.sync_id
-      && jobSiteDays(j).some(dt=>dt>=today && dt<weekEnd)) : [];
+      && !j.cancelled_at && jobSiteDays(j).some(dt=>dt>=today && dt<weekEnd)) : [];
     return {e, onJobs};
   }).sort((a,b)=> (a.onJobs.length>0)-(b.onJobs.length>0) || (a.e.name||'').localeCompare(b.e.name||''));
   $('crewFreeEmpty').style.display = active.length ? 'none' : 'block';
@@ -21183,6 +21186,14 @@ function readyItemView(item, j){
 function renderReadiness(){
   const j = openJob;
   if (!j || !$('readyList')) return;
+  if (j.cancelled_at) {
+    // Nothing is being got ready, so there is no checklist to fail.
+    $('readyVerdict').className = 'rd-verdict';
+    $('readyVerdict').innerHTML = `<div class="rd-head"><div class="rd-title">${esc(tr('jobCancelledNoWork'))}</div></div>`;
+    $('readyList').innerHTML = '';
+    $('readyNote').style.display = 'none';
+    return;
+  }
   const r = jobReadiness(j, runs, billableTotalOf(j, anchorOrdersOf(j)));
   const total = r.items.length;
   const open = r.items.filter(i => !i.ok).length;
@@ -21323,7 +21334,19 @@ function renderJobHeader(){
   const wireJumps = el => el.querySelectorAll('[data-jh-jump]').forEach(b =>
     b.addEventListener('click', () => jhJump(b.dataset.jhJump)));
 
+  // A cancelled job has no next step and nothing holding it up: its verdict
+  // is that it is over, and only the money still means something.
+  const over = !!j.cancelled_at;
+  $('jobHeaderPanel').className = 'panel' + (over ? ' is-over' : '');
+
   // ---- 1. Ready / Blocked verdict, then next action + owner ------------
+  if (over) {
+    $('jhReady').className = 'jh-verdict';
+    $('jhReady').innerHTML = uiIcon('cross') + '<span>' + esc(tr('jobCancelledBadge')) + '</span>';
+    $('jhNext').innerHTML = '';
+    paintJobHeaderMoney(j, meta);
+    return;
+  }
   $('jhReady').className = 'jh-verdict ' + (m.ready ? 'is-ready' : 'is-blocked');
   $('jhReady').innerHTML = uiIcon(m.ready ? 'check' : 'cross') + '<span>' + esc(m.ready
     ? tr('jobHdrReady')
@@ -21383,12 +21406,18 @@ function renderJobHeader(){
   wireJumps($('jhBlockedList'));
 
   // ---- 5. Money, money-role only ---------------------------------------
+  paintJobHeaderMoney(j, meta);
+}
+
+/** Contract, paid and balance. On a cancelled job the balance is what is left
+    of the amount kept; the refund has its own line in the cancel panel. */
+function paintJobHeaderMoney(j, meta){
   if (canSeeMoney()) {
     // The price the customer accepted while one stands, the app's figure
     // until then -- the same one the phone bills and the payment link asks.
     const contract = billableTotalOf(j, anchorOrdersOf(j)) ?? 0;
     const paid = netPaid(j);
-    const balance = contract - paid;
+    const balance = j.cancelled_at ? stillOwed(j, owedAgainstOf(j)) : contract - paid;
     $('jhMoney').style.display = '';
     $('jhMoney').innerHTML = meta(tr('jobHdrMoneyContract'), money(contract)) +
       meta(tr('jobHdrMoneyPaid'), money(paid)) + meta(tr('jobHdrMoneyBalance'), money(balance));
@@ -21454,7 +21483,8 @@ function renderQuoteBlock(){
   // means quote_approved_at was just cleared by the trigger, so q_status
   // above will already read "Sent .../not opened yet" or similar -- this
   // banner is what explains why an approved job suddenly looks unapproved.
-  const needsReapproval = !!j.reapproval_required_at;
+  // Never on a cancelled job: its quote can no longer be approved at all.
+  const needsReapproval = !!j.reapproval_required_at && !j.cancelled_at;
   $('q_reapproval').style.display = needsReapproval ? 'block' : 'none';
   /* Hidden when mail is not set up, rather than offered and then refused:
      a button that always answers "you have no email account" is worse than
@@ -24299,7 +24329,8 @@ function paintJobLedger(){
     // balanceOf(), not the subtraction spelled out again. It was written out
     // here and the formula is one edit away from disagreeing with the job
     // header's balance, which is the one thing this block is supposed to match.
-    const balance = balanceOf(openJob, contract);
+    const balance = openJob.cancelled_at
+      ? stillOwed(openJob, owedAgainstOf(openJob)) : balanceOf(openJob, contract);
     // depositAskedOf(), same cap the readiness checklist and readiness check
     // apply -- not the raw column. A deposit set before a re-price came down
     // must never print higher than the job is worth today.
@@ -24355,7 +24386,8 @@ function paintJobLedger(){
     ['jobProgStep6', openJob.status==='COMPLETED'],
     ['jobProgStep7', openJob.payment_status==='PAID_IN_FULL']
   ];
-  const next=st.findIndex(s=>!s[1]);
+  // What was done stays ticked; a cancelled job has no next step.
+  const next=openJob.cancelled_at ? -1 : st.findIndex(s=>!s[1]);
   $('jobProgress').innerHTML='<ol class="jp-list">'+st.map(([key,done],i)=>
     `<li class="${done?'is-done':i===next?'is-next':''}">${uiIcon(done?'check':i===next?'arrow':'circle')}<span>${esc(tr(key))}</span>${
       i===next?` <span class="pill wait">${esc(tr('jobProgNext'))}</span>`:''}</li>`).join('')+'</ol>';
@@ -24538,7 +24570,8 @@ async function saveJob(){
    compose window so he reads it, changes it, sends it, or schedules it. */
 async function offerScheduledEmail(iso){
   const j = openJob;
-  if (!canUseMail || !j) return;
+  // "We are coming on Tuesday" must not go out about a cancelled job.
+  if (!canUseMail || !j || j.cancelled_at) return;
   const when = d(iso).toLocaleDateString(dateLocale(), { dateStyle: 'full' });
   const ok = await ask({
     title: tr('jobSchedAskTitle', j.customer_name || tr('jobDeclinedHideNoName')),
@@ -29075,21 +29108,38 @@ async function runImport(){
 
 async function deleteJob(){
   if(!openJob||!canEdit()) return;
+  const job = openJob;
   const okDelete = await ask({
-    title: `Delete "${openJob.customer_name||'this job'}"?`,
-    body: 'It moves to the trash rather than being destroyed, and the phones are told so they ' +
-          'stop showing it. You can restore it from the trash in the app.',
-    confirmLabel: 'Delete job', danger: true
+    title: tr('jobDeleteAskTitle', job.customer_name || tr('jobUntitled')),
+    body: tr('jobDeleteAskBody'),
+    confirmLabel: tr('jobDeleteAskConfirm'), danger: true
   });
   if(!okDelete) return;
   // Marked deleted rather than removed, exactly as the app does it. A hard
   // delete here left no tombstone, so it could not be restored from the trash
   // and the phones had no way to learn the job was gone.
-  const {error}=await db.from('jobs')
+  // .select() for saveJob's reason: an update that matches no row answers with
+  // no error, and closing the sheet on that announces a delete that never was.
+  const {data, error}=await db.from('jobs')
     .update({deleted_at:new Date().toISOString(), deleted_by:'office dashboard'})
-    .eq('id',openJob.id);
-  if(error) return msg('jobMsg',error.message,'err');
-  $('jobOverlay').classList.remove('on'); await loadAll();
+    .eq('id',job.id).select('id');
+  if(error) return msg('jobMsg',plainError(error.message),'err');
+  if(!(data||[]).length) return msg('jobMsg',tr('jobSaveNothingChangedErr'),'err');
+  if(openJob===job) $('jobOverlay').classList.remove('on');
+  closeLinksOfDeletedJob(job);   // not waited for; it speaks only if it fails
+  await loadAll();
+}
+
+/** A payment link outlives the job it was made for, and a deleted job has no
+    sheet left to show it on. The read first, so a job that never had a link
+    never reports one it could not close. */
+async function closeLinksOfDeletedJob(job){
+  const { data, error } = await db.from('job_payments').select('payment_url')
+    .eq('job_sync_id', job.sync_id).eq('status', 'pending');
+  if(!error && !(data || []).some(p => p.payment_url)) return;
+  const end = await closeCancelledLinks(job);
+  if(end === 'failed' || end === 'stuck')
+    savedNote(tr('jobDeleteLinksOpen', job.customer_name || tr('jobUntitled')), 'err');
 }
 
 /* ---------- cancelling a job ----------
@@ -29152,9 +29202,27 @@ async function cancelJob(){
   };
   /* A DATE, NOT A STATUS -- see r45. The status is left exactly as it is, so
      an old phone that has never heard of these columns cannot push a stale
-     one back and undo the cancellation. */
-  const {error} = await db.from('jobs').update(gone).eq('id', job.id);
+     one back and undo the cancellation.
+
+     Only a job not cancelled yet: this tab may be older than a cancellation
+     made on the phone or in another tab, and writing again would move its date
+     and wipe its reason. No row back means nothing was written. */
+  const {data: wrote, error} = await db.from('jobs').update(gone)
+    .eq('id', job.id).is('cancelled_at', null).select('id');
   if(error) return msg('cancelMsg', plainError(error.message), 'err');
+  if(!(wrote || []).length){
+    await loadAll();
+    const now = jobs.find(j => String(j.id) === String(job.id));
+    if(openJob !== job) return;
+    if(!now || !now.cancelled_at) return msg('cancelMsg', tr('jobSaveNothingChangedErr'), 'err');
+    Object.assign(job, { cancelled_at: now.cancelled_at, cancellation_reason: now.cancellation_reason,
+      cancellation_retained: now.cancellation_retained });
+    showCancellationState();
+    repaintJobSheetForLang();
+    // Shown with a button, not closed: one may have been sent since, for the
+    // part that was kept.
+    return loadCancelledLinks(job);
+  }
   msg('cancelMsg', tr('cancelDone'), 'ok');
   // Not waited for, and before the reload: the links must close even if he
   // has moved on to another job by then. It reports on its own line.
@@ -29169,6 +29237,8 @@ async function cancelJob(){
     cancellation_retained: fresh.cancellation_retained } : {});
   if(openJob !== job) return;
   showCancellationState();
+  // The header, checklist and balance were drawn while the job was live.
+  repaintJobSheetForLang();
   msg('cancelMsg', tr('cancelDone'), 'ok');
 }
 
@@ -29232,11 +29302,12 @@ function paintCancelLinks(){
   $('cancelLinksBtn')?.addEventListener('click', () => closeCancelledLinks(s.job));
 }
 
-/** Only while this job's sheet is the one showing. */
+/** Painted only while this job's sheet is the one showing. Answers the state. */
 function setCancelLinks(job, state, n, total){
-  if(openJob !== job) return;
+  if(openJob !== job) return state;
   cancelLinks = { job, state, n, total };
   paintCancelLinks();
+  return state;
 }
 
 /** What is still open on a cancelled job. Asks nothing on a live one. */
@@ -29276,7 +29347,7 @@ async function closeCancelledLinks(job){
   if(left.length && !hasPerm('SEE_MONEY')) return setCancelLinks(job, 'failed');
   if(left.length) return setCancelLinks(job, 'stuck', left.length,
     left.reduce((s, p) => s + (Number(p.amountCents) || 0), 0) / 100);
-  setCancelLinks(job, body.closed ? 'closed' : 'none', body.closed);
+  return setCancelLinks(job, body.closed ? 'closed' : 'none', body.closed);
 }
 
 /* ---------- crew invites ----------
@@ -31180,6 +31251,9 @@ async function loadMailThreads(reset, keep){
 async function loadMailDrafts(seq){
   const { data, error } = await db.from('mail_drafts')
     .select('id, subject, to_text, body, updated_at, kind, send_at, send_state, send_error')
+    // The sweep leaves a letter it has sent in this table. Listed here it read
+    // "Sends at <a time gone by>", and opening it offered to send it again.
+    .or('send_state.is.null,send_state.neq.sent')
     .order('updated_at', { ascending: false }).limit(MAIL_PAGE);
   // Drafts, then Inbox, clicked quickly: the drafts read could land after the
   // inbox's and paint drafts under the Inbox folder. The same seq as the
@@ -31747,7 +31821,7 @@ async function openCompose(opts){
   const o = opts || {};
   await loadMailStatus(false);
   mailCompose = {
-    clientSendId: crypto.randomUUID(),
+    clientSendId: o.clientSendId || crypto.randomUUID(),
     folder: crypto.randomUUID(),
     replyTo: o.replyToMessageId || null,
     forwardOf: o.forwardOf || null,
@@ -31907,7 +31981,13 @@ function fillWhenPresets(){
 
 async function scheduleCompose(){
   const c = mailCompose;
-  if (!c || c.done) return;
+  if (!c || c.done || c.busy || c.scheduling) return;
+  // What the sweep refuses (sendOneScheduled), or would send without its
+  // files, said now while he can still act on it. Accepted here, it only
+  // failed hours later, with nobody watching.
+  if (c.replyTo || c.forwardOf) { msg('mc_msg', tr('mailLaterNoReply'), 'err'); return; }
+  if (c.files.length) { msg('mc_msg', tr('mailLaterNoFiles'), 'err'); return; }
+  if ($('mc_from').value !== 'fenceflow') { msg('mc_msg', tr('mailLaterFrom'), 'err'); return; }
   const raw = $('mc_when').value;
   if (!raw) { msg('mc_msg', tr('mailWhenMissing'), 'err'); return; }
   const when = new Date(raw);
@@ -31920,7 +32000,8 @@ async function scheduleCompose(){
   // The same recipient gate Send uses, so a scheduled email cannot be queued
   // with nobody to send it to -- the sweep would only refuse it hours later.
   const to = parseAddressList($('mc_to').value);
-  if (to.bad.length) { msg('mc_msg', tr('mailBadAddress', to.bad.slice(0, 3).map(cleanLine).join(', ')), 'err'); return; }
+  const bad = [...to.bad, ...parseAddressList($('mc_cc').value).bad, ...parseAddressList($('mc_bcc').value).bad];
+  if (bad.length) { msg('mc_msg', tr('mailBadAddress', bad.slice(0, 3).map(cleanLine).join(', ')), 'err'); return; }
   if (!to.ok.length) { msg('mc_msg', tr('mailNeedRecipient'), 'err'); return; }
 
   /* NO PAYMENT LINK GOES INTO A SCHEDULED ROW. The Pay here link is minted
@@ -31940,20 +32021,31 @@ async function scheduleCompose(){
     $('mc_body').value = keptLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
-  await saveComposeDraft();
-  // saveComposeDraft() has already said why if it could not save; a row with
-  // no id is a row there is nothing to schedule.
-  if (!c.draftId) return;
+  /* What is on screen has to be in the row BEFORE the row gets a time. So the
+     save happens even when nothing was typed (a letter the page wrote for him
+     counted as "nothing to keep", and Send later did nothing at all), it waits
+     for an autosave already under way, and if it fails nothing is scheduled:
+     an older copy of the letter must not go out instead. */
+  clearTimeout(mailDraftTimer);
+  c.scheduling = true;
+  try {
+    while (c.draftSaving) await new Promise(r => setTimeout(r, 50));
+    // saveComposeDraft() has already said why if it could not save.
+    if (!await saveComposeDraft() || !c.draftId) return;
 
-  const { error } = await db.from('mail_drafts').update({
-    send_at: when.toISOString(),
-    send_state: null,
-    send_error: null,
-    client_send_id: c.clientSendId,
-    hide_cta_url: !!c.quoteSendFor,
-    quote_send_for: c.quoteSendFor || null,
-  }).eq('id', c.draftId);
-  if (error) { msg('mc_msg', plainError(error.message), 'err'); return; }
+    const { data, error } = await db.from('mail_drafts').update({
+      send_at: when.toISOString(),
+      send_state: null,
+      send_error: null,
+      client_send_id: c.clientSendId,
+      hide_cta_url: !!c.quoteSendFor,
+      quote_send_for: c.quoteSendFor || null,
+    }).eq('id', c.draftId).select('id');
+    if (error) { msg('mc_msg', plainError(error.message), 'err'); return; }
+    if (!(data || []).length) { msg('mc_msg', tr('mailDraftGone'), 'err'); return; }
+  } finally {
+    c.scheduling = false;
+  }
 
   const whenWords = when.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
   msg('mc_msg', payLinkRemoved ? tr('mailScheduledNoPay', whenWords) : tr('mailScheduledOk', whenWords), 'ok');
@@ -31962,12 +32054,14 @@ async function scheduleCompose(){
   loadMailThreads(true);
 }
 
+/** True only when what is on screen is now in the row. */
 async function saveComposeDraft(){
   const c = mailCompose;
-  if (!c || c.done || c.busy || c.draftSaving) return;
+  if (!c || c.done || c.busy || c.draftSaving) return false;
   // Nothing written means nothing to keep. An empty draft row per opened
-  // window is how a drafts folder fills with noise nobody wants.
-  if (!composeDirty()) return;
+  // window is how a drafts folder fills with noise nobody wants. Send later is
+  // the exception: it has to have a row to put the time on.
+  if (!composeDirty() && !c.scheduling) return false;
   const row = {
     company_id: profile.company_id,
     author_id: profile.id,
@@ -32002,8 +32096,10 @@ async function saveComposeDraft(){
     else           res = await db.from('mail_drafts').insert(row).select('id').maybeSingle();
     // A draft that failed to save must not claim it saved. The note says what
     // happened and the next edit tries again.
-    if (res.error) { msg('mc_msg', plainError(res.error.message), 'err'); return; }
-    if (res.data && res.data.id) c.draftId = res.data.id;
+    if (res.error) { msg('mc_msg', plainError(res.error.message), 'err'); return false; }
+    // No row back: it was deleted, or already sent and cleared, in another tab.
+    if (!res.data || !res.data.id) { msg('mc_msg', tr('mailDraftGone'), 'err'); return false; }
+    c.draftId = res.data.id;
     c.draftSavedAt = Date.now();
     const when = new Date().toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' });
     // Said every time there are files, not once: he picked them AFTER the first
@@ -32012,6 +32108,7 @@ async function saveComposeDraft(){
     msg('mc_msg', c.files.length
       ? tr('mailDraftSaved', when) + ' ' + tr('mailDraftNoFiles')
       : tr('mailDraftSaved', when), 'ok');
+    return true;
   } finally {
     c.draftSaving = false;
   }
@@ -32031,12 +32128,26 @@ async function dropComposeDraft(){
 /* One draft back into the compose window. */
 async function openMailDraft(id){
   const { data, error } = await db.from('mail_drafts').select('*').eq('id', id).maybeSingle();
-  if (error || !data) { mailSyncNote(error ? plainError(error.message) : tr('mailDraftGone'), true); return; }
+  // Sent since the list was drawn: it is no longer a draft.
+  if (error || !data || data.send_state === 'sent') {
+    mailSyncNote(error ? plainError(error.message) : tr('mailDraftGone'), true);
+    if (!error) loadMailThreads(true);
+    return;
+  }
   await openCompose({
     to: data.to_text, cc: data.cc_text, bcc: data.bcc_text,
     subject: data.subject, body: data.body,
-    jobSyncId: data.job_sync_id, fromAccountId: data.account_id,
+    // A draft with no account was written from FenceFlowApp, or had no sender;
+    // either way a company's own mailbox must not be picked for it.
+    jobSyncId: data.job_sync_id, fromAccountId: data.account_id || 'fenceflow',
     draftId: data.id,
+    // Still the quote it was, so changing its time does not lose the stamp on
+    // the job when it goes.
+    quoteSendFor: data.quote_send_for,
+    // A letter waiting or going out keeps its send id: if the sweep takes it
+    // while he sends it by hand, mail-send refuses the second copy. One that
+    // failed needs a new id, because the old one only answers "duplicate".
+    clientSendId: data.send_at && data.send_state !== 'failed' ? data.client_send_id : null,
   });
 }
 

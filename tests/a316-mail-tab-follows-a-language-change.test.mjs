@@ -280,7 +280,7 @@ const LIST_SRC = [
 function list(lang = "en") {
   const boxes = { mailThreads: { innerHTML: "" }, mailMore: { style: {} } };
   const reads = [];
-  const deferred = kind => { const q = { select: () => q, order: () => q, limit: () => q,
+  const deferred = kind => { const q = { select: () => q, or: () => q, order: () => q, limit: () => q,
     then: (res, rej) => new Promise(r => reads.push({ kind, r })).then(res, rej) }; return q; };
   const ctx = {
     LANG: lang, tr: trFor(lang), esc, MAIL_PAGE: 50, canUseMail: true,

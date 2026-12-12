@@ -555,11 +555,12 @@ function openLinkDeps(
 }
 
 /**
- * The office cancelled a job: switch off every payment link still open on it.
+ * The office cancelled or deleted a job: switch off every payment link still
+ * open on it.
  *
  * Processor links do not expire, so one sent before the cancellation could
  * still be paid in full afterwards. Only ever on a job the DATABASE says is
- * cancelled; the request's word is not enough to close a live job's links.
+ * cancelled or in the trash; the request's word is not enough to close a live job's links.
  *
  * Not behind the subscription or plan checks in makeLink: those decide who may
  * raise money, and this only stops money being taken.
@@ -574,7 +575,7 @@ async function closeLinksOnCancelledJob(
   jobSyncId: string,
 ): Promise<Response> {
   const { data: job, error: jobError } = await admin.from("jobs")
-    .select("cancelled_at")
+    .select("cancelled_at, deleted_at")
     .eq("company_id", companyId)
     .eq("sync_id", jobSyncId)
     .maybeSingle();
@@ -596,7 +597,7 @@ async function closeLinksOnCancelledJob(
     }, 500);
   }
   if (!job) return json({ code: "job_not_found", error: "That job was not found." }, 404);
-  if (!job.cancelled_at) {
+  if (!job.cancelled_at && !job.deleted_at) {
     return json({ code: "job_not_cancelled", error: "This job is not cancelled, so its payment links were left open." }, 409);
   }
 

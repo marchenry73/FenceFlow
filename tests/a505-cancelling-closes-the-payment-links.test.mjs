@@ -146,6 +146,9 @@ test("a live job, another company's link, a charge under way and a link being pa
   assert.equal(r.body.code, "job_not_cancelled");
   assert.deepEqual([live.status(), live.calls], [["pending"], []]);
 
+  const trashed = world({ job: { deleted_at: CANCELLED }, links: [{}] });
+  assert.equal((await trashed.close()).body.closed, 1, "a deleted job's link closes too (a507)");
+
   const w = world({ job: gone(), links: [{ company_id: OTHER_CO }, { payment_url: "", stripe_id: null, external_id: "pi_1" }] });
   assert.deepEqual((await w.close()).body, { closed: 0, stillOpen: [] });
   assert.deepEqual([w.status(), w.calls], [["pending", "pending"], []]);
@@ -220,7 +223,9 @@ function sheet(openJob, { lang = "en", answer = { status: 200, body: { closed: 1
       return new Response(JSON.stringify(answer.body), { status: answer.status });
     },
     db: { auth: { getSession: async () => ({ data: { session: { access_token: "t" } } }), getUser: async () => ({ data: {} }) },
-      from: (table) => table === "jobs" ? { update: () => ({ eq: async () => { order.push("cancel"); return { error: null }; } }) } : query },
+      from: (table) => table === "jobs" ? { update: () => ({ eq: () => ({ is: () => ({ select: async () => {
+        order.push("cancel"); return { data: [{ id: 1 }], error: null }; } }) }) }) } : query },
+    repaintJobSheetForLang() {},
     state: { openJob },
   }, "let openJob = state.openJob, jobs = [openJob], cancelLinks = null; async function loadAll(){}",
   { open: "(j) => { openJob = j; }" });
