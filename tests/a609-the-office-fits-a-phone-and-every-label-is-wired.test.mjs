@@ -21,3 +21,32 @@ test('on a phone the date has its own line, so the prices keep theirs', () => {
   assert.match(html, /#jobRows td\.jc-date\{grid-column:2 \/ span 4;grid-row:4/);
   assert.match(html, /#jobRows td\.jc-stage\{grid-column:3 \/ span 3/);
 });
+
+// "Nothing has been cancelled" stayed on screen after the job WAS cancelled.
+test('an error goes once the same thing on the same job works, and not before', () => {
+  const src = html.replace(/\r\n/g, '\n');
+  const body = src.slice(src.indexOf('function msg(el,text,kind){'));
+  const fn = body.slice(0, body.indexOf('\n}\n') + 3);
+  const timers = [], box = { children: [], get lastElementChild() { return this.children.at(-1); } };
+  const els = { toasts: box };
+  const $ = (id) => (els[id] ??= { textContent: '', className: '' });
+  const showToast = (text, kind) => {
+    const t = { text, dataset: {}, classList: { contains: (c) => c === kind }, remove() { box.children = box.children.filter((x) => x !== t); } };
+    box.children.push(t);
+  };
+  const run = new Function('$', 'showToast', 'plainError', 'setTimeout', `let openJob = { id: 'A' };\n${fn}\nreturn { msg, open: (id) => { openJob = { id }; } };`)(
+    $, showToast, (x) => x, (f) => timers.push(f));
+  const up = () => box.children.map((t) => t.text);
+
+  run.msg('cancelMsg', 'not cancelled', 'err');
+  run.msg('jobMsg', 'saved', 'ok');
+  assert.ok(up().includes('not cancelled'), 'another message does not clear it');
+  run.open('B'); run.msg('cancelMsg', 'cancelled B', 'ok');
+  assert.ok(up().includes('not cancelled'), 'another job does not clear it');
+  run.open('A'); run.msg('cancelMsg', 'cancelled A', 'ok');
+  assert.ok(!up().includes('not cancelled'), 'the same thing working does');
+
+  run.msg('cancelMsg', 'refused', 'err');
+  timers.forEach((f) => f());
+  assert.equal(els.cancelMsg.className, 'msg err', 'a success tidying itself away does not hide a newer error');
+});

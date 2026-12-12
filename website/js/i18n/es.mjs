@@ -1877,6 +1877,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     alertPaidThenCancelled:'Reembolso pendiente en un trabajo cancelado',
     alertCancelRequested:'El cliente pidió cancelar',
     alertTxtCancelRequested:'%s pidió cancelar el %s. Detenga cualquier pedido de material y llámele.',
+    cancelAskedAct:'Responder a su pedido de cancelar',
     cancelAskedOn:'El cliente pidió cancelar el %s, desde la página de su presupuesto. Su aviso cuenta desde ese día, aunque usted lo confirme después.',
     cancelAskedWhy:'Escribió: %s',
     cancelAskedUnchecked:'Este trabajo no tiene número de teléfono, así que nada comprobó que fuera el cliente. Llámele antes de cancelar.',

@@ -86,7 +86,7 @@ function header(openJob, lang = "en") {
   const { els, $ } = page();
   const model = { ready: false, steps: [{ key: "deposit", ok: false, fix: "#x" }], parallel: [], blocked: [{ label: "L", why: "", fix: null }],
     next: { action: "blocked", blockedLabel: "L", ownerName: null } };
-  load([...MONEY_FNS, "renderJobHeader", "paintJobHeaderMoney"], { openJob, $, esc, money, tr: trFor(lang), runs: [], employees: [],
+  load([...MONEY_FNS, "renderJobHeader", "paintJobHeaderMoney", "askedToCancel"], { cancelAsks: [], openJob, $, esc, money, tr: trFor(lang), runs: [], employees: [],
     canSeeMoney: () => true, uiIcon: () => "", jobHeaderModel: () => model, billableTotalOf: () => 5000, anchorOrdersOf: () => [],
     readyItemView: () => ({ act: "ACT", name: "N", state: "blocked" }),
   }, "const JH_STEP_LABEL_KEY = {}, JH_PARALLEL_LABEL_KEY = {};").renderJobHeader();

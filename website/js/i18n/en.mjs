@@ -1919,6 +1919,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     alertPaidThenCancelled:'Refund due on a cancelled job',
     alertCancelRequested:'Customer asked to cancel',
     alertTxtCancelRequested:'%s asked to cancel on %s. Hold any material order and call them.',
+    cancelAskedAct:'Answer their request to cancel',
     cancelAskedOn:'The customer asked to cancel on %s, from their quote page. Their notice counts from that day, even if you confirm it later.',
     cancelAskedWhy:'They wrote: %s',
     cancelAskedUnchecked:'This job has no phone number, so nothing checked that it was the customer. Call them before you cancel.',

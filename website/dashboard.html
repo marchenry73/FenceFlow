@@ -204,6 +204,7 @@
      and "Confirm the email we just sent you" were being shown to nobody. */
   .msg.info{background:var(--info-bg);color:var(--info-fg);display:block}
   .msg.working{background:var(--info-bg);color:var(--info-fg);display:block}
+  .msg:empty{display:none}
   /* Below the sidebar breakpoint the groups vanish as boxes -- display:contents
      drops the wrapper out of layout entirely, so the tabs are direct flex
      children of .tabs again and the narrow strip behaves exactly as it did
@@ -8024,7 +8025,8 @@ function msg(el,text,kind){
   const shown = kind==='err' ? plainError(text) : text;
   e.textContent = shown;
   e.className='msg '+(kind||'info');
-  if(kind==='ok') setTimeout(()=>{e.className='msg';},2500);
+  // Only its own words: an error said here meanwhile must not vanish with them.
+  if(kind==='ok') setTimeout(()=>{ if(e.textContent===shown && e.className==='msg ok') e.className='msg'; },2500);
   /* AND SAY IT WHERE THE EYE IS. This element may be inside a sheet that is
      closing, under a tab that is not open, or simply below the fold -- which
      is how a failed send came to look like nothing happening at all.
@@ -8034,6 +8036,18 @@ function msg(el,text,kind){
      too. */
   if (kind === 'ok' || kind === 'err') {
     if (typeof showToast === 'function') showToast(shown, kind);
+    /* "Nothing has been cancelled" stayed up beside "Job cancelled": once the
+       same thing on the same job works, its earlier error goes. An error about
+       another job, or said anywhere else, still waits to be dismissed. */
+    const box = $('toasts');
+    if (box && box.lastElementChild && typeof el === 'string') {
+      let place = el;
+      try { place += '|' + (openJob ? openJob.id : ''); } catch (_) { /* said before the page finished loading */ }
+      box.lastElementChild.dataset.from = place;
+      if (kind === 'ok') [...box.children].forEach(x => {
+        if (x.dataset.from === place && x.classList.contains('err')) x.remove();
+      });
+    }
   }
 }
 
@@ -12948,6 +12962,8 @@ async function renderChase(){
       waitFrom = stageWaitFrom(j, stage);
       action = { kind:'deposit', label:tr('chaseActDeposit') };
     }
+    // She asked to cancel: nothing is owed or chased until that is answered.
+    if (askedToCancel(j)) action = { kind:'follow', label:tr('cancelAskedAct') };
     const rawDays = (nowMs - d(waitFrom).getTime()) / 864e5;
     // A timestamp in the future is an imported or mistyped date, not a job
     // from tomorrow. Clamping it silently to zero would drop it to the bottom
@@ -21839,7 +21855,7 @@ function renderJobHeader(){
     : m.blocked.length === 1 ? tr('jobHdrBlockedOne') : tr('jobHdrBlocked', m.blocked.length)) + '</span>';
   const nextLabel = m.next.action === 'install' ? tr('jobHdrInstall')
     : readyItemView({ label: m.next.blockedLabel, ok: false }, j).act;
-  $('jhNext').innerHTML = meta(tr('jobHdrNextAction'), nextLabel) +
+  $('jhNext').innerHTML = meta(tr('jobHdrNextAction'), askedToCancel(j) ? tr('cancelAskedAct') : nextLabel) +
     meta(tr('jobHdrOwner'), m.next.ownerName || tr('jobHdrUnassigned'));
 
   // ---- 2. Linear path -------------------------------------------------
@@ -30343,6 +30359,11 @@ async function uncancelJob(){
   paintCancelRequest();
   repaintJobSheetForLang();
   say(tr('uncancelDone') + (wasBooked ? ' ' + tr('uncancelWasBooked', day(wasBooked)) : ''), 'ok');
+}
+
+/** The customer's request to cancel this job, still unanswered. */
+function askedToCancel(j){
+  return !!j && !j.cancelled_at && cancelAsks.some(c => c.job_sync_id === j.sync_id);
 }
 
 /* ---------- the customer asked to cancel (r84) ----------

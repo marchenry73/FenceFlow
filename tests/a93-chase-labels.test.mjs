@@ -33,7 +33,7 @@ const job = (over) => ({
 let lastCounts = null;
 
 /** Runs the real renderChase over one job (or several) and returns what it wrote. */
-async function chaseHtmlFor(j) {
+async function chaseHtmlFor(j, cancelAsks = []) {
   const list = Array.isArray(j) ? j : [j];
   const els = {};
   const el = (id) => (els[id] = els[id] || {
@@ -47,6 +47,7 @@ async function chaseHtmlFor(j) {
     money: (n) => "$" + Number(n || 0).toFixed(2),
     d: (x) => new Date(x),
     jobs: list,
+    cancelAsks,
     jobBySync: (sid) => list.find((x) => x.sync_id === sid) || list[0],
     stageOf: () => "Quote Sent",        // the stage whose label this test is about
     contractTotalOf: (x) => x.contract_total || 0,
@@ -73,7 +74,7 @@ async function chaseHtmlFor(j) {
      a job's clock started, shared with the pipeline board, and the ranking
      asserted below is computed from what it returns. A stub here would let
      the two drift apart with this file still green. */
-  const P = load(["renderChase", "stageWaitFrom", "acCut", "acPaintTabs", "acWireMore"], scope);
+  const P = load(["renderChase", "stageWaitFrom", "acCut", "acPaintTabs", "acWireMore", "askedToCancel"], scope);
   await P.renderChase();               // a throw here is a throw in his browser
   lastCounts = scope.acCounts;
   return els.chaseList.innerHTML;
@@ -114,6 +115,16 @@ const run = async () => {
     try { h = await chaseHtmlFor(job({ email: "   ", quote_viewed_at: null })); } catch (e) { threw = e; }
     ok("1h", "a blank-but-present email still counts as no email", !threw && h.includes("chaseActNoEmail"),
       threw ? threw.message : h && h.slice(0, 120));
+  }
+
+  {
+    // They asked to cancel: the only next step is to answer that.
+    const asked = job({ email: "x@example.com", quote_viewed_at: "2026-09-22T00:00:00Z" });
+    const h = await chaseHtmlFor(asked, [{ job_sync_id: asked.sync_id }]);
+    ok("1i", "a customer who asked to cancel is answered, not chased",
+      h.includes("cancelAskedAct") && !h.includes("chaseActFollow"), h.slice(0, 160));
+    const other = await chaseHtmlFor(asked, [{ job_sync_id: "some-other-job" }]);
+    ok("1j", "and somebody else's request changes nothing here", !other.includes("cancelAskedAct"));
   }
 
   console.log("\n2. THE RANKING IS UNTOUCHED");

@@ -1877,6 +1877,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     alertPaidThenCancelled:'Remboursement dû sur un chantier annulé',
     alertCancelRequested:'Le client a demandé l’annulation',
     alertTxtCancelRequested:'%s a demandé l’annulation le %s. Suspendez toute commande de matériel et appelez-le.',
+    cancelAskedAct:'Répondre à sa demande d’annulation',
     cancelAskedOn:'Le client a demandé l’annulation le %s, depuis la page de son devis. Son avis compte à partir de ce jour, même si vous le confirmez plus tard.',
     cancelAskedWhy:'Il a écrit : %s',
     cancelAskedUnchecked:'Ce chantier n’a pas de numéro de téléphone, donc rien n’a vérifié qu’il s’agissait du client. Appelez-le avant d’annuler.',
