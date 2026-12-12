@@ -782,6 +782,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     reSaving:'Enregistrement de la correction\u2026',
     reSaved:'Section corrig\u00e9e.',
     reSaveFailed:'Impossible d\u2019enregistrer la correction\u00a0: %s',
+    runPriceNotUpdated:'La cl\u00f4ture est enregistr\u00e9e, mais ce chantier garde son ancien prix. %s Appuyez sur \u00ab\u00a0Recalculer le prix au bureau\u00a0\u00bb avant que le client approuve.',
     jobPhotosEmpty:'Rien pour l’instant. Les photos prises par l’équipe dans l’app arrivent ici à leur prochaine synchronisation.',
     jobPhotosMailBtn:'Envoyer au client les photos cochées (%s)', jobPhotoSend:'Envoyer',
     jobPhotoBefore:'Avant', jobPhotoAfter:'Après', jobPhotoRemoved:'Retirée sur un téléphone',

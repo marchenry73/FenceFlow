@@ -61,6 +61,7 @@ function harness({ plant = false, scale = 20, canEdit = true, fromWizard = false
     closeSatelliteOverlay: () => { closed++; },
     savedNote: (t, k) => notes.push({ t, k }),
     loadAll: async () => { loads++; },
+    repriceAfterRunChange: async () => false,   // the re-price is a536's
     openJob: null,
     wizUseSatelliteTrace: () => { wizHandBack++; },
   };

@@ -85,6 +85,7 @@ function harness({ plant = false, approved = false, reloadThrows = false, confir
     runEditClose: () => { closes++; state.runEdit = null; },
     loadAll: async () => { loads++; if (reloadThrows) throw new TypeError("Failed to fetch"); },
     showJob: (id) => shown.push(id),
+    repriceAfterRunChange: async () => false,   // the re-price is a536's
     console: { warn: (...a) => warns.push(a) },
   };
   const names = Object.keys(env);

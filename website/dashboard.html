@@ -23177,6 +23177,7 @@ async function saveSatelliteRun(){
   savedNote(savedLine + ' ' + tr('satWalkItCaveat'), 'ok');
   await loadAll();
   if(openJob && String(openJob.id) === String(j.id) && $('jobOverlay').classList.contains('on')) showJob(j.id);
+  await repriceAfterRunChange(j.id, savedLine + ' ' + tr('satWalkItCaveat'));
 }
 
 /* ---------- office pricing (price-job) ----------
@@ -24111,7 +24112,51 @@ $('re_save').addEventListener('click', async () => {
   try { await loadAll(); }
   catch (e) { console.warn('loadAll after a run correction failed:', e); }
   if (jobId && $('jobOverlay').classList.contains('on')) showJob(jobId);
+  if (jobId) await repriceAfterRunChange(jobId);
 });
+
+/* THE FENCE CHANGED, SO THE PRICE HAS TO.
+
+   Writing a fence run never prices anything, and on an approved quote the
+   database answers it by withdrawing the approval. Left there, the customer
+   was asked to approve the NEW fence at the OLD price. Every office write to a
+   run ends here, so the total is the total of the fence on screen.
+
+   Reads the job from `jobs`, so call it after loadAll(): the withdrawal moves
+   the job's updated_at, and the pre-write copy would be refused as stale.
+
+   Not for a cancelled job (what it owes is the amount kept), nor for one still
+   in the new-client wizard, which prices at its own last step.
+
+   `lead` is whatever the caller still has to say; it stays in front of the
+   result. Returns true only when the new price is stored. */
+async function repriceAfterRunChange(jobId, lead){
+  const j = jobs.find(x => String(x.id) === String(jobId));
+  if (!j || j.cancelled_at || j.wizard_step) return false;
+  const say = (text, kind) => savedNote((lead ? lead + ' ' : '') + text, kind);
+  const onScreen = () => $('jobOverlay').classList.contains('on')
+    && openJob && String(openJob.id) === String(jobId);
+  // Also on the sheet itself: the note at the foot clears after a few seconds,
+  // and this one is about money.
+  const refuse = (reason) => {
+    const why = tr('runPriceNotUpdated', reason);
+    if (onScreen()) msg('jobRunsMsg', why, 'err');
+    say(why, 'err');
+    return false;
+  };
+  // A survey photo nobody has calibrated has no scale, so price-job prices its
+  // drawing at nothing. Asked without being told, it would store $0.
+  if (jobHasUnmeasurablePhotoWork(j, runs)) return refuse(tr('qBlockZeroBtnTitle') + '.');
+  say(tr('jobSavedPricingNote'), 'working');
+  const { status, body } = await callPriceJob(j.sync_id, 'commit', j.updated_at);
+  if (status !== 200 || !body || !body.output) return refuse(officePricingErrorMessage(status, body));
+  try { await loadAll(); }
+  catch (e) { console.warn('loadAll after a re-price failed:', e); }
+  if (onScreen()) showJob(jobId);
+  say(repricedNote(j, body.output.totals ? body.output.totals.grand_total : undefined,
+    'jobSavedRepricedNote', 'jobSavedRepricedAnchoredNote'), 'ok');
+  return true;
+}
 
 /* ---------- crew beyond the lead, on the job sheet and the Crew tab ----------
    "The manager, owner and higher levels should be able to assign the job to
@@ -34866,8 +34911,27 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
   try { await loadAll(); }
   catch (e) { reread = false; console.warn('loadAll after a drawing restore failed:', e); }
   if ($('jobOverlay').classList.contains('on')) showJob(reopen);
-  const after = jobs.find(x => String(x.id) === String(reopen));
-  const approvalBack = reread && !!after && !after.reapproval_required_at;
+  const backNow = () => {
+    const after = jobs.find(x => String(x.id) === String(reopen));
+    return reread && !!after && !after.reapproval_required_at;
+  };
+  let approvalBack = backNow();
+  /* The approval is a drawing AND a price, and the database checks both at the
+     moment a run is written. A correction made here re-prices the job, so the
+     price is still the corrected fence's when the old drawing lands. Price the
+     drawing that is back, then write the same drawing once more so the
+     database can look again. It still decides: a total that has moved for any
+     other reason leaves the approval withdrawn, at a price that is right. */
+  if (reread && !approvalBack && await repriceAfterRunChange(reopen)) {
+    let again;
+    try { again = await db.from('fence_runs').update(patch).eq('id', st.run.id); }
+    catch (e) { again = thrown(e); }
+    if (again.error) console.warn('restore: the second look was not made', again.error.message);
+    try { await loadAll(); }
+    catch (e) { reread = false; console.warn('loadAll after a drawing restore failed:', e); }
+    if ($('jobOverlay').classList.contains('on')) showJob(reopen);
+    approvalBack = backNow();
+  }
   const outcome = !reread ? tr('reapprovalRestoreDoneUnchecked')
     : approvalBack ? tr('reapprovalRestoreDoneApproved') : tr('reapprovalRestoreDoneWaiting');
   // A record that was not written is the crew not being told, so it is said out

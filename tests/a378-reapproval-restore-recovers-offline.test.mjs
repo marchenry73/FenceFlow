@@ -78,6 +78,7 @@ function harness({ plant = false, reloadThrows = false, approvalBackAfter = fals
     // The real rewording for the one shape this test throws.
     plainError: (t) => (/failed to fetch/i.test(t) ? "errNetwork" : t),
     showJob: (id) => shown.push(id),
+    repriceAfterRunChange: async () => false,   // the re-price is a536's
     profile: { company_id: "co-1", full_name: "Pat", role: "owner" },
     crypto: { randomUUID: () => "uuid-1" },
     console: { warn: (...a) => warns.push(a) },

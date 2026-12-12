@@ -782,6 +782,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     reSaving:'Guardando la correcci\u00f3n\u2026',
     reSaved:'Tramo corregido.',
     reSaveFailed:'No se pudo guardar la correcci\u00f3n: %s',
+    runPriceNotUpdated:'La cerca est\u00e1 guardada, pero este trabajo sigue con el precio anterior. %s Pulse \u201cRecalcular precio en la oficina\u201d antes de que el cliente apruebe.',
     jobPhotosEmpty:'Todavía no hay nada. Las fotos que la cuadrilla toma en la app aparecen aquí en su próxima sincronización.',
     jobPhotosMailBtn:'Enviar por correo al cliente las fotos marcadas (%s)', jobPhotoSend:'Enviar',
     jobPhotoBefore:'Antes', jobPhotoAfter:'Después', jobPhotoRemoved:'Quitada en un teléfono',

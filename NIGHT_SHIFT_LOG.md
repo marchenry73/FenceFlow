@@ -3890,3 +3890,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 21 new; the ones for each fault failed before its fix. No existing assertion changed. Full suite 533 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **File name:** a534's name has a space in it, my slip. Deleting a file needs approval here, so it stays; rename it when convenient.
 - **Not checked:** Android (not tried this cycle; earlier cycles got "SDK location not found"), a browser, light/dark or 360px by eye, real Stripe or Square, a deployed function, Deno's type check. The Spanish and French have not been read by a native speaker.
+
+## 2026-12-12, cycle 17: changing the fence from the office changes the price (a536)
+- **What:** `repriceAfterRunChange` runs after the three office writes to a fence run: the correction sheet, a satellite trace saved onto a job, and "Put this drawing back". It uses price-job's normal commit with the job's version, so somebody else's edit is never overwritten.
+- **Why:** the sheet promised a new price and nothing made one. Found while looking for where a fence colour could be set. The phone does refresh the total, but only when one next syncs that job.
+- **Putting a drawing back:** the database returns the approval only if the price matches too, and it checks when the run is written. So the page prices the restored drawing, then writes the same drawing again. The database still decides.
+- **Left alone:** cancelled jobs, jobs still in the new-client wizard, and drawings on a photo with no scale (price-job would answer $0). The last one says why.
+- **Strongest argument against:** a quick correction now changes a quote that is already out, without a preview. Answer: the sheet asks first and says so, and the approval was being withdrawn anyway; the old price was the wrong one to leave up.
+- **Tests:** 8 new; the ones for each fault failed before the fix. a367, a377 and a378 gained a stand-in for the new helper; no assertion changed. Full suite: 0 fail. Gates 28/28.
+- **Not checked:** the real price-job or database trigger (the test copies its rule), a browser. When pricing is refused, the reason inside the message is in English, as it already was elsewhere.

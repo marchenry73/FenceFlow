@@ -3591,4 +3591,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** deploy send-follow-ups, then the website. No SQL.
 - **2026-12-12, cycle 16 (review): four faults found and fixed.** In winter, quiet hours ended an hour early, so customers could be emailed from 7am instead of 8. One database hiccup told a homeowner on your get-a-quote page that you are not taking requests. One tap in Billing disconnected Square or Stripe without asking. And paying in the same second as asking to cancel left a working payment link. Tests pass (533 files, 0 fail); not looked at in a browser or tried against real Stripe or Square.
   - **You need to:** deploy send-follow-ups, attention-sweep, lead-intake and create-payment-link, then the website. No SQL.
+- **2026-12-12, cycle 17: correcting a fence in the office now changes its price.** "Correct this run" said it re-priced the job, but it didn't. If the customer had already approved, they were asked to approve the new fence at the old price. The satellite tool and "Put this drawing back" had the same fault. Now all three price the job straight away, and tell you if they can't. Tests pass; not looked at in a browser.
+  - **You need to:** deploy the website. No SQL. Worth a look: any job whose fence was corrected in the office and then approved without a re-price.
 

@@ -796,6 +796,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     reSaving:'Saving the correction\u2026',
     reSaved:'Run corrected.',
     reSaveFailed:'Could not save the correction: %s',
+    runPriceNotUpdated:'The fence is saved, but this job still has its old price. %s Press “Re-price at the office” before the customer approves.',
     jobPhotosEmpty:'Nothing here yet. Photos the crew takes in the app land here on their next sync.',
     jobPhotosMailBtn:'Email ticked photos to the customer (%s)', jobPhotoSend:'Send',
     jobPhotoBefore:'Before', jobPhotoAfter:'After', jobPhotoRemoved:'Removed on a phone',
