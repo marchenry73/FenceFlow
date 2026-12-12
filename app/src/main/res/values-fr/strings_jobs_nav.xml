@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- See values/strings_jobs_nav.xml. These four tab labels have a ten
+     character budget: a longer word is truncated on a phone, not wrapped. -->
+<resources>
+    <string name="jobs_nav_home">Accueil</string>
+    <string name="jobs_nav_jobs">Chantiers</string>
+    <string name="jobs_nav_schedule">Planning</string>
+    <string name="jobs_nav_more">Plus</string>
+    <string name="jobs_nav_more_heading">Tout le reste</string>
+</resources>

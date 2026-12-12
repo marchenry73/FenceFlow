@@ -1,5 +1,8 @@
 package com.fenceestimator.app.ui.jobs
 
+import com.fenceestimator.app.ui.nav.JobsBottomNav
+import com.fenceestimator.app.ui.nav.JobsMoreEntry
+import com.fenceestimator.app.ui.nav.JobsNavGates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,15 +48,19 @@ class CrewAccessUiGatesTest {
         error("unbalanced after $marker")
     }
 
-    private fun allBlocks(text: String, marker: String): List<String> {
-        val out = mutableListOf<String>()
-        var at = text.indexOf(marker)
-        while (at >= 0) {
-            out += block(text, marker, at)
-            at = text.indexOf(marker, at + marker.length)
-        }
-        return out
-    }
+    /**
+     * An account with no permission at all and nothing optional wired, as the
+     * jobs screen's bottom bar sees it. The starting point for asking what a
+     * gate lets through: add one permission and see one entry appear.
+     */
+    private val noPermissions = JobsNavGates(
+        canSeeCustomerContact = false,
+        canSeeMoney = false,
+        pipelineEntitled = false,
+        canEditCatalogAndSettings = false,
+        canDelete = false,
+        trashWired = false,
+    )
 
     /** `trailingText =` lines that put money on a row without asking [gate] first. */
     private fun ungatedPrices(text: String, gate: String): List<String> =
@@ -93,32 +100,62 @@ class CrewAccessUiGatesTest {
         assertFalse(fab.indexOf("session.canEditJobs") in 0 until fab.indexOf("FloatingActionButton("))
     }
 
+    /**
+     * REWRITTEN 11 Dec 2026, when the five unlabelled top-bar icons became a
+     * four-tab NavigationBar. This asked for the block
+     * `if (session.canSeeCustomerContact) {` in JobsListScreen.kt and looked
+     * for `onOpenCustomers` inside it. The gate did not go away -- the
+     * Customers destination moved into the bar's More section, and its gate
+     * moved with it into JobsBottomNav.moreEntries, which is a function a
+     * test can CALL.
+     *
+     * So this now asks the gate instead of asking what the gate looks like,
+     * which is strictly stronger: the old slice would have passed on a block
+     * that was present and ignored. Both directions are asserted, because an
+     * entry that is always absent would satisfy a one-sided check while
+     * taking the screen away from the people who are allowed it.
+     */
     @Test
-    fun `the customers icon is behind customer contact`() {
-        val gated = block(src("ui/jobs/JobsListScreen.kt"), "if (session.canSeeCustomerContact) {")
-        assertTrue("onOpenCustomers" in gated)
+    fun `the customers destination is behind customer contact`() {
+        assertFalse(
+            "Customers offered without SEE_CUSTOMER_CONTACT",
+            JobsMoreEntry.CUSTOMERS in JobsBottomNav.moreEntries(noPermissions)
+        )
+        assertTrue(
+            "Customers withheld from an account that has SEE_CUSTOMER_CONTACT",
+            JobsMoreEntry.CUSTOMERS in
+                JobsBottomNav.moreEntries(noPermissions.copy(canSeeCustomerContact = true))
+        )
     }
 
+    /**
+     * REWRITTEN 11 Dec 2026, with the test above and for the same reason: the
+     * overflow menu this sliced is now the bar's More section, and its two
+     * entries are gated in JobsBottomNav.moreEntries.
+     *
+     * The thing being refused is unchanged and is the important one on this
+     * screen: a crew phone whose sign-in has expired reaches sign-in,
+     * language, theme, auto-lock and Help through Settings and nowhere else
+     * here, so Settings must not ride on the catalog permission. The catalog
+     * itself must, which is asserted in the same breath -- an implementation
+     * that ungated both would pass a check that only looked at Settings.
+     */
     @Test
-    fun `Settings is in the menu for everyone -- no catalog gate around it`() {
-        val text = src("ui/jobs/JobsListScreen.kt")
-        assertTrue(text.contains("R.string.jobs_settings"))
-        val gates = allBlocks(text, "if (session.canEditCatalogAndSettings) {")
-        assertTrue("expected the catalog item's gate", gates.any { "jobs_materials_catalog" in it })
-        gates.forEach { assertFalse("Settings is inside a catalog gate", "R.string.jobs_settings" in it) }
-    }
-
-    @Test
-    fun `the settings checker catches the menu it replaced -- planted failure`() {
-        val before = """
-            if (session.canEditCatalogAndSettings) {
-                DropdownMenu(expanded = moreOpen) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.jobs_materials_catalog)) })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.jobs_settings)) })
-                }
-            }
-        """.trimIndent()
-        assertTrue(allBlocks(before, "if (session.canEditCatalogAndSettings) {").any { "R.string.jobs_settings" in it })
+    fun `Settings is offered to everyone, never behind the catalog permission`() {
+        val entries = JobsBottomNav.moreEntries(noPermissions)
+        assertTrue("Settings withheld from an account with no permissions", JobsMoreEntry.SETTINGS in entries)
+        assertFalse("the catalog is offered without EDIT_CATALOG_AND_SETTINGS", JobsMoreEntry.CATALOG in entries)
+        // And the catalog appears for the permission that owns it, so the
+        // line above is a gate rather than the entry simply never being
+        // listed at all.
+        assertTrue(
+            "the catalog is withheld from an account that may edit it",
+            JobsMoreEntry.CATALOG in
+                JobsBottomNav.moreEntries(noPermissions.copy(canEditCatalogAndSettings = true))
+        )
+        // Still the resource the row shows, so a rename cannot silently leave
+        // the section drawing nothing where Settings was.
+        assertTrue(src("ui/jobs/JobsListScreen.kt").contains("R.string.jobs_settings"))
     }
 
     // ---- routes ----------------------------------------------------------

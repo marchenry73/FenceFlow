@@ -100,3 +100,118 @@ object Routes {
     fun pullSheet(jobId: Long) = "job/$jobId/pull-sheet"
     fun earth3d(jobId: Long) = "job/$jobId/3d"
 }
+
+/**
+ * The four labelled destinations of the jobs screen's bottom bar.
+ *
+ * The screen it replaces carried FIVE unlabelled icons in its TopAppBar:
+ * Schedule, Customers, Pipeline, Reports and a "More" overflow. Four of those
+ * five were destinations (a whole screen each) and one -- More -- was never a
+ * destination at all: it opened a menu in place. So the five do not become
+ * four tabs by arithmetic, and two of the four tabs were not icons:
+ *
+ *  - [HOME] and [JOBS] are the two halves this one screen has always drawn
+ *    one above the other -- the dashboard, and the searchable job list. They
+ *    stay inside [Routes.JOBS]; a tab here picks which half is on screen,
+ *    which is why their [route] is null.
+ *  - [SCHEDULE] is the one icon that was a destination AND earns a tab: it is
+ *    opened many times a day. It navigates away, so it carries a [route].
+ *  - [MORE] keeps the overflow's job, promoted from an icon to a labelled
+ *    tab. It is not a destination either: it draws a section of this screen
+ *    listing the occasional screens, which is where the other three
+ *    destination icons went (see [JobsMoreEntry]).
+ *
+ * Nothing the five icons could reach is unreachable now -- [JobsBottomNav]
+ * states that set, and JobsBottomNavTest holds it to an independently written
+ * copy of what the old top bar reached under every combination of gates.
+ */
+enum class JobsTab(val route: String?) {
+    /** The dashboard half of [Routes.JOBS]. */
+    HOME(null),
+
+    /** The searchable job list half of [Routes.JOBS]. */
+    JOBS(null),
+
+    /** Navigates away, to the schedule. */
+    SCHEDULE(Routes.SCHEDULE),
+
+    /** The "everything else" section of [Routes.JOBS]. */
+    MORE(null),
+}
+
+/**
+ * Exactly the conditions the five-icon top bar gated its entries on.
+ *
+ * Carried as plain booleans rather than a SessionState so the gating is
+ * reachable from a unit test: the old gates lived inside a composable, where
+ * nothing could call them.
+ *
+ * `trashWired` is JobsListScreen's `onOpenTrash != null` -- the callback is
+ * optional, and an unwired caller shows no entry rather than a dead one.
+ */
+data class JobsNavGates(
+    val canSeeCustomerContact: Boolean,
+    val canSeeMoney: Boolean,
+    val pipelineEntitled: Boolean,
+    val canEditCatalogAndSettings: Boolean,
+    val canDelete: Boolean,
+    val trashWired: Boolean,
+)
+
+/**
+ * The occasional destinations, listed under the [JobsTab.MORE] tab.
+ *
+ * The first three were top-bar ICONS before this change (Customers, Pipeline,
+ * Reports); the last three were already in the overflow menu behind the
+ * fifth icon. Both groups are destinations, so both belong here -- the point
+ * of the bar was to label four frequent destinations, not to lose five.
+ */
+enum class JobsMoreEntry(val route: String) {
+    CUSTOMERS(Routes.CUSTOMERS),
+    PIPELINE(Routes.PIPELINE),
+    REPORTS(Routes.REPORTS),
+    CATALOG(Routes.CATALOG),
+    SETTINGS(Routes.SETTINGS),
+    TRASH(Routes.TRASH),
+}
+
+/** The jobs screen's bottom bar, as data, so a unit test can read it. */
+object JobsBottomNav {
+
+    /** In bar order, left to right. Four, labelled, always all four. */
+    val tabs: List<JobsTab> = listOf(JobsTab.HOME, JobsTab.JOBS, JobsTab.SCHEDULE, JobsTab.MORE)
+
+    /** The section a tab draws in place, or null when the tab navigates away. */
+    val sections: List<JobsTab> = tabs.filter { it.route == null }
+
+    /**
+     * What the More section lists for these gates.
+     *
+     * Each condition is the one the icon or menu entry it replaces carried,
+     * unchanged -- Pipeline and Reports share `canSeeMoney && pipelineEntitled`
+     * because they shared one `if` on the old bar.
+     */
+    fun moreEntries(gates: JobsNavGates): List<JobsMoreEntry> = buildList {
+        if (gates.canSeeCustomerContact) add(JobsMoreEntry.CUSTOMERS)
+        if (gates.canSeeMoney && gates.pipelineEntitled) {
+            add(JobsMoreEntry.PIPELINE)
+            add(JobsMoreEntry.REPORTS)
+        }
+        if (gates.canEditCatalogAndSettings) add(JobsMoreEntry.CATALOG)
+        // Ungated on purpose, as it was: theme, language, auto-lock, Help and
+        // sign-out are behind Settings, and a crew phone needs all five.
+        add(JobsMoreEntry.SETTINGS)
+        if (gates.canDelete && gates.trashWired) add(JobsMoreEntry.TRASH)
+    }
+
+    /**
+     * Every route the bottom bar can reach for these gates -- the tabs that
+     * navigate away, plus the More section's entries.
+     *
+     * [JobsTab.HOME], [JobsTab.JOBS] and [JobsTab.MORE] contribute nothing:
+     * they are sections of [Routes.JOBS], which is the screen you are already
+     * on.
+     */
+    fun reachableRoutes(gates: JobsNavGates): Set<String> =
+        tabs.mapNotNull { it.route }.toSet() + moreEntries(gates).map { it.route }
+}
