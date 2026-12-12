@@ -49,7 +49,12 @@ function world(job = {}, { table = true } = {}) {
       return { data: this.one ? hit[0] ?? null : structuredClone(hit), error: null };
     }
   }
-  for (const m of ["select", "or", "order", "limit", "in", "not"]) Query.prototype[m] = function () { return this; };
+  // The one `or` that matters: the stage check in the write that cancels.
+  Query.prototype.or = function (s) {
+    if (String(s).includes("production_stage")) this.filters.push((r) => r.production_stage == null || r.production_stage === "MATERIALS");
+    return this;
+  };
+  for (const m of ["select", "order", "limit", "in", "not"]) Query.prototype[m] = function () { return this; };
   const db = {
     from: (n) => new Query(n),
     rpc: async (fn) => {
@@ -84,9 +89,11 @@ function world(job = {}, { table = true } = {}) {
   };
 }
 
+// Once digging has started the office decides; a601 covers the job that is
+// cancelled at once.
 test("asking records one request, tells the office once, and cancels nothing", async () => {
-  const w = world();
-  assert.deepEqual((await w.view()).cancelRequest, { askedAt: null });
+  const w = world({ production_stage: "DIG" });
+  assert.deepEqual((await w.view()).cancelRequest, { askedAt: null, now: false });
   const first = await w.ask({ reason: "  We are‮ moving " });
   assert.equal(first.status, 200);
   const again = await w.ask({ phone4: "0000" });

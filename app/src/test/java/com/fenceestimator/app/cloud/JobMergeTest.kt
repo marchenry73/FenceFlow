@@ -50,6 +50,17 @@ class JobMergeTest {
     }
 
     @Test
+    fun `a job brought back in the office is live again on the phone`() {
+        val cancelled = localJob().copy(cancelledAt = 5L, cancelledBy = "u", cancellationReason = "moved")
+        val back = cloudJob().mergeOnto(cancelled)
+        assertEquals(null, back.cancelledAt)
+        assertEquals("", back.cancelledBy)
+        assertEquals("", back.cancellationReason)
+        // jobs_crew does not carry these columns, so its null is no answer.
+        assertEquals(5L, cloudJob().mergeOnto(cancelled, keepMoney = true).cancelledAt)
+    }
+
+    @Test
     fun `the local row identity is kept`() {
         assertEquals(7L, cloudJob().mergeOnto(localJob()).id)
         assertEquals("job-1", cloudJob().mergeOnto(localJob()).syncId)

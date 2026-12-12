@@ -1,5 +1,13 @@
 package com.fenceestimator.app.ui.earth3d
 
+import com.fenceestimator.app.data.FenceRun
+import com.fenceestimator.app.data.FenceType
+import com.fenceestimator.app.data.Job
+import com.fenceestimator.app.data.SiteMarker
+import com.fenceestimator.app.data.SiteMarkerKind
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.net.URI
 import java.net.URLEncoder
 import kotlinx.serialization.json.Json
@@ -122,6 +130,33 @@ object Earth3DStudio {
         val feetText: String
             get() = if (linearFeet % 1.0 == 0.0) linearFeet.toLong().toString()
             else String.format(java.util.Locale.US, "%.1f", linearFeet)
+    }
+
+    /**
+     * The job's own fence for the page to stand in the yard, or null when
+     * nothing is drawn. Handed over the bridge, never in the URL. Drawing
+     * pixels, as saved; the page places them the way the quote page does. Two
+     * or more house markers say nothing about which one is the house.
+     */
+    fun fenceJson(job: Job?, runs: List<FenceRun>, markers: List<SiteMarker>): String? {
+        val drawn = runs.filter { it.pointsEncoded.isNotBlank() }
+        if (job == null || drawn.isEmpty()) return null
+        val house = markers.filter { it.kind == SiteMarkerKind.HOUSE }.singleOrNull()
+        return buildJsonObject {
+            put("pxPerFoot", job.calibrationPixelsPerFoot ?: 20f)
+            if (house != null) put("house", buildJsonObject { put("x", house.x); put("y", house.y) })
+            put("runs", buildJsonArray {
+                drawn.forEach { r ->
+                    add(buildJsonObject {
+                        put("points", r.pointsEncoded)
+                        put("closed", r.closedLoop)
+                        put("teardown", r.isTeardown)
+                        put("type", r.fenceType.name)
+                        put("heightFt", if (r.fenceType == FenceType.CHAIN_LINK) r.fabricHeightFt else r.panelHeightFt)
+                    })
+                }
+            })
+        }.toString()
     }
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = false }

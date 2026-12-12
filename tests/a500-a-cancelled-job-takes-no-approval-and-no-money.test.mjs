@@ -331,9 +331,10 @@ test("the page says the job was cancelled, in her language, and shows no approva
       for (const id of ["approveBox", "approvedBox", "payBtn", "payHow", "downloadBtn"]) {
         assert.ok(!shown(id), `${lang}: ${id} is shown on a cancelled job`);
       }
-      assert.ok(els.totals.innerHTML.includes("$5,000.00"), `${lang}: the total is gone`);
-      assert.ok(!els.totals.innerHTML.includes("$1,000.00"), `${lang}: still asks for the deposit`);
-      assert.equal(els.totals.innerHTML.split("$5,000.00").length, 2, `${lang}: still shows a balance left to pay`);
+      // The owner, 12 Dec 2026: the link should be cancelled too, because she
+      // will not be charged that amount.
+      assert.equal(els.totals.innerHTML, "", `${lang}: still shows the old price`);
+      assert.ok(!shown("totals"), `${lang}: an empty price box`);
     }
   }
   assert.equal(seen.size, 3, "the three languages should each have their own sentence");

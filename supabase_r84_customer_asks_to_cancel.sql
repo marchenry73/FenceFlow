@@ -8,9 +8,11 @@
 -- quote-view deploy and the website does not matter.
 --
 -- WHAT THIS ADDS
---   1. job_cancel_requests: one row per request, with when and why. The job is
---      NOT cancelled by it. The office confirms with the Cancel button it
---      already has, or marks the request "keeping the job".
+--   1. job_cancel_requests: one row per request, with when and why. When the
+--      phone digits were checked and no digging has started, quote-view then
+--      cancels the job itself (cancelled_job below). Otherwise it waits: the
+--      office confirms with the Cancel button it already has, or marks the
+--      request "keeping the job".
 --      Its own table, not columns on jobs: a stamp on jobs moves updated_at,
 --      which can beat an edit a phone made offline (r48).
 --   2. The three business days are counted to the day the customer ASKED, not
@@ -38,6 +40,8 @@ create table if not exists public.job_cancel_requests (
     reason         text check (reason is null or length(reason) <= 500),
     -- False when the job has no phone number to check the last four digits of.
     phone_checked  boolean not null default false,
+    -- True when the request cancelled the job at once. False: the office decides.
+    cancelled_job  boolean not null default false,
     -- Set when the office and the customer agree the job goes ahead after all.
     resolved_at    timestamptz,
     resolved_by    uuid
@@ -86,7 +90,7 @@ create policy job_cancel_requests_not_suspended on public.job_cancel_requests
     with check (not public.company_is_suspended());
 
 comment on table public.job_cancel_requests is
-  'A customer asked, from their quote page, to cancel a job. Written only by the quote-view service-role function; the office may only mark one resolved. Does not cancel anything. Carries no money.';
+  'A customer asked, from their quote page, to cancel a job. Written only by the quote-view service-role function; the office may only mark one resolved. Carries no money.';
 
 -- ------------------------------------------------------------------------
 -- PART 2  the day the cancellation counts from

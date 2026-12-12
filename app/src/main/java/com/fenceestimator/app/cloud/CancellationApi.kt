@@ -143,4 +143,21 @@ object CancellationApi {
                 onFailure = { CancelResult.Failed(it.message) },
             )
         }
+
+    /**
+     * Brings a cancelled job back: supabase_r89's uncancel_job, the same call
+     * the office makes. It checks EDIT_JOBS and SEE_MONEY itself, moves no
+     * money and changes no status or price. Like [cancel], the next pull is
+     * what brings the result home.
+     */
+    suspend fun uncancel(jobSyncId: String): CancelResult = withContext(Dispatchers.IO) {
+        if (jobSyncId.isBlank()) return@withContext CancelResult.Failed(null)
+        runCatching {
+            SupabaseModule.client.postgrest
+                .rpc("uncancel_job", buildJsonObject { put("jsync", jobSyncId) })
+        }.fold(
+            onSuccess = { CancelResult.Ok },
+            onFailure = { CancelResult.Failed(it.message) },
+        )
+    }
 }

@@ -1893,21 +1893,26 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     // life on this phone.
     // His own field, so the cloud's copy wins when it has one and the local
     // value stands when it does not -- the same shape as every other typed
-    // field here, not the never-un-happens rule the cancellation needs.
+    // field here, not the never-un-happens rule completedAt needs.
     jobType = (jobType ?: "").ifBlank { local.jobType },
     // A safety decision somebody made, so the cloud's answer stands when it
     // has one and the local value stands when it does not -- the same shape
     // as every other typed field here.
     locateNotRequired = locateNotRequired ?: local.locateNotRequired,
-    // Never-un-happens, like the cancellation below it: a row that arrives
+    // Never-un-happens: a row that arrives
     // without these keeps whatever the phone already knew, so an older
     // build's reply (or a partial select) cannot un-complete a finished job
     // or make a sent review request look unsent.
     completedAt = CloudTime.parseMillis(completedAt) ?: local.completedAt,
     reviewEmailSentAt = CloudTime.parseMillis(reviewEmailSentAt) ?: local.reviewEmailSentAt,
-    cancelledAt = CloudTime.parseMillis(cancelledAt) ?: local.cancelledAt,
-    cancelledBy = (cancelledBy ?: "").ifBlank { local.cancelledBy },
-    cancellationReason = (cancellationReason ?: "").ifBlank { local.cancellationReason },
+    // A cancellation can be undone (r89), so the office's answer stands even
+    // when it is "not cancelled". Only jobs_crew lacks these columns: a null
+    // from there is no answer, and the phone keeps what it knew.
+    cancelledAt = if (keepMoney) CloudTime.parseMillis(cancelledAt) ?: local.cancelledAt
+        else CloudTime.parseMillis(cancelledAt),
+    cancelledBy = if (keepMoney) (cancelledBy ?: "").ifBlank { local.cancelledBy } else cancelledBy ?: "",
+    cancellationReason = if (keepMoney) (cancellationReason ?: "").ifBlank { local.cancellationReason }
+        else cancellationReason ?: "",
     quoteApprovedAt = CloudTime.parseMillis(quoteApprovedAt) ?: local.quoteApprovedAt,
     quoteApprovedName = quoteApprovedName.ifBlank { local.quoteApprovedName },
     reapprovalRequiredAt = CloudTime.parseMillis(reapprovalRequiredAt),

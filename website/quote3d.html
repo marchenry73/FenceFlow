@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex" />
+<title>FenceFlow — Your fence in 3D</title>
+
+<!--
+  THE CUSTOMER'S FENCE, STANDING ON GOOGLE'S 3D EARTH.
+  quote.html embeds this page in a frame and sends it the fence. The owner
+  asked for it on 12 Dec 2026: the county's flat aerial photo was not clear
+  enough for a customer to recognise their own yard.
+
+  A separate page for the reason jobs3d.html is one: Google's code cannot be
+  vendored, and the quote page holds the customer's link, their details and the
+  approve and pay buttons. This page gets none of that. It receives a position
+  and wall coordinates, never a name, an address, a price or the quote token,
+  and the messages come by postMessage so none of it is in a URL.
+
+  It asks map3d_start() before it loads anything from Google, the same monthly
+  stop as fence3d.html and jobs3d.html (supabase_map3d_cap.sql). When the answer
+  is no, or anything fails, it says so and quote.html shows the aerial photo it
+  always had. The customer never sees an error.
+-->
+
+<script src="config.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #bfd9ea; overflow: hidden; }
+  #map-host, gmp-map-3d { display: block; width: 100%; height: 100%; }
+  #grab { position: absolute; inset: 0 0 26px 0; display: none; cursor: move; touch-action: none; }
+</style>
+</head>
+<body>
+<div id="map-host"></div>
+<div id="grab"></div>
+
+<script type="module">
+import { groundHeight } from './js/lib/ground-height.mjs';
+const CFG = (typeof window !== 'undefined' && window.FENCEFLOW_CONFIG) || {};
+const MAPS_KEY = CFG.MAPS_KEY || '';
+/* See fence3d.html: maps3d ships only in the beta channel. */
+const MAPS_VERSION = CFG.MAPS_VERSION || 'beta';
+const FT_TO_M = 0.3048;
+const M_PER_DEG = 111320;
+const FOV = 35;
+
+const $ = (id) => document.getElementById(id);
+let map3d, lib, fence = null, drawn = [], steady = false, showOld = true;
+let turnDeg = 0, slide = { x: 0, z: 0 };   // metres east and south
+
+/* This site's own origin, never '*'. */
+function post(type, more) {
+  if (window.parent !== window) window.parent.postMessage({ type, ...more }, location.origin);
+}
+const giveUp = (reason) => post('FENCEFLOW_QUOTE3D_UNAVAILABLE', { reason });
+
+/* Feet from the anchor (x east, z south, as the quote page draws it) to a
+   place on the earth, through the turn and the slide the customer has set. The
+   turn has the same sense as the quote page's own slider. */
+function toGeo(xFt, zFt) {
+  const a = turnDeg * Math.PI / 180, x = xFt * FT_TO_M, z = zFt * FT_TO_M;
+  const east = x * Math.cos(a) + z * Math.sin(a) + slide.x;
+  const south = -x * Math.sin(a) + z * Math.cos(a) + slide.z;
+  return {
+    lat: fence.lat - south / M_PER_DEG,
+    lng: fence.lon + east / (M_PER_DEG * Math.cos(fence.lat * Math.PI / 180)),
+  };
+}
+
+/* A wall is a thin box: its top outline, extruded down to the ground. */
+function boxPath(x1, z1, x2, z2, thickFt, hFt) {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  if (len < 0.05) return null;
+  const nx = -(z2 - z1) / len * thickFt / 2, nz = (x2 - x1) / len * thickFt / 2;
+  const top = [[x1 + nx, z1 + nz], [x2 + nx, z2 + nz], [x2 - nx, z2 - nz], [x1 - nx, z1 - nz], [x1 + nx, z1 + nz]];
+  return top.map(([x, z]) => ({ ...toGeo(x, z), altitude: hFt * FT_TO_M }));
+}
+
+const pathOf = (p) => p.kind === 'post'
+  ? boxPath(p.x1 - p.t / 2, p.z1, p.x1 + p.t / 2, p.z1, p.t, p.h)
+  : boxPath(p.x1, p.z1, p.x2, p.z2, p.t, p.h);
+
+function draw() {
+  drawn.forEach((d) => d.el.remove());
+  drawn = [];
+  for (const p of fence.pieces) {
+    if (p.old && !showOld) continue;
+    const path = pathOf(p);
+    if (!path) continue;
+    const el = new lib.Polygon3DElement({
+      path, fillColor: p.fill, strokeColor: p.stroke, strokeWidth: 1,
+      altitudeMode: 'RELATIVE_TO_GROUND', extruded: true, drawsOccludedSegments: false,
+    });
+    map3d.append(el);
+    drawn.push({ el, p });
+  }
+}
+
+let queued = false;
+function moved() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; drawn.forEach((d) => { d.el.path = pathOf(d.p); }); });
+}
+
+function camera(topDown) {
+  return {
+    center: { ...toGeo(fence.cx, fence.cz), altitude: fence.ground + 1 },
+    range: Math.min(1500, Math.max(45, fence.r * FT_TO_M * (topDown ? 4 : 3.3))),
+    tilt: topDown ? 0 : 62, heading: topDown ? 0 : 20, roll: 0,
+  };
+}
+
+const num = (v, limit) => {
+  const n = typeof v === 'number' ? v : NaN;
+  return Number.isFinite(n) && Math.abs(n) <= limit ? n : null;
+};
+const HEX = /^#[0-9a-f]{8}$/i;
+
+/* Only what this page can draw. A NaN in the camera blanks the map. */
+function readFence(d) {
+  const lat = num(d.lat, 85), lon = num(d.lon, 180), cx = num(d.cx, 1e5), cz = num(d.cz, 1e5), r = num(d.r, 1e5);
+  if ([lat, lon, cx, cz, r].includes(null) || !Array.isArray(d.pieces)) return null;
+  const pieces = d.pieces.slice(0, 1500).filter((p) => p && ['x1', 'z1', 'x2', 'z2', 'h', 't'].every((k) => num(p[k], 1e5) !== null)
+    && HEX.test(p.fill) && HEX.test(p.stroke));
+  return pieces.length ? { lat, lon, cx, cz, r, ground: 0, pieces } : null;
+}
+
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || e.source !== window.parent) return;
+  const d = e.data || {};
+  if (d.type === 'FENCEFLOW_QUOTE3D_FENCE' && !fence) {
+    fence = readFence(d);
+    if (!fence) return giveUp('bad-fence');
+    start();
+  }
+  if (!map3d || !fence) return;
+  if (d.type === 'FENCEFLOW_QUOTE3D_TURN') { turnDeg = num(d.deg, 360) ?? 0; moved(); }
+  if (d.type === 'FENCEFLOW_QUOTE3D_SLIDE') { $('grab').style.display = d.on === true ? 'block' : 'none'; map3d.stopCameraAnimation?.(); }
+  if (d.type === 'FENCEFLOW_QUOTE3D_OLD') { showOld = d.show === true; draw(); }
+  if (d.type === 'FENCEFLOW_QUOTE3D_VIEW') {
+    if (d.view === 'around') map3d.flyCameraAround({ camera: camera(false), durationMillis: 30000, repeatCount: 1 });
+    else map3d.flyCameraTo({ endCamera: camera(d.view === 'top'), durationMillis: 900 });
+  }
+});
+
+/* Sliding: what a drag covers on the ground at the middle of the picture, in
+   the direction the camera faces, so right is always right. */
+{
+  let last = null;
+  const g = $('grab');
+  g.addEventListener('pointerdown', (e) => { last = e; g.setPointerCapture(e.pointerId); });
+  g.addEventListener('pointerup', () => { last = null; });
+  g.addEventListener('pointercancel', () => { last = null; });
+  g.addEventListener('pointermove', (e) => {
+    if (!last) return;
+    const k = 2 * map3d.range * Math.tan(FOV / 2 * Math.PI / 180) / Math.max(1, innerHeight);
+    const right = (e.clientX - last.clientX) * k;
+    const back = (e.clientY - last.clientY) * k / Math.max(0.35, Math.cos((map3d.tilt || 0) * Math.PI / 180));
+    const h = (map3d.heading || 0) * Math.PI / 180;
+    slide = { x: slide.x + right * Math.cos(h) - back * Math.sin(h), z: slide.z + right * Math.sin(h) + back * Math.cos(h) };
+    last = e;
+    moved();
+  });
+}
+
+/* THE MONTHLY STOP, the same one fence3d.html and jobs3d.html ask. It fails
+   closed: no answer, no map. */
+async function askForStart() {
+  try {
+    const r = await fetch(CFG.SUPABASE_URL + '/rest/v1/rpc/map3d_start', {
+      method: 'POST',
+      headers: { apikey: CFG.SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!r.ok) return { allowed: false, why: 'unreachable' };
+    const d = await r.json();
+    return d && d.allowed === true ? { allowed: true } : { allowed: false, why: 'cap' };
+  } catch (_) {
+    return { allowed: false, why: 'unreachable' };
+  }
+}
+
+async function init() {
+  try {
+    lib = await google.maps.importLibrary('maps3d');
+    map3d = new lib.Map3DElement({ ...camera(false), fov: FOV, mode: 'SATELLITE', defaultUIDisabled: true });
+    /* Shown to the customer only once the picture is sharp. */
+    map3d.addEventListener('gmp-steadychange', (e) => {
+      if (steady || !e.isSteady) return;
+      steady = true;
+      post('FENCEFLOW_QUOTE3D_SHOWN');
+    });
+    map3d.addEventListener('gmp-error', () => giveUp('map-error'));
+    $('map-host').append(map3d);
+    draw();
+  } catch (_) {
+    giveUp('map-error');
+  }
+}
+
+async function start() {
+  if (!MAPS_KEY) return giveUp('no-key');
+  const ok = await askForStart();
+  if (!ok.allowed) return giveUp(ok.why);
+  // Height of the land above the sea: what the camera has to aim at.
+  const high = groundHeight(fence.lat, fence.lon);
+  window.gm_authFailure = () => giveUp('key-refused');
+  window.__fenceflowMapsReady = async () => { fence.ground = await high; init(); };
+  const lang = new URLSearchParams(location.search).get('lang');
+  const params = new URLSearchParams({
+    key: MAPS_KEY, v: MAPS_VERSION, language: ['en', 'es', 'fr'].includes(lang) ? lang : 'en', region: 'US',
+    libraries: 'maps3d', callback: '__fenceflowMapsReady',
+  });
+  const s = document.createElement('script');
+  s.src = 'https://maps.googleapis.com/maps/api/js?' + params;
+  s.async = true;
+  s.onerror = () => giveUp('script');
+  document.head.append(s);
+}
+
+post('FENCEFLOW_QUOTE3D_READY');
+</script>
+</body>
+</html>

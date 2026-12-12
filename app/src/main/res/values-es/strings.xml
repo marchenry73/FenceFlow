@@ -1190,7 +1190,7 @@
     <string name="est2_is_teardown">Esta es la cerca VIEJA</string>
     <string name="est2_is_teardown_hint">Se está retirando — no se cobran materiales por ella; su metraje alimenta el cargo de retiro, y el 3D la muestra deteriorada hasta que el cliente la quite.</string>
     <string name="jd_send_quote_short">Enviar presupuesto</string>
-    <string name="jd_show_3d_short">Ver en 3D</string>
+    <string name="jd_open_quote_page">Abrir presupuesto</string>
     <string name="jd_crew_view_short">Vista de cuadrilla</string>
     <string name="jd_inventory_short">Inventario</string>
     <string name="home_quote_approved">%1$s aprobó el presupuesto de %2$s 🎉 — hora de agendarlo</string>
@@ -2375,6 +2375,9 @@
     <string name="jd_cancel_banner_body">Cancelado el %1$s. Sigue aquí con su historial; no se ha eliminado nada.</string>
     <string name="jd_cancel_ask_body">Las cifras de arriba son lo que se retiene y lo que se devuelve. El trabajo sigue en la lista con su historial.</string>
     <string name="jd_cancel_done">Trabajo cancelado.</string>
+    <string name="jd_uncancel">Reactivar este trabajo</string>
+    <string name="jd_uncancel_ask_body">Hazlo solo cuando el cliente te haya dicho que quiere seguir adelante. El trabajo vuelve con el mismo estado, aprobación y precio. No se mueve dinero, y los enlaces de pago que se cerraron siguen cerrados.</string>
+    <string name="jd_uncancel_failed">No se pudo reactivar el trabajo. Comprueba la señal e inténtalo de nuevo, o hazlo en la oficina.</string>
     <string name="jd_job_type">Tipo de trabajo</string>
     <string name="jd_type_unset">Sin definir</string>
     <string name="jd_type_residential">Residencial</string>

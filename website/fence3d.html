@@ -134,6 +134,19 @@
    One predicate, read by the office, the pay helpers, the drawing and now
    this page. tests/a243-two-points-are-not-a-loop.test.mjs pins it. */
 import { effectiveClosedLoop } from './js/lib/pay.mjs';
+import { groundHeight } from './js/lib/ground-height.mjs';
+
+/* App versions up to 1.1294 host this page in a view that reports no height, so
+   every "100%" here was 100% of nothing: the map started and the phone showed a
+   blank screen (12 Dec 2026). Given a height in pixels the page shows. Newer
+   versions size the view properly and this does nothing. 150 is the app's own
+   bar and the phone's status and navigation bars. */
+function fillBlankView() {
+  if (!window.AndroidFence3D || window.innerHeight > 50) return;
+  const px = Math.max(320, (window.screen && window.screen.height || 700) - 150) + 'px';
+  document.documentElement.style.height = document.body.style.height = px;
+}
+fillBlankView();
 
 const CFG = (typeof window !== 'undefined' && window.FENCEFLOW_CONFIG) || {};
 const MAPS_KEY = CFG.MAPS_KEY || '';
@@ -261,6 +274,53 @@ function pruneOrphanGates() {
   return dropped;
 }
 
+/* THE FENCE ALREADY DRAWN ON THE JOB, when the phone app opened this page. The
+   app hands it over the bridge, so it is in no URL. Shown only: it is not in
+   `points`, so it is never measured, undone or saved as a new drawing. The house
+   marker stands on the job's map position, else the middle of the fence does,
+   the same rule as the customer's quote page. */
+function showJobFence(at) {
+  let job = null;
+  try { job = JSON.parse(window.AndroidFence3D.getJobFence()); } catch (_) { return false; }
+  const scale = Number(job && job.pxPerFoot) > 0 ? Number(job.pxPerFoot) : 20;
+  const runs = (job && Array.isArray(job.runs) ? job.runs : []).map((r) => ({
+    ...r,
+    pts: String(r.points || '').split(',').map((p) => p.split(':').map(Number))
+      .filter((p) => p.length === 2 && p.every(Number.isFinite)),
+  })).filter((r) => r.pts.length > 1);
+  if (!runs.length) return false;
+  const all = runs.flatMap((r) => r.pts);
+  const mid = [0, 1].map((k) => all.reduce((s, p) => s + p[k], 0) / all.length);
+  const house = job.house && [job.house.x, job.house.y].every(Number.isFinite) ? [job.house.x, job.house.y] : mid;
+  const geo = ([x, y]) => toGeo(at, (x - house[0]) / scale * FT_TO_M, -(y - house[1]) / scale * FT_TO_M);
+  for (const r of runs) {
+    const style = r.teardown ? { fill: '#8A7A68cc', stroke: '#5E5345ff' }
+      : STYLES[{ WOOD: 'WOOD_CEDAR', ALUMINUM: 'ALUMINUM_BLACK', CHAIN_LINK: 'CHAIN_LINK', COMPOSITE: 'COMPOSITE' }[r.type] || 'VINYL_WHITE'];
+    const height = Math.min(20, Math.max(2, Number(r.heightFt) || 6)) * FT_TO_M;
+    const legs = effectiveClosedLoop(r.pts, r.closed === true) ? [...r.pts, r.pts[0]] : r.pts;
+    for (let i = 1; i < legs.length; i++) {
+      const path = ribbon(geo(legs[i - 1]), geo(legs[i]), 0.12, height);
+      if (path) map3d.append(new Polygon3DElement({
+        path, fillColor: style.fill, strokeColor: style.stroke, strokeWidth: 2,
+        altitudeMode: 'RELATIVE_TO_GROUND', extruded: true, drawsOccludedSegments: false,
+      }));
+    }
+  }
+  return true;
+}
+
+/* A job with an address and no map position: the free address lookup the quote
+   page uses. Null sends the page to its default place and the search box. */
+async function findAddress(address) {
+  if (address.length < 8) return null;
+  try {
+    const r = await fetch(CFG.SUPABASE_URL + '/functions/v1/quote-map?action=geocode&address=' + encodeURIComponent(address),
+      { signal: AbortSignal.timeout(8000) });
+    const g = await r.json();
+    return r.ok && Number.isFinite(g.lat) && Number.isFinite(g.lon) ? { lat: g.lat, lng: g.lon } : null;
+  } catch (_) { return null; }
+}
+
 function render3D() {
   overlays.forEach((el) => el.remove());
   overlays = [];
@@ -373,18 +433,24 @@ async function init() {
     const n = Number(v);
     return Number.isFinite(n) && n !== 0 && Math.abs(n) <= limit ? n : null;
   };
-  const qLat = coord(urlParams.get('lat'), 90);
-  const qLng = coord(urlParams.get('lng'), 180);
+  currentAddress = (urlParams.get('address') || '').trim().slice(0, 200);
+  let qLat = coord(urlParams.get('lat'), 90);
+  let qLng = coord(urlParams.get('lng'), 180);
+  if (qLat === null || qLng === null) {
+    const found = await findAddress(currentAddress);
+    if (found) { qLat = found.lat; qLng = found.lng; }
+  }
   const placed = qLat !== null && qLng !== null;
   const startLat = placed ? qLat : 27.8661;
   const startLng = placed ? qLng : -82.3265;
-  currentAddress = (urlParams.get('address') || '').trim().slice(0, 200);
+  const ground = await groundHeight(startLat, startLng);
 
   map3d = new maps3d.Map3DElement({
-    center: { lat: startLat, lng: startLng, altitude: 0 },
+    center: { lat: startLat, lng: startLng, altitude: ground },
     range: placed ? 120 : 160, tilt: 60, heading: 15, mode: 'HYBRID',
   });
   $('map-host').append(map3d);
+  const jobFence = placed && !!window.AndroidFence3D && showJobFence({ lat: startLat, lng: startLng });
 
   /* ONE GOOGLE 3D VIEW STARTED. This page holds no session, so it cannot
      count itself: it tells whoever opened it, and that page records the open
@@ -570,7 +636,9 @@ async function init() {
 
   render3D();
   if (currentAddress) {
-    say(placed
+    say(jobFence
+      ? `${currentAddress}: this is the fence drawn on the job. Click corners to measure another.`
+      : placed
       ? `${currentAddress}: click corners on the 3D ground to build fence walls at real height.`
       : `${currentAddress}: this job has no map position yet. Search the address above to fly there, then click corners.`);
   }

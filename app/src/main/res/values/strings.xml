@@ -1230,7 +1230,7 @@
     <string name="est2_is_teardown">This is the OLD fence</string>
     <string name="est2_is_teardown_hint">Being removed — no materials are billed for it; its footage feeds the teardown charge, and the 3D shows it weathered until the customer removes it.</string>
     <string name="jd_send_quote_short">Send quote</string>
-    <string name="jd_show_3d_short">See in 3D</string>
+    <string name="jd_open_quote_page">Open quote page</string>
     <string name="jd_crew_view_short">Crew view</string>
     <string name="jd_inventory_short">Inventory</string>
     <string name="home_quote_approved">%1$s approved the quote for %2$s 🎉 — time to schedule it</string>
@@ -2453,6 +2453,9 @@
     <string name="jd_cancel_banner_body">Cancelled on %1$s. It stays here with its history; nothing has been deleted.</string>
     <string name="jd_cancel_ask_body">The figures above are what is kept and what goes back. The job stays in the list with its history.</string>
     <string name="jd_cancel_done">Job cancelled.</string>
+    <string name="jd_uncancel">Bring this job back</string>
+    <string name="jd_uncancel_ask_body">Do this only once the customer has told you they want to go ahead. The job returns with the same status, approval and price. No money moves, and payment links that were closed stay closed.</string>
+    <string name="jd_uncancel_failed">Could not bring the job back. Check your signal and try again, or do it in the office.</string>
     <string name="jd_job_type">Job type</string>
     <string name="jd_type_unset">Not set</string>
     <string name="jd_type_residential">Residential</string>

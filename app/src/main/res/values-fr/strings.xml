@@ -1190,7 +1190,7 @@
     <string name="est2_is_teardown">C\'est l\'ANCIENNE clôture</string>
     <string name="est2_is_teardown_hint">Elle est en cours de démolition — aucun matériau n\'est facturé pour elle; son métrage alimente les frais de démolition, et le 3D la montre dégradée jusqu\'à ce que le client la retire.</string>
     <string name="jd_send_quote_short">Envoyer le devis</string>
-    <string name="jd_show_3d_short">Voir en 3D</string>
+    <string name="jd_open_quote_page">Ouvrir le devis</string>
     <string name="jd_crew_view_short">Vue équipe</string>
     <string name="jd_inventory_short">Inventaire</string>
     <string name="home_quote_approved">%1$s a approuvé le devis de %2$s 🎉 — il est temps de le planifier</string>
@@ -2375,6 +2375,9 @@
     <string name="jd_cancel_banner_body">Annulé le %1$s. Il reste ici avec son historique ; rien n\'a été supprimé.</string>
     <string name="jd_cancel_ask_body">Les montants ci-dessus sont ce qui est retenu et ce qui est rendu. Le chantier reste dans la liste avec son historique.</string>
     <string name="jd_cancel_done">Chantier annulé.</string>
+    <string name="jd_uncancel">Rétablir ce chantier</string>
+    <string name="jd_uncancel_ask_body">À faire seulement quand le client vous a dit qu\'il veut continuer. Le chantier revient avec le même statut, la même approbation et le même prix. Aucun argent ne bouge, et les liens de paiement fermés le restent.</string>
+    <string name="jd_uncancel_failed">Impossible de rétablir le chantier. Vérifiez le réseau et réessayez, ou faites-le au bureau.</string>
     <string name="jd_job_type">Type de chantier</string>
     <string name="jd_type_unset">Non défini</string>
     <string name="jd_type_residential">Résidentiel</string>

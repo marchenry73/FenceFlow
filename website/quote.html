@@ -100,6 +100,14 @@
   #mapCred{align-self:flex-start;max-width:62%;
            font-size:9.5px;color:rgba(15,24,38,.65);background:rgba(255,255,255,.55);
            padding:1px 6px;border-radius:4px}
+  /* Google's 3D Earth (quote3d.html), over the drawn scene and under the
+     controls. Google puts its name along the bottom edge and it has to stay
+     readable, so every control sits above that strip. */
+  #earthFrame{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none}
+  #stage.earth #earthFrame{opacity:1;pointer-events:auto}
+  #stage.earth #viewCtl{bottom:34px}
+  #stage.earth #stageFoot{bottom:74px}
+  #stage.earth #mapCred{display:none!important}
   /* Says whether the fence's position on the photo is anchored to the house
      or a guess. Sits with the hint, above the imagery credit. */
   #mapNote{text-align:center;max-width:94%;
@@ -429,6 +437,10 @@ const L = {
     cancelAskReason: 'Reason (optional)',
     cancelAskSend: 'Ask to cancel this job',
     cancelAskDone: 'You asked to cancel this job on %s. Your request is with %s, who will contact you to confirm it and any amount to pay or refund.',
+    cancelAskWarn: 'Your request goes to %s, who will confirm it with you.',
+    cancelNowWarn: 'The job is cancelled as soon as you press the button. Only %s can bring it back.',
+    cancelNowSend: 'Cancel this job now',
+    cancelNowDone: 'You cancelled this job on %s. The price on this quote no longer applies. %s has been told and will contact you about any amount to pay or refund.',
     cancelAskError: 'We could not send your request. Please try again, or call your contractor.',
     cancelAskNotHere: 'This job can’t be cancelled from this page. Please contact your contractor.',
     declineOpen: 'Not going ahead?',
@@ -445,6 +457,8 @@ const L = {
     paidButNoPage: 'Your approval is saved. We could not open the payment page — %s You can try again below, or your contractor will send you a link.',
     imagery: 'Imagery © ',
     gate: 'gate', gates: 'gates',
+    earthHint: 'Drag to move · pinch or scroll to zoom',
+    earthAround: 'See all around',
     dragHint: 'Drag to look around · two fingers to move · pinch to zoom',
     showOld: 'Show the old fence',
     quoteUnavailable: 'That quote is no longer available.',
@@ -463,7 +477,7 @@ const L = {
     reapprovalNoticeRun: 'We updated your drawing on %s — the %s line changed. Please review it and approve again.',
     approveBlocked: 'We can’t take an approval on this quote right now — the price shown here doesn’t match what was agreed. Your contractor has been told and will be in touch. Nothing you had already agreed to has changed.',
     approveNotReady: 'This quote isn’t finished yet, so it can’t be approved. The figure here is only the materials — your contractor has been told and will send you the final price. Nothing has been agreed and you have not been charged.',
-    jobCancelled: 'This job was cancelled on %s. There is nothing to approve or pay here. If you have a question, or this isn’t right, contact %s.',
+    jobCancelled: 'This job was cancelled on %s. The price it was quoted at no longer applies, and there is nothing to approve or pay here. If you have a question, or this isn’t right, contact %s.',
     jobCancelledNow: 'This job has been cancelled, so it can’t be approved or paid here. If you have a question, or this isn’t right, contact %s.',
     validUntil: 'Valid until %s',
     quoteExpired: 'This quote was valid until %s, so it can’t be approved any more. Still interested? Ask %s for an updated quote.',
@@ -580,6 +594,10 @@ const L = {
     cancelAskReason: 'Motivo (opcional)',
     cancelAskSend: 'Pedir la cancelación de este trabajo',
     cancelAskDone: 'Usted pidió cancelar este trabajo el %s. Su solicitud la tiene %s, que se comunicará con usted para confirmarla, junto con cualquier cantidad por pagar o reembolsar.',
+    cancelAskWarn: 'Su solicitud le llega a %s, que la confirmará con usted.',
+    cancelNowWarn: 'El trabajo se cancela en cuanto usted pulse el botón. Solo %s puede reactivarlo.',
+    cancelNowSend: 'Cancelar este trabajo ahora',
+    cancelNowDone: 'Usted canceló este trabajo el %s. El precio de este presupuesto ya no se aplica. Hemos avisado a %s, que se comunicará con usted sobre cualquier cantidad por pagar o reembolsar.',
     cancelAskError: 'No pudimos enviar su solicitud. Inténtelo de nuevo o llame a su contratista.',
     cancelAskNotHere: 'Este trabajo no se puede cancelar desde esta página. Comuníquese con su contratista.',
     declineOpen: '¿No va a seguir adelante?',
@@ -596,6 +614,8 @@ const L = {
     paidButNoPage: 'Su aprobación está guardada. No pudimos abrir la página de pago — %s Puede intentarlo de nuevo abajo, o su contratista le enviará un enlace.',
     imagery: 'Imágenes © ',
     gate: 'portón', gates: 'portones',
+    earthHint: 'Arrastre para moverse · pellizque o use la rueda para acercar',
+    earthAround: 'Ver alrededor',
     dragHint: 'Arrastre para mirar alrededor · dos dedos para desplazarse · pellizque para acercar',
     showOld: 'Mostrar la cerca vieja',
     quoteUnavailable: 'Ese presupuesto ya no está disponible.',
@@ -614,7 +634,7 @@ const L = {
     reapprovalNoticeRun: 'Actualizamos su plano el %s — cambió el tramo %s. Revíselo y apruébelo de nuevo.',
     approveBlocked: 'Ahora mismo no podemos registrar una aprobación en este presupuesto: el precio que aparece aquí no coincide con lo acordado. Su contratista ya está avisado y se pondrá en contacto. Nada de lo que usted ya había aceptado ha cambiado.',
     approveNotReady: 'Este presupuesto todavía no está terminado, por lo que no se puede aprobar. La cifra que aparece aquí es solo el material: su contratista ya está avisado y le enviará el precio final. No se ha acordado nada y no se le ha cobrado.',
-    jobCancelled: 'Este trabajo se canceló el %s. Aquí no hay nada que aprobar ni pagar. Si tiene alguna pregunta o esto no es correcto, comuníquese con %s.',
+    jobCancelled: 'Este trabajo se canceló el %s. El precio presupuestado ya no se aplica, y aquí no hay nada que aprobar ni pagar. Si tiene alguna pregunta o esto no es correcto, comuníquese con %s.',
     jobCancelledNow: 'Este trabajo se ha cancelado, por lo que aquí no se puede aprobar ni pagar. Si tiene alguna pregunta o esto no es correcto, comuníquese con %s.',
     validUntil: 'Válido hasta el %s',
     quoteExpired: 'Este presupuesto fue válido hasta el %s, por lo que ya no se puede aprobar. ¿Todavía le interesa? Pida un presupuesto actualizado a %s.',
@@ -714,6 +734,10 @@ const L = {
     cancelAskReason: 'Motif (facultatif)',
     cancelAskSend: 'Demander l’annulation de ces travaux',
     cancelAskDone: 'Vous avez demandé l’annulation de ces travaux le %s. Votre demande est entre les mains de %s, qui vous contactera pour la confirmer, ainsi que tout montant à payer ou à rembourser.',
+    cancelAskWarn: 'Votre demande est transmise à %s, qui la confirmera avec vous.',
+    cancelNowWarn: 'Les travaux sont annulés dès que vous appuyez sur le bouton. Seul %s peut les rétablir.',
+    cancelNowSend: 'Annuler ces travaux maintenant',
+    cancelNowDone: 'Vous avez annulé ces travaux le %s. Le prix de ce devis ne s’applique plus. %s en a été informé et vous contactera au sujet de tout montant à payer ou à rembourser.',
     cancelAskError: 'Nous n’avons pas pu envoyer votre demande. Réessayez ou appelez votre entrepreneur.',
     cancelAskNotHere: 'Ces travaux ne peuvent pas être annulés depuis cette page. Contactez votre entrepreneur.',
     declineOpen: 'Vous ne donnez pas suite ?',
@@ -730,6 +754,8 @@ const L = {
     paidButNoPage: 'Votre validation est enregistrée. Nous n’avons pas pu ouvrir la page de paiement — %s Vous pouvez réessayer ci-dessous, ou votre entreprise vous enverra un lien.',
     imagery: 'Images © ',
     gate: 'portail', gates: 'portails',
+    earthHint: 'Glissez pour vous déplacer · pincez ou utilisez la molette pour zoomer',
+    earthAround: 'Voir tout autour',
     dragHint: 'Faites glisser pour regarder autour · deux doigts pour déplacer · pincez pour zoomer',
     showOld: 'Afficher l’ancienne clôture',
     quoteUnavailable: 'Ce devis n’est plus disponible.',
@@ -748,7 +774,7 @@ const L = {
     reapprovalNoticeRun: 'Nous avons mis à jour votre plan le %s — le tronçon %s a changé. Veuillez le vérifier et l\'approuver à nouveau.',
     approveBlocked: 'Nous ne pouvons pas enregistrer de validation sur ce devis pour le moment : le prix affiché ici ne correspond pas à ce qui a été convenu. Votre entreprise a été prévenue et vous contactera. Rien de ce que vous aviez déjà accepté n’a changé.',
     approveNotReady: 'Ce devis n’est pas encore terminé, il ne peut donc pas être validé. Le montant affiché ici ne couvre que les matériaux — votre entreprise a été prévenue et vous enverra le prix final. Rien n’a été accepté et vous n’avez pas été débité.',
-    jobCancelled: 'Ces travaux ont été annulés le %s. Il n’y a rien à valider ni à payer ici. Si vous avez une question ou si c’est une erreur, contactez %s.',
+    jobCancelled: 'Ces travaux ont été annulés le %s. Le prix du devis ne s’applique plus, et il n’y a rien à valider ni à payer ici. Si vous avez une question ou si c’est une erreur, contactez %s.',
     jobCancelledNow: 'Ces travaux ont été annulés : ils ne peuvent plus être validés ni payés ici. Si vous avez une question ou si c’est une erreur, contactez %s.',
     validUntil: 'Valable jusqu’au %s',
     quoteExpired: 'Ce devis était valable jusqu’au %s : il ne peut plus être validé. Ce projet vous intéresse toujours ? Demandez un devis à jour à %s.',
@@ -977,8 +1003,9 @@ function setLang(code) {
 
     <!-- Asking to cancel. Shown only when quote-view sends cancelRequest. The
          cost comes before the button, and the form stays behind one tap so it
-         is never the loudest thing on the page. It cancels nothing by itself:
-         the contractor confirms. -->
+         is never the loudest thing on the page. Whether it cancels at once or the
+         contractor confirms is the server's answer (cancelRequest.now), and the
+         words on the button say which. -->
     <div class="panel" id="cancelAsk" style="display:none;margin-top:22px">
       <p id="cancelAskDone" role="status" style="display:none;margin:0"></p>
       <button type="button" class="keep-link" id="cancelAskOpen" style="margin-top:0;min-height:44px"
@@ -1370,13 +1397,16 @@ function render(){
     // column reads as a figure somebody forgot to fill in.
     rows.push('<div><span>'+tr('nothingLeftToPay')+'</span><span>'+money(0)+'</span></div>');
   }
-  // Cancelled or expired: the price stays, and nothing under it asks for money.
+  // Expired: the price stays, and nothing under it asks for money. Cancelled:
+  // the price goes too, because it is no longer what she would be charged.
   const expired=q.approvalBlocked==='quote_expired';
-  if(q.cancelledAt || expired) rows.length=1;
+  if(q.cancelledAt) rows.length=0;
+  else if(expired) rows.length=1;
   // In the totals, so the copy she downloads carries the date too.
   else if(!q.approvedAt && validUntilText(q))
     rows.push('<div class="depnote" data-valid-until><span>'+esc(tr('validUntil', validUntilText(q)))+'</span></div>');
   $('totals').innerHTML=rows.join('');
+  $('totals').style.display=q.cancelledAt?'none':'';
   // After the totals and from the same `balance`, so the list of ways to pay
   // disappears at exactly the moment "Nothing left to pay" appears.
   renderHowToPay(q, balance);
@@ -1495,7 +1525,11 @@ function render(){
           const g=await r.json();
           if(r.ok && g.lat){
             const tryAttach=(n)=>{
-              if(window.__fence&&window.__fence.attachSatellite) window.__fence.attachSatellite(g.lat,g.lon);
+              // Google's 3D Earth first, the aerial photo when it can't be had.
+              // Not on a cancelled job: each one uses up a free view.
+              if(window.__fence&&window.__fence.attachSatellite)
+                (q.cancelledAt?Promise.resolve(false):window.__fence.attachEarth(g.lat,g.lon))
+                  .then(ok=>{ if(!ok) window.__fence.attachSatellite(g.lat,g.lon); });
               else if(n<40) setTimeout(()=>tryAttach(n+1),100);
             };
             tryAttach(0);
@@ -2472,19 +2506,27 @@ function renderCancelAsk(){
   $('cancelAsk').style.display=ask?'':'none';
   if(!ask) return;
   const who=(quote.company && quote.company.name)||tr('yourContractor');
-  $('cancelAskCost').textContent=tr('cancelAskCost', who);
+  $('cancelAskCost').textContent=tr('cancelAskCost', who)+' '+tr(ask.now?'cancelNowWarn':'cancelAskWarn', who);
+  $('cancelAskBtn').textContent=tr(ask.now?'cancelNowSend':'cancelAskSend');
   $('cancelAskPhoneRow').style.display=quote.phoneGateRequired?'':'none';
   const asked=!!ask.askedAt;
   $('cancelAskDone').style.display=asked?'':'none';
   $('cancelAskOpen').style.display=asked?'none':'';
   if(!asked) return;
-  $('cancelAskDone').textContent=tr('cancelAskDone', new Date(ask.askedAt).toLocaleDateString(LANG), who);
+  $('cancelAskDone').textContent=tr(quote.cancelledAt?'cancelNowDone':'cancelAskDone', new Date(ask.askedAt).toLocaleDateString(LANG), who);
   $('cancelAskForm').style.display='none';
   // Not while a cancellation is waiting: she would be approving or paying for
   // a job she has just asked to stop.
   $('approveBox').style.display='none';
   $('payBtn').style.display='none';
   $('payHow').style.display='none';
+  if(!quote.cancelledAt) return;
+  // Cancelled from this page a moment ago: what render() leaves out of a
+  // cancelled job's page comes off this one too.
+  $('totals').innerHTML='';
+  $('totals').style.display='none';
+  $('approvedBox').style.display='none';
+  $('downloadBtn').style.display='none';
 }
 
 async function askToCancel(){
@@ -2498,7 +2540,11 @@ async function askToCancel(){
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action:'ask_to_cancel',phone4,reason:$('cancelAskReason').value.trim()})});
     const j=await r.json().catch(()=>({}));
-    if(r.ok && j.askedAt){ quote.cancelRequest={askedAt:j.askedAt}; renderCancelAsk(); return; }
+    if(r.ok && j.askedAt){
+      quote.cancelRequest={askedAt:j.askedAt};
+      if(j.cancelledAt) quote.cancelledAt=j.cancelledAt;
+      renderCancelAsk(); return;
+    }
     say(j.code==='job_cancelled' ? cancelledText()
       : j.code==='cannot_ask_to_cancel' ? tr('cancelAskNotHere')
       : j.code==='phone_mismatch' ? tr('phoneLast4Wrong')
@@ -3511,6 +3557,41 @@ function sceneHouseAnchor(markers, pxPerFoot){
 }
 
 /**
+ * The fence as the boxes quote3d.html draws on Google's 3D Earth: walls, gates
+ * and posts, in feet from the anchor. Straight bays become one wall, so a long
+ * run is a few shapes and not hundreds. No name, address or price goes in it.
+ */
+function sceneEarthPieces(plans, anchor){
+  const hex=(rgb,alpha)=>'#'+rgb.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('')+alpha;
+  const out=[];
+  plans.forEach(plan=>{
+    const rgb=plan.teardown?[138,122,104]:sceneHexToRgb(plan.color);
+    const dark=rgb.map(v=>v*0.72);
+    // See-through fences read as see-through; the rest are solid.
+    const alpha={chain:'70',picket:'90',split:'88'}[plan.geomKind]||'ff';
+    const base={h:plan.heightFt, old:plan.teardown};
+    const add=(kind,x1,z1,x2,z2,t,fill,more)=>out.push({...base, kind, t, fill, stroke:hex(dark,'ff'),
+      x1:x1-anchor.x, z1:z1-anchor.z, x2:x2-anchor.x, z2:z2-anchor.z, ...more});
+    let wall=null;
+    const flush=()=>{ if(wall) add('wall',...wall.ends,0.25,hex(rgb,alpha)); wall=null; };
+    plan.bays.forEach(b=>{
+      const ex=b.sx+b.ux*b.bayLen, ez=b.sz+b.uz*b.bayLen;
+      if(b.gate){ flush(); add('gate',b.sx,b.sz,ex,ez,0.3,hex(dark,'ee')); return; }
+      if(plan.gateOnly){ flush(); return; }
+      if(wall && wall.angle===b.angle && Math.hypot(wall.ends[2]-b.sx, wall.ends[3]-b.sz)<0.05){ wall.ends[2]=ex; wall.ends[3]=ez; return; }
+      flush();
+      wall={angle:b.angle, ends:[b.sx,b.sz,ex,ez]};
+    });
+    flush();
+    // Every post while there are few; only the ends, corners and gates on a
+    // very long fence, which a phone could not draw otherwise.
+    const all=plan.posts.length<=150;
+    plan.posts.forEach(p=>{ if(all||p.thick) add('post',p.x,p.z,p.x,p.z,p.thick?0.5:0.42,hex(rgb.map(v=>v*0.9),'ff'),{h:plan.heightFt+0.35}); });
+  });
+  return out;
+}
+
+/**
  * How far the imagery must reach from the ANCHOR to still hold the fence.
  *
  * Once the address stops being the fence's middle, the fence's own radius is
@@ -3887,6 +3968,7 @@ function build3D(runs,attempt){
     tz += Math.cos(yaw)*dx + Math.sin(yaw)*-dz;
   }
 
+  let earth=null;  // the Google 3D frame, once it is what the customer sees
   const hintEl=document.getElementById('stageHint');
   const defaultHint=hintEl.textContent;
   const walkBtn=document.getElementById('walkBtn');
@@ -3981,6 +4063,7 @@ function build3D(runs,attempt){
     });
   }
   topBtn.addEventListener('click',()=>{
+    if(earth) return; // attachEarth gives it its own click
     if(mode==='top'){ exitSpecialModes(); return; }
     exitSpecialModes();
     savedPitch=pitch; savedDist=dist;
@@ -3996,6 +4079,7 @@ function build3D(runs,attempt){
   });
 
   function tick(){
+    if(earth){ setTimeout(()=>requestAnimationFrame(tick),500); return; } // covered by Google's picture
     if(mode==='walk' && walkPlan.segments.length){
       const elapsed=(performance.now()-walkT0)/1000;
       const t=(elapsed/WALK_DURATION)%1;
@@ -4184,6 +4268,78 @@ function build3D(runs,attempt){
     renderer.render(scene,cam);
     return true;
   };
+  /**
+   * Stands the fence on Google's photorealistic 3D Earth, in a frame laid over
+   * this scene (quote3d.html). Answers true once the customer is looking at it,
+   * and false when it can't be had: no key, the month's free views used up, a
+   * phone that can't draw it, or no sharp picture in 20 seconds. The caller then
+   * shows the aerial photo, so the customer always gets a picture.
+   */
+  window.__fence.attachEarth=function(lat,lon){
+    return new Promise(done=>{
+      const frame=document.createElement('iframe');
+      frame.id='earthFrame';
+      frame.title=tr('badge');
+      const tell=(type,more)=>frame.contentWindow&&frame.contentWindow.postMessage({type:'FENCEFLOW_QUOTE3D_'+type,...more},location.origin);
+      let settled=false;
+      const finish=ok=>{
+        if(settled) return;
+        settled=true;
+        clearTimeout(timer);
+        if(!ok){ removeEventListener('message',hear); frame.remove(); }
+        done(ok);
+      };
+      const timer=setTimeout(()=>finish(false),20000);
+      const hear=e=>{
+        if(e.origin!==location.origin || e.source!==frame.contentWindow) return;
+        const type=e.data&&e.data.type;
+        if(type==='FENCEFLOW_QUOTE3D_READY') tell('FENCE',{lat:Number(lat),lon:Number(lon),
+          cx:cx-anchor.x, cz:cz-anchor.z, r:Math.max(14,fenceR), pieces:sceneEarthPieces(plans,anchor)});
+        if(type==='FENCEFLOW_QUOTE3D_UNAVAILABLE') finish(false);
+        if(type==='FENCEFLOW_QUOTE3D_SHOWN' && !settled){ showEarth(tell); finish(true); }
+      };
+      addEventListener('message',hear);
+      frame.src='quote3d.html?lang='+LANG;
+      renderer.domElement.after(frame);
+    });
+  };
+  function showEarth(tell){
+    exitSpecialModes();
+    earth=tell;
+    stage.classList.add('earth','has-map');
+    hintEl.textContent=tr('earthHint');
+    const note=document.getElementById('mapNote');
+    note.textContent=tr(houseAnchor?'posFromHouse':'posApprox');
+    note.style.display='';
+    document.getElementById('rotCtl').style.display='';
+    document.getElementById('rotSlider').addEventListener('input',e=>tell('TURN',{deg:Number(e.target.value)}));
+    const slideBtn=document.getElementById('slideBtn');
+    slideBtn.style.display='';
+    slideBtn.addEventListener('click',()=>{
+      slideMode=!slideMode;
+      slideBtn.style.background=slideMode?'var(--cta)':'transparent';
+      slideBtn.setAttribute('aria-pressed', String(slideMode));
+      hintEl.textContent=tr(slideMode?'slideHint':'earthHint');
+      tell('SLIDE',{on:slideMode});
+    });
+    // A fresh button: the old one's click starts the walk in the scene below.
+    const around=walkBtn.cloneNode(true);
+    around.style.display='';
+    around.removeAttribute('data-t');
+    around.textContent=tr('earthAround');
+    around.addEventListener('click',()=>tell('VIEW',{view:'around'}));
+    walkBtn.replaceWith(around);
+    let top=false;
+    topBtn.addEventListener('click',()=>{
+      top=!top;
+      topBtn.textContent=tr(top?'groundView':'topView');
+      tell('VIEW',{view:top?'top':'ground'});
+    });
+    if(oldFence.children.length)
+      document.getElementById('oldFenceBtn').addEventListener('click',()=>tell('OLD',{show:oldFence.visible}));
+    // The old fence may have been taken away while the picture was loading.
+    if(!oldFence.visible) tell('OLD',{show:false});
+  }
   window.__fence.renderOnce=()=>{ if(mode!=='walk'){ place(); } renderer.render(scene,cam); };
   // One eager frame before the loop: a tab restored from the background, or
   // any context where animation frames are throttled, still shows the fence

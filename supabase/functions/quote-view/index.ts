@@ -26,7 +26,9 @@
  *   POST ?t=<token>  {action:"ask_to_cancel"[, phone4][, reason]}
  *                                        -> records that the customer wants to
  *                                           cancel and tells the office. Cancels
- *                                           nothing: see askToCancel.
+ *                                           the job too when the phone digits were
+ *                                           checked and digging has not started:
+ *                                           see askToCancel.
  *
  * Everything goes through an explicit whitelist. The jobs row also carries
  * labour rates, margins and markup; estimate lines carry supplier_unit_price,
@@ -1184,9 +1186,12 @@ async function readQuoteExpiry(
 // ---------------------------------------------------------------------------
 // A CUSTOMER ASKS TO CANCEL (supabase_r84_customer_asks_to_cancel.sql).
 //
-// The request is recorded and the office is told. It does NOT cancel the job:
-// what is kept depends on materials and work only the office can confirm, and a
-// forwarded link must not be able to stop a crew.
+// The owner's call, 12 Dec 2026: the customer can cancel it themselves. So the
+// job is cancelled at once when the last four digits of their phone were checked
+// and digging has not started, and the office is told. Otherwise the request
+// waits for the office: with no phone to check, a forwarded link must not be able
+// to stop a crew, and once digging has started only the office knows what work is
+// owed. The office can bring the job back (supabase_r89).
 // ---------------------------------------------------------------------------
 const MAX_CANCEL_REASON_CHARS = 500;
 
@@ -1194,6 +1199,23 @@ const MAX_CANCEL_REASON_CHARS = 500;
 const canAskToCancel = (job: Record<string, unknown>) =>
   !job.cancelled_at && !["COMPLETED", "DECLINED"].includes(String(job.status)) &&
   !!(job.quote_approved_at || job.signed_at || job.reapproval_required_at);
+
+const hasPhoneToCheck = (job: Record<string, unknown>) => String(job.phone ?? "").replace(/\D/g, "").length >= 4;
+/** production_stage before anybody digs. */
+const NOT_STARTED = "production_stage.is.null,production_stage.eq.MATERIALS";
+
+/** Whether asking would cancel the job now. Any doubt is no: the office decides. */
+async function cancelsAtOnce(admin: ReturnType<typeof createClient>, job: { id: string; phone?: unknown }): Promise<boolean> {
+  if (!hasPhoneToCheck(job)) return false;
+  try {
+    const { data, error } = await admin.from("jobs").select("production_stage").eq("id", job.id).maybeSingle();
+    if (error || !data) return false;
+    const stage = (data as { production_stage?: string | null }).production_stage ?? null;
+    return stage === null || stage === "MATERIALS";
+  } catch (_e) {
+    return false;
+  }
+}
 
 /**
  * Whether a request is waiting: { askedAt } with null for none. null altogether
@@ -1292,7 +1314,7 @@ async function askToCancel(
   const askedAt = new Date().toISOString();
   const { error } = await admin.from("job_cancel_requests").insert({
     company_id: job.company_id, job_sync_id: job.sync_id, asked_at: askedAt, reason: reason || null,
-    phone_checked: String(job.phone ?? "").replace(/\D/g, "").length >= 4,
+    phone_checked: hasPhoneToCheck(job),
   });
   // 23505: a second tab or a double tap got there first. That one told the office.
   if (error?.code === "23505") {
@@ -1302,9 +1324,34 @@ async function askToCancel(
     console.error("quote-view cancel request", error.message);
     return notSaved();
   }
-  // After the insert: create-payment-link looks for the request itself.
+  // The request first: it fixes the day the cancellation counts from, and if the
+  // next write fails it is still there for the office. The conditions are in the
+  // write itself, so a crew that starts digging meanwhile wins.
+  let cancelledAt: string | null = null;
+  if (hasPhoneToCheck(job)) {
+    const { data: gone, error: goneError } = await admin.from("jobs")
+      .update({ cancelled_at: askedAt, cancelled_by: null, cancellation_reason: reason || null })
+      .eq("id", job.id).eq("status", job.status).is("cancelled_at", null).or(NOT_STARTED).select("id");
+    if (goneError) console.error("quote-view cancel", goneError.message);
+    else if ((gone ?? []).length) {
+      cancelledAt = askedAt;
+      const { error: noteError } = await admin.from("job_cancel_requests").update({ cancelled_job: true })
+        .eq("company_id", job.company_id).eq("job_sync_id", job.sync_id).is("resolved_at", null);
+      if (noteError) console.error("quote-view cancel note", noteError.message);
+    }
+  }
+  // After both writes: create-payment-link looks for them itself.
   closeLinksAlreadySent(token);
   const who = String(job.customer_name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "A customer";
+  if (cancelledAt) {
+    await alarmOffice(admin, job, false, {
+      title: "A customer cancelled their job",
+      body: `${who} cancelled their job from the quote page.` +
+        `${reason ? ` They wrote: "${reason.replace(/\s+/g, " ").slice(0, 120)}".` : ""} ` +
+        "Stop any material order, and open the job to see what is kept and what to refund.",
+    });
+    return json({ ok: true, askedAt, cancelledAt });
+  }
   await alarmOffice(admin, job, false, {
     title: "A customer wants to cancel",
     body: `${who} asked to cancel their job from the quote page.` +
@@ -2130,7 +2177,8 @@ Deno.serve(async (req) => {
     ...(validUntil ? { validUntil } : {}),
     // Only when the customer may ask to cancel and a request can be recorded.
     // askedAt is null until they have.
-    ...(cancelRequest ? { cancelRequest } : {}),
+    // `now`: asking cancels the job at once, so the page says so first.
+    ...(cancelRequest ? { cancelRequest: { ...cancelRequest, now: !cancelRequest.askedAt && await cancelsAtOnce(admin, job) } } : {}),
     // Only on a quote nobody agreed to that has not run out. declinedAt is null
     // until the customer says no.
     ...(decline && !closed ? { decline } : {}),

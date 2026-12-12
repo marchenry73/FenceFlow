@@ -421,6 +421,8 @@ fun JobDetailScreen(
     var cancelBusy by remember(currentJob.syncId) { mutableStateOf(false) }
     var cancelReason by remember(currentJob.syncId) { mutableStateOf("") }
     var cancelAsk by remember(currentJob.syncId) { mutableStateOf(false) }
+    var uncancelAsk by remember(currentJob.syncId) { mutableStateOf(false) }
+    var uncancelFailed by remember(currentJob.syncId) { mutableStateOf(false) }
 
     var drawingHistory by remember(currentJob.syncId) {
         mutableStateOf<DrawingHistory>(DrawingHistory.Loading)
@@ -535,6 +537,25 @@ fun JobDetailScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
+                            }
+                            // The two permissions uncancel_job asks for.
+                            if (session.canEditJobs && session.canSeeMoney && !session.isGuestDemo) {
+                                Spacer(Modifier.height(Space.sm))
+                                OutlinedButton(
+                                    onClick = { uncancelAsk = true },
+                                    enabled = !cancelBusy,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                ) { Text(stringResource(R.string.jd_uncancel)) }
+                                if (uncancelFailed) {
+                                    Text(
+                                        stringResource(R.string.jd_uncancel_failed),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
                             }
                         }
                     }
@@ -839,8 +860,10 @@ fun JobDetailScreen(
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.Map, contentDescription = null)
-                    Text("  " + stringResource(R.string.jd_show_3d_short))
+                    // Named for what it opens. It said "See in 3D", two
+                    // buttons away from "View in 3D", and opened the quote.
+                    Icon(Icons.Filled.Receipt, contentDescription = null)
+                    Text("  " + stringResource(R.string.jd_open_quote_page))
                 }
                 }
             }
@@ -1687,6 +1710,39 @@ fun JobDetailScreen(
             }
         }
       }
+    }
+
+    if (uncancelAsk) {
+        AlertDialog(
+            onDismissRequest = { uncancelAsk = false },
+            title = { Text(stringResource(R.string.jd_uncancel)) },
+            text = { Text(stringResource(R.string.jd_uncancel_ask_body)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        uncancelAsk = false
+                        scope.launch {
+                            cancelBusy = true
+                            uncancelFailed = false
+                            val done = com.fenceestimator.app.cloud.CancellationApi.uncancel(currentJob.syncId)
+                            cancelBusy = false
+                            // The banner goes when the pull brings the answer home.
+                            if (done is com.fenceestimator.app.cloud.CancellationApi.CancelResult.Ok) {
+                                cancelTerms = null
+                                app.autoSync.requestSync()
+                            } else {
+                                uncancelFailed = true
+                            }
+                        }
+                    }
+                ) { Text(stringResource(R.string.jd_uncancel)) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { uncancelAsk = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
 
     if (cancelAsk) {

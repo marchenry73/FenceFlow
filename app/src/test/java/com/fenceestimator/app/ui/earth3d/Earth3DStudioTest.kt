@@ -119,6 +119,20 @@ class Earth3DStudioTest {
         for (j in junk) assertNull("should be ignored: ${j?.take(80)}", Earth3DStudio.parseSaved(j))
     }
 
+    @Test
+    fun `the job's fence goes to the page as it was drawn, and an ambiguous house is left out`() {
+        val job = com.fenceestimator.app.data.Job(id = 1, calibrationPixelsPerFoot = 12f)
+        val run = com.fenceestimator.app.data.FenceRun(jobId = 1, pointsEncoded = "0:0,120:0", panelHeightFt = 6f,
+            fenceType = com.fenceestimator.app.data.FenceType.WOOD)
+        val empty = run.copy(pointsEncoded = "")
+        val house = com.fenceestimator.app.data.SiteMarker(jobId = 1, kind = com.fenceestimator.app.data.SiteMarkerKind.HOUSE, x = 3f, y = 4f)
+        assertEquals(null, Earth3DStudio.fenceJson(job, listOf(empty), emptyList()))
+        val one = Earth3DStudio.fenceJson(job, listOf(run, empty), listOf(house))!!
+        assertTrue(one, one.contains("\"pxPerFoot\":12.0") && one.contains("\"points\":\"0:0,120:0\"") && one.contains("\"type\":\"WOOD\""))
+        assertTrue(one, one.contains("\"house\":{\"x\":3.0,\"y\":4.0}"))
+        assertFalse(Earth3DStudio.fenceJson(job, listOf(run), listOf(house, house.copy(x = 9f)))!!.contains("house"))
+    }
+
     // ------------------------------------------------------------ wiring
 
     private fun code(rel: String): String = stripComments(read(srcBase(), rel))
@@ -154,9 +168,10 @@ class Earth3DStudioTest {
         assertTrue("immersive full screen", screen.contains("hide(WindowInsetsCompat.Type.systemBars())"))
         assertTrue("bars come back when the screen leaves", screen.contains("onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }"))
         assertTrue("WebView is destroyed with the screen", screen.contains("wv.destroy()"))
-        // Reading the job is the only repository call: nothing here may write.
+        assertTrue("or the page has no height and the screen is blank", screen.contains("ViewGroup.LayoutParams.MATCH_PARENT"))
+        // Reads only: nothing here may write.
         val repoCalls = Regex("""repository\.(\w+)\(""").findAll(screen).map { it.groupValues[1] }.toSet()
-        assertEquals(setOf("getJob"), repoCalls)
+        assertEquals(setOf("getJob", "getFenceRuns", "getSiteMarkers"), repoCalls)
         assertFalse(screen.contains("postgrest"))
     }
 

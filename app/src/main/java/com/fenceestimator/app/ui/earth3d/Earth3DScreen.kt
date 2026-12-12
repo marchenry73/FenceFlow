@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -74,7 +75,7 @@ private enum class StudioState { LOADING, READY, OFFLINE, NOT_CONFIGURED, PAUSED
 
 private sealed interface JobLookup {
     data object Pending : JobLookup
-    data class Done(val job: Job?) : JobLookup
+    data class Done(val job: Job?, val fence: String? = null) : JobLookup
 }
 
 /**
@@ -110,9 +111,14 @@ fun Earth3DScreen(jobId: Long, onBack: () -> Unit) {
     // elsewhere) or unreadable still opens the studio at its default place:
     // the page's address search needs no job.
     val lookup by produceState<JobLookup>(JobLookup.Pending, jobId) {
-        value = JobLookup.Done(runCatching { app.repository.getJob(jobId) }.getOrNull())
+        val found = runCatching { app.repository.getJob(jobId) }.getOrNull()
+        val fence = runCatching {
+            Earth3DStudio.fenceJson(found, app.repository.getFenceRuns(jobId), app.repository.getSiteMarkers(jobId))
+        }.getOrNull()
+        value = JobLookup.Done(found, fence)
     }
     val job = (lookup as? JobLookup.Done)?.job
+    val fence = (lookup as? JobLookup.Done)?.fence
     val jobLoaded = lookup is JobLookup.Done
 
     var state by remember { mutableStateOf(StudioState.LOADING) }
@@ -167,8 +173,16 @@ fun Earth3DScreen(jobId: Long, onBack: () -> Unit) {
                             state = StudioState.NO_WEBVIEW
                             View(ctx)
                         } else {
+                            // Without this the view wraps its content, the page
+                            // is told it has no height, and every "100%" in it
+                            // is zero: the map ran on a blank screen.
+                            created.layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
                             configure(
                                 created,
+                                fence = fence,
                                 onState = onState,
                                 onMeasured = { measured = it },
                                 openOutside = { link -> openInBrowser(context, link) }
@@ -312,6 +326,7 @@ private const val BRIDGE_NAME = "AndroidFence3D"
 @SuppressLint("SetJavaScriptEnabled")
 private fun configure(
     webView: WebView,
+    fence: String?,
     onState: (StudioState) -> Unit,
     onMeasured: (Earth3DStudio.Measured) -> Unit,
     openOutside: (String) -> Unit
@@ -335,6 +350,10 @@ private fun configure(
     webView.setBackgroundColor(android.graphics.Color.BLACK)
 
     webView.addJavascriptInterface(object {
+        /** The fence drawn on this job, for the page to show in the yard. */
+        @JavascriptInterface
+        fun getJobFence(): String = fence ?: "null"
+
         /** The page's Save to Job. Called on a WebView binder thread. */
         @JavascriptInterface
         fun onSaveFenceLayout(json: String?) {
