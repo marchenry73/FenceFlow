@@ -11,6 +11,8 @@
 --   * The days count from the signature when there is one, else from the online
 --     approval. A signature made after the approval starts a fresh, later window,
 --     so no customer loses days they had.
+--   * A changed drawing takes the approval away until she approves again. Her days
+--     go on counting from the approval she gave, kept in quote_reapprovals.
 --   * With no signature, the feet are those of the drawing that was approved. A
 --     changed drawing withdraws the approval (quote_reapprovals), so while
 --     quote_approved_at stands the drawing on the job IS the approved one.
@@ -18,7 +20,8 @@
 --
 -- Jobs already cancelled keep the figure written down when they were cancelled.
 -- Needs r71, r84 and supabase_reapproval_on_drawing_change.sql. Safe to run twice.
--- TO UNDO: run PART 2 of r84 again, then drop agreed_feet and agreement_started_at.
+-- TO UNDO: run PART 2 of r84 again, then drop agreed_feet, online_approval_at and
+-- agreement_started_at.
 
 begin;
 
@@ -28,6 +31,21 @@ language sql
 immutable
 set search_path to 'public'
 as $$ select coalesce(p_signed_at, p_approved_at); $$;
+
+-- When she approved online: the approval that stands, else the one a drawing
+-- change took away and that she has not given again.
+create or replace function public.online_approval_at(j public.jobs)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path to 'public'
+as $$
+  select coalesce(j.quote_approved_at, (
+    select max(q.prior_approved_at) from public.quote_reapprovals q
+     where q.company_id = j.company_id and q.job_sync_id = j.sync_id and q.resolved_at is null));
+$$;
+revoke all on function public.online_approval_at(public.jobs) from public, anon, authenticated;
 
 -- The feet of new fence the customer agreed to. Same scale rule as the price:
 -- the saved scale, else 20 units a foot on a plain grid, and nothing at all on
@@ -102,7 +120,7 @@ as $$
                  < public.cooling_off_deadline(a.started, (select tz from zone))
              as inside,
            public.cooling_off_deadline(a.started, (select tz from zone)) as ends
-      from j, lateral (select public.agreement_started_at(j.signed_at, j.quote_approved_at) as started) a
+      from j, lateral (select public.agreement_started_at(j.signed_at, public.online_approval_at(j)) as started) a
   ),
   base as (
     select (j.materials_ordered_at is not null
@@ -146,7 +164,7 @@ declare
     v_sell numeric;
     v_tz text;
     v_inside boolean;
-    v_started timestamptz := public.agreement_started_at(new.signed_at, new.quote_approved_at);
+    v_started timestamptz := public.agreement_started_at(new.signed_at, public.online_approval_at(new));
     v_ordered boolean;
 begin
     select coalesce(sum(i.quantity * i.unit_price), 0) into v_sell

@@ -24,6 +24,7 @@ create table fence_runs(company_id uuid, job_sync_id uuid, points_encoded text, 
 create table company_settings(company_id uuid, settings jsonb);
 create table estimate_line_items(company_id uuid, job_sync_id uuid, quantity numeric, unit_price numeric, supplier_unit_price numeric, deleted_at timestamptz);
 create table payment_records(company_id uuid, job_sync_id uuid, amount numeric, deleted_at timestamptz);
+create table quote_reapprovals(company_id uuid, job_sync_id uuid, prior_approved_at timestamptz, resolved_at timestamptz);
 create table job_cancel_requests(company_id uuid, job_sync_id uuid, asked_at timestamptz, resolved_at timestamptz);
 create function money_scope_company_id() returns uuid language sql stable as $$ select nullif(current_setting('t.co', true), '')::uuid $$;
 `);
@@ -109,8 +110,17 @@ id = await job({ quote_approved_at: AGO(30) });
 await pg.exec(`insert into job_cancel_requests values ('${C}','${id}', now() - interval '40 days')`);
 is('a request from before the approval does not count', (await terms(id)).within_cooling_off, false);
 
+id = await job({ ...ORDERED });
+await pg.exec(`insert into quote_reapprovals values ('${C}','${id}', now() - interval '1 hour', null)`);
+t = await terms(id);
+is('a drawing change does not take her days away', t.within_cooling_off, true);
+is('...so nothing is kept', await cancel(id), '0.00');
+id = await job({ ...ORDERED });
+await pg.exec(`insert into quote_reapprovals values ('${C}','${id}', now() - interval '30 days', null)`);
+is('...and gives none back once they have run out', (await terms(id)).within_cooling_off, false);
+
 is('another company gets no row', (await pg.query(`select * from (select set_config('t.co','${OTHER}',false)) x, job_cancellation_terms('${id}')`)).rows.length, 0);
-for (const role of ['anon', 'authenticated']) is(`${role} cannot call agreed_feet`,
-  (await pg.query(`select has_function_privilege('${role}','public.agreed_feet(public.jobs)','execute') p`)).rows[0].p, false);
+for (const role of ['anon', 'authenticated']) for (const f of ['agreed_feet', 'online_approval_at']) is(`${role} cannot call ${f}`,
+  (await pg.query(`select has_function_privilege('${role}','public.${f}(public.jobs)','execute') p`)).rows[0].p, false);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

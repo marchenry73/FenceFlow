@@ -1,5 +1,6 @@
 package com.fenceestimator.app.data
 
+import com.fenceestimator.app.cloud.statusToPush
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,5 +34,17 @@ class JobStandingTest {
         assertEquals(JobStatus.COMPLETED, job(JobStatus.COMPLETED).statusOnceQuoteSent)
         assertEquals(JobStatus.DRAFT, job(JobStatus.DRAFT, signed = 1L).statusOnceQuoteSent)
         assertEquals(JobStatus.DRAFT, job(JobStatus.DRAFT, cancelled = 1L).statusOnceQuoteSent)
+    }
+
+    @Test
+    fun `an edit on a phone that missed the approval keeps the sale`() {
+        assertEquals("ACCEPTED", statusToPush("SENT", null, "ACCEPTED", "2026-12-12T10:00:00Z"))
+        assertEquals("COMPLETED", statusToPush("COMPLETED", null, "ACCEPTED", "2026-12-12T10:00:00Z"))
+    }
+
+    @Test
+    fun `a phone that knows about the approval may still change the status`() {
+        assertEquals("DECLINED", statusToPush("DECLINED", 1L, "ACCEPTED", "2026-12-12T10:00:00Z"))
+        assertEquals("SENT", statusToPush("SENT", null, "DRAFT", null))
     }
 }

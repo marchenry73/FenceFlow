@@ -1400,6 +1400,7 @@ object JobSync {
                             pricedAt = decidedStamp?.at ?: cloudJob.pricedAt,
                             pricingEngineVersion = decidedStamp?.engine ?: cloudJob.pricingEngineVersion,
                             quoteSentAt = cloudJob.quoteSentAt,
+                            status = statusToPush(withPayment.status, job.quoteApprovedAt, cloudJob.status, cloudJob.quoteApprovedAt),
                             // An update never moves when the job was created.
                             // Pulls used to stamp createdAt with the moment of
                             // the pull (toLocalJob did not map it), and the
@@ -1694,6 +1695,18 @@ internal fun planJobHolds(
 internal fun isDeletePermissionRefusal(error: Throwable?): Boolean =
     error != null && generateSequence(error) { it.cause }
         .any { it.message?.contains("Deleting needs the delete permission", ignoreCase = true) == true }
+
+/**
+ * The status an ordinary edit may send over the cloud's.
+ *
+ * A customer can approve online while this phone has no signal. Its copy then
+ * still says Quote Sent, its next edit is the newer one, and the whole row went
+ * up: the job was back to Quote Sent with the approval still on it, out of sales
+ * and out of money owed. When the cloud holds an approval this phone has not
+ * heard of, the cloud's status stands, unless the phone says the work is further on.
+ */
+internal fun statusToPush(local: String, localApprovedAt: Long?, cloud: String, cloudApprovedAt: String?): String =
+    if (cloudApprovedAt != null && localApprovedAt == null && local != "ACCEPTED" && local != "COMPLETED") cloud else local
 
 private fun Job.toCloud(
     companyId: String,

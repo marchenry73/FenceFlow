@@ -13,11 +13,11 @@ const body = (sql, name, end) => { const at = sql.indexOf(`create or replace fun
 
 test("r92 is r84 with the start of the days and the feet changed, and nothing else", () => {
   const terms = body(r92, "job_cancellation_terms", "$$;")
-    .replace(", lateral (select public.agreement_started_at(j.signed_at, j.quote_approved_at) as started) a", "")
+    .replace(", lateral (select public.agreement_started_at(j.signed_at, public.online_approval_at(j)) as started) a", "")
     .replaceAll("a.started", "j.signed_at").replace("public.agreed_feet(j)", "coalesce(j.signed_linear_feet, 0)::numeric");
   assert.equal(terms, body(r84, "job_cancellation_terms", "$$;"));
   const freeze = body(r92, "freeze_cancellation_retained", "end $$;")
-    .replace(" v_started timestamptz := public.agreement_started_at(new.signed_at, new.quote_approved_at);", "")
+    .replace(" v_started timestamptz := public.agreement_started_at(new.signed_at, public.online_approval_at(new));", "")
     .replaceAll("v_started", "new.signed_at").replace("public.agreed_feet(new)", "coalesce(new.signed_linear_feet, 0)::numeric");
   assert.equal(freeze, body(r84, "freeze_cancellation_retained", "end $$;"));
 });

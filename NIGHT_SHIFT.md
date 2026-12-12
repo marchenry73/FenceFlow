@@ -7,6 +7,11 @@
 - To go live: apply r92, deploy send-follow-ups, push the website, build the app. In any order.
 - Found this afternoon and fixed: a customer who already had their quote could get the "someone will be in touch shortly" letter.
 - Owner decisions 5 to 8 are all built.
+- Also NOT live: r93 (NOT APPLIED, a608): a job with no saved scale never asked for a new approval when its drawing changed. Half the live jobs have none.
+- JobSync.statusToPush: an edit on a phone that missed an online approval no longer puts the job back to Quote Sent.
+- The phone's job page shows a customer's request to cancel. Quote page buttons are 44px (a606), two stale sentences gone (a607), the Spanish front page fits a phone.
+- [ ] The phone is not told whether materials were ordered or what a cancellation kept, so its Reports leave out both on a cancelled job. Needs `materials_ordered_at` and `cancellation_retained` in CloudJob.
+- [ ] A customer's online no can still be overwritten by an edit on a phone that missed it: the phone has no mark for it.
 
 ## Inventory 2026-12-12
 **Measured tonight**
