@@ -785,6 +785,23 @@ Deno.serve(async (req) => {
       // as they were). A code only: quote.html says it in her own language.
       if (qjob.cancelled_at) return json({ code: "job_cancelled" }, 409);
 
+      // She asked to cancel and the office has not answered (r84). Her page
+      // hides the button then, but one opened before she asked still shows it.
+      // A database without r84 has no such requests; any other failed read
+      // refuses, like every read here. The office door is left alone: the
+      // office can see the request and may still ask for what is owed.
+      const { data: asked, error: askedError } = await admin.from("job_cancel_requests")
+        .select("asked_at")
+        .eq("company_id", qjob.company_id)
+        .eq("job_sync_id", qjob.sync_id)
+        .is("resolved_at", null)
+        .maybeSingle();
+      if (askedError && !["PGRST205", "42P01"].includes(String(askedError.code ?? ""))) {
+        console.error("create-payment-link cancel request", askedError.message);
+        return json({ code: "cancel_request_unreadable" }, 500);
+      }
+      if (asked) return json({ code: "cancel_requested", askedAt: asked.asked_at }, 409);
+
       const kindWanted = body.kind === "balance" ? "balance" : "deposit";
       // What is actually still owed, for either button.
       //

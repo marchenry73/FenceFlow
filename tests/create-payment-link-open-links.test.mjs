@@ -79,6 +79,7 @@ function fakeDb(tables, calls) {
     }
     select() { this.returning = true; return this; }
     eq(k, v) { this.filters.push((r) => String(r[k]) === String(v)); return this; }
+    is(k, v) { this.filters.push((r) => (r[k] ?? null) === v); return this; }
     or(expr) {
       const alts = expr.split(",").map((p) => {
         const [k, op, ...v] = p.split(".");

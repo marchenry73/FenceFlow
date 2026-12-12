@@ -2258,6 +2258,12 @@ async function openPaymentPage(){
     body:JSON.stringify({quoteToken:token,kind:quote&&quote.workFinished?'balance':'deposit'})});
   const j=await r.json().catch(()=>({}));
   if(j.code==='job_cancelled') throw new Error(cancelledText());
+  // She asked to cancel since this page was opened, perhaps on another phone.
+  if(j.code==='cancel_requested'){
+    quote.cancelRequest={askedAt:j.askedAt};
+    renderCancelAsk();
+    throw new Error($('cancelAskDone').textContent);
+  }
   if(j.code==='quote_unavailable') throw new Error(tr('quoteUnavailable'));
   // Paid since this page was opened, here or by another way.
   if(j.code==='nothing_to_pay'||j.code==='paid_in_full') throw new Error(tr('nothingLeftToPay')+'.');
@@ -2345,7 +2351,9 @@ async function doApprove(thenPay){
       return;                       // the browser is leaving; nothing follows
     }catch(e){
       const perr=$('payErr');
-      perr.textContent=tr('paidButNoPage', friendly(e));
+      // "Try again below" would be wrong when paying is closed for now.
+      perr.textContent=quote.cancelRequest && quote.cancelRequest.askedAt
+        ? friendly(e) : tr('paidButNoPage', friendly(e));
       perr.style.display='block';
     }
   }
@@ -2360,6 +2368,7 @@ async function doApprove(thenPay){
   // as the alternatives they are. Nothing is invented: renderHowToPay already
   // shows only the methods he filled in, and hides the whole panel when he
   // filled in none.
+  if(quote && quote.cancelRequest && quote.cancelRequest.askedAt) return;
   showPayButton();
   revealWaysToPay();
 }

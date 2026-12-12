@@ -1585,6 +1585,8 @@ class ScheduledRefusal extends Error {}
  * way") knows about the cancellation, so it goes. mail_drafts.updated_at is
  * that last save: the office writes it on every save, and the sweep's own
  * claim leaves it alone.
+ *
+ * A request to cancel that is still waiting stops letters saved before it.
  */
 async function refuseIfJobIsOver(admin: MailCaller["admin"], draft: Row, companyId: string): Promise<void> {
   const isQuote = isUuid(draft.quote_send_for);
@@ -1608,6 +1610,21 @@ async function refuseIfJobIsOver(admin: MailCaller["admin"], draft: Row, company
   if (endedSince(job.deleted_at)) throw new ScheduledRefusal("Not sent: this job was deleted.");
   if (isQuote && String(job.status ?? "") === "DECLINED") {
     throw new ScheduledRefusal("Not sent: the customer declined this job.");
+  }
+
+  // Asked to cancel, and nobody has answered (r84). A letter saved before she
+  // asked was written to a customer who was going ahead. One saved since goes,
+  // quote or not: the office's own page shows the request. A database without
+  // the table has no such requests.
+  const { data: asked, error: askedError } = await admin
+    .from("job_cancel_requests").select("asked_at")
+    .eq("company_id", companyId).eq("job_sync_id", String(jobSyncId))
+    .is("resolved_at", null).maybeSingle();
+  if (askedError && !["PGRST205", "42P01"].includes(String(askedError.code ?? ""))) {
+    throw new ScheduledRefusal("The job this email is about could not be read.");
+  }
+  if (asked && !(savedAt > Date.parse(String(asked.asked_at)))) {
+    throw new ScheduledRefusal("Not sent: the customer asked to cancel this job. Answer them first, then schedule it again.");
   }
 }
 

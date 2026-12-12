@@ -3555,3 +3555,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Please decide:** your right-to-cancel clause gives the customer three business days, but the office only counts them from a signature in person. Someone who approves online gets none, and could be charged for materials on day one. Should online approval start the three days too?
   - **Please decide:** if a customer approved and you then mark the job Declined, they can still pay the deposit. Should Declined close the payment links, as cancelling does?
 
+- **2026-12-12, cycle 9: while a customer waits for your answer to "please cancel", emails you scheduled before they asked are held back, and they can't open a payment page from the quote.** A held email stays in Drafts with the reason. Tests pass (520 files, 0 fail); not looked at in a browser.
+  - **You need to:** deploy create-payment-link and mail-send, then the website. No new SQL, but it only matters once `supabase_r84_customer_asks_to_cancel.sql` has been run.
+  - A payment link they already had open still works until you confirm the cancellation.
+

@@ -13,8 +13,9 @@ export const JOB = "a0000000-0000-4000-8000-00000000000a";
 export const TOKEN = "b0000000-0000-4000-8000-00000000000b";
 export const APPROVED = "2026-12-01T12:00:00Z";
 
-/** `fetchImpl` is the processor. `crash` names a table whose reads throw. */
-export function world(fn, { job = {}, conn = null, fetchImpl = async () => new Response("{}"), getUser, crash } = {}) {
+/** `fetchImpl` is the processor. `crash` names a table whose reads throw;
+ *  `readErrors` maps a table to the error its reads answer. */
+export function world(fn, { job = {}, conn = null, fetchImpl = async () => new Response("{}"), getUser, crash, readErrors = {}, asks = [] } = {}) {
   const tables = {
     companies: [{ id: CO, name: "Test Fence Co", subscription_plan: "crew" }],
     profiles: [{ id: "user-1", company_id: CO, role: "OWNER" }],
@@ -22,6 +23,7 @@ export function world(fn, { job = {}, conn = null, fetchImpl = async () => new R
       deleted_at: null, cancelled_at: null, quote_token: TOKEN, quote_approved_at: APPROVED, reapproval_required_at: null,
       contract_total: 1000, amount_paid: 0, refunded_amount: 0, deposit_amount: 400, ...job }],
     payment_connections: conn ? [conn] : [],
+    job_cancel_requests: asks,
   };
   class Query {
     constructor(name) { this.name = name; this.filters = []; }
@@ -34,6 +36,7 @@ export function world(fn, { job = {}, conn = null, fetchImpl = async () => new R
     then(a, b) { return this.run().then(a, b); }
     async run() {
       if (crash === this.name) throw new Error("planted crash");
+      if (readErrors[this.name]) return { data: null, error: readErrors[this.name] };
       const hit = (tables[this.name] ??= []).filter((r) => this.filters.every((f) => f(r)));
       if (this.payload) hit.forEach((r) => Object.assign(r, this.payload));
       return { data: this.one ? hit[0] ?? null : structuredClone(hit), error: null };

@@ -46,6 +46,7 @@ function world({ job = {}, square = false, together = 1, o = {} } = {}) {
     constructor(table) { this.table = table; this.op = "select"; this.filters = []; this.lim = Infinity; }
     select() { return this; }
     eq(k, v) { this.filters.push((r) => String(r[k]) === String(v)); return this; }
+    is(k, v) { this.filters.push((r) => (r[k] ?? null) === v); return this; }
     or() { return this; }
     order() { return this; }
     limit(n) { this.lim = n; return this; }

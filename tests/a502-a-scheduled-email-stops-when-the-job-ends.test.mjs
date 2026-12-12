@@ -44,7 +44,7 @@ globalThis.__a502Client = () => ({
       if (st.patch) rows.forEach((r) => Object.assign(r, st.patch));
       if (st.patch && table === "jobs") db.jobWrites = [...(db.jobWrites ?? []), st.patch];
       const out = rows.map((r) => ({ ...r }));
-      return { data: st.one ? out[0] ?? null : out, error: db.broken === table ? { message: "down" } : null };
+      return { data: st.one ? out[0] ?? null : out, error: db.broken === table ? { message: "down", code: db.brokenCode } : null };
     };
     const q = {
       select: () => q, order: () => q, limit: () => q,
@@ -74,10 +74,10 @@ globalThis.__a502Client = () => ({
 const { handleRequest } = await import("../supabase/functions/mail-send/index.ts");
 
 /** One due letter about one job, swept. Says whether it was posted. */
-async function sweep({ job = {}, draft = {}, noJob = false, broken = null } = {}) {
+async function sweep({ job = {}, draft = {}, noJob = false, broken = null, brokenCode, asks = [] } = {}) {
   posted = [];
   db = {
-    broken,
+    broken, brokenCode, job_cancel_requests: asks,
     mail_drafts: [{ id: randomUUID(), company_id: COMPANY, author_id: AUTHOR, account_id: null, kind: "new",
       to_text: "jane@example.org", cc_text: "", bcc_text: "", subject: "Your fence", body: "Hello Jane",
       job_sync_id: JOB, quote_send_for: null, hide_cta_url: false, client_send_id: randomUUID(),
@@ -149,6 +149,24 @@ test("a job that cannot be read stops the letter; a letter about no job is unaff
   assert.equal((await sweep({ broken: "jobs" })).posted, 0);
   assert.equal((await sweep({ noJob: true, draft: quote })).posted, 0);
   assert.equal((await sweep({ noJob: true, draft: { job_sync_id: null } })).posted, 1);
+});
+
+test("a request to cancel that nobody has answered stops letters saved before it (r84)", async () => {
+  const ask = (over = {}) => ({ company_id: COMPANY, job_sync_id: JOB, asked_at: at(-24), resolved_at: null, ...over });
+  for (const draft of [{}, quote]) {
+    const r = await sweep({ draft, asks: [ask()] });
+    assert.deepEqual([r.posted, r.state], [0, "failed"]);
+    assert.match(r.why, /asked to cancel/);
+    assert.equal(r.job.quote_sent_at, null);
+    assert.equal((await sweep({ draft: { ...draft, updated_at: at(-2) }, asks: [ask()] })).posted, 1, "saved knowing about it");
+    assert.equal((await sweep({ draft, asks: [ask({ resolved_at: at(-3) })] })).posted, 1, "the office kept the job");
+    assert.equal((await sweep({ draft, asks: [ask({ job_sync_id: randomUUID() }), ask({ company_id: randomUUID() })] })).posted, 1);
+  }
+  assert.equal((await sweep({ draft: { updated_at: null }, asks: [ask()] })).posted, 0);
+  for (const brokenCode of ["PGRST205", "42P01"]) {
+    assert.equal((await sweep({ broken: "job_cancel_requests", brokenCode })).posted, 1, "a database without r84 sends as before");
+  }
+  assert.equal((await sweep({ broken: "job_cancel_requests", brokenCode: "57014" })).posted, 0);
 });
 
 test("another company's job cannot decide anything here", async () => {

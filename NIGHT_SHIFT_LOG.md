@@ -3783,3 +3783,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 15 new. Without the fixes 5 of 6 (a519), 1 of 4 (a520) and 3 of 5 (a521) fail. One line added to a516's test, and an empty `cancelAsks` to a91's page stand-in; nothing weakened. Full suite: 4555 tests, 4422 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28.
 - **Left for the owner, in NIGHT_SHIFT.md:** the three business days for online-only approvals, and whether Declined should close payment links.
 - **Not checked:** a browser, 360px or dark mode by eye, real Stripe, Square or mail, Deno types, Android (still no SDK path here). The new Spanish and French sentence has not been read by a native speaker.
+
+## 2026-12-12, cycle 9: a waiting request to cancel stops the rest (a522, a502)
+- **What:** create-payment-link refuses the homeowner's door while a request to cancel (r84) waits, and the quote page then says when they asked and takes the button away. mail-send's sweep refuses a scheduled letter saved before the request; the draft shows why. A letter saved after it goes, and so does one whose request the office answered.
+- **Strongest argument against:** one more read in front of every homeowner payment, and if it fails no page opens. Answer: the function already refuses on every failed read, and a database without r84 is not a failure.
+- **Assumption:** the office may still send a payment link while a request waits, because it can see the request on the job.
+- **Tests:** 8 new. With both checks switched off, 4 fail. Two older fake databases (a512, create-payment-link-open-links) gained the `.is()` filter; no assertion changed. Full suite 520 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** a browser, real Stripe, Square or mail, Deno types.
