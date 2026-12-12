@@ -3852,3 +3852,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 10 new. With the company check, the time limit and the one-at-a-time rule removed, the three tests for them failed. The first version of the one-at-a-time test passed without its rule, so I rewrote it.
 - **Existing tests changed, because they required the old refusal:** two checks in a111 (one now requires the company check, the other the mailbox on the draft) and two cases in a508 (the mailbox refusal is gone; an empty From shows an existing message). Full suite 528 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **Not checked:** a real mailbox, a browser, a deployed function, Deno's type check.
+
+## 2026-12-12, cycle 14: an expired quote closes its payment links (a531)
+- **What:** create-payment-link has a new door for the hourly clock. It finds the open links on quotes that have run out, reads each job again, and closes the links made before the expiry. The 30-day rule moved from quote-view to `_shared/quote-deposit.ts`, so both functions use one copy. A Square request made after a link was closed gets a new key.
+- **Why a workflow step and not attention-sweep:** that function stops early when there are no alerts, and a slow processor could have delayed its pushes. As its own step, neither can stop the other.
+- **Assumption:** every kind of link is closed, not only deposits. When a company asks for no deposit, the quote email carries a link for the whole price.
+- **Strongest argument against:** a fence built without anybody marking the job accepted could lose its balance link. Answer: the quote page already refuses money on that job, the office can send a new link, and that one stays open.
+- **Tests:** 11 new. With the date check and the Square key fix switched off, the two tests for them failed. The full run caught an unbounded read in my code (a227); I changed the code, not the test.
+- **Existing test changed:** a509 takes the server's rule from its new file; no assertion changed. Full suite 529 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** real Stripe or Square, a real GitHub run, whether the GitHub secret is set, Deno's type check.

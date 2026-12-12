@@ -21683,8 +21683,8 @@ function renderQuoteBlock(){
   }
 }
 
-/* Good for 30 days from the last send. The same rule quote-view enforces
-   (quoteExpiryOf there); tests/a509 holds the two together. The one condition
+/* Good for 30 days from the last send. The same rule the server enforces
+   (quoteExpiryOf in _shared/quote-deposit.ts); tests/a509 holds the two together. The one condition
    not here is a price once accepted: paintQuoteExpiry has the database leave
    those jobs out, because only the money layer reads that figure on this page. */
 function quoteExpiryOf(job, sent, nowMs){

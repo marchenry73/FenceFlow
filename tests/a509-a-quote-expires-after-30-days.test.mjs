@@ -181,9 +181,7 @@ test("if the date cannot be read, the page opens and an approval is asked to try
 
 // ======================================================== the rule, twice ====
 
-const serverRule = new Function(`${stripTypeScriptTypes(
-  TS.slice(TS.indexOf("const QUOTE_VALID_DAYS"), TS.indexOf("/**\n * Its own read, so a database")))}
-  return quoteExpiryOf;`)();
+const serverRule = quoteDeposit.quoteExpiryOf;
 const officeRule = new Function(`${grab(DASH, "quoteExpiryOf")}; return quoteExpiryOf;`)();
 
 test("the last day counts in full in every time zone, and the office agrees with the server", () => {

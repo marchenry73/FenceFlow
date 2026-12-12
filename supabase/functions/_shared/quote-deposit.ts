@@ -164,6 +164,51 @@ export function signedInPerson(job: {
     Number(job.accepted_total) > 0.005;
 }
 
+// ---------------------------------------------------------------------------
+// A QUOTE IS GOOD FOR 30 DAYS (owner decision, 11 Dec 2026).
+//
+// Counted from jobs.quote_last_sent_at (supabase_r83_quotes_expire.sql), which
+// the database stamps on every send, the first and each later one. quote-view
+// refuses the approval by this rule and create-payment-link closes the old
+// links by it. website/dashboard.html carries its own copy; test a509 holds the
+// two together.
+// ---------------------------------------------------------------------------
+const QUOTE_VALID_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+export type QuoteExpiry = { validUntil: string | null; expired: boolean };
+export const NO_EXPIRY: QuoteExpiry = { validUntil: null, expired: false };
+
+/**
+ * The moment a "valid until" date is over: once that day has ended everywhere
+ * on earth (UTC-12), so no homeowner is refused on the date her own page calls
+ * valid.
+ */
+export function quoteEndsAt(validUntil: string): number {
+  return Date.parse(validUntil) + 1.5 * DAY_MS;
+}
+
+/**
+ * The last day this quote can be approved, as a calendar date, and whether that
+ * day is over. No date at all when it was never sent, when it is or was agreed
+ * to (approved, signed, waiting for a re-approval, or marked accepted or
+ * finished by the office after a yes on the phone), or when money is on it.
+ */
+export function quoteExpiryOf(
+  job: Record<string, unknown>,
+  sent: { quote_sent_at?: string | null; quote_last_sent_at?: string | null } | null,
+  nowMs: number,
+): QuoteExpiry {
+  const from = Date.parse(String(sent?.quote_last_sent_at ?? ""));
+  if (!sent?.quote_sent_at || !Number.isFinite(from)) return NO_EXPIRY;
+  if (job.quote_approved_at || job.reapproval_required_at || job.signed_at) return NO_EXPIRY;
+  if (job.status === "ACCEPTED" || job.status === "COMPLETED") return NO_EXPIRY;
+  if (Number(job.accepted_total) > 0 || Number(job.signed_contract_total) > 0) return NO_EXPIRY;
+  if (Number(job.amount_paid) > 0) return NO_EXPIRY;
+  const validUntil = new Date(from + QUOTE_VALID_DAYS * DAY_MS).toISOString().slice(0, 10);
+  return { validUntil, expired: nowMs >= quoteEndsAt(validUntil) };
+}
+
 export function depositFigures(input: DepositInput): DepositFigures {
   const num = (v: number | null | undefined) => {
     const n = Number(v);

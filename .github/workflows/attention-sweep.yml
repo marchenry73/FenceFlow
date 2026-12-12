@@ -99,3 +99,49 @@ jobs:
             echo "::error::attention-sweep responded 200 but its body reports an error (see above)." >&2
             exit 1
           fi
+
+      # A quote runs out 30 days after it was last sent, but a Stripe or Square
+      # link in an email never does. This asks create-payment-link to close the
+      # links of quotes that have run out. Same hour and same secret as the sweep
+      # above, but its own step: neither can stop the other (always()).
+      #
+      # Deploy create-payment-link before this file reaches main; the older
+      # version answers 401 here. Until supabase_r83_quotes_expire.sql is run
+      # there is nothing to close, and it says so.
+      #
+      # Asking twice is safe: a closed link is not open the second time. The
+      # answer is counts only, because this log is public.
+      - name: Close payment links on expired quotes
+        if: always()
+        env:
+          TRIGGER_SECRET: ${{ secrets.ATTENTION_SWEEP_TRIGGER_SECRET }}
+          SUPABASE_ANON_KEY: 'sb_publishable_2WmwTcQkUNCRzDCRpNmwWA_s3gxJk3b'
+        run: |
+          set -euo pipefail
+
+          if [ -z "${TRIGGER_SECRET:-}" ]; then
+            echo "::notice::ATTENTION_SWEEP_TRIGGER_SECRET is not set, so payment links on expired quotes were not closed."
+            exit 0
+          fi
+
+          http_status=$(curl -sS --retry 2 --retry-delay 15 --max-time 170 \
+            -o links.json -w '%{http_code}' \
+            -X POST 'https://newcrgafcptspmapacrx.supabase.co/functions/v1/create-payment-link' \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "x-fenceflow-trigger: ${TRIGGER_SECRET}" \
+            -H "Content-Type: application/json" \
+            --data '{"closeExpiredQuotes":true}')
+
+          echo "HTTP status: ${http_status}"
+          cat links.json
+          echo
+
+          if [ "${http_status}" != "200" ]; then
+            echo "::error::create-payment-link returned HTTP ${http_status}, treating as failure." >&2
+            exit 1
+          fi
+
+          # One company's disconnected Square is not a failure of this run.
+          if grep -qE '"stillOpen":[1-9]' links.json; then
+            echo "::warning::Some links on expired quotes could not be closed. They are tried again every hour."
+          fi

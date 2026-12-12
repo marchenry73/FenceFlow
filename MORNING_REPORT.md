@@ -3581,4 +3581,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 13: "Send later" works from your own mailbox.** Before, it only worked if you switched From to FenceFlowApp. Now the email leaves from the mailbox you chose. If that mailbox is disconnected or its password stopped working, nothing is sent and the draft says why. Tests pass (528 files, 0 fail); not tried with a real mailbox or looked at in a browser.
   - **You need to:** deploy mail-send first, then the website. No SQL. Then schedule one to yourself and check that it arrives and is in Sent.
   - Replies, forwards and emails with attachments still can't be sent later.
+- **2026-12-12, cycle 14: a payment link in an email stops working when the quote expires.** Before, only the quote page closed after 30 days, and the old link could still be paid at the old price. Now the old links are closed within about an hour. A new link you send after that stays open. On Square, asking for the same amount again after a link was closed always failed; that is fixed too. Tests pass (529 files, 0 fail); not tried against real Stripe or Square.
+  - **You need to:** deploy create-payment-link and quote-view before merging this branch, otherwise the hourly GitHub run fails. No new SQL, but quotes only expire once `supabase_r83_quotes_expire.sql` is run.
+  - Check that GitHub has the secret `ATTENTION_SWEEP_TRIGGER_SECRET` (docs/ATTENTION_SWEEP.md says how). Without it the links are not closed.
 

@@ -46,9 +46,12 @@ import {
   changeOrderInputs,
   depositFigures,
   missingAcceptanceFlag,
+  NO_EXPIRY,
+  quoteExpiryOf,
   roundToCents,
   signedInPerson,
 } from "../_shared/quote-deposit.ts";
+import type { QuoteExpiry } from "../_shared/quote-deposit.ts";
 import { standingJobEvent } from "../_shared/job-push.ts";
 import { paymentsReadyFrom } from "../_shared/payments-ready.ts";
 import { jobDevices, moneyDevices } from "../_shared/push-recipients.ts";
@@ -1158,45 +1161,8 @@ async function emailTheContract(
   }
 }
 
-// ---------------------------------------------------------------------------
-// A QUOTE IS GOOD FOR 30 DAYS (owner decision, 11 Dec 2026).
-//
-// Counted from jobs.quote_last_sent_at (supabase_r83_quotes_expire.sql), which
-// the database stamps on every send, the first and each later one.
-// website/dashboard.html carries the same rule as quoteExpiryOf(); test a509
-// holds the two together.
-// ---------------------------------------------------------------------------
-const QUOTE_VALID_DAYS = 30;
-const DAY_MS = 86_400_000;
-
-type QuoteExpiry = { validUntil: string | null; expired: boolean };
-const NO_EXPIRY: QuoteExpiry = { validUntil: null, expired: false };
-
 /**
- * The last day this quote can be approved, as a calendar date, and whether that
- * day is over. No date at all when it was never sent, when it is or was agreed
- * to (approved, signed, waiting for a re-approval, or marked accepted or
- * finished by the office after a yes on the phone), or when money is on it.
- *
- * The day is over only once it has ended everywhere on earth (UTC-12), so no
- * homeowner is refused on the date her own page calls valid.
- */
-function quoteExpiryOf(
-  job: Record<string, unknown>,
-  sent: { quote_sent_at?: string | null; quote_last_sent_at?: string | null } | null,
-  nowMs: number,
-): QuoteExpiry {
-  const from = Date.parse(String(sent?.quote_last_sent_at ?? ""));
-  if (!sent?.quote_sent_at || !Number.isFinite(from)) return NO_EXPIRY;
-  if (job.quote_approved_at || job.reapproval_required_at || job.signed_at) return NO_EXPIRY;
-  if (job.status === "ACCEPTED" || job.status === "COMPLETED") return NO_EXPIRY;
-  if (Number(job.accepted_total) > 0 || Number(job.signed_contract_total) > 0) return NO_EXPIRY;
-  if (Number(job.amount_paid) > 0) return NO_EXPIRY;
-  const validUntil = new Date(from + QUOTE_VALID_DAYS * DAY_MS).toISOString().slice(0, 10);
-  return { validUntil, expired: nowMs >= Date.parse(validUntil) + 1.5 * DAY_MS };
-}
-
-/**
+ * How long this quote is good for: quoteExpiryOf in _shared/quote-deposit.ts.
  * Its own read, so a database without the column yet answers "no expiry" and
  * nothing else on the page changes. null means the read failed for some other
  * reason: the page then shows no date, and an approval asks her to try again.
