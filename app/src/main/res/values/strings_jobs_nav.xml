@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The jobs screen's four-tab bottom bar.
+
+    In a file of its own, the way strings_field_ux.xml and strings_pullsheet.xml
+    are, so a wave working on this bar never has to touch strings.xml.
+
+    LENGTH IS THE CONSTRAINT HERE, not wording. Four NavigationBarItems share
+    the width of a phone, so each label has roughly ten characters before
+    Material truncates it with an ellipsis — and Spanish and French are both
+    longer than English for most of these words. JobsBottomNavTest holds every
+    one of these twelve strings to that budget in all three languages, so a
+    retranslation that would not fit fails the build instead of shipping a
+    tab reading "Calend...". The fix for a label that will not fit is a
+    shorter word, never a smaller font and never a no-wrap.
+
+    The wordings are deliberately the ones already in the app for these same
+    nouns (home_jobs, misc_schedule_title, jobs_more_menu), so the bar and the
+    screens it leads to never call the same thing two different things.
+-->
+<resources>
+    <!-- Tab 1: the dashboard half of the jobs screen. -->
+    <string name="jobs_nav_home">Home</string>
+    <!-- Tab 2: the searchable job list half. Matches home_jobs. -->
+    <string name="jobs_nav_jobs">Jobs</string>
+    <!-- Tab 3: the schedule screen. Matches misc_schedule_title. -->
+    <string name="jobs_nav_schedule">Schedule</string>
+    <!-- Tab 4: the occasional screens. Matches jobs_more_menu. -->
+    <string name="jobs_nav_more">More</string>
+    <!-- Heading over the More section's list of screens. -->
+    <string name="jobs_nav_more_heading">Everything else</string>
+</resources>
