@@ -96,7 +96,7 @@ export interface FollowUpJob {
   completed_at?: string | null;
   /** When the review request went out. The marker on the job screen. */
   review_email_sent_at?: string | null;
-  /** A cancelled job is not a job to ask for a review about. */
+  /** Set when the job was cancelled; nothing is sent about it after that. */
   cancelled_at?: string | null;
 }
 
@@ -127,6 +127,9 @@ export function dueFollowUp(job: FollowUpJob, settings: FollowUpSettings, now: D
   if (job.is_test_fixture) return null;
   if (job.opted_out_at) return null;
   if (!job.email) return null;
+  // Over, whichever side ended it. Cancelling leaves the status as it was, so
+  // both have to be asked: every rule below would otherwise go on chasing.
+  if (job.cancelled_at || job.status === "DECLINED") return null;
 
   // Order matters: a job is checked against exactly one condition, the
   // furthest-along one that applies, so a quote that has been both sent

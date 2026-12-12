@@ -62,7 +62,16 @@ const JOB_COLUMNS = "id, sync_id, company_id, customer_name, address, phone, sta
   "contract_total, deposit_amount, amount_paid, refunded_amount, " +
   "tax_rate_percent, discount_percent, " +
   "quote_viewed_at, quote_approved_at, quote_approved_name, calibration_pixels_per_foot, " +
-  "quote_phone_attempts, quote_phone_locked_until, reapproval_required_at, reapproval_reason";
+  "quote_phone_attempts, quote_phone_locked_until, reapproval_required_at, reapproval_reason, " +
+  // Cancelling leaves the status alone (r45), so this date is the only sign of it.
+  "cancelled_at";
+
+/** The answer to approving a cancelled job. The page has its own words for the code. */
+const jobCancelled = () =>
+  json({
+    code: "job_cancelled",
+    error: "This job was cancelled, so the quote can't be approved. Contact your contractor if that isn't right.",
+  }, 409);
 
 /**
  * The price the customer accepted and what it is measured from
@@ -1226,6 +1235,8 @@ Deno.serve(async (req) => {
     if (body?.action !== "approve") return json({ error: "Unknown action." }, 400);
     const name = String(body?.name ?? "").trim().slice(0, 120);
     if (name.length < 2) return json({ error: "Type your name to approve." }, 400);
+    // Before the phone gate, so a refusal never spends one of her attempts.
+    if (job.cancelled_at) return jobCancelled();
 
     // A drawn signature is OPTIONAL and rides ALONGSIDE the typed name above,
     // never instead of it -- a drawing alone is not identification, and
@@ -1489,9 +1500,10 @@ Deno.serve(async (req) => {
       // First signature wins, in the database rather than by the read above:
       // two approvals in flight at once both saw "not approved yet", and the
       // second used to overwrite the first's name. Only a row still
-      // unapproved is written.
+      // unapproved, and not cancelled since it was read above, is written.
       const write = (fields: Record<string, unknown>) =>
-        admin.from("jobs").update(fields).eq("id", job.id).is("quote_approved_at", null).select("id");
+        admin.from("jobs").update(fields).eq("id", job.id).is("quote_approved_at", null)
+          .is("cancelled_at", null).select("id");
       let written = await write(canRecordAcceptance ? { ...approval, accepted_total: figures.total } : approval);
       if (written.error && lacksAcceptanceColumns(written.error)) written = await write(approval);
       // This used to be fire-and-forget: a failed write still answered "ok",
@@ -1503,8 +1515,10 @@ Deno.serve(async (req) => {
       landed = (written.data ?? []).length > 0;
       if (landed) approvedAtIso = approval.quote_approved_at;
       if (!landed) {
-        // Somebody else's approval landed first. Theirs stands; say whose.
-        const { data: now } = await admin.from("jobs").select("quote_approved_name").eq("id", job.id).maybeSingle();
+        // Cancelled while she was approving, or somebody else's approval landed
+        // first. Theirs stands; say whose.
+        const { data: now } = await admin.from("jobs").select("quote_approved_name, cancelled_at").eq("id", job.id).maybeSingle();
+        if (now?.cancelled_at) return jobCancelled();
         approvedBy = now?.quote_approved_name || approvedBy;
       }
     }
@@ -1648,7 +1662,10 @@ Deno.serve(async (req) => {
      handler above: a job with no price has no agreed figure to fall below,
      so priceShortfall would answer null and the page would offer a button
      that can only answer 409. */
-  const approvalBlocked = !canRecordAcceptance || job.quote_approved_at
+  const cancelled = !!job.cancelled_at;
+  const approvalBlocked = cancelled
+    ? "job_cancelled"
+    : !canRecordAcceptance || job.quote_approved_at
     ? null
     : !figures.serverPriced && !(agreedPrice(job) > 0.005)
       ? "quote_not_ready"
@@ -1679,7 +1696,7 @@ Deno.serve(async (req) => {
   // in that case anyway; the link is dropped here too so the page is never
   // handed one it would have to know not to draw.
   const payLink = (() => {
-    if (!jobPayLink) return null;
+    if (!jobPayLink || cancelled) return null;
     const due = Number(money.due);
     if (!(due > 0.005)) return null;
     const amount = Number(jobPayLink.amount);
@@ -1694,7 +1711,8 @@ Deno.serve(async (req) => {
   // as "has this company connected a processor" -- see paymentsReadyFrom, where
   // create-payment-link's own branches are written out and the reason the
   // Stripe arm reads backwards from the obvious is given at length.
-  const paymentsReady = paymentsReadyFrom(conn, plan);
+  // A cancelled job asks for nothing, whatever the company has connected.
+  const paymentsReady = !cancelled && paymentsReadyFrom(conn, plan);
 
   // Signed here rather than in the Promise.all above because it needs the
   // company row that read answers with. One extra round trip on a page that
@@ -1748,9 +1766,10 @@ Deno.serve(async (req) => {
     // The label only, never jobs.reapproval_reason: see the comment where this
     // is read. Sending the sentence too would just invite the page to print it.
     reapprovalRunLabel,
-    // "price_below_agreed", or null. Set when approving would be refused
-    // because the price on this quote has fallen below a figure already
-    // agreed. The page draws a notice and hides the approve controls.
+    // Why approving would be refused, or null: "job_cancelled",
+    // "quote_not_ready" (no price yet) or "price_below_agreed" (the price has
+    // fallen below a figure already agreed). The page draws a notice and hides
+    // the approve controls.
     approvalBlocked,
     // Whether the approve step needs to ask for the last four digits of the
     // job's phone number. A boolean saying a phone is on file is not the
@@ -1779,6 +1798,10 @@ Deno.serve(async (req) => {
     // There is NO card-fee field: create-payment-link adds no fee to a
     // customer's payment (stripeFee = 0), so nothing here may say there is one.
     ...(paymentMethods ? { paymentMethods } : {}),
+    // Only on a cancelled job: the page says so and offers nothing to approve
+    // or pay. The methods go out empty (over the line above), so a page cached
+    // from before cancelledAt existed draws no way to pay either.
+    ...(cancelled ? { cancelledAt: job.cancelled_at, paymentMethods: publicPaymentMethods(null) } : {}),
     // His own payment link, when it still asks for the right money. See the
     // payLink block above for the rule; absent means "do not draw one".
     ...(payLink ? { payLink } : {}),

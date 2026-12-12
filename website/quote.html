@@ -440,6 +440,8 @@ const L = {
     reapprovalNoticeRun: 'We updated your drawing on %s — the %s line changed. Please review it and approve again.',
     approveBlocked: 'We can’t take an approval on this quote right now — the price shown here doesn’t match what was agreed. Your contractor has been told and will be in touch. Nothing you had already agreed to has changed.',
     approveNotReady: 'This quote isn’t finished yet, so it can’t be approved. The figure here is only the materials — your contractor has been told and will send you the final price. Nothing has been agreed and you have not been charged.',
+    jobCancelled: 'This job was cancelled on %s. There is nothing to approve or pay here. If you have a question, or this isn’t right, contact %s.',
+    jobCancelledNow: 'This job has been cancelled, so it can’t be approved or paid here. If you have a question, or this isn’t right, contact %s.',
     viewDetails: 'View full breakdown',
     hideDetails: 'Hide full breakdown',
     downloadCopy: 'Download a copy',
@@ -567,6 +569,8 @@ const L = {
     reapprovalNoticeRun: 'Actualizamos su plano el %s — cambió el tramo %s. Revíselo y apruébelo de nuevo.',
     approveBlocked: 'Ahora mismo no podemos registrar una aprobación en este presupuesto: el precio que aparece aquí no coincide con lo acordado. Su contratista ya está avisado y se pondrá en contacto. Nada de lo que usted ya había aceptado ha cambiado.',
     approveNotReady: 'Este presupuesto todavía no está terminado, por lo que no se puede aprobar. La cifra que aparece aquí es solo el material: su contratista ya está avisado y le enviará el precio final. No se ha acordado nada y no se le ha cobrado.',
+    jobCancelled: 'Este trabajo se canceló el %s. Aquí no hay nada que aprobar ni pagar. Si tiene alguna pregunta o esto no es correcto, comuníquese con %s.',
+    jobCancelledNow: 'Este trabajo se ha cancelado, por lo que aquí no se puede aprobar ni pagar. Si tiene alguna pregunta o esto no es correcto, comuníquese con %s.',
     viewDetails: 'Ver el detalle completo',
     hideDetails: 'Ocultar el detalle completo',
     downloadCopy: 'Descargar una copia',
@@ -677,6 +681,8 @@ const L = {
     reapprovalNoticeRun: 'Nous avons mis à jour votre plan le %s — le tronçon %s a changé. Veuillez le vérifier et l\'approuver à nouveau.',
     approveBlocked: 'Nous ne pouvons pas enregistrer de validation sur ce devis pour le moment : le prix affiché ici ne correspond pas à ce qui a été convenu. Votre entreprise a été prévenue et vous contactera. Rien de ce que vous aviez déjà accepté n’a changé.',
     approveNotReady: 'Ce devis n’est pas encore terminé, il ne peut donc pas être validé. Le montant affiché ici ne couvre que les matériaux — votre entreprise a été prévenue et vous enverra le prix final. Rien n’a été accepté et vous n’avez pas été débité.',
+    jobCancelled: 'Ces travaux ont été annulés le %s. Il n’y a rien à valider ni à payer ici. Si vous avez une question ou si c’est une erreur, contactez %s.',
+    jobCancelledNow: 'Ces travaux ont été annulés : ils ne peuvent plus être validés ni payés ici. Si vous avez une question ou si c’est une erreur, contactez %s.',
     viewDetails: 'Voir le détail complet',
     hideDetails: 'Masquer le détail complet',
     downloadCopy: 'Télécharger une copie',
@@ -1007,6 +1013,7 @@ function nextStepsKey(q){
    no test can call it, and the answer is a judgement about money rather than
    about layout.
 
+     cancelled       -> NO. The saved copy reads as a live quote or contract.
      approved        -> yes, as it always has been.
      price refused   -> NO. approvalBlocked means the figure on this page is
                         below one already agreed and the server will not take
@@ -1017,7 +1024,7 @@ function nextStepsKey(q){
      otherwise       -> yes. This is the ordinary case, and the one that was
                         missing: an unapproved, priced quote. */
 function canDownloadCopy(q){
-  if(!q) return false;
+  if(!q || q.cancelledAt) return false;
   if(q.approvedAt) return true;
   if(q.approvalBlocked) return false;
   return (Number(q.total)||0) > 0.005;
@@ -1039,6 +1046,16 @@ function contactLine(c){
     lic=lic?tr('licenseNo',lic):'';
   }
   return [c.phone,c.email,lic].filter(Boolean).join(' · ');
+}
+
+/* What a cancelled job says. With a date when the page was opened after the
+   cancellation; without one when the server refused a press on a page that was
+   already open. Says nothing about refunds: that is between her and them. */
+function cancelledText(){
+  const who=(quote && quote.company && quote.company.name)||tr('yourContractor');
+  return quote && quote.cancelledAt
+    ? tr('jobCancelled', new Date(quote.cancelledAt).toLocaleDateString(LANG), who)
+    : tr('jobCancelledNow', who);
 }
 
 function render(){
@@ -1215,6 +1232,8 @@ function render(){
     // column reads as a figure somebody forgot to fill in.
     rows.push('<div><span>'+tr('nothingLeftToPay')+'</span><span>'+money(0)+'</span></div>');
   }
+  // Cancelled: the price stays, and nothing under it asks for money.
+  if(q.cancelledAt) rows.length=1;
   $('totals').innerHTML=rows.join('');
   // After the totals and from the same `balance`, so the list of ways to pay
   // disappears at exactly the moment "Nothing left to pay" appears.
@@ -1225,7 +1244,12 @@ function render(){
   // standing that the current state would not offer.
   $('downloadBtn').style.display=canDownloadCopy(q)?'':'none';
 
-  if(q.approvedAt){
+  if(q.cancelledAt){
+    // Ahead of the approved branch: an approved job can be cancelled too, and
+    // its deposit button must not outlive it. quote-view sends no way to pay.
+    $('approveBlockedBox').style.display='';
+    $('approveBlockedText').textContent=cancelledText();
+  } else if(q.approvedAt){
     $('approvedBox').style.display='';
     $('approvedText').textContent=tr('approvedOn', q.approvedBy,
       new Date(q.approvedAt).toLocaleDateString(LANG),
@@ -2118,6 +2142,7 @@ async function openPaymentPage(){
     method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({quoteToken:token,kind:'deposit'})});
   const j=await r.json().catch(()=>({}));
+  if(j.code==='job_cancelled') throw new Error(cancelledText());
   if(!r.ok||!j.url) throw new Error(j.error||tr('paymentPageError'));
   location.href=j.url;
 }
@@ -2174,6 +2199,7 @@ async function doApprove(thenPay){
         ...(signatureDataUrl?{signatureDataUrl}:{})})});
     const j=await r.json().catch(()=>({}));
     if(r.status===409 && j.code==='quote_changed') throw new Error(tr('quoteChanged'));
+    if(j.code==='job_cancelled') throw new Error(cancelledText());
     if(!r.ok){
       // The server's own wording already refuses to say whether the digits
       // were wrong, there was no phone on file, or the quote didn't exist --

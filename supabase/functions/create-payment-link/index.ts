@@ -579,7 +579,7 @@ Deno.serve(async (req) => {
       const tok = String(body.quoteToken).trim();
       if (!/^[0-9a-f-]{36}$/.test(tok)) return json({ error: "That link is not valid." }, 400);
       const tokenColumns =
-        "sync_id, company_id, customer_name, deposit_amount, contract_total, amount_paid, refunded_amount, deleted_at, quote_approved_at";
+        "sync_id, company_id, customer_name, deposit_amount, contract_total, amount_paid, refunded_amount, deleted_at, quote_approved_at, cancelled_at";
       let { data: qjob, error: qjobError } = await admin
         .from("jobs")
         .select(`${tokenColumns}, ${ACCEPTANCE_COLUMNS}`)
@@ -609,6 +609,10 @@ Deno.serve(async (req) => {
       if (!qjob.quote_approved_at) {
         return json({ error: "That quote is no longer available." }, 404);
       }
+
+      // The office cancelled this job (a date; the status and the approval stay
+      // as they were). A code only: quote.html says it in her own language.
+      if (qjob.cancelled_at) return json({ code: "job_cancelled" }, 409);
 
       const kindWanted = body.kind === "balance" ? "balance" : "deposit";
       // What is actually still owed, for either button.
@@ -866,7 +870,7 @@ async function makeLink(
     // acceptance stands, not against a contract_total an old phone build may
     // have moved since (see the top of this file). The read falls back to the
     // old column list only when the database has no accepted_total yet.
-    const jobColumns = "contract_total, amount_paid, refunded_amount, quote_approved_at";
+    const jobColumns = "contract_total, amount_paid, refunded_amount, quote_approved_at, cancelled_at";
     let { data: jobRow, error: jobReadError } = await admin
       .from("jobs")
       .select(`${jobColumns}, ${ACCEPTANCE_COLUMNS}`)
@@ -894,6 +898,16 @@ async function makeLink(
         code: "open_links_unreadable",
         error: "Could not check what this job already owes and has open, so no link was made. Try again in a moment.",
       }, 500);
+    }
+
+    // Taking money off a saved card with nobody present needs a job that is
+    // still on. An ordinary link is left alone: the company may be owed part of
+    // a cancelled job, and the customer decides whether to pay a link.
+    if (chargeSavedCard && jobRow?.cancelled_at) {
+      return json({
+        code: "job_cancelled",
+        error: "This job is cancelled, so the saved card was not charged. If the customer still owes something, send a payment link instead.",
+      }, 409);
     }
 
     // The same failed-read rule for the change orders an accepted price needs.
