@@ -23,6 +23,13 @@ const ROOT = join(REPO_ROOT, "website", sub);
 
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  // .mjs MUST be served as JavaScript. The office imports ./js/lib/*.mjs,
+  // and a module arriving as application/octet-stream is REFUSED outright
+  // by strict MIME checking -- so the page rendered, wired nothing, and
+  // every control on it was dead. The only sign was a console line, which
+  // made this server useless for checking exactly the kind of office bug
+  // it exists to let you see.
+  ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".json": "application/json",
   ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
   ".ico": "image/x-icon", ".woff2": "font/woff2",
