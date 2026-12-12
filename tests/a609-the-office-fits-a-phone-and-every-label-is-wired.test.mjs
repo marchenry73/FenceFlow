@@ -46,6 +46,13 @@ test('an error goes once the same thing on the same job works, and not before', 
   run.open('A'); run.msg('cancelMsg', 'cancelled A', 'ok');
   assert.ok(!up().includes('not cancelled'), 'the same thing working does');
 
+  run.msg('empMsg', 'no name', 'err'); run.msg('supMsg', '');
+  assert.ok(up().includes('no name'), 'clearing another message does not clear it');
+  const before = up().length;
+  run.msg('empMsg', '');
+  assert.ok(!up().includes('no name'), 'a window that saved and closed takes its own warning with it');
+  assert.equal(up().length, before - 1, 'and puts no empty pop-up in its place');
+
   run.msg('cancelMsg', 'refused', 'err');
   timers.forEach((f) => f());
   assert.equal(els.cancelMsg.className, 'msg err', 'a success tidying itself away does not hide a newer error');

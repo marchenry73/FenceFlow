@@ -8048,19 +8048,20 @@ function msg(el,text,kind){
      too. */
   if (kind === 'ok' || kind === 'err') {
     if (typeof showToast === 'function') showToast(shown, kind);
-    /* "Nothing has been cancelled" stayed up beside "Job cancelled": once the
-       same thing on the same job works, its earlier error goes. An error about
-       another job, or said anywhere else, still waits to be dismissed. */
-    const box = $('toasts');
-    if (box && box.lastElementChild && typeof el === 'string') {
-      let place = el;
-      try { place += '|' + (openJob ? openJob.id : ''); } catch (_) { /* said before the page finished loading */ }
-      box.lastElementChild.dataset.from = place;
-      if (kind === 'ok') [...box.children].forEach(x => {
-        if (x.dataset.from === place && x.classList.contains('err')) x.remove();
-      });
-    }
   }
+  /* "Nothing has been cancelled" stayed up beside "Job cancelled": once the
+     same thing on the same job works, its earlier error goes. An error about
+     another job, or said anywhere else, still waits to be dismissed. Saying
+     nothing, msg(el, ''), takes it back the same way: for a window whose good
+     save is told by closing. */
+  const box = $('toasts');
+  if (!box || typeof el !== 'string') return;
+  let place = el;
+  try { place += '|' + (openJob ? openJob.id : ''); } catch (_) { /* said before the page finished loading */ }
+  if (shown && (kind === 'ok' || kind === 'err') && box.lastElementChild) box.lastElementChild.dataset.from = place;
+  if (!shown || kind === 'ok') [...box.children].forEach(x => {
+    if (x.dataset.from === place && x.classList.contains('err')) x.remove();
+  });
 }
 
 /* Database and network failures arrive in the library's own words -- "new
@@ -12818,8 +12819,12 @@ async function renderProcurement(){
   const unknownJobs = candidates.filter(j => failedIds.has(j.sync_id));
 
   // Aggregate by description+unit, across known jobs only.
+  // Somebody who has asked to cancel: nothing is bought for them until that is
+  // answered. Said out loud below, and still in "By job", so a job they decide
+  // to keep is not forgotten.
+  const onHold = knownJobs.filter(askedToCancel);
   const buy = new Map();
-  knownJobs.forEach(j => {
+  knownJobs.filter(j => !askedToCancel(j)).forEach(j => {
     const neededBy = matWhen(j);
     items.filter(i => i.job_sync_id === j.sync_id).forEach(i => {
       const description = i.description || tr('matUnnamedItem');
@@ -12843,10 +12848,12 @@ async function renderProcurement(){
     return b.qty - a.qty;
   });
 
+  const namesOf = list => list.map(j => j.customer_name || j.address || tr('matUntitledJob')).join(', ');
+  const holdNote = onHold.length ? tr('matOnHold', namesOf(onHold)) : '';
   msg('materialsMsg', unknownJobs.length
     ? tr(unknownJobs.length === 1 ? 'matCouldNotLoadSing' : 'matCouldNotLoadPlur', unknownJobs.length)
-      + tr('matCouldNotLoadSuffix', unknownJobs.map(j => j.customer_name || j.address || tr('matUntitledJob')).join(', '))
-    : '', unknownJobs.length ? 'err' : 'info');
+      + tr('matCouldNotLoadSuffix', namesOf(unknownJobs)) + (holdNote ? ' ' + holdNote : '')
+    : holdNote, unknownJobs.length ? 'err' : 'info');
 
   $('materialsBuyRows').innerHTML = rows.map(r => {
     const jobNames = [...r.jobs.values()].map(j => j.customer_name || j.address || tr('matUntitledJob'));
@@ -12868,7 +12875,8 @@ async function renderProcurement(){
     // installing today or already past its date stands out here too.
     const when = matWhen(j);
     const scheduledHtml = when ? matDateHtml(when) : esc(tr('matNotScheduled'));
-    const statusLabel = materialsStatusLabel(j.materials_status);
+    const statusLabel = materialsStatusLabel(j.materials_status)
+      + (askedToCancel(j) ? ' · ' + tr('alertCancelRequested') : '');
     let itemsLabel;
     if (failedIds.has(j.sync_id)) {
       itemsLabel = `<span style="color:var(--bad,#b3261e)">${esc(tr('matItemsUnknown'))}</span>`;
@@ -16577,7 +16585,7 @@ async function saveCatItemDialog(){
   const { error } = await db.from('material_items')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
   if(error){ msg('catItemDialogMsg', error.message, 'err'); return; }
-  $('catItemOverlay').classList.remove('on');
+  $('catItemOverlay').classList.remove('on'); msg('catItemDialogMsg', '');
   await refreshCatalog();
   } catch (e) { msg('catItemDialogMsg', String(e?.message || e), 'err'); }
   finally { if (saveBtn) saveBtn.disabled = false; }
@@ -16654,7 +16662,7 @@ async function saveSupplierDialog(){
   const { error } = await db.from('manufacturers')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
   if(error){ msg('supDialogMsg', error.message, 'err'); return; }
-  $('supOverlay').classList.remove('on');
+  $('supOverlay').classList.remove('on'); msg('supDialogMsg', '');
   await refreshManufacturers();
   } catch (e) { msg('supDialogMsg', String(e?.message || e), 'err'); }
   finally { if (saveBtn) saveBtn.disabled = false; }
@@ -16672,7 +16680,7 @@ async function retireSupplierDialog(){
     .update({ deleted_at: new Date().toISOString(), deleted_by: 'office dashboard' })
     .eq('company_id', profile.company_id).eq('sync_id', openSupplier.sync_id);
   if(error){ msg('supDialogMsg', error.message, 'err'); return; }
-  $('supOverlay').classList.remove('on');
+  $('supOverlay').classList.remove('on'); msg('supDialogMsg', '');
   await refreshManufacturers();
 }
 
@@ -20697,7 +20705,7 @@ async function saveTierDialog(){
   const { error } = await db.from('pricing_tiers')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
   if(error){ msg('tierDialogMsg', error.message, 'err'); return; }
-  $('tierOverlay').classList.remove('on');
+  $('tierOverlay').classList.remove('on'); msg('tierDialogMsg', '');
   await refreshTiers();
   } catch (e) { msg('tierDialogMsg', String(e?.message || e), 'err'); }
   finally { if (saveBtn) saveBtn.disabled = false; }
@@ -20928,7 +20936,7 @@ async function saveTplDialog(){
   try {
   const { error } = await db.rpc('save_build_template', { p: payload });
   if(error){ msg('tplDialogMsg', error.message, 'err'); return; }
-  $('tplOverlay').classList.remove('on');
+  $('tplOverlay').classList.remove('on'); msg('tplDialogMsg', '');
   await reloadTemplates();
   } catch (e) { msg('tplDialogMsg', String(e?.message || e), 'err'); }
   finally { if (saveBtn) saveBtn.disabled = false; }
@@ -30755,8 +30763,10 @@ async function showEmp(id){
 }
 async function saveEmp(){
   if(!canEdit()) return;
-  const patch={name:$('e_name').value,role:$('e_role').value,phone:$('e_phone').value,
+  const patch={name:($('e_name').value||'').trim(),role:$('e_role').value,phone:$('e_phone').value,
     email:$('e_email').value,notes:$('e_notes').value};
+  // A nameless row is a blank line on the Team list and in every crew picker.
+  if (!patch.name) return msg('empMsg', tr('empNameRequiredErr'), 'err');
   // Only send a rate if this account can actually see rates. The field is
   // disabled and blank in the fallback case -- sending 0 here would silently
   // zero out whatever this account can't read, which is a payroll bug, not a
@@ -30825,7 +30835,7 @@ async function saveEmp(){
   }
   if(openEmp && !(res.data || [])[0]) return msg('empMsg', tr('empSaveNothingChangedErr'), 'err');
   const savedSyncId = openEmp ? openEmp.sync_id : res.data?.[0]?.sync_id;
-  $('empOverlay').classList.remove('on'); await loadAll();
+  $('empOverlay').classList.remove('on'); msg('empMsg', ''); await loadAll();
   // Same reason as the import hook above: the setup wizard's Crew step, if
   // that is what opened this dialog, has its own copy of the crew list.
   if(sw && swCurrentKey()==='crew') swRenderStep();

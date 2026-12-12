@@ -131,6 +131,13 @@ test("a refused validation never touches the button, and a read-only role never 
   assert.equal(h.els.saveEmp.disabled, false);
   assert.equal(h.msgs.at(-1).text, "empRateNegativeErr");
 
+  // No name: Save used to add a blank line to the Team list.
+  h.els.e_hourly_rate.value = "25"; h.els.e_name.value = "  ";
+  await h.click();
+  assert.equal(h.writes.length, 0);
+  assert.equal(h.els.saveEmp.disabled, false);
+  assert.equal(h.msgs.at(-1).text, "empNameRequiredErr");
+
   // The read-only sweep disables #saveEmp; saveEmp must return before its finally.
   const ro = harness({ canEdit: false });
   ro.els.saveEmp.disabled = true;

@@ -125,7 +125,7 @@ test("no Materials layout rule leaks outside the phone block", () => {
   assert.deepEqual(leaks.map((r) => `${r.media || "(top level)"} ${r.selector}`), []);
 });
 
-async function render(jobs, items) {
+async function render(jobs, items, asked = []) {
   const els = {};
   const el = () => ({ innerHTML: "", style: {} });
   const T = { matColNeededBy: "Needed by", matColJobs: "Jobs", matColScheduled: "Scheduled",
@@ -135,9 +135,10 @@ async function render(jobs, items) {
     matStatusOrderedNotReceived: "Ordered, not received" };
   const ctx = {
     jobs, items, Date,
+    askedToCancel: (j) => asked.includes(j.sync_id),
     $: (id) => (els[id] ||= el()),
     tr: (k, n) => (T[k] ?? k).replace("{0}", n),
-    msg: () => {},
+    msg: (id, text, kind) => { els[id] = { text, kind }; },
     esc: (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
     d: (s) => (s ? new Date(s) : null),
     dateLocale: () => "en-US",
@@ -171,6 +172,24 @@ test("a date is labelled only when there is one", async () => {
   const byJob = els.materialsJobRows.innerHTML.split("</tr>").filter(Boolean);
   assert.match(byJob.find((r) => r.includes("Smith")), /<td class="mj-date" data-label="Scheduled">/);
   assert.match(byJob.find((r) => r.includes("Jones")), /<td class="mj-date">Not scheduled<\/td>/);
+});
+
+// Panels were on the list for a customer who had already asked to cancel.
+test("nothing is bought for a customer who asked to cancel, and the screen says so", async () => {
+  const jobs = [
+    { sync_id: "a", status: "ACCEPTED", customer_name: "Going", scheduled_date: null },
+    { sync_id: "b", status: "ACCEPTED", customer_name: "Asked", scheduled_date: null },
+  ];
+  const items = [
+    { job_sync_id: "a", description: "Panel", unit: "ea", quantity: 13 },
+    { job_sync_id: "b", description: "Panel", unit: "ea", quantity: 13 },
+  ];
+  const els = await render(jobs, items, ["b"]);
+  assert.match(els.materialsBuyRows.innerHTML, /<td class="mb-qty">13<\/td>/);
+  assert.doesNotMatch(els.materialsBuyRows.innerHTML, /Asked/);
+  assert.deepEqual(els.materialsMsg, { text: "matOnHold", kind: "info" });
+  assert.match(els.materialsJobRows.innerHTML, /Asked.*alertCancelRequested/s, "still listed by job");
+  assert.equal((await render(jobs, items)).materialsMsg.text, "", "nobody asked: no note");
 });
 
 // 4. A late order stands out by colour as well as by the "(overdue)" word,
