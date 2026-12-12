@@ -52,7 +52,7 @@ export function world(fn, { job = {}, conn = null, fetchImpl = async () => new R
   for (const m of ["select", "or", "order", "limit", "in", "not"]) Query.prototype[m] = function () { return this; };
   const db = {
     from: (n) => new Query(n),
-    rpc: async (name) => ({ data: name === "quote_phone_try" ? "OK" : true, error: null }),
+    rpc: async (name) => readErrors[name] ? { data: null, error: readErrors[name] } : ({ data: name === "quote_phone_try" ? "OK" : true, error: null }),
     auth: { getUser: getUser ?? (async () => ({ data: { user: { id: "user-1" } }, error: null })) },
     storage: { from: () => ({ createSignedUrl: async () => ({ data: null }) }) },
   };

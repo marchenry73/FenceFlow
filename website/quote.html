@@ -2326,6 +2326,14 @@ async function doApprove(thenPay){
     if(r.status===409 && j.code==='quote_changed') throw new Error(tr('quoteChanged'));
     if(j.code==='job_cancelled') throw new Error(cancelledText());
     if(j.code==='quote_expired') throw new Error(expiredText());
+    // She asked to cancel since this page was opened, perhaps on another phone.
+    // The approve box goes, and the line under it says why.
+    if(j.code==='cancel_requested'){
+      quote.cancelRequest={askedAt:j.askedAt};
+      renderCancelAsk();
+      $('cancelAsk').scrollIntoView?.({behavior:'smooth', block:'center'});
+      throw new Error($('cancelAskDone').textContent);
+    }
     if(!r.ok){
       // Each refusal has a code, and the sentence for it is this page's own, in
       // the reader's language. The server's English is the last resort and only
@@ -2426,8 +2434,9 @@ function renderCancelAsk(){
   if(!asked) return;
   $('cancelAskDone').textContent=tr('cancelAskDone', new Date(ask.askedAt).toLocaleDateString(LANG), who);
   $('cancelAskForm').style.display='none';
-  // Not while a cancellation is waiting: she would be paying for a job she
-  // has just asked to stop.
+  // Not while a cancellation is waiting: she would be approving or paying for
+  // a job she has just asked to stop.
+  $('approveBox').style.display='none';
   $('payBtn').style.display='none';
   $('payHow').style.display='none';
 }

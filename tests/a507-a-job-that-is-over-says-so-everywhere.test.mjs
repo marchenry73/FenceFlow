@@ -146,7 +146,7 @@ function deleter({ stored = job(), lang = "en", links = [], end = "closed", read
   const t = jobsTable(stored);
   const rows = { select: () => rows, eq: () => rows, then: (ok) => ok({ data: readError ? null : links, error: readError }) };
   const p = load(["deleteJob", "closeLinksOfDeletedJob"], {
-    $, openJob: job(), canEdit: () => true, tr: trFor(lang), plainError: (m) => m, ask: async (q) => { asked.push(q); return true; },
+    $, openJob: job(), canEdit: () => true, hasPerm: () => true, tr: trFor(lang), plainError: (m) => m, ask: async (q) => { asked.push(q); return true; },
     msg: (_i, text) => said.push(text), loadAll: async () => {}, savedNote: (text, kind) => notes.push([text, kind]),
     closeCancelledLinks: async (j) => { closes.push(j.sync_id); return end; },
     db: { from: (table) => table === "job_payments" ? rows : t.from(table) },

@@ -768,7 +768,12 @@ Deno.serve(async (req) => {
         .select(`${tokenColumns}, ${ACCEPTANCE_COLUMNS}`)
         .eq("quote_token", tok).maybeSingle();
       if (qjobError && lacksAcceptanceColumns(qjobError)) {
-        ({ data: qjob } = await admin.from("jobs").select(tokenColumns).eq("quote_token", tok).maybeSingle());
+        ({ data: qjob, error: qjobError } = await admin.from("jobs").select(tokenColumns).eq("quote_token", tok).maybeSingle());
+      }
+      // A lookup that failed is not a quote that is gone.
+      if (qjobError) {
+        console.error("create-payment-link quote", qjobError.message);
+        return json({ code: "quote_unreadable" }, 500);
       }
       const unavailable = () => json({ code: "quote_unavailable", error: "That quote is no longer available." }, 404);
       if (!qjob || qjob.deleted_at) return unavailable();
@@ -807,12 +812,16 @@ Deno.serve(async (req) => {
       // A database without r84 has no such requests; any other failed read
       // refuses, like every read here. The office door is left alone: the
       // office can see the request and may still ask for what is owed.
-      const { data: asked, error: askedError } = await admin.from("job_cancel_requests")
-        .select("asked_at")
-        .eq("company_id", qjob.company_id)
-        .eq("job_sync_id", qjob.sync_id)
-        .is("resolved_at", null)
-        .maybeSingle();
+      // Not once the fence is up: the job went ahead, whether or not anybody
+      // closed the request, and her page is asking her for the balance.
+      const { data: asked, error: askedError } = qjob.status === "COMPLETED"
+        ? { data: null, error: null }
+        : await admin.from("job_cancel_requests")
+          .select("asked_at")
+          .eq("company_id", qjob.company_id)
+          .eq("job_sync_id", qjob.sync_id)
+          .is("resolved_at", null)
+          .maybeSingle();
       if (askedError && !["PGRST205", "42P01"].includes(String(askedError.code ?? ""))) {
         console.error("create-payment-link cancel request", askedError.message);
         return json({ code: "cancel_request_unreadable" }, 500);

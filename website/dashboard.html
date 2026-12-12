@@ -13384,7 +13384,9 @@ async function exportQuickBooks(){
   downloadCsv('quickbooks-customers.csv',
     ['Name','Phone','Email','Billing Address'],
     jobs.filter(j=>j.customer_name).map(j=>[j.customer_name,j.phone||'',j.email||'',j.address||'']));
-  const won=jobs.filter(j=>(j.status==='ACCEPTED'||j.status==='COMPLETED')&&owedAgainstOf(j)>0);
+  // Whatever its status, a cancelled job is invoiced for what was kept: its
+  // payment is in the other file either way.
+  const won=jobs.filter(j=>(j.status==='ACCEPTED'||j.status==='COMPLETED'||j.cancelled_at)&&owedAgainstOf(j)>0);
   downloadCsv('quickbooks-invoices.csv',
     ['*InvoiceNo','*Customer','*InvoiceDate','*DueDate','Item(Product/Service)','ItemAmount'],
     won.map((j,i)=>['FF-'+String(j.id).padStart(4,'0'),j.customer_name,
@@ -17686,7 +17688,7 @@ function dataHealth(jobs, ctx){
      production panel just shows one job fewer, everywhere, and nothing says a
      job went missing. This is the one figure the first report's
      productionStats() carried that the rewrite did not keep. */
-  add('completedNoSignoff', jobs.filter(j => j.status === 'COMPLETED' && !j.final_sign_off_at));
+  add('completedNoSignoff', jobs.filter(j => j.status === 'COMPLETED' && !j.final_sign_off_at && !j.cancelled_at));
   add('wonNoDate', jobs.filter(j => isWonJob(j) && !wonAt(j)));
   add('noSource', jobs.filter(j => !sourceKey(j.referral_source)), { of: jobs.length });
   if (ctx.seePay) {
@@ -21690,6 +21692,7 @@ function quoteExpiryOf(job, sent, nowMs){
   const from = Date.parse(String((sent && sent.quote_last_sent_at) || ''));
   if (!sent || !sent.quote_sent_at || !Number.isFinite(from)) return none;
   if (job.quote_approved_at || job.reapproval_required_at || job.signed_at) return none;
+  if (job.status === 'ACCEPTED' || job.status === 'COMPLETED') return none;
   if (Number(job.signed_contract_total) > 0 || Number(job.amount_paid) > 0) return none;
   const validUntil = new Date(from + 30 * DAY).toISOString().slice(0, 10);
   return { validUntil, expired: nowMs >= Date.parse(validUntil) + 1.5 * DAY };
@@ -29494,9 +29497,13 @@ async function deleteJob(){
     sheet left to show it on. The read first, so a job that never had a link
     never reports one it could not close. */
 async function closeLinksOfDeletedJob(job){
-  const { data, error } = await db.from('job_payments').select('payment_url')
-    .eq('job_sync_id', job.sync_id).eq('status', 'pending');
-  if(!error && !(data || []).some(p => p.payment_url)) return;
+  // Payments are hidden from whoever may not see money: their list is always
+  // empty, which is not "no links". The server may still close them.
+  if(hasPerm('SEE_MONEY')){
+    const { data, error } = await db.from('job_payments').select('payment_url')
+      .eq('job_sync_id', job.sync_id).eq('status', 'pending');
+    if(!error && !(data || []).some(p => p.payment_url)) return;
+  }
   const end = await closeCancelledLinks(job);
   if(end === 'failed' || end === 'stuck')
     savedNote(tr('jobDeleteLinksOpen', job.customer_name || tr('jobUntitled')), 'err');
@@ -32365,6 +32372,11 @@ async function openCompose(opts){
     // folder useless.
     draftId: o.draftId || null,
     draftSaving: false, draftSavedAt: 0,
+    // The row has a time on it and the sweep may take it at any moment. Saving
+    // a change takes the time off (saveComposeDraft), and `unscheduled` says so.
+    armed: !!o.armed, unscheduled: false,
+    // Said again after every save, which writes over the same line.
+    notice: o.armed ? '' : o.notice || '',
   };
   // setT, not textContent: the key travels with the title, so a language
   // change rewrites "Reply" as "Responder" instead of the markup's "New email".
@@ -32607,11 +32619,27 @@ async function saveComposeDraft(){
     body: $('mc_body').value.slice(0, 100000),
     job_sync_id: c.jobSyncId || null,
     updated_at: new Date().toISOString(),
+    // Still a quote when it is opened again: sending it stamps the job.
+    ...(c.quoteSendFor ? { quote_send_for: c.quoteSendFor } : {}),
+    // The sweep sends whatever is in the row when the time comes, and this may
+    // be half a sentence. The time comes off with the first change.
+    ...(c.armed ? { send_at: null } : {}),
   };
   c.draftSaving = true;
   try {
-    let res;
-    if (c.draftId) res = await db.from('mail_drafts').update(row).eq('id', c.draftId).select('id').maybeSingle();
+    let res, went = false;
+    if (c.draftId) {
+      let q = db.from('mail_drafts').update(row).eq('id', c.draftId);
+      // Not once the sweep has it: that row is the letter that went.
+      if (c.armed) q = q.is('send_state', null);
+      res = await q.select('id').maybeSingle();
+      if (c.armed && !res.error && !res.data) {
+        const now = await db.from('mail_drafts').select('send_state').eq('id', c.draftId).maybeSingle();
+        went = ['sending', 'sent'].includes(now.data && now.data.send_state);
+      }
+      // What he has typed since is kept, as a draft of its own.
+      if (went) { composeEarlierWent(c); res = await db.from('mail_drafts').insert(row).select('id').maybeSingle(); }
+    }
     else           res = await db.from('mail_drafts').insert(row).select('id').maybeSingle();
     // A draft that failed to save must not claim it saved. The note says what
     // happened and the next edit tries again.
@@ -32620,17 +32648,32 @@ async function saveComposeDraft(){
     if (!res.data || !res.data.id) { msg('mc_msg', tr('mailDraftGone'), 'err'); return false; }
     c.draftId = res.data.id;
     c.draftSavedAt = Date.now();
+    if (c.armed) { c.armed = false; c.unscheduled = true; }
     const when = new Date().toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' });
     // Said every time there are files, not once: he picked them AFTER the first
     // save as often as before it, and a warning he saw ten minutes ago is not a
     // warning. The files are real and will send; they just are not in the draft.
-    msg('mc_msg', c.files.length
-      ? tr('mailDraftSaved', when) + ' ' + tr('mailDraftNoFiles')
-      : tr('mailDraftSaved', when), 'ok');
-    return true;
+    const said = [tr('mailDraftSaved', when)];
+    if (c.unscheduled) said.push(tr('mailDraftUnscheduled'));
+    if (c.files.length) said.push(tr('mailDraftNoFiles'));
+    if (c.notice && !said.includes(c.notice)) said.push(c.notice);
+    msg('mc_msg', said.join(' '), said.length > 1 ? 'info' : 'ok');
+    // Nothing is scheduled on the back of this: he has to know first that the
+    // earlier version went.
+    return !went;
   } finally {
     c.draftSaving = false;
   }
+}
+
+/* The scheduled letter left while he was still changing it. What is on screen
+   is another letter from here on: its own send id, or mail-send would answer
+   with the first one's "sent", and no claim on the first one's row. */
+function composeEarlierWent(c){
+  c.armed = c.unscheduled = false;
+  c.draftId = null;
+  c.clientSendId = crypto.randomUUID();
+  c.notice = tr('mailScheduledWent');
 }
 
 /* Removes the draft row, after a send or a deliberate discard. Quiet on
@@ -32676,11 +32719,14 @@ async function openMailDraft(id){
   // cannot be read, the draft stays closed and says why.
   const parent = data.kind === 'reply' ? await mailDraftParent(data) : null;
   if (parent && parent.error) { mailSyncNote(plainError(parent.error.message), true); return; }
+  const armed = !!data.send_at && data.send_state !== 'failed';
   await openCompose({
+    armed,
     replyToMessageId: parent ? parent.id : null,
     threadId: parent ? data.thread_id : null,
     // The forwarded files are not in the draft, and the letter looks complete.
-    notice: data.kind === 'forward' ? tr('mailDraftNoFiles') : '',
+    notice: armed ? tr('mailDraftIsScheduled', new Date(data.send_at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }))
+      : data.kind === 'forward' ? tr('mailDraftNoFiles') : '',
     to: data.to_text, cc: data.cc_text, bcc: data.bcc_text,
     subject: data.subject, body: data.body,
     // A draft with no account was written from FenceFlowApp, or had no sender;
@@ -32693,7 +32739,7 @@ async function openMailDraft(id){
     // A letter waiting or going out keeps its send id: if the sweep takes it
     // while he sends it by hand, mail-send refuses the second copy. One that
     // failed needs a new id, because the old one only answers "duplicate".
-    clientSendId: data.send_at && data.send_state !== 'failed' ? data.client_send_id : null,
+    clientSendId: armed ? data.client_send_id : null,
   });
 }
 
@@ -32884,6 +32930,12 @@ async function sendCompose(){
     if (c.quoteSendFor) payload.hide_cta_url = true;
     const { status, body } = await mailFn('mail-send', payload);
     if (mailCompose !== c) return;
+    // "duplicate" on the first press means the sweep sent it: the version that
+    // was scheduled, not the one on screen.
+    if (body.duplicate && c.armed && !c.unconfirmed && composeDirty() && ['sent', 'sending'].includes(body.state)) {
+      composeEarlierWent(c);
+      return msg('mc_msg', c.notice, 'err');
+    }
     if (body.state === 'sent') return composeSent(c, body);
     if (!status || body.state === 'sending') {
       // It may have gone. The same id stays, so another press of Send can
@@ -32949,7 +33001,7 @@ async function closeCompose(){
   clearTimeout(mailDraftTimer);
   if (c && !c.done && composeDirty()) {
     await saveComposeDraft();
-    if (c.draftId) mailSyncNote(tr('mailDraftKept'), false);
+    if (c.draftId) mailSyncNote([tr('mailDraftKept'), c.unscheduled ? tr('mailDraftUnscheduled') : ''].join(' ').trim(), false);
   }
   $('mailOverlay').classList.remove('on');
   mailCompose = null;

@@ -17,6 +17,12 @@
 --   does not change, and stamps quote_last_sent_at. So no app update is needed,
 --   and no caller can set the column itself.
 --
+--   The phone also writes that date back with every ordinary edit of a job,
+--   because it saves the whole row (JobSync.kt). That is not a send. So the
+--   stamp is given only when the date is new, or when nothing else in the row
+--   changed except what a send itself may change: the status out of DRAFT, and
+--   the email address the quote went to.
+--
 -- QUOTES ALREADY OUT
 --   They start their 30 days when this file runs, not on the day they were
 --   sent. The column is added with now() as its default, which gives every
@@ -60,7 +66,8 @@ begin
     return new;
 end $$;
 
--- Runs only when an UPDATE names quote_sent_at, which is what sending does.
+-- Runs only when an UPDATE names quote_sent_at: a send, or a phone saving a
+-- whole job. See HOW IT IS KEPT for how the two are told apart.
 -- A crew phone may not write that column (00_protect_job_money puts it back),
 -- so it may not restart the 30 days either.
 create or replace function public.stamp_quote_last_sent()
@@ -69,10 +76,18 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+    -- What a send may change besides the date itself, and the two edit clocks.
+    of_a_send constant text[] := array['quote_sent_at', 'quote_last_sent_at',
+                                       'status', 'email', 'updated_at', 'edit_version'];
+    first_send boolean := new.quote_sent_at is distinct from old.quote_sent_at;
+    nothing_else boolean := (to_jsonb(new) - of_a_send) = (to_jsonb(old) - of_a_send)
+        and (new.status is not distinct from old.status
+             or (old.status::text = 'DRAFT' and new.status::text = 'SENT'));
 begin
     if new.quote_sent_at is null then
         new.quote_last_sent_at := null;
-    elsif public.money_caller_trusted() then
+    elsif (first_send or nothing_else) and public.money_caller_trusted() then
         new.quote_last_sent_at := now();
     end if;
     return new;

@@ -19,7 +19,7 @@
 --      The contract says the notice takes effect when it is received.
 --
 -- TO UNDO: re-run PART 2 and PART 3 of r71, then
---   drop function if exists public.cancellation_notice_at(uuid, uuid);
+--   drop function if exists public.cancellation_notice_at(uuid, uuid, timestamptz);
 --   drop table if exists public.job_cancel_requests;
 -- ============================================================
 
@@ -78,13 +78,25 @@ create policy job_cancel_requests_resolve on public.job_cancel_requests
         and resolved_by = (select auth.uid())
     );
 
+-- A company that is switched off sees nothing here, as on every other table.
+drop policy if exists job_cancel_requests_not_suspended on public.job_cancel_requests;
+create policy job_cancel_requests_not_suspended on public.job_cancel_requests
+    as restrictive for all
+    using (not public.company_is_suspended())
+    with check (not public.company_is_suspended());
+
 comment on table public.job_cancel_requests is
   'A customer asked, from their quote page, to cancel a job. Written only by the quote-view service-role function; the office may only mark one resolved. Does not cancel anything. Carries no money.';
 
 -- ------------------------------------------------------------------------
 -- PART 2  the day the cancellation counts from
+--
+-- A request made before the contract was signed is not a notice to cancel that
+-- contract: she asked, was talked round, and signed. Without this, a request
+-- nobody marked "keeping the job" would hand back everything on any later
+-- cancellation, however late, because it is always before the deadline.
 -- ------------------------------------------------------------------------
-create or replace function public.cancellation_notice_at(p_company uuid, p_job_sync uuid)
+create or replace function public.cancellation_notice_at(p_company uuid, p_job_sync uuid, p_signed_at timestamptz)
 returns timestamptz
 language sql
 stable
@@ -95,10 +107,11 @@ as $$
     (select r.asked_at from public.job_cancel_requests r
       where r.company_id = p_company and r.job_sync_id = p_job_sync
         and r.resolved_at is null
+        and r.asked_at >= p_signed_at
       limit 1),
     now());
 $$;
-revoke all on function public.cancellation_notice_at(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.cancellation_notice_at(uuid, uuid, timestamptz) from public, anon, authenticated;
 
 -- r71's function. The one change: `cool` compares cancellation_notice_at(...)
 -- where it compared now().
@@ -143,7 +156,7 @@ as $$
   ),
   cool as (
     select j.signed_at is not null
-             and public.cancellation_notice_at(j.company_id, j.sync_id)
+             and public.cancellation_notice_at(j.company_id, j.sync_id, j.signed_at)
                  < public.cooling_off_deadline(j.signed_at, (select tz from zone))
              as inside,
            public.cooling_off_deadline(j.signed_at, (select tz from zone)) as ends
@@ -204,7 +217,7 @@ begin
      where cs.company_id = new.company_id;
 
     v_inside := new.signed_at is not null
-                and public.cancellation_notice_at(new.company_id, new.sync_id)
+                and public.cancellation_notice_at(new.company_id, new.sync_id, new.signed_at)
                     < public.cooling_off_deadline(new.signed_at, v_tz);
 
     v_ordered := new.materials_ordered_at is not null
@@ -229,7 +242,7 @@ begin
     if not exists (select 1 from pg_trigger where tgname = 'jobs_freeze_cancellation_retained') then
         raise exception 'r84: apply r71 first -- nothing writes down what a cancellation kept';
     end if;
-    if public.cancellation_notice_at(gen_random_uuid(), gen_random_uuid()) <> now() then
+    if public.cancellation_notice_at(gen_random_uuid(), gen_random_uuid(), now()) <> now() then
         raise exception 'r84: with no request, a cancellation must count from now';
     end if;
 end $$;

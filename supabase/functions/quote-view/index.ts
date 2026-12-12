@@ -611,9 +611,8 @@ function decodeSignaturePng(raw: unknown): SignatureDecode {
  * a re-approval is pending, it shows contract_total as it always did, falling
  * back to the lines when nothing is priced yet.
  *
- * ok is false when a read failed. The page view shrugs that off, as it always
- * has; an approval refuses rather than record a figure built from half the
- * data.
+ * ok is false when a read failed. The page then asks the reader to try again,
+ * and an approval refuses rather than record a figure built from half the data.
  */
 async function pageFigures(admin: ReturnType<typeof createClient>, job: QuoteJob) {
   // in_accepted_total says which orders the accepted price already contains;
@@ -1176,7 +1175,8 @@ const NO_EXPIRY: QuoteExpiry = { validUntil: null, expired: false };
 /**
  * The last day this quote can be approved, as a calendar date, and whether that
  * day is over. No date at all when it was never sent, when it is or was agreed
- * to (approved, signed, or waiting for a re-approval), or when money is on it.
+ * to (approved, signed, waiting for a re-approval, or marked accepted or
+ * finished by the office after a yes on the phone), or when money is on it.
  *
  * The day is over only once it has ended everywhere on earth (UTC-12), so no
  * homeowner is refused on the date her own page calls valid.
@@ -1189,6 +1189,7 @@ function quoteExpiryOf(
   const from = Date.parse(String(sent?.quote_last_sent_at ?? ""));
   if (!sent?.quote_sent_at || !Number.isFinite(from)) return NO_EXPIRY;
   if (job.quote_approved_at || job.reapproval_required_at || job.signed_at) return NO_EXPIRY;
+  if (job.status === "ACCEPTED" || job.status === "COMPLETED") return NO_EXPIRY;
   if (Number(job.accepted_total) > 0 || Number(job.signed_contract_total) > 0) return NO_EXPIRY;
   if (Number(job.amount_paid) > 0) return NO_EXPIRY;
   const validUntil = new Date(from + QUOTE_VALID_DAYS * DAY_MS).toISOString().slice(0, 10);
@@ -1358,8 +1359,15 @@ Deno.serve(async (req) => {
   // approve as before (without recording the figure) until the column lands.
   const canRecordAcceptance = !lacksAcceptanceColumns(jobError);
   if (!canRecordAcceptance) {
-    ({ data: job } = await admin.from("jobs").select(JOB_COLUMNS).eq("quote_token", token).maybeSingle());
+    ({ data: job, error: jobError } = await admin.from("jobs").select(JOB_COLUMNS).eq("quote_token", token).maybeSingle());
   }
+  // A lookup that failed is not a quote that is gone. The page says "no longer
+  // available" for a 404, and a homeowner told that does not come back.
+  const tryAgain = (what: string) => {
+    console.error("quote-view could not read", what);
+    return json({ code: "try_again", error: "We could not load this quote just now. Please try again in a moment." }, 500);
+  };
+  if (jobError) return tryAgain("the job");
   if (!job || job.deleted_at) return json({ error: "That quote is no longer available." }, 404);
 
   // Suspension reaches the public pages too. This runs as the service role,
@@ -1390,6 +1398,7 @@ Deno.serve(async (req) => {
   if (allowedError || allowed !== true) {
     if (allowedError) {
       console.error("quote-view: company_allowed", job.company_id, allowedError.message);
+      return tryAgain("whether the company is active");
     }
     return json({ error: "That quote is no longer available." }, 404);
   }
@@ -1412,6 +1421,16 @@ Deno.serve(async (req) => {
         return json({
           code: "quote_expired",
           error: "This quote has expired, so it can't be approved. Ask your contractor for an updated one.",
+        }, 409);
+      }
+      // She asked to cancel and nobody has answered. An approval now would put a
+      // new contract beside that request, and paying it is refused anyway.
+      const waiting = canAskToCancel(job) ? await readCancelRequest(admin, job) : null;
+      if (waiting?.askedAt) {
+        return json({
+          code: "cancel_requested",
+          askedAt: waiting.askedAt,
+          error: "You asked to cancel this job. Contact your contractor if you want to go ahead after all.",
         }, 409);
       }
     }
@@ -1769,7 +1788,8 @@ Deno.serve(async (req) => {
     reapprovalRunLabel = String(withdrawal?.run_label ?? "").trim();
   }
 
-  const [{ data: company }, figures, { data: runs }, { data: houseMarkers }, { data: conn },
+  const [{ data: company, error: companyError }, figures, { data: runs, error: runsError },
+         { data: houseMarkers }, { data: conn, error: connError },
          signatureUrl, paymentMethods, jobPayLink, plan, license, expiryRead, cancelRequest] =
     await Promise.all([
       admin.from("companies").select("name, phone, email, logo_path").eq("id", job.company_id).single(),
@@ -1822,6 +1842,15 @@ Deno.serve(async (req) => {
       readQuoteExpiry(admin, job),
       canAskToCancel(job) ? readCancelRequest(admin, job) : Promise.resolve(null),
     ]);
+
+  // A quote with a piece missing looks like a finished one: a total without the
+  // extra work she signed for, no fence on the drawing, nobody's name on it, no
+  // card button. So the page asks her to try again instead. The house marker
+  // only moves the drawing on the photo, so it is let go.
+  if (!figures.ok) return tryAgain("the price");
+  if (runsError) return tryAgain("the fence lines");
+  if (companyError) return tryAgain("the company");
+  if (connError) return tryAgain("the card connection");
 
   // The first open is worth knowing about; later opens are just reading.
   if (!job.quote_viewed_at) {
