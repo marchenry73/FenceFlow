@@ -3518,3 +3518,10 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - A deposit link you emailed separately still works after the quote expires.
   - Copying the quote link in the office counts as sending it, so it also restarts the 30 days.
 
+- **2026-12-12, cycle 4: your get-a-quote page can show a rough price range.** The homeowner picks a fence and a length and sees, for example, "$3,700 – $5,800", marked "Rough estimate, not a quote". It is off for every company until they switch it on. The new lead's notes say what they picked and the range that goes with it.
+  - **You need to:** deploy lead-intake first, then the website. No SQL. Then, in Settings under "Your get-a-quote page", type your lowest and highest price per foot, installed, and switch it on.
+  - I did not use your pricing tiers: they hold labour only, so the range would be far too low.
+  - No range is shown under 20 ft, over 2,000 ft, or when the footage comes to less than your minimum job charge.
+  - A competitor who tries many lengths could work out roughly what you charge per foot. Any range gives that away.
+  - Not looked at in a browser.
+

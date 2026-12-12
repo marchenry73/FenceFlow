@@ -3716,3 +3716,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **The accepted price on the office page:** `office-accepted-price` allows only the money layer to read `accepted_total` there. So the server checks that figure itself, and the office asks the database to leave those jobs out; the page never receives it. The guard is unchanged. That scan looks for `.accepted_total` in code, so it would not notice a figure fetched by a query string.
 - **Tests:** a509 (15), plus a re-send case in a502. a500, a404 and a67 only gained the new page functions in their lists. Full suite 507 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **Not checked:** the SQL on Postgres (none here), a browser, the app's PDF.
+
+## 2026-12-12, cycle 4, third item: a price range on the get-a-quote page (a510, owner decision 2)
+- **What:** `settings.lead_price_range` holds a switch and a low and high installed price per foot for each fence type. lead-intake answers a GET with the types on offer and a rounded range; lead.html shows it in en/es/fr. The lead's notes carry the pick and the server's own range.
+- **Why these prices:** pricing_tiers holds labour only. A range from it would be far too low and would show labour rates.
+- **Strongest argument against:** the per-foot price can be worked out by asking for many lengths. Answer: true of any range; the figures are rounded and the Settings text says so.
+- **Assumptions:** 20 to 2,000 ft. No range when the footage comes to less than the minimum job charge. The setting sits inside the existing get-a-quote panel, because gate a241 fixes the number of Settings panels.
+- **Tests:** a510 (12), running the real function, page script and office code. Full suite 508 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. One space was added to lead-intake after that run; the tests that read it were run again and pass.
+- **Not checked:** a browser, light/dark or 360px by eye, the live database, Deno types.

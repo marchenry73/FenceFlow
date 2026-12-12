@@ -31,7 +31,10 @@
   - [ ] Not built: the date on the phone's own PDF (the app can't be compiled here). The downloaded copy from the quote page has it.
   - [ ] A deposit link the office emailed by itself stays payable after the quote expires. Only the quote page is closed.
   - [ ] By eye, after the SQL is run, light and dark, at 360px, en/es/fr: "Valid until" on quote.html and under the quote status on the job sheet.
-- [ ] NEXT: Price range on lead.html (owner approved, see below). The pricing tiers hold LABOUR only, so a range built from them would be far too low and would show labour rates. Plan: each company types its own installed low and high price per foot in Settings, off by default, stored in company_settings (no SQL).
+  - [ ] Follow-up emails may still nudge about an expired quote. Left as is: the page tells the customer to ask for a new one.
+- [x] (cycle 4, a510) Price range on lead.html. Each company types its own installed low and high price per foot in Settings, beside the get-a-quote link. Off by default, no SQL. Not built from the pricing tiers: those hold LABOUR only. OWNER: deploy lead-intake first, then the website.
+  - [ ] By eye, light and dark, at 360px, en/es/fr: the price range box in Settings, and lead.html with the switch on.
+  - [ ] Found on the way: lead-intake's refusals ("A phone number or an email…") reach Spanish and French homeowners in English. NEXT.
 - [ ] (r) Customer cancellation: the homeowner cannot ask to cancel or decline online, and is never shown the cancellation terms.
 - [ ] (r) Sending the finished-job photos to the customer: not built.
 - [ ] (r) 1099, W-2 and pay stub documents: not built. Needs the owner's accountant first.

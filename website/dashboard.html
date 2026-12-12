@@ -792,6 +792,9 @@
   .pm-row{display:flex;gap:8px;align-items:flex-start;margin-top:8px}
   .pm-row input{flex:1 1 0;min-width:0}
   .pm-row button{flex:0 0 auto}
+  .lr-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-top:8px;font-size:14px}
+  .lr-row input{min-width:0;min-height:44px}
+  .lr-head{font-size:12px;color:var(--muted);margin-top:14px}
   /* ---- the hero band ----------------------------------------------------
      The one figure the owner opens this tab for, said once and said large,
      in the brand's own steel. Everything else on the page is white cards;
@@ -3981,6 +3984,27 @@
         <div style="display:flex;gap:8px;align-items:center;margin:10px 0 18px;flex-wrap:wrap">
           <button class="btn btn-sm" id="copyLeadLink" data-t="leadPageCopyBtn">Copy my link</button>
           <span class="sub" id="leadLinkNote"></span>
+        </div>
+
+        <!-- The rough price range on that page. Off until this company switches
+             it on. Stored whole in company_settings.settings ->
+             'lead_price_range'; only lead-intake reads it, and it sends the
+             homeowner a rounded range, never these per-foot prices. Same rules
+             as the payment panel below: hidden from anyone who cannot change
+             it, and locked until a read of what is stored has succeeded. Rows
+             are WIZ_FENCE_TYPES; tests/a510 holds the lists together. -->
+        <div id="leadRangePanel" style="display:none;margin:0 0 18px;padding:12px;border:1px solid var(--line);border-radius:10px">
+          <h3 class="pm-h3" style="margin-top:0" data-t="leadRangeHead">Price range on your get-a-quote page</h3>
+          <p class="sub" data-t="leadRangeSub">A homeowner picks a fence and a length and sees a rough range, marked as an estimate and not a quote. They never see these per-foot prices, but someone trying many lengths could work them out roughly.</p>
+          <div class="msg" id="leadRangeMsg"></div>
+          <label class="pm-switch">
+            <input type="checkbox" id="lr_on" disabled>
+            <span data-t="leadRangeOn">Show a price range</span>
+          </label>
+          <p class="pm-hint" data-t="leadRangeHint">Type what a customer pays for a foot of finished fence, installed, everything included: your lowest and your highest. Leave a fence empty and it is not offered. If the footage comes to less than your minimum job charge, no range is shown.</p>
+          <div class="lr-row lr-head"><span></span><span id="lrh_low" data-t="leadRangeLow">Low, $ per foot</span><span id="lrh_high" data-t="leadRangeHigh">High, $ per foot</span></div>
+          <div id="leadRangeRows"></div>
+          <div style="margin-top:14px"><button class="btn btn-sm" id="saveLeadRange" type="button" data-t="leadRangeSaveBtn" disabled>Save price range</button></div>
         </div>
 
         <h2 data-t="settingsFormHead">Business Settings</h2>
@@ -30716,6 +30740,118 @@ async function savePaymentMethods(){
   }
 }
 
+/* ---------- the price range on the get-a-quote page ----------
+   THE SHAPE:  { on, rates: { WOOD:{low,high}, ... } }, written whole, because
+   save_company_settings() merges only the top level. The prices are typed for
+   this and nothing else: pricing_tiers holds labour only, so a range from it
+   would be far too low and would publish what the crew costs. */
+let leadRangeLoaded = false;
+
+/** What was typed -> the object to store, or the message key saying why not. Pure.
+    `rows`: [{ type, low, high, bad }], bad = the browser could not read a box. */
+function leadRangeFromForm(on, rows){
+  const rates = {};
+  for (const r of rows) {
+    const low = String(r.low ?? '').trim(), high = String(r.high ?? '').trim();
+    if (!r.bad && !low && !high) continue;
+    const a = Number(low), b = Number(high);
+    if (r.bad || !low || !high || !(a > 0) || !(b > 0) || b > 1000) return { error: 'leadRangeBad', which: r.type };
+    // Equal prices would be one price dressed up as a range.
+    if (!(b > a)) return { error: 'leadRangeOrder', which: r.type };
+    rates[r.type] = { low: a, high: b };
+  }
+  if (on && !Object.keys(rates).length) return { error: 'leadRangeEmpty' };
+  return { value: { on: !!on, rates } };
+}
+
+/** One fixed shape, whatever was stored (or nothing). Pure. */
+function canonLeadRange(v){
+  const s = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+  const rates = {};
+  WIZ_FENCE_TYPES.forEach(t => {
+    const r = s.rates && s.rates[t];
+    if (r) rates[t] = { low: Number(r.low) || 0, high: Number(r.high) || 0 };
+  });
+  return { on: s.on === true, rates };
+}
+
+const leadRangeBoxes = () => Array.from(document.querySelectorAll('#leadRangePanel input'));
+
+function fillLeadRange(v){
+  const c = canonLeadRange(v);
+  $('lr_on').checked = c.on;
+  WIZ_FENCE_TYPES.forEach(t => {
+    $('lr_' + t + '_low').value = (c.rates[t] && c.rates[t].low) || '';
+    $('lr_' + t + '_high').value = (c.rates[t] && c.rates[t].high) || '';
+  });
+}
+
+/** ok:false means the read FAILED -- never treated as "nothing stored". */
+async function readStoredLeadRange(){
+  try {
+    const { data, error } = await db.from('company_settings')
+      .select('lead_price_range:settings->lead_price_range')
+      .eq('company_id', profile.company_id).maybeSingle();
+    return error ? { ok: false, error } : { ok: true, value: data?.lead_price_range ?? null };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+async function loadLeadRange(){
+  const panel = $('leadRangePanel');
+  if (!panel) return;
+  if (!canEdit()) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  const box = $('leadRangeRows');
+  if (!box.childElementCount) {
+    const keys = { VINYL:'fenceTypeVinyl', WOOD:'fenceTypeWood', CHAIN_LINK:'fenceTypeChainLink', ALUMINUM:'fenceTypeAluminum',
+      ORNAMENTAL_IRON:'fenceTypeOrnamentalIron', SPLIT_RAIL:'fenceTypeSplitRail', COMPOSITE:'fenceTypeComposite' };
+    // Each box is named by its row and its column heading. data-t on the words,
+    // so a language change reaches these like the rest.
+    const cell = (t, side) => `<input id="lr_${t}_${side}" type="number" inputmode="decimal" step="any" min="0" autocomplete="off" aria-labelledby="lr_${t}_n lrh_${side}" disabled>`;
+    box.innerHTML = WIZ_FENCE_TYPES.map(t => `
+      <div class="lr-row"><span id="lr_${t}_n" data-t="${keys[t]}">${esc(tr(keys[t]))}</span>
+        ${cell(t, 'low')}${cell(t, 'high')}</div>`).join('');
+  }
+  leadRangeLoaded = false;
+  $('saveLeadRange').disabled = true;
+  leadRangeBoxes().forEach(e => { e.disabled = true; });
+  const got = await readStoredLeadRange();
+  if (!got.ok) {
+    console.error('loadLeadRange failed:', got.error);
+    return msg('leadRangeMsg', tr('leadRangeLoadFailed'), 'err');
+  }
+  fillLeadRange(got.value);
+  leadRangeBoxes().forEach(e => { e.disabled = false; });
+  $('leadRangeMsg').className = 'msg';
+  leadRangeLoaded = true;
+  $('saveLeadRange').disabled = false;
+}
+
+async function saveLeadRange(){
+  if (!canEdit() || !leadRangeLoaded) return;
+  const built = leadRangeFromForm($('lr_on').checked, WIZ_FENCE_TYPES.map(t => {
+    const lo = $('lr_' + t + '_low'), hi = $('lr_' + t + '_high');
+    return { type: t, low: lo.value, high: hi.value, bad: !!(lo.validity?.badInput || hi.validity?.badInput) };
+  }));
+  if (built.error) return msg('leadRangeMsg', tr(built.error, built.which ? wizFenceTypeLabel(built.which) : ''), 'err');
+  const btn = $('saveLeadRange');
+  btn.disabled = true;
+  try {
+    const { error } = await db.rpc('save_company_settings', { new_settings: { lead_price_range: built.value } });
+    if (error) return msg('leadRangeMsg', tr('leadRangeSaveFailed', error.message), 'err');
+    // save_company_settings() returns nothing, so "Saved" is only said about
+    // what a read gives back.
+    const back = await readStoredLeadRange();
+    if (!back.ok || JSON.stringify(canonLeadRange(back.value)) !== JSON.stringify(canonLeadRange(built.value)))
+      return msg('leadRangeMsg', tr('leadRangeVerifyFailed'), 'err');
+    msg('leadRangeMsg', tr(built.value.on ? 'leadRangeSavedOn' : 'leadRangeSavedOff'), 'ok');
+  } finally {
+    btn.disabled = !leadRangeLoaded;
+  }
+}
+
 /* ---------- plan shape ----------
    The page matches what was bought. Solo is one person estimating and
    invoicing -- pipeline, crew, time and reports are Crew-plan features, so
@@ -33969,6 +34105,7 @@ function switchTab(name){
   // when what is stored cannot be read, and that must not depend on the
   // business-settings load beside it succeeding.
   if(name==='settings') loadPaymentMethods().catch(e=>console.error('loadPaymentMethods threw:', e));
+  if(name==='settings') loadLeadRange().catch(e=>console.error('loadLeadRange threw:', e));
   // Billing, for exactly the reason Settings above is reloaded on open, and
   // reported the same way: "I am not able to see what plan I am on." It had
   // one caller, the tail of loadAll, so the plan line showed whatever was true
@@ -34543,6 +34680,7 @@ $('pm_other_add')?.addEventListener('click',()=>{
 });
 
 $('savePayMethods').addEventListener('click',()=>{ savePaymentMethods().catch(e=>msg('payMethMsg', tr('payMethSaveFailed', e?.message ?? e), 'err')); });
+$('saveLeadRange').addEventListener('click',()=>{ saveLeadRange().catch(e=>msg('leadRangeMsg', tr('leadRangeSaveFailed', e?.message ?? e), 'err')); });
 // The logo's own two buttons. Caught here rather than left to float, the same
 // way savePayMethods above is: an upload that throws mid-way must say so in
 // the panel, not only in the console.

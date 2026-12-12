@@ -43,6 +43,13 @@
   input,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;
         font-size:16px;font-family:inherit}
   textarea{min-height:80px;resize:vertical}
+  input,select{min-height:46px}
+  select{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;
+        font-size:16px;font-family:inherit;background:#fff;color:var(--text)}
+  .range{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;
+        background:var(--paper);font-size:14px;line-height:1.45}
+  .range b{display:block;font-size:20px;margin:2px 0 4px}
+  .range[hidden],#fenceBox[hidden],.range b[hidden]{display:none}
   .btn{display:block;width:100%;background:var(--cta);color:var(--on-cta);border:none;
        padding:14px;border-radius:9px;font-weight:700;font-size:16px;cursor:pointer;margin-top:16px}
   .btn:hover{background:var(--cta-hover)}
@@ -74,6 +81,18 @@
     <label data-t="email">Email</label><input id="f_email" type="email" autocomplete="email">
     <label data-t="address">Property address</label><input id="f_addr" autocomplete="street-address"
       placeholder="Street, City, ST ZIP" data-t="addressPh">
+    <!-- Only for a company that switched on a price range (Settings in the
+         office). Hidden until lead-intake says so, and a failure to ask leaves
+         it hidden: the form works the same without it. -->
+    <div id="fenceBox" hidden>
+      <label for="f_type" data-t="fenceType">Type of fence</label>
+      <select id="f_type"></select>
+      <label for="f_feet" data-t="fenceFeet">About how many feet?</label>
+      <input id="f_feet" type="number" inputmode="numeric" step="any" autocomplete="off">
+      <div class="range" id="range" role="status" aria-live="polite" hidden>
+        <span id="rangeHead"></span><b id="rangeFigures"></b><span id="rangeNote"></span>
+      </div>
+    </div>
     <label data-t="want">What are you looking for?</label>
     <textarea id="f_notes" placeholder="Around 120 ft of wood privacy fence, one gate…" data-t="wantPh"></textarea>
     <button class="btn" id="go" type="submit" data-t="submit">Request my quote</button>
@@ -96,6 +115,12 @@ const L = {
     address: 'Property address', addressPh: 'Street, City, ST ZIP',
     want: 'What are you looking for?',
     wantPh: 'Around 120 ft of wood privacy fence, one gate…',
+    fenceType: 'Type of fence', fenceFeet: 'About how many feet?', pickOne: 'Choose one',
+    rangeHead: 'Rough estimate, not a quote',
+    rangeNote: 'Gates, removing an old fence and the ground itself can change it. You get the real price after a visit.',
+    rangeNone: 'We can’t give a rough price for this one here. Send your request and you’ll get a real price.',
+    type_VINYL: 'Vinyl', type_WOOD: 'Wood', type_CHAIN_LINK: 'Chain link', type_ALUMINUM: 'Aluminum',
+    type_ORNAMENTAL_IRON: 'Ornamental iron', type_SPLIT_RAIL: 'Split rail', type_COMPOSITE: 'Composite',
     submit: 'Request my quote',
     thanks: 'Got it — ',
     thanksTail: ' will call you back to set up your free quote. Thank you!',
@@ -110,6 +135,12 @@ const L = {
     address: 'Dirección de la propiedad', addressPh: 'Calle, ciudad, estado, código postal',
     want: '¿Qué está buscando?',
     wantPh: 'Unos 120 pies de cerca de madera de privacidad, un portón…',
+    fenceType: 'Tipo de cerca', fenceFeet: '¿Cuántos pies, más o menos?', pickOne: 'Elija una opción',
+    rangeHead: 'Estimación aproximada, no es un presupuesto',
+    rangeNote: 'Los portones, quitar una cerca vieja y el terreno pueden cambiarla. El precio real se lo damos después de una visita.',
+    rangeNone: 'Aquí no podemos darle un precio aproximado para esta cerca. Envíe su solicitud y le daremos un precio real.',
+    type_VINYL: 'Vinilo', type_WOOD: 'Madera', type_CHAIN_LINK: 'Malla ciclónica', type_ALUMINUM: 'Aluminio',
+    type_ORNAMENTAL_IRON: 'Hierro ornamental', type_SPLIT_RAIL: 'Riel partido', type_COMPOSITE: 'Compuesto',
     submit: 'Pedir mi presupuesto',
     thanks: 'Recibido — ',
     thanksTail: ' le llamará para concretar su presupuesto gratis. ¡Gracias!',
@@ -124,6 +155,12 @@ const L = {
     address: 'Adresse du bien', addressPh: 'Rue, ville, état, code postal',
     want: 'Que cherchez-vous ?',
     wantPh: 'Environ 120 pieds de clôture bois pleine, un portail…',
+    fenceType: 'Type de clôture', fenceFeet: 'Combien de pieds, environ ?', pickOne: 'Choisissez',
+    rangeHead: 'Estimation approximative, pas un devis',
+    rangeNote: 'Les portails, la dépose d’une ancienne clôture et le terrain peuvent la faire changer. Vous aurez le vrai prix après une visite.',
+    rangeNone: 'Nous ne pouvons pas donner ici de prix approximatif pour cette clôture. Envoyez votre demande et vous recevrez un vrai prix.',
+    type_VINYL: 'Vinyle', type_WOOD: 'Bois', type_CHAIN_LINK: 'Grillage', type_ALUMINUM: 'Aluminium',
+    type_ORNAMENTAL_IRON: 'Fer ornemental', type_SPLIT_RAIL: 'Clôture à lisses', type_COMPOSITE: 'Composite',
     submit: 'Demander mon devis',
     thanks: 'Bien reçu — ',
     thanksTail: ' vous rappellera pour organiser votre devis gratuit. Merci !',
@@ -223,6 +260,52 @@ if(!hasToken){
   $('nolink').classList.add('on');
 }
 
+// THE ROUGH PRICE RANGE. lead-intake works it out; this page never holds a
+// price per foot. Every failure here is silent on purpose: a range is an extra,
+// and the request form must never depend on it.
+const dollars=n=>'$'+Math.round(n).toLocaleString('en-US');
+async function askRange(query){
+  const r=await fetch(API+'/lead-intake?c='+encodeURIComponent(token)+query);
+  if(!r.ok) throw new Error('range '+r.status);
+  return r.json();
+}
+async function loadFenceTypes(){
+  if(!hasToken) return;
+  const j=await askRange('').catch(()=>null);
+  const types=(j && Array.isArray(j.types) ? j.types : []).filter(t=>L.en['type_'+t]);
+  if(!types.length) return;
+  const sel=$('f_type');
+  [''].concat(types).forEach(t=>{
+    const o=document.createElement('option');
+    o.value=t; o.textContent=tr(t ? 'type_'+t : 'pickOne');
+    sel.appendChild(o);
+  });
+  $('fenceBox').hidden=false;
+}
+// Only the newest question may be answered: an older reply arriving late would
+// put the price of another length under this one.
+let rangeAsk=0, rangeTimer=null;
+function rangeChanged(){
+  const mine=++rangeAsk;
+  clearTimeout(rangeTimer);
+  $('range').hidden=true;
+  const type=$('f_type').value, feet=Number($('f_feet').value);
+  if(!type || !(feet>0)) return;
+  rangeTimer=setTimeout(async ()=>{
+    const j=await askRange('&type='+encodeURIComponent(type)+'&feet='+encodeURIComponent(feet)).catch(()=>null);
+    if(mine!==rangeAsk || !j) return;
+    const e=j.estimate, has=!!e && e.low>0 && e.high>e.low;
+    $('rangeHead').textContent=has ? tr('rangeHead') : '';
+    $('rangeFigures').textContent=has ? dollars(e.low)+' – '+dollars(e.high) : '';
+    $('rangeFigures').hidden=!has;
+    $('rangeNote').textContent=tr(has ? 'rangeNote' : 'rangeNone');
+    $('range').hidden=false;
+  },400);
+}
+$('f_type').addEventListener('change',rangeChanged);
+$('f_feet').addEventListener('input',rangeChanged);
+loadFenceTypes();
+
 $('form').addEventListener('submit', async e=>{
   e.preventDefault();
   // Belt and braces. The form is hidden above, so this cannot be reached by
@@ -235,7 +318,8 @@ $('form').addEventListener('submit', async e=>{
     const r=await fetch(API+'/lead-intake?c='+encodeURIComponent(token),{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({name:$('f_name').value,phone:$('f_phone').value,
-        email:$('f_email').value,address:$('f_addr').value,notes:$('f_notes').value})});
+        email:$('f_email').value,address:$('f_addr').value,notes:$('f_notes').value,
+        fenceType:$('f_type').value,feet:$('f_feet').value})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(j.error||tr('sendError'));
     $('form').style.display='none';

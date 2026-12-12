@@ -7,11 +7,13 @@
  * nobody schedules a fence install from a calendar widget, they schedule a
  * site visit after a human calls back.
  *
- *   POST ?c=<leads_token>   {name, phone, email, address, notes}
+ *   POST ?c=<leads_token>   {name, phone, email, address, notes, fenceType?, feet?}
+ *   GET  ?c=<leads_token>[&type=WOOD&feet=120]   -> {types, estimate}
  *
- * The token names exactly one company and authorises exactly one thing:
- * creating a DRAFT lead there. Field lengths are capped and the per-company
- * flood check keeps a script from filling a pipeline with junk overnight.
+ * The token names exactly one company and authorises two things: creating a
+ * DRAFT lead there, and asking for a rough price range when that company has
+ * switched one on. Field lengths are capped and the per-company flood check
+ * keeps a script from filling a pipeline with junk overnight.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 
@@ -25,9 +27,76 @@ const json = (body: unknown, status = 200) =>
     headers: { ...cors, "Content-Type": "application/json" },
   });
 
+// ---------------------------------------------------------------------------
+// THE ROUGH PRICE RANGE (owner decision, 11 Dec 2026).
+//
+// A range, never one price, from the low and high INSTALLED price per foot the
+// company typed for this page (Settings, stored as settings.lead_price_range).
+// Not from pricing_tiers: those hold labour only, so a range from them would be
+// far too low and would publish what the company pays its crews.
+//
+// What leaves here is the fence types on offer and two rounded dollar figures.
+// The per-foot prices themselves are never sent. Somebody asking for many
+// lengths can still work out roughly what they are: any range gives that away.
+// ---------------------------------------------------------------------------
+const FENCE_WORDS: Record<string, string> = {
+  VINYL: "Vinyl", WOOD: "Wood", CHAIN_LINK: "Chain link", ALUMINUM: "Aluminum",
+  ORNAMENTAL_IRON: "Ornamental iron", SPLIT_RAIL: "Split rail", COMPOSITE: "Composite",
+};
+const MIN_FEET = 20;
+const MAX_FEET = 2000;
+
+type PriceRange = { low: number; high: number };
+type LeadPricing = { rates: Record<string, PriceRange>; minimum: number };
+
+/** The usable prices: none at all unless the company's own switch is on. */
+function leadPricingFrom(stored: unknown, minimumCharge: unknown): LeadPricing {
+  const out: LeadPricing = { rates: {}, minimum: Math.max(0, Number(minimumCharge) || 0) };
+  // deno-lint-ignore no-explicit-any
+  const s = stored as any;
+  if (s?.on !== true) return out;
+  for (const type of Object.keys(FENCE_WORDS)) {
+    const low = Number(s.rates?.[type]?.low);
+    const high = Number(s.rates?.[type]?.high);
+    if (low > 0 && high > low && Number.isFinite(high)) out.rates[type] = { low, high };
+  }
+  return out;
+}
+
+/**
+ * The range for one fence, rounded outward so it never reads as a quote. Null
+ * when there is no honest range: no prices, a length out of reach, or a fence so
+ * short that the company's minimum job charge, not the footage, sets the price.
+ */
+function estimateFor(p: LeadPricing, type: string, feet: number | null): PriceRange | null {
+  const rate = Object.hasOwn(p.rates, type) ? p.rates[type] : null;
+  if (!rate || feet === null || feet < MIN_FEET || feet > MAX_FEET) return null;
+  const low = rate.low * feet, high = rate.high * feet;
+  if (low < p.minimum) return null;
+  const step = (v: number) => v < 1_000 ? 50 : v < 10_000 ? 100 : v < 100_000 ? 500 : 1_000;
+  const out = { low: Math.floor(low / step(low)) * step(low), high: Math.ceil(high / step(high)) * step(high) };
+  return out.low > 0 ? out : null;
+}
+
+const feetFrom = (v: unknown): number | null => {
+  const n = Math.round(Number(String(v ?? "").trim() || NaN));
+  return Number.isFinite(n) && n > 0 && n <= 100_000 ? n : null;
+};
+
+/** Nothing on offer when the read fails: the form must work without a range. */
+async function readLeadPricing(admin: ReturnType<typeof createClient>, companyId: string): Promise<LeadPricing> {
+  const { data, error } = await admin.from("company_settings")
+    .select("range:settings->lead_price_range,minimum:settings->min_job_charge")
+    .eq("company_id", companyId).maybeSingle();
+  if (error) console.error("lead-intake: price range", companyId, error.message);
+  // deno-lint-ignore no-explicit-any
+  const row = (error ? null : data) as any;
+  return leadPricingFrom(row?.range, row?.minimum);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ error: "POST only." }, 405);
+  if (req.method !== "POST" && req.method !== "GET") return json({ error: "POST only." }, 405);
 
   const url = new URL(req.url);
   const token = (url.searchParams.get("c") ?? "").trim();
@@ -74,7 +143,17 @@ Deno.serve(async (req) => {
   }
   if (allowed !== true) return json({ error: "That company is not taking requests right now." }, 404);
 
-  const body = await req.json().catch(() => ({}));
+  // Past the same gate as a request: a company that is not taking requests
+  // quotes nobody a range either.
+  if (req.method === "GET") {
+    const pricing = await readLeadPricing(admin, co.id);
+    return json({
+      types: Object.keys(pricing.rates),
+      estimate: estimateFor(pricing, url.searchParams.get("type") ?? "", feetFrom(url.searchParams.get("feet"))),
+    });
+  }
+
+  const body = (await req.json().catch(() => null)) ?? {};
   const f = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
   const name = f(body.name, 120);
   const phone = f(body.phone, 40);
@@ -135,11 +214,27 @@ Deno.serve(async (req) => {
     .gte("created_at", hourAgo);
   if ((count ?? 0) >= 20) return json({ error: "Try again in a little while." }, 429);
 
+  // What she picked, and the range that goes with it, so whoever calls back
+  // knows which figures she has in mind. Worked out again here: never a figure
+  // the browser sent.
+  const fenceType = f(body.fenceType, 30);
+  const feet = feetFrom(body.feet);
+  const picked: string[] = [];
+  if (Object.hasOwn(FENCE_WORDS, fenceType)) {
+    picked.push(FENCE_WORDS[fenceType] + (feet ? `, about ${feet} ft` : "") + ".");
+    const range = feet ? estimateFor(await readLeadPricing(admin, co.id), fenceType, feet) : null;
+    const usd = (n: number) => "$" + n.toLocaleString("en-US");
+    if (range) picked.push(`Rough range on your quote page: ${usd(range.low)} to ${usd(range.high)}.`);
+  } else if (feet) {
+    picked.push(`About ${feet} ft.`);
+  }
+  const said = [notes, ...picked].filter(Boolean).join("\n");
+
   const { error } = await admin.from("jobs").insert({
     company_id: co.id,
     customer_name: name,
     phone, email, address,
-    notes: notes ? "From the website: " + notes : "",
+    notes: said ? "From the website: " + said : "",
     referral_source: "Website",
   });
   if (error) return json({ error: "Could not save the request just now." }, 500);
