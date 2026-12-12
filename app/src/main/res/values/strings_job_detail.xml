@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phase 6, item 2: the job screen's two pieces of permanent chrome, the tab
+  row above the cards and the action bar below them.
+
+  Both are REGIONS rather than controls, and a region with no name is the one
+  thing TalkBack cannot describe. The tab row and the action bar never move
+  and never scroll, so somebody navigating this screen by region meets them
+  on every job, four tabs' worth of content apart, with nothing to tell the
+  two of them apart. These are their names. They are paneTitle, not
+  contentDescription: a contentDescription on a container that holds buttons
+  competes with the buttons' own labels, and these containers hold nothing
+  but buttons.
+
+  Kept in a file of its own, as this app keeps a feature's strings, and held
+  to three-way parity by StringFileParityTest.
+
+  The four tab labels themselves are NOT here. jd_tab_quote, jd_tab_build,
+  jd_tab_money and jd_tab_more already exist in all three languages in
+  strings_field_ux.xml, and JobActionBarTest checks that they still do.
+
+  (No double hyphen anywhere above: aapt refuses it inside an XML comment,
+  and it fails the resource merge rather than the parse, so the message names
+  this file and not the sentence.)
+-->
+<resources>
+
+    <!-- The sticky bar at the bottom of the job screen: Draw, Estimate,
+         Send quote, Pull sheet. -->
+    <string name="jd_actions_pane">Job actions</string>
+
+    <!-- The sticky tab row at the top of the job screen. -->
+    <string name="jd_tabs_pane">Job sections</string>
+
+</resources>
