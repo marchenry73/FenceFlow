@@ -620,6 +620,8 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     qBlockZeroBtnTitle:'Calibrez la photo du relevé, ou saisissez le métrage, d’abord sur le téléphone',
     qProvisional:'Les prix des matériaux de ce chantier n’ont pas été confirmés avec un fournisseur. Le total suffit pour faire un devis, pas pour compter dessus.',
     qStatusApproved:'Approuvé par %s le %s.', qStatusTheCustomer:'le client',
+    qValidUntil:'Valable jusqu’au %s.', qExpired:'Expiré après le %s : le client ne peut plus l’approuver. Renvoyez-le pour repartir sur 30 jours.',
+    quoteLinkStampFailed:'Le lien est copié, mais le chantier n’a pas pu être marqué comme envoyé. Vérifiez votre connexion et appuyez de nouveau sur « Copier le lien ».',
     qStatusViewed:'Consulté le %s, pas encore approuvé.', qStatusSent:'Envoyé le %s, pas encore ouvert.', qStatusNotSent:'Pas encore envoyé.',
     jobQuotePageBody:'Un lien pour le client : le devis, sa clôture en 3D et un bouton Approuver qui signe avec son nom. Sans app, sans compte — le lien fait office de clé, alors ne l’envoyez qu’à lui.',
     jobCopyLinkBtn:'Copier le lien', jobPreviewBtn:'Aperçu',

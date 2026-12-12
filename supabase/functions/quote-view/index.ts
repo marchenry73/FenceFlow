@@ -1154,6 +1154,61 @@ async function emailTheContract(
   }
 }
 
+// ---------------------------------------------------------------------------
+// A QUOTE IS GOOD FOR 30 DAYS (owner decision, 11 Dec 2026).
+//
+// Counted from jobs.quote_last_sent_at (supabase_r83_quotes_expire.sql), which
+// the database stamps on every send, the first and each later one.
+// website/dashboard.html carries the same rule as quoteExpiryOf(); test a509
+// holds the two together.
+// ---------------------------------------------------------------------------
+const QUOTE_VALID_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+type QuoteExpiry = { validUntil: string | null; expired: boolean };
+const NO_EXPIRY: QuoteExpiry = { validUntil: null, expired: false };
+
+/**
+ * The last day this quote can be approved, as a calendar date, and whether that
+ * day is over. No date at all when it was never sent, when it is or was agreed
+ * to (approved, signed, or waiting for a re-approval), or when money is on it.
+ *
+ * The day is over only once it has ended everywhere on earth (UTC-12), so no
+ * homeowner is refused on the date her own page calls valid.
+ */
+function quoteExpiryOf(
+  job: Record<string, unknown>,
+  sent: { quote_sent_at?: string | null; quote_last_sent_at?: string | null } | null,
+  nowMs: number,
+): QuoteExpiry {
+  const from = Date.parse(String(sent?.quote_last_sent_at ?? ""));
+  if (!sent?.quote_sent_at || !Number.isFinite(from)) return NO_EXPIRY;
+  if (job.quote_approved_at || job.reapproval_required_at || job.signed_at) return NO_EXPIRY;
+  if (Number(job.accepted_total) > 0 || Number(job.signed_contract_total) > 0) return NO_EXPIRY;
+  if (Number(job.amount_paid) > 0) return NO_EXPIRY;
+  const validUntil = new Date(from + QUOTE_VALID_DAYS * DAY_MS).toISOString().slice(0, 10);
+  return { validUntil, expired: nowMs >= Date.parse(validUntil) + 1.5 * DAY_MS };
+}
+
+/**
+ * Its own read, so a database without the column yet answers "no expiry" and
+ * nothing else on the page changes. null means the read failed for some other
+ * reason: the page then shows no date, and an approval asks her to try again.
+ */
+async function readQuoteExpiry(
+  admin: ReturnType<typeof createClient>,
+  job: Record<string, unknown>,
+): Promise<QuoteExpiry | null> {
+  const { data, error } = await admin.from("jobs")
+    .select("quote_sent_at, quote_last_sent_at").eq("id", job.id).maybeSingle();
+  if (error) {
+    if (/quote_last_sent_at/.test(String(error.message ?? ""))) return NO_EXPIRY;
+    console.error("quote-view expiry", error.message);
+    return null;
+  }
+  return quoteExpiryOf(job, data, Date.now());
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
@@ -1237,6 +1292,18 @@ Deno.serve(async (req) => {
     if (name.length < 2) return json({ error: "Type your name to approve." }, 400);
     // Before the phone gate, so a refusal never spends one of her attempts.
     if (job.cancelled_at) return jobCancelled();
+    if (!job.quote_approved_at) {
+      const expiry = await readQuoteExpiry(admin, job);
+      if (!expiry) {
+        return json({ error: "We could not record your approval just now. Please try again in a moment." }, 500);
+      }
+      if (expiry.expired) {
+        return json({
+          code: "quote_expired",
+          error: "This quote has expired, so it can't be approved. Ask your contractor for an updated one.",
+        }, 409);
+      }
+    }
 
     // A drawn signature is OPTIONAL and rides ALONGSIDE the typed name above,
     // never instead of it -- a drawing alone is not identification, and
@@ -1590,7 +1657,7 @@ Deno.serve(async (req) => {
   }
 
   const [{ data: company }, figures, { data: runs }, { data: houseMarkers }, { data: conn },
-         signatureUrl, paymentMethods, jobPayLink, plan, license] =
+         signatureUrl, paymentMethods, jobPayLink, plan, license, expiryRead] =
     await Promise.all([
       admin.from("companies").select("name, phone, email, logo_path").eq("id", job.company_id).single(),
       pageFigures(admin, job),
@@ -1639,6 +1706,7 @@ Deno.serve(async (req) => {
       readPlan(admin, job.company_id),
       // The licence number for the header. Its own read; see readLicense.
       readLicense(admin, job.company_id),
+      readQuoteExpiry(admin, job),
     ]);
 
   // The first open is worth knowing about; later opens are just reading.
@@ -1663,8 +1731,13 @@ Deno.serve(async (req) => {
      so priceShortfall would answer null and the page would offer a button
      that can only answer 409. */
   const cancelled = !!job.cancelled_at;
+  const { validUntil, expired } = cancelled ? NO_EXPIRY : expiryRead ?? NO_EXPIRY;
+  // Neither asks for money: the price she sees is not one she can still take.
+  const closed = cancelled || expired;
   const approvalBlocked = cancelled
     ? "job_cancelled"
+    : expired
+    ? "quote_expired"
     : !canRecordAcceptance || job.quote_approved_at
     ? null
     : !figures.serverPriced && !(agreedPrice(job) > 0.005)
@@ -1696,7 +1769,7 @@ Deno.serve(async (req) => {
   // in that case anyway; the link is dropped here too so the page is never
   // handed one it would have to know not to draw.
   const payLink = (() => {
-    if (!jobPayLink || cancelled) return null;
+    if (!jobPayLink || closed) return null;
     const due = Number(money.due);
     if (!(due > 0.005)) return null;
     const amount = Number(jobPayLink.amount);
@@ -1711,8 +1784,8 @@ Deno.serve(async (req) => {
   // as "has this company connected a processor" -- see paymentsReadyFrom, where
   // create-payment-link's own branches are written out and the reason the
   // Stripe arm reads backwards from the obvious is given at length.
-  // A cancelled job asks for nothing, whatever the company has connected.
-  const paymentsReady = !cancelled && paymentsReadyFrom(conn, plan);
+  // A cancelled job or an expired quote asks for nothing, whatever is connected.
+  const paymentsReady = !closed && paymentsReadyFrom(conn, plan);
 
   // Signed here rather than in the Promise.all above because it needs the
   // company row that read answers with. One extra round trip on a page that
@@ -1767,7 +1840,7 @@ Deno.serve(async (req) => {
     // is read. Sending the sentence too would just invite the page to print it.
     reapprovalRunLabel,
     // Why approving would be refused, or null: "job_cancelled",
-    // "quote_not_ready" (no price yet) or "price_below_agreed" (the price has
+    // "quote_expired" (past validUntil), "quote_not_ready" (no price yet) or "price_below_agreed" (the price has
     // fallen below a figure already agreed). The page draws a notice and hides
     // the approve controls.
     approvalBlocked,
@@ -1801,7 +1874,10 @@ Deno.serve(async (req) => {
     // Only on a cancelled job: the page says so and offers nothing to approve
     // or pay. The methods go out empty (over the line above), so a page cached
     // from before cancelledAt existed draws no way to pay either.
-    ...(cancelled ? { cancelledAt: job.cancelled_at, paymentMethods: publicPaymentMethods(null) } : {}),
+    ...(cancelled ? { cancelledAt: job.cancelled_at } : {}),
+    ...(closed ? { paymentMethods: publicPaymentMethods(null) } : {}),
+    // A calendar date (YYYY-MM-DD), only while the quote can expire at all.
+    ...(validUntil ? { validUntil } : {}),
     // His own payment link, when it still asks for the right money. See the
     // payLink block above for the rule; absent means "do not draw one".
     ...(payLink ? { payLink } : {}),

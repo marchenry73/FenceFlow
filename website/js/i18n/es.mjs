@@ -620,6 +620,8 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     qBlockZeroBtnTitle:'Calibre la foto del estudio, o escriba el metraje, primero en el teléfono',
     qProvisional:'Los precios de materiales de este trabajo no se han confirmado con un proveedor. El total sirve para cotizar, pero no para darlo por seguro.',
     qStatusApproved:'Aprobado por %s el %s.', qStatusTheCustomer:'el cliente',
+    qValidUntil:'Válido hasta el %s.', qExpired:'Venció después del %s, así que el cliente no puede aprobarlo. Envíelo otra vez para empezar otros 30 días.',
+    quoteLinkStampFailed:'El enlace se copió, pero el trabajo no se pudo marcar como enviado. Revise su conexión y pulse «Copiar enlace» otra vez.',
     qStatusViewed:'Visto el %s, todavía sin aprobar.', qStatusSent:'Enviado el %s, todavía sin abrir.', qStatusNotSent:'Todavía no se ha enviado.',
     jobQuotePageBody:'Un enlace para el propietario: el presupuesto, su cerca en 3D y un botón de Aprobar que firma con su nombre. Sin app, sin cuenta — el enlace es la llave, así que envíeselo solo a él.',
     jobCopyLinkBtn:'Copiar enlace', jobPreviewBtn:'Vista previa',

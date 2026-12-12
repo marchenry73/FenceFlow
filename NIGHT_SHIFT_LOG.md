@@ -3706,3 +3706,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** refusing Send later for a connected mailbox takes away something the button seemed to allow. Answer: the server never sent those; it failed hours later with nobody watching.
 - **Tests:** with four of the fixes removed, 5 of the 17 a507/a508 tests fail; the other fixes were not each removed in turn. Full suite 506 files pass, 0 fail. Gates 28/28. Fakes in a316, a504 and a505 follow the new query shape; no assertion was weakened.
 - **Not checked:** a browser, light/dark or 360px by eye, a live database, real Stripe or Square. Android does not build here (`sdk.dir` is missing).
+
+## 2026-12-12, cycle 4, second item: quotes expire after 30 days (a509, owner decision 1)
+- **What:** quote-view works out the last valid day from a new column, `jobs.quote_last_sent_at`, and refuses an approval after it. quote.html and the job sheet show the date. Migration r83 is written, NOT applied; without it nothing changes.
+- **How a re-send is seen:** every sender writes `quote_sent_at`; on a re-send they write the same first date back, and a trigger on that column stamps the new one. The phone already did this, so it needs no update. The stamp runs after the edit-clock triggers, so a re-send cannot beat a phone's offline edit.
+- **Quotes already out:** the column is added with `default now()`, which dates every existing row at launch without updating any.
+- **Strongest argument against:** a lost customer at day 31. Answer: the owner asked for it, the page says how to get a new quote, and one re-send reopens it. The day counts until it has ended in every time zone.
+- **Assumptions:** signed in person, or waiting for a re-approval, counts as already approved. Copying the link counts as sending, as it always has in the office.
+- **The accepted price on the office page:** `office-accepted-price` allows only the money layer to read `accepted_total` there. So the server checks that figure itself, and the office asks the database to leave those jobs out; the page never receives it. The guard is unchanged. That scan looks for `.accepted_total` in code, so it would not notice a figure fetched by a query string.
+- **Tests:** a509 (15), plus a re-send case in a502. a500, a404 and a67 only gained the new page functions in their lists. Full suite 507 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** the SQL on Postgres (none here), a browser, the app's PDF.

@@ -315,7 +315,7 @@ function totalsMarkupFrom(src) {
   const built = new Function(
     pageTableDecl(src) + "\nlet LANG='en';\nlet quote=null;\n"
     + grabFn(src, "tr") + "\n" + grabConstLine(src, "money") + "\n" + grabConstLine(src, "esc") + "\n"
-    + grabFn(src, "balanceOwed") + "\n"
+    + grabFn(src, "balanceOwed") + "\n" + grabFn(src, "validUntilText") + "\n"
     + "function totalsMarkup(q, lang){ LANG=lang||'en'; quote=q;\n" + region + "\nreturn rows.join(''); }\n"
     + "return totalsMarkup;"
   )();

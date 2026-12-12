@@ -305,7 +305,7 @@ function renderPage(q, lang) {
   const els = {};
   const $ = (id) => (els[id] ??= { style: { display: "none" }, textContent: "", innerHTML: "", hidden: false });
   const fns = ["tr", "contactLine", "installTotals", "nextStepsKey", "canDownloadCopy", "dueNow", "showPayButton",
-    "balanceOwed", "cancelledText", "payHowModel", "renderHowToPay", "render"].map(grabFn).join("\n");
+    "balanceOwed", "cancelledText", "validUntilText", "expiredText", "payHowModel", "renderHowToPay", "render"].map(grabFn).join("\n");
   new Function("$", "q", "lang", `${TABLE}
     let LANG=lang, quote=q, payList=[];
     const payMethodsFrom=()=>[], renderApprovedSignature=()=>{}, setScopeOpen=()=>{}, setSigMode=()=>{};

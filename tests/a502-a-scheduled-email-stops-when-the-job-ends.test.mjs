@@ -42,6 +42,7 @@ globalThis.__a502Client = () => ({
     const run = () => {
       const rows = (db[table] ?? []).filter((r) => st.tests.every((t) => t(r)));
       if (st.patch) rows.forEach((r) => Object.assign(r, st.patch));
+      if (st.patch && table === "jobs") db.jobWrites = [...(db.jobWrites ?? []), st.patch];
       const out = rows.map((r) => ({ ...r }));
       return { data: st.one ? out[0] ?? null : out, error: db.broken === table ? { message: "down" } : null };
     };
@@ -108,6 +109,14 @@ test("control: a due letter on a live job is sent, and a quote is stamped", asyn
   const q = await sweep({ draft: quote, job: { status: "DRAFT" } });
   assert.deepEqual([q.posted, q.state, q.job.status], [1, "sent", "SENT"]);
   assert.ok(q.job.quote_sent_at);
+});
+
+test("a quote sent again writes its first date back, which restarts its 30 days (r83)", async () => {
+  const first = at(-900);
+  await sweep({ draft: quote, job: { status: "ACCEPTED", quote_sent_at: first } });
+  assert.deepEqual(db.jobWrites, [{ quote_sent_at: first }], "the first date stays, and so does the status");
+  await sweep({ job: { quote_sent_at: first } });
+  assert.equal(db.jobWrites, undefined, "a letter that is not the quote leaves the clock alone");
 });
 
 test("a job cancelled or deleted after the letter was written stops it, and the row says why", async () => {

@@ -634,6 +634,8 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     qBlockZeroBtnTitle:'Calibrate the survey photo, or type the footage, on the phone first',
     qProvisional:'Material prices on this job have not been confirmed with a supplier. The total is close enough to quote from, not close enough to bank on.',
     qStatusApproved:'Approved by %s on %s.', qStatusTheCustomer:'the customer',
+    qValidUntil:'Valid until %s.', qExpired:'Expired after %s, so the customer can’t approve it. Send it again to start a new 30 days.',
+    quoteLinkStampFailed:'The link was copied, but the job could not be marked as sent. Check your connection and press “Copy link” again.',
     qStatusViewed:'Viewed %s, not approved yet.', qStatusSent:'Sent %s, not opened yet.', qStatusNotSent:'Not sent yet.',
     jobQuotePageBody:'A link for the homeowner: the quote, their fence in 3D, and an Approve button that signs with their name. No app, no account — the link is the key, so only send it to them.',
     jobCopyLinkBtn:'Copy link', jobPreviewBtn:'Preview it',

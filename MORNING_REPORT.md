@@ -3512,3 +3512,9 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - If your own mailbox is connected, "Send later" asks you to switch From to FenceFlowApp first.
   - **You need to:** fix `sdk.dir` in this folder's `local.properties`. The Android app can't be built or tested here until you do.
 
+- **2026-12-12, cycle 4: quotes can now expire after 30 days, once you turn it on.** The customer sees "Valid until" on the quote and in the copy they download. After that date they can still read it, but can't approve or pay, and are told to ask you for an updated quote. Sending it again gives a new 30 days. Approved, signed or part-paid quotes never expire. Tests pass (507 files, 0 fail), but the SQL has not been run on a real database and nothing was checked in a browser.
+  - **You need to, in this order:** deploy the website, quote-view and mail-send. Then run `supabase_r83_quotes_expire.sql` in the Supabase SQL editor and check that every row it returns says true. That last step turns expiry on; quotes already out get a full 30 days from that moment.
+  - The PDF made by the phone app does not show the date yet.
+  - A deposit link you emailed separately still works after the quote expires.
+  - Copying the quote link in the office counts as sending it, so it also restarts the 30 days.
+

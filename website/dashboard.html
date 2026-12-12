@@ -4731,6 +4731,7 @@
         <button class="btn btn-sm btn-grey" id="q_open" data-t="jobPreviewBtn">Preview it</button>
       </div>
       <p class="sub" id="q_status" style="margin-top:9px"></p>
+      <p class="sub" id="q_valid" style="display:none"></p>
       <div class="msg err" id="q_block" style="display:none"></div>
       <p class="sub" id="q_provisional" style="display:none;margin-top:9px"></p>
     </div>
@@ -21478,6 +21479,7 @@ function renderQuoteBlock(){
     bits.push(tr('qStatusSent', d(j.quote_sent_at).toLocaleDateString(dateLocale())));
   else bits.push(tr('qStatusNotSent'));
   $('q_status').textContent = bits.join(' ');
+  paintQuoteExpiry(j);
 
   // Amber banner, not a replacement for q_status: reapproval_required_at
   // means quote_approved_at was just cleared by the trigger, so q_status
@@ -21498,6 +21500,39 @@ function renderQuoteBlock(){
       || tr('reapprovalWhy', d(j.reapproval_required_at).toLocaleDateString(dateLocale()));
     $('q_reapproval_money').textContent = tr('reapprovalMoneySafe');
   }
+}
+
+/* Good for 30 days from the last send. The same rule quote-view enforces
+   (quoteExpiryOf there); tests/a509 holds the two together. The one condition
+   not here is a price once accepted: paintQuoteExpiry has the database leave
+   those jobs out, because only the money layer reads that figure on this page. */
+function quoteExpiryOf(job, sent, nowMs){
+  const DAY = 864e5, none = { validUntil: null, expired: false };
+  const from = Date.parse(String((sent && sent.quote_last_sent_at) || ''));
+  if (!sent || !sent.quote_sent_at || !Number.isFinite(from)) return none;
+  if (job.quote_approved_at || job.reapproval_required_at || job.signed_at) return none;
+  if (Number(job.signed_contract_total) > 0 || Number(job.amount_paid) > 0) return none;
+  const validUntil = new Date(from + 30 * DAY).toISOString().slice(0, 10);
+  return { validUntil, expired: nowMs >= Date.parse(validUntil) + 1.5 * DAY };
+}
+
+/* Its own read, never a column in the jobs list: a database without
+   supabase_r83_quotes_expire.sql answers an error here, and the line simply
+   stays hidden instead of the whole list failing to load. */
+async function paintQuoteExpiry(j){
+  const el = $('q_valid');
+  if (!el) return;
+  el.style.display = 'none';
+  if (!j.quote_sent_at || j.quote_approved_at || j.cancelled_at) return;
+  const { data, error } = await db.from('jobs').select('quote_sent_at, quote_last_sent_at')
+    .eq('id', j.id).or('accepted_total.is.null,accepted_total.lte.0').maybeSingle();
+  if (openJob !== j || error || !data) return;
+  const { validUntil, expired } = quoteExpiryOf(j, data, Date.now());
+  if (!validUntil) return;
+  // A calendar date, printed as that date whatever zone the office is in.
+  const day = new Date(validUntil + 'T12:00:00Z').toLocaleDateString(dateLocale(), { timeZone: 'UTC' });
+  el.textContent = tr(expired ? 'qExpired' : 'qValidUntil', day);
+  el.style.display = '';
 }
 
 // The rows last drawn for the open job, so the restore button can find its own
@@ -26248,6 +26283,11 @@ function wizWireSend(){
     // Handing the link over is sending it, copied or read off the screen:
     // the stamp follows the intent, which is why it is outside the branch.
     if(!wiz.job.quote_sent_at) await wizMarkSent(false);
+    // A later copy restarts the quote's 30 days (see q_copy); the status stays.
+    else if(copied){
+      const {error} = await wizPatchJob({ quote_sent_at: wiz.job.quote_sent_at });
+      if(error) msg('wizMsg', tr('quoteLinkStampFailed'), 'err');
+    }
   });
   $('wz_q_open').addEventListener('click', ()=> window.open(quoteLinkFor(wiz.job), '_blank'));
   $('wz_q_sent').addEventListener('click', ()=>wizMarkSent(true));
@@ -33208,14 +33248,15 @@ async function jobQuoteMailCompose(){
 }
 
 /* Called by composeSent() -- that is, only once mail-send answered 'sent'.
-   quote_sent_at is written only when it is empty, so a resend keeps the first
-   send's date (wizMarkSent and the phone's markQuoteSent both make the same
-   choice). The status only advances out of DRAFT: an ACCEPTED or COMPLETED
+   A resend keeps the first send's date, and writes that same date back: the
+   database sees the write and restarts the quote's 30 days
+   (supabase_r83_quotes_expire.sql). wizMarkSent and the phone's markQuoteSent
+   both do the same. The status only advances out of DRAFT: an ACCEPTED or COMPLETED
    job must not be dragged back to 'Quote Sent' by emailing the quote again. */
 async function markQuoteSentAfterEmail(syncId, sentTo){
   const j = (jobs || []).find(x => x && x.sync_id === syncId) || (openJob && openJob.sync_id === syncId ? openJob : null);
   const patch = {};
-  if (!j || !j.quote_sent_at) patch.quote_sent_at = new Date().toISOString();
+  patch.quote_sent_at = !j || !j.quote_sent_at ? new Date().toISOString() : j.quote_sent_at;
   if (j && j.status === 'DRAFT') patch.status = 'SENT';
   // The address the quote WENT to, stored, because the recipient came from
   // the live j_email input and nothing else writes it back. Without this a
@@ -33233,7 +33274,6 @@ async function markQuoteSentAfterEmail(syncId, sentTo){
       stored.every(a => sentTo.includes(a));
     if (!same) patch.email = sentTo.join(', ');
   }
-  if (!Object.keys(patch).length) return;
   const { error } = await db.from('jobs').update(patch).eq('sync_id', syncId);
   // Said out loud rather than swallowed: the email DID go, and if the stamp
   // did not land the job will still read "not sent yet" and the follow-up
@@ -34049,12 +34089,17 @@ $('q_copy').addEventListener('click', async ()=>{
     // page with an English button after a single press.
     setTimeout(()=>{ $('q_copy').textContent = tr('jobCopyLinkBtn'); }, 1400);
   }
-  // Copying is sending, as far as the record cares. First copy stamps it.
-  if(!openJob.quote_sent_at){
-    const now=new Date().toISOString();
-    await db.from('jobs').update({quote_sent_at:now}).eq('id',openJob.id);
-    openJob.quote_sent_at=now;
-    renderQuoteBlock(); renderReadiness(); renderContact(); renderMaterials(); renderJobHeader();
+  // Copying is sending, as far as the record cares. First copy stamps it; a
+  // later one writes the same date back, which restarts the quote's 30 days.
+  const first=!openJob.quote_sent_at;
+  if(first || copied){
+    const job=openJob, sentAt=job.quote_sent_at||new Date().toISOString();
+    const {error}=await db.from('jobs').update({quote_sent_at:sentAt}).eq('id',job.id);
+    if(error) return msg('jobMsg',tr('quoteLinkStampFailed'),'err');
+    job.quote_sent_at=sentAt;
+    if(openJob!==job) return;
+    renderQuoteBlock();
+    if(first){ renderReadiness(); renderContact(); renderMaterials(); renderJobHeader(); }
   }
 });
 $('q_open').addEventListener('click',()=>{ if(openJob) window.open(quoteLinkFor(openJob),'_blank'); });

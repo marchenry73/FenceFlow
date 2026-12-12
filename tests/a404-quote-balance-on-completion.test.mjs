@@ -53,7 +53,7 @@ function totalsMarkupFrom(src) {
   return new Function(
     tableSrc(src) + "\nlet LANG='en';\nlet quote=null;\n"
     + grabFn(src, "tr") + "\n" + grabConstLine(src, "money") + "\n" + grabConstLine(src, "esc") + "\n"
-    + grabFn(src, "balanceOwed") + "\n"
+    + grabFn(src, "balanceOwed") + "\n" + grabFn(src, "validUntilText") + "\n"
     + "return function(q, lang){ LANG=lang||'en'; quote=q;\n" + src.slice(a, b) + "\nreturn rows.join(''); };"
   )();
 }

@@ -1698,20 +1698,18 @@ async function sendOneScheduled(
   // THE QUOTE STAMP, which the screen does when it sends by hand and nothing
   // would do here: a scheduled quote that went out while the job still read
   // "not sent" would leave the follow-up rules counting from nothing and the
-  // contract total still drifting. Written only when empty, so a re-send keeps
-  // the date the customer first got it, and the status only ever advances out
-  // of DRAFT -- an ACCEPTED job is not dragged back to Quote Sent.
+  // contract total still drifting. A re-send writes the first date back
+  // unchanged: naming the column is what restarts the quote's 30 days
+  // (supabase_r83_quotes_expire.sql). The status only ever advances out of
+  // DRAFT -- an ACCEPTED job is not dragged back to Quote Sent.
   if (isUuid(draft.quote_send_for)) {
     const { data: job } = await admin
       .from("jobs").select("id, quote_sent_at, status")
       .eq("sync_id", String(draft.quote_send_for)).eq("company_id", companyId).maybeSingle();
     if (job) {
-      const patch: Row = {};
-      if (!job.quote_sent_at) patch.quote_sent_at = new Date(deps.now()).toISOString();
+      const patch: Row = { quote_sent_at: job.quote_sent_at ?? new Date(deps.now()).toISOString() };
       if (String(job.status ?? "") === "DRAFT") patch.status = "SENT";
-      if (Object.keys(patch).length > 0) {
-        await admin.from("jobs").update(patch).eq("id", job.id);
-      }
+      await admin.from("jobs").update(patch).eq("id", job.id);
     }
   }
 }

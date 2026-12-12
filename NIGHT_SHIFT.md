@@ -27,8 +27,11 @@
 - [ ] (r) A scheduled balance email drops its pay link (dashboard.html ~31743). Deliberate, but it defeats the reason for sending it.
 
 **2. Asked for, not finished**
-- [ ] NEXT (what is left in section 1 needs the owner or an Android build): Quotes expire after 30 days (owner approved, see below): not built. `quote_sent_at` is written only when empty, so a re-send does not restart the clock. Needs a new "last sent" column (migration file only).
-- [ ] Price range on lead.html (owner approved, see below): not built.
+- [x] (cycle 4, a509) Quotes expire 30 days after they were last sent. The server refuses the approval, the page says so in en/es/fr, and the job sheet shows the date. OFF until the owner runs `supabase_r83_quotes_expire.sql`; quotes already out start their 30 days then.
+  - [ ] Not built: the date on the phone's own PDF (the app can't be compiled here). The downloaded copy from the quote page has it.
+  - [ ] A deposit link the office emailed by itself stays payable after the quote expires. Only the quote page is closed.
+  - [ ] By eye, after the SQL is run, light and dark, at 360px, en/es/fr: "Valid until" on quote.html and under the quote status on the job sheet.
+- [ ] NEXT: Price range on lead.html (owner approved, see below). The pricing tiers hold LABOUR only, so a range built from them would be far too low and would show labour rates. Plan: each company types its own installed low and high price per foot in Settings, off by default, stored in company_settings (no SQL).
 - [ ] (r) Customer cancellation: the homeowner cannot ask to cancel or decline online, and is never shown the cancellation terms.
 - [ ] (r) Sending the finished-job photos to the customer: not built.
 - [ ] (r) 1099, W-2 and pay stub documents: not built. Needs the owner's accountant first.
