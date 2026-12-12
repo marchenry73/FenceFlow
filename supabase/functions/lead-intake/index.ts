@@ -14,6 +14,9 @@
  * DRAFT lead there, and asking for a rough price range when that company has
  * switched one on. Field lengths are capped and the per-company flood check
  * keeps a script from filling a pipeline with junk overnight.
+ *
+ * A refusal is {error, code}: lead.html prints its own sentence for the code, in
+ * the reader's language. `error` is for a page that does not know the code.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 
@@ -100,7 +103,7 @@ Deno.serve(async (req) => {
 
   const url = new URL(req.url);
   const token = (url.searchParams.get("c") ?? "").trim();
-  if (!/^[0-9a-f-]{36}$/.test(token)) return json({ error: "That link is not valid." }, 400);
+  if (!/^[0-9a-f-]{36}$/.test(token)) return json({ error: "That link is not valid.", code: "bad_link" }, 400);
 
   const admin = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -110,7 +113,7 @@ Deno.serve(async (req) => {
   const { data: co } = await admin
     .from("companies").select("id, name, suspended")
     .eq("leads_token", token).maybeSingle();
-  if (!co) return json({ error: "That company is not taking requests right now." }, 404);
+  if (!co) return json({ error: "That company is not taking requests right now.", code: "closed" }, 404);
   // company_allowed, not the raw suspended flag. Nothing sets that flag when
   // a trial simply runs out -- the app and the office lock on the date, via
   // this function -- so a lapsed company's public form went on collecting
@@ -139,9 +142,9 @@ Deno.serve(async (req) => {
     // 503, not 404: the company may well be fine and this is worth retrying.
     // The homeowner reads the same sentence either way; the difference is for
     // the log and for lead.html's retry, which shows `error` whatever the code.
-    return json({ error: "That company is not taking requests right now." }, 503);
+    return json({ error: "That company is not taking requests right now.", code: "closed" }, 503);
   }
-  if (allowed !== true) return json({ error: "That company is not taking requests right now." }, 404);
+  if (allowed !== true) return json({ error: "That company is not taking requests right now.", code: "closed" }, 404);
 
   // Past the same gate as a request: a company that is not taking requests
   // quotes nobody a range either.
@@ -196,12 +199,12 @@ Deno.serve(async (req) => {
   // send-follow-ups selects on `email <> ''` and would mail it.
   const email = emailLooksSingle ? rawEmail : "";
 
-  if (name.length < 2) return json({ error: "Your name, so they know who to call." }, 400);
+  if (name.length < 2) return json({ error: "Your name, so they know who to call.", code: "name" }, 400);
   if (rawEmail !== "" && !emailLooksSingle) {
-    return json({ error: "That email address does not look right — please check it, or leave it blank and give a phone number." }, 400);
+    return json({ error: "That email address does not look right — please check it, or leave it blank and give a phone number.", code: "email" }, 400);
   }
   if (phone.length < 7 && email === "") {
-    return json({ error: "A phone number or an email — they need a way to reach you." }, 400);
+    return json({ error: "A phone number or an email — they need a way to reach you.", code: "contact" }, 400);
   }
 
   // Flood check: a real neighbourhood produces a handful of requests a day,
@@ -212,7 +215,7 @@ Deno.serve(async (req) => {
     .eq("company_id", co.id)
     .eq("referral_source", "Website")
     .gte("created_at", hourAgo);
-  if ((count ?? 0) >= 20) return json({ error: "Try again in a little while." }, 429);
+  if ((count ?? 0) >= 20) return json({ error: "Try again in a little while.", code: "busy" }, 429);
 
   // What she picked, and the range that goes with it, so whoever calls back
   // knows which figures she has in mind. Worked out again here: never a figure
@@ -237,7 +240,7 @@ Deno.serve(async (req) => {
     notes: said ? "From the website: " + said : "",
     referral_source: "Website",
   });
-  if (error) return json({ error: "Could not save the request just now." }, 500);
+  if (error) return json({ error: "Could not save the request just now.", code: "not_saved" }, 500);
 
   return json({ ok: true, company: co.name });
 });

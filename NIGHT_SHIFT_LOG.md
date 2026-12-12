@@ -3724,3 +3724,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Assumptions:** 20 to 2,000 ft. No range when the footage comes to less than the minimum job charge. The setting sits inside the existing get-a-quote panel, because gate a241 fixes the number of Settings panels.
 - **Tests:** a510 (12), running the real function, page script and office code. Full suite 508 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. One space was added to lead-intake after that run; the tests that read it were run again and pass.
 - **Not checked:** a browser, light/dark or 360px by eye, the live database, Deno types.
+
+## 2026-12-12, cycle 4, fourth item: the lead form refuses in the reader's language (a511)
+- **What:** every lead-intake refusal a homeowner can meet carries a `code` beside its unchanged English text; lead.html prints its own en/es/fr sentence for it.
+- **Strongest argument against:** the sentences now live in two places. Answer: an unknown or missing code still prints the server's text, so old and new versions work together.
+- **Tests:** before the fix 8 of 10 a511 tests failed; now all pass. Full suite 509 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** a browser; the Spanish and French have not been read by a native speaker.

@@ -3524,4 +3524,5 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - No range is shown under 20 ft, over 2,000 ft, or when the footage comes to less than your minimum job charge.
   - A competitor who tries many lengths could work out roughly what you charge per foot. Any range gives that away.
   - Not looked at in a browser.
+- **2026-12-12, cycle 4: the get-a-quote form now explains problems in Spanish and French.** A missing phone number or a wrong email was explained in English only. Same deploy as the price range.
 

@@ -126,6 +126,13 @@ const L = {
     thanksTail: ' will call you back to set up your free quote. Thank you!',
     team: 'the team',
     sendError: 'Could not send just now.',
+    no_bad_link: 'That link is not valid. Go back to where you found it and open the complete link.',
+    no_closed: 'This company is not taking requests here right now. Please contact them directly.',
+    no_name: 'Please type your name, so they know who to call.',
+    no_email: 'That email address does not look right. Check it, or leave it blank and give a phone number.',
+    no_contact: 'Please give a phone number or an email, so they can reach you.',
+    no_busy: 'Too many requests just now. Please try again in an hour.',
+    no_not_saved: 'Your request could not be saved. Please try again in a moment.',
     noLink: 'This page needs the full link from the company you are contacting. Without it, nothing typed here can reach anyone. Please go back to the message, advert or website you came from and follow the complete link.',
   },
   es: {
@@ -146,6 +153,13 @@ const L = {
     thanksTail: ' le llamará para concretar su presupuesto gratis. ¡Gracias!',
     team: 'el equipo',
     sendError: 'No se pudo enviar en este momento.',
+    no_bad_link: 'Ese enlace no es válido. Vuelva a donde lo encontró y abra el enlace completo.',
+    no_closed: 'Esta empresa no está recibiendo solicitudes aquí en este momento. Comuníquese con ella directamente.',
+    no_name: 'Escriba su nombre, para que sepan a quién llamar.',
+    no_email: 'Ese correo electrónico no parece correcto. Revíselo, o déjelo vacío y escriba un teléfono.',
+    no_contact: 'Escriba un teléfono o un correo electrónico para que puedan comunicarse con usted.',
+    no_busy: 'Hay demasiadas solicitudes en este momento. Inténtelo de nuevo en una hora.',
+    no_not_saved: 'No se pudo guardar su solicitud. Inténtelo de nuevo en un momento.',
     noLink: 'Esta página necesita el enlace completo de la empresa con la que quiere contactar. Sin él, nada de lo que escriba aquí puede llegar a nadie. Vuelva al mensaje, anuncio o sitio web de donde vino y siga el enlace completo.',
   },
   fr: {
@@ -166,6 +180,13 @@ const L = {
     thanksTail: ' vous rappellera pour organiser votre devis gratuit. Merci !',
     team: 'l’équipe',
     sendError: 'Impossible d’envoyer pour le moment.',
+    no_bad_link: 'Ce lien n’est pas valide. Retournez là où vous l’avez trouvé et ouvrez le lien complet.',
+    no_closed: 'Cette entreprise ne reçoit pas de demandes ici pour le moment. Contactez-la directement.',
+    no_name: 'Indiquez votre nom, pour qu’on sache qui rappeler.',
+    no_email: 'Cette adresse courriel ne semble pas correcte. Vérifiez-la, ou laissez-la vide et indiquez un téléphone.',
+    no_contact: 'Indiquez un téléphone ou un courriel pour qu’on puisse vous joindre.',
+    no_busy: 'Trop de demandes en ce moment. Réessayez dans une heure.',
+    no_not_saved: 'Votre demande n’a pas pu être enregistrée. Réessayez dans un instant.',
     noLink: 'Cette page a besoin du lien complet fourni par l’entreprise que vous contactez. Sans lui, rien de ce qui est saisi ici ne peut parvenir à personne. Retournez au message, à l’annonce ou au site d’où vous venez et suivez le lien complet.',
   },
 };
@@ -321,7 +342,8 @@ $('form').addEventListener('submit', async e=>{
         email:$('f_email').value,address:$('f_addr').value,notes:$('f_notes').value,
         fenceType:$('f_type').value,feet:$('f_feet').value})});
     const j=await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error(j.error||tr('sendError'));
+    // Our own sentence for a reason we know; the server's English otherwise.
+    if(!r.ok) throw new Error(tr('no_'+j.code)||j.error||tr('sendError'));
     $('form').style.display='none';
     $('done').style.display='block';
     $('done').textContent=tr('thanks')+(j.company||tr('team'))+tr('thanksTail');

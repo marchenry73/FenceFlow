@@ -34,7 +34,7 @@
   - [ ] Follow-up emails may still nudge about an expired quote. Left as is: the page tells the customer to ask for a new one.
 - [x] (cycle 4, a510) Price range on lead.html. Each company types its own installed low and high price per foot in Settings, beside the get-a-quote link. Off by default, no SQL. Not built from the pricing tiers: those hold LABOUR only. OWNER: deploy lead-intake first, then the website.
   - [ ] By eye, light and dark, at 360px, en/es/fr: the price range box in Settings, and lead.html with the switch on.
-  - [ ] Found on the way: lead-intake's refusals ("A phone number or an email…") reach Spanish and French homeowners in English. NEXT.
+  - [x] (cycle 4, a511) Found on the way: lead-intake's refusals reached Spanish and French homeowners in English. Fixed. Same deploy as above.
 - [ ] (r) Customer cancellation: the homeowner cannot ask to cancel or decline online, and is never shown the cancellation terms.
 - [ ] (r) Sending the finished-job photos to the customer: not built.
 - [ ] (r) 1099, W-2 and pay stub documents: not built. Needs the owner's accountant first.
