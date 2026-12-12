@@ -19,7 +19,13 @@
      clear about where you are in it. Not a sales page; they already bought. */
   :root{
     --ink:#0B1220; --ink-2:#16213A;
-    --orange:#FF5A1F; --orange-hot:#FF7A45; --teal:#0E8C7B;
+    /* --orange is the brand mark (header rule, logo, borders, focus) and --teal
+       draws ticks and rules. As text, or under a white label, both are under
+       AA (3.1:1 and 4.2:1), so buttons and coloured words take the office's
+       pairs (dashboard.html): --cta #C43B08 (5.3:1) and --teal-ink #0B6E60
+       (6.1:1). Guarded by tests/a328. */
+    --orange:#FF5A1F; --teal:#0E8C7B;
+    --cta:#C43B08; --on-cta:#FFFFFF; --cta-hover:#A33006; --teal-ink:#0B6E60;
     --paper:#F6F7F5; --line:#E1E5E1; --text:#11151C; --muted:#5C6672; --red:#C0392B;
     --display:"Barlow Condensed","Arial Narrow",sans-serif;
     --mono:"IBM Plex Mono",ui-monospace,monospace;
@@ -46,9 +52,9 @@
   .step b{display:block;font:500 10.5px/1 var(--mono);letter-spacing:.13em;
           text-transform:uppercase;color:var(--muted);margin-bottom:5px}
   .step.on{border-color:var(--orange);box-shadow:0 0 0 3px rgba(255,90,31,.11)}
-  .step.on b{color:var(--orange)}
+  .step.on b{color:var(--cta)}
   .step.done{border-color:#BFE0D8;background:#F1F9F6}
-  .step.done b{color:var(--teal)}
+  .step.done b{color:var(--teal-ink)}
   .step.done::after{content:"✓";position:absolute;top:11px;right:13px;color:var(--teal);
                     font-weight:700;font-size:14px}
 
@@ -68,23 +74,23 @@
   input:focus,textarea:focus{outline:none;border-color:var(--orange);
         box-shadow:0 0 0 3px rgba(255,90,31,.13)}
 
-  .btn{background:var(--orange);color:#fff;border:0;padding:13px 24px;border-radius:9px;
+  .btn{background:var(--cta);color:var(--on-cta);border:0;padding:13px 24px;border-radius:9px;
        font-weight:600;font-size:16px;cursor:pointer;font-family:inherit;
        text-decoration:none;display:inline-block;transition:background .15s,transform .15s}
-  .btn:hover{background:var(--orange-hot);transform:translateY(-1px)}
+  .btn:hover{background:var(--cta-hover);transform:translateY(-1px)}
   .btn:disabled{opacity:.45;cursor:default;transform:none}
   .btn.ghost{background:#fff;color:var(--text);border:1px solid var(--line)}
   .btn.ghost:hover{background:var(--paper);border-color:#CDD4CD}
 
   .msg{font-size:15px;margin-top:14px;min-height:1.2em}
-  .msg.err{color:var(--red)} .msg.ok{color:var(--teal)}
+  .msg.err{color:var(--red)} .msg.ok{color:var(--teal-ink)}
 
   /* The agreement is short and worth reading, so it is set to be read
      rather than scrolled past. */
   .terms{max-height:17rem;overflow:auto;border:1px solid var(--line);border-radius:10px;
          padding:18px 20px;background:#FCFDFC;font-size:15px;line-height:1.62}
   .terms h3{font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
-            color:var(--orange);margin:18px 0 6px}
+            color:var(--cta);margin:18px 0 6px}
   .terms h3:first-child{margin-top:0}
   .terms p{margin-bottom:10px;color:#39414C}
 
@@ -961,7 +967,24 @@ $('signBtn').addEventListener('click', async () => {
   render();
 });
 
+/* ONE CHECKOUT AT A TIME, the same guard as the office's startCheckout
+   (dashboard.html). A double tap sent two requests, and for a brand-new
+   company each created its own Stripe customer. The plan buttons stay
+   disabled while a request is out and come back on any failure, or when the
+   browser restores this page from its back/forward cache after Stripe. a332. */
+let checkoutBusy = false;
+function setCheckoutBusy(on) {
+  checkoutBusy = on;
+  document.querySelectorAll('button[data-plan]').forEach(b => {
+    if (on && !b.disabled) { b.disabled = true; b.dataset.busy = '1'; }
+    else if (!on && b.dataset.busy) { b.disabled = false; delete b.dataset.busy; }
+  });
+}
+window.addEventListener('pageshow', e => { if (e.persisted) setCheckoutBusy(false); });
+
 async function choosePlan(plan) {
+  if (checkoutBusy) return;
+  setCheckoutBusy(true);
   say('planMsg', tr('openingCheckout'));
   try {
     const { data: sess } = await db.auth.getSession();
@@ -971,10 +994,12 @@ async function choosePlan(plan) {
       body: JSON.stringify({ priceId: plan.id, from: 'welcome' })
     });
     const body = await res.json();
-    if (body.url) location.href = body.url;
-    else if (body.upgraded) { state.plan = true; render(); }
+    if (body.url) { location.href = body.url; return; } // busy while it navigates
+    setCheckoutBusy(false);
+    if (body.upgraded) { state.plan = true; render(); }
     else say('planMsg', body.error || tr('couldNotStartCheckout'), 'err');
   } catch (e) {
+    setCheckoutBusy(false);
     say('planMsg', String(e.message || e), 'err');
   }
 }

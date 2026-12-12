@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phase 6 of the field-speed brief: the estimate's sticky total bar (item 1)
+  and the settings screen's six groups (item 3). Item 2, the drawing screen's
+  gloved targets and sunlight scrims, needs no new words.
+
+  Kept in a file of its own, as this app keeps a feature's strings, and held
+  to three-way parity by StringFileParityTest. Three sessions were editing
+  values/strings.xml the night this landed, which is the other reason.
+
+  No double hyphen anywhere in these comments: aapt refuses it inside an XML
+  comment, and the refusal arrives as a resource-merge failure a long way
+  from this file.
+-->
+<resources>
+
+    <!-- ITEM 1: the sticky bar at the bottom of the estimate.
+         The figure beside it reuses est_headline_price ("Customer pays"), the
+         same label the totals card and the top strip already use for the same
+         number, so there is one name for it on this screen rather than three.
+
+         One word, because the bar also has to hold the price. The full
+         sentence a screen reader hears is est_send_contract, which is what
+         the button in the scroll says. -->
+    <string name="fsp_bar_send">Send</string>
+
+    <!-- ITEM 3: the six groups the settings screen is now cut into, matching
+         the office's own six sub-tabs in dashboard.html (brand, look, est,
+         pay, mail, alerts) so somebody who sets the business up at a desk and
+         then changes one thing on the phone is looking for the same six
+         names. GroupHeading upper-cases these on screen. -->
+    <string name="fsp_set_group_brand">Business &amp; brand</string>
+    <string name="fsp_set_group_look">Appearance &amp; language</string>
+    <string name="fsp_set_group_est">Estimating &amp; templates</string>
+    <string name="fsp_set_group_pay">Payments</string>
+    <string name="fsp_set_group_mail">Email</string>
+    <string name="fsp_set_group_alerts">Alerts &amp; data</string>
+
+</resources>

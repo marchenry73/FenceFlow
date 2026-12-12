@@ -52,9 +52,34 @@ object Earth3DStudio {
         value?.takeIf { it.isFinite() && it != 0.0 && kotlin.math.abs(it) <= limit }
 
     /**
-     * The studio URL for a job. Dev builds open the /dev/ copy, which talks
-     * to the dev database and carries the same key (a256 pins that the site
-     * build copies MAPS_KEY into /dev/config.js).
+     * The studio URL for a job. Dev builds open the /dev/ copy.
+     *
+     * TWO THINGS ABOUT /dev/ THAT ARE NOT WHAT THEY SOUND LIKE. What stood
+     * here claimed the dev copy had a database of its own and was handed the
+     * Maps key by the site build, with a256 cited as the proof. All three
+     * parts of that were wrong. These were read back out of
+     * scripts/build-dev-site.mjs on 10 Dec 2026:
+     *
+     *  - /dev/ IS THE LIVE DATABASE. Its config.js is generated from the live
+     *    SUPABASE_URL and key, because there is one project. What keeps it
+     *    honest is REQUIRE_SANDBOX, which the office honours by refusing to
+     *    open for any company that is not a sandbox.
+     *
+     *  - /dev/ CARRIES NO MAPS_KEY. That file is written from scratch holding
+     *    ENV, SUPABASE_URL, SUPABASE_KEY and REQUIRE_SANDBOX, and silently
+     *    drops every other key the live config has. GOOGLE_SIGNIN is lost the
+     *    same way. a256 says nothing about any of this -- it checks that the
+     *    page has an `if (!MAPS_KEY)` guard and hard-codes no key.
+     *
+     * So a dev build opens the studio with no key and gets
+     * onSetupNeeded("no-key") while the live site works. That is a confusing
+     * thing to debug, and the comment that sent you looking at the live
+     * config was worse than no comment at all.
+     *
+     * It is left standing rather than plumbed through, because serving a paid
+     * per-load key from a second path is a billing decision and not ours to
+     * take. a323 pins which keys the dev build actually writes, so this
+     * cannot quietly become wrong again in either direction.
      *
      * lat and lng travel only as a pair: one without the other is not a
      * place, and the page would ignore it anyway.

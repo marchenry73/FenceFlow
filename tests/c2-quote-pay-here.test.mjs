@@ -366,7 +366,9 @@ test("the plan never reaches the customer, whatever it is", async () => {
     // Not just absent from the company object -- absent from the response. The
     // page is built field by field, so a leak would be a new top-level key.
     assert.equal("plan" in body, false, "the response grew a plan field");
-    assert.deepEqual(Object.keys(body.company).sort(), ["email", "logoUrl", "name", "phone"],
+    // `license` (a403) is companies.license_no, which anon may already read
+    // (r77): a public field added on purpose, not a leak.
+    assert.deepEqual(Object.keys(body.company).sort(), ["email", "license", "logoUrl", "name", "phone"],
       "the company object grew a field");
   }
 });
@@ -381,12 +383,14 @@ test("still no line items, subtotal, tax or margin on a customer's quote", async
   }
 });
 
-test("companies is read exactly twice, each for its own list and nothing else", async () => {
+test("companies is read exactly three times, each for its own list and nothing else", async () => {
   const w = world();
   await view(w);
   const companyReads = w.db.log.filter((l) => l.table === "companies");
   const selects = companyReads.map((r) => r.cols.split(",").map((c) => c.trim()).sort().join(",")).sort();
-  assert.deepEqual(selects, ["email,logo_path,name,phone", "subscription_plan"].sort(),
+  // license_no (a403) is the header's licence line: its own one-column read
+  // for the same reason as the plan's, and anon-readable already (r77).
+  assert.deepEqual(selects, ["email,logo_path,name,phone", "license_no", "subscription_plan"].sort(),
     `the companies selects are ${JSON.stringify(companyReads.map((r) => r.cols))}; answering paymentsReady must not have widened either one`);
   // Said again from the other side: a billing column is none of a customer's
   // business even when the value is discarded, because a column read is a

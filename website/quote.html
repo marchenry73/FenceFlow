@@ -23,9 +23,24 @@
      Those never reach this page at all -- not hidden here, never sent. */
   :root{
     --ink:#0B1220; --ink-2:#16213A;
-    --orange:#FF5A1F; --orange-hot:#FF7A45;
+    --orange:#FF5A1F;
     --paper:#F6F7F5; --line:#E1E5E1; --text:#11151C; --muted:#5C6672;
     --ok:#0E8C7B; --ok-dk:#0A6353; --ok-soft:#F1F9F6; --ok-line:#BFE0D8;
+    /* Labels and text never sit on, or in, --orange (#FF5A1F): white on it
+       is 3.1:1, under AA's 4.5:1. --orange stays the brand mark (header
+       rule, focus rings, the footer logo). Buttons and orange text take the
+       same CTA tokens as the office (dashboard.html): #C43B08 with white
+       (5.3:1) on this light page. The navy approve panel overrides them with
+       the office's dark-surface pair (.approve below). --teal-ink #0B6E60
+       carries the pay button's white label (6.1:1; --ok gives 4.2:1).
+       tests/a327-quote-buttons-and-links-read.test.mjs measures them. */
+    --cta:#C43B08; --on-cta:#FFFFFF; --cta-hover:#A33006;
+    --teal-ink:#0B6E60;
+    /* The contractor's logo sits on white, as it does in the office's
+       Settings preview and on the downloaded copy (dashboard.html's
+       --logo-tile, also white in dark mode). The header is always navy, and
+       most logos are dark ink on a transparent PNG, which vanished there. */
+    --logo-tile:#FFFFFF;
     --display:"Barlow Condensed","Arial Narrow",sans-serif;
   }
   *{box-sizing:border-box;margin:0;padding:0}
@@ -35,7 +50,10 @@
   header{background:linear-gradient(170deg,var(--ink-2),var(--ink));color:#fff;
          padding:20px 22px;border-top:3px solid var(--orange)}
   header .co{font:700 30px/1.05 var(--display);text-transform:uppercase;letter-spacing:.02em}
-  header .sub{font-size:14px;color:#96A2B4;margin-top:5px}
+  header .sub{font-size:14px;color:#96A2B4;margin-top:5px;overflow-wrap:anywhere}
+  /* content-box so the logo keeps its full 56px / 220px; the tile adds its
+     padding around it (236px wide at most, inside a 360px phone's header). */
+  #coLogo{box-sizing:content-box;background:var(--logo-tile);padding:6px 8px;border-radius:10px}
 
   .wrap{max-width:800px;margin:0 auto;padding:20px 16px 72px}
   h2{font:700 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:.02em;
@@ -126,7 +144,7 @@
      per-run breakdown is everything, correct and complete, one tap away --
      never the resting state. */
   .scope-toggle{display:inline-block;background:none;border:none;padding:6px 0 2px;
-        margin:0 0 2px;color:var(--orange);font:600 13.5px/1 "IBM Plex Sans",sans-serif;
+        margin:0 0 2px;color:var(--cta);font:600 13.5px/1 "IBM Plex Sans",sans-serif;
         cursor:pointer}
   .scope-toggle:hover{text-decoration:underline}
   .scope-toggle::after{content:'\25BE';display:inline-block;margin-left:5px;
@@ -186,7 +204,7 @@
   .pm-copy{flex:0 0 auto;min-height:40px;background:#fff;border:1px solid var(--line);
            color:var(--text);border-radius:9px;padding:9px 14px;cursor:pointer;
            font:600 13.5px/1 "IBM Plex Sans",sans-serif}
-  .pm-copy:hover{border-color:var(--orange);color:var(--orange)}
+  .pm-copy:hover{border-color:var(--cta);color:var(--cta)}
   .pm-copy:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
   .pm-status{font-size:12.5px;color:var(--muted)}
   .pm-status:not(:empty){margin-top:6px}
@@ -195,7 +213,11 @@
   /* ------- saying yes ------- */
   .approve{background:linear-gradient(170deg,var(--ink-2),var(--ink));color:#fff;
            border-radius:14px;padding:24px;margin-bottom:16px;
-           border-top:3px solid var(--orange);box-shadow:0 8px 30px rgba(11,18,32,.14)}
+           border-top:3px solid var(--orange);box-shadow:0 8px 30px rgba(11,18,32,.14);
+           /* Dark surface: the office's dark CTA pair, navy on #FF7A45 (7.3:1).
+              The light #C43B08 would stand only 3.6:1 off this navy, and its
+              darker hover 2.5:1. */
+           --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466}
   .approve h2{color:#fff}
   .approve input{width:100%;padding:14px;border-radius:9px;border:1px solid #3A4A63;
                  background:rgba(255,255,255,.06);color:#fff;font-size:16.5px;
@@ -212,7 +234,7 @@
   .sigModeBtn{flex:1;background:none;border:1px solid #3A4A63;color:#AEBBCC;
               border-radius:9px;padding:11px 8px;font:600 13.5px/1.2 "IBM Plex Sans",sans-serif;
               cursor:pointer;transition:background .15s,border-color .15s}
-  .sigModeBtn[aria-pressed="true"]{background:var(--orange);border-color:var(--orange);color:#fff}
+  .sigModeBtn[aria-pressed="true"]{background:var(--cta);border-color:var(--cta);color:var(--on-cta)}
   /* The box keeps the drawing buffer's own shape (600x240 in the markup), so
      what she draws is what gets saved. Until 10 Dec 2026 it was width:100% by
      a fixed 150px over a 600x200 buffer: at 390px that is a 328x150 box on a
@@ -225,15 +247,18 @@
      into a 290px-tall slab. */
   #sigCanvas{width:100%;max-width:520px;aspect-ratio:600/240;height:auto;display:block;
              background:#fff;border-radius:9px;
-             border:1px solid #3A4A63;touch-action:none;cursor:crosshair}
+             border:1px solid #3A4A63;touch-action:none;cursor:crosshair;
+             -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  /* ^ A slow first stroke is a long press to iOS: without the last three it
+     can pop the image "Save / Copy" callout or a selection over the pad. */
   .sigHint{font-size:12.5px;color:#8593A8;margin:8px 0 0}
 
-  .btn{display:block;width:100%;background:var(--orange);color:#fff;border:none;
+  .btn{display:block;width:100%;background:var(--cta);color:var(--on-cta);border:none;
        padding:16px;border-radius:10px;font-weight:600;font-size:17px;cursor:pointer;
        font-family:inherit;transition:background .15s,transform .15s}
-  .btn:hover{background:var(--orange-hot);transform:translateY(-1px)}
+  .btn:hover{background:var(--cta-hover);transform:translateY(-1px)}
   .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
-  .btn.pay{background:var(--ok);margin-top:12px}
+  .btn.pay{background:var(--teal-ink);color:#fff;margin-top:12px}
   .btn.pay:hover{background:var(--ok-dk)}
   .btn.quiet{background:none;color:#AEBBCC;border:1px solid #3A4A63;font-size:15px;
              padding:13px;margin-top:10px;font-weight:500}
@@ -247,7 +272,7 @@
   .keep-link{display:inline-block;margin-top:16px;background:none;
         border:1px solid var(--line);color:var(--text);padding:10px 16px;
         border-radius:9px;font:600 14px/1 "IBM Plex Sans",sans-serif;cursor:pointer}
-  .keep-link:hover{border-color:var(--orange);color:var(--orange)}
+  .keep-link:hover{border-color:var(--cta);color:var(--cta)}
   .err{background:#FDECEC;color:#8C1114;border-radius:9px;padding:12px 15px;
        font-size:14.5px;margin-top:12px;display:none}
 
@@ -343,6 +368,12 @@ const L = {
        work himself and the weather moves it. Shown only when a deposit is
        actually asked for. */
     depositPurpose: 'Your deposit reserves your place on the schedule and pays for the materials. The rest covers the labor.',
+    /* WHEN the rest is paid (gap G2). "Left to pay" is what is still owed
+       today, so before the deposit comes in it equals the Total, and nothing
+       on the page said the remainder waits until the fence is up. The
+       product's own promise is "deposit up front, balance on completion"
+       (index.html step5P). %s is Total minus the deposit asked for. */
+    balanceOnCompletion: 'The remaining %s is due when the work is finished.',
     balanceDue: 'Left to pay',
     nothingLeftToPay: 'Nothing left to pay',
     totalLength: '%s ft total',
@@ -363,6 +394,7 @@ const L = {
     quoteFor: 'Quote for %s',
     you: 'you',
     yourContractor: 'Your contractor',
+    licenseNo: 'License #%s',
     approvedOn: 'Approved by %s on %s. %s has been told — thank you!',
     approvedThanks: 'Approved — thank you, %s! %s has been told.',
     typeName: 'Type your name first.',
@@ -470,6 +502,7 @@ const L = {
     depositPaidSoFar: 'Ya se pagó %s — faltan %s antes de empezar.',
     depositPaidInFull: 'Pagado por completo — gracias. Recibimos %s.',
     depositPurpose: 'Su depósito aparta su turno en la agenda y paga los materiales. El resto cubre la mano de obra.',
+    balanceOnCompletion: 'Los %s restantes se pagan al terminar el trabajo.',
     balanceDue: 'Queda por pagar',
     nothingLeftToPay: 'Nada pendiente de pago',
     totalLength: '%s pies en total',
@@ -488,6 +521,7 @@ const L = {
     quoteFor: 'Presupuesto para %s',
     you: 'usted',
     yourContractor: 'Su contratista',
+    licenseNo: 'Licencia n.º %s',
     approvedOn: 'Aprobado por %s el %s. %s ya está avisado — ¡gracias!',
     approvedThanks: '¡Aprobado — gracias, %s! %s ya está avisado.',
     typeName: 'Escriba primero su nombre.',
@@ -578,6 +612,7 @@ const L = {
     depositPaidSoFar: '%s déjà versé — il reste %s avant de commencer.',
     depositPaidInFull: 'Intégralement versé — merci. %s reçu.',
     depositPurpose: 'Votre acompte réserve votre place dans le planning et paie les matériaux. Le reste couvre la main-d’œuvre.',
+    balanceOnCompletion: 'Les %s restants sont à régler à la fin des travaux.',
     balanceDue: 'Reste à payer',
     nothingLeftToPay: 'Rien à payer',
     totalLength: '%s pi au total',
@@ -596,6 +631,7 @@ const L = {
     quoteFor: 'Devis pour %s',
     you: 'vous',
     yourContractor: 'Votre entreprise',
+    licenseNo: 'Licence n° %s',
     approvedOn: 'Validé par %s le %s. %s a été prévenu — merci !',
     approvedThanks: 'Validé — merci, %s ! %s a été prévenu.',
     typeName: 'Saisissez d’abord votre nom.',
@@ -971,10 +1007,28 @@ function canDownloadCopy(q){
   return (Number(q.total)||0) > 0.005;
 }
 
+/* The header's contact line, and the downloaded copy's: phone · email ·
+   licence, each only when set. One function so the two can never disagree.
+   The licence is typed free-hand in Settings, so it may already carry its
+   own label or number sign: "Lic# 123", "License 123", "#123", "No. 123".
+   Wrapping those in "License #%s" printed "License #Lic# 123" and
+   "License ##123" on the homeowner's quote. A value that already says Lic…
+   is shown as typed; a leading # or No./N°/nº before a digit is dropped and
+   the label added once. */
+function contactLine(c){
+  c=c||{};
+  let lic=String(c.license||'').trim();
+  if(lic && !/^lic/i.test(lic)){
+    lic=lic.replace(/^#+\s*/,'').replace(/^n\.?\s?[º°o][\s#:.]*(?=\d)/i,'');
+    lic=lic?tr('licenseNo',lic):'';
+  }
+  return [c.phone,c.email,lic].filter(Boolean).join(' · ');
+}
+
 function render(){
   const q=quote;
   $('coName').textContent=q.company.name||tr('yourContractor');
-  $('coContact').textContent=[q.company.phone,q.company.email].filter(Boolean).join(' · ');
+  $('coContact').textContent=contactLine(q.company);
   // A signed URL from quote-view, good for an hour, which is longer than
   // anyone reads a quote in one sitting -- and the page re-fetches it on every
   // open. onerror hides it again: an expired or revoked URL must leave the
@@ -983,10 +1037,12 @@ function render(){
   if(logoEl){
     const url=q.company.logoUrl;
     if(url){
+      // Shown on load, not before: the white tile (#coLogo) would otherwise
+      // sit in the header as an empty chip while a slow phone fetches it.
       logoEl.onerror=()=>{ logoEl.style.display='none'; };
+      logoEl.onload=()=>{ logoEl.style.display='block'; };
       logoEl.alt=q.company.name||'';
       logoEl.src=url;
-      logoEl.style.display='block';
     } else {
       logoEl.style.display='none';
     }
@@ -1115,6 +1171,15 @@ function render(){
     // sentence.test.mjs holds it to that on all three languages and all four
     // surfaces.
     rows.push('<div class="depnote"><span>'+esc(tr('depositPurpose'))+'</span></div>');
+    // WHEN the rest is due, with its figure (gap G2: deposit now, balance on
+    // completion). Only while some of the deposit is still owed: that is
+    // when "Left to pay" below still includes the deposit and so reads as the
+    // Total. Once the deposit is in, "Left to pay" IS this figure, and saying
+    // it twice is noise. Never when the deposit is the whole price.
+    const afterDeposit=(Number(q.total)||0)-(Number(q.deposit)||0);
+    if(depositDue>0.005 && afterDeposit>0.005){
+      rows.push('<div class="depnote"><span>'+tr('balanceOnCompletion', money(afterDeposit))+'</span></div>');
+    }
   }
   // OUTSIDE the deposit block on purpose. A job with no deposit asked for
   // showed no balance at all -- the same defect with the opposite sign.
@@ -1667,13 +1732,20 @@ function signatureBufferScale(dpr){
       y:(e.clientY-r.top)*(SIG_H/r.height),
     };
   }
+  // One finger signs. A second finger, or a palm resting on the pad while she
+  // signs, used to take over the stroke: `last` jumped to the new touch and a
+  // streak was drawn across her signature. So the pad follows the pointer that
+  // started the stroke and ignores every other one until it lifts. A new
+  // PRIMARY pointer always restarts, so a lost pointerup can't lock the pad.
+  let pen=null;
   function start(e){
-    drawing=true; last=point(e);
-    try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
     e.preventDefault();
+    if(drawing && !e.isPrimary) return;
+    drawing=true; pen=e.pointerId; last=point(e);
+    try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
   }
   function move(e){
-    if(!drawing) return;
+    if(!drawing || e.pointerId!==pen) return;
     const p=point(e);
     ctx.strokeStyle='#11151C'; ctx.lineWidth=2.6;
     ctx.lineCap='round'; ctx.lineJoin='round';
@@ -1681,12 +1753,16 @@ function signatureBufferScale(dpr){
     last=p; sigHasInk=true;
     e.preventDefault();
   }
-  function stop(){ drawing=false; }
+  function stop(e){
+    if(e.pointerId!==pen) return;
+    drawing=false; pen=null;
+  }
   canvas.addEventListener('pointerdown', start);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', stop);
   canvas.addEventListener('pointercancel', stop);
   canvas.addEventListener('pointerleave', stop);
+  canvas.addEventListener('lostpointercapture', stop);
 
   $('sigClearBtn').addEventListener('click', ()=>{
     blank();
@@ -1987,7 +2063,7 @@ async function downloadQuoteCopy(){
     lang: LANG,
     title: tr('downloadTitle', quote.customerName||tr('you')),
     companyName: quote.company.name||tr('yourContractor'),
-    companyContact: [quote.company.phone, quote.company.email].filter(Boolean).join(' · '),
+    companyContact: contactLine(quote.company),
     customerHeading: tr('quoteFor', quote.customerName||tr('you')),
     customerName: quote.customerName||'',
     address: quote.address||'',
@@ -3770,7 +3846,7 @@ function build3D(runs,attempt){
     slideBtn.style.display='';
     slideBtn.addEventListener('click',()=>{
       slideMode=!slideMode;
-      slideBtn.style.background=slideMode?'var(--orange)':'transparent';
+      slideBtn.style.background=slideMode?'var(--cta)':'transparent';
       // The button beside this already read tr('slideIn'); its hint was the
       // one line on the page still written in English only.
       hintEl.textContent=slideMode

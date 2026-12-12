@@ -80,7 +80,14 @@
        var(--ink) keeps working and there is one place to change it. */
     --brand-ink:#0F1826; --ink:var(--brand-ink);
     --ink-2:#16213A; --ink-3:#1F2E4A;
-    --orange:#FF5A1F; --orange-hot:#FF7A45; --teal:#0E8C7B;
+    --orange:#FF5A1F; --teal:#0E8C7B;
+    /* --orange is the brand mark (a239 ties it to the share image) and reads
+       as words only on navy (5.7:1). White on it is 3.1:1, under AA, so
+       buttons, the price flag and words on white take the office's CTA pair:
+       #C43B08 with white (5.3:1). The navy hero overrides it below. Teal
+       words or labels take --teal-ink (white on it 6.1:1); --teal stays the
+       ticks and rules. Same values as dashboard.html (a325/a326). */
+    --cta:#C43B08; --on-cta:#FFFFFF; --cta-hover:#A33006; --teal-ink:#0B6E60;
     --paper:#F6F7F5; --line:#E1E5E1; --text:#11151C; --muted:#5C6672;
     --mono:"IBM Plex Mono",ui-monospace,monospace;
     --display:"Barlow Condensed","Arial Narrow",sans-serif;
@@ -107,11 +114,11 @@
   nav a{color:#AFBACB;text-decoration:none;font-size:15px;transition:color .15s}
   nav a:hover{color:#fff}
   .btn{
-    display:inline-block;background:var(--orange);color:#fff;padding:15px 30px;
+    display:inline-block;background:var(--cta);color:var(--on-cta);padding:15px 30px;
     border-radius:9px;text-decoration:none;font-weight:600;font-size:16.5px;
     border:none;cursor:pointer;transition:background .15s,transform .15s;
   }
-  .btn:hover{background:var(--orange-hot);transform:translateY(-1px)}
+  .btn:hover{background:var(--cta-hover);transform:translateY(-1px)}
   .btn-line{
     background:transparent;border:1px solid rgba(255,255,255,.28);color:#fff;
     padding:9px 20px;font-size:15px;
@@ -132,6 +139,11 @@
       radial-gradient(1100px 500px at 78% 12%, rgba(255,90,31,.16), transparent 62%),
       linear-gradient(165deg,var(--ink) 0%, var(--ink-2) 62%, var(--ink-3) 100%);
     color:#fff;padding:86px 0 96px;position:relative;overflow:hidden;
+    /* On navy the deep CTA orange looks muddy (3.4:1 off the background), so
+       the hero takes the office's dark pair, as quote.html's approve panel
+       does: navy on #FF7A45 (7.3:1), a fill that stands about 7:1 off the
+       navy, as bright as the old button. */
+    --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
   }
   /* The faint survey grid the whole product is built on, used as wallpaper. */
   .hero::before{
@@ -170,7 +182,9 @@
   .tally b{color:#fff;font-weight:500}
   .tally .t-total{grid-column:1/-1;border-bottom:none;margin-top:6px;
                   font-size:16px;color:#fff}
-  .tally .t-total b{color:var(--orange)}
+  /* --cta here is the hero's #FF7A45: the total sits low in the hero on a
+     phone, where brand orange on the gradient's last navy is under 4.5:1. */
+  .tally .t-total b{color:var(--cta)}
 
   .fence-path{
     stroke-dasharray:1400;stroke-dashoffset:1400;
@@ -228,9 +242,9 @@
   .tile h3{font:600 20px/1.25 var(--sans);margin:12px 0 8px}
   .tile p{color:var(--muted);font-size:15.5px;line-height:1.6}
   .kicker{font:500 11.5px/1 var(--mono);letter-spacing:.13em;text-transform:uppercase;
-          color:var(--orange)}
+          color:var(--cta)}
   .tile.big{background:linear-gradient(150deg,#fff,#FAFBF9)}
-  .new{display:inline-block;background:var(--teal);color:#fff;font:500 10.5px/1 var(--mono);
+  .new{display:inline-block;background:var(--teal-ink);color:#fff;font:500 10.5px/1 var(--mono);
        letter-spacing:.1em;text-transform:uppercase;padding:5px 9px;border-radius:20px;
        margin-left:8px;vertical-align:2px}
 
@@ -239,7 +253,7 @@
   .stepc{position:relative;padding-top:30px}
   .stepc::before{
     counter-increment:s;content:counter(s,decimal-leading-zero);
-    position:absolute;top:0;left:0;font:500 13px/1 var(--mono);color:var(--orange);
+    position:absolute;top:0;left:0;font:500 13px/1 var(--mono);color:var(--cta);
     letter-spacing:.1em;
   }
   .stepc::after{content:"";position:absolute;top:6px;left:34px;right:-10px;height:1px;
@@ -253,7 +267,7 @@
   .price{border:1px solid var(--line);border-radius:15px;padding:32px;background:#fff;
          position:relative}
   .price.on{border:2px solid var(--orange);box-shadow:0 14px 40px rgba(255,90,31,.13)}
-  .price .flag{position:absolute;top:-12px;left:32px;background:var(--orange);color:#fff;
+  .price .flag{position:absolute;top:-12px;left:32px;background:var(--cta);color:var(--on-cta);
                font:500 11px/1 var(--mono);letter-spacing:.11em;text-transform:uppercase;
                padding:7px 12px;border-radius:20px}
   .price h3{font:700 26px/1 var(--display);text-transform:uppercase;letter-spacing:.02em}

@@ -403,9 +403,12 @@ test("NOTHING else from the settings blob reaches the response, and the read ask
   const companyReads = w.db.log.filter((l) => l.table === "companies");
   const SHOWN = ["email", "logo_path", "name", "phone"];
   const PLAN = ["subscription_plan"];
+  // A third read (a403): the licence number the header shows. Its own
+  // one-column read for the plan's reason; anon-readable already (r77).
+  const LICENCE = ["license_no"];
   const colsOf = (r) => r.cols.split(",").map((c) => c.trim()).sort();
   const selects = companyReads.map((r) => colsOf(r).join(",")).sort();
-  assert.deepEqual(selects, [SHOWN.join(","), PLAN.join(",")].sort(),
+  assert.deepEqual(selects, [SHOWN.join(","), PLAN.join(","), LICENCE.join(",")].sort(),
     `the companies selects are ${JSON.stringify(companyReads.map((r) => r.cols))}; ` +
     `the quote page may read only "${SHOWN.join(", ")}" for the page and "${PLAN.join(", ")}" for the card button`);
   // Every column either read touched, so the forbidden list below judges both.

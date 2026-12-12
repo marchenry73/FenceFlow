@@ -61,7 +61,15 @@ console.log("\n1. ORANGE IS ACTION, NOT DECORATION");
   /* WHAT ORANGE KEEPS. Stripping it everywhere would be the opposite
      mistake, so the three jobs it still does are pinned: the primary
      button, the active destination, and the focus ring. */
-  ok("1e", "the primary button is still orange", /\.btn\{background:var\(--orange\)/.test(CSS));
+  /* Since a325 the button paints with --cta, its own orange pair (the
+     brand --orange is too light to carry a readable label). Still orange:
+     every --cta value must be an orange hue (red channel highest, blue
+     lowest, green between). */
+  const ctaVals = [...CSS.matchAll(/--cta:#([0-9A-Fa-f]{6})/g)].map((m) => m[1]);
+  const isOrange = (h) => { const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); return r > g && g > b && r - b > 150; };
+  ok("1e", "the primary button is still orange",
+    /\.btn\{background:var\(--cta\)/.test(CSS) && ctaVals.length >= 3 && ctaVals.every(isOrange),
+    ctaVals.join(" "));
   ok("1f", "the active sidebar destination is still marked in orange",
     /#officeSide \.tab\.on::before\{[^}]*background:var\(--orange\)/.test(CSS));
   ok("1g", "and the focus ring is still orange, in quantity",

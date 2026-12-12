@@ -1,12 +1,15 @@
 package com.fenceestimator.app.ui.jobs
 
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import com.fenceestimator.app.R
 
 /**
@@ -120,13 +123,32 @@ internal fun tabsWorthShowing(order: List<String>): List<JobTab> =
     JobTab.values().toList().filter { tab -> order.any { SECTION_TABS[it] == tab } }
 
 /**
- * The tab strip.
+ * The tab strip, pinned above the cards.
  *
- * Scrollable rather than fixed: four labels fit a handset in English and do
- * not survive translation -- "Chantier" and "Presupuesto" are wider than the
- * quarter-screen a fixed TabRow would give them, and a clipped tab label is
- * worse than one you scroll to.
+ * PRIMARY, because these four are the job screen's top-level navigation and
+ * nothing above them does that job -- the app bar holds a back arrow and the
+ * customer's name. The primary indicator is the wide one that sits under the
+ * label it belongs to, which is the Material 3 shape for a row at this level;
+ * a secondary row reads as a filter over something already chosen.
+ *
+ * SCROLLABLE rather than fixed, and this is the one place the brief's own
+ * wording has to be departed from. A fixed PrimaryTabRow divides the width
+ * into four equal shares: 90dp on the narrowest phone this app supports,
+ * 58dp of it usable once Tab's own padding is taken. "Presupuesto" (Spanish,
+ * Quote) and "Chantier" (French, Build) do not fit that, and the two ways of
+ * making them fit are both worse than scrolling -- ellipsis turns Quote into
+ * "Presup...", and letting the label wrap to two lines makes every tab in
+ * every language taller to accommodate one word in one of them. So the row
+ * scrolls, which costs a swipe only in the languages that need one, and
+ * nothing is clipped in any of them. JobActionBarTest pins that: it measures
+ * the longest translated label out of the resources and refuses the
+ * single-line/ellipsis escape hatch.
+ *
+ * [paneTitle] rather than a contentDescription: this container holds nothing
+ * but tabs, and a description on it would compete with their own labels
+ * instead of naming the region they sit in.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun JobDetailTabRow(
     tabs: List<JobTab>,
@@ -135,9 +157,10 @@ internal fun JobDetailTabRow(
     modifier: Modifier = Modifier,
 ) {
     if (tabs.size < 2) return
-    ScrollableTabRow(
+    val paneName = stringResource(R.string.jd_tabs_pane)
+    PrimaryScrollableTabRow(
         selectedTabIndex = tabs.indexOf(selected).coerceAtLeast(0),
-        modifier = modifier,
+        modifier = modifier.semantics { paneTitle = paneName },
     ) {
         tabs.forEach { tab ->
             Tab(

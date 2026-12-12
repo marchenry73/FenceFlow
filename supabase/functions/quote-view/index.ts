@@ -340,6 +340,43 @@ async function readJobPayLink(
 }
 
 /**
+ * The contractor's licence number, for the quote header -- or "" when there
+ * is none or the read failed. A licence number on the quote is what a
+ * homeowner checks a contractor by; Jobber and QuoteIQ print it there.
+ *
+ * companies.license_no, not the settings blob: r69's trigger mirrors the
+ * office/phone value into it, and it is the store everything outside the app
+ * reads (hoa-letter, job-spec). It is already readable by anon (r77), so it
+ * is public on purpose, not a widening.
+ *
+ * ITS OWN READ, for readPlan's reason: the name select is a .single(), and
+ * nothing added for a nicety may ever be able to blank the header. Trimmed,
+ * one line, at most 60 characters -- a typed licence is never longer, and
+ * the page puts it inside the contact line.
+ */
+async function readLicense(
+  admin: ReturnType<typeof createClient>,
+  companyId: string,
+): Promise<string> {
+  try {
+    const { data, error } = await admin
+      .from("companies")
+      .select("license_no")
+      .eq("id", companyId)
+      .maybeSingle();
+    if (error) {
+      console.error("quote-view licence", error.message);
+      return "";
+    }
+    const raw = String((data as { license_no?: unknown } | null)?.license_no ?? "");
+    return raw.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim();
+  } catch (e) {
+    console.error("quote-view licence", String((e as Error)?.message ?? e));
+    return "";
+  }
+}
+
+/**
  * WHICH PLAN THIS COMPANY BOUGHT -- one column, read on its own, never added to
  * the companies select further down.
  *
@@ -1539,7 +1576,7 @@ Deno.serve(async (req) => {
   }
 
   const [{ data: company }, figures, { data: runs }, { data: houseMarkers }, { data: conn },
-         signatureUrl, paymentMethods, jobPayLink, plan] =
+         signatureUrl, paymentMethods, jobPayLink, plan, license] =
     await Promise.all([
       admin.from("companies").select("name, phone, email, logo_path").eq("id", job.company_id).single(),
       pageFigures(admin, job),
@@ -1586,6 +1623,8 @@ Deno.serve(async (req) => {
       // reason readPlan gives. The value is never put in the response: the
       // object below is built field by field, and this one is not a field.
       readPlan(admin, job.company_id),
+      // The licence number for the header. Its own read; see readLicense.
+      readLicense(admin, job.company_id),
     ]);
 
   // The first open is worth knowing about; later opens are just reading.
@@ -1671,6 +1710,8 @@ Deno.serve(async (req) => {
       // storage path is never sent -- it would be useless to a browser and is
       // not the customer's business either way.
       logoUrl,
+      // "" when none is set or the read failed; the page then shows no line.
+      license,
     },
     customerName: job.customer_name,
     address: job.address,

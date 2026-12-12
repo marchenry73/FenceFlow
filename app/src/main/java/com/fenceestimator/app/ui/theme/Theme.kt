@@ -15,12 +15,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-private val LightColors = lightColorScheme(
+/**
+ * The two schemes the app actually ships.
+ *
+ * `internal` rather than `private` so ThemeColorRolesTest can assert the
+ * role values a reader sees. Several of these roles are here because a
+ * measured pair failed WCAG, not because they looked nice, and a scheme a
+ * test cannot read is a scheme nothing holds in place.
+ */
+internal val LightColors = lightColorScheme(
     primary = Graphite40,
     onPrimary = Color.White,
     primaryContainer = Graphite90,
@@ -39,22 +48,22 @@ private val LightColors = lightColorScheme(
     onSurface = Neutral10,
     surfaceVariant = Neutral95,
     onSurfaceVariant = Neutral30,
-    error = ErrorRed,
+    error = ErrorRedDeep,
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = Graphite80,
     onPrimary = Graphite20,
     primaryContainer = Graphite40,
     onPrimaryContainer = Graphite90,
     secondary = SafetyOrange80,
     onSecondary = SafetyOrange20,
-    secondaryContainer = SafetyOrange40,
+    secondaryContainer = SafetyOrangeDeep,
     onSecondaryContainer = SafetyOrange80,
     tertiary = SteelTeal80,
     onTertiary = SteelTeal20,
-    tertiaryContainer = SteelTeal40,
-    onTertiaryContainer = SteelTeal80,
+    tertiaryContainer = SteelTealDeep,
+    onTertiaryContainer = SteelTealMist,
     background = Graphite10,
     onBackground = Neutral95,
     surface = Graphite20,
@@ -81,6 +90,17 @@ val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(Radius.xl),
 )
 
+/**
+ * True when the status bar's icons should be dark (Android's
+ * "light status bar" appearance) over a bar painted [bar].
+ *
+ * 0.179 is the relative luminance at which black and white text have the
+ * same WCAG contrast against the background, so this always picks the icon
+ * colour that reads better. It holds for a dynamic-colour scheme too, whose
+ * bar colour comes from the wallpaper.
+ */
+internal fun statusBarWantsDarkIcons(bar: Color): Boolean = bar.luminance() > 0.179f
+
 @Composable
 fun FenceEstimatorTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -100,8 +120,24 @@ fun FenceEstimatorTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.primary.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            // `primary` because this is the colour the bar is PAINTED, two
+            // lines down: at targetSdk 34 window.statusBarColor is still
+            // honoured, so the band really is Graphite40 in light and
+            // Graphite80 in dark. It is not the colour of whatever sits
+            // behind the bar -- at targetSdk 35 Android 15 forces
+            // edge-to-edge, this setter becomes a no-op, and the band becomes
+            // whatever the content draws up there. Every TopAppBar in this app
+            // takes the Material 3 default container, which is `surface`, so
+            // on the day targetSdk moves the colour read here has to move with
+            // it. StatusBarWiringTest pins the wiring, not this choice.
+            val bar = colorScheme.primary
+            window.statusBarColor = bar.toArgb()
+            // Icons follow the bar we just painted, not the theme. The light
+            // theme's bar is deep navy (it needs white icons) and the dark
+            // theme's is pale graphite (it needs dark ones), so `!darkTheme`
+            // had both backwards: the clock and battery vanished into the bar.
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
+                statusBarWantsDarkIcons(bar)
         }
     }
 

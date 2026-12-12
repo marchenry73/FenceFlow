@@ -31,7 +31,11 @@ const html = readFileSync(resolve(ROOT, "website/dashboard.html"), "utf8").split
 const head = "function wizStepScheduleHtml(){";
 const i = html.indexOf(head);
 assert.ok(i >= 0, `missing: ${head}`);
-const src = html.slice(i, html.indexOf("\n}\n", i)) + "\n}";
+// The date box reads the job's day through localDayInput (a342), so it rides along.
+const dayHead = "function localDayInput(s){";
+const di = html.indexOf(dayHead);
+assert.ok(di >= 0, `missing: ${dayHead}`);
+const src = html.slice(di, html.indexOf("\n}\n", di)) + "\n}\n" + html.slice(i, html.indexOf("\n}\n", i)) + "\n}";
 const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 const lang = {};

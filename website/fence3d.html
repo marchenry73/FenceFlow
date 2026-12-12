@@ -49,6 +49,10 @@
 
 <script src="config.js"></script>
 <style>
+  /* The studio is always dark, so it takes the office's dark-surface pairs
+     (dashboard.html's dark --cta / --on-cta, and its dark --teal-ink).
+     #FF5A1F stays the brand mark: the wordmark, map pins and drawn shapes. */
+  :root { --cta: #FF7A45; --on-cta: #0B111C; --teal-ink: #2CC4AE; --on-teal: #0B111C; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; font-family: system-ui, -apple-system, sans-serif; background: #0f1826; color: #f8fafc; overflow: hidden; }
   .shell { display: flex; flex-direction: column; height: 100%; }
@@ -58,8 +62,8 @@
   .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   button, select { background: #182334; color: #f8fafc; border: 1px solid #2c3e57; border-radius: 6px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
   button:hover { background: #22324a; }
-  button.active, button.primary { background: #ff5a1f; border-color: #ff5a1f; color: #fff; }
-  button.teal { background: #0e8c7b; border-color: #0e8c7b; color: #fff; }
+  button.active, button.primary { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
+  button.teal { background: var(--teal-ink); border-color: var(--teal-ink); color: var(--on-teal); }
   button.danger { color: #f87171; }
   .stage { position: relative; flex: 1; width: 100%; min-height: 0; }
   #map-host { width: 100%; height: 100%; }

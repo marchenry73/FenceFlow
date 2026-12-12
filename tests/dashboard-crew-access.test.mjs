@@ -343,6 +343,8 @@ test("PLANTED FAILURE: the fake answers what it is told, so these loading tests 
 // date moves without SCHEDULE_AND_ASSIGN. showJob locks both controls for
 // such a person and saveJob leaves a locked control out of its patch. The
 // real saveJob runs here against stand-ins, and the patch it sends is read.
+// saveJob turns the date box into a patch through these two (a343).
+const dateHelpers = grab("localDayInput") + "\n" + grab("scheduledDatePatch") + "\n";
 const fakeEl = (props = {}) => ({ value: "", disabled: false, title: "", ...props,
   classList: { remove() {}, add() {}, contains: () => false } });
 const runSave = async ({ locked }) => {
@@ -366,7 +368,7 @@ const runSave = async ({ locked }) => {
     "$", "db", "tr", "msg", "savedNote", "loadAll", "showJob", "callPriceJob", "money", "officePricingErrorMessage",
     "num", "canEdit", "J_TEXT", "J_NUM", "J_SEL", "openJob",
     "offerToHideDeclined", "offerBalanceEmail", "offerScheduledEmail",
-    grab("saveJob") + "\nreturn saveJob;"
+    dateHelpers + grab("saveJob") + "\nreturn saveJob;"
   )((id) => els[id] || (els[id] = fakeEl()), db, (k) => k, () => {}, () => {}, async () => {}, () => {},
     async () => ({ status: 200, body: {} }), String, () => "", Number, () => true, ["notes"], [], [], { id: 9, sync_id: "s-9" },
     async () => {}, async () => {}, async () => {});
@@ -403,7 +405,7 @@ test("PLANTED FAILURE: the old saveJob (reads the controls whatever their state)
   // failure that fails for the wrong reason has stopped guarding anything.
   await new Function("$", "db", "tr", "msg", "savedNote", "loadAll", "showJob", "callPriceJob", "money",
     "officePricingErrorMessage", "num", "canEdit", "J_TEXT", "J_NUM", "J_SEL", "openJob",
-    "offerToHideDeclined", "offerBalanceEmail", "offerScheduledEmail", old + "\nreturn saveJob;")(
+    "offerToHideDeclined", "offerBalanceEmail", "offerScheduledEmail", dateHelpers + old + "\nreturn saveJob;")(
     (id) => els[id] || (els[id] = fakeEl()), db, (k) => k, () => {}, () => {}, async () => {}, () => {},
     async () => ({ status: 200, body: {} }), String, () => "", Number, () => true, [], [], [], { id: 9, sync_id: "s-9" },
     async () => {}, async () => {}, async () => {})();

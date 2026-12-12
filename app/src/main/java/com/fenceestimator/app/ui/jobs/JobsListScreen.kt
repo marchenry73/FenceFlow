@@ -2,9 +2,12 @@ package com.fenceestimator.app.ui.jobs
 
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +81,9 @@ import com.fenceestimator.app.data.isWon
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.theme.Space
+import com.fenceestimator.app.ui.nav.JobsBottomNav
+import com.fenceestimator.app.ui.nav.JobsMoreEntry
+import com.fenceestimator.app.ui.nav.JobsTab
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.label
 import com.fenceestimator.app.cloud.UnsyncedReason
@@ -155,6 +161,23 @@ fun JobsListScreen(
     var statusFilter by remember { mutableStateOf<JobStatus?>(null) }
     val outstanding by viewModel.outstandingTotal.collectAsState()
     var pendingDelete by remember { mutableStateOf<Job?>(null) }
+
+    // WHICH OF THE FOUR BOTTOM-BAR TABS IS ON SCREEN.
+    //
+    // Home and Jobs are the two halves this screen has always drawn one above
+    // the other; More is the section that replaced the overflow menu. Schedule
+    // is the one tab that navigates away, so it is never the selected tab --
+    // tapping it leaves for Routes.SCHEDULE and the selection stays where it
+    // was, which is what a back press returns to.
+    var tab by remember { mutableStateOf(JobsTab.HOME) }
+    val moreGates = com.fenceestimator.app.ui.nav.JobsNavGates(
+        canSeeCustomerContact = session.canSeeCustomerContact,
+        canSeeMoney = session.canSeeMoney,
+        pipelineEntitled = ent.pipeline,
+        canEditCatalogAndSettings = session.canEditCatalogAndSettings,
+        canDelete = session.canDelete,
+        trashWired = onOpenTrash != null,
+    )
 
     // Shown once, on the first open. Covers only the things that are not
     // guessable and cost money when found out late.
@@ -421,78 +444,72 @@ fun JobsListScreen(
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
                     actionIconContentColor = MaterialTheme.colorScheme.onBackground
                 ),
-                actions = {
-                    IconButton(onClick = onOpenSchedule) {
-                        // Reuses the Schedule screen's own title rather than a
-                        // second "Schedule" string -- same word, one place it
-                        // is translated. These five icon labels were hardcoded
-                        // English until now, disagreeing with every other
-                        // localized string on this same toolbar.
-                        Icon(Icons.Filled.CalendarMonth, contentDescription = stringResource(R.string.misc_schedule_title))
-                    }
-                    // The customer list is nothing but contact details, and its
-                    // route refuses anyone without them -- so the icon only
-                    // led crew to a wall.
-                    if (session.canSeeCustomerContact) {
-                        IconButton(onClick = onOpenCustomers) {
-                            Icon(Icons.Filled.People, contentDescription = stringResource(R.string.misc_customers_title))
-                        }
-                    }
-                    if (session.canSeeMoney && ent.pipeline) {
-                        IconButton(onClick = onOpenPipeline) {
-                            Icon(Icons.Filled.ViewKanban, contentDescription = stringResource(R.string.misc_pipeline_title))
-                        }
-                        IconButton(onClick = onOpenReports) {
-                            Icon(Icons.Filled.BarChart, contentDescription = stringResource(R.string.reports_title))
-                        }
-                    }
-                    // Catalog and settings live in the overflow rather than on
-                    // the bar: they are opened occasionally, and each icon on
-                    // the bar is width taken from the business name.
-                    // The menu is for everyone. Crew had no way to reach theme,
-                    // language, auto-lock, Help or sign-out; Settings now opens
-                    // the screen that fits the person (see Routes.SETTINGS). The
-                    // catalog stays with the people who can edit it.
-                    var moreOpen by remember { mutableStateOf(false) }
-                    IconButton(onClick = { moreOpen = true }) {
-                        // jobs_more_menu is a new key -- handed over separately,
-                        // this file cannot add it. No existing "More" overflow
-                        // string was found anywhere else in the app to reuse.
-                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.jobs_more_menu))
-                    }
-                    DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
-                        if (session.canEditCatalogAndSettings) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.jobs_materials_catalog)) },
-                                leadingIcon = { Icon(Icons.Filled.Handyman, contentDescription = null) },
-                                onClick = { moreOpen = false; onOpenCatalog() }
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.jobs_settings)) },
-                            leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                            onClick = { moreOpen = false; onOpenSettings() }
-                        )
-                        // Same gate as the Account button it duplicates, so a
-                        // crew phone that cannot restore is not offered a screen
-                        // that refuses it on arrival.
-                        if (session.canDelete && onOpenTrash != null) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.acct_deleted_items)) },
-                                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                                onClick = { moreOpen = false; onOpenTrash() }
-                            )
-                        }
-                    }
-                }
+                // NO ACTION ICONS. The five that stood here -- Schedule,
+                // Customers, Pipeline, Reports and a More overflow -- are the
+                // four-tab NavigationBar in `bottomBar` below, and the More
+                // section it opens. They were unlabelled, five of them, and
+                // every one took width off the business name this bar exists
+                // to show; the comments above about a long name losing room
+                // to "six action icons" describe a problem that is now gone.
             )
         },
+        bottomBar = {
+            // FOUR LABELLED DESTINATIONS, replacing five unlabelled icons.
+            //
+            // Labels, not icons alone: the five that stood in the top bar had
+            // only a contentDescription, which a sighted owner never reads,
+            // and "which of these means reports" was guesswork every time.
+            //
+            // The tab set is JobsBottomNav.tabs rather than a list written out
+            // here, so JobsBottomNavTest can hold it -- and hold the More
+            // section to reaching everything the old bar reached.
+            NavigationBar {
+                JobsBottomNav.tabs.forEach { t ->
+                    val label = when (t) {
+                        JobsTab.HOME -> stringResource(R.string.jobs_nav_home)
+                        JobsTab.JOBS -> stringResource(R.string.jobs_nav_jobs)
+                        JobsTab.SCHEDULE -> stringResource(R.string.jobs_nav_schedule)
+                        JobsTab.MORE -> stringResource(R.string.jobs_nav_more)
+                    }
+                    NavigationBarItem(
+                        selected = tab == t,
+                        onClick = {
+                            // A tab with a route leaves; a tab without one is
+                            // a section of this screen.
+                            if (t == JobsTab.SCHEDULE) onOpenSchedule() else tab = t
+                        },
+                        icon = {
+                            Icon(
+                                when (t) {
+                                    JobsTab.HOME -> Icons.Filled.Home
+                                    JobsTab.JOBS -> Icons.Filled.FormatListBulleted
+                                    JobsTab.SCHEDULE -> Icons.Filled.CalendarMonth
+                                    JobsTab.MORE -> Icons.Filled.MoreVert
+                                },
+                                // Null, not the label: the label is right
+                                // there in the same item, and a screen reader
+                                // announcing it twice is worse than once.
+                                contentDescription = null
+                            )
+                        },
+                        // One line, and the label is short enough in all three
+                        // languages to need no truncating -- see
+                        // strings_jobs_nav.xml and JobsBottomNavTest. No
+                        // no-wrap and no shrinking font: a label that will not
+                        // fit gets a shorter word instead.
+                        label = { Text(label, maxLines = 1) },
+                        alwaysShowLabel = true
+                    )
+                }
+            }
+        },
         floatingActionButton = {
+            // Not on the More tab: nothing there makes a job.
             // Only for someone who can make a job. A crew phone's new job
             // could never reach the office -- the crew door takes updates to
             // jobs it already has, never a new one -- so the button made work
             // that lived and died on one handset.
-            if (session.canEditJobs) {
+            if (session.canEditJobs && tab != JobsTab.MORE) {
                 FloatingActionButton(
                     onClick = { viewModel.createJob(profile) { id -> onOpenJob(id) } },
                     containerColor = MaterialTheme.colorScheme.secondary,
@@ -531,6 +548,22 @@ fun JobsListScreen(
             onTryAgain = { app.session.refresh(); app.autoSync.requestSync() },
             modifier = Modifier.padding(start = Space.screen, end = Space.screen, top = 8.dp)
         )
+        if (tab == JobsTab.MORE) {
+            // OUTSIDE the PullToRefreshBox and outside the empty-list branch
+            // below. Inside either one, the whole section would vanish for a
+            // company with no jobs yet -- and Settings is how that company
+            // signs in, which is the one thing it needs most.
+            JobsMoreSection(
+                entries = JobsBottomNav.moreEntries(moreGates),
+                onOpenCustomers = onOpenCustomers,
+                onOpenPipeline = onOpenPipeline,
+                onOpenReports = onOpenReports,
+                onOpenCatalog = onOpenCatalog,
+                onOpenSettings = onOpenSettings,
+                onOpenTrash = onOpenTrash,
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            )
+        } else {
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = onRefresh,
@@ -881,7 +914,10 @@ fun JobsListScreen(
                         )
                     }
                 }
-                if (jobs.isNotEmpty()) item {
+                // THE HOME HALF. The dashboard is the Home tab's content; on
+                // the Jobs tab the list gets the whole screen instead of
+                // starting a scroll below it.
+                if (tab == JobsTab.HOME && jobs.isNotEmpty()) item {
                     // Collected inside this item, not borrowed from the crew item
                     // above it -- that one is in a different scope.
                     val homeSync by app.autoSync.state.collectAsState()
@@ -953,7 +989,8 @@ fun JobsListScreen(
                             j.customerName.contains(query, ignoreCase = true) ||
                             j.address.contains(query, ignoreCase = true))
                 }
-                if (jobs.isNotEmpty()) item {
+                // THE JOBS HALF: search, status filters and the rows.
+                if (tab == JobsTab.JOBS && jobs.isNotEmpty()) item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                         Text(
                             stringResource(R.string.home_jobs),
@@ -1003,7 +1040,10 @@ fun JobsListScreen(
                         }
                     }
                 }
-                items(filteredJobs, key = { it.id }) { job ->
+                items(
+                    if (tab == JobsTab.JOBS) filteredJobs else emptyList(),
+                    key = { it.id }
+                ) { job ->
                     JobRow(
                         customerName = job.customerName.ifBlank { stringResource(R.string.home_untitled_job) },
                         address = job.address,
@@ -1107,6 +1147,7 @@ fun JobsListScreen(
             }
         }
         }
+        } // the `if (tab == JobsTab.MORE)` above
         }
     }
 
@@ -1341,5 +1382,110 @@ private fun EmptyJobsMessage(kind: JobsEmpty, canEditJobs: Boolean) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
+    }
+}
+
+/**
+ * The More tab: every destination that is not one of the other three tabs.
+ *
+ * WHAT THIS IS REPLACING AND WHY IT IS A LIST RATHER THAN A TAB EACH.
+ *
+ * The jobs screen's TopAppBar carried five unlabelled icons. Four of them
+ * were destinations -- Schedule, Customers, Pipeline, Reports -- and the
+ * fifth, More, was not a destination at all: it opened a menu holding
+ * Materials catalog, Settings and Deleted items. The brief asks for four
+ * labelled tabs, and two of those four (Home and Jobs) are the halves of
+ * this screen itself, so only ONE of the four destination icons could keep a
+ * tab. Schedule keeps it: it is the one opened many times a day.
+ *
+ * The other three are not dropped, which is the failure this screen was most
+ * at risk of -- the top bar is the ONLY route in the app to Customers and to
+ * Deleted items, and the only unconditional route to the catalog and to
+ * Settings. They are here instead, with the gate each one carried on the bar
+ * unchanged, so no account gains a screen and none loses one.
+ *
+ * Rows with words on them, not icons: a nine-row grid of unlabelled glyphs
+ * would be the same mistake one level down.
+ */
+@Composable
+private fun JobsMoreSection(
+    entries: List<JobsMoreEntry>,
+    onOpenCustomers: () -> Unit,
+    onOpenPipeline: () -> Unit,
+    onOpenReports: () -> Unit,
+    onOpenCatalog: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenTrash: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(Space.screen)
+    ) {
+        item {
+            Text(
+                stringResource(R.string.jobs_nav_more_heading),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
+        items(entries, key = { it.name }) { entry ->
+            // Each row's words are the SAME resource the icon it replaces used
+            // for its contentDescription, and the same one the screen it opens
+            // titles itself with -- one word per thing, in one place.
+            val label = when (entry) {
+                JobsMoreEntry.CUSTOMERS -> stringResource(R.string.misc_customers_title)
+                JobsMoreEntry.PIPELINE -> stringResource(R.string.misc_pipeline_title)
+                JobsMoreEntry.REPORTS -> stringResource(R.string.reports_title)
+                JobsMoreEntry.CATALOG -> stringResource(R.string.jobs_materials_catalog)
+                JobsMoreEntry.SETTINGS -> stringResource(R.string.jobs_settings)
+                JobsMoreEntry.TRASH -> stringResource(R.string.acct_deleted_items)
+            }
+            val icon = when (entry) {
+                JobsMoreEntry.CUSTOMERS -> Icons.Filled.People
+                JobsMoreEntry.PIPELINE -> Icons.Filled.ViewKanban
+                JobsMoreEntry.REPORTS -> Icons.Filled.BarChart
+                JobsMoreEntry.CATALOG -> Icons.Filled.Handyman
+                JobsMoreEntry.SETTINGS -> Icons.Filled.Settings
+                JobsMoreEntry.TRASH -> Icons.Filled.Delete
+            }
+            // onOpenTrash is the one optional callback. An entry only reaches
+            // this list when it is wired (see JobsBottomNav.moreEntries), so
+            // the elvis is unreachable rather than a silent no-op -- but it
+            // keeps the row from being a tap that does nothing if that ever
+            // stops being true.
+            val onClick: () -> Unit = when (entry) {
+                JobsMoreEntry.CUSTOMERS -> onOpenCustomers
+                JobsMoreEntry.PIPELINE -> onOpenPipeline
+                JobsMoreEntry.REPORTS -> onOpenReports
+                JobsMoreEntry.CATALOG -> onOpenCatalog
+                JobsMoreEntry.SETTINGS -> onOpenSettings
+                JobsMoreEntry.TRASH -> onOpenTrash ?: {}
+            }
+            Column {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onClick)
+                        .padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(icon, contentDescription = null)
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                HorizontalDivider()
+            }
+        }
     }
 }
