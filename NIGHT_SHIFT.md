@@ -6,6 +6,22 @@
 - Mark done items [x], add new bugs/polish findings under Discovered Backlog, and append a summary to MORNING_REPORT.md.
 - Never settle: once items are done, re-audit UX, mobile layout, edge cases, dead controls, and tests and keep improving.
 
+## Owner decisions, 2026-12-11 (approved by the owner; build these after broken things, ahead of Phases 2-5)
+1. **Quotes expire after 30 days (G3).** Build and test it here; nothing goes live overnight.
+   - Count from when the quote was last sent. Find the true field first, and check what a re-send does to it. If no reliable sent date exists, show no date rather than a guess.
+   - Show "Valid until <date>" on quote.html, the downloaded copy and the PDF, in en/es/fr. Mind time zones.
+   - After that date the homeowner can still read the quote but cannot approve it or pay a deposit on it. Say so kindly and tell them to ask for an updated quote. The server must enforce this, not only the page.
+   - Never expire a quote that is already approved or has any payment on it. Sending the quote again starts a new 30 days.
+   - Quotes already out when this goes live must not all expire at once: start their 30 days at launch. Write down how.
+   - If it needs SQL, write an additive migration file plus its tests, and do NOT apply it. Page and functions must work unchanged before the migration is applied. List the go-live steps in MORNING_REPORT.md.
+2. **Instant price range on lead.html (G4).** A range, never one price, from the company's own per-foot prices. Label it an estimate, not a quote.
+   - FenceFlow is used by many companies, so each company needs its own on/off switch, OFF until that company turns it on. Never expose costs, margins or raw rates to the public page; the server returns only the range.
+   - No usable prices: show no range, and the lead form still works. Same migration rule as above.
+3. **The balance is always due when the job is finished.** Keep today's wording. No stage billing setting.
+4. **The 3D "Save to Job" must NOT add a fence run to the job**, because that would withdraw an approved quote's approval. Keep it measure-only.
+
+Also done since these notes were written: Phase 6 (four-tab bar, job action bar, estimate bar, drawing targets, settings groups) was built by other sessions and merged in 45049946. The owner is checking it on a phone. Do not redo it.
+
 ## Facts as of 2026-12-10 evening (read before touching the 3D studio or config)
 - The Google Maps key IS set now (`MAPS_KEY` in website/config.js, locked in Google Cloud to fenceflowapp.com). The 3D studio is live. Do not remove, change or move the key, and never put another key anywhere.
 - fence3d.html asks `map3d_start()` before loading anything from Google and pauses the 3D view at 800 starts a month (supabase_map3d_cap.sql, test a402). Reports shows 3D views (a401). Never weaken, bypass or reorder that check, and never make a test load real Google tiles.
@@ -24,10 +40,10 @@ FenceFlow already has: an online homeowner quote with signature and deposit pay 
 - [x] G1 (cycle 79, a403: `company.license` from its own `license_no` read; shown in the header and the downloaded copy through one `contactLine()`; edge function needs a deploy by the owner. Cycle 81 audit, a405: a licence typed as "Lic# 123", "#123" or "No. 123" no longer prints as "License #Lic# 123" / "License ##123"). Show the contractor's licence number on quote.html, only when it's set. This needs an additive `company.license` in the quote payload (an edge function change; no schema change). Check the function's tests run offline first.
 - [x] G2 (cycle 80, a404: a `.depnote` "The remaining $X is due when the work is finished." while the deposit is owed; the rows are not renamed, see the log). "Deposit due today" vs "Balance on completion" lines on quote.html, worded from the numbers the page already has.
   - [ ] (cycle 80) By eye on /dev/ quote.html, light and dark, at 360px and desktop, en/es/fr: an unpaid-deposit quote shows the note under the deposit purpose sentence, wrapping in fr ("Les … restants sont à régler à la fin des travaux."). A paid-deposit quote shows no note.
-  - [ ] (cycle 80, owner decision) Is the balance always due on completion? If some jobs are billed in stages, a company setting would pick the wording.
+  - [x] (cycle 80; OWNER ANSWERED 2026-12-11: always due on completion, so the wording stays and no setting is needed) Is the balance always due on completion? If some jobs are billed in stages, a company setting would pick the wording.
   - [ ] (cycle 80, low) quote.html's comment above the deposit row says "Balance stays Total minus what was asked". It predates a69's owed-now rule and is stale; reword it.
-- [ ] G3 (owner decision). A quote "valid until" date: a column plus a company default (for example 30 days), shown on quote.html and the PDF. Needs a migration, so not for overnight.
-- [ ] G4 (owner decision). An instant price range on lead.html (mySalesman-style), from the company's per-foot tiers.
+- [ ] G3 (OWNER APPROVED 2026-12-11: 30 days; see 'Owner decisions' at the top). A quote "valid until" date: a column plus a company default (for example 30 days), shown on quote.html and the PDF. Needs a migration, so not for overnight.
+- [ ] G4 (OWNER APPROVED 2026-12-11; see 'Owner decisions' at the top). An instant price range on lead.html (mySalesman-style), from the company's per-foot tiers.
 - [ ] G5 (Phase 3 / later). Side-by-side Good/Better/Best options on quote.html, built on the tiers the office already stores (`tierAdd`).
 
 ## Tonight's backlog (owner prompt 2026-12-11) - phases in order; each item still goes through the Propose -> Argue against -> Solve -> Test protocol, and may be KILLED if the argument against it wins
@@ -175,7 +191,7 @@ Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman 
   - Split across several cycles/commits if needed; mark sub-steps [x] as they land.
   - [x] 2026-12-10 (pass 5): **website entry point.** The office job sheet's Fence Runs panel has "View in 3D" (en/es/fr) beside "Measure from satellite". It opens `fence3d.html` in one named tab, centred on the job's stored `site_lat/site_lon`, with `?address=`. It doesn't geocode on open, because that writes the job. The studio's "Save to Job" measurement comes back by `postMessage` and is shown beside the runs (only from our origin, only from the window we opened), but is **not written**: writing a drawing withdraws the customer's approval, which is the owner's call. The studio now refuses off-globe or junk coordinates, starts at 120 m on a known property so the finest tiles load first, and has a Full Screen button where the browser supports it. a261 guards it; the a256 anchors are untouched.
   - [x] 2026-12-10 (pass 6): **Phone.** Job sheet > "View in 3D" (en/es/fr) opens `Earth3DScreen` (route `job/{id}/3d`), a WebView on the hosted `fence3d.html` (the `/dev/` copy in dev builds) with the job's `siteLat/siteLon` and address. It runs at natural scale (full DPR, no `setInitialScale`/wide viewport). Full Screen in the top bar hides the app bar and system bars. It has native states for loading, offline (Try again), "3D map not configured" (the page reports `no-key` through the bridge) and a missing WebView, so it never crashes. `AndroidFence3D.onSaveFenceLayout` is parsed strictly and **shown, not written**, the same as the office. Only fenceflowapp.com over https stays inside the WebView. `Earth3DStudioTest` guards it. **Gradle could not run this session (no Android SDK path in the worktree); see MORNING_REPORT.**
-  - [ ] Decide (owner): should "Save to Job" from the 3D studio create a fence run on the job? It would withdraw an approved quote's approval (`reapproval_on_drawing_change`), so it needs a confirm step like the run editor's.
+  - [x] (OWNER ANSWERED 2026-12-11: NO. Do not build it; keep it measure-only) Decide (owner): should "Save to Job" from the 3D studio create a fence run on the job? It would withdraw an approved quote's approval (`reapproval_on_drawing_change`), so it needs a confirm step like the run editor's.
   - [ ] Optional 3840x2160 snapshot export from the studio (not built: Map3DElement has no documented screenshot API today; check before building).
 - [x] Review and simplify website/dashboard.html & website/quote.html layout, option placement, and mobile usability. (Every planned sub-pass is done as of pass 11. Follow-ups are in Discovered Backlog.)
   - [x] 2026-12-10: quote.html deposit sub-lines ("$250 paid, $750 due" and what the deposit is for) never got their quieter style, because `.totals div.depnote` was nested inside `.totals div`'s declarations. Rule moved out to the top level; a257 test guards it.
