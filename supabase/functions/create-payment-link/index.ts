@@ -624,21 +624,28 @@ function quoteRanOutAt(job: any): number | null {
 
 /** No new job is started after this long: one job can take several slow calls,
  *  and Supabase ends a function at 150 s. The next hour goes on from here. */
-const EXPIRED_SWEEP_MS = 60_000;
+const STALE_SWEEP_MS = 60_000;
 
 /**
- * Close the payment links of every quote that has run out. The quote page stops
- * taking money on that day by itself, but a link in an email does not expire.
+ * Close every payment link nobody should be paying any more:
  *
- * It starts from the open links, which are few, and not from old quotes, which
- * only grow in number. Every kind of link counts: with no deposit asked for, a
- * quote letter carries one for the whole price. The answer is counts only,
- * because it is printed in a public log.
+ *  - on a quote that has run out. The quote page stops taking money on that day
+ *    by itself, but a link in an email does not expire. Every kind of link
+ *    counts: with no deposit asked for, a quote letter carries one for the whole
+ *    price;
+ *  - on a cancelled or deleted job. Those are closed when it happens, but that
+ *    is one attempt, and a processor can refuse it. Nothing else tries again,
+ *    and on a deleted job nothing shows the link. On a cancelled job a link made
+ *    after the cancellation stays: it may ask for the part that was kept.
+ *
+ * It starts from the open links, which are few, and not from old jobs, which
+ * only grow in number. The answer is counts only, because it is printed in a
+ * public log.
  */
-async function closeLinksOnExpiredQuotes(admin: ReturnType<typeof createClient>): Promise<Response> {
+async function closeStaleLinks(admin: ReturnType<typeof createClient>): Promise<Response> {
   const started = Date.now();
   const unreadable = (what: string, why: string) => {
-    console.error("create-payment-link expired quotes", what, why);
+    console.error("create-payment-link stale links", what, why);
     return json({ error: `could not read ${what}` }, 500);
   };
 
@@ -663,14 +670,15 @@ async function closeLinksOnExpiredQuotes(admin: ReturnType<typeof createClient>)
   }
 
   const ids = [...new Set([...withLink.values()].map((j) => j.jobSyncId))];
-  const expired: { companyId: string; jobSyncId: string }[] = [];
+  const stale: { companyId: string; jobSyncId: string; openedBefore: number; why: "over" | "expired" }[] = [];
   for (let i = 0; i < ids.length; i += 100) {
-    const { data, error } = await admin.from("jobs")
-      .select(`company_id, sync_id, ${EXPIRY_COLUMNS}`)
+    const readJobs = (columns: string) => admin.from("jobs")
+      .select(`company_id, sync_id, deleted_at, ${columns}`)
       .in("sync_id", ids.slice(i, i + 100))
       .limit(1000);
+    let { data, error } = await readJobs(EXPIRY_COLUMNS);
     // Before supabase_r83_quotes_expire.sql is run no quote expires.
-    if (error && /quote_last_sent_at/.test(String(error.message ?? ""))) return json({ ok: true, switchedOff: true });
+    if (error && /quote_last_sent_at/.test(String(error.message ?? ""))) ({ data, error } = await readJobs("cancelled_at"));
     if (error || !Array.isArray(data)) return unreadable("the jobs", error?.message ?? "no rows array");
     // Companies can share a job id, so 100 ids can be more than 100 jobs. A
     // thousand has never happened; if it does, say so and miss none quietly.
@@ -678,23 +686,26 @@ async function closeLinksOnExpiredQuotes(admin: ReturnType<typeof createClient>)
     for (const job of data as unknown as Record<string, unknown>[]) {
       // A sync_id is unique per company only, so the pair has to match.
       const found = withLink.get(key(job.company_id, job.sync_id));
-      if (found && quoteRanOutAt(job) != null) expired.push(found);
+      if (!found) continue;
+      if (job.deleted_at) stale.push({ ...found, why: "over", openedBefore: Infinity });
+      else if (job.cancelled_at) stale.push({ ...found, why: "over", openedBefore: Date.parse(String(job.cancelled_at)) });
+      else if (quoteRanOutAt(job) != null) stale.push({ ...found, why: "expired", openedBefore: Infinity });
     }
   }
 
   // In a random order, so links a processor keeps refusing cannot use up the
   // time every hour and leave the same others waiting for ever.
-  const order = expired.map((j) => ({ j, at: Math.random() })).sort((a, b) => a.at - b.at).map((x) => x.j);
+  const order = stale.map((j) => ({ j, at: Math.random() })).sort((a, b) => a.at - b.at).map((x) => x.j);
   let closed = 0, stillOpen = 0, failed = 0, left = 0;
-  for (const { companyId, jobSyncId } of order) {
-    if (Date.now() - started > EXPIRED_SWEEP_MS) { left++; continue; }
-    // Reads the job again, so a quote sent or agreed to since is left alone.
-    const res = await closeLinksOnCancelledJob(admin, companyId, jobSyncId, Infinity, "expired")
+  for (const { companyId, jobSyncId, openedBefore, why } of order) {
+    if (Date.now() - started > STALE_SWEEP_MS) { left++; continue; }
+    // Reads the job again, so one sent, agreed to or restored since is left alone.
+    const res = await closeLinksOnCancelledJob(admin, companyId, jobSyncId, openedBefore, why)
       .catch((e) => json({ error: e instanceof Error ? e.message : String(e) }, 500));
     const answer = await res.json();
     if (res.ok) { closed += answer.closed; stillOpen += answer.stillOpen.length; continue; }
     if (res.status === 404 || res.status === 409) continue;
-    console.error("create-payment-link expired quotes", jobSyncId, answer.error);
+    console.error("create-payment-link stale links", jobSyncId, answer.error);
     failed++;
   }
   const counts = { closed, stillOpen, left };
@@ -712,7 +723,7 @@ function secretMatches(supplied: string, expected: string): boolean {
 /**
  * The office cancelled or deleted a job: switch off every payment link still
  * open on it. With `why` "expired" it does the same for a quote that has run
- * out (closeLinksOnExpiredQuotes), judged here from the database, and leaves
+ * out (closeStaleLinks), judged here from the database, and leaves
  * alone a link made after that day: the office sent that one on purpose.
  *
  * Processor links do not expire, so one sent before the cancellation could
@@ -1016,18 +1027,18 @@ Deno.serve(async (req) => {
         admin, String(body.companyId), String(body.jobSyncId), openedBefore);
     }
 
-    // ---- door four: the hourly clock, for quotes that have run out ---------
+    // ---- door four: the hourly clock, for links nobody should pay ----------
     //
     // .github/workflows/attention-sweep.yml, with the secret that workflow
-    // already holds. It opens one thing: closing links on quotes the database
-    // itself says have expired. The request names no job.
+    // already holds. It opens one thing: closing links on jobs the database
+    // itself says have expired or are over. The request names no job.
     const clockSecret = req.headers.get("x-fenceflow-trigger");
     if (clockSecret !== null) {
       const expected = Deno.env.get("ATTENTION_SWEEP_TRIGGER_SECRET") ?? Deno.env.get("NOTIFY_TRIGGER_SECRET");
       if (!expected) return json({ error: "not configured" }, 503);
       if (!secretMatches(clockSecret, expected)) return json({ error: "unauthorized" }, 401);
-      if (body?.closeExpiredQuotes !== true) return json({ error: "closeExpiredQuotes is required" }, 400);
-      return await closeLinksOnExpiredQuotes(admin);
+      if (body?.closeStaleLinks !== true) return json({ error: "closeStaleLinks is required" }, 400);
+      return await closeStaleLinks(admin);
     }
 
     // ---- door one: the office, signed in ---------------------------------

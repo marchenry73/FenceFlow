@@ -3584,4 +3584,5 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 14: a payment link in an email stops working when the quote expires.** Before, only the quote page closed after 30 days, and the old link could still be paid at the old price. Now the old links are closed within about an hour. A new link you send after that stays open. On Square, asking for the same amount again after a link was closed always failed; that is fixed too. Tests pass (529 files, 0 fail); not tried against real Stripe or Square.
   - **You need to:** deploy create-payment-link and quote-view before merging this branch, otherwise the hourly GitHub run fails. No new SQL, but quotes only expire once `supabase_r83_quotes_expire.sql` is run.
   - Check that GitHub has the secret `ATTENTION_SWEEP_TRIGGER_SECRET` (docs/ATTENTION_SWEEP.md says how). Without it the links are not closed.
+  - The same hourly step also closes links still open on cancelled and deleted jobs, old ones included. This starts as soon as it is live, even without r83. A link made after the cancellation stays open.
 

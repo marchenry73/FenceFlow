@@ -38,11 +38,11 @@ each finding is claimed in `attention_findings` first.
 ## The second step in the same workflow
 
 The workflow also asks `create-payment-link` to close the payment links of
-quotes that have run out. It uses the same secret, so without the secret those
-links stay payable. It does not depend on `attention_sweep_settings`: it runs
-for every company, and it sends nothing to anybody. Until
-`supabase_r83_quotes_expire.sql` is run it answers `"switchedOff":true` and
-closes nothing. Deploy `create-payment-link` before the workflow reaches main;
+quotes that have run out, and any link still open on a cancelled or deleted job
+(one made after the cancellation stays). It uses the same secret, so without the
+secret those links stay payable. It does not depend on
+`attention_sweep_settings`: it runs for every company, and it sends nothing to
+anybody. Until `supabase_r83_quotes_expire.sql` is run no quote runs out. Deploy `create-payment-link` before the workflow reaches main;
 the older version answers 401 and the run goes red.
 
 ## One-time setup (owner only)

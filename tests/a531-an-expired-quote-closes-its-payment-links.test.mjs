@@ -4,7 +4,8 @@
 //
 // THE DEFECT. After 30 days the quote page takes no approval and no money, but
 // a Stripe or Square link in the email never expires, so the old deposit could
-// still be paid at the old price.
+// still be paid at the old price. And when a processor refused to close a link
+// on a cancelled or deleted job, nothing ever tried again.
 //
 // Runs the real edge function against a fake database, Stripe and Square. The
 // hourly workflow is checked as text only.
@@ -67,6 +68,8 @@ function world({ jobs = [job()], links = [link()], square = false, failRead, pro
       if (this.by) hit.sort((a, b) => (a[this.by] < b[this.by] ? -1 : 1));
       hit = hit.slice(0, this.n);
       if (this.patch) hit.forEach((r) => Object.assign(r, this.patch));
+      // Only the columns asked for, as the real database answers.
+      else hit = hit.map((r) => Object.fromEntries(this.cols.split(",").map((c) => [c.trim(), r[c.trim()]])));
       return { data: this.one ? structuredClone(hit[0]) ?? null : structuredClone(hit), error: null };
     }
   }
@@ -111,7 +114,7 @@ function world({ jobs = [job()], links = [link()], square = false, failRead, pro
     return { status: r.status, body: await r.json() };
   };
   return { t, calls, keys, post,
-    sweep: (body = { closeExpiredQuotes: true }, headers = { "x-fenceflow-trigger": SECRET }) => post(body, headers),
+    sweep: (body = { closeStaleLinks: true }, headers = { "x-fenceflow-trigger": SECRET }) => post(body, headers),
     ask: (amountCents) => post({ jobSyncId: JOB, amountCents, kind: "deposit" }, { Authorization: "Bearer office" }),
     status: () => t.job_payments.map((p) => p.status) };
 }
@@ -132,10 +135,31 @@ test("the links of a quote that has run out are closed at the processor, whateve
   assert.ok(sq.calls.some((c) => c.startsWith("DELETE")));
 });
 
-test("a quote that is still good, agreed, paid on, cancelled or never sent keeps its links", async () => {
+test("a cancelled or deleted job whose link was never closed is tried again every hour", async () => {
+  const live = { quote_last_sent_at: ago(3) };
+  let down = true;
+  const w = world({ jobs: [job({ ...live, deleted_at: ago(2) })],
+    processor: (u) => (down && u.pathname.startsWith("/v1/payment_links/") ? [500, { error: { message: "planted" } }] : null) });
+  assert.deepEqual(await w.sweep(), CLOSED(0, 1));
+  down = false;
+  assert.deepEqual(await w.sweep(), CLOSED(1));
+
+  // For the part that was kept: made after the cancellation, so it stays.
+  const c = world({ jobs: [job({ ...live, cancelled_at: ago(2) })], links: [link(), link({ kind: "balance", created_at: ago(1) })] });
+  assert.deepEqual(await c.sweep(), CLOSED(1));
+  assert.deepEqual(c.status(), ["superseded", "pending"]);
+
+  // Restored between the two reads.
+  const back = world({ jobs: [job({ ...live, deleted_at: ago(2) })],
+    failRead: (table, _c, n, t) => { if (table === "jobs" && n === 2) t.jobs[0].deleted_at = null; } });
+  assert.deepEqual(await back.sweep(), CLOSED(0));
+  assert.deepEqual([back.status(), back.calls], [["pending"], []]);
+});
+
+test("a quote that is still good, agreed, paid on or never sent keeps its links", async () => {
   for (const o of [{ quote_last_sent_at: ago(5) }, { quote_last_sent_at: ago(30) }, { quote_approved_at: ago(35) }, { signed_at: ago(35) },
     { reapproval_required_at: ago(2) }, { accepted_total: 5000 }, { signed_contract_total: 5000 }, { status: "ACCEPTED" },
-    { status: "COMPLETED" }, { amount_paid: 10 }, { cancelled_at: ago(1) }, { quote_sent_at: null }, { quote_last_sent_at: null }]) {
+    { status: "COMPLETED" }, { amount_paid: 10 }, { quote_sent_at: null }, { quote_last_sent_at: null }]) {
     const w = world({ jobs: [job(o)] });
     assert.deepEqual(await w.sweep(), CLOSED(0), JSON.stringify(o));
     assert.deepEqual([w.status(), w.calls], [["pending"], []], JSON.stringify(o));
@@ -170,10 +194,12 @@ test("more open links than one page are all looked at, and a bad job id does not
   assert.deepEqual(w.status().slice(-6), ["pending", ...Array(5).fill("superseded")]);
 });
 
-test("before r83 is run nothing is closed, and any other failed read is an error", async () => {
-  const before = world({ failRead: (t) => (t === "jobs" ? "column jobs.quote_last_sent_at does not exist" : null) });
-  assert.deepEqual(await before.sweep(), { status: 200, body: { ok: true, switchedOff: true } });
+test("before r83 is run no quote runs out, and any other failed read is an error", async () => {
+  const missing = (t, cols) => (t === "jobs" && cols.includes("quote_last_sent_at") ? "column jobs.quote_last_sent_at does not exist" : null);
+  const before = world({ failRead: missing });
+  assert.deepEqual(await before.sweep(), CLOSED(0));
   assert.deepEqual([before.status(), before.calls], [["pending"], []]);
+  assert.deepEqual(await world({ failRead: missing, jobs: [job({ deleted_at: ago(1) })] }).sweep(), CLOSED(1), "a deleted job does not need r83");
 
   for (const [table, n] of [["job_payments", 1], ["jobs", 1], ["jobs", 2], ["job_payments", 2], ["payment_connections", 1]]) {
     const w = world({ failRead: (t, _c, at) => (t === table && at === n ? "connection reset" : null) });
@@ -219,9 +245,9 @@ test("Square: after a quote's link was closed, the office can ask for the same d
 
 test("the hourly workflow asks for it, in a step of its own", () => {
   const yml = read(".github/workflows/attention-sweep.yml");
-  const step = yml.slice(yml.indexOf("- name: Close payment links on expired quotes"));
+  const step = yml.slice(yml.indexOf("- name: Close payment links nobody should pay"));
   assert.match(step, /if: always\(\)/);
   assert.match(step, /functions\/v1\/create-payment-link'/);
-  assert.match(step, /--data '\{"closeExpiredQuotes":true\}'/);
+  assert.match(step, /--data '\{"closeStaleLinks":true\}'/);
   assert.match(step, /x-fenceflow-trigger: \$\{TRIGGER_SECRET\}/);
 });
