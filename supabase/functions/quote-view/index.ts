@@ -1241,11 +1241,37 @@ async function refusedByPhone(
   return null;
 }
 
+/**
+ * Ask create-payment-link to close the links already sent for this job: one in
+ * an email stays payable, though this page and that function both refuse money
+ * while the request waits. Not waited for, because each link is several calls to
+ * Stripe or Square. One that stays open is tried again by the hourly step in
+ * attention-sweep.yml, so a failure here is only logged.
+ */
+function closeLinksAlreadySent(token: string): void {
+  const base = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
+  if (!base) return;
+  const call = fetch(`${base}/functions/v1/create-payment-link`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ quoteToken: token, closeOpenLinks: true }),
+  }).then(
+    (res) => { if (!res.ok) console.error("quote-view close links", res.status); },
+    (e) => console.error("quote-view close links", String((e as Error)?.message ?? e)),
+  );
+  // Keeps the call alive after the customer has their answer.
+  try {
+    // deno-lint-ignore no-explicit-any
+    (globalThis as any).EdgeRuntime?.waitUntil?.(call);
+  } catch (_e) { /* no such runtime */ }
+}
+
 async function askToCancel(
   admin: ReturnType<typeof createClient>,
   // deno-lint-ignore no-explicit-any
   job: any,
   body: Record<string, unknown>,
+  token: string,
 ): Promise<Response> {
   const notSaved = () =>
     json({ error: "We could not send your request just now. Please try again, or call your contractor." }, 500);
@@ -1276,6 +1302,8 @@ async function askToCancel(
     console.error("quote-view cancel request", error.message);
     return notSaved();
   }
+  // After the insert: create-payment-link looks for the request itself.
+  closeLinksAlreadySent(token);
   const who = String(job.customer_name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "A customer";
   await alarmOffice(admin, job, false, {
     title: "A customer wants to cancel",
@@ -1372,7 +1400,7 @@ Deno.serve(async (req) => {
   // ------------------------------------------------------------- approve ---
   if (req.method === "POST") {
     const body = await req.json().catch(() => ({}));
-    if (body?.action === "ask_to_cancel") return await askToCancel(admin, job, body);
+    if (body?.action === "ask_to_cancel") return await askToCancel(admin, job, body, token);
     if (body?.action !== "approve") return json({ error: "Unknown action." }, 400);
     const name = String(body?.name ?? "").trim().slice(0, 120);
     if (name.length < 2) return json({ error: "Type your name to approve." }, 400);

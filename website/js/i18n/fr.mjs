@@ -1840,7 +1840,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     cancelAskedUnchecked:'Ce chantier n’a pas de numéro de téléphone, donc rien n’a vérifié qu’il s’agissait du client. Appelez-le avant d’annuler.',
     cancelAskedKeep:'Garder le chantier',
     cancelAskedKeepTitle:'Garder le chantier de %s ?',
-    cancelAskedKeepBody:'À faire seulement quand le client vous a dit qu’il veut continuer. Sa demande est close, et il peut la refaire depuis la page de son devis.',
+    cancelAskedKeepBody:'À faire seulement quand le client vous a dit qu’il veut continuer. Sa demande est close, et il peut la refaire depuis la page de son devis. Les liens de paiement envoyés avant sa demande ne fonctionnent plus : envoyez-en un nouveau s’il doit encore payer.',
     cancelAskedKept:'Demande close. Le chantier continue.',
     alertStageStalled:'Immobile sur une étape de production depuis des semaines',
     alertHoaMissing:'Approbation HOA absente pour un chantier à venir',

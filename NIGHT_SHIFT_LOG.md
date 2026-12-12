@@ -3862,3 +3862,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing test changed:** a509 takes the server's rule from its new file; no assertion changed. Full suite 529 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **Second commit, same step:** it also tries again on links still open on cancelled or deleted jobs. Before, a refusal by Stripe or Square was final. For a cancelled job only links made before `cancelled_at` are closed; the office's own computer sets that time, so a clock that runs fast could close a link made minutes later. The office can make another. One more test (12 in all); suite and gates run again, same result.
 - **Not checked:** real Stripe or Square, a real GitHub run, whether the GitHub secret is set, Deno's type check.
+
+## 2026-12-12, cycle 15: asking to cancel closes the payment links already sent (a531)
+- **What:** when the customer's request is saved, quote-view asks create-payment-link to close the job's open links. The customer's answer does not wait for it. The hourly step tries again on any that stayed open. Links made after the request, and saved-card charges under way, are left alone. The "Keep the job" box tells the office to send a new link if money is still owed.
+- **Why:** the quote page already refused money while a request waits, but a link in an email could still be paid.
+- **Safety:** the quote link alone is enough to ask, because nothing closes unless the database holds an unanswered request for that job. The answer names no amounts.
+- **Strongest argument against:** on a job with no phone number, anybody with the quote link can ask to cancel, and that now also closes the links. Answer: the office is told at once, and can make a new link straight away.
+- **Tests:** 4 new in a531. With the call and the date rule switched off, the two tests for them failed. The fake database in a531 gained the requests table; no assertion changed. a505 caught my first version answering a cancelled job differently; I changed the code, not the test. Full suite 529 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** real Stripe or Square, a deployed function, a browser, Deno's type check. The Spanish and French have not been read by a native speaker.

@@ -622,6 +622,10 @@ function quoteRanOutAt(job: any): number | null {
   return expired && validUntil ? quoteEndsAt(validUntil) : null;
 }
 
+/** A database without supabase_r84_customer_asks_to_cancel.sql has no requests. */
+const noRequestsTable = (error: { code?: unknown } | null | undefined): boolean =>
+  ["PGRST205", "42P01"].includes(String(error?.code ?? ""));
+
 /** No new job is started after this long: one job can take several slow calls,
  *  and Supabase ends a function at 150 s. The next hour goes on from here. */
 const STALE_SWEEP_MS = 60_000;
@@ -636,7 +640,10 @@ const STALE_SWEEP_MS = 60_000;
  *  - on a cancelled or deleted job. Those are closed when it happens, but that
  *    is one attempt, and a processor can refuse it. Nothing else tries again,
  *    and on a deleted job nothing shows the link. On a cancelled job a link made
- *    after the cancellation stays: it may ask for the part that was kept.
+ *    after the cancellation stays: it may ask for the part that was kept;
+ *  - on a job whose customer asked to cancel and has no answer yet. quote-view
+ *    asks for those at once, and this is the second try. A link the office made
+ *    after the request stays.
  *
  * It starts from the open links, which are few, and not from old jobs, which
  * only grow in number. The answer is counts only, because it is printed in a
@@ -670,7 +677,7 @@ async function closeStaleLinks(admin: ReturnType<typeof createClient>): Promise<
   }
 
   const ids = [...new Set([...withLink.values()].map((j) => j.jobSyncId))];
-  const stale: { companyId: string; jobSyncId: string; openedBefore: number; why: "over" | "expired" }[] = [];
+  const stale: { companyId: string; jobSyncId: string; openedBefore: number; why: WhyClose }[] = [];
   for (let i = 0; i < ids.length; i += 100) {
     const readJobs = (columns: string) => admin.from("jobs")
       .select(`company_id, sync_id, deleted_at, ${columns}`)
@@ -683,12 +690,20 @@ async function closeStaleLinks(admin: ReturnType<typeof createClient>): Promise<
     // Companies can share a job id, so 100 ids can be more than 100 jobs. A
     // thousand has never happened; if it does, say so and miss none quietly.
     if (data.length >= 1000) return unreadable("the jobs", "more jobs share these ids than one read can hold");
+    const { data: asks, error: asksError } = await admin.from("job_cancel_requests")
+      .select("company_id, job_sync_id")
+      .in("job_sync_id", ids.slice(i, i + 100))
+      .is("resolved_at", null)
+      .limit(1000);
+    if (asksError && !noRequestsTable(asksError)) return unreadable("the requests to cancel", asksError.message);
+    const asked = new Set((asks ?? []).map((r) => key(r.company_id, r.job_sync_id)));
     for (const job of data as unknown as Record<string, unknown>[]) {
       // A sync_id is unique per company only, so the pair has to match.
       const found = withLink.get(key(job.company_id, job.sync_id));
       if (!found) continue;
       if (job.deleted_at) stale.push({ ...found, why: "over", openedBefore: Infinity });
       else if (job.cancelled_at) stale.push({ ...found, why: "over", openedBefore: Date.parse(String(job.cancelled_at)) });
+      else if (asked.has(key(job.company_id, job.sync_id))) stale.push({ ...found, why: "asked", openedBefore: Infinity });
       else if (quoteRanOutAt(job) != null) stale.push({ ...found, why: "expired", openedBefore: Infinity });
     }
   }
@@ -720,15 +735,19 @@ function secretMatches(supplied: string, expected: string): boolean {
   return diff === 0;
 }
 
+/** Cancelled or deleted, the quote ran out, or the customer asked to cancel. */
+type WhyClose = "over" | "expired" | "asked";
+
 /**
  * The office cancelled or deleted a job: switch off every payment link still
  * open on it. With `why` "expired" it does the same for a quote that has run
- * out (closeStaleLinks), judged here from the database, and leaves
- * alone a link made after that day: the office sent that one on purpose.
+ * out (closeStaleLinks), and with "asked" for a job whose customer asked to
+ * cancel and is still waiting. Both are judged here from the database, and leave
+ * alone a link made after that moment: the office sent that one on purpose.
  *
  * Processor links do not expire, so one sent before the cancellation could
- * still be paid in full afterwards. Only ever on a job the DATABASE says is
- * cancelled or in the trash; the request's word is not enough to close a live job's links.
+ * still be paid in full afterwards. Only ever on a job the DATABASE says is in
+ * one of those states; the request's word is not enough to close a live job's links.
  *
  * Not behind the subscription or plan checks in makeLink: those decide who may
  * raise money, and this only stops money being taken.
@@ -746,13 +765,22 @@ async function closeLinksOnCancelledJob(
   companyId: string,
   jobSyncId: string,
   openedBefore = Infinity,
-  why: "over" | "expired" = "over",
+  why: WhyClose = "over",
 ): Promise<Response> {
   const { data: job, error: jobError } = await admin.from("jobs")
-    .select(why === "expired" ? EXPIRY_COLUMNS : "cancelled_at, deleted_at")
+    .select(why === "expired" ? EXPIRY_COLUMNS : why === "asked" ? "status" : "cancelled_at, deleted_at")
     .eq("company_id", companyId)
     .eq("sync_id", jobSyncId)
     .maybeSingle();
+  const { data: waiting, error: waitingError } = why !== "asked"
+    ? { data: null, error: null }
+    : await admin.from("job_cancel_requests")
+      .select("asked_at")
+      .eq("company_id", companyId)
+      .eq("job_sync_id", jobSyncId)
+      .is("resolved_at", null)
+      .maybeSingle();
+  const askedError = noRequestsTable(waitingError) ? null : waitingError;
   const { data: rows, error: rowsError } = await admin.from("job_payments")
     .select("id, kind, amount_cents, processor, livemode, stripe_id, external_id, payment_url, created_at")
     .eq("company_id", companyId)
@@ -762,9 +790,9 @@ async function closeLinksOnCancelledJob(
     .select("company_id, processor, external_id, access_token, refresh_token, token_expires_at")
     .eq("company_id", companyId)
     .maybeSingle();
-  if (jobError || rowsError || connError || !Array.isArray(rows)) {
+  if (jobError || askedError || rowsError || connError || !Array.isArray(rows)) {
     console.error("create-payment-link close links",
-      jobError?.message ?? rowsError?.message ?? connError?.message ?? "no rows array");
+      jobError?.message ?? askedError?.message ?? rowsError?.message ?? connError?.message ?? "no rows array");
     return json({
       code: "open_links_unreadable",
       error: "Could not check which payment links are open on this job, so none were closed. Try again in a moment.",
@@ -775,6 +803,13 @@ async function closeLinksOnCancelledJob(
     const ranOut = quoteRanOutAt(job);
     if (ranOut == null) return json({ code: "quote_not_expired", error: "This quote has not expired." }, 409);
     openedBefore = ranOut;
+  } else if (why === "asked") {
+    // Once the fence is up the job went ahead, and she owes the balance whether
+    // or not anybody closed the request. Door two reads it the same way.
+    if (!waiting || job.status === "COMPLETED") {
+      return json({ code: "no_cancel_request", error: "No request to cancel is waiting on this job." }, 409);
+    }
+    openedBefore =Date.parse(String(waiting.asked_at));
   } else if (!job.cancelled_at && !job.deleted_at) {
     return json({ code: "job_not_cancelled", error: "This job is not cancelled, so its payment links were left open." }, 409);
   }
@@ -900,6 +935,17 @@ Deno.serve(async (req) => {
       const unavailable = () => json({ code: "quote_unavailable", error: "That quote is no longer available." }, 404);
       if (!qjob || qjob.deleted_at) return unavailable();
 
+      // quote-view, the moment she asks to cancel. Holding the token is enough,
+      // because it closes nothing unless her request is in the database, and
+      // then this door takes no money either. The amounts stay out of the answer.
+      // Above the approval check: a contract signed in person can be cancelled too.
+      // A cancelled job's links are closed by the office, the database or the clock.
+      if (body.closeOpenLinks === true) {
+        if (qjob.cancelled_at) return json({ code: "job_cancelled" }, 409);
+        const done = await closeLinksOnCancelledJob(admin, qjob.company_id, qjob.sync_id, Infinity, "asked");
+        return done.ok ? json({ ok: true }) : await withoutOfficeWords(done);
+      }
+
       // Paying is a commitment, so it goes behind the same door as approving.
       //
       // Approving now asks for the last four digits of the phone on the job,
@@ -944,7 +990,7 @@ Deno.serve(async (req) => {
           .eq("job_sync_id", qjob.sync_id)
           .is("resolved_at", null)
           .maybeSingle();
-      if (askedError && !["PGRST205", "42P01"].includes(String(askedError.code ?? ""))) {
+      if (askedError && !noRequestsTable(askedError)) {
         console.error("create-payment-link cancel request", askedError.message);
         return json({ code: "cancel_request_unreadable" }, 500);
       }
@@ -1031,7 +1077,8 @@ Deno.serve(async (req) => {
     //
     // .github/workflows/attention-sweep.yml, with the secret that workflow
     // already holds. It opens one thing: closing links on jobs the database
-    // itself says have expired or are over. The request names no job.
+    // itself says have expired, are over, or have a customer waiting to cancel.
+    // The request names no job.
     const clockSecret = req.headers.get("x-fenceflow-trigger");
     if (clockSecret !== null) {
       const expected = Deno.env.get("ATTENTION_SWEEP_TRIGGER_SECRET") ?? Deno.env.get("NOTIFY_TRIGGER_SECRET");

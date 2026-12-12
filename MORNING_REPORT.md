@@ -3585,4 +3585,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** deploy create-payment-link and quote-view before merging this branch, otherwise the hourly GitHub run fails. No new SQL, but quotes only expire once `supabase_r83_quotes_expire.sql` is run.
   - Check that GitHub has the secret `ATTENTION_SWEEP_TRIGGER_SECRET` (docs/ATTENTION_SWEEP.md says how). Without it the links are not closed.
   - The same hourly step also closes links still open on cancelled and deleted jobs, old ones included. This starts as soon as it is live, even without r83. A link made after the cancellation stays open.
+- **2026-12-12, cycle 15: when a customer asks to cancel, the payment links you already sent them stop working.** Before, those links could still be paid until you answered. If they decide to go ahead after all, press "Keep the job" and send a new link if they still owe money. Tests pass (529 files, 0 fail); not tried against real Stripe or Square, or looked at in a browser.
+  - **You need to:** deploy create-payment-link, then quote-view, then the website. No new SQL, but customers can only ask to cancel once `supabase_r84_customer_asks_to_cancel.sql` is run.
 

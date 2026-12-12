@@ -103,8 +103,9 @@ jobs:
       # A quote runs out 30 days after it was last sent, but a Stripe or Square
       # link in an email never does. This asks create-payment-link to close the
       # links of quotes that have run out, and any still open on a cancelled or
-      # deleted job. Same hour and same secret as the sweep above, but its own
-      # step: neither can stop the other (always()).
+      # deleted job or while a customer's request to cancel waits. Same hour and
+      # same secret as the sweep above, but its own step: neither can stop the
+      # other (always()).
       #
       # Deploy create-payment-link before this file reaches main; the older
       # version answers 401 here. Until supabase_r83_quotes_expire.sql is run no

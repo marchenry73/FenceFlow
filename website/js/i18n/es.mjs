@@ -1840,7 +1840,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     cancelAskedUnchecked:'Este trabajo no tiene número de teléfono, así que nada comprobó que fuera el cliente. Llámele antes de cancelar.',
     cancelAskedKeep:'Mantener el trabajo',
     cancelAskedKeepTitle:'¿Mantener el trabajo de %s?',
-    cancelAskedKeepBody:'Hágalo solo cuando el cliente le haya dicho que quiere seguir adelante. Su solicitud se cierra, y puede volver a pedirlo desde la página de su presupuesto.',
+    cancelAskedKeepBody:'Hágalo solo cuando el cliente le haya dicho que quiere seguir adelante. Su solicitud se cierra, y puede volver a pedirlo desde la página de su presupuesto. Los enlaces de pago enviados antes de su solicitud ya no funcionan, así que envíe uno nuevo si todavía tiene que pagar.',
     cancelAskedKept:'Solicitud cerrada. El trabajo sigue adelante.',
     alertStageStalled:'Detenido en una etapa de producción durante semanas',
     alertHoaMissing:'Sin aprobación de la HOA para un trabajo próximo',

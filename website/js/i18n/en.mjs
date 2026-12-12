@@ -1882,7 +1882,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     cancelAskedUnchecked:'This job has no phone number, so nothing checked that it was the customer. Call them before you cancel.',
     cancelAskedKeep:'Keep the job',
     cancelAskedKeepTitle:'Keep the job for %s?',
-    cancelAskedKeepBody:'Do this only once the customer has told you they want to go ahead. Their request is closed, and they can ask again from their quote page.',
+    cancelAskedKeepBody:'Do this only once the customer has told you they want to go ahead. Their request is closed, and they can ask again from their quote page. Payment links sent before they asked no longer work, so send a new one if they still have to pay.',
     cancelAskedKept:'Request closed. The job goes ahead.',
     alertStageStalled:'Sitting on one production stage for weeks',
     alertHoaMissing:'HOA approval not on file for a job coming up',

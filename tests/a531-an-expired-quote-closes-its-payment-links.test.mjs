@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import * as quoteDeposit from "../supabase/functions/_shared/quote-deposit.ts";
+import { TOKEN as EDGE_TOKEN, world as edgeWorld } from "./_edge-fn-world.mjs";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const DAY = 86_400_000;
@@ -30,9 +31,9 @@ const link = (o = {}) => ({ company_id: CO, job_sync_id: JOB, status: "pending",
   processor: "stripe", livemode: false, external_id: "", created_at: ago(40), ...o });
 
 /** `failRead(table, cols, n)` answers an error message for the n-th read of a table. */
-function world({ jobs = [job()], links = [link()], square = false, failRead, processor, env = { ATTENTION_SWEEP_TRIGGER_SECRET: SECRET } } = {}) {
+function world({ jobs = [job()], links = [link()], asks = [], square = false, failRead, processor, env = { ATTENTION_SWEEP_TRIGGER_SECRET: SECRET } } = {}) {
   const t = {
-    jobs, companies: [{ id: CO, name: "TESTONLY Fence Co", subscription_plan: "crew" }],
+    jobs, job_cancel_requests: asks, companies: [{ id: CO, name: "TESTONLY Fence Co", subscription_plan: "crew" }],
     profiles: [{ id: "user-1", company_id: CO, role: "OWNER" }],
     payment_connections: square ? [{ company_id: CO, processor: "square", access_token: "TESTONLY", external_id: "M1" }] : [],
     job_payments: links.map((l, i) => ({ id: `p${String(i).padStart(5, "0")}`, stripe_id: `plink_${i}`,
@@ -43,6 +44,7 @@ function world({ jobs = [job()], links = [link()], square = false, failRead, pro
     constructor(table) { this.table = table; this.f = []; }
     select(c) { this.cols ??= c; return this; }
     eq(k, v) { this.f.push((r) => String(r[k]) === String(v)); return this; }
+    is(k, v) { this.f.push((r) => (r[k] ?? null) === v); return this; }
     gt(k, v) { this.f.push((r) => r[k] > v); return this; }
     in(k, v) { assert.ok(v.length <= 100, "the list goes in the URL"); this.f.push((r) => v.includes(r[k])); return this; }
     or() { return this; }
@@ -62,7 +64,7 @@ function world({ jobs = [job()], links = [link()], square = false, failRead, pro
       if (!this.patch) {
         reads[this.table] = (reads[this.table] ?? 0) + 1;
         const bad = failRead?.(this.table, this.cols, reads[this.table], t);
-        if (bad) return { data: null, error: { message: bad } };
+        if (bad) return { data: null, error: typeof bad === "string" ? { message: bad } : bad };
       }
       let hit = t[this.table].filter((r) => this.f.every((f) => f(r)));
       if (this.by) hit.sort((a, b) => (a[this.by] < b[this.by] ? -1 : 1));
@@ -241,6 +243,67 @@ test("Square: after a quote's link was closed, the office can ask for the same d
   assert.equal(again.body.url, "https://sq.example.invalid/1", "a new link, not the closed one");
   assert.notEqual(w.keys[0], w.keys[1]);
   assert.deepEqual(w.status(), ["superseded", "pending"]);
+});
+
+// --------------------------------------- the customer asked to cancel (r84)
+const TOKEN = "b5310000-0000-4000-8000-00000000000b";
+const agreed = (o = {}) => job({ status: "ACCEPTED", quote_approved_at: ago(20), quote_token: TOKEN, ...o });
+const asking = (o = {}) => ({ company_id: CO, job_sync_id: JOB, asked_at: ago(2), resolved_at: null, ...o });
+const closeNow = (w) => w.post({ quoteToken: TOKEN, closeOpenLinks: true }, {});
+
+test("asking to cancel closes the links already sent, at once and again every hour", async () => {
+  for (const close of [closeNow, (w) => w.sweep()]) {
+    const w = world({ jobs: [agreed()], asks: [asking()],
+      links: [link(), link({ kind: "balance" }), link({ status: "paid" }), link({ created_at: ago(1) }), link({ payment_url: "" })] });
+    assert.equal((await close(w)).status, 200);
+    assert.deepEqual(w.status(), ["superseded", "superseded", "paid", "pending", "pending"],
+      "the office's later link and a saved-card charge stay");
+  }
+  const w = world({ jobs: [agreed()], asks: [asking()] });
+  assert.deepEqual(await closeNow(w), { status: 200, body: { ok: true } }, "no amounts on the public door");
+  const inPerson = world({ jobs: [agreed({ quote_approved_at: null, signed_at: ago(20) })], asks: [asking()] });
+  await closeNow(inPerson);
+  assert.deepEqual(inPerson.status(), ["superseded"], "a contract signed in person");
+});
+
+test("no request, one that was answered, another job's, or a finished fence closes nothing", async () => {
+  for (const [o, asks] of [[{}, []], [{}, [asking({ resolved_at: ago(1) })]], [{}, [asking({ company_id: CO2 })]],
+    [{}, [asking({ job_sync_id: jobId(9) })]], [{ status: "COMPLETED" }, [asking()]]]) {
+    const w = world({ jobs: [agreed(o)], asks });
+    assert.deepEqual(await closeNow(w), { status: 409, body: { code: "no_cancel_request" } });
+    assert.deepEqual(await w.sweep(), CLOSED(0));
+    assert.deepEqual([w.status(), w.calls], [["pending"], []]);
+  }
+  const answered = world({ jobs: [agreed()], asks: [asking()],
+    failRead: (table, _c, n, t) => { if (table === "job_cancel_requests" && n === 2) t.job_cancel_requests[0].resolved_at = ago(0); } });
+  assert.deepEqual(await answered.sweep(), CLOSED(0), "answered between the two reads");
+  assert.deepEqual(answered.status(), ["pending"]);
+});
+
+test("before r84 the other links still close; requests that can't be read are an error", async () => {
+  const gone = (code) => (t) => (t === "job_cancel_requests" ? { code, message: "planted" } : null);
+  for (const code of ["PGRST205", "42P01"]) {
+    assert.deepEqual(await world({ failRead: gone(code) }).sweep(), CLOSED(1), code);
+    assert.equal((await closeNow(world({ jobs: [agreed()], failRead: gone(code) }))).status, 409, code);
+  }
+  for (const close of [closeNow, (w) => w.sweep()]) {
+    const w = world({ jobs: [agreed()], asks: [asking()], failRead: gone("57014") });
+    assert.equal((await close(w)).status, 500);
+    assert.deepEqual([w.status(), w.calls], [["pending"], []]);
+  }
+});
+
+test("quote-view asks for it once the request is recorded, and her answer never waits or fails for it", async () => {
+  for (const answer of [() => new Promise(() => {}), async () => { throw new Error("planted"); }, async () => new Response("{}", { status: 502 })]) {
+    const sent = [];
+    const w = edgeWorld("quote-view", { env: { SUPABASE_URL: "https://db.test" }, job: { status: "ACCEPTED" },
+      fetchImpl: (url, init) => { sent.push([String(url), JSON.parse(init.body), w.tables.job_cancel_requests.length]); return answer(); } });
+    const ask = (phone4) => w.post({ action: "ask_to_cancel", phone4 });
+    assert.equal((await ask("0000")).status, 400);
+    assert.equal(sent.length, 0, "a refused request closes nothing");
+    assert.equal((await ask("4321")).status, 200);
+    assert.deepEqual(sent, [["https://db.test/functions/v1/create-payment-link", { quoteToken: EDGE_TOKEN, closeOpenLinks: true }, 1]]);
+  }
 });
 
 test("the hourly workflow asks for it, in a step of its own", () => {
