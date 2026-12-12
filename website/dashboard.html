@@ -4961,6 +4961,7 @@
         <div id="cancelFigures" style="display:none;margin-top:10px">
           <table id="cancelLines" style="width:100%;margin-bottom:8px"></table>
           <p class="sub" id="cancelCooling" style="display:none;margin:0 0 8px"></p>
+          <div id="cancelFeeOld" style="margin:0 0 8px"></div>
           <label data-t="cancelReasonLabel">Reason (optional)</label>
           <input id="j_cancel_reason" type="text" maxlength="300">
           <button class="btn danger" id="confirmCancel" data-t="cancelConfirmBtn"
@@ -30009,6 +30010,12 @@ async function loadCancellationTerms(){
     cooling.textContent = t.within_cooling_off === true ? tr('cancelCoolingOff') : '';
     cooling.style.display = t.within_cooling_off === true ? '' : 'none';
   }
+  // The terms a customer signed are on the phone's PDF only, so nothing here
+  // can tell which wording theirs has. Said whenever the $1 a foot is in the
+  // figure; the figure itself is the database's and is not changed.
+  const oldTerms = $('cancelFeeOld'), fee = Number(t.inconvenience) > 0;
+  oldTerms.className = fee ? 'msg info' : '';
+  oldTerms.textContent = fee ? tr('cancelFeeOldContract', money(t.inconvenience)) : '';
   $('cancelFigures').style.display='';
 }
 

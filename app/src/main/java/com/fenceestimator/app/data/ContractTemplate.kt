@@ -16,12 +16,11 @@ package com.fenceestimator.app.data
  * {PLACEHOLDERS} are filled in when the document is produced.
  *
  * CANCELLATION is complete as shipped, with no number for the owner to fill
- * in. It charges what a cancelled job has ACTUALLY cost the contractor --
- * materials that cannot be returned (vinyl cut to a height, say), any
- * return charge the supplier really bills, and work already done -- rather
- * than a fixed fee or a notice period, because this app does not know the
- * owner's figures and an invented one would print on a real customer's
- * contract as though it were his policy. The one thing still left to the
+ * in. It charges $1 for each foot of fence, the owner's figure (2026-12-12)
+ * and the one the database keeps (cancellation_retained_raw in r71), plus what
+ * a cancelled job has ACTUALLY cost the contractor -- materials that cannot
+ * be returned (vinyl cut to a height, say), any return charge the supplier
+ * really bills, and work already done. The one thing still left to the
  * owner is the statutory right-to-cancel paragraph at the end of that
  * section: attorney wording this app cannot write (see
  * [contractTermsNeedLegalReview]). It stays a visible bracketed placeholder
@@ -93,16 +92,20 @@ must be in writing; a text message or an email to {COMPANY} counts. It takes
 effect when {COMPANY} receives it. Please call as well, so that an order can
 be stopped before it is placed.
 
-If you cancel before materials are ordered, your deposit is refunded in
-full.
+If you cancel, you pay a cancellation fee of $1 for each foot of fence in this
+agreement. The fee does not apply if you cancel because we told you that a
+supplier price changed, as described under PRICE AND PAYMENT.
 
-If you cancel after materials are ordered, you pay what your job has actually
-cost {COMPANY} so far: materials ordered for your job that cannot be returned
-or used on another job -- for example vinyl or other material already cut to
-your height and length -- and any return or restocking charge the supplier
-actually bills us on materials that can be returned. On request we will show
-you the supplier's invoice. There is no fixed cancellation fee, and you are
-not charged for materials we can return or use elsewhere.
+If you cancel before materials are ordered, that fee is all you owe. It comes
+out of your deposit, and the rest of the deposit is refunded to you.
+
+If you cancel after materials are ordered, you also pay what your job has
+actually cost {COMPANY} so far: materials ordered for your job that
+cannot be returned or used on another job -- for example vinyl or other
+material already cut to your height and length -- and any return or restocking
+charge the supplier actually bills us on materials that can be returned. On
+request we will show you the supplier's invoice. You are not charged for
+materials we can return or use elsewhere.
 
 If you cancel after installation has begun, you also pay for the
 work already done.
@@ -206,17 +209,20 @@ electrónico a {COMPANY} es válido. Surte efecto cuando {COMPANY} lo recibe.
 Le pedimos que también llame, para poder detener un pedido antes de que se
 haga.
 
-Si cancela antes de pedir los materiales, se le reembolsa el depósito en su
-totalidad.
+Si cancela, usted paga una tarifa de cancelación de $1 por cada pie de cerca de
+este acuerdo. La tarifa no se aplica si cancela porque le avisamos de que cambió
+el precio de un proveedor, como se describe en PRECIO Y PAGO.
 
-Si cancela después de pedir los materiales, usted paga lo que su trabajo le ha
-costado realmente a {COMPANY} hasta ese momento: los materiales pedidos para su
-trabajo que no se pueden devolver ni usar en otro trabajo -- por ejemplo,
-vinilo u otro material ya cortado a su altura y largo -- y cualquier cargo de
-devolución que el proveedor nos cobre realmente por materiales que sí se
-pueden devolver. Si lo solicita, le mostraremos la factura del proveedor. No
-hay una tarifa fija de cancelación, y no se le cobran los materiales que
-podamos devolver o usar en otro lugar.
+Si cancela antes de pedir los materiales, esa tarifa es todo lo que debe. Se
+descuenta de su depósito, y el resto del depósito se le reembolsa.
+
+Si cancela después de pedir los materiales, usted también paga lo que su trabajo
+le ha costado realmente a {COMPANY} hasta ese momento: los materiales pedidos
+para su trabajo que no se pueden devolver ni usar en otro trabajo -- por
+ejemplo, vinilo u otro material ya cortado a su altura y largo -- y cualquier
+cargo de devolución que el proveedor nos cobre realmente por materiales que sí
+se pueden devolver. Si lo solicita, le mostraremos la factura del proveedor. No
+se le cobran los materiales que podamos devolver o usar en otro lugar.
 
 Si cancela después de que la instalación haya comenzado, usted también paga el
 trabajo ya realizado.
@@ -314,18 +320,24 @@ L'avis doit être donné par écrit ; un SMS ou un courriel adressé à {COMPANY
 est valable. Il prend effet lorsque {COMPANY} le reçoit. Appelez-nous aussi,
 afin que nous puissions arrêter une commande avant qu'elle soit passée.
 
-Si vous annulez avant la commande des matériaux, votre acompte vous est
-remboursé intégralement.
+Si vous annulez, vous payez des frais d'annulation de 1 $ par pied de clôture du
+présent accord. Ces frais ne s'appliquent pas si vous annulez parce que nous
+vous avons informé d'un changement de prix d'un fournisseur, comme décrit sous
+PRIX ET PAIEMENT.
 
-Si vous annulez après la commande des matériaux, vous payez ce que votre
+Si vous annulez avant la commande des matériaux, ces frais sont tout ce que vous
+devez. Ils sont déduits de votre acompte, et le reste de l'acompte vous est
+remboursé.
+
+Si vous annulez après la commande des matériaux, vous payez aussi ce que votre
 chantier a réellement coûté à {COMPANY} jusque-là : les matériaux commandés
 pour votre projet qui ne peuvent pas être retournés ni utilisés pour un autre
 chantier -- par exemple du vinyle ou un autre matériau déjà coupé à votre
 hauteur et à votre longueur -- ainsi que les frais de retour ou de reprise que
 le fournisseur nous facture réellement sur les matériaux qui peuvent être
-retournés. Sur demande, nous vous montrerons la facture du fournisseur. Il n'y
-a pas de frais d'annulation fixes, et les matériaux que nous pouvons retourner
-ou utiliser ailleurs ne vous sont pas facturés.
+retournés. Sur demande, nous vous montrerons la facture du fournisseur. Les
+matériaux que nous pouvons retourner ou utiliser ailleurs ne vous sont pas
+facturés.
 
 Si vous annulez après le début de l'installation, vous payez également le
 travail déjà effectué.
@@ -370,6 +382,77 @@ fun defaultContractTermsFor(language: AppLanguage): String = when (language) {
     AppLanguage.FRENCH -> DEFAULT_CONTRACT_TERMS_FR
     else -> DEFAULT_CONTRACT_TERMS
 }
+
+/**
+ * 2026-12-13 00:00 UTC. No phone carried the $1 a foot wording before this, so
+ * a contract signed earlier was signed with the wording it replaced.
+ */
+const val PER_FOOT_FEE_TERMS_SINCE: Long = 1_797_120_000_000L
+
+/** The two paragraphs the $1 a foot replaced, word for word. Only
+ *  [defaultContractTermsFor] with a signing date may print them. */
+private const val TERMS_BEFORE_FEE_EN: String = """If you cancel before materials are ordered, your deposit is refunded in
+full.
+
+If you cancel after materials are ordered, you pay what your job has actually
+cost {COMPANY} so far: materials ordered for your job that cannot be returned
+or used on another job -- for example vinyl or other material already cut to
+your height and length -- and any return or restocking charge the supplier
+actually bills us on materials that can be returned. On request we will show
+you the supplier's invoice. There is no fixed cancellation fee, and you are
+not charged for materials we can return or use elsewhere.
+
+"""
+
+private const val TERMS_BEFORE_FEE_ES: String = """Si cancela antes de pedir los materiales, se le reembolsa el depósito en su
+totalidad.
+
+Si cancela después de pedir los materiales, usted paga lo que su trabajo le ha
+costado realmente a {COMPANY} hasta ese momento: los materiales pedidos para su
+trabajo que no se pueden devolver ni usar en otro trabajo -- por ejemplo,
+vinilo u otro material ya cortado a su altura y largo -- y cualquier cargo de
+devolución que el proveedor nos cobre realmente por materiales que sí se
+pueden devolver. Si lo solicita, le mostraremos la factura del proveedor. No
+hay una tarifa fija de cancelación, y no se le cobran los materiales que
+podamos devolver o usar en otro lugar.
+
+"""
+
+private const val TERMS_BEFORE_FEE_FR: String = """Si vous annulez avant la commande des matériaux, votre acompte vous est
+remboursé intégralement.
+
+Si vous annulez après la commande des matériaux, vous payez ce que votre
+chantier a réellement coûté à {COMPANY} jusque-là : les matériaux commandés
+pour votre projet qui ne peuvent pas être retournés ni utilisés pour un autre
+chantier -- par exemple du vinyle ou un autre matériau déjà coupé à votre
+hauteur et à votre longueur -- ainsi que les frais de retour ou de reprise que
+le fournisseur nous facture réellement sur les matériaux qui peuvent être
+retournés. Sur demande, nous vous montrerons la facture du fournisseur. Il n'y
+a pas de frais d'annulation fixes, et les matériaux que nous pouvons retourner
+ou utiliser ailleurs ne vous sont pas facturés.
+
+"""
+
+/**
+ * The default terms for a contract signed at [signedAt], or not signed yet.
+ *
+ * The PDF is drawn again every time it is opened, with the signature under
+ * whatever terms it prints. Without this, a customer who signed "there is no
+ * fixed cancellation fee" would be shown signing a $1 a foot fee.
+ */
+fun defaultContractTermsFor(language: AppLanguage, signedAt: Long?): String {
+    val now = defaultContractTermsFor(language)
+    if (signedAt == null || signedAt >= PER_FOOT_FEE_TERMS_SINCE) return now
+    return when (language) {
+        AppLanguage.SPANISH -> swapped(now, "Si cancela, usted paga", "Si cancela después de que", TERMS_BEFORE_FEE_ES)
+        AppLanguage.FRENCH -> swapped(now, "Si vous annulez, vous payez", "Si vous annulez après le début", TERMS_BEFORE_FEE_FR)
+        else -> swapped(now, "If you cancel, you pay", "If you cancel after installation", TERMS_BEFORE_FEE_EN)
+    }
+}
+
+/** [terms] with everything from [from] up to [until] replaced by [by]. */
+private fun swapped(terms: String, from: String, until: String, by: String): String =
+    terms.substringBefore(from) + by + terms.substring(terms.indexOf(until))
 
 /**
  * THE STANDARD FEDERAL THREE-DAY NOTICE, written out, for the owner to accept.
@@ -561,7 +644,12 @@ private val SUPERSEDED_DEFAULT_TERMS_SHA256: Set<String> = setOf(
     // French: 3240c1d, 834b7c8 (and 04ff2f9), 86d5aa3.
     "9a93b59030cfc5c33bd5749178ecb8609a5fc906ef6482c83985c41e4e7dd537",
     "c24a059474b6ecc51cc438c3e275d4c82d0a5a22496b73a8a493d184455d523e",
-    "98903a54ea80ba532b452f6c08c015047a64ec72002be97964001e2c86cff437"
+    "98903a54ea80ba532b452f6c08c015047a64ec72002be97964001e2c86cff437",
+    // English, Spanish, French: "no fixed cancellation fee", replaced by the
+    // $1 a foot on 2026-12-12.
+    "60e5135f8904e766f5237cb0b86ddb47b3c4f0b474c1ce2a56ce79012c097f4f",
+    "b2a5fb1d17e2a39273991f6e3350329e8145171ca255b762874d8b0b4cec8bd6",
+    "3c810186aa8e215a4ef2f4fbc062cf88ccdc9a8b895697a55ddba8ddd2f1f2c1"
 )
 
 /**

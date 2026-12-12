@@ -58,7 +58,7 @@ class CancellationTermsTest {
     @Test
     fun `the english default covers all three cancellation phases, not just two`() {
         val t = DEFAULT_CONTRACT_TERMS
-        // Phase 1: before materials are ordered -- full refund.
+        // Phase 1: before materials are ordered -- all but the $1 a foot back.
         assertTrue(t.contains("before materials are ordered", ignoreCase = true))
         // Phase 2: after materials are ordered -- any leftover deposit comes back.
         assertTrue(t.contains("left over", ignoreCase = true))
@@ -92,7 +92,11 @@ class CancellationTermsTest {
     }
 
     @Test
-    fun `the cancellation clause charges actual costs and states no figure`() {
+    fun `the cancellation clause charges one dollar a foot and states no other figure`() {
+        // The owner's figure, 2026-12-12. Anything beside it is still invented.
+        val fees = listOf(
+            "\$1 for each foot of fence", "\$1 por cada pie de cerca", "1 \$ par pied de clôture"
+        )
         val sections = listOf(
             DEFAULT_CONTRACT_TERMS.substringAfter("\nCANCELLATION\n")
                 .substringBefore("\nYOUR RIGHT TO CANCEL"),
@@ -101,12 +105,14 @@ class CancellationTermsTest {
             DEFAULT_CONTRACT_TERMS_FR.substringAfter("\nANNULATION\n")
                 .substringBefore("\nVOTRE DROIT D'ANNULATION")
         )
-        sections.forEach { section ->
+        sections.zip(fees).forEach { (section, fee) ->
             // A section that was not found would be empty and pass every
             // "contains no digit" check below for the wrong reason.
             assertTrue("cancellation section not found or truncated", section.length > 800)
-            assertFalse("a figure crept into the cancellation clause", section.any { it.isDigit() })
-            assertFalse("a percentage crept into the cancellation clause", section.contains('%'))
+            assertTrue("the fee is not stated", section.contains(fee))
+            val rest = section.replace(fee, "")
+            assertFalse("a figure crept into the cancellation clause", rest.any { it.isDigit() })
+            assertFalse("a percentage crept into the cancellation clause", rest.contains('%'))
         }
         // The cases an owner actually meets, in the English text.
         val en = DEFAULT_CONTRACT_TERMS
@@ -168,6 +174,18 @@ class CancellationTermsTest {
         assertTrue(isDefaultContractTerms(DEFAULT_CONTRACT_TERMS_ES))
         assertTrue(isDefaultContractTerms(DEFAULT_CONTRACT_TERMS_FR))
         assertFalse(isDefaultContractTerms(DEFAULT_CONTRACT_TERMS.replace("CANCELLATION", "CANCELLATION (edited)")))
+    }
+
+    @Test
+    fun `a contract signed before the fee prints the wording it was signed with`() {
+        listOf(AppLanguage.ENGLISH, AppLanguage.SPANISH, AppLanguage.FRENCH).forEach { language ->
+            val now = defaultContractTermsFor(language)
+            // The fingerprint proves it is the old text to the letter.
+            assertTrue(isSupersededDefaultContractTerms(
+                defaultContractTermsFor(language, PER_FOOT_FEE_TERMS_SINCE - 1)))
+            assertTrue(defaultContractTermsFor(language, PER_FOOT_FEE_TERMS_SINCE) == now)
+            assertTrue(defaultContractTermsFor(language, null) == now)
+        }
     }
 
     @Test

@@ -658,7 +658,7 @@ object PdfExporter {
             // come out in English whatever language the rest of the document
             // was in, which made a Spanish contract half a Spanish contract.
             val source0 = if (com.fenceestimator.app.data.isDefaultContractTerms(business.contractTerms))
-                com.fenceestimator.app.data.defaultContractTermsFor(business.language)
+                com.fenceestimator.app.data.defaultContractTermsFor(business.language, job.signedAt)
             else business.contractTerms
             // NO DEPOSIT ASKED FOR MEANS SAY NOTHING, not say zero. The terms
             // printed "A deposit of $0.00 is due before materials are ordered"
