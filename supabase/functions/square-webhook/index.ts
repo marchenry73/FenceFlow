@@ -481,9 +481,18 @@ Deno.serve(async (req) => {
     // answer 200 with no record at all: a declined card looked exactly like
     // silence, the same gap the dispute handling above closes for
     // chargebacks. No money moved, so the ledger and amount_paid are not
-    // touched -- only the request itself is marked, and the office is told,
-    // so they can call the customer rather than wonder why a deposit link
-    // never got paid.
+    // touched -- only the attempt is recorded, and the office is told, so they
+    // can call the customer rather than wonder why a deposit link never got
+    // paid.
+    //
+    // THE REQUEST STAYS "pending", because its link still takes money: Square
+    // lets her try another card on the same page. It used to be marked failed
+    // here, and everything that closes, caps or hands back links looks only at
+    // pending ones. So after one declined card a cancelled job kept a payable
+    // link, a second link could be made beside it, and asking for the same
+    // amount again was refused for ever (Square gives back the same order, and
+    // its row could not be recorded twice). The attempt gets a row of its own,
+    // with no link on it, under Square's id for the attempt.
     const paymentStatus = String(payment?.status ?? "");
     if (payment && (paymentStatus === "FAILED" || paymentStatus === "CANCELED")) {
       const orderId = String(payment.order_id ?? "").trim();
@@ -491,7 +500,7 @@ Deno.serve(async (req) => {
 
       const requests = await mustRead("look for the request that failed", admin
         .from("job_payments")
-        .select("id, company_id, status")
+        .select("id, company_id, job_sync_id, kind, amount_cents, status")
         .eq("processor", "square")
         .eq("external_id", orderId)
         .order("created_at", { ascending: true })
@@ -499,15 +508,33 @@ Deno.serve(async (req) => {
       const request = requests?.[0];
       if (!request) return new Response("not a FenceFlowApp payment request");
 
-      // Never overwrite a request that already cleared -- a delayed or
-      // out-of-order failure notification must not relabel a paid request.
-      if (request.status !== "paid") {
-        await mustWrite("mark the payment failed", admin.from("job_payments")
-          .update({ status: paymentStatus === "CANCELED" ? "canceled" : "failed" })
-          .eq("id", request.id));
-        await quietly("payment failed", () => notifyPaymentFailed(admin, request.company_id,
-          minorToMajor(Number(payment?.amount_money?.amount ?? 0), String(payment?.amount_money?.currency ?? "USD"))));
+      // Paid since, or closed by the office: a late failure is no news.
+      if (request.status === "paid" || request.status === "superseded") {
+        return new Response("the request is already settled");
       }
+      const attemptId = String(payment.id ?? "").trim();
+      // Square reports one attempt more than once (created, then updated).
+      const known = attemptId
+        ? await mustRead("look for this attempt", admin.from("job_payments")
+          .select("id").eq("processor", "square").eq("external_id", attemptId).limit(1))
+        : [];
+      if (known?.length) return new Response("payment failure already recorded");
+
+      const amountMinor = Number(payment?.amount_money?.amount ?? request.amount_cents ?? 0);
+      await mustWrite("record the failed attempt", admin.from("job_payments").insert({
+        company_id: request.company_id,
+        job_sync_id: request.job_sync_id,
+        kind: request.kind,
+        amount_cents: amountMinor,
+        currency: "usd",
+        status: paymentStatus === "CANCELED" ? "canceled" : "failed",
+        payment_url: "",
+        processor: "square",
+        external_id: attemptId,
+        livemode: String(Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production",
+      }));
+      await quietly("payment failed", () => notifyPaymentFailed(admin, request.company_id,
+        minorToMajor(amountMinor, String(payment?.amount_money?.currency ?? "USD"))));
       return new Response("payment failure recorded");
     }
 
@@ -545,7 +572,7 @@ Deno.serve(async (req) => {
     // ever slips through anyway, the payment still lands.
     const requests = await mustRead("look for the request this payment is for", admin
       .from("job_payments")
-      .select("job_sync_id, company_id, status")
+      .select("job_sync_id, company_id, kind, status")
       .eq("processor", "square")
       .eq("external_id", orderId)
       .order("created_at", { ascending: true })
@@ -641,6 +668,23 @@ Deno.serve(async (req) => {
       // never retried and never recorded. Real money, gone quietly.
       liveMode: String(Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production",
     });
+
+    // She tried again and it worked, so the cards that were declined on the way
+    // are no longer something the office has to look into.
+    const attempts = await mustRead("look for earlier failed attempts", admin.from("job_payments")
+      .select("id, status")
+      .eq("processor", "square")
+      .eq("company_id", companyId)
+      .eq("job_sync_id", jobSyncId)
+      .eq("kind", request.kind)
+      .eq("payment_url", ""));
+    for (const attempt of attempts ?? []) {
+      if (attempt.status !== "failed" && attempt.status !== "canceled") continue;
+      await mustWrite("close the earlier failed attempt", admin.from("job_payments")
+        .update({ status: "superseded" })
+        .eq("id", attempt.id)
+        .eq("company_id", companyId));
+    }
 
     /* HER RECEIPT, last -- after the request was marked paid and after the
        money was booked. A receipt is a statement about money that has been

@@ -11192,6 +11192,7 @@ function paintJobPayments(){
       <td class="num">${money((p.amount_cents||0)/100)}</td>
       <td>${paid ? stateChip('ready', tr('billPaidWord'))
         : p.status === 'superseded' ? stateChip('na', tr('billClosedWord')) // switched off: nobody is being waited for
+        : p.status === 'failed' || p.status === 'canceled' ? stateChip('blocked', tr('billFailedWord'))
         : stateChip('waiting', tr('billWaitingWord'))}</td>
       <td>${d(p.created_at).toLocaleDateString(dateLocale())}</td>
     </tr>`;

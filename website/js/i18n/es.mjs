@@ -1550,7 +1550,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     billChosenNotConnectedMsg:'Ha elegido %s, pero la cuenta todavía no está conectada, así que las solicitudes de tarjeta siguen apagadas.',
     billConnectedMsg:'Conectado a %s. Las solicitudes de tarjeta de la app van a esta cuenta.',
     billPassFeeLabel:'El cliente paga la comisión de tarjeta', billPassFeeHint:'Agrega una línea aparte de "comisión por pago con tarjeta" a los enlaces de pago, hasta el 3%. Solo el monto del trabajo cuenta para lo que debe el cliente. Algunos estados limitan los recargos por tarjeta; verifique el suyo antes de activarlo.', billPassFeeSaved:'Guardado.',
-    billPaidWord:'Pagado', billWaitingWord:'Esperando', billClosedWord:'Cerrado', payKindOther:'Pago',
+    billPaidWord:'Pagado', billWaitingWord:'Esperando', billClosedWord:'Cerrado', billFailedWord:'No se completó', payKindOther:'Pago',
     billOpeningCheckoutMsg:'Abriendo pago seguro…', billOnPlanNowMsg:'Ahora está en el plan %s.',
     billCouldNotStartCheckoutMsg:'No se pudo iniciar el pago.',
     billCanceledCheckoutNote:'No se cobró nada y nada ha cambiado. Elija un plan en Facturación cuando quiera.',

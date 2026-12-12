@@ -1243,11 +1243,17 @@ Deno.serve(async (req) => {
         const companyId = intent?.metadata?.company_id;
         if (!jobSyncId || !companyId) break;
 
-        const rows = await mustRead("look for the request that failed", admin.from("job_payments")
+        // BY THE INTENT, never "the newest request on the job". Only a saved
+        // card charge carries these ids, and one that is declined has no row at
+        // all: create-payment-link writes it after the charge goes through, and
+        // has already told the office why it did not. The newest row was some
+        // OTHER request, so a declined balance marked an open deposit link
+        // failed, and a link that is not pending is never closed or counted.
+        const row = await mustRead("look for the request that failed", admin.from("job_payments")
           .select("id, status")
-          .eq("job_sync_id", jobSyncId).eq("company_id", companyId)
-          .order("created_at", { ascending: false }).limit(1));
-        const row = rows?.[0];
+          .eq("processor", "stripe").eq("external_id", String(intent.id ?? ""))
+          .eq("company_id", companyId)
+          .maybeSingle());
         if (!row || row.status === "paid") break;
 
         await mustWrite("mark the payment failed",
@@ -1446,6 +1452,8 @@ Deno.serve(async (req) => {
         // Deleted is final. Anything else that arrives late is asked about.
         if (event.type !== "customer.subscription.deleted") {
           sub = (await subscriptionNow(event, String(sub.id ?? ""))) ?? sub;
+          // The same rule as above, for one that has ended since.
+          if (!stored && sub.status === "canceled") break;
         }
 
         const status = event.type === "customer.subscription.deleted"

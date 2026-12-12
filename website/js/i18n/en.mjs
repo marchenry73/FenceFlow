@@ -1564,7 +1564,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     billChosenNotConnectedMsg:'You have chosen %s, but the account is not connected yet, so card requests are still switched off.',
     billConnectedMsg:'Connected to %s. Card requests from the app go to this account.',
     billPassFeeLabel:'Customer pays the card fee', billPassFeeHint:'Adds a separate "Card processing fee" line to card payment links, up to 3%. Only the job amount counts toward what the customer owes. Some states limit card surcharges, so check yours before turning this on.', billPassFeeSaved:'Saved.',
-    billPaidWord:'Paid', billWaitingWord:'Waiting', billClosedWord:'Closed', payKindOther:'Payment',
+    billPaidWord:'Paid', billWaitingWord:'Waiting', billClosedWord:'Closed', billFailedWord:'Did not go through', payKindOther:'Payment',
     billOpeningCheckoutMsg:'Opening secure checkout…', billOnPlanNowMsg:'You\'re on %s now.',
     billCouldNotStartCheckoutMsg:'Could not start checkout.',
     billCanceledCheckoutNote:'No payment was taken and nothing has changed. Pick a plan from Billing whenever you are ready.',

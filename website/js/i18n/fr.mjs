@@ -1550,7 +1550,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     billChosenNotConnectedMsg:'Vous avez choisi %s, mais le compte n\'est pas encore connecté, donc les demandes de carte restent désactivées.',
     billConnectedMsg:'Connecté à %s. Les demandes de carte de l\'app vont vers ce compte.',
     billPassFeeLabel:'Le client paie les frais de carte', billPassFeeHint:'Ajoute une ligne distincte « frais de traitement de carte » aux liens de paiement, jusqu\'à 3 %. Seul le montant du chantier compte dans ce que le client doit. Certains États limitent les surcharges de carte ; vérifiez le vôtre avant de l\'activer.', billPassFeeSaved:'Enregistré.',
-    billPaidWord:'Payé', billWaitingWord:'En attente', billClosedWord:'Fermé', payKindOther:'Paiement',
+    billPaidWord:'Payé', billWaitingWord:'En attente', billClosedWord:'Fermé', billFailedWord:'Non abouti', payKindOther:'Paiement',
     billOpeningCheckoutMsg:'Ouverture du paiement sécurisé…', billOnPlanNowMsg:'Vous êtes maintenant sur le forfait %s.',
     billCouldNotStartCheckoutMsg:'Impossible de démarrer le paiement.',
     billCanceledCheckoutNote:'Aucun paiement n\'a été prélevé et rien n\'a changé. Choisissez un forfait dans Facturation quand vous serez prêt.',

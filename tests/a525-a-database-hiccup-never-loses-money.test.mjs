@@ -140,7 +140,7 @@ const CASES = [
     (b) => assert.deepEqual([b.jobs[0].amount_paid, b.job_payments[0].status], [500, "paid"])],
   ["a bank debit that bounced", "stripe-webhook", world(), stripeEvent("checkout.session.async_payment_failed", session),
     (b) => assert.equal(b.job_payments[0].status, "failed")],
-  ["a saved card that was declined", "stripe-webhook", world(),
+  ["a saved card that was declined", "stripe-webhook", world({ payments: [request({ external_id: "pi_9", stripe_id: null, payment_url: "" })] }),
     stripeEvent("payment_intent.payment_failed", { id: "pi_9", amount: 50000, metadata: { job_sync_id: JOB, company_id: CO } }),
     (b) => assert.equal(b.job_payments[0].status, "failed")],
   ["a refund", "stripe-webhook", world({ payments: [paid()], job: { amount_paid: 0, payment_status: "DEPOSIT_PAID" } }),
@@ -164,7 +164,7 @@ const CASES = [
     (b) => assert.deepEqual([b.jobs[0].amount_paid, b.job_payments[0].status], [800, "paid"])],
   ["a Square card that was declined", "square-webhook", world({ payments: [squareRequest()] }),
     squareEvent("payment.updated", { payment: { id: "pay_1", status: "FAILED", order_id: "ord_1", amount_money: usd(50000) } }),
-    (b) => assert.equal(b.job_payments[0].status, "failed")],
+    (b) => assert.deepEqual(b.job_payments.map((p) => p.status), ["pending", "failed"])],
   ["a Square refund", "square-webhook", world({ payments: [squareRequest({ status: "paid" })], job: { payment_status: "DEPOSIT_PAID" } }),
     squareEvent("refund.updated", { refund: { id: "re_1", status: "COMPLETED", order_id: "ord_1", amount_money: usd(50000) } }),
     (b) => assert.deepEqual([b.payment_records[0].amount, b.jobs[0].payment_status], [-500, "UNPAID"])],
@@ -268,6 +268,53 @@ test("a payment that really is not ours is still answered 200, so nobody retries
     assert.equal((await send(fn, db, event)).status, 200);
     assert.deepEqual(db.tables.payment_records, []);
   }
+});
+
+// A declined card does not close the link it was tried on. Everything that
+// closes, caps or hands back links reads status = pending, so marking the
+// request failed left a payable link that nothing could see any more.
+const attempt = (id, status) => squareEvent("payment.updated", { payment: { id, status, order_id: "ord_1", amount_money: usd(50000) } });
+
+test("a card declined on a Square link is recorded beside the request, which stays open, once per attempt", async () => {
+  const db = fakeDb(world({ payments: [squareRequest({ payment_url: "https://square.test/1" })] }));
+  const rows = () => db.tables.job_payments.map((p) => [p.external_id, p.status, p.payment_url]);
+  for (const event of [attempt("try_1", "FAILED"), attempt("try_1", "FAILED"), attempt("try_2", "CANCELED")]) {
+    assert.equal((await send("square-webhook", db, event)).status, 200);
+  }
+  assert.deepEqual(rows(), [["ord_1", "pending", "https://square.test/1"], ["try_1", "failed", ""], ["try_2", "canceled", ""]]);
+  assert.deepEqual([db.tables.job_payments[1].company_id, db.tables.job_payments[1].job_sync_id, db.tables.job_payments[1].amount_cents], [CO, JOB, 50000]);
+  assert.equal(db.tables.jobs[0].amount_paid, 0);
+
+  // The third card works: paid, and the two before it stop being an alert.
+  assert.equal((await send("square-webhook", db, attempt("try_3", "COMPLETED"))).status, 200);
+  assert.deepEqual(rows().map((r) => r[1]), ["paid", "superseded", "superseded"]);
+  assert.equal(db.tables.jobs[0].amount_paid, 500);
+});
+
+test("a late failure on a Square request already paid, or closed by the office, changes nothing", async () => {
+  for (const status of ["paid", "superseded"]) {
+    const db = fakeDb(world({ payments: [squareRequest({ status })] }));
+    assert.equal((await send("square-webhook", db, attempt("try_1", "CANCELED"))).status, 200);
+    assert.deepEqual(db.tables.job_payments.map((p) => p.status), [status]);
+  }
+});
+
+test("a declined saved card does not mark some other open link on the job failed", async () => {
+  const db = fakeDb(world({ payments: [request({ payment_url: "https://pay.test/1" })] }));
+  const event = stripeEvent("payment_intent.payment_failed", { id: "pi_9", amount: 50000, metadata: { off_session: "true", job_sync_id: JOB, company_id: CO } });
+  assert.equal((await send("stripe-webhook", db, event)).status, 200);
+  assert.equal(db.tables.job_payments[0].status, "pending", "that deposit link still takes money");
+});
+
+test("an old event about an ended subscription is not written onto a company that has none", async () => {
+  const c = await companyAfter(late("customer.subscription.updated", subscription()), "canceled", { stripe_subscription_id: null, subscription_status: "trialing" });
+  assert.deepEqual([c.stripe_subscription_id, c.subscription_status], [null, "trialing"]);
+});
+
+test("Billing says a declined card did not go through, in every language, not 'Waiting'", async () => {
+  const page = readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8");
+  assert.match(page, /p\.status === 'failed' \|\| p\.status === 'canceled' \? stateChip\('blocked', tr\('billFailedWord'\)\)/);
+  for (const lang of ["en", "es", "fr"]) assert.ok((await import(`../website/js/i18n/${lang}.mjs`)).default.billFailedWord, lang);
 });
 
 test("a Square chargeback is asked for again when Square will not say which payment it was", async () => {
