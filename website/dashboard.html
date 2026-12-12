@@ -6276,6 +6276,7 @@ const ALERT_DEFS = [
   { key:'clocked_in_finished',  labelKey:'alertClockedInFinished' },
   { key:'approved_unscheduled', labelKey:'alertApprovedUnscheduled' },
   { key:'paid_then_declined',   labelKey:'alertPaidThenDeclined' },
+  { key:'paid_then_cancelled',  labelKey:'alertPaidThenCancelled' },
   { key:'stage_stalled',        labelKey:'alertStageStalled' },
   { key:'hoa_missing',          labelKey:'alertHoaMissing' },
   { key:'permit_missing',       labelKey:'alertPermitMissing' },
@@ -6327,6 +6328,7 @@ const ALERT_SEVERITY = {
   dispute_open:          'critical', // a chargeback: the money is already gone, job still reads paid
   no_deposit:             'critical', // scheduled work with zero money down
   paid_then_declined:     'critical', // money collected on a job marked lost -- somebody owes somebody
+  paid_then_cancelled:    'critical', // a cancelled job still holds money that has to go back
   payment_failed:         'critical', // a real charge attempt was declined or cancelled
   // -- a crew about to be sent to a job that is not ready --
   materials_missing:      'critical', // truck would arrive with nothing to build with
@@ -6704,6 +6706,7 @@ const ALERT_TOPIC = {
   uncontacted_lead:'money', dispute_open:'money', unsigned_approved:'money',
   approved_unverified:'money', stale_quote:'money', no_deposit:'money',
   unverified_prices:'money', paid_then_declined:'money', payment_failed:'money',
+  paid_then_cancelled:'money',
   needs_reapproval:'money', material_over_budget:'money', job_overrun:'money',
   labour_over:'money', weekly_digest:'money',
   clocked_in_long:'field', clocked_in_finished:'field', unassigned_scheduled:'field',
@@ -7434,7 +7437,9 @@ async function evaluateAutomationRules(silent){
   for (const def of AUTOMATION_RULE_DEFS) {
     const state = automationRules.get(def.key);
     if (!state || !state.enabled) continue;
-    const candidates = jobs.filter(j => !j.deleted_at && def.test(j));
+    // Cancelled work never moves on by itself: no rule here means anything on
+    // a job nobody is going to build.
+    const candidates = jobs.filter(j => !j.deleted_at && !j.cancelled_at && def.test(j));
     for (const j of candidates) {
       checked++;
       try {
@@ -8591,6 +8596,47 @@ function stillOwed(j, contractTotal){
   return Math.max(0, balanceOf(j, contractTotal));
 }
 
+/* ---------- a cancelled job ----------
+   Cancelling sets jobs.cancelled_at and leaves the status alone (r45), so a
+   job can read ACCEPTED and be over. Anything that asks "is there still work
+   or money here?" has to look at the date as well as the status. */
+
+/** What the company keeps on a cancelled job, as the server froze it when the
+    job was cancelled (r71). Null when the job is live, or when no figure was
+    ever written: that is "not known", and must not be read as zero. */
+function cancelledKeptOf(j){
+  if (!j || !j.cancelled_at || j.cancellation_retained == null) return null;
+  const kept = Number(j.cancellation_retained);
+  return Number.isFinite(kept) ? Math.max(0, kept) : null;
+}
+
+/** The figure a job's balance is measured against: the contract, or on a
+    cancelled job only the part that was kept. An unknown kept amount asks for
+    nothing, because the full contract is certainly wrong. */
+function owedAgainstOf(j){
+  return j.cancelled_at ? (cancelledKeptOf(j) || 0) : contractTotalOf(j);
+}
+
+/** What has to go back to the customer of a cancelled job. Falls to zero as
+    the refund is recorded, because netPaid is already net of refunds. */
+function cancelledRefundDueOf(j){
+  const kept = cancelledKeptOf(j);
+  return kept == null ? 0 : Math.round(Math.max(0, netPaid(j) - kept) * 100) / 100;
+}
+
+/* The alerts that still mean something once a job is cancelled. Everything
+   else on the list is about getting the job sold, scheduled, built or paid. */
+const ALERTS_KEPT_WHEN_CANCELLED = new Set(['dispute_open', 'paid_then_declined',
+  'paid_then_cancelled', 'payment_failed', 'clocked_in_finished', 'access_request']);
+
+/** Drops the alerts a cancelled job no longer deserves. Done once, on the
+    finished list, so a detector added later cannot forget to check. */
+function dropCancelledJobAlerts(list, allJobs){
+  const over = new Set(allJobs.filter(j => j.cancelled_at).map(j => String(j.id)));
+  return list.filter(it => it.id == null || !over.has(String(it.id))
+    || ALERTS_KEPT_WHEN_CANCELLED.has(String(it.key || '').split(':')[0]));
+}
+
 /* ---------- the price the customer accepted ----------
    The office's copy of JobMoney.anchoredTotal / billableTotal in the app and
    billableTotal() in supabase/functions/_shared/quote-deposit.ts: the same
@@ -9453,7 +9499,8 @@ const JOB_COLUMNS = [
   // select grant for authenticated, so a new column is readable the moment it
   // exists -- unlike companies, whose per-column grants once took the office
   // down for a day. Checked live before this line was written.
-  'cancelled_at','cancelled_by','cancellation_reason','job_type',
+  // cancellation_retained was added by the same r45 statement.
+  'cancelled_at','cancelled_by','cancellation_reason','cancellation_retained','job_type',
   // r47/r48: when the job was finished, and when the review request went
   // out. The follow-up preview computes on these -- left off the select
   // they arrive undefined, which dueFollowUp reads as nothing due, so the
@@ -11084,7 +11131,15 @@ function anchorArRows(rows, jobsAll, ordersAll, nowMs){
   const out = [];
   (rows || []).forEach(r => {
     listed.add(String(r.job_sync_id));
-    const anchored = anchorOf(bySync.get(String(r.job_sync_id)));
+    const job = bySync.get(String(r.job_sync_id));
+    // ar_aging() has never heard of a cancellation, so it bills the whole
+    // contract. Only the part that was kept can still be owed.
+    if (job && job.cancelled_at) {
+      const kept = cents(owedAgainstOf(job)), left = cents(kept - Number(r.paid || 0));
+      if (left > 0.005) out.push(Object.assign({}, r, { contract_total: kept, owed: left }));
+      return;
+    }
+    const anchored = anchorOf(job);
     if (anchored == null) { out.push(r); return; }
     const owed = cents(anchored - Number(r.paid || 0));
     if (owed > 0.005) out.push(Object.assign({}, r, { contract_total: cents(anchored), owed }));
@@ -11167,7 +11222,7 @@ function renderDash(){
   };
   const unpaid=jobs.filter(j=>(j.status==='ACCEPTED'||j.status==='COMPLETED')&&j.payment_status!=='PAID_IN_FULL');
   const owedTotal=jobs.filter(j=>j.status==='ACCEPTED'||j.status==='COMPLETED')
-    .reduce((s,j)=>s+stillOwed(j, contractTotalOf(j)),0);
+    .reduce((s,j)=>s+stillOwed(j, owedAgainstOf(j)),0);
   // The same seven days the "This week" panel below uses.
   //
   // This used to start at the current clock time rather than at midnight, so
@@ -11176,7 +11231,7 @@ function renderDash(){
   // Scheduled this week" over a list of three.
   const dayStart=new Date(); dayStart.setHours(0,0,0,0);
   const in7=new Date(dayStart.getTime()+7*864e5);
-  const soon=jobs.filter(j=>j.scheduled_date&&d(j.scheduled_date)>=dayStart&&d(j.scheduled_date)<in7);
+  const soon=jobs.filter(j=>!j.cancelled_at&&j.scheduled_date&&d(j.scheduled_date)>=dayStart&&d(j.scheduled_date)<in7);
 
   // A tile only offers a click when the tab it opens is actually there.
   //
@@ -11203,7 +11258,7 @@ function renderDash(){
      report. */
   const startOfToday = new Date(); startOfToday.setHours(0,0,0,0);
   const endOfToday = new Date(startOfToday.getTime() + 864e5);
-  const todaysJobs = jobs.filter(j => j.scheduled_date
+  const todaysJobs = jobs.filter(j => !j.cancelled_at && j.scheduled_date
     && d(j.scheduled_date) >= startOfToday && d(j.scheduled_date) < endOfToday);
   const onTheClock = times.filter(t => t.started_at && !t.ended_at);
 
@@ -11547,10 +11602,10 @@ function renderDash(){
   if (alertOn('clocked_in_finished')) times.filter(t => t.started_at && !t.ended_at)
     .forEach(t => {
       const j = jobBySync(t.job_sync_id);
-      if (!j || j.status !== 'COMPLETED') return;
+      if (!j || (j.status !== 'COMPLETED' && !j.cancelled_at)) return;
       const who = (employees.find(e => e.sync_id === t.employee_sync_id) || {}).name || tr('alertSomeoneWord');
       items.push({ urgent:true, severity:'warn',
-        text: tr('alertTxtClockedInFinished', who, name(j)), id: j.id, key:'clocked_in_finished:'+t.id, fp:t.started_at });
+        text: tr(j.cancelled_at ? 'alertTxtClockedInCancelled' : 'alertTxtClockedInFinished', who, name(j)), id: j.id, key:'clocked_in_finished:'+t.id, fp:t.started_at });
     });
 
   // Approved and still sitting with no date on the calendar. A quote that got
@@ -11569,9 +11624,19 @@ function renderDash(){
 
   // Money came in and the job still ended up marked declined. Somebody owes
   // somebody: either the deposit needs refunding or the status is wrong.
-  if (alertOn('paid_then_declined')) jobs.filter(j => j.status === 'DECLINED' && netPaid(j) > 0.005)
+  // A cancelled job whose kept amount is known is answered exactly by the
+  // refund alert below, so it is not raised twice.
+  if (alertOn('paid_then_declined')) jobs.filter(j => j.status === 'DECLINED' && netPaid(j) > 0.005
+                   && cancelledKeptOf(j) == null)
     .forEach(j => items.push({ urgent:true, severity:'critical',
       text: tr('alertTxtPaidThenDeclined', money(netPaid(j)), name(j)), id: j.id, key:'paid_then_declined:'+j.id, fp:j.updated_at }));
+
+  // Cancelled, and the customer paid more than the company is keeping. Clears
+  // itself once the refund is recorded.
+  if (alertOn('paid_then_cancelled')) jobs.filter(j => cancelledRefundDueOf(j) > 0.005)
+    .forEach(j => items.push({ urgent:true, severity:'critical',
+      text: tr('alertTxtPaidThenCancelled', money(cancelledRefundDueOf(j)), name(j)), id: j.id,
+      key:'paid_then_cancelled:'+j.id, fp:j.cancelled_at }));
 
   // A sold job that has not moved off its production stage in three weeks.
   // Same job_stage_events table the Production board's own "time in stage"
@@ -11712,6 +11777,9 @@ function renderDash(){
   if (alertOn('payment_failed')) failedJobPayments.forEach(p => {
       const j = jobBySync(p.job_sync_id);
       if (!j) return;
+      // A charge that failed before the cancellation was for money nobody is
+      // asking for any more.
+      if (j.cancelled_at && d(p.created_at) < d(j.cancelled_at)) return;
       items.push({ urgent:true, severity:'critical',
         text: tr('alertTxtPaymentFailed', money((p.amount_cents||0)/100), name(j)),
         id: j.id, key:'payment_failed:'+(p.id ?? p.stripe_id ?? p.external_id), fp:p.status+'|'+(p.created_at||'') });
@@ -11742,6 +11810,8 @@ function renderDash(){
   const openBy = {};
   punch.filter(p=>!p.resolved).forEach(p=>{ openBy[p.job_sync_id]=(openBy[p.job_sync_id]||0)+1; });
   Object.entries(openBy).forEach(([sid,cnt])=>{ const j=jobBySync(sid); if(j) items.push({ urgent:false, severity:'info', text:cnt===1?tr('attnPunchOpenSing', name(j)):tr('attnPunchOpenPlur', cnt, name(j)), id:j.id, key:'punch:'+sid, fp:String(cnt) }); });
+
+  items.splice(0, items.length, ...dropCancelledJobAlerts(items, jobs));
 
   // Handed to the Daily briefing so it can say what needs attention today
   // without re-running every alert rule above a second time.
@@ -11854,7 +11924,7 @@ function renderDash(){
   // dayStart / in7 are the ones computed at the top of renderDash. They used
   // to be declared a second time here with the same values, which is exactly
   // how the tile above and this list drifted apart in the first place.
-  const weekJobs = jobs.filter(j=>j.scheduled_date && d(j.scheduled_date)>=dayStart && d(j.scheduled_date)<in7)
+  const weekJobs = jobs.filter(j=>!j.cancelled_at && j.scheduled_date && d(j.scheduled_date)>=dayStart && d(j.scheduled_date)<in7)
     .sort((a,b)=>d(a.scheduled_date)-d(b.scheduled_date));
   if (!weekJobs.length) {
     $('thisWeek').innerHTML = `<div class="empty">${esc(tr('thisWeekEmpty'))}</div>`;
@@ -11989,7 +12059,7 @@ const BRIEFING_SECTION_BY_KEY = {
   correction_awaiting_answer:'crews', field_change:'crews',
   join_request:'crews', pending_shifts:'crews', access_request:'crews',
   no_deposit:'money', labour_over:'money', material_over_budget:'money',
-  payment_failed:'money', unpaid:'money',
+  payment_failed:'money', unpaid:'money', paid_then_cancelled:'money',
   hoa_missing:'risks', permit_missing:'risks', locate_never_requested:'risks',
   locate_expired:'risks', dispute_open:'risks', paid_then_declined:'risks',
   correction_disputed:'risks', needs_reapproval:'risks', unsigned_approved:'risks',
@@ -12226,7 +12296,7 @@ async function renderProcurement(){
   // "By job" order: soonest first, so an overdue or today job leads the list
   // the way it does in "What to buy"; unscheduled jobs last. Ties keep load
   // order (Array.prototype.sort is stable).
-  const candidates = jobs.filter(j => j.status === 'ACCEPTED'
+  const candidates = jobs.filter(j => j.status === 'ACCEPTED' && !j.cancelled_at
     && !['RECEIVED','NOT_NEEDED'].includes(j.materials_status || 'NOT_ORDERED'))
     .map(j => ({ j, when: matWhen(j) }))
     .sort((a, b) => (a.when && b.when) ? a.when - b.when : (a.when ? -1 : b.when ? 1 : 0))
@@ -12433,7 +12503,7 @@ async function renderChase(){
   // to trust as a period marker (see renderDash's "This month" comment).
   const weekAgo = new Date(nowMs - 7*864e5);
   const wonThisWeek = jobs.filter(j => (j.status==='ACCEPTED'||j.status==='COMPLETED')
-    && j.quote_approved_at && d(j.quote_approved_at) >= weekAgo);
+    && !j.cancelled_at && j.quote_approved_at && d(j.quote_approved_at) >= weekAgo);
 
   // Lost has no equivalent stamp anywhere on the job (no declined_at column
   // exists), so this cannot be time-boxed to "this week" without guessing
@@ -12441,7 +12511,8 @@ async function renderChase(){
   // about. Shown as an all-time count/value instead, labelled as such,
   // rather than a plausible-looking "this week" figure built on a sync
   // timestamp.
-  const lost = jobs.filter(j => j.status === 'DECLINED');
+  // A cancelled job counts here too, as it does in the pipeline's Lost column.
+  const lost = jobs.filter(j => j.status === 'DECLINED' || j.cancelled_at);
   // These two say "this week" and "all time", so they have to be computed from
   // all the rows, not from the eighteen months the first paint happened to
   // carry. contractTotalOf falls back to summing line items when a job has no
@@ -12589,6 +12660,8 @@ function jobStatusLabel(st){ return JOB_STATUS_KEYS[st] ? tr(JOB_STATUS_KEYS[st]
    disagree with the phone's the first time one of them changed. */
 function jobMatchesView(j){
   if (jobView.view === 'ALL') return true;
+  // Every other view is work to do, and a cancelled job has none left.
+  if (j.cancelled_at) return false;
   if (jobView.view === 'BLOCKED') return !!j.blocked_at;
   if (jobView.view === 'UNSCHEDULED') return !j.scheduled_date;
   if (!j.scheduled_date) return false;
@@ -12690,7 +12763,7 @@ function renderJobStatusChips(){
   // somebody opens this table with; status is the follow-up. A view with
   // nothing in it is left out rather than shown as a zero -- an empty chip is
   // a filter you can only use to see nothing.
-  const vcount = f => jobs.filter(f).length;
+  const vcount = f => jobs.filter(j => !j.cancelled_at && f(j)).length;
   const startOfDay = () => { const x = new Date(); x.setHours(0,0,0,0); return x; };
   const viewCounts = {
     TODAY: vcount(j => { if (!j.scheduled_date) return false; const s = startOfDay();
@@ -12764,6 +12837,7 @@ function renderJobs(){
       <td class="jc-cust"><strong>${esc(j.customer_name)||tr('jobUntitled')}</strong></td>
       <td class="jc-addr">${esc(j.address)||tr('jobNoValue')}</td>
       <td class="jc-status"><span class="pill ${esc(j.status)}">${esc(jobStatusLabel(j.status))}</span>
+        ${j.cancelled_at ? '<span class="pill no" style="margin-left:4px;white-space:nowrap">'+esc(tr('jobCancelledBadge'))+'</span>' : ''}
         ${j.wizard_step ? '<span class="pill" style="background:var(--warn-bg);color:var(--warn-fg);margin-left:4px;white-space:nowrap">'+esc(tr('jobWizardBadge'))+'</span>' : ''}</td>
       <td class="jc-stage"><span class="pill na">${esc(stageLabel(stageOf(j)))}</span></td>
       <td class="jc-date">${j.scheduled_date?d(j.scheduled_date).toLocaleDateString(dateLocale()):'—'}</td>
@@ -13160,7 +13234,7 @@ function renderUnscheduled(){
   const side = $('calSide');
   const n = $('calUnschedN');
   const list = jobs
-    .filter(j => (j.status === 'ACCEPTED' || j.status === 'COMPLETED') && !j.scheduled_date)
+    .filter(j => (j.status === 'ACCEPTED' || j.status === 'COMPLETED') && !j.scheduled_date && !j.cancelled_at)
     .slice()
     .sort((a, b) => d(a.quote_approved_at || a.created_at) - d(b.quote_approved_at || b.created_at));
   if (n) n.textContent = list.length ? ' ' + list.length : '';
@@ -13265,7 +13339,8 @@ function renderCal(){
   const byDay = new Map();
   const put = (k, entry) => { (byDay.get(k) || byDay.set(k, []).get(k)).push(entry); };
   jobs.forEach(j=>{
-    if(!j.scheduled_date) return;
+    // A cancelled job keeps its date but gives the day back.
+    if(!j.scheduled_date || j.cancelled_at) return;
     const startD = d(j.scheduled_date); startD.setHours(0,0,0,0);
     const spanDays = Math.max(1, Math.ceil((Number(j.estimated_duration_hours)||0)/8));
     let placed = 0, cursor = new Date(startD);
@@ -13295,7 +13370,7 @@ function renderCal(){
   const inMonth = dt => week
     ? (dt >= weekFrom && dt <= new Date(weekTo.getTime() + 864e5 - 1))
     : (dt.getFullYear()===y && dt.getMonth()===m);
-  const booked = jobs.filter(j=>j.scheduled_date && inMonth(d(j.scheduled_date)));
+  const booked = jobs.filter(j=>!j.cancelled_at && j.scheduled_date && inMonth(d(j.scheduled_date)));
   const monthHours = (typeof times !== 'undefined' ? times : [])
     .filter(t=>t.started_at && t.ended_at && inMonth(d(t.started_at)))
     .reduce((a,t)=>a+hoursOf(t),0);
@@ -13443,7 +13518,8 @@ function renderCal(){
 
 /* ---------- pipeline ---------- */
 function stageOf(j){
-  if(j.status==='DECLINED') return 'Lost';
+  // Cancelled first: the status and the payments still read as a live job.
+  if(j.status==='DECLINED'||j.cancelled_at) return 'Lost';
   if(j.payment_status==='PAID_IN_FULL') return 'Paid in Full';
   if(j.status==='COMPLETED') return 'Installed';
   if(j.scheduled_date&&j.status==='ACCEPTED') return 'Scheduled';
@@ -13578,7 +13654,7 @@ async function renderProduction(){
   // COMPLETED. A DRAFT or SENT job is quote work, not production -- the
   // server refuses to start production on one anyway, so the board does not
   // offer it a stage either.
-  const soldJobs = jobs.filter(j=>j.status==='ACCEPTED'||j.status==='COMPLETED');
+  const soldJobs = jobs.filter(j=>(j.status==='ACCEPTED'||j.status==='COMPLETED')&&!j.cancelled_at);
   const byJobEvents = stageEventsByJob();
   const nowMs = Date.now();
 
@@ -17229,7 +17305,7 @@ function backlogBuckets(jobs, nowMs, valueOf){
   const keys = ['overdue', 'd30', 'd60', 'd90', 'later', 'unscheduled'];
   const b = {};
   keys.forEach(k => { b[k] = { key: k, jobs: [], value: valueOf ? 0 : undefined }; });
-  jobs.filter(j => j.status === 'ACCEPTED').forEach(j => {
+  jobs.filter(j => j.status === 'ACCEPTED' && !j.cancelled_at).forEach(j => {
     const s = bizMs(j.scheduled_date);
     let k = 'unscheduled';
     if (s != null) {
@@ -17271,7 +17347,7 @@ function stageDurations(events, ctx){
 /** Materials on sold, unfinished jobs: not ordered, ordered and waiting, and
     the median days from ordered to received for deliveries in the window. */
 function materialsWaiting(jobs, ctx){
-  const open = jobs.filter(j => j.status === 'ACCEPTED');
+  const open = jobs.filter(j => j.status === 'ACCEPTED' && !j.cancelled_at);
   return {
     notOrdered: open.filter(j => (j.materials_status || 'NOT_ORDERED') === 'NOT_ORDERED'),
     ordered: open.filter(j => j.materials_status === 'ORDERED'),
@@ -18308,7 +18384,7 @@ async function renderReports(){
         label: r.customer_name||tr('jobUntitled'), sub: tr('repCycleDays', r.days_out), amount: money(r.owed) }))
     })
   });
-  const quiet = jobs.filter(j=>j.status==='SENT'
+  const quiet = jobs.filter(j=>j.status==='SENT' && !j.cancelled_at
     && (Date.now()-d(j.updated_at||j.created_at).getTime()) > 14*864e5);
   if (quiet.length) attn.push({
     n: String(quiet.length), what: quiet.length===1?tr('repAttnQuietWhatSing'):tr('repAttnQuietWhatPlur'),
@@ -19126,7 +19202,7 @@ async function bizRender(seq){
         label: bizJobName(jobBySync(p.job_sync_id)),
         sub: bizDay(bizMs(p.received_at)) + (p.method ? ' · ' + bizPretty(p.method) : ''),
         amount: money(p.amount), neg: Number(p.amount) < 0 })) }));
-    outstanding = outstandingFromLedger(uni.filter(isWonJob), contractOf, ledger);
+    outstanding = outstandingFromLedger(uni.filter(isWonJob), owedAgainstOf, ledger);
     addTile({
       label: tr('bizTileOutstanding'), value: money(outstanding.total), csv: outstanding.total.toFixed(2),
       how: tr('bizXpOutstandingHow'), sub: tr('bizSubJobs', outstanding.rows.length),
@@ -19170,7 +19246,7 @@ async function bizRender(seq){
     const approved = del.filter(j => j.quote_approved_at);
     const reappr = del.filter(j => Number(j.reapproval_count || 0) > 0);
     const lost = del.filter(j => j.status === 'DECLINED');
-    const open = uni.filter(j => (j.status === 'DRAFT' || j.status === 'SENT') && quoteDeliveredAt(j));
+    const open = uni.filter(j => (j.status === 'DRAFT' || j.status === 'SENT') && !j.cancelled_at && quoteDeliveredAt(j));
     const side = [
       { label: tr('bizSideViewed'), value: tr('bizOfWord', viewed.length, del.length), list: viewed, how: tr('bizSideViewedHow') },
       { label: tr('bizSideApproved'), value: tr('bizOfWord', approved.length, del.length) + ' · ' + bizPct(approvalRatePct(del)),
