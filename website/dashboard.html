@@ -23289,7 +23289,8 @@ function officePricingErrorMessage(status, body){
    not theirs. */
 async function sendHoaLetter(){
   if (!openJob || !canEdit()) return;
-  const to = (openJob.email || '').trim();
+  const job = openJob;   // the job asked about, whatever is open when it answers
+  const to = (job.email || '').trim();
   if (!to) { msg('hoaMsg', tr('hoaNoEmailMsg'), 'err'); return; }
 
   const ok = await ask({
@@ -23311,7 +23312,7 @@ async function sendHoaLetter(){
         Authorization:`Bearer ${sess?.session?.access_token}`,
         apikey: window.FENCEFLOW_CONFIG.SUPABASE_KEY,
       },
-      body: JSON.stringify({ job_sync_id: openJob.sync_id }),
+      body: JSON.stringify({ job_sync_id: job.sync_id }),
     });
     const body = await res.json().catch(()=>({}));
     if (!res.ok) {
@@ -23328,9 +23329,10 @@ async function sendHoaLetter(){
        raised), so believing the button here could show "sent on ..." for a
        row that says nothing of the kind. */
     const { data: fresh } = await db.from('jobs')
-      .select('hoa_letter_sent_at').eq('sync_id', openJob.sync_id).maybeSingle();
+      .select('hoa_letter_sent_at').eq('sync_id', job.sync_id).maybeSingle();
     const at = fresh?.hoa_letter_sent_at || null;
-    openJob.hoa_letter_sent_at = at;
+    job.hoa_letter_sent_at = at;
+    if (!sheetStillOn(job.sync_id)) return;
     const note = $('hoaSentNote');
     if (note) {
       note.textContent = at ? tr('hoaSentOn', d(at).toLocaleString(dateLocale())) : tr('hoaNotSentYet');
@@ -23531,6 +23533,12 @@ function renderOfficePricingResult(output, job){
    instead of the office silently overwriting it. */
 let officePricing = null;
 
+/** Is the sheet still on the job this answer is about? Asked after every wait
+    that ends in figures: the next job can be open by then, and one customer's
+    price or refund must not be drawn under another's name. By sync id, since a
+    repaint of the same job puts a new row object in openJob. */
+function sheetStillOn(jobSyncId){ return !!openJob && openJob.sync_id === jobSyncId; }
+
 async function repriceAtOffice(){
   if(!openJob) return;
   const btn = $('repriceOffice');
@@ -23538,14 +23546,15 @@ async function repriceAtOffice(){
   officePricing = null;
   $('officePricingResult').innerHTML = '';
   msg('officePricingMsg', tr('opPricingWorking'), 'working');
-  const expectedUpdatedAt = openJob.updated_at;
-  const { status, body } = await callPriceJob(openJob.sync_id, 'dry_run');
+  const sid = openJob.sync_id, expectedUpdatedAt = openJob.updated_at;
+  const { status, body } = await callPriceJob(sid, 'dry_run');
   btn.disabled = false;
+  if(!sheetStillOn(sid)) return;
   if(status !== 200 || !body || !body.output){
     msg('officePricingMsg', officePricingErrorMessage(status, body), 'err');
     return;
   }
-  officePricing = { jobSyncId: openJob.sync_id, expectedUpdatedAt, output: body.output };
+  officePricing = { jobSyncId: sid, expectedUpdatedAt, output: body.output };
   $('officePricingMsg').className = 'msg';
   $('officePricingResult').innerHTML = renderOfficePricingResult(body.output, openJob) + `
     <div style="display:flex;gap:8px;margin-top:10px">
@@ -23571,8 +23580,10 @@ async function showEstimateBreakdown(){
   btn.disabled = true;
   $('jobEstBreakdownResult').innerHTML = '';
   msg('jobEstBreakdownMsg', tr('opPricingWorking'), 'working');
-  const { status, body } = await callPriceJob(openJob.sync_id, 'dry_run');
+  const sid = openJob.sync_id;
+  const { status, body } = await callPriceJob(sid, 'dry_run');
   btn.disabled = false;
+  if(!sheetStillOn(sid)) return;
   if(status !== 200 || !body || !body.output){
     msg('jobEstBreakdownMsg', officePricingErrorMessage(status, body), 'err');
     return;
@@ -23589,6 +23600,13 @@ async function keepOfficePrice(){
   msg('officePricingMsg', tr('opSavingWorking'), 'working');
   const { status, body } = await callPriceJob(
     officePricing.jobSyncId, 'commit', officePricing.expectedUpdatedAt);
+  // The next job is open: its sheet, and anything typed in it, is left alone.
+  if(!sheetStillOn(pricedJob.sync_id)){
+    if(status !== 200 || !body || !body.output) return msg('jobsMsg', officePricingErrorMessage(status, body), 'err');
+    await loadAll();
+    return msg('jobsMsg', repricedNote(pricedJob, body.output.totals ? body.output.totals.grand_total : undefined,
+      'opPricedMsg', 'opPricedAnchoredMsg'), 'ok');
+  }
   if(status === 409){
     msg('officePricingMsg', officePricingErrorMessage(status, body), 'err');
     if(!$('reloadOfficeJob')){
@@ -23616,8 +23634,9 @@ async function keepOfficePrice(){
   $('officePricingMsg').className = 'msg';
   const reopen = openJob.id;
   await loadAll();
-  if($('jobOverlay').classList.contains('on')) showJob(reopen);
-  msg('jobMsg', repricedNote(pricedJob, grand, 'opPricedMsg', 'opPricedAnchoredMsg'), 'ok');
+  const still = sheetStillOn(pricedJob.sync_id);
+  if(still && $('jobOverlay').classList.contains('on')) showJob(reopen);
+  msg(still ? 'jobMsg' : 'jobsMsg', repricedNote(pricedJob, grand, 'opPricedMsg', 'opPricedAnchoredMsg'), 'ok');
 }
 
 /* ===================== Fence run viewer ===================================
@@ -25101,22 +25120,25 @@ async function saveJob(){
   // answers with no error at all. Now that a good save closes the sheet,
   // closing it on that would announce a save that never happened. The row
   // that comes back is also the version office pricing is told to expect.
+  // The job being saved, fixed before the write: the sheet can be closed and
+  // another job opened while it is out, and openJob is then that other one.
+  const savedId = openJob.id, savedJob = openJob;
   const saveBtn = $('saveJob');
   saveBtn.disabled = true;
   let res;
-  try { res = await db.from('jobs').update(patch).eq('id',openJob.id).select('id,sync_id,updated_at'); }
+  try { res = await db.from('jobs').update(patch).eq('id',savedId).select('id,sync_id,updated_at'); }
   catch (e) { res = { error: { message: String(e?.message || e) } }; }
   finally { saveBtn.disabled = false; }
-  if(res.error) return msg('jobMsg',res.error.message,'err');
+  const line = openJob === savedJob ? 'jobMsg' : 'jobsMsg';
+  if(res.error) return msg(line,res.error.message,'err');
   const saved = (res.data || [])[0];
-  if(!saved) return msg('jobMsg', tr('jobSaveNothingChangedErr'), 'err');
+  if(!saved) return msg(line, tr('jobSaveNothingChangedErr'), 'err');
 
   // "When I click save changes, it should save and close." It is saved, so
   // the sheet goes now; what its message line would have said goes to
   // savedNote(), which sits above whatever is underneath.
-  const savedId = openJob.id, savedJob = openJob;
   // Read from the pre-save snapshot, which still holds the status this job had
-  // a moment ago -- loadAll() below replaces openJob entirely.
+  // a moment ago.
   const becameDeclined = patch.status === 'DECLINED' && savedJob.status !== 'DECLINED';
   const becameCompleted = patch.status === 'COMPLETED' && savedJob.status !== 'COMPLETED';
   /* A date that is now set and was not, or was a different day. Moving a job
@@ -25125,7 +25147,7 @@ async function saveJob(){
      be noise. A date typed on the job itself is a decision. */
   const becameScheduled = !!patch.scheduled_date
     && patch.scheduled_date !== savedJob.scheduled_date;
-  $('jobOverlay').classList.remove('on');
+  if (openJob === savedJob) $('jobOverlay').classList.remove('on');
 
   if(!repriced){
     savedNote(tr('jobSavedNote'), 'ok');
@@ -25155,18 +25177,20 @@ async function saveJob(){
   // Asked after the list has repainted, so the job he is being asked about is
   // the one he can see.
   if (becameDeclined) await offerToHideDeclined(savedId, savedJob);
-  if (becameCompleted) await offerBalanceEmail();
-  if (becameScheduled) await offerScheduledEmail(patch.scheduled_date);
+  // By id, never openJob: that is still the row as it was BEFORE this save, at
+  // the old price -- or another customer, if he has opened the next job already.
+  if (becameCompleted) await offerBalanceEmail(savedId);
+  if (becameScheduled) await offerScheduledEmail(patch.scheduled_date, savedId);
 }
 
 /* The date is set: offer to tell the customer, and what to do before the day.
 
    Offered rather than sent, like every other letter here -- it opens in the
    compose window so he reads it, changes it, sends it, or schedules it. */
-async function offerScheduledEmail(iso){
-  const j = openJob;
-  // "We are coming on Tuesday" must not go out about a cancelled job.
-  if (!canUseMail || !j || j.cancelled_at) return;
+async function offerScheduledEmail(iso, jobId){
+  const j = jobs.find(x => String(x.id) === String(jobId));
+  // "We are coming on Tuesday" must not go out about a job that is over.
+  if (!canUseMail || !j || j.cancelled_at || ['COMPLETED','DECLINED'].includes(j.status)) return;
   const when = d(iso).toLocaleDateString(dateLocale(), { dateStyle: 'full' });
   const ok = await ask({
     title: tr('jobSchedAskTitle', j.customer_name || tr('jobDeclinedHideNoName')),
@@ -25207,9 +25231,10 @@ async function offerReapprovalEmail(){
    open job after every await, and open the compose window rather than sending.
    A second copy per letter would be three places to keep that in step. */
 async function jobLifecycleMailCompose(j, template, extra, opts){
-  const to = jobMailTo();
+  // `j` is the open job, or one just saved whose sheet has closed.
+  const to = jobMailTo(j), onSheet = openJob;
   const facts = await quoteSendCompanyFacts();
-  if (openJob !== j) return;   // another job opened while the rows loaded
+  if (openJob !== onSheet) return;   // another job opened while the rows loaded
 
   const quoteUrl = j.quote_token ? quoteLinkFor(j) : '';
   const base = {
@@ -25223,7 +25248,7 @@ async function jobLifecycleMailCompose(j, template, extra, opts){
 
   const why = jobEmailRefusal(template, { recipient: to[0] || '', ...base });
   if (why) {
-    msg('jobMsg', (JOB_EMAIL_REFUSAL_REASON[LANG] || JOB_EMAIL_REFUSAL_REASON.en)[why], 'err');
+    msg(j === openJob ? 'jobMsg' : 'jobsMsg', (JOB_EMAIL_REFUSAL_REASON[LANG] || JOB_EMAIL_REFUSAL_REASON.en)[why], 'err');
     return;
   }
 
@@ -25243,9 +25268,12 @@ async function jobLifecycleMailCompose(j, template, extra, opts){
 
    Offered rather than sent, and the letter opens in the compose window so he
    reads it before it goes -- or schedules it for the morning, which is the
-   whole reason Send later exists. */
-async function offerBalanceEmail(){
-  const j = openJob;
+   whole reason Send later exists.
+
+   `jobId` is the job just saved, read from the list loadAll() has refreshed,
+   so the amount is the new price and the customer is the right one. */
+async function offerBalanceEmail(jobId){
+  const j = jobId == null ? openJob : jobs.find(x => String(x.id) === String(jobId));
   // "Your fence is finished, here is the balance" is wrong on a cancelled job.
   if (!j || j.cancelled_at) return;
   const total = contractTotalOf(j);
@@ -25288,7 +25316,10 @@ function cardLabelOf(j){
 
    The permission is the same pair create-payment-link itself tests -- the
    permission AND the role -- so a crew member who somehow reached this screen
-   is refused here and again at the function, rather than only here. */
+   is refused here and again at the function, rather than only here.
+
+   Its answers go to the jobs list (and the toast): this job's sheet has
+   closed, and a sheet on screen now may be another customer's. */
 async function offerCardCharge(j, total, owed){
   // card_consent_at is the permission. A card with no agreement behind it is
   // not chargeable, and the server refuses it too.
@@ -25334,7 +25365,7 @@ async function offerCardCharge(j, total, owed){
   } catch (e) {
     /* The request never arrived, so no money moved. Falling through to the
        letter is safe, and is the only honest thing to offer. */
-    msg('jobMsg', tr('jobChargeFailMsg', String(e && e.message || e)), 'err');
+    msg('jobsMsg', tr('jobChargeFailMsg', String(e && e.message || e)), 'err');
     return false;
   }
 
@@ -25343,7 +25374,7 @@ async function offerCardCharge(j, total, owed){
        nothing paid -- Stripe's webhook does, which is why the figure on the
        job catches up a moment later rather than instantly. Saying "paid" here
        would be this page believing itself. */
-    msg('jobMsg', tr('jobChargeOkMsg', money(owed), cardLabelOf(j)), 'ok');
+    msg('jobsMsg', tr('jobChargeOkMsg', money(owed), cardLabelOf(j)), 'ok');
     return true;
   }
 
@@ -25351,7 +25382,7 @@ async function offerCardCharge(j, total, owed){
      charging again: the money may well have moved. It gets the server's own
      sentence and no fallback letter. */
   const why = (body && body.error) ? String(body.error) : tr('jobChargeFailUnknown');
-  msg('jobMsg', why, 'err');
+  msg('jobsMsg', why, 'err');
   if (body && body.code === 'charge_unrecorded') return true;
   return false;
 }
@@ -25363,15 +25394,15 @@ async function offerCardCharge(j, total, owed){
    one-send-per-client_send_id guarantee, the Sent copy and the thread on the
    job without any of that being written twice. */
 async function jobBalanceMailCompose(j, total, owed){
-  const to = jobMailTo();
+  const to = jobMailTo(j), onSheet = openJob;
   const facts = await quoteSendCompanyFacts();
-  if (openJob !== j) return;   // another job opened while the rows loaded
+  if (openJob !== onSheet) return;   // another job opened while the rows loaded
 
   const why = jobEmailRefusal('work_finished', {
     recipient: to[0] || '', companyName: facts.companyName
   });
   if (why) {
-    msg('jobMsg', (JOB_EMAIL_REFUSAL_REASON[LANG] || JOB_EMAIL_REFUSAL_REASON.en)[why], 'err');
+    msg('jobsMsg', (JOB_EMAIL_REFUSAL_REASON[LANG] || JOB_EMAIL_REFUSAL_REASON.en)[why], 'err');
     return;
   }
 
@@ -25386,7 +25417,7 @@ async function jobBalanceMailCompose(j, total, owed){
     // Without a link the letter still opens: it says what is owed and points at
     // the page. The compose window says the link is missing, and why.
     ({ url: payUrl, notice } = await letterPayLink(j, total, owed));
-    if (openJob !== j) return;
+    if (openJob !== onSheet) return;
   }
 
   const email = buildJobEmail('work_finished', {
@@ -25462,10 +25493,13 @@ async function offerToHideDeclined(jobId, job){
     confirmLabel: tr('jobDeclinedHideConfirm')
   });
   if (!ok) return;
-  const { error } = await db.from('jobs')
+  // .select() and the links, for deleteJob's reasons: this is the same trash.
+  const { data, error } = await db.from('jobs')
     .update({ deleted_at: new Date().toISOString(), deleted_by: 'office dashboard' })
-    .eq('id', jobId);
+    .eq('id', jobId).select('id');
   if (error) return msg('jobsMsg', plainError(error.message), 'err');
+  if (!(data || []).length) return msg('jobsMsg', tr('jobSaveNothingChangedErr'), 'err');
+  closeLinksOfDeletedJob(job);   // not waited for; it speaks only if it fails
   await loadAll();
 }
 
@@ -29791,7 +29825,9 @@ async function closeLinksOfDeletedJob(job){
 async function loadCancellationTerms(){
   if(!openJob) return;
   msg('cancelMsg','','');
-  const {data,error} = await db.rpc('job_cancellation_terms', { jsync: openJob.sync_id });
+  const sid = openJob.sync_id;
+  const {data,error} = await db.rpc('job_cancellation_terms', { jsync: sid });
+  if(!sheetStillOn(sid)) return;
   if(error) return msg('cancelMsg', plainError(error.message), 'err');
   const t = Array.isArray(data) ? data[0] : data;
   // NO ROW IS NOT ZERO. job_cancellation_terms is scoped by
@@ -33853,9 +33889,12 @@ let jobMailBaseline = null;   // the sheet's field values as showJob() filled th
 
 /* The addresses in the sheet's own Email field, not the saved row's, so
    someone who has just typed one can write without saving first. mail-send
-   checks every address again. */
-function jobMailTo(){
-  return parseAddressList($('j_email').value).ok;
+   checks every address again.
+
+   `job` is who the letter is about. When that is not the job on the sheet, the
+   field may be another customer's, so the saved address is used. */
+function jobMailTo(job){
+  return parseAddressList(job && job !== openJob ? job.email || '' : $('j_email').value).ok;
 }
 
 function updateJobMailBtn(){

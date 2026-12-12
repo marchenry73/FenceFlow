@@ -3907,3 +3907,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** the rule now lives in two places, Kotlin and JavaScript. Answer: the test runs the main cases of the phone's own test against the copy.
 - **Tests:** 19 new. Existing tests changed: a368, a369 and a370 count the office's sheets and ask that any new one has a Close button; the count went from 14 to 15 and their checks now cover the new sheet. Full suite: 0 fail. Gates 28/28.
 - **Not checked:** a browser, light/dark or 360px by eye. The Spanish and French have not been read by a native speaker.
+
+## 2026-12-12, cycle 18: an answer about one job never lands on another (a538, a539)
+- **What:** `saveJob` fixes which job it is saving before the write. The offers that follow (charge the card, balance letter, date letter) get that job by id from the refreshed list, and write to its own address. Their messages go to the jobs list. Price previews, the estimate breakdown and the cancellation figures are dropped if another job is open when they arrive (`sheetStillOn`). "Keep this price" no longer repaints the other sheet. The HOA letter goes for the job that was asked about.
+- **Why:** found while checking the open item on declined jobs. `openJob` was read after waiting, when it is the row from before the save or the next customer.
+- **Also:** no "we are coming" letter for a finished or declined job. Hiding a declined job closes its links and says when nothing was written, as deleting does.
+- **Strongest argument against:** the question about the saved job can now pop up over the next job's sheet. Answer: it did before, with the wrong name in it; dropping it would lose the only prompt to collect the balance.
+- **Tests:** 18 new; all 8 in a538 and 5 in a539 failed before the fix, the rest are controls. No existing test changed. Full suite: 0 fail. Gates 28/28.
+- **Not checked:** a browser, a real card charge. Other job-sheet functions were searched for the same fault by their database and server calls, not read line by line.
