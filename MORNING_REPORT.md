@@ -3502,3 +3502,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** delete `dash-before.tmp.html` from the night folder. It is a leftover copy of mine that I was not allowed to remove.
   - **Your decision:** Reports still counts a cancelled job as won, at full price, in the month it was signed. Should it?
 
+- **2026-12-12, cycle 3: a customer could still pay the full price on a link sent before you cancelled.** Cancelling in the office now closes those Stripe and Square links, and tells you if one would not close. A new link on a cancelled job can ask for no more than the amount you kept. Tests pass (503 files, 0 fail) against stand-ins for Stripe and Square; not tried on the real ones or in a browser.
+  - **You need to:** deploy create-payment-link first, then the website.
+  - If you cancel from the phone, the links stay open. Open that job in the office and press "Close payment links".
+

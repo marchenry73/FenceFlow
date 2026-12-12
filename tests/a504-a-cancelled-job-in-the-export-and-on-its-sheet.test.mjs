@@ -44,6 +44,7 @@ function sheet(openJob, { lang = "en", seeMoney = true, refuse = null, reload = 
   const page = load([...MONEY_FNS, "paintCancelledNote", "showCancellationState", "cancelJob"], {
     $, esc, money, tr: trFor(lang), dateLocale: () => "en-US", hasPerm: () => seeMoney, canEdit: () => true,
     ask: async () => true, plainError: (m) => m, msg: (_id, text) => said.push(text), state,
+    closeCancelledLinks: async () => {}, // run for real in a505
     db: {
       auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
       from: () => ({ update: (row) => ({ eq: async (_c, id) => { updates.push({ id, row }); return { error: refuse }; } }) }),

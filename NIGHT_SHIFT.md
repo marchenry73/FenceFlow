@@ -16,8 +16,9 @@
 - [x] (cycle 2, a504) A cancelled job's sheet did not show what was kept and what to refund, and the Cancel button stayed up after cancelling, so a second press moved the date. Both fixed. By eye: the three figures on a cancelled job's sheet, light and dark, at 360px.
 - [ ] (cycle 2) The QuickBooks payments file leaves refunds out (`p.amount>0`), so a refunded customer looks overpaid there.
 - [ ] (cycle 2) OWNER DECISION: Reports still counts a cancelled job as won in the month it was signed, at its full price. Should it?
-- [ ] NEXT: A Stripe or Square link that was already open when the job was cancelled can still be paid. Cancelling should close it.
-- [ ] An office payment link on a cancelled job is capped at the full balance, not at the amount kept on cancellation.
+- [x] (cycle 3, a505) A Stripe or Square link that was already open when the job was cancelled could still be paid. Cancelling in the office now closes it. OWNER: deploy create-payment-link first, then the website. By eye: cancel a test job with an open link, then open its sheet, light and dark, at 360px, en/es/fr.
+- [x] (cycle 3, a505) An office payment link on a cancelled job was capped at the full balance. It is now capped at the amount kept.
+- [ ] (cycle 3) Cancelling on the PHONE does not close the links. The office shows them, with a button, when that job is opened. To finish: `CancellationApi.cancel()` should post `{jobSyncId, closeOpenLinks:true}` to create-payment-link, as PaymentsApi does. Not done: the app cannot be compiled here.
 - [ ] Charging the saved card on completion can never happen: the card is kept only when `companies.auto_charge_balance` is true, and no screen sets it. Needs a setting, plus consent wording approved by the owner.
 - [ ] (r) A scheduled balance email drops its pay link (dashboard.html ~31743). Deliberate, but it defeats the reason for sending it.
 

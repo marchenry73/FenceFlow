@@ -3684,3 +3684,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** the exported line still says "Fence installation" for money kept on a cancelled job. I left it because a new item name may need mapping to an account in QuickBooks.
 - **Tests:** with the fixes switched off, 3 of 6 a504 tests fail; with them on, all pass. Full suite 502 files pass, 0 fail. Gates 28/28.
 - **Not checked:** a browser, or a real QuickBooks import. `dash-before.tmp.html` is a stray copy of the page I could not delete (needs approval). It is untracked; do not commit it.
+
+## 2026-12-12, cycle 3: cancelling closes the payment links (a505)
+- **What:** create-payment-link takes `closeOpenLinks: true` from an owner or manager. On a job the database says is cancelled, it switches off every open Stripe and Square link and expires checkouts already on screen. The office calls it on cancelling; a cancelled job's sheet shows what is still open, with a button to close it. New links on a cancelled job are capped at the amount kept. Billing shows a switched-off link as "Closed" (it said "Waiting"). A cancelled job gets no "your fence is finished" letter and no pay link in a re-sent quote.
+- **Why:** these links never expire, so a cancelled customer could still pay the full price.
+- **Strongest argument against:** closing also kills a link the customer should still pay for the kept amount. Answer: that link was for the old amount; the office sends a new one, now capped. Opening the sheet never closes anything by itself.
+- **Assumption:** if no kept amount was ever recorded, the old cap (the full price) still applies, because "not known" is not zero.
+- **Tests:** with the two server guards switched off, 7 of 14 a505 tests fail; on, all pass. Full suite 503 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. a504 got one stub for the new call; no assertion changed.
+- **Not checked:** real Stripe or Square, TypeScript types (no Deno here), a browser, light/dark or 360px by eye. A link being created in the same second as the cancellation could still slip through; the sheet shows it on the next open.

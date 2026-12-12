@@ -516,6 +516,119 @@ async function switchOffSquareLink(
   throw new Error("Square has no payment link for the earlier request and its order is not cancelled");
 }
 
+/** Square's API for the mode this function is running in. */
+const squareHostFor = (live: LivePair): string =>
+  live.square ? "https://connect.squareup.com" : "https://connect.squareupsandbox.com";
+
+/**
+ * What supersedeOpenLinks needs to switch a link off for real: the processor
+ * that made it, then its row. One copy, so a link closed by a cancellation and
+ * one replaced by a newer link are closed the same way.
+ */
+function openLinkDeps(
+  admin: ReturnType<typeof createClient>,
+  companyId: string,
+  live: LivePair,
+  squareToken: string | null | undefined,
+) {
+  return {
+    takesMoney: (row: OpenLink) => stillTakesMoney(row, live),
+    switchOff: async (row: OpenLink): Promise<void> => {
+      const p = String(row.processor ?? "stripe").toLowerCase();
+      if (p === "stripe") return await switchOffStripeLink(row);
+      if (p === "square") return await switchOffSquareLink(row, squareHostFor(live), squareToken);
+      throw new Error(`there is no way to switch off a ${p} link`);
+    },
+    markSuperseded: async (row: OpenLink): Promise<boolean> => {
+      // Only a row still pending. One the webhook has just marked paid
+      // must stay paid, and must stop this request.
+      const { data, error } = await admin.from("job_payments")
+        .update({ status: "superseded" })
+        .eq("id", row.id)
+        .eq("company_id", companyId)
+        .eq("status", "pending")
+        .select("id");
+      if (error) throw new Error(error.message);
+      return Array.isArray(data) && data.length > 0;
+    },
+  };
+}
+
+/**
+ * The office cancelled a job: switch off every payment link still open on it.
+ *
+ * Processor links do not expire, so one sent before the cancellation could
+ * still be paid in full afterwards. Only ever on a job the DATABASE says is
+ * cancelled; the request's word is not enough to close a live job's links.
+ *
+ * Not behind the subscription or plan checks in makeLink: those decide who may
+ * raise money, and this only stops money being taken.
+ *
+ * Every link is tried, one at a time, so one Stripe refuses does not leave the
+ * rest open. A row with no payment_url is a saved-card charge already under
+ * way, not a link, and is left for the webhook. Safe to repeat.
+ */
+async function closeLinksOnCancelledJob(
+  admin: ReturnType<typeof createClient>,
+  companyId: string,
+  jobSyncId: string,
+): Promise<Response> {
+  const { data: job, error: jobError } = await admin.from("jobs")
+    .select("cancelled_at")
+    .eq("company_id", companyId)
+    .eq("sync_id", jobSyncId)
+    .maybeSingle();
+  const { data: rows, error: rowsError } = await admin.from("job_payments")
+    .select("id, kind, amount_cents, processor, livemode, stripe_id, external_id, payment_url")
+    .eq("company_id", companyId)
+    .eq("job_sync_id", jobSyncId)
+    .eq("status", "pending");
+  const { data: conn, error: connError } = await admin.from("payment_connections")
+    .select("processor, access_token")
+    .eq("company_id", companyId)
+    .maybeSingle();
+  if (jobError || rowsError || connError || !Array.isArray(rows)) {
+    console.error("create-payment-link close links",
+      jobError?.message ?? rowsError?.message ?? connError?.message ?? "no rows array");
+    return json({
+      code: "open_links_unreadable",
+      error: "Could not check which payment links are open on this job, so none were closed. Try again in a moment.",
+    }, 500);
+  }
+  if (!job) return json({ code: "job_not_found", error: "That job was not found." }, 404);
+  if (!job.cancelled_at) {
+    return json({ code: "job_not_cancelled", error: "This job is not cancelled, so its payment links were left open." }, 409);
+  }
+
+  const squareToken = String(conn?.processor ?? "").toLowerCase() === "square" ? conn?.access_token : null;
+  const deps = openLinkDeps(admin, companyId, liveNow(), squareToken);
+  let closed = 0;
+  const stillOpen: { kind: string; amountCents: number }[] = [];
+  for (const row of (rows as ReuseCandidate[]).filter((r) => r.payment_url)) {
+    const done = await supersedeOpenLinks([row], deps);
+    if (done.ok) { closed++; continue; }
+    console.error("create-payment-link close links", done.code, row.id, done.detail);
+    // Paid or replaced in the moment between reading and writing: not open.
+    if (done.code === "open_link_changed") continue;
+    stillOpen.push({ kind: String(row.kind), amountCents: Number(row.amount_cents) || 0 });
+  }
+  return json({ closed, stillOpen });
+}
+
+/**
+ * The most a cancelled job may still be asked for in total: the amount kept,
+ * frozen by the database when it was cancelled (r71). Null when the job is
+ * live, or when no kept amount was ever recorded -- "not known" is not zero,
+ * and the ordinary cap then applies as it did before.
+ */
+export function cancelledBillingCap(
+  job: { cancelled_at?: unknown; cancellation_retained?: unknown } | null,
+): number | null {
+  if (!job?.cancelled_at || job.cancellation_retained == null) return null;
+  const kept = Number(job.cancellation_retained);
+  return Number.isFinite(kept) ? Math.max(0, kept) : null;
+}
+
 /** The refusal each plan or replacement failure turns into, per door. */
 function openLinkRefusal(
   code: string,
@@ -696,6 +809,11 @@ Deno.serve(async (req) => {
 
     const { jobSyncId, amountCents, kind = "deposit", description = "Fence work" } = body;
 
+    if (body?.closeOpenLinks === true) {
+      if (!jobSyncId) return json({ error: "No job was named." }, 400);
+      return await closeLinksOnCancelledJob(admin, profile.company_id, String(jobSyncId));
+    }
+
     const amount = Math.round(Number(amountCents));
     if (!jobSyncId || !Number.isFinite(amount) || amount < 50) {
       return json({ error: "Amount must be at least $0.50" }, 400);
@@ -870,7 +988,8 @@ async function makeLink(
     // acceptance stands, not against a contract_total an old phone build may
     // have moved since (see the top of this file). The read falls back to the
     // old column list only when the database has no accepted_total yet.
-    const jobColumns = "contract_total, amount_paid, refunded_amount, quote_approved_at, cancelled_at";
+    // cancelled_at and cancellation_retained arrived in the same migration (r45).
+    const jobColumns = "contract_total, amount_paid, refunded_amount, quote_approved_at, cancelled_at, cancellation_retained";
     let { data: jobRow, error: jobReadError } = await admin
       .from("jobs")
       .select(`${jobColumns}, ${ACCEPTANCE_COLUMNS}`)
@@ -899,6 +1018,9 @@ async function makeLink(
         error: "Could not check what this job already owes and has open, so no link was made. Try again in a moment.",
       }, 500);
     }
+
+    // Cancelled in the moment between door two's own check and this read.
+    if (publicDoor && jobRow?.cancelled_at) return json({ code: "job_cancelled" }, 409);
 
     // Taking money off a saved card with nobody present needs a job that is
     // still on. An ordinary link is left alone: the company may be owed part of
@@ -965,8 +1087,22 @@ async function makeLink(
     // reapproval-pending escape hatch, not its normal path); a deposit link, a
     // balance link, and the Square path as well as the Stripe one, since all
     // of them share this same billedJob and the same planOpenLinks() call.
+    //
+    // A CANCELLED job is capped at the amount kept, whatever was agreed before:
+    // the rest of the price is for a fence that will not be built. A kept amount
+    // of zero is refused here, because planOpenLinks reads a zero total as "not
+    // priced yet" and would let any figure through.
+    const keptCap = cancelledBillingCap(jobRow);
+    if (keptCap != null && keptCap <= 0.005) {
+      return json({
+        code: "cancelled_nothing_owed",
+        error: "This job is cancelled and nothing was kept, so there is nothing to ask the customer for.",
+      }, 400);
+    }
     const reapprovalCap = reapprovalBillingCap(acceptance);
-    const billedJob = jobRow && acceptance
+    const billedJob = jobRow && keptCap != null
+      ? { ...jobRow, contract_total: keptCap }
+      : jobRow && acceptance
       ? {
         ...jobRow,
         contract_total: reapprovalCap ?? depositFigures({
@@ -982,6 +1118,18 @@ async function makeLink(
     const live = liveNow();
     const plan = planOpenLinks(billedJob, openLinks as OpenLink[], { kind, amountCents: amount }, live);
     if (!plan.ok) {
+      // First, so a job cancelled while a re-approval was pending is never told
+      // to go and get the new price approved.
+      if (keptCap != null) {
+        if (plan.code === "over_owed_with_open_links") return openLinkRefusal(plan.code, plan, publicDoor);
+        return json({
+          code: plan.code,
+          error: plan.code === "paid_in_full"
+            ? `This job is cancelled, and the ${keptCap.toFixed(2)} you kept is already paid. Nothing further is owed.`
+            : `This job is cancelled, so the customer owes only what you kept (${keptCap.toFixed(2)}). ` +
+              `${(plan.stillOwedCents / 100).toFixed(2)} of that is still unpaid.`,
+        }, 400);
+      }
       // Name the reapproval reason explicitly rather than letting this read
       // as an ordinary over-owed typo to fix: "that is more than this job
       // still owes" invites lowering the number and trying again, which is
@@ -1025,37 +1173,13 @@ async function makeLink(
       .eq("company_id", profile.company_id)
       .maybeSingle();
     const processor = (conn?.processor ?? "none").toLowerCase();
-    const squareHost = live.square
-      ? "https://connect.squareup.com"
-      : "https://connect.squareupsandbox.com";
+    const squareHost = squareHostFor(live);
 
     // Switch off the given open links (see supersedeOpenLinks), or say why not.
     const replaceOpenLinks = async (rows: OpenLink[]): Promise<{ refused: Response } | { ids: string[] }> => {
       if (!rows.length) return { ids: [] };
-      const done = await supersedeOpenLinks(rows, {
-        takesMoney: (row) => stillTakesMoney(row, live),
-        switchOff: async (row) => {
-          const p = String(row.processor ?? "stripe").toLowerCase();
-          if (p === "stripe") return await switchOffStripeLink(row);
-          if (p === "square") {
-            return await switchOffSquareLink(row, squareHost,
-              processor === "square" ? conn?.access_token : null);
-          }
-          throw new Error(`there is no way to switch off a ${p} link`);
-        },
-        markSuperseded: async (row) => {
-          // Only a row still pending. One the webhook has just marked paid
-          // must stay paid, and must stop this request.
-          const { data, error } = await admin.from("job_payments")
-            .update({ status: "superseded" })
-            .eq("id", row.id)
-            .eq("company_id", profile.company_id)
-            .eq("status", "pending")
-            .select("id");
-          if (error) throw new Error(error.message);
-          return Array.isArray(data) && data.length > 0;
-        },
-      });
+      const done = await supersedeOpenLinks(rows, openLinkDeps(admin, profile.company_id, live,
+        processor === "square" ? conn?.access_token : null));
       if (done.ok) return { ids: done.ids };
       console.error("create-payment-link supersede", done.code, done.row?.id, done.detail);
       return {

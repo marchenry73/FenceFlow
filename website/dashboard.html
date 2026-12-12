@@ -4907,6 +4907,7 @@
          figures and a reason to collect. -->
     <div class="panel"><h2 data-t="jobSecCancel">Cancel this job</h2>
       <div id="jobCancelledNote" style="display:none"></div>
+      <div id="cancelLinks" role="status"></div>
       <div id="jobCancelBox">
         <button class="btn btn-grey" id="cancelTerms" data-t="cancelWorkOut">Work out what is kept</button>
         <div id="cancelFigures" style="display:none;margin-top:10px">
@@ -11041,7 +11042,9 @@ function paintJobPayments(){
       <td>${esc(j?.customer_name) || '—'}</td>
       <td>${esc(tr({ deposit:'jobHdrStepDeposit', balance:'jobHdrMoneyBalance', final:'jobProgStep7' }[String(p.kind||'').toLowerCase()] || 'payKindOther'))}</td>
       <td class="num">${money((p.amount_cents||0)/100)}</td>
-      <td>${paid ? stateChip('ready', tr('billPaidWord')) : stateChip('waiting', tr('billWaitingWord'))}</td>
+      <td>${paid ? stateChip('ready', tr('billPaidWord'))
+        : p.status === 'superseded' ? stateChip('na', tr('billClosedWord')) // switched off: nobody is being waited for
+        : stateChip('waiting', tr('billWaitingWord'))}</td>
       <td>${d(p.created_at).toLocaleDateString(dateLocale())}</td>
     </tr>`;
   }).join('');
@@ -24167,6 +24170,7 @@ async function showJob(id){
 
   // The cancellation panel reads openJob, so it is refreshed here rather
   // than left showing the previous job's state.
+  loadCancelledLinks(openJob);
   showCancellationState();
 
   $('jobOverlay').classList.add('on');
@@ -24372,6 +24376,7 @@ function repaintJobSheetForLang(){
     renderJobHeader, renderReadiness, renderQuoteBlock, paintContactState,
     paintJobReadouts, relabelJobLeadPicker, renderJobCrewAccess, paintJobRuns,
     paintMaterialsWhen, renderJobExtras, paintCancelledNote, paintJobPhotos,
+    paintCancelLinks,
   ];
   if (jobLedgerFor === sid) panels.push(paintJobLedger);
   if (jobFieldChangesReadFor === sid) panels.push(renderJobFieldChanges);
@@ -24605,7 +24610,8 @@ async function jobLifecycleMailCompose(j, template, extra, opts){
    whole reason Send later exists. */
 async function offerBalanceEmail(){
   const j = openJob;
-  if (!j) return;
+  // "Your fence is finished, here is the balance" is wrong on a cancelled job.
+  if (!j || j.cancelled_at) return;
   const total = contractTotalOf(j);
   const owed = nextRequestAmountOf(j, total);
   // Nothing left to ask for is the happy case, and it must not produce a
@@ -29142,6 +29148,9 @@ async function cancelJob(){
   const {error} = await db.from('jobs').update(gone).eq('id', job.id);
   if(error) return msg('cancelMsg', plainError(error.message), 'err');
   msg('cancelMsg', tr('cancelDone'), 'ok');
+  // Not waited for, and before the reload: the links must close even if he
+  // has moved on to another job by then. It reports on its own line.
+  closeCancelledLinks(job);
   await loadAll();
   /* loadAll() replaces the list, not the job this sheet holds. Without this
      the Cancel button stayed up, and a second press moved the date. Only the
@@ -29186,6 +29195,80 @@ function paintCancelledNote(){
   note.innerHTML = esc(said) + (rows.length ? '<table style="width:100%;margin-top:8px">' + rows.map(([k,v])=>
     `<tr><td>${esc(tr(k))}</td><td class="num">${esc(money(v))}</td></tr>`
   ).join('') + '</table>' : '');
+}
+
+/* ---------- payment links on a cancelled job ----------
+   A Stripe or Square link does not expire, so one sent before the cancellation
+   could still be paid in full. Cancelling here closes them. A job cancelled on
+   the phone, or a close that failed, shows what is still open when its sheet is
+   opened, with a button. Closing is never automatic on opening: the office may
+   have sent a link since, for the part that was kept. */
+let cancelLinks = null;   // { job, state, n, total } for the sheet that is open
+
+function paintCancelLinks(){
+  const el = $('cancelLinks');
+  if(!el) return;
+  const s = cancelLinks && cancelLinks.job === openJob ? cancelLinks : null;
+  const LINK_STATES = {
+    closing: ['working', 'cancelLinksClosing'], closed: ['ok', 'cancelLinksClosed'],
+    open: ['info', 'cancelLinksOpen'], stuck: ['err', 'cancelLinksStuck'],
+    failed: ['err', 'cancelLinksFailed'], unread: ['err', 'cancelLinksUnread'],
+  };
+  const look = s && LINK_STATES[s.state];
+  if(!look){ el.className = ''; el.innerHTML = ''; return; }
+  const args = s.state === 'closed' ? [s.n] : [s.n, money(s.total || 0)];
+  el.className = 'msg ' + look[0];
+  el.innerHTML = esc(tr(look[1], ...args))
+    + (s.state === 'closing' || s.state === 'closed' ? '' :
+      `<div style="margin-top:8px"><button class="btn btn-sm btn-grey" id="cancelLinksBtn" type="button">${esc(tr('cancelLinksBtn'))}</button></div>`);
+  $('cancelLinksBtn')?.addEventListener('click', () => closeCancelledLinks(s.job));
+}
+
+/** Only while this job's sheet is the one showing. */
+function setCancelLinks(job, state, n, total){
+  if(openJob !== job) return;
+  cancelLinks = { job, state, n, total };
+  paintCancelLinks();
+}
+
+/** What is still open on a cancelled job. Asks nothing on a live one. */
+async function loadCancelledLinks(job){
+  cancelLinks = null;
+  paintCancelLinks();
+  if(!job || !job.cancelled_at || !canEdit() || !hasPerm('SEE_MONEY')) return;
+  const { data, error } = await db.from('job_payments').select('amount_cents, payment_url')
+    .eq('job_sync_id', job.sync_id).eq('status', 'pending');
+  // A close started meanwhile knows more than this read does.
+  if(cancelLinks) return;
+  if(error) return setCancelLinks(job, 'unread');
+  // No URL: a saved-card charge already under way, which nobody can reopen.
+  const open = (data || []).filter(p => p.payment_url);
+  if(open.length) setCancelLinks(job, 'open', open.length,
+    open.reduce((s, p) => s + (Number(p.amount_cents) || 0), 0) / 100);
+}
+
+/** Closes them through create-payment-link, which is the only code that can
+    reach Stripe and Square, and which checks for itself that the job is cancelled. */
+async function closeCancelledLinks(job){
+  if(!job || !canEdit()) return;
+  setCancelLinks(job, 'closing');
+  let res = null, body = {};
+  try{
+    const { data: sess } = await db.auth.getSession();
+    res = await fetch(`${SUPA_URL}/functions/v1/create-payment-link`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json',
+                 Authorization: `Bearer ${sess?.session?.access_token}` },
+      body: JSON.stringify({ jobSyncId: job.sync_id, closeOpenLinks: true }),
+    });
+    body = await res.json().catch(() => ({}));
+  }catch(e){ console.error('closeCancelledLinks:', e); }
+  if(!res || !res.ok || !Array.isArray(body.stillOpen)) return setCancelLinks(job, 'failed');
+  const left = body.stillOpen;
+  if(left.length && !hasPerm('SEE_MONEY')) return setCancelLinks(job, 'failed');
+  if(left.length) return setCancelLinks(job, 'stuck', left.length,
+    left.reduce((s, p) => s + (Number(p.amountCents) || 0), 0) / 100);
+  setCancelLinks(job, body.closed ? 'closed' : 'none', body.closed);
 }
 
 /* ---------- crew invites ----------
@@ -32963,7 +33046,8 @@ async function jobQuoteMailCompose(){
   const payAmount = nextRequestAmountOf(j, payTotal);
   const mayBill = hasPerm('REQUEST_PAYMENT')
     && ['OWNER','MANAGER'].includes(profile && profile.role);
-  if (mayBill && payAmount >= 0.50) {
+  // A cancelled job's quote carries no pay link: its price is no longer owed.
+  if (mayBill && payAmount >= 0.50 && !j.cancelled_at) {
     try {
       const { data: sess } = await db.auth.getSession();
       const res = await fetch(`${SUPA_URL}/functions/v1/create-payment-link`, {
