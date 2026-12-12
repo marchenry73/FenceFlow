@@ -123,6 +123,18 @@
   #rotCtl{position:absolute;top:0;right:0;box-sizing:border-box;
           background:rgba(15,24,38,.82);border-radius:8px;padding:8px 12px;color:#fff}
   #rotSlider{width:150px;margin:0;display:block}
+  /* The turn panel's controls are what a homeowner uses to line her own yard
+     up with the drawing, on a phone, with a thumb: each is a 44px target.
+     The slider's box is 44px tall (the track stays thin and centred), the
+     label is 12px and names the slider (aria-labelledby), and "Slide into
+     place" says pressed/not pressed, not just a colour change. */
+  #rotLbl{font:600 12px/1.15 var(--display);letter-spacing:.08em;
+          text-transform:uppercase;margin-bottom:2px}
+  #rotSlider{height:44px}
+  #slideBtn{margin-top:4px;width:100%;min-height:44px;background:transparent;
+            border:1px solid #48566B;color:#fff;border-radius:6px;padding:6px 10px;
+            font:600 12px/1.15 var(--display);letter-spacing:.08em;
+            text-transform:uppercase;cursor:pointer;white-space:normal}
 
   /* ------- what they are getting ------- */
   table{width:100%;border-collapse:collapse;font-size:15px}
@@ -298,6 +310,14 @@
        panel and the badge stays. */
     #rotCtl{position:static;order:-1;width:100%}
     #rotSlider{width:100%}
+    /* Slider and "Slide into place" share one row under the label, so the
+       44px targets don't stack into a third of a 300px stage. The button may
+       wrap ("Colocar en su sitio", "Mettre en place" +30%) but never takes
+       more than half the row from the slider. */
+    #rotCtl{display:grid;grid-template-columns:minmax(0,1fr) auto;
+            column-gap:10px;align-items:center}
+    #rotLbl{grid-column:1/-1}
+    #slideBtn{margin-top:0;width:auto;max-width:46vw}
     #stage.has-map #stageBadge{display:none}
   }
   @media (prefers-reduced-motion:reduce){
@@ -750,13 +770,9 @@ function setLang(code) {
         <div id="stageBadge" data-t="badge">Your fence &middot; 3D preview</div>
         <button id="oldFenceBtn" style="display:none" data-t="removeOld">Remove the old fence</button>
         <div id="rotCtl" style="display:none">
-          <div style="font:600 10px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;
-               text-transform:uppercase;margin-bottom:5px" data-t="turnFence">Turn the fence to match</div>
-          <input id="rotSlider" type="range" min="0" max="360" value="0" step="1">
-          <button id="slideBtn" style="display:none;margin-top:7px;width:100%;background:transparent;
-                  border:1px solid #48566B;color:#fff;border-radius:6px;padding:5px;
-                  font:600 10px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;
-                  text-transform:uppercase;cursor:pointer" data-t="slideIn">Slide into place</button>
+          <div id="rotLbl" data-t="turnFence">Turn the fence to match</div>
+          <input id="rotSlider" type="range" min="0" max="360" value="0" step="1" aria-labelledby="rotLbl">
+          <button id="slideBtn" type="button" aria-pressed="false" style="display:none" data-t="slideIn">Slide into place</button>
         </div>
       </div>
       <div id="stageFoot">
@@ -3847,6 +3863,7 @@ function build3D(runs,attempt){
     slideBtn.addEventListener('click',()=>{
       slideMode=!slideMode;
       slideBtn.style.background=slideMode?'var(--cta)':'transparent';
+      slideBtn.setAttribute('aria-pressed', String(slideMode));
       // The button beside this already read tr('slideIn'); its hint was the
       // one line on the page still written in English only.
       hintEl.textContent=slideMode
