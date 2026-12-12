@@ -125,7 +125,9 @@ class FenceFlowMessagingService : FirebaseMessagingService() {
         Notifications.show(
             context = applicationContext,
             id = chat.hashCode(),
-            title = if (chat == CrewChat.TEAM) getString(R.string.chat_alert_team, sender)
+            title = if (data["tagged"] == "1") getString(R.string.chat_alert_tagged, sender)
+            else if (data["private"] == "1") getString(R.string.chat_alert_private, sender)
+            else if (chat == CrewChat.TEAM) getString(R.string.chat_alert_team, sender)
             else data["title"]?.takeIf { it.isNotBlank() } ?: sender,
             body = body,
             channelId = Notifications.CHANNEL_MESSAGES,

@@ -1305,6 +1305,14 @@
              border-radius:12px;padding:8px 12px}
   .chat-line.mine{align-self:flex-end;border-color:var(--teal)}
   .chat-body{white-space:pre-wrap;overflow-wrap:anywhere}
+  #chatNew{width:100%;margin-bottom:8px}
+  #chatPicker{padding:4px 10px 12px;border-bottom:1px solid var(--line);margin-bottom:8px}
+  #chatPeople{max-height:260px;overflow-y:auto;margin-bottom:8px}
+  #chatPeople label{display:flex;align-items:center;gap:8px;padding:8px 0;margin:0;color:var(--text);cursor:pointer;
+                    font-size:14px;text-transform:none;letter-spacing:0}
+  #chatPeople input{width:auto;margin:0}
+  #chatTags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chat-tagged{color:var(--orange);font-size:12px}
   #chatForm{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
   #chatForm textarea{flex:1;min-width:0;resize:vertical}
   @media (max-width:760px){.chat-wrap{grid-template-columns:minmax(0,1fr)}}
@@ -3887,6 +3895,12 @@
       <div class="msg" id="chatMsg"></div>
       <div class="chat-wrap">
         <div class="panel chat-side">
+          <button type="button" class="btn btn-ghost" id="chatNew" style="display:none" data-t="chatNewPrivate">New message to...</button>
+          <div id="chatPicker" style="display:none">
+            <p class="sub" data-t="chatWhoPrivate">Only the people in this chat see this.</p>
+            <div id="chatPeople"></div>
+            <button type="button" class="btn" id="chatStartPrivate" data-t="chatWriteToThem">Write to them</button>
+          </div>
           <div id="chatList"></div>
           <select id="chatStart" aria-label="Write about a job..."></select>
         </div>
@@ -3896,8 +3910,9 @@
             <h2 id="chatTitle" style="margin:0"></h2>
             <p class="sub" id="chatWho" style="margin:2px 0 10px"></p>
             <div id="chatLines" role="log" aria-live="polite" tabindex="0"></div>
+            <div id="chatTags" style="display:none"></div>
             <form id="chatForm">
-              <textarea id="chatText" rows="2" maxlength="2000" data-t="chatWrite" placeholder="Write a message"></textarea>
+              <textarea id="chatText" rows="2" maxlength="2000" data-t="chatWrite" placeholder="Write a message. Type @ to tag someone."></textarea>
               <button class="btn" id="chatSend" type="submit" data-t="chatSendBtn">Send</button>
             </form>
           </div>

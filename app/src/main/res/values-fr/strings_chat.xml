@@ -16,4 +16,13 @@
     <string name="chat_waiting_signal">En attente de réseau</string>
     <string name="chat_not_sent">Non envoyé</string>
     <string name="chat_alert_team">%1$s - Toute l’équipe</string>
+    <string name="chat_new_private">Nouveau message à…</string>
+    <string name="chat_pick_people">À qui voulez-vous écrire ?</string>
+    <string name="chat_write_to_them">Écrire</string>
+    <string name="chat_empty_private">Seules les personnes de cette conversation voient ces messages.</string>
+    <string name="chat_start_failed">Impossible d\'ouvrir la conversation. Vérifiez votre réseau et réessayez.</string>
+    <string name="chat_tagged_you">Vous a identifié</string>
+    <string name="chat_write_or_tag">Écrivez un message. Tapez @ pour identifier quelqu\'un.</string>
+    <string name="chat_alert_tagged">%1$s vous a identifié</string>
+    <string name="chat_alert_private">%1$s - Privé</string>
 </resources>

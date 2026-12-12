@@ -32,8 +32,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.io.File
 import java.util.UUID
 
@@ -46,8 +48,14 @@ data class ChatMessage(
     @SerialName("sender_name") val senderName: String = "",
     val body: String,
     /** The server's own text, to the microsecond: it goes back unchanged in "I have read up to here". */
-    @SerialName("sent_at") val sentAt: String
+    @SerialName("sent_at") val sentAt: String,
+    /** The people it names, as the server kept them. */
+    val tagged: List<String> = emptyList()
 )
+
+/** Somebody else in a chat (crew_chat_people()). */
+@Serializable
+data class ChatPerson(val id: String, val name: String = "")
 
 /** One line of the chat list (crew_chat_list()). */
 @Serializable
@@ -58,7 +66,11 @@ data class ChatSummary(
     @SerialName("last_sender") val lastSender: String? = null,
     @SerialName("last_sender_id") val lastSenderId: String? = null,
     @SerialName("last_at") val lastAt: String? = null,
-    val unread: Int = 0
+    val unread: Int = 0,
+    /** A private chat; [jobName] is then the other people in it. */
+    @SerialName("is_group") val isGroup: Boolean = false,
+    /** Something unread in it names the reader. */
+    val tagged: Boolean = false
 ) {
     val key: String get() = jobSyncId ?: CrewChat.TEAM
 }
@@ -70,6 +82,7 @@ data class OutgoingMessage(
     val chat: String,
     val body: String,
     val writtenAt: Long,
+    val tagged: List<String> = emptyList(),
     /** The server said no. Waiting will not fix it; the person decides. */
     val refused: Boolean = false
 )
@@ -82,7 +95,9 @@ data class ChatCache(
     val chats: List<ChatSummary> = emptyList(),
     /** Oldest first, by chat. */
     val messages: Map<String, List<ChatMessage>> = emptyMap(),
-    val outbox: List<OutgoingMessage> = emptyList()
+    val outbox: List<OutgoingMessage> = emptyList(),
+    /** Who else is in each chat, kept so somebody can be tagged in a dead spot. */
+    val people: Map<String, List<ChatPerson>> = emptyMap()
 ) {
     val unread: Int get() = chats.sumOf { it.unread }
 
@@ -107,7 +122,34 @@ data class ChatCache(
     }
 
     fun withRead(chat: String): ChatCache =
-        copy(chats = chats.map { if (it.key == chat) it.copy(unread = 0) else it })
+        copy(chats = chats.map { if (it.key == chat) it.copy(unread = 0, tagged = false) else it })
+}
+
+/**
+ * What has been typed after an @ that is still being written, or null. The @
+ * has to start a word, so an email address offers nobody.
+ */
+internal fun tagBeingTyped(text: String, cursor: Int): String? {
+    val before = text.take(cursor)
+    val at = before.lastIndexOf('@')
+    if (at < 0 || (at > 0 && !before[at - 1].isWhitespace())) return null
+    return before.substring(at + 1).takeIf { it.length <= 40 && '\n' !in it }
+}
+
+/** Whom [text] names. Longest name first, so "@Cal Crew" is not also a tag for Cal. */
+internal fun tagsIn(text: String, people: List<ChatPerson>): List<String> {
+    var left = text
+    val found = mutableListOf<String>()
+    people.filter { it.name.isNotBlank() }.groupBy { it.name }.entries
+        .sortedByDescending { it.key.length }
+        .forEach { (name, who) ->
+            if ("@$name" in left) {
+                // Two people with one name are both told, rather than the wrong one.
+                found += who.map { it.id }
+                left = left.replace("@$name", "\u0000")
+            }
+        }
+    return found
 }
 
 /** What to do with a message the server did not take. */
@@ -125,7 +167,8 @@ internal fun sendFailureForStatus(status: Int?): SendFailure =
     if (status == 400 || status == 403) SendFailure.REFUSED else SendFailure.KEEP_TRYING
 
 /**
- * Crew chat: the team chat and one chat per job (supabase_r90_crew_chat.sql).
+ * Crew chat: the team chat, one chat per job (supabase_r90_crew_chat.sql) and
+ * private chats with the people somebody picks (supabase_r91_chat_people.sql).
  *
  * Apart from the job sync on purpose. A message should not wait for a whole
  * sync pass, and nothing here touches a job. What is kept on the phone is one
@@ -195,8 +238,53 @@ class CrewChat(
     /** The open chat too: an alert tapped with the app closed opens one before anybody is signed in. */
     private suspend fun look() {
         refresh()
-        openChat.value?.let { load(it) }
+        openChat.value?.let {
+            load(it)
+            if (_cache.value.people[it] == null) readPeople(it)
+        }
         flush()
+    }
+
+    /** Who can be tagged in [chat]; for [TEAM], also who can be written to. */
+    fun lookUpPeople(chat: String) {
+        scope.launch { readPeople(chat) }
+    }
+
+    private suspend fun readPeople(chat: String) {
+        val who = owner ?: return
+        val people = try {
+            withContext(Dispatchers.IO) {
+                SupabaseModule.client.postgrest.rpc("crew_chat_people", buildJsonObject {
+                    if (chat == TEAM) put("p_chat", JsonNull) else put("p_chat", chat)
+                }).decodeList<ChatPerson>()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return // Who was known before stays known.
+        }
+        change(who) { it.copy(people = it.people + (chat to people)) }
+    }
+
+    /**
+     * The chat with exactly these people, made if there is none yet. Null when
+     * the server could not be asked: unlike a message, this needs a connection.
+     */
+    suspend fun startPrivate(people: Collection<String>): String? {
+        if (owner == null || people.isEmpty()) return null
+        val chat = try {
+            withContext(Dispatchers.IO) {
+                SupabaseModule.client.postgrest.rpc("start_crew_chat", buildJsonObject {
+                    putJsonArray("p_people") { people.forEach { add(it) } }
+                }).decodeAs<String>()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return null
+        }
+        refresh() // Its name.
+        return keyOrNull(chat)
     }
 
     private suspend fun refresh() {
@@ -246,7 +334,8 @@ class CrewChat(
         scope.launch {
             change(who) {
                 it.copy(outbox = it.outbox + OutgoingMessage(
-                    UUID.randomUUID().toString(), chat, said, System.currentTimeMillis()))
+                    UUID.randomUUID().toString(), chat, said, System.currentTimeMillis(),
+                    tagged = tagsIn(said, it.people[chat].orEmpty())))
             }
             flush()
         }
@@ -277,6 +366,8 @@ class CrewChat(
                         put("p_id", next.id)
                         if (next.chat == TEAM) put("p_job_sync_id", JsonNull) else put("p_job_sync_id", next.chat)
                         put("p_body", next.body)
+                        // Left out when empty, so a server without tags still takes the message.
+                        if (next.tagged.isNotEmpty()) putJsonArray("p_tagged") { next.tagged.forEach { add(it) } }
                     }).decodeAs<ChatMessage>()
                 }
                 change(who) { it.withSent(saved) }
@@ -396,7 +487,7 @@ class CrewChat(
     private fun file(who: Owner) = File(File(context.filesDir, DIR), "${who.userId}_${who.companyId}.json")
 
     companion object {
-        /** The team chat's key. Every other chat's key is its job's sync id. */
+        /** The team chat's key. Any other chat's is its job's sync id, or a private chat's own id. */
         const val TEAM = "team"
 
         /** Kept the same in supabase/functions/_shared/crew-message.ts. */

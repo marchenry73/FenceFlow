@@ -16,4 +16,13 @@
     <string name="chat_waiting_signal">Esperando señal</string>
     <string name="chat_not_sent">No enviado</string>
     <string name="chat_alert_team">%1$s - Todo el equipo</string>
+    <string name="chat_new_private">Mensaje nuevo a…</string>
+    <string name="chat_pick_people">¿A quién quieres escribir?</string>
+    <string name="chat_write_to_them">Escribir</string>
+    <string name="chat_empty_private">Solo las personas de este chat ven estos mensajes.</string>
+    <string name="chat_start_failed">No se pudo abrir el chat. Revisa tu señal e inténtalo de nuevo.</string>
+    <string name="chat_tagged_you">Te etiquetó</string>
+    <string name="chat_write_or_tag">Escribe un mensaje. Usa @ para etiquetar a alguien.</string>
+    <string name="chat_alert_tagged">%1$s te etiquetó</string>
+    <string name="chat_alert_private">%1$s - Privado</string>
 </resources>

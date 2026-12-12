@@ -2,7 +2,7 @@
    and a fake server. No network. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCrewChat } from '../website/js/lib/crew-chat.mjs';
+import { createCrewChat, tagBeingTyped, tagsIn } from '../website/js/lib/crew-chat.mjs';
 
 const JOB = '00000000-0000-4000-8000-000000000501';
 const tick = () => new Promise(r => setTimeout(r, 5));
@@ -11,7 +11,8 @@ function page(t) {
   const els = {};
   const $ = id => els[id] ??= {
     style: {}, value: '', textContent: '', innerHTML: '', on: {}, scrollHeight: 0, scrollTop: 0, clientHeight: 0,
-    addEventListener(k, f) { this.on[k] = f; }, setAttribute() {}, focus() {},
+    addEventListener(k, f) { this.on[k] = f; }, setAttribute() {}, focus() {}, selectionStart: 0, setSelectionRange() {}, checked: [],
+    querySelectorAll() { return this.checked; },
   };
   const docOn = {};
   globalThis.document = { hidden: false, addEventListener: (k, f) => { docOn[k] = f; } };
@@ -22,6 +23,9 @@ function page(t) {
       server.calls.push([name, p]);
       if (name === 'crew_chat_list') return server.gone ? { error: { code: 'PGRST202' } }
         : { data: [{ job_sync_id: null, unread: 0 }, { job_sync_id: JOB, job_name: 'Smith', last_body: 'x', last_sender: 'Cal', unread: 2 }] };
+      if (name === 'crew_chat_people') return server.noPeople ? { error: { code: 'PGRST202' } }
+        : { data: [{ id: 'cal', name: 'Cal Crew' }, { id: 'dee', name: '<i>Dee' }] };
+      if (name === 'start_crew_chat') return server.fail ? { error: server.fail } : { data: 'group-1' };
       if (name === 'send_crew_message' && server.fail) return { error: server.fail };
       return { data: {} };
     },
@@ -81,4 +85,37 @@ test('a number on the page cannot stop the rest of it loading, and the chat star
   assert.equal(esc(null), '');
   assert.equal(esc('<a "b">'), '&lt;a &quot;b&quot;&gt;');
   assert.match(page, /try \{ await loadAll\(\); \}\n  finally \{[\s\S]{0,260}crewChat\.start\(\)/);
+});
+
+test('an at sign starts a tag only at the start of a word; the longest name wins', () => {
+  assert.equal(tagBeingTyped('hey @Ca', 7), 'Ca');
+  assert.equal(tagBeingTyped('bob@shop', 8), null);
+  const people = [{ id: '1', name: 'Cal' }, { id: '2', name: 'Cal Crew' }, { id: '4', name: '' }];
+  assert.deepEqual(tagsIn('@Cal Crew bring it', people), ['2']);
+  assert.deepEqual(tagsIn('Cal Crew', people), []);
+});
+test('the person named is sent as tagged; a message naming nobody is sent the old way', async t => {
+  const p = page(t); await p.chat.start(); await p.open(JOB);
+  await p.send('@Cal Crew gate is open'); await p.send('thanks');
+  assert.deepEqual(p.sends()[0].p_tagged, ['cal']);
+  assert.ok(!('p_tagged' in p.sends()[1]));
+});
+test('a private chat starts with exactly the people picked, and a failure says so', async t => {
+  const p = page(t); await p.chat.start(); await tick();
+  assert.doesNotMatch(p.$('chatPeople').innerHTML, /<i>/);
+  const go = async () => { p.$('chatStartPrivate').on.click(); await tick(); };
+  const started = () => p.server.calls.filter(c => c[0] === 'start_crew_chat').map(c => c[1]);
+  await go();
+  assert.equal(p.$('chatMsg').textContent, 'chatPickSomebody');
+  p.$('chatPeople').checked = [{ value: 'dee' }];
+  p.server.fail = { message: 'network' }; await go();
+  assert.equal(p.$('chatMsg').textContent, 'chatStartFailed');
+  p.server.fail = null; await go();
+  assert.deepEqual(started().at(-1), { p_people: ['dee'] });
+  await p.send('just us');
+  assert.equal(p.sends()[0].p_job_sync_id, 'group-1');
+});
+test('a server that cannot say who is here offers no private chats', async t => {
+  const p = page(t); p.server.noPeople = true; await p.chat.start(); await tick();
+  assert.equal(p.$('chatNew').style.display, 'none');
 });

@@ -6,6 +6,7 @@
  *   job chat   whoever can open the job; on a cancelled job, only the office.
  *   team chat  everyone in the company but a login whose crew record has been
  *              switched off and who does not see every job.
+ *   private    its members, less anyone who would not hear the team chat.
  * Never the sender. A read that fails tells fewer people, never more.
  */
 import { type PushProfile, seesAllJobs, standingJobEvent } from "./job-push.ts";
@@ -19,6 +20,8 @@ export interface CrewMessage {
   sender_name: string;
   body: string;
   sent_at: string;
+  /** The people it names (supabase_r91_chat_people.sql). */
+  tagged?: string[] | null;
 }
 
 /** FCM refuses a data payload over 4096 bytes; the chat itself has the rest. */
@@ -27,25 +30,39 @@ const MAX_ALERT_CHARS = 300;
 /** Kept the same in notify/FenceFlowMessagingService.kt. */
 export const KIND = "crew_message";
 
-export function crewMessageData(m: CrewMessage, jobName: string | null): Record<string, string> {
+/** Where a message was said, when that is not the team chat. */
+export interface ChatPlace {
+  jobName?: string | null;
+  /** A private chat's members; its message has no job. */
+  members?: string[] | null;
+}
+
+/**
+ * The alert for one person. `tagged` and `private` let the phone say so in its
+ * own language; a phone from before them shows the title as it is.
+ */
+export function crewMessageData(m: CrewMessage, place: ChatPlace, to?: string): Record<string, string> {
   const who = m.sender_name.trim() || "Someone";
+  const jobName = place.jobName;
   const chars = [...m.body];
   return {
     kind: KIND,
     // "Cal - Smith". The team chat has no name of its own here: the phone
     // writes that word in its own language when `chat` is "team".
-    title: m.job_sync_id ? `${who} - ${jobName?.trim() || "Job"}` : who,
+    title: m.job_sync_id && !place.members ? `${who} - ${jobName?.trim() || "Job"}` : who,
     body: chars.length > MAX_ALERT_CHARS ? chars.slice(0, MAX_ALERT_CHARS - 1).join("") + "…" : m.body,
     chat: m.job_sync_id ?? "team",
     sender: who,
     jobName: jobName?.trim() ?? "",
+    ...(place.members ? { private: "1" } : {}),
+    ...(to && m.tagged?.includes(to) ? { tagged: "1" } : {}),
   };
 }
 
 // deno-lint-ignore no-explicit-any
-export async function crewMessageRecipients(db: any, m: CrewMessage, job: Record<string, unknown> | null): Promise<string[]> {
+export async function crewMessageRecipients(db: any, m: CrewMessage, job: Record<string, unknown> | null, members: string[] | null = null): Promise<string[]> {
   let ids: string[];
-  if (m.job_sync_id) {
+  if (m.job_sync_id && !members) {
     if (!job || job.deleted_at) return [];
     // Naming no job and no lead leaves the people who see every job.
     const event = standingJobEvent(
@@ -63,7 +80,8 @@ export async function crewMessageRecipients(db: any, m: CrewMessage, job: Record
     for (const e of emps ?? []) (e.is_active === true && !e.deleted_at ? live : off).add(e.profile_id);
     ids = ((profiles ?? []) as PushProfile[])
       .filter((p) => seesAllJobs(p) || (!empsError && (live.has(p.id) || !off.has(p.id))))
-      .map((p) => p.id);
+      .map((p) => p.id)
+      .filter((id) => !members || members.includes(id));
   }
   return ids.filter((id) => id && id !== m.sender_id);
 }

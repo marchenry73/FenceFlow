@@ -57,13 +57,31 @@ test('a read that fails tells fewer people, never more', async () => {
   await assert.rejects(who(fake('profiles'), msg({ job_sync_id: null }), null));
 });
 test('the alert fits, names the chat, and is all strings', () => {
-  const d = crewMessageData(msg({ body: '🔨'.repeat(2000) }), 'Smith');
+  const d = crewMessageData(msg({ body: '🔨'.repeat(2000) }), { jobName: 'Smith' });
   assert.equal(d.title, 'Cal - Smith');
   assert.equal(d.chat, JOB);
   assert.ok(Buffer.byteLength(JSON.stringify(d)) < 4096);
   assert.ok(d.body.isWellFormed(), 'cut in the middle of an emoji');
   assert.ok(Object.values(d).every(v => typeof v === 'string'));
-  assert.equal(crewMessageData(msg({ job_sync_id: null }), null).chat, 'team');
+  assert.equal(crewMessageData(msg({ job_sync_id: null }), {}).chat, 'team');
+});
+test('a private message rings its members only: not the owner, not somebody switched off', async () => {
+  assert.deepEqual(await who(fake(), msg(), null, ['cal', 'dee', 'off']), ['dee']);
+  // Even if a job had been given the same id.
+  assert.deepEqual(await who(fake(), msg(), job(), ['cal', 'dee']), ['dee']);
+  const d = crewMessageData(msg(), { members: ['cal', 'dee'] }, 'dee');
+  assert.equal(d.title, 'Cal');
+  assert.equal(d.private, '1');
+  assert.equal(d.tagged, undefined);
+});
+test('only the person tagged is told they were tagged', () => {
+  const m = msg({ tagged: ['dee'] });
+  assert.equal(crewMessageData(m, { jobName: 'Smith' }, 'dee').tagged, '1');
+  assert.equal(crewMessageData(m, { jobName: 'Smith' }, 'olive').tagged, undefined);
+});
+test('the server asks whether it is a private chat before it looks for a job', () => {
+  const src = readFileSync('supabase/functions/notify-crew-message/index.ts', 'utf8');
+  assert.ok(src.indexOf('from("crew_groups")') > 0 && src.indexOf('from("crew_groups")') < src.indexOf('from("jobs")'));
 });
 test('phone and server agree on the word that marks a chat alert', () => {
   const kt = readFileSync('app/src/main/java/com/fenceestimator/app/cloud/CrewChat.kt', 'utf8');

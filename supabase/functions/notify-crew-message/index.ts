@@ -47,8 +47,19 @@ Deno.serve(async (req) => {
     if (!m) return json({ skipped: "no such message" });
     if (Date.now() - Date.parse(m.sent_at) > MAX_AGE_MS) return json({ skipped: "old" });
 
-    let job: Record<string, unknown> | null = null;
+    // A private chat's id sits where a job's would, and is asked about first:
+    // it must never be mistaken for a job and rung to everybody who sees jobs.
+    let members: string[] | null = null;
     if (m.job_sync_id) {
+      const { data: group, error } = await admin.from("crew_groups")
+        .select("id, crew_group_members(user_id)")
+        .eq("company_id", m.company_id).eq("id", m.job_sync_id).maybeSingle();
+      if (error) throw new Error(`crew_groups: ${error.message}`);
+      if (group) members = (group.crew_group_members ?? []).map((x: { user_id: string }) => x.user_id);
+    }
+
+    let job: Record<string, unknown> | null = null;
+    if (m.job_sync_id && !members) {
       const { data, error } = await admin.from("jobs")
         .select("sync_id, customer_name, assigned_employee_sync_id, cancelled_at, deleted_at")
         .eq("company_id", m.company_id).eq("sync_id", m.job_sync_id).maybeSingle();
@@ -57,19 +68,20 @@ Deno.serve(async (req) => {
     }
 
     const devices = await devicesOf(
-      admin, m.company_id, await crewMessageRecipients(admin, m as CrewMessage, job));
+      admin, m.company_id, await crewMessageRecipients(admin, m as CrewMessage, job, members));
     if (!devices.length) { log("nobody"); return json({ sent: 0 }); }
 
     const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
     if (!raw) { log("not_configured"); return json({ error: "push not configured" }, 503); }
     const sa = JSON.parse(raw);
     const bearer = await accessToken(sa);
-    const data = crewMessageData(m as CrewMessage, typeof job?.customer_name === "string" ? job.customer_name : null);
+    const place = { jobName: typeof job?.customer_name === "string" ? job.customer_name : null, members };
 
     const stale: string[] = [];
     let sent = 0, failed = 0;
     for (const d of devices) {
-      const outcome = await sendData(d.token, sa.project_id, bearer, data);
+      const outcome = await sendData(
+        d.token, sa.project_id, bearer, crewMessageData(m as CrewMessage, place, d.user_id));
       if (outcome.ok) sent++;
       else {
         failed++;

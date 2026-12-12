@@ -85,6 +85,33 @@ class CrewChatTest {
         assertTrue(source("app/src/main/java/com/fenceestimator/app/cloud/DataOwnership.kt").contains("CrewChat.DIR"))
     }
 
+    @Test
+    fun `an at sign starts a tag only at the start of a word`() {
+        assertEquals("", tagBeingTyped("@", 1))
+        assertEquals("Ca", tagBeingTyped("hey @Ca", 7))
+        assertEquals("Cal C", tagBeingTyped("@Cal C", 6))
+        assertNull(tagBeingTyped("bob@shop", 8))
+        assertNull(tagBeingTyped("hello", 5))
+        assertNull(tagBeingTyped("@Cal\nnext", 9))
+    }
+
+    @Test
+    fun `a message tags the people it names and nobody whose name is inside another's`() {
+        val people = listOf(ChatPerson("1", "Cal"), ChatPerson("2", "Cal Crew"), ChatPerson("3", "Dee"), ChatPerson("4", ""))
+        assertEquals(listOf("2"), tagsIn("@Cal Crew bring the auger", people))
+        assertEquals(setOf("1", "2"), tagsIn("@Cal Crew and @Cal", people).toSet())
+        assertTrue(tagsIn("Dee is here", people).isEmpty())
+        assertEquals(listOf("5", "6"), tagsIn("@Sam", listOf(ChatPerson("5", "Sam"), ChatPerson("6", "Sam"))))
+    }
+
+    @Test
+    fun `what an older version of the app wrote down still opens`() {
+        val old = """{"available":true,"outbox":[{"id":"a","chat":"team","body":"x","writtenAt":1}]}"""
+        val c = Json.decodeFromString(ChatCache.serializer(), old)
+        assertEquals(1, c.outbox.size)
+        assertTrue(c.people.isEmpty() && c.outbox[0].tagged.isEmpty())
+    }
+
     private fun source(path: String): String =
         listOf(File(path), File("../$path")).first { it.exists() }.readText()
 }

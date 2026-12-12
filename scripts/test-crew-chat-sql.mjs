@@ -1,4 +1,4 @@
-// Proves who can read, send and be told in crew chat (supabase_r90_crew_chat.sql),
+// Proves who can read, send and be told in crew chat (supabase_r90_crew_chat.sql, then r91),
 // in a throwaway in-memory Postgres with made-up people. Never touches the live project.
 //   npm i --prefix <any temp folder> @electric-sql/pglite --ignore-scripts
 //   node scripts/test-crew-chat-sql.mjs <that temp folder>
@@ -24,13 +24,17 @@ create function net.http_post(url text, body jsonb, headers jsonb, timeout_milli
 create publication supabase_realtime;
 create table companies(id uuid primary key, suspended boolean default false);
 create table profiles(id uuid primary key, company_id uuid, full_name text default '', role text, permission_overrides text default '', created_at timestamptz default now() - interval '1 day');
-create table employees(company_id uuid, sync_id uuid, profile_id uuid, is_active boolean default true, deleted_at timestamptz);
+create table employees(company_id uuid, sync_id uuid, profile_id uuid, is_active boolean default true, deleted_at timestamptz, name text default '');
 create table jobs(company_id uuid, sync_id uuid, customer_name text, assigned_employee_sync_id text, deleted_at timestamptz, cancelled_at timestamptz);
 create table job_assignments(company_id uuid, job_sync_id uuid, employee_sync_id uuid, ended_at timestamptz);
 create function current_company_id() returns uuid language sql stable security definer as $$ select company_id from profiles where id = auth.uid() $$;
 create function company_is_suspended() returns boolean language sql stable security definer as $$ select coalesce((select c.suspended from companies c where c.id = current_company_id()), false) $$;
 create function has_permission(perm text) returns boolean language sql stable security definer as $$
- select case (select role from profiles where id=auth.uid()) when 'OWNER' then true when 'FOREMAN' then perm in ('SCHEDULE_AND_ASSIGN') else false end $$;
+ select case when position('-'||perm in (select permission_overrides from profiles where id=auth.uid()))>0 then false
+  when position('+'||perm in (select permission_overrides from profiles where id=auth.uid()))>0 then true
+  else case (select role from profiles where id=auth.uid()) when 'OWNER' then true
+   when 'MANAGER' then true when 'SALES' then perm in ('SEE_MONEY','EDIT_JOBS') when 'ACCOUNTANT' then perm in ('SEE_MONEY')
+   when 'FOREMAN' then perm in ('SCHEDULE_AND_ASSIGN') else false end end $$;
 create function my_employee_sync_ids() returns setof uuid language sql stable security definer as $$
  select e.sync_id from public.employees e where e.company_id = public.current_company_id() and e.profile_id = auth.uid() and e.deleted_at is null and e.is_active and e.sync_id is not null $$;
 create function sees_all_jobs() returns boolean language sql stable security definer as $$
@@ -53,8 +57,12 @@ insert into employees values ('${U(1)}','${U(111)}','${U(11)}',true),('${U(1)}',
 insert into jobs values ('${U(1)}','${U(501)}','Smith','${U(111)}'),('${U(1)}','${U(502)}','Jones',null),('${U(2)}','${U(601)}','Foreign',null);
 insert into job_assignments values ('${U(1)}','${U(501)}','${U(112)}');
 `);
-const sql = fs.readFileSync(new URL('../supabase_r90_crew_chat.sql', import.meta.url),'utf8');
-for (let i=0;i<2;i++){ const r = await pg.exec(sql); const c = r.at(-1).rows; if(!c.every(x=>x.ok)) throw Error(JSON.stringify(c)); }
+// r90 twice, then r91 twice: both must be safe to run again, and everything
+// r90 promised must still hold with r91 on top.
+for (const f of ['r90_crew_chat','r90_crew_chat','r91_chat_people','r91_chat_people']) {
+  const r = await pg.exec(fs.readFileSync(new URL(`../supabase_${f}.sql`, import.meta.url),'utf8'));
+  const c = r.at(-1).rows; if(!c.every(x=>x.ok)) throw Error(JSON.stringify(c));
+}
 let pass=0, fail=0; const ok=(n,c,x)=>{ c?pass++:(fail++,console.log('FAIL',n,x??'')); };
 const as = async (u, q, p=[]) => { await pg.query(`select set_config('t.uid',$1,false)`,[u?U(u):'']); await pg.exec(`set role ${u?'authenticated':'anon'}`);
   try { return { rows:(await pg.query(q,p)).rows }; } catch(e){ return { err:e.code, m:e.message }; } finally { await pg.exec('reset role'); } };
@@ -82,6 +90,39 @@ ok('mark read works',!(await as(12,'select mark_crew_chat_read($1,$2)',[U(501),a
 ok('cannot mark a chat not yours',(await as(12,'select mark_crew_chat_read($1,now())',[U(502)])).err==='42501');
 await send(11,501,'another'); ok('new one counts again',Number((await list(12))[1].unread)===1);
 await as(12,'select mark_crew_chat_read($1,$2)',[U(501),'2020-01-01']); ok('old mark never goes backwards',Number((await list(12))[1].unread)===1);
+const people=async(u,c)=>(await as(u,'select name from crew_chat_people($1)',[c])).rows?.map(x=>x.name).join();
+const start=async(u,...p)=>await as(u,'select start_crew_chat($1) g',[p.map(U)]);
+const tag=(u,c,body,...t)=>as(u,'select send_crew_message($1,$2,$3,$4) r',[U(n++),c,body,t.map(U)]);
+await pg.exec('begin');
+// --- r91: private chats and tags (undone below, so r90's checks see only their own rows)
+ok('team people: all but me and anyone switched off',await people(11,null)==='Dee Crew,New Crew,Olive Owner',await people(11,null));
+ok('job people: office and the crew on it',await people(11,U(501))==='Dee Crew,Olive Owner',await people(11,U(501)));
+ok('people of a job not mine: nobody',await people(11,U(502))===''); ok('people of another company: nobody',await people(20,U(501))==='');
+let g=await start(11,12); const G=g.rows?.[0].g; ok('start a private chat',!!G,g);
+ok('same people, same chat, whoever starts it',(await start(12,11)).rows[0].g===G&&(await start(12,11,11,12)).rows[0].g===G);
+ok('one more person, another chat',(await start(11,12,10)).rows[0].g!==G);
+ok('listed for who started it, named after the other',(await list(11)).some(c=>c.job_sync_id===G&&c.is_group&&c.job_name==='Dee Crew')); ok('not listed for the other until something is said',!(await list(12)).some(c=>c.job_sync_id===G));
+r=await as(11,'select send_crew_message(p_id=>$1,p_job_sync_id=>$2,p_body=>$3) r',[U(n++),G,'between us']); ok('a phone from before r91 can still send, here too',!!r.rows,r);
+ok('both read it',(await read(11)).some(m=>m.body==='between us')&&(await read(12)).some(m=>m.body==='between us'));
+ok('the owner does not',!(await read(10)).some(m=>m.body==='between us')&&!(await list(10)).some(c=>c.job_sync_id===G)&&await people(10,G)==='');
+await pg.query(`insert into jobs values ($1,$2,'Fake',null)`,[U(1),G]); ok('a job made with the same id opens nothing',!(await read(10)).some(m=>m.body==='between us')&&!(await list(10)).some(c=>c.last_body==='between us'));
+l=(await list(12)).find(c=>c.job_sync_id===G); ok('Dee sees it unread, from Cal',l?.unread==1&&l.job_name==='Cal Crew'&&l.tagged===false,l);
+r=await tag(11,G,'@Dee Crew now',12,10,13); ok('only people in the chat stay tagged',r.rows?.[0].r.tagged.join()===U(12),r); ok('the tag shows',(await list(12)).find(c=>c.job_sync_id===G).tagged===true); ok('not to who wrote it',(await list(11)).find(c=>c.job_sync_id===G).tagged===false);
+await as(12,'select mark_crew_chat_read($1,now())',[G]); ok('reading clears the tag',(await list(12)).find(c=>c.job_sync_id===G).tagged===false);
+await pg.exec(`update employees set is_active=false where profile_id='${U(12)}'`); ok('switched off: private chat goes too',!(await read(12)).some(m=>m.job_sync_id===G)&&!(await list(12)).length);
+await pg.exec(`update employees set is_active=true where profile_id='${U(12)}'`);
+await pg.exec('reset role');
+for (const role of ['OWNER','MANAGER','SALES','ACCOUNTANT','FOREMAN','CREW']) for (const o of ['','-SEE_MONEY','-SEE_MONEY,-EDIT_JOBS,-SCHEDULE_AND_ASSIGN','+EDIT_JOBS']) {
+  await pg.query(`update profiles set role=$1, permission_overrides=$2 where id=$3`,[role,o,U(14)]); await pg.query(`select set_config('t.uid',$1,false)`,[U(14)]);
+  const x=(await pg.query(`select sees_all_jobs() a, person_sees_all_jobs($1) b`,[U(14)])).rows[0];
+  ok('the rule about others matches the rule about me: '+role+' '+o,x.a===x.b,x); }
+await pg.exec('rollback');
+const G2=(await start(11,12)).rows[0].g;
+ok('outsider cannot write in it',(await tag(10,G2,'x')).err==='42501'); ok('another company cannot',(await tag(20,G2,'x')).err==='42501');
+ok('cannot start with a stranger',(await start(11,20)).err==='42501'); ok('nor somebody switched off',(await start(11,13)).err==='42501'); ok('nor alone',(await start(11,11)).err==='22023');
+ok('switched-off login cannot start one',(await start(13,11)).err==='42501'); ok('visitor cannot',(await as(null,`select start_crew_chat('{}')`)).err==='42501');
+ok('members table is closed',(await as(11,'select * from crew_group_members')).err==='42501'); ok('helper about others is closed',(await as(11,'select person_sees_all_jobs($1)',[U(10)])).err==='42501');
+await pg.exec('delete from crew_groups');
 const calls=(await pg.query('select * from net.calls')).rows; ok('one alert per message',calls.length===4,calls.length); ok('alert carries only the id',calls.every(c=>Object.keys(c.body).join()==='message_id'));
 await pg.exec(`update job_assignments set ended_at=now()`); ok('taken off the job: chat goes',!(await read(12)).some(m=>m.job_sync_id)&&(await list(12)).length===1);
 await pg.exec(`update jobs set cancelled_at=now() where sync_id='${U(501)}'`); ok('cancelled: crew lose it',!(await read(11)).some(m=>m.job_sync_id)); ok('cancelled: office keeps it',(await read(10)).length===4);
