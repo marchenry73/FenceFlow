@@ -87,7 +87,8 @@ test("a database without the table sends as before; any other failed read sends 
 test("the office's copy of the rule answers exactly as the sender's, for every kind and state", () => {
   const all = { ...SETTINGS, new_lead_not_contacted_enabled: true, quote_sent_no_view_enabled: true,
     quote_viewed_not_approved_enabled: true, job_done_review_enabled: true, review_url: "https://example.test/r" };
-  const stages = [{}, { quote_approved_at: null }, { quote_approved_at: null, quote_viewed_at: null },
+  // An unanswered quote is SENT; an ACCEPTED one is a yes and gets no quote letter (a532).
+  const stages = [{}, { quote_approved_at: null, status: "SENT" }, { quote_approved_at: null, quote_viewed_at: null, status: "SENT" },
     { quote_approved_at: null, quote_viewed_at: null, quote_sent_at: null, first_contact_at: null, status: "DRAFT" },
     { status: "COMPLETED", completed_at: ago(5) }];
   const ends = [{}, { cancelled_at: ago(1) }, { status: "DECLINED" }, { deleted_at: ago(1) }, { opted_out_at: ago(1) }, { email: "" }];
@@ -106,7 +107,7 @@ test("the office's list and counts leave out a customer who asked to cancel", ()
   const draw = (cancelAsks) => {
     const els = {};
     const $ = (id) => (els[id] ??= { style: {}, options: { length: 1 }, innerHTML: "" });
-    const scope = { $, cancelAsks, jobs: [job("asked")], followUpSettings: SETTINGS, followUpSettingsReadFailed: false, followUpLog: [],
+    const scope = { $, cancelAsks, runOutQuotes: new Set(), jobs: [job("asked")], followUpSettings: SETTINGS, followUpSettingsReadFailed: false, followUpLog: [],
       FOLLOW_UP_DEFAULT_SETTINGS: SETTINGS, canEdit: () => true, esc: String, tr: (k, ...a) => [k, ...a].join(":"), setT() {},
       FOLLOW_UP_KIND_DEFS: [{ key: "approved_no_deposit", enabledField: "approved_no_deposit_enabled", delayField: "approved_no_deposit_days" }],
       jobBySync: () => ({ customer_name: "Pat" }), fuKindLabel: (k) => k, dateLocale: () => "en-US",

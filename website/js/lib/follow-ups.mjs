@@ -89,6 +89,14 @@ export function dueFollowUp(job, settings, now) {
     return { kind: "approved_no_deposit", stageKey: job.quote_approved_at };
   }
 
+  // Everything below asks for an answer. Nobody is asked who already gave one
+  // in person or on the phone, unless a drawing change has put the question
+  // again. The caller leaves out quotes that have run out: their date is not in
+  // every database yet (r83).
+  const saidYes = job.status === "COMPLETED" ||
+    (!job.reapproval_required_at && (!!job.signed_at || job.status === "ACCEPTED"));
+  if (saidYes) return null;
+
   if (
     settings.quote_viewed_not_approved_enabled &&
     job.quote_viewed_at &&

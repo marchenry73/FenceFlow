@@ -3870,3 +3870,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** on a job with no phone number, anybody with the quote link can ask to cancel, and that now also closes the links. Answer: the office is told at once, and can make a new link straight away.
 - **Tests:** 4 new in a531. With the call and the date rule switched off, the two tests for them failed. The fake database in a531 gained the requests table; no assertion changed. a505 caught my first version answering a cancelled job differently; I changed the code, not the test. Full suite 529 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **Not checked:** real Stripe or Square, a deployed function, a browser, Deno's type check. The Spanish and French have not been read by a native speaker.
+
+## 2026-12-12, cycle 15: no "Still thinking it over?" letter after a yes or an expiry (a532)
+- **What:** a job signed on the phone, marked accepted or finished gets no more letters asking for an answer. A quote past its 30 days gets none either. The sender and the office's "who would be emailed" list use the same rule.
+- **Why:** the rule knew only the online approval. Reproduced first: the sender mailed a signed customer, a finished job and an expired quote.
+- **Kept:** if a drawing change withdrew the approval, the reminder still goes, because the page is asking again. The deposit letter is unchanged.
+- **Strongest argument against:** somebody who marks a job accepted before the customer has really agreed loses the reminder. Answer: the office recorded a yes, and asking that customer again does more harm.
+- **Tests:** 4 new. All failed before the fix, except that the office one was rewritten afterwards. My first version put a computed field on the job row and the job-columns gate refused it; I changed the code, not the gate.
+- **Existing test changed:** in a521, two made-up "unanswered" quotes were marked ACCEPTED, which is now a yes. They are SENT now. a521 and a91 also gained a stand-in for the new list. No assertion changed. Full suite 530 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** real mail, a deployed function, a browser, Deno's type check.

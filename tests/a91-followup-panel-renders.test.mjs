@@ -59,6 +59,7 @@ function render(settings, { duePreview = [], jobs = WAITING_JOBS, sentLog = [], 
     dateLocale: () => "en-US",
     jobs,
     cancelAsks: [],
+    runOutQuotes: new Set(),
     dueFollowUp,            // the real one, not a stub that would agree with me
     jobBySync: () => null,
     followUpLog: sentLog,

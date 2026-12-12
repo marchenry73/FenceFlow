@@ -9,6 +9,9 @@
  * functions to decide, and does the actual DB writes / Resend calls.
  */
 
+// For send-follow-ups, whose test harnesses allow only a few modules.
+export { quoteExpiryOf } from "./quote-deposit.ts";
+
 export type FollowUpKind =
   | "new_lead_not_contacted"
   | "quote_sent_no_view"
@@ -98,6 +101,10 @@ export interface FollowUpJob {
   review_email_sent_at?: string | null;
   /** Set when the job was cancelled; nothing is sent about it after that. */
   cancelled_at?: string | null;
+  /** Signed on the phone. quote_approved_at is only the online yes. */
+  signed_at?: string | null;
+  /** A drawing change withdrew the approval; the page asks for it again. */
+  reapproval_required_at?: string | null;
 }
 
 export interface DueFollowUp {
@@ -175,6 +182,14 @@ export function dueFollowUp(job: FollowUpJob, settings: FollowUpSettings, now: D
   ) {
     return { kind: "approved_no_deposit", stageKey: job.quote_approved_at };
   }
+
+  // Everything below asks for an answer. Nobody is asked who already gave one
+  // in person or on the phone, unless a drawing change has put the question
+  // again. The caller leaves out quotes that have run out: their date is not in
+  // every database yet (r83).
+  const saidYes = job.status === "COMPLETED" ||
+    (!job.reapproval_required_at && (!!job.signed_at || job.status === "ACCEPTED"));
+  if (saidYes) return null;
 
   if (
     settings.quote_viewed_not_approved_enabled &&

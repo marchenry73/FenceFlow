@@ -7642,6 +7642,29 @@ async function loadFollowUpLog(){
   } catch (e) { /* table not there yet */ }
 }
 
+/* The jobs whose quote has run out, so the list below leaves out the same
+   people send-follow-ups does. Its own read for the reason paintQuoteExpiry
+   gives: the column is not in every database yet, and then nothing has run out.
+   Any other failure leaves it empty too: the list is only a preview, and one
+   name too many is the safe side. */
+let runOutQuotes = new Set();
+async function loadRunOutQuotes(){
+  runOutQuotes = new Set();
+  try {
+    const { data, error } = await pagedRows(() => db.from('jobs')
+      .select('sync_id, quote_sent_at, quote_last_sent_at')
+      .is('deleted_at', null).is('quote_approved_at', null)
+      .or('accepted_total.is.null,accepted_total.lte.0')
+      .lt('quote_last_sent_at', new Date(Date.now() - 30 * 864e5).toISOString()));
+    if (error) return;
+    const sent = new Map(data.map(r => [r.sync_id, r]));
+    for (const j of jobs) {
+      const s = sent.get(j.sync_id);
+      if (s && quoteExpiryOf(j, s, Date.now()).expired) runOutQuotes.add(j.sync_id);
+    }
+  } catch (e) { console.warn('loadRunOutQuotes failed:', e); }
+}
+
 function fuKindLabel(kind){
   const def = FOLLOW_UP_KIND_DEFS.find(k => k.key === kind);
   return def ? tr(def.labelKey) : kind;
@@ -7731,9 +7754,10 @@ function renderFollowUps(){
   // more than that this can only ever OVER-count, never under -- which is the
   // safe direction for a number somebody is deciding to switch sending on by.
   const alreadySent = new Set((followUpLog || []).map(r => r.job_sync_id + '|' + r.kind));
-  // The sender passes over a customer whose request to cancel is waiting (r84).
+  // The sender passes over a customer whose request to cancel is waiting (r84),
+  // and one whose quote has run out (r83).
   const askedToCancel = new Set(cancelAsks.map(c => c.job_sync_id));
-  const chasedJobs = (jobs || []).filter(j => !askedToCancel.has(j.sync_id));
+  const chasedJobs = (jobs || []).filter(j => !askedToCancel.has(j.sync_id) && !runOutQuotes.has(j.sync_id));
   const waitingFor = (def) => {
     const only = { ...s, enabled: true };
     for (const other of FOLLOW_UP_KIND_DEFS) only[other.enabledField] = other.key === def.key;
@@ -10379,6 +10403,7 @@ async function loadAll(){
   } catch (e) {
     console.error('loadAll: follow-up settings section failed:', e);
   }
+  await loadRunOutQuotes();
   renderFollowUps();
   // Settings and Billing each load and report their own failures now (see
   // loadSettings and loadBilling), so a throw in one cannot swallow the

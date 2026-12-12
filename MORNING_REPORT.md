@@ -3587,4 +3587,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - The same hourly step also closes links still open on cancelled and deleted jobs, old ones included. This starts as soon as it is live, even without r83. A link made after the cancellation stays open.
 - **2026-12-12, cycle 15: when a customer asks to cancel, the payment links you already sent them stop working.** Before, those links could still be paid until you answered. If they decide to go ahead after all, press "Keep the job" and send a new link if they still owe money. Tests pass (529 files, 0 fail); not tried against real Stripe or Square, or looked at in a browser.
   - **You need to:** deploy create-payment-link, then quote-view, then the website. No new SQL, but customers can only ask to cancel once `supabase_r84_customer_asks_to_cancel.sql` is run.
+- **2026-12-12, cycle 15: no more "Still thinking it over?" email to customers who already said yes.** If that follow-up rule is on, a customer who signed on your phone, or whose fence is finished, could still get it. Now they don't, and neither does anybody whose quote has expired. Tests pass (530 files, 0 fail); no real email was sent.
+  - **You need to:** deploy send-follow-ups, then the website. No SQL.
 

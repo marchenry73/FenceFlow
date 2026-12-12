@@ -50,6 +50,7 @@ import {
   approximateUtcOffsetHours,
   dueFollowUp,
   isQuietHour,
+  quoteExpiryOf,
 } from "../_shared/follow-up-logic.ts";
 import { customerReplyTo } from "../_shared/mail/customer-reply.ts";
 import { isSandbox } from "../_shared/sandbox.ts";
@@ -477,20 +478,27 @@ Deno.serve(async (req) => {
       // past a thousand eligible jobs silently lost the remainder -- and the
       // same jobs every run, since the truncation follows the server's own
       // ordering, not a cursor.
-      const { data: jobs, error: jobsErr } = await pagedRows<FollowUpJob>(() => db
+      const readJobs = (more: string) => pagedRows<FollowUpJob>(() => db
         .from("jobs")
         .select(
           "sync_id, status, customer_name, email, created_at, first_contact_at, " +
           "quote_sent_at, quote_viewed_at, quote_approved_at, deposit_amount, " +
           "amount_paid, opted_out_at, is_test_fixture, deleted_at, quote_token, " +
           // r47/r49: the review request reads these three.
-          "completed_at, review_email_sent_at, cancelled_at",
+          "completed_at, review_email_sent_at, cancelled_at, " +
+          // A yes that was not given online, and what quoteExpiryOf reads.
+          "signed_at, reapproval_required_at, accepted_total, signed_contract_total" + more,
         )
         .eq("company_id", companyId)
         .eq("is_test_fixture", false)
         .is("deleted_at", null)
         .is("opted_out_at", null)
         .not("email", "eq", ""));
+      let { data: jobs, error: jobsErr } = await readJobs(", quote_last_sent_at");
+      // Before supabase_r83_quotes_expire.sql is run no quote runs out.
+      if (jobsErr && /quote_last_sent_at/.test(String(jobsErr.message ?? ""))) {
+        ({ data: jobs, error: jobsErr } = await readJobs(""));
+      }
       // A failed read is not "this company has nothing due". It was dropped,
       // which made an outage indistinguishable from an empty pipeline.
       if (jobsErr) {
@@ -520,6 +528,11 @@ Deno.serve(async (req) => {
       for (const j of jobs) {
         if (remaining <= 0 || mailErrors.length) break;
         if (askedToCancel.has(j.sync_id)) continue;
+        // Run out: the page would refuse the approval this letter asks for. A
+        // job that was agreed to or paid on never runs out, so no deposit or
+        // review letter is lost.
+        const facts = j as unknown as Record<string, unknown>;
+        if (quoteExpiryOf(facts, facts, now.getTime()).expired) continue;
         const due = dueFollowUp(j, settings, now);
         if (!due) continue;
         if (!timeLeft()) break; // before the claim, so nothing is left claimed-but-unsent

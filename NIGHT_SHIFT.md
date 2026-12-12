@@ -67,7 +67,9 @@
     - [x] (cycle 14, a531) Found on the way: on Square, once a link had been closed, asking for the same amount again always failed, because Square gave the closed link back. Same deploy.
     - [ ] (cycle 14) Up to an hour can pass between the expiry and the closing. If the office asks for the same amount in that hour, it gets the old link back, and that one is then closed. Asking again makes a new one.
   - [ ] By eye, after the SQL is run, light and dark, at 360px, en/es/fr: "Valid until" on quote.html and under the quote status on the job sheet.
-  - [ ] Follow-up emails may still nudge about an expired quote. Left as is: the page tells the customer to ask for a new one.
+  - [x] (cycle 15, a532) Follow-up emails no longer chase an expired quote. Sending the quote again makes the customer eligible again.
+    - [x] (cycle 15, a532) Found on the way, and live today for any company with that rule on: a customer who signed on the phone, or whose fence was finished, could still be emailed "Still thinking it over? ... approve it any time below". Only an online approval counted as a yes. Fixed in the sender and the office's preview. OWNER: deploy send-follow-ups, then the website. No SQL.
+    - [ ] (cycle 15) The deposit letter says "to get your job on the schedule" even when the fence is already finished. Left as is: an older test keeps that letter on purpose. It needs other words for a finished job.
 - [x] (cycle 4, a510) Price range on lead.html. Each company types its own installed low and high price per foot in Settings, beside the get-a-quote link. Off by default, no SQL. Not built from the pricing tiers: those hold LABOUR only. OWNER: deploy lead-intake first, then the website.
   - [ ] By eye, light and dark, at 360px, en/es/fr: the price range box in Settings, and lead.html with the switch on.
   - [x] (cycle 4, a511) Found on the way: lead-intake's refusals reached Spanish and French homeowners in English. Fixed. Same deploy as above.
