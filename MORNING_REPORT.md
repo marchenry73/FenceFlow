@@ -3529,3 +3529,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 5: a customer could pay the same deposit twice.** If they pressed Pay in two tabs, or you sent a link at the same moment, two working links were made. Now only one stays open. Tests pass (510 files, 0 fail) against stand-ins for Stripe and Square, not the real ones.
   - **You need to:** deploy create-payment-link. No SQL.
 
+- **2026-12-12, cycle 5: customers can now pay the balance online when the job is finished.** The quote page only ever took the deposit, so a "your fence is finished" email sent later had no way to pay by card. Once you mark the job completed, the page now shows "Pay the $X balance". Tests pass (511 files, 0 fail); not looked at in a browser.
+  - Also fixed: if you had sent a balance link from the phone, the office could not make one, and its balance email went out without a link and without telling you.
+  - **You need to:** deploy create-payment-link and quote-view, then the website. No SQL.
+  - It only works if the customer approved the quote online. A job signed only on your phone does not get the button.
+

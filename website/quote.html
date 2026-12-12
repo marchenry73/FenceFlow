@@ -403,6 +403,7 @@ const L = {
     nextStepsPending: 'Next: once your deposit is received, the contractor will be in touch to schedule the work.',
     nextStepsPaid: 'Your deposit has been received. Next, the contractor will be in touch to confirm a schedule.',
     nextStepsReady: 'Next, the contractor will be in touch to schedule the work.',
+    nextStepsFinished: 'The work is finished.',
     readyHead: 'Ready to go ahead?',
     leadPlain: 'Type your name and press approve — that tells us to put you on the schedule. You’ll get a copy of everything.',
     leadPay: 'Type your name to approve. We’ll take you straight to the deposit payment, and you’ll get a copy of everything.',
@@ -411,6 +412,7 @@ const L = {
     approveAndPay: 'Approve and pay %s',
     approveOnly: 'Approve without paying now',
     payDeposit: 'Pay the %s deposit',
+    payBalance: 'Pay the %s balance',
     quoteFor: 'Quote for %s',
     you: 'you',
     yourContractor: 'Your contractor',
@@ -535,6 +537,7 @@ const L = {
     nextStepsPending: 'Siguiente paso: en cuanto se reciba su depósito, el contratista se pondrá en contacto para programar el trabajo.',
     nextStepsPaid: 'Se recibió su depósito. Siguiente paso: el contratista se pondrá en contacto para confirmar una fecha.',
     nextStepsReady: 'Siguiente paso: el contratista se pondrá en contacto para programar el trabajo.',
+    nextStepsFinished: 'El trabajo está terminado.',
     readyHead: '¿Listo para seguir adelante?',
     leadPlain: 'Escriba su nombre y pulse aprobar — con eso le ponemos en el calendario. Recibirá copia de todo.',
     leadPay: 'Escriba su nombre para aprobar. Le llevamos directo al pago del depósito y recibirá copia de todo.',
@@ -543,6 +546,7 @@ const L = {
     approveAndPay: 'Aprobar y pagar %s',
     approveOnly: 'Aprobar sin pagar ahora',
     payDeposit: 'Pagar el depósito de %s',
+    payBalance: 'Pagar los %s restantes',
     quoteFor: 'Presupuesto para %s',
     you: 'usted',
     yourContractor: 'Su contratista',
@@ -650,6 +654,7 @@ const L = {
     nextStepsPending: 'Prochaine étape : dès réception de votre acompte, l’entreprise vous contactera pour planifier les travaux.',
     nextStepsPaid: 'Votre acompte a été reçu. Prochaine étape : l’entreprise vous contactera pour confirmer une date.',
     nextStepsReady: 'Prochaine étape : l’entreprise vous contactera pour planifier les travaux.',
+    nextStepsFinished: 'Les travaux sont terminés.',
     readyHead: 'Prêt à lancer les travaux ?',
     leadPlain: 'Saisissez votre nom et validez — cela nous dit de vous mettre au planning. Vous recevrez une copie de tout.',
     leadPay: 'Saisissez votre nom pour valider. Nous vous emmenons directement au paiement de l’acompte, et vous recevrez une copie de tout.',
@@ -658,6 +663,7 @@ const L = {
     approveAndPay: 'Valider et payer %s',
     approveOnly: 'Valider sans payer maintenant',
     payDeposit: 'Payer l’acompte de %s',
+    payBalance: 'Payer les %s restants',
     quoteFor: 'Devis pour %s',
     you: 'vous',
     yourContractor: 'Votre entreprise',
@@ -1010,6 +1016,8 @@ function installTotals(runs, pxPerFoot){
 // sent this quote -- never a promise the product doesn't keep, and never a
 // company-specific fact the page doesn't have.
 function nextStepsKey(q){
+  // Nothing left to schedule.
+  if(q.workFinished) return 'nextStepsFinished';
   if(q.deposit>0.005){
     const due=(q.depositDue!=null)?q.depositDue:q.deposit;
     return (due>0.005) ? 'nextStepsPending' : 'nextStepsPaid';
@@ -1235,7 +1243,7 @@ function render(){
     // Total. Once the deposit is in, "Left to pay" IS this figure, and saying
     // it twice is noise. Never when the deposit is the whole price.
     const afterDeposit=(Number(q.total)||0)-(Number(q.deposit)||0);
-    if(depositDue>0.005 && afterDeposit>0.005){
+    if(!q.workFinished && depositDue>0.005 && afterDeposit>0.005){
       rows.push('<div class="depnote"><span>'+tr('balanceOnCompletion', money(afterDeposit))+'</span></div>');
     }
   }
@@ -1392,6 +1400,12 @@ function render(){
    q.deposit is for a page cached from before that field existed. */
 function dueNow(){
   if(!quote || !quote.paymentsReady) return 0;
+  // The work is finished: the button takes everything that is left, deposit
+  // included. Under 50 cents the card processor refuses it.
+  if(quote.workFinished){
+    const left=Number(quote.balanceDue)||0;
+    return (left >= 0.5) ? left : 0;
+  }
   if(quote.depositPayable === false) return 0;
   const due = (quote.depositDue != null) ? quote.depositDue : quote.deposit;
   return (due > 0.005) ? due : 0;
@@ -1402,7 +1416,7 @@ function showPayButton(){
   if(!due) return;
   $('payBtn').style.display='';
   $('payBtn').disabled=false;
-  $('payBtn').textContent=tr('payDeposit', money(due));
+  $('payBtn').textContent=tr(quote.workFinished ? 'payBalance' : 'payDeposit', money(due));
 }
 
 /* ===================== how to pay ========================================
@@ -2172,7 +2186,8 @@ $('downloadBtn').addEventListener('click', downloadQuoteCopy);
 async function openPaymentPage(){
   const r=await fetch(API+'/create-payment-link',{
     method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({quoteToken:token,kind:'deposit'})});
+    // Which of the two, never how much: the server works out the amount.
+    body:JSON.stringify({quoteToken:token,kind:quote&&quote.workFinished?'balance':'deposit'})});
   const j=await r.json().catch(()=>({}));
   if(j.code==='job_cancelled') throw new Error(cancelledText());
   if(!r.ok||!j.url) throw new Error(j.error||tr('paymentPageError'));

@@ -1746,6 +1746,11 @@ Deno.serve(async (req) => {
         ? "price_below_agreed"
         : null;
 
+  // The fence is up, so what is due is the rest of the price, not the deposit.
+  // Only once approved online: create-payment-link refuses this link until
+  // then, and a button that can only be refused is not a way to pay.
+  const workFinished = !closed && job.status === "COMPLETED" && !!job.quote_approved_at;
+
   // HIS OWN PAYMENT LINK, or nothing.
   //
   // THE RULE IS THE AMOUNT. A payment link bills the figure it was created
@@ -1770,7 +1775,7 @@ Deno.serve(async (req) => {
   // handed one it would have to know not to draw.
   const payLink = (() => {
     if (!jobPayLink || closed) return null;
-    const due = Number(money.due);
+    const due = Number(workFinished ? money.balance : money.due);
     if (!(due > 0.005)) return null;
     const amount = Number(jobPayLink.amount);
     if (amount > 0.005 && Math.abs(amount - due) > 0.005) return null;
@@ -1876,6 +1881,8 @@ Deno.serve(async (req) => {
     // from before cancelledAt existed draws no way to pay either.
     ...(cancelled ? { cancelledAt: job.cancelled_at } : {}),
     ...(closed ? { paymentMethods: publicPaymentMethods(null) } : {}),
+    // Only when true: the page's pay button then asks for balanceDue.
+    ...(workFinished ? { workFinished } : {}),
     // A calendar date (YYYY-MM-DD), only while the quote can expire at all.
     ...(validUntil ? { validUntil } : {}),
     // His own payment link, when it still asks for the right money. See the

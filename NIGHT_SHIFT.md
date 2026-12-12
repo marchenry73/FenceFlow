@@ -24,7 +24,11 @@
 - [ ] (cycle 4) A reopened reply draft is saved as a new email: drafts store the thread, not the message being answered.
 - [ ] (cycle 3) Cancelling or deleting on the PHONE does not close the links. The office shows them, with a button, when that job is opened. To finish: `CancellationApi.cancel()` should post `{jobSyncId, closeOpenLinks:true}` to create-payment-link, as PaymentsApi does. Not done: the app cannot be compiled here.
 - [ ] Charging the saved card on completion can never happen: the card is kept only when `companies.auto_charge_balance` is true, and no screen sets it. Needs a setting, plus consent wording approved by the owner.
-- [ ] (r) A scheduled balance email drops its pay link (dashboard.html ~31743). Deliberate, but it defeats the reason for sending it.
+- [x] (cycle 5, a513) A scheduled balance email drops its pay link because "she can still pay on the quote page", but that page only ever took the deposit. A finished job's quote page now has "Pay the $X balance". OWNER: deploy create-payment-link and quote-view, then the website.
+  - [x] (cycle 5, a513) Found on the way: the phone calls the rest of the price "final" and the office calls it "balance". With one link open, the other was refused, and the office's balance letter went out without a link and without saying so. They now count as one debt.
+  - [ ] By eye, light and dark, at 360px, en/es/fr: the quote page of a COMPLETED, approved job that still owes money. The button, and "The work is finished."
+  - [ ] (cycle 5) A job signed on the phone and never approved online still has no online balance button: create-payment-link refuses that link until the quote is approved there. Its page shows the approve panel even when the fence is built.
+  - [ ] (cycle 5) When the office's balance or quote letter can't get a pay link, it still opens without one and says nothing (`jobBalanceMailCompose`, `jobQuoteMailCompose`).
 
 **2. Asked for, not finished**
 - [x] (cycle 4, a509) Quotes expire 30 days after they were last sent. The server refuses the approval, the page says so in en/es/fr, and the job sheet shows the date. OFF until the owner runs `supabase_r83_quotes_expire.sql`; quotes already out start their 30 days then.

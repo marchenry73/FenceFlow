@@ -344,10 +344,21 @@ async function squareLinkStillActive(
 }
 
 /**
+ * Do two kinds ask for the same money? The phone records the rest of the price
+ * as "final"; the office and the quote page record it as "balance". Read as two
+ * debts, an open link from one refused the other as "more than this job owes",
+ * and the office's balance letter went out with no way to pay.
+ */
+export function sameAsk(a: unknown, b: unknown): boolean {
+  const name = (k: unknown) => (String(k) === "final" ? "balance" : String(k));
+  return name(a) === name(b);
+}
+
+/**
  * Pure. Decides whether a request may go ahead, given the job's settled money
  * and the links already open on it, and which open links it would replace.
  *
- * Same-kind links are not counted: they are the ones this request replaces,
+ * Same-kind links (see sameAsk) are not counted: they are the ones this request replaces,
  * and counting them would refuse every corrected deposit. Other kinds stay
  * open, so they are counted -- unless they can no longer take real money.
  *
@@ -357,13 +368,14 @@ async function squareLinkStillActive(
 export function planOpenLinks(
   job: { contract_total?: unknown; amount_paid?: unknown; refunded_amount?: unknown } | null,
   open: OpenLink[],
-  request: { kind: string; amountCents: number },
+  // `everything`: this asks for all that is left, so it covers every open link.
+  request: { kind: string; amountCents: number; everything?: boolean },
   live: LivePair,
 ): LinkPlan {
   const rows = Array.isArray(open) ? open : [];
-  const replace = rows.filter((r) => String(r.kind) === String(request.kind));
-  const staying = rows.filter((r) =>
-    String(r.kind) !== String(request.kind) && stillTakesMoney(r, live));
+  const replaces = (r: OpenLink) => request.everything === true || sameAsk(r.kind, request.kind);
+  const replace = rows.filter(replaces);
+  const staying = rows.filter((r) => !replaces(r) && stillTakesMoney(r, live));
   const openCents = staying.reduce(
     (sum, r) => sum + Math.max(0, Math.round(Number(r.amount_cents) || 0)), 0);
 
@@ -1138,7 +1150,10 @@ async function makeLink(
       : jobRow;
 
     const live = liveNow();
-    const plan = planOpenLinks(billedJob, openLinks as OpenLink[], { kind, amountCents: amount }, live);
+    // Door two works its balance out as everything still owed. The office types
+    // its own figure, which may be for part of it.
+    const everything = publicDoor && sameAsk(kind, "balance");
+    const plan = planOpenLinks(billedJob, openLinks as OpenLink[], { kind, amountCents: amount, everything }, live);
     if (!plan.ok) {
       // First, so a job cancelled while a re-approval was pending is never told
       // to go and get the new price approved.
@@ -1288,7 +1303,7 @@ async function makeLink(
       const planNow = planOpenLinks(billedJob, rows, { kind, amountCents: amount }, live);
       if (!planNow.ok) return await refuse(openLinkRefusal(planNow.code, planNow, publicDoor));
 
-      const sameKind = rows.filter((r) => String(r.kind) === String(kind) && stillTakesMoney(r, live));
+      const sameKind = rows.filter((r) => sameAsk(r.kind, kind) && stillTakesMoney(r, live));
       // No URL means a saved card is being charged for this very thing.
       const charging = sameKind.find((r) => !r.payment_url);
       if (charging) return await changed(charging);
@@ -1346,7 +1361,7 @@ async function makeLink(
     // replacement below retires them.
     const { data: openRows } = await admin
       .from("job_payments")
-      .select("id, payment_url, processor, livemode, stripe_id, external_id")
+      .select("id, kind, payment_url, processor, livemode, stripe_id, external_id")
       // Scoped to the company, and that is not decoration. A job's sync_id is
       // generated on a phone and the database only makes it unique PER COMPANY
       // -- jobs_company_sync_id_idx is on (company_id, sync_id), not on sync_id
@@ -1357,7 +1372,6 @@ async function makeLink(
       // job_sync_id was already scoped; this one was the exception.
       .eq("company_id", profile.company_id)
       .eq("job_sync_id", jobSyncId)
-      .eq("kind", kind)
       .eq("amount_cents", amount)
       // A link made before the fee setting changed must not be handed out.
       .or("processor.eq.square,fee_cents.eq." + stripeFee)
@@ -1369,7 +1383,8 @@ async function makeLink(
       // a good one behind it. Each candidate may cost one processor read.
       .limit(10);
     const reusable = await pickReusableLink(
-      Array.isArray(openRows) ? (openRows as ReuseCandidate[]) : [],
+      // The kind is tested here, not in the query: see sameAsk.
+      (Array.isArray(openRows) ? (openRows as ReuseCandidate[]) : []).filter((r) => sameAsk(r.kind, kind)),
       live,
       async (row) => {
         const p = String(row.processor ?? "stripe").toLowerCase();

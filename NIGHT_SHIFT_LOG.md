@@ -3738,3 +3738,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **No migration:** each request writes first and reads second, so the last to read always sees both.
 - **Tests:** 11 of 12 a512 tests failed on the old code (the other is a control); all pass now. Full suite 510 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. No existing test changed. One comment was reworded after that run.
 - **Not checked:** real Stripe or Square, Deno types.
+
+## 2026-12-12, cycle 5, second item: a finished job can be paid online (a513)
+- **What:** quote-view sends `workFinished` on a completed, approved job that is not cancelled. The quote page then offers the whole balance by card and stops talking about scheduling. create-payment-link treats "final" (phone) and "balance" (office, page) as one debt. A customer paying everything closes any open deposit link first.
+- **Why:** a scheduled balance letter loses its payment link on the promise that the page takes the money. It did not.
+- **Strongest argument against:** a crew member marking a job complete too early puts the button up too early. Answer: the owner decided the balance is due when the job is finished, the customer still chooses to press it, and the amount is the server's.
+- **Assumption:** the contractor's own pasted link shows on a finished job only if it was made for the balance, or has no set amount.
+- **Tests:** with the two server changes switched off, 5 of the first 8 a513 tests fail. The ninth (an open deposit link) failed before its own fix. Full suite 511 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. No existing test changed.
+- **Not checked:** a browser, light/dark or 360px by eye, real Stripe or Square, Deno types. The Spanish and French have not been read by a native speaker.
