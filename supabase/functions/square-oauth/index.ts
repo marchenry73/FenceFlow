@@ -91,13 +91,18 @@ Deno.serve(async (req) => {
        true, and an existing row keeps what it had, which is also true.
        OMITTED rather than nulled -- an explicit null beats the default and
        would fail the NOT NULL. */
-    await admin.from("payment_connections").upsert({
+    const { error: parkError } = await admin.from("payment_connections").upsert({
       company_id: profile.company_id,
       // Parked where the refresh token will go. No client can read this table,
       // and the real token overwrites it when the exchange completes.
       refresh_token: `pending:${state}`,
       updated_at: new Date().toISOString(),
     }, { onConflict: "company_id" });
+    // Not parked, the way back from Square would only ever say "expired".
+    if (parkError) {
+      console.error("square-oauth: could not start", parkError.message);
+      return json({ error: "Could not start connecting Square. Please try again." }, 500);
+    }
 
     const scopes = [
       "MERCHANT_PROFILE_READ",
@@ -159,7 +164,7 @@ Deno.serve(async (req) => {
     }).then((r) => r.json()).catch(() => null);
     const displayName = who?.merchant?.business_name ?? "";
 
-    await admin.from("payment_connections").update({
+    const { error: saveError } = await admin.from("payment_connections").update({
       processor: "square",
       external_id: String(body.merchant_id ?? ""),
       access_token: body.access_token,
@@ -180,6 +185,11 @@ Deno.serve(async (req) => {
       connected_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }).eq("company_id", conn.company_id);
+    // "Connected" is only true once the token is kept.
+    if (saveError) {
+      console.error("square-oauth: connected at Square, not saved here", saveError.message);
+      return back("failed");
+    }
 
     return back("connected");
   }

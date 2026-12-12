@@ -3564,4 +3564,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Not built yet: sending them from the phone, a reminder when the job is finished, and clearing them from the cloud afterwards.
 - **2026-12-12, cycle 10: the daily briefing is shorter, and each person decides what is in it.** The critical lines come first, three to a section, with "Show all" for the rest. In Settings, under Your alerts, each person can hide the briefing, have it start opened, or switch off sections such as Money. Also fixed there: an alert switch that didn't save never said so, and after a failed page load the next press could erase your earlier choices. Tests pass (522 files, 0 fail); not looked at in a browser.
   - **You need to:** deploy the website. No SQL.
+- **2026-12-12, cycle 10: a short database failure can no longer lose a payment.** If the database failed at the moment Stripe or Square reported a payment, refund, chargeback or subscription, we answered "ok" and it was never recorded. Now they are told to send it again. The same fault could have sold a company a second subscription; that is closed too. Tests pass (523 files, 0 fail); not tried against real Stripe or Square.
+  - **You need to:** deploy stripe-webhook, square-webhook, create-checkout-session, square-oauth and stripe-connect. No SQL.
+  - Payments already missed this way are not recovered. If a job looks unpaid but the customer paid, compare it with your Stripe or Square list.
 

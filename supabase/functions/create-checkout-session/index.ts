@@ -68,6 +68,11 @@ async function stripe(method: string, path: string, form?: Record<string, string
   return body;
 }
 
+// What the owner reads when this database could not be read or written before
+// anything was bought. The reason goes to the log.
+const NOTHING_CHANGED = "We could not look up your account just now. Nothing has been changed or charged. " +
+  "Please try again in a moment.";
+
 // A subscription Stripe has finished with. Everything NOT in this set is still
 // capable of billing the customer, or of becoming capable (an `incomplete` can
 // still have its first payment succeed), so a second one beside it is a second
@@ -97,8 +102,10 @@ Deno.serve(async (req) => {
       return json({ error: `Login not accepted: ${authError?.message ?? "unknown"}` }, 401);
     }
 
-    const { data: profile } = await admin
+    const { data: profile, error: profileError } = await admin
       .from("profiles").select("company_id, role").eq("id", user.id).single();
+    // PGRST116 is "there is no such row", which the next line answers.
+    if (profileError && profileError.code !== "PGRST116") throw new Error(NOTHING_CHANGED);
     if (!profile?.company_id) return json({ error: "No company" }, 403);
     if (profile.role !== "OWNER") {
       return json({ error: "Only the owner can change the subscription" }, 403);
@@ -139,9 +146,10 @@ Deno.serve(async (req) => {
     const SEATS: Record<string, number> = { solo: 1, crew: 6 };
     const cap = SEATS[plan.toLowerCase()];
     if (cap !== undefined) {
-      const { count } = await admin
+      const { count, error: countError } = await admin
         .from("profiles").select("id", { count: "exact", head: true })
         .eq("company_id", profile.company_id);
+      if (countError) throw new Error(NOTHING_CHANGED);
       const inUse = count ?? 0;
       if (inUse > cap) {
         return json({
@@ -151,10 +159,17 @@ Deno.serve(async (req) => {
       }
     }
 
-    const { data: company } = await admin
+    const { data: company, error: companyError } = await admin
       .from("companies")
       .select("name, stripe_customer_id, stripe_subscription_id, subscription_status, pass_card_fee")
       .eq("id", profile.company_id).single();
+    // A company that could not be read looks exactly like one that has never
+    // paid: no customer, no subscription. Carrying on opened a new checkout,
+    // with a new free trial, beside the subscription they already have.
+    if (companyError || !company) {
+      console.error("create-checkout-session: could not read the company", companyError?.message ?? "no row");
+      throw new Error(NOTHING_CHANGED);
+    }
 
     // Staff-only switch (admin portal): this company's monthly price includes
     // the Stripe fee. Same plan product, a price raised so FenceFlowApp nets the
@@ -274,8 +289,9 @@ Deno.serve(async (req) => {
     if (action.kind === "refuse") return json({ error: action.error }, action.status);
 
     if (action.kind === "unchanged") {
-      await admin.from("companies")
+      const { error: labelError } = await admin.from("companies")
         .update({ subscription_plan: plan }).eq("id", profile.company_id);
+      if (labelError) console.error("create-checkout-session: plan label not repaired", labelError.message);
       return json({ upgraded: true, plan, unchanged: true });
     }
 
@@ -293,7 +309,10 @@ Deno.serve(async (req) => {
       // Repair the pointer when Stripe's answer and the row disagree -- the
       // webhook-lag window above is exactly how they come to.
       if (action.repairPointer) patch.stripe_subscription_id = action.subscriptionId;
-      await admin.from("companies").update(patch).eq("id", profile.company_id);
+      // Stripe has already changed the plan, so this is not a failure to the
+      // customer: customer.subscription.updated writes the same two columns.
+      const { error: patchError } = await admin.from("companies").update(patch).eq("id", profile.company_id);
+      if (patchError) console.error("create-checkout-session: plan changed at Stripe, not here yet", patchError.message);
       return json({ upgraded: true, plan });
     }
 
@@ -311,8 +330,14 @@ Deno.serve(async (req) => {
         "metadata[company_id]": profile.company_id,
       });
       customerId = customer.id;
-      await admin.from("companies")
+      // Before checkout, and it must land: the guard above finds a second
+      // subscription by this id, and nothing has been paid yet.
+      const { error: customerError } = await admin.from("companies")
         .update({ stripe_customer_id: customerId }).eq("id", profile.company_id);
+      if (customerError) {
+        console.error("create-checkout-session: could not store the customer", customerError.message);
+        throw new Error(NOTHING_CHANGED);
+      }
     }
 
     const site = Deno.env.get("SITE_URL") ?? "https://fenceflowapp.com";

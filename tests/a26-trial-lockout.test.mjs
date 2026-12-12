@@ -274,32 +274,36 @@ test("TEETH: the two conversion tests above fail against a handler that stops wr
   }
 });
 
-test("GAP (pinned, webhook not touched by r17): a failed company write is answered 200, so Stripe never retries and the loss is silent", async () => {
-  // supabase-js returns { error } rather than throwing, and the subscription and
-  // invoice handlers never read it. Stripe retries a 5xx for days and a 2xx never,
-  // so ANY failure to write the conversion -- a trigger that raises, a lock, a
-  // constraint -- leaves the company on 'trialing' with nothing anywhere saying so.
-  // When the handler starts checking the write, this becomes a 500 and should flip.
+test("a failed company write is answered 500, so Stripe asks again", async () => {
+  // supabase-js returns { error } rather than throwing, and until 12 Dec 2026 the
+  // subscription and invoice handlers never read it. Stripe retries a 5xx for days
+  // and a 2xx never, so a lock or an outage left the company on 'trialing' with
+  // nothing anywhere saying so. This test pinned that as a GAP, to be flipped when
+  // the handler started checking; a525 covers the rest of them.
   const db = fakeDb({ companies: [lapsedRow()] }, { failUpdates: ["companies"] });
   const h = loadWebhook({ db });
-  const r = await post(h, mkEvent("customer.subscription.updated", convertedSub()));
-  assert.equal(r.status, 200, "GAP: answered 200 although the write failed");
-  assert.equal(company(db).subscription_status, "trialing", "and the company is still on trialing");
+  const r = await post(h, mkEvent("customer.subscription.updated", convertedSub(), true));
+  assert.equal(r.status, 500, "a write that failed must not be answered 200");
+  assert.equal(company(db).subscription_status, "trialing", "nothing was written");
   const r2 = await post(h, mkEvent("invoice.payment_succeeded", {
     id: "in_4", parent: { type: "subscription_details", subscription_details: { subscription: "sub_T1" } } }));
-  assert.equal(r2.status, 200, "GAP: the invoice handler does the same");
+  assert.equal(r2.status, 500, "the invoice handler does the same");
 });
 
-test("GAP (pinned, webhook not touched by r17): invoice.payment_succeeded marks a company active whatever was paid, including a 0-dollar trial-start invoice", async () => {
+test("the 0-dollar invoice that opens a trial does not mark a company as paying", async () => {
   // Whether Stripe sends invoice.payment_succeeded for the 0-dollar invoice that opens a
-  // trial is NOT verified here (no Stripe access). If it does, a company would read
-  // 'active' from day one -- counted as paying in the admin page -- until a later
-  // subscription event put 'trialing' back. The code does not look at the amount.
+  // trial is NOT verified here (no Stripe access). If it does, a company read 'active'
+  // from day one -- counted as paying in the admin page -- until a later subscription
+  // event put 'trialing' back. Pinned as a GAP until 12 Dec 2026.
   const db = fakeDb({ companies: [{ ...lapsedRow(), trial_ends_at: new Date((nowS() + 14 * DAY) * 1000).toISOString() }] });
   const h = loadWebhook({ db });
   await post(h, mkEvent("invoice.payment_succeeded", {
     id: "in_0", amount_paid: 0, parent: { type: "subscription_details", subscription_details: { subscription: "sub_T1" } } }));
-  assert.equal(company(db).subscription_status, "active", "GAP: a 0-dollar invoice activates a company that has paid nothing");
+  assert.equal(company(db).subscription_status, "trialing", "a company that has paid nothing is still on its trial");
+  // CONTROL: the same company, the same event, with money on it.
+  await post(h, mkEvent("invoice.payment_succeeded", {
+    id: "in_0b", amount_paid: 9900, parent: { type: "subscription_details", subscription_details: { subscription: "sub_T1" } } }));
+  assert.equal(company(db).subscription_status, "active");
 });
 
 test("the events a Stripe endpoint must be SENT for a trial to convert are events this handler actually handles", () => {

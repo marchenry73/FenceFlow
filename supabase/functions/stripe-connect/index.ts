@@ -73,12 +73,17 @@ Deno.serve(async (req) => {
     // flow does it, so a forwarded link cannot attach one person's Stripe
     // account to another person's company.
     const state = crypto.randomUUID();
-    await admin.from("payment_connections").upsert({
+    const { error: parkError } = await admin.from("payment_connections").upsert({
       company_id: profile.company_id,
       processor: "stripe",
       refresh_token: `pending:${state}`,
       updated_at: new Date().toISOString(),
     }, { onConflict: "company_id" });
+    // Not parked, the way back from Stripe would only ever say "expired".
+    if (parkError) {
+      console.error("stripe-connect: could not start", parkError.message);
+      return json({ error: "Could not start connecting Stripe. Please try again." }, 500);
+    }
 
     const authorize = "https://connect.stripe.com/oauth/authorize" +
       `?response_type=code` +
@@ -132,7 +137,7 @@ Deno.serve(async (req) => {
     const displayName = who?.business_profile?.name ??
       who?.settings?.dashboard?.display_name ?? who?.email ?? "";
 
-    await admin.from("payment_connections").update({
+    const { error: saveError } = await admin.from("payment_connections").update({
       processor: "stripe",
       external_id: account,
       // Standard Connect: the platform key acts on the connected account, so
@@ -145,6 +150,10 @@ Deno.serve(async (req) => {
       connected_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }).eq("company_id", conn.company_id);
+    if (saveError) {
+      console.error("stripe-connect: connected at Stripe, not saved here", saveError.message);
+      return back("failed");
+    }
 
     return back("connected");
   }

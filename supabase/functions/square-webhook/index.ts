@@ -11,7 +11,7 @@
  * product once had a job reading $42,301 paid against $10,755 of records.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { recordClearedPayment, recordRefund, minorToMajor } from "../_shared/record-payment.ts";
+import { recordClearedPayment, recordRefund, minorToMajor, mustRead } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -79,6 +79,39 @@ async function mustWrite(what: string, p: PromiseLike<{ error: unknown }>): Prom
     console.error("payment write failed:", what, detail);
     throw new Error("could not " + what + ": " + detail);
   }
+}
+
+/**
+ * Runs a push, and never lets it fail the webhook.
+ *
+ * Every push swallowed a refused SEND, but not a refused sign-in to Firebase
+ * or a badly pasted key: those threw, the event answered 500, and Square sent
+ * the same dispute again and again for want of a push.
+ */
+async function quietly(what: string, push: () => Promise<void>): Promise<void> {
+  try {
+    await push();
+  } catch (e) {
+    console.error("push not sent:", what, String((e as Error)?.message ?? e));
+  }
+}
+
+/**
+ * The connection a Square account belongs to, or null when we have none.
+ *
+ * A list, not maybeSingle(): one person can connect the same Square account to
+ * two companies, and maybeSingle() answers that with an error, which read as
+ * "no company for that merchant" and dropped every payment they took. Which
+ * company the money is for is on the payment request, not here. The one that
+ * still holds a token is preferred, because a dispute needs it.
+ */
+async function connectionFor(admin: any, merchantId: string): Promise<any | null> {
+  const rows = await mustRead("look for the Square connection", admin
+    .from("payment_connections")
+    .select("company_id, access_token")
+    .eq("processor", "square")
+    .eq("external_id", merchantId));
+  return (rows ?? []).find((c: any) => c.access_token) ?? rows?.[0] ?? null;
 }
 
 const b64url = (o: unknown) =>
@@ -255,23 +288,18 @@ Deno.serve(async (req) => {
       }
       const merchantId = String(event?.merchant_id ?? "");
       if (!merchantId) return new Response("no merchant on the event");
-      const { data: conn } = await admin
-        .from("payment_connections")
-        .select("company_id")
-        .eq("processor", "square")
-        .eq("external_id", merchantId)
-        .maybeSingle();
+      const conn = await connectionFor(admin, merchantId);
       if (!conn?.company_id) return new Response("no company for that merchant");
 
       const orderId = String(refund.order_id ?? "").trim();
       if (!orderId) return new Response("no order on the refund");
-      const { data: requests } = await admin
+      const requests = await mustRead("look for the Square payment this is about", admin
         .from("job_payments")
         .select("job_sync_id, company_id")
         .eq("processor", "square")
         .eq("external_id", orderId)
         .order("created_at", { ascending: true })
-        .limit(1);
+        .limit(1));
       const request = requests?.[0];
       if (!request?.job_sync_id) return new Response("not a FenceFlowApp payment request");
 
@@ -302,12 +330,7 @@ Deno.serve(async (req) => {
 
       const merchantId = String(event?.merchant_id ?? "");
       if (!merchantId) return new Response("no merchant on the event");
-      const { data: conn } = await admin
-        .from("payment_connections")
-        .select("company_id, access_token")
-        .eq("processor", "square")
-        .eq("external_id", merchantId)
-        .maybeSingle();
+      const conn = await connectionFor(admin, merchantId);
       if (!conn?.company_id) return new Response("no company for that merchant");
 
       // A dispute names the payment it came from, not the order -- unlike a
@@ -326,17 +349,23 @@ Deno.serve(async (req) => {
           "Square-Version": "2025-01-23",
         },
       });
+      // Not knowing which payment it was is not the same as its not being
+      // ours: a busy Square or an expired token answered 200 here, and the
+      // chargeback reached nobody. Only "no such payment" is an answer.
+      if (!payRes.ok && payRes.status !== 404) {
+        throw new Error("Square would not say which payment is disputed: " + payRes.status);
+      }
       const payBody = await payRes.json().catch(() => ({}));
       const orderId = String(payBody?.payment?.order_id ?? "").trim();
       if (!orderId) return new Response("could not resolve the disputed payment to an order");
 
-      const { data: requests } = await admin
+      const requests = await mustRead("look for the Square payment this is about", admin
         .from("job_payments")
         .select("job_sync_id, company_id")
         .eq("processor", "square")
         .eq("external_id", orderId)
         .order("created_at", { ascending: true })
-        .limit(1);
+        .limit(1));
       const request = requests?.[0];
       // A dispute against a charge that did not come from a FenceFlowApp link.
       // Nothing to attach it to, and inventing a job to hang it on would be
@@ -429,7 +458,9 @@ Deno.serve(async (req) => {
 
       // Told, not left to a bank statement. Same channel as a payment
       // arriving, because this is the more urgent of the two.
-      await notifyDispute(admin, request.company_id, amount, String(dispute?.reason ?? ""), state);
+      await quietly("dispute", async () => {
+        await notifyDispute(admin, request.company_id, amount, String(dispute?.reason ?? ""), state);
+      });
       return new Response("dispute recorded");
     }
 
@@ -453,24 +484,24 @@ Deno.serve(async (req) => {
       const orderId = String(payment.order_id ?? "").trim();
       if (!orderId) return new Response("no order on the failed payment");
 
-      const { data: requests } = await admin
+      const requests = await mustRead("look for the request that failed", admin
         .from("job_payments")
         .select("id, company_id, status")
         .eq("processor", "square")
         .eq("external_id", orderId)
         .order("created_at", { ascending: true })
-        .limit(1);
+        .limit(1));
       const request = requests?.[0];
       if (!request) return new Response("not a FenceFlowApp payment request");
 
       // Never overwrite a request that already cleared -- a delayed or
       // out-of-order failure notification must not relabel a paid request.
       if (request.status !== "paid") {
-        await admin.from("job_payments")
+        await mustWrite("mark the payment failed", admin.from("job_payments")
           .update({ status: paymentStatus === "CANCELED" ? "canceled" : "failed" })
-          .eq("id", request.id);
-        await notifyPaymentFailed(admin, request.company_id,
-          minorToMajor(Number(payment?.amount_money?.amount ?? 0), String(payment?.amount_money?.currency ?? "USD")));
+          .eq("id", request.id));
+        await quietly("payment failed", () => notifyPaymentFailed(admin, request.company_id,
+          minorToMajor(Number(payment?.amount_money?.amount ?? 0), String(payment?.amount_money?.currency ?? "USD"))));
       }
       return new Response("payment failure recorded");
     }
@@ -484,12 +515,7 @@ Deno.serve(async (req) => {
     const merchantId = String(event?.merchant_id ?? "");
     if (!merchantId) return new Response("no merchant on the event");
 
-    const { data: conn } = await admin
-      .from("payment_connections")
-      .select("company_id")
-      .eq("processor", "square")
-      .eq("external_id", merchantId)
-      .maybeSingle();
+    const conn = await connectionFor(admin, merchantId);
     if (!conn?.company_id) {
       // A payment from a Square account we do not have on file. Answering 200
       // stops Square retrying something that will never succeed; there is
@@ -512,13 +538,13 @@ Deno.serve(async (req) => {
     // retrying, and the money sat in the account with nothing recorded. The
     // duplicate is now prevented at the source; this makes sure that if one
     // ever slips through anyway, the payment still lands.
-    const { data: requests } = await admin
+    const requests = await mustRead("look for the request this payment is for", admin
       .from("job_payments")
       .select("job_sync_id, company_id, status")
       .eq("processor", "square")
       .eq("external_id", orderId)
       .order("created_at", { ascending: true })
-      .limit(1);
+      .limit(1));
     const request = requests?.[0];
 
     if (!request?.job_sync_id) {

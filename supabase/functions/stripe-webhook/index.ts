@@ -10,7 +10,7 @@
 // Deploy with JWT verification OFF -- Stripe calls this, not a signed-in user.
 // The signature check below is what authenticates the caller instead.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { recordRefund, minorToMajor, nextPaymentStatus } from "../_shared/record-payment.ts";
+import { recordRefund, minorToMajor, mustRead, nextPaymentStatus } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -35,6 +35,22 @@ async function mustWrite(what: string, p: PromiseLike<{ error: unknown }>): Prom
       : String(error);
     console.error("payment write failed:", what, detail);
     throw new Error("could not " + what + ": " + detail);
+  }
+}
+
+/**
+ * Runs a push, and never lets it fail the webhook.
+ *
+ * Every push swallowed a refused SEND, but not a refused sign-in to Firebase
+ * or a badly pasted key: those threw, the event answered 500, and whatever
+ * came after the push never ran. For a deposit that was marking the request
+ * paid and sending the customer a receipt.
+ */
+async function quietly(what: string, push: () => Promise<void>): Promise<void> {
+  try {
+    await push();
+  } catch (e) {
+    console.error("push not sent:", what, String((e as Error)?.message ?? e));
   }
 }
 
@@ -182,7 +198,10 @@ async function applyPaymentToJob(admin: any, payment: any) {
   // the company and the job's sync id, both of which are on the payment row,
   // so the money is recorded either way and the app rebuilds the paid figure
   // from the ledger when the job finally arrives.
-  const { data: job } = await admin.from("jobs")
+  //
+  // Not there is fine; not KNOWN is not. mustRead throws, so a failed read is
+  // never taken for a job that has yet to sync.
+  const job = await mustRead("read the job this payment is for", admin.from("jobs")
     // contract_total, refunded_amount and payment_status join the read so the
     // status below can be DECIDED rather than assumed -- see nextPaymentStatus
     // in ../_shared/record-payment.ts. The shared recorder already reads the
@@ -192,7 +211,7 @@ async function applyPaymentToJob(admin: any, payment: any) {
             "contract_total, refunded_amount, payment_status")
     .eq("company_id", payment.company_id)
     .eq("sync_id", payment.job_sync_id)
-    .maybeSingle();
+    .maybeSingle());
 
   // Within one Stripe mode only.
   //
@@ -223,7 +242,7 @@ async function applyPaymentToJob(admin: any, payment: any) {
     // second, and the sentence says in full that nothing was recorded --
     // because the one failure that matters here is a test push that gets
     // glanced at on a lock screen and taken for a real payment.
-    await notifyTestPayment(admin, job, Number(payment.amount_cents || 0) / 100);
+    await quietly("test payment", () => notifyTestPayment(admin, job, Number(payment.amount_cents || 0) / 100));
     // AND THE RECEIPT, marked as a test and addressed to HIM -- "it should
     // also send an email when the person make a payment even if it was a test
     // one". payment-receipt is what refuses to send a test receipt to the
@@ -250,11 +269,13 @@ async function applyPaymentToJob(admin: any, payment: any) {
     recorded_by: "Stripe",
   }, { onConflict: "company_id,sync_id" }));
 
-  const { data: ledger } = await admin.from("payment_records")
+  // A failed read is not an empty ledger: summed as one, it wrote "nothing
+  // paid" over whatever the job had already been paid.
+  const ledger = await mustRead("read the ledger to total this job", admin.from("payment_records")
     .select("amount")
     .eq("company_id", payment.company_id)
     .eq("job_sync_id", payment.job_sync_id)
-    .is("deleted_at", null);
+    .is("deleted_at", null));
   const paidDollars = (ledger ?? [])
     .reduce((sum: number, r: any) => sum + Math.max(0, Number(r.amount || 0)), 0);
 
@@ -294,7 +315,8 @@ async function applyPaymentToJob(admin: any, payment: any) {
   }).eq("id", job.id));
 
 
-  await notifyPaid(admin, job, Number(payment.amount_cents || 0) / 100, paidDollars);
+  await quietly("payment received", () =>
+    notifyPaid(admin, job, Number(payment.amount_cents || 0) / 100, paidDollars));
 
   // HER RECEIPT, last: after the ledger row, after amount_paid, after the
   // push. A receipt is a statement about money that has been recorded, so
@@ -329,6 +351,22 @@ async function stripeGet(
   const body = await res.json();
   if (!res.ok) throw new Error(body?.error?.message ?? "Stripe rejected the read");
   return body;
+}
+
+/**
+ * What Stripe says about a subscription NOW, when this event is an old one.
+ *
+ * Null for an event on its first delivery, which is the news itself. A retried
+ * one can be hours old, and later events may have been handled since: applied
+ * as it stands, last night's "payment failed" would put a company that paid
+ * this morning back on a countdown to being locked out. A failed read throws,
+ * so the event is simply retried again.
+ */
+const LATE_EVENT_SECONDS = 120;
+async function subscriptionNow(event: any, subscriptionId: string): Promise<any | null> {
+  const age = Date.now() / 1000 - Number(event?.created);
+  if (!(age > LATE_EVENT_SECONDS) || !subscriptionId) return null;
+  return await stripeGet("/subscriptions/" + subscriptionId, {});
 }
 
 /**
@@ -464,9 +502,9 @@ async function recordUnexpectedStripePayment(admin: any, p: {
 }): Promise<any | null> {
   if (!p.companyId || !p.jobSyncId || !p.intentId) return null;
 
-  const { data: already } = await admin.from("job_payments")
+  const already = await mustRead("look for this payment's request", admin.from("job_payments")
     .select("id, job_sync_id, amount_cents, company_id, livemode, stripe_id")
-    .eq("processor", "stripe").eq("external_id", p.intentId).maybeSingle();
+    .eq("processor", "stripe").eq("external_id", p.intentId).maybeSingle());
   if (already) return already;
 
   const { data: made, error } = await admin.from("job_payments")
@@ -528,10 +566,10 @@ async function creditPaymentLink(admin: any, session: any): Promise<void> {
   // Only act on a payment we haven't already banked. Stripe retries
   // webhooks, and adding the same amount twice would silently overstate
   // what the customer has paid.
-  const { data: pending } = await admin.from("job_payments")
+  const pending = await mustRead("look for the request this link was made for", admin.from("job_payments")
     .select("id, job_sync_id, amount_cents, company_id, status, livemode, " +
             "stripe_id, external_id, kind, fee_cents, currency")
-    .eq("stripe_id", linkId).maybeSingle();
+    .eq("stripe_id", linkId).maybeSingle());
 
   /* A SECOND, DIFFERENT PAYMENT ON A LINK ALREADY PAID.
 
@@ -994,6 +1032,18 @@ Deno.serve(async (req) => {
             // nothing is silently dropped.
           }
         } else if (session.mode === "subscription" && companyId) {
+          // The rule customer.subscription.* below follows, for its reason: a
+          // sandbox subscription id stored on a real company stops that
+          // company's real renewals from ever matching it.
+          if (event.livemode !== true) {
+            console.error("stripe-webhook: ignoring a TEST-mode subscription checkout for company",
+              String(companyId), "- test billing never changes a real company");
+            break;
+          }
+          // Cancelled since, if this is an old event being retried: nothing
+          // to point the company at.
+          const now = await subscriptionNow(event, String(session.subscription ?? ""));
+          if (now && now.status === "canceled") break;
           // The status is deliberately not written here.
           //
           // Every new signup starts on a 14-day trial, so the subscription
@@ -1005,13 +1055,14 @@ Deno.serve(async (req) => {
           // customer.subscription.created/updated handler below writes the
           // real status and trial_end; this one only records which
           // subscription and which plan.
-          await admin.from("companies").update({
+          await mustWrite("record the new subscription", admin.from("companies").update({
             stripe_subscription_id: session.subscription,
             subscription_plan: session.metadata?.plan ?? "",
-          }).eq("id", companyId);
+          }).eq("id", companyId));
           // Subscribing again is paying. A company that was switched off for
           // non-payment comes straight back rather than waiting on a human.
-          await admin.rpc("release_for_payment", { cid: companyId });
+          await mustWrite("switch the company back on",
+            admin.rpc("release_for_payment", { cid: companyId }));
         }
         break;
       }
@@ -1054,9 +1105,9 @@ Deno.serve(async (req) => {
         if (session.mode === "payment") {
           const linkId = session.payment_link;
           if (linkId) {
-            const { data: pending } = await admin.from("job_payments")
+            const pending = await mustRead("look for the request that failed", admin.from("job_payments")
               .select("id, company_id, amount_cents, status")
-              .eq("stripe_id", linkId).maybeSingle();
+              .eq("stripe_id", linkId).maybeSingle());
 
             if (pending?.status === "paid") {
               // The contradiction the fix above closes going forward: this
@@ -1095,11 +1146,11 @@ Deno.serve(async (req) => {
             // async-failure notification arriving after the payment
             // succeeded some other way must not relabel it failed.
             if (pending && pending.status !== "paid") {
-              await admin.from("job_payments")
+              await mustWrite("mark the payment failed", admin.from("job_payments")
                 .update({ status: "failed" })
-                .eq("id", pending.id);
-              await notifyPaymentFailed(admin, pending.company_id,
-                Number(pending.amount_cents || 0) / 100);
+                .eq("id", pending.id));
+              await quietly("payment failed", () => notifyPaymentFailed(admin, pending.company_id,
+                Number(pending.amount_cents || 0) / 100));
             }
           }
         }
@@ -1135,11 +1186,11 @@ Deno.serve(async (req) => {
            only THEN inserts the row, so this event can genuinely arrive first
            -- and breaking on it answered 200 to money that was never booked.
            An empty answer read as good news, again. */
-        const { data: owed } = await admin.from("job_payments")
+        const owed = await mustRead("look for the request this charge is for", admin.from("job_payments")
           .select("id, job_sync_id, amount_cents, company_id, status, livemode")
           .eq("external_id", intentId)
           .eq("processor", "stripe")
-          .maybeSingle();
+          .maybeSingle());
 
         if (!owed) {
           /* No row yet. The intent carries our ids in its metadata -- the
@@ -1192,15 +1243,17 @@ Deno.serve(async (req) => {
         const companyId = intent?.metadata?.company_id;
         if (!jobSyncId || !companyId) break;
 
-        const { data: rows } = await admin.from("job_payments")
+        const rows = await mustRead("look for the request that failed", admin.from("job_payments")
           .select("id, status")
           .eq("job_sync_id", jobSyncId).eq("company_id", companyId)
-          .order("created_at", { ascending: false }).limit(1);
+          .order("created_at", { ascending: false }).limit(1));
         const row = rows?.[0];
         if (!row || row.status === "paid") break;
 
-        await admin.from("job_payments").update({ status: "failed" }).eq("id", row.id);
-        await notifyPaymentFailed(admin, companyId, Number(intent.amount ?? 0) / 100);
+        await mustWrite("mark the payment failed",
+          admin.from("job_payments").update({ status: "failed" }).eq("id", row.id));
+        await quietly("payment failed", () =>
+          notifyPaymentFailed(admin, companyId, Number(intent.amount ?? 0) / 100));
         break;
       }
 
@@ -1217,11 +1270,11 @@ Deno.serve(async (req) => {
         if (String(refund?.status ?? "") !== "succeeded") break;
         const intent = String(refund?.payment_intent ?? "");
         if (!intent) break;
-        const { data: rows } = await admin.from("job_payments")
+        const rows = await mustRead("look for the payment being refunded", admin.from("job_payments")
           .select("job_sync_id, company_id, amount_cents, fee_cents")
           .eq("processor", "stripe")
           .eq("external_id", intent)
-          .limit(1);
+          .limit(1));
         const request = rows?.[0];
         // A refund on a charge that did not come from a FenceFlowApp link, or
         // one taken before the intent was being kept: nothing to place it
@@ -1258,13 +1311,13 @@ Deno.serve(async (req) => {
         const dispute = event.data.object;
         const intent = String(dispute?.payment_intent ?? "");
         if (!intent) break;
-        const { data: rows } = await admin.from("job_payments")
+        const rows = await mustRead("look for the payment being disputed", admin.from("job_payments")
           // livemode, because both writes below are real: one stamps a dispute
           // on the job and the other puts a positive row in the ledger.
           .select("job_sync_id, company_id, amount_cents, fee_cents, livemode")
           .eq("processor", "stripe")
           .eq("external_id", intent)
-          .limit(1);
+          .limit(1));
         const request = rows?.[0];
         // A dispute against a charge that did not come from a FenceFlowApp link.
         // Nothing to attach it to, and inventing a job to hang it on would be
@@ -1338,15 +1391,15 @@ Deno.serve(async (req) => {
 
         // Told, not left to a bank statement. Same channel as a payment
         // arriving, because this is the more urgent of the two.
-        await notifyDispute(admin, request.company_id, amount,
-                            String(dispute.reason ?? ""), event.type);
+        await quietly("dispute", () => notifyDispute(admin, request.company_id, amount,
+                            String(dispute.reason ?? ""), event.type));
         break;
       }
 
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted": {
-        const sub = event.data.object;
+        let sub = event.data.object;
         const companyId = sub.metadata?.company_id;
         if (!companyId) break;
 
@@ -1374,8 +1427,11 @@ Deno.serve(async (req) => {
         // Only the subscription the company currently points at may speak
         // for it. A canceled OLD subscription's deleted-event once arrived
         // after an admin repair and stamped a healthy company 'canceled'.
-        const { data: current } = await admin.from("companies")
-          .select("stripe_subscription_id").eq("id", companyId).single();
+        // Read or thrown: a failed read used to look like "no subscription
+        // yet", which lets exactly that old one take over.
+        const current = await mustRead("read the company's subscription", admin.from("companies")
+          .select("stripe_subscription_id").eq("id", companyId).maybeSingle());
+        if (!current) break;                 // the company is gone
         const stored = current?.stripe_subscription_id;
         if (event.type === "customer.subscription.deleted") {
           if (stored !== sub.id) break;      // stale subscription; ignore
@@ -1386,6 +1442,10 @@ Deno.serve(async (req) => {
           // at. There is nothing to cancel on a company with no subscription;
           // applying it is how a repaired company kept getting re-canceled.
           break;
+        }
+        // Deleted is final. Anything else that arrives late is asked about.
+        if (event.type !== "customer.subscription.deleted") {
+          sub = (await subscriptionNow(event, String(sub.id ?? ""))) ?? sub;
         }
 
         const status = event.type === "customer.subscription.deleted"
@@ -1452,9 +1512,11 @@ Deno.serve(async (req) => {
         const end = periodEnd(sub);
         if (end) patch.subscription_ends_at = new Date(end * 1000).toISOString();
 
-        await admin.from("companies").update(patch).eq("id", companyId);
+        await mustWrite("record the subscription",
+          admin.from("companies").update(patch).eq("id", companyId));
         if (status === "active" || status === "trialing") {
-          await admin.rpc("release_for_payment", { cid: companyId });
+          await mustWrite("switch the company back on",
+            admin.rpc("release_for_payment", { cid: companyId }));
         }
         break;
       }
@@ -1470,12 +1532,20 @@ Deno.serve(async (req) => {
         const invoice = event.data.object;
         const subId = invoiceSubscription(invoice);
         if (!subId) break;
-        const { data: co } = await admin.from("companies")
-          .select("id").eq("stripe_subscription_id", subId).maybeSingle();
+        // The $0 invoice that opens a trial is not money arriving. Marked
+        // "active", a company that has paid nothing counted as paying.
+        // customer.subscription.* writes the true status either way.
+        if (invoice.amount_paid === 0) break;
+        const co = await mustRead("find the company that paid", admin.from("companies")
+          .select("id").eq("stripe_subscription_id", subId).maybeSingle());
         if (!co?.id) break;
-        await admin.from("companies")
+        const now = await subscriptionNow(event, subId);
+        if (now && now.status !== "active") break;
+        const paidUp = admin.from("companies")
           .update({ subscription_status: "active" }).eq("id", co.id);
-        await admin.rpc("release_for_payment", { cid: co.id });
+        await mustWrite("mark the company paid up", paidUp);
+        await mustWrite("switch the company back on",
+          admin.rpc("release_for_payment", { cid: co.id }));
         break;
       }
 
@@ -1493,12 +1563,14 @@ Deno.serve(async (req) => {
           // gate no longer invents a grace period; this writes one, so a
           // contractor halfway through a job is not cut off the same afternoon
           // and is not carried for ever either.
-          await admin.from("companies")
+          const now = await subscriptionNow(event, subId);
+          if (now && now.status !== "past_due") break;
+          await mustWrite("start the grace period", admin.from("companies")
             .update({
               subscription_status: "past_due",
               grace_ends_at: new Date(Date.now() + 7 * 86400000).toISOString(),
             })
-            .eq("stripe_subscription_id", subId);
+            .eq("stripe_subscription_id", subId));
         }
         break;
       }

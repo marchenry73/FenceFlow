@@ -3807,3 +3807,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** folding lines can hide something. Answer: critical lines are never folded, the heading counts them all, and alerts also stay in the Action center and the bell.
 - **Tests:** 15 new. With the two fixes switched off, 4 of the 14 written by then failed. a241 caught a direct toast call of mine; I changed the code, not the test. Full suite 522 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **Not checked:** a browser, light/dark or 360px by eye. The Spanish and French have not been read by a native speaker.
+
+## 2026-12-12, cycle 10: one failed database call no longer loses a payment (a525)
+- **What:** both webhooks now check every lookup and write that decides what happens to money. A failure is answered 500, so Stripe or Square sends the event again. Phone alerts can no longer fail an event. A subscription event more than 2 minutes old is checked against Stripe first, because retries can arrive after newer news. Buying a plan and connecting an account stop, and say so, when the database fails.
+- **Why:** the database client returns an error instead of throwing. A failed lookup read as "not ours", was answered 200, and is never sent again.
+- **Strongest argument against:** a permanent fault is now retried for days instead of passing quietly. Answer: that shows up at Stripe or Square as a failing webhook, and lost money did not. The writes are repeatable, so a retry does not count twice.
+- **Tests:** 26 new. For 16 kinds of event they fail each database call in turn, deliver again, and need the same books as a clean run. With the read check switched off, 14 of the 26 failed.
+- **Existing test changed:** two tests in a26 were marked "GAP, should flip" and described the old behaviour. I flipped them. Full suite 523 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** real Stripe or Square, a deployed function, Deno's type check.
+- **Left behind:** `webhook-edit.tmp.mjs`, an empty untracked file of mine. Deleting needs approval here.

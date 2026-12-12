@@ -44,6 +44,29 @@ async function mustWrite(what: string, p: PromiseLike<{ error: unknown }>): Prom
   }
 }
 
+/**
+ * The read half of mustWrite: the rows, or a throw.
+ *
+ * A failed read also comes back as { data: null, error }, and every caller
+ * here reads null as "there is no such row": not ours, nothing to book, answer
+ * 200. So one database hiccup while a payment, a refund or a chargeback was
+ * being looked up lost it for good, because the processor never retries a 200.
+ * Null from this function means the row is not there. Not knowing throws, the
+ * webhook answers 500, and the processor asks again.
+ */
+// deno-lint-ignore no-explicit-any
+export async function mustRead(what: string, p: PromiseLike<{ data: any; error: unknown }>): Promise<any> {
+  const { data, error } = await p;
+  if (error) {
+    const detail = typeof error === "object" && error && "message" in error
+      ? String((error as { message: unknown }).message)
+      : String(error);
+    console.error("payment read failed:", what, detail);
+    throw new Error("could not " + what + ": " + detail);
+  }
+  return data;
+}
+
 export interface ClearedPayment {
   /** Which company the money belongs to. */
   companyId: string;
@@ -194,7 +217,7 @@ export async function recordClearedPayment(
   const paid = (ledger ?? []).reduce(
     (sum: number, r: any) => sum + Math.max(0, Number(r.amount || 0)), 0);
 
-  const { data: job } = await admin.from("jobs")
+  const job = await mustRead("read the job this payment is for", admin.from("jobs")
     // contract_total, refunded_amount and payment_status join the read so the
     // status below can be decided rather than assumed. recordRefund already
     // reads the same three for the same purpose.
@@ -202,7 +225,7 @@ export async function recordClearedPayment(
             "contract_total, refunded_amount, payment_status")
     .eq("company_id", p.companyId)
     .eq("sync_id", p.jobSyncId)
-    .maybeSingle();
+    .maybeSingle());
 
   if (!job) {
     return {
@@ -298,11 +321,11 @@ export async function recordRefund(
 
   // The trigger has already rebuilt the cached figures from the ledger by the
   // time the upsert returns, so these are post-refund numbers.
-  const { data: job } = await admin.from("jobs")
+  const job = await mustRead("read the job this refund is for", admin.from("jobs")
     .select("id, amount_paid, refunded_amount, contract_total, payment_status")
     .eq("company_id", r.companyId)
     .eq("sync_id", r.jobSyncId)
-    .maybeSingle();
+    .maybeSingle());
   if (!job) {
     return { recorded: true, reason: "refund in the ledger; the job has not synced from the phone yet" };
   }
