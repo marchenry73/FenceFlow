@@ -49,7 +49,8 @@
 - Found working in code (r): several crew on one job, crew asking for access, office alerts staying dismissed, paying straight after approving, admin trial and remove/restore, the Jobs map in 3D.
 
 **3. Reliability**
-- [ ] Two tabs can each open a checkout for the same deposit; needs a server-side guard.
+- [x] (cycle 5, a512) Two tabs, or the office and the customer, could each open a payable link for the same deposit. create-payment-link now looks again after recording its link and keeps one. The same look catches a deposit and a balance that together ask for too much, and a job cancelled in that moment. OWNER: deploy create-payment-link.
+  - [ ] (cycle 5) Not covered: charging a saved card in the same second as a link is being opened, when the charge is recorded after the link's second look.
 - [ ] Cancelled is a date beside the status, so every status filter has to remember it. Done for the office alert list (one filter at the end, cycle 2); the other lists each carry their own check.
 
 **4. Polish**

@@ -157,9 +157,8 @@ async function stripe(
   };
   /* Stripe replays the FIRST result for a repeated key for 24 hours, which is
      what makes a double-tap one charge rather than two. Only the off-session
-     charge sends one: a payment LINK is harmless to create twice (nobody has
-     paid yet, and the open-links plan supersedes the older one), whereas a
-     charge takes the money on the spot. */
+     charge sends one: a payment LINK made twice is put right by the second
+     look in makeLink (handOut), whereas a charge takes the money on the spot. */
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   // When the company has connected its own Stripe account, the charge is
   // created on that account so the money lands with them, not with us.
@@ -514,6 +513,28 @@ async function switchOffSquareLink(
   const body = await res.json().catch(() => ({}));
   if (res.ok && body?.order?.state === "CANCELED") return;
   throw new Error("Square has no payment link for the earlier request and its order is not cancelled");
+}
+
+/** An open link as the check after recording reads it. */
+type RacingLink = ReuseCandidate & { created_at?: string | null };
+
+/**
+ * Pure. Two requests that were in flight together each made a link of the same
+ * kind. Which one stands?
+ *
+ * Both requests run this on the same rows and must agree, so it looks only at
+ * what the database stamped. The newest request decides the AMOUNT, because a
+ * new link replaces an older one here when the two are minutes apart too.
+ * Among links for that amount the oldest stands: it may already be open in
+ * front of the customer. The id settles a tie. The stamps are compared as text,
+ * which keeps the microseconds a Date would drop.
+ */
+export function linkThatStands<T extends RacingLink>(rows: T[]): T | null {
+  const key = (r: T) => `${r.created_at ?? ""}|${r.id}`;
+  const oldestFirst = [...rows].sort((a, b) => (key(a) < key(b) ? -1 : 1));
+  const newest = oldestFirst.at(-1);
+  if (!newest) return null;
+  return oldestFirst.find((r) => Number(r.amount_cents) === Number(newest.amount_cents)) ?? null;
 }
 
 /** Square's API for the mode this function is running in. */
@@ -1192,6 +1213,111 @@ async function makeLink(
       };
     };
 
+    // Look again once the new link is recorded, and only then hand one out.
+    //
+    // Everything above was decided on a read taken before the link existed. Two
+    // tabs pressing Pay together both read "nothing open" and both made a link,
+    // and the customer could pay the same deposit twice. Each request records
+    // its link FIRST and reads SECOND, so whichever reads last sees both, and
+    // linkThatStands makes them agree on the one to keep.
+    //
+    // The same read catches a deposit and a balance made together that ask for
+    // more than the job owes, and a job cancelled in between. The office sets
+    // cancelled_at before it asks for open links to be closed, so a link that
+    // missed that sweep sees the date here.
+    //
+    // Whenever this refuses it closes its own link: nobody has been given it.
+    const handOut = async (
+      mine: { processor: "stripe" | "square"; stripe_id?: string; external_id?: string; payment_url: string },
+      answer: Record<string, unknown>,
+    ): Promise<Response> => {
+      const deps = openLinkDeps(admin, profile.company_id, live,
+        processor === "square" ? conn?.access_token : null);
+      const refuse = async (response: Response): Promise<Response> => {
+        try {
+          await deps.switchOff({ id: "", kind, amount_cents: amount, ...mine });
+          // By its URL: the row's id is not known here, and the read that would
+          // have given it may be the thing that failed.
+          const { error } = await admin.from("job_payments")
+            .update({ status: "superseded" })
+            .eq("company_id", profile.company_id)
+            .eq("job_sync_id", jobSyncId)
+            .eq("payment_url", mine.payment_url)
+            .eq("status", "pending");
+          if (error) throw new Error(error.message);
+        } catch (e) {
+          // Its row is still pending, so the next request for this job sees it
+          // and closes it or hands it back.
+          console.error("create-payment-link close own link", jobSyncId, e instanceof Error ? e.message : String(e));
+        }
+        return response;
+      };
+      const changed = (row?: OpenLink) => refuse(openLinkRefusal("open_link_changed", {
+        kind: String(row?.kind ?? kind), amountCents: Number(row?.amount_cents ?? amount),
+      }, publicDoor));
+
+      const { data: jobNow, error: jobNowError } = await admin.from("jobs")
+        .select("cancelled_at, deleted_at")
+        .eq("company_id", profile.company_id)
+        .eq("sync_id", jobSyncId)
+        .maybeSingle();
+      const { data: rowsNow, error: rowsNowError } = await admin.from("job_payments")
+        .select("id, kind, amount_cents, processor, livemode, stripe_id, external_id, payment_url, created_at")
+        .eq("company_id", profile.company_id)
+        .eq("job_sync_id", jobSyncId)
+        .eq("status", "pending");
+      if (jobNowError || rowsNowError || !Array.isArray(rowsNow)) {
+        console.error("create-payment-link second look",
+          jobNowError?.message ?? rowsNowError?.message ?? "no rows array");
+        return await refuse(json(publicDoor ? { code: "open_links_unreadable" } : {
+          code: "open_links_unreadable",
+          error: "Could not check what this job already owes and has open, so no link was made. Try again in a moment.",
+        }, 500));
+      }
+
+      // Only when it happened since the first read: the office may still ask
+      // for the amount kept on a job that was already cancelled.
+      if ((jobNow?.cancelled_at && !jobRow?.cancelled_at) || jobNow?.deleted_at) {
+        return await refuse(json(publicDoor ? { code: "job_cancelled" } : {
+          code: "job_cancelled",
+          error: "This job was cancelled or deleted while the link was being made, so the link was closed.",
+        }, 409));
+      }
+
+      const rows = rowsNow as RacingLink[];
+      const planNow = planOpenLinks(billedJob, rows, { kind, amountCents: amount }, live);
+      if (!planNow.ok) return await refuse(openLinkRefusal(planNow.code, planNow, publicDoor));
+
+      const sameKind = rows.filter((r) => String(r.kind) === String(kind) && stillTakesMoney(r, live));
+      // No URL means a saved card is being charged for this very thing.
+      const charging = sameKind.find((r) => !r.payment_url);
+      if (charging) return await changed(charging);
+
+      const stands = linkThatStands(sameKind);
+      // Nothing standing: ours was already replaced by a later request.
+      if (!stands || Number(stands.amount_cents) !== amount) return await changed(stands ?? undefined);
+
+      for (const row of sameKind.filter((r) => r.id !== stands.id)) {
+        const done = await supersedeOpenLinks([row], deps);
+        if (done.ok) continue;
+        if (done.code === "open_link_changed") {
+          // The other request is closing the same one. Paid is another matter.
+          const { data: after } = await admin.from("job_payments")
+            .select("status")
+            .eq("id", row.id)
+            .eq("company_id", profile.company_id)
+            .maybeSingle();
+          if (after?.status === "superseded") continue;
+          return await changed(row);
+        }
+        console.error("create-payment-link second look", done.code, row.id, done.detail);
+        return await refuse(openLinkRefusal(done.code, {
+          kind: String(row.kind), amountCents: Number(row.amount_cents), detail: done.detail,
+        }, publicDoor));
+      }
+      return json(stands.payment_url === mine.payment_url ? answer : { url: stands.payment_url });
+    };
+
     // Already asked for, and not yet paid? Hand back the same link.
     //
     // A homeowner pressing "Pay deposit" twice made two rows carrying the same
@@ -1418,13 +1544,30 @@ async function makeLink(
         livemode: (Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production",
       });
       if (insertError) {
+        // Two tabs at once send Square the same key, and Square gives both the
+        // same link. The second cannot record it twice (one row per order), but
+        // it is the same open link for the same amount, so it is the right one
+        // to hand back. The request that recorded it does the second look.
+        const { data: twin } = await admin.from("job_payments")
+          .select("payment_url")
+          .eq("company_id", profile.company_id)
+          .eq("job_sync_id", jobSyncId)
+          .eq("processor", "square")
+          .eq("external_id", squareOrderId)
+          .eq("status", "pending")
+          .maybeSingle();
+        if (twin?.payment_url) return json({ url: twin.payment_url });
+        console.error("create-payment-link insert", insertError.message);
         return json({
           error: "The payment link was created but could not be recorded against the job, " +
                  "so it has not been sent. Try again.",
         }, 500);
       }
 
-      return json({ url: link.url });
+      return await handOut(
+        { processor: "square", external_id: squareOrderId, payment_url: link.url },
+        { url: link.url },
+      );
     }
 
     const account = conn?.external_id || company?.stripe_account_id || undefined;
@@ -1718,7 +1861,10 @@ async function makeLink(
     // identically right up until a real card is charged, and the only visible
     // difference is a test card being declined -- which reads like a broken
     // integration, not like "this is billing real money".
-    return json({ url: link.url, id: link.id, livemode: link.livemode === true });
+    return await handOut(
+      { processor: "stripe", stripe_id: link.id, payment_url: link.url },
+      { url: link.url, id: link.id, livemode: link.livemode === true },
+    );
   } catch (e) {
     return json({ error: String(e instanceof Error ? e.message : e) }, 400);
   }

@@ -3526,3 +3526,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Not looked at in a browser.
 - **2026-12-12, cycle 4: the get-a-quote form now explains problems in Spanish and French.** A missing phone number or a wrong email was explained in English only. Same deploy as the price range.
 
+- **2026-12-12, cycle 5: a customer could pay the same deposit twice.** If they pressed Pay in two tabs, or you sent a link at the same moment, two working links were made. Now only one stays open. Tests pass (510 files, 0 fail) against stand-ins for Stripe and Square, not the real ones.
+  - **You need to:** deploy create-payment-link. No SQL.
+

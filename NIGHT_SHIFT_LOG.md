@@ -3730,3 +3730,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** the sentences now live in two places. Answer: an unknown or missing code still prints the server's text, so old and new versions work together.
 - **Tests:** before the fix 8 of 10 a511 tests failed; now all pass. Full suite 509 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **Not checked:** a browser; the Spanish and French have not been read by a native speaker.
+
+## 2026-12-12, cycle 5: two tabs leave one payment link (a512)
+- **What:** create-payment-link records its new link, then reads the job again before handing it out. If two requests made a link for the same thing, both agree on one and the other is closed. It refuses if a deposit and a balance made together ask for too much, or if the job was cancelled in between. On Square, the second tab now gets the same link instead of an error.
+- **Why:** both requests read "nothing open" before either had recorded anything, so a customer could pay the same deposit twice.
+- **Strongest argument against:** two more database reads in front of every payment, and if they fail no link is given. Answer: the function already refuses when its first reads fail, and a refused link can be asked for again.
+- **No migration:** each request writes first and reads second, so the last to read always sees both.
+- **Tests:** 11 of 12 a512 tests failed on the old code (the other is a control); all pass now. Full suite 510 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. No existing test changed. One comment was reworded after that run.
+- **Not checked:** real Stripe or Square, Deno types.
