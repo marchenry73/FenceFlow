@@ -4,7 +4,7 @@
 --
 -- THE OWNER'S ASK (2026-12-12): text the crew from app to app, for free.
 --
--- NOT APPLIED YET. Order when it is:
+-- APPLIED to production 2026-12-12. The order was:
 --   1. deploy supabase/functions/notify-crew-message (verify_jwt = false);
 --   2. run this file;
 --   3. publish the website and the app.
