@@ -4637,6 +4637,8 @@
       <p class="sub" data-t="jobPhotosBody" style="margin:0 0 8px">What the crew photographed on site, the signed
         signature, and the survey the fence was drawn on — straight from the phones.</p>
       <div id="jobPhotos" class="empty"><span data-t="jobPhotosLoading">Loading…</span></div>
+      <button class="btn btn-sm btn-grey" id="jobPhotosMailBtn" type="button" style="display:none;margin-top:12px;min-height:44px"></button>
+      <div class="msg" id="jobPhotosMsg" role="status"></div>
     </div>
     <div class="panel" id="panelEstimate"><h2 data-t="jobSecEstimate">Estimate &amp; pricing</h2><div id="jobItems"></div>
       <div id="jobEstDepositBalance"></div>
@@ -5582,6 +5584,7 @@ import {
 import {
   buildJobEmail, jobEmailRefusal, JOB_EMAIL_REFUSAL_REASON,
 } from './js/lib/job-emails.mjs';
+import { buildPhotosEmail } from './js/lib/photos-email.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -22132,7 +22135,31 @@ function syncJobChangesPanel(){
 let jobPhotos = null;
 let jobPhotosSeq = 0;
 
+/* Which photos can be emailed to the customer, and which are ticked:
+   {sid, rows: Map(path -> its job_photos row), ticked: Set(path), busy}.
+   Null while that is not known, or for somebody who cannot send mail; the
+   strip then shows no tick boxes. */
+let jobPhotoPick = null;
+
+/* The photos on screen that may be sent. One removed on a phone keeps its file
+   in the folder, so it is still in the strip, but it is never offered. */
+function photosToSend(){
+  const p = jobPhotoPick;
+  if (!p || !jobPhotos || jobPhotos.state !== 'ok' || p.sid !== jobPhotos.sid) return [];
+  return jobPhotos.files.filter(f => f.kind === 'photo' && !(p.rows.get(f.path) || {}).deleted_at);
+}
+
+function paintPhotosMailBtn(){
+  const b = $('jobPhotosMailBtn');
+  if (!b) return;
+  const can = photosToSend(), n = can.filter(f => jobPhotoPick.ticked.has(f.path)).length;
+  b.style.display = can.length ? '' : 'none';
+  b.textContent = tr('jobPhotosMailBtn', n);
+  b.disabled = !n || jobPhotoPick.busy;
+}
+
 function paintJobPhotos(){
+  paintPhotosMailBtn();
   const box=$('jobPhotos');
   const p=jobPhotos;
   if(!box||!p||!openJob||p.sid!==openJob.sync_id) return;
@@ -22143,17 +22170,27 @@ function paintJobPhotos(){
   }
   const KIND_LABEL={photo:tr('jobFilePhoto'), signature:tr('jobFileSignature'), survey:tr('jobFileSurvey'),
                     'change-order':tr('jobFileCoSignature')};
+  const PHOTO_LABEL={BEFORE:tr('jobPhotoBefore'), AFTER:tr('jobPhotoAfter')};
+  const sendable=new Set(photosToSend().map(f=>f.path));
   box.className='';
   box.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:10px">'+
     p.files.map(f=>{
       const url=esc(f.url);
-      return '<a href="'+url+'" target="_blank" rel="noopener" '+
-        'style="display:block;width:120px;text-decoration:none;color:inherit">'+
+      const row=(f.kind==='photo' && jobPhotoPick && jobPhotoPick.sid===p.sid && jobPhotoPick.rows.get(f.path))||{};
+      const label=row.deleted_at ? tr('jobPhotoRemoved') : PHOTO_LABEL[row.kind]||KIND_LABEL[f.kind]||f.kind;
+      const tick=sendable.has(f.path)
+        ? '<label style="display:flex;align-items:center;gap:8px;min-height:44px;margin:0;cursor:pointer">'+
+          '<input type="checkbox" data-photopick="'+esc(f.path)+'" aria-label="'+
+          esc(tr('jobPhotoSend')+' · '+label)+'" style="width:20px;height:20px;margin:0"'+
+          (jobPhotoPick.ticked.has(f.path)?' checked':'')+'>'+
+          '<span class="sub">'+esc(tr('jobPhotoSend'))+'</span></label>' : '';
+      return '<div style="width:120px"><a href="'+url+'" target="_blank" rel="noopener" '+
+        'style="display:block;text-decoration:none;color:inherit">'+
         '<img src="'+url+'" loading="lazy" alt="" style="width:120px;height:90px;'+
         'object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--grid)">'+
         '<div class="sub" style="font-size:11px;margin-top:3px;overflow:hidden;'+
-        'text-overflow:ellipsis;white-space:nowrap">'+esc(KIND_LABEL[f.kind]||f.kind)+
-        (f.when?' · '+new Date(f.when).toLocaleDateString(dateLocale()):'')+'</div></a>';
+        'text-overflow:ellipsis;white-space:nowrap">'+esc(label)+
+        (f.when?' · '+new Date(f.when).toLocaleDateString(dateLocale()):'')+'</div></a>'+tick+'</div>';
     }).join('')+'</div>';
 }
 
@@ -22181,10 +22218,98 @@ async function loadJobPhotos(sid){
       .createSignedUrls(found.map(f=>f.path),3600);
     if(!current()) return;
     if(sErr||!signed) throw sErr||new Error('sign failed');
-    settle('ok', found.map((f,i)=>({kind:f.kind, when:f.when, url:signed[i]&&signed[i].signedUrl}))
+    settle('ok', found.map((f,i)=>({kind:f.kind, path:f.path, when:f.when, url:signed[i]&&signed[i].signedUrl}))
       .filter(f=>f.url));
   }catch(e){
     settle('err');
+  }
+}
+
+/* ---------- "Email the photos" --------------------------------------------
+   The finished fence, sent to the customer as attachments on the ordinary
+   compose window, so he sees the letter and the files before anything goes and
+   the sent email keeps its own copy of them.
+
+   The folder listing cannot say which photos are "after", or which one was
+   removed on a phone; only job_photos can. "After" photos start ticked, up to
+   what one email may carry. A photo with no row (an older app) can be ticked
+   by hand. If the rows cannot be read nothing is offered, because a removed
+   photo might be among them. */
+const clearPhotosMsg = () => { $('jobPhotosMsg').className = 'msg'; $('jobPhotosMsg').textContent = ''; };
+
+async function loadJobPhotoPick(sid){
+  jobPhotoPick = null;
+  clearPhotosMsg();
+  paintPhotosMailBtn();
+  if (!canUseMail || !sid) return;
+  const { data, error } = await db.from('job_photos').select('storage_path, kind, deleted_at')
+    .eq('job_sync_id', sid).order('taken_at', { ascending: false, nullsFirst: false }).limit(1000);
+  if (!openJob || openJob.sync_id !== sid) return;
+  // A database without the table (r51) has only the files.
+  if (error && !['PGRST205', '42P01'].includes(String(error.code || ''))) {
+    msg('jobPhotosMsg', tr('jobPhotosPickErr'), 'err');
+    return;
+  }
+  const rows = (data || []).filter(r => r.storage_path);
+  jobPhotoPick = { sid, busy: false, rows: new Map(rows.map(r => [r.storage_path, r])),
+    ticked: new Set(rows.filter(r => r.kind === 'AFTER' && !r.deleted_at)
+      .slice(0, MAIL_LIMITS.maxAttachments).map(r => r.storage_path)) };
+  paintJobPhotos();
+}
+
+function tickJobPhoto(box){
+  const p = jobPhotoPick;
+  if (!p) return;
+  clearPhotosMsg();
+  if (box.checked) {
+    const n = photosToSend().filter(f => p.ticked.has(f.path)).length;
+    if (n >= MAIL_LIMITS.maxAttachments) {
+      box.checked = false;
+      msg('jobPhotosMsg', tr('mailAttachLimit'), 'err');
+      return;
+    }
+    p.ticked.add(box.dataset.photopick);
+  } else p.ticked.delete(box.dataset.photopick);
+  paintPhotosMailBtn();
+}
+
+async function jobPhotosMailCompose(){
+  const j = openJob, p = jobPhotoPick;
+  if (!canUseMail || !j || !p || p.sid !== j.sync_id || p.busy) return;
+  const picked = photosToSend().filter(f => p.ticked.has(f.path));
+  if (!picked.length) return;
+  const refuse = text => msg('jobPhotosMsg', text, 'err');
+  // By id, not by object: a refresh swaps openJob for a new copy of the same job.
+  const left = () => jobPhotoPick !== p || !openJob || openJob.sync_id !== p.sid;
+  const to = jobMailTo();
+  if (!to.length) return refuse(tr($('j_email').value.trim() ? 'jobMailBadEmail' : 'jobMailNoEmail'));
+  p.busy = true;
+  paintPhotosMailBtn();
+  msg('jobPhotosMsg', tr('jobPhotosPreparing'), 'working');
+  try {
+    const facts = await quoteSendCompanyFacts();
+    const files = [];
+    for (const f of picked) {
+      const { data, error } = await db.storage.from('job-files').download(f.path);
+      if (left()) return;
+      // Never a letter with one photo fewer than he ticked.
+      if (error || !data) return refuse(tr('jobPhotosDownloadErr'));
+      const ext = (/\.(jpe?g|png|webp)$/i.exec(f.path) || [, 'jpg'])[1].toLowerCase();
+      const type = { png: 'image/png', webp: 'image/webp' }[ext] || 'image/jpeg';
+      const name = `photo-${files.length + 1}.${ext}`;
+      files.push({ name, file: new File([data], name, { type }) });
+    }
+    if (!facts.companyName) return refuse(tr('jobPhotosNoCompany'));
+    if (files.reduce((s, f) => s + f.file.size, 0) > MAIL_LIMITS.attachmentsTotalBytes) return refuse(tr('mailAttachLimit'));
+    const email = buildPhotosEmail({ companyName: facts.companyName, companyPhone: facts.companyPhone,
+      customerName: j.customer_name || '', address: j.address || '' }, LANG);
+    clearPhotosMsg();
+    await openCompose({ to: to.join(', '), subject: email.subject, body: email.text, jobSyncId: j.sync_id || null, files });
+  } catch (e) {
+    if (!left()) refuse(tr('jobPhotosDownloadErr'));
+  } finally {
+    p.busy = false;
+    if (jobPhotoPick === p) paintPhotosMailBtn();
   }
 }
 
@@ -24278,6 +24403,7 @@ async function showJob(id){
 
   const sid=openJob.sync_id;
   loadJobPhotos(sid);
+  loadJobPhotoPick(sid);
   // Every field above is filled by now, which is what renderJobMail()
   // remembers to tell a later unsaved edit apart from the job as opened.
   renderJobMail();
@@ -32077,7 +32203,7 @@ function mailAnswer(m, kind){
 
 /* ---------- compose ----------
    openCompose({to, cc, bcc, subject, body, replyToMessageId, forwardOf,
-   forwardAttachments, jobSyncId, fromAccountId, notice}) -- also the door the
+   forwardAttachments, jobSyncId, fromAccountId, notice, files}) -- also the door the
    job sheet uses to write to a customer. `notice` is a line for HIM, shown
    above the letter and never part of it. */
 async function openCompose(opts){
@@ -32096,7 +32222,10 @@ async function openCompose(opts){
     fwd: (Array.isArray(o.forwardAttachments) ? o.forwardAttachments : [])
       .filter(a => a && a.state === 'stored' && Number.isInteger(a.idx))
       .map(a => ({ idx: a.idx, name: cleanLine(a.filename) || tr('mailFileFallback'), size: Number(a.size) || 0, include: a.disposition !== 'inline' })),
-    files: [],
+    // Files the page put there itself (the job's photos). `given` so that
+    // closing a letter nobody touched leaves no draft behind: a draft keeps no
+    // files, and this one says they are attached.
+    files: (Array.isArray(o.files) ? o.files : []).map(f => ({ file: f.file, name: safeFilename(f.name), path: null, given: true })),
     jobSyncId: o.jobSyncId || null,
     // Set only by jobQuoteMailCompose(): the job whose quote_sent_at this send
     // stamps IF it goes out. Read in composeSent() and nowhere else, so a
@@ -32148,7 +32277,7 @@ function composeSnapshot(){
 }
 function composeDirty(){
   const c = mailCompose;
-  return !!c && (c.files.length > 0 || composeSnapshot() !== c.initial);
+  return !!c && (c.files.some(f => !f.given) || composeSnapshot() !== c.initial);
 }
 
 /* ---------- drafts ----------
@@ -34067,6 +34196,11 @@ $('mc_job').addEventListener('click', e => {
   if (e.target.closest('[data-act="unjob"]') && mailCompose) { mailCompose.jobSyncId = null; renderComposeJob(); }
 });
 $('jobMailBtn').addEventListener('click', jobMailCompose);
+$('jobPhotosMailBtn').addEventListener('click', jobPhotosMailCompose);
+$('jobPhotos').addEventListener('change', e => {
+  const box = e.target.closest('[data-photopick]');
+  if (box) tickJobPhoto(box);
+});
 $('jobQuoteMailBtn').addEventListener('click', jobQuoteMailCompose);
 $('j_email').addEventListener('input', () => { if (canUseMail && openJob) updateJobMailBtn(); });
 $('jobMailRows').addEventListener('click', e => {

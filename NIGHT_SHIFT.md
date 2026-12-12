@@ -57,7 +57,10 @@
   - [ ] (cycle 6) A job approved only online seems to have no signed footage, so its $1 a foot comes to $0. Read in the code, not tested. The three business days also run from `signed_at` only, so an online-only approval never gets them: ordered materials would be charged on day one. (cycle 8: confirmed by reading the SQL. OWNER DECISION, because the optional right-to-cancel clause promises those days: count from `coalesce(signed_at, quote_approved_at)` instead?)
   - [ ] (cycle 6) Not built: declining a quote that was never approved; showing the request in the phone app (it only gets the push).
   - [ ] By eye, after the SQL is run, light and dark, at 360px, en/es/fr: "Need to cancel?" at the bottom of quote.html, and the blue note in the job sheet's Cancel panel.
-- [ ] (r) Sending the finished-job photos to the customer: not built.
+- [x] (cycle 9, a523) The job sheet can email the job's photos to the customer: tick boxes under each photo ("After" ones start ticked, up to 5), then the usual compose window with them attached. Photos removed on a phone are never offered. No SQL. OWNER: deploy the website.
+  - [ ] By eye, light and dark, at 360px, en/es/fr: the Photos panel on a job sheet, and the email it opens. Then send one to yourself.
+  - [ ] (cycle 9) Nobody is reminded to send them when a job is finished, and the phone app can't send them. Removing the photos from the cloud afterwards, which the owner also asked for, is not built; the sent email does keep its own copy.
+  - [ ] (cycle 9) If he edits the letter and closes it, the draft keeps the words but not the photos (as for any attachment). Reopened, it still says they are attached.
 - [ ] (r) 1099, W-2 and pay stub documents: not built. Needs the owner's accountant first.
 - [ ] (r) Re-approval email after a drawing change: the office must press a button; nothing is automatic, and the app has nothing.
 - [ ] (r) Declined job: only the job sheet's Save and the app's status menu ask whether to hide it.

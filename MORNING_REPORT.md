@@ -3558,4 +3558,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 9: while a customer waits for your answer to "please cancel", emails you scheduled before they asked are held back, and they can't open a payment page from the quote.** A held email stays in Drafts with the reason. Tests pass (520 files, 0 fail); not looked at in a browser.
   - **You need to:** deploy create-payment-link and mail-send, then the website. No new SQL, but it only matters once `supabase_r84_customer_asks_to_cancel.sql` has been run.
   - A payment link they already had open still works until you confirm the cancellation.
+- **2026-12-12, cycle 9, second item: you can email the finished photos to the customer.** Open the job in the office and go to Photos & documents. The "After" photos are already ticked; change the ticks if you like, then press "Email ticked photos to the customer". You see the email before it goes, and the sent email keeps its own copy of the photos. Tests pass (521 files, 0 fail); not looked at in a browser.
+  - **You need to:** deploy the website. No SQL. Try it once by sending a job's photos to yourself.
+  - Up to 5 photos per email. Photos removed on a phone are never offered.
+  - Not built yet: sending them from the phone, a reminder when the job is finished, and clearing them from the cloud afterwards.
 

@@ -3790,3 +3790,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Assumption:** the office may still send a payment link while a request waits, because it can see the request on the job.
 - **Tests:** 8 new. With both checks switched off, 4 fail. Two older fake databases (a512, create-payment-link-open-links) gained the `.is()` filter; no assertion changed. Full suite 520 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **Not checked:** a browser, real Stripe, Square or mail, Deno types.
+
+## 2026-12-12, cycle 9, second item: the finished photos go to the customer (a523)
+- **What:** tick boxes under the photos on the job sheet and one button that opens the usual compose window with them attached. "After" photos start ticked, up to the five one email may carry. The strip now also says Before, After or "Removed on a phone".
+- **Why this way:** the owner asked for the photos to go by email when the job is done, and to stay in the email. Attachments do that with no SQL, and he sees the letter before it goes.
+- **Strongest argument against:** it isn't automatic, so it can be forgotten. Answer: a photo can show a neighbour, a face or a mistake, so a person should choose.
+- **Also:** if the page can't tell which photos were removed, it offers none and says so. If one photo can't be fetched, no letter opens. Closing that letter untouched leaves no draft, because a draft would say "attached" with nothing attached.
+- **Tests:** 10 new, running the page's own code on fakes; the whole feature is new, so there was no old behaviour to fail against. Full suite 521 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. No existing test changed.
+- **Not checked:** a browser, light/dark or 360px by eye, real storage or mail. The Spanish and French have not been read by a native speaker.
+- **Left behind:** `dash-before.tmp.html`, an empty untracked file from an earlier cycle. Deleting needs approval here.
