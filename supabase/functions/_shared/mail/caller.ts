@@ -212,7 +212,9 @@ export async function mailCaller(req: Request, opts: { requireOwner?: boolean } 
  * A mail_accounts row, read through the caller's own client so RLS (company
  * plus the mail gate) decides whether it exists for them. Use this before
  * reading the account's secret with the admin client; never look an account
- * up by id with the admin client alone.
+ * up by id with the admin client alone. (mail-send's scheduled door has no
+ * session, so its userClient IS the admin client; the company filter below is
+ * then the whole check, and it proves the author's company first.)
  */
 export async function loadAccountAsCaller(caller: MailCaller, accountId: unknown): Promise<Record<string, unknown>> {
   if (!isUuid(accountId)) throw new MailError("bad_request", "Invalid mailbox id.");

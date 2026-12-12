@@ -66,7 +66,6 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     mailDraftUnscheduled:'It is no longer scheduled. Choose Send later again when it is ready.',
     mailScheduledWent:'The earlier version of this email already went out at its scheduled time. What you see here was not sent. Press Send to send it as another email.',
     mailLaterNoFiles:'Attachments cannot be sent later. Remove the files, or send it now.',
-    mailLaterFrom:'Only FenceFlowApp mail can be sent later. Choose it in the From box, or send it now.',
     mailDraftSaved:'Draft saved at %s.', mailDraftKept:'Saved to Drafts.', mailDraftGone:'That draft is no longer there.', mailDraftNoFiles:'Attachments are not kept with a draft. Add them again before sending.',
     mailFolderFiled:'Filed', mailFolderStarred:'Starred', mailFolderSnoozed:'Snoozed', mailFolderArchived:'Archived', mailFolderTrash:'Trash',
     mailActStar:'Star', mailActUnstar:'Remove star', mailActArchive:'Archive', mailActSnooze:'Snooze until tomorrow 8am', mailActTrash:'Move to trash', mailActRestore:'Put back in the inbox',

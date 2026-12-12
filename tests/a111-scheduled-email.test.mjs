@@ -108,17 +108,22 @@ console.log("\n3. The sweep refuses what it must not send:");
   const fn = body(SEND, "async function sendOneScheduled(");
   // Each of these is a refusal rather than a best guess, and each has a reason
   // in the function. A scheduled draft naming someone else's mailbox is the
-  // dangerous one: with no user session the account lookup would run as
-  // service role, and the draft insert policy never checked that the account
-  // belongs to the company.
-  ok("refuses a draft naming a mailbox account", /draft\.account_id/.test(fn));
+  // dangerous one: with no user session the account lookup runs as service
+  // role, and the draft insert policy never checked that the account belongs
+  // to the company. The lookup must therefore name the company itself. (Until
+  // a530 every mailbox was refused; a530 runs the refusal of a foreign one.)
+  const lookup = body(read("supabase/functions/_shared/mail/caller.ts"), "export async function loadAccountAsCaller(").replace(/\s+/g, " ");
+  ok("a mailbox is looked up inside the draft's company only",
+    /\.eq\("id", accountId\)\.eq\("company_id", caller\.companyId\)/.test(lookup) &&
+    !/from\("mail_accounts"\)/.test(fn));
   ok("refuses a reply or a forward", /"reply"[\s\S]{0,40}"forward"/.test(fn));
   ok("refuses a row with no send id", /isUuid\(draft\.client_send_id\)/.test(fn));
   ok("re-reads the author's role now, not as it was when scheduled",
     /from\("profiles"\)/.test(fn) && /CREW/.test(fn));
   ok("refuses an author who has changed company", /profile\.company_id/.test(fn));
   ok("re-asks whether the company is still allowed", /company_allowed/.test(fn));
-  ok("sends only by FenceFlow", /from_account_id:\s*"fenceflow"/.test(fn));
+  ok("sends from the row's mailbox, or by FenceFlow when it names none",
+    /from_account_id:\s*draft\.account_id \? String\(draft\.account_id\) : "fenceflow"/.test(fn));
   // A scheduled quote is confirmed long after the screen is gone, so the
   // sweep has to do the stamping the screen does by hand.
   ok("stamps a scheduled quote when it actually goes",

@@ -3578,4 +3578,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - Use the r83 and r84 SQL files as they are in this branch now. Both were corrected tonight, and neither has been run anywhere.
   - Square requests that a declined card already marked as failed need one line of SQL to put right. It is in NIGHT_SHIFT.md, in the "declined card" item.
   - Changing a scheduled email now removes its time, and the window says so. Press "Send later" again when it is ready.
+- **2026-12-12, cycle 13: "Send later" works from your own mailbox.** Before, it only worked if you switched From to FenceFlowApp. Now the email leaves from the mailbox you chose. If that mailbox is disconnected or its password stopped working, nothing is sent and the draft says why. Tests pass (528 files, 0 fail); not tried with a real mailbox or looked at in a browser.
+  - **You need to:** deploy mail-send first, then the website. No SQL. Then schedule one to yourself and check that it arrives and is in Sent.
+  - Replies, forwards and emails with attachments still can't be sent later.
 

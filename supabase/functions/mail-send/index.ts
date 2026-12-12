@@ -1490,6 +1490,16 @@ async function viaFenceflow(caller: MailCaller, deps: SendDeps, req: SendRequest
   return sentAnswer(claimed);
 }
 
+/** By the sender the request names. The scheduled door comes through here too,
+ *  so a letter sent later takes the same path as one sent by hand. */
+async function sendParsed(caller: MailCaller, deps: SendDeps, req: SendRequest, body: Row, secrets: string[]): Promise<Response> {
+  if (req.fromAccount === "fenceflow") return await viaFenceflow(caller, deps, req, body, secrets);
+  const account = await loadAccountAsCaller(caller, req.fromAccount);
+  if (account.kind === "fenceflow") return await viaFenceflow(caller, deps, req, body, secrets);
+  if (account.kind !== "imap") throw new MailError("bad_request", "Choose the mailbox to send from.");
+  return await viaMailbox(caller, deps, req, body, account, secrets);
+}
+
 // ---------------------------------------------------------------------------
 // The scheduled door: a draft with a time on it.
 // ---------------------------------------------------------------------------
@@ -1513,13 +1523,14 @@ async function viaFenceflow(caller: MailCaller, deps: SendDeps, req: SendRequest
  *
  * WHAT IS REFUSED RATHER THAN SENT, and why each refusal is the safe answer:
  *
- *  - A draft naming a mailbox account. Sending from a company's own mailbox
- *    needs its account row, and loadAccountAsCaller exists precisely so that
- *    lookup runs under the caller's RLS -- "never look an account up by id
- *    with the admin client alone". A cron has no session, and mail_drafts'
+ *  - A draft naming a mailbox that is not its own company's. mail_drafts'
  *    insert policy checks the author and the company but NOT that account_id
- *    belongs to that company. So a scheduled draft pointing at another
- *    company's mailbox is refused outright instead of being sent from it.
+ *    belongs to that company, and a cron has no RLS to notice. So the mailbox
+ *    is read by id AND by the draft's company, after the author is shown to
+ *    belong to that company today. That is what mail_accounts' own read policy
+ *    asks, and it is the only thing that lets a letter go from a mailbox here.
+ *    A mailbox since disconnected, or whose password stopped working, sends
+ *    nothing: the letter never goes from another address instead.
  *
  *  - A reply or a forward. mail-send threads those by the MESSAGE being
  *    answered, and mail_drafts records only the thread. Sending one anyway
@@ -1547,14 +1558,21 @@ async function viaFenceflow(caller: MailCaller, deps: SendDeps, req: SendRequest
  *    See refuseIfJobIsOver().
  *
  * THE ADMIN CLIENT STANDS IN FOR THE AUTHOR'S, which is only safe because of
- * those refusals: with no attachment, no parent message and no account to
- * look up, every id this path touches comes from the draft row itself -- a row
- * RLS only let its own author write, in their own company.
+ * those refusals: with no attachment and no parent message, every id this path
+ * touches comes from the draft row itself -- a row RLS only let its own author
+ * write, in their own company -- and the one id RLS did not vouch for, the
+ * mailbox, is looked up inside that company only.
  */
 const SCHEDULED_SECRET = "MAIL_SCHEDULED_TRIGGER_SECRET";
 
 /** One run's worth. A backlog is drained over the following runs, not in one. */
 const SCHEDULED_BATCH = 25;
+
+/** No new letter is started after this much of a run. The gateway stops a run
+ *  at 150 s and one mailbox send may take SMTP_SEND_SESSION_MS; a run killed in
+ *  the middle of one leaves "may have been sent" on a letter. Whatever is not
+ *  started is still due, and goes with the next sweep. */
+export const SCHEDULED_RUN_MS = 60_000;
 
 /**
  * A stored address list as mail-send wants it: an array.
@@ -1670,11 +1688,6 @@ async function sendOneScheduled(
     }
   }
 
-  if (draft.account_id) {
-    throw new ScheduledRefusal(
-      "A scheduled email can only be sent by FenceFlowApp, not from your own mailbox.",
-    );
-  }
   if (kind === "reply" || kind === "forward") {
     throw new ScheduledRefusal("A reply or forward cannot be scheduled yet.");
   }
@@ -1724,7 +1737,7 @@ async function sendOneScheduled(
 
   const body: Row = {
     client_send_id: String(draft.client_send_id),
-    from_account_id: "fenceflow",
+    from_account_id: draft.account_id ? String(draft.account_id) : "fenceflow",
     to: storedAddresses(draft.to_text),
     cc: storedAddresses(draft.cc_text),
     bcc: storedAddresses(draft.bcc_text),
@@ -1735,7 +1748,7 @@ async function sendOneScheduled(
   };
 
   const parsed = parseRequest(body, caller);
-  const answer = await viaFenceflow(caller, deps, parsed, body, secrets);
+  const answer = await sendParsed(caller, deps, parsed, body, secrets);
   const said = await answer.clone().json().catch(() => ({})) as Row;
   if (said.state !== "sent") {
     // "sending" is the answer that may have gone out, so the draft must not
@@ -1811,8 +1824,21 @@ async function sweepScheduled(req: Request, deps: SendDeps, secrets: string[]): 
   let putBack = 0;
   let unfinished = 0;
   let unclaimed = 0;
+  let leftForNext = 0;
 
-  for (const row of due ?? []) {
+  // The step after a mailbox send signs in to that mailbox again. One at a
+  // time: a burst of sign-ins is how a mail server comes to refuse them.
+  const startedAt = deps.now();
+  let afterSend: Promise<void> | null = null;
+  const sweepDeps: SendDeps = { ...deps, background: (work) => (afterSend = work, deps.background(work)) };
+
+  for (const [i, row] of (due ?? []).entries()) {
+    if (afterSend) await afterSend;
+    afterSend = null;
+    if (deps.now() - startedAt > SCHEDULED_RUN_MS) {
+      leftForNext = (due ?? []).length - i;
+      break;
+    }
     // THE CLAIM. `is("send_state", null)` is the compare-and-swap: two
     // overlapping runs cannot both get the row back.
     const { data: claimed, error: claimError } = await admin
@@ -1834,7 +1860,7 @@ async function sweepScheduled(req: Request, deps: SendDeps, secrets: string[]): 
       continue;
     }
     try {
-      await sendOneScheduled(admin, deps, claimed as Row, secrets, Boolean(row.send_attempted_at));
+      await sendOneScheduled(admin, sweepDeps, claimed as Row, secrets, Boolean(row.send_attempted_at));
       sent++;
     } catch (e) {
       if (e instanceof ScheduledUnfinished) {
@@ -1842,9 +1868,11 @@ async function sweepScheduled(req: Request, deps: SendDeps, secrets: string[]): 
         console.error(`${FN}: a scheduled email is still claimed: ${e.message}`);
         continue;
       }
-      // server_error out of the ordinary path is thrown before anything is
-      // posted; afterwards it answers with a state instead.
-      const blip = e instanceof ScheduledRetry || (e instanceof MailError && e.code === "server_error");
+      // server_error (or a mailbox's server name that could not be looked up)
+      // out of the ordinary path is thrown before anything is posted;
+      // afterwards it answers with a state instead.
+      const blip = e instanceof ScheduledRetry ||
+        (e instanceof MailError && (e.code === "server_error" || e.code === "dns_failed"));
       if (blip && !tooLate(claimed as Row, deps)) {
         putBack++;
         const { error: backError } = await admin.from("mail_drafts")
@@ -1856,7 +1884,8 @@ async function sweepScheduled(req: Request, deps: SendDeps, secrets: string[]): 
       const why = e instanceof ScheduledRefusal
         ? e.message
         : e instanceof MailError
-        ? MESSAGES[e.code]
+        // The detail is what says which mailbox trouble, and who can fix it.
+        ? `${MESSAGES[e.code]}${e.detail ? ` ${e.detail}` : ""}`
         : "The scheduled email could not be sent.";
       // 'failed' and a reason, never back to null: a row that keeps failing
       // must stop being retried for ever and start being visible instead.
@@ -1869,7 +1898,7 @@ async function sweepScheduled(req: Request, deps: SendDeps, secrets: string[]): 
 
   const counts = {
     due: (due ?? []).length, sent, failed, claimed_by_another: claimedByAnother,
-    put_back: putBack, unfinished, unclaimed,
+    put_back: putBack, unfinished, unclaimed, left_for_next: leftForNext,
   };
   // A database that refuses the claim sends nothing, and that must not be green.
   if (unclaimed) return json({ error_code: "server_error", message: "Some scheduled email could not be claimed.", ...counts }, 500);
@@ -1897,11 +1926,7 @@ export async function handleRequest(req: Request, deps: SendDeps = productionDep
     const caller = await mailCaller(req);
     const body = await readJsonBody(req);
     const parsed = parseRequest(body, caller);
-    if (parsed.fromAccount === "fenceflow") return await viaFenceflow(caller, deps, parsed, body, secrets);
-    const account = await loadAccountAsCaller(caller, parsed.fromAccount);
-    if (account.kind === "fenceflow") return await viaFenceflow(caller, deps, parsed, body, secrets);
-    if (account.kind !== "imap") throw new MailError("bad_request", "Choose the mailbox to send from.");
-    return await viaMailbox(caller, deps, parsed, body, account, secrets);
+    return await sendParsed(caller, deps, parsed, body, secrets);
   } catch (e) {
     return errorResponse(FN, e, secrets);
   }

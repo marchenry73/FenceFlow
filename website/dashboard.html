@@ -32375,6 +32375,7 @@ async function openCompose(opts){
     // The row has a time on it and the sweep may take it at any moment. Saving
     // a change takes the time off (saveComposeDraft), and `unscheduled` says so.
     armed: !!o.armed, unscheduled: false,
+    fromChanged: false,
     // Said again after every save, which writes over the same line.
     notice: o.armed ? '' : o.notice || '',
   };
@@ -32410,7 +32411,14 @@ function composeSnapshot(){
 }
 function composeDirty(){
   const c = mailCompose;
-  return !!c && (c.files.some(f => !f.given) || composeSnapshot() !== c.initial);
+  return !!c && (c.files.some(f => !f.given) || composeSnapshot() !== c.initial || !!c.fromChanged);
+}
+/* A scheduled letter leaves from the mailbox in its row, so a new choice has to
+   reach the row. Only where there is one: choosing a sender in an empty window
+   is not a draft. */
+function composeFromPicked(){
+  updateComposeReplies();
+  if (mailCompose && mailCompose.draftId) { mailCompose.fromChanged = true; composeDraftTouched(); }
 }
 
 /* ---------- drafts ----------
@@ -32518,7 +32526,7 @@ async function scheduleCompose(){
   // failed hours later, with nobody watching.
   if (c.replyTo || c.forwardOf) { msg('mc_msg', tr('mailLaterNoReply'), 'err'); return; }
   if (c.files.length) { msg('mc_msg', tr('mailLaterNoFiles'), 'err'); return; }
-  if ($('mc_from').value !== 'fenceflow') { msg('mc_msg', tr('mailLaterFrom'), 'err'); return; }
+  if (!$('mc_from').value) { msg('mc_msg', tr('mailNoWayToSend'), 'err'); return; }
   const raw = $('mc_when').value;
   if (!raw) { msg('mc_msg', tr('mailWhenMissing'), 'err'); return; }
   const when = new Date(raw);
@@ -32604,8 +32612,8 @@ async function saveComposeDraft(){
     // of a message being written from FenceFlowApp failed silently. The window
     // carried on as if it had saved, and closing it lost the message.
     //
-    // Null loses nothing: the From box is rebuilt from the live mail status
-    // whenever the composer opens, so nothing ever reads this back.
+    // Null means FenceFlowApp, both to openMailDraft() and to the sweep that
+    // sends a scheduled letter; a uuid means that mailbox.
     account_id: (() => {
       const v = $('mc_from').value;
       return v && v !== 'fenceflow' ? v : null;
@@ -34323,7 +34331,7 @@ async function applyMailTemplate(){
 for (const f of ['mc_to', 'mc_cc', 'mc_bcc', 'mc_subject', 'mc_body']) {
   $(f).addEventListener('input', composeDraftTouched);
 }
-$('mc_from').addEventListener('change', updateComposeReplies);
+$('mc_from').addEventListener('change', composeFromPicked);
 $('mc_ccToggle').addEventListener('click', () => {
   $('mc_ccRow').style.display = $('mc_ccRow').style.display === 'none' ? '' : 'none';
 });

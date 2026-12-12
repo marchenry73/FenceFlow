@@ -57,7 +57,6 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     mailDraftUnscheduled:'Ya no está programado. Elija de nuevo Enviar más tarde cuando esté listo.',
     mailScheduledWent:'La versión anterior de este correo ya salió a la hora programada. Lo que ve aquí no se envió. Pulse Enviar para mandarlo como otro correo.',
     mailLaterNoFiles:'Los adjuntos no se pueden enviar más tarde. Quite los archivos o envíelo ahora.',
-    mailLaterFrom:'Solo el correo de FenceFlowApp se puede enviar más tarde. Elíjalo como remitente o envíelo ahora.',
     mailDraftSaved:'Borrador guardado a las %s.', mailDraftKept:'Guardado en Borradores.', mailDraftGone:'Ese borrador ya no está.', mailDraftNoFiles:'Los adjuntos no se guardan con el borrador. Agréguelos de nuevo antes de enviar.',
     mailFolderFiled:'Archivado', mailFolderStarred:'Destacados', mailFolderSnoozed:'Pospuestos', mailFolderArchived:'Archivados', mailFolderTrash:'Papelera',
     mailActStar:'Destacar', mailActUnstar:'Quitar destacado', mailActArchive:'Archivar', mailActSnooze:'Posponer hasta mañana a las 8', mailActTrash:'Mover a la papelera', mailActRestore:'Devolver a recibidos',

@@ -57,7 +57,6 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     mailDraftUnscheduled:'Il n’est plus programmé. Choisissez de nouveau Envoyer plus tard quand il sera prêt.',
     mailScheduledWent:'La version précédente de cet e-mail est déjà partie à l’heure prévue. Ce que vous voyez ici n’a pas été envoyé. Appuyez sur Envoyer pour l’envoyer comme un autre e-mail.',
     mailLaterNoFiles:'Les pièces jointes ne peuvent pas être envoyées plus tard. Retirez les fichiers ou envoyez maintenant.',
-    mailLaterFrom:'Seul le courrier FenceFlowApp peut être envoyé plus tard. Choisissez-le comme expéditeur ou envoyez maintenant.',
     mailDraftSaved:'Brouillon enregistré à %s.', mailDraftKept:'Enregistré dans Brouillons.', mailDraftGone:'Ce brouillon n’existe plus.', mailDraftNoFiles:'Les pièces jointes ne sont pas conservées avec un brouillon. Ajoutez-les de nouveau avant d’envoyer.',
     mailFolderFiled:'Classé', mailFolderStarred:'Suivis', mailFolderSnoozed:'Reportés', mailFolderArchived:'Archivés', mailFolderTrash:'Corbeille',
     mailActStar:'Suivre', mailActUnstar:'Ne plus suivre', mailActArchive:'Archiver', mailActSnooze:'Reporter à demain 8h', mailActTrash:'Mettre à la corbeille', mailActRestore:'Remettre dans la réception',

@@ -105,7 +105,7 @@ test("a draft deleted in another tab is not announced as scheduled", async () =>
 
 test("what the server would refuse later is refused now, in every language", async () => {
   const cases = [["mailLaterNoReply", { opts: { replyTo: "m1" } }], ["mailLaterNoReply", { opts: { forwardOf: "m1" } }],
-    ["mailLaterNoFiles", { opts: { files: [{}] } }], ["mailLaterFrom", { from: "33333333-0000-4000-8000-000000000003" }], ["mailLaterFrom", { from: "" }]];
+    ["mailLaterNoFiles", { opts: { files: [{}] } }], ["mailNoWayToSend", { from: "" }]];
   for (const [key, o] of cases) {
     const w = await composer(o);
     await w.p.scheduleCompose();
