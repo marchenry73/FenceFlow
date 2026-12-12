@@ -1458,12 +1458,14 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
 
     // ---- Sales follow-up emails ----
     fuHead:'Correos de seguimiento de ventas',
-    fuBody:'Le da un empujón a un cliente por correo cuando un prospecto no ha sido contactado, un presupuesto enviado no se ha abierto, un presupuesto abierto no se ha aprobado, o un trabajo aprobado todavía no tiene depósito. Nada de esto envía nada mientras su propio interruptor esté apagado, y un cliente que se dio de baja nunca recibe un mensaje sin importar lo demás.',
+    fuBody:'Le da un empujón a un cliente por correo cuando un prospecto no ha sido contactado, un presupuesto enviado no se ha abierto, un presupuesto abierto no se ha aprobado, o un trabajo aprobado todavía no tiene depósito. También puede pedir una nueva aprobación cuando el plano cambia después de que el cliente lo aprobó. Nada de esto envía nada mientras su propio interruptor esté apagado, y un cliente que se dio de baja nunca recibe un mensaje sin importar lo demás.',
     fuMasterLabel:'Activar correos de seguimiento de ventas',
     fuKindLead:'Prospecto nuevo sin contactar',
     fuKindSentNoView:'Presupuesto enviado, sin abrir',
     fuKindViewedNotApproved:'Presupuesto abierto, sin aprobar',
     fuKindApprovedNoDeposit:'Aprobado, sin depósito',
+    fuKindDrawingChanged:'El plano cambió después de la aprobación: pedir que lo apruebe de nuevo (no cuenta para el tope diario)',
+    fuDrawingChangedNotReady:'Guardado, salvo el correo sobre un plano cambiado. La base de datos necesita una actualización antes de poder activarlo.',
     fuDelayHours:'después de (horas)', fuDelayDays:'después de (días)',
     fuQuietStart:'Inicio de horas silenciosas (local)', fuQuietEnd:'Fin de horas silenciosas (local)',
     fuTimezone:'Zona horaria', fuDailyCap:'Tope diario (todos los tipos combinados)', fuKindJobDoneReview:'Solicitud de reseña (al terminar el trabajo)', fuReviewUrl:'Enlace de reseñas (para la solicitud)', fuReviewUrlHint:'A dónde se envía al cliente. Sin esto no se puede enviar ninguna solicitud.', fuReviewNoLink:'Las solicitudes de reseña están activadas, pero falta el enlace: no se enviará nada hasta que lo pegues aquí.',

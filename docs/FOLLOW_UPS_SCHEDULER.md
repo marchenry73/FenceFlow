@@ -176,6 +176,20 @@ both copies over the same jobs and fails if they disagree -- the dangerous
 direction being a preview that shows nothing due on the night five emails go
 out.
 
+## "Your drawing changed" (the sixth kind), added 2026-12-12
+
+When a drawing change withdraws an approval (docs/REAPPROVAL_RULE.md), this
+asks the customer to approve again. Needs `supabase_r86_...sql`. Off by default.
+
+- **Claimed on `quote_reapprovals.tell_tried_at`, not in `follow_up_log`**, so
+  it never uses up the daily cap. `told_at` is written only once the provider
+  has accepted the letter; until then the office reads "not told".
+- Waits `drawing_changed_hours` (2), and for a job edited within the last hour,
+  but never more than a day for that.
+- Never about a change more than 14 days old, so switching it on does not write
+  to people about last season.
+- While it is waiting to go, that customer gets no "Still thinking it over?".
+
 ## Turning it off
 
 Two independent switches, either one stops all sending:

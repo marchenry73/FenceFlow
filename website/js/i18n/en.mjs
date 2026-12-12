@@ -1472,12 +1472,14 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
 
     // ---- Sales follow-up emails ----
     fuHead:'Sales follow-up emails',
-    fuBody:'Nudges a customer by email when a lead has gone uncontacted, a quote has gone unopened, an opened quote hasn’t been approved, or an approved job has no deposit yet. Nothing here sends anything while its own switch is off, and a customer who has opted out is never messaged no matter what is turned on.',
+    fuBody:'Nudges a customer by email when a lead has gone uncontacted, a quote has gone unopened, an opened quote hasn’t been approved, or an approved job has no deposit yet. It can also ask for a new approval when the drawing changes after the customer approved it. Nothing here sends anything while its own switch is off, and a customer who has opted out is never messaged no matter what is turned on.',
     fuMasterLabel:'Turn on sales follow-up emails',
     fuKindLead:'New lead not contacted',
     fuKindSentNoView:'Quote sent, not opened',
     fuKindViewedNotApproved:'Quote opened, not approved',
     fuKindApprovedNoDeposit:'Approved, no deposit',
+    fuKindDrawingChanged:'Drawing changed after approval: ask them to approve again (not counted in the daily cap)',
+    fuDrawingChangedNotReady:'Saved, except the letter about a changed drawing. The database needs an update before it can be switched on.',
     fuDelayHours:'after (hours)', fuDelayDays:'after (days)',
     fuQuietStart:'Quiet hours start (local)', fuQuietEnd:'Quiet hours end (local)',
     fuTimezone:'Timezone', fuDailyCap:'Daily cap (all kinds combined)', fuKindJobDoneReview:'Review request (after the job is done)', fuReviewUrl:'Review link (for the review request)', fuReviewUrlHint:'Where the review request sends the customer. Without it, no review request can be sent.', fuReviewNoLink:'Review requests are on, but there is no link -- nothing will be sent until you paste one here.',

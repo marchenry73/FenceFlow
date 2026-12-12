@@ -2906,6 +2906,7 @@
         <h2 style="margin-bottom:2px" data-t="fuHead">Sales follow-up emails</h2>
         <p class="sub" style="margin-top:0" data-t="fuBody">Nudges a customer by email when a lead has gone uncontacted, a
           quote has gone unopened, an opened quote hasn't been approved, or an approved job has no deposit yet.
+          It can also ask for a new approval when the drawing changes after the customer approved it.
           Nothing here sends anything while its own switch is off, and a customer who has opted out is never
           messaged no matter what is turned on.</p>
         <div class="msg" id="fuMsg"></div>
@@ -7649,7 +7650,23 @@ const FOLLOW_UP_KIND_DEFS = [
   { key: 'job_done_review', enabledField: 'job_done_review_enabled',
     delayField: 'job_done_review_days', delayUnit: 'days',
     labelKey: 'fuKindJobDoneReview', delayLabelKey: 'fuDelayDays' },
+  /* Not a nudge either: the drawing changed after the customer approved, so
+     they have to approve again. Not counted toward the daily cap, and not in
+     the "Recent sends" list: the job sheet says when they were told. */
+  { key: 'drawing_changed', enabledField: 'drawing_changed_enabled',
+    delayField: 'drawing_changed_hours', delayUnit: 'hours',
+    labelKey: 'fuKindDrawingChanged', delayLabelKey: 'fuDelayHours' },
 ];
+
+/* The jobs whose customer has not been told that the drawing changed. Null when
+   that could not be read: then nobody is counted. One told row is enough, as in
+   the alert, because one letter covers every outstanding change. */
+function untoldDrawingChanges(){
+  if (!reapprovalsOutstanding) return null;
+  const told = new Set(reapprovalsOutstanding.filter(r => r.told_at).map(r => r.job_id));
+  const open = new Set(reapprovalsOutstanding.map(r => r.job_id).filter(id => !told.has(id)));
+  return new Set((jobs || []).filter(j => open.has(j.id)).map(j => j.sync_id));
+}
 
 async function loadFollowUpSettings(){
   followUpSettings = null;
@@ -7720,6 +7737,7 @@ function renderFollowUps(){
   // empty and looks like nobody needs chasing. That is the state this company
   // was actually in, with three opened-and-unanswered quotes on the books.
   const anyKindOn = FOLLOW_UP_KIND_DEFS.some(def => !!s[def.enabledField]);
+  const untold = untoldDrawingChanges();
   const stateNote = $('fuStateNote');
   if (stateNote) {
     const warn = s.enabled && !anyKindOn;
@@ -7797,17 +7815,20 @@ function renderFollowUps(){
     let n = 0;
     for (const j of chasedJobs) {
       if (alreadySent.has(j.sync_id + '|' + def.key)) continue;
-      if (dueFollowUp(j, only, nowForPreview)) n++;
+      if (dueFollowUp(j, only, nowForPreview, untold)) n++;
     }
     return n;
   };
 
-  rowsEl.innerHTML = FOLLOW_UP_KIND_DEFS.map(def => {
+  // A saved row without the column is a database r86 has not reached. A switch
+  // that springs back after Save is worse than none, so it is left out.
+  rowsEl.innerHTML = FOLLOW_UP_KIND_DEFS.filter(def =>
+    def.key !== 'drawing_changed' || def.enabledField in s).map(def => {
     const on = !!s[def.enabledField];
     const delay = s[def.delayField];
     const waiting = waitingFor(def);
-    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
-      <label style="display:flex;align-items:center;gap:8px;flex:1">
+    return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
+      <label style="display:flex;align-items:center;gap:8px;flex:1 1 220px">
         <input type="checkbox" data-fu-enabled="${esc(def.key)}" ${on ? 'checked' : ''} ${editable ? '' : 'disabled'}>
         ${esc(tr(def.labelKey))}
       </label>
@@ -7832,7 +7853,7 @@ function renderFollowUps(){
     const day = new Date(r.sent_at); const today = new Date();
     return day.getUTCFullYear() === today.getUTCFullYear() && day.getUTCMonth() === today.getUTCMonth() && day.getUTCDate() === today.getUTCDate();
   }).length;
-  const preview = previewDueFollowUps(chasedJobs, s, new Date(), sentToday);
+  const preview = previewDueFollowUps(chasedJobs, s, new Date(), sentToday, untold);
   const previewEl = $('fuPreviewRows'), previewEmpty = $('fuPreviewEmpty');
   if (previewEl) {
     previewEl.innerHTML = preview.map(p => {
@@ -7884,14 +7905,20 @@ async function saveFollowUpSettings(){
   };
   FOLLOW_UP_KIND_DEFS.forEach(def => {
     const cb = document.querySelector(`[data-fu-enabled="${def.key}"]`);
+    if (!cb) return;   // not offered, so not changed
     const delayInput = document.querySelector(`[data-fu-delay="${def.key}"]`);
-    p[def.enabledField] = !!cb?.checked;
+    p[def.enabledField] = !!cb.checked;
     p[def.delayField] = parseInt(delayInput?.value, 10) || s[def.delayField];
   });
   const { error } = await db.rpc('set_follow_up_settings', { p });
   if (error) { msg('fuMsg', error.message, 'err'); return; }
   await loadFollowUpSettings();
   renderFollowUps();
+  // A company saving for the first time, on a database without r86.
+  if (p.drawing_changed_enabled && !followUpSettingsReadFailed && !followUpSettings.drawing_changed_enabled) {
+    msg('fuMsg', tr('fuDrawingChangedNotReady'), 'err');
+    return;
+  }
   msg('fuMsg', tr('fuSavedMsg'), 'ok');
 }
 
@@ -10298,7 +10325,7 @@ async function loadAll(){
   const reapprovalWaitingIds = (jobs || []).filter(j => j && j.reapproval_required_at).map(j => j.id);
   reapprovalsOutstanding = [];
   if (reapprovalWaitingIds.length) {
-    const told = await db.from('quote_reapprovals').select('job_id,told_at')
+    const told = await db.from('quote_reapprovals').select('job_id,told_at,run_label')
       .in('job_id', reapprovalWaitingIds).is('resolved_at', null).limit(500);
     // A failed read must not read as "nobody has been told". Left null so the
     // alert says only what it knew before this feature existed, rather than
@@ -25209,9 +25236,14 @@ async function offerScheduledEmail(iso, jobId){
 async function offerReapprovalEmail(){
   const j = openJob;
   if (!canUseMail || !j || !j.reapproval_required_at) return;
+  // The fence line's own name, or nothing. Never reapproval_reason: that is a
+  // whole English sentence, and the letter read "the The drawing changed on
+  // 2026-12-01 after Pat approved line changed".
+  const lines = [...new Set((reapprovalsOutstanding || []).filter(r => r.job_id === j.id)
+    .map(r => String(r.run_label || '').trim()))];
   await jobLifecycleMailCompose(j, 'reapproval_needed', {
     changedOn: d(j.reapproval_required_at).toLocaleDateString(dateLocale(), { dateStyle: 'medium' }),
-    runLabel: j.reapproval_reason || '',
+    runLabel: lines.length === 1 ? lines[0] : '',
     // What she has already paid is not at risk, and saying so is the whole
     // point of the paragraph the template adds for it.
     paymentTaken: netPaid(j) > 0.005,

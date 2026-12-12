@@ -11,13 +11,15 @@
 
 // For send-follow-ups, whose test harnesses allow only a few modules.
 export { quoteExpiryOf } from "./quote-deposit.ts";
+export { buildJobEmail, jobEmailRefusal } from "./email-templates.ts";
 
 export type FollowUpKind =
   | "new_lead_not_contacted"
   | "quote_sent_no_view"
   | "quote_viewed_not_approved"
   | "approved_no_deposit"
-  | "job_done_review";
+  | "job_done_review"
+  | "drawing_changed";
 
 export const FOLLOW_UP_KINDS: FollowUpKind[] = [
   "new_lead_not_contacted",
@@ -25,6 +27,7 @@ export const FOLLOW_UP_KINDS: FollowUpKind[] = [
   "quote_viewed_not_approved",
   "approved_no_deposit",
   "job_done_review",
+  "drawing_changed",
 ];
 
 /**
@@ -39,6 +42,10 @@ export const FOLLOW_UP_KINDS: FollowUpKind[] = [
  */
 export const REVIEW_MAX_AGE_DAYS = 30;
 
+/** The same guard for "your drawing changed": switching it on must not write
+ *  to customers about changes made months ago. */
+export const CHANGE_MAX_AGE_DAYS = 14;
+
 export interface FollowUpSettings {
   enabled: boolean;
   new_lead_not_contacted_enabled: boolean;
@@ -46,11 +53,13 @@ export interface FollowUpSettings {
   quote_viewed_not_approved_enabled: boolean;
   approved_no_deposit_enabled: boolean;
   job_done_review_enabled: boolean;
+  drawing_changed_enabled: boolean;
   new_lead_not_contacted_hours: number;
   quote_sent_no_view_days: number;
   quote_viewed_not_approved_days: number;
   approved_no_deposit_days: number;
   job_done_review_days: number;
+  drawing_changed_hours: number;
   /** Where the review is left. Blank means no request can be sent. */
   review_url: string;
   quiet_hours_start: number; // 0-23, local
@@ -66,11 +75,13 @@ export const DEFAULT_SETTINGS: FollowUpSettings = {
   quote_viewed_not_approved_enabled: false,
   approved_no_deposit_enabled: false,
   job_done_review_enabled: false,
+  drawing_changed_enabled: false,
   new_lead_not_contacted_hours: 4,
   quote_sent_no_view_days: 2,
   quote_viewed_not_approved_days: 3,
   approved_no_deposit_days: 2,
   job_done_review_days: 3,
+  drawing_changed_hours: 2,
   review_url: "",
   quiet_hours_start: 21,
   quiet_hours_end: 8,
@@ -105,6 +116,7 @@ export interface FollowUpJob {
   signed_at?: string | null;
   /** A drawing change withdrew the approval; the page asks for it again. */
   reapproval_required_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface DueFollowUp {
@@ -127,8 +139,14 @@ const daysSince = (iso: string, now: Date): number => hoursSince(iso, now) / 24;
  * is off. Quiet hours and the daily cap are NOT checked here (they are
  * cross-job / cross-time concerns); see isQuietHour() and the cap check in
  * the caller.
+ *
+ * `untold`: sync_ids of jobs whose customer has not yet been told that a
+ * drawing change withdrew the approval (quote_reapprovals; it is not on the
+ * job). Without it "drawing_changed" is never due.
  */
-export function dueFollowUp(job: FollowUpJob, settings: FollowUpSettings, now: Date): DueFollowUp | null {
+export function dueFollowUp(
+  job: FollowUpJob, settings: FollowUpSettings, now: Date, untold: ReadonlySet<string> | null = null,
+): DueFollowUp | null {
   if (!settings.enabled) return null;
   if (job.deleted_at) return null;
   if (job.is_test_fixture) return null;
@@ -191,13 +209,30 @@ export function dueFollowUp(job: FollowUpJob, settings: FollowUpSettings, now: D
     (!job.reapproval_required_at && (!!job.signed_at || job.status === "ACCEPTED"));
   if (saidYes) return null;
 
+  /* THE DRAWING CHANGED AFTER THE YES: ask for it again. While that letter is
+     still to be sent no nudge goes out: "still thinking it over?" is the wrong
+     thing to say to somebody who had said yes. It waits its hours so several
+     changes make one letter, and waits for a job edited within the last hour,
+     though never more than a day for that. */
+  const changedAt = untold && settings.drawing_changed_enabled && job.quote_token && !job.quote_approved_at
+    ? job.reapproval_required_at : null;
+  if (changedAt && untold?.has(job.sync_id) && daysSince(changedAt, now) <= CHANGE_MAX_AGE_DAYS) {
+    const waited = hoursSince(changedAt, now);
+    const settled = !job.updated_at || hoursSince(job.updated_at, now) >= 1 || waited >= 24;
+    return waited >= settings.drawing_changed_hours && settled
+      ? { kind: "drawing_changed", stageKey: changedAt } : null;
+  }
+  // Once told, the days until a reminder count from the change.
+  const viewedAt = changedAt && job.quote_viewed_at && new Date(changedAt) > new Date(job.quote_viewed_at)
+    ? changedAt : job.quote_viewed_at;
+
   if (
     settings.quote_viewed_not_approved_enabled &&
-    job.quote_viewed_at &&
+    viewedAt &&
     !job.quote_approved_at &&
-    daysSince(job.quote_viewed_at, now) >= settings.quote_viewed_not_approved_days
+    daysSince(viewedAt, now) >= settings.quote_viewed_not_approved_days
   ) {
-    return { kind: "quote_viewed_not_approved", stageKey: job.quote_viewed_at };
+    return { kind: "quote_viewed_not_approved", stageKey: viewedAt };
   }
 
   if (

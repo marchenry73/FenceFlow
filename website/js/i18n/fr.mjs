@@ -1458,12 +1458,14 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
 
     // ---- Sales follow-up emails ----
     fuHead:'Courriels de relance commerciale',
-    fuBody:'Relance un client par courriel quand un prospect n\'a pas été contacté, qu\'un devis envoyé n\'a pas été ouvert, qu\'un devis ouvert n\'a pas été approuvé, ou qu\'un chantier approuvé n\'a pas encore d\'acompte. Rien ici n\'envoie quoi que ce soit tant que son propre interrupteur est désactivé, et un client qui s\'est désinscrit n\'est jamais contacté, quoi qu\'il en soit.',
+    fuBody:'Relance un client par courriel quand un prospect n\'a pas été contacté, qu\'un devis envoyé n\'a pas été ouvert, qu\'un devis ouvert n\'a pas été approuvé, ou qu\'un chantier approuvé n\'a pas encore d\'acompte. Peut aussi demander une nouvelle approbation quand le plan change après l\'accord du client. Rien ici n\'envoie quoi que ce soit tant que son propre interrupteur est désactivé, et un client qui s\'est désinscrit n\'est jamais contacté, quoi qu\'il en soit.',
     fuMasterLabel:'Activer les courriels de relance commerciale',
     fuKindLead:'Nouveau prospect non contacté',
     fuKindSentNoView:'Devis envoyé, non ouvert',
     fuKindViewedNotApproved:'Devis ouvert, non approuvé',
     fuKindApprovedNoDeposit:'Approuvé, sans acompte',
+    fuKindDrawingChanged:'Plan modifié après l\'approbation : demander une nouvelle approbation (hors plafond quotidien)',
+    fuDrawingChangedNotReady:'Enregistré, sauf le courriel sur un plan modifié. La base de données doit être mise à jour avant de pouvoir l\'activer.',
     fuDelayHours:'après (heures)', fuDelayDays:'après (jours)',
     fuQuietStart:'Début des heures de silence (local)', fuQuietEnd:'Fin des heures de silence (local)',
     fuTimezone:'Fuseau horaire', fuDailyCap:'Plafond quotidien (tous types confondus)', fuKindJobDoneReview:'Avis client (après le chantier)', fuReviewUrl:'Lien pour les avis (pour la demande)', fuReviewUrlHint:'Où la demande envoie le client. Sans ce lien, aucune demande ne peut être envoyée.', fuReviewNoLink:'Les demandes sont activées, mais le lien manque : rien ne sera envoyé avant que vous le colliez ici.',

@@ -60,6 +60,7 @@ function render(settings, { duePreview = [], jobs = WAITING_JOBS, sentLog = [], 
     jobs,
     cancelAsks: [],
     runOutQuotes: new Set(),
+    untoldDrawingChanges: () => null,
     dueFollowUp,            // the real one, not a stub that would agree with me
     jobBySync: () => null,
     followUpLog: sentLog,

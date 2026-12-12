@@ -20,10 +20,14 @@ export const FOLLOW_UP_KINDS = [
   "quote_viewed_not_approved",
   "approved_no_deposit",
   "job_done_review",
+  "drawing_changed",
 ];
 
 /** Must equal REVIEW_MAX_AGE_DAYS in the server copy. See it for why. */
 export const REVIEW_MAX_AGE_DAYS = 30;
+
+/** Must equal CHANGE_MAX_AGE_DAYS in the server copy. */
+export const CHANGE_MAX_AGE_DAYS = 14;
 
 export const DEFAULT_SETTINGS = {
   enabled: false,
@@ -37,6 +41,8 @@ export const DEFAULT_SETTINGS = {
   approved_no_deposit_days: 2,
   job_done_review_enabled: false,
   job_done_review_days: 3,
+  drawing_changed_enabled: false,
+  drawing_changed_hours: 2,
   review_url: "",
   quiet_hours_start: 21,
   quiet_hours_end: 8,
@@ -53,8 +59,9 @@ const daysSince = (iso, now) => hoursSince(iso, now) / 24;
     is off. Quiet hours and the daily cap are NOT checked here; see
     isQuietHour() and the caller. Same precedence order as the server copy:
     a job is checked against exactly one condition, the furthest-along one
-    that applies. */
-export function dueFollowUp(job, settings, now) {
+    that applies. `untold`: sync_ids of jobs whose customer has not yet been
+    told that the drawing changed; without it "drawing_changed" is never due. */
+export function dueFollowUp(job, settings, now, untold = null) {
   if (!settings.enabled) return null;
   if (job.deleted_at) return null;
   if (job.is_test_fixture) return null;
@@ -97,13 +104,27 @@ export function dueFollowUp(job, settings, now) {
     (!job.reapproval_required_at && (!!job.signed_at || job.status === "ACCEPTED"));
   if (saidYes) return null;
 
+  // The drawing changed after the yes: ask for it again, once things settle,
+  // and no nudge before that. The reasons are in the server copy.
+  const changedAt = untold && settings.drawing_changed_enabled && job.quote_token && !job.quote_approved_at
+    ? job.reapproval_required_at : null;
+  if (changedAt && untold?.has(job.sync_id) && daysSince(changedAt, now) <= CHANGE_MAX_AGE_DAYS) {
+    const waited = hoursSince(changedAt, now);
+    const settled = !job.updated_at || hoursSince(job.updated_at, now) >= 1 || waited >= 24;
+    return waited >= settings.drawing_changed_hours && settled
+      ? { kind: "drawing_changed", stageKey: changedAt } : null;
+  }
+  // Once told, the days until a reminder count from the change.
+  const viewedAt = changedAt && job.quote_viewed_at && new Date(changedAt) > new Date(job.quote_viewed_at)
+    ? changedAt : job.quote_viewed_at;
+
   if (
     settings.quote_viewed_not_approved_enabled &&
-    job.quote_viewed_at &&
+    viewedAt &&
     !job.quote_approved_at &&
-    daysSince(job.quote_viewed_at, now) >= settings.quote_viewed_not_approved_days
+    daysSince(viewedAt, now) >= settings.quote_viewed_not_approved_days
   ) {
-    return { kind: "quote_viewed_not_approved", stageKey: job.quote_viewed_at };
+    return { kind: "quote_viewed_not_approved", stageKey: viewedAt };
   }
 
   if (
@@ -169,25 +190,25 @@ export function underDailyCap(sentToday, dailyCap) {
     now if the rules were live, in the same order the edge function would
     reach them (jobs array order), honoring quiet hours and the daily cap
     the identical way send-follow-ups does -- a cap that's already reached
-    stops the whole preview, not just the jobs past the count. This is
+    stops everything but the "drawing changed" letter, which is news about her
+    own job and does not count toward the cap. This is
     read-only: it never claims a follow_up_log row and never sends anything.
     `sentToday` is the count already read from follow_up_log for today. */
-export function previewDueFollowUps(jobs, settings, now, sentToday) {
+export function previewDueFollowUps(jobs, settings, now, sentToday, untold = null) {
   if (!settings.enabled) return [];
   const offset = approximateUtcOffsetHours(settings.timezone, now);
   if (isQuietHour(now, settings.quiet_hours_start, settings.quiet_hours_end, offset)) {
     return [];
   }
   let remaining = settings.daily_cap - (sentToday || 0);
-  if (remaining <= 0) return [];
 
   const out = [];
   for (const job of jobs || []) {
-    if (remaining <= 0) break;
-    const due = dueFollowUp(job, settings, now);
-    if (!due) continue;
+    const due = dueFollowUp(job, settings, now, untold);
+    const counts = due?.kind !== "drawing_changed";
+    if (!due || (counts && remaining <= 0)) continue;
     out.push({ job_sync_id: job.sync_id, kind: due.kind, stageKey: due.stageKey });
-    remaining -= 1;
+    if (counts) remaining -= 1;
   }
   return out;
 }

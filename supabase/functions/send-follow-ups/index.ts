@@ -48,8 +48,10 @@ import {
   FollowUpJob,
   FollowUpSettings,
   approximateUtcOffsetHours,
+  buildJobEmail,
   dueFollowUp,
   isQuietHour,
+  jobEmailRefusal,
   quoteExpiryOf,
 } from "../_shared/follow-up-logic.ts";
 import { customerReplyTo } from "../_shared/mail/customer-reply.ts";
@@ -125,15 +127,48 @@ function refusalKind(status: number): "release" | "keep" | "unknown" {
   return "keep";
 }
 
-/** Removes a claim for a letter that certainly was not sent. Says whether it went. */
+/** Tries a write twice. Says whether it landed. */
 // deno-lint-ignore no-explicit-any
-async function releaseClaim(db: any, id: unknown): Promise<boolean> {
+async function twice(what: string, write: () => any): Promise<boolean> {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { error } = await db.from("follow_up_log").delete().eq("id", id);
+    const { error } = await write();
     if (!error) return true;
-    console.error("send-follow-ups: release claim", id, error.message);
+    console.error("send-follow-ups: " + what, error.message);
   }
   return false;
+}
+
+/**
+ * "YOUR DRAWING CHANGED" IS CLAIMED ON quote_reapprovals, not follow_up_log.
+ *
+ * follow_up_log is what the daily cap counts, and news about somebody's own
+ * job must not use up the nudges (r81 says why at length). So `tell_tried_at`
+ * (r86) is the claim, taken before sending, and `told_at` is written only once
+ * the provider has accepted the letter. The office reads told_at: a letter
+ * that was refused still reads "not told" there, and the alert stays up.
+ *
+ * Every outstanding change on the job is claimed together; one letter covers
+ * them. None left means the customer approved, or the office wrote first.
+ */
+// deno-lint-ignore no-explicit-any
+async function claimChange(db: any, companyId: string, jobSyncId: string) {
+  return await db.from("quote_reapprovals")
+    .update({ tell_tried_at: new Date().toISOString() })
+    .eq("company_id", companyId).eq("job_sync_id", jobSyncId)
+    .is("resolved_at", null).is("told_at", null).is("tell_tried_at", null)
+    .select("id, run_label");
+}
+
+/** The language of the contract email this customer was last sent, which is the
+ *  language she approved in. English when there is none or it can't be read. */
+// deno-lint-ignore no-explicit-any
+async function customerLang(db: any, companyId: string, jobSyncId: string): Promise<"en" | "es" | "fr"> {
+  const { data, error } = await db.from("quote_approval_emails")
+    .select("lang").eq("company_id", companyId).eq("job_sync_id", jobSyncId)
+    .not("lang", "is", null).order("attempted_at", { ascending: false }).limit(1);
+  if (error) console.error("send-follow-ups: read the customer's language", jobSyncId, error.message);
+  const lang = data?.[0]?.lang;
+  return lang === "es" || lang === "fr" ? lang : "en";
 }
 
 /**
@@ -197,6 +232,36 @@ const SUBJECT: Record<string, string> = {
   approved_no_deposit: "One more step to get your fence scheduled",
   job_done_review: "How did we do?",
 };
+
+/** The card every letter here is printed on, with the company's logo on top. */
+function letterHtml(inner: string, companyName: string, logoUrl: string | null): string {
+  return `<!doctype html><html><body style="margin:0;background:#F7F8FA;font-family:-apple-system,` +
+    `BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#12151A">` +
+    `<div style="max-width:34rem;margin:0 auto;padding:28px 20px">` +
+    `<div style="background:#fff;border:1px solid #E3E7ED;border-radius:12px;padding:26px">` +
+    (logoUrl
+      ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(companyName || "")}" ` +
+        `style="display:block;max-height:52px;max-width:200px;width:auto;border:0;margin:0 0 16px">`
+      : "") +
+    inner + `</div></div></body></html>`;
+}
+
+/** The HTML of a letter that was written as plain text, its one link made live. */
+function textLetterHtml(text: string, url: string, companyName: string, logoUrl: string | null): string {
+  const link = escapeHtml(url);
+  const inner = text.split(/\n{2,}/).map((p) =>
+    `<p>${escapeHtml(p).replace(/\n/g, "<br>").replace(link, () => `<a href="${link}">${link}</a>`)}</p>`).join("");
+  return letterHtml(inner, companyName, logoUrl);
+}
+
+/** A moment as a date in the customer's language, on the company's calendar. */
+function dateFor(iso: string, lang: string, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat(lang, { dateStyle: "long", timeZone }).format(new Date(iso));
+  } catch {
+    return ""; // an unreadable zone or date drops the clause, never the letter
+  }
+}
 
 function buildEmail(
   kind: string,
@@ -263,19 +328,11 @@ function buildEmail(
     : "";
   const linkText = link ? `\n${link.label}: ${link.url}\n` : "";
 
-  const html =
-    `<!doctype html><html><body style="margin:0;background:#F7F8FA;font-family:-apple-system,` +
-    `BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#12151A">` +
-    `<div style="max-width:34rem;margin:0 auto;padding:28px 20px">` +
-    `<div style="background:#fff;border:1px solid #E3E7ED;border-radius:12px;padding:26px">` +
-    (logoUrl
-      ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(companyName || "")}" ` +
-        `style="display:block;max-height:52px;max-width:200px;width:auto;border:0;margin:0 0 16px">`
-      : "") +
+  const html = letterHtml(
     `<p>${escapeHtml(body)}</p>${linkHtml}` +
     `<p style="font-size:12px;color:#8A93A0;margin-top:20px">` +
-    `If you'd rather not receive these, just reply and let us know.</p>` +
-    `</div></div></body></html>`;
+    `If you'd rather not receive these, just reply and let us know.</p>`,
+    companyName, logoUrl);
   const text = `${body}${linkText}\n\nIf you'd rather not receive these, just reply and let us know.`;
 
   return { subject, html, text };
@@ -402,11 +459,12 @@ Deno.serve(async (req) => {
       let remaining = settings.daily_cap - (sentToday ?? 0);
       if (remaining <= 0) {
         results.push({ company_id: companyId, skipped: "daily cap reached" });
-        continue;
+        // "Your drawing changed" is not a nudge and is not capped.
+        if (!settings.drawing_changed_enabled) continue;
       }
 
       const { data: company, error: companyErr } = await db
-        .from("companies").select("name, email, logo_path, is_sandbox").eq("id", companyId).maybeSingle();
+        .from("companies").select("name, email, phone, logo_path, is_sandbox").eq("id", companyId).maybeSingle();
       // Not read, so nobody knows whether this is a sandbox, whose name goes
       // on the letter or where a reply lands. Nothing is claimed: next run.
       if (companyErr) {
@@ -487,7 +545,7 @@ Deno.serve(async (req) => {
           // r47/r49: the review request reads these three.
           "completed_at, review_email_sent_at, cancelled_at, " +
           // A yes that was not given online, and what quoteExpiryOf reads.
-          "signed_at, reapproval_required_at, accepted_total, signed_contract_total" + more,
+          "signed_at, reapproval_required_at, accepted_total, signed_contract_total, updated_at" + more,
         )
         .eq("company_id", companyId)
         .eq("is_test_fixture", false)
@@ -525,33 +583,78 @@ Deno.serve(async (req) => {
       }
       const askedToCancel = new Set(asks.map((a) => a.job_sync_id));
 
+      // Customers whose approval a drawing change withdrew, and whom nobody has
+      // told: not the office (told_at) and not an earlier run (tell_tried_at).
+      let untold: Set<string> | null = null;
+      if (settings.drawing_changed_enabled) {
+        const { data: changes, error: changesErr } = await pagedRows<{ job_sync_id: string }>(() => db
+          .from("quote_reapprovals")
+          .select("job_sync_id")
+          .eq("company_id", companyId)
+          .is("resolved_at", null)
+          .is("told_at", null)
+          .is("tell_tried_at", null));
+        if (changesErr) {
+          console.error("send-follow-ups: read drawing changes", companyId, changesErr.message ?? String(changesErr));
+          results.push({ company_id: companyId, skipped: "could not read drawing changes" });
+          continue;
+        }
+        untold = new Set(changes.map((c) => c.job_sync_id));
+      }
+
       for (const j of jobs) {
-        if (remaining <= 0 || mailErrors.length) break;
+        if (mailErrors.length) break;
         if (askedToCancel.has(j.sync_id)) continue;
         // Run out: the page would refuse the approval this letter asks for. A
         // job that was agreed to or paid on never runs out, so no deposit or
         // review letter is lost.
         const facts = j as unknown as Record<string, unknown>;
         if (quoteExpiryOf(facts, facts, now.getTime()).expired) continue;
-        const due = dueFollowUp(j, settings, now);
+        const due = dueFollowUp(j, settings, now, untold);
         if (!due) continue;
+        const isChange = due.kind === "drawing_changed";
+        if (!isChange && remaining <= 0) continue;
         if (!timeLeft()) break; // before the claim, so nothing is left claimed-but-unsent
+
+        const quoteUrl = j.quote_token ? `${siteUrl}/quote.html?t=${j.quote_token}` : null;
+        // Asked before the claim: the office can still put the address or the
+        // company name right, and the letter then goes on the next run.
+        if (isChange) {
+          const why = jobEmailRefusal("reapproval_needed",
+            { recipient: j.email, companyName: company?.name ?? "", quoteUrl });
+          if (why) {
+            results.push({ company_id: companyId, job_sync_id: j.sync_id, kind: due.kind, skipped: why });
+            continue;
+          }
+        }
 
         // Claim the log row FIRST. If another run (or a retry) already
         // claimed this exact (company, job, kind, stageKey), the insert is
         // refused by the unique constraint and nothing is sent again.
-        const { data: claimed, error: claimErr } = await db
-          .from("follow_up_log")
-          .insert({
-            company_id: companyId,
-            job_sync_id: j.sync_id,
-            kind: due.kind,
-            stage_key: due.stageKey,
-            channel: "email",
-          })
-          .select("id")
-          .maybeSingle();
-        if (claimErr && (claimErr as any).code !== "23505") {
+        // The drawing letter's claim is its own (see claimChange).
+        let claimed: { id: string } | null = null;
+        let claimErr: { code?: string; message: string } | null = null;
+        let changes: { id: string; run_label?: string | null }[] = [];
+        if (isChange) {
+          const taken = await claimChange(db, companyId, j.sync_id);
+          claimErr = taken.error;
+          changes = taken.data ?? [];
+          claimed = changes[0] ?? null;
+        } else {
+          ({ data: claimed, error: claimErr } = await db
+            .from("follow_up_log")
+            .insert({
+              company_id: companyId,
+              job_sync_id: j.sync_id,
+              kind: due.kind,
+              stage_key: due.stageKey,
+              channel: "email",
+            })
+            .select("id")
+            .maybeSingle());
+        }
+        const changeIds = changes.map((c) => c.id);
+        if (claimErr && claimErr.code !== "23505") {
           // Nothing may go out unrecorded. The next job would meet the same
           // database, and a run that skipped every letter used to end green.
           console.error("send-follow-ups: claim log row", claimErr.message);
@@ -560,9 +663,25 @@ Deno.serve(async (req) => {
         }
         if (!claimed) continue; // 23505 = already sent for this stage
 
-        const quoteUrl = j.quote_token ? `${siteUrl}/quote.html?t=${j.quote_token}` : null;
-        const { subject, html, text } = buildEmail(
-          due.kind, j, company?.name ?? "", quoteUrl, settings.review_url || null, companyLogoUrl);
+        let subject: string, html: string, text: string;
+        if (isChange) {
+          const lang = await customerLang(db, companyId, j.sync_id);
+          // One line is named. With several, the page shows what changed.
+          const lines = [...new Set(changes.map((c) => String(c.run_label ?? "").trim()))];
+          ({ subject, text } = buildJobEmail("reapproval_needed", {
+            companyName: company?.name ?? "",
+            companyPhone: company?.phone,
+            customerName: j.customer_name,
+            quoteUrl,
+            changedOn: dateFor(due.stageKey, lang, settings.timezone),
+            runLabel: lines.length === 1 ? lines[0] : "",
+            paymentTaken: (j.amount_paid ?? 0) > 0.005,
+          }, lang));
+          html = textLetterHtml(text, quoteUrl ?? "", company?.name ?? "", companyLogoUrl);
+        } else {
+          ({ subject, html, text } = buildEmail(
+            due.kind, j, company?.name ?? "", quoteUrl, settings.review_url || null, companyLogoUrl));
+        }
 
         const payload = JSON.stringify({
           from: senderWithName(company?.name ?? "", mailFrom),
@@ -608,15 +727,30 @@ Deno.serve(async (req) => {
               // Certainly not sent, so the next run may try it again. A claim
               // that stays behind is a letter that never goes, so a failed
               // delete is tried twice and then said.
-              released = await releaseClaim(db, claimed.id);
+              const id = claimed.id;
+              released = await twice("release claim " + id, () => isChange
+                ? db.from("quote_reapprovals").update({ tell_tried_at: null }).in("id", changeIds)
+                : db.from("follow_up_log").delete().eq("id", id));
             }
             mailErrors.push(`mail provider answered ${res.status}` +
               (kind !== "release" ? " (may or may not have sent)"
                 : released ? " (nothing was sent; it will be retried next run)"
+                : isChange
+                ? ` (nothing was sent, and quote_reapprovals row ${claimed.id} could not be put back, so it will NOT be retried; the office still reads "not told")`
                 : ` (nothing was sent, and follow_up_log row ${claimed.id} could not be removed, so it will NOT be retried)`));
             break;
           }
           const sent = await res.json().catch(() => ({}));
+          if (isChange) {
+            // Now the customer HAS been told, and the office's alert says so.
+            const noted = await twice("write down that the customer was told, job " + j.sync_id, () => db
+              .from("quote_reapprovals")
+              .update({ told_at: new Date().toISOString(), told_to: j.email, told_message_id: String(sent?.id ?? "") })
+              .in("id", changeIds));
+            results.push({ company_id: companyId, job_sync_id: j.sync_id, kind: due.kind, sent: true,
+              ...(noted ? {} : { warning: "sent, but the office still reads that the customer was not told" }) });
+            continue;
+          }
           if (sent?.id) {
             // Only the provider's reference is lost; the claim already stops a second copy.
             const { error: idErr } = await db.from("follow_up_log")

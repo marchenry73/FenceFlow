@@ -3915,3 +3915,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** the question about the saved job can now pop up over the next job's sheet. Answer: it did before, with the wrong name in it; dropping it would lose the only prompt to collect the balance.
 - **Tests:** 18 new; all 8 in a538 and 5 in a539 failed before the fix, the rest are controls. No existing test changed. Full suite: 0 fail. Gates 28/28.
 - **Not checked:** a browser, a real card charge. Other job-sheet functions were searched for the same fault by their database and server calls, not read line by line.
+
+## 2026-12-12, cycle 19: a changed drawing asks the customer for a new yes (a540)
+- **What:** a sixth kind in send-follow-ups, off by default. One letter per change, claimed in a new column (`tell_tried_at`, r86) before sending; `told_at` is written only after the provider accepts it, so the office's alert stays honest. Same wording as the office's own letter, in the language of the customer's last contract email.
+- **Why:** the owner asked for this email. Until now a person had to notice and press a button, and the job stood still meanwhile.
+- **Choices:** it needs the follow-ups master switch and its own switch, because a new email to customers must not start by itself. It is not counted in the daily cap (r81 gives the reason). It respects quiet hours, opt-outs, requests to cancel and finished or cancelled jobs.
+- **Also fixed:** the office's letter put a whole sentence where the fence line's name belongs. Emptying the review link was ignored by the database function.
+- **Strongest argument against:** the letter can go while the office is still discussing the change with the customer. Answer: it waits two hours and for the job to be quiet, the hours can be raised to 72, and a letter sent by hand stops it.
+- **Tests:** 15 new. With the old line put back, the fence-line test failed and printed the broken sentence. The others test new behaviour, so there was no earlier version to fail. Three tests (a91, a521, a532) gained a stand-in for the new helper; no assertion changed. Full suite: 538 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** r86 on a real Postgres, real mail, a deployed function, Deno's type check, a browser. Android was not tried this cycle. The Spanish and French have not been read by a native speaker.
+- **Left behind:** `edit-a540.tmp.mjs` (empty), `webhook-edit.tmp.mjs` (empty) and `dash-before.tmp.html`, none committed. Running an edit script was refused, and deleting needs approval. Safe to delete.
