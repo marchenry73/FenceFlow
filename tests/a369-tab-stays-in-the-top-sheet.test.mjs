@@ -212,9 +212,9 @@ test("wiring: one document listener, after sheetEscape, and every sheet has stop
     "textarea:not([disabled])", "a[href]", "summary", "[tabindex]"]) {
     assert.ok(SHEET_FOCUSABLE_VALUE.includes(part), part);
   }
-  // Each of the 14 overlays opens with a sheet head holding a Close button, so a stop always exists.
+  // Each of the 15 overlays opens with a sheet head holding a Close button, so a stop always exists.
   const ids = [...SRC.matchAll(/<div class="overlay" id="(\w+)">/g)].map((m) => m[1]);
-  assert.equal(ids.length, 14);
+  assert.equal(ids.length, 15);
   for (const id of ids) {
     const at = SRC.indexOf('<div class="overlay" id="' + id + '">');
     const chunk = SRC.slice(at, at + 1500);

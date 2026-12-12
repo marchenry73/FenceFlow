@@ -352,6 +352,13 @@
     margin:0 0 12px;font-size:13px}
   #loadWarnings.on{display:block}
   .overlay{position:fixed;inset:0;background:rgba(15,24,38,.6);display:none;z-index:50;overflow-y:auto;padding:16px}
+  /* The colour sheet: its labels are choices to read, not field captions, and
+     .sub is only styled inside a .panel. */
+  #runColorOverlay .sub{font-size:13px;color:var(--muted);margin:4px 0 0;overflow-wrap:anywhere}
+  #runColorOverlay .rc-choice{align-items:flex-start;gap:10px;min-height:44px;margin:0;padding:10px 0;cursor:pointer;
+    color:var(--text);font-size:15px;font-weight:400;text-transform:none;letter-spacing:0}
+  #runColorOverlay .rc-choice input{width:auto;flex:none;margin:3px 0 0}
+  #runColorOverlay #rc_rows .rc-choice{display:flex;border-bottom:1px solid var(--line)}
   .overlay.on{display:block}
   .sheet{max-width:900px;margin:0 auto;background:var(--surface-2);border-radius:12px;overflow:hidden}
   .sheet-head{background:var(--brand-ink);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:2}
@@ -5069,6 +5076,29 @@
   </div>
 </div></div>
 
+<!-- THE COLOUR OF A RUN. Its own sheet rather than a field in the one above,
+     because that one refuses a run with typed footage, and a colour change
+     does not withdraw the customer's approval the way a drawing change does. -->
+<div class="overlay" id="runColorOverlay"><div class="sheet" style="max-width:560px">
+  <div class="sheet-head"><b id="rc_head" data-t="rcHead">Fence colour</b>
+    <button class="btn btn-sm btn-ghost" id="rc_close" type="button" data-t="ciCloseBtn">Close</button></div>
+  <div class="sheet-body">
+    <div class="msg" id="rc_msg"></div>
+    <p class="sub" id="rc_warn" style="display:none;color:var(--orange-dk);font-weight:600"></p>
+    <p class="sub" id="rc_sub"></p>
+    <div id="rc_rows" role="radiogroup" aria-labelledby="rc_head"></div>
+    <label for="rc_other" style="margin-top:12px" data-t="rcOther">Another colour</label>
+    <input id="rc_other" maxlength="60" autocomplete="off" style="min-height:44px">
+    <p class="sub" id="rc_hint"></p>
+    <label class="rc-choice" id="rc_allRow" style="display:none">
+      <input type="checkbox" id="rc_all"> <span id="rc_allLbl"></span></label>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn btn-sm btn-ghost" id="rc_cancel" type="button" data-t="reCancelBtn">Cancel</button>
+    <button class="btn" id="rc_save" type="button" data-t="rcSave">Save the colour</button>
+  </div>
+</div></div>
+
 <div class="overlay" id="wizOverlay"><div class="sheet" style="max-width:760px">
   <div class="sheet-head">
     <!-- No data-t on the title or on Next: both change with the job and the
@@ -5594,6 +5624,7 @@ import {
   buildJobEmail, jobEmailRefusal, JOB_EMAIL_REFUSAL_REASON,
 } from './js/lib/job-emails.mjs';
 import { buildPhotosEmail } from './js/lib/photos-email.mjs';
+import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -5960,6 +5991,8 @@ async function setLang(code) {
   // The run editor sits over the job sheet; rebuilt from its edited copy.
   try { runEditRepaintForLang(); }
   catch (e) { console.error('setLang: could not redraw the run editor:', e); }
+  try { runColorRepaintForLang(); }
+  catch (e) { console.error('setLang: could not redraw the colour sheet:', e); }
   // The email composer: its From labels, file list and job chip. Never what
   // was typed. See repaintComposeForLang.
   try { repaintComposeForLang(); }
@@ -23801,7 +23834,9 @@ function jobRunsHtml(jr, pxPerFoot){
     return `<div class="run-card">
       <div class="run-card-head">
         <strong>${esc(r.label)||esc(tr('opUntitledRun'))}</strong>
-        <span class="sub">${esc(wizFenceTypeLabel(r.fence_type))}${r.is_teardown?' · '+esc(tr('opTeardownWord')):''}</span>
+        <span class="sub">${esc(wizFenceTypeLabel(r.fence_type))}${String(r.color_or_finish||'').trim()
+          ? ' · '+esc(String(r.color_or_finish).trim()) : ''}${r.is_teardown?' · '+esc(tr('opTeardownWord')):''}</span>
+        ${canEdit() && !r.is_teardown ? `<button class="btn btn-sm btn-grey" type="button" data-runcolor="${esc(r.sync_id)}">${esc(tr('rcBtn'))}</button>` : ''}
         ${canEdit() ? `<button class="btn btn-sm btn-grey" type="button" data-runedit="${esc(r.sync_id)}">${esc(tr('reEditBtn'))}</button>` : ''}
       </div>
       <canvas class="run-canvas" id="runCanvas_${i}" width="640" height="220"></canvas>
@@ -24114,6 +24149,141 @@ $('re_save').addEventListener('click', async () => {
   if (jobId && $('jobOverlay').classList.contains('on')) showJob(jobId);
   if (jobId) await repriceAfterRunChange(jobId);
 });
+
+/* =================== THE COLOUR OF A RUN ====================================
+   The phone has had this since 17 Nov 2026; the office could only type a
+   colour while making a new job, and never saw which colour a run had.
+
+   The rows are what the company's own catalog stocks for this fence type,
+   with a panel's price, and the parts it does NOT stock in that colour --
+   pricing uses another colour for those without asking, so it is said here,
+   while the choice is being made. Same rule as the phone's picker:
+   website/js/lib/fence-colours.mjs. */
+let runColor = null;
+
+/** What one colour costs and lacks, in a sentence. Shared with the wizard. */
+function colourFacts(o){
+  const bits = [];
+  if (canSeeMoney()) bits.push(o.panelPrice != null ? tr('rcPanelFrom', money(o.panelPrice)) + '.' : tr('rcNoPanel'));
+  bits.push(o.missingRoles.length
+    ? tr('rcMissing', o.missingRoles.map(catRoleLabel).join(', ')) : tr('rcCoversAll'));
+  return bits.join(' ');
+}
+
+function runColorOpen(syncId){
+  // The same gate as the run editor, and for the same reason: see runEditOpen.
+  if (!canEdit()) { msg('jobRunsMsg', tr('attnCannotFlip'), 'err'); return; }
+  const run = (runs || []).find(r => r.sync_id === syncId && !r.deleted_at);
+  if (!run || !openJob) { msg('jobRunsMsg', tr('reRunGone'), 'err'); return; }
+  const options = colourOptions(catalog, run.fence_type);
+  const stored = String(run.color_or_finish || '').trim();
+  const hit = matchColour(options, stored);
+  runColor = { run, options, jobId: openJob.id,
+    // Not while a drawing change is waiting on them: they will be asked again.
+    agreed: !openJob.reapproval_required_at && !!(openJob.quote_approved_at || openJob.signed_at),
+    siblings: (runs || []).filter(r => r.job_sync_id === run.job_sync_id && !r.deleted_at
+      && !r.is_teardown && r.fence_type === run.fence_type && r.sync_id !== run.sync_id),
+    // `typed` is text the catalog doesn't stock; everything else is a row.
+    pick: hit ? hit.colour : '', typed: hit ? '' : stored };
+  $('rc_other').value = runColor.typed;
+  $('rc_all').checked = false;
+  $('rc_save').disabled = false;
+  $('rc_msg').className = 'msg'; $('rc_msg').textContent = '';
+  runColorPaint();
+  $('runColorOverlay').classList.add('on');
+}
+
+/** The colour Save would write: a stocked one in the catalog's own spelling,
+    because pricing matches on it exactly, or else what was typed. */
+function runColorWanted(){
+  const hit = matchColour(runColor.options, runColor.typed);
+  return hit ? hit.colour : (runColor.typed.trim() || runColor.pick);
+}
+
+function runColorPaint(){
+  if (!runColor) return;
+  const { run, options, siblings, agreed } = runColor;
+  const type = wizFenceTypeLabel(run.fence_type);
+  const want = runColorWanted();
+  const row = (value, name, facts) => '<label class="rc-choice"><input type="radio" name="rc_pick" value="'
+    + esc(value) + '"' + (value === want ? ' checked' : '') + '><span><b>' + esc(name)
+    + '</b><br><span class="sub">' + esc(facts) + '</span></span></label>';
+  $('rc_rows').innerHTML = options.map(o => row(o.colour, o.colour, colourFacts(o))).join('')
+    + row('', tr('rcNone'), tr('rcNoneSub'));
+  $('rc_sub').textContent = options.length ? tr('rcSub', type) : tr('rcEmpty', type);
+  $('rc_warn').style.display = agreed ? '' : 'none';
+  $('rc_warn').textContent = agreed ? tr('rcAgreedWarn') : '';
+  $('rc_allRow').style.display = siblings.length ? 'flex' : 'none';
+  $('rc_allLbl').textContent = siblings.length ? tr('rcAll', type) : '';
+  $('rc_hint').textContent = want && !matchColour(options, want) ? tr('rcOtherHint') : '';
+}
+
+/* A language change with the sheet open: every word is repainted from what is
+   chosen; what was typed stays. #rc_msg reports the last action, so it stays. */
+function runColorRepaintForLang(){
+  if (runColor && $('runColorOverlay').classList.contains('on')) runColorPaint();
+}
+
+function runColorClose(){
+  runColor = null;
+  $('runColorOverlay').classList.remove('on');
+}
+
+$('rc_rows').addEventListener('change', (e) => {
+  if (!runColor || !e.target || e.target.name !== 'rc_pick') return;
+  runColor.pick = e.target.value;
+  runColor.typed = '';
+  $('rc_other').value = '';
+  $('rc_hint').textContent = '';
+});
+$('rc_other').addEventListener('input', () => {
+  if (!runColor) return;
+  runColor.typed = $('rc_other').value;
+  // Typed out again, the choice falls back to "no colour", and the row shows it.
+  runColor.pick = '';
+  runColorPaint();
+});
+$('rc_close').addEventListener('click', runColorClose);
+$('rc_cancel').addEventListener('click', runColorClose);
+$('rc_save').addEventListener('click', runColorSave);
+$('jobRuns').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-runcolor]');
+  if (btn) runColorOpen(btn.dataset.runcolor);
+});
+
+async function runColorSave(){
+  if (!runColor) return;
+  if (!canEdit()) { msg('rc_msg', tr('attnCannotFlip'), 'err'); return; }
+  const mine = runColor, { run, siblings, jobId } = mine;
+  const want = runColorWanted();
+  const targets = [run].concat($('rc_all').checked ? siblings : [])
+    .filter(r => String(r.color_or_finish || '') !== want);
+  if (!targets.length) { runColorClose(); return; }
+  $('rc_save').disabled = true;
+  msg('rc_msg', tr('satSaving'), 'working');
+  let wr;
+  // .select(), so a run deleted on a phone meanwhile is not reported as saved.
+  try {
+    wr = await db.from('fence_runs').update({ color_or_finish: want })
+      .in('id', targets.map(r => r.id)).is('deleted_at', null).select('id');
+  } catch (e) {
+    wr = { error: { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') } };
+  }
+  const why = wr.error ? wr.error.message : !(wr.data || []).length ? tr('reRunGone') : '';
+  // Closed while the write was out, perhaps with another run open in it: that
+  // sheet is left alone, and a failure is said where it can still be seen.
+  if (runColor === mine) $('rc_save').disabled = false;
+  if (why) {
+    if (runColor === mine) msg('rc_msg', tr('rcSaveFailed', why), 'err');
+    else savedNote(tr('rcSaveFailed', why), 'err');
+    return;
+  }
+  if (runColor === mine) runColorClose();
+  try { await loadAll(); }
+  catch (e) { console.warn('loadAll after a colour change failed:', e); }
+  if ($('jobOverlay').classList.contains('on') && openJob && String(openJob.id) === String(jobId)) showJob(jobId);
+  await repriceAfterRunChange(jobId);
+}
 
 /* THE FENCE CHANGED, SO THE PRICE HAS TO.
 
@@ -25968,6 +26138,26 @@ function wizWireBuild(){
   $('wz_save_tpl').addEventListener('change', ()=>{
     $('wz_save_tpl_name').style.display = $('wz_save_tpl').checked ? '' : 'none';
   });
+  wizWireColour();
+}
+
+/** The Build step's colour box offers what the catalog stocks for this fence
+    type, and says what the typed colour costs and lacks. Changing the fence
+    type redraws the step, so the list is always for the type on screen. */
+function wizWireColour(){
+  const box = $('wz_color');
+  const options = colourOptions(catalog, wiz.spec.fence_type);
+  if (!box || !options.length) return;
+  box.setAttribute('list', 'wz_color_list');
+  box.insertAdjacentHTML('afterend', '<datalist id="wz_color_list">'
+    + options.map(o => '<option value="' + esc(o.colour) + '"></option>').join('')
+    + '</datalist><p class="sub" id="wz_color_hint" style="margin:4px 0 0"></p>');
+  const paint = () => {
+    const hit = matchColour(options, box.value);
+    $('wz_color_hint').textContent = hit ? colourFacts(hit) : box.value.trim() ? tr('rcOtherHint') : '';
+  };
+  box.addEventListener('input', paint);
+  paint();
 }
 
 async function wizSaveBuild(){

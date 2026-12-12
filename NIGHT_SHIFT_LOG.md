@@ -3899,3 +3899,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** a quick correction now changes a quote that is already out, without a preview. Answer: the sheet asks first and says so, and the approval was being withdrawn anyway; the old price was the wrong one to leave up.
 - **Tests:** 8 new; the ones for each fault failed before the fix. a367, a377 and a378 gained a stand-in for the new helper; no assertion changed. Full suite: 0 fail. Gates 28/28.
 - **Not checked:** the real price-job or database trigger (the test copies its rule), a browser. When pricing is refused, the reason inside the message is in English, as it already was elsewhere.
+
+## 2026-12-12, cycle 17: the office can choose a fence's colour (a537)
+- **What:** a "Colour" sheet per fence on the job sheet, the colour shown on each fence's card, and the same list in the new-client wizard. The rule is the phone's `RunColourOptions`, copied to `website/js/lib/fence-colours.mjs`.
+- **Why:** the owner asked for the colour on all fences, with prices. The phone had it. The office could only type one while making a job, and a satellite-measured fence got none at all.
+- **Choice:** a separate sheet, not a field in "Correct this run", because that one refuses fences with typed footage and withdraws the approval.
+- **Strongest argument against:** the rule now lives in two places, Kotlin and JavaScript. Answer: the test runs the main cases of the phone's own test against the copy.
+- **Tests:** 19 new. Existing tests changed: a368, a369 and a370 count the office's sheets and ask that any new one has a Close button; the count went from 14 to 15 and their checks now cover the new sheet. Full suite: 0 fail. Gates 28/28.
+- **Not checked:** a browser, light/dark or 360px by eye. The Spanish and French have not been read by a native speaker.

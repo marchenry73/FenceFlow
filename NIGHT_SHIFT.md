@@ -98,7 +98,10 @@
   - [x] (cycle 10, a524) Found on the way: the alert switches and the dismissed setup reminders never said when they had not saved, and after a failed load the next press erased every choice made before. Both fixed.
   - [ ] By eye, light and dark, at 360px, en/es/fr: the briefing on Home with more than three lines in a section, and its switches at the bottom of Your alerts.
 - [ ] (r) No single place to choose what the crew sees.
-- [ ] (r) Fence colour: set in the app, no control in the office.
+- [x] (cycle 17, a537) Fence colour in the office. Each fence on the job sheet shows its colour and has a "Colour" button: the colours in the company's catalog, the price of a panel, and which parts are missing in that colour. It can be used on every fence of that type at once, and the job is re-priced. The new-client wizard's colour box offers the same list. No SQL. OWNER: deploy the website.
+  - [ ] By eye, light and dark, at 360px, en/es/fr: job sheet, Fence Runs, "Colour"; and the colour box on the wizard's Build step.
+  - [ ] (cycle 17) After the customer has agreed, a new colour does not ask them again (the database does not count colour as a change to the drawing). The sheet warns the office. OWNER DECISION: should it ask them again?
+  - [ ] (cycle 17) The template dialog and the Business setup wizard still have a plain colour box, without the list.
 - [ ] (r) Customer signature at the START walkthrough: ticks only. The end one has a signature.
 - [ ] (r) App only, so not for tonight: Google sign-in, scheduled email, balance request on completion, crew alerts dismissed on one phone coming back on another.
 - [ ] (r) Text messages open the phone's own app; nothing is sent by the server. QuickBooks is a file export, not a sync. Scanned PDF price lists are refused.

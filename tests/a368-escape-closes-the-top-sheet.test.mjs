@@ -123,7 +123,7 @@ test("the typing selector covers text entry but not checkboxes or buttons", () =
 
 test("every overlay sheet has a Close button the handler can find, and it is wired once", () => {
   const ids = [...SRC.matchAll(/<div class="overlay" id="(\w+)">/g)].map((m) => m[1]);
-  assert.equal(ids.length, 14, "14 overlay sheets today; add a Close button to any new one");
+  assert.equal(ids.length, 15, "15 overlay sheets today; add a Close button to any new one");
   for (const id of ids) {
     const at = SRC.indexOf(`<div class="overlay" id="${id}">`);
     const head = SRC.slice(at, SRC.indexOf("</div>", SRC.indexOf('class="sheet-head"', at)) + 6);

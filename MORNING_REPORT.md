@@ -3593,4 +3593,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** deploy send-follow-ups, attention-sweep, lead-intake and create-payment-link, then the website. No SQL.
 - **2026-12-12, cycle 17: correcting a fence in the office now changes its price.** "Correct this run" said it re-priced the job, but it didn't. If the customer had already approved, they were asked to approve the new fence at the old price. The satellite tool and "Put this drawing back" had the same fault. Now all three price the job straight away, and tell you if they can't. Tests pass; not looked at in a browser.
   - **You need to:** deploy the website. No SQL. Worth a look: any job whose fence was corrected in the office and then approved without a re-price.
+- **2026-12-12, cycle 17: you can choose the fence colour in the office.** Each fence on a job sheet now shows its colour and has a "Colour" button, with the colours in your catalog, the price of a panel, and the parts you don't have in that colour. You can use it on every fence of that type at once, and the job is re-priced. Tests pass; not looked at in a browser.
+  - **You need to:** deploy the website. No SQL. And decide: if you change the colour after the customer agreed, should they be asked again? Today they are not, and the office sees a warning.
 

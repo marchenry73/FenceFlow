@@ -205,8 +205,8 @@ test("wiring: one observer on every overlay's class, after the Tab trap; it only
   const wire = SRC.slice(at, at + 300);
   assert.match(wire, /document\.querySelectorAll\('\.overlay'\)\.forEach/);
   assert.match(wire, /attributeFilter: \['class'\]/);
-  // All 14 overlays carry the class the observer selects.
-  assert.equal([...SRC.matchAll(/<div class="overlay" id="(\w+)">/g)].length, 14);
+  // All 15 overlays carry the class the observer selects.
+  assert.equal([...SRC.matchAll(/<div class="overlay" id="(\w+)">/g)].length, 15);
   const body = grab("sheetFocusReturn");
   assert.doesNotMatch(body, /classList\.(add|remove|toggle)|\.click\(/);
 });
