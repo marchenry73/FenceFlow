@@ -1542,6 +1542,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     billProcNotSetUpMsg:'Su dueño todavía no ha configurado los pagos con tarjeta.',
     billProcThroughMsg:'Los pagos con tarjeta pasan por %s.',
     billProcConnectedWord:'conectado', billProcChosenWord:'elegido',
+    billConnectSquareAgainBtn:'Conectar Square de nuevo',
     billConnectSquareBtn:'Conectar mi cuenta de Square', billConnectStripeBtn:'Conectar mi cuenta de Stripe',
     billOpeningMsg:'Abriendo %s…', billCouldNotOpenMsg:'No se pudo abrir %s en este momento.',
     billCouldNotReachMsg:'No se pudo contactar a %s: %s',

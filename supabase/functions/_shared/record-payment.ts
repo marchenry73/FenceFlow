@@ -16,6 +16,9 @@
  * webhook signature BEFORE calling in.
  */
 
+// For square-webhook, which takes everything it shares about payments from here.
+export { currentSquareToken } from "./square-token.ts";
+
 /**
  * A money write that is allowed to fail loudly.
  *

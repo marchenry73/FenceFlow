@@ -1542,6 +1542,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     billProcNotSetUpMsg:'Votre propriétaire n\'a pas encore configuré les paiements par carte.',
     billProcThroughMsg:'Les paiements par carte passent par %s.',
     billProcConnectedWord:'connecté', billProcChosenWord:'choisi',
+    billConnectSquareAgainBtn:'Reconnecter Square',
     billConnectSquareBtn:'Connecter mon compte Square', billConnectStripeBtn:'Connecter mon compte Stripe',
     billOpeningMsg:'Ouverture de %s…', billCouldNotOpenMsg:'Impossible d\'ouvrir %s pour l\'instant.',
     billCouldNotReachMsg:'Impossible de joindre %s : %s',

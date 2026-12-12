@@ -1556,6 +1556,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     billProcNotSetUpMsg:'Your owner has not set up card payments yet.',
     billProcThroughMsg:'Card payments go through %s.',
     billProcConnectedWord:'connected', billProcChosenWord:'chosen',
+    billConnectSquareAgainBtn:'Connect Square again',
     billConnectSquareBtn:'Connect my Square account', billConnectStripeBtn:'Connect my Stripe account',
     billOpeningMsg:'Opening %s…', billCouldNotOpenMsg:'Could not open %s just now.',
     billCouldNotReachMsg:'Could not reach %s: %s',

@@ -10,6 +10,7 @@
  * payment links on the contractor's account and to hear when one is paid.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import { parkedState } from "../_shared/square-token.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -91,11 +92,14 @@ Deno.serve(async (req) => {
        true, and an existing row keeps what it had, which is also true.
        OMITTED rather than nulled -- an explicit null beats the default and
        would fail the NOT NULL. */
-    const { error: parkError } = await admin.from("payment_connections").upsert({
+    const { data: held, error: heldError } = await admin.from("payment_connections")
+      .select("refresh_token").eq("company_id", profile.company_id).maybeSingle();
+    const { error: parkError } = heldError ? { error: heldError } : await admin.from("payment_connections").upsert({
       company_id: profile.company_id,
-      // Parked where the refresh token will go. No client can read this table,
-      // and the real token overwrites it when the exchange completes.
-      refresh_token: `pending:${state}`,
+      // Parked where the refresh token will go, with the one it displaces kept
+      // beside it. No client can read this table, and the real token
+      // overwrites both when the exchange completes.
+      refresh_token: parkedState(state, held?.refresh_token),
       updated_at: new Date().toISOString(),
     }, { onConflict: "company_id" });
     // Not parked, the way back from Square would only ever say "expired".
@@ -131,13 +135,16 @@ Deno.serve(async (req) => {
       Response.redirect(`${site}/dashboard.html?square=${encodeURIComponent(msg)}`, 302);
 
     if (denied) return back("cancelled");
-    if (!code || !state) return back("failed");
+    // The state is put in a pattern below, so it must be exactly the kind of
+    // value we hand out: a "%" here would match somebody else's sign-in.
+    if (!code || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(state)) return back("failed");
 
     // Which company started this. Anything else is somebody replaying a link.
+    // A pattern, because the refresh token it displaced may follow it.
     const { data: conn } = await admin
       .from("payment_connections")
       .select("company_id")
-      .eq("refresh_token", `pending:${state}`)
+      .like("refresh_token", `pending:${state}%`)
       .maybeSingle();
     if (!conn?.company_id) return back("expired");
 
@@ -169,17 +176,8 @@ Deno.serve(async (req) => {
       external_id: String(body.merchant_id ?? ""),
       access_token: body.access_token,
       refresh_token: body.refresh_token ?? null,
-      /* Stored, and NOT YET USED BY ANYTHING. Square's tokens expire after 30
-         days. This used to say that storing the expiry "is what makes an
-         unattended refresh possible, rather than finding out when a customer's
-         payment fails" -- but no function in this project reads
-         token_expires_at or exchanges refresh_token for a new one; these two
-         columns have only ever been written, here and by the manual connect.
-         So finding out when a customer's payment fails is exactly what
-         happens, on day 30, and create-payment-link now at least says the
-         token is dead instead of blaming the account. The columns are kept
-         because they are what a refresh will need; the claim that one exists
-         is removed. */
+      // Square's tokens expire after 30 days. currentSquareToken
+      // (_shared/square-token.ts) reads this and the refresh token to renew.
       token_expires_at: body.expires_at ?? null,
       display_name: displayName,
       connected_at: new Date().toISOString(),

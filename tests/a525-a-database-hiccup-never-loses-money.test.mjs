@@ -14,6 +14,7 @@ import { stripTypeScriptTypes } from "node:module";
 import { createHmac } from "node:crypto";
 import * as recordPayment from "../supabase/functions/_shared/record-payment.ts";
 import * as pushRecipients from "../supabase/functions/_shared/push-recipients.ts";
+import * as squareToken from "../supabase/functions/_shared/square-token.ts";
 
 const CO = "c0000000-0000-4000-8000-000000000001", JOB = "JOB-1";
 const STRIPE_SECRET = "whsec_placeholder", SQUARE_KEY = "square_key_placeholder", SQUARE_URL = "https://fn.test/square-webhook";
@@ -30,7 +31,7 @@ function load(name, { db, env = {}, fetchImpl }) {
   const given = { createClient: () => db };
   const importRe = /^import\s*\{([\s\S]*?)\}\s*from\s*"([^"]+)";?[ \t]*$/gm;
   for (const [, list, from] of js.matchAll(importRe)) {
-    const module = { "../_shared/record-payment.ts": recordPayment, "../_shared/push-recipients.ts": pushRecipients }[from];
+    const module = { "../_shared/record-payment.ts": recordPayment, "../_shared/push-recipients.ts": pushRecipients, "../_shared/square-token.ts": squareToken }[from];
     for (const n of list.split(",").map((s) => s.trim()).filter(Boolean)) {
       if (n !== "createClient") { assert.ok(module && n in module, `${n} from ${from}`); given[n] = module[n]; }
     }
@@ -323,12 +324,12 @@ test("a company that could not be read is never sold a second subscription", asy
 test("connecting an account says connected only when it was saved", async () => {
   for (const [fn, word, token] of [["square-oauth", "square", { access_token: "t", merchant_id: "M1" }], ["stripe-connect", "stripe", { stripe_user_id: "acct_1" }]]) {
     for (const [error, said] of [[null, "connected"], [{ message: "connection reset" }, "failed"]]) {
-      const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { company_id: CO }, error: null }),
+      const q = { select: () => q, eq: () => q, like: () => q, maybeSingle: async () => ({ data: { company_id: CO }, error: null }),
         update: () => ({ eq: async () => ({ error }) }) };
       const env = Object.fromEntries([...readFileSync(new URL(`../supabase/functions/${fn}/index.ts`, import.meta.url), "utf8")
         .matchAll(/Deno\.env\.get\("([A-Z_]+)"\)/g)].map((m) => [m[1], "https://site.test"]));
       const res = await quiet(() => load(fn, { db: { from: () => q }, env, fetchImpl: async () => Response.json(token) })(
-        new Request("https://fn.test/x?action=callback&code=c&state=s")));
+        new Request("https://fn.test/x?action=callback&code=c&state=" + CO)));
       assert.equal(new URL(res.headers.get("location")).searchParams.get(word), said, `${fn} ${said}`);
     }
   }

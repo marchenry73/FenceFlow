@@ -6,6 +6,7 @@ import { stripTypeScriptTypes } from "node:module";
 import * as quoteDeposit from "../supabase/functions/_shared/quote-deposit.ts";
 import * as jobPush from "../supabase/functions/_shared/job-push.ts";
 import * as paymentsReady from "../supabase/functions/_shared/payments-ready.ts";
+import * as squareToken from "../supabase/functions/_shared/square-token.ts";
 
 export const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 export const CO = "c0000000-0000-4000-8000-000000000001";
@@ -15,7 +16,7 @@ export const APPROVED = "2026-12-01T12:00:00Z";
 
 /** `fetchImpl` is the processor. `crash` names a table whose reads throw;
  *  `readErrors` maps a table to the error its reads answer. */
-export function world(fn, { job = {}, conn = null, fetchImpl = async () => new Response("{}"), getUser, crash, readErrors = {}, asks = [] } = {}) {
+export function world(fn, { job = {}, conn = null, fetchImpl = async () => new Response("{}"), getUser, crash, readErrors = {}, asks = [], env = {} } = {}) {
   const tables = {
     companies: [{ id: CO, name: "Test Fence Co", subscription_plan: "crew" }],
     profiles: [{ id: "user-1", company_id: CO, role: "OWNER" }],
@@ -30,6 +31,12 @@ export function world(fn, { job = {}, conn = null, fetchImpl = async () => new R
     eq(k, v) { this.filters.push((r) => String(r[k]) === String(v)); return this; }
     is(k, v) { this.filters.push((r) => (v === null ? r[k] == null : r[k] === v)); return this; }
     insert(p) { (tables[this.name] ??= []).push({ ...p }); return Promise.resolve({ data: null, error: null }); }
+    like(k, v) { this.filters.push((r) => String(r[k]).startsWith(v.replace(/%$/, ""))); return this; }
+    upsert(p, { onConflict }) {
+      const old = (tables[this.name] ??= []).find((r) => r[onConflict] === p[onConflict]);
+      if (old) Object.assign(old, p); else tables[this.name].push({ ...p });
+      return Promise.resolve({ data: null, error: null });
+    }
     update(p) { this.payload = p; return this; }
     maybeSingle() { this.one = true; return this.run(); }
     single() { return this.maybeSingle(); }
@@ -49,7 +56,7 @@ export function world(fn, { job = {}, conn = null, fetchImpl = async () => new R
     auth: { getUser: getUser ?? (async () => ({ data: { user: { id: "user-1" } }, error: null })) },
     storage: { from: () => ({ createSignedUrl: async () => ({ data: null }) }) },
   };
-  const shared = { ...quoteDeposit, ...jobPush, ...paymentsReady, moneyDevices: async () => [], jobDevices: async () => [] };
+  const shared = { ...quoteDeposit, ...jobPush, ...paymentsReady, ...squareToken, moneyDevices: async () => [], jobDevices: async () => [] };
   const names = [];
   const js = stripTypeScriptTypes(read(`supabase/functions/${fn}/index.ts`))
     .replace(/^import\s*\{([\s\S]*?)\}\s*from\s*"([^"]+)";?[ \t]*$/gm, (_, list, from) => {
@@ -58,10 +65,10 @@ export function world(fn, { job = {}, conn = null, fetchImpl = async () => new R
     }).replace(/^export /gm, "");
   let handler;
   const said = [];
-  const Deno = { env: { get: (k) => (k === "STRIPE_SECRET_KEY" ? "sk_test_placeholder" : undefined) }, serve: (h) => { handler = h; } };
+  const Deno = { env: { get: (k) => (k === "STRIPE_SECRET_KEY" ? "sk_test_placeholder" : env[k]) }, serve: (h) => { handler = h; } };
   new Function("Deno", "createClient", "fetch", "console", ...names, js)(Deno, () => db, fetchImpl,
     { ...console, log() {}, error: (...a) => said.push(a.join(" ")) }, ...names.map((n) => shared[n]));
-  const call = (init) => handler(new Request(`https://fn.test/${fn}?t=${TOKEN}`, init));
+  const call = (init, query = `t=${TOKEN}`) => handler(new Request(`https://fn.test/${fn}?${query}`, init));
   return {
     tables, said, call,
     post: async (body, headers = {}) => {

@@ -3567,4 +3567,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 10: a short database failure can no longer lose a payment.** If the database failed at the moment Stripe or Square reported a payment, refund, chargeback or subscription, we answered "ok" and it was never recorded. Now they are told to send it again. The same fault could have sold a company a second subscription; that is closed too. Tests pass (523 files, 0 fail); not tried against real Stripe or Square.
   - **You need to:** deploy stripe-webhook, square-webhook, create-checkout-session, square-oauth and stripe-connect. No SQL.
   - Payments already missed this way are not recovered. If a job looks unpaid but the customer paid, compare it with your Stripe or Square list.
+- **2026-12-12, cycle 10: companies on Square no longer lose card payments after 30 days.** Square's access runs out after a month and nothing renewed it. It now renews itself, and Billing has a "Connect Square again" button, which was missing. Tests pass (524 files, 0 fail); not tried against real Square or looked at in a browser.
+  - **You need to:** deploy create-payment-link, square-webhook and square-oauth, then the website. No SQL.
+  - If a company on Square has already stopped taking cards, try one payment link first. If it still refuses, the owner should press "Connect Square again".
 

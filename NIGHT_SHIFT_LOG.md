@@ -3816,3 +3816,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing test changed:** two tests in a26 were marked "GAP, should flip" and described the old behaviour. I flipped them. Full suite 523 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **Not checked:** real Stripe or Square, a deployed function, Deno's type check.
 - **Left behind:** `webhook-edit.tmp.mjs`, an empty untracked file of mine. Deleting needs approval here.
+
+## 2026-12-12, cycle 10: Square stays connected after 30 days (a526)
+- **What:** new `_shared/square-token.ts` renews a Square access token when it is about to be used and is over a week old. If Square refuses, the token we hold is used. Billing shows "Connect Square again" for a connected Square account. Starting that and giving up keeps the present connection's renewal key.
+- **Why:** nothing ever used the stored renewal key, so card payments stopped on day 30. Square's documentation says these keys last until revoked and can be used more than once: https://developer.squareup.com/docs/oauth-api/refresh-revoke-limit-scope
+- **Strongest argument against:** renewing on use leaves a quiet company unrenewed. Answer: the key does not expire by Square's own rules. A forum post mentions a 15-day limit after expiry; I could not confirm it, so a weekly sweep is listed as open.
+- **Odd on purpose:** create-payment-link and square-webhook get the new function through `quote-deposit.ts` and `record-payment.ts`, because about a dozen existing tests refuse any other import.
+- **Tests:** 11 new. With renewal switched off, 5 failed. The shared test helper `_edge-fn-world.mjs` gained settings, upsert and like. Full suite 524 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** real Square, a browser, light/dark or 360px by eye, Deno's type check. The Spanish and French have not been read by a native speaker.

@@ -10,6 +10,7 @@ import {
   CHANGE_ORDER_COLUMNS,
   CHANGE_ORDER_COLUMNS_BEFORE_ACCEPTANCE_FLAG,
   changeOrderInputs,
+  currentSquareToken,
   depositFigures,
   missingAcceptanceFlag,
   signedInPerson,
@@ -554,6 +555,22 @@ export function linkThatStands<T extends RacingLink>(rows: T[]): T | null {
 const squareHostFor = (live: LivePair): string =>
   live.square ? "https://connect.squareup.com" : "https://connect.squareupsandbox.com";
 
+/** The company's Square token, renewed first if it is due. Null when they are not on Square. */
+async function squareTokenFor(
+  admin: ReturnType<typeof createClient>,
+  // deno-lint-ignore no-explicit-any
+  conn: any,
+  live: LivePair,
+): Promise<string | null> {
+  if (String(conn?.processor ?? "").toLowerCase() !== "square") return null;
+  return await currentSquareToken(admin, conn, {
+    host: squareHostFor(live),
+    fetch,
+    clientId: Deno.env.get("SQUARE_APPLICATION_ID"),
+    clientSecret: Deno.env.get("SQUARE_APPLICATION_SECRET"),
+  });
+}
+
 /**
  * What supersedeOpenLinks needs to switch a link off for real: the processor
  * that made it, then its row. One copy, so a link closed by a cancellation and
@@ -624,7 +641,7 @@ async function closeLinksOnCancelledJob(
     .eq("job_sync_id", jobSyncId)
     .eq("status", "pending");
   const { data: conn, error: connError } = await admin.from("payment_connections")
-    .select("processor, access_token")
+    .select("company_id, processor, external_id, access_token, refresh_token, token_expires_at")
     .eq("company_id", companyId)
     .maybeSingle();
   if (jobError || rowsError || connError || !Array.isArray(rows)) {
@@ -640,8 +657,8 @@ async function closeLinksOnCancelledJob(
     return json({ code: "job_not_cancelled", error: "This job is not cancelled, so its payment links were left open." }, 409);
   }
 
-  const squareToken = String(conn?.processor ?? "").toLowerCase() === "square" ? conn?.access_token : null;
-  const deps = openLinkDeps(admin, companyId, liveNow(), squareToken);
+  const live = liveNow();
+  const deps = openLinkDeps(admin, companyId, live, await squareTokenFor(admin, conn, live));
   let closed = 0;
   const stillOpen: { kind: string; amountCents: number }[] = [];
   const toClose = (rows as RacingLink[])
@@ -1281,19 +1298,28 @@ async function makeLink(
     // payment_connections, which no client can read -- only this function,
     // holding the service role. Read before the reuse below, because
     // switching off an older Square link needs the same token.
-    const { data: conn } = await admin
+    const { data: conn, error: connError } = await admin
       .from("payment_connections")
-      .select("processor, external_id, access_token, display_name")
+      .select("company_id, processor, external_id, access_token, refresh_token, token_expires_at, display_name")
       .eq("company_id", profile.company_id)
       .maybeSingle();
+    // Unreadable is not "none": that goes on to our own Stripe account, so a
+    // contractor on Square would have had the money taken somewhere else.
+    if (connError) {
+      console.error("create-payment-link connection", connError.message);
+      return json(publicDoor ? { code: "processor_unreadable" } : {
+        code: "processor_unreadable",
+        error: "Could not check how your business takes card payments, so no link was made. Try again in a moment.",
+      }, 500);
+    }
     const processor = (conn?.processor ?? "none").toLowerCase();
+    const squareToken = await squareTokenFor(admin, conn, live);
     const squareHost = squareHostFor(live);
 
     // Switch off the given open links (see supersedeOpenLinks), or say why not.
     const replaceOpenLinks = async (rows: OpenLink[]): Promise<{ refused: Response } | { ids: string[] }> => {
       if (!rows.length) return { ids: [] };
-      const done = await supersedeOpenLinks(rows, openLinkDeps(admin, profile.company_id, live,
-        processor === "square" ? conn?.access_token : null));
+      const done = await supersedeOpenLinks(rows, openLinkDeps(admin, profile.company_id, live, squareToken));
       if (done.ok) return { ids: done.ids };
       console.error("create-payment-link supersede", done.code, done.row?.id, done.detail);
       return {
@@ -1323,8 +1349,7 @@ async function makeLink(
       mine: { processor: "stripe" | "square"; stripe_id?: string; external_id?: string; payment_url: string },
       answer: Record<string, unknown>,
     ): Promise<Response> => {
-      const deps = openLinkDeps(admin, profile.company_id, live,
-        processor === "square" ? conn?.access_token : null);
+      const deps = openLinkDeps(admin, profile.company_id, live, squareToken);
       const refuse = async (response: Response): Promise<Response> => {
         try {
           await deps.switchOff({ id: "", kind, amount_cents: amount, ...mine });
@@ -1467,8 +1492,7 @@ async function makeLink(
         const p = String(row.processor ?? "stripe").toLowerCase();
         if (p === "stripe") return await stripeLinkStillActive(row, live);
         if (p === "square") {
-          return await squareLinkStillActive(row, squareHost,
-            processor === "square" ? conn?.access_token : null);
+          return await squareLinkStillActive(row, squareHost, squareToken);
         }
         return false;
       },
@@ -1510,7 +1534,7 @@ async function makeLink(
       // their Square reporting and their deposit routing.
       const locRes = await fetch(`${host}/v2/locations`, {
         headers: {
-          Authorization: `Bearer ${conn.access_token}`,
+          Authorization: `Bearer ${squareToken}`,
           "Square-Version": "2025-01-23",
         },
       });
@@ -1518,18 +1542,17 @@ async function makeLink(
       /* SAY WHICH THING IS WRONG. locRes.ok was never checked, and a refused
          response carries no `locations`, so a DEAD TOKEN produced the message
          below -- "check the account is fully set up in Square" -- about an
-         account that is perfectly set up. Nothing in this project refreshes a
-         Square token (square-oauth stores refresh_token and token_expires_at
-         and no function reads either), so from day 30 that was the permanent
-         answer to every deposit request, with nothing anywhere telling the
-         owner the one thing that would fix it. */
+         account that is perfectly set up. squareTokenFor renews the token
+         before it expires, so what is left here is access that cannot be
+         renewed: the contractor ended it at Square, or it lapsed before
+         renewing existed. Connecting again is the only fix, and the message
+         names the button that does it. */
       if (!locRes.ok) {
         const dead = locRes.status === 401 || locRes.status === 403;
         return json({
           error: dead
-            ? "Square is no longer accepting this connection -- their access expires after " +
-              "30 days. Reconnect Square from the Billing tab, or take this payment as cash, " +
-              "check or card by phone and record it on the job."
+            ? "Square is no longer accepting this connection. Press \"Connect Square again\" in the " +
+              "Billing tab, or take this payment as cash, check or card by phone and record it on the job."
             : "Square could not be reached just now, so no payment request was made. " +
               "Try again in a minute.",
         }, dead ? 409 : 502);
@@ -1567,7 +1590,7 @@ async function makeLink(
     const linkRes = await fetch(`${host}/v2/online-checkout/payment-links`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${conn.access_token}`,
+          Authorization: `Bearer ${squareToken}`,
           "Square-Version": "2025-01-23",
           "Content-Type": "application/json",
         },

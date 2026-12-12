@@ -9119,10 +9119,13 @@ function renderProcessor(idPrefix){
   const c = CONNECT[chosen];
   const msgId = idPrefix + 'processorMsg';
   const btnId = idPrefix + 'connectProc';
-  if (c && !connected) {
+  // Square access can be ended from Square's side, and then connecting again is
+  // the only fix. This page cannot see that it happened, so the button stays.
+  const again = connected && chosen === 'square';
+  if (c && (!connected || again)) {
     $(idPrefix + 'processorChoices').insertAdjacentHTML('beforeend',
       `<div style="flex-basis:100%;margin-top:10px">
-         <button class="btn" id="${btnId}">${esc(tr(c.labelKey))}</button>
+         <button class="btn${again ? ' btn-grey' : ''}" id="${btnId}" style="min-height:44px">${esc(tr(again ? 'billConnectSquareAgainBtn' : c.labelKey))}</button>
        </div>`);
     $(btnId).addEventListener('click', async () => {
       const b = $(btnId);
@@ -9142,6 +9145,8 @@ function renderProcessor(idPrefix){
         msg(msgId, tr('billCouldNotReachMsg', c.word, e.message || e), 'err');
       }
     });
+  }
+  if (c && !connected) {
     msg(msgId, tr('billChosenConnectMsg', c.word), 'info');
   } else if (chosen !== 'none' && !connected) {
     msg(msgId, tr('billChosenNotConnectedMsg', chosen.charAt(0).toUpperCase() + chosen.slice(1)), 'info');

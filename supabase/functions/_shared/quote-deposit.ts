@@ -32,6 +32,10 @@
  * the page and the card machine still cannot disagree.
  */
 
+// For create-payment-link, which takes everything it shares from here: its
+// test harnesses allow this one module and refuse any other import.
+export { currentSquareToken } from "./square-token.ts";
+
 /** One change order, as the acceptance rule needs it. */
 export interface ChangeOrderInput {
   /** `change_orders.additional_cost`. */

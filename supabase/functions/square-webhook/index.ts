@@ -11,7 +11,7 @@
  * product once had a job reading $42,301 paid against $10,755 of records.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { recordClearedPayment, recordRefund, minorToMajor, mustRead } from "../_shared/record-payment.ts";
+import { currentSquareToken, recordClearedPayment, recordRefund, minorToMajor, mustRead } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -108,7 +108,7 @@ async function quietly(what: string, push: () => Promise<void>): Promise<void> {
 async function connectionFor(admin: any, merchantId: string): Promise<any | null> {
   const rows = await mustRead("look for the Square connection", admin
     .from("payment_connections")
-    .select("company_id, access_token")
+    .select("company_id, external_id, access_token, refresh_token, token_expires_at")
     .eq("processor", "square")
     .eq("external_id", merchantId));
   return (rows ?? []).find((c: any) => c.access_token) ?? rows?.[0] ?? null;
@@ -343,9 +343,14 @@ Deno.serve(async (req) => {
       const host = (Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production"
         ? "https://connect.squareup.com"
         : "https://connect.squareupsandbox.com";
+      const token = await currentSquareToken(admin, conn, {
+        host, fetch,
+        clientId: Deno.env.get("SQUARE_APPLICATION_ID"),
+        clientSecret: Deno.env.get("SQUARE_APPLICATION_SECRET"),
+      });
       const payRes = await fetch(`${host}/v2/payments/${paymentId}`, {
         headers: {
-          Authorization: `Bearer ${conn.access_token}`,
+          Authorization: `Bearer ${token}`,
           "Square-Version": "2025-01-23",
         },
       });
