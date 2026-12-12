@@ -64,7 +64,10 @@
 - [ ] (r) 1099, W-2 and pay stub documents: not built. Needs the owner's accountant first.
 - [ ] (r) Re-approval email after a drawing change: the office must press a button; nothing is automatic, and the app has nothing.
 - [ ] (r) Declined job: only the job sheet's Save and the app's status menu ask whether to hide it.
-- [ ] (r) Daily briefing: fixed sections, no choices. No single place to choose what the crew sees.
+- [x] (cycle 10, a524) Daily briefing: critical lines first, three to a section, then "Show all". Each person can hide it, have it start opened, or switch sections off (Settings, Your alerts). No SQL. OWNER: deploy the website.
+  - [x] (cycle 10, a524) Found on the way: the alert switches and the dismissed setup reminders never said when they had not saved, and after a failed load the next press erased every choice made before. Both fixed.
+  - [ ] By eye, light and dark, at 360px, en/es/fr: the briefing on Home with more than three lines in a section, and its switches at the bottom of Your alerts.
+- [ ] (r) No single place to choose what the crew sees.
 - [ ] (r) Fence colour: set in the app, no control in the office.
 - [ ] (r) Customer signature at the START walkthrough: ticks only. The end one has a signature.
 - [ ] (r) App only, so not for tonight: Google sign-in, scheduled email, balance request on completion, crew alerts dismissed on one phone coming back on another.

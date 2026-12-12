@@ -1992,6 +1992,11 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     alertInfoHideMsg:'Hide routine items',
     briefSectionCountFmt:'%s (%s)',
     briefNothingElseMsg:'Nothing else today: %s.',
+    briefNoneShownMsg:'Nothing in the sections you chose to show. You can change them in Settings, under Your alerts.',
+    briefPrefHead:'Your daily briefing',
+    briefPrefBody:'Choose what the daily briefing on Home shows you. Only you see this change, and the alerts themselves stay in the Action center.',
+    briefPrefShow:'Show it on Home', briefPrefOpen:'Start opened',
+    setupDismissSaveFailed:'Not saved — your reminders will be back as they were at the next reload.',
     // Daily briefing: the six section names and the "since yesterday" lines.
     briefSecSales:'Sales', briefSecProduction:'Production', briefSecCrews:'Crews',
     briefSecMaterials:'Materials', briefSecMoney:'Money', briefSecRisks:'Risks',

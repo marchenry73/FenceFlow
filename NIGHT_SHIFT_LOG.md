@@ -3799,3 +3799,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 10 new, running the page's own code on fakes; the whole feature is new, so there was no old behaviour to fail against. Full suite 521 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. No existing test changed.
 - **Not checked:** a browser, light/dark or 360px by eye, real storage or mail. The Spanish and French have not been read by a native speaker.
 - **Left behind:** `dash-before.tmp.html`, an empty untracked file from an earlier cycle. Deleting needs approval here.
+
+## 2026-12-12, cycle 10: choices about Home really save, and the briefing is yours (a524)
+- **What:** finished an edit the last session left half done. One function now writes a person's alert, reminder and briefing choices, one at a time, and says when it fails. It never writes over a list it could not read. The briefing sorts every section by seriousness, shows three lines and "Show all", and has eight switches in Settings.
+- **Why:** the database client returns an error instead of throwing, so the old "Not saved" message could never appear.
+- **Where the choices live:** in `muted_alerts`, as `brief_` keys. The phone and the alert sweep look for their own keys only, so they ignore these, and no SQL is needed.
+- **Strongest argument against:** folding lines can hide something. Answer: critical lines are never folded, the heading counts them all, and alerts also stay in the Action center and the bell.
+- **Tests:** 15 new. With the two fixes switched off, 4 of the 14 written by then failed. a241 caught a direct toast call of mine; I changed the code, not the test. Full suite 522 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** a browser, light/dark or 360px by eye. The Spanish and French have not been read by a native speaker.

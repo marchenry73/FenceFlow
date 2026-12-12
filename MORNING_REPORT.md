@@ -3562,4 +3562,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** deploy the website. No SQL. Try it once by sending a job's photos to yourself.
   - Up to 5 photos per email. Photos removed on a phone are never offered.
   - Not built yet: sending them from the phone, a reminder when the job is finished, and clearing them from the cloud afterwards.
+- **2026-12-12, cycle 10: the daily briefing is shorter, and each person decides what is in it.** The critical lines come first, three to a section, with "Show all" for the rest. In Settings, under Your alerts, each person can hide the briefing, have it start opened, or switch off sections such as Money. Also fixed there: an alert switch that didn't save never said so, and after a failed page load the next press could erase your earlier choices. Tests pass (522 files, 0 fail); not looked at in a browser.
+  - **You need to:** deploy the website. No SQL.
 
