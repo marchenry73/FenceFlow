@@ -50,3 +50,9 @@ test('an error goes once the same thing on the same job works, and not before', 
   timers.forEach((f) => f());
   assert.equal(els.cancelMsg.className, 'msg err', 'a success tidying itself away does not hide a newer error');
 });
+
+// Discard sat wholly off the left edge of a phone, and Send was cut in half.
+test('the email window wraps its buttons on a phone', () => {
+  assert.match(html, /#mailOverlay \.sheet-foot\{flex-wrap:wrap\}/);
+  assert.match(html, /\.sheet-head \.btn-ghost\{[^}]*flex:none/);
+});

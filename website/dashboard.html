@@ -2187,6 +2187,11 @@
     button.side-tool,button.bar-x,button.toast-x{min-width:42px;min-height:42px}
     .wrap details>summary{padding-top:11px;padding-bottom:11px}
     #mailNoAccountText{flex:1 1 70%;min-width:0}
+    /* Five controls in one row pushed Discard off the left edge and cut Send
+       in half. The time gets its own line; the buttons share the next. */
+    #mailOverlay .sheet-foot{flex-wrap:wrap}
+    #mailOverlay .sheet-foot select,#mailOverlay .sheet-foot input{flex:1 1 130px;min-width:0;max-width:none!important}
+    #mailOverlay #mc_when_preset,#mailOverlay #mc_when{order:-1;flex-basis:210px}
   }
 </style>
 </head>
