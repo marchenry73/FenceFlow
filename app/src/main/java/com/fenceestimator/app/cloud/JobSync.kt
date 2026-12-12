@@ -1400,7 +1400,8 @@ object JobSync {
                             pricedAt = decidedStamp?.at ?: cloudJob.pricedAt,
                             pricingEngineVersion = decidedStamp?.engine ?: cloudJob.pricingEngineVersion,
                             quoteSentAt = cloudJob.quoteSentAt,
-                            status = statusToPush(withPayment.status, job.quoteApprovedAt, cloudJob.status, cloudJob.quoteApprovedAt),
+                            status = statusToPush(withPayment.status, job.quoteApprovedAt, cloudJob.status, cloudJob.quoteApprovedAt,
+                                cloudMovedOn = job.lastSyncedAt?.let { cloudJob.updatedAtMillis() > it } ?: false),
                             // An update never moves when the job was created.
                             // Pulls used to stamp createdAt with the moment of
                             // the pull (toLocalJob did not map it), and the
@@ -1704,9 +1705,19 @@ internal fun isDeletePermissionRefusal(error: Throwable?): Boolean =
  * up: the job was back to Quote Sent with the approval still on it, out of sales
  * and out of money owed. When the cloud holds an approval this phone has not
  * heard of, the cloud's status stands, unless the phone says the work is further on.
+ *
+ * The same for a customer's no: [cloudMovedOn] says the cloud's copy changed
+ * after this phone last took it, so a Declined there is news to it. A phone
+ * that has seen the no may still reopen the job.
  */
-internal fun statusToPush(local: String, localApprovedAt: Long?, cloud: String, cloudApprovedAt: String?): String =
-    if (cloudApprovedAt != null && localApprovedAt == null && local != "ACCEPTED" && local != "COMPLETED") cloud else local
+internal fun statusToPush(
+    local: String, localApprovedAt: Long?, cloud: String, cloudApprovedAt: String?, cloudMovedOn: Boolean = false
+): String = when {
+    local == "ACCEPTED" || local == "COMPLETED" -> local
+    cloudApprovedAt != null && localApprovedAt == null -> cloud
+    cloud == "DECLINED" && cloudMovedOn -> cloud
+    else -> local
+}
 
 private fun Job.toCloud(
     companyId: String,

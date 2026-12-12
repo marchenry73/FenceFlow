@@ -47,4 +47,16 @@ class JobStandingTest {
         assertEquals("DECLINED", statusToPush("DECLINED", 1L, "ACCEPTED", "2026-12-12T10:00:00Z"))
         assertEquals("SENT", statusToPush("SENT", null, "DRAFT", null))
     }
+
+    @Test
+    fun `an edit on a phone that missed the customer's no does not undo it`() {
+        assertEquals("DECLINED", statusToPush("SENT", null, "DECLINED", null, cloudMovedOn = true))
+        // A yes taken here, in front of the customer, is the later word.
+        assertEquals("ACCEPTED", statusToPush("ACCEPTED", null, "DECLINED", null, cloudMovedOn = true))
+    }
+
+    @Test
+    fun `a phone that has seen the no may reopen the job`() {
+        assertEquals("SENT", statusToPush("SENT", null, "DECLINED", null, cloudMovedOn = false))
+    }
 }
