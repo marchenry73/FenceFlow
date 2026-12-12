@@ -3543,3 +3543,10 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Please decide:** your contract says "There is no fixed cancellation fee", but the office charges $1 a foot. Which is right? Until you say, customers see no figure.
   - **Please decide:** should the job cancel itself the moment the customer asks? For now you confirm it, so that somebody with a forwarded link can't stop a crew.
 
+- **2026-12-12, cycle 7: cancelling or deleting a job on your phone will close its payment links too.** Until now only the office did that, so a customer could still pay in full for a job you had cancelled on the phone. No app update is needed. Tests pass (516 files, 0 fail) against stand-ins for Stripe and Square; the SQL has not been run anywhere.
+  - **You need to, in this order:** deploy create-payment-link, then run `supabase_r85_cancelling_anywhere_closes_the_links.sql` in the Supabase SQL editor. Every row it returns should say true, except the last.
+  - The last row counts jobs that were already cancelled or deleted and still have an open link. If it isn't 0, the file gives one line to run that closes them.
+  - If Stripe or Square refuses, the link stays open. A cancelled job shows that in the office; a deleted job doesn't.
+- **2026-12-12, cycle 7, second item: a reply saved as a draft is still a reply when you open it again.** It used to turn into a new email, outside the customer's conversation. A forward you reopen now tells you its files were not kept. Not looked at in a browser.
+  - **You need to:** deploy the website. No SQL.
+

@@ -3761,3 +3761,17 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Assumption:** no figure is shown to the customer, because the shipped contract says there is no fixed fee and the office works out $1 a foot.
 - **Tests:** 10 new, all pass. Three existing guards caught mistakes of mine on the way (a property on a job that is not a column, "sans frais" in French, the order of calls in showJob); I fixed the code and changed none of those tests. Full suite 514 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **Not checked:** r84 has never run on any Postgres; only its text was tested. Also a browser, light/dark or 360px by eye, a real push, Deno types. The Spanish and French have not been read by a native speaker.
+
+## 2026-12-12, cycle 7: cancelling on the phone closes the links (a517)
+- **What:** r85 (NOT applied) puts a trigger on `jobs`. When a job becomes cancelled or deleted and has a link open, it asks create-payment-link to close it, through a new door that checks a Vault secret. The shape is copied from r9's push trigger.
+- **Why not in the app:** the app can't be compiled here, and a trigger also covers phones already in the field. The existing `job-change-push` trigger could not be used: it fires on status and assignee, and cancelling writes neither.
+- **Strongest argument against:** one more secret door on a function that handles money. Answer: it can only close links, and only on a job the database says is over. A link made after the cancellation is left alone, because the office may have sent it for the part kept.
+- **Also changed:** the office and the trigger may now close the same link at once, so a close is tried twice, and one the other request finished counts as closed.
+- **Tests:** 8 new. With the door switched off, 5 fail. Full suite 516 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. No existing test changed.
+- **Not checked:** r85 on any Postgres (text only), pg_net, real Stripe or Square, Deno types.
+
+## 2026-12-12, cycle 7, second item: a reply draft stays a reply (a518)
+- **What:** reopening a reply draft finds the message it answers again, from the conversation the draft stored. The draft keeps its own conversation instead of taking the one open in the reader. A reopened forward says its files are gone.
+- **Strongest argument against:** the answered message is worked out, not stored, so in a long conversation it may be a neighbouring one. Answer: any of them keeps the reply in the conversation, and it needs no SQL. If the conversation can't be read, the draft stays closed rather than opening as a new email.
+- **Tests:** 6 new. With the lookup switched off, 3 fail. Same full run as above.
+- **Not checked:** a browser, a real mailbox.

@@ -32086,6 +32086,9 @@ async function openCompose(opts){
     folder: crypto.randomUUID(),
     replyTo: o.replyToMessageId || null,
     forwardOf: o.forwardOf || null,
+    // The conversation this answers. Fixed here, because the one open in the
+    // reader is another one when a draft is reopened from the Drafts list.
+    threadId: o.threadId || ((o.replyToMessageId || o.forwardOf) && mailThread ? mailThread.id : null),
     // Only what the forwarded message has stored can travel with it.
     fwd: (Array.isArray(o.forwardAttachments) ? o.forwardAttachments : [])
       .filter(a => a && a.state === 'stored' && Number.isInteger(a.idx))
@@ -32342,7 +32345,7 @@ async function saveComposeDraft(){
       const v = $('mc_from').value;
       return v && v !== 'fenceflow' ? v : null;
     })(),
-    thread_id: (mailThread && mailThread.id) || null,
+    thread_id: c.threadId || null,
     kind: c.forwardOf ? 'forward' : c.replyTo ? 'reply' : 'new',
     to_text: $('mc_to').value.slice(0, 2000),
     cc_text: $('mc_cc').value.slice(0, 2000),
@@ -32388,6 +32391,24 @@ async function dropComposeDraft(){
   await db.from('mail_drafts').delete().eq('id', id);
 }
 
+/* The message a reply draft answers. The draft keeps its conversation, not the
+   message, so this takes the newest one that was there when the draft was
+   started and came from somebody he is writing to, or else the newest there.
+   Any message of the conversation keeps the answer inside it. Null when the
+   conversation is gone; { error } when it could not be read. */
+async function mailDraftParent(d){
+  if (!d.thread_id) return null;
+  const { data, error } = await db.from('mail_messages').select('id, from_address, reply_to_list')
+    .eq('thread_id', d.thread_id).lte('received_at', d.created_at)
+    .order('received_at', { ascending: false }).limit(50);
+  if (error) return { error };
+  const to = String(d.to_text || '').toLowerCase();
+  const wroteIt = m => [m.from_address, ...(Array.isArray(m.reply_to_list) ? m.reply_to_list : [])]
+    .map(a => String((a && a.address) || a || '').toLowerCase()).some(a => a.includes('@') && to.includes(a));
+  const rows = data || [];
+  return rows.find(wroteIt) || rows[0] || null;
+}
+
 /* One draft back into the compose window. */
 async function openMailDraft(id){
   const { data, error } = await db.from('mail_drafts').select('*').eq('id', id).maybeSingle();
@@ -32397,7 +32418,16 @@ async function openMailDraft(id){
     if (!error) loadMailThreads(true);
     return;
   }
+  // A reply opened as a new email would leave the conversation when it is sent,
+  // and the next autosave would make that permanent. So if what it answers
+  // cannot be read, the draft stays closed and says why.
+  const parent = data.kind === 'reply' ? await mailDraftParent(data) : null;
+  if (parent && parent.error) { mailSyncNote(plainError(parent.error.message), true); return; }
   await openCompose({
+    replyToMessageId: parent ? parent.id : null,
+    threadId: parent ? data.thread_id : null,
+    // The forwarded files are not in the draft, and the letter looks complete.
+    notice: data.kind === 'forward' ? tr('mailDraftNoFiles') : '',
     to: data.to_text, cc: data.cc_text, bcc: data.bcc_text,
     subject: data.subject, body: data.body,
     // A draft with no account was written from FenceFlowApp, or had no sender;

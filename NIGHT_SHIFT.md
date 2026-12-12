@@ -3,7 +3,7 @@
 ## Inventory 2026-12-12
 **Measured tonight**
 - Full offline suite (sandboxed): 4376 tests, 4243 pass, 0 fail, 130 skipped, 3 todo. Page gates: 28/28.
-- Android: NOT built and NOT tested. `./gradlew testDebugUnitTest` stops at "SDK location not found": `sdk.dir` in this worktree's `local.properties` names a folder that isn't there. Owner: fix that path. Until then nobody can say the merged app work compiles here.
+- Android: NOT built and NOT tested. `./gradlew testDebugUnitTest` stops at "SDK location not found": `sdk.dir` in this worktree's `local.properties` names a folder that isn't there. Owner: fix that path. Until then nobody can say the merged app work compiles here. (Tried again in cycle 7: same error.)
 - Nothing was checked in a browser, on a phone or against the live database.
 - Items marked (r) come from a helper's read of the code and were not checked a second time. Check them before building.
 
@@ -21,8 +21,12 @@
 - [x] (cycle 4 review, a507) Cancelled and deleted jobs, what the earlier cycles missed. A second cancel from a stale tab moved the date and wiped the reason. The header, checklist and balance still read as live work. The crew looked busy on a cancelled job. Deleting a job left its payment links open, and reported success when nothing was written. OWNER: deploy create-payment-link first, then the website. By eye: a cancelled job's sheet and the delete dialog, light and dark, at 360px, en/es/fr.
 - [x] (cycle 4 review, a508) Send later could send an older copy of the letter, do nothing on a letter the page wrote, or accept replies, attachments and other senders that the server refuses hours later. Sent letters stayed in Drafts and could be sent again. By eye: Send later from a company with a connected mailbox, en/es/fr at 360px.
 - [ ] (cycle 4) A company with its own connected mailbox has that as the default From, so Send later asks them to pick FenceFlowApp first. Sending later from their own mailbox needs the sweep to support it.
-- [ ] (cycle 4) A reopened reply draft is saved as a new email: drafts store the thread, not the message being answered.
-- [ ] (cycle 3) Cancelling or deleting on the PHONE does not close the links. The office shows them, with a button, when that job is opened. To finish: `CancellationApi.cancel()` should post `{jobSyncId, closeOpenLinks:true}` to create-payment-link, as PaymentsApi does. Not done: the app cannot be compiled here.
+- [x] (cycle 7, a518) A reopened reply draft became a new email, left its conversation, and was filed under whichever one was open. It stays a reply now. No SQL. OWNER: deploy the website. Replies already reopened and saved before this have lost their mark and stay new emails.
+  - [ ] (cycle 7) The draft stores the conversation, not the exact message, so the answered message is worked out: the newest one from the person in To. An exact one needs a column on `mail_drafts`.
+  - [ ] (cycle 7) A reopened forward still loses its files. The window now says so.
+- [x] (cycle 7, a517) Cancelling or deleting on the PHONE left the payment links open. The database now asks create-payment-link to close them, so no app update is needed. OWNER: deploy create-payment-link, then run `supabase_r85_cancelling_anywhere_closes_the_links.sql`. NOT applied; until then nothing changes.
+  - [ ] (cycle 7) It asks once. If Stripe or Square refuses, the link stays open and shows on the job's sheet, as before. For a deleted job nothing shows it.
+  - [ ] (cycle 7) OWNER: r85's last row counts jobs that were already over and still have an open link. The file gives the one line that closes them.
 - [ ] Charging the saved card on completion can never happen: the card is kept only when `companies.auto_charge_balance` is true, and no screen sets it. Needs a setting, plus consent wording approved by the owner.
 - [x] (cycle 5, a513) A scheduled balance email drops its pay link because "she can still pay on the quote page", but that page only ever took the deposit. A finished job's quote page now has "Pay the $X balance". OWNER: deploy create-payment-link and quote-view, then the website.
   - [x] (cycle 5, a513) Found on the way: the phone calls the rest of the price "final" and the office calls it "balance". With one link open, the other was refused, and the office's balance letter went out without a link and without saying so. They now count as one debt.
