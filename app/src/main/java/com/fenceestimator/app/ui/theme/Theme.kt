@@ -21,7 +21,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-private val LightColors = lightColorScheme(
+/**
+ * The two schemes the app actually ships.
+ *
+ * `internal` rather than `private` so ThemeColorRolesTest can assert the
+ * role values a reader sees. Several of these roles are here because a
+ * measured pair failed WCAG, not because they looked nice, and a scheme a
+ * test cannot read is a scheme nothing holds in place.
+ */
+internal val LightColors = lightColorScheme(
     primary = Graphite40,
     onPrimary = Color.White,
     primaryContainer = Graphite90,
@@ -43,7 +51,7 @@ private val LightColors = lightColorScheme(
     error = ErrorRedDeep,
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = Graphite80,
     onPrimary = Graphite20,
     primaryContainer = Graphite40,
@@ -112,6 +120,16 @@ fun FenceEstimatorTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
+            // `primary` because this is the colour the bar is PAINTED, two
+            // lines down: at targetSdk 34 window.statusBarColor is still
+            // honoured, so the band really is Graphite40 in light and
+            // Graphite80 in dark. It is not the colour of whatever sits
+            // behind the bar -- at targetSdk 35 Android 15 forces
+            // edge-to-edge, this setter becomes a no-op, and the band becomes
+            // whatever the content draws up there. Every TopAppBar in this app
+            // takes the Material 3 default container, which is `surface`, so
+            // on the day targetSdk moves the colour read here has to move with
+            // it. StatusBarWiringTest pins the wiring, not this choice.
             val bar = colorScheme.primary
             window.statusBarColor = bar.toArgb()
             // Icons follow the bar we just painted, not the theme. The light
