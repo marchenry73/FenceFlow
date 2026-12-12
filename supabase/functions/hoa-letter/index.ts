@@ -32,16 +32,13 @@
  * from the engine, and is tested under Node (tests/job-spec.test.mjs). This
  * file is only the impure half: read, ask, send, stamp.
  */
-import { mailCaller } from "../_shared/mail/caller.ts";
+import { corsHeaders, json, mailCaller } from "../_shared/mail/caller.ts";
 import { MESSAGES, toMailError } from "../_shared/mail/errors.ts";
 import { describeJob, hoaLetter, RunMeasurement, scopeOfWorkLines } from "../_shared/job-spec.ts";
 import { pdfFromText, toBase64 } from "../_shared/pdf-text.ts";
 import { isSandbox, sandboxMessage } from "../_shared/sandbox.ts";
 
 const FN = "hoa-letter";
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 /**
  * Only what the WORDS need. The measuring is price-job's job, so none of the
@@ -60,6 +57,12 @@ function senderWithName(name: string, address: string): string {
 }
 
 Deno.serve(async (req) => {
+  // The office calls this from a web page, so the browser asks permission first
+  // with an OPTIONS request that carries no token. It must be answered before
+  // the method check, and every reply needs the CORS headers (the shared json() adds
+  // them). Without this the button said "Nothing was emailed" every time, from
+  // the day it shipped until 12 Dec 2026. Held by tests/a600.
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "POST only." }, 405);
 
   // The gate first, and nothing is read before it passes.
