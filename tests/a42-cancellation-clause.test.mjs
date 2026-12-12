@@ -4,13 +4,14 @@
 // restocking charge, in a bracketed block that printed on the contract if he did not.
 // He asked for the clause to be written for him. It now charges what a cancelled job
 // has ACTUALLY cost -- materials that cannot be returned, return charges the supplier
-// really bills, work already done -- so it needs no figure from him, and states none.
+// really bills, work already done -- plus his own $1 a foot (2026-12-12), the figure the
+// database keeps.
 //
 // WHAT THESE GUARD, in the order a regression would hurt:
 //   1. The terms live in exactly one file. A clause added to a second copy is one the
 //      owner believes is there and no customer ever sees.
-//   2. No figure creeps back in. A number in this clause prints on a real customer's
-//      contract as though it were the owner's policy; this app does not know his.
+//   2. No OTHER figure creeps in. A number in this clause prints on a real customer's
+//      contract as though it were the owner's policy.
 //   3. The statutory right-to-cancel block is NOT removed by accident. It is attorney
 //      wording; the app warns, and gates sending, while it is still in the text.
 //   4. A stored copy of an old default keeps following this file. The terms an owner
@@ -102,7 +103,7 @@ test("the contract terms text lives in exactly one source file", () => {
 test("the clause covers the cases an owner actually meets, in all three languages", () => {
   const must = {
     EN: [
-      "before materials are ordered", "is refunded in", "cut to", "cannot be returned",
+      "before materials are ordered", "rest of the deposit is refunded to you", "cut to", "cannot be returned",
       "supplier's invoice", "left over", "installation has begun", "work already done",
       "{COMPANY} cancels this agreement", "must be in writing", "text message",
       "any right to cancel that the law gives you",
@@ -126,12 +127,19 @@ test("the clause covers the cases an owner actually meets, in all three language
   }
 });
 
-test("the clause states no figure: no digit, percentage or currency amount", () => {
+// The owner changed this rule on 2026-12-12: the fee is $1 a foot, and the old "no fixed
+// cancellation fee" was the mistake. Any OTHER figure is still an invented one.
+const FEE = { EN: "$1 for each foot of fence", ES: "$1 por cada pie de cerca", FR: "1 $ par pied de clôture" };
+const flat = (s) => s.replace(/\s+/g, " ");
+test("the clause states the $1 a foot, once, and no other figure", () => {
+  const PROMISED_NONE = { EN: /no fixed cancellation fee/, ES: /hay una tarifa fija/, FR: /pas de frais d'annulation fixes/ };
   for (const lang of ["EN", "ES", "FR"]) {
-    const s = section(lang);
-    assert.ok(!/[0-9]/.test(s), lang + ": a digit is in the cancellation clause");
+    assert.equal(flat(section(lang)).split(FEE[lang]).length, 2, lang + ": the $1 a foot is not stated exactly once");
+    assert.doesNotMatch(flat(section(lang)), PROMISED_NONE[lang], lang + ": it still promises there is no fee");
+    const s = flat(section(lang)).replace(FEE[lang], "");
+    assert.ok(!/[0-9]/.test(s), lang + ": another digit is in the cancellation clause");
     assert.ok(!s.includes("%"), lang + ": a percentage is in the cancellation clause");
-    assert.ok(!s.includes("$"), lang + ": a currency amount is in the cancellation clause");
+    assert.ok(!s.includes("$"), lang + ": another currency amount is in the cancellation clause");
     // Spelled-out numbers of days are figures too.
     assert.ok(!/(business|calendar) days?|días hábiles|jours ouvrables/i.test(s),
       lang + ": a number of days is in the cancellation clause");
@@ -184,7 +192,7 @@ test("every default this project ever shipped is recognised, so a stored old cop
       if (!currentPrints.has(fp)) historical.add(fp);
     }
   }
-  assert.ok(historical.size >= 9, "expected at least nine superseded defaults in git history, found " + historical.size);
+  assert.ok(historical.size >= 12, "expected at least twelve superseded defaults in git history, found " + historical.size);
 
   // The fingerprints the Kotlin file carries.
   const open = src.indexOf("SUPERSEDED_DEFAULT_TERMS_SHA256: Set<String> = setOf(");

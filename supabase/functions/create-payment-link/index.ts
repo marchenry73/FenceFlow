@@ -630,6 +630,11 @@ const noRequestsTable = (error: { code?: unknown } | null | undefined): boolean 
  *  and Supabase ends a function at 150 s. The next hour goes on from here. */
 const STALE_SWEEP_MS = 60_000;
 
+/** The hourly step leaves a newer link on a Declined job alone. No date says
+ *  when a job was declined, and a fresh quote to somebody who said no gets its
+ *  link while the office is still writing the letter, before the status moves. */
+const DECLINED_LINK_GRACE_MS = 24 * 3_600_000;
+
 /**
  * Close every payment link nobody should be paying any more:
  *
@@ -641,6 +646,7 @@ const STALE_SWEEP_MS = 60_000;
  *    is one attempt, and a processor can refuse it. Nothing else tries again,
  *    and on a deleted job nothing shows the link. On a cancelled job a link made
  *    after the cancellation stays: it may ask for the part that was kept;
+ *  - on a Declined job, once the link is a day old (DECLINED_LINK_GRACE_MS);
  *  - on a job whose customer asked to cancel and has no answer yet. quote-view
  *    asks for those at once, and this is the second try. A link the office made
  *    after the request stays.
@@ -685,7 +691,7 @@ async function closeStaleLinks(admin: ReturnType<typeof createClient>): Promise<
       .limit(1000);
     let { data, error } = await readJobs(EXPIRY_COLUMNS);
     // Before supabase_r83_quotes_expire.sql is run no quote expires.
-    if (error && /quote_last_sent_at/.test(String(error.message ?? ""))) ({ data, error } = await readJobs("cancelled_at"));
+    if (error && /quote_last_sent_at/.test(String(error.message ?? ""))) ({ data, error } = await readJobs("cancelled_at, status"));
     if (error || !Array.isArray(data)) return unreadable("the jobs", error?.message ?? "no rows array");
     // Companies can share a job id, so 100 ids can be more than 100 jobs. A
     // thousand has never happened; if it does, say so and miss none quietly.
@@ -703,6 +709,7 @@ async function closeStaleLinks(admin: ReturnType<typeof createClient>): Promise<
       if (!found) continue;
       if (job.deleted_at) stale.push({ ...found, why: "over", openedBefore: Infinity });
       else if (job.cancelled_at) stale.push({ ...found, why: "over", openedBefore: Date.parse(String(job.cancelled_at)) });
+      else if (job.status === "DECLINED") stale.push({ ...found, why: "over", openedBefore: started - DECLINED_LINK_GRACE_MS });
       else if (asked.has(key(job.company_id, job.sync_id))) stale.push({ ...found, why: "asked", openedBefore: Infinity });
       else if (quoteRanOutAt(job) != null) stale.push({ ...found, why: "expired", openedBefore: Infinity });
     }
@@ -735,12 +742,12 @@ function secretMatches(supplied: string, expected: string): boolean {
   return diff === 0;
 }
 
-/** Cancelled or deleted, the quote ran out, or the customer asked to cancel. */
+/** Cancelled, deleted or Declined, the quote ran out, or the customer asked to cancel. */
 type WhyClose = "over" | "expired" | "asked";
 
 /**
- * The office cancelled or deleted a job: switch off every payment link still
- * open on it. With `why` "expired" it does the same for a quote that has run
+ * A job was cancelled, deleted or marked Declined: switch off every payment
+ * link still open on it. With `why` "expired" it does the same for a quote that has run
  * out (closeStaleLinks), and with "asked" for a job whose customer asked to
  * cancel and is still waiting. Both are judged here from the database, and leave
  * alone a link made after that moment: the office sent that one on purpose.
@@ -768,7 +775,7 @@ async function closeLinksOnCancelledJob(
   why: WhyClose = "over",
 ): Promise<Response> {
   const { data: job, error: jobError } = await admin.from("jobs")
-    .select(why === "expired" ? EXPIRY_COLUMNS : why === "asked" ? "status" : "cancelled_at, deleted_at")
+    .select(why === "expired" ? EXPIRY_COLUMNS : why === "asked" ? "status" : "cancelled_at, deleted_at, status")
     .eq("company_id", companyId)
     .eq("sync_id", jobSyncId)
     .maybeSingle();
@@ -810,8 +817,8 @@ async function closeLinksOnCancelledJob(
       return json({ code: "no_cancel_request", error: "No request to cancel is waiting on this job." }, 409);
     }
     openedBefore =Date.parse(String(waiting.asked_at));
-  } else if (!job.cancelled_at && !job.deleted_at) {
-    return json({ code: "job_not_cancelled", error: "This job is not cancelled, so its payment links were left open." }, 409);
+  } else if (!job.cancelled_at && !job.deleted_at && job.status !== "DECLINED") {
+    return json({ code: "job_not_cancelled", error: "This job is not cancelled or declined, so its payment links were left open." }, 409);
   }
 
   const live = liveNow();
@@ -942,7 +949,9 @@ Deno.serve(async (req) => {
       // A cancelled job's links are closed by the office, the database or the clock.
       if (body.closeOpenLinks === true) {
         if (qjob.cancelled_at) return json({ code: "job_cancelled" }, 409);
-        const done = await closeLinksOnCancelledJob(admin, qjob.company_id, qjob.sync_id, Infinity, "asked");
+        // Or the moment she says no: the job is Declined by then.
+        const done = await closeLinksOnCancelledJob(admin, qjob.company_id, qjob.sync_id, Infinity,
+          qjob.status === "DECLINED" ? "over" : "asked");
         return done.ok ? json({ ok: true }) : await withoutOfficeWords(done);
       }
 
@@ -974,6 +983,9 @@ Deno.serve(async (req) => {
       // The office cancelled this job (a date; the status and the approval stay
       // as they were). A code only: quote.html says it in her own language.
       if (qjob.cancelled_at) return json({ code: "job_cancelled" }, 409);
+      // Approved, and then marked Declined by the office. Approving a quote that
+      // was declined first makes it Accepted, so that customer is not stopped.
+      if (qjob.status === "DECLINED") return json({ code: "quote_unavailable" }, 409);
 
       // She asked to cancel and the office has not answered (r84). Her page
       // hides the button then, but one opened before she asked still shows it.
@@ -1311,7 +1323,7 @@ async function makeLink(
     // have moved since (see the top of this file). The read falls back to the
     // old column list only when the database has no accepted_total yet.
     // cancelled_at and cancellation_retained arrived in the same migration (r45).
-    const jobColumns = "contract_total, amount_paid, refunded_amount, quote_approved_at, cancelled_at, cancellation_retained";
+    const jobColumns = "contract_total, amount_paid, refunded_amount, quote_approved_at, cancelled_at, cancellation_retained, status";
     let { data: jobRow, error: jobReadError } = await admin
       .from("jobs")
       .select(`${jobColumns}, ${ACCEPTANCE_COLUMNS}`)
@@ -1595,6 +1607,15 @@ async function makeLink(
         return await refuse(json(publicDoor ? { code: "job_cancelled" } : {
           code: "job_cancelled",
           error: "This job was cancelled or deleted while the link was being made, so the link was closed.",
+        }, 409));
+      }
+
+      // Marked Declined since the first read. A job that was Declined already is
+      // the office making the link for a fresh quote.
+      if (jobNow?.status === "DECLINED" && jobRow?.status !== "DECLINED") {
+        return await refuse(json(publicDoor ? { code: "quote_unavailable" } : {
+          code: "job_declined",
+          error: "This job was marked Declined while the link was being made, so the link was closed.",
         }, 409));
       }
 

@@ -112,18 +112,23 @@ test("nobody is told 'we are coming' about a declined or finished job", async ()
   assert.equal(live.composed[0].subject, "scheduled", "control: an ordinary job is");
 });
 
-test("taking a declined job off the list closes its payment links, like deleting it", async () => {
+// Owner decision, 2026-12-12: Declined closes the links by itself, whatever he
+// answers about the list. Before it, only taking the job off the list did.
+test("declining a job closes its payment links, and taking it off the list tries once more", async () => {
   const w = await save({ set: { status: "DECLINED" } });
   assert.ok(w.updates[1].deleted_at);
-  assert.deepEqual(w.closedLinks, ["J1"]);
-  const no = await save({ set: { status: "DECLINED" }, say: () => false });
-  assert.deepEqual([no.updates.length, no.closedLinks.length], [1, 0], "answering no leaves it alone");
+  assert.deepEqual(w.closedLinks, ["J1", "J1"]);
+  const no = await save({ set: { status: "DECLINED" }, say: () => false, inFlight: openNext });
+  assert.deepEqual([no.updates.length, no.closedLinks], [1, ["J1"]], "the job that was saved, not the one on screen");
+  assert.deepEqual((await save({ job: { status: "DECLINED" }, set: { discount_percent: 5 } })).closedLinks, [], "declined before this save");
+  assert.deepEqual((await save({ job: { cancelled_at: "2026-12-01T00:00:00Z" }, set: { status: "DECLINED" }, say: () => false })).closedLinks,
+    [], "cancelled: the link may be for the part that was kept");
 });
 
 test("a declined job that could not be taken off the list says so", async () => {
   const w = await save({ set: { status: "DECLINED" }, hideRows: [] });
   assert.deepEqual(w.msgs.at(-1), { id: "jobsMsg", text: "jobSaveNothingChangedErr", kind: "err" });
-  assert.deepEqual(w.closedLinks, []);
+  assert.deepEqual(w.closedLinks, ["J1"], "once, for the no itself");
 });
 
 test("a letter opened from the sheet still uses the address typed there", () => {

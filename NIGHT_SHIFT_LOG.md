@@ -3940,3 +3940,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** a save used to repeat the whole sheet, so it also "repaired" a field changed elsewhere. Answer: nobody can see that happening, and the fields it overwrote include the customer's own answers.
 - **Tests:** 6 new in a543, with a control showing the old loss, and two new cases in a542. a509's fake database now accepts the separate status write; its assertions are unchanged.
 - **Not checked:** a browser, the live database, a deployed function. `./gradlew testDebugUnitTest` stops at "SDK location not found", as before.
+
+## 2026-12-12, cycle 21: the contract says the $1 a foot (a545, owner decision 5)
+- **What:** new cancellation wording in the default contract (en/es/fr) and in the Settings note beside it. The three replaced defaults are on the recognised list. The office warns before keeping the fee. The quote page mentions an amount per foot "if your agreement sets one".
+- **Found on the way:** the PDF is drawn again each time, with today's terms above the old signature. A customer who signed "no fixed cancellation fee" would have been shown signing a fee. Contracts signed before 2026-12-13 now print the old words.
+- **Choice:** the fee is waived when the customer cancels over a supplier price change, because PRICE AND PAYMENT already promises a full refund there. The database does not know about that case and still counts the $1 a foot.
+- **Strongest argument against:** the cutoff is a date in the code, not a record of what was signed. Answer: a record needs a new column on the phone and the server; the date is right for every contract signed so far.
+- **Tests:** 3 new (a545). The old wording is rebuilt and matches the fingerprint of the text that shipped. a42's "no figure" rule became "the $1 a foot and no other figure", as the owner decided. Full suite: 543 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** the Kotlin was not compiled and its unit tests did not run ("SDK location not found"). No browser. No lawyer and no native speaker has read the wording.
