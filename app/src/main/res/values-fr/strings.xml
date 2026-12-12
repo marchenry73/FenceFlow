@@ -2394,6 +2394,10 @@
     <string name="jd_cancel_refund">À rembourser</string>
     <string name="jd_cancel_no_money">Vous ne pouvez pas voir l\'argent de ce chantier, les montants ne peuvent donc pas être calculés.</string>
     <string name="jd_cancel_failed">Impossible de joindre le bureau pour calculer les montants. Réessayez quand vous aurez du réseau.</string>
+    <string name="jd_cancel_asked_title">Le client a demandé l\'annulation</string>
+    <string name="jd_cancel_asked_body">Demandé le %1$s, depuis son devis. Le chantier n\'est pas encore annulé. Suspendez toute commande de matériaux et appelez-le.</string>
+    <string name="jd_cancel_asked_why">Il a écrit : %1$s</string>
+    <string name="jd_cancel_asked_unchecked">Ce chantier n\'a pas de numéro de téléphone : rien n\'a vérifié que c\'était bien le client.</string>
     <string name="jd_cancel_banner_title">Ce chantier est annulé</string>
     <string name="jd_cancel_banner_body">Annulé le %1$s. Il reste ici avec son historique ; rien n\'a été supprimé.</string>
     <string name="jd_cancel_ask_body">Les montants ci-dessus sont ce qui est retenu et ce qui est rendu. Le chantier reste dans la liste avec son historique.</string>

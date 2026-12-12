@@ -2394,6 +2394,10 @@
     <string name="jd_cancel_refund">A devolver</string>
     <string name="jd_cancel_no_money">No puedes ver el dinero de este trabajo, así que no se pueden calcular las cifras.</string>
     <string name="jd_cancel_failed">No se pudo contactar con la oficina para calcular las cifras. Inténtalo cuando tengas señal.</string>
+    <string name="jd_cancel_asked_title">El cliente pidió cancelar</string>
+    <string name="jd_cancel_asked_body">Lo pidió el %1$s, desde su presupuesto. El trabajo aún no está cancelado. Detenga cualquier pedido de material y llámelo.</string>
+    <string name="jd_cancel_asked_why">Escribió: %1$s</string>
+    <string name="jd_cancel_asked_unchecked">Este trabajo no tiene número de teléfono, así que nada comprobó que fuera el cliente.</string>
     <string name="jd_cancel_banner_title">Este trabajo está cancelado</string>
     <string name="jd_cancel_banner_body">Cancelado el %1$s. Sigue aquí con su historial; no se ha eliminado nada.</string>
     <string name="jd_cancel_ask_body">Las cifras de arriba son lo que se retiene y lo que se devuelve. El trabajo sigue en la lista con su historial.</string>

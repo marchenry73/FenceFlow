@@ -83,10 +83,10 @@
   /* The column starts ABOVE the view buttons' row at every width, not only
      on a phone. On a desktop the centred hint used to share the buttons'
      bottom:10px row, and in Spanish and French it is 525-560px wide: it ran
-     under "Recorrerla / Vista desde arriba" on any stage up to 800px. 50px
-     = the buttons' 10px offset + two lines of their 11px label (they wrap at
-     320px; see #viewCtl) + 16px padding + a 2px gap. */
-  #stageFoot{position:absolute;left:8px;right:8px;bottom:50px;display:flex;
+     under "Recorrerla / Vista desde arriba" on any stage up to 800px. 58px
+     = the buttons' 10px offset + their 44px height (two wrapped lines of the
+     11px label fit inside it; see #viewCtl) + a 4px gap. */
+  #stageFoot{position:absolute;left:8px;right:8px;bottom:58px;display:flex;
              flex-direction:column;align-items:center;gap:4px;pointer-events:none}
   /* The view buttons own the bottom-right corner. Bounded on the left as
      well, so when "Detener el recorrido" + "Vista desde arriba" (~290px) do
@@ -106,7 +106,7 @@
   #earthFrame{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none}
   #stage.earth #earthFrame{opacity:1;pointer-events:auto}
   #stage.earth #viewCtl{bottom:34px}
-  #stage.earth #stageFoot{bottom:74px}
+  #stage.earth #stageFoot{bottom:82px}
   #stage.earth #mapCred{display:none!important}
   /* Says whether the fence's position on the photo is anchored to the house
      or a guess. Sits with the hint, above the imagery credit. */
@@ -124,6 +124,7 @@
   #stageBadge{background:rgba(11,18,32,.84);color:#fff;
               font:600 11px/1 var(--display);letter-spacing:.09em;
               text-transform:uppercase;padding:7px 11px;border-radius:7px}
+  #viewCtl button,#oldFenceBtn{min-height:44px}
   #oldFenceBtn{background:rgba(15,24,38,.82);border:none;color:#fff;
                border-radius:8px;padding:8px 12px;cursor:pointer;
                font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase}
@@ -163,7 +164,7 @@
      The summary above (chips + totals) is what a person decides on. The
      per-run breakdown is everything, correct and complete, one tap away --
      never the resting state. */
-  .scope-toggle{display:inline-block;background:none;border:none;padding:6px 0 2px;
+  .scope-toggle{display:inline-block;min-height:44px;background:none;border:none;padding:6px 0 2px;
         margin:0 0 2px;color:var(--cta);font:600 13.5px/1 "IBM Plex Sans",sans-serif;
         cursor:pointer}
   .scope-toggle:hover{text-decoration:underline}
@@ -251,7 +252,7 @@
      (item C3), so it has to be visible, not hidden behind a click. Only the
      "draw" one changes anything on screen -- the canvas underneath. */
   .sigModeRow{display:flex;gap:8px;margin:12px 0 2px}
-  .sigModeBtn{flex:1;background:none;border:1px solid #3A4A63;color:#AEBBCC;
+  .sigModeBtn{flex:1;min-height:44px;background:none;border:1px solid #3A4A63;color:#AEBBCC;
               border-radius:9px;padding:11px 8px;font:600 13.5px/1.2 "IBM Plex Sans",sans-serif;
               cursor:pointer;transition:background .15s,border-color .15s}
   .sigModeBtn[aria-pressed="true"]{background:var(--cta);border-color:var(--cta);color:var(--on-cta)}
@@ -289,7 +290,7 @@
   /* "Download a copy". Lives under the Pricing panel, not in the green
      approved box it used to sit inside, so it is neutral rather than
      green-on-green. Same metrics as the old .done-link. */
-  .keep-link{display:inline-block;margin-top:16px;background:none;
+  .keep-link{display:inline-block;min-height:44px;margin-top:16px;background:none;
         border:1px solid var(--line);color:var(--text);padding:10px 16px;
         border-radius:9px;font:600 14px/1 "IBM Plex Sans",sans-serif;cursor:pointer}
   .keep-link:hover{border-color:var(--cta);color:var(--cta)}

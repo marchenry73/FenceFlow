@@ -315,6 +315,14 @@
     .corner{animation:none;opacity:1}
     .btn:hover,.tile:hover{transform:none}
   }
+  /* "Iniciar sesión" is wider than "Sign in": at 360px the Spanish header ran
+     26px past the screen and took the language links with it. */
+  @media (max-width:400px){
+    header .wrap{padding-left:14px;padding-right:14px}
+    header nav a.nav-keep,header nav a.btn-line{font-size:13px}
+    header nav a.btn-line{padding-left:9px;padding-right:9px}
+    header nav{gap:8px!important}
+  }
   @media (max-width:960px){
     .hero .wrap{grid-template-columns:1fr;gap:40px}
     .hero .lede{max-width:none}
@@ -944,7 +952,7 @@ const L = {
     liSolo9: 'English, Español y Français',
     liCrew8: 'Precios en $0 en los celulares de la cuadrilla',
     liCrew9: 'Listas de retiro para el depósito', demoSub: 'De la primera medida al depósito en su cuenta. Con sonido, en inglés.',
-    navWhat: 'Qué hace', navHow: 'Cómo se lleva un trabajo', navPricing: 'Precios', navSignIn: 'Iniciar sesión',
+    navWhat: 'Qué hace', navHow: 'Cómo se lleva un trabajo', navPricing: 'Precios', navSignIn: 'Entrar',
     eyebrowContractors: 'Para instaladores de cercas',
     heroLine1: 'Dibuje la cerca.', heroLine2: 'Reciba la lista de materiales.',
     heroLede: 'Trace la línea — sobre un plano, una cuadrícula en blanco, o directamente sobre una foto satelital — y cada poste, panel, bolsa de concreto y bisagra de portón se cuenta y se cotiza con su propia lista de proveedores.',

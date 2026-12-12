@@ -45,7 +45,7 @@ class JobTabAssignmentTest {
      * a section accidentally left out of the map fails this test instead of
      * silently joining the banners and appearing four times.
      */
-    private val everyTab = setOf("cancelled-banner", "reapproval-banner")
+    private val everyTab = setOf("cancelled-banner", "cancel-asked-banner", "reapproval-banner")
 
     /**
      * The keys `sectionOrder` adds, each with the verbatim opening lines of the

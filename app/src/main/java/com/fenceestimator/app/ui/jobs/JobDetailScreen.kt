@@ -332,12 +332,23 @@ fun JobDetailScreen(
     //
     // The two banners are above all of this and are both conditional, so they
     // are the first thing the list has to agree with.
+    // Read straight from the server: the phone keeps no copy of these requests.
+    var customerCancelAsk by remember(currentJob.syncId) {
+        mutableStateOf<com.fenceestimator.app.cloud.CancellationApi.CustomerRequest?>(null)
+    }
+    LaunchedEffect(currentJob.syncId, currentJob.cancelledAt, currentJob.updatedAt, session.canEditJobs) {
+        customerCancelAsk =
+            if (currentJob.cancelledAt != null || !session.canEditJobs || session.isGuestDemo) null
+            else com.fenceestimator.app.cloud.CancellationApi.customerRequest(session.companyId ?: "", currentJob.syncId)
+    }
+
     val sectionOrder = remember(
         session.canSeeMoney, session.isGuestDemo, session.canDelete,
-        currentJob.cancelledAt, currentJob.reapprovalRequiredAt,
+        currentJob.cancelledAt, currentJob.reapprovalRequiredAt, customerCancelAsk,
     ) {
         buildList {
             if (currentJob.cancelledAt != null) add("cancelled-banner")
+            if (customerCancelAsk != null) add("cancel-asked-banner")
             if (com.fenceestimator.app.reapproval.needsReapproval(currentJob.reapprovalRequiredAt)) {
                 add("reapproval-banner")
             }
@@ -565,6 +576,37 @@ fun JobDetailScreen(
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            customerCancelAsk?.let { asked ->
+                item(key = "cancel-asked-banner") {
+                    val onCard = MaterialTheme.colorScheme.onErrorContainer
+                    val day = com.fenceestimator.app.cloud.CloudTime.parseMillis(asked.askedAt)?.let {
+                        java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US).format(java.util.Date(it))
+                    }.orEmpty()
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(Space.md),
+                            verticalArrangement = Arrangement.spacedBy(Space.sm)
+                        ) {
+                            Text(
+                                stringResource(R.string.jd_cancel_asked_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = onCard
+                            )
+                            Text(stringResource(R.string.jd_cancel_asked_body, day), color = onCard)
+                            asked.reason?.takeIf { it.isNotBlank() }?.let {
+                                Text(stringResource(R.string.jd_cancel_asked_why, it), color = onCard)
+                            }
+                            if (!asked.phoneChecked) {
+                                Text(stringResource(R.string.jd_cancel_asked_unchecked), color = onCard)
                             }
                         }
                     }

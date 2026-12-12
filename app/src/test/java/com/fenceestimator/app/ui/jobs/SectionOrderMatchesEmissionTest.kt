@@ -57,6 +57,7 @@ class SectionOrderMatchesEmissionTest {
     private val inventory = listOf(
         // The two banners, above everything, both conditional.
         Section("cancelled-banner", "currentJob.cancelledAt"),
+        Section("cancel-asked-banner", "customerCancelAsk"),
         Section("reapproval-banner", "needsReapproval"),
         // What the job is and who it is for.
         Section("progress", null),

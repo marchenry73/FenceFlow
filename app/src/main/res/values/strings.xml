@@ -2472,6 +2472,10 @@
     <string name="jd_cancel_refund">To refund</string>
     <string name="jd_cancel_no_money">You cannot see this job\'s money, so the figures cannot be worked out.</string>
     <string name="jd_cancel_failed">Could not reach the office to work the figures out. Try again when you have signal.</string>
+    <string name="jd_cancel_asked_title">The customer asked to cancel</string>
+    <string name="jd_cancel_asked_body">Asked on %1$s, from their quote page. The job is not cancelled yet. Hold any material order and call them.</string>
+    <string name="jd_cancel_asked_why">They wrote: %1$s</string>
+    <string name="jd_cancel_asked_unchecked">This job has no phone number, so nothing checked that it was the customer.</string>
     <string name="jd_cancel_banner_title">This job is cancelled</string>
     <string name="jd_cancel_banner_body">Cancelled on %1$s. It stays here with its history; nothing has been deleted.</string>
     <string name="jd_cancel_ask_body">The figures above are what is kept and what goes back. The job stays in the list with its history.</string>

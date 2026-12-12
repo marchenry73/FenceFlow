@@ -9376,10 +9376,17 @@ function renderProcessor(idPrefix){
           confirmLabel: tr('billProcSwitchBtn', from), danger: true })) return;
       }
       b.disabled = true;
-      const { error } = await db.rpc('choose_payment_processor', { which: b.dataset.proc });
+      // Same guard as a395: offline, the call throws rather than answering, and
+      // the button stayed dimmed with nothing said about which one is in use.
+      let error;
+      try { ({ error } = await db.rpc('choose_payment_processor', { which: b.dataset.proc })); }
+      catch (e) { error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') }; }
       b.disabled = false;
       if (error) return msg(msgId, error.message, 'err');
-      const r = await db.rpc('my_payment_connection');
+      // Saved by here. A failed second read keeps the last answer, as an error
+      // reply always did.
+      let r;
+      try { r = await db.rpc('my_payment_connection'); } catch (e) { r = { error: e }; }
       paymentConn = r.error ? paymentConn : ((r.data || [])[0] || null);
       renderProcessor(idPrefix);
     }));

@@ -2,6 +2,8 @@ package com.fenceestimator.app.cloud
 
 import com.fenceestimator.app.R
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -100,6 +102,38 @@ object CancellationApi {
             },
             onFailure = { TermsResult.Failed(it.message) },
         )
+    }
+
+    /** A customer's own request to cancel, made on their quote page and still waiting (r84). */
+    @Serializable
+    data class CustomerRequest(
+        @SerialName("asked_at") val askedAt: String,
+        val reason: String? = null,
+        @SerialName("phone_checked") val phoneChecked: Boolean = false,
+    )
+
+    /**
+     * The request waiting on this job, or null. Null also when it could not be
+     * asked, or this account may not see it (EDIT_JOBS): the screen then says
+     * nothing, and never that nobody asked.
+     */
+    suspend fun customerRequest(companyId: String, jobSyncId: String): CustomerRequest? = withContext(Dispatchers.IO) {
+        if (companyId.isBlank() || jobSyncId.isBlank() || !SupabaseModule.hasLiveSession()) return@withContext null
+        try {
+            SupabaseModule.client.postgrest.from("job_cancel_requests")
+                .select(Columns.list("asked_at", "reason", "phone_checked")) {
+                    filter {
+                        eq("company_id", companyId)
+                        eq("job_sync_id", jobSyncId)
+                        exact("resolved_at", null)
+                    }
+                }
+                .decodeList<CustomerRequest>().firstOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** The reasons to pick from, the office's own list (dashboard.html CANCEL_CODES); r89 checks them. */
