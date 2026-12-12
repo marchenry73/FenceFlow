@@ -718,4 +718,6 @@ Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman 
 - The office gets a to-do list: refund or collect, materials, permit/HOA/811, and a check-in after 30 days.
 - The reason comes from a list. The customer is emailed only when the box is ticked.
 - One 3D button in the app ("View in 3D"). "See in 3D" opened the quote page, so it is now "Open quote page".
-- Built in supabase_r89, not applied. Tests a601 and a602.
+- Built in supabase_r89. Tests a601 and a602.
+
+LIVE, 12 December 2026, on the owner's yes: r82 to r89 applied (r85 and r88 after create-payment-link), and the 19 changed server functions deployed. The files' own "NOT APPLIED" headers are from before that.
