@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WarningAmber
@@ -167,6 +168,64 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
         }
     }
 
+    // ---------------------------------------------------------------------
+    // SENDING, HOISTED OUT OF ExportSection -- because there are two buttons
+    // that send the contract now and there must not be two answers about
+    // whether it may be sent.
+    //
+    // The sticky bar below carries a Send beside the price, where the price
+    // is read; the document list at the end of the scroll carries the one it
+    // always had. Had the bar grown its own copy of the decision, the second
+    // route would have been the one with no signature check and no $0-quote
+    // refusal on it -- the shape of bug this screen has already had once.
+    // So the refusals live in [estimateSendLock], a pure function with a test
+    // on it, and the ACTION lives in one lambda here that both buttons call.
+    // Neither button knows anything the other does not.
+    // ---------------------------------------------------------------------
+    val unverified by viewModel.unverifiedPriceNames.collectAsState()
+    val legalGap = com.fenceestimator.app.data.contractTermsNeedLegalReview(profile.contractTerms)
+    val sendBlockers = buildList {
+        if (legalGap) add(SendBlocker.LEGAL)
+        if (unverified.isNotEmpty()) add(SendBlocker.UNVERIFIED_PRICES)
+    }
+    var showPreSendCheck by remember { mutableStateOf(false) }
+    val sendLock = estimateSendLock(job = currentJob, runs = runs, totals = totals)
+
+    fun shareDocument(document: com.fenceestimator.app.estimate.JobDocument) {
+        viewModel.exportDocument(context, profile, document) { file ->
+            val uri = PdfExporter.shareUri(context, file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            // The system share sheet, so it can go by text, WhatsApp or email
+            // -- whatever that particular customer or supplier actually uses.
+            context.startActivity(Intent.createChooser(intent, context.getString(R.string.est2_send_document, context.getString(document.titleRes))))
+        }
+    }
+
+    fun shareSitePlan() {
+        viewModel.exportSitePlan(context, profile) { file ->
+            val uri = PdfExporter.shareUri(context, file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(
+                Intent.createChooser(intent, context.getString(R.string.est_send_site_plan))
+            )
+        }
+    }
+
+    // The contract is the one document that stops and asks before it goes.
+    // Both Send buttons are this lambda; see the block above.
+    val onSendContract: () -> Unit = {
+        if (sendBlockers.isNotEmpty()) showPreSendCheck = true
+        else shareDocument(com.fenceestimator.app.estimate.JobDocument.CUSTOMER_CONTRACT)
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -174,11 +233,25 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) } }
             )
         },
+        bottomBar = {
+            TotalSendBar(
+                total = totals.grandTotal,
+                // Behind the same permission as every other figure on this
+                // screen. A crew login that may not see money gets the bar
+                // with the actions on it and no price, rather than a bar
+                // with a blank where the price goes.
+                showTotal = session.canSeeMoney,
+                lock = sendLock,
+                onSendContract = onSendContract,
+                onShareSitePlan = { shareSitePlan() },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
       Column(Modifier.fillMaxSize().padding(padding)) {
-        // THE THREE FIGURES THAT DECIDE WHETHER TO SEND THE QUOTE, KEPT ON
-        // SCREEN WHILE THE LINE ITEMS SCROLL PAST.
+        // THE TWO FIGURES BESIDE THE PRICE, KEPT ON SCREEN WHILE THE LINE
+        // ITEMS SCROLL PAST. The price itself is on the sticky bar below,
+        // which never leaves; these two are what it has no room for.
         //
         // The estimate is a long list -- every run with its takeoff, then the
         // other items -- and the price, the materials and what is kept are at
@@ -269,9 +342,75 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
             if (warnings.isNotEmpty()) {
                 item { WarningsCard(warnings) }
             }
-            item { ExportSection(viewModel, profile, currentJob, onOpenSupplierPrices, editable) }
+            item {
+                ExportSection(
+                    viewModel = viewModel,
+                    job = currentJob,
+                    onOpenSupplierPrices = onOpenSupplierPrices,
+                    editable = editable,
+                    lock = sendLock,
+                    unverified = unverified,
+                    legalGap = legalGap,
+                    onSendContract = onSendContract,
+                    onShare = { shareDocument(it) },
+                    onShareSitePlan = { shareSitePlan() },
+                )
+            }
         }
       }
+    }
+
+    // THE PRE-SEND CHECK, at screen level because both Send buttons raise it.
+    // It was inside ExportSection while there was only one.
+    if (showPreSendCheck) {
+        AlertDialog(
+            onDismissRequest = { showPreSendCheck = false },
+            title = { Text(stringResource(R.string.presend_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                    // One paragraph per problem, in the order they would hurt:
+                    // a price the customer will hold you to, then paperwork
+                    // that may not hold up.
+                    if (SendBlocker.UNVERIFIED_PRICES in sendBlockers) {
+                        Text(
+                            stringResource(R.string.presend_unverified_body, unverified.size),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        // Named, not counted. "Three prices are guesses" is a
+                        // number to dismiss; "6x6 white privacy panel" is a
+                        // thing to go and check.
+                        Text(
+                            unverified.take(6).joinToString("\n") { "  •  " + it } +
+                                if (unverified.size > 6)
+                                    "\n  " + stringResource(R.string.presend_and_more, unverified.size - 6)
+                                else "",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (SendBlocker.LEGAL in sendBlockers) {
+                        Text(
+                            stringResource(R.string.contract_legal_gap_title),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            stringResource(R.string.contract_legal_gap_body),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showPreSendCheck = false
+                    shareDocument(com.fenceestimator.app.estimate.JobDocument.CUSTOMER_CONTRACT)
+                }) { Text(stringResource(R.string.contract_legal_gap_send)) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showPreSendCheck = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
 
     explainingRun?.let { run ->
@@ -316,13 +455,14 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
 private const val TOTALS_ITEM_KEY = "totals-card"
 
 /**
- * CUSTOMER PRICE / MATERIALS / KEPT, COMPACT AND ALWAYS THERE.
+ * MATERIALS / KEPT, COMPACT AND ALWAYS THERE.
  *
- * Deliberately the same three labels, the same formatting and the same amber
- * as the totals card at the bottom of the list, and deliberately the same
- * source for the judgement -- [JobMoney.keptMargin] -- so it is the card's
- * figures brought up to where somebody is working rather than a second
- * opinion about them.
+ * Deliberately the same labels, the same formatting and the same amber as the
+ * totals card at the bottom of the list, and deliberately the same source for
+ * the judgement -- [JobMoney.keptMargin] -- so it is the card's figures
+ * brought up to where somebody is working rather than a second opinion about
+ * them. The customer price left this strip for [TotalSendBar], which is on
+ * screen whatever the list is doing.
  *
  * Reads only. Nothing here writes a line item, a price or a job.
  */
@@ -344,11 +484,12 @@ private fun MoneyStrip(totals: EstimateEngine.Totals) {
                 ),
                 horizontalArrangement = Arrangement.spacedBy(Space.sm)
             ) {
-                StripFigure(
-                    label = stringResource(R.string.est_headline_price),
-                    value = Money.format(totals.grandTotal),
-                    modifier = Modifier.weight(1f),
-                )
+                // THE CUSTOMER PRICE IS NOT HERE ANY MORE: it is on the
+                // sticky bar at the bottom of the screen, which is on screen
+                // whatever the list is doing. This strip keeps the two
+                // figures the bar has no room for. Two copies of one number
+                // a few inches apart invite the reader to check whether they
+                // match, and the bar's copy is the one that is always there.
                 StripFigure(
                     label = stringResource(R.string.est_headline_materials),
                     value = Money.format(totals.materialsSubtotal),
@@ -409,6 +550,206 @@ private fun StripFigure(
                     ),
                     color = tint ?: MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/**
+ * WHY THIS ESTIMATE MAY NOT BE SENT, as one answer for the whole screen.
+ *
+ * There are two Send buttons now: the one at the end of the document list and
+ * the one on the sticky bar at the bottom of the screen, where the price is
+ * actually read. A second route to a send is a second place for a refusal to
+ * be forgotten, and this screen's refusals are the kind that cost money -- a
+ * signature for a price the customer never agreed to, or a contract for $0.
+ * So the decision is a pure function with [EstimateSendLockTest] on it, and
+ * both buttons read `lock.blocked`. Neither computes anything of its own.
+ *
+ * Display only: nothing here changes a figure, and the two predicates it
+ * calls are the ones that were already deciding this.
+ */
+internal data class EstimateSendLock(
+    /** Signed, then changed: the signed document and the bill must describe one job. */
+    val needsResign: Boolean,
+    /** A $0 total that is only $0 because nothing could be measured. */
+    val zeroQuoteBlocked: Boolean,
+) {
+    /** Any refusal at all. What a Send button's `enabled` is the negation of. */
+    val blocked: Boolean get() = needsResign || zeroQuoteBlocked
+}
+
+/**
+ * [EstimateSendLock] for a job, its runs and the totals the screen is showing.
+ *
+ * Takes the whole [EstimateEngine.Totals] rather than the two figures it
+ * reads, for a reason outside this file: tests/a26-catalog-no-materials
+ * records a decided-but-unwired send lock (a drawn fence with no materials
+ * priced) and pins the line below, verbatim, as the control proving its
+ * reader can still find the existing lock. Unpacking the two figures into
+ * parameters turned that control red -- a guard failing for a reason that has
+ * nothing to do with what it guards -- and the shape it pins is no worse.
+ */
+internal fun estimateSendLock(
+    job: Job,
+    runs: List<FenceRun>,
+    totals: EstimateEngine.Totals,
+): EstimateSendLock {
+    // A job that was signed and then changed cannot go anywhere until it is
+    // signed again. A warning above the button was not enough: the estimate and
+    // the invoice both still went out, carrying a signature for a price the
+    // customer never agreed to. Nothing downstream is reachable while this is
+    // true -- the signed document and the bill have to describe the same job.
+    val needsResign = JobMoney.signatureIsStale(job, totals.grandTotal, totals.billableLinearFeet)
+
+    // A refusal, not a warning: unlike the legal-gap or unverified-price
+    // cases (both real judgement calls an owner might knowingly send
+    // past -- terms already reviewed elsewhere, a price they intend to
+    // true up later), there is no reading of a $0 fence contract that is
+    // ever right to send. The estimate warnings card already says WHY (it
+    // reuses the same Survey screen prompt this refusal's caption points
+    // at), but a card above the fold on a long estimate is easy to scroll
+    // past entirely -- exactly how the bug this guards against went out
+    // unnoticed. Locking the button the same way a stale signature already
+    // does ([needsResign]) is the one answer that makes it impossible to
+    // send by accident rather than merely easy to miss having been warned.
+    // A65: a STORED calibration of zero, a negative number or NaN reaches the
+    // same $0 quote by a different road, and that road was not blocked.
+    // EstimateEngine.footageOf reads calibrationPixelsPerFoot raw
+    // (`?: PIXELS_PER_FOOT_GRID` only replaces null), and
+    // FenceGeometryEngine.analyze returns an empty result for
+    // `pixelsPerFoot <= 0f` -- so every side measures zero feet and the total
+    // is $0. Meanwhile hasUnmeasurablePhotoWork tests
+    // `calibrationPixelsPerFoot == null`, which such a job is NOT, so this
+    // refusal stayed false and both send buttons stayed live on a $0 contract.
+    // It hits GRID jobs as well as photo jobs, which is why it cannot just be
+    // folded into the photo test.
+    //
+    // Deliberately a UI REFUSAL and not a widening of
+    // TakeoffRefresher.blockedByUncalibratedPhoto, which is where it
+    // structurally belongs. That predicate is mirrored by the office in
+    // supabase/functions/_shared/pricing/load.ts (isUncalibratedPhotoJob),
+    // whose own comment says in as many words that `<= 0` or non-finite is
+    // deliberately NOT treated as uncalibrated and that widening it is a
+    // separate change. Widening it on the phone alone would make the two
+    // engines disagree about the price of a real job and start writing
+    // pricing_drift rows. This changes no price on either side: it only
+    // refuses to SEND a total that is already $0 on both.
+    //
+    // Same rule as DrawingScale.of's own `it > 0f && it.isFinite()`.
+    val storedScaleUnusable = job.calibrationPixelsPerFoot
+        ?.let { it <= 0f || !it.isFinite() } == true
+    val zeroQuoteBlocked = totals.grandTotal <= 0.005 &&
+        (EstimateEngine.hasUnmeasurablePhotoWork(job, runs) || storedScaleUnusable)
+
+    return EstimateSendLock(needsResign = needsResign, zeroQuoteBlocked = zeroQuoteBlocked)
+}
+
+/**
+ * THE PRICE THE CUSTOMER IS QUOTED, AND THE WAY TO SEND IT, PINNED TO THE
+ * BOTTOM OF THE SCREEN.
+ *
+ * The estimate is a long list and the figure everything on it adds up to was
+ * at the end of that list. Somebody standing in a yard with the customer
+ * beside them had to scroll to the bottom to answer "so what is it?", and
+ * then scroll again to send the thing. Both now sit where the thumb already
+ * is, on a bar that does not move.
+ *
+ * It computes NOTHING. The total is handed in, the refusals are handed in as
+ * an [EstimateSendLock], and Send is the screen's one send lambda -- the same
+ * one the button at the end of the list calls, so there is no second route to
+ * a contract with a weaker check in front of it.
+ *
+ * Why the figure is here as well as in [MoneyStrip] and the totals card: the
+ * card is the full working and the strip carries the two figures this bar has
+ * no room for (materials, and what stays with you). The customer price itself
+ * is now this bar's, and the strip no longer repeats it -- two copies of one
+ * number a few inches apart invite the reader to check whether they match.
+ */
+@Composable
+private fun TotalSendBar(
+    total: Double,
+    /** False for a login that may not see money: the actions stay, the figure goes. */
+    showTotal: Boolean,
+    lock: EstimateSendLock,
+    onSendContract: () -> Unit,
+    onShareSitePlan: () -> Unit,
+) {
+    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth()) {
+            Divider()
+            Row(
+                Modifier.fillMaxWidth().padding(
+                    horizontal = Space.screen,
+                    vertical = Space.sm,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    if (showTotal) {
+                        Text(
+                            stringResource(R.string.est_headline_price),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                        Text(
+                            Money.format(total),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+                // The drawing on its own: no figure on it, so behind none of
+                // the refusals -- the same reasoning as the button in the
+                // list, which this calls. Icon only, because the bar's width
+                // belongs to the price, and a second word next to Send in
+                // French or Spanish is what pushes the figure off the end.
+                IconButton(onClick = onShareSitePlan) {
+                    Icon(
+                        Icons.Filled.Map,
+                        contentDescription = stringResource(R.string.est_send_site_plan)
+                    )
+                }
+                Button(onClick = onSendContract, enabled = !lock.blocked) {
+                    Icon(
+                        Icons.Filled.Share,
+                        contentDescription = stringResource(R.string.est_send_contract)
+                    )
+                    Text("  " + stringResource(R.string.fsp_bar_send))
+                }
+            }
+            // WHY SEND IS DEAD, on its own full-width line under it.
+            //
+            // A greyed button with no reason on it reads as the app being
+            // broken, and the banner that says why is at the other end of
+            // the scroll from this bar. The same two sentences the document
+            // list uses, so one refusal is not described two ways.
+            //
+            // Full width rather than tucked beside the figure: the zero-quote
+            // sentence is seventy characters, and in the column next to two
+            // buttons it wraps to four lines and takes 60dp off the list it
+            // is pinned under.
+            val lockedReason = when {
+                lock.needsResign -> R.string.est2_locked_price_changed
+                lock.zeroQuoteBlocked -> R.string.est2_locked_zero_quote
+                else -> null
+            }
+            if (lockedReason != null) {
+                Text(
+                    stringResource(lockedReason),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth().padding(
+                        start = Space.screen,
+                        end = Space.screen,
+                        bottom = Space.sm,
+                    )
                 )
             }
         }
@@ -1159,88 +1500,35 @@ private fun TotalRow(label: String, value: String, bold: Boolean = false) {
 @Composable
 private fun ExportSection(
     viewModel: EstimateViewModel,
-    profile: BusinessProfile,
     job: Job,
     onOpenSupplierPrices: (Long) -> Unit,
     /** False in the guest demo: no signature may be captured against sample data. */
-    editable: Boolean
+    editable: Boolean,
+    /**
+     * Why the contract and the invoice may not go, decided once for the whole
+     * screen. Shared with the sticky bar's Send, which is the whole point:
+     * see the hoisting note in [EstimateScreen].
+     */
+    lock: EstimateSendLock,
+    /** Prices on this job nobody has confirmed; named, not counted, in the pre-send dialog. */
+    unverified: List<String>,
+    /** The contract still carries the replace-me right-to-cancel block. */
+    legalGap: Boolean,
+    /** The one send action on this screen. Asks first where it has to. */
+    onSendContract: () -> Unit,
+    /** Hands any other document to the share sheet, unchanged. */
+    onShare: (com.fenceestimator.app.estimate.JobDocument) -> Unit,
+    /** The drawing on its own, behind none of the send blockers. */
+    onShareSitePlan: () -> Unit,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     val totals by viewModel.totals.collectAsState()
-    val runs by viewModel.runs.collectAsState()
     var showSignaturePad by remember { mutableStateOf(false) }
-    var showPreSendCheck by remember { mutableStateOf(false) }
-    val unverified by viewModel.unverifiedPriceNames.collectAsState()
-    // Two different ways this document can be wrong in front of a customer.
-    // Computed once at the top of the section, because both the button that
-    // is gated by them and the dialog that explains them need to see them.
-    val legalGap = com.fenceestimator.app.data.contractTermsNeedLegalReview(profile.contractTerms)
-    val sendBlockers = buildList {
-        if (legalGap) add(SendBlocker.LEGAL)
-        if (unverified.isNotEmpty()) add(SendBlocker.UNVERIFIED_PRICES)
-    }
 
-    fun shareDocument(document: com.fenceestimator.app.estimate.JobDocument) {
-        viewModel.exportDocument(context, profile, document) { file ->
-            val uri = PdfExporter.shareUri(context, file)
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "application/pdf"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            // The system share sheet, so it can go by text, WhatsApp or email
-            // -- whatever that particular customer or supplier actually uses.
-            context.startActivity(Intent.createChooser(intent, context.getString(R.string.est2_send_document, context.getString(document.titleRes))))
-        }
-    }
-
-    // A job that was signed and then changed cannot go anywhere until it is
-    // signed again. A warning above the button was not enough: the estimate and
-    // the invoice both still went out, carrying a signature for a price the
-    // customer never agreed to. Nothing downstream is reachable while this is
-    // true -- the signed document and the bill have to describe the same job.
-    val needsResign = JobMoney.signatureIsStale(job, totals.grandTotal, totals.billableLinearFeet)
-
-    // A refusal, not a warning: unlike the legal-gap or unverified-price
-    // cases below (both real judgement calls an owner might knowingly send
-    // past -- terms already reviewed elsewhere, a price they intend to
-    // true up later), there is no reading of a $0 fence contract that is
-    // ever right to send. The estimate warnings card already says WHY (it
-    // reuses the same Survey screen prompt this refusal's caption points
-    // at), but a card above the fold on a long estimate is easy to scroll
-    // past entirely -- exactly how the bug this guards against went out
-    // unnoticed. Locking the button the same way a stale signature already
-    // does ([needsResign]) is the one answer that makes it impossible to
-    // send by accident rather than merely easy to miss having been warned.
-    // A65: a STORED calibration of zero, a negative number or NaN reaches the
-    // same $0 quote by a different road, and that road was not blocked.
-    // EstimateEngine.footageOf reads calibrationPixelsPerFoot raw
-    // (`?: PIXELS_PER_FOOT_GRID` only replaces null), and
-    // FenceGeometryEngine.analyze returns an empty result for
-    // `pixelsPerFoot <= 0f` -- so every side measures zero feet and the total
-    // is $0. Meanwhile hasUnmeasurablePhotoWork tests
-    // `calibrationPixelsPerFoot == null`, which such a job is NOT, so this
-    // refusal stayed false and both send buttons stayed live on a $0 contract.
-    // It hits GRID jobs as well as photo jobs, which is why it cannot just be
-    // folded into the photo test.
-    //
-    // Deliberately a UI REFUSAL and not a widening of
-    // TakeoffRefresher.blockedByUncalibratedPhoto, which is where it
-    // structurally belongs. That predicate is mirrored by the office in
-    // supabase/functions/_shared/pricing/load.ts (isUncalibratedPhotoJob),
-    // whose own comment says in as many words that `<= 0` or non-finite is
-    // deliberately NOT treated as uncalibrated and that widening it is a
-    // separate change. Widening it on the phone alone would make the two
-    // engines disagree about the price of a real job and start writing
-    // pricing_drift rows, and the office half cannot be deployed or its parity
-    // fixtures regenerated tonight. This changes no price on either side: it
-    // only refuses to SEND a total that is already $0 on both.
-    //
-    // Same rule as DrawingScale.of's own `it > 0f && it.isFinite()`.
-    val storedScaleUnusable = job.calibrationPixelsPerFoot
-        ?.let { it <= 0f || !it.isFinite() } == true
-    val zeroQuoteBlocked = totals.grandTotal <= 0.005 &&
-        (EstimateEngine.hasUnmeasurablePhotoWork(job, runs) || storedScaleUnusable)
+    // Both refusals, computed once for the screen in [estimateSendLock] and
+    // handed down. Read through the lock rather than recomputed here, so the
+    // button in this list and the Send on the sticky bar cannot disagree.
+    val needsResign = lock.needsResign
+    val zeroQuoteBlocked = lock.zeroQuoteBlocked
 
     Column {
         if (needsResign) {
@@ -1375,11 +1663,8 @@ private fun ExportSection(
         // have had this reviewed, or be sending a copy to themselves, and
         // this app does not know which.
         Button(
-            onClick = {
-                if (sendBlockers.isNotEmpty()) showPreSendCheck = true
-                else shareDocument(com.fenceestimator.app.estimate.JobDocument.CUSTOMER_CONTRACT)
-            },
-            enabled = !needsResign && !zeroQuoteBlocked,
+            onClick = onSendContract,
+            enabled = !lock.blocked,
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(Icons.Filled.Share, contentDescription = null)
@@ -1407,7 +1692,7 @@ private fun ExportSection(
         Spacer(Modifier.height(Space.sm))
 
         OutlinedButton(
-            onClick = { shareDocument(com.fenceestimator.app.estimate.JobDocument.SUPPLIER_REQUEST) },
+            onClick = { onShare(com.fenceestimator.app.estimate.JobDocument.SUPPLIER_REQUEST) },
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(Icons.Filled.Share, contentDescription = null)
@@ -1430,19 +1715,8 @@ private fun ExportSection(
         // a WRONG FIGURE reaching a customer, and there is no figure on this
         // sheet to be wrong.
         OutlinedButton(
-            onClick = {
-                viewModel.exportSitePlan(context, profile) { file ->
-                    val uri = PdfExporter.shareUri(context, file)
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                        type = "application/pdf"
-                        putExtra(Intent.EXTRA_STREAM, uri)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    context.startActivity(
-                        Intent.createChooser(intent, context.getString(R.string.est_send_site_plan))
-                    )
-                }
-            },
+            // The same lambda the sticky bar's share icon calls.
+            onClick = onShareSitePlan,
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(Icons.Filled.Share, contentDescription = null)
@@ -1478,7 +1752,7 @@ private fun ExportSection(
             }
         } else {
         OutlinedButton(
-            onClick = { shareDocument(com.fenceestimator.app.estimate.JobDocument.CUSTOMER_INVOICE) },
+            onClick = { onShare(com.fenceestimator.app.estimate.JobDocument.CUSTOMER_INVOICE) },
             // A bill for a job nobody agreed to is how disputes start. The
             // invoice waits for acceptance -- a drawn signature or an online
             // approval, either one -- the contract button stays live above
@@ -1487,7 +1761,7 @@ private fun ExportSection(
             // a customer to pay nothing is never the right document to send,
             // and this closes the one door that could still reach one after
             // a $0 estimate was hand-signed in person rather than sent.
-            enabled = !needsResign && !zeroQuoteBlocked && com.fenceestimator.app.estimate.JobMoney.isAccepted(job),
+            enabled = !lock.blocked && com.fenceestimator.app.estimate.JobMoney.isAccepted(job),
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(Icons.Filled.Share, contentDescription = null)
@@ -1529,7 +1803,7 @@ private fun ExportSection(
                 confirmButton = {
                     Button(onClick = {
                         confirmInternalShare = false
-                        shareDocument(com.fenceestimator.app.estimate.JobDocument.WORKING_ESTIMATE)
+                        onShare(com.fenceestimator.app.estimate.JobDocument.WORKING_ESTIMATE)
                     }) { Text(stringResource(R.string.est_internal_share_confirm)) }
                 },
                 dismissButton = {
@@ -1550,56 +1824,6 @@ private fun ExportSection(
         com.fenceestimator.app.ui.components.SignaturePadDialog(
             onSave = { path -> viewModel.captureSignature(path); showSignaturePad = false },
             onDismiss = { showSignaturePad = false }
-        )
-    }
-    if (showPreSendCheck) {
-        AlertDialog(
-            onDismissRequest = { showPreSendCheck = false },
-            title = { Text(stringResource(R.string.presend_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
-                    // One paragraph per problem, in the order they would hurt:
-                    // a price the customer will hold you to, then paperwork
-                    // that may not hold up.
-                    if (SendBlocker.UNVERIFIED_PRICES in sendBlockers) {
-                        Text(
-                            stringResource(R.string.presend_unverified_body, unverified.size),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        // Named, not counted. "Three prices are guesses" is a
-                        // number to dismiss; "6x6 white privacy panel" is a
-                        // thing to go and check.
-                        Text(
-                            unverified.take(6).joinToString("\n") { "  •  " + it } +
-                                if (unverified.size > 6)
-                                    "\n  " + stringResource(R.string.presend_and_more, unverified.size - 6)
-                                else "",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    if (SendBlocker.LEGAL in sendBlockers) {
-                        Text(
-                            stringResource(R.string.contract_legal_gap_title),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            stringResource(R.string.contract_legal_gap_body),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showPreSendCheck = false
-                    shareDocument(com.fenceestimator.app.estimate.JobDocument.CUSTOMER_CONTRACT)
-                }) { Text(stringResource(R.string.contract_legal_gap_send)) }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { showPreSendCheck = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
         )
     }
 }

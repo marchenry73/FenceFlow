@@ -250,22 +250,21 @@ fun SettingsScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) } }
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item { GroupHeading(stringResource(R.string.set_group_business)) }
-            item {
+    // EVERY CARD ON THIS SCREEN, AND THE ONE GROUP IT LIVES IN.
+    //
+    // The list below is built by walking [SettingsGroup] and asking
+    // [SettingsCardId] which cards belong to each, so the grouping is not a
+    // comment about the screen -- it IS the screen. A card that is not in the
+    // enum is drawn nowhere, and the `when` here is exhaustive, so a card in
+    // the enum that nobody wrote content for does not compile.
+    //
+    // A lambda rather than a composable of its own because every branch reads
+    // the screen's state -- `local`, the launchers, the dialog flags -- and
+    // passing twenty parameters through a function signature to keep them
+    // would be a worse kind of coupling than this.
+    val renderCard: @Composable (SettingsCardId) -> Unit = { id ->
+        when (id) {
+            SettingsCardId.BUSINESS_PROFILE -> {
                 SectionCard(stringResource(R.string.settings_business_profile), icon = Icons.Filled.Storefront, scope = SettingScope.COMPANY) {
                     // Refused rather than let through and cleaned up after: this
                     // write lands in SettingsStore (DataStore), a different store
@@ -302,7 +301,7 @@ fun SettingsScreen(
                     CompanyLogoRow(editable = editable, session = session)
                 }
             }
-            item {
+            SettingsCardId.CONTRACT_TERMS -> {
                 // The terms printed on the contract a customer signs. Until now
                 // there was nowhere in this app, or in the office, to change
                 // them.
@@ -490,7 +489,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            item {
+            SettingsCardId.ACCOUNT_AND_TEAM -> {
                 SectionCard(stringResource(R.string.settings_account_team), icon = Icons.Filled.Group) {
                     Text(
                         stringResource(R.string.set_account_explain),
@@ -548,17 +547,155 @@ fun SettingsScreen(
                     }
                 }
             }
-            item {
-                // "How customers can pay you" -- the office has had this since
-                // 1 October and he asked for it on the phone too ("Leave it in
-                // app and the website to add the payment methods"). Same key in
-                // company_settings, same RPC, no second store. The card hides
-                // itself for anyone without SEE_MONEY: a wire routing number is
-                // money, and the database refuses the row to a crew login
-                // anyway. See PaymentMethodsPanel.kt.
-                PaymentMethodsCard(editable = editable)
+            SettingsCardId.APPEARANCE -> {
+                SectionCard(stringResource(R.string.settings_appearance), icon = Icons.Filled.Palette, scope = SettingScope.THIS_PHONE) {
+                    val themeLabels = mapOf(
+                        ThemeMode.SYSTEM to stringResource(R.string.set_theme_system),
+                        ThemeMode.LIGHT to stringResource(R.string.set_theme_light),
+                        ThemeMode.DARK to stringResource(R.string.set_theme_dark)
+                    )
+                    SettingsEnumDropdown(
+                        stringResource(R.string.settings_theme), listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK), local.themeMode,
+                        { themeLabels[it] ?: it.name.lowercase().replaceFirstChar { c -> c.uppercase() } }
+                    ) { local = local.copy(themeMode = it) }
+                    SettingsEnumDropdown(
+                        stringResource(R.string.settings_language), AppLanguage.values().toList(), local.language,
+                        { it.displayName }
+                    ) { newLanguage ->
+                        val wasDefault = local.orderEmailTemplate == BusinessProfile.defaultOrderTemplate(local.language) &&
+                            local.hoaEmailTemplate == BusinessProfile.defaultHoaTemplate(local.language) &&
+                            local.reviewRequestTemplate == BusinessProfile.defaultReviewTemplate(local.language)
+                        local = if (wasDefault) {
+                            local.copy(
+                                language = newLanguage,
+                                orderEmailTemplate = BusinessProfile.defaultOrderTemplate(newLanguage),
+                                hoaEmailTemplate = BusinessProfile.defaultHoaTemplate(newLanguage),
+                                reviewRequestTemplate = BusinessProfile.defaultReviewTemplate(newLanguage)
+                            )
+                        } else {
+                            local.copy(language = newLanguage)
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.set_language_note),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            item {
+            SettingsCardId.HOME_SCREEN -> {
+                // Which figures the home screen shows.
+                //
+                // A dashboard showing everything shows nothing -- the number
+                // somebody checks every morning differs by business, and a fixed
+                // set means most of it becomes scenery they look past.
+                SectionCard(stringResource(R.string.set_home_screen), icon = Icons.Filled.Dashboard, scope = SettingScope.THIS_PHONE) {
+                    Text(
+                        stringResource(R.string.set_home_explain),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val chosen = com.fenceestimator.app.data.HomeCard.parse(local.homeCardsCsv)
+                    com.fenceestimator.app.data.HomeCard.values().forEach { card ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(card.label(), style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    card.explains(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            androidx.compose.material3.Switch(
+                                checked = card in chosen,
+                                onCheckedChange = { on ->
+                                    val next = if (on) chosen + card else chosen - card
+                                    local = local.copy(
+                                        homeCardsCsv = next.joinToString(",") { it.name }
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            SettingsCardId.CREW_VIEW -> {
+                /* WHAT THE CREW VIEW OFFERS.
+                   The first of the on/off switches, and deliberately its own
+                   section: the next ones belong beside it rather than
+                   scattered through the screen.
+
+                   Stored in DataStore rather than in `local` (the settings
+                   object this screen saves as a whole) because it is a
+                   per-phone preference about what a screen shows, not part of
+                   the company's settings -- and because it has to be readable
+                   from the crew job screen without loading all of them. */
+                SectionCard(stringResource(R.string.set_crew_view), icon = Icons.Filled.Dashboard) {
+                    // THE SWITCH THAT USED TO BE HERE IS GONE, and that is the
+                    // whole change: who may clock in is decided per PERSON now
+                    // (Employee.canClockIn, supabase_r68), not per phone and not
+                    // by role. Leaving the old control on screen would have left
+                    // a switch that looks live and changes nothing -- somebody
+                    // toggles it, sees no difference, and concludes the clock is
+                    // broken. So it says where the real one is instead.
+                    Text(
+                        stringResource(R.string.set_clock_in_moved),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+            SettingsCardId.JOB_DEFAULTS -> {
+                SectionCard(stringResource(R.string.set_defaults_new_jobs), icon = Icons.Filled.Tune, scope = SettingScope.COMPANY) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        DraftNumberField(stableKey = "tax", label = stringResource(R.string.set_tax_rate), initialValue = local.defaultTaxRatePercent.toFloat(), modifier = Modifier.weight(1f)) {
+                            local = local.copy(defaultTaxRatePercent = it.toDouble())
+                        }
+                        DraftNumberField(stableKey = "markup", label = stringResource(R.string.set_markup_pct), initialValue = local.defaultMarkupPercent.toFloat(), modifier = Modifier.weight(1f)) {
+                            local = local.copy(defaultMarkupPercent = it.toDouble())
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SettingsMeasureField(
+                            stableKey = "panelw",
+                            label = stringResource(R.string.set_panel_width),
+                            value = local.defaultPanelWidthFt,
+                            options = PANEL_WIDTH_OPTIONS_FT,
+                            modifier = Modifier.weight(1f)
+                        ) { local = local.copy(defaultPanelWidthFt = it) }
+                        SettingsMeasureField(
+                            stableKey = "panelh",
+                            label = stringResource(R.string.set_panel_height),
+                            value = local.defaultPanelHeightFt,
+                            options = PANEL_HEIGHT_OPTIONS_FT,
+                            modifier = Modifier.weight(1f)
+                        ) { local = local.copy(defaultPanelHeightFt = it) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SettingsMeasureField(
+                            stableKey = "spacing",
+                            label = stringResource(R.string.set_post_spacing),
+                            value = local.defaultPostSpacingFt,
+                            options = POST_SPACING_OPTIONS_FT,
+                            modifier = Modifier.weight(1f)
+                        ) { local = local.copy(defaultPostSpacingFt = it) }
+                        DraftNumberField(stableKey = "bags", label = stringResource(R.string.set_concrete_bags), initialValue = local.defaultConcreteBagsPerPost, modifier = Modifier.weight(1f)) {
+                            local = local.copy(defaultConcreteBagsPerPost = it)
+                        }
+                    }
+                    DraftNumberField(stableKey = "labor", label = stringResource(R.string.set_default_labor_rate), initialValue = local.defaultLaborRatePerFt.toFloat(), modifier = Modifier.fillMaxWidth()) {
+                        local = local.copy(defaultLaborRatePerFt = it.toDouble())
+                    }
+                    DraftNumberField(stableKey = "minjob", label = stringResource(R.string.set_min_job_charge), initialValue = local.defaultMinimumJobCharge.toFloat(), modifier = Modifier.fillMaxWidth()) {
+                        local = local.copy(defaultMinimumJobCharge = it.toDouble())
+                    }
+                    DraftNumberField(stableKey = "minlabor", label = stringResource(R.string.set_min_labor_charge), initialValue = local.defaultMinimumLaborCharge.toFloat(), modifier = Modifier.fillMaxWidth()) {
+                        local = local.copy(defaultMinimumLaborCharge = it.toDouble())
+                    }
+                }
+            }
+            SettingsCardId.PRICING_TIERS -> {
                 SectionCard(stringResource(R.string.set_pricing_tiers), icon = Icons.Filled.Sell, scope = SettingScope.COMPANY) {
                     Text(
                         stringResource(R.string.set_pricing_tiers_explain),
@@ -631,57 +768,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            item { GroupHeading(stringResource(R.string.set_group_estimating)) }
-            item {
-                SectionCard(stringResource(R.string.set_defaults_new_jobs), icon = Icons.Filled.Tune, scope = SettingScope.COMPANY) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        DraftNumberField(stableKey = "tax", label = stringResource(R.string.set_tax_rate), initialValue = local.defaultTaxRatePercent.toFloat(), modifier = Modifier.weight(1f)) {
-                            local = local.copy(defaultTaxRatePercent = it.toDouble())
-                        }
-                        DraftNumberField(stableKey = "markup", label = stringResource(R.string.set_markup_pct), initialValue = local.defaultMarkupPercent.toFloat(), modifier = Modifier.weight(1f)) {
-                            local = local.copy(defaultMarkupPercent = it.toDouble())
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SettingsMeasureField(
-                            stableKey = "panelw",
-                            label = stringResource(R.string.set_panel_width),
-                            value = local.defaultPanelWidthFt,
-                            options = PANEL_WIDTH_OPTIONS_FT,
-                            modifier = Modifier.weight(1f)
-                        ) { local = local.copy(defaultPanelWidthFt = it) }
-                        SettingsMeasureField(
-                            stableKey = "panelh",
-                            label = stringResource(R.string.set_panel_height),
-                            value = local.defaultPanelHeightFt,
-                            options = PANEL_HEIGHT_OPTIONS_FT,
-                            modifier = Modifier.weight(1f)
-                        ) { local = local.copy(defaultPanelHeightFt = it) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SettingsMeasureField(
-                            stableKey = "spacing",
-                            label = stringResource(R.string.set_post_spacing),
-                            value = local.defaultPostSpacingFt,
-                            options = POST_SPACING_OPTIONS_FT,
-                            modifier = Modifier.weight(1f)
-                        ) { local = local.copy(defaultPostSpacingFt = it) }
-                        DraftNumberField(stableKey = "bags", label = stringResource(R.string.set_concrete_bags), initialValue = local.defaultConcreteBagsPerPost, modifier = Modifier.weight(1f)) {
-                            local = local.copy(defaultConcreteBagsPerPost = it)
-                        }
-                    }
-                    DraftNumberField(stableKey = "labor", label = stringResource(R.string.set_default_labor_rate), initialValue = local.defaultLaborRatePerFt.toFloat(), modifier = Modifier.fillMaxWidth()) {
-                        local = local.copy(defaultLaborRatePerFt = it.toDouble())
-                    }
-                    DraftNumberField(stableKey = "minjob", label = stringResource(R.string.set_min_job_charge), initialValue = local.defaultMinimumJobCharge.toFloat(), modifier = Modifier.fillMaxWidth()) {
-                        local = local.copy(defaultMinimumJobCharge = it.toDouble())
-                    }
-                    DraftNumberField(stableKey = "minlabor", label = stringResource(R.string.set_min_labor_charge), initialValue = local.defaultMinimumLaborCharge.toFloat(), modifier = Modifier.fillMaxWidth()) {
-                        local = local.copy(defaultMinimumLaborCharge = it.toDouble())
-                    }
-                }
-            }
-            item {
+            SettingsCardId.TOOLS_AND_MATERIALS -> {
                 SectionCard(stringResource(R.string.set_tools_materials), icon = Icons.Filled.Handyman, scope = SettingScope.COMPANY) {
                     Text(
                         stringResource(R.string.set_tools_explain),
@@ -746,9 +833,8 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-
             }
-            item {
+            SettingsCardId.CREW_SPEED -> {
                 SectionCard(stringResource(R.string.set_crew_speed), icon = Icons.Filled.Speed, scope = SettingScope.COMPANY) {
                     Text(
                         stringResource(R.string.set_crew_speed_explain),
@@ -805,7 +891,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            item {
+            SettingsCardId.ORDERING -> {
                 SectionCard(stringResource(R.string.set_ordering), icon = Icons.Filled.LocalShipping, scope = SettingScope.COMPANY) {
                     Text(stringResource(R.string.set_ordering_explain), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val selectedManufacturer = manufacturers.firstOrNull { it.id == local.preferredManufacturerId }
@@ -843,107 +929,29 @@ fun SettingsScreen(
                     )
                 }
             }
-            item { GroupHeading(stringResource(R.string.set_group_app)) }
-            item {
-                SectionCard(stringResource(R.string.settings_appearance), icon = Icons.Filled.Palette, scope = SettingScope.THIS_PHONE) {
-                    val themeLabels = mapOf(
-                        ThemeMode.SYSTEM to stringResource(R.string.set_theme_system),
-                        ThemeMode.LIGHT to stringResource(R.string.set_theme_light),
-                        ThemeMode.DARK to stringResource(R.string.set_theme_dark)
-                    )
-                    SettingsEnumDropdown(
-                        stringResource(R.string.settings_theme), listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK), local.themeMode,
-                        { themeLabels[it] ?: it.name.lowercase().replaceFirstChar { c -> c.uppercase() } }
-                    ) { local = local.copy(themeMode = it) }
-                    SettingsEnumDropdown(
-                        stringResource(R.string.settings_language), AppLanguage.values().toList(), local.language,
-                        { it.displayName }
-                    ) { newLanguage ->
-                        val wasDefault = local.orderEmailTemplate == BusinessProfile.defaultOrderTemplate(local.language) &&
-                            local.hoaEmailTemplate == BusinessProfile.defaultHoaTemplate(local.language) &&
-                            local.reviewRequestTemplate == BusinessProfile.defaultReviewTemplate(local.language)
-                        local = if (wasDefault) {
-                            local.copy(
-                                language = newLanguage,
-                                orderEmailTemplate = BusinessProfile.defaultOrderTemplate(newLanguage),
-                                hoaEmailTemplate = BusinessProfile.defaultHoaTemplate(newLanguage),
-                                reviewRequestTemplate = BusinessProfile.defaultReviewTemplate(newLanguage)
-                            )
-                        } else {
-                            local.copy(language = newLanguage)
-                        }
-                    }
+            SettingsCardId.PAYMENT_METHODS -> {
+                // "How customers can pay you" -- the office has had this since
+                // 1 October and he asked for it on the phone too ("Leave it in
+                // app and the website to add the payment methods"). Same key in
+                // company_settings, same RPC, no second store. The card hides
+                // itself for anyone without SEE_MONEY: a wire routing number is
+                // money, and the database refuses the row to a crew login
+                // anyway. See PaymentMethodsPanel.kt.
+                PaymentMethodsCard(editable = editable)
+            }
+            SettingsCardId.REVIEW_REQUESTS -> {
+                SectionCard(stringResource(R.string.set_review_requests), icon = Icons.Filled.Star, scope = SettingScope.COMPANY) {
+                    DraftTextField(
+                        stableKey = "review_tmpl", initialValue = local.reviewRequestTemplate,
+                        label = stringResource(R.string.set_review_template), minLines = 3, modifier = Modifier.fillMaxWidth()
+                    ) { local = local.copy(reviewRequestTemplate = it) }
                     Text(
-                        stringResource(R.string.set_language_note),
+                        stringResource(R.string.set_review_placeholders),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            item {
-                /* WHAT THE CREW VIEW OFFERS.
-                   The first of the on/off switches, and deliberately its own
-                   section: the next ones belong beside it rather than
-                   scattered through the screen.
-
-                   Stored in DataStore rather than in `local` (the settings
-                   object this screen saves as a whole) because it is a
-                   per-phone preference about what a screen shows, not part of
-                   the company's settings -- and because it has to be readable
-                   from the crew job screen without loading all of them. */
-                SectionCard(stringResource(R.string.set_crew_view), icon = Icons.Filled.Dashboard) {
-                    // THE SWITCH THAT USED TO BE HERE IS GONE, and that is the
-                    // whole change: who may clock in is decided per PERSON now
-                    // (Employee.canClockIn, supabase_r68), not per phone and not
-                    // by role. Leaving the old control on screen would have left
-                    // a switch that looks live and changes nothing -- somebody
-                    // toggles it, sees no difference, and concludes the clock is
-                    // broken. So it says where the real one is instead.
-                    Text(
-                        stringResource(R.string.set_clock_in_moved),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-            item {
-                // Which figures the home screen shows.
-                //
-                // A dashboard showing everything shows nothing -- the number
-                // somebody checks every morning differs by business, and a fixed
-                // set means most of it becomes scenery they look past.
-                SectionCard(stringResource(R.string.set_home_screen), icon = Icons.Filled.Dashboard, scope = SettingScope.THIS_PHONE) {
-                    Text(
-                        stringResource(R.string.set_home_explain),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    val chosen = com.fenceestimator.app.data.HomeCard.parse(local.homeCardsCsv)
-                    com.fenceestimator.app.data.HomeCard.values().forEach { card ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(card.label(), style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    card.explains(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            androidx.compose.material3.Switch(
-                                checked = card in chosen,
-                                onCheckedChange = { on ->
-                                    val next = if (on) chosen + card else chosen - card
-                                    local = local.copy(
-                                        homeCardsCsv = next.joinToString(",") { it.name }
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-            item {
+            SettingsCardId.SECURITY -> {
                 SectionCard(stringResource(R.string.set_security), icon = Icons.Filled.Lock, scope = SettingScope.THIS_PHONE) {
                     Text(
                         stringResource(R.string.set_security_explain),
@@ -987,20 +995,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            item {
-                SectionCard(stringResource(R.string.set_review_requests), icon = Icons.Filled.Star, scope = SettingScope.COMPANY) {
-                    DraftTextField(
-                        stableKey = "review_tmpl", initialValue = local.reviewRequestTemplate,
-                        label = stringResource(R.string.set_review_template), minLines = 3, modifier = Modifier.fillMaxWidth()
-                    ) { local = local.copy(reviewRequestTemplate = it) }
-                    Text(
-                        stringResource(R.string.set_review_placeholders),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            item { GroupHeading(stringResource(R.string.set_group_data)) }
-            item {
+            SettingsCardId.EXPORT -> {
                 SectionCard(stringResource(R.string.set_export_title), icon = Icons.Filled.FileDownload) {
                     Text(
                         stringResource(R.string.set_export_explain),
@@ -1034,7 +1029,7 @@ fun SettingsScreen(
                     ) { Text(stringResource(R.string.set_export_expenses_csv)) }
                 }
             }
-            item {
+            SettingsCardId.BACKUP -> {
                 SectionCard(stringResource(R.string.settings_backup), icon = Icons.Filled.Backup) {
                     Text(
                         stringResource(R.string.set_backup_explain),
@@ -1052,8 +1047,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            item { GroupHeading(stringResource(R.string.set_group_help)) }
-            item {
+            SettingsCardId.HELP_FEEDBACK -> {
                 SectionCard(stringResource(R.string.settings_help_feedback), icon = Icons.Filled.HelpOutline) {
                     OutlinedButton(onClick = onOpenHelp, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.set_how_to_use))
@@ -1062,6 +1056,46 @@ fun SettingsScreen(
                         Text(stringResource(R.string.set_send_suggestion))
                     }
                 }
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) } }
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+
+            // The office's six groups, in the office's order, each with its
+            // own cards under it. A group with nothing in it draws no
+            // heading: dashboard.html's syncSettingsSubtabs() hides an empty
+            // sub-tab for the same reason, and a heading over nothing is the
+            // same broken promise.
+            SettingsGroup.values().forEach { group ->
+                val inGroup = SettingsCardId.values().filter { it.group == group }
+                if (inGroup.isEmpty()) return@forEach
+                item(key = "group-${group.name}") { GroupHeading(stringResource(group.titleRes)) }
+                inGroup.forEach { id ->
+                    item(key = id.name) { renderCard(id) }
+                }
+            }
+
+            // THE FOOTER: not settings. Help and Feedback link out of this
+            // screen and store nothing (the office keeps help in its header
+            // menu, outside the six sub-tabs too), Save is this screen's own
+            // control, and the version line is for whoever is reading a bug
+            // report.
+            SettingsCardId.values().filter { it.group == null }.forEach { id ->
+                item(key = id.name) { renderCard(id) }
             }
             item {
                 // Saving is the end of the job, so leave. Sitting on the same
@@ -1111,7 +1145,7 @@ fun SettingsScreen(
                     )
                 }
             }
-        }
+}
     }
 
     showRestoreWarning?.let { uri ->
@@ -1254,6 +1288,74 @@ internal enum class SettingScope { THIS_PHONE, COMPANY }
  * the question "will this follow me to the other phone?" is asked while
  * looking at the list, not only once the card is open.
  */
+/**
+ * THE SIX GROUPS SETTINGS IS CUT INTO, AND THEY ARE THE OFFICE'S SIX.
+ *
+ * dashboard.html wrote the diagnosis for both halves of this product:
+ * seventeen headings in one scroll, so everything was findable and nothing
+ * was found. It answered with six sub-tabs. This screen
+ * had five headings of its own, with different names and a different
+ * division, so an owner who set the business up at a desk and then changed
+ * one thing in the van was hunting twice for one setting.
+ *
+ * [webId] is the office's own `data-set-go` value, and it is here so the
+ * match is checkable rather than claimed: SettingsGroupsTest reads the six
+ * ids out of the shipped office page and compares them with these.
+ */
+internal enum class SettingsGroup(val webId: String, val titleRes: Int) {
+    BRAND("brand", R.string.fsp_set_group_brand),
+    LOOK("look", R.string.fsp_set_group_look),
+    EST("est", R.string.fsp_set_group_est),
+    PAY("pay", R.string.fsp_set_group_pay),
+    MAIL("mail", R.string.fsp_set_group_mail),
+    ALERTS("alerts", R.string.fsp_set_group_alerts),
+}
+
+/**
+ * Every card on the settings screen, and the one group it appears in.
+ *
+ * The group is a PROPERTY of the card rather than a position in the list,
+ * which is what makes "every setting is in exactly one group" a fact about
+ * the type instead of a thing to check by eye. A setting the owner cannot
+ * find is a setting he reports as missing, and this screen is long enough
+ * that a card drawn under the wrong heading is effectively gone.
+ *
+ * A null group means the card is not a setting at all: see HELP_FEEDBACK.
+ * SettingsGroupsTest holds that list to exactly the cards that say why.
+ *
+ * WHERE THE PHONE AND THE OFFICE DIFFER, because they are not the same
+ * product: the office's `brand` group also holds its get-a-quote page and
+ * its setup reminders, which the phone does not have; its `alerts` group
+ * holds alert preferences, which live on the phone's personal settings
+ * screen. The phone's auto-lock and biometric unlock have no office
+ * equivalent at all and sit under Alerts & data, with Export and Backup,
+ * because what they protect is the data on this handset.
+ */
+internal enum class SettingsCardId(val group: SettingsGroup?) {
+    BUSINESS_PROFILE(SettingsGroup.BRAND),
+    CONTRACT_TERMS(SettingsGroup.BRAND),
+    ACCOUNT_AND_TEAM(SettingsGroup.BRAND),
+    APPEARANCE(SettingsGroup.LOOK),
+    HOME_SCREEN(SettingsGroup.LOOK),
+    CREW_VIEW(SettingsGroup.LOOK),
+    JOB_DEFAULTS(SettingsGroup.EST),
+    PRICING_TIERS(SettingsGroup.EST),
+    TOOLS_AND_MATERIALS(SettingsGroup.EST),
+    CREW_SPEED(SettingsGroup.EST),
+    ORDERING(SettingsGroup.EST),
+    PAYMENT_METHODS(SettingsGroup.PAY),
+    REVIEW_REQUESTS(SettingsGroup.MAIL),
+    SECURITY(SettingsGroup.ALERTS),
+    EXPORT(SettingsGroup.ALERTS),
+    BACKUP(SettingsGroup.ALERTS),
+    /**
+     * Help and Feedback: two buttons out of this screen, storing nothing.
+     * In the footer with Save and the version line, which is also where the
+     * office keeps help -- in its header menu, outside the six sub-tabs.
+     */
+    HELP_FEEDBACK(null),
+}
+
 @Composable
 private fun ScopeBadge(scope: SettingScope) {
     val company = scope == SettingScope.COMPANY

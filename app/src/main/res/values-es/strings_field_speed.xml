@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Item 1 -->
+    <string name="fsp_bar_send">Enviar</string>
+
+    <!-- Item 3 -->
+    <string name="fsp_set_group_brand">Negocio y marca</string>
+    <string name="fsp_set_group_look">Apariencia e idioma</string>
+    <string name="fsp_set_group_est">Presupuestos y plantillas</string>
+    <string name="fsp_set_group_pay">Pagos</string>
+    <string name="fsp_set_group_mail">Correo electrónico</string>
+    <string name="fsp_set_group_alerts">Avisos y datos</string>
+
+</resources>

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -110,6 +111,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -140,10 +142,14 @@ import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.label
 import com.fenceestimator.app.ui.components.labelRes
+import com.fenceestimator.app.ui.theme.Graphite20
 import com.fenceestimator.app.ui.theme.Graphite40
+import com.fenceestimator.app.ui.theme.OnSteel
+import com.fenceestimator.app.ui.theme.OnSteelUp
 import com.fenceestimator.app.ui.theme.PlanColors
 import com.fenceestimator.app.ui.theme.Radius
 import com.fenceestimator.app.ui.theme.SafetyOrange40
+import com.fenceestimator.app.ui.theme.SafetyOrange80
 import com.fenceestimator.app.ui.theme.Space
 import com.fenceestimator.app.ui.theme.SteelTeal20
 import kotlinx.coroutines.Dispatchers
@@ -2752,11 +2758,15 @@ fun SurveyDrawScreen(
                         // the drawing never gets back, so the sentence is kept
                         // short enough to sit on one line on a 360dp phone and
                         // is allowed to wrap rather than to grow.
-                        Text(
+                        // ON THE SCRIM, like every other floating hint. This
+                        // was bare onSurfaceVariant text painted straight onto
+                        // the satellite photograph -- the lowest-contrast thing
+                        // on the screen and the one line that is always there
+                        // while somebody is drawing. CanvasHint is a plain Box,
+                        // so taps still fall through to the drawing under it.
+                        CanvasHint(
                             text = stringResource(modeHelpRes(mode)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = Space.sm)
+                            modifier = Modifier.widthIn(max = 320.dp)
                         )
                         // Angle lock, where it is used: a one-tap switch to
                         // draw freely, and what the last point was locked
@@ -2855,7 +2865,8 @@ fun SurveyDrawScreen(
                             CanvasHint(
                                 modifier = Modifier.widthIn(max = 320.dp),
                                 text = unmeasuredNote,
-                                textColor = MaterialTheme.semantic.warning
+                                // Amber that reads on the scrim; see okInk.
+                                textColor = FieldChrome.warnInk
                             )
                         }
                         // The fit controls, while a fit is being lined up. Apply is
@@ -2911,7 +2922,13 @@ fun SurveyDrawScreen(
                     // there; leaving the drawing is not a drawing control.
                     Column(
                         modifier = Modifier.align(Alignment.TopEnd).padding(Space.sm),
-                        verticalArrangement = Arrangement.spacedBy(Space.sm)
+                        // 4dp, not 8: five buttons at 48dp with 8dp gaps was
+                        // 272dp of the right edge, and at 52dp with 4dp gaps
+                        // it is 276dp. The comment above is the arithmetic
+                        // that matters -- NudgePad meets this column from the
+                        // bottom corner in landscape, so the column must not
+                        // get longer just because its buttons got bigger.
+                        verticalArrangement = Arrangement.spacedBy(Space.xs)
                     ) {
                         ToolIconButton(
                             icon = if (fullScreenDrawing) Icons.Filled.CloseFullscreen else Icons.Filled.OpenInFull,
@@ -2950,7 +2967,9 @@ fun SurveyDrawScreen(
                             ) {
                                 Text(
                                     stringResource(R.string.draw_to_estimate),
-                                    modifier = Modifier.padding(horizontal = Space.md, vertical = Space.sm + Space.xs),
+                                    // 20dp of text in 32dp of padding is a
+                                    // 52dp target, the same as the buttons.
+                                    modifier = Modifier.padding(horizontal = Space.md, vertical = Space.lg),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -4029,10 +4048,89 @@ private fun TeardownChargeRow(
     }
 }
 
+
+/**
+ * WHAT THIS SCREEN IS USED IN: A GLOVE, SUNLIGHT, AND ONE HAND.
+ *
+ * The survey screen is the only screen in this app that is held up at arm's
+ * length in a yard rather than read at a desk, and everything it floats over
+ * the drawing has to survive that. Two numbers decide whether it does, and
+ * both of them are here rather than at the call sites, because a target and
+ * a scrim that are nearly the same at eight places are worse than one that
+ * is exactly the same everywhere. FieldChromeTest pins both.
+ *
+ * THE TARGET. Material's floor is 48dp and a gloved fingertip wants more, so
+ * every control that floats over the canvas is [target] now. It is not free:
+ * this screen deliberately has no chrome strips, so every dp a control grows
+ * is a dp of fence somebody cannot see. Where growing one would have cost
+ * canvas, the gap beside it paid for it -- the right-edge column went from
+ * five 48dp buttons with 8dp gaps (272dp) to five 52dp buttons with 4dp gaps
+ * (276dp), which is 4dp for a target 17% larger in area.
+ *
+ * THE SCRIM. Text over a drawing cannot take its colours from the theme, for
+ * the reason Color.kt's own OnSteel inks were written down: what is behind it
+ * is a satellite photograph or a grid, not a themed surface. Light
+ * `onSurface` over a pale roof is about 1.3:1 -- unreadable in shade, let
+ * alone in sun -- and the theme cannot know what the photo looks like. So
+ * the scrim is a fixed dark panel in both themes and the ink on it is the
+ * ink the Reports hero band already proved at 4.5:1 on both ends of its
+ * gradient.
+ *
+ * [SCRIM_ALPHA] is bounded at both ends and that is the whole design: thin
+ * enough that the fence underneath still shows through (it is a scrim, not a
+ * lid over the drawing somebody is reading), thick enough that white text on
+ * it clears 4.5:1 over the brightest thing a survey photo can put behind it.
+ * 0.78 leaves white at about 8.8:1 over white, and the green and amber inks
+ * above 5:1.
+ */
+internal object FieldChrome {
+    /** The size of every hit target that floats over the canvas. */
+    val target: Dp = 52.dp
+
+    /** How much of the drawing the scrim keeps. See the note above. */
+    const val SCRIM_ALPHA = 0.78f
+
+    /** The panel every floating label sits on, in both themes. */
+    val scrim: Color = Graphite20.copy(alpha = SCRIM_ALPHA)
+
+    /** Ordinary text on the scrim. */
+    val ink: Color = OnSteel
+
+    /** "That worked": the snap cue's ink. The theme's success green is too dark on the scrim in light mode. */
+    val okInk: Color = OnSteelUp
+
+    /** "Careful": a scale nobody measured. The theme's amber is too dark on the scrim in light mode. */
+    val warnInk: Color = SafetyOrange80
+}
+
+/**
+ * The one icon button on this screen that is a gloved target, so there is one
+ * place the size is set.
+ *
+ * [ZoomButton] and [ToolIconButton] are its floating, round-surfaced forms;
+ * [NudgePad]'s arrows are the same button without a surface of its own,
+ * because the pad they sit in is already one.
+ */
+@Composable
+private fun FieldIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    tint: Color = androidx.compose.material3.LocalContentColor.current,
+    onClick: () -> Unit,
+) {
+    IconButton(onClick = onClick, modifier = modifier.size(FieldChrome.target)) {
+        Icon(icon, contentDescription = contentDescription, tint = tint)
+    }
+}
+
 @Composable
 private fun ZoomButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Surface(tonalElevation = 3.dp, shape = androidx.compose.foundation.shape.CircleShape) {
-        IconButton(onClick = onClick) { Icon(icon, contentDescription = null) }
+        // Sized by FieldChrome.target, like every other control out here.
+        IconButton(onClick = onClick, modifier = Modifier.size(FieldChrome.target)) {
+            Icon(icon, contentDescription = null)
+        }
     }
 }
 
@@ -4058,9 +4156,11 @@ private fun ToolIconButton(
     Surface(tonalElevation = 3.dp, shape = androidx.compose.foundation.shape.CircleShape) {
         IconButton(
             onClick = onClick,
-            modifier = if (dimmed && dimmedStateDescription != null) {
+            // A gloved target, and the gap beside it in the right-edge column
+            // was tightened to pay for the extra 4dp; see FieldChrome.
+            modifier = (if (dimmed && dimmedStateDescription != null) {
                 Modifier.semantics { stateDescription = dimmedStateDescription }
-            } else Modifier
+            } else Modifier).size(FieldChrome.target)
         ) {
             Icon(
                 icon,
@@ -4113,13 +4213,26 @@ private fun SnapStrip(
                 } else null,
                 // FilterChip already reports selected / not selected to a
                 // screen reader, which is exactly on / off here.
-                modifier = Modifier.padding(horizontal = Space.xs)
+                //
+                // A chip is 32dp tall by default: the smallest thing on this
+                // screen, turned off and on mid-drawing, with a glove on.
+                // Compose gives it a 48dp touch area whatever it looks like,
+                // but a target you cannot SEE is still a target you miss, so
+                // the box is the same 52dp as the buttons beside it. This one
+                // does cost canvas -- about 14dp at the top, in Draw and
+                // Adjust only, where the strip is drawn at all.
+                modifier = Modifier
+                    .padding(horizontal = Space.xs)
+                    .heightIn(min = FieldChrome.target)
             )
         }
         when {
             lastSnap != null -> CanvasHint(
                 text = snapWords(lastSnap),
-                textColor = MaterialTheme.semantic.success
+                // The theme's success green is a dark green in light mode and
+                // sits on a dark scrim now; FieldChrome.okInk is the one the
+                // Reports band already proved on this background.
+                textColor = FieldChrome.okInk
             )
             !snapOn -> CanvasHint(text = stringResource(R.string.snap_off_note))
             showIntro -> CanvasHint(text = stringResource(R.string.snap_intro_hint))
@@ -4211,7 +4324,13 @@ private fun ModeToolGroup(
                 val labelText = stringResource(label)
                 val description = labelText + ". " + stringResource(modeHelpRes(m))
                 SegmentedButton(
-                    modifier = Modifier.semantics { contentDescription = description },
+                    // 40dp by default, which is under Material's own floor on
+                    // the control that is pressed most often out here. Free
+                    // canvas: the bar's height is already set by the 52dp
+                    // Undo and Redo buttons beside it.
+                    modifier = Modifier
+                        .height(FieldChrome.target)
+                        .semantics { contentDescription = description },
                     selected = mode == m,
                     onClick = { onSelect(m) },
                     shape = SegmentedButtonDefaults.itemShape(index, visibleModes.size)
@@ -5676,8 +5795,12 @@ private fun CanvasHint(
     Box(
         modifier
             .padding(Space.sm)
+            // THE FIELD SCRIM, not a themed surface: what is behind this box
+            // is a photograph. surfaceVariant at 0.9 was a pale panel with
+            // dark text on it in the light theme, which is the one reading
+            // that cannot work in sun over a bright roof. See FieldChrome.
             .background(
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f),
+                FieldChrome.scrim,
                 androidx.compose.foundation.shape.RoundedCornerShape(Radius.sm)
             )
             .padding(horizontal = Space.md, vertical = Space.sm)
@@ -5685,7 +5808,7 @@ private fun CanvasHint(
         Text(
             text,
             style = MaterialTheme.typography.bodySmall,
-            color = if (textColor != Color.Unspecified) textColor else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (textColor != Color.Unspecified) textColor else FieldChrome.ink
         )
     }
 }
@@ -5727,23 +5850,34 @@ private fun NudgePad(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            IconButton(onClick = { onNudge(0f, -1f) }) {
-                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.misc_nudge_up))
-            }
+            // Gloved targets, which is the whole point of an arrow pad: it
+            // exists because a fingertip covers the point it is moving. The
+            // pad grows 12dp taller and 12dp wider for it, over the
+            // bottom-right corner of the canvas, and it is only on screen
+            // while Adjust has a point selected.
+            FieldIconButton(
+                Icons.Filled.KeyboardArrowUp,
+                stringResource(R.string.misc_nudge_up)
+            ) { onNudge(0f, -1f) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onNudge(-1f, 0f) }) {
-                    Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.misc_nudge_left))
-                }
-                IconButton(onClick = onDone) {
-                    Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.action_done))
-                }
-                IconButton(onClick = { onNudge(1f, 0f) }) {
-                    Icon(Icons.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.misc_nudge_right))
-                }
+                FieldIconButton(
+                    Icons.Filled.KeyboardArrowLeft,
+                    stringResource(R.string.misc_nudge_left)
+                ) { onNudge(-1f, 0f) }
+                FieldIconButton(
+                    Icons.Filled.Check,
+                    stringResource(R.string.action_done),
+                    onClick = onDone
+                )
+                FieldIconButton(
+                    Icons.Filled.KeyboardArrowRight,
+                    stringResource(R.string.misc_nudge_right)
+                ) { onNudge(1f, 0f) }
             }
-            IconButton(onClick = { onNudge(0f, 1f) }) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.misc_nudge_down))
-            }
+            FieldIconButton(
+                Icons.Filled.KeyboardArrowDown,
+                stringResource(R.string.misc_nudge_down)
+            ) { onNudge(0f, 1f) }
 
             // THE CORNER ITSELF, not the point.
             //
