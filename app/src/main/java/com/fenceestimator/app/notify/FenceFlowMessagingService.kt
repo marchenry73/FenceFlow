@@ -2,6 +2,7 @@ package com.fenceestimator.app.notify
 
 import android.content.Context
 import com.fenceestimator.app.R
+import com.fenceestimator.app.cloud.CrewChat
 import com.fenceestimator.app.cloud.ServiceGate
 import com.fenceestimator.app.cloud.SupabaseModule
 import com.google.firebase.messaging.FirebaseMessaging
@@ -41,6 +42,11 @@ class FenceFlowMessagingService : FirebaseMessagingService() {
         // and drop the message without a trace.
         if (data["kind"] == DeviceClaimPush.PUSH_KIND) {
             DeviceClaimPush.onNudge(applicationContext)
+            return
+        }
+
+        if (data["kind"] == CrewChat.PUSH_KIND) {
+            onChatMessage(data)
             return
         }
 
@@ -101,6 +107,30 @@ class FenceFlowMessagingService : FirebaseMessagingService() {
         (applicationContext as? com.fenceestimator.app.FenceEstimatorApp)
             ?.takeIf { it.started }
             ?.autoSync?.requestSync()
+    }
+
+    /**
+     * Somebody wrote in a chat. One alert per chat, the newest message on it,
+     * and none at all for the chat that is on screen.
+     */
+    private fun onChatMessage(data: Map<String, String>) {
+        val chat = CrewChat.keyOrNull(data["chat"]) ?: return
+        val body = data["body"]?.takeIf { it.isNotBlank() } ?: return
+        // Only once the app is running on its database -- see above.
+        val crewChat = (applicationContext as? com.fenceestimator.app.FenceEstimatorApp)
+            ?.takeIf { it.started }?.crewChat
+        crewChat?.lookAgain()
+        if (crewChat?.openChat?.value == chat) return
+        val sender = data["sender"]?.takeIf { it.isNotBlank() } ?: getString(R.string.chat_someone)
+        Notifications.show(
+            context = applicationContext,
+            id = chat.hashCode(),
+            title = if (chat == CrewChat.TEAM) getString(R.string.chat_alert_team, sender)
+            else data["title"]?.takeIf { it.isNotBlank() } ?: sender,
+            body = body,
+            channelId = Notifications.CHANNEL_MESSAGES,
+            openChat = chat
+        )
     }
 
     /**

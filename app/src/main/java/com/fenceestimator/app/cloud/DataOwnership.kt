@@ -72,6 +72,7 @@ class DataOwnership(
             // The per-job undo history. By the constant rather than the
             // string, so this list cannot drift away from the store.
             com.fenceestimator.app.data.DrawingHistoryStore.DIR,
+            CrewChat.DIR,
         ).forEach { name ->
             runCatching { java.io.File(context.filesDir, name).deleteRecursively() }
         }

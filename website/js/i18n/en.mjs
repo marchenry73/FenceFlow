@@ -47,6 +47,22 @@ export default {
     // column). The mailErr* sentences are word for word the server's own
     // MESSAGES in supabase/functions/_shared/mail/errors.ts, which is how the
     // Settings panel knows a stored last_error adds nothing to them.
+    // Crew chat (js/lib/crew-chat.mjs)
+    tabChat:'Messages',
+    chatTeam:'Whole team',
+    chatYou:'You',
+    chatSomeone:'Someone',
+    chatUntitled:'Untitled job',
+    chatNothingYet:'No messages yet',
+    chatStartJob:'Write about a job...',
+    chatPickOne:'Pick a chat on the left. Everyone gets it on their phone.',
+    chatWhoTeam:'Everyone in your company sees this.',
+    chatWhoJob:'The office and the crew on this job see this. The customer never does.',
+    chatWrite:'Write a message',
+    chatSendBtn:'Send',
+    chatSendFailed:'Not sent. Check your connection and press Send again.',
+    chatNotIn:'Not sent. You are no longer in this chat.',
+    chatReadFailed:'Could not load the messages. Try again in a moment.',
     tabMail:'Inbox', mailUnreadTitle:'%s unread',
 jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnscheduled:'Unscheduled', jobViewBlocked:'Blocked',
     dashGroupToday:'Today', dashGroupSales:'Sales', dashGroupMoney:'Money',

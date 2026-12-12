@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Crew chat (ui/chat). -->
+<resources>
+    <string name="chat_title">Messages</string>
+    <string name="chat_title_unread">Messages, %1$d nouveaux</string>
+    <string name="chat_team">Toute l’équipe</string>
+    <string name="chat_you">Vous</string>
+    <string name="chat_someone">Quelqu’un</string>
+    <string name="chat_nothing_yet">Aucun message pour l’instant</string>
+    <string name="chat_list_hint">Pour écrire au sujet d’un chantier, ouvrez-le et touchez le bouton de messages en haut.</string>
+    <string name="chat_empty_team">Écrivez ici à toute l’équipe.</string>
+    <string name="chat_empty_job">Seuls le bureau et l’équipe de ce chantier voient ces messages.</string>
+    <string name="chat_write_here">Écrire un message</string>
+    <string name="chat_send">Envoyer</string>
+    <string name="chat_sending">Envoi…</string>
+    <string name="chat_waiting_signal">En attente de réseau</string>
+    <string name="chat_not_sent">Non envoyé</string>
+    <string name="chat_alert_team">%1$s - Toute l’équipe</string>
+</resources>

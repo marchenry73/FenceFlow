@@ -189,6 +189,8 @@ fun JobDetailScreen(
     onOpenPullSheet: (Long) -> Unit,
     /** The property in Google's 3D Earth ([com.fenceestimator.app.ui.earth3d.Earth3DScreen]). */
     onOpen3D: (Long) -> Unit,
+    /** This job's chat, by the job's sync id. */
+    onOpenChat: (String) -> Unit,
     onDeleted: () -> Unit
 ) {
     val app = currentApp()
@@ -448,6 +450,9 @@ fun JobDetailScreen(
                 title = { Text(currentJob.customerName.ifBlank { stringResource(R.string.jd_new_job) }) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
+                },
+                actions = {
+                    com.fenceestimator.app.ui.chat.ChatButton(currentJob.syncId) { onOpenChat(currentJob.syncId) }
                 }
             )
         },

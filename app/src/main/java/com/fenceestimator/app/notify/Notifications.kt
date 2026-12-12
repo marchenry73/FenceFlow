@@ -25,6 +25,12 @@ object Notifications {
     const val CHANNEL_JOBS = "job_updates"
     const val CHANNEL_CREW = "crew_alerts"
 
+    /** Its own, so chat can be silenced in the phone's settings without silencing job alerts. */
+    const val CHANNEL_MESSAGES = "crew_messages"
+
+    /** Which chat a tapped alert opens (CrewChat.keyOrNull checks it on the way back in). */
+    const val EXTRA_CHAT = "openChat"
+
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -43,6 +49,13 @@ object Notifications {
                 NotificationManager.IMPORTANCE_HIGH
             ).apply { description = "New assignments and completed jobs" }
         )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_MESSAGES,
+                context.getString(R.string.chat_title),
+                NotificationManager.IMPORTANCE_HIGH
+            )
+        )
     }
 
     /**
@@ -54,7 +67,8 @@ object Notifications {
         id: Int,
         title: String,
         body: String,
-        channelId: String = CHANNEL_JOBS
+        channelId: String = CHANNEL_JOBS,
+        openChat: String? = null
     ): Boolean {
         if (!hasPermission(context)) return false
         ensureChannels(context)
@@ -64,6 +78,7 @@ object Notifications {
             id,
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                if (openChat != null) putExtra(EXTRA_CHAT, openChat)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

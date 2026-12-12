@@ -80,7 +80,9 @@ fun CrewJobScreen(
     onBack: () -> Unit,
     onOpenSurvey: (Long) -> Unit,
     /** "Request access", offered on a job this person was taken off (see [kept] below). */
-    onOpenRequestAccess: () -> Unit = {}
+    onOpenRequestAccess: () -> Unit = {},
+    /** This job's chat, by the job's sync id. */
+    onOpenChat: (String) -> Unit = {}
 ) {
     val app = currentApp()
     val context = LocalContext.current
@@ -138,7 +140,13 @@ fun CrewJobScreen(
     val topBar: @Composable () -> Unit = {
         TopAppBar(
             title = { Text(stringResource(R.string.crew_job_number, jobId)) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) } }
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) } },
+            actions = {
+                // Not on a job this person was taken off: the chat went with it.
+                job?.takeIf { it.accessEndedAt == null }?.let { j ->
+                    com.fenceestimator.app.ui.chat.ChatButton(j.syncId) { onOpenChat(j.syncId) }
+                }
+            }
         )
     }
     // Same job used to reach this screen (`job ?: return`) whether it was

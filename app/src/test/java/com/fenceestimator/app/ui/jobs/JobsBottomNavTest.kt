@@ -270,7 +270,13 @@ class JobsBottomNavTest {
         ).forEach {
             assertFalse("the old top-bar shape is still here: $it", it in body)
         }
-        assertFalse("the TopAppBar still has an actions slot", "actions = {" in body)
+        // Messages is the one action (12 Dec 2026): its button carries the
+        // unread count, which has to be seen from every section. One, and that one.
+        assertEquals(
+            "the top bar's actions are no longer Messages alone",
+            listOf("com.fenceestimator.app.ui.chat.ChatButton(null, onOpenChats)"),
+            Regex("actions = \\{([^}]*)\\}").findAll(body).map { it.groupValues[1].trim() }.toList()
+        )
     }
 
     @Test

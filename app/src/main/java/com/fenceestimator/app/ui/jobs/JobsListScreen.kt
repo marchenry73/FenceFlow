@@ -103,6 +103,8 @@ import java.util.Calendar
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JobsListScreen(
+    /** The team chat and the job chats, from the one button in the top bar. */
+    onOpenChats: () -> Unit,
     onOpenJob: (Long) -> Unit,
     onOpenCatalog: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -444,7 +446,10 @@ fun JobsListScreen(
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
                     actionIconContentColor = MaterialTheme.colorScheme.onBackground
                 ),
-                // NO ACTION ICONS. The five that stood here -- Schedule,
+                // Messages is the one action here. Its button carries the count of
+                // unread ones, which has to be seen from every section below.
+                actions = { com.fenceestimator.app.ui.chat.ChatButton(null, onOpenChats) },
+                // NO OTHER ACTION ICONS. The five that stood here -- Schedule,
                 // Customers, Pipeline, Reports and a More overflow -- are the
                 // four-tab NavigationBar in `bottomBar` below, and the More
                 // section it opens. They were unlabelled, five of them, and

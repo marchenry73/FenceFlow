@@ -33,6 +33,11 @@ verify_jwt = false
 [functions.notify-device-displaced]
 verify_jwt = false
 
+# Called by the crew_messages_push trigger (supabase_r90_crew_chat.sql), so no
+# user session. Its door is crew_message_push_ok(), asked before the body is read.
+[functions.notify-crew-message]
+verify_jwt = false
+
 # Serves the app download to a phone that has not signed in yet -- that is the
 # whole point of it.
 [functions.apk-proxy]

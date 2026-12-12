@@ -152,8 +152,9 @@ console.log("\n3. THE MOVE DROPPED NOTHING");
      that, so a label carrying one is indistinguishable from a detail. */
   const bars = [...page.matchAll(/<div class="vbar" data-ws="([a-z]+)"[\s\S]*?<\/div>/g)];
   const inBars = bars.flatMap(([b]) => [...b.matchAll(TABRE)].map(m => m[1]));
-  ok("3d the column holds the seven destinations and nothing more",
-     inSide.length === 8,
+  ok("3d the column holds its nine buttons and nothing more",
+     // Nine since 12 Dec 2026: Messages (crew chat), hidden like Mail until the server has it.
+     inSide.length === 9,
      `${inSide.length} in the aside: ${inSide.join(",")}`);
   ok("3e and every OTHER tab on the page is in a view bar, none loose in .wrap",
      inSide.length + inBars.length === allTabs.length,
@@ -494,7 +495,7 @@ console.log("\n15. A GLYPH PER SECTION, AND THE COLUMN AS A RAIL");
   const col = page.slice(sideOpen, sideEnd);
   const tabBtns = [...col.matchAll(/<button class="tab(?: [a-z]+)*" data-tab="([a-z]+)"[^>]*>([\s\S]*?)<\/button>/g)];
   ok("15a every tab in the column carries one 16px glyph",
-     tabBtns.length === 8 &&
+     tabBtns.length === 9 &&
      tabBtns.every(([, , inner]) => (inner.match(/<svg class="ti" viewBox="0 0 16 16"/g) || []).length === 1),
      `${tabBtns.filter(([, , i]) => !i.includes('<svg class="ti"')).length} of ${tabBtns.length} without one`);
 

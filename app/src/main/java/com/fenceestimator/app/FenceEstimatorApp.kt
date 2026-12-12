@@ -71,6 +71,11 @@ class FenceEstimatorApp : Application() {
         com.fenceestimator.app.cloud.ConnectivityWatcher(this) { autoSync.requestSync() }
     }
 
+    /** The team chat and the job chats. */
+    val crewChat: com.fenceestimator.app.cloud.CrewChat by lazy {
+        com.fenceestimator.app.cloud.CrewChat(applicationScope, session, this, connectivity.online)
+    }
+
     override fun onCreate() {
         super.onCreate()
         // First line in the process, deliberately. Anything set up above
@@ -220,6 +225,7 @@ class FenceEstimatorApp : Application() {
         )
         autoSync.start()
         realtimeWatcher.start()
+        crewChat.start()
 
         // Coming back to the app re-checks everything.
         //
@@ -234,6 +240,7 @@ class FenceEstimatorApp : Application() {
                         autoSync.inForeground = true
                         session.refresh()
                         autoSync.requestSync()
+                        crewChat.lookAgain()
                     }
                     androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
                         autoSync.inForeground = false

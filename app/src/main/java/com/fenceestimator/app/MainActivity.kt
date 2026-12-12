@@ -105,6 +105,7 @@ class MainActivity : FragmentActivity() {
             }
             return
         }
+        if (savedInstanceState == null) noteChatToOpen(intent)
         setContent {
             // Android 13+ won't post anything without this, and silently drops
             // notifications rather than telling you -- so ask once on launch.
@@ -729,6 +730,17 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (!settling) noteChatToOpen(intent)
+    }
+
+    /** A tapped chat alert. The nav host goes there once the app is past its lock screen. */
+    private fun noteChatToOpen(intent: android.content.Intent?) {
+        com.fenceestimator.app.cloud.CrewChat.keyOrNull(intent?.getStringExtra(Notifications.EXTRA_CHAT))
+            ?.let { (application as FenceEstimatorApp).crewChat.requestedChat.value = it }
+    }
+
     override fun onRestart() {
         super.onRestart()
         // Back on Android 12 and later, and Home or the app switcher on any
@@ -779,7 +791,25 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
             backStack?.destination?.route.orEmpty()
     }
 
+    val crewChat = com.fenceestimator.app.ui.components.currentApp().crewChat
+    val requestedChat by crewChat.requestedChat.collectAsState()
+
     NavHost(navController = navController, startDestination = startDestination) {
+        composable(Routes.CHATS) {
+            com.fenceestimator.app.ui.chat.ChatListScreen(
+                onBack = { navController.popBackStack() },
+                onOpenChat = { key -> navController.navigate(Routes.chat(key)) }
+            )
+        }
+        composable(
+            Routes.CHAT,
+            arguments = listOf(navArgument("chatKey") { type = NavType.StringType })
+        ) { entry ->
+            com.fenceestimator.app.ui.chat.ChatScreen(
+                chatKey = entry.arguments?.getString("chatKey").orEmpty(),
+                onBack = { navController.popBackStack() }
+            )
+        }
         composable(Routes.JOBS) {
             JobsListScreen(
                 onOpenJob = { id -> navController.navigate(Routes.jobDetail(id)) },
@@ -794,7 +824,8 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenRequestAccess = { navController.navigate(Routes.REQUEST_ACCESS) },
                 onOpenAccessRequests = { navController.navigate(Routes.ACCESS_REQUESTS) },
                 onOpenCrewJob = { id -> navController.navigate(Routes.crewJob(id)) },
-                onOpenTrash = { navController.navigate(Routes.TRASH) }
+                onOpenTrash = { navController.navigate(Routes.TRASH) },
+                onOpenChats = { navController.navigate(Routes.CHATS) }
             )
         }
         // A scoped crew member asking for a job they are not on. No guard:
@@ -870,6 +901,7 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenCrewView = { id -> navController.navigate(Routes.crewJob(id)) },
                 onOpenPullSheet = { id -> navController.navigate(Routes.pullSheet(id)) },
                 onOpen3D = { id -> navController.navigate(Routes.earth3d(id)) },
+                onOpenChat = { key -> navController.navigate(Routes.chat(key)) },
                 onDeleted = { navController.popBackStack(Routes.JOBS, inclusive = false) }
             )
         }
@@ -912,7 +944,8 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenSurvey = { id -> navController.navigate(Routes.crewPlan(id)) },
                 // A job kept after its person was taken off it offers the way
                 // back in (Routes.REQUEST_ACCESS decides who may ask).
-                onOpenRequestAccess = { navController.navigate(Routes.REQUEST_ACCESS) }
+                onOpenRequestAccess = { navController.navigate(Routes.REQUEST_ACCESS) },
+                onOpenChat = { key -> navController.navigate(Routes.chat(key)) }
             )
         }
         composable(
@@ -1155,6 +1188,14 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenJob = { id -> navController.navigate(Routes.jobDetail(id)) },
                 onBack = { navController.popBackStack() }
             )
+        }
+    }
+
+    // A tapped chat alert. Cleared first, so it is followed once.
+    androidx.compose.runtime.LaunchedEffect(requestedChat) {
+        requestedChat?.let { key ->
+            crewChat.requestedChat.value = null
+            navController.navigate(Routes.chat(key)) { launchSingleTop = true }
         }
     }
 }

@@ -78,6 +78,13 @@ object Routes {
     /** The job's property in Google's 3D Earth (the website's studio in a WebView). */
     const val EARTH_3D = "job/{jobId}/3d"
 
+    /** The team chat and the job chats. */
+    const val CHATS = "chats"
+
+    /** One chat: "team", or a job's sync id (CrewChat.TEAM). */
+    const val CHAT = "chat/{chatKey}"
+    fun chat(chatKey: String) = "chat/$chatKey"
+
     fun jobDetail(jobId: Long) = "job/$jobId"
     /**
      * [SURVEY] for [jobId], opened on [runId] when one is given.
