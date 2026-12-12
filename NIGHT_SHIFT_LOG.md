@@ -3663,3 +3663,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** a customer may still owe the amount kept on cancellation, and can no longer pay it from the quote link. Answer: that link asks for the full deposit or balance, which is the wrong amount. The office can still send a payment link.
 - **Tests:** a500 failed on the old code (14 of 15; the other is a control) and passes now. Full suite 4376 tests, 4243 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28. My first version broke a38 and a212, which pin the response's shape, so `cancelledAt` is now sent only on a cancelled job. No existing test was changed.
 - **Not checked:** the page in a browser, anything on Android (SDK path missing), anything live.
+
+## 2026-12-12, cycle 2: the office and scheduled emails know a job is cancelled (a501, a502)
+- **What:** the office now treats a cancelled job as over in its alerts, calendar, pipeline, materials, production board, automation rules and money owed, and it raises one new alert when money is due back. mail-send refuses a scheduled email if the job was cancelled after it was written, and refuses a quote on a declined or deleted job.
+- **Why:** cancelling leaves the status alone, so the office kept asking for deposits and crews on dead jobs, and a quote scheduled before the cancellation was still posted.
+- **Strongest argument against:** one filter drops every alert for a cancelled job unless it is on a short keep list, so a future alert that does matter would be hidden. Answer: the list sits beside the filter, and the opposite default produced 11 false alerts in the test.
+- **Tests:** with the guards switched off, 3 of 11 a501 tests and 4 of 6 a502 tests fail; with them on, all pass. Full suite 500 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. No existing test was changed.
+- **Not checked:** any browser or phone view, light/dark or 360px by eye, Android, anything live. The office now reads `jobs.cancellation_retained`; the migration that adds `cancelled_at` adds it too, but I could not confirm it exists in production.

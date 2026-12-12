@@ -3492,5 +3492,10 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 1: a cancelled job could still be approved and paid.** The customer's quote link still worked after you cancelled, and reminders kept going out, to declined customers too. Now the page says the job was cancelled and the server refuses. Tests pass (4243 pass, 0 fail); not yet looked at in a browser.
   - **You need to:** deploy quote-view, create-payment-link, send-follow-ups and the website. Nothing is live yet.
   - **You need to:** fix `sdk.dir` in this worktree's `local.properties`. The Android app could not be built or tested tonight.
-  - The full list of what is broken or unfinished is at the top of NIGHT_SHIFT.md. Next: cancelled jobs still raise alerts in the office.
+  - The full list of what is broken or unfinished is at the top of NIGHT_SHIFT.md.
+
+- **2026-12-12, cycle 2: the office kept treating cancelled jobs as live, and scheduled emails still went out.** A cancelled job now shows as Lost, owes only the amount you kept, and stops raising deposit, crew and permit alerts. If you owe the customer money back, a new alert says how much. A scheduled quote is stopped if the job was cancelled or declined. Tests pass (500 files, 0 fail); not yet looked at in a browser.
+  - **You need to:** check that the live `jobs` table has a `cancellation_retained` column before you deploy the website. The office now reads it, and I could not check the live database.
+  - **You need to:** then deploy the website and mail-send. Nothing is live yet.
+  - **Your decision:** Reports still counts a cancelled job as won, at full price, in the month it was signed. Should it?
 

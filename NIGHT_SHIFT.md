@@ -9,8 +9,12 @@
 
 **1. Broken**
 - [x] A cancelled job could still be approved and paid from the homeowner's link, its saved card could still be charged, and follow-ups kept asking for money. Declined customers were chased too. Fixed, test a500. OWNER: deploy quote-view, create-payment-link, send-follow-ups and the website.
-- [ ] NEXT: "Needs attention" in the office never reads `cancelled_at` (dashboard.html, alert filters around 11385-11730). A cancelled job still raises no deposit, not scheduled, materials missing, permit, 811 and the rest. Check the pipeline, calendar and Reports totals for the same gap.
-- [ ] `mail-send` never reads `cancelled_at` or DECLINED, so an email scheduled before a cancellation probably still goes out. Reproduce it first.
+- [x] (cycle 2, a501) The office treated a cancelled job as live work. Alerts, calendar, pipeline, materials, production board, backlog, automation rules and money owed now all read `cancelled_at`. OWNER: deploy the website.
+- [x] (cycle 2, a502) An email scheduled before a cancellation still went out. Reproduced, fixed. OWNER: deploy mail-send.
+- [ ] NEXT: the server has the same gap in SQL. `attention_sweep_candidates()` (supabase_p4_attention_candidates_fn.sql) still pushes no deposit, permit, 811 and the rest for a cancelled job; it also checks crew through `assigned_employee_id`, a column the office says nothing writes, so every future job may alert "nobody assigned". `ar_aging()` and `business_report()` still bill a cancelled job at its full contract (the office corrects the table it shows). Needs a migration file; the owner applies it.
+- [ ] (cycle 2) The QuickBooks export still writes a full-price invoice for a cancelled job (dashboard.html, `quickbooks-invoices.csv`).
+- [ ] (cycle 2) After a job is cancelled, its sheet no longer shows what was kept and what to refund (`showCancellationState` hides the whole box). The new refund alert gives the amount.
+- [ ] (cycle 2) OWNER DECISION: Reports still counts a cancelled job as won in the month it was signed, at its full price. Should it?
 - [ ] A Stripe or Square link that was already open when the job was cancelled can still be paid. Cancelling should close it.
 - [ ] An office payment link on a cancelled job is capped at the full balance, not at the amount kept on cancellation.
 - [ ] Charging the saved card on completion can never happen: the card is kept only when `companies.auto_charge_balance` is true, and no screen sets it. Needs a setting, plus consent wording approved by the owner.
@@ -34,7 +38,7 @@
 
 **3. Reliability**
 - [ ] Two tabs can each open a checkout for the same deposit; needs a server-side guard.
-- [ ] Cancelled is a date beside the status, so every status filter has to remember it. One shared "is this job over" check would stop this kind of bug.
+- [ ] Cancelled is a date beside the status, so every status filter has to remember it. Done for the office alert list (one filter at the end, cycle 2); the other lists each carry their own check.
 
 **4. Polish**
 - [ ] quote.html dark mode, public pages' tokens and double-submit guards, the office offline strip. Details in Phases 3-5 below.
@@ -42,7 +46,7 @@
 
 **Security, for the owner:** some passwords were typed into past chats. Change them.
 
-**Assumptions made tonight:** the office may still send a payment link on a cancelled job, because the customer may owe part of it. A cancelled quote still opens and shows its total, but offers no download.
+**Assumptions made tonight:** the office may still send a payment link on a cancelled job, because the customer may owe part of it. A cancelled quote still opens and shows its total, but offers no download. A cancelled job reads as "Lost" in the pipeline, and owes only the amount kept (nothing, if no kept amount was recorded). A scheduled quote for a declined job is stopped too; other scheduled emails to that customer still go.
 
 ## Strict Rules
 - NEVER push to main/master, NEVER deploy to production, NEVER touch secrets or .env.

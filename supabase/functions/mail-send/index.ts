@@ -1541,6 +1541,11 @@ async function viaFenceflow(caller: MailCaller, deps: SendDeps, req: SendRequest
  *    already authorised -- but it is a gap, and closing it means giving
  *    has_permission a uid form as its own change.
  *
+ *  - A letter about a job that ended after it was written, or a quote for a
+ *    job that is already over. Nobody is watching when this goes, and "here is
+ *    your quote" the morning after a cancellation is the letter that must not.
+ *    See refuseIfJobIsOver().
+ *
  * THE ADMIN CLIENT STANDS IN FOR THE AUTHOR'S, which is only safe because of
  * those refusals: with no attachment, no parent message and no account to
  * look up, every id this path touches comes from the draft row itself -- a row
@@ -1568,6 +1573,43 @@ function storedAddresses(text: unknown): string[] {
 
 /** Why one scheduled draft was not sent. Stored on the row, shown by the office. */
 class ScheduledRefusal extends Error {}
+
+/**
+ * Refuses a scheduled letter whose job has ended.
+ *
+ * A QUOTE is refused whenever the job is cancelled, deleted or declined: its
+ * link no longer takes an approval, or the customer has already said no.
+ *
+ * ANY OTHER LETTER is refused only when the job was cancelled or deleted after
+ * the letter was last saved. One written afterwards ("your refund is on its
+ * way") knows about the cancellation, so it goes. mail_drafts.updated_at is
+ * that last save: the office writes it on every save, and the sweep's own
+ * claim leaves it alone.
+ */
+async function refuseIfJobIsOver(admin: MailCaller["admin"], draft: Row, companyId: string): Promise<void> {
+  const isQuote = isUuid(draft.quote_send_for);
+  const jobSyncId = isQuote ? draft.quote_send_for : draft.job_sync_id;
+  if (!isUuid(jobSyncId)) return;
+  const { data: job, error } = await admin
+    .from("jobs").select("status, cancelled_at, deleted_at")
+    .eq("sync_id", String(jobSyncId)).eq("company_id", companyId).maybeSingle();
+  if (error) throw new ScheduledRefusal("The job this email is about could not be read.");
+  if (!job) {
+    if (isQuote) throw new ScheduledRefusal("The job this quote is for no longer exists.");
+    return;
+  }
+  const savedAt = Date.parse(String(draft.updated_at ?? ""));
+  const endedSince = (at: unknown): boolean => {
+    if (!at) return false;
+    // An unreadable save time cannot prove the letter came after, so it stops.
+    return isQuote || !(savedAt > Date.parse(String(at)));
+  };
+  if (endedSince(job.cancelled_at)) throw new ScheduledRefusal("Not sent: this job was cancelled.");
+  if (endedSince(job.deleted_at)) throw new ScheduledRefusal("Not sent: this job was deleted.");
+  if (isQuote && String(job.status ?? "") === "DECLINED") {
+    throw new ScheduledRefusal("Not sent: the customer declined this job.");
+  }
+}
 
 async function sendOneScheduled(
   admin: MailCaller["admin"],
@@ -1613,6 +1655,8 @@ async function sendOneScheduled(
   // should never reach here at all. Said out loud anyway, because "it cannot
   // happen" is how the half-applied guard goes unnoticed.
   if (isSandbox(company, "the message")) throw new ScheduledRefusal(sandboxMessage("the message"));
+
+  await refuseIfJobIsOver(admin, draft, companyId);
 
   const email = String(company.email ?? "").trim();
   const caller: MailCaller = {
