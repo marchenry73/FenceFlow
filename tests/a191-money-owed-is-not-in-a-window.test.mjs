@@ -82,10 +82,10 @@ test("outstanding is built from EVERY won job, not from the date-windowed list",
   const block = outstandingBlock();
   assert.ok(block.length > 300, `the outstanding block read ${block.length} chars`);
   // The expression that shipped, named exactly, so a revert goes red.
-  assert.ok(!/outstanding = jobs\.filter \{ it\.status\.isWon \}/.test(block),
-    "outstanding is back to `jobs.filter { it.status.isWon }` -- the date-windowed list, " +
+  assert.ok(!/outstanding = jobs\.filter \{ it\.isWon \}/.test(block),
+    "outstanding is back to `jobs.filter { it.isWon }` -- the date-windowed list, " +
     "so a job owing money outside the chosen window is silently absent and the card reads 'all paid'");
-  assert.match(block, /outstanding = allJobs\.filter \{ it\.status\.isWon \}/,
+  assert.match(block, /outstanding = allJobs\.filter \{ it\.isWon \}/,
     "outstanding does not read the unfiltered allJobs");
   // And nothing inside the block reaches back into the windowed list for a
   // row it then prices -- that would re-introduce the window one level down.
@@ -152,7 +152,7 @@ test("the two screens compute the same balance the same way", () => {
     "own subtraction again -- exactly the drift this test exists to catch");
   // Both count exactly the won jobs. Neither may widen to all jobs -- a
   // declined quote with line items on it was never money anybody owed.
-  assert.match(JOBS_CODE, /val won = allJobs\.filter \{ it\.status\.isWon \}/,
+  assert.match(JOBS_CODE, /val won = allJobs\.filter \{ it\.isWon \}/,
     "JobsViewModel.outstandingTotal no longer counts only won jobs");
 });
 
@@ -166,11 +166,11 @@ test("the period figures are still period figures", () => {
   // picker does nothing, and it would pass a test that only looked at
   // outstanding.
   const checks = [
-    [/materialCost = jobs\.filter \{ it\.status\.isWon \}\.sumOf/, "materials bought"],
-    [/jobsWon = jobs\.count \{ it\.status\.isWon \}/, "jobs won"],
+    [/materialCost = jobs\.filter \{ it\.isWon \}\.sumOf/, "materials bought"],
+    [/jobsWon = jobs\.count \{ it\.isWon \}/, "jobs won"],
     [/quotesSent = jobs\.count \{ it\.status != JobStatus\.DRAFT \}/, "quotes sent"],
     [/funnel = funnel\(jobs\)/, "the funnel"],
-    [/leadSources = jobs\.filter \{ it\.status\.isWon \}/, "lead sources"],
+    [/leadSources = jobs\.filter \{ it\.isWon \}/, "lead sources"],
     [/hoursByCrew = hoursByCrew\(jobs, times, employees\)/, "hours by crew"],
     [/crewDetail = crewDetail\(jobs, times, employees\)/, "crew detail"],
     [/fenceTypes = fenceTypes\(jobs\)/, "fence types"],
@@ -209,22 +209,22 @@ test("CANARY: the shipped expression is detected", () => {
   // The exact text that was there, run past the same matcher. If this cannot
   // be spotted, the check above is decoration.
   const pretend = `
-                outstanding = jobs.filter { it.status.isWon }.map { job ->
+                outstanding = jobs.filter { it.isWon }.map { job ->
                     val runs = repository.getFenceRuns(job.id)
                 }.filter { it.outstanding > 0.01 }.sortedByDescending { it.outstanding },
                 payments = paymentsInPeriod,`;
   const at = pretend.indexOf("outstanding = ");
   const block = pretend.slice(at, pretend.indexOf("payments = "));
-  assert.ok(/outstanding = jobs\.filter \{ it\.status\.isWon \}/.test(block),
+  assert.ok(/outstanding = jobs\.filter \{ it\.isWon \}/.test(block),
     "THE CANARY DID NOT FIRE: the windowed expression read as the unwindowed one");
-  assert.ok(!/outstanding = allJobs\.filter \{ it\.status\.isWon \}/.test(block),
+  assert.ok(!/outstanding = allJobs\.filter \{ it\.isWon \}/.test(block),
     "THE CANARY DID NOT FIRE: the matcher for allJobs matched a block that has none");
 });
 
 test("CANARY: a fix that de-windowed the whole screen is detected", () => {
   const pretend = `
-        materialCost = allJobs.filter { it.status.isWon }.sumOf { materials[it.id] ?: 0.0 },
-        jobsWon = allJobs.count { it.status.isWon },`;
-  assert.ok(!/materialCost = jobs\.filter \{ it\.status\.isWon \}\.sumOf/.test(pretend),
+        materialCost = allJobs.filter { it.isWon }.sumOf { materials[it.id] ?: 0.0 },
+        jobsWon = allJobs.count { it.isWon },`;
+  assert.ok(!/materialCost = jobs\.filter \{ it\.isWon \}\.sumOf/.test(pretend),
     "THE CANARY DID NOT FIRE: an all-time materials figure read as a windowed one");
 });

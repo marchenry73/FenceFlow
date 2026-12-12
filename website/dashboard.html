@@ -9861,7 +9861,7 @@ const JOB_COLUMNS = [
   'waste_percent','minimum_job_charge','minimum_labor_charge','contract_total','signed_contract_total',
   'deposit_amount','amount_paid','refunded_amount','dispute_amount',
   'dispute_opened_at','dispute_closed_at','dispute_reason',
-  'payment_status','quote_token','quote_sent_at','quote_viewed_at',
+  'payment_status','quote_token','quote_sent_at','quote_last_sent_at','quote_viewed_at',
   'quote_approved_at','quote_approved_name','quote_approved_without_phone_check','signed_at',
   'signed_linear_feet','final_sign_off_at','permit_number',
   'permit_status','locate_ticket_no','locate_called_at',
@@ -11582,7 +11582,7 @@ function renderDash(){
   // This month, matching the app's card. This counted every job ever won, so
   // the same label showed a lifetime figure here and a monthly one on the
   // phone -- two true numbers that looked like a bug.
-  const won=jobs.filter(j=>(j.status==='ACCEPTED'||j.status==='COMPLETED')
+  const won=jobs.filter(j=>isWonJob(j)
     && d(j.scheduled_date||j.created_at)>=m).length;
   // From the ledger, bucketed by when the money actually moved.
   //
@@ -12533,7 +12533,7 @@ function renderBriefing(){
   const contacted  = jobs.filter(j => j.first_contact_at && d(j.first_contact_at) >= cutoff);
   const quotesSent = jobs.filter(j => j.quote_sent_at && d(j.quote_sent_at) >= cutoff);
   const quotesSeen = jobs.filter(j => j.quote_viewed_at && d(j.quote_viewed_at) >= cutoff);
-  const wonJobs     = jobs.filter(j => j.quote_approved_at && d(j.quote_approved_at) >= cutoff);
+  const wonJobs     = jobs.filter(j => !j.cancelled_at && j.quote_approved_at && d(j.quote_approved_at) >= cutoff);
   const disputed    = jobs.filter(j => j.dispute_opened_at && d(j.dispute_opened_at) >= cutoff);
   const newPayments = seeMoney ? payments.filter(p => p.received_at && d(p.received_at) >= cutoff) : [];
   const paymentsSum = newPayments.reduce((s,p)=>s+(p.amount||0),0);
@@ -17380,8 +17380,11 @@ function inWindow(v, from, to){
   return t != null && t >= Number(from) && t <= Number(to);
 }
 
-/** Won means what the app means (Entities.kt isWon): Accepted or Completed. */
-function isWonJob(j){ return !!j && (j.status === 'ACCEPTED' || j.status === 'COMPLETED'); }
+/** Won means what the app means (Entities.kt Job.isWon): Accepted or Completed,
+    and not cancelled. A cancelled job is no sale in any month, count or win
+    rate (owner, 12 December 2026). Money kept on it still shows as collected,
+    because that comes from the payment ledger. */
+function isWonJob(j){ return !!j && !j.cancelled_at && (j.status === 'ACCEPTED' || j.status === 'COMPLETED'); }
 
 /** When a won job was won: the signature, else the online approval. A won job
     with neither has no date, and is listed by dataHealth() rather than being
@@ -17628,6 +17631,8 @@ function bizHeadline(jobs, ctx){
 function pipelineFunnel(jobs, from, to, ctx){
   const cohort = jobs.filter(j => inWindow(j.created_at, from, to));
   const reach = j => {
+    // Cancelled: no sale, so it stops at the quote.
+    if (j.cancelled_at) return quoteDeliveredAt(j) ? 1 : 0;
     if (ctx.seeMoney && ctx.paidAt && ctx.paidAt.get(j.sync_id)) return 4;
     if (j.final_sign_off_at) return 3;
     if (isWonJob(j)) return 2;
@@ -19680,7 +19685,7 @@ async function bizRender(seq){
         label: bizJobName(jobBySync(p.job_sync_id)),
         sub: bizDay(bizMs(p.received_at)) + (p.method ? ' · ' + bizPretty(p.method) : ''),
         amount: money(p.amount), neg: Number(p.amount) < 0 })) }));
-    outstanding = outstandingFromLedger(uni.filter(isWonJob), owedAgainstOf, ledger);
+    outstanding = outstandingFromLedger(uni.filter(j => isWonJob(j) || j.cancelled_at), owedAgainstOf, ledger);
     addTile({
       label: tr('bizTileOutstanding'), value: money(outstanding.total), csv: outstanding.total.toFixed(2),
       how: tr('bizXpOutstandingHow'), sub: tr('bizSubJobs', outstanding.rows.length),
@@ -29936,18 +29941,33 @@ async function runImport(){
   $('impGo').disabled=true;
   msg('impMsg', tr('impImporting', impReady.length), 'working');
 
-  const fail=async(done,error)=>{
-    msg('impMsg', tr('impStoppedAfter', done, error.message), 'err');
+  /* STOPPED PARTWAY, AND PRESSED AGAIN. Every row gets its id before the first
+     write and keeps it, and a chunk that went in is marked. A second press sends
+     only what is left. A chunk whose answer was lost on the way back is sent
+     again whole and refused as a duplicate (23505), which means it is in. A
+     connection that
+     drops throws, so it is caught here too: it used to leave the button dimmed
+     and nothing said. */
+  impReady.forEach(p=>{ p._sync=p._sync||crypto.randomUUID(); p._pay=p._pay||crypto.randomUUID(); });
+  const inAlready=()=>impReady.filter(p=>p._in).length;
+  const said=t=>{ const w=String(t||tr('errNetwork')).trim(); return /[.!?]$/.test(w) ? w : w+'.'; };
+  const put=async write=>{
+    try{
+      const {error}=await write;
+      return error && error.code!=='23505' ? said(error.message) : '';
+    }catch(e){ return said(plainError(e instanceof Error ? e.message : String(e ?? ''))); }
+  };
+  const fail=async()=>{
     $('impGo').disabled=false;
-    await loadAll();
+    try{ await loadAll(); }catch(e){ /* the line above already says what happened */ }
   };
 
   if(kind==='pricelist'){
-    let done=0;
     for(let i=0;i<impReady.length;i+=100){
+      if(impReady[i]._in) continue;
       const chunk=impReady.slice(i,i+100).map(p=>({
         company_id:profile.company_id,
-        sync_id:crypto.randomUUID(),
+        sync_id:p._sync,
         name:p.name,
         category:p.category, role:p.role, fence_type:p.fence_type,
         color_or_finish:'', unit:p.unit, unit_price:p.price||0,
@@ -29955,10 +29975,11 @@ async function runImport(){
         source_doc:'Imported — check this one',
         updated_at:new Date().toISOString()
       }));
-      const {error}=await db.from('material_items').insert(chunk);
-      if(error) return fail(done,error);
-      done+=chunk.length;
+      const why=await put(db.from('material_items').insert(chunk));
+      if(why){ msg('impMsg', tr('impStoppedAfter', inAlready(), impReady.length, why), 'err'); return fail(); }
+      impReady.slice(i,i+100).forEach(p=>{ p._in=true; });
     }
+    const done=impReady.length;
     await loadAll();
     // On-screen words only. What is STORED above (source_doc, and the jobs'
     // notes and ledger note below) stays English: the phone and the Catalog
@@ -29998,18 +30019,17 @@ async function runImport(){
     minimum_labor_charge:numOr($('s_min_labor').value, 200),
     referral_source:REFERRAL_IMPORTED
   };
-  // Ids are minted here rather than left to the database, so the opening
-  // balance written afterwards knows which job it belongs to.
-  if(kind==='jobs') impReady.forEach(p => { p._sync = crypto.randomUUID(); });
-  let done=0, opened=0;
+  // The job's id is ours rather than the database's, so the opening balance
+  // written afterwards knows which job it belongs to.
+  let opened=0;
   // Chunked so one bad row fails its chunk, not the whole list silently.
   for(let i=0;i<impReady.length;i+=100){
+    if(impReady[i]._in) continue;
     const chunk=impReady.slice(i,i+100).map(p=>{
-      const row={...base,
+      const row={...base, sync_id:p._sync,
         customer_name:p.name, phone:p.phone, email:p.email,
         address:p.address, notes:p.notes};
       if(kind==='jobs'){
-        row.sync_id=p._sync;
         row.status=impStatus(p.statusRaw);
         // What they quoted is carried across as the contract total, so the
         // job arrives worth what it was worth. It is not re-derived from
@@ -30034,18 +30054,20 @@ async function runImport(){
       }
       return row;
     });
-    const {error}=await db.from('jobs').insert(chunk);
-    if(error) return fail(done,error);
-    done+=chunk.length;
+    const why=await put(db.from('jobs').insert(chunk));
+    if(why){ msg('impMsg', tr('impStoppedAfter', inAlready(), impReady.length, why), 'err'); return fail(); }
+    impReady.slice(i,i+100).forEach(p=>{ p._in=true; });
   }
+  const done=impReady.length;
   /* Money they had already collected becomes an opening balance in the
      ledger. The ledger is what every total in the product is rebuilt from, so
      this is the only place the figure can be written and survive. */
   if(kind==='jobs'){
     const withMoney=impReady.filter(p => p.paid > 0);
     for(let i=0;i<withMoney.length;i+=100){
+      if(withMoney[i]._paidIn) continue;
       const chunk=withMoney.slice(i,i+100).map(p=>({
-        sync_id:crypto.randomUUID(),
+        sync_id:p._pay,
         company_id:profile.company_id,
         job_sync_id:p._sync,
         amount:p.paid,
@@ -30057,18 +30079,13 @@ async function runImport(){
         created_at:new Date().toISOString(),
         updated_at:new Date().toISOString(),
       }));
-      const {error}=await db.from('payment_records').insert(chunk);
-      // The jobs are already in and are the valuable part; a ledger that did
-      // not take is worth saying out loud rather than failing the import.
-      if(error){
-        await loadAll();
-        msg('impMsg', tr('impJobsLedgerFailed', done, error.message), 'err');
-        impReady=[]; impParsed=null;
-        $('impPreviewBox').style.display='none'; $('impText').value='';
-        return;
-      }
-      opened+=chunk.length;
+      const why=await put(db.from('payment_records').insert(chunk));
+      // The jobs are already in and are the valuable part. The list stays on
+      // screen, so a second press records the money that is missing.
+      if(why){ msg('impMsg', tr('impJobsLedgerFailed', done, why), 'err'); return fail(); }
+      withMoney.slice(i,i+100).forEach(p=>{ p._paidIn=true; });
     }
+    opened=withMoney.length;
   }
 
   await loadAll();

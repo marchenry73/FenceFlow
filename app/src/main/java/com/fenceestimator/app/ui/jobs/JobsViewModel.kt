@@ -56,7 +56,7 @@ class JobsViewModel(
         repository.observeAllPayments()
     ) { allJobs, _ -> allJobs }
         .map { allJobs ->
-            val won = allJobs.filter { it.status.isWon }
+            val won = allJobs.filter { it.isWon }
             if (won.isEmpty()) return@map 0.0
             // Three queries for the whole business, not three per job. Fetching
             // per job meant the home screen fired 3xN round trips every time any

@@ -17,6 +17,27 @@ enum class JobStatus { DRAFT, SENT, ACCEPTED, COMPLETED, DECLINED }
 val JobStatus.isWon: Boolean
     get() = this == JobStatus.ACCEPTED || this == JobStatus.COMPLETED
 
+/**
+ * A sale that still stands: won, and not cancelled since.
+ *
+ * Cancelling leaves the status alone and stamps [Job.cancelledAt], so asking
+ * the status by itself counted a cancelled job as a sale, as money owed at its
+ * full price, and as work running late. The office's isWonJob() is the same rule.
+ */
+val Job.isWon: Boolean
+    get() = status.isWon && cancelledAt == null
+
+/**
+ * The status once a quote has just gone out: Draft, or a no from before it,
+ * becomes Quote Sent. A customer who has agreed stays agreed, and a finished or
+ * cancelled job stays what it is. The office's markSentUnlessAgreed() is the
+ * same rule.
+ */
+val Job.statusOnceQuoteSent: JobStatus
+    get() = if ((status == JobStatus.DRAFT || status == JobStatus.DECLINED) &&
+        quoteApprovedAt == null && signedAt == null && cancelledAt == null
+    ) JobStatus.SENT else status
+
 enum class FenceType {
     VINYL, WOOD, CHAIN_LINK, ALUMINUM, ORNAMENTAL_IRON, SPLIT_RAIL, COMPOSITE, UNIVERSAL
 }

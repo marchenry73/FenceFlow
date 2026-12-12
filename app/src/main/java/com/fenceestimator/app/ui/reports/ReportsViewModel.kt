@@ -306,7 +306,7 @@ class ReportsViewModel(
                 val pTo = fromMillis - 1
                 val pJobs = allJobs.filter { jobDate(it) in pFrom..pTo }
                 val pQuotes = pJobs.count { it.status != JobStatus.DRAFT }
-                val pWon = pJobs.count { it.status.isWon }
+                val pWon = pJobs.count { it.isWon }
                 PrevTotals(
                     comparable = true,
                     collected = repository.getPaymentsBetween(pFrom, pTo)
@@ -374,7 +374,7 @@ class ReportsViewModel(
                     StageJobRow(stage = stageOf(j), jobName = j.customerName, address = j.address)
                 },
                 funnel = funnel(jobs),
-                leadSources = jobs.filter { it.status.isWon }
+                leadSources = jobs.filter { it.isWon }
                     .groupBy { it.referralSource.ifBlank { "Not recorded" } }
                     .map { (k, v) -> ChartRow(k, v.size.toDouble()) }
                     .sortedByDescending { it.value }.take(8),
@@ -404,7 +404,7 @@ class ReportsViewModel(
                 // card gave two different answers to one question and neither
                 // said why. They now agree by construction: same won jobs, same
                 // billableTotal contract, same netPaid subtraction, same floor.
-                outstanding = allJobs.filter { it.status.isWon }.map { job ->
+                outstanding = allJobs.filter { it.isWon }.map { job ->
                     val runs = repository.getFenceRuns(job.id)
                     val orders = repository.getChangeOrders(job.id)
                     val live = EstimateEngine.computeTotals(
@@ -425,7 +425,7 @@ class ReportsViewModel(
                     )
                 }.filter { it.outstanding > 0.01 }.sortedByDescending { it.outstanding },
                 payments = paymentsInPeriod,
-                wonJobNames = jobs.filter { it.status.isWon }
+                wonJobNames = jobs.filter { it.isWon }
                     .map { it.customerName.ifBlank { untitled } }
                     .sorted(),
                 jobNamesById = repository.getAllJobs()
@@ -454,10 +454,10 @@ class ReportsViewModel(
         // on every quote in the window meant a busy quoting month subtracted
         // the cost of fences nobody ever ordered -- profit and margin read low
         // exactly when the most estimating was being done.
-        materialCost = jobs.filter { it.status.isWon }.sumOf { materials[it.id] ?: 0.0 },
+        materialCost = jobs.filter { it.isWon }.sumOf { materials[it.id] ?: 0.0 },
         laborCost = times.sumOf { it.laborCost },
         otherExpenses = expenses.sumOf { it.amount },
-        jobsWon = jobs.count { it.status.isWon },
+        jobsWon = jobs.count { it.isWon },
         quotesSent = jobs.count { it.status != JobStatus.DRAFT },
         hoursClocked = times.sumOf { it.hours },
         tipsToInstallers = jobs.sumOf { it.tipAmount }
@@ -492,7 +492,7 @@ class ReportsViewModel(
         // The costs beside it are period costs, so a lifetime figure made the
         // comparison meaningless as well as inconsistent.
         ChartRow("Collected", payments.sumOf { it.amount }),
-        ChartRow("Materials", jobs.filter { it.status.isWon }.sumOf { materials[it.id] ?: 0.0 }),
+        ChartRow("Materials", jobs.filter { it.isWon }.sumOf { materials[it.id] ?: 0.0 }),
         ChartRow("Labor", times.sumOf { it.laborCost }),
         ChartRow("Other", expenses.sumOf { it.amount })
     ).filter { it.value > 0 }
@@ -530,7 +530,7 @@ class ReportsViewModel(
     private fun funnel(jobs: List<Job>) = listOf(
         ChartRow("All jobs", jobs.size.toDouble()),
         ChartRow("Quoted", jobs.count { it.status != JobStatus.DRAFT }.toDouble()),
-        ChartRow("Won", jobs.count { it.status.isWon }.toDouble()),
+        ChartRow("Won", jobs.count { it.isWon }.toDouble()),
         ChartRow("Paid in full", jobs.count { it.paymentStatus == PaymentStatus.PAID_IN_FULL }.toDouble())
     ).filter { it.value > 0 }
 

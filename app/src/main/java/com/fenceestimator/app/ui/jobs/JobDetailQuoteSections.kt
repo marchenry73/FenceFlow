@@ -830,5 +830,12 @@ internal data class QuoteTokenRow(
 @kotlinx.serialization.Serializable
 internal data class QuoteSentPatch(
     @kotlinx.serialization.SerialName("quote_sent_at") val quoteSentAt: String,
+)
+
+/** EncodeDefault, or a serializer told to drop defaults would send an empty update. */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+@kotlinx.serialization.Serializable
+internal data class QuoteStatusPatch(
+    @kotlinx.serialization.EncodeDefault
     @kotlinx.serialization.SerialName("status") val status: String = "SENT",
 )

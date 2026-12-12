@@ -142,7 +142,7 @@ class OverdueWatcher(
      */
     private fun overdueSince(job: Job, now: Long): Long? {
         if (job.status == JobStatus.COMPLETED) return null
-        if (!job.status.isWon) return null
+        if (!job.isWon) return null
         val scheduled = job.scheduledDate ?: return null
 
         val allowedMs = (job.estimatedDurationHours.coerceAtLeast(1.0) * 3_600_000L).toLong()

@@ -110,6 +110,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.fenceestimator.app.R
+import com.fenceestimator.app.data.statusOnceQuoteSent
 import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.ChangeOrder
 import com.fenceestimator.app.data.Employee
@@ -806,7 +807,7 @@ fun JobDetailScreen(
                                             viewModel.update { current ->
                                                 current.copy(
                                                     quoteSentAt = current.quoteSentAt ?: sentAt,
-                                                    status = JobStatus.SENT
+                                                    status = current.statusOnceQuoteSent
                                                 )
                                             }
                                         }
@@ -1113,7 +1114,7 @@ fun JobDetailScreen(
                                                 viewModel.update { current ->
                                                     current.copy(
                                                         quoteSentAt = current.quoteSentAt ?: sentAt,
-                                                        status = JobStatus.SENT
+                                                        status = current.statusOnceQuoteSent
                                                     )
                                                 }
                                             }
@@ -2092,9 +2093,11 @@ private suspend fun quoteLinkFor(
 
 /**
  * Stamps quote_sent_at and status the way the office already does --
- * wizMarkSent() in website/dashboard.html sends exactly these two columns,
- * keeping whatever send time is already on the job rather than pushing it
- * forward on a resend. A direct write, not the ordinary row push: JobSync.kt's
+ * wizMarkSent() and markSentUnlessAgreed() in website/dashboard.html -- keeping
+ * whatever send time is already on the job rather than pushing it forward on a
+ * resend. The status is a second write with its conditions in the database:
+ * sending the link again to a customer who has agreed used to put a sold job
+ * back to Quote Sent, and this phone may not have heard about the yes yet. A direct write, not the ordinary row push: JobSync.kt's
  * Job.toCloud() leaves quote_sent_at out on purpose, because until now nothing
  * on the phone ever set it, and this is one button, not a reason to give every
  * ordinary edit a new column to carry.
@@ -2116,6 +2119,15 @@ private suspend fun markQuoteSent(
             QuoteSentPatch(quoteSentAt = CloudTime.format(sentAt))
         ) {
             filter { eq("sync_id", syncId) }
+        }
+        SupabaseModule.client.postgrest.from("jobs").update(QuoteStatusPatch()) {
+            filter {
+                eq("sync_id", syncId)
+                isIn("status", listOf("DRAFT", "DECLINED"))
+                exact("quote_approved_at", null)
+                exact("signed_at", null)
+                exact("cancelled_at", null)
+            }
         }
     }.onFailure { e ->
         if (e is kotlinx.coroutines.CancellationException) throw e

@@ -76,9 +76,10 @@ class WeeklySummary(
         // taken off it (Job.accessEndedAt) is not theirs to count.
         val jobs = repository.getVisibleJobs()
         val wonLastWeek = jobs.count {
-            it.status.isWon && (it.scheduledDate ?: it.createdAt) in lastWeekStart until thisWeekStart
+            it.isWon && (it.scheduledDate ?: it.createdAt) in lastWeekStart until thisWeekStart
         }
         val bookedThisWeek = jobs.count {
+            if (it.cancelledAt != null) return@count false
             val d = it.scheduledDate ?: return@count false
             d >= thisWeekStart && d < thisWeekStart + WEEK_MS
         }

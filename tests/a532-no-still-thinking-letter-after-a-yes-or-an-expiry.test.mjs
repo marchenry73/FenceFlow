@@ -34,6 +34,12 @@ const job = (id, over = {}) => ({ id, sync_id: id, company_id: CO, status: "SENT
 const CASES = [
   ["opened, no answer", {}, "quote_viewed_not_approved"],
   ["never opened", { quote_viewed_at: null }, "quote_sent_no_view"],
+  ["a lead nobody has answered", { quote_sent_at: null, quote_last_sent_at: null, quote_viewed_at: null }, "new_lead_not_contacted"],
+  // Its quote went out today, though nobody pressed "I contacted them".
+  ["a new lead who has the quote", { quote_sent_at: ago(0.5), quote_last_sent_at: ago(0.5), quote_viewed_at: null }, null],
+  // Opened weeks ago, and a new one went out yesterday: the wait starts again.
+  ["opened, then sent again yesterday", { quote_last_sent_at: ago(1) }, null],
+  ["never opened, then sent again yesterday", { quote_last_sent_at: ago(1), quote_viewed_at: null }, null],
   ["signed on the phone", { signed_at: ago(30) }, null],
   ["signed, never opened", { signed_at: ago(30), quote_viewed_at: null }, null],
   ["marked accepted by the office", { status: "ACCEPTED" }, null],

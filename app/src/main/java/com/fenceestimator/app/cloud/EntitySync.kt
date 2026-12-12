@@ -1650,6 +1650,14 @@ object EntitySync {
             cloudMirror.beginPass("$companyId/${SupabaseModule.currentUserId()}")
 
             suspend fun step(what: String, block: suspend () -> Int) {
+                // The sign-in can lapse part-way through a pass, and from then
+                // on every write goes out as nobody and is refused: 60-odd fence
+                // runs, shifts and crew rows on 12 December 2026. Held back, not
+                // skipped in silence: the rows stay owed and go up next pass.
+                if (!SupabaseModule.hasLiveSession()) {
+                    skipped += 1
+                    return
+                }
                 val r = runCatching { block() }
                 r.onSuccess { pushed += it }
                 r.onFailure { e ->

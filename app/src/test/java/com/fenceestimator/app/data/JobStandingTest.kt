@@ -1,0 +1,37 @@
+package com.fenceestimator.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** What cancelling does to "won", and what sending a quote does to the status. */
+class JobStandingTest {
+
+    private fun job(status: JobStatus, cancelled: Long? = null, approved: Long? = null, signed: Long? = null) =
+        Job(status = status, cancelledAt = cancelled, quoteApprovedAt = approved, signedAt = signed)
+
+    @Test
+    fun `a cancelled job is not won, whatever its status says`() {
+        assertTrue(job(JobStatus.ACCEPTED).isWon)
+        assertTrue(job(JobStatus.COMPLETED).isWon)
+        assertFalse(job(JobStatus.ACCEPTED, cancelled = 1L).isWon)
+        assertFalse(job(JobStatus.COMPLETED, cancelled = 1L).isWon)
+        assertFalse(job(JobStatus.SENT).isWon)
+    }
+
+    @Test
+    fun `sending a quote moves a draft, or a no from before it`() {
+        assertEquals(JobStatus.SENT, job(JobStatus.DRAFT).statusOnceQuoteSent)
+        assertEquals(JobStatus.SENT, job(JobStatus.DECLINED).statusOnceQuoteSent)
+        assertEquals(JobStatus.SENT, job(JobStatus.SENT).statusOnceQuoteSent)
+    }
+
+    @Test
+    fun `sending the link again never takes back a yes, a finished job or a cancellation`() {
+        assertEquals(JobStatus.ACCEPTED, job(JobStatus.ACCEPTED, approved = 1L).statusOnceQuoteSent)
+        assertEquals(JobStatus.COMPLETED, job(JobStatus.COMPLETED).statusOnceQuoteSent)
+        assertEquals(JobStatus.DRAFT, job(JobStatus.DRAFT, signed = 1L).statusOnceQuoteSent)
+        assertEquals(JobStatus.DRAFT, job(JobStatus.DRAFT, cancelled = 1L).statusOnceQuoteSent)
+    }
+}

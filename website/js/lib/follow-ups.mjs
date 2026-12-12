@@ -114,6 +114,11 @@ export function dueFollowUp(job, settings, now, untold = null) {
     return waited >= settings.drawing_changed_hours && settled
       ? { kind: "drawing_changed", stageKey: changedAt } : null;
   }
+  // A quote sent again (r83) is a new question: somebody who opened the old one
+  // weeks ago gets the full wait from the new one, not a reminder within the
+  // hour. Only the wait moves. stageKey stays, so nobody is written to twice.
+  const waitingSince = (at) =>
+    job.quote_last_sent_at && new Date(job.quote_last_sent_at) > new Date(at) ? job.quote_last_sent_at : at;
   // Once told, the days until a reminder count from the change.
   const viewedAt = changedAt && job.quote_viewed_at && new Date(changedAt) > new Date(job.quote_viewed_at)
     ? changedAt : job.quote_viewed_at;
@@ -122,7 +127,7 @@ export function dueFollowUp(job, settings, now, untold = null) {
     settings.quote_viewed_not_approved_enabled &&
     viewedAt &&
     !job.quote_approved_at &&
-    daysSince(viewedAt, now) >= settings.quote_viewed_not_approved_days
+    daysSince(waitingSince(viewedAt), now) >= settings.quote_viewed_not_approved_days
   ) {
     return { kind: "quote_viewed_not_approved", stageKey: viewedAt };
   }
@@ -132,7 +137,7 @@ export function dueFollowUp(job, settings, now, untold = null) {
     job.quote_sent_at &&
     !job.quote_viewed_at &&
     !job.quote_approved_at &&
-    daysSince(job.quote_sent_at, now) >= settings.quote_sent_no_view_days
+    daysSince(waitingSince(job.quote_sent_at), now) >= settings.quote_sent_no_view_days
   ) {
     return { kind: "quote_sent_no_view", stageKey: job.quote_sent_at };
   }
@@ -142,6 +147,11 @@ export function dueFollowUp(job, settings, now, untold = null) {
     settings.new_lead_not_contacted_enabled &&
     (job.status === "DRAFT" || job.status === "SENT") &&
     !job.first_contact_at &&
+    // first_contact_at is a button in the office. A customer who has the quote
+    // has been answered, pressed or not: "someone will be in touch shortly"
+    // must not follow it.
+    !job.quote_sent_at &&
+    !job.quote_viewed_at &&
     createdAt &&
     hoursSince(createdAt, now) >= settings.new_lead_not_contacted_hours
   ) {
