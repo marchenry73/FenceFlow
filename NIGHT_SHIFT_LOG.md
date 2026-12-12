@@ -3692,3 +3692,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Assumption:** if no kept amount was ever recorded, the old cap (the full price) still applies, because "not known" is not zero.
 - **Tests:** with the two server guards switched off, 7 of 14 a505 tests fail; on, all pass. Full suite 503 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. a504 got one stub for the new call; no assertion changed.
 - **Not checked:** real Stripe or Square, TypeScript types (no Deno here), a browser, light/dark or 360px by eye. A link being created in the same second as the cancellation could still slip through; the sheet shows it on the next open.
+
+## 2026-12-12, cycle 3, second item: refunds in the QuickBooks export (a506)
+- **What:** money given back goes into `quickbooks-refunds.csv` as positive amounts, and the message says to enter it by hand. Nothing changes when there are no refunds.
+- **Why:** the payments file dropped every negative ledger row without saying so.
+- **Strongest argument against:** a fourth file is one more manual step. Answer: the alternative is books that are wrong with no warning.
+- **Tests:** a506, 2 of 2 (not run against the old code, which never wrote this file). Full suite 504 files pass, 0 fail. Gates 28/28.
+- **Not checked:** a real QuickBooks import. I assumed its payments import will not take a negative amount.

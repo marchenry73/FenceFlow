@@ -14,7 +14,7 @@
 - [x] (cycle 2, a503) The server had the same gap in SQL: phone alerts for cancelled jobs, and `ar_aging()` billing them in full. Migration written, NOT applied. OWNER: run `supabase_r82_cancelled_jobs_are_over.sql`. (An earlier note here said the crew alert reads a column nothing writes. `supabase_crew_job_scope.sql` already fixes that.)
 - [x] (cycle 2, a504) The QuickBooks export wrote a full-price invoice for a cancelled job. It now invoices the amount kept.
 - [x] (cycle 2, a504) A cancelled job's sheet did not show what was kept and what to refund, and the Cancel button stayed up after cancelling, so a second press moved the date. Both fixed. By eye: the three figures on a cancelled job's sheet, light and dark, at 360px.
-- [ ] (cycle 2) The QuickBooks payments file leaves refunds out (`p.amount>0`), so a refunded customer looks overpaid there.
+- [x] (cycle 3, a506) The QuickBooks export left refunds out, so a refunded customer looked overpaid there. Refunds now get their own file, `quickbooks-refunds.csv`, and the office is told to enter them by hand. OWNER: deploy the website.
 - [ ] (cycle 2) OWNER DECISION: Reports still counts a cancelled job as won in the month it was signed, at its full price. Should it?
 - [x] (cycle 3, a505) A Stripe or Square link that was already open when the job was cancelled could still be paid. Cancelling in the office now closes it. OWNER: deploy create-payment-link first, then the website. By eye: cancel a test job with an open link, then open its sheet, light and dark, at 360px, en/es/fr.
 - [x] (cycle 3, a505) An office payment link on a cancelled job was capped at the full balance. It is now capped at the amount kept.
@@ -23,7 +23,7 @@
 - [ ] (r) A scheduled balance email drops its pay link (dashboard.html ~31743). Deliberate, but it defeats the reason for sending it.
 
 **2. Asked for, not finished**
-- [ ] Quotes expire after 30 days (owner approved, see below): not built. `quote_sent_at` is written only when empty, so a re-send does not restart the clock. Needs a new "last sent" column (migration file only).
+- [ ] NEXT (what is left in section 1 needs the owner or an Android build): Quotes expire after 30 days (owner approved, see below): not built. `quote_sent_at` is written only when empty, so a re-send does not restart the clock. Needs a new "last sent" column (migration file only).
 - [ ] Price range on lead.html (owner approved, see below): not built.
 - [ ] (r) Customer cancellation: the homeowner cannot ask to cancel or decline online, and is never shown the cancellation terms.
 - [ ] (r) Sending the finished-job photos to the customer: not built.

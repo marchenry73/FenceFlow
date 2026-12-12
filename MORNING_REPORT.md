@@ -3505,4 +3505,5 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 3: a customer could still pay the full price on a link sent before you cancelled.** Cancelling in the office now closes those Stripe and Square links, and tells you if one would not close. A new link on a cancelled job can ask for no more than the amount you kept. Tests pass (503 files, 0 fail) against stand-ins for Stripe and Square; not tried on the real ones or in a browser.
   - **You need to:** deploy create-payment-link first, then the website.
   - If you cancel from the phone, the links stay open. Open that job in the office and press "Close payment links".
+  - Also fixed: the QuickBooks export silently left out refunds. They now come in their own file, to enter by hand. If you exported before and had refunds, those customers look overpaid in QuickBooks.
 

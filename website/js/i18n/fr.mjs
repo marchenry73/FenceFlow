@@ -524,6 +524,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     langLabel:'Langue',
     jobsHead:'Chantiers', jobsMapBtn:'Carte', jobsQboBtn:'CSV QuickBooks',
     jobsQboDoneMsg:'Trois fichiers téléchargés. Dans QuickBooks Online : Paramètres → Importer des données → choisissez chaque fichier. D’abord les clients, puis les factures, puis les paiements.',
+jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il est dans quickbooks-refunds.csv : saisissez-le à la main dans QuickBooks, sinon ces clients sembleront avoir trop payé.',
     jobsSetupFirstErr:'Terminez d’abord la configuration : un devis établi avant que le taux de main-d’œuvre, la marge, le montant minimum, la taxe et les prix fournisseurs soient saisis repose sur des champs vides. Demandez à un propriétaire ou à un gestionnaire de la terminer dans Paramètres.',
     jobsImportBtn:'Importer leurs données', jobsNewBtn:'+ Nouveau chantier',
     jobSearchPh:'Rechercher un client ou une adresse', jobsClearBtn:'Effacer',

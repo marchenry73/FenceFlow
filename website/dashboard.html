@@ -13208,13 +13208,21 @@ async function exportQuickBooks(){
     won.map((j,i)=>['FF-'+String(j.id).padStart(4,'0'),j.customer_name,
       dt(j.updated_at||j.created_at),dt(j.updated_at||j.created_at),
       'Fence installation',owedAgainstOf(j).toFixed(2)]));
+  const ledgerRow=p=>{
+    const j=jobBySync(p.job_sync_id);
+    return [j?j.customer_name:'',dt(p.received_at),Math.abs(Number(p.amount)).toFixed(2),p.sync_id.slice(0,8)];
+  };
   downloadCsv('quickbooks-payments.csv',
     ['Customer','Payment Date','Amount','Ref No.'],
-    payments.filter(p=>p.amount>0).map(p=>{
-      const j=jobBySync(p.job_sync_id);
-      return [j?j.customer_name:'',dt(p.received_at),Number(p.amount).toFixed(2),p.sync_id.slice(0,8)];
-    }));
-  msg('jobsMsg', tr('jobsQboDoneMsg'), 'ok');
+    payments.filter(p=>p.amount>0).map(ledgerRow));
+  // Money that went back is a negative row in the ledger. Left out with
+  // nothing said, a refunded customer looked overpaid in QuickBooks. It gets
+  // its own file, because a payment there cannot be negative.
+  const back=payments.filter(p=>p.amount<0);
+  if(back.length) downloadCsv('quickbooks-refunds.csv',
+    ['Customer','Refund Date','Amount','Ref No.'], back.map(ledgerRow));
+  msg('jobsMsg', tr('jobsQboDoneMsg')
+    +(back.length ? ' '+tr('jobsQboRefundsMsg', back.length) : ''), 'ok');
 }
 
 /** The calendar's drag-to-reschedule write, split out of renderCal's own
