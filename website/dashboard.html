@@ -160,7 +160,7 @@
      gets the white version by name below. */
   .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
   .btn-ghost:hover{background:var(--paper);border-color:var(--muted)}
-  .sheet-head .btn-ghost{border-color:#48566B;color:#fff}
+  .sheet-head .btn-ghost{border-color:#48566B;color:#fff;flex:none}
   .sheet-head .btn-ghost:hover{background:rgba(255,255,255,.1);border-color:#8A93A3}
   /* --graphite is near-black in the light theme: invisible on the dark bar. */
   .sheet-head .btn-ghost:focus-visible{outline-color:#fff}
@@ -2180,6 +2180,13 @@
     .sheet-head{position:static!important}
     th{background:#fff!important;border-bottom:1px solid #000!important}
     td{border-bottom:1px solid #999!important}
+  }
+  /* A thumb, not a mouse. Phone width only; a desktop keeps its tight rows. */
+  @media screen and (max-width:640px){
+    button.tab,button.vtab,button.set-sub,button.mf-item,button.brief-row{min-height:42px}
+    button.side-tool,button.bar-x,button.toast-x{min-width:42px;min-height:42px}
+    .wrap details>summary{padding-top:11px;padding-bottom:11px}
+    #mailNoAccountText{flex:1 1 70%;min-width:0}
   }
 </style>
 </head>
