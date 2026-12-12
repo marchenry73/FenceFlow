@@ -205,8 +205,8 @@ FenceFlow already has: an online homeowner quote with signature and deposit pay 
   - [ ] (cycle 80) By eye on /dev/ quote.html, light and dark, at 360px and desktop, en/es/fr: an unpaid-deposit quote shows the note under the deposit purpose sentence, wrapping in fr ("Les … restants sont à régler à la fin des travaux."). A paid-deposit quote shows no note.
   - [x] (cycle 80; OWNER ANSWERED 2026-12-11: always due on completion, so the wording stays and no setting is needed) Is the balance always due on completion? If some jobs are billed in stages, a company setting would pick the wording.
   - [ ] (cycle 80, low) quote.html's comment above the deposit row says "Balance stays Total minus what was asked". It predates a69's owed-now rule and is stale; reword it.
-- [ ] G3 (OWNER APPROVED 2026-12-11: 30 days; see 'Owner decisions' at the top). A quote "valid until" date: a column plus a company default (for example 30 days), shown on quote.html and the PDF. Needs a migration, so not for overnight.
-- [ ] G4 (OWNER APPROVED 2026-12-11; see 'Owner decisions' at the top). An instant price range on lead.html (mySalesman-style), from the company's per-foot tiers.
+- [x] (r83, live) G3 (OWNER APPROVED 2026-12-11: 30 days; see 'Owner decisions' at the top). A quote "valid until" date: a column plus a company default (for example 30 days), shown on quote.html and the PDF. Needs a migration, so not for overnight.
+- [x] (a510, live) G4 (OWNER APPROVED 2026-12-11; see 'Owner decisions' at the top). An instant price range on lead.html (mySalesman-style), from the company's per-foot tiers.
 - [ ] G5 (Phase 3 / later). Side-by-side Good/Better/Best options on quote.html, built on the tiers the office already stores (`tierAdd`).
 
 ## Tonight's backlog (owner prompt 2026-12-11) - phases in order; each item still goes through the Propose -> Argue against -> Solve -> Test protocol, and may be KILLED if the argument against it wins

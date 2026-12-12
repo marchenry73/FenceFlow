@@ -1369,7 +1369,8 @@ function render(){
     // no percentage and no basis for the deposit. tests/a67-deposit-purpose-
     // sentence.test.mjs holds it to that on all three languages and all four
     // surfaces.
-    rows.push('<div class="depnote"><span>'+esc(tr('depositPurpose'))+'</span></div>');
+    // Not on a finished job: there is no schedule left to hold a place on.
+    if(!q.workFinished) rows.push('<div class="depnote"><span>'+esc(tr('depositPurpose'))+'</span></div>');
     // WHEN the rest is due, with its figure (gap G2: deposit now, balance on
     // completion). Only while some of the deposit is still owed: that is
     // when "Left to pay" below still includes the deposit and so reads as the
@@ -2523,6 +2524,8 @@ function renderCancelAsk(){
   $('approveBox').style.display='none';
   $('payBtn').style.display='none';
   $('payHow').style.display='none';
+  // Nor is the next step a deposit and a date for the work.
+  $('nextSteps').textContent='';
   if(!quote.cancelledAt) return;
   // Cancelled from this page a moment ago: what render() leaves out of a
   // cancelled job's page comes off this one too.
