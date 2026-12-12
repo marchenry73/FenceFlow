@@ -418,6 +418,7 @@ const L = {
     yourContractor: 'Your contractor',
     licenseNo: 'License #%s',
     approvedOn: 'Approved by %s on %s. %s has been told — thank you!',
+    signedOn: 'You signed this contract in person on %s.',
     approvedThanks: 'Approved — thank you, %s! %s has been told.',
     typeName: 'Type your name first.',
     linkMissing: 'This link is missing its key. Ask for a fresh one.',
@@ -552,6 +553,7 @@ const L = {
     yourContractor: 'Su contratista',
     licenseNo: 'Licencia n.º %s',
     approvedOn: 'Aprobado por %s el %s. %s ya está avisado — ¡gracias!',
+    signedOn: 'Usted firmó este contrato en persona el %s.',
     approvedThanks: '¡Aprobado — gracias, %s! %s ya está avisado.',
     typeName: 'Escriba primero su nombre.',
     linkMissing: 'A este enlace le falta su clave. Pida uno nuevo.',
@@ -669,6 +671,7 @@ const L = {
     yourContractor: 'Votre entreprise',
     licenseNo: 'Licence n° %s',
     approvedOn: 'Validé par %s le %s. %s a été prévenu — merci !',
+    signedOn: 'Vous avez signé ce contrat en personne le %s.',
     approvedThanks: 'Validé — merci, %s ! %s a été prévenu.',
     typeName: 'Saisissez d’abord votre nom.',
     linkMissing: 'Il manque la clé de ce lien. Demandez-en un nouveau.',
@@ -1295,6 +1298,13 @@ function render(){
     renderApprovedSignature();
     // Already approved on an earlier visit: the deposit is the only thing
     // left, so it stands on its own.
+    if(dueNow()) showPayButton();
+  } else if(q.workFinished && q.signedAt){
+    // Signed on the contractor's phone and never approved here. The fence is
+    // up: there is nothing left to approve, only what is still owed.
+    $('approvedBox').style.display='';
+    $('approvedText').textContent=tr('signedOn', new Date(q.signedAt).toLocaleDateString(LANG));
+    $('nextSteps').textContent=tr(nextStepsKey(q));
     if(dueNow()) showPayButton();
   } else if(q.approvalBlocked){
     // The server would refuse this approval (quote-view's priceShortfall):

@@ -12,6 +12,7 @@ import {
   changeOrderInputs,
   depositFigures,
   missingAcceptanceFlag,
+  signedInPerson,
 } from "../_shared/quote-deposit.ts";
 import type { ChangeOrderInput } from "../_shared/quote-deposit.ts";
 
@@ -726,7 +727,7 @@ Deno.serve(async (req) => {
       const tok = String(body.quoteToken).trim();
       if (!/^[0-9a-f-]{36}$/.test(tok)) return json({ error: "That link is not valid." }, 400);
       const tokenColumns =
-        "sync_id, company_id, customer_name, deposit_amount, contract_total, amount_paid, refunded_amount, deleted_at, quote_approved_at, cancelled_at";
+        "sync_id, company_id, customer_name, deposit_amount, contract_total, amount_paid, refunded_amount, deleted_at, quote_approved_at, cancelled_at, status";
       let { data: qjob, error: qjobError } = await admin
         .from("jobs")
         .select(`${tokenColumns}, ${ACCEPTANCE_COLUMNS}`)
@@ -754,7 +755,11 @@ Deno.serve(async (req) => {
       // probing tokens learns nothing from the difference between "no such
       // quote" and "that one has not been approved yet".
       if (!qjob.quote_approved_at) {
-        return json({ error: "That quote is no longer available." }, 404);
+        // One other yes counts: a contract signed in person, once the fence is
+        // up, for the balance only. Nobody is being committed to anything
+        // there; it is a debt that already exists.
+        const owesOnSignedContract = body.kind === "balance" && qjob.status === "COMPLETED" && signedInPerson(qjob);
+        if (!owesOnSignedContract) return json({ error: "That quote is no longer available." }, 404);
       }
 
       // The office cancelled this job (a date; the status and the approval stay

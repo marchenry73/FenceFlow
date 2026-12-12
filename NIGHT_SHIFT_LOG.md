@@ -3746,3 +3746,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Assumption:** the contractor's own pasted link shows on a finished job only if it was made for the balance, or has no set amount.
 - **Tests:** with the two server changes switched off, 5 of the first 8 a513 tests fail. The ninth (an open deposit link) failed before its own fix. Full suite 511 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28. No existing test changed.
 - **Not checked:** a browser, light/dark or 360px by eye, real Stripe or Square, Deno types. The Spanish and French have not been read by a native speaker.
+
+## 2026-12-12, cycle 6: a signed contract can be paid online, and a letter says when its pay link is missing (a514, a515)
+- **What (a514):** on a completed job signed in person, the quote page says she signed and offers the balance. The rule is `signedInPerson` in `_shared/quote-deposit.ts`, read by both functions: signed, no re-approval pending, and the signed price on record.
+- **What (a515):** the two copies of "make a pay link for this letter" in the office are now one, `letterPayLink`. When there is no link, the compose window says so and gives the server's reason. A plan without card payments gets no notice.
+- **Strongest argument against:** the payment page used to require the online approval, which is behind the phone check; this skips it. Answer: that check stops a stranger committing her to a purchase. Here she already signed, the work is done, and the only thing the link can do is pay her balance. The deposit stays closed.
+- **Tests:** with both fixes switched off, 7 of 15 fail; all pass with them on. My first version reshaped the approval check and failed a4-anchor and c2-quote-pay-here, which pin it. I put the check back as it was, with the exception inside it; neither test was changed. Full suite 513 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **Not checked:** a browser, light/dark or 360px by eye, real Stripe or Square, Deno types. The Spanish and French have not been read by a native speaker.

@@ -24843,29 +24843,13 @@ async function jobBalanceMailCompose(j, total, owed){
      amount it was made for, so an older one on this job can be asking for the
      deposit long after the deposit was paid. Same gate as everywhere else that
      mints: the permission AND the role the edge function itself tests. */
-  let payUrl = '';
+  let payUrl = '', notice = '';
   const mayBill = hasPerm('REQUEST_PAYMENT')
     && ['OWNER','MANAGER'].includes(profile && profile.role);
   if (mayBill && owed >= 0.50) {
-    try {
-      const { data: sess } = await db.auth.getSession();
-      const res = await fetch(`${SUPA_URL}/functions/v1/create-payment-link`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json',
-                   Authorization: `Bearer ${sess?.session?.access_token}` },
-        body: JSON.stringify({
-          jobSyncId: j.sync_id,
-          amountCents: Math.round(owed * 100),
-          kind: nextRequestLabelOf(j, total) === 'balance' ? 'balance' : 'deposit',
-          description: 'Fence work — ' + (j.address || j.customer_name || 'balance'),
-        }),
-      });
-      const payBody = await res.json().catch(() => ({}));
-      if (res.ok && payBody && payBody.url) payUrl = String(payBody.url);
-    } catch (_e) {
-      /* No button. The letter still goes: it says what is owed and points at
-         the page, which is more than she has today. */
-    }
+    // Without a link the letter still opens: it says what is owed and points at
+    // the page. The compose window says the link is missing, and why.
+    ({ url: payUrl, notice } = await letterPayLink(j, total, owed));
     if (openJob !== j) return;
   }
 
@@ -24890,8 +24874,38 @@ async function jobBalanceMailCompose(j, total, owed){
     to: to[0],
     subject: email.subject,
     body,
-    jobSyncId: j.sync_id || null
+    jobSyncId: j.sync_id || null,
+    notice
   });
+}
+
+/* The pay link a letter carries: {url, notice}. With no url, `notice` is what
+   the compose window tells him. Both letters used to open without their link
+   and say nothing, so he sent them believing the customer could pay.
+
+   A plan without card payments gets no notice: it would repeat on every letter
+   he writes, and the Billing tab already says it. */
+async function letterPayLink(j, total, amount){
+  let res = null, body = {};
+  try {
+    const { data: sess } = await db.auth.getSession();
+    res = await fetch(`${SUPA_URL}/functions/v1/create-payment-link`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json',
+                 Authorization: `Bearer ${sess?.session?.access_token}` },
+      body: JSON.stringify({
+        jobSyncId: j.sync_id,
+        amountCents: Math.round(amount * 100),
+        kind: nextRequestLabelOf(j, total) === 'balance' ? 'balance' : 'deposit',
+        description: 'Fence work — ' + (j.address || j.customer_name || 'fence'),
+      }),
+    });
+    body = (await res.json().catch(() => ({}))) || {};
+  } catch (e) { console.error('letterPayLink:', e); }
+  if (res && res.ok && body.url) return { url: String(body.url), notice: '' };
+  if (body.code === 'card_not_on_this_plan') return { url: '', notice: '' };
+  return { url: '', notice: body.error
+    ? tr('mailNoPayLinkWhy', String(body.error)) : tr('mailNoPayLink') };
 }
 
 /* A job he has just marked declined: offer to put it away.
@@ -31990,8 +32004,9 @@ function mailAnswer(m, kind){
 
 /* ---------- compose ----------
    openCompose({to, cc, bcc, subject, body, replyToMessageId, forwardOf,
-   forwardAttachments, jobSyncId, fromAccountId}) -- also the door the job
-   sheet uses to write to a customer. */
+   forwardAttachments, jobSyncId, fromAccountId, notice}) -- also the door the
+   job sheet uses to write to a customer. `notice` is a line for HIM, shown
+   above the letter and never part of it. */
 async function openCompose(opts){
   if (!canUseMail) return;
   const o = opts || {};
@@ -32039,6 +32054,8 @@ async function openCompose(opts){
   $('mc_msg').className = 'msg';
   $('mc_msg').textContent = '';
   renderComposeFrom(o.fromAccountId || '');
+  // "There is no way to send" matters more, so it is never written over.
+  if (o.notice && !$('mc_msg').textContent) msg('mc_msg', o.notice, 'info');
   renderComposeFiles();
   renderComposeJob();
   mailCompose.initial = composeSnapshot();
@@ -33336,32 +33353,15 @@ async function jobQuoteMailCompose(){
      true of several open links on this database right now. create-payment-link
      hands back an existing open link when the amount still matches, so sending
      a quote twice does not litter the job with duplicates. */
-  let payUrl = '';
+  let payUrl = '', notice = '';
   const payTotal = contractTotalOf(j);
   const payAmount = nextRequestAmountOf(j, payTotal);
   const mayBill = hasPerm('REQUEST_PAYMENT')
     && ['OWNER','MANAGER'].includes(profile && profile.role);
   // A cancelled job's quote carries no pay link: its price is no longer owed.
   if (mayBill && payAmount >= 0.50 && !j.cancelled_at) {
-    try {
-      const { data: sess } = await db.auth.getSession();
-      const res = await fetch(`${SUPA_URL}/functions/v1/create-payment-link`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json',
-                   Authorization: `Bearer ${sess?.session?.access_token}` },
-        body: JSON.stringify({
-          jobSyncId: j.sync_id,
-          amountCents: Math.round(payAmount * 100),
-          kind: nextRequestLabelOf(j, payTotal) === 'balance' ? 'balance' : 'deposit',
-          description: 'Fence work — ' + (j.address || j.customer_name || 'deposit'),
-        }),
-      });
-      const payBody = await res.json().catch(() => ({}));
-      if (res.ok && payBody && payBody.url) payUrl = String(payBody.url);
-    } catch (_e) {
-      /* No button, and no message: he is sending a quote, not asking for a
-         link. The quote is the thing that must not fail here. */
-    }
+    // The quote opens either way: it is the thing that must not fail here.
+    ({ url: payUrl, notice } = await letterPayLink(j, payTotal, payAmount));
     if (openJob !== j) return;   // another job opened while the link was made
   }
 
@@ -33380,6 +33380,7 @@ async function jobQuoteMailCompose(){
     body: email.text,
     jobSyncId: j.sync_id || null,
     quoteSendFor: j.sync_id || null,
+    notice,
   });
 }
 

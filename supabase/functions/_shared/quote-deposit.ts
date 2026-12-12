@@ -142,6 +142,24 @@ export function billableTotal(input: DepositInput) {
   return Math.max(0, accepted + extra);
 }
 
+/**
+ * Signed in person, never approved online, and that agreement still stands.
+ *
+ * The quote page approves with quote_approved_at; the phone records a drawn
+ * signature in signed_at. Both are the customer saying yes. The signed price has
+ * to be on record: without accepted_total the bill would follow contract_total,
+ * which can move after the signature.
+ */
+export function signedInPerson(job: {
+  signed_at?: string | null;
+  quote_approved_at?: string | null;
+  reapproval_required_at?: string | null;
+  accepted_total?: number | string | null;
+}): boolean {
+  return !!job.signed_at && !job.quote_approved_at && !job.reapproval_required_at &&
+    Number(job.accepted_total) > 0.005;
+}
+
 export function depositFigures(input: DepositInput): DepositFigures {
   const num = (v: number | null | undefined) => {
     const n = Number(v);

@@ -27,8 +27,9 @@
 - [x] (cycle 5, a513) A scheduled balance email drops its pay link because "she can still pay on the quote page", but that page only ever took the deposit. A finished job's quote page now has "Pay the $X balance". OWNER: deploy create-payment-link and quote-view, then the website.
   - [x] (cycle 5, a513) Found on the way: the phone calls the rest of the price "final" and the office calls it "balance". With one link open, the other was refused, and the office's balance letter went out without a link and without saying so. They now count as one debt.
   - [ ] By eye, light and dark, at 360px, en/es/fr: the quote page of a COMPLETED, approved job that still owes money. The button, and "The work is finished."
-  - [ ] (cycle 5) A job signed on the phone and never approved online still has no online balance button: create-payment-link refuses that link until the quote is approved there. Its page shows the approve panel even when the fence is built.
-  - [ ] (cycle 5) When the office's balance or quote letter can't get a pay link, it still opens without one and says nothing (`jobBalanceMailCompose`, `jobQuoteMailCompose`).
+  - [x] (cycle 6, a514) A finished job signed on the phone and never approved online now has the balance button, at the signed price, and says "You signed this contract in person". OWNER: same deploy as above. By eye: that page, light and dark, at 360px, en/es/fr.
+    - [ ] (cycle 6) Before the work is finished, a job signed on the phone still shows the approve panel and cannot pay its deposit online. Left as is.
+  - [x] (cycle 6, a515) When the office's balance or quote letter can't get a pay link, the compose window now says so, with the server's reason. OWNER: deploy the website. By eye: the blue line above a letter, light and dark, at 360px, en/es/fr. The server's reason itself is in English only.
 
 **2. Asked for, not finished**
 - [x] (cycle 4, a509) Quotes expire 30 days after they were last sent. The server refuses the approval, the page says so in en/es/fr, and the job sheet shows the date. OFF until the owner runs `supabase_r83_quotes_expire.sql`; quotes already out start their 30 days then.

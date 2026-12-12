@@ -3532,5 +3532,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 5: customers can now pay the balance online when the job is finished.** The quote page only ever took the deposit, so a "your fence is finished" email sent later had no way to pay by card. Once you mark the job completed, the page now shows "Pay the $X balance". Tests pass (511 files, 0 fail); not looked at in a browser.
   - Also fixed: if you had sent a balance link from the phone, the office could not make one, and its balance email went out without a link and without telling you.
   - **You need to:** deploy create-payment-link and quote-view, then the website. No SQL.
-  - It only works if the customer approved the quote online. A job signed only on your phone does not get the button.
+  - Jobs signed only on your phone get the button too, as of cycle 6 below.
+
+- **2026-12-12, cycle 6: jobs signed on your phone can be paid online too, and letters tell you when the payment link is missing.** A finished job signed in person used to ask the customer to approve it again, and gave them no way to pay. It now shows "Pay the $X balance" at the price they signed. And if the office can't make a payment link for a quote or balance email, it says so above the letter instead of leaving it out silently. Tests pass (513 files, 0 fail); not looked at in a browser.
+  - **You need to:** deploy create-payment-link and quote-view, then the website (the same deploy as cycle 5). No SQL.
 

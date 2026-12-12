@@ -43,6 +43,7 @@ import {
   depositFigures,
   missingAcceptanceFlag,
   roundToCents,
+  signedInPerson,
 } from "../_shared/quote-deposit.ts";
 import { standingJobEvent } from "../_shared/job-push.ts";
 import { paymentsReadyFrom } from "../_shared/payments-ready.ts";
@@ -1747,9 +1748,11 @@ Deno.serve(async (req) => {
         : null;
 
   // The fence is up, so what is due is the rest of the price, not the deposit.
-  // Only once approved online: create-payment-link refuses this link until
-  // then, and a button that can only be refused is not a way to pay.
-  const workFinished = !closed && job.status === "COMPLETED" && !!job.quote_approved_at;
+  // Only once she agreed, online or by signing in person: create-payment-link
+  // refuses this link until then, and a button that can only be refused is not a
+  // way to pay.
+  const signedContract = !approvalBlocked && signedInPerson(job);
+  const workFinished = !closed && job.status === "COMPLETED" && (!!job.quote_approved_at || signedContract);
 
   // HIS OWN PAYMENT LINK, or nothing.
   //
@@ -1883,6 +1886,9 @@ Deno.serve(async (req) => {
     ...(closed ? { paymentMethods: publicPaymentMethods(null) } : {}),
     // Only when true: the page's pay button then asks for balanceDue.
     ...(workFinished ? { workFinished } : {}),
+    // Only on a finished job signed in person: the page says so instead of
+    // asking her to approve a fence that is already standing.
+    ...(workFinished && signedContract ? { signedAt: job.signed_at } : {}),
     // A calendar date (YYYY-MM-DD), only while the quote can expire at all.
     ...(validUntil ? { validUntil } : {}),
     // His own payment link, when it still asks for the right money. See the
