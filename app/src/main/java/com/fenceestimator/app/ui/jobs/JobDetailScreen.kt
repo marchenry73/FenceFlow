@@ -420,6 +420,9 @@ fun JobDetailScreen(
     }
     var cancelBusy by remember(currentJob.syncId) { mutableStateOf(false) }
     var cancelReason by remember(currentJob.syncId) { mutableStateOf("") }
+    var cancelCode by remember(currentJob.syncId) { mutableStateOf("") }
+    var cancelCodeOpen by remember(currentJob.syncId) { mutableStateOf(false) }
+    var cancelTell by remember(currentJob.syncId) { mutableStateOf(false) }
     var cancelAsk by remember(currentJob.syncId) { mutableStateOf(false) }
     var uncancelAsk by remember(currentJob.syncId) { mutableStateOf(false) }
     var uncancelFailed by remember(currentJob.syncId) { mutableStateOf(false) }
@@ -1644,6 +1647,25 @@ fun JobDetailScreen(
                                     )
                                 }
                                 Spacer(Modifier.height(Space.sm))
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { cancelCodeOpen = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(stringResource(
+                                            com.fenceestimator.app.cloud.CancellationApi.CODES
+                                                .firstOrNull { it.first == cancelCode }?.second ?: R.string.jd_cancel_why_pick
+                                        ))
+                                    }
+                                    DropdownMenu(expanded = cancelCodeOpen, onDismissRequest = { cancelCodeOpen = false }) {
+                                        com.fenceestimator.app.cloud.CancellationApi.CODES.forEach { (code, words) ->
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(words)) },
+                                                onClick = { cancelCode = code; cancelCodeOpen = false },
+                                            )
+                                        }
+                                    }
+                                }
                                 OutlinedTextField(
                                     value = cancelReason,
                                     onValueChange = { cancelReason = it.take(300) },
@@ -1651,10 +1673,17 @@ fun JobDetailScreen(
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
+                                if (currentJob.email.isNotBlank()) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(checked = cancelTell, onCheckedChange = { cancelTell = it })
+                                        Text(stringResource(R.string.jd_cancel_tell), style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
                                 Spacer(Modifier.height(Space.sm))
                                 Button(
                                     onClick = { cancelAsk = true },
-                                    enabled = !cancelBusy,
+                                    // A reason first, as in the office: Reports counts them.
+                                    enabled = !cancelBusy && cancelCode.isNotBlank(),
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.error,
@@ -1716,7 +1745,15 @@ fun JobDetailScreen(
         AlertDialog(
             onDismissRequest = { uncancelAsk = false },
             title = { Text(stringResource(R.string.jd_uncancel)) },
-            text = { Text(stringResource(R.string.jd_uncancel_ask_body)) },
+            text = {
+                val booked = currentJob.scheduledDate?.let {
+                    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it))
+                }
+                Text(
+                    stringResource(R.string.jd_uncancel_ask_body) +
+                        if (booked == null) "" else " " + stringResource(R.string.jd_uncancel_ask_day, booked)
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1747,6 +1784,11 @@ fun JobDetailScreen(
 
     if (cancelAsk) {
         val cancelCompanyId = session.companyId
+        val letter = cancelTerms.let { it as? com.fenceestimator.app.cloud.CancellationApi.TermsResult.Ok }
+            ?.takeIf { cancelTell && currentJob.email.isNotBlank() }
+            ?.let { cancelLetter(currentJob, profile.businessName, profile.phone, it.terms) }
+        val letterFailed = stringResource(R.string.jd_cancel_tell_failed)
+        val letterSent = stringResource(R.string.jd_cancel_tell_sent)
         AlertDialog(
             onDismissRequest = { cancelAsk = false },
             title = { Text(stringResource(R.string.jd_cancel_title)) },
@@ -1760,8 +1802,26 @@ fun JobDetailScreen(
                             val done = com.fenceestimator.app.cloud.CancellationApi.cancel(
                                 companyId = cancelCompanyId ?: "",
                                 jobSyncId = currentJob.syncId,
+                                code = cancelCode,
                                 reason = cancelReason,
                             )
+                            // Only after the cancellation is on record, and once.
+                            if (letter != null && done is com.fenceestimator.app.cloud.CancellationApi.CancelResult.Ok) {
+                                val sent = com.fenceestimator.app.cloud.QuoteEmailApi.send(
+                                    jobSyncId = currentJob.syncId,
+                                    to = currentJob.email,
+                                    subject = letter.first,
+                                    body = letter.second,
+                                )
+                                android.widget.Toast.makeText(
+                                    context,
+                                    when (sent) {
+                                        is com.fenceestimator.app.cloud.QuoteEmailApi.Result.Sent -> letterSent
+                                        is com.fenceestimator.app.cloud.QuoteEmailApi.Result.Failed -> "$letterFailed ${sent.why}"
+                                    },
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            }
                             cancelBusy = false
                             /* The write went to the SERVER, because the phone
                                never pushes these columns. A sync is what
@@ -2108,4 +2168,42 @@ private suspend fun fetchDrawingHistory(
             DrawingHistory.Failed
         }
     )
+}
+
+/**
+ * The letter that tells the customer the job is cancelled: subject and body.
+ * The same lines as the office's (website/js/lib/cancel-email.mjs), with the
+ * server's own figures. A line with nothing in it is left out.
+ */
+@Composable
+private fun cancelLetter(
+    job: com.fenceestimator.app.data.Job,
+    company: String,
+    phone: String,
+    terms: com.fenceestimator.app.cloud.CancellationApi.Terms,
+): Pair<String, String> {
+    val money = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.US)
+    val today = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date())
+    val figures = listOf(
+        R.string.cancel_email_paid to terms.paid,
+        R.string.cancel_email_kept to terms.retained,
+        R.string.cancel_email_refund to terms.refundDue,
+        R.string.cancel_email_owed to (terms.retained - terms.paid),
+    ).filter { it.second > 0.005 }.map { stringResource(it.first, money.format(it.second)) }
+    val body = listOf(
+        if (job.customerName.isBlank()) stringResource(R.string.quote_email_hello_blank)
+        else stringResource(R.string.quote_email_hello, job.customerName),
+        "",
+        if (job.address.isBlank()) stringResource(R.string.cancel_email_intro_no_address, today)
+        else stringResource(R.string.cancel_email_intro, job.address, today),
+        "",
+    ) + (if (figures.isEmpty()) emptyList() else figures + "") + listOf(
+        stringResource(R.string.cancel_email_back),
+        "",
+        if (phone.isBlank()) stringResource(R.string.quote_email_questions_no_phone)
+        else stringResource(R.string.quote_email_questions, company, phone),
+        "",
+        company,
+    )
+    return stringResource(R.string.cancel_email_subject, company) to body.joinToString("\n")
 }

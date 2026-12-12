@@ -214,7 +214,7 @@ function sheet(openJob, { lang = "en", answer = { status: 200, body: { closed: 1
   const query = { select: () => query, eq: (k, v) => { reads.push([k, v]); return query; },
     then: (ok) => ok({ data: readError ? null : rows, error: readError }) };
   const page = load(["paintCancelLinks", "setCancelLinks", "loadCancelledLinks", "closeCancelledLinks", "cancelJob"], {
-    $: (id) => id === "cancelLinks" ? el : id === "cancelLinksBtn" ? (el.innerHTML.includes("cancelLinksBtn") ? btn : null) : { value: "" },
+    $: (id) => id === "cancelLinks" ? el : id === "cancelLinksBtn" ? (el.innerHTML.includes("cancelLinksBtn") ? btn : null) : { value: id === "j_cancel_code" ? "PRICE" : "" }, CANCEL_CODES: ["PRICE"],
     tr: trFor(lang), esc, money, canEdit: () => editor, hasPerm: () => perms, SUPA_URL: "https://fn.test", console: { error() {} },
     ask: async () => true, msg() {}, plainError: (m) => m, showCancellationState() {},
     fetch: async (url, init) => {

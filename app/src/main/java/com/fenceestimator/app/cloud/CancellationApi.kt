@@ -1,5 +1,6 @@
 package com.fenceestimator.app.cloud
 
+import com.fenceestimator.app.R
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -101,6 +102,20 @@ object CancellationApi {
         )
     }
 
+    /** The reasons to pick from, the office's own list (dashboard.html CANCEL_CODES); r89 checks them. */
+    val CODES: List<Pair<String, Int>> = listOf(
+        "PRICE" to R.string.jd_cancel_why_price,
+        "CANT_AFFORD" to R.string.jd_cancel_why_cant_afford,
+        "CHOSE_OTHER" to R.string.jd_cancel_why_chose_other,
+        "CHANGED_MIND" to R.string.jd_cancel_why_changed_mind,
+        "HOA_PERMIT" to R.string.jd_cancel_why_hoa_permit,
+        "TIMING" to R.string.jd_cancel_why_timing,
+        "MOVING" to R.string.jd_cancel_why_moving,
+        "WE_CANNOT" to R.string.jd_cancel_why_we_cannot,
+        "DUPLICATE" to R.string.jd_cancel_why_duplicate,
+        "OTHER" to R.string.jd_cancel_why_other,
+    )
+
     sealed interface CancelResult {
         data object Ok : CancelResult
 
@@ -120,7 +135,7 @@ object CancellationApi {
      * than sent from here, so the record names whoever's session actually made
      * the request and cannot be dressed up as somebody else.
      */
-    suspend fun cancel(companyId: String, jobSyncId: String, reason: String): CancelResult =
+    suspend fun cancel(companyId: String, jobSyncId: String, code: String, reason: String): CancelResult =
         withContext(Dispatchers.IO) {
             if (companyId.isBlank() || jobSyncId.isBlank()) return@withContext CancelResult.Failed(null)
             runCatching {
@@ -131,6 +146,7 @@ object CancellationApi {
                         // than a null so the column reads the same way the
                         // phone's own String does.
                         put("cancellation_reason", reason.trim())
+                        put("cancellation_code", code)
                     }
                 ) {
                     filter {

@@ -147,6 +147,8 @@ data class CloudJob(
     @SerialName("cancelled_at") val cancelledAt: String? = null,
     @SerialName("cancelled_by") val cancelledBy: String? = null,
     @SerialName("cancellation_reason") val cancellationReason: String? = null,
+    /** Only jobs_crew sends this (r89): false is "not cancelled", null is "this view cannot say". */
+    @SerialName("is_cancelled") val isCancelled: Boolean? = null,
     @SerialName("quote_approved_at") val quoteApprovedAt: String? = null,
     @SerialName("quote_approved_name") val quoteApprovedName: String = "",
     // Pull-only (docs/REAPPROVAL_RULE.md): the server sets these when a
@@ -1906,12 +1908,12 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     completedAt = CloudTime.parseMillis(completedAt) ?: local.completedAt,
     reviewEmailSentAt = CloudTime.parseMillis(reviewEmailSentAt) ?: local.reviewEmailSentAt,
     // A cancellation can be undone (r89), so the office's answer stands even
-    // when it is "not cancelled". Only jobs_crew lacks these columns: a null
+    // when it is "not cancelled". Before r89 jobs_crew lacks these columns: a null
     // from there is no answer, and the phone keeps what it knew.
-    cancelledAt = if (keepMoney) CloudTime.parseMillis(cancelledAt) ?: local.cancelledAt
+    cancelledAt = if (keepMoney && isCancelled == null) CloudTime.parseMillis(cancelledAt) ?: local.cancelledAt
         else CloudTime.parseMillis(cancelledAt),
     cancelledBy = if (keepMoney) (cancelledBy ?: "").ifBlank { local.cancelledBy } else cancelledBy ?: "",
-    cancellationReason = if (keepMoney) (cancellationReason ?: "").ifBlank { local.cancellationReason }
+    cancellationReason = if (keepMoney && isCancelled == null) (cancellationReason ?: "").ifBlank { local.cancellationReason }
         else cancellationReason ?: "",
     quoteApprovedAt = CloudTime.parseMillis(quoteApprovedAt) ?: local.quoteApprovedAt,
     quoteApprovedName = quoteApprovedName.ifBlank { local.quoteApprovedName },

@@ -710,3 +710,12 @@ Benchmarks: Jobber (office UX, quote trust, client hub, scheduling), mySalesman 
       - [ ] (cycle 51, low) Delete forever's `ask()` itself isn't held, so two taps before the confirm dialog opens could, in theory, queue two confirms. The modal dialog opens synchronously, so a second tap lands on the backdrop. Left alone.
   - [ ] (cycle 46, low, owner) The Jobs list's batch "Schedule" writes 08:00 local for every selected job, so a job's own start time (for example a phone's 07:00) is replaced. a343 keeps it for a single job. Keeping it in the batch means one write per job.
 - [x] (cycle 27, low) The full-suite pass count went up by 2 this cycle, not by the 5 that a347 added. (2026-12-11 cycle 28: this cycle it went up by 7 for a348's 4, with 0 failed and skips still 130. So the drift goes both ways, which fits a data- or date-driven test whose case count changes from run to run. Not a lost test.)
+
+## Owner decisions, 12 December 2026 (afternoon): what cancelling a job does
+
+- Crew on the job get an alert, and the job leaves their list. Bringing it back tells them too.
+- The booked day is freed. Bringing the job back shows the old date and asks for a new one.
+- The office gets a to-do list: refund or collect, materials, permit/HOA/811, and a check-in after 30 days.
+- The reason comes from a list. The customer is emailed only when the box is ticked.
+- One 3D button in the app ("View in 3D"). "See in 3D" opened the quote page, so it is now "Open quote page".
+- Built in supabase_r89, not applied. Tests a601 and a602.

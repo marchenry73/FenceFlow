@@ -218,7 +218,7 @@ object CrewAttention {
         // Today's assignment last: it is the plan for the day, not something
         // that went wrong. Shown so opening the app answers "where am I
         // going" without a scroll through the full job list.
-        active.filter { j -> j.scheduledDate?.let { isToday(it, now) } == true }
+        active.filter { j -> j.cancelledAt == null && j.scheduledDate?.let { isToday(it, now) } == true }
             .forEach { j ->
                 items += CrewAttentionItem(
                     key = "job_today:${j.id}:${j.scheduledDate}",

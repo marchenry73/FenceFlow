@@ -126,7 +126,7 @@ export function syncIdOf(v: unknown): string {
   return typeof v === "string" ? v.trim().toLowerCase() : "";
 }
 
-export type JobPushKind = "INSERT" | "ACCEPTED" | "ASSIGNED";
+export type JobPushKind = "INSERT" | "ACCEPTED" | "ASSIGNED" | "CANCELLED" | "RESTORED";
 
 export interface JobPushEvent {
   kind: JobPushKind;
@@ -178,6 +178,10 @@ export function jobPushEvent(payload: {
 
   let kind: JobPushKind;
   if (insert) kind = "INSERT";
+  else if (rec.cancelled_at && !old.cancelled_at) kind = "CANCELLED";
+  else if (!rec.cancelled_at && old.cancelled_at) kind = "RESTORED";
+  // Nothing else about a job that is over is worth a phone buzzing.
+  else if (rec.cancelled_at) return null;
   else if (rec.status === "ACCEPTED" && old.status !== "ACCEPTED") kind = "ACCEPTED";
   else if (newLead) kind = "ASSIGNED";
   else return null;
@@ -217,6 +221,13 @@ export function standingJobEvent(rec: Record<string, unknown>, kind: JobPushKind
  */
 export function jobPushMessage(e: JobPushEvent, toNewLead: boolean): { title: string; body: string } {
   const who = e.customer ?? "a job";
+  // Before the new-lead line: "you were assigned" is wrong about a job that is off.
+  if (e.kind === "CANCELLED") {
+    return { title: "Job cancelled", body: `${e.customer ?? "A job you were on"} is cancelled. Don't go.` };
+  }
+  if (e.kind === "RESTORED") {
+    return { title: "Job is back on", body: `${e.customer ?? "A cancelled job"} is back on. The office will set a new day.` };
+  }
   if (toNewLead) {
     return { title: "Job assigned to you", body: `You were assigned to ${who}.` };
   }
@@ -284,13 +295,16 @@ export function jobPushAudience(input: {
     recordsOf.set(e.profile_id, set);
   }
 
+  // Off, or back on, is for the people who would drive there. The office did it
+  // itself, or is told by quote-view when the customer did.
+  const crewOnly = event.kind === "CANCELLED" || event.kind === "RESTORED";
   const out = new Map<string, { newLead: boolean }>();
   for (const p of profiles) {
     if (!p.id) continue;
     const mine = recordsOf.get(p.id);
     const newLead = !!event.newLeadSyncId && !!mine?.has(event.newLeadSyncId);
     const onThisJob = !!mine && [...mine].some((s) => onJob.has(s));
-    if (seesAllJobs(p) || onThisJob) out.set(p.id, { newLead });
+    if ((seesAllJobs(p) && !crewOnly) || onThisJob) out.set(p.id, { newLead });
   }
   return out;
 }

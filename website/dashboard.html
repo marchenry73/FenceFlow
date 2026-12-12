@@ -3561,6 +3561,10 @@
             <h2 data-t="repLeadsHead">Where leads come from</h2><p class="sub" data-t="repLeadsSub">Referral source on won jobs</p>
             <div id="chartLeads"></div>
           </div>
+          <div class="panel">
+            <h2 data-t="cancelReportHead">Why jobs were cancelled</h2><p class="sub" data-t="cancelReportSub">Jobs cancelled in this period, by reason</p>
+            <div id="cancelReasons"></div>
+          </div>
         </div></div>
       </section>
 
@@ -4955,6 +4959,7 @@
     <div class="panel"><h2 data-t="jobSecCancel">Cancel this job</h2>
       <div id="jobCancelAsked" role="status"></div>
       <div id="jobCancelledNote" style="display:none"></div>
+      <div id="cancelTodos"></div>
       <div id="cancelLinks" role="status"></div>
       <div id="jobCancelBox">
         <button class="btn btn-grey" id="cancelTerms" data-t="cancelWorkOut">Work out what is kept</button>
@@ -4962,8 +4967,12 @@
           <table id="cancelLines" style="width:100%;margin-bottom:8px"></table>
           <p class="sub" id="cancelCooling" style="display:none;margin:0 0 8px"></p>
           <div id="cancelFeeOld" style="margin:0 0 8px"></div>
-          <label data-t="cancelReasonLabel">Reason (optional)</label>
+          <label for="j_cancel_code" data-t="cancelCodeLabel">Why is it cancelled?</label>
+          <select id="j_cancel_code"></select>
+          <label for="j_cancel_reason" data-t="cancelNoteLabel" style="margin-top:8px">Note (optional)</label>
           <input id="j_cancel_reason" type="text" maxlength="300">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:400;margin-top:8px">
+            <input type="checkbox" id="j_cancel_email" style="width:auto"><span data-t="cancelEmailLabel">Email the customer that it is cancelled (you can read the letter before it goes)</span></label>
           <button class="btn danger" id="confirmCancel" data-t="cancelConfirmBtn"
                   style="margin-top:8px">Cancel this job</button>
         </div>
@@ -5628,6 +5637,7 @@ import {
   buildJobEmail, jobEmailRefusal, JOB_EMAIL_REFUSAL_REASON,
 } from './js/lib/job-emails.mjs';
 import { buildPhotosEmail } from './js/lib/photos-email.mjs';
+import { buildCancelEmail } from './js/lib/cancel-email.mjs';
 import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
@@ -6355,6 +6365,7 @@ const ALERT_DEFS = [
   { key:'approved_unscheduled', labelKey:'alertApprovedUnscheduled' },
   { key:'cancel_requested',     labelKey:'alertCancelRequested' },
   { key:'customer_cancelled',   labelKey:'alertCustomerCancelled' },
+  { key:'cancel_todos',         labelKey:'alertCancelTodos' },
   { key:'quote_declined',       labelKey:'alertQuoteDeclined' },
   { key:'paid_then_declined',   labelKey:'alertPaidThenDeclined' },
   { key:'paid_then_cancelled',  labelKey:'alertPaidThenCancelled' },
@@ -6431,6 +6442,7 @@ const ALERT_SEVERITY = {
   material_over_budget:   'warn',    // same, for materials
   job_overrun:            'warn',    // past its own estimated finish and not done
   approved_unscheduled:   'warn',    // said yes, still no date three days later
+  cancel_todos:           'warn',    // a cancelled job still has an order, a permit or a call to close out
   quote_declined:         'warn',    // the customer said no from their quote page: worth one call
   clocked_in_long:        'warn',    // sixteen-plus hours on the clock, worth a look but not yet an emergency
   clocked_in_finished:    'warn',    // clock still running against a job the office already closed
@@ -6790,7 +6802,7 @@ const ALERT_TOPIC = {
   uncontacted_lead:'money', dispute_open:'money', unsigned_approved:'money',
   approved_unverified:'money', stale_quote:'money', no_deposit:'money',
   unverified_prices:'money', paid_then_declined:'money', payment_failed:'money',
-  paid_then_cancelled:'money', cancel_requested:'money', customer_cancelled:'money', quote_declined:'money',
+  paid_then_cancelled:'money', cancel_requested:'money', customer_cancelled:'money', cancel_todos:'money', quote_declined:'money',
   needs_reapproval:'money', material_over_budget:'money', job_overrun:'money',
   labour_over:'money', weekly_digest:'money',
   clocked_in_long:'field', clocked_in_finished:'field', unassigned_scheduled:'field',
@@ -8836,10 +8848,38 @@ function cancelledRefundDueOf(j){
   return kept == null ? 0 : Math.round(Math.max(0, netPaid(j) - kept) * 100) / 100;
 }
 
+/** Why a job was cancelled, as the office may pick it. CUSTOMER_ONLINE is
+    written by the customer's own page and is not on the list. r89 checks them. */
+const CANCEL_CODES = ['PRICE','CANT_AFFORD','CHOSE_OTHER','CHANGED_MIND','HOA_PERMIT','TIMING',
+  'MOVING','WE_CANNOT','DUPLICATE','OTHER'];
+const cancelCodeWord = c => tr('cancelWhy_' + (c === 'CUSTOMER_ONLINE' || CANCEL_CODES.includes(c) ? c : 'NONE'));
+
+/** What is left to close out on a cancelled job. Each item is there only when
+    it applies, and goes when it is ticked off (jobs.cancel_todos) or, for the
+    money, when the figures settle. The call to win them back waits 30 days. */
+function cancelTodosOf(j, nowMs = Date.now()){
+  if (!j || !j.cancelled_at) return [];
+  const done = j.cancel_todos || {}, out = [];
+  const add = (key, text) => { if (!done[key]) out.push({ key, text }); };
+  const refund = cancelledRefundDueOf(j), owed = stillOwed(j, owedAgainstOf(j));
+  if (refund > 0.005) add('money', tr('cancelTodoRefund', money(refund)));
+  else if (owed > 0.005) add('money', tr('cancelTodoCollect', money(owed)));
+  if (['ORDERED','RECEIVED'].includes(j.materials_status) || j.materials_ordered_at) add('materials', tr('cancelTodoMaterials'));
+  const asked = s => s === 'PENDING' || s === 'APPROVED';
+  const papers = [
+    (j.permit_number || asked(j.permit_status)) && tr('cancelTodoPermit'),
+    (j.hoa_letter_sent_at || asked(j.hoa_approval_status)) && tr('cancelTodoHoa'),
+    (j.locate_ticket_no || j.locate_called_at) && tr('cancelTodoLocate'),
+  ].filter(Boolean);
+  if (papers.length) add('papers', tr('cancelTodoPapers', papers.join(', ')));
+  if (j.cancellation_code !== 'DUPLICATE' && nowMs - d(j.cancelled_at).getTime() >= 30 * 864e5) add('winback', tr('cancelTodoWinBack'));
+  return out;
+}
+
 /* The alerts that still mean something once a job is cancelled. Everything
    else on the list is about getting the job sold, scheduled, built or paid. */
 const ALERTS_KEPT_WHEN_CANCELLED = new Set(['dispute_open', 'paid_then_declined',
-  'paid_then_cancelled', 'payment_failed', 'clocked_in_finished', 'access_request', 'customer_cancelled']);
+  'paid_then_cancelled', 'payment_failed', 'clocked_in_finished', 'access_request', 'customer_cancelled', 'cancel_todos']);
 
 /** Drops the alerts a cancelled job no longer deserves. Done once, on the
     finished list, so a detector added later cannot forget to check. */
@@ -9727,7 +9767,7 @@ const JOB_COLUMNS = [
   // exists -- unlike companies, whose per-column grants once took the office
   // down for a day. Checked live before this line was written.
   // cancellation_retained was added by the same r45 statement.
-  'cancelled_at','cancelled_by','cancellation_reason','cancellation_retained','job_type',
+  'cancelled_at','cancelled_by','cancellation_reason','cancellation_retained','cancellation_code','cancel_todos','job_type',
   // r47/r48: when the job was finished, and when the review request went
   // out. The follow-up preview computes on these -- left off the select
   // they arrive undefined, which dueFollowUp reads as nothing due, so the
@@ -11915,6 +11955,16 @@ function renderDash(){
         key:'customer_cancelled:'+j.id, fp:c.asked_at });
   });
 
+  // What is left to close out on a cancelled job. The refund has its own alert
+  // below. Ninety days, so switching this on does not dig up old history.
+  if (alertOn('cancel_todos')) jobs.filter(j => j.cancelled_at && nowMs - d(j.cancelled_at).getTime() < 90 * 864e5)
+    .forEach(j => {
+      const left = cancelTodosOf(j, nowMs).filter(x => x.key !== 'money' || cancelledRefundDueOf(j) <= 0.005);
+      if (left.length) items.push({ urgent:false, severity:'warn',
+        text: tr('alertTxtCancelTodos', name(j), left.map(x => x.text).join(' ')), id: j.id,
+        key:'cancel_todos:'+j.id, fp: left.map(x => x.key).join(',') });
+    });
+
   // The customer said no from their quote page. The job is already Declined, so
   // without this it would only slip into Lost. Two weeks, then it is history.
   if (alertOn('quote_declined')) quoteDeclines.forEach(c => {
@@ -12364,7 +12414,7 @@ const BRIEFING_SECTION_BY_KEY = {
   no_deposit:'money', labour_over:'money', material_over_budget:'money',
   payment_failed:'money', unpaid:'money', paid_then_cancelled:'money',
   hoa_missing:'risks', permit_missing:'risks', locate_never_requested:'risks',
-  locate_expired:'risks', dispute_open:'risks', paid_then_declined:'risks', cancel_requested:'risks', customer_cancelled:'risks',
+  locate_expired:'risks', dispute_open:'risks', paid_then_declined:'risks', cancel_requested:'risks', customer_cancelled:'risks', cancel_todos:'risks',
   correction_disputed:'risks', needs_reapproval:'risks', unsigned_approved:'risks',
   // Was reaching 'risks' through the fallback, which is the right section
   // but the wrong route: the fallback is for a detector nobody has filed
@@ -18559,6 +18609,15 @@ async function renderMap3dViews(){
   }
 }
 
+/** Why jobs were cancelled in the period, most common first. */
+function renderCancelReasons(){
+  const gone = jobs.filter(j => j.cancelled_at && inPeriod(j.cancelled_at)), by = new Map();
+  gone.forEach(j => by.set(j.cancellation_code || '', (by.get(j.cancellation_code || '') || 0) + 1));
+  $('cancelReasons').innerHTML = !gone.length ? `<p class="sub">${esc(tr('cancelReportNone'))}</p>`
+    : `<table style="width:100%">${[...by].sort((a, b) => b[1] - a[1]).map(([c, n]) =>
+      `<tr><td>${esc(cancelCodeWord(c))}</td><td class="num">${n}</td></tr>`).join('')}</table>`;
+}
+
 async function renderReports(){
   if(!repFrom) setPreset(90);
   renderMap3dViews();
@@ -19024,6 +19083,7 @@ async function renderReports(){
     .map(s => ({ k: s.key, label: tr(funnelKeys[s.key]), value: s.value, list: s.jobs }))
     .filter(r=>r.value>0);
   funnelV('chartFunnel', funnelRows, v=>String(v));
+  renderCancelReasons();
   pickable('chartFunnel', i => {
     const row = funnelRows[i];
     if(!row) return;
@@ -30037,6 +30097,8 @@ async function loadCancellationTerms(){
 
 async function cancelJob(){
   if(!openJob||!canEdit()) return;
+  const code = $('j_cancel_code').value, tell = $('j_cancel_email').checked;
+  if(!CANCEL_CODES.includes(code)) return msg('cancelMsg', tr('cancelCodeNeeded'), 'err');
   const ok = await ask({
     title: tr('cancelAskTitle', openJob.customer_name || ''),
     body: tr('cancelAskBody'),
@@ -30049,6 +30111,7 @@ async function cancelJob(){
     cancelled_at: new Date().toISOString(),
     cancelled_by: who?.user?.id ?? null,
     cancellation_reason: ($('j_cancel_reason').value || '').trim() || null,
+    cancellation_code: code,
   };
   /* A DATE, NOT A STATUS -- see r45. The status is left exactly as it is, so
      an old phone that has never heard of these columns cannot push a stale
@@ -30090,6 +30153,54 @@ async function cancelJob(){
   // The header, checklist and balance were drawn while the job was live.
   repaintJobSheetForLang();
   msg('cancelMsg', tr('cancelDone'), 'ok');
+  if(tell) await cancelMailCompose(job);
+}
+
+/** The letter he ticked the box for, opened to read before it goes. */
+async function cancelMailCompose(j){
+  const facts = await quoteSendCompanyFacts();
+  if(openJob !== j) return;
+  const to = jobMailTo(j);
+  if(!to[0]) return msg('cancelMsg', tr('cancelDoneNoEmail'), 'err');
+  const kept = cancelledKeptOf(j);
+  const email = buildCancelEmail({
+    companyName: facts.companyName, companyPhone: facts.companyPhone,
+    customerName: j.customer_name, address: j.address,
+    cancelledOn: d(j.cancelled_at).toLocaleDateString(dateLocale(), { dateStyle: 'medium' }),
+    // An unknown kept amount prints no figures at all.
+    ...(kept == null ? {} : { paid: netPaid(j), kept, refund: cancelledRefundDueOf(j), owed: stillOwed(j, kept) }),
+  }, LANG);
+  openCompose({ to: to[0], subject: email.subject, body: email.text, jobSyncId: j.sync_id || null });
+}
+
+/** The to-do items of the open cancelled job, each with a box to tick it off. */
+function paintCancelTodos(){
+  const el = $('cancelTodos'), j = openJob, left = cancelTodosOf(j);
+  el.innerHTML = !left.length ? '' : `<h3 style="margin:10px 0 4px;font-size:14px">${esc(tr('cancelTodoHead'))}</h3>`
+    + left.map(x => `<label style="display:flex;align-items:center;gap:8px;font-weight:400;margin:6px 0">
+      <input type="checkbox" data-cancel-todo="${x.key}" style="width:auto"${canEdit() ? '' : ' disabled'}><span>${esc(x.text)}</span></label>`).join('');
+  el.querySelectorAll('[data-cancel-todo]').forEach(b => b.addEventListener('change', async () => {
+    b.disabled = true;
+    const done = { ...(j.cancel_todos || {}), [b.dataset.cancelTodo]: new Date().toISOString() };
+    const { data, error } = await db.from('jobs').update({ cancel_todos: done }).eq('id', j.id).select('id');
+    if(error || !(data || []).length){
+      b.checked = false; b.disabled = false;
+      if(openJob === j) msg('cancelMsg', error ? plainError(error.message) : tr('jobSaveNothingChangedErr'), 'err');
+      return;
+    }
+    j.cancel_todos = done;
+    const row = jobs.find(x => String(x.id) === String(j.id));
+    if(row) row.cancel_todos = done;
+    if(openJob === j) paintCancelTodos();
+  }));
+}
+
+/** The list of reasons, in the language on screen, keeping what was picked. */
+function paintCancelCodes(){
+  const el = $('j_cancel_code'), was = el.value;
+  el.innerHTML = `<option value="">${esc(tr('cancelCodePick'))}</option>`
+    + CANCEL_CODES.map(c => `<option value="${c}">${esc(cancelCodeWord(c))}</option>`).join('');
+  el.value = was;
 }
 
 /** Undoes a cancellation, through the database (r89), which clears it, closes
@@ -30099,14 +30210,17 @@ async function uncancelJob(){
   const job = openJob;
   if(!job || !job.cancelled_at || !canEdit()) return;
   const ok = await ask({ title: tr('uncancelAskTitle', job.customer_name || ''),
-    body: tr('uncancelAskBody'), confirmLabel: tr('uncancelBtn') });
+    body: tr('uncancelAskBody') + (job.scheduled_date ? ' ' + tr('uncancelAskDay', day(job.scheduled_date)) : ''), confirmLabel: tr('uncancelBtn') });
   if(!ok) return;
   const say = (text, kind) => { if(openJob === job) msg('cancelMsg', text, kind); };
   const { error } = await db.rpc('uncancel_job', { jsync: job.sync_id });
   if(error) return say(isNotDeployedYet(error) ? tr('uncancelNotYet') : plainError(error.message), 'err');
   cancelAsks = cancelAsks.filter(c => c.job_sync_id !== job.sync_id);
   // Only the cancellation, as cancelJob does: the sheet may hold unsaved edits.
-  Object.assign(job, { cancelled_at: null, cancelled_by: null, cancellation_reason: null, cancellation_retained: null });
+  const wasBooked = job.scheduled_date;
+  Object.assign(job, { cancelled_at: null, cancelled_by: null, cancellation_reason: null, cancellation_retained: null,
+    cancellation_code: null, cancel_todos: {}, scheduled_date: null });
+  if($('j_scheduled_date')) $('j_scheduled_date').value = '';
   await loadAll();
   if(openJob !== job) return;
   cancelLinks = null;
@@ -30114,7 +30228,7 @@ async function uncancelJob(){
   showCancellationState();
   paintCancelRequest();
   repaintJobSheetForLang();
-  say(tr('uncancelDone'), 'ok');
+  say(tr('uncancelDone') + (wasBooked ? ' ' + tr('uncancelWasBooked', day(wasBooked)) : ''), 'ok');
 }
 
 /* ---------- the customer asked to cancel (r84) ----------
@@ -30164,11 +30278,14 @@ function showCancellationState(){
     paintCancelledNote();
     note.style.display=''; box.style.display='none';
   }else{
+    paintCancelCodes();
+    paintCancelTodos();
     note.style.display='none'; box.style.display='';
   }
   // The same two permissions the database asks for.
   $('uncancelJob').style.display = when && canEdit() && hasPerm('SEE_MONEY') ? '' : 'none';
   $('cancelFigures').style.display='none';
+  $('j_cancel_code').value = ''; $('j_cancel_reason').value = ''; $('j_cancel_email').checked = false;
   msg('cancelMsg','','');
 }
 /* Only the "Cancelled on …" sentence. A language change repaints this and not
@@ -30178,8 +30295,10 @@ function paintCancelledNote(){
   const note = $('jobCancelledNote');
   const when = openJob && openJob.cancelled_at;
   if(!note || !when) return;
-  const why = (openJob.cancellation_reason||'').trim();
+  const why = [openJob.cancellation_code ? cancelCodeWord(openJob.cancellation_code) + '.' : '',
+    (openJob.cancellation_reason||'').trim()].filter(Boolean).join(' ');
   const byCustomer = cancelAsks.some(c => c.cancelled_job && c.job_sync_id === openJob.sync_id);
+  paintCancelTodos();
   const said = tr(byCustomer ? 'cancelledByCustomer' : 'cancelAlready', new Date(when).toLocaleDateString(dateLocale())) + (why ? ' ' + why : '');
   // The figures that were on screen before cancelling, as they stand now: the
   // refund drops to zero once it is recorded. No kept amount, no figures.

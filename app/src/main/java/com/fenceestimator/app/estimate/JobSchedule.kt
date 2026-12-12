@@ -92,7 +92,7 @@ object JobSchedule {
     fun nextAffected(overrunning: Job, all: List<Job>, workdayHours: Double): Job? {
         val finish = plan(overrunning, workdayHours).expectedFinish ?: return null
         return all
-            .filter { it.id != overrunning.id }
+            .filter { it.id != overrunning.id && it.cancelledAt == null }
             .filter { it.status != com.fenceestimator.app.data.JobStatus.COMPLETED }
             .filter { (it.scheduledDate ?: Long.MAX_VALUE) > finish }
             .minByOrNull { it.scheduledDate ?: Long.MAX_VALUE }

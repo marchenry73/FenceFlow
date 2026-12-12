@@ -1330,7 +1330,8 @@ async function askToCancel(
   let cancelledAt: string | null = null;
   if (hasPhoneToCheck(job)) {
     const { data: gone, error: goneError } = await admin.from("jobs")
-      .update({ cancelled_at: askedAt, cancelled_by: null, cancellation_reason: reason || null })
+      .update({ cancelled_at: askedAt, cancelled_by: null, cancellation_reason: reason || null,
+        cancellation_code: "CUSTOMER_ONLINE" })
       .eq("id", job.id).eq("status", job.status).is("cancelled_at", null).or(NOT_STARTED).select("id");
     if (goneError) console.error("quote-view cancel", goneError.message);
     else if ((gone ?? []).length) {

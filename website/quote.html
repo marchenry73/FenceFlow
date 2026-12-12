@@ -2528,7 +2528,7 @@ function renderCancelAsk(){
   $('totals').innerHTML='';
   $('totals').style.display='none';
   $('approvedBox').style.display='none';
-  $('downloadBtn').style.display='none';
+  $('downloadBtn').style.display=canDownloadCopy(quote)?'':'none';
 }
 
 async function askToCancel(){
@@ -4321,7 +4321,7 @@ function build3D(runs,attempt){
       slideMode=!slideMode;
       slideBtn.style.background=slideMode?'var(--cta)':'transparent';
       slideBtn.setAttribute('aria-pressed', String(slideMode));
-      hintEl.textContent=tr(slideMode?'slideHint':'earthHint');
+      if(slideMode) hintEl.textContent=tr('slideHint'); else hintEl.textContent=tr('earthHint');
       tell('SLIDE',{on:slideMode});
     });
     // A fresh button: the old one's click starts the walk in the scene below.

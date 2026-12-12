@@ -932,7 +932,7 @@ fun JobsListScreen(
                     )
                     HomeDashboard(
                         ownerName = profile.ownerName,
-                        jobs = jobs,
+                        allJobs = jobs,
                         jobTotals = jobTotals,
                         payments = allPayments,
                         // Only someone who can approve hours gets the count at

@@ -36,8 +36,8 @@ interface JobDao {
     @Query("SELECT * FROM jobs WHERE id = :jobId")
     suspend fun getById(jobId: Long): Job?
 
-    /** The schedule and the today widget: never a job this person is no longer on. */
-    @Query("SELECT * FROM jobs WHERE scheduledDate >= :startMillis AND scheduledDate < :endMillis AND accessEndedAt IS NULL ORDER BY scheduledDate ASC")
+    /** The schedule and the today widget: never a job this person is no longer on, nor a cancelled one. */
+    @Query("SELECT * FROM jobs WHERE scheduledDate >= :startMillis AND scheduledDate < :endMillis AND accessEndedAt IS NULL AND cancelledAt IS NULL ORDER BY scheduledDate ASC")
     suspend fun getScheduledBetween(startMillis: Long, endMillis: Long): List<Job>
 
     /**
@@ -48,8 +48,8 @@ interface JobDao {
     @Query("SELECT * FROM jobs")
     suspend fun getAll(): List<Job>
 
-    /** Every job this phone may still see, for readers that act on work (alerts, summaries). */
-    @Query("SELECT * FROM jobs WHERE accessEndedAt IS NULL")
+    /** Every live job this phone may still see, for readers that act on work (alerts, summaries). */
+    @Query("SELECT * FROM jobs WHERE accessEndedAt IS NULL AND cancelledAt IS NULL")
     suspend fun getVisible(): List<Job>
 
     /**

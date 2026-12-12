@@ -31,7 +31,7 @@ function constBlock(name) {
 }
 
 const MONEY_FNS = ["netPaid", "balanceOf", "stillOwed", "cancelledKeptOf", "owedAgainstOf",
-  "cancelledRefundDueOf", "dropCancelledJobAlerts"];
+  "cancelledRefundDueOf", "cancelTodosOf", "dropCancelledJobAlerts"];
 const ALLOW = constBlock("ALERTS_KEPT_WHEN_CANCELLED");
 
 /** Anything the page reaches for that a test does not care about: callable,
@@ -95,12 +95,13 @@ const troubled = { quote_approved_at: ago(20), quote_sent_at: ago(25), deposit_a
   scheduled_date: ahead(3), permit_status: "PENDING", hoa_approval_status: "PENDING",
   quote_approved_without_phone_check: true, locate_expires_at: ago(2), reapproval_required_at: ago(2) };
 
-test("an accepted job with problems raises them; the same job cancelled raises none", () => {
+test("an accepted job with problems raises them; the same job cancelled keeps only its own to-do list", () => {
   const live = dash([job(troubled)]).keys;
   for (const k of ["no_deposit", "permit_missing", "hoa_missing", "locate_never_requested", "locate_expired",
     "materials_missing", "unassigned_scheduled", "scheduled_but_blocked", "unsigned_approved",
     "approved_unverified", "needs_reapproval"]) assert.ok(live.includes(k), `control: ${k} never fired`);
-  assert.deepEqual(dash([job({ ...troubled, cancelled_at: CANCELLED })]).keys, []);
+  // The fee still owed, and the permit and HOA to close out (a601).
+  assert.deepEqual(dash([job({ ...troubled, cancelled_at: CANCELLED })]).keys, ["cancel_todos"]);
 });
 
 test("leads, sent quotes and finished jobs go quiet too, and so do lists held beside the job", () => {
@@ -113,18 +114,18 @@ test("leads, sent quotes and finished jobs go quiet too, and so do lists held be
   ];
   for (const [state, key] of cases) {
     assert.ok(dash([job(state)]).keys.includes(key), `control: ${key} never fired`);
-    assert.deepEqual(dash([job({ ...state, cancelled_at: CANCELLED })]).keys, [], key);
+    assert.deepEqual(dash([job({ ...state, cancelled_at: CANCELLED, cancellation_code: "DUPLICATE" })]).keys, [], key);
   }
   const beside = { punch: [{ job_sync_id: "job-7" }], jobCosting: [{ job_sync_id: "job-7", labour_cost: 900 }],
     fieldChanges: [{ job_sync_id: "job-7", is_request: true }] };
   assert.deepEqual(dash([job()], beside).keys, ["field_change", "labour_over", "punch"]);
-  assert.deepEqual(dash([job({ cancelled_at: CANCELLED })], beside).keys, []);
+  assert.deepEqual(dash([job({ cancelled_at: CANCELLED, cancellation_code: "DUPLICATE" })], beside).keys, []);
 });
 
 test("another job's alerts are untouched by a cancelled one", () => {
   const both = dash([job({ ...troubled, cancelled_at: CANCELLED }), job({ ...troubled, id: 8, sync_id: "job-8" })]);
   assert.ok(both.items.length > 5);
-  assert.ok(both.items.every((i) => i.id === 8));
+  assert.ok(both.items.every((i) => i.id === 8 || i.key === "cancel_todos:7"));
 });
 
 test("a chargeback, and somebody still clocked in, are raised on a cancelled job", () => {

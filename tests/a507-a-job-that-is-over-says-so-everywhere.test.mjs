@@ -47,7 +47,7 @@ function canceller(sheetJob, stored) {
   const { els, $ } = page(), said = [], calls = [];
   const t = jobsTable(stored);
   const p = load(["cancelJob"], {
-    $: (id) => id === "j_cancel_reason" ? { value: "second" } : $(id), canEdit: () => true, ask: async () => true,
+    $: (id) => id === "j_cancel_reason" ? { value: "second" } : id === "j_cancel_code" ? { value: "PRICE" } : $(id), CANCEL_CODES: ["PRICE"], canEdit: () => true, ask: async () => true,
     tr: trFor("en"), plainError: (m) => m, msg: (_i, text, kind) => said.push([text, kind]),
     db: { auth: { getUser: async () => ({ data: {} }) }, from: t.from }, state: { sheetJob, stored },
     showCancellationState: () => calls.push("state"), repaintJobSheetForLang: () => calls.push("repaint"),

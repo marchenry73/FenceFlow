@@ -11,6 +11,6 @@ import kotlinx.coroutines.flow.stateIn
 
 class ScheduleViewModel(repository: Repository) : ViewModel() {
     val scheduledJobs: StateFlow<List<Job>> = repository.observeJobs()
-        .map { jobs -> jobs.filter { it.scheduledDate != null }.sortedBy { it.scheduledDate } }
+        .map { jobs -> jobs.filter { it.scheduledDate != null && it.cancelledAt == null }.sortedBy { it.scheduledDate } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 }

@@ -80,7 +80,8 @@ import java.util.Locale
 @Composable
 fun HomeDashboard(
     ownerName: String,
-    jobs: List<Job>,
+    /** Every job in the list. A cancelled one is over, so nothing here counts it. */
+    allJobs: List<Job>,
     /** Every job's contract total, keyed by id -- see [JobsViewModel.jobTotals]. */
     jobTotals: Map<Long, Double>,
     payments: List<PaymentRecord>,
@@ -111,6 +112,7 @@ fun HomeDashboard(
     onOpenReports: () -> Unit,
     onOpenTimeApproval: () -> Unit
 ) {
+    val jobs = remember(allJobs) { allJobs.filter { it.cancelledAt == null } }
     val now = System.currentTimeMillis()
     val monthStart = remember(now / 3_600_000L) { startOfMonth(0) }
     val lastMonthStart = remember(now / 3_600_000L) { startOfMonth(-1) }

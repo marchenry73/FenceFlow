@@ -39,10 +39,12 @@ test("QuickBooks is invoiced for what was kept on a cancelled job, not its contr
 function sheet(openJob, { lang = "en", seeMoney = true, refuse = null, reload = {}, switchTo = null } = {}) {
   const els = {};
   const $ = (id) => (els[id] ??= { style: {}, innerHTML: "", textContent: "", value: "" });
+  $("j_cancel_code").value = "PRICE";
   const updates = [], said = [];
   const state = { jobs: [openJob] };
   const page = load([...MONEY_FNS, "paintCancelledNote", "showCancellationState", "cancelJob"], {
     $, esc, money, tr: trFor(lang), dateLocale: () => "en-US", hasPerm: () => seeMoney, canEdit: () => true,
+    paintCancelTodos() {}, paintCancelCodes() {}, cancelCodeWord: String, CANCEL_CODES: ["PRICE"], // run in a601
     ask: async () => true, cancelAsks: [], plainError: (m) => m, msg: (_id, text) => said.push(text), state,
     closeCancelledLinks: async () => {}, // run for real in a505
     db: {
