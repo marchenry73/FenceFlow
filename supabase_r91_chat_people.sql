@@ -5,9 +5,9 @@
 -- THE OWNER'S ASK (2026-12-12): "I also want to be able to tag, and to send
 -- to specific people." Needs supabase_r90_crew_chat.sql first.
 --
--- NOT APPLIED YET. Order when it is: this file, then the notify-crew-message
--- edge function, then the website and the app. Before the function is updated
--- a private message is saved and rings nobody; nothing else changes.
+-- APPLIED to production 2026-12-12. The order: this file, then the notify-crew-message
+-- edge function, then the website and the app. Until the function was updated
+-- a private message was saved and rang nobody; nothing else changed.
 --
 -- A PRIVATE CHAT IS FOR ITS MEMBERS AND NOBODY ELSE, the owner included. The
 -- same people always get the same chat, so there are never two of them.
