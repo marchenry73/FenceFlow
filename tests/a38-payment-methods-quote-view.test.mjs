@@ -424,7 +424,11 @@ test("NOTHING else from the settings blob reaches the response, and the read ask
 });
 
 test("the response gained exactly one top-level key, paymentMethods", async () => {
-  const before = Object.keys((await view(world({ settings: undefined }))).body).filter((k) => k !== "paymentMethods");
+  const plain = (await view(world({ settings: undefined }))).body;
+  const before = Object.keys(plain).filter((k) => k !== "paymentMethods");
+  // decline added 12 Dec 2026 (tests/a542): on a quote nobody has agreed to, the
+  // customer may say no. It carries the date they did and nothing else.
+  assert.deepEqual(plain.decline, { declinedAt: null });
   // approvalBlocked added 2 Oct 2026 with the price-collapse guard
   // (tests/a69-after-approval.test.mjs): null here, a code when approving
   // would be refused.
@@ -433,7 +437,7 @@ test("the response gained exactly one top-level key, paymentMethods", async () =
   // fence's middle (tests/a79-house-anchors-quote-image.test.mjs). No label and
   // no other marker kind is sent -- those are the contractor's own site notes.
   const expected = ["address", "approvalBlocked", "approvedAt", "approvedBy", "approvedSignatureUrl", "balanceDue",
-    "company", "customerName",
+    "company", "customerName", "decline",
     "deposit", "depositDue", "depositPayable", "markers", "phoneGateRequired", "paymentsReady", "pxPerFoot",
     "reapprovalRequiredAt",
     "reapprovalRunLabel", "runs", "signatureCaptureReady", "total"];

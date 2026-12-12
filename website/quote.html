@@ -285,10 +285,10 @@
         border:1px solid var(--line);color:var(--text);padding:10px 16px;
         border-radius:9px;font:600 14px/1 "IBM Plex Sans",sans-serif;cursor:pointer}
   .keep-link:hover{border-color:var(--cta);color:var(--cta)}
-  #cancelAsk label{display:block;font-size:13.5px;color:var(--muted);margin:12px 0 4px}
-  #cancelAsk input,#cancelAsk textarea{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;
+  #cancelAsk label,#declineAsk label{display:block;font-size:13.5px;color:var(--muted);margin:12px 0 4px}
+  #cancelAsk input,#cancelAsk textarea,#declineAsk input,#declineAsk textarea{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;
         border:1px solid var(--muted);background:#fff;color:var(--text);font-family:inherit;font-size:16px;line-height:1.4}
-  #cancelAskBtn{margin-top:14px}
+  #cancelAskBtn,#declineAskBtn{margin-top:14px}
   .err{background:#FDECEC;color:#8C1114;border-radius:9px;padding:12px 15px;
        font-size:14.5px;margin-top:12px;display:none}
 
@@ -431,6 +431,13 @@ const L = {
     cancelAskDone: 'You asked to cancel this job on %s. Your request is with %s, who will contact you to confirm it and any amount to pay or refund.',
     cancelAskError: 'We could not send your request. Please try again, or call your contractor.',
     cancelAskNotHere: 'This job can’t be cancelled from this page. Please contact your contractor.',
+    declineOpen: 'Not going ahead?',
+    declineLead: 'Tell %s you don’t want this fence, and they will stop asking. It costs nothing, and you can still approve the quote later if you change your mind.',
+    declineReason: 'Why not? (optional)',
+    declineSend: 'No thanks, I’m not going ahead',
+    declineDone: 'On %s you told %s that you are not going ahead. If you change your mind, you can still approve the quote on this page, or call them.',
+    declineError: 'We could not send your answer. Please try again, or call your contractor.',
+    declineNotHere: 'This quote can’t be declined from this page any more. Reload the page, or contact your contractor.',
     approvedThanks: 'Approved — thank you, %s! %s has been told.',
     typeName: 'Type your name first.',
     linkMissing: 'This link is missing its key. Ask for a fresh one.',
@@ -575,6 +582,13 @@ const L = {
     cancelAskDone: 'Usted pidió cancelar este trabajo el %s. Su solicitud la tiene %s, que se comunicará con usted para confirmarla, junto con cualquier cantidad por pagar o reembolsar.',
     cancelAskError: 'No pudimos enviar su solicitud. Inténtelo de nuevo o llame a su contratista.',
     cancelAskNotHere: 'Este trabajo no se puede cancelar desde esta página. Comuníquese con su contratista.',
+    declineOpen: '¿No va a seguir adelante?',
+    declineLead: 'Dígale a %s que no quiere esta cerca y dejarán de preguntarle. No le cuesta nada, y podrá aprobar el presupuesto más adelante si cambia de opinión.',
+    declineReason: '¿Por qué no? (opcional)',
+    declineSend: 'No, gracias, no voy a seguir adelante',
+    declineDone: 'El %s usted le dijo a %s que no va a seguir adelante. Si cambia de opinión, todavía puede aprobar el presupuesto en esta página, o llamarles.',
+    declineError: 'No pudimos enviar su respuesta. Inténtelo de nuevo o llame a su contratista.',
+    declineNotHere: 'Este presupuesto ya no se puede rechazar desde esta página. Vuelva a cargarla o comuníquese con su contratista.',
     approvedThanks: '¡Aprobado — gracias, %s! %s ya está avisado.',
     typeName: 'Escriba primero su nombre.',
     linkMissing: 'A este enlace le falta su clave. Pida uno nuevo.',
@@ -702,6 +716,13 @@ const L = {
     cancelAskDone: 'Vous avez demandé l’annulation de ces travaux le %s. Votre demande est entre les mains de %s, qui vous contactera pour la confirmer, ainsi que tout montant à payer ou à rembourser.',
     cancelAskError: 'Nous n’avons pas pu envoyer votre demande. Réessayez ou appelez votre entrepreneur.',
     cancelAskNotHere: 'Ces travaux ne peuvent pas être annulés depuis cette page. Contactez votre entrepreneur.',
+    declineOpen: 'Vous ne donnez pas suite ?',
+    declineLead: 'Dites à %s que vous ne voulez pas de cette clôture, et vous ne serez plus relancé. Cela ne coûte rien, et vous pourrez toujours approuver le devis plus tard si vous changez d’avis.',
+    declineReason: 'Pourquoi ? (facultatif)',
+    declineSend: 'Non merci, je ne donne pas suite',
+    declineDone: 'Le %s, vous avez dit à %s que vous ne donnez pas suite. Si vous changez d’avis, vous pouvez toujours approuver le devis sur cette page, ou appeler.',
+    declineError: 'Nous n’avons pas pu envoyer votre réponse. Réessayez ou appelez votre entrepreneur.',
+    declineNotHere: 'Ce devis ne peut plus être refusé depuis cette page. Rechargez-la ou contactez votre entrepreneur.',
     approvedThanks: 'Validé — merci, %s ! %s a été prévenu.',
     typeName: 'Saisissez d’abord votre nom.',
     linkMissing: 'Il manque la clé de ce lien. Demandez-en un nouveau.',
@@ -977,6 +998,28 @@ function setLang(code) {
         <div class="err" id="cancelAskErr" role="alert"></div>
       </div>
     </div>
+
+    <!-- Saying no to a quote nobody has approved. Shown only when quote-view
+         sends decline, so never beside the panel above. Behind one tap, and
+         last, so it never competes with the approve button. -->
+    <div class="panel" id="declineAsk" style="display:none;margin-top:22px">
+      <p id="declineAskDone" role="status" style="display:none;margin:0"></p>
+      <button type="button" class="keep-link" id="declineAskOpen" style="margin-top:0;min-height:44px"
+              aria-expanded="false" aria-controls="declineAskForm" data-t="declineOpen">Not going ahead?</button>
+      <div id="declineAskForm" style="display:none;margin-top:14px">
+        <p id="declineAskLead" style="font-size:15px;margin:0"></p>
+        <label for="declineAskReason" data-t="declineReason">Why not? (optional)</label>
+        <textarea id="declineAskReason" maxlength="500" rows="3"></textarea>
+        <div id="declineAskPhoneRow" style="display:none">
+          <label for="declineAskPhone" data-t="phoneLast4Label">Last 4 digits of your phone number on file</label>
+          <input id="declineAskPhone" inputmode="numeric" pattern="[0-9]*" maxlength="4"
+                 placeholder="1234" data-t="phoneLast4Placeholder" autocomplete="off"
+                 style="max-width:110px;letter-spacing:.12em">
+        </div>
+        <button type="button" class="btn" id="declineAskBtn" data-t="declineSend">No thanks, I’m not going ahead</button>
+        <div class="err" id="declineAskErr" role="alert"></div>
+      </div>
+    </div>
   </div>
 
   <p class="foot" style="display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap">
@@ -1038,6 +1081,7 @@ async function load(){
   quote=j;
   render();
   renderCancelAsk();
+  renderDecline();
 }
 
 // A run's length in feet -- typed measurement first, else the drawing's own
@@ -1958,6 +2002,8 @@ function renderApprovedSignature(){
 function markApproved(name){
   quote.approvedAt=new Date().toISOString(); quote.approvedBy=name;
   $('approveBox').style.display='none';
+  // She said yes: "you are not going ahead" must not stay under it.
+  $('declineAsk').style.display='none';
   $('approvedBox').style.display='';
   $('approvedText').textContent=tr('approvedThanks', name,
     quote.company.name||tr('yourContractor'));
@@ -2467,6 +2513,51 @@ $('cancelAskOpen').addEventListener('click', ()=>{
   $('cancelAskOpen').setAttribute('aria-expanded', String(open));
 });
 $('cancelAskBtn').addEventListener('click', askToCancel);
+
+/* ===================== saying no to a quote ==============================
+   quote-view sends decline only on a quote nobody has approved. The approve box
+   stays up after a no: changing your mind is one press, and it still works. */
+function renderDecline(){
+  const no=quote && quote.decline;
+  $('declineAsk').style.display=no?'':'none';
+  if(!no) return;
+  const who=(quote.company && quote.company.name)||tr('yourContractor');
+  $('declineAskLead').textContent=tr('declineLead', who);
+  $('declineAskPhoneRow').style.display=quote.phoneGateRequired?'':'none';
+  const said=!!no.declinedAt;
+  $('declineAskDone').style.display=said?'':'none';
+  $('declineAskOpen').style.display=said?'none':'';
+  if(!said) return;
+  $('declineAskDone').textContent=tr('declineDone', new Date(no.declinedAt).toLocaleDateString(LANG), who);
+  $('declineAskForm').style.display='none';
+}
+
+async function declineQuote(){
+  const err=$('declineAskErr'), btn=$('declineAskBtn'); err.style.display='none';
+  const say=(text)=>{ err.textContent=text; err.style.display='block'; };
+  const phone4=$('declineAskPhone').value.replace(/\D/g,'');
+  if(quote.phoneGateRequired && phone4.length!==4) return say(tr('phoneLast4Missing'));
+  btn.disabled=true;
+  try{
+    const r=await fetch(API+'/quote-view?t='+encodeURIComponent(token),{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'decline',phone4,reason:$('declineAskReason').value.trim()})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok && j.declinedAt){ quote.decline={declinedAt:j.declinedAt}; renderDecline(); return; }
+    say(j.code==='job_cancelled' ? cancelledText()
+      : j.code==='cannot_decline' ? tr('declineNotHere')
+      : j.code==='phone_mismatch' ? tr('phoneLast4Wrong')
+      : r.status===429 ? tr('phoneLast4Locked') : tr('declineError'));
+  }catch(e){ say(tr('connErrorRetry')); }
+  finally{ btn.disabled=false; }
+}
+
+$('declineAskOpen').addEventListener('click', ()=>{
+  const open=$('declineAskForm').style.display==='none';
+  $('declineAskForm').style.display=open?'':'none';
+  $('declineAskOpen').setAttribute('aria-expanded', String(open));
+});
+$('declineAskBtn').addEventListener('click', declineQuote);
 
 $('approveBtn').addEventListener('click', ()=>doApprove(dueNow()>0));
 $('approveOnlyBtn').addEventListener('click', ()=>doApprove(false));

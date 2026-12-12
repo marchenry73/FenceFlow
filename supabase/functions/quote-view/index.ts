@@ -1314,6 +1314,101 @@ async function askToCancel(
   return json({ ok: true, askedAt });
 }
 
+// ---------------------------------------------------------------------------
+// A CUSTOMER SAYS NO (supabase_r87_customer_says_no_to_a_quote.sql).
+//
+// Only to a quote nobody agreed to; after that it is a request to cancel. There
+// is nothing to confirm, so the job becomes DECLINED at once, which also stops
+// the follow-up emails. Approving later still works and takes it back.
+// ---------------------------------------------------------------------------
+const neverAgreed = (job: Record<string, unknown>) =>
+  !job.cancelled_at && !job.quote_approved_at && !job.signed_at && !job.reapproval_required_at &&
+  ["DRAFT", "SENT", "DECLINED"].includes(String(job.status));
+
+/**
+ * { declinedAt } with null when the customer may say no, their date when they
+ * have, and null altogether when there is nothing to offer: no table yet, a
+ * failed read, or a job the OFFICE marked declined, which is not the customer's
+ * answer and must not be shown to them as one.
+ */
+async function readDecline(
+  admin: ReturnType<typeof createClient>,
+  job: Record<string, unknown>,
+): Promise<{ declinedAt: string | null } | null> {
+  if (!neverAgreed(job)) return null;
+  try {
+    const { data, error } = await admin.from("quote_declines").select("declined_at")
+      .eq("company_id", job.company_id).eq("job_sync_id", job.sync_id).maybeSingle();
+    if (error) {
+      if (!["PGRST205", "42P01"].includes(String(error.code ?? ""))) console.error("quote-view decline", error.message);
+      return null;
+    }
+    // A date left from before the quote was sent again is not today's answer.
+    if (job.status !== "DECLINED") return { declinedAt: null };
+    const at = (data as { declined_at?: string } | null)?.declined_at;
+    return at ? { declinedAt: at } : null;
+  } catch (e) {
+    console.error("quote-view decline", String((e as Error)?.message ?? e));
+    return null;
+  }
+}
+
+async function declineQuote(
+  admin: ReturnType<typeof createClient>,
+  // deno-lint-ignore no-explicit-any
+  job: any,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const notSaved = () =>
+    json({ error: "We could not send your answer just now. Please try again, or call your contractor." }, 500);
+  const notHere = () =>
+    json({ code: "cannot_decline", error: "This quote can't be declined from here. Contact your contractor." }, 409);
+  if (job.cancelled_at) return json({ code: "job_cancelled", error: "This job is already cancelled." }, 409);
+  if (!neverAgreed(job)) return notHere();
+  // Before the phone check, so a repeat never spends one of the tries.
+  const before = await readDecline(admin, job);
+  if (before?.declinedAt) return json({ ok: true, declinedAt: before.declinedAt });
+  if (!before) return job.status === "DECLINED" ? notHere() : notSaved();
+
+  const refusal = await refusedByPhone(admin, job, body.phone4);
+  if (refusal) return refusal;
+
+  const reason = String(body.reason ?? "").replace(INVISIBLE_CHARS, "").trim().slice(0, MAX_CANCEL_REASON_CHARS);
+  const declinedAt = new Date().toISOString();
+  // The reason first: it counts for nothing until the job says DECLINED, so a
+  // failure between the two leaves the quote open and she can try again.
+  const { error } = await admin.from("quote_declines").upsert({
+    company_id: job.company_id, job_sync_id: job.sync_id, declined_at: declinedAt, reason: reason || null,
+    phone_checked: String(job.phone ?? "").replace(/\D/g, "").length >= 4,
+  }, { onConflict: "company_id,job_sync_id" });
+  if (error) {
+    console.error("quote-view decline", error.message);
+    return notSaved();
+  }
+  // Only the quote as it was read: not one approved, signed, cancelled or
+  // moved on in the meantime.
+  const { data: written, error: writeError } = await admin.from("jobs").update({ status: "DECLINED" })
+    .eq("id", job.id).eq("status", job.status)
+    .is("quote_approved_at", null).is("signed_at", null).is("cancelled_at", null).select("id");
+  if (writeError) {
+    console.error("quote-view decline", writeError.message);
+    return notSaved();
+  }
+  if (!(written ?? []).length) {
+    // A second tab that said the same thing first, or the job moved on.
+    const { data: now } = await admin.from("jobs").select("status").eq("id", job.id).maybeSingle();
+    return now?.status === "DECLINED" ? json({ ok: true, declinedAt }) : notHere();
+  }
+  const who = String(job.customer_name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "A customer";
+  await alarmOffice(admin, job, false, {
+    title: "A customer said no to a quote",
+    body: `${who} declined the quote from their quote page.` +
+      `${reason ? ` They wrote: "${reason.replace(/\s+/g, " ").slice(0, 120)}".` : ""} ` +
+      "The job is now marked Declined. They can still approve it if they change their mind.",
+  });
+  return json({ ok: true, declinedAt });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
@@ -1401,6 +1496,7 @@ Deno.serve(async (req) => {
   if (req.method === "POST") {
     const body = await req.json().catch(() => ({}));
     if (body?.action === "ask_to_cancel") return await askToCancel(admin, job, body, token);
+    if (body?.action === "decline") return await declineQuote(admin, job, body);
     if (body?.action !== "approve") return json({ error: "Unknown action." }, 400);
     const name = String(body?.name ?? "").trim().slice(0, 120);
     if (name.length < 2) return json({ error: "Type your name to approve." }, 400);
@@ -1784,7 +1880,7 @@ Deno.serve(async (req) => {
 
   const [{ data: company, error: companyError }, figures, { data: runs, error: runsError },
          { data: houseMarkers }, { data: conn, error: connError },
-         signatureUrl, paymentMethods, jobPayLink, plan, license, expiryRead, cancelRequest] =
+         signatureUrl, paymentMethods, jobPayLink, plan, license, expiryRead, cancelRequest, decline] =
     await Promise.all([
       admin.from("companies").select("name, phone, email, logo_path").eq("id", job.company_id).single(),
       pageFigures(admin, job),
@@ -1835,6 +1931,7 @@ Deno.serve(async (req) => {
       readLicense(admin, job.company_id),
       readQuoteExpiry(admin, job),
       canAskToCancel(job) ? readCancelRequest(admin, job) : Promise.resolve(null),
+      readDecline(admin, job),
     ]);
 
   // A quote with a piece missing looks like a finished one: a total without the
@@ -2030,6 +2127,9 @@ Deno.serve(async (req) => {
     // Only when the customer may ask to cancel and a request can be recorded.
     // askedAt is null until they have.
     ...(cancelRequest ? { cancelRequest } : {}),
+    // Only on a quote nobody agreed to that has not run out. declinedAt is null
+    // until the customer says no.
+    ...(decline && !closed ? { decline } : {}),
     // His own payment link, when it still asks for the right money. See the
     // payLink block above for the rule; absent means "do not draw one".
     ...(payLink ? { payLink } : {}),

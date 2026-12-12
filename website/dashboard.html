@@ -4775,6 +4775,7 @@
       </div>
       <p class="sub" id="q_status" style="margin-top:9px"></p>
       <p class="sub" id="q_valid" style="display:none"></p>
+      <div id="q_declined" style="display:none"></div>
       <div class="msg err" id="q_block" style="display:none"></div>
       <p class="sub" id="q_provisional" style="display:none;margin-top:9px"></p>
     </div>
@@ -6351,6 +6352,7 @@ const ALERT_DEFS = [
   { key:'clocked_in_finished',  labelKey:'alertClockedInFinished' },
   { key:'approved_unscheduled', labelKey:'alertApprovedUnscheduled' },
   { key:'cancel_requested',     labelKey:'alertCancelRequested' },
+  { key:'quote_declined',       labelKey:'alertQuoteDeclined' },
   { key:'paid_then_declined',   labelKey:'alertPaidThenDeclined' },
   { key:'paid_then_cancelled',  labelKey:'alertPaidThenCancelled' },
   { key:'stage_stalled',        labelKey:'alertStageStalled' },
@@ -6425,6 +6427,7 @@ const ALERT_SEVERITY = {
   material_over_budget:   'warn',    // same, for materials
   job_overrun:            'warn',    // past its own estimated finish and not done
   approved_unscheduled:   'warn',    // said yes, still no date three days later
+  quote_declined:         'warn',    // the customer said no from their quote page: worth one call
   clocked_in_long:        'warn',    // sixteen-plus hours on the clock, worth a look but not yet an emergency
   clocked_in_finished:    'warn',    // clock still running against a job the office already closed
   correction_disputed:    'warn',    // a crew member says a corrected shift is wrong -- pay is in question
@@ -6783,7 +6786,7 @@ const ALERT_TOPIC = {
   uncontacted_lead:'money', dispute_open:'money', unsigned_approved:'money',
   approved_unverified:'money', stale_quote:'money', no_deposit:'money',
   unverified_prices:'money', paid_then_declined:'money', payment_failed:'money',
-  paid_then_cancelled:'money', cancel_requested:'money',
+  paid_then_cancelled:'money', cancel_requested:'money', quote_declined:'money',
   needs_reapproval:'money', material_over_budget:'money', job_overrun:'money',
   labour_over:'money', weekly_digest:'money',
   clocked_in_long:'field', clocked_in_finished:'field', unassigned_scheduled:'field',
@@ -10006,6 +10009,21 @@ async function loadCancelRequests(){
   }
 }
 
+let quoteDeclines = [];
+/** Customers who said no to a quote from their quote page (r87). The same
+    rules: empty and silent without the table, never throws. */
+async function loadQuoteDeclines(){
+  if (!hasPerm('EDIT_JOBS')) return { data: [], error: null };
+  try {
+    const res = await pagedRows(() => db.from('quote_declines')
+      .select('id, job_sync_id, declined_at, reason, phone_checked'));
+    return isNotDeployedYet(res.error) ? { data: [], error: null } : res;
+  } catch (e) {
+    console.warn('loadQuoteDeclines failed:', e);
+    return { data: [], error: { message: String(e?.message || e) } };
+  }
+}
+
 async function loadAll(){
   const checkoutNote = await settleAfterCheckout();
   const service = await checkService();
@@ -10099,6 +10117,7 @@ async function loadAll(){
   // because the Needs-attention list reads it. Never rejects.
   const crewAccessLoad = loadJobCrewAccess();
   const cancelAsksLoad = loadCancelRequests();
+  const quoteDeclinesLoad = loadQuoteDeclines();
 
   const [j,e,r,i,x,p,o,tm,c,ti,mf,se,pay,fc,fjp] = await Promise.all([
     q('jobs', null, JOB_COLUMNS), q('employees'), q('fence_runs'),
@@ -10199,6 +10218,9 @@ async function loadAll(){
   const asksRead = await cancelAsksLoad;
   reportLoadIssue('cancellation requests', asksRead);
   cancelAsks = asksRead.data || [];
+  const declinesRead = await quoteDeclinesLoad;
+  reportLoadIssue('declined quotes', declinesRead);
+  quoteDeclines = declinesRead.data || [];
   renderLoadWarnings();
 
   fieldChanges = fc && !fc.error ? (fc.data || []) : [];
@@ -11879,6 +11901,16 @@ function renderDash(){
       key:'cancel_requested:'+j.id, fp:c.asked_at });
   });
 
+  // The customer said no from their quote page. The job is already Declined, so
+  // without this it would only slip into Lost. Two weeks, then it is history.
+  if (alertOn('quote_declined')) quoteDeclines.forEach(c => {
+    const j = jobBySync(c.job_sync_id);
+    if (j && j.status === 'DECLINED' && nowMs - d(c.declined_at).getTime() < 14 * 864e5)
+      items.push({ urgent:false, severity:'warn',
+        text: tr('alertTxtQuoteDeclined', name(j), d(c.declined_at).toLocaleDateString(dateLocale())), id: j.id,
+        key:'quote_declined:'+j.id, fp:c.declined_at });
+  });
+
   // Money came in and the job still ended up marked declined. Somebody owes
   // somebody: either the deposit needs refunding or the status is wrong.
   // A cancelled job whose kept amount is known is answered exactly by the
@@ -12308,7 +12340,7 @@ function acWireMore(root){
 
 const BRIEFING_SECTION_BY_KEY = {
   uncontacted_lead:'sales', stale_quote:'sales', unverified_prices:'sales',
-  approved_unscheduled:'sales', draft_stale:'sales',
+  approved_unscheduled:'sales', draft_stale:'sales', quote_declined:'sales',
   unassigned_scheduled:'production', stage_stalled:'production',
   job_overrun:'production', scheduled_but_blocked:'production',
   materials_missing:'materials', punch:'materials',
@@ -21757,6 +21789,7 @@ function renderQuoteBlock(){
   else bits.push(tr('qStatusNotSent'));
   $('q_status').textContent = bits.join(' ');
   paintQuoteExpiry(j);
+  paintQuoteDecline(j);
 
   // Amber banner, not a replacement for q_status: reapproval_required_at
   // means quote_approved_at was just cleared by the trigger, so q_status
@@ -21811,6 +21844,21 @@ async function paintQuoteExpiry(j){
   const day = new Date(validUntil + 'T12:00:00Z').toLocaleDateString(dateLocale(), { timeZone: 'UTC' });
   el.textContent = tr(expired ? 'qExpired' : 'qValidUntil', day);
   el.style.display = '';
+}
+
+/** The customer's own no (r87), with their reason. Only while the job is still
+    Declined: an approval or a new quote since then is the later answer. */
+function paintQuoteDecline(j){
+  const el = $('q_declined');
+  if (!el) return;
+  const no = j.status === 'DECLINED' && !j.cancelled_at
+    ? quoteDeclines.find(c => c.job_sync_id === j.sync_id) : null;
+  el.style.display = no ? '' : 'none';
+  el.className = no ? 'msg info' : '';
+  el.innerHTML = !no ? '' : [tr('qDeclinedOn', d(no.declined_at).toLocaleDateString(dateLocale())),
+    no.reason ? tr('cancelAskedWhy', no.reason) : '',
+    no.phone_checked ? '' : tr('qDeclinedUnchecked')].filter(Boolean)
+    .map(s => `<div style="overflow-wrap:anywhere">${esc(s)}</div>`).join('');
 }
 
 // The rows last drawn for the open job, so the restore button can find its own
