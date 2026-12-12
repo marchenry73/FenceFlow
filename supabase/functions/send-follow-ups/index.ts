@@ -798,6 +798,13 @@ Deno.serve(async (req) => {
     if (mailErrors.length) {
       return json({ error: `Sending stopped: ${mailErrors.join("; ")}.`, results }, 502);
     }
+    // A company whose rows could not be read got nothing, and the run answered ok,
+    // so nobody heard. Every other company was still served above, so this stays a
+    // 200: follow-ups.yml turns the run red for the word "error" in the body.
+    const unread = results.filter((r) => String(r.skipped ?? "").startsWith("could not "));
+    if (unread.length) {
+      return json({ error: `Follow-ups were skipped for ${unread.length} company(ies) that could not be checked.`, results });
+    }
     // Running out of time is not a failure: the run did what fit, and the
     // rest is still due. The workflow turns this field into a notice.
     return json({

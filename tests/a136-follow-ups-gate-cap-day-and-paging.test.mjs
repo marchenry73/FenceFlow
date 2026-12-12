@@ -488,3 +488,12 @@ test("a company with no reply address is still skipped before anything is claime
   assert.deepEqual(skips(r.body), ["no reply address for the company"]);
   assert.equal(db.tables.follow_up_log.length, 0);
 });
+
+test("a company that could not be checked turns the hourly run red; an ordinary skip does not", async () => {
+  const go = (rpc) => run(fakeDb({ settings: [SETTINGS()], companies: [COMPANY_ROW], jobs: [dueJob(1)], rpc }), fakeMail());
+  const unread = await go({ data: null, error: { message: "timeout" } });
+  assert.match(String(unread.body.error), /1 company/);
+  const ended = await go({ data: false, error: null });
+  assert.equal(ended.body.error, undefined, "a company that stopped paying is not a fault");
+  assert.equal(ended.body.ok, true);
+});
