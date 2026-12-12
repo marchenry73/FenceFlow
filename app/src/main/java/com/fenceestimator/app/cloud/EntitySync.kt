@@ -1582,6 +1582,30 @@ object EntitySync {
     /** What this process knows about each supplier's last agreement with the cloud. See [ManufacturerSyncLedger]. */
     private val manufacturerLedger = ManufacturerSyncLedger()
 
+    /** What the cloud held at the last pull, so an unchanged row is not sent again. See [CloudMirror]. */
+    private val cloudMirror = CloudMirror()
+
+    /** Sends only the [rows] the cloud does not already hold, in batches that name the same columns. */
+    private suspend fun pushOwed(
+        table: String,
+        rows: List<JsonObject>,
+        send: suspend (List<JsonObject>) -> Int = { upsert(table, it) }
+    ): Int {
+        var pushed = 0
+        var firstFailure: Throwable? = null
+        inSameColumnBatches(cloudMirror.owed(table, rows)).forEach { batch ->
+            cloudMirror.sending(table, batch)
+            runCatching { send(batch) }
+                .onSuccess { pushed += it; cloudMirror.sent(table, batch) }
+                .onFailure { if (firstFailure == null) firstFailure = it }
+        }
+        firstFailure?.let { throw it }
+        return pushed
+    }
+
+    private fun <T> asRows(serializer: kotlinx.serialization.KSerializer<T>, rows: List<T>): List<JsonObject> =
+        rows.map { SyncJson.encodeToJsonElement(serializer, it).jsonObject }
+
     /**
      * One table failing must not stop the six behind it.
      *
@@ -1623,6 +1647,7 @@ object EntitySync {
             var pushed = 0
             var skipped = 0
             var firstRealFailure: Throwable? = null
+            cloudMirror.beginPass("$companyId/${SupabaseModule.currentUserId()}")
 
             suspend fun step(what: String, block: suspend () -> Int) {
                 val r = runCatching { block() }
@@ -1732,9 +1757,13 @@ object EntitySync {
                     // expenses READ policy is unchanged by this feature (the
                     // 26-Aug decision), but an amount is still money, and a
                     // DENIED or unresolved phone does not push one.
-                    if (scope == MoneyScope.ALLOWED) upsert("expenses", rows.expenses) else 0
+                    if (scope == MoneyScope.ALLOWED)
+                        pushOwed("expenses", asRows(CloudExpense.serializer(), rows.expenses))
+                    else 0
                 }
-                step("punch list") { upsert("punch_list_items", rows.punch) }
+                step("punch list") {
+                    pushOwed("punch_list_items", asRows(CloudPunchItem.serializer(), rows.punch))
+                }
                 step("change orders") {
                     when (changeOrderDoor(scope)) {
                         ChangeOrderDoor.TABLE -> {
@@ -1878,7 +1907,7 @@ object EntitySync {
                 // Batched by the columns each row names, or one keyless step
                 // blanked the translation key of every step beside it -- see
                 // jobStepsInSameColumnBatches.
-                step("job steps")     { jobStepPushRows(rows.steps).sumOf { upsert("job_steps", it) } }
+                step("job steps")     { pushOwed("job_steps", jobStepPushRows(rows.steps).flatten()) }
                 step("site markers")  { pushSiteMarkers(repository, rows.markers, rows.markerSources) }
                 // Photo ROWS. The files go up in JobFileUploader; without this
                 // step the rows stayed on whichever phone took the picture and
@@ -2453,6 +2482,10 @@ object EntitySync {
      */
     private suspend fun pushFieldChanges(changes: List<CloudFieldChange>): Int {
         if (changes.isEmpty()) return 0
+        return pushOwed("field_changes", fieldChangePushRows(changes)) { sendFieldChanges(it) }
+    }
+
+    private suspend fun sendFieldChanges(changes: List<JsonObject>): Int {
         if (!fieldChangesInsertOnly) {
             val full = runCatching { upsert("field_changes", changes) }
             full.getOrNull()?.let { return it }
@@ -3299,6 +3332,7 @@ object EntitySync {
         val expenses = pagedList<CloudExpense>("expenses") {
             eq("company_id", companyId); notDeleted()
         }
+        cloudMirror.pulled("expenses", CloudExpense.serializer(), expenses)
         val localExpensesBySyncId = jobIdBySyncId.values
             .flatMap { repository.getExpenses(it) }.associateBy { it.syncId }
         expenses.forEach { row ->
@@ -3336,6 +3370,7 @@ object EntitySync {
         val punch = pagedList<CloudPunchItem>("punch_list_items") {
             eq("company_id", companyId); notDeleted()
         }
+        cloudMirror.pulled("punch_list_items", CloudPunchItem.serializer(), punch)
         val localPunchBySyncId = jobIdBySyncId.values
             .flatMap { repository.getPunchList(it) }.associateBy { it.syncId }
         punch.forEach { row ->
@@ -3366,6 +3401,7 @@ object EntitySync {
         val cloudChanges = pagedList<CloudFieldChange>("field_changes") {
             eq("company_id", companyId); notDeleted()
         }
+        cloudMirror.pulled("field_changes", CloudFieldChange.serializer(), cloudChanges)
         val localChangesBySyncId = jobIdBySyncId.values
             .flatMap { repository.getFieldChanges(it) }.associateBy { it.syncId }
         // The table that hit the foreign key on 2026-09-21 -- see OrphanRows.
@@ -3636,6 +3672,7 @@ object EntitySync {
         val steps = pagedList<CloudJobStep>("job_steps") {
             eq("company_id", companyId); notDeleted()
         }
+        cloudMirror.pulled("job_steps", CloudJobStep.serializer(), steps)
         val localStepsBySyncId = jobIdBySyncId.values
             .flatMap { repository.getJobSteps(it) }.associateBy { it.syncId }
         steps.forEach { row ->
@@ -3814,6 +3851,8 @@ object EntitySync {
                 }
             }.getOrDefault(emptyList())
         } else emptyList()
+        // Never the roster: it carries no pay, so it is not what the table holds.
+        if (maySeePay) cloudMirror.pulled("employees", CloudEmployee.serializer(), roster)
         val ownSyncIds = ownRows.map { it.syncId }.toSet()
         val cloud = roster.filter { it.syncId !in ownSyncIds } + ownRows
         val localBySyncId = repository.getAllEmployees().associateBy { it.syncId }
@@ -4098,7 +4137,7 @@ object EntitySync {
         if (scope != MoneyScope.ALLOWED) return 0
 
         val rows = repository.getAllEmployees().map { it.toCloud(companyId) }
-        return upsert("employees", rows)
+        return pushOwed("employees", employeePushRows(rows))
     }
 
     /**
