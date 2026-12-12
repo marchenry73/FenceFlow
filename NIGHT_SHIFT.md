@@ -1,5 +1,49 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
+## Inventory 2026-12-12
+**Measured tonight**
+- Full offline suite (sandboxed): 4376 tests, 4243 pass, 0 fail, 130 skipped, 3 todo. Page gates: 28/28.
+- Android: NOT built and NOT tested. `./gradlew testDebugUnitTest` stops at "SDK location not found": `sdk.dir` in this worktree's `local.properties` names a folder that isn't there. Owner: fix that path. Until then nobody can say the merged app work compiles here.
+- Nothing was checked in a browser, on a phone or against the live database.
+- Items marked (r) come from a helper's read of the code and were not checked a second time. Check them before building.
+
+**1. Broken**
+- [x] A cancelled job could still be approved and paid from the homeowner's link, its saved card could still be charged, and follow-ups kept asking for money. Declined customers were chased too. Fixed, test a500. OWNER: deploy quote-view, create-payment-link, send-follow-ups and the website.
+- [ ] NEXT: "Needs attention" in the office never reads `cancelled_at` (dashboard.html, alert filters around 11385-11730). A cancelled job still raises no deposit, not scheduled, materials missing, permit, 811 and the rest. Check the pipeline, calendar and Reports totals for the same gap.
+- [ ] `mail-send` never reads `cancelled_at` or DECLINED, so an email scheduled before a cancellation probably still goes out. Reproduce it first.
+- [ ] A Stripe or Square link that was already open when the job was cancelled can still be paid. Cancelling should close it.
+- [ ] An office payment link on a cancelled job is capped at the full balance, not at the amount kept on cancellation.
+- [ ] Charging the saved card on completion can never happen: the card is kept only when `companies.auto_charge_balance` is true, and no screen sets it. Needs a setting, plus consent wording approved by the owner.
+- [ ] (r) A scheduled balance email drops its pay link (dashboard.html ~31743). Deliberate, but it defeats the reason for sending it.
+
+**2. Asked for, not finished**
+- [ ] Quotes expire after 30 days (owner approved, see below): not built. `quote_sent_at` is written only when empty, so a re-send does not restart the clock. Needs a new "last sent" column (migration file only).
+- [ ] Price range on lead.html (owner approved, see below): not built.
+- [ ] (r) Customer cancellation: the homeowner cannot ask to cancel or decline online, and is never shown the cancellation terms.
+- [ ] (r) Sending the finished-job photos to the customer: not built.
+- [ ] (r) 1099, W-2 and pay stub documents: not built. Needs the owner's accountant first.
+- [ ] (r) Re-approval email after a drawing change: the office must press a button; nothing is automatic, and the app has nothing.
+- [ ] (r) Declined job: only the job sheet's Save and the app's status menu ask whether to hide it.
+- [ ] (r) Daily briefing: fixed sections, no choices. No single place to choose what the crew sees.
+- [ ] (r) Fence colour: set in the app, no control in the office.
+- [ ] (r) Customer signature at the START walkthrough: ticks only. The end one has a signature.
+- [ ] (r) App only, so not for tonight: Google sign-in, scheduled email, balance request on completion, crew alerts dismissed on one phone coming back on another.
+- [ ] (r) Text messages open the phone's own app; nothing is sent by the server. QuickBooks is a file export, not a sync. Scanned PDF price lists are refused.
+- [ ] (r) Review emails and follow-ups send nothing until the owner turns them on, adds a review link and sets the GitHub secret. Whether that is done in production is unknown.
+- Found working in code (r): several crew on one job, crew asking for access, office alerts staying dismissed, paying straight after approving, admin trial and remove/restore, the Jobs map in 3D.
+
+**3. Reliability**
+- [ ] Two tabs can each open a checkout for the same deposit; needs a server-side guard.
+- [ ] Cancelled is a date beside the status, so every status filter has to remember it. One shared "is this job over" check would stop this kind of bug.
+
+**4. Polish**
+- [ ] quote.html dark mode, public pages' tokens and double-submit guards, the office offline strip. Details in Phases 3-5 below.
+- [ ] By-eye checks still waiting for the owner: listed under each phase.
+
+**Security, for the owner:** some passwords were typed into past chats. Change them.
+
+**Assumptions made tonight:** the office may still send a payment link on a cancelled job, because the customer may owe part of it. A cancelled quote still opens and shows its total, but offers no download.
+
 ## Strict Rules
 - NEVER push to main/master, NEVER deploy to production, NEVER touch secrets or .env.
 - Make ONE high-impact improvement per cycle, run all build & test checks, re-verify your diff, and commit ONLY when everything passes.

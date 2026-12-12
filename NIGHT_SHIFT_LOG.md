@@ -3656,3 +3656,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 1. **Pressure-varying stroke width:** KILLED for now. It's cosmetic, varies across devices, and touches the legal record's look.
 2. **Clear button to 44px:** kept as low (backlog).
 3. **Undo last stroke:** KILLED. Clear plus redraw is simpler for a homeowner, and it adds a control on the approve panel.
+
+## 2026-12-12, cycle 1: inventory, and cancelled jobs (a500)
+- **What:** wrote `Inventory 2026-12-12` at the top of NIGHT_SHIFT.md. Then made a cancelled job refuse approval (quote-view), homeowner payment and saved-card charges (create-payment-link), and stopped reminders to cancelled and declined customers (follow-up-logic). quote.html says the job was cancelled, in en/es/fr.
+- **Why:** cancelling sets a date and leaves the status alone, and none of that code read the date.
+- **Strongest argument against:** a customer may still owe the amount kept on cancellation, and can no longer pay it from the quote link. Answer: that link asks for the full deposit or balance, which is the wrong amount. The office can still send a payment link.
+- **Tests:** a500 failed on the old code (14 of 15; the other is a control) and passes now. Full suite 4376 tests, 4243 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28. My first version broke a38 and a212, which pin the response's shape, so `cancelledAt` is now sent only on a cancelled job. No existing test was changed.
+- **Not checked:** the page in a browser, anything on Android (SDK path missing), anything live.

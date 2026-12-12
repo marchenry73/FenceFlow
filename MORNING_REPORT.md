@@ -3489,3 +3489,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
     - Shell redirects to the log files needed approval, so I appended with the editor instead.
     - `scanheld.tmp.mjs` is still untracked: deleting it needs approval.
 
+- **2026-12-12, cycle 1: a cancelled job could still be approved and paid.** The customer's quote link still worked after you cancelled, and reminders kept going out, to declined customers too. Now the page says the job was cancelled and the server refuses. Tests pass (4243 pass, 0 fail); not yet looked at in a browser.
+  - **You need to:** deploy quote-view, create-payment-link, send-follow-ups and the website. Nothing is live yet.
+  - **You need to:** fix `sdk.dir` in this worktree's `local.properties`. The Android app could not be built or tested tonight.
+  - The full list of what is broken or unfinished is at the top of NIGHT_SHIFT.md. Next: cancelled jobs still raise alerts in the office.
+
