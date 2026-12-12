@@ -1571,8 +1571,24 @@ function storedAddresses(text: unknown): string[] {
     .filter((s) => s.length > 0);
 }
 
+/** A claim this old belongs to a run that died: the gateway stops one long before. */
+const SCHEDULED_CLAIM_DEAD_MS = 15 * 60_000;
+
+/** How late a letter that met trouble may still go. After this it says so on
+ *  the draft instead: "see you at 8" must not arrive in the afternoon. */
+const SCHEDULED_LATE_MS = 3 * 60 * 60_000;
+
 /** Why one scheduled draft was not sent. Stored on the row, shown by the office. */
 class ScheduledRefusal extends Error {}
+
+/** The database did not answer, and nothing went out. Nobody is watching a
+ *  scheduled email, so one bad moment puts it back for the next sweep rather
+ *  than ending it; its client_send_id is what makes trying again safe. */
+class ScheduledRetry extends ScheduledRefusal {}
+
+/** The email went, or may have, and the draft could not be brought up to date.
+ *  The row stays claimed; a later sweep reads what happened and finishes. */
+class ScheduledUnfinished extends Error {}
 
 /**
  * Refuses a scheduled letter whose job has ended.
@@ -1595,7 +1611,7 @@ async function refuseIfJobIsOver(admin: MailCaller["admin"], draft: Row, company
   const { data: job, error } = await admin
     .from("jobs").select("status, cancelled_at, deleted_at")
     .eq("sync_id", String(jobSyncId)).eq("company_id", companyId).maybeSingle();
-  if (error) throw new ScheduledRefusal("The job this email is about could not be read.");
+  if (error) throw new ScheduledRetry("The job this email is about could not be read.");
   if (!job) {
     if (isQuote) throw new ScheduledRefusal("The job this quote is for no longer exists.");
     return;
@@ -1621,7 +1637,7 @@ async function refuseIfJobIsOver(admin: MailCaller["admin"], draft: Row, company
     .eq("company_id", companyId).eq("job_sync_id", String(jobSyncId))
     .is("resolved_at", null).maybeSingle();
   if (askedError && !["PGRST205", "42P01"].includes(String(askedError.code ?? ""))) {
-    throw new ScheduledRefusal("The job this email is about could not be read.");
+    throw new ScheduledRetry("The job this email is about could not be read.");
   }
   if (asked && !(savedAt > Date.parse(String(asked.asked_at)))) {
     throw new ScheduledRefusal("Not sent: the customer asked to cancel this job. Answer them first, then schedule it again.");
@@ -1633,10 +1649,26 @@ async function sendOneScheduled(
   deps: SendDeps,
   draft: Row,
   secrets: string[],
+  triedBefore: boolean,
 ): Promise<void> {
   const companyId = String(draft.company_id ?? "");
   const authorId = String(draft.author_id ?? "");
   const kind = String(draft.kind ?? "").toLowerCase();
+
+  // WHAT HAPPENED LAST TIME COMES FIRST. An earlier sweep may have sent this
+  // and died before writing it down; the checks below would then say "not
+  // sent: this job was cancelled" about an email the customer has.
+  if (triedBefore && isUuid(draft.client_send_id)) {
+    const { data: prior, error } = await admin
+      .from("mail_messages").select("send_state, send_error")
+      .eq("company_id", companyId).eq("client_send_id", String(draft.client_send_id).toLowerCase()).maybeSingle();
+    if (error) throw new ScheduledUnfinished("the earlier send could not be read");
+    if (prior?.send_state === "sent") return await finishScheduled();
+    if (prior) throw new ScheduledRefusal(String(prior.send_error || UNCONFIRMED_NOTE));
+    if (tooLate(draft, deps)) {
+      throw new ScheduledRefusal("Not sent: FenceFlowApp had a problem at the scheduled time, and it is now too late to send it without asking you.");
+    }
+  }
 
   if (draft.account_id) {
     throw new ScheduledRefusal(
@@ -1653,7 +1685,7 @@ async function sendOneScheduled(
   // The author, as they stand NOW -- not as they stood when this was queued.
   const { data: profile, error: profileError } = await admin
     .from("profiles").select("company_id, role").eq("id", authorId).maybeSingle();
-  if (profileError) throw new ScheduledRefusal("The sender's account could not be read.");
+  if (profileError) throw new ScheduledRetry("The sender's account could not be read.");
   if (!profile) throw new ScheduledRefusal("The person who scheduled this no longer has an account.");
   const role = String(profile.role ?? "");
   if (role === "CREW") throw new ScheduledRefusal("The person who scheduled this may no longer send mail.");
@@ -1662,12 +1694,13 @@ async function sendOneScheduled(
   }
 
   const { data: allowed, error: allowedError } = await admin.rpc("company_allowed", { cid: companyId });
-  if (allowedError) throw new ScheduledRefusal("The company's standing could not be read.");
+  if (allowedError) throw new ScheduledRetry("The company's standing could not be read.");
   if (allowed !== true) throw new ScheduledRefusal("This company's FenceFlowApp account is not active.");
 
   const { data: company, error: companyError } = await admin
     .from("companies").select("name, email, logo_path, is_sandbox").eq("id", companyId).maybeSingle();
-  if (companyError || !company) throw new ScheduledRefusal("The company could not be read.");
+  if (companyError) throw new ScheduledRetry("The company could not be read.");
+  if (!company) throw new ScheduledRefusal("The company could not be read.");
   // Belt and braces: a sandbox cannot hold a mail_accounts row since r64, so it
   // should never reach here at all. Said out loud anyway, because "it cannot
   // happen" is how the half-applied guard goes unnoticed.
@@ -1705,12 +1738,14 @@ async function sendOneScheduled(
   const answer = await viaFenceflow(caller, deps, parsed, body, secrets);
   const said = await answer.clone().json().catch(() => ({})) as Row;
   if (said.state !== "sent") {
-    throw new ScheduledRefusal(String(said.message ?? "The provider did not take the message."));
+    // "sending" is the answer that may have gone out, so the draft must not
+    // read as a plain failure: somebody would send it again.
+    throw new ScheduledRefusal(
+      said.state === "sending" ? UNCONFIRMED_NOTE
+        : String(said.send_error ?? said.message ?? "The provider did not take the message."),
+    );
   }
-
-  await admin.from("mail_drafts")
-    .update({ send_state: "sent", send_error: null })
-    .eq("id", String(draft.id));
+  await finishScheduled();
 
   // THE QUOTE STAMP, which the screen does when it sends by hand and nothing
   // would do here: a scheduled quote that went out while the job still read
@@ -1719,25 +1754,50 @@ async function sendOneScheduled(
   // unchanged: naming the column is what restarts the quote's 30 days
   // (supabase_r83_quotes_expire.sql). The status only ever advances out of
   // DRAFT -- an ACCEPTED job is not dragged back to Quote Sent.
-  if (isUuid(draft.quote_send_for)) {
-    const { data: job } = await admin
-      .from("jobs").select("id, quote_sent_at, status")
-      .eq("sync_id", String(draft.quote_send_for)).eq("company_id", companyId).maybeSingle();
-    if (job) {
-      const patch: Row = { quote_sent_at: job.quote_sent_at ?? new Date(deps.now()).toISOString() };
-      if (String(job.status ?? "") === "DRAFT") patch.status = "SENT";
-      await admin.from("jobs").update(patch).eq("id", job.id);
+  //
+  // THE JOB BEFORE THE DRAFT. A draft marked sent is never looked at again, so
+  // it is marked only once the job has its stamp.
+  async function finishScheduled(): Promise<void> {
+    if (isUuid(draft.quote_send_for)) {
+      const { data: job, error } = await admin
+        .from("jobs").select("id, quote_sent_at, status")
+        .eq("sync_id", String(draft.quote_send_for)).eq("company_id", companyId).maybeSingle();
+      if (error) throw new ScheduledUnfinished("the quoted job could not be read");
+      if (job) {
+        const patch: Row = { quote_sent_at: job.quote_sent_at ?? new Date(deps.now()).toISOString() };
+        if (String(job.status ?? "") === "DRAFT") patch.status = "SENT";
+        const { error: stampError } = await admin.from("jobs").update(patch).eq("id", job.id);
+        if (stampError) throw new ScheduledUnfinished("the quoted job could not be stamped");
+      }
     }
+    const { error } = await admin.from("mail_drafts")
+      .update({ send_state: "sent", send_error: null })
+      .eq("id", String(draft.id));
+    if (error) throw new ScheduledUnfinished("the draft could not be marked sent");
   }
+}
+
+/** Too long after its time for a letter to go without somebody being asked. */
+function tooLate(draft: Row, deps: SendDeps): boolean {
+  return !(deps.now() - Date.parse(String(draft.send_at ?? "")) <= SCHEDULED_LATE_MS);
 }
 
 async function sweepScheduled(req: Request, deps: SendDeps, secrets: string[]): Promise<Response> {
   const { admin } = await triggerCaller(req, SCHEDULED_SECRET);
   const nowIso = new Date(deps.now()).toISOString();
 
+  // A run that died left its row claimed, and every later sweep passed it by:
+  // "sending now" for ever, and never sent. Put back, it is due again below.
+  const { error: freeError } = await admin.from("mail_drafts")
+    .update({ send_state: null })
+    .eq("send_state", "sending")
+    .not("send_at", "is", null)
+    .lte("send_attempted_at", new Date(deps.now() - SCHEDULED_CLAIM_DEAD_MS).toISOString());
+  if (freeError) console.error(`${FN}: could not free the claims of a dead sweep`);
+
   const { data: due, error } = await admin
     .from("mail_drafts")
-    .select("id")
+    .select("id, send_attempted_at")
     .not("send_at", "is", null)
     .lte("send_at", nowIso)
     .is("send_state", null)
@@ -1748,25 +1808,50 @@ async function sweepScheduled(req: Request, deps: SendDeps, secrets: string[]): 
   let sent = 0;
   let failed = 0;
   let claimedByAnother = 0;
+  let putBack = 0;
+  let unfinished = 0;
+  let unclaimed = 0;
 
   for (const row of due ?? []) {
     // THE CLAIM. `is("send_state", null)` is the compare-and-swap: two
     // overlapping runs cannot both get the row back.
-    const { data: claimed } = await admin
+    const { data: claimed, error: claimError } = await admin
       .from("mail_drafts")
       .update({ send_state: "sending", send_attempted_at: nowIso })
       .eq("id", String(row.id))
       .is("send_state", null)
       .select("*")
       .maybeSingle();
+    if (claimError) {
+      // Not "another run has it". Either it is still waiting, or the claim
+      // landed unheard and is freed above once it is old enough.
+      unclaimed++;
+      console.error(`${FN}: could not claim a scheduled email`);
+      continue;
+    }
     if (!claimed) {
       claimedByAnother++;
       continue;
     }
     try {
-      await sendOneScheduled(admin, deps, claimed as Row, secrets);
+      await sendOneScheduled(admin, deps, claimed as Row, secrets, Boolean(row.send_attempted_at));
       sent++;
     } catch (e) {
+      if (e instanceof ScheduledUnfinished) {
+        unfinished++;
+        console.error(`${FN}: a scheduled email is still claimed: ${e.message}`);
+        continue;
+      }
+      // server_error out of the ordinary path is thrown before anything is
+      // posted; afterwards it answers with a state instead.
+      const blip = e instanceof ScheduledRetry || (e instanceof MailError && e.code === "server_error");
+      if (blip && !tooLate(claimed as Row, deps)) {
+        putBack++;
+        const { error: backError } = await admin.from("mail_drafts")
+          .update({ send_state: null }).eq("id", String(claimed.id)).eq("send_state", "sending");
+        if (backError) console.error(`${FN}: could not put a scheduled email back`);
+        continue;
+      }
       failed++;
       const why = e instanceof ScheduledRefusal
         ? e.message
@@ -1775,13 +1860,20 @@ async function sweepScheduled(req: Request, deps: SendDeps, secrets: string[]): 
         : "The scheduled email could not be sent.";
       // 'failed' and a reason, never back to null: a row that keeps failing
       // must stop being retried for ever and start being visible instead.
-      await admin.from("mail_drafts")
+      const { error: failError } = await admin.from("mail_drafts")
         .update({ send_state: "failed", send_error: redact(why, secrets) })
         .eq("id", String(claimed.id));
+      if (failError) console.error(`${FN}: could not record why a scheduled email was not sent`);
     }
   }
 
-  return json({ ok: true, due: (due ?? []).length, sent, failed, claimed_by_another: claimedByAnother });
+  const counts = {
+    due: (due ?? []).length, sent, failed, claimed_by_another: claimedByAnother,
+    put_back: putBack, unfinished, unclaimed,
+  };
+  // A database that refuses the claim sends nothing, and that must not be green.
+  if (unclaimed) return json({ error_code: "server_error", message: "Some scheduled email could not be claimed.", ...counts }, 500);
+  return json({ ok: true, ...counts });
 }
 
 // ---------------------------------------------------------------------------

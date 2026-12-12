@@ -102,6 +102,12 @@ async function accessToken(sa: any): Promise<string> {
   return (await res.json()).access_token;
 }
 
+/** Longest wait for one phone. The whole sweep must answer inside 150 s. */
+const PUSH_TIMEOUT_MS = 8_000;
+/** After this many phones with no answer at all, the service is down: the rest
+ *  are given back unasked, so the run ends in time to give them back. */
+const SILENCES_MEAN_DOWN = 4;
+
 interface Candidate {
   company_id: string;
   job_sync_id: string;
@@ -161,14 +167,55 @@ Deno.serve(async (req) => {
     // docs/ATTENTION_SWEEP.md's open question). Loaded once for every
     // company that produced at least one candidate.
     const companyIds = [...new Set((candidates as Candidate[]).map((c) => c.company_id))];
-    const { data: settingsRows } = await db
+    const { data: settingsRows, error: settingsErr } = await db
       .from("attention_sweep_settings")
       .select("company_id, quiet_hours_start, quiet_hours_end, timezone")
       .in("company_id", companyIds);
+    // Unread quiet hours are not "no quiet hours": that buzzes phones at 3am.
+    if (settingsErr) {
+      console.error("attention-sweep: quiet hours", settingsErr.message);
+      return json({ error: "could not load quiet hours" }, 500);
+    }
     const settingsByCompany = new Map((settingsRows ?? []).map((s: any) => [s.company_id, s]));
 
     const now = new Date();
     const results: Record<string, unknown>[] = [];
+    // Anything here makes the answer a failure, so the scheduler tries again
+    // and somebody hears of it.
+    const problems: string[] = [];
+
+    const awake = (candidates as Candidate[]).filter((c) => {
+      const settings = settingsByCompany.get(c.company_id);
+      if (!settings) return true;
+      const offset = approximateUtcOffsetHours(settings.timezone);
+      if (!isQuietHour(now, settings.quiet_hours_start, settings.quiet_hours_end, offset)) return true;
+      results.push({ company_id: c.company_id, detector: c.detector, job_sync_id: c.job_sync_id, skipped: "quiet hours" });
+      return false;
+    });
+    if (!awake.length) return json({ ok: true, results });
+
+    // FCM setup is optional -- a company can have the sweep on with push
+    // not configured (same "log-only, don't crash" shape as send-follow-ups
+    // refusing to run without a mail key, except here the finding is still
+    // recorded either way so the office loses nothing by opening the panel
+    // later; it just doesn't get pinged this run).
+    //
+    // SIGNED IN BEFORE ANYTHING IS CLAIMED. This used to come after, so one
+    // refused sign-in at Google left every new finding claimed and unsent, and
+    // a claimed finding is never pushed again.
+    const saRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
+    // deno-lint-ignore no-explicit-any
+    let sa: any = null;
+    let tok = "";
+    if (saRaw) {
+      try {
+        sa = JSON.parse(saRaw);
+        tok = await accessToken(sa);
+      } catch (e) {
+        console.error("attention-sweep: push sign-in", String(e instanceof Error ? e.message : e).slice(0, 300));
+        return json({ error: "could not sign in to the push service; nothing was recorded, the next run tries again", results }, 502);
+      }
+    }
 
     // Claim each finding before doing anything else with it -- same
     // claim-before-send shape as send-follow-ups' follow_up_log and
@@ -178,15 +225,7 @@ Deno.serve(async (req) => {
     // (the sweep may run hourly; a finding that is still true an hour later
     // must not re-notify).
     const toNotify: Claimed[] = [];
-    for (const c of candidates as Candidate[]) {
-      const settings = settingsByCompany.get(c.company_id);
-      if (settings) {
-        const offset = approximateUtcOffsetHours(settings.timezone);
-        if (isQuietHour(now, settings.quiet_hours_start, settings.quiet_hours_end, offset)) {
-          results.push({ company_id: c.company_id, detector: c.detector, job_sync_id: c.job_sync_id, skipped: "quiet hours" });
-          continue;
-        }
-      }
+    for (const c of awake) {
       const { data: claimed, error: claimErr } = await db
         .from("attention_findings")
         .insert({
@@ -201,6 +240,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (claimErr && (claimErr as any).code !== "23505") {
         console.error("attention-sweep: claim finding", claimErr.message);
+        problems.push("a finding could not be recorded");
         continue;
       }
       if (!claimed) {
@@ -211,20 +251,31 @@ Deno.serve(async (req) => {
       results.push({ company_id: c.company_id, detector: c.detector, job_sync_id: c.job_sync_id, recorded: true, finding_id: claimed.id });
     }
 
-    if (!toNotify.length) return json({ ok: true, results });
+    const answer = (extra: Record<string, unknown> = {}) =>
+      problems.length
+        ? json({ error: [...new Set(problems)].join("; "), results, ...extra }, 500)
+        : json({ ok: true, results, ...extra });
 
-    // FCM setup is optional -- a company can have the sweep on with push
-    // not configured (same "log-only, don't crash" shape as send-follow-ups
-    // refusing to run without a mail key, except here the finding is still
-    // recorded either way so the office loses nothing by opening the panel
-    // later; it just doesn't get pinged this run).
-    const saRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
-    if (!saRaw) {
+    if (!toNotify.length) return answer();
+    if (!sa) {
       console.error("attention-sweep: FIREBASE_SERVICE_ACCOUNT not set; findings recorded, nothing pushed.");
-      return json({ ok: true, results, pushed: false });
+      return answer({ pushed: false });
     }
-    const sa = JSON.parse(saRaw);
-    const tok = await accessToken(sa);
+
+    /** Takes claims back so the next run pushes them: nobody was told. By the
+     *  rows' own ids, which only this run holds. */
+    const giveBack = async (companyId: string, findings: Claimed[], why: string) => {
+      const ids = findings.map((c) => c.finding_id);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { error } = await db.from("attention_findings").delete().eq("company_id", companyId).in("id", ids);
+        if (!error) {
+          problems.push(`${why}; the next run tries again`);
+          return;
+        }
+        console.error("attention-sweep: give back", companyId, error.message);
+      }
+      problems.push(`${why}, and the findings could not be given back, so nobody will be told about them`);
+    };
 
     // Recipient scope: OWNER and MANAGER only, never CREW/FOREMAN/SALES/
     // ACCOUNTANT automatically. This is a business-rule choice the audit
@@ -243,27 +294,42 @@ Deno.serve(async (req) => {
     // manager's screens, and four of these messages carry a figure
     // ("Chargeback on Dana Smith (4,200.00)"). So the role is where the list
     // starts and SEE_MONEY decides who is on it, by the same rule the
-    // payment pushes use (moneyAudience in ../_shared/job-push.ts). A profiles
-    // read that fails tells nobody, as it always did here.
+    // payment pushes use (moneyAudience in ../_shared/job-push.ts).
+    //
+    // EVERY READ COMES BEFORE THE FIRST PUSH. A read that fails tells nobody in
+    // this company and gives its findings back, so the next run starts clean
+    // instead of telling one owner twice and another never.
+    let silences = 0;
     for (const companyId of new Set(toNotify.map((c) => c.company_id))) {
-      const { data: recipients } = await db
+      const companyFindings = toNotify.filter((c) => c.company_id === companyId);
+      const { data: recipients, error: whoErr } = await db
         .from("profiles")
         .select("id, role, permission_overrides")
         .eq("company_id", companyId)
         .in("role", ["OWNER", "MANAGER"]);
       const recipientIds = [...moneyAudience((recipients ?? []) as PushProfile[])];
+      if (whoErr) {
+        console.error("attention-sweep: read people", companyId, whoErr.message);
+        await giveBack(companyId, companyFindings, "could not read who to tell");
+        continue;
+      }
       if (!recipientIds.length) continue;
 
-      const { data: prefRows } = await db
+      const { data: prefRows, error: prefErr } = await db
         .from("notification_prefs")
         .select("user_id, muted_alerts")
         .in("user_id", recipientIds);
+      if (prefErr) {
+        console.error("attention-sweep: read mutes", companyId, prefErr.message);
+        await giveBack(companyId, companyFindings, "could not read what each person has muted");
+        continue;
+      }
       const mutedByUser = new Map(
         (prefRows ?? []).map((p: any) => [p.user_id, new Set(p.muted_alerts ?? [])]),
       );
 
-      const companyFindings = toNotify.filter((c) => c.company_id === companyId);
-
+      const audience: { findings: Claimed[]; tokens: { token: string }[] }[] = [];
+      let phonesUnread = false;
       for (const userId of recipientIds) {
         const muted = mutedByUser.get(userId) ?? new Set();
         // Same key space as ALERT_DEFS in website/dashboard.html -- a
@@ -277,44 +343,80 @@ Deno.serve(async (req) => {
         // other push uses (devicesOf in ../_shared/push-recipients.ts): a
         // phone last registered under a company they have since left is not
         // told this one's findings. Not devicesOf itself, because that throws
-        // on a failed read and one person's missing phones must not end the
-        // sweep for everyone after them.
-        const { data: tokens } = await db
+        // on a failed read and one company's trouble must not end the sweep for
+        // the companies after it.
+        const { data: tokens, error: tokErr } = await db
           .from("device_tokens").select("token")
           .eq("company_id", companyId).eq("user_id", userId);
-        if (!tokens?.length) continue;
+        if (tokErr) {
+          console.error("attention-sweep: read phones", companyId, tokErr.message);
+          phonesUnread = true;
+          break;
+        }
+        if (tokens?.length) audience.push({ findings: forThisUser, tokens });
+      }
+      if (phonesUnread) {
+        await giveBack(companyId, companyFindings, "could not read whose phone is whose");
+        continue;
+      }
 
+      const told = new Set<string>();
+      const missed = new Set<string>();
+      for (const { findings: forThisUser, tokens } of audience) {
         const title = forThisUser.length === 1 ? "Needs attention" : `${forThisUser.length} things need attention`;
         const body = forThisUser.length === 1
           ? forThisUser[0].message
           : `${forThisUser[0].message}${forThisUser.length > 1 ? ` (+${forThisUser.length - 1} more)` : ""}`;
 
         const stale: string[] = [];
+        let delivered = false;
         for (const t of tokens) {
-          const send = await fetch(
-            `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
-            {
-              method: "POST",
-              headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
-              body: JSON.stringify({
-                message: {
-                  token: t.token,
-                  data: { title, body },
-                  android: { priority: "HIGH" },
-                },
-              }),
-            },
-          );
-          /* Same rule as notify-job-change, from the same place: a 400 is
-             about the message unless FCM names the token, so a malformed
-             push must not unsubscribe the phone it was aimed at. */
-          const outcome = classifyFcmSend(send.status, await send.text().catch(() => ""));
-          if (outcome.removeToken) stale.push(t.token);
-          else if (!outcome.delivered) {
-            console.error("attention-sweep: push not delivered --", outcome.reason);
+          if (silences >= SILENCES_MEAN_DOWN) {
+            forThisUser.forEach((c) => missed.add(c.finding_id));
+            continue;
+          }
+          try {
+            const send = await fetch(
+              `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
+              {
+                method: "POST",
+                headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  message: {
+                    token: t.token,
+                    data: { title, body },
+                    android: { priority: "HIGH" },
+                  },
+                }),
+                signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
+              },
+            );
+            /* Same rule as notify-job-change, from the same place: a 400 is
+               about the message unless FCM names the token, so a malformed
+               push must not unsubscribe the phone it was aimed at. */
+            const outcome = classifyFcmSend(send.status, await send.text().catch(() => ""));
+            if (outcome.delivered) delivered = true;
+            else if (outcome.removeToken) stale.push(t.token);
+            else {
+              console.error("attention-sweep: push not delivered --", outcome.reason);
+              // A 400 is this message, and it would be refused again. The rest
+              // (our key, a limit, an outage) can pass, so it is worth a retry.
+              if (send.status !== 400) forThisUser.forEach((c) => missed.add(c.finding_id));
+            }
+          } catch (e) {
+            // No answer about one phone must not end the sweep for the others.
+            console.error("attention-sweep: push service did not answer", String(e));
+            silences++;
+            forThisUser.forEach((c) => missed.add(c.finding_id));
           }
         }
-        if (stale.length) await db.from("device_tokens").delete().in("token", stale);
+        if (stale.length) {
+          const { error } = await db.from("device_tokens").delete().in("token", stale);
+          if (error) console.error("attention-sweep: dead phones not removed", error.message);
+        }
+        // Stamped only when a phone took it: "notified" must not mean "tried".
+        if (!delivered) continue;
+        forThisUser.forEach((c) => told.add(c.finding_id));
 
         /* Stamped BY THE CLAIMED ROW'S OWN ID, never by (job_sync_id,
            detector) lists. Two .in() filters are a CROSS PRODUCT: for the
@@ -330,14 +432,20 @@ Deno.serve(async (req) => {
            notified_at is read nowhere in the repo yet, so no production row
            has been read wrongly -- it would be wrong the first time anything
            trusts the column, which is exactly when nobody would look. */
-        await db.from("attention_findings")
+        const { error: stampErr } = await db.from("attention_findings")
           .update({ notified_at: new Date().toISOString() })
           .eq("company_id", companyId)
           .in("id", forThisUser.map((c) => c.finding_id));
+        if (stampErr) console.error("attention-sweep: pushed, but not stamped", companyId, stampErr.message);
       }
+
+      // Given back only when NOBODY got it. Once one phone has, a retry would
+      // tell that person again, and the office panel has the finding anyway.
+      const lost = companyFindings.filter((c) => missed.has(c.finding_id) && !told.has(c.finding_id));
+      if (lost.length) await giveBack(companyId, lost, "the push service did not take an alert");
     }
 
-    return json({ ok: true, results, pushed: true });
+    return answer({ pushed: true });
   } catch (e) {
     console.error("attention-sweep:", e);
     return json({ error: String(e instanceof Error ? e.message : e) }, 500);

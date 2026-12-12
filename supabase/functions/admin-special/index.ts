@@ -48,26 +48,32 @@ const json = (body: unknown, status = 200) =>
     headers: { ...cors, "Content-Type": "application/json" },
   });
 
-async function stripe(path: string, form: Record<string, string>) {
-  const res = await fetch(`${STRIPE}${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${Deno.env.get("STRIPE_SECRET_KEY")}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams(form),
-  });
-  const body = await res.json().catch(() => ({}));
-  return { ok: res.ok, status: res.status, body };
+/** One call to Stripe. No answer is an answer here: thrown, it left this
+ *  function with no CORS headers and the console saying "Failed to fetch".
+ *  Pressing again is safe, because applying a special replaces the last one. */
+// deno-lint-ignore no-explicit-any
+async function ask(path: string, init: RequestInit): Promise<{ ok: boolean; status: number; body: any }> {
+  try {
+    const res = await fetch(`${STRIPE}${path}`, {
+      ...init,
+      headers: { ...init.headers, Authorization: `Bearer ${Deno.env.get("STRIPE_SECRET_KEY")}` },
+      signal: AbortSignal.timeout(20_000),
+    });
+    return { ok: res.ok, status: res.status, body: await res.json().catch(() => ({})) };
+  } catch (e) {
+    console.error("admin-special: no answer from Stripe", String(e));
+    return { ok: false, status: 0, body: { error: { message: "Stripe did not answer. Check the subscription in Stripe, then try again." } } };
+  }
 }
 
-async function stripeGet(path: string) {
-  const res = await fetch(`${STRIPE}${path}`, {
-    headers: { Authorization: `Bearer ${Deno.env.get("STRIPE_SECRET_KEY")}` },
+const stripe = (path: string, form: Record<string, string>) =>
+  ask(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(form),
   });
-  const body = await res.json().catch(() => ({}));
-  return { ok: res.ok, status: res.status, body };
-}
+
+const stripeGet = (path: string) => ask(path, { method: "GET" });
 
 /** What Stripe charges this subscription a month, in cents. */
 function monthlyCents(sub: Record<string, unknown>): number {
@@ -233,17 +239,28 @@ Deno.serve(async (req) => {
   const stamp = new Date().toISOString().slice(0, 10);
   const line = `${stamp}: special $${specialPrice.toFixed(2)}/mo for ${months} month${months === 1 ? "" : "s"}, ` +
     `then back to $${(nowCents / 100).toFixed(2)}.`;
-  const { data: notesRow } = await admin
+  const { data: notesRow, error: notesErr } = await admin
     .from("companies").select("admin_notes").eq("id", companyId).maybeSingle();
-  // nullif-on-empty semantics, like r17: prior is kept byte for byte when it
-  // has anything in it, and nothing is prefixed when it does not.
-  const prior = String(notesRow?.admin_notes ?? "");
-  await admin.from("companies").update({
-    admin_notes: prior.trim() ? `${prior}\n${line}` : line,
-  }).eq("id", companyId);
+  // A NOTE THAT COULD NOT BE READ IS NOT AN EMPTY NOTE. Writing over it then
+  // erases the same history the append above exists to keep, so nothing is
+  // written and the console is told the discount has no note.
+  let noted = false;
+  if (!notesErr && notesRow) {
+    // nullif-on-empty semantics, like r17: prior is kept byte for byte when it
+    // has anything in it, and nothing is prefixed when it does not.
+    const prior = String(notesRow.admin_notes ?? "");
+    const { error: writeErr } = await admin.from("companies").update({
+      admin_notes: prior.trim() ? `${prior}\n${line}` : line,
+    }).eq("id", companyId);
+    noted = !writeErr;
+    if (writeErr) console.error("admin-special: note not saved", writeErr.message);
+  } else {
+    console.error("admin-special: note not read", notesErr?.message ?? "no row");
+  }
 
   return json({
     state: "applied",
+    noted,
     was: nowCents / 100,
     now: specialPrice,
     months,

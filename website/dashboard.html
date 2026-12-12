@@ -26981,8 +26981,11 @@ async function swSaveBuild(){
   const { data, error } = await db.rpc('save_build_template', { p: payload });
   if(error){ msg('swMsg', tr('swStdBuildSaveFailed', error.message), 'err'); return false; }
   sw.templateSyncId = data;
-  await db.rpc('save_company_settings', { new_settings: { default_build_template: data } });
+  const def = await db.rpc('save_company_settings', { new_settings: { default_build_template: data } });
+  // Reloaded either way: a second press must find this template and edit it,
+  // not add another copy.
   await reloadTemplates();
+  if(def.error){ msg('swMsg', tr('swStdBuildSaveFailed', def.error.message), 'err'); return false; }
   return true;
 }
 

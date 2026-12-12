@@ -1155,6 +1155,7 @@ const TL = {
     specialBadPrice:'That is not an amount.',
     specialFailed:'The special did not go through.',
     specialDone:'%s pays %s a month for %s, then back to %s.',
+    specialNoNote:'The note about it could not be saved on the company, so write it down there.',
     binHead:'Recycle bin',
     binSub:'Companies you removed. Nothing of theirs was deleted — their jobs, payments, drawings and email are all still here, and Restore brings the whole company back exactly as it was.',
     binEmpty:'Nothing has been removed.', binRemovedOn:'Removed',
@@ -1503,6 +1504,7 @@ const TL = {
     specialBadPrice:'Eso no es una cantidad.',
     specialFailed:'La promoción no se aplicó.',
     specialDone:'%s paga %s al mes durante %s, luego vuelve a %s.',
+    specialNoNote:'No se pudo guardar la nota en la empresa, así que anótelo allí.',
     binHead:'Papelera',
     binSub:'Empresas que usted quitó. No se borró nada de ellas — sus trabajos, pagos, dibujos y correos siguen aquí, y Restaurar devuelve la empresa completa tal como estaba.',
     binEmpty:'No se ha quitado nada.', binRemovedOn:'Quitada',
@@ -1851,6 +1853,7 @@ const TL = {
     specialBadPrice:'Ce n’est pas un montant.',
     specialFailed:'L’offre n’a pas été appliquée.',
     specialDone:'%s paie %s par mois pendant %s, puis revient à %s.',
+    specialNoNote:'La note n’a pas pu être enregistrée sur l’entreprise : notez-le là-bas.',
     binHead:'Corbeille',
     binSub:'Entreprises que vous avez retirées. Rien de ce qui leur appartient n’a été supprimé — leurs chantiers, paiements, dessins et courriels sont toujours là, et Rétablir ramène l’entreprise entière telle quelle.',
     binEmpty:'Rien n’a été retiré.', binRemovedOn:'Retirée',
@@ -2707,8 +2710,7 @@ async function loadBin() {
  * Stripe puts them back on the normal price by itself when the months are
  * up, so nothing here has to remember to end it.
  */
-async function openSpecial(companyId) {
-  const c = clients.find(x => x.id === companyId);
+async function openSpecial(companyId) {  const c = clients.find(x => x.id === companyId);
   if (!c) return;
   const answer = await ask({
     title: tr('specialTitle', c.name || tr('companyFallbackWord')),
@@ -2731,12 +2733,27 @@ async function openSpecial(companyId) {
     // not -- that there is no subscription to discount, that Stripe says they
     // already pay less than this -- and each of those is actionable in a way
     // that "that did not work" is not.
-    const said = (error && (error.message || '')) || (data && data.message) || '';
+    const said = error ? await refusalSaid(error) : (data && data.message) || '';
     if (error || (data && data.error)) return msg('msg', said || tr('specialFailed'), 'err');
-    msg('msg', tr('specialDone', c.name || '', money(data.now), String(data.months), money(data.reverts_to)), 'ok');
+    const done = tr('specialDone', c.name || '', money(data.now), String(data.months), money(data.reverts_to));
+    // false only: a server from before this answer says nothing about the note.
+    if (data.noted === false) msg('msg', done + ' ' + tr('specialNoNote'), 'info');
+    else msg('msg', done, 'ok');
     loadAll();
   } catch (e) {
     msg('msg', String(e && e.message || e), 'err');
+  }
+}
+
+/** What one of our functions said when it refused. The client only reports "Edge
+ *  Function returned a non-2xx status code"; the sentence is in the response
+ *  it hangs on the error. '' when there is none, so the page uses its own. */
+async function refusalSaid(error) {
+  try {
+    const body = await error.context.clone().json();
+    return String((body && body.message) || '').trim();
+  } catch (e) {
+    return '';
   }
 }
 
@@ -2856,7 +2873,7 @@ async function sendClientEmail() {
     });
     // The function's own sentence where it has one: it knows things this page
     // does not, like which address a provider refused and why.
-    const said = (error && (error.message || '')) || (data && data.message) || '';
+    const said = error ? await refusalSaid(error) : (data && data.message) || '';
     if (error || (data && data.error_code)) {
       msg('emMsg', said || tr('emFailed'), 'err');
       return;

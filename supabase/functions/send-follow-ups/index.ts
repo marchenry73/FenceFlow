@@ -124,6 +124,17 @@ function refusalKind(status: number): "release" | "keep" | "unknown" {
   return "keep";
 }
 
+/** Removes a claim for a letter that certainly was not sent. Says whether it went. */
+// deno-lint-ignore no-explicit-any
+async function releaseClaim(db: any, id: unknown): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { error } = await db.from("follow_up_log").delete().eq("id", id);
+    if (!error) return true;
+    console.error("send-follow-ups: release claim", id, error.message);
+  }
+  return false;
+}
+
 /**
  * The UTC instant at which the COMPANY's own day started.
  *
@@ -393,14 +404,21 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const { data: company } = await db
+      const { data: company, error: companyErr } = await db
         .from("companies").select("name, email, logo_path, is_sandbox").eq("id", companyId).maybeSingle();
+      // Not read, so nobody knows whether this is a sandbox, whose name goes
+      // on the letter or where a reply lands. Nothing is claimed: next run.
+      if (companyErr) {
+        console.error("send-follow-ups: read company", companyId, companyErr.message);
+        results.push({ company_id: companyId, skipped: "could not read the company" });
+        continue;
+      }
 
       // A sandbox company is skipped rather than ending the sweep: this runs
       // for every company on a schedule, and one sandbox must not stop the
       // live companies behind it from being followed up.
       if (isSandbox(company, "the follow-up")) {
-        console.log(`${FN}: skipping sandbox company ${companyId}`);
+        results.push({ company_id: companyId, skipped: "sandbox company" });
         continue;
       }
 
@@ -521,8 +539,11 @@ Deno.serve(async (req) => {
           .select("id")
           .maybeSingle();
         if (claimErr && (claimErr as any).code !== "23505") {
+          // Nothing may go out unrecorded. The next job would meet the same
+          // database, and a run that skipped every letter used to end green.
           console.error("send-follow-ups: claim log row", claimErr.message);
-          continue;
+          mailErrors.push("a letter could not be recorded before sending it, so it was not sent");
+          break;
         }
         if (!claimed) continue; // 23505 = already sent for this stage
 
@@ -565,21 +586,29 @@ Deno.serve(async (req) => {
             const detail = await res.text();
             console.error("send-follow-ups: mail provider refused", res.status, detail.slice(0, 300));
             const kind = refusalKind(res.status);
+            let released = false;
             if (kind === "keep") {
               results.push({ company_id: companyId, job_sync_id: j.sync_id, kind: due.kind, refused: res.status });
               continue;
             }
             if (kind === "release") {
-              // Certainly not sent, so the next run may try it again.
-              await db.from("follow_up_log").delete().eq("id", claimed.id);
+              // Certainly not sent, so the next run may try it again. A claim
+              // that stays behind is a letter that never goes, so a failed
+              // delete is tried twice and then said.
+              released = await releaseClaim(db, claimed.id);
             }
             mailErrors.push(`mail provider answered ${res.status}` +
-              (kind === "release" ? " (nothing was sent; it will be retried next run)" : " (may or may not have sent)"));
+              (kind !== "release" ? " (may or may not have sent)"
+                : released ? " (nothing was sent; it will be retried next run)"
+                : ` (nothing was sent, and follow_up_log row ${claimed.id} could not be removed, so it will NOT be retried)`));
             break;
           }
           const sent = await res.json().catch(() => ({}));
           if (sent?.id) {
-            await db.from("follow_up_log").update({ message_id: String(sent.id) }).eq("id", claimed.id);
+            // Only the provider's reference is lost; the claim already stops a second copy.
+            const { error: idErr } = await db.from("follow_up_log")
+              .update({ message_id: String(sent.id) }).eq("id", claimed.id);
+            if (idErr) console.error("send-follow-ups: sent, but its message id was not kept", claimed.id, idErr.message);
           }
           remaining -= 1;
           /* THE MARKER HE ASKED FOR: "still leave something so I know the

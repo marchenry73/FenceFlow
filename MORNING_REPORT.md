@@ -3570,4 +3570,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 10: companies on Square no longer lose card payments after 30 days.** Square's access runs out after a month and nothing renewed it. It now renews itself, and Billing has a "Connect Square again" button, which was missing. Tests pass (524 files, 0 fail); not tried against real Square or looked at in a browser.
   - **You need to:** deploy create-payment-link, square-webhook and square-oauth, then the website. No SQL.
   - If a company on Square has already stopped taking cards, try one payment link first. If it still refuses, the owner should press "Connect Square again".
+- **2026-12-12, cycle 11: alerts, scheduled emails and follow-ups no longer get lost when something fails for a moment.** A phone alert that failed to send was never tried again. A scheduled email could fail for good, or sit on "sending now" forever. And if a sandbox company had follow-ups switched on, the companies after it got none. All of these now recover by themselves, without sending anything twice. In the admin console, a refused special or email now shows the real reason. Tests pass (525 files, 0 fail); nothing was deployed or looked at in a browser.
+  - **You need to:** deploy attention-sweep, mail-send, send-follow-ups and admin-special, then the website. No SQL.
+  - After the deploy, any scheduled email stuck on "sending now" sorts itself out. If it did go out, it is marked sent. If not, and it is more than 3 hours late, it is not sent, and the draft says why.
 
