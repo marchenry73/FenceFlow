@@ -248,24 +248,26 @@ export function isQuietHour(
   return localHour >= quietStart || localHour < quietEnd;
 }
 
-/** Rough, dependency-free IANA-timezone -> fixed UTC offset lookup for the
- *  handful of US zones this app's companies actually use. Not DST-correct
- *  to the day (it approximates with the current, most-common offset), which
- *  is acceptable here: quiet hours are a courtesy window a few hours wide,
- *  not a legal deadline, and being off by one hour twice a year means a
- *  follow-up sends slightly earlier or later inside a multi-hour quiet
- *  block, never at a wildly wrong time of day. */
-export function approximateUtcOffsetHours(timezone: string): number {
-  const table: Record<string, number> = {
-    "America/New_York": -4,
-    "America/Chicago": -5,
-    "America/Denver": -6,
-    "America/Phoenix": -7,
-    "America/Los_Angeles": -7,
-    "America/Anchorage": -8,
-    "Pacific/Honolulu": -10,
-  };
-  return table[timezone] ?? -5;
+/** Hours from UTC in `timezone` at the moment `now`, daylight saving included.
+ *
+ *  This was a fixed table of summer offsets, so from November to March "quiet
+ *  until 8" ended at seven in the morning and customers were emailed then.
+ *  A zone nobody can read counts as -5, as it always did. Same code in
+ *  website/js/lib/follow-ups.mjs. */
+export function approximateUtcOffsetHours(timezone: string, now: Date = new Date()): number {
+  // No zone at all would mean this machine's own, which is nobody's choice.
+  if (!timezone) return -5;
+  try {
+    const p: Record<string, number> = {};
+    for (const { type, value } of new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone, hourCycle: "h23",
+      year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric",
+    }).formatToParts(now)) p[type] = Number(value);
+    const local = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+    return (local - Math.floor(now.getTime() / 60_000) * 60_000) / 3600_000;
+  } catch {
+    return -5;
+  }
 }
 
 /** Given how many follow-ups a company has already sent today (any kind),

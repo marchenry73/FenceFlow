@@ -141,21 +141,22 @@ export function isQuietHour(now, quietStart, quietEnd, timezoneOffsetHours) {
   return localHour >= quietStart || localHour < quietEnd;
 }
 
-/** Rough, dependency-free IANA-timezone -> fixed UTC offset lookup for the
-    handful of US zones this app's companies actually use. Not DST-correct
-    to the day -- acceptable for a preview list and for quiet hours, a
-    courtesy window rather than a legal deadline. */
-export function approximateUtcOffsetHours(timezone) {
-  const table = {
-    "America/New_York": -4,
-    "America/Chicago": -5,
-    "America/Denver": -6,
-    "America/Phoenix": -7,
-    "America/Los_Angeles": -7,
-    "America/Anchorage": -8,
-    "Pacific/Honolulu": -10,
-  };
-  return table[timezone] ?? -5;
+/** Hours from UTC in `timezone` at the moment `now`, daylight saving included.
+    A zone nobody can read counts as -5. Same code, and the reason for it, in
+    supabase/functions/_shared/follow-up-logic.ts. */
+export function approximateUtcOffsetHours(timezone, now = new Date()) {
+  if (!timezone) return -5;
+  try {
+    const p = {};
+    for (const { type, value } of new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone, hourCycle: "h23",
+      year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric",
+    }).formatToParts(now)) p[type] = Number(value);
+    const local = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+    return (local - Math.floor(now.getTime() / 60_000) * 60_000) / 3600_000;
+  } catch {
+    return -5;
+  }
 }
 
 /** Given how many follow-ups a company has already sent today (any kind),
@@ -173,7 +174,7 @@ export function underDailyCap(sentToday, dailyCap) {
     `sentToday` is the count already read from follow_up_log for today. */
 export function previewDueFollowUps(jobs, settings, now, sentToday) {
   if (!settings.enabled) return [];
-  const offset = approximateUtcOffsetHours(settings.timezone);
+  const offset = approximateUtcOffsetHours(settings.timezone, now);
   if (isQuietHour(now, settings.quiet_hours_start, settings.quiet_hours_end, offset)) {
     return [];
   }

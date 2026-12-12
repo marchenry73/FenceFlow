@@ -3589,4 +3589,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** deploy create-payment-link, then quote-view, then the website. No new SQL, but customers can only ask to cancel once `supabase_r84_customer_asks_to_cancel.sql` is run.
 - **2026-12-12, cycle 15: no more "Still thinking it over?" email to customers who already said yes.** If that follow-up rule is on, a customer who signed on your phone, or whose fence is finished, could still get it. Now they don't, and neither does anybody whose quote has expired. Tests pass (530 files, 0 fail); no real email was sent.
   - **You need to:** deploy send-follow-ups, then the website. No SQL.
+- **2026-12-12, cycle 16 (review): four faults found and fixed.** In winter, quiet hours ended an hour early, so customers could be emailed from 7am instead of 8. One database hiccup told a homeowner on your get-a-quote page that you are not taking requests. One tap in Billing disconnected Square or Stripe without asking. And paying in the same second as asking to cancel left a working payment link. Tests pass (533 files, 0 fail); not looked at in a browser or tried against real Stripe or Square.
+  - **You need to:** deploy send-follow-ups, attention-sweep, lead-intake and create-payment-link, then the website. No SQL.
 

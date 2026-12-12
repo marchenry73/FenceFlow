@@ -58,6 +58,44 @@ test("the office, which can see the request, may still ask for what is owed", as
   assert.equal(r.status, 200, JSON.stringify(r.body));
 });
 
+// She presses Pay in one tab and asks to cancel in another. Asking closes the
+// links that are already there; this one is recorded a moment later.
+const askedMeanwhile = (over = {}, readErrors = {}) => {
+  const asks = [], closed = [];
+  const w = world("create-payment-link", { asks, readErrors, ...over, fetchImpl: async (url, init = {}) => {
+    const u = String(url);
+    if (/active=false/.test(String(init.body ?? ""))) closed.push(u);
+    if (/\/payment_links$/.test(u)) { asks.push(ask()); over.meanwhile?.(readErrors); }
+    return new Response(JSON.stringify({ id: "plink_1", active: !closed.length, livemode: false, url: "https://pay.test/1", data: [] }));
+  } });
+  return { w, closed };
+};
+
+test("asked while the card page was being made: it is closed, not handed out", async () => {
+  const { w, closed } = askedMeanwhile();
+  const r = await pay(w);
+  assert.deepEqual([r.status, r.body], [409, { code: "cancel_requested", askedAt: ASKED }]);
+  assert.equal(closed.length, 1, "switched off at the processor");
+  assert.deepEqual(w.tables.job_payments.map((p) => p.status), ["superseded"]);
+});
+
+test("that second look failing closes it too; a database without r84 does not", async () => {
+  const fail = (code) => askedMeanwhile({ meanwhile: (errors) => { errors.job_cancel_requests = { code, message: "planted" }; } });
+  const bad = fail("57014"), r = await pay(bad.w);
+  assert.deepEqual([r.status, r.body, bad.closed.length], [500, { code: "cancel_request_unreadable" }, 1]);
+  const old = fail("PGRST205");
+  assert.equal((await pay(old.w)).status, 200);
+});
+
+test("a finished job's balance, and a link the office makes, are not closed by it", async () => {
+  const done = askedMeanwhile({ job: { status: "COMPLETED" } });
+  assert.equal((await pay(done.w, "balance")).status, 200);
+  const office = askedMeanwhile();
+  const r = await office.w.post({ jobSyncId: JOB, amountCents: 40000, kind: "deposit" }, { Authorization: "Bearer x" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(done.closed.length + office.closed.length, 0);
+});
+
 // ------------------------------------------------------------------ the page
 const PAGE = read("website/quote.html");
 const fn = (name) => {

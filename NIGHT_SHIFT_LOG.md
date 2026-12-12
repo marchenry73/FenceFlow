@@ -3879,3 +3879,14 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 4 new. All failed before the fix, except that the office one was rewritten afterwards. My first version put a computed field on the job row and the job-columns gate refused it; I changed the code, not the gate.
 - **Existing test changed:** in a521, two made-up "unanswered" quotes were marked ACCEPTED, which is now a yes. They are SENT now. a521 and a91 also gained a stand-in for the new list. No assertion changed. Full suite 530 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **Not checked:** real mail, a deployed function, a browser, Deno's type check.
+
+## 2026-12-12, cycle 16: independent review (a522, a533, a534, a535)
+- **How:** I read most of the night's code changes again as an outsider, the payment, email and quote paths closely. Not every changed line, and the owner's history file was not compared again.
+- **Quiet hours (a533):** the time zone was a fixed table of summer offsets. It is now worked out for the moment, in the sender, the alert sweep and the office.
+- **Get-a-quote page (a534):** a failed read answers "try again" (503), not "not taking requests". A failed flood count still lets the lead in, and is logged.
+- **Pay and cancel in the same second (a522):** after recording its link, create-payment-link asks once more whether a request to cancel waits. Only for the customer's own button, and not on a finished job.
+- **Billing (a535):** changing card processor asks first when one is connected. The result of a failed connection is shown after the page loads, in three languages.
+- **Strongest argument against:** the flood limit is off while its count fails. Answer: a lost lead costs more than a few extra rows, and it was already so, only silent.
+- **Tests:** 21 new; the ones for each fault failed before its fix. No existing assertion changed. Full suite 533 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
+- **File name:** a534's name has a space in it, my slip. Deleting a file needs approval here, so it stays; rename it when convenient.
+- **Not checked:** Android (not tried this cycle; earlier cycles got "SDK location not found"), a browser, light/dark or 360px by eye, real Stripe or Square, a deployed function, Deno's type check. The Spanish and French have not been read by a native speaker.

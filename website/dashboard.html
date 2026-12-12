@@ -9185,6 +9185,15 @@ function renderProcessor(idPrefix){
   // re-rendered, firing choose_payment_processor twice per click.
   box.querySelectorAll('[data-proc]').forEach(b =>
     b.addEventListener('click', async () => {
+      // Changing it drops the connected account at once. Until the new one is
+      // connected no card is taken, and a Square payment on a link already
+      // sent can no longer be matched to this company.
+      if (connected && b.dataset.proc !== chosen) {
+        const nameOf = id => PROCESSORS.find(p => p.id === id)?.name || id;
+        const from = nameOf(chosen), to = nameOf(b.dataset.proc);
+        if (!await ask({ title: tr('billProcSwitchQ', from), body: tr('billProcSwitchBody', from, to),
+          confirmLabel: tr('billProcSwitchBtn', from), danger: true })) return;
+      }
       b.disabled = true;
       const { error } = await db.rpc('choose_payment_processor', { which: b.dataset.proc });
       b.disabled = false;
@@ -9408,6 +9417,7 @@ function showServiceBanner(s){
  * Without this the contractor lands on a dashboard that looks identical
  * whether it worked or not, which is the same fault the Stripe return had.
  */
+let processorReturn = null;   // said once loadAll has drawn the panel, which would replace it
 function settleAfterSquare(){
   // One handler for both processors' round trips; the parameter names which.
   const q = new URLSearchParams(location.search);
@@ -9416,13 +9426,13 @@ function settleAfterSquare(){
   const p = q.get('square') || q.get('stripe');
   history.replaceState({}, '', location.pathname + location.hash);
   switchTab('billing');
-  const say = {
-    connected: [which + ' is connected. Card requests from the app now go to your ' + which + ' account.', 'ok'],
-    cancelled: ['No changes were made — you did not finish connecting ' + which + '.', 'info'],
-    expired:   ['That connection attempt timed out. Press Connect again.', 'err'],
-    failed:    [which + ' would not complete the connection. Press Connect to try again.', 'err'],
-  }[p] || ['Something came back from ' + which + ' that we did not recognise.', 'err'];
-  msg('processorMsg', say[0], say[1]);
+  // Connected needs no line here: the panel says it, with the account's name.
+  if (p === 'connected') return;
+  const [key, kind] = {
+    cancelled: ['billProcBackCancelled', 'info'],
+    expired:   ['billProcBackExpired', 'err'],
+  }[p] || ['billProcBackFailed', 'err'];
+  processorReturn = { key, kind, which };
 }
 
 async function settleAfterCheckout(){
@@ -10336,6 +10346,10 @@ async function loadAll(){
   // Same mistake as renderSetup had: this drew before its own fetch, so a
   // processor already chosen showed as not chosen.
   renderProcessor();
+  if (processorReturn) {
+    msg('processorMsg', tr(processorReturn.key, processorReturn.which), processorReturn.kind);
+    processorReturn = null;
+  }
 
   try {
     if (hasAdvancedReports()) {

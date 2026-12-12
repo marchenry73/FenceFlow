@@ -1154,9 +1154,14 @@ const PAGE_NOT_OPENED = "payment_page_unavailable";
  */
 async function withoutOfficeWords(res: Response): Promise<Response> {
   if (res.ok) return res;
-  const { code, error } = await res.json().catch(() => ({})) as { code?: string; error?: string };
+  const { code, error, askedAt } = await res.json().catch(() => ({})) as { code?: string; error?: string; askedAt?: string };
   console.error("create-payment-link quote page", res.status, code ?? "", error ?? "");
-  return json({ code: code ?? PAGE_NOT_OPENED, ...(code === "reapproval_pending" ? { error } : {}) }, res.status);
+  // askedAt is her own date: the page says when she asked to cancel.
+  return json({
+    code: code ?? PAGE_NOT_OPENED,
+    ...(code === "reapproval_pending" ? { error } : {}),
+    ...(code === "cancel_requested" ? { askedAt } : {}),
+  }, res.status);
 }
 
 /**
@@ -1566,7 +1571,7 @@ async function makeLink(
       }, publicDoor));
 
       const { data: jobNow, error: jobNowError } = await admin.from("jobs")
-        .select("cancelled_at, deleted_at")
+        .select("cancelled_at, deleted_at, status")
         .eq("company_id", profile.company_id)
         .eq("sync_id", jobSyncId)
         .maybeSingle();
@@ -1591,6 +1596,23 @@ async function makeLink(
           code: "job_cancelled",
           error: "This job was cancelled or deleted while the link was being made, so the link was closed.",
         }, 409));
+      }
+
+      // She asked to cancel in another tab since door two looked. Asking closes
+      // the links it finds, and this one may have been recorded just after.
+      // The same question door two asks, for the same door only.
+      if (publicDoor && jobNow?.status !== "COMPLETED") {
+        const { data: askedNow, error: askedNowError } = await admin.from("job_cancel_requests")
+          .select("asked_at")
+          .eq("company_id", profile.company_id)
+          .eq("job_sync_id", jobSyncId)
+          .is("resolved_at", null)
+          .maybeSingle();
+        if (askedNowError && !noRequestsTable(askedNowError)) {
+          console.error("create-payment-link second look", askedNowError.message);
+          return await refuse(json({ code: "cancel_request_unreadable" }, 500));
+        }
+        if (askedNow) return await refuse(json({ code: "cancel_requested", askedAt: askedNow.asked_at }, 409));
       }
 
       const rows = rowsNow as RacingLink[];

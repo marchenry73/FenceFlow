@@ -110,9 +110,17 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  const { data: co } = await admin
+  // A read that failed says nothing about the company. "Not taking requests,
+  // contact them directly" sends her away for good; this asks her to try again.
+  const tryAgain = () => json({ error: "Could not save the request just now.", code: "not_saved" }, 503);
+  const { data: co, error: coError } = await admin
     .from("companies").select("id, name, suspended")
     .eq("leads_token", token).maybeSingle();
+  // 22P02: 36 characters of the right kind that are still no uuid. No such link.
+  if (coError && coError.code !== "22P02") {
+    console.error("lead-intake: company", coError.message);
+    return tryAgain();
+  }
   if (!co) return json({ error: "That company is not taking requests right now.", code: "closed" }, 404);
   // company_allowed, not the raw suspended flag. Nothing sets that flag when
   // a trial simply runs out -- the app and the office lock on the date, via
@@ -140,9 +148,7 @@ Deno.serve(async (req) => {
   if (allowedError) {
     console.error("lead-intake: company_allowed", co.id, allowedError.message);
     // 503, not 404: the company may well be fine and this is worth retrying.
-    // The homeowner reads the same sentence either way; the difference is for
-    // the log and for lead.html's retry, which shows `error` whatever the code.
-    return json({ error: "That company is not taking requests right now.", code: "closed" }, 503);
+    return tryAgain();
   }
   if (allowed !== true) return json({ error: "That company is not taking requests right now.", code: "closed" }, 404);
 
@@ -210,11 +216,13 @@ Deno.serve(async (req) => {
   // Flood check: a real neighbourhood produces a handful of requests a day,
   // not a hundred an hour.
   const hourAgo = new Date(Date.now() - 3600_000).toISOString();
-  const { count } = await admin.from("jobs")
+  const { count, error: countError } = await admin.from("jobs")
     .select("id", { count: "exact", head: true })
     .eq("company_id", co.id)
     .eq("referral_source", "Website")
     .gte("created_at", hourAgo);
+  // Open on purpose: a real lead is worth more than one uncounted request.
+  if (countError) console.error("lead-intake: flood count", co.id, countError.message);
   if ((count ?? 0) >= 20) return json({ error: "Try again in a little while.", code: "busy" }, 429);
 
   // What she picked, and the range that goes with it, so whoever calls back

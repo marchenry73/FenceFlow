@@ -187,7 +187,7 @@ Deno.serve(async (req) => {
     const awake = (candidates as Candidate[]).filter((c) => {
       const settings = settingsByCompany.get(c.company_id);
       if (!settings) return true;
-      const offset = approximateUtcOffsetHours(settings.timezone);
+      const offset = approximateUtcOffsetHours(settings.timezone, now);
       if (!isQuietHour(now, settings.quiet_hours_start, settings.quiet_hours_end, offset)) return true;
       results.push({ company_id: c.company_id, detector: c.detector, job_sync_id: c.job_sync_id, skipped: "quiet hours" });
       return false;

@@ -370,7 +370,7 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const offset = approximateUtcOffsetHours(settings.timezone);
+      const offset = approximateUtcOffsetHours(settings.timezone, now);
       if (isQuietHour(now, settings.quiet_hours_start, settings.quiet_hours_end, offset)) {
         results.push({ company_id: companyId, skipped: "quiet hours" });
         continue;
