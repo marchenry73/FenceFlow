@@ -558,13 +558,16 @@
       border-bottom:1px solid var(--divider)}
     #jobRows td{display:block;border:none;padding:0;background:none}
     #jobRows tr.click:hover{background:var(--row-hover)}
-    #jobRows td.selcol{grid-column:1;grid-row:1 / span 3;align-self:start;width:auto;padding-top:2px}
+    #jobRows td.selcol{grid-column:1;grid-row:1 / span 4;align-self:start;width:auto;padding-top:2px}
     #jobRows td.jc-cust{grid-column:2 / span 3;grid-row:1;min-width:0;overflow-wrap:anywhere}
     #jobRows td.jc-addr{grid-column:2 / span 3;grid-row:2;min-width:0;overflow-wrap:anywhere;
       color:var(--text-secondary);font-size:13px}
     #jobRows td.jc-status{grid-column:2;grid-row:3}
-    #jobRows td.jc-stage{grid-column:3;grid-row:3}
-    #jobRows td.jc-date{grid-column:4 / span 2;grid-row:3;font-size:12.5px;color:var(--muted)}
+    #jobRows td.jc-stage{grid-column:3 / span 3;grid-row:3}
+    /* On its own line: beside two badges it was wider than a 360px phone, and
+       the prices went off the right edge. No date, no line. */
+    #jobRows td.jc-date{grid-column:2 / span 4;grid-row:4;font-size:12.5px;color:var(--muted)}
+    #jobRows td.jc-date.jc-none{display:none}
     #jobRows td.jobTotalCell{grid-column:5;grid-row:1;font-weight:700}
     #jobRows td.jc-paid{grid-column:5;grid-row:2;font-size:12.5px;color:var(--muted)}
     #jobRows td.num{text-align:right;white-space:nowrap}
@@ -1950,6 +1953,16 @@
     #bellBox{position:static}
     .bell-pop{left:12px;right:12px;width:auto;top:calc(100% + 6px);max-height:72vh}
   }
+  @media (max-width:640px){
+    /* A real email address is wider than what is left of a phone's bar, and it
+       would not shrink: every tab slid sideways (477px on a 360px phone). */
+    header>div:has(>#acctBox){min-width:0;max-width:100%}
+    #acctBox{flex:0 1 auto;min-width:0}
+    #acctBtn{max-width:100%;overflow:hidden;padding-left:10px;padding-right:10px}
+    #acctBtn .who{display:block;min-width:0}
+    #newBtn{white-space:nowrap;padding-left:10px;padding-right:10px}
+    #refresh{flex:none;padding-left:8px;padding-right:8px}
+  }
   .bell-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
     padding:11px 12px 9px;border-bottom:1px solid var(--line)}
   .bell-desk{padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px}
@@ -2220,7 +2233,7 @@
   <div class="osearch-wrap" id="osearchBox" style="display:none">
     <input id="osearch" type="search" autocomplete="off" role="combobox" aria-expanded="false"
            aria-controls="osearchResults" aria-autocomplete="list"
-           data-t-ph="searchPh" placeholder="Search customers, jobs, addresses, email">
+           data-t="searchPh" placeholder="Search customers, jobs, addresses, email">
     <kbd class="osearch-kbd" id="osearchKbd" aria-hidden="true"></kbd>
     <div class="osearch-results" id="osearchResults" role="listbox" hidden></div>
   </div>
@@ -4425,7 +4438,7 @@
         <div class="msg" id="mlb_msg"></div>
         <div id="mlb_list"></div>
         <div class="mc-row" style="margin-top:8px">
-          <input id="mlb_name" maxlength="40" autocomplete="off" data-t-ph="setLblPh" placeholder="New label">
+          <input id="mlb_name" maxlength="40" autocomplete="off" data-t="setLblPh" placeholder="New label">
           <button class="btn btn-sm" id="mlb_add" type="button" data-t="setLblAdd">Add</button>
         </div>
 
@@ -13301,7 +13314,7 @@ function renderJobs(){
         ${j.cancelled_at ? '<span class="pill no" style="margin-left:4px;white-space:nowrap">'+esc(tr('jobCancelledBadge'))+'</span>' : ''}
         ${j.wizard_step ? '<span class="pill" style="background:var(--warn-bg);color:var(--warn-fg);margin-left:4px;white-space:nowrap">'+esc(tr('jobWizardBadge'))+'</span>' : ''}</td>
       <td class="jc-stage"><span class="pill na">${esc(stageLabel(stageOf(j)))}</span></td>
-      <td class="jc-date">${j.scheduled_date?d(j.scheduled_date).toLocaleDateString(dateLocale()):'—'}</td>
+      <td class="jc-date${j.scheduled_date?'':' jc-none'}">${j.scheduled_date?d(j.scheduled_date).toLocaleDateString(dateLocale()):'—'}</td>
       <td class="jobTotalCell num"${seeMoneyHere?'':' style="display:none"'}>${seeMoneyHere?money(contractTotalOf(j)||0):''}</td>
       <td class="jc-paid num" data-label="${esc(paidLabel)}">${money(netPaid(j))}</td></tr>`).join('');
   document.querySelectorAll('#jobRows tr').forEach(tr=>
