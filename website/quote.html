@@ -285,6 +285,10 @@
         border:1px solid var(--line);color:var(--text);padding:10px 16px;
         border-radius:9px;font:600 14px/1 "IBM Plex Sans",sans-serif;cursor:pointer}
   .keep-link:hover{border-color:var(--cta);color:var(--cta)}
+  #cancelAsk label{display:block;font-size:13.5px;color:var(--muted);margin:12px 0 4px}
+  #cancelAsk input,#cancelAsk textarea{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;
+        border:1px solid var(--muted);background:#fff;color:var(--text);font-family:inherit;font-size:16px;line-height:1.4}
+  #cancelAskBtn{margin-top:14px}
   .err{background:#FDECEC;color:#8C1114;border-radius:9px;padding:12px 15px;
        font-size:14.5px;margin-top:12px;display:none}
 
@@ -419,6 +423,14 @@ const L = {
     licenseNo: 'License #%s',
     approvedOn: 'Approved by %s on %s. %s has been told — thank you!',
     signedOn: 'You signed this contract in person on %s.',
+    cancelAskOpen: 'Need to cancel?',
+    cancelAskHead: 'Before you cancel',
+    cancelAskCost: 'Cancelling can cost you money. Depending on your agreement, %s may keep part of what you paid, or bill you, for materials already ordered and work already done. Your agreement may also give you a few days after signing to cancel free of charge. They will confirm the exact amount with you.',
+    cancelAskReason: 'Reason (optional)',
+    cancelAskSend: 'Ask to cancel this job',
+    cancelAskDone: 'You asked to cancel this job on %s. Your request is with %s, who will contact you to confirm it and any amount to pay or refund.',
+    cancelAskError: 'We could not send your request. Please try again, or call your contractor.',
+    cancelAskNotHere: 'This job can’t be cancelled from this page. Please contact your contractor.',
     approvedThanks: 'Approved — thank you, %s! %s has been told.',
     typeName: 'Type your name first.',
     linkMissing: 'This link is missing its key. Ask for a fresh one.',
@@ -554,6 +566,14 @@ const L = {
     licenseNo: 'Licencia n.º %s',
     approvedOn: 'Aprobado por %s el %s. %s ya está avisado — ¡gracias!',
     signedOn: 'Usted firmó este contrato en persona el %s.',
+    cancelAskOpen: '¿Necesita cancelar?',
+    cancelAskHead: 'Antes de cancelar',
+    cancelAskCost: 'Cancelar puede costarle dinero. Según su contrato, %s puede quedarse con parte de lo que pagó, o cobrarle, por los materiales ya pedidos y el trabajo ya hecho. Su contrato también puede darle unos días después de la firma para cancelar sin costo. Le confirmarán la cantidad exacta.',
+    cancelAskReason: 'Motivo (opcional)',
+    cancelAskSend: 'Pedir la cancelación de este trabajo',
+    cancelAskDone: 'Usted pidió cancelar este trabajo el %s. Su solicitud la tiene %s, que se comunicará con usted para confirmarla, junto con cualquier cantidad por pagar o reembolsar.',
+    cancelAskError: 'No pudimos enviar su solicitud. Inténtelo de nuevo o llame a su contratista.',
+    cancelAskNotHere: 'Este trabajo no se puede cancelar desde esta página. Comuníquese con su contratista.',
     approvedThanks: '¡Aprobado — gracias, %s! %s ya está avisado.',
     typeName: 'Escriba primero su nombre.',
     linkMissing: 'A este enlace le falta su clave. Pida uno nuevo.',
@@ -672,6 +692,14 @@ const L = {
     licenseNo: 'Licence n° %s',
     approvedOn: 'Validé par %s le %s. %s a été prévenu — merci !',
     signedOn: 'Vous avez signé ce contrat en personne le %s.',
+    cancelAskOpen: 'Besoin d’annuler ?',
+    cancelAskHead: 'Avant d’annuler',
+    cancelAskCost: 'Annuler peut vous coûter de l’argent. Selon votre contrat, %s peut garder une partie de ce que vous avez payé, ou vous facturer, pour le matériel déjà commandé et le travail déjà fait. Votre contrat peut aussi vous laisser quelques jours après la signature pour annuler gratuitement. Le montant exact vous sera confirmé.',
+    cancelAskReason: 'Motif (facultatif)',
+    cancelAskSend: 'Demander l’annulation de ces travaux',
+    cancelAskDone: 'Vous avez demandé l’annulation de ces travaux le %s. Votre demande est entre les mains de %s, qui vous contactera pour la confirmer, ainsi que tout montant à payer ou à rembourser.',
+    cancelAskError: 'Nous n’avons pas pu envoyer votre demande. Réessayez ou appelez votre entrepreneur.',
+    cancelAskNotHere: 'Ces travaux ne peuvent pas être annulés depuis cette page. Contactez votre entrepreneur.',
     approvedThanks: 'Validé — merci, %s ! %s a été prévenu.',
     typeName: 'Saisissez d’abord votre nom.',
     linkMissing: 'Il manque la clé de ce lien. Demandez-en un nouveau.',
@@ -922,6 +950,30 @@ function setLang(code) {
 
     <button class="btn pay" id="payBtn" style="display:none"></button>
     <div class="err" id="payErr"></div>
+
+    <!-- Asking to cancel. Shown only when quote-view sends cancelRequest. The
+         cost comes before the button, and the form stays behind one tap so it
+         is never the loudest thing on the page. It cancels nothing by itself:
+         the contractor confirms. -->
+    <div class="panel" id="cancelAsk" style="display:none;margin-top:22px">
+      <p id="cancelAskDone" role="status" style="display:none;margin:0"></p>
+      <button type="button" class="keep-link" id="cancelAskOpen" style="margin-top:0;min-height:44px"
+              aria-expanded="false" aria-controls="cancelAskForm" data-t="cancelAskOpen">Need to cancel?</button>
+      <div id="cancelAskForm" style="display:none;margin-top:14px">
+        <h2 data-t="cancelAskHead">Before you cancel</h2>
+        <p id="cancelAskCost" style="font-size:15px"></p>
+        <label for="cancelAskReason" data-t="cancelAskReason">Reason (optional)</label>
+        <textarea id="cancelAskReason" maxlength="500" rows="3"></textarea>
+        <div id="cancelAskPhoneRow" style="display:none">
+          <label for="cancelAskPhone" data-t="phoneLast4Label">Last 4 digits of your phone number on file</label>
+          <input id="cancelAskPhone" inputmode="numeric" pattern="[0-9]*" maxlength="4"
+                 placeholder="1234" data-t="phoneLast4Placeholder" autocomplete="off"
+                 style="max-width:110px;letter-spacing:.12em">
+        </div>
+        <button type="button" class="btn" id="cancelAskBtn" data-t="cancelAskSend">Ask to cancel this job</button>
+        <div class="err" id="cancelAskErr" role="alert"></div>
+      </div>
+    </div>
   </div>
 
   <p class="foot" style="display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap">
@@ -980,6 +1032,7 @@ async function load(){
   if(!r.ok){ fail(j.error||tr('quoteUnavailable')); return; }
   quote=j;
   render();
+  renderCancelAsk();
 }
 
 // A run's length in feet -- typed measurement first, else the drawing's own
@@ -2341,6 +2394,56 @@ function revealWaysToPay(){
     // already succeeded on the server.
   }
 }
+
+/* ===================== asking to cancel ==================================
+   quote-view sends cancelRequest only when this customer may ask and the
+   request can be recorded; without it nothing here is shown. No figure is
+   printed: what is kept depends on the agreement and on orders only the
+   contractor can confirm. */
+function renderCancelAsk(){
+  const ask=quote && quote.cancelRequest;
+  $('cancelAsk').style.display=ask?'':'none';
+  if(!ask) return;
+  const who=(quote.company && quote.company.name)||tr('yourContractor');
+  $('cancelAskCost').textContent=tr('cancelAskCost', who);
+  $('cancelAskPhoneRow').style.display=quote.phoneGateRequired?'':'none';
+  const asked=!!ask.askedAt;
+  $('cancelAskDone').style.display=asked?'':'none';
+  $('cancelAskOpen').style.display=asked?'none':'';
+  if(!asked) return;
+  $('cancelAskDone').textContent=tr('cancelAskDone', new Date(ask.askedAt).toLocaleDateString(LANG), who);
+  $('cancelAskForm').style.display='none';
+  // Not while a cancellation is waiting: she would be paying for a job she
+  // has just asked to stop.
+  $('payBtn').style.display='none';
+}
+
+async function askToCancel(){
+  const err=$('cancelAskErr'), btn=$('cancelAskBtn'); err.style.display='none';
+  const say=(text)=>{ err.textContent=text; err.style.display='block'; };
+  const phone4=$('cancelAskPhone').value.replace(/\D/g,'');
+  if(quote.phoneGateRequired && phone4.length!==4) return say(tr('phoneLast4Missing'));
+  btn.disabled=true;
+  try{
+    const r=await fetch(API+'/quote-view?t='+encodeURIComponent(token),{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'ask_to_cancel',phone4,reason:$('cancelAskReason').value.trim()})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok && j.askedAt){ quote.cancelRequest={askedAt:j.askedAt}; renderCancelAsk(); return; }
+    say(j.code==='job_cancelled' ? cancelledText()
+      : j.code==='cannot_ask_to_cancel' ? tr('cancelAskNotHere')
+      : j.code==='phone_mismatch' ? tr('phoneLast4Wrong')
+      : r.status===429 ? tr('phoneLast4Locked') : tr('cancelAskError'));
+  }catch(e){ say(tr('connErrorRetry')); }
+  finally{ btn.disabled=false; }
+}
+
+$('cancelAskOpen').addEventListener('click', ()=>{
+  const open=$('cancelAskForm').style.display==='none';
+  $('cancelAskForm').style.display=open?'':'none';
+  $('cancelAskOpen').setAttribute('aria-expanded', String(open));
+});
+$('cancelAskBtn').addEventListener('click', askToCancel);
 
 $('approveBtn').addEventListener('click', ()=>doApprove(dueNow()>0));
 $('approveOnlyBtn').addEventListener('click', ()=>doApprove(false));

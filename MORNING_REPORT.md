@@ -3537,3 +3537,9 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 6: jobs signed on your phone can be paid online too, and letters tell you when the payment link is missing.** A finished job signed in person used to ask the customer to approve it again, and gave them no way to pay. It now shows "Pay the $X balance" at the price they signed. And if the office can't make a payment link for a quote or balance email, it says so above the letter instead of leaving it out silently. Tests pass (513 files, 0 fail); not looked at in a browser.
   - **You need to:** deploy create-payment-link and quote-view, then the website (the same deploy as cycle 5). No SQL.
 
+- **2026-12-12, cycle 6, second item: customers can ask to cancel from their quote page.** The page first warns that cancelling can cost money, then sends you the request. You get a push, an alert in the office and a note on the job. You confirm with the Cancel button, or press "Keep the job". Tests pass (514 files, 0 fail); not looked at in a browser, and the SQL has not been run anywhere.
+  - If someone who signed in person asks within the three business days and you confirm later, the office still works out that nothing is kept. Jobs approved only online have never had that three-day rule; they still don't.
+  - **You need to:** run `supabase_r84_customer_asks_to_cancel.sql`, then deploy quote-view and the website. Until the SQL is run, customers don't see the option.
+  - **Please decide:** your contract says "There is no fixed cancellation fee", but the office charges $1 a foot. Which is right? Until you say, customers see no figure.
+  - **Please decide:** should the job cancel itself the moment the customer asks? For now you confirm it, so that somebody with a forwarded link can't stop a crew.
+

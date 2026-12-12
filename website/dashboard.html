@@ -4933,6 +4933,7 @@
          A panel and not a dialog: ask() carries text only, and this has five
          figures and a reason to collect. -->
     <div class="panel"><h2 data-t="jobSecCancel">Cancel this job</h2>
+      <div id="jobCancelAsked" role="status"></div>
       <div id="jobCancelledNote" style="display:none"></div>
       <div id="cancelLinks" role="status"></div>
       <div id="jobCancelBox">
@@ -6303,6 +6304,7 @@ const ALERT_DEFS = [
   { key:'unassigned_scheduled', labelKey:'alertUnassignedScheduled' },
   { key:'clocked_in_finished',  labelKey:'alertClockedInFinished' },
   { key:'approved_unscheduled', labelKey:'alertApprovedUnscheduled' },
+  { key:'cancel_requested',     labelKey:'alertCancelRequested' },
   { key:'paid_then_declined',   labelKey:'alertPaidThenDeclined' },
   { key:'paid_then_cancelled',  labelKey:'alertPaidThenCancelled' },
   { key:'stage_stalled',        labelKey:'alertStageStalled' },
@@ -6355,6 +6357,7 @@ const ALERT_SEVERITY = {
   // -- money already at risk or already gone --
   dispute_open:          'critical', // a chargeback: the money is already gone, job still reads paid
   no_deposit:             'critical', // scheduled work with zero money down
+  cancel_requested:       'critical', // the customer asked to cancel: stop the order and the crew
   paid_then_declined:     'critical', // money collected on a job marked lost -- somebody owes somebody
   paid_then_cancelled:    'critical', // a cancelled job still holds money that has to go back
   payment_failed:         'critical', // a real charge attempt was declined or cancelled
@@ -6734,7 +6737,7 @@ const ALERT_TOPIC = {
   uncontacted_lead:'money', dispute_open:'money', unsigned_approved:'money',
   approved_unverified:'money', stale_quote:'money', no_deposit:'money',
   unverified_prices:'money', paid_then_declined:'money', payment_failed:'money',
-  paid_then_cancelled:'money',
+  paid_then_cancelled:'money', cancel_requested:'money',
   needs_reapproval:'money', material_over_budget:'money', job_overrun:'money',
   labour_over:'money', weekly_digest:'money',
   clocked_in_long:'field', clocked_in_finished:'field', unassigned_scheduled:'field',
@@ -9799,6 +9802,21 @@ async function loadJobCrewAccess(){
   }
 }
 
+let cancelAsks = [];
+/** Customers' requests to cancel that nobody has answered (r84). Empty, with no
+    warning, on a database that has not got the table. Never throws. */
+async function loadCancelRequests(){
+  if (!hasPerm('EDIT_JOBS')) return { data: [], error: null };
+  try {
+    const res = await pagedRows(() => db.from('job_cancel_requests')
+      .select('id, job_sync_id, asked_at, reason, phone_checked').is('resolved_at', null));
+    return isNotDeployedYet(res.error) ? { data: [], error: null } : res;
+  } catch (e) {
+    console.warn('loadCancelRequests failed:', e);
+    return { data: [], error: { message: String(e?.message || e) } };
+  }
+}
+
 async function loadAll(){
   const checkoutNote = await settleAfterCheckout();
   const service = await checkService();
@@ -9891,6 +9909,7 @@ async function loadAll(){
   // Alongside the big fetch rather than after it; awaited before first paint,
   // because the Needs-attention list reads it. Never rejects.
   const crewAccessLoad = loadJobCrewAccess();
+  const cancelAsksLoad = loadCancelRequests();
 
   const [j,e,r,i,x,p,o,tm,c,ti,mf,se,pay,fc,fjp] = await Promise.all([
     q('jobs', null, JOB_COLUMNS), q('employees'), q('fence_runs'),
@@ -9988,6 +10007,9 @@ async function loadAll(){
   reportLoadIssue('field changes', fc);
   reportLoadIssue('declined payments', fjp);
   reportLoadIssue('crew on jobs', await crewAccessLoad);
+  const asksRead = await cancelAsksLoad;
+  reportLoadIssue('cancellation requests', asksRead);
+  cancelAsks = asksRead.data || [];
   renderLoadWarnings();
 
   fieldChanges = fc && !fc.error ? (fc.data || []) : [];
@@ -11652,6 +11674,15 @@ function renderDash(){
         text: tr('alertTxtApprovedUnscheduled', days, name(j)), id: j.id, key:'approved_unscheduled:'+j.id, fp:j.quote_approved_at });
     });
 
+  // The customer asked to cancel from their quote page. Clears when the office
+  // cancels the job (dropCancelledJobAlerts) or keeps it.
+  if (alertOn('cancel_requested')) cancelAsks.forEach(c => {
+    const j = jobBySync(c.job_sync_id);
+    if (j) items.push({ urgent:true, severity:'critical',
+      text: tr('alertTxtCancelRequested', name(j), d(c.asked_at).toLocaleDateString(dateLocale())), id: j.id,
+      key:'cancel_requested:'+j.id, fp:c.asked_at });
+  });
+
   // Money came in and the job still ended up marked declined. Somebody owes
   // somebody: either the deposit needs refunding or the status is wrong.
   // A cancelled job whose kept amount is known is answered exactly by the
@@ -12091,7 +12122,7 @@ const BRIEFING_SECTION_BY_KEY = {
   no_deposit:'money', labour_over:'money', material_over_budget:'money',
   payment_failed:'money', unpaid:'money', paid_then_cancelled:'money',
   hoa_missing:'risks', permit_missing:'risks', locate_never_requested:'risks',
-  locate_expired:'risks', dispute_open:'risks', paid_then_declined:'risks',
+  locate_expired:'risks', dispute_open:'risks', paid_then_declined:'risks', cancel_requested:'risks',
   correction_disputed:'risks', needs_reapproval:'risks', unsigned_approved:'risks',
   // Was reaching 'risks' through the fallback, which is the right section
   // but the wrong route: the fallback is for a detector nobody has filed
@@ -24267,6 +24298,7 @@ async function showJob(id){
 
   // The cancellation panel reads openJob, so it is refreshed here rather
   // than left showing the previous job's state.
+  paintCancelRequest();
   loadCancelledLinks(openJob);
   showCancellationState();
 
@@ -24474,7 +24506,7 @@ function repaintJobSheetForLang(){
   const panels = [
     renderJobHeader, renderReadiness, renderQuoteBlock, paintContactState,
     paintJobReadouts, relabelJobLeadPicker, renderJobCrewAccess, paintJobRuns,
-    paintMaterialsWhen, renderJobExtras, paintCancelledNote, paintJobPhotos,
+    paintMaterialsWhen, renderJobExtras, paintCancelledNote, paintCancelRequest, paintJobPhotos,
     paintCancelLinks,
   ];
   if (jobLedgerFor === sid) panels.push(paintJobLedger);
@@ -29318,6 +29350,44 @@ async function cancelJob(){
   // The header, checklist and balance were drawn while the job was live.
   repaintJobSheetForLang();
   msg('cancelMsg', tr('cancelDone'), 'ok');
+}
+
+/* ---------- the customer asked to cancel (r84) ----------
+   Who asked, when and why, above the Cancel button that confirms it. The other
+   answer is "keep the job", after talking to them. */
+function paintCancelRequest(){
+  const el = $('jobCancelAsked');
+  if(!el) return;
+  const ask1 = openJob && !openJob.cancelled_at ? cancelAsks.find(c => c.job_sync_id === openJob.sync_id) : null;
+  if(!ask1){ el.className = ''; el.innerHTML = ''; return; }
+  const said = [tr('cancelAskedOn', new Date(ask1.asked_at).toLocaleDateString(dateLocale())),
+    ask1.reason ? tr('cancelAskedWhy', ask1.reason) : '',
+    ask1.phone_checked ? '' : tr('cancelAskedUnchecked')].filter(Boolean);
+  el.className = 'msg info';
+  el.innerHTML = said.map(s => `<div style="overflow-wrap:anywhere">${esc(s)}</div>`).join('')
+    + (canEdit() ? `<div style="margin-top:8px"><button class="btn btn-sm btn-grey" id="cancelAskedKeep" type="button">${esc(tr('cancelAskedKeep'))}</button></div>` : '');
+  $('cancelAskedKeep')?.addEventListener('click', keepJobAfterRequest);
+}
+
+async function keepJobAfterRequest(){
+  const job = openJob, asked = job && cancelAsks.find(c => c.job_sync_id === job.sync_id);
+  if(!asked || !canEdit()) return;
+  const ok = await ask({ title: tr('cancelAskedKeepTitle', job.customer_name || ''),
+    body: tr('cancelAskedKeepBody'), confirmLabel: tr('cancelAskedKeep') });
+  if(!ok) return;
+  const { data: who } = await db.auth.getUser();
+  const { error } = await db.from('job_cancel_requests')
+    .update({ resolved_at: new Date().toISOString(), resolved_by: who?.user?.id ?? null })
+    .eq('id', asked.id).is('resolved_at', null);
+  if(error){
+    if(openJob === job) msg('cancelMsg', plainError(error.message), 'err');
+    return;
+  }
+  cancelAsks = cancelAsks.filter(c => c !== asked);
+  await loadAll();
+  if(openJob !== job) return;
+  paintCancelRequest();
+  msg('cancelMsg', tr('cancelAskedKept'), 'ok');
 }
 
 /** Already cancelled: say so and put the buttons away. */

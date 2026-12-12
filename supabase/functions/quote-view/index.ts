@@ -23,6 +23,10 @@
  *                                           The answer carries `contractEmail`
  *                                           when THIS request's approval is the
  *                                           one that landed: see emailTheContract.
+ *   POST ?t=<token>  {action:"ask_to_cancel"[, phone4][, reason]}
+ *                                        -> records that the customer wants to
+ *                                           cancel and tells the office. Cancels
+ *                                           nothing: see askToCancel.
  *
  * Everything goes through an explicit whitelist. The jobs row also carries
  * labour rates, margins and markup; estimate lines carry supplier_unit_price,
@@ -1210,6 +1214,111 @@ async function readQuoteExpiry(
   return quoteExpiryOf(job, data, Date.now());
 }
 
+// ---------------------------------------------------------------------------
+// A CUSTOMER ASKS TO CANCEL (supabase_r84_customer_asks_to_cancel.sql).
+//
+// The request is recorded and the office is told. It does NOT cancel the job:
+// what is kept depends on materials and work only the office can confirm, and a
+// forwarded link must not be able to stop a crew.
+// ---------------------------------------------------------------------------
+const MAX_CANCEL_REASON_CHARS = 500;
+
+/** Only a job somebody agreed to and that is not over. */
+const canAskToCancel = (job: Record<string, unknown>) =>
+  !job.cancelled_at && !["COMPLETED", "DECLINED"].includes(String(job.status)) &&
+  !!(job.quote_approved_at || job.signed_at || job.reapproval_required_at);
+
+/**
+ * Whether a request is waiting: { askedAt } with null for none. null altogether
+ * when it could not be read, which includes a database without r84: the page
+ * then offers nothing.
+ */
+async function readCancelRequest(
+  admin: ReturnType<typeof createClient>,
+  job: { company_id: string; sync_id: string },
+): Promise<{ askedAt: string | null } | null> {
+  try {
+    const { data, error } = await admin.from("job_cancel_requests").select("asked_at")
+      .eq("company_id", job.company_id).eq("job_sync_id", job.sync_id)
+      .is("resolved_at", null).maybeSingle();
+    if (error) {
+      if (!["PGRST205", "42P01"].includes(String(error.code ?? ""))) console.error("quote-view cancel request", error.message);
+      return null;
+    }
+    return { askedAt: (data as { asked_at?: string } | null)?.asked_at ?? null };
+  } catch (e) {
+    console.error("quote-view cancel request", String((e as Error)?.message ?? e));
+    return null;
+  }
+}
+
+/**
+ * The last four digits of the phone on the job, checked exactly as an approval
+ * checks them and counted against the same five tries. null when they match or
+ * when the job has no phone to check; otherwise the refusal to send.
+ */
+async function refusedByPhone(
+  admin: ReturnType<typeof createClient>,
+  job: Record<string, unknown>,
+  phone4: unknown,
+): Promise<Response | null> {
+  const digits = String(job.phone ?? "").replace(/\D/g, "");
+  if (digits.length < 4) return null;
+  const locked = () => json({ error: "Too many attempts. Try again in a few minutes." }, 429);
+  const wrong = () => json({ code: "phone_mismatch", error: "Those last four digits don't match our records." }, 400);
+  if (job.quote_phone_locked_until && Date.parse(String(job.quote_phone_locked_until)) > Date.now()) return locked();
+  const gate = await admin.rpc("quote_phone_try", { jid: job.id });
+  if (gate.error || gate.data !== "OK") return gate.data === "LOCKED" ? locked() : wrong();
+  if (String(phone4 ?? "").replace(/\D/g, "") !== digits.slice(-4)) return wrong();
+  await admin.rpc("quote_phone_clear", { jid: job.id });
+  return null;
+}
+
+async function askToCancel(
+  admin: ReturnType<typeof createClient>,
+  // deno-lint-ignore no-explicit-any
+  job: any,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const notSaved = () =>
+    json({ error: "We could not send your request just now. Please try again, or call your contractor." }, 500);
+  // The page shows its cancelled notice for this code, whoever cancelled.
+  if (job.cancelled_at) return json({ code: "job_cancelled", error: "This job is already cancelled." }, 409);
+  if (!canAskToCancel(job)) {
+    return json({ code: "cannot_ask_to_cancel", error: "This job can't be cancelled from here. Contact your contractor." }, 409);
+  }
+  // Before the phone check, so a repeat never spends one of the tries.
+  const waiting = await readCancelRequest(admin, job);
+  if (!waiting) return notSaved();
+  if (waiting.askedAt) return json({ ok: true, askedAt: waiting.askedAt });
+
+  const refusal = await refusedByPhone(admin, job, body.phone4);
+  if (refusal) return refusal;
+
+  const reason = String(body.reason ?? "").replace(INVISIBLE_CHARS, "").trim().slice(0, MAX_CANCEL_REASON_CHARS);
+  const askedAt = new Date().toISOString();
+  const { error } = await admin.from("job_cancel_requests").insert({
+    company_id: job.company_id, job_sync_id: job.sync_id, asked_at: askedAt, reason: reason || null,
+    phone_checked: String(job.phone ?? "").replace(/\D/g, "").length >= 4,
+  });
+  // 23505: a second tab or a double tap got there first. That one told the office.
+  if (error?.code === "23505") {
+    return json({ ok: true, askedAt: (await readCancelRequest(admin, job))?.askedAt ?? askedAt });
+  }
+  if (error) {
+    console.error("quote-view cancel request", error.message);
+    return notSaved();
+  }
+  const who = String(job.customer_name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "A customer";
+  await alarmOffice(admin, job, false, {
+    title: "A customer wants to cancel",
+    body: `${who} asked to cancel their job from the quote page.` +
+      `${reason ? ` They wrote: "${reason.replace(/\s+/g, " ").slice(0, 120)}".` : ""} ` +
+      "It is not cancelled yet: open the job in the office to confirm it, and hold any material order.",
+  });
+  return json({ ok: true, askedAt });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
@@ -1288,6 +1397,7 @@ Deno.serve(async (req) => {
   // ------------------------------------------------------------- approve ---
   if (req.method === "POST") {
     const body = await req.json().catch(() => ({}));
+    if (body?.action === "ask_to_cancel") return await askToCancel(admin, job, body);
     if (body?.action !== "approve") return json({ error: "Unknown action." }, 400);
     const name = String(body?.name ?? "").trim().slice(0, 120);
     if (name.length < 2) return json({ error: "Type your name to approve." }, 400);
@@ -1658,7 +1768,7 @@ Deno.serve(async (req) => {
   }
 
   const [{ data: company }, figures, { data: runs }, { data: houseMarkers }, { data: conn },
-         signatureUrl, paymentMethods, jobPayLink, plan, license, expiryRead] =
+         signatureUrl, paymentMethods, jobPayLink, plan, license, expiryRead, cancelRequest] =
     await Promise.all([
       admin.from("companies").select("name, phone, email, logo_path").eq("id", job.company_id).single(),
       pageFigures(admin, job),
@@ -1708,6 +1818,7 @@ Deno.serve(async (req) => {
       // The licence number for the header. Its own read; see readLicense.
       readLicense(admin, job.company_id),
       readQuoteExpiry(admin, job),
+      canAskToCancel(job) ? readCancelRequest(admin, job) : Promise.resolve(null),
     ]);
 
   // The first open is worth knowing about; later opens are just reading.
@@ -1891,6 +2002,9 @@ Deno.serve(async (req) => {
     ...(workFinished && signedContract ? { signedAt: job.signed_at } : {}),
     // A calendar date (YYYY-MM-DD), only while the quote can expire at all.
     ...(validUntil ? { validUntil } : {}),
+    // Only when the customer may ask to cancel and a request can be recorded.
+    // askedAt is null until they have.
+    ...(cancelRequest ? { cancelRequest } : {}),
     // His own payment link, when it still asks for the right money. See the
     // payLink block above for the rule; absent means "do not draw one".
     ...(payLink ? { payLink } : {}),

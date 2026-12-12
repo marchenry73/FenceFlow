@@ -40,7 +40,13 @@
 - [x] (cycle 4, a510) Price range on lead.html. Each company types its own installed low and high price per foot in Settings, beside the get-a-quote link. Off by default, no SQL. Not built from the pricing tiers: those hold LABOUR only. OWNER: deploy lead-intake first, then the website.
   - [ ] By eye, light and dark, at 360px, en/es/fr: the price range box in Settings, and lead.html with the switch on.
   - [x] (cycle 4, a511) Found on the way: lead-intake's refusals reached Spanish and French homeowners in English. Fixed. Same deploy as above.
-- [ ] (r) Customer cancellation: the homeowner cannot ask to cancel or decline online, and is never shown the cancellation terms.
+- [x] (cycle 6, a516) Customer cancellation. On an agreed job that isn't finished, the quote page warns that cancelling can cost money, then lets the customer ask to cancel (same last-4-digits check as approving). The office gets a push, an alert and a note on the job sheet, and confirms with the existing Cancel button or presses "Keep the job". OFF until the owner runs `supabase_r84_customer_asks_to_cancel.sql` (needs r61 and r71), then deploys quote-view and the website.
+  - [x] (cycle 6) r84 also counts the three business days to the day the customer asked, not the day the office confirmed. Without it, a late confirmation would charge somebody who cancelled in time.
+  - [ ] (cycle 6) OWNER DECISION: the shipped contract says "There is no fixed cancellation fee", but the office works out $1 a foot on a cancellation. One of them is wrong. Until that is settled the customer is told cancelling can cost money, with no figure.
+  - [ ] (cycle 6) OWNER DECISION: should the job become cancelled by itself when the customer asks? Built so the office confirms, because a forwarded link must not be able to stop a crew.
+  - [ ] (cycle 6) A job approved only online seems to have no signed footage, so its $1 a foot comes to $0. Read in the code, not tested. The three business days also run from `signed_at` only, so an online-only approval never gets them: ordered materials would be charged on day one.
+  - [ ] (cycle 6) Not built: declining a quote that was never approved; showing the request in the phone app (it only gets the push).
+  - [ ] By eye, after the SQL is run, light and dark, at 360px, en/es/fr: "Need to cancel?" at the bottom of quote.html, and the blue note in the job sheet's Cancel panel.
 - [ ] (r) Sending the finished-job photos to the customer: not built.
 - [ ] (r) 1099, W-2 and pay stub documents: not built. Needs the owner's accountant first.
 - [ ] (r) Re-approval email after a drawing change: the office must press a button; nothing is automatic, and the app has nothing.
