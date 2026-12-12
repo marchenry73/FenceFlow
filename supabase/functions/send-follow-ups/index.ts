@@ -481,8 +481,27 @@ Deno.serve(async (req) => {
         continue;
       }
 
+      // Customers who asked to cancel and have not been answered (r84). "The
+      // next step is the deposit" is the wrong letter to send them; once the
+      // office answers, the job is cancelled or chased as before. A database
+      // without r84 has no such requests. Any other failed read skips the
+      // company, like every other read here: nothing is claimed, so whatever is
+      // due still goes out next run.
+      const { data: asks, error: asksErr } = await pagedRows<{ job_sync_id: string }>(() => db
+        .from("job_cancel_requests")
+        .select("job_sync_id")
+        .eq("company_id", companyId)
+        .is("resolved_at", null));
+      if (asksErr && !["PGRST205", "42P01"].includes(String(asksErr.code ?? ""))) {
+        console.error("send-follow-ups: read cancel requests", companyId, asksErr.message ?? String(asksErr));
+        results.push({ company_id: companyId, skipped: "could not read requests to cancel" });
+        continue;
+      }
+      const askedToCancel = new Set(asks.map((a) => a.job_sync_id));
+
       for (const j of jobs) {
         if (remaining <= 0 || mailErrors.length) break;
+        if (askedToCancel.has(j.sync_id)) continue;
         const due = dueFollowUp(j, settings, now);
         if (!due) continue;
         if (!timeLeft()) break; // before the claim, so nothing is left claimed-but-unsent

@@ -3550,3 +3550,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-12, cycle 7, second item: a reply saved as a draft is still a reply when you open it again.** It used to turn into a new email, outside the customer's conversation. A forward you reopen now tells you its files were not kept. Not looked at in a browser.
   - **You need to:** deploy the website. No SQL.
 
+- **2026-12-12, cycle 8 (review of the earlier work): three things your customers would have noticed.** When a payment failed, the quote page could show them messages meant for you, such as "Reconnect Square from the Billing tab", or English on a Spanish or French page. A customer who approved a job you had marked Declined stayed under Lost. And a customer who had asked to cancel could still get an email asking for the deposit. All three are fixed, and the office's "who would be emailed" list now matches who really is. Tests pass (4422 pass, 0 fail, 130 skipped); not looked at in a browser.
+  - **You need to:** deploy create-payment-link, quote-view and send-follow-ups, then the website. No new SQL.
+  - **Please decide:** your right-to-cancel clause gives the customer three business days, but the office only counts them from a signature in person. Someone who approves online gets none, and could be charged for materials on day one. Should online approval start the three days too?
+  - **Please decide:** if a customer approved and you then mark the job Declined, they can still pay the deposit. Should Declined close the payment links, as cancelling does?
+

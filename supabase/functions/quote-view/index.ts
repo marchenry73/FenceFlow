@@ -1492,7 +1492,7 @@ Deno.serve(async (req) => {
           if (gate.data === "LOCKED") {
             return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
           }
-          return json({ error: "Those last four digits don't match our records." }, 400);
+          return json({ code: "phone_mismatch", error: "Those last four digits don't match our records." }, 400);
         }
 
         const submitted = String(body?.phone4 ?? "").replace(/\D/g, "");
@@ -1502,8 +1502,8 @@ Deno.serve(async (req) => {
           // is never reached when there isn't one) and "quote not found"
           // (handled earlier, above). None of them may be told apart by
           // wording, or the wording itself becomes a way to learn the phone
-          // number four attempts at a time.
-          return json({ error: "Those last four digits don't match our records." }, 400);
+          // number four attempts at a time. The code is the same for both too.
+          return json({ code: "phone_mismatch", error: "Those last four digits don't match our records." }, 400);
         }
         // Right answer: a stranger's earlier near-misses on this same job
         // must not carry forward and count against the person who just got
@@ -1671,9 +1671,11 @@ Deno.serve(async (req) => {
         // the signature it was sent with.
         ...(signaturePath ? { quote_approved_signature_path: signaturePath } : {}),
         ...(approvedWithoutPhoneCheck ? { quote_approved_without_phone_check: true } : {}),
-        // Approval is acceptance. DRAFT/SENT move forward; anything already
-        // further along (deposit paid, completed) is left exactly where it is.
-        ...(["DRAFT", "SENT"].includes(job.status) ? { status: "ACCEPTED" } : {}),
+        // Approval is acceptance. DRAFT/SENT move forward, and so does DECLINED:
+        // a customer who said no and then approves has changed their mind, and a
+        // job left as declined is filed under Lost while they wait for a crew.
+        // Anything further along (completed) is left exactly where it is.
+        ...(["DRAFT", "SENT", "DECLINED"].includes(job.status) ? { status: "ACCEPTED" } : {}),
       };
       // First signature wins, in the database rather than by the read above:
       // two approvals in flight at once both saw "not approved yet", and the

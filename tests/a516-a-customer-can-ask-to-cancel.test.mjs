@@ -183,6 +183,7 @@ test("the page names the cost first, sends the request and says it went, in ever
     assert.equal(p.els.cancelAskDone.style.display, "");
     assert.match(p.els.cancelAskDone.textContent, /TESTONLY Fence Co/);
     assert.equal(p.els.payBtn.style.display, "none");
+    assert.equal(p.els.payHow?.style.display, "none", "nor Zelle, a check or any other way to pay");
     assert.equal(w.t.job_cancel_requests.length, 1);
   }
   const w = world({ status: "COMPLETED" });

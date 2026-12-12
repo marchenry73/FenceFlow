@@ -3775,3 +3775,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** the answered message is worked out, not stored, so in a long conversation it may be a neighbouring one. Answer: any of them keeps the reply in the conversation, and it needs no SQL. If the conversation can't be read, the draft stays closed rather than opening as a new email.
 - **Tests:** 6 new. With the lookup switched off, 3 fail. Same full run as above.
 - **Not checked:** a browser, a real mailbox.
+
+## 2026-12-12, cycle 8: independent review (a519, a520, a521)
+- **What:** (1) Refusals on the quote page are codes the page says in the reader's language; the office's and the processor's own words stay in the function log. The catch in create-payment-link read a variable declared inside the try, so a crash threw again and nobody got an answer. (2) Approving a declined job makes it ACCEPTED. (3) While a request to cancel waits, send-follow-ups passes that customer over and the quote page hides every way to pay. (4) `website/js/lib/follow-ups.mjs` had missed cycle 1's cancelled/declined rule, so the office's preview disagreed with the sender; a521 now compares the two copies over 30 cases.
+- **Strongest argument against:** a failed read of the cancel requests now skips the whole company for that run. Answer: nothing is claimed, so the letters go next hour, and a missing table does not count as a failure.
+- **A mistake of mine, caught by an existing test:** the first version also removed the sentence naming the agreed price while a new price waits. The test was right; the sentence is back, worded for the customer, and the page has its own translation.
+- **Tests:** 15 new. Without the fixes 5 of 6 (a519), 1 of 4 (a520) and 3 of 5 (a521) fail. One line added to a516's test, and an empty `cancelAsks` to a91's page stand-in; nothing weakened. Full suite: 4555 tests, 4422 pass, 0 fail, 130 skipped, 3 todo. Gates 28/28.
+- **Left for the owner, in NIGHT_SHIFT.md:** the three business days for online-only approvals, and whether Declined should close payment links.
+- **Not checked:** a browser, 360px or dark mode by eye, real Stripe, Square or mail, Deno types, Android (still no SDK path here). The new Spanish and French sentence has not been read by a native speaker.

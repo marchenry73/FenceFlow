@@ -724,6 +724,9 @@ function openLinkRefusal(
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
+  // Which door the caller came through decides what an error may say. Outside
+  // the try, because the catch reads it.
+  let publicDoor = false;
   try {
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -731,8 +734,6 @@ Deno.serve(async (req) => {
     );
 
     const body = await req.json().catch(() => ({}));
-    // Which door the caller came through decides what an error may say.
-    let publicDoor = false;
 
     // ---- door two: a homeowner holding a quote link ----------------------
     //
@@ -742,7 +743,7 @@ Deno.serve(async (req) => {
     if (body?.quoteToken) {
       publicDoor = true;
       const tok = String(body.quoteToken).trim();
-      if (!/^[0-9a-f-]{36}$/.test(tok)) return json({ error: "That link is not valid." }, 400);
+      if (!/^[0-9a-f-]{36}$/.test(tok)) return json({ code: "quote_unavailable", error: "That link is not valid." }, 400);
       const tokenColumns =
         "sync_id, company_id, customer_name, deposit_amount, contract_total, amount_paid, refunded_amount, deleted_at, quote_approved_at, cancelled_at, status";
       let { data: qjob, error: qjobError } = await admin
@@ -752,7 +753,8 @@ Deno.serve(async (req) => {
       if (qjobError && lacksAcceptanceColumns(qjobError)) {
         ({ data: qjob } = await admin.from("jobs").select(tokenColumns).eq("quote_token", tok).maybeSingle());
       }
-      if (!qjob || qjob.deleted_at) return json({ error: "That quote is no longer available." }, 404);
+      const unavailable = () => json({ code: "quote_unavailable", error: "That quote is no longer available." }, 404);
+      if (!qjob || qjob.deleted_at) return unavailable();
 
       // Paying is a commitment, so it goes behind the same door as approving.
       //
@@ -776,7 +778,7 @@ Deno.serve(async (req) => {
         // up, for the balance only. Nobody is being committed to anything
         // there; it is a debt that already exists.
         const owesOnSignedContract = body.kind === "balance" && qjob.status === "COMPLETED" && signedInPerson(qjob);
-        if (!owesOnSignedContract) return json({ error: "That quote is no longer available." }, 404);
+        if (!owesOnSignedContract) return unavailable();
       }
 
       // The office cancelled this job (a date; the status and the approval stay
@@ -828,16 +830,16 @@ Deno.serve(async (req) => {
         ? deposit.due
         : deposit.balance;
       const cents = Math.round(dollars * 100);
-      if (cents < 50) return json({ error: "There is nothing to pay on this quote yet." }, 400);
+      if (cents < 50) return json({ code: "nothing_to_pay", error: "There is nothing to pay on this quote yet." }, 400);
 
-      return await makeLink(admin, {
+      return await withoutOfficeWords(await makeLink(admin, {
         companyId: qjob.company_id,
         jobSyncId: qjob.sync_id,
         amount: cents,
         kind: kindWanted,
         description: "Fence work — " + (qjob.customer_name || "deposit"),
         publicDoor: true,
-      });
+      }));
     }
 
     // ---- door three: the database, when a job is cancelled or deleted ------
@@ -905,18 +907,31 @@ Deno.serve(async (req) => {
     });
   } catch (e) {
     // The real reason goes to the function log, where somebody who can act
-    // on it will read it. A homeowner holding a quote link gets a sentence
-    // written for them; a signed-in contractor gets the processor's own
-    // wording, which is usually the instruction they need ("reconnect
-    // Square"). Neither gets a table name.
+    // on it will read it. A homeowner holding a quote link gets a code, and
+    // the page says it in their language; a signed-in contractor gets the
+    // processor's own wording, which is usually the instruction they need
+    // ("reconnect Square"). Neither gets a table name.
     console.error("create-payment-link", (e as Error).message);
-    return json({
-      error: publicDoor
-        ? "Could not open the payment page right now. Please try again in a moment, or contact your contractor."
-        : (e as Error).message,
-    }, 500);
+    return json(publicDoor ? { code: PAGE_NOT_OPENED } : { error: (e as Error).message }, 500);
   }
 });
+
+const PAGE_NOT_OPENED = "payment_page_unavailable";
+
+/**
+ * makeLink's answer as a homeowner may see it. Its refusals are written for the
+ * office ("reconnect Square from the Billing tab") or are the processor's own
+ * words about the contractor's account. She gets the code, which quote.html
+ * says in her language, and the sentence goes to the log. Done once on the way
+ * out, so a refusal added later cannot reach her either. The one sentence kept
+ * is the waiting new price, which is worded for her and names what she agreed to.
+ */
+async function withoutOfficeWords(res: Response): Promise<Response> {
+  if (res.ok) return res;
+  const { code, error } = await res.json().catch(() => ({})) as { code?: string; error?: string };
+  console.error("create-payment-link quote page", res.status, code ?? "", error ?? "");
+  return json({ code: code ?? PAGE_NOT_OPENED, ...(code === "reapproval_pending" ? { error } : {}) }, res.status);
+}
 
 /**
  * The one implementation of "produce a checkout for this job on this
@@ -1217,7 +1232,10 @@ async function makeLink(
       if (reapprovalCap != null && (plan.code === "over_owed" || plan.code === "over_owed_with_open_links")) {
         return json({
           code: "reapproval_pending",
-          error: "This job is waiting for the customer to approve a new price, so a link cannot ask for " +
+          error: publicDoor
+            ? "The price changed after you approved it. Please approve the new price first. " +
+              "You have agreed to " + reapprovalCap.toFixed(2) + " so far."
+            : "This job is waiting for the customer to approve a new price, so a link cannot ask for " +
             "more than the " + reapprovalCap.toFixed(2) + " they already agreed to. Ask them to approve " +
             "the new drawing, or lower the amount.",
         }, 400);

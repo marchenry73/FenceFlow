@@ -60,6 +60,9 @@ export function dueFollowUp(job, settings, now) {
   if (job.is_test_fixture) return null;
   if (job.opted_out_at) return null;
   if (!job.email) return null;
+  // Over, whichever side ended it. Cancelling leaves the status as it was, so
+  // both have to be asked: every rule below would otherwise go on chasing.
+  if (job.cancelled_at || job.status === "DECLINED") return null;
 
   /* The work is finished: ask for a review. First, because completion is
      the furthest-along state. Kept character-for-character in step with

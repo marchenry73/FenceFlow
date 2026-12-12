@@ -7641,11 +7641,14 @@ function renderFollowUps(){
   // more than that this can only ever OVER-count, never under -- which is the
   // safe direction for a number somebody is deciding to switch sending on by.
   const alreadySent = new Set((followUpLog || []).map(r => r.job_sync_id + '|' + r.kind));
+  // The sender passes over a customer whose request to cancel is waiting (r84).
+  const askedToCancel = new Set(cancelAsks.map(c => c.job_sync_id));
+  const chasedJobs = (jobs || []).filter(j => !askedToCancel.has(j.sync_id));
   const waitingFor = (def) => {
     const only = { ...s, enabled: true };
     for (const other of FOLLOW_UP_KIND_DEFS) only[other.enabledField] = other.key === def.key;
     let n = 0;
-    for (const j of jobs || []) {
+    for (const j of chasedJobs) {
       if (alreadySent.has(j.sync_id + '|' + def.key)) continue;
       if (dueFollowUp(j, only, nowForPreview)) n++;
     }
@@ -7682,7 +7685,7 @@ function renderFollowUps(){
     const day = new Date(r.sent_at); const today = new Date();
     return day.getUTCFullYear() === today.getUTCFullYear() && day.getUTCMonth() === today.getUTCMonth() && day.getUTCDate() === today.getUTCDate();
   }).length;
-  const preview = previewDueFollowUps(jobs || [], s, new Date(), sentToday);
+  const preview = previewDueFollowUps(chasedJobs, s, new Date(), sentToday);
   const previewEl = $('fuPreviewRows'), previewEmpty = $('fuPreviewEmpty');
   if (previewEl) {
     previewEl.innerHTML = preview.map(p => {

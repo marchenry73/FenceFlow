@@ -446,6 +446,7 @@ const L = {
     approvalError: 'Could not record the approval.',
     quoteChanged: 'This quote was updated after you opened it. Reload the page to see the current price, then approve.',
     paymentPageError: 'Could not open the payment page.',
+    approveNewPriceFirst: 'The price changed after you approved it. Reload this page and approve the new price first.',
     phoneLast4Label: 'Last 4 digits of your phone number on file',
     phoneLast4Placeholder: '1234',
     phoneLast4Missing: 'Enter the last 4 digits of your phone number.',
@@ -589,6 +590,7 @@ const L = {
     approvalError: 'No se pudo registrar la aprobación.',
     quoteChanged: 'Este presupuesto se actualizó después de que lo abrió. Recargue la página para ver el precio actual y luego apruébelo.',
     paymentPageError: 'No se pudo abrir la página de pago.',
+    approveNewPriceFirst: 'El precio cambió después de que usted lo aprobó. Vuelva a cargar esta página y apruebe primero el nuevo precio.',
     phoneLast4Label: 'Últimos 4 dígitos del teléfono registrado',
     phoneLast4Placeholder: '1234',
     phoneLast4Missing: 'Escriba los últimos 4 dígitos de su teléfono.',
@@ -715,6 +717,7 @@ const L = {
     approvalError: 'Impossible d’enregistrer la validation.',
     quoteChanged: 'Ce devis a été modifié après son ouverture. Rechargez la page pour voir le prix actuel, puis validez-le.',
     paymentPageError: 'Impossible d’ouvrir la page de paiement.',
+    approveNewPriceFirst: 'Le prix a changé après votre approbation. Rechargez cette page et approuvez d’abord le nouveau prix.',
     phoneLast4Label: '4 derniers chiffres du téléphone enregistré',
     phoneLast4Placeholder: '1234',
     phoneLast4Missing: 'Saisissez les 4 derniers chiffres de votre téléphone.',
@@ -1029,7 +1032,9 @@ async function load(){
   try{ r=await fetch(API+'/quote-view?t='+encodeURIComponent(token)); }
   catch(e){ fail(tr('noServer')); return; }
   const j=await r.json().catch(()=>({}));
-  if(!r.ok){ fail(j.error||tr('quoteUnavailable')); return; }
+  // 400 and 404 are the server saying there is no such quote. Anything else is
+  // a fault on our side, and must not read as a quote that was withdrawn.
+  if(!r.ok){ fail(tr(r.status===400||r.status===404 ? 'quoteUnavailable' : 'genericError')); return; }
   quote=j;
   render();
   renderCancelAsk();
@@ -2253,6 +2258,10 @@ async function openPaymentPage(){
     body:JSON.stringify({quoteToken:token,kind:quote&&quote.workFinished?'balance':'deposit'})});
   const j=await r.json().catch(()=>({}));
   if(j.code==='job_cancelled') throw new Error(cancelledText());
+  if(j.code==='quote_unavailable') throw new Error(tr('quoteUnavailable'));
+  // Paid since this page was opened, here or by another way.
+  if(j.code==='nothing_to_pay'||j.code==='paid_in_full') throw new Error(tr('nothingLeftToPay')+'.');
+  if(j.code==='reapproval_pending') throw new Error(tr('approveNewPriceFirst'));
   if(!r.ok||!j.url) throw new Error(j.error||tr('paymentPageError'));
   location.href=j.url;
 }
@@ -2312,18 +2321,13 @@ async function doApprove(thenPay){
     if(j.code==='job_cancelled') throw new Error(cancelledText());
     if(j.code==='quote_expired') throw new Error(expiredText());
     if(!r.ok){
-      // The server's own wording already refuses to say whether the digits
-      // were wrong, there was no phone on file, or the quote didn't exist --
-      // that's the point, and this page repeats it verbatim rather than
-      // re-deciding what the homeowner gets told. 429, and the two signature
-      // refusals, are the exceptions: each is its own actionable sentence,
-      // translated, because they are new (item C3) and a customer needs to
-      // know which of "too big", "not an image" or "not available right now"
-      // just happened, not just that something did.
-      const bySignatureCode = j.code==='signature_invalid' ? tr('signatureRejected')
-        : j.code==='signature_unavailable' ? tr('signatureUnavailable')
-        : null;
-      throw new Error(r.status===429 ? tr('phoneLast4Locked') : (bySignatureCode||j.error||tr('approvalError')));
+      // Each refusal has a code, and the sentence for it is this page's own, in
+      // the reader's language. The server's English is the last resort and only
+      // for somebody reading English: it used to be printed on every page.
+      const known = { signature_invalid:'signatureRejected', signature_unavailable:'signatureUnavailable',
+        phone_mismatch:'phoneLast4Wrong', price_below_agreed:'approveBlocked', quote_not_ready:'approveNotReady' }[j.code]
+        || (r.status===429 ? 'phoneLast4Locked' : r.status===404 ? 'quoteUnavailable' : '');
+      throw new Error(known ? tr(known) : (LANG==='en' && j.error) || tr('approvalError'));
     }
     // The exact bytes just sent -- never a re-fetch of something that could,
     // in principle, have changed between the request and this line.
@@ -2416,6 +2420,7 @@ function renderCancelAsk(){
   // Not while a cancellation is waiting: she would be paying for a job she
   // has just asked to stop.
   $('payBtn').style.display='none';
+  $('payHow').style.display='none';
 }
 
 async function askToCancel(){
