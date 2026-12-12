@@ -6095,7 +6095,8 @@ function ask({ title, body, confirmLabel = tr('askConfirmBtn'), danger = false }
   });
 }
 const money = n => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n||0);
-const esc = s => (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// String(): a number handed to it threw, and took the rest of the page's loading with it.
+const esc = s => String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => { const n=parseFloat(v); return isNaN(n)?0:n; };
 /* HOURS AS PEOPLE READ THEM. A clocked-hours figure in the office language's
    own number style, always `digits` decimals: "7.5" in English and Spanish,
@@ -7899,7 +7900,7 @@ function renderFollowUps(){
         esc(waiting ? tr('fuRuleWaiting', waiting) : tr('fuRuleWaitingNone'))}</span>
       <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px">
         ${esc(tr(def.delayLabelKey))}
-        <input type="number" min="0" step="1" style="width:70px" data-fu-delay="${esc(def.key)}" value="${esc(delay)}" ${editable ? '' : 'disabled'}>
+        <input type="number" min="0" step="1" style="width:70px" data-fu-delay="${esc(def.key)}" value="${esc(String(delay ?? ''))}" ${editable ? '' : 'disabled'}>
       </label>
     </div>`;
   }).join('');
@@ -8838,10 +8839,12 @@ async function boot(){
   // Before loadAll, so the seat table knows whether to draw its "Company
   // email" column the first time it renders. One small RPC; it never throws.
   await initMail();
-  await loadAll();
-  // After the jobs, whose names it lists. A chat that cannot be reached must
-  // never stop the office opening.
-  crewChat.start().catch(e => console.error('crew chat did not start:', e));
+  try { await loadAll(); }
+  finally {
+    // After the jobs, whose names it lists. Neither may stop the other: a
+    // panel that fails to load, or a chat that cannot be reached.
+    crewChat.start().catch(e => console.error('crew chat did not start:', e));
+  }
 }
 
 function repaintChatForLang(){ crewChat.repaint(); }

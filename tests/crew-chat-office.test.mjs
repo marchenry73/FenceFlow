@@ -73,3 +73,12 @@ test('the team chat is sent with no job', async t => {
   const p = page(t); await p.chat.start(); await p.open('team'); await p.send('shop at 7');
   assert.equal(p.sends()[0].p_job_sync_id, null);
 });
+test('a number on the page cannot stop the rest of it loading, and the chat starts either way', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../website/dashboard.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const esc = new Function(page.match(/^const esc = .*$/m)[0] + ' return esc;')();
+  assert.equal(esc(3), '3'); // the follow-up delay, 12 Dec 2026
+  assert.equal(esc(null), '');
+  assert.equal(esc('<a "b">'), '&lt;a &quot;b&quot;&gt;');
+  assert.match(page, /try \{ await loadAll\(\); \}\n  finally \{[\s\S]{0,260}crewChat\.start\(\)/);
+});

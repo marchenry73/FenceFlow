@@ -666,7 +666,7 @@ function gateProblems(src) {
   if (!/db\.rpc\('can_use_company_mail'\)/.test(sec)) out.push("gate not asked");
   if (!/canUseMail = !error && data === true;/.test(sec)) out.push("gate not exact");
   if (!/\['dash','jobs','mail',/.test(src)) out.push("switchTab does not know the tab");
-  if (!/await initMail\(\);\s*await loadAll\(\);/.test(src)) out.push("initMail not before loadAll");
+  if (!/await initMail\(\);\s*(?:try \{ )?await loadAll\(\);/.test(src)) out.push("initMail not before loadAll");
   return out;
 }
 
