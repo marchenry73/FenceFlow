@@ -337,6 +337,12 @@ object SupabaseModule {
             .select { filter { eq("company_id", companyId) } }
             .decodeList<CloudProfile>()
 
+    @Serializable
+    private data class TouchedId(val id: String = "")
+
+    /** The server changed nobody. No message of its own: the screen words it. */
+    class AccessRefused : Exception()
+
     /**
      * Changes one person's access.
      *
@@ -346,14 +352,17 @@ object SupabaseModule {
      * rejected. Hiding the screen is a courtesy to honest people, not the lock.
      */
     suspend fun updateMemberAccess(userId: String, role: UserRole, overrides: String) {
-        client.postgrest.from("profiles").update(
+        val changed = client.postgrest.from("profiles").update(
             buildJsonObject {
                 put("role", role.name)
                 put("permission_overrides", overrides)
             }
         ) {
+            select(io.github.jan.supabase.postgrest.query.Columns.list("id"))
             filter { eq("id", userId) }
-        }
+        }.decodeList<TouchedId>()
+        // A refusal here is no row and no error, and used to read as saved.
+        if (changed.isEmpty()) throw AccessRefused()
     }
 
     /** Creates a new company and makes the current user its OWNER. */

@@ -38,6 +38,9 @@ import kotlinx.serialization.json.put
  */
 object CancellationApi {
 
+    @Serializable
+    private data class Touched(@SerialName("sync_id") val syncId: String = "")
+
     /** What a cancellation keeps and what goes back, straight from r45. */
     @Serializable
     data class Terms(
@@ -183,13 +186,17 @@ object CancellationApi {
                         put("cancellation_code", code)
                     }
                 ) {
+                    select(Columns.list("sync_id"))
                     filter {
                         eq("company_id", companyId)
                         eq("sync_id", jobSyncId)
                     }
-                }
+                }.decodeList<Touched>()
             }.fold(
-                onSuccess = { CancelResult.Ok },
+                // No row and no error is how the server says "not yours to
+                // change" or "never heard of it". The customer was about to be
+                // written to on the strength of it.
+                onSuccess = { if (it.isEmpty()) CancelResult.Failed(null) else CancelResult.Ok },
                 onFailure = { CancelResult.Failed(it.message) },
             )
         }
