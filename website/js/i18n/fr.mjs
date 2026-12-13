@@ -1035,6 +1035,8 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     settingsOtAfterMsg:'Les heures supplémentaires doivent commencer entre 1 et 168 heures par semaine — un 0 ferait de chaque heure une heure supplémentaire. Rien n’a été enregistré.',
     settingsOtMultMsg:'Le multiplicateur des heures supplémentaires doit être entre 1 et 3 — un 0 ne paierait rien pour une heure supplémentaire. Rien n’a été enregistré.',
     settingsGateRateMsg:'Un tarif de portail ne peut pas être négatif — il est copié sur chaque nouveau chantier. Rien n’a été enregistré.',
+    numRangeErr:'%s doit être entre %s et %s. Rien n’a été enregistré.',
+    numBelowZeroErr:'%s ne peut pas être négatif. Rien n’a été enregistré.',
     settingsWasteMsg:'La perte doit être entre 0 et 100 pour cent. Rien n’a été enregistré.',
     settingsPaceHead:'La vitesse de pose de votre équipe',
     settingsPaceNote:'C’est un calendrier, pas un prix. FenceFlowApp divise les pieds de clôture d’un chantier par ce nombre pour dire combien de jours les travaux prennent, et cela n’atteint aucun devis ni la paie de personne. Laissez-le vide et le téléphone utilise 125 pi par jour. Cela atteint le téléphone d’un propriétaire ou d’un gérant — le téléphone d’un membre de l’équipe reste à 125, parce que la courte liste de réglages qu’un téléphone d’équipe peut lire ne comprend pas celui-ci. Les heures de la journée de travail et le temps de pause restent sur chaque téléphone.',

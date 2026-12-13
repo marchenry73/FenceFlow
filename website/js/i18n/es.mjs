@@ -1035,6 +1035,8 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     settingsOtAfterMsg:'El tiempo extra tiene que empezar entre 1 y 168 horas por semana — un 0 ahí convertiría cada hora en tiempo extra. No se guardó nada.',
     settingsOtMultMsg:'El multiplicador de tiempo extra tiene que estar entre 1 y 3 — un 0 ahí no pagaría nada por una hora extra. No se guardó nada.',
     settingsGateRateMsg:'Una tarifa de portón no puede ser negativa — se copia en cada trabajo nuevo. No se guardó nada.',
+    numRangeErr:'%s tiene que estar entre %s y %s. No se guardó nada.',
+    numBelowZeroErr:'%s no puede ser menor que cero. No se guardó nada.',
     settingsWasteMsg:'El desperdicio tiene que estar entre 0 y 100 por ciento. No se guardó nada.',
     settingsPaceHead:'Qué tan rápido instala su cuadrilla',
     settingsPaceNote:'Es un calendario, no un precio. FenceFlowApp divide los pies de cerca de un trabajo entre esta cifra para decir cuántos días toma la obra, y no llega a ninguna cotización ni al pago de nadie. Déjelo vacío y el teléfono usa 125 pies por día. Llega al teléfono de un dueño o de un gerente — el teléfono de un miembro de la cuadrilla se queda en 125, porque la lista corta de ajustes que un teléfono de cuadrilla puede leer no incluye este. Las horas del día de trabajo y el tiempo de descanso se quedan en cada teléfono.',

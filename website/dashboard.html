@@ -4142,15 +4142,15 @@
             <span id="s_emailOwnerNote" style="display:none;font-size:12px;color:var(--muted)" data-t="settingsEmailOwnerOnly">Only the owner can change this.</span>
           </div>
           <div><label data-t="settingsLabelLicense">License number</label><input id="s_license"></div>
-          <div><label data-t="settingsLabelTax">Tax rate (%)</label><input id="s_tax" type="number" step="0.1"></div>
-          <div><label data-t="settingsLabelMarkup">Markup (%)</label><input id="s_markup" type="number" step="0.1"></div>
-          <div><label data-t="settingsLabelLabor">Labor rate ($/ft)</label><input id="s_labor" type="number" step="0.1"></div>
-          <div><label data-t="settingsLabelSpacing">Post spacing (ft)</label><input id="s_spacing" type="number" step="0.1"></div>
-          <div><label data-t="settingsLabelBags">Concrete bags/post</label><input id="s_bags" type="number" step="0.1"></div>
-          <div><label data-t="settingsLabelPanelW">Panel width (ft)</label><input id="s_pw" type="number" step="0.1"></div>
-          <div><label data-t="settingsLabelPanelH">Panel height (ft)</label><input id="s_ph" type="number" step="0.1"></div>
-          <div><label data-t="settingsLabelMinCharge">Minimum job charge ($)</label><input id="s_min" type="number" step="1"></div>
-          <div><label data-t="settingsLabelMinLaborCharge">Minimum labor charge ($)</label><input id="s_min_labor" type="number" step="1"></div>
+          <div><label data-t="settingsLabelTax">Tax rate (%)</label><input id="s_tax" type="number" min="0" max="30" step="0.1"></div>
+          <div><label data-t="settingsLabelMarkup">Markup (%)</label><input id="s_markup" type="number" min="0" max="1000" step="0.1"></div>
+          <div><label data-t="settingsLabelLabor">Labor rate ($/ft)</label><input id="s_labor" type="number" min="0" step="0.1"></div>
+          <div><label data-t="settingsLabelSpacing">Post spacing (ft)</label><input id="s_spacing" type="number" min="1" max="20" step="0.1"></div>
+          <div><label data-t="settingsLabelBags">Concrete bags/post</label><input id="s_bags" type="number" min="0" max="50" step="0.1"></div>
+          <div><label data-t="settingsLabelPanelW">Panel width (ft)</label><input id="s_pw" type="number" min="1" max="40" step="0.1"></div>
+          <div><label data-t="settingsLabelPanelH">Panel height (ft)</label><input id="s_ph" type="number" min="1" max="20" step="0.1"></div>
+          <div><label data-t="settingsLabelMinCharge">Minimum job charge ($)</label><input id="s_min" type="number" min="0" step="1"></div>
+          <div><label data-t="settingsLabelMinLaborCharge">Minimum labor charge ($)</label><input id="s_min_labor" type="number" min="0" step="1"></div>
           <!-- GATE RATE AND WASTE, WHICH THE SETUP WIZARD COULD ALWAYS SET AND
                THIS PANEL COULD NOT. Both are read by createJob/the New client
                wizard off company_settings (settingOr(stored,'gate_rate',20)),
@@ -4777,15 +4777,15 @@
       <div class="readout" id="j_total_readout" style="margin-bottom:10px"></div>
       <p class="sub" id="j_priced_by_readout" style="margin-top:0"></p>
       <div class="row3">
-        <div><label data-t="jobLabelTaxRate">Tax rate (%)</label><input id="j_tax_rate_percent" type="number" step="0.1"></div>
-        <div><label data-t="jobLabelMarkup">Markup (%)</label><input id="j_markup_percent" type="number" step="0.1"></div>
-        <div><label data-t="jobLabelDiscount">Discount (%)</label><input id="j_discount_percent" type="number" step="0.1"></div>
+        <div><label data-t="jobLabelTaxRate">Tax rate (%)</label><input id="j_tax_rate_percent" type="number" min="0" max="30" step="0.1"></div>
+        <div><label data-t="jobLabelMarkup">Markup (%)</label><input id="j_markup_percent" type="number" min="0" max="1000" step="0.1"></div>
+        <div><label data-t="jobLabelDiscount">Discount (%)</label><input id="j_discount_percent" type="number" min="0" max="100" step="0.1"></div>
         <div><label data-t="jobLabelJobType">Job type</label><select id="j_job_type">
           <option value="" data-t="jobTypeUnset">Not set</option>
           <option value="RESIDENTIAL" data-t="jobTypeResidential">Residential</option>
           <option value="COMMERCIAL" data-t="jobTypeCommercial">Commercial</option>
           <option value="OTHER" data-t="jobTypeOther">Other</option></select></div>
-        <div><label data-t="jobLabelLaborRate">Labor $/ft</label><input id="j_labor_rate_per_ft" type="number" step="0.1"></div>
+        <div><label data-t="jobLabelLaborRate">Labor $/ft</label><input id="j_labor_rate_per_ft" type="number" min="0" step="0.1"></div>
         <div><label data-t="jobLabelLaborFlat">Labor flat fee ($)</label><input id="j_labor_flat_fee" type="number" step="1"></div>
         <!-- HIDDEN, NOT REMOVED. One floor is enough: the labour minimum below
              does the work, and this one only ever fires on a discounted small
@@ -6142,6 +6142,17 @@ const money = n => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD
 // String(): a number handed to it threw, and took the rest of the page's loading with it.
 const esc = s => String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => { const n=parseFloat(v); return isNaN(n)?0:n; };
+/** Says so and returns true when one of these boxes holds a number outside its
+    own min and max. A 700% tax, a markup below zero or posts 0 ft apart used to
+    save, and from Settings every new job was priced with it. */
+function outOfRange(ids, where){
+  const el = ids.map(id => $(id)).find(e => e?.validity && (e.validity.rangeUnderflow || e.validity.rangeOverflow));
+  if (!el) return false;
+  const name = el.closest('div')?.querySelector('label')?.textContent || '';
+  msg(where, el.max ? tr('numRangeErr', name, el.min, el.max) : tr('numBelowZeroErr', name), 'err');
+  el.focus();
+  return true;
+}
 /* HOURS AS PEOPLE READ THEM. A clocked-hours figure in the office language's
    own number style, always `digits` decimals: "7.5" in English and Spanish,
    "7,5" in French, with thousands grouped ("1,234.5" / "1 234,5"). The
@@ -26202,7 +26213,8 @@ async function wizNext(){
     if(wiz.step===1) ok = await wizSaveWho();
     else if(wiz.step===2) ok = await wizSaveBuild();
     else if(wiz.step===3) ok = await wizSaveRunsStep();
-    else if(wiz.step===4) ok = await wizSavePricing();
+    else if(wiz.step===4) ok = !outOfRange(['wz_tax','wz_markup','wz_discount','wz_labor_ft','wz_waste','wz_gate_rate'], 'wizMsg')
+      && await wizSavePricing();
     else if(wiz.step===6) ok = await wizSaveSchedule();
     else if(wiz.step===7) ok = await wizFinish();
     if(!ok) return;
@@ -26982,15 +26994,15 @@ function wizStepPricingHtml(){
   return `
     <div class="panel"><h2>${esc(tr('wizPriceRatesHead'))}</h2>
       <div class="wiz-row3">
-        <div><label>${esc(tr('jobLabelTaxRate'))}</label><input id="wz_tax" type="number" step="0.1" value="${j.tax_rate_percent??0}"></div>
-        <div><label>${esc(tr('jobLabelMarkup'))}</label><input id="wz_markup" type="number" step="0.1" value="${j.markup_percent??0}"></div>
-        <div><label>${esc(tr('jobLabelDiscount'))}</label><input id="wz_discount" type="number" step="0.1" value="${j.discount_percent??0}"></div>
-        <div><label>${esc(tr('jobLabelLaborRate'))}</label><input id="wz_labor_ft" type="number" step="0.1" value="${j.labor_rate_per_ft??0}"></div>
+        <div><label>${esc(tr('jobLabelTaxRate'))}</label><input id="wz_tax" type="number" step="0.1" value="${j.tax_rate_percent??0}" min="0" max="30"></div>
+        <div><label>${esc(tr('jobLabelMarkup'))}</label><input id="wz_markup" type="number" step="0.1" value="${j.markup_percent??0}" min="0" max="1000"></div>
+        <div><label>${esc(tr('jobLabelDiscount'))}</label><input id="wz_discount" type="number" step="0.1" value="${j.discount_percent??0}" min="0" max="100"></div>
+        <div><label>${esc(tr('jobLabelLaborRate'))}</label><input id="wz_labor_ft" type="number" step="0.1" value="${j.labor_rate_per_ft??0}" min="0"></div>
         <div><label>${esc(tr('jobLabelLaborFlat'))}</label><input id="wz_labor_flat" type="number" step="1" value="${j.labor_flat_fee??0}"></div>
         <div><label>${esc(tr('jobLabelMinCharge'))}</label><input id="wz_min_charge" type="number" step="1" value="${j.minimum_job_charge??0}"></div>
         <div><label>${esc(tr('jobLabelMinLaborCharge'))}</label><input id="wz_min_labor_charge" type="number" step="1" value="${j.minimum_labor_charge??0}"></div>
-        <div><label>${esc(tr('settingsLabelWaste'))}</label><input id="wz_waste" type="number" step="0.5" value="${j.waste_percent??0}"></div>
-        <div><label>${esc(tr('wizPriceGateRate'))}</label><input id="wz_gate_rate" type="number" step="0.5" value="${j.gate_rate_per_ft??0}"></div>
+        <div><label>${esc(tr('settingsLabelWaste'))}</label><input id="wz_waste" type="number" step="0.5" value="${j.waste_percent??0}" min="0" max="100"></div>
+        <div><label>${esc(tr('wizPriceGateRate'))}</label><input id="wz_gate_rate" type="number" step="0.5" value="${j.gate_rate_per_ft??0}" min="0"></div>
       </div>
     </div>
     <div class="panel"><h2>${esc(tr('wizTdHead'))}</h2>
@@ -35478,7 +35490,9 @@ $('automationRunNow').addEventListener('click', () => evaluateAutomationRules(fa
 $('fuSaveBtn')?.addEventListener('click', saveFollowUpSettings);
 $('closeJob').addEventListener('click',()=>$('jobOverlay').classList.remove('on'));
 $('closeEmp').addEventListener('click',()=>$('empOverlay').classList.remove('on'));
-$('saveJob').addEventListener('click',saveJob);
+// Only boxes changed here: an older job with an odd figure must still save a note.
+$('saveJob').addEventListener('click',()=>outOfRange(
+  J_NUM.map(k=>'j_'+k).filter(id=>$(id) && $(id).value!==$(id).filledWith), 'jobMsg') || saveJob());
 $('repriceOffice').addEventListener('click',repriceAtOffice);
 $('showEstBreakdown').addEventListener('click',showEstimateBreakdown);
 $('deleteJob').addEventListener('click',deleteJob);
@@ -35942,7 +35956,8 @@ $('j_referral_other').addEventListener('input', () => onReferralTyped('j_'));
 $('saveEmp').addEventListener('click',saveEmp);
 $('e_pay_type').addEventListener('change',syncEmpPayNote);
 $('deleteEmp').addEventListener('click',deleteEmp);
-$('saveSettings').addEventListener('click',saveSettings);
+$('saveSettings').addEventListener('click',()=>outOfRange(
+  ['s_tax','s_markup','s_labor','s_spacing','s_bags','s_pw','s_ph','s_min','s_min_labor'], 'setMsg') || saveSettings());
 $('pm_other_add')?.addEventListener('click',()=>{
   const cur = readOtherMethodsForm();
   if (cur.length >= PAY_OTHER_MAX) return;
