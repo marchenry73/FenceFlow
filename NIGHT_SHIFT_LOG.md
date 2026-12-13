@@ -3986,3 +3986,4 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing tests touched:** a18 and a354 are given a page global they lacked; a529 opens the draft by its real id, not "d1". No assertion changed.
 - **Tests:** 7 in a616, 12 in a617; every fault was reproduced first. Website, sandboxed: 4987 tests, 4854 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: 2111 tests, 0 failed, 1 ignored; no Kotlin changed.
 - **Not checked:** a browser, a phone, the live database, real mail. No native speaker has read the new Spanish and French sentence.
+- **Android lint gave no result:** `./gradlew lintDebug` got through its analysis, then printed nothing for over 20 minutes and was stopped. Run it alone, with nothing else going, before the app release.
