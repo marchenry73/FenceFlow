@@ -2474,6 +2474,7 @@
     <string name="jd_cancel_cooling_off">Nothing is kept: this customer is still inside the three business days to cancel that your contract gives them, so every payment goes back in full. The $1 a foot and the materials are charged on a cancellation after that.</string>
     <string name="jd_cancel_refund">To refund</string>
     <string name="jd_cancel_no_money">You cannot see this job\'s money, so the figures cannot be worked out.</string>
+    <string name="jd_cancel_not_done">The office did not confirm the cancellation, so the customer was not told. Check your signal, or ask the owner whether you may cancel jobs, then open this job again.</string>
     <string name="jd_cancel_failed">Could not reach the office to work the figures out. Try again when you have signal.</string>
     <string name="jd_cancel_asked_title">The customer asked to cancel</string>
     <string name="jd_cancel_asked_body">Asked on %1$s, from their quote page. The job is not cancelled yet. Hold any material order and call them.</string>

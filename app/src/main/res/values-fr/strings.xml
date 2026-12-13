@@ -2396,6 +2396,7 @@
     <string name="jd_cancel_cooling_off">Rien n\'est retenu : ce client est encore dans les trois jours ouvrables d\'annulation que lui accorde votre contrat, donc tous les paiements sont intégralement remboursés. Le dollar par pied et les matériaux sont facturés sur une annulation ultérieure.</string>
     <string name="jd_cancel_refund">À rembourser</string>
     <string name="jd_cancel_no_money">Vous ne pouvez pas voir l\'argent de ce chantier, les montants ne peuvent donc pas être calculés.</string>
+    <string name="jd_cancel_not_done">Le bureau n\'a pas confirmé l\'annulation, le client n\'a donc pas été prévenu. Vérifiez votre réseau, ou demandez au propriétaire si vous pouvez annuler des chantiers, puis rouvrez ce chantier.</string>
     <string name="jd_cancel_failed">Impossible de joindre le bureau pour calculer les montants. Réessayez quand vous aurez du réseau.</string>
     <string name="jd_cancel_asked_title">Le client a demandé l\'annulation</string>
     <string name="jd_cancel_asked_body">Demandé le %1$s, depuis son devis. Le chantier n\'est pas encore annulé. Suspendez toute commande de matériaux et appelez-le.</string>

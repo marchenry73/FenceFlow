@@ -2396,6 +2396,7 @@
     <string name="jd_cancel_cooling_off">No se retiene nada: este cliente todavía está dentro de los tres días hábiles para cancelar que le da su contrato, así que todos los pagos se devuelven íntegros. El dólar por pie y los materiales se cobran en una cancelación posterior.</string>
     <string name="jd_cancel_refund">A devolver</string>
     <string name="jd_cancel_no_money">No puedes ver el dinero de este trabajo, así que no se pueden calcular las cifras.</string>
+    <string name="jd_cancel_not_done">La oficina no confirmó la cancelación, así que no se avisó al cliente. Revisa tu señal, o pregunta al dueño si puedes cancelar trabajos, y vuelve a abrir este trabajo.</string>
     <string name="jd_cancel_failed">No se pudo contactar con la oficina para calcular las cifras. Inténtalo cuando tengas señal.</string>
     <string name="jd_cancel_asked_title">El cliente pidió cancelar</string>
     <string name="jd_cancel_asked_body">Lo pidió el %1$s, desde su presupuesto. El trabajo aún no está cancelado. Detenga cualquier pedido de material y llámelo.</string>

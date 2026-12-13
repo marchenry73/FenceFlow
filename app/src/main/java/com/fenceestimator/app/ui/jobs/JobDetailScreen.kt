@@ -448,6 +448,7 @@ fun JobDetailScreen(
         mutableStateOf<com.fenceestimator.app.cloud.CancellationApi.TermsResult?>(null)
     }
     var cancelBusy by remember(currentJob.syncId) { mutableStateOf(false) }
+    var cancelNotDone by remember(currentJob.syncId) { mutableStateOf(false) }
     var cancelReason by remember(currentJob.syncId) { mutableStateOf("") }
     var cancelCode by remember(currentJob.syncId) { mutableStateOf("") }
     var cancelCodeOpen by remember(currentJob.syncId) { mutableStateOf(false) }
@@ -1769,7 +1770,7 @@ fun JobDetailScreen(
 
                             is com.fenceestimator.app.cloud.CancellationApi.TermsResult.Failed ->
                                 Text(
-                                    stringResource(R.string.jd_cancel_failed),
+                                    stringResource(if (cancelNotDone) R.string.jd_cancel_not_done else R.string.jd_cancel_failed),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.error
                                 )
@@ -1897,6 +1898,9 @@ fun JobDetailScreen(
                             if (done is com.fenceestimator.app.cloud.CancellationApi.CancelResult.Ok) {
                                 app.autoSync.requestSync()
                             } else {
+                                // Only the answer may be lost: the pull shows which.
+                                app.autoSync.requestSync()
+                                cancelNotDone = true
                                 cancelTerms = com.fenceestimator.app.cloud.CancellationApi
                                     .TermsResult.Failed(null)
                             }
