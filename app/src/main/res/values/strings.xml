@@ -1992,6 +1992,8 @@
     <string name="est_use_suggested">Use suggested</string>
     <string name="est_delete_needs_permission">Deleting a line you changed or typed in needs the delete permission.</string>
     <string name="sync_crew_unsent_summary">Changed on a crew phone but not saved: %1$s</string>
+    <string name="sync_clash_summary">Two people changed the same thing, and the newer change was kept. Not kept: %1$s</string>
+    <string name="sync_clash_date">Scheduled date</string>
     <string name="sync_delete_refused_title">Something you deleted is back</string>
     <string name="sync_delete_refused_body">Deleting it needs the delete permission, so it was put back. Ask the owner to delete it.</string>
 

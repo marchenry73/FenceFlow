@@ -392,6 +392,33 @@ class UnsentCrewEditNote(
 }
 
 /**
+ * How a note about two people changing the same thing is worded ([lostInClash]).
+ * AutoSync hands in the translated wording, as for [UnsentCrewEditNote].
+ *
+ * @param value a lost value as a person reads it, given its column, or null
+ *   when only the column's name is worth showing.
+ */
+class ClashNote(
+    val summary: (List<String>) -> String,
+    val label: (String) -> String,
+    val value: (column: String, raw: String) -> String?,
+    val by: String,
+    val role: String
+) {
+    companion object {
+        val PLAIN = ClashNote(
+            summary = { labels ->
+                "Two people changed the same thing and the newer change was kept. Not kept: " + labels.joinToString(", ")
+            },
+            label = { column -> column.replace('_', ' ') },
+            value = { column, raw -> raw.takeIf { column != "assigned_employee_sync_id" } },
+            by = "",
+            role = ""
+        )
+    }
+}
+
+/**
  * Two-way job sync between local Room and Supabase.
  *
  * Rows are matched on the device-generated [Job.syncId], never on Room's
@@ -684,7 +711,8 @@ object JobSync {
         companyId: String,
         scope: MoneyScope,
         unsentNote: UnsentCrewEditNote = UnsentCrewEditNote.PLAIN,
-        jobScope: JobScope? = null
+        jobScope: JobScope? = null,
+        clashNote: ClashNote = ClashNote.PLAIN
     ): Result<SyncResult> = withContext(Dispatchers.IO) {
         // Could not ask, so nothing here is trusted -- not a read, not a
         // write. Collapsing this into DENIED would scrub real prices off a
@@ -881,6 +909,17 @@ object JobSync {
                 payload, job, current = snapshotOf(job), base = snapshotBase(job),
                 ifTaken = snapshotOf(withCloudRefs(cloud, cloud.mergeOnto(job)))
             )
+
+            /** Leaves a note on the job when one person's change gave way to another's. */
+            suspend fun tellOfClash(job: Job, lost: Map<String, String?>) {
+                clashNoteFor(job.id, lost, clashNote)?.let { note ->
+                    skipIfOrphaned { repository.recordFieldChange(note) }
+                }
+            }
+
+            /** What the cloud's row says about [job], gaps filled from here as a pull would fill them. */
+            fun cloudSays(cloud: CloudJob, job: Job): JsonObject =
+                snapshotOf(withCloudRefs(cloud, cloud.mergeOnto(job, keepMoney = scope != MoneyScope.ALLOWED)))
 
             /**
              * [job] as it will stand at the end of this pass, for working out
@@ -1349,6 +1388,8 @@ object JobSync {
                         // leave the local sync stamp untouched so this job is
                         // retried rather than silently marked "sent."
                         if (accepted) {
+                            val office = cloudSays(cloudJob, job)
+                            tellOfClash(job, lostInClash(base, lost = office, stands = JsonObject(office + rowIn)))
                             // The door answers a bare boolean, so the row is
                             // read back through the crew's own view and
                             // adopted (adoptPushedRow). Three things this
@@ -1474,6 +1515,10 @@ object JobSync {
                             eq("sync_id", job.syncId)
                         }
                     }.let { result -> runCatching { result.decodeList<CloudJob>().firstOrNull() }.getOrNull() }
+                    // Said whether or not the row came back: by the next pass
+                    // the cloud holds this phone's value and nobody could tell.
+                    val office = cloudSays(cloudJob, job)
+                    tellOfClash(job, lostInClash(snapshotBase(job), lost = office, stands = JsonObject(office + rowOut)))
                     val adopted = adoptPushedRow(repository, job, written, keepMoney = false, ::taken)
                     if (adopted) adoptedThisPass += job.syncId
                     // Keep the phone in step with what we just agreed the cloud
@@ -1588,6 +1633,9 @@ object JobSync {
                     // the damage was latent rather than absent; fixing the
                     // parsing without fixing this would have armed it.
                     repository.updateJobFromCloud(next)
+                    if (com.fenceestimator.app.data.jobHoldsUnpushedEdit(local)) {
+                        tellOfClash(local, lostInClash(snapshotBase(local), lost = snapshotOf(local), stands = snapshotOf(next)))
+                    }
                     downloaded++
                     incoming += IncomingChange(
                         jobId = local.id,
@@ -2522,6 +2570,65 @@ internal fun unsentCrewEdits(
         .filter { it !in sent && it !in SNAPSHOT_SKIPPED_KEYS && current[it] != returned[it] }
         .sorted()
         .associateWith { key -> displayValue(current[key]) }
+}
+
+/**
+ * The columns worth telling somebody about when two people set them
+ * differently: what a person typed or decided. A photo path or a coordinate
+ * would say nothing to the reader.
+ */
+internal val CLASH_COLUMNS: List<String> = listOf(
+    "customer_name", "address", "phone", "email", "notes", "referral_source",
+    "status", "scheduled_date", "assigned_employee_sync_id", "estimated_duration_hours",
+    "hoa_name", "hoa_email", "hoa_approval_status", "permit_number", "permit_status",
+    "markup_percent", "discount_percent", "tax_rate_percent",
+    "labor_rate_per_ft", "labor_flat_fee", "minimum_job_charge", "gate_rate_per_ft", "deposit_amount"
+)
+
+/**
+ * What one side changed that did not survive because the other side changed it
+ * too, as column to the value that was lost.
+ *
+ * A money column is named and its value is null: the note this becomes is
+ * readable by the whole crew (field_changes_select).
+ *
+ * @param base what both started from ([snapshotBase]); null means nobody can tell.
+ * @param lost the row of the side that gave way.
+ * @param stands the row as it is afterwards.
+ */
+internal fun lostInClash(base: JsonObject?, lost: JsonObject, stands: JsonObject): Map<String, String?> {
+    if (base == null) return emptyMap()
+    fun JsonObject.at(key: String): JsonElement? = this[key].takeIf { it != JsonNull }
+    fun JsonObject.word(key: String): String? = (at(key) as? JsonPrimitive)?.content
+    // Nobody's decision: the app worked the figure out, or the job simply got further.
+    fun nobodysChoice(key: String): Boolean = when (key) {
+        "deposit_amount" -> lost.word("deposit_is_auto") == "true"
+        "estimated_duration_hours" -> lost.word("duration_manually_set") == "false"
+        "status" -> STATUS_STEPS.indexOf(lost.word("status")) in 0..STATUS_STEPS.indexOf(stands.word("status"))
+        else -> false
+    }
+    return CLASH_COLUMNS.filter { key ->
+        // A rate missing from a row was not looked at, which is no change.
+        val known = key !in MONEY_KEYS || (key in base && key in lost && key in stands)
+        known && lost.at(key) != base.at(key) && stands.at(key) != lost.at(key) && !nobodysChoice(key)
+    }.associateWith { key -> if (key in MONEY_KEYS) null else displayValue(lost[key]) }
+}
+
+/** The order a job moves through. A refusal is not a step on the way. */
+private val STATUS_STEPS = listOf("DRAFT", "SENT", "ACCEPTED", "COMPLETED")
+
+/** The note for [lost] ([lostInClash]) on job [jobId], or null when nothing was lost. A report, not a request: nobody is waiting. */
+internal fun clashNoteFor(jobId: Long, lost: Map<String, String?>, note: ClashNote): FieldChange? {
+    if (lost.isEmpty()) return null
+    return FieldChange(
+        jobId = jobId,
+        summary = note.summary(lost.keys.map(note.label)),
+        detail = lost.entries.mapNotNull { (column, raw) ->
+            raw?.let { note.value(column, it) }?.let { note.label(column) + ": " + it }
+        }.joinToString(" · "),
+        changedBy = note.by,
+        changedByRole = note.role
+    )
 }
 
 /** A JSON value as a person reads it: the text of a string, a dash for nothing at all. */

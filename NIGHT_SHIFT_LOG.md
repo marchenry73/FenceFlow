@@ -4019,3 +4019,8 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 14 in TwoPeopleOnePriceTest, 6 in CancelledJobMoneyTest. Website, sandboxed: 5031 tests, 4898 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: the full run passes; its total was not added up.
 - **Refused:** `awk` for that total, and running one test file without `--test`.
 - **Not checked:** a phone, two real devices, the live database, light and dark, 360px. No native speaker has read "cancelado, la parte retenida" and "annulé, la part retenue".
+- **Third commit, the same field changed by two people (ClashNoteTest):** `lostInClash` compares what both started from, the side that gave way and what stands now. The loss becomes an ordinary field note (a report, not a request). It is written by the phone that syncs, on a push and on a pull. A deposit or duration the app worked out, and a status that only moved forward, make no note.
+  - **Money:** every crew login can read `field_changes`, so a money column is named and its figure never written. A test goes through all of them.
+  - **Strongest argument against:** it tells, it does not ask, so the lost value has to be typed again. Answer: a sync runs with nobody looking at the screen, and the value is in the note.
+  - **Tests:** 7 new. Website: 5031 tests, 4898 pass, 0 fail, 130 skipped, 3 todo. Android: the full run passes. No existing test touched. Gates not run again: no page changed since the 28/28.
+  - **Not checked:** the note on a real phone or in a browser, or that the server takes it (it uses the same path as the crew's notes). No native speaker has read the new Spanish and French.
