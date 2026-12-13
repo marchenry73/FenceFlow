@@ -21,7 +21,7 @@ async function edit(type, company = {}, source = lift("async function saveEdit()
   const $ = (id) => (els[id] ??= { value: "", style: {} });
   const out = { patch: null, asked: 0, $ };
   const api = new Function("$", "editing", "tr", "money", "ask", "secondFactorFresh", "db", "loadAll",
-    `${lift("function isValidCompanyEmail(")}\n${source}\nreturn { fill(){ ${FILL} }, saveEdit };`)(
+    `const LANG = "en";\n${lift("function isValidCompanyEmail(")}\n${source}\nreturn { fill(){ ${FILL} }, saveEdit };`)(
     $, c, (k) => k, String, async () => { out.asked++; return true; }, async () => true,
     { from: () => ({ update: (p) => ({ eq: () => ({ select: async () => { out.patch = p; return { data: [{}] }; } }) }) }) }, async () => {});
   api.fill();
