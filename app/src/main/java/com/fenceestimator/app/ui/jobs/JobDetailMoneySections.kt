@@ -1437,7 +1437,7 @@ internal fun RefundControl(job: Job, contractTotal: Double, viewModel: JobDetail
                     )
                     OutlinedTextField(
                         value = amountText,
-                        onValueChange = { amountText = it.replace(',', '.').filter { c -> c.isDigit() || c == '.' } },
+                        onValueChange = { amountText = com.fenceestimator.app.ui.components.amountKeys(it) },
                         label = { Text(stringResource(R.string.jd_refund_amount)) },
                         isError = tooMuch,
                         supportingText = if (tooMuch) {
@@ -1613,7 +1613,7 @@ internal fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Jo
                     )
                     OutlinedTextField(
                         value = amountText,
-                        onValueChange = { amountText = it.replace(',', '.').filter { c -> c.isDigit() || c == '.' } },
+                        onValueChange = { amountText = com.fenceestimator.app.ui.components.amountKeys(it) },
                         label = { Text(stringResource(R.string.jd_amount_received)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()

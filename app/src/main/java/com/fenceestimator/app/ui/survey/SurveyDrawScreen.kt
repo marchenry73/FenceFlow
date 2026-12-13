@@ -139,6 +139,9 @@ import com.fenceestimator.app.geometry.angleCue
 import com.fenceestimator.app.ui.components.FeetInches
 import com.fenceestimator.app.ui.components.DraftNumberField
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
+import com.fenceestimator.app.ui.components.amountKeys
+import com.fenceestimator.app.ui.components.isUnreadable
+import com.fenceestimator.app.ui.components.typedFeet
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.label
 import com.fenceestimator.app.ui.components.labelRes
@@ -3638,6 +3641,8 @@ private fun SiteMarkerDialog(
     var wFt by remember { mutableStateOf("") }
     var hFt by remember { mutableStateOf("") }
     var rotDeg by remember { mutableStateOf("") }
+    // Only for a kind that shows the boxes: a tree must not be held up by a hidden one.
+    val sizeUnreadable = kind in BOXABLE_MARKERS && listOf(wFt, hFt, rotDeg).any { isUnreadable(it) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -3695,19 +3700,30 @@ private fun SiteMarkerDialog(
                     Spacer(Modifier.height(Space.xs))
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         OutlinedTextField(
-                            value = wFt, onValueChange = { wFt = it.replace(',', '.').filter { c -> c.isDigit() || c == '.' } },
+                            value = wFt, onValueChange = { wFt = amountKeys(it) },
+                            isError = isUnreadable(wFt),
                             label = { Text(stringResource(R.string.draw_marker_width_ft)) },
                             singleLine = true, modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
-                            value = hFt, onValueChange = { hFt = it.replace(',', '.').filter { c -> c.isDigit() || c == '.' } },
+                            value = hFt, onValueChange = { hFt = amountKeys(it) },
+                            isError = isUnreadable(hFt),
                             label = { Text(stringResource(R.string.draw_marker_depth_ft)) },
                             singleLine = true, modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
-                            value = rotDeg, onValueChange = { rotDeg = it.replace(',', '.').filter { c -> c.isDigit() || c == '.' } },
+                            value = rotDeg, onValueChange = { rotDeg = amountKeys(it) },
+                            isError = isUnreadable(rotDeg),
                             label = { Text(stringResource(R.string.draw_marker_turn_deg)) },
                             singleLine = true, modifier = Modifier.weight(1f)
+                        )
+                    }
+                    // Under the row: the three boxes are too narrow for a sentence each.
+                    if (sizeUnreadable) {
+                        Text(
+                            stringResource(R.string.num_not_a_number),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -3742,12 +3758,12 @@ private fun SiteMarkerDialog(
                 }
             }
         },
-        confirmButton = { Button(onClick = {
+        confirmButton = { Button(enabled = !sizeUnreadable, onClick = {
             onConfirm(
                 kind, label,
-                wFt.toFloatOrNull() ?: 0f,
-                hFt.toFloatOrNull() ?: 0f,
-                rotDeg.toFloatOrNull() ?: 0f
+                typedFeet(wFt) ?: 0f,
+                typedFeet(hFt) ?: 0f,
+                typedFeet(rotDeg) ?: 0f
             )
         }) { Text(stringResource(R.string.draw_add_marker)) } },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
@@ -6385,7 +6401,7 @@ private fun CornerAngleDialog(
     onDismiss: () -> Unit,
 ) {
     var text by remember { mutableStateOf(currentDegrees.roundToInt().toString()) }
-    val parsed = text.trim().toFloatOrNull()
+    val parsed = com.fenceestimator.app.ui.components.withoutCommas(text.trim())?.toFloatOrNull()
     // Refused rather than guessed at, and the bounds are the geometry's own:
     // 180 degrees is the fence folding back along itself, which is not a
     // corner at all. Anything outside is a typo, not an instruction.

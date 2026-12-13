@@ -587,7 +587,7 @@ private fun EditItemDialog(
         val keepsSource = !startedUnverified && item.sourceDoc.isNotBlank() && price == item.unitPrice
         return item.copy(
             name = name, unitPrice = price, taxable = taxable, unit = unit,
-            colorOrFinish = colorOrFinish, coversFt = coversFtText.replace(',', '.').toFloatOrNull(),
+            colorOrFinish = colorOrFinish, coversFt = com.fenceestimator.app.ui.components.typedFeet(coversFtText),
             heightFt = heightToSave(role, heightFtText, item.heightFt),
             category = category, fenceType = fenceType, role = role, manufacturerId = manufacturerId,
             sourceDoc = if (priceConfirmed && !keepsSource) com.fenceestimator.app.data.CONFIRMED else item.sourceDoc
@@ -631,12 +631,16 @@ private fun EditItemDialog(
                 // The size boxes follow the role chosen just above (see SizeFields). Width and height
                 // are two different numbers and stay apart on purpose. Chain-link fabric gets ONE box:
                 // its height IS coversFt, so a second height box would be a second place to type it.
+                // Said while it is on screen, and Save and Duplicate refuse it too.
+                val coversProblem = coversRefusal(role, coversFtText)
+                    ?.let { stringResource(com.fenceestimator.app.ui.survey.numberRefusalMessage(it)) }
                 when (sizeFieldsFor(role)) {
                     SizeFields.WIDTH_AND_HEIGHT -> {
                         OutlinedTextField(
                             value = coversFtText, onValueChange = { coversFtText = it },
                             label = { Text(stringResource(R.string.cat_width_ft)) },
-                            supportingText = { Text(stringResource(R.string.cat_width_hint)) },
+                            isError = coversProblem != null,
+                            supportingText = { Text(coversProblem ?: stringResource(R.string.cat_width_hint)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth()
@@ -670,7 +674,8 @@ private fun EditItemDialog(
                         OutlinedTextField(
                             value = coversFtText, onValueChange = { coversFtText = it },
                             label = { Text(stringResource(R.string.cat_fabric_height_ft)) },
-                            supportingText = { Text(stringResource(R.string.cat_fabric_height_hint)) },
+                            isError = coversProblem != null,
+                            supportingText = { Text(coversProblem ?: stringResource(R.string.cat_fabric_height_hint)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth()
@@ -680,6 +685,8 @@ private fun EditItemDialog(
                         OutlinedTextField(
                             value = coversFtText, onValueChange = { coversFtText = it },
                             label = { Text(stringResource(R.string.cat_covers_ft)) },
+                            isError = coversProblem != null,
+                            supportingText = coversProblem?.let { { Text(it) } },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -730,7 +737,7 @@ private fun EditItemDialog(
                                     priceError = true
                                 } else if (problem != null) {
                                     heightProblemShown = problem
-                                } else {
+                                } else if (coversRefusal(role, coversFtText) == null) {
                                     val target = duplicateTarget ?: otherManufacturers.first()
                                     // A NEW sync id. The copy used to keep the source's, so two rows
                                     // shared one cloud identity and deleting either one queued a
@@ -751,7 +758,7 @@ private fun EditItemDialog(
             }
         },
         confirmButton = {
-            Button(enabled = name.isNotBlank(), onClick = {
+            Button(enabled = name.isNotBlank() && coversRefusal(role, coversFtText) == null, onClick = {
                 val priceBad = typedPrice() == null
                 val problem = heightProblem(role, heightFtText, item.heightFt)
                 if (priceBad) priceError = true

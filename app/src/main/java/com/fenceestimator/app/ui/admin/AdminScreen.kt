@@ -681,7 +681,7 @@ private fun CompaniesTab() {
                         value = price, onValueChange = { price = it },
                         label = { Text("Monthly price") }, singleLine = true, enabled = !saving,
                         isError = !priceOk,
-                        supportingText = if (priceOk) null else ({ Text("Type a number, like 199") }),
+                        supportingText = if (priceOk) null else ({ Text(androidx.compose.ui.res.stringResource(com.fenceestimator.app.R.string.num_amount_refused)) }),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
                     )

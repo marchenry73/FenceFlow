@@ -66,7 +66,7 @@ function harness({ plant = false, feet = "120", reloadThrows = false } = {}) {
   };
   const names = Object.keys(env);
   const src = plant ? plantOld(grab("wizAddRun")) : grab("wizAddRun");
-  const add = new Function(...names, src + "\nreturn wizAddRun;")(...names.map((n) => env[n]));
+  const add = new Function(...names, grab("runTryId") + grab("runTryResult") + src + "\nreturn wizAddRun;")(...names.map((n) => env[n]));
   const click = () => ($("wz_add_run").disabled ? undefined : add());
   const tick = () => new Promise((r) => setImmediate(r));
   return { add, click, pending, msgs, warns, wiz, $, tick,

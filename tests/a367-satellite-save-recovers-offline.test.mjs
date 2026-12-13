@@ -67,7 +67,7 @@ function harness({ plant = false, scale = 20, canEdit = true, fromWizard = false
   };
   const names = Object.keys(env);
   const src = plant ? plantOld(grab("saveSatelliteRun")) : grab("saveSatelliteRun");
-  const save = new Function(...names, src + "\nreturn saveSatelliteRun;")(...names.map((n) => env[n]));
+  const save = new Function(...names, grab("runTryId") + grab("runTryResult") + src + "\nreturn saveSatelliteRun;")(...names.map((n) => env[n]));
   const click = () => ($("satSave").disabled ? undefined : save());
   const tick = () => new Promise((r) => setImmediate(r));
   return { save, click, pending, msgs, notes, $, tick, closed: () => closed, loads: () => loads, wiz: () => wizHandBack };

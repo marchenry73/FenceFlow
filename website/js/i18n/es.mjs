@@ -605,6 +605,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     satNotPlacedErr:'No se pudo ubicar esa dirección. Normalmente hace falta la ciudad y el código postal. Corríjala en el trabajo e inténtelo de nuevo.',
     satGateNeedsLineErr:'Dibuje al menos dos puntos en la línea de la cerca antes de colocar un portón.',
     satSaving:'Guardando…', satSaveErr:'No se pudo guardar: %s',
+    runSavedEarlier:'El primer intento sí guardó este tramo, como estaba antes de cambiarlo. Revise los tramos del trabajo antes de agregar otro.',
     satNeedsCalibration:'Este trabajo está dibujado sobre una foto de levantamiento que nadie ha calibrado, por lo que no hay escala para guardar un trazado. Calibórela primero en el teléfono y luego trace aquí.',
     satSavedRun:'%s pies guardados como tramo de cerca.', satSavedRunGateOne:'%s pies guardados como tramo de cerca con 1 portón.',
     satSavedRunGates:'%s pies guardados como tramo de cerca con %s portones.',

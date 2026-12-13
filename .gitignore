@@ -4,6 +4,10 @@ local.properties
 # Firebase config identifies your project and enables its quotas; keep it out
 # of a public repository. Each developer downloads their own from the console.
 app/google-services.json
+# A worktree without the real file can put a made-up one here to run the unit
+# tests. Debug only, so a link or release build still refuses to go without the
+# real one.
+app/src/debug/google-services.json
 
 # Release signing — losing or leaking these means losing control of the app.
 *.jks

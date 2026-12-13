@@ -67,7 +67,7 @@ function harness({ plant = false } = {}) {
   const names = Object.keys(env);
   const src = plant ? plantA375(grab("wizAddRun")) : grab("wizAddRun");
   const out = new Function(...names,
-    "let wiz = __w0;\n" + src +
+    "let wiz = __w0;\n" + grab("runTryId") + grab("runTryResult") + src +
     "\nreturn { add: wizAddRun, getWiz: () => wiz, setWiz: (v) => { wiz = v; } };")(
     ...names.map((n) => env[n]));
   const tick = () => new Promise((r) => setImmediate(r));

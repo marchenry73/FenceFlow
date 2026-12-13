@@ -605,6 +605,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     satNotPlacedErr:'Impossible de localiser cette adresse. Il faut généralement la ville et le code postal. Corrigez-la sur le chantier et réessayez.',
     satGateNeedsLineErr:'Tracez au moins deux points sur la ligne de clôture avant de placer un portail.',
     satSaving:'Enregistrement…', satSaveErr:'Enregistrement impossible : %s',
+    runSavedEarlier:'Le premier essai a bien enregistré cette section, telle qu’elle était avant votre modification. Vérifiez les sections du chantier avant d’en ajouter une autre.',
     satNeedsCalibration:'Ce chantier est dessiné sur une photo d’arpentage que personne n’a calibrée, il n’y a donc aucune échelle pour enregistrer un tracé. Calibrez-la d’abord sur le téléphone, puis tracez ici.',
     satSavedRun:'%s pi enregistrés comme section de clôture.', satSavedRunGateOne:'%s pi enregistrés comme section de clôture avec 1 portail.',
     satSavedRunGates:'%s pi enregistrés comme section de clôture avec %s portails.',

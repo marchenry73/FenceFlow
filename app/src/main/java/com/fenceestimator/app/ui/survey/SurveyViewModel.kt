@@ -4464,10 +4464,9 @@ class SurveyViewModel(
          * "Infinity"; one lumped "that number is no good" would leave a
          * person retyping the same thing.
          *
-         * A comma is read as a decimal point before parsing, the same as
-         * DraftNumberField already does and for the same reason: a Spanish or
-         * French keyboard offers a comma, parseFloat reads only a dot, and
-         * "8,5" otherwise looked accepted and saved nothing.
+         * Commas go through withoutCommas, the rule every other box uses:
+         * "8,5" off a Spanish or French keyboard is eight and a half, and
+         * "1,250" is a thousand, not one and a quarter.
          *
          * KNOWN AND ACCEPTED: parseFloat also allows a trailing type suffix,
          * so "5f" and "5d" read as 5.0 and a hex literal like "0x1p3" reads
@@ -4476,9 +4475,9 @@ class SurveyViewModel(
          * money are the four above, not this.
          */
         fun readPositiveMeasure(raw: String): NumberEntry {
-            val trimmed = raw.trim().replace(',', '.')
+            val trimmed = raw.trim()
             if (trimmed.isEmpty()) return NumberEntry(null, NumberRefusal.BLANK)
-            val parsed = trimmed.toFloatOrNull()
+            val parsed = com.fenceestimator.app.ui.components.withoutCommas(trimmed)?.toFloatOrNull()
                 ?: return NumberEntry(null, NumberRefusal.NOT_A_NUMBER)
             if (!parsed.isFinite()) return NumberEntry(null, NumberRefusal.NOT_FINITE)
             if (parsed <= 0f) return NumberEntry(null, NumberRefusal.NOT_POSITIVE)
@@ -4510,9 +4509,9 @@ class SurveyViewModel(
          * grand total, the deposit and the customer's own quote page.
          */
         fun readFiniteAmount(raw: String): AmountEntry {
-            val trimmed = raw.trim().replace(',', '.')
+            val trimmed = raw.trim()
             if (trimmed.isEmpty()) return AmountEntry(null, NumberRefusal.BLANK)
-            val parsed = trimmed.toDoubleOrNull()
+            val parsed = com.fenceestimator.app.ui.components.withoutCommas(trimmed)?.toDoubleOrNull()
                 ?: return AmountEntry(null, NumberRefusal.NOT_A_NUMBER)
             if (!parsed.isFinite()) return AmountEntry(null, NumberRefusal.NOT_FINITE)
             return AmountEntry(parsed, null)
