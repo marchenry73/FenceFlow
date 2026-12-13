@@ -142,6 +142,23 @@ class TwoPeopleOneJobTest {
     }
 
     @Test
+    fun `a picture still on this phone does not take the grid's scale from another`() {
+        val grid = before.copy(surveyStoragePath = null)
+        val onGrid = refs(grid, grid.toLocalJob()).let { it.copy(id = 7, crewBase = encodeSnapshot(snap(it))) }
+        val photo = onGrid.copy(surveyImagePath = "/here.jpg", calibrationPixelsPerFoot = null)
+        // Another phone sent the grid's scale back before this one's picture was up.
+        val held = grid.mergeOnto(photo).let { it.copy(crewBase = encodeSnapshot(snap(it))) }
+        assertNull(held.calibrationPixelsPerFoot)
+        // The picture is up: its row says there is no scale.
+        val sent = push(held.edited { copy(surveyStoragePath = "co-1/job-1/new.jpg") }, grid)
+        assertEquals(JsonPrimitive("co-1/job-1/new.jpg"), sent["survey_storage_path"])
+        assertEquals(JsonNull, sent["calibration_pixels_per_foot"])
+        // A picture that stays the same sends no such thing.
+        val same = inStep.copy(calibrationPixelsPerFoot = null).let { it.copy(crewBase = encodeSnapshot(snap(it))) }
+        assertFalse("calibration_pixels_per_foot" in push(same.edited { copy(phone = "1") }, before.copy(calibrationPixelsPerFoot = null)))
+    }
+
+    @Test
     fun `no longer held up stays that way`() {
         val held = before.copy(blockedReason = "HOA", blockedAt = t0)
         val here = refs(held, held.toLocalJob()).let { it.copy(id = 7, crewBase = encodeSnapshot(snap(it))) }

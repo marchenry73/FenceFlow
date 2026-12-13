@@ -470,6 +470,9 @@ private fun CompaniesTab() {
     // What went through, where a refusal is said in actionError.
     var done by remember { mutableStateOf<String?>(null) }
     var addError by remember { mutableStateOf<String?>(null) }
+    // A Create whose answer never came and could not be looked up: its name and
+    // the companies there were before it.
+    var unsure by remember { mutableStateOf<Pair<String, Set<String>>?>(null) }
     var busy by remember { mutableStateOf(false) }
     // The company an action is waiting to be confirmed for, and which action.
     // Null means nothing is pending. Held here rather than inside the row so
@@ -529,10 +532,25 @@ private fun CompaniesTab() {
                             addError = null
                             // Asked now, not read off the screen: what is there
                             // decides whether a lost answer made it.
-                            val before = AdminRepository.companies()
+                            val rowsBefore = AdminRepository.companies()
                                 .onFailure { addError = shownError(it, "Could not create it.") }
-                                .getOrNull()?.map { it.id }?.toSet()
+                                .getOrNull().orEmpty()
+                            val before = if (addError != null) null else rowsBefore.map { it.id }.toSet()
                             if (before == null) { busy = false; return@launch }
+                            fun foundAfterAll(made: AdminRepository.Company) {
+                                unsure = null
+                                newName = ""; newEmail = ""; adding = false
+                                if (made.inviteAddress().isNotBlank()) pending = made to AdminAction.Invite
+                                done = "${made.name} was set up, but the answer was lost on the way. " +
+                                    "Do not add it again."
+                            }
+                            val earlier = unsure?.takeIf { it.first == newName.trim() }
+                                ?.let { AdminRepository.madeAnyway(it.second, rowsBefore, newName) }
+                            if (earlier != null) {
+                                foundAfterAll(earlier); load(); busy = false
+                                return@launch
+                            }
+                            unsure = null
                             AdminRepository.createCompany(newName.trim(), newEmail.trim())
                                 .onSuccess { made ->
                                     val name = newName.trim()
@@ -548,13 +566,10 @@ private fun CompaniesTab() {
                                     val after = AdminRepository.companies().getOrNull()
                                     val made = after?.let { AdminRepository.madeAnyway(before, it, newName) }
                                     if (made != null) {
-                                        newName = ""; newEmail = ""; adding = false; load()
-                                        if (made.inviteAddress().isNotBlank()) pending = made to AdminAction.Invite
-                                        done = "${made.name} was set up, but the answer was lost on the way. " +
-                                            "Do not add it again."
+                                        foundAfterAll(made); load()
                                     } else {
-                                        addError = shownError(problem, "Could not create it.") +
-                                            (if (after == null) " Look for it in the list before you try again." else "")
+                                        if (after == null) unsure = newName.trim() to before
+                                        addError = shownError(problem, "Could not create it.")
                                     }
                                 }
                             busy = false

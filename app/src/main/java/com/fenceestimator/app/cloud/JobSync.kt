@@ -1575,14 +1575,7 @@ object JobSync {
                     if (!adopted && payload.amountPaid > job.amountPaid) {
                         repository.getJob(job.id)?.let { now ->
                             if (payload.amountPaid > now.amountPaid) {
-                                repository.updateJobFromCloud(
-                                    now.copy(
-                                        amountPaid = payload.amountPaid,
-                                        paymentStatus = runCatching {
-                                            PaymentStatus.valueOf(payload.paymentStatus)
-                                        }.getOrDefault(now.paymentStatus)
-                                    )
-                                )
+                                repository.updateJobFromCloud(now.withPaymentFrom(payload))
                             }
                         }
                     }
@@ -1640,14 +1633,7 @@ object JobSync {
                     // A payment cleared while this phone was editing the job.
                     // Take the money and nothing else -- overwriting the whole
                     // row here would throw away whatever they were typing.
-                    repository.updateJobFromCloud(
-                        local.copy(
-                            amountPaid = cloudJob.amountPaid,
-                            paymentStatus = runCatching {
-                                PaymentStatus.valueOf(cloudJob.paymentStatus)
-                            }.getOrDefault(local.paymentStatus)
-                        )
-                    )
+                    repository.updateJobFromCloud(local.withPaymentFrom(cloudJob))
                     downloaded++
                     incoming += IncomingChange(local.id, cloudJob.customerName, ChangeKind.PAYMENT_RECEIVED)
                 } else if (cloudJob.productionStage != local.productionStage) {
@@ -2035,6 +2021,10 @@ private fun Job.toCloud(
     buildTemplateSyncId = buildTemplateSyncId
 )
 
+/** This phone has a survey picture and the cloud has none. */
+private fun Job.holdsAPictureOfItsOwn(cloud: CloudJob): Boolean =
+    surveyImagePath != null && cloud.surveyStoragePath == null
+
 /** The cloud's survey picture is not the one this phone's scale was set on. */
 private fun CloudJob.bringsAnotherPicture(local: Job): Boolean = surveyStoragePath != null &&
     surveyStoragePath != local.surveyStoragePath &&
@@ -2100,8 +2090,12 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     tipAmount = if (keepMoney) local.tipAmount else (tipAmount ?: local.tipAmount),
     gridFeetPerSquare = if (gridFeetPerSquare > 0f) gridFeetPerSquare else local.gridFeetPerSquare,
     // A scale belongs to its picture: another picture without one has none yet.
-    calibrationPixelsPerFoot = calibrationPixelsPerFoot ?: local.calibrationPixelsPerFoot.takeUnless { bringsAnotherPicture(local) },
-    calibrationKnownFeet = calibrationKnownFeet ?: local.calibrationKnownFeet.takeUnless { bringsAnotherPicture(local) },
+    // And a picture here the cloud has not got yet keeps its own, even none:
+    // a scale that comes without a picture was set on the grid.
+    calibrationPixelsPerFoot = if (local.holdsAPictureOfItsOwn(this)) local.calibrationPixelsPerFoot
+        else calibrationPixelsPerFoot ?: local.calibrationPixelsPerFoot.takeUnless { bringsAnotherPicture(local) },
+    calibrationKnownFeet = if (local.holdsAPictureOfItsOwn(this)) local.calibrationKnownFeet
+        else calibrationKnownFeet ?: local.calibrationKnownFeet.takeUnless { bringsAnotherPicture(local) },
     supplierQuoteReference = if (keepMoney) local.supplierQuoteReference else supplierQuoteReference.ifBlank { local.supplierQuoteReference },
     durationManuallySet = durationManuallySet,
     paymentLinkUrl = if (keepMoney) local.paymentLinkUrl else paymentLinkUrl.ifBlank { local.paymentLinkUrl },
@@ -2474,6 +2468,22 @@ internal fun Job.withSnapshot(snapshot: JsonObject, keepMoney: Boolean): Job {
     )
 }
 
+/**
+ * A payment the cloud knows about and this row did not, and nothing else. The
+ * status goes into the snapshot too, where there is one: left at the old one,
+ * a status picked here right after read as the office's and was dropped, or
+ * the old one here read as picked and went over the office's.
+ */
+internal fun Job.withPaymentFrom(cloud: CloudJob): Job {
+    val status = runCatching { PaymentStatus.valueOf(cloud.paymentStatus) }.getOrDefault(paymentStatus)
+    val money = if (moneyBase == NO_MONEY_HERE) null else decodeSnapshot(moneyBase)
+    return copy(
+        amountPaid = cloud.amountPaid,
+        paymentStatus = status,
+        moneyBase = money?.let { encodeSnapshot(JsonObject(it + ("payment_status" to JsonPrimitive(status.name)))) } ?: moneyBase
+    )
+}
+
 /** Both halves of what [job] looked like when this phone last took the cloud's copy; null when not known. */
 internal fun snapshotBase(job: Job): JsonObject? =
     decodeSnapshot(job.crewBase)?.let { JsonObject(it + decodeSnapshot(job.moneyBase).orEmpty()) }
@@ -2603,7 +2613,11 @@ internal fun ownerRowToPush(
     // straight back with the server's answer.
     val unassigned = if (job.assignedEmployeeId == null && "assigned_employee_sync_id" in base)
         mapOf("assigned_employee_sync_id" to JsonNull) else emptyMap()
-    val cleared = COLUMNS_THAT_CAN_BE_CLEARED.filter { it in base && it !in ours }.associateWith { JsonNull }
+    // A picture going up without a scale has none, whatever the cloud holds.
+    val newPicture = "survey_storage_path" in crewChangedKeys(ours, base).orEmpty() && "survey_storage_path" in ours
+    val cleared = COLUMNS_THAT_CAN_BE_CLEARED
+        .filter { it !in ours && (it in base || (newPicture && it.startsWith("calibration_"))) }
+        .associateWith { JsonNull }
     return JsonObject(full.filterKeys { it !in theirs } + unassigned + cleared)
 }
 

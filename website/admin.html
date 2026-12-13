@@ -4556,7 +4556,7 @@ async function submitNewTestCompany() {
   $('setupDialog').showModal();
 }
 
-let newMade = null;
+let newMade = null, newUnsure = null;
 async function submitNewCompany() {
   const name = $('newName').value.trim();
   const email = $('newEmail').value.trim();
@@ -4569,20 +4569,34 @@ async function submitNewCompany() {
   // Made by an earlier press, when only its invitation or its answer was lost:
   // pressing again used to make a second company.
   let row = newMade && newMade.name === name ? newMade : null;
+  const stop = why => { $('newMsg').textContent = why; $('newCreate').disabled = false; };
+  // Asked of the server, not read off the page: which companies there are, or
+  // why it would not say.
+  const list = async () => { const r = await db.rpc('admin_companies'); return r.error ? { why: r.error.message } : { rows: r.data || [] }; };
+  const newOne = (rows, had) => rows.find(c => !had.has(c.id) && (c.name || '').trim() === name);
+  const lostCode = made => { if (!email) $('newMsg').textContent = tr('newMsgMadeNoCode', name); return { company_id: made.id, setup_code: null }; };
   if (!row) {
-    const had = new Set(clients.map(c => c.id)), known = had.size > 0;
+    const now = await list();
+    if (now.why) return stop(now.why);
+    // An earlier press whose answer never came, and could not be looked up then.
+    const earlier = newUnsure && newUnsure.name === name && newOne(now.rows, newUnsure.had);
+    newUnsure = null;
+    if (earlier) { row = lostCode(earlier); newMade = { ...row, name }; }
+    if (!row) {
+    const had = new Set(now.rows.map(c => c.id));
     const { data, error } = await db.rpc('admin_create_company', {
       company_name: name, contact_email: email || null
     });
     row = Array.isArray(data) ? data[0] : data;
     if (error) {
-      await loadAll();
-      const made = known && clients.find(c => !had.has(c.id) && (c.name || '').trim() === name);
-      if (!made) { $('newMsg').textContent = error.message; $('newCreate').disabled = false; return; }
-      row = { company_id: made.id, setup_code: null };
-      if (!email) $('newMsg').textContent = tr('newMsgMadeNoCode', name);
+      const after = await list();
+      if (after.why) newUnsure = { name, had };
+      const made = after.rows && newOne(after.rows, had);
+      if (!made) return stop(error.message);
+      row = lostCode(made);
     }
     if (row) newMade = { ...row, name };
+    }
   }
   const companyId = row && row.company_id;
   const code = row && row.setup_code;

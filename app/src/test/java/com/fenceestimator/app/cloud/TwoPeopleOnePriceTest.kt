@@ -207,4 +207,21 @@ class TwoPeopleOnePriceTest {
         assertTrue("ALTER TABLE `jobs` ADD COLUMN `moneyBase` TEXT" in SchemaV60.MIGRATION_59_60_STATEMENTS)
         assertEquals("{}", NO_MONEY_HERE)
     }
+
+    @Test
+    fun `a payment that arrives is not taken for a status picked here`() {
+        val paid = before.copy(amountPaid = 500.0, paymentStatus = "DEPOSIT_PAID")
+        val here = inStep.withPaymentFrom(paid)
+        assertEquals("DEPOSIT_PAID", here.paymentStatus.name)
+        // The office moves it on; a note typed here leaves that alone.
+        val sent = push(here.edited { copy(notes = "dog bites") }, paid.copy(paymentStatus = "PAID_IN_FULL"))
+        assertFalse("payment_status" in sent)
+        // Put back to Unpaid by hand here: that goes up.
+        val back = push(here.edited { copy(paymentStatus = com.fenceestimator.app.data.PaymentStatus.UNPAID) }, paid)
+        assertEquals(JsonPrimitive("UNPAID"), back["payment_status"])
+        // Planted failure: the snapshot left as it was.
+        val old = here.copy(moneyBase = inStep.moneyBase)
+        assertTrue("payment_status" in push(old.edited { copy(notes = "x") }, paid.copy(paymentStatus = "PAID_IN_FULL")))
+        assertEquals(NO_MONEY_HERE, moneyless.withPaymentFrom(paid).moneyBase)
+    }
 }

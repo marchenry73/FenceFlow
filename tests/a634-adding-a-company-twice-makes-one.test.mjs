@@ -18,11 +18,11 @@ function desk({ make, invite = () => ({ sent: true }), here = [{ id: "a", name: 
   $("setupDialog").open = false;
   const out = { $, server, invited: [] };
   const db = {
-    rpc: async (_, a) => make(() => { const id = "n" + server.length; server.push({ id, name: a.company_name }); return { data: [{ company_id: id, setup_code: "ABCD" }], error: null }; }),
+    rpc: async (fn, a) => fn === "admin_companies" ? (out.offline ? { data: null, error: { message: "Failed to fetch" } } : { data: [...server], error: null }) : make(() => { const id = "n" + server.length; server.push({ id, name: a.company_name }); return { data: [{ company_id: id, setup_code: "ABCD" }], error: null }; }),
     auth: { getSession: async () => ({ data: { session: { access_token: "x" } } }) },
   };
   const api = new Function("$", "tr", "secondFactorFresh", "db", "clients", "loadAll", "fetch", "SUPA_URL", "inviteSentNote", "esc", "setTimeout",
-    `let newMade = null;\n${source}\nreturn submitNewCompany;`)(
+    `let newMade = null, newUnsure = null;\n${source}\nreturn submitNewCompany;`)(
     $, (k, v) => (v ? k + ":" + v : k), async () => true, db, clients,
     async () => { if (!out.offline) clients.splice(0, clients.length, ...server); },
     async (_, o) => { const b = JSON.parse(o.body); out.invited.push(b.companyId); return { json: async () => invite(out.invited.length) }; },
@@ -79,4 +79,16 @@ test("a different company after that is made as usual", async () => {
   await d.press("Ridge", "o@x.co");
   await d.press("Coast", "c@x.co");
   assert.equal(d.server.length, 3);
+});
+
+test("no signal at all after it was made: pressing again later finds it", async () => {
+  const d = desk({ make: (go) => { go(); d.offline = true; return lost; } });
+  await d.press("Ridge", "o@x.co");
+  assert.equal(d.$("newMsg").textContent, "Failed to fetch");
+  await d.press("Ridge", "o@x.co");
+  assert.equal(d.server.length, 2, "still no signal, nothing new");
+  d.offline = false;
+  await d.press("Ridge", "o@x.co");
+  assert.equal(d.server.length, 2);
+  assert.deepEqual(d.invited, ["n1"]);
 });
