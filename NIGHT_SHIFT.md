@@ -88,7 +88,7 @@
 ## State, 12 December 2026, 19:30
 
 - 13 December, day shift: r94 and supabase_admin_drift_mark_seen_patch.sql are APPLIED on the live database. Do not run them again. Still waiting on the owner: deploy create-checkout-session (a618).
-- Next free numbers: test file a637, SQL file r95.
+- Next free numbers: test file a638, SQL file r95.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - The afternoon of 12 December, LIVE that evening: a603 to a611, the a532 additions, r92 and r93 (both applied), send-follow-ups, and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
 - The app went to the owner's company only. Everyone else is still on 1.1350.

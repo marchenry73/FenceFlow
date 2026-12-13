@@ -21378,14 +21378,14 @@ function quoteLinkFor(j){
    auto-generated line matched back to the catalog item it came from, kept if
    that item still carries the price FenceFlowApp shipped rather than one this
    company confirmed. */
-function unverifiedPricesOn(job){
-  if (!job || !Array.isArray(catalog) || !Array.isArray(items)) return [];
+function unverifiedPricesOn(job, lines = items){
+  if (!job || !Array.isArray(catalog) || !Array.isArray(lines)) return [];
   const seeded = new Set(catalog
     .filter(m => isSeededUnverifiedPrice(m.source_doc))
     .map(m => String(m.name || '').trim().toLowerCase()));
   if (!seeded.size) return [];
   const names = new Set();
-  for (const li of items) {
+  for (const li of lines) {
     if (li.job_sync_id !== job.sync_id) continue;
     if (li.auto_generated === false) continue;
     const d = String(li.description || '').trim().toLowerCase();
@@ -27699,6 +27699,7 @@ function wizStepSendHtml(){
         <button class="btn btn-sm btn-grey" id="wz_q_sent" type="button" ${zeroQuote?'disabled':''} style="${zeroQuote?'opacity:.5':''}" title="${zeroQuote?esc(tr('qBlockZeroBtnTitle')):''}">${esc(tr('wizMarkSentBtn'))}</button>
       </div>
       <div class="note" id="wz_q_nomaterials" role="status" style="display:none;margin:9px 0 0"></div>
+      <div class="note" id="wz_q_unchecked" role="status" style="display:none;margin:9px 0 0"></div>
       <p class="sub" style="margin-top:9px">${esc(bits.join(' '))}</p>
     </div>
     <div class="panel"><h2>${esc(tr('wizAllSetHead'))}</h2>
@@ -27719,14 +27720,40 @@ async function wizNoteNoMaterials(){
   const [li, fr] = await Promise.all(['estimate_line_items', 'fence_runs'].map(t => pagedRows(() =>
     db.from(t).select('*').is('deleted_at', null).eq('job_sync_id', j.sync_id))));
   if (li.error || fr.error || !wiz || wiz.job.sync_id !== j.sync_id) return;
+  // Before the link goes out, not only on the job sheet: this is where a new
+  // company sends its first quote, off a catalog of starting prices.
+  wiz.unchecked = unverifiedPricesOn(j, li.data);
+  const un = $('wz_q_unchecked');
+  if (un && wiz.unchecked.length) {
+    un.textContent = wizUncheckedWords();
+    un.style.display = 'block';
+  }
   const box = $('wz_q_nomaterials');
   if (!box || !fenceWithNoMaterials(j, fr.data, li.data)) return;
   box.textContent = tr('qNoMaterials');
   box.style.display = 'block';
 }
 
+function wizUncheckedWords(){
+  const all = wiz.unchecked, shown = all.slice(0, 5).join(', ');
+  const list = all.length > 5 ? tr('qBlockAndMore', shown) : shown;
+  return all.length === 1 ? tr('wizUncheckedOne', list) : tr('wizUncheckedMany', all.length, list);
+}
+
+/** The phone asks before a quote goes out on starting prices; so does this.
+    Once said yes to, not asked again for this visit. */
+async function wizSendAnyway(){
+  const job = wiz.job;
+  if (!wiz.unchecked?.length || wiz.sendAnyway || job.quote_sent_at) return true;
+  const yes = await ask({ title: tr('wizUncheckedAskTitle'), body: wizUncheckedWords(),
+    confirmLabel: tr('wizUncheckedAskBtn') });
+  if (!yes || !wiz || wiz.job.sync_id !== job.sync_id) return false;
+  return wiz.sendAnyway = true;
+}
+
 function wizWireSend(){
   $('wz_q_copy').addEventListener('click', async ()=>{
+    if (!(await wizSendAnyway())) return;
     /* THE BUTTON SAID "Copied" WHETHER OR NOT IT HAD. writeText is refused
        on an insecure origin, by permission, and by older browsers, and the
        catch here swallowed all three -- so the label changed, nothing was
@@ -27752,7 +27779,7 @@ function wizWireSend(){
     }
   });
   $('wz_q_open').addEventListener('click', ()=> window.open(quoteLinkFor(wiz.job), '_blank'));
-  $('wz_q_sent').addEventListener('click', ()=>wizMarkSent(true));
+  $('wz_q_sent').addEventListener('click', async ()=>{ if (await wizSendAnyway()) wizMarkSent(true); });
   document.querySelectorAll('[data-wiz-goto]').forEach(b=>
     b.addEventListener('click', async ()=>{
       wiz.step = +b.dataset.wizGoto;

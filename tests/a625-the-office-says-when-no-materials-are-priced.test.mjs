@@ -69,7 +69,7 @@ async function wizardNote({ j = job(), li = [], runs = [run()], fail = null, mon
     return Object.assign(q, { table: t });
   } };
   await load(["decodeRunGates", "fenceWithNoMaterials", "wizNoteNoMaterials"], {
-    wiz, db, decodeRunPoints, canSeeMoney: () => money, tr: (k) => DICT.en[k] ?? k,
+    wiz, db, unverifiedPricesOn: () => [], decodeRunPoints, canSeeMoney: () => money, tr: (k) => DICT.en[k] ?? k,
     $: (id) => (id === "wz_q_nomaterials" ? box : null),
     pagedRows: async (build) => {
       const t = build().table;
