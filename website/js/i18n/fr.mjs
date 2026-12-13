@@ -1997,6 +1997,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     alertPrefSaveFailed:'Non enregistr\u00e9 \u2014 cet interrupteur reviendra au prochain rechargement.',
     calMoveFailed:'Cette date n\u2019a pas \u00e9t\u00e9 enregistr\u00e9e : %s',
     calMoveRefused:'Le serveur n\u2019a pas accept\u00e9 ce d\u00e9placement, le chantier est revenu \u00e0 sa place. Rechargez et r\u00e9essayez.',
+    calMoveClash:'%s : quelqu\'un d\'autre a changé le jour pendant que ce calendrier était ouvert. On y lit maintenant : %s. Votre déplacement n\'a pas été enregistré. Refaites-le glisser si vous le voulez toujours.',
     desktopAlertsBlocked:'Bloqué dans ce navigateur — autorisez les notifications pour ce site pour les réactiver.',
     desktopAlertsOn:'Activé — ce navigateur affichera une notification pour un élément critique ou urgent pendant que cet onglet est en arrière-plan.',
     desktopAlertsEnableBtn:'Activer les alertes de bureau',

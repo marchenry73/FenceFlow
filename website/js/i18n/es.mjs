@@ -1997,6 +1997,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     alertPrefSaveFailed:'No se guard\u00f3 \u2014 este interruptor volver\u00e1 al recargar.',
     calMoveFailed:'Esa fecha no se guard\u00f3: %s',
     calMoveRefused:'El servidor no acept\u00f3 ese cambio, as\u00ed que el trabajo volvi\u00f3 a donde estaba. Recargue e int\u00e9ntelo de nuevo.',
+    calMoveClash:'%s: alguien más cambió el día mientras este calendario estaba abierto. Ahora dice: %s. Su cambio no se guardó. Arrástrelo de nuevo si todavía lo quiere.',
     desktopAlertsBlocked:'Bloqueado en este navegador — permita las notificaciones para este sitio para volver a activarlo.',
     desktopAlertsOn:'Activado — este navegador mostrará una notificación para un elemento crítico o urgente mientras esta pestaña esté en segundo plano.',
     desktopAlertsEnableBtn:'Activar alertas de escritorio',
