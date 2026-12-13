@@ -16564,11 +16564,15 @@ function catBackgroundMsgId(){
   return (sw && swCurrentKey()==='supplier') ? 'swMsg' : 'catMsg';
 }
 
+/** Why an update that asked for its rows back did not land, or '' when it did.
+    Row security answers a refused one with no rows and no error. */
+const notSavedWhy = wr => wr.error ? wr.error.message : (wr.data || []).length ? '' : tr('jobPunchNoRows');
+
 async function toggleCatalogActive(syncId, active){
   if(!canEdit()) return;
-  const { error } = await db.from('material_items').update({ is_active: active })
-    .eq('company_id', profile.company_id).eq('sync_id', syncId);
-  if(error) msg(catBackgroundMsgId(), error.message, 'err');
+  const why = notSavedWhy(await db.from('material_items').update({ is_active: active })
+    .eq('company_id', profile.company_id).eq('sync_id', syncId).select('sync_id'));
+  if(why) msg(catBackgroundMsgId(), why, 'err');
   await refreshCatalog();
 }
 
@@ -16580,11 +16584,11 @@ async function retireCatalogItem(syncId, name){
     confirmLabel: tr('catRetireBtn'), danger: true,
   });
   if(!ok) return;
-  const { error } = await db.from('material_items')
+  const why = notSavedWhy(await db.from('material_items')
     .update({ deleted_at: new Date().toISOString(), deleted_by: 'office dashboard' })
-    .eq('company_id', profile.company_id).eq('sync_id', syncId);
+    .eq('company_id', profile.company_id).eq('sync_id', syncId).select('sync_id'));
   const dialogOpen = $('catItemOverlay').classList.contains('on');
-  if(error){ msg(dialogOpen?'catItemDialogMsg':catBackgroundMsgId(), error.message, 'err'); return; }
+  if(why){ msg(dialogOpen?'catItemDialogMsg':catBackgroundMsgId(), why, 'err'); return; }
   if(dialogOpen) $('catItemOverlay').classList.remove('on');
   await refreshCatalog();
 }
@@ -16793,10 +16797,10 @@ async function retireSupplierDialog(){
     confirmLabel: tr('catRetireBtn'), danger: true,
   });
   if(!ok) return;
-  const { error } = await db.from('manufacturers')
+  const why = notSavedWhy(await db.from('manufacturers')
     .update({ deleted_at: new Date().toISOString(), deleted_by: 'office dashboard' })
-    .eq('company_id', profile.company_id).eq('sync_id', openSupplier.sync_id);
-  if(error){ msg('supDialogMsg', error.message, 'err'); return; }
+    .eq('company_id', profile.company_id).eq('sync_id', openSupplier.sync_id).select('sync_id'));
+  if(why){ msg('supDialogMsg', why, 'err'); return; }
   $('supOverlay').classList.remove('on'); msg('supDialogMsg', '');
   await refreshManufacturers();
 }
@@ -20849,16 +20853,16 @@ async function retireTierRow(syncId, name){
     confirmLabel: tr('tierRetireBtn'), danger: true
   });
   if(!okRetire) return;
-  const { error } = await db.from('pricing_tiers')
+  const why = notSavedWhy(await db.from('pricing_tiers')
     .update({ deleted_at: new Date().toISOString(), deleted_by: 'office dashboard' })
-    .eq('company_id', profile.company_id).eq('sync_id', syncId);
+    .eq('company_id', profile.company_id).eq('sync_id', syncId).select('sync_id'));
   // Retire is reachable both from a row's own button (tierOverlay closed,
   // the panel's #tierMsg visible) and from inside the edit dialog's own
   // Retire button (tierOverlay open, sitting on top of that same #tierMsg
   // where nobody could see it) -- so the message goes wherever is actually
   // on screen right now.
   const dialogOpen = $('tierOverlay').classList.contains('on');
-  if(error){ msg(dialogOpen ? 'tierDialogMsg' : 'tierMsg', error.message, 'err'); return; }
+  if(why){ msg(dialogOpen ? 'tierDialogMsg' : 'tierMsg', why, 'err'); return; }
   if(dialogOpen) $('tierOverlay').classList.remove('on');
   await refreshTiers();
 }
@@ -31314,10 +31318,10 @@ async function deleteEmp(){
   if(!okEmp) return;
   // As above: marked deleted, so their clocked hours and costed jobs survive
   // and the phones find out.
-  const {error}=await db.from('employees')
+  const why=notSavedWhy(await db.from('employees')
     .update({deleted_at:new Date().toISOString(), deleted_by:'office dashboard'})
-    .eq('id',openEmp.id);
-  if(error) return msg('empMsg',error.message,'err');
+    .eq('id',openEmp.id).select('id'));
+  if(why) return msg('empMsg',why,'err');
   $('empOverlay').classList.remove('on'); await loadAll();
   if(sw && swCurrentKey()==='crew') swRenderStep();
 }
