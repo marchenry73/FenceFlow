@@ -830,9 +830,13 @@ object JobSync {
              * local reference as it was.
              */
             fun withCloudRefs(cloud: CloudJob, job: Job): Job {
-                val withEmployee = cloud.assignedEmployeeSyncId
-                    ?.let { es -> employeeIdBySync[es] }
-                    ?.let { job.copy(assignedEmployeeId = it) } ?: job
+                val withEmployee = when (val es = cloud.assignedEmployeeSyncId) {
+                    // Nobody is on it: an answer from the real table, so the
+                    // office taking somebody off reaches this phone. The crew
+                    // door's null is left alone, as before.
+                    null -> if (scope == MoneyScope.ALLOWED) job.copy(assignedEmployeeId = null) else job
+                    else -> employeeIdBySync[es]?.let { job.copy(assignedEmployeeId = it) } ?: job
+                }
                 return cloud.preferredManufacturerSyncId
                     ?.let { ms -> manufacturerIdBySync[ms] }
                     ?.let { withEmployee.copy(preferredManufacturerId = it) } ?: withEmployee
@@ -1413,7 +1417,13 @@ object JobSync {
                             createdAt = cloudJob.createdAt ?: withPayment.createdAt
                         )
                     }
-                    val written = SupabaseModule.client.postgrest.from("jobs").update(payload) {
+                    // Not the whole row: a column this phone never touched and
+                    // somebody else has changed since stays theirs.
+                    val rowOut = ownerRowToPush(
+                        payload, job, current = snapshotOf(job), base = decodeSnapshot(job.crewBase),
+                        ifTaken = snapshotOf(withCloudRefs(cloudJob, cloudJob.mergeOnto(job)))
+                    )
+                    val written = SupabaseModule.client.postgrest.from("jobs").update(rowOut) {
                         // The row as the update left it, triggers and all,
                         // from the same statement -- see adoptPushedRow.
                         select(Columns.ALL)
@@ -1508,8 +1518,12 @@ object JobSync {
                     downloaded++
                     incoming += IncomingChange(local.id, cloudJob.customerName, ChangeKind.UPDATED)
                 } else if (cloudJob.updatedAtMillis() > local.updatedAt) {
-                    // Read before the merge below moves local.status on.
-                    val statusKind = statusChangeKind(local.status, cloudJob.status)
+                    // The cloud's copy, with this phone's own unsent edits kept
+                    // where nobody else changed the same thing.
+                    val next = pulledKeepingEdits(
+                        cloudJob, local, keepMoney = scope != MoneyScope.ALLOWED, ::snapshotOf, ::withCloudRefs
+                    )
+                    val statusKind = statusChangeKind(local.status, next.status.name)
                     // Merged onto the local row, never substituted for it.
                     //
                     // [CloudJob] carries 33 of the Job's 53 fields. Building a
@@ -1520,9 +1534,7 @@ object JobSync {
                     // ran while cloud timestamps were misparsed as epoch 0, so
                     // the damage was latent rather than absent; fixing the
                     // parsing without fixing this would have armed it.
-                    repository.updateJobFromCloud(
-                        taken(cloudJob, cloudJob.mergeOnto(local, keepMoney = scope != MoneyScope.ALLOWED))
-                    )
+                    repository.updateJobFromCloud(next)
                     downloaded++
                     incoming += IncomingChange(
                         jobId = local.id,
@@ -2228,6 +2240,109 @@ internal fun decodeSnapshot(stored: String?): JsonObject? =
  */
 internal fun crewChangedKeys(current: JsonObject, base: JsonObject?): Set<String>? =
     base?.let { b -> (current.keys + b.keys).filterTo(HashSet<String>()) { current[it] != b[it] } }
+
+/**
+ * Columns that only make sense from one hand: somebody's photo with somebody
+ * else's scale is a wrong price. One of them changed counts as all of them.
+ */
+private val COLUMNS_THAT_GO_TOGETHER: List<Set<String>> = listOf(
+    setOf("survey_storage_path", "calibration_pixels_per_foot", "calibration_known_feet", "grid_extent_ft", "grid_feet_per_square"),
+    setOf("signed_at", "signature_storage_path", "signed_linear_feet"),
+    setOf("final_sign_off_at", "final_sign_off_storage_path"),
+    setOf("blocked_at", "blocked_reason", "customer_must_clear"),
+    setOf("locate_ticket_no", "locate_called_at", "locate_dig_after", "locate_expires_at"),
+    setOf("estimated_duration_hours", "duration_manually_set")
+)
+
+private fun withTheirGroups(keys: Set<String>): Set<String> =
+    keys + COLUMNS_THAT_GO_TOGETHER.filter { group -> group.any { it in keys } }.flatten()
+
+/**
+ * The row an owner's or manager's phone sends for an ordinary edit.
+ *
+ * It used to be this phone's whole copy, so correcting a phone number put last
+ * week's notes, date and crew back over the ones the office had set since. The
+ * columns this phone has not touched since it last took the cloud's copy
+ * ([base], Job.crewBase), and which the cloud now holds differently, are left
+ * out, so the cloud keeps them. Everything else goes as it always did.
+ *
+ * Where both changed the same column, the newer edit (this phone's) still
+ * wins. Money columns are not in the snapshot, so they travel as before.
+ *
+ * @param current this phone's row ([jobSyncSnapshot]).
+ * @param ifTaken the row this phone would hold if it took the cloud's copy now.
+ *   A gap in the cloud that the merge would fill from here is no difference,
+ *   so a signature or a scale the cloud has never had is still sent.
+ */
+internal fun ownerRowToPush(
+    payload: CloudJob,
+    job: Job,
+    current: JsonObject,
+    base: JsonObject?,
+    ifTaken: JsonObject
+): JsonObject {
+    val full = SyncJson.encodeToJsonElement(CloudJob.serializer(), payload).jsonObject
+    if (base == null) return full
+    val mine = withTheirGroups(crewChangedKeys(current, base).orEmpty())
+    val theirs = current.keys.filterTo(HashSet()) { it !in mine && ifTaken[it] != current[it] }
+    // "Unassigned" is a null, and SyncJson drops those: the crew member came
+    // straight back with the server's answer.
+    val unassigned = if (job.assignedEmployeeId == null && "assigned_employee_sync_id" in base)
+        mapOf("assigned_employee_sync_id" to JsonNull) else emptyMap()
+    return JsonObject(full.filterKeys { it !in theirs } + unassigned)
+}
+
+/**
+ * The row this phone holds after pulling a [cloud] copy newer than its own.
+ *
+ * The cloud's copy used to replace everything, so a note typed or a job
+ * finished with no signal was gone if anybody touched any other part of that
+ * job before the phone was back online. What was edited here and not sent
+ * ([jobHoldsUnpushedEdit], compared with Job.crewBase) is kept, unless the
+ * cloud's value of the same column has changed too: then the newer one, the
+ * cloud's, stands. The kept edits leave with the next push: updatedAt is put
+ * just past the cloud's clock and the snapshot records what the cloud holds.
+ *
+ * @param snapshotOf [jobSyncSnapshot] with this pass's id mappings.
+ * @param withRefs the cloud's employee and manufacturer as this phone's ids.
+ */
+internal fun pulledKeepingEdits(
+    cloud: CloudJob,
+    local: Job,
+    keepMoney: Boolean,
+    snapshotOf: (Job) -> JsonObject,
+    withRefs: (CloudJob, Job) -> Job
+): Job {
+    val taken = withRefs(cloud, cloud.mergeOnto(local, keepMoney))
+    val takenSnapshot = snapshotOf(taken)
+    val adopted = taken.copy(crewBase = encodeSnapshot(takenSnapshot))
+    val base = decodeSnapshot(local.crewBase) ?: return adopted
+    if (!com.fenceestimator.app.data.jobHoldsUnpushedEdit(local)) return adopted
+
+    val ours = snapshotOf(local)
+    // What the cloud itself says, with no gap filled from this phone. A gap
+    // the merge fills from here is not a change somebody made there.
+    val theirs = snapshotOf(withRefs(cloud, cloud.toLocalJob()))
+    val changedThere = withTheirGroups(
+        crewChangedKeys(theirs, base).orEmpty().filterTo(HashSet()) { takenSnapshot[it] == theirs[it] }
+    )
+    val kept = withTheirGroups(crewChangedKeys(ours, base).orEmpty())
+        .filterTo(HashSet()) { it !in changedThere && ours[it] != theirs[it] }
+    if (kept.isEmpty()) return adopted
+
+    val row = SyncJson.encodeToJsonElement(CloudJob.serializer(), cloud).jsonObject
+    val merged = SyncJson.decodeFromJsonElement(
+        CloudJob.serializer(), JsonObject(row.filterKeys { it !in kept } + ours.filterKeys { it in kept })
+    )
+    val job = withRefs(merged, merged.mergeOnto(local, keepMoney))
+    return job.copy(
+        crewBase = encodeSnapshot(JsonObject(takenSnapshot.filterKeys { it !in kept } + theirs.filterKeys { it in kept })),
+        // The price that was signed goes with the signature.
+        signedContractTotal = if ("signed_at" in kept) local.signedContractTotal else job.signedContractTotal,
+        updatedAt = cloud.updatedAtMillis() + 1,
+        lastSyncedAt = cloud.updatedAtMillis()
+    )
+}
 
 /**
  * What a crew phone changed on a job without an earlier snapshot to compare

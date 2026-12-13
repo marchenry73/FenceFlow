@@ -3998,3 +3998,14 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 7 in a618 (5 failed before the fix; 200 orderings of two requests each for one plan and for two), 4 in a619, 6 in a620. Offline suite: 567 files run, 567 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Gates 28/28.
 - **Not checked:** real Stripe, a deployed function, a browser. r94 was only compared with r75 as text: no Postgres here, and installing the throwaway one was refused. The workflow has never run on GitHub.
 - **Second commit (a621):** before a calendar drag is saved, the job's stored day is read again. If somebody changed it, theirs stays and a red line says so. It tells rather than asks, because dragging again is quick. A change in the moment between the look and the write can still cross: tests pin the write's exact form, so the check isn't inside it. 6 new tests, no existing one changed. Offline suite after it: 568 files run, 568 pass, 0 fail. Gates 28/28. Android: 2111 tests, 0 failed, 1 ignored (started before this calendar change; no Kotlin changed). No native speaker has read the Spanish and French.
+
+## 2026-12-13, cycle 6: two people on one job, the places still missing (a622, a623, TwoPeopleOneJobTest)
+- **What, Jobs list (a622):** before the batch question is asked, the selected jobs are read again, 200 at a time. Jobs whose day or crew somebody else changed are named in it (eight at most).
+- **What, wizard (a623):** steps 1, 4 and 6 save through `wizSaveEdited`: only boxes that differ from what they were filled with, and a clash asks first.
+- **What, phone:** `Job.crewBase`, the snapshot crew phones already used, now serves every phone. `ownerRowToPush` leaves out columns this phone did not touch and the cloud holds differently. `pulledKeepingEdits` keeps unsent edits when a newer copy comes down. A photo and its scale, and a signature and its footage and price, are never split between two people.
+- **Choice:** where both changed the same field, the newer one still wins, as before.
+- **Strongest argument against:** this changes the sync at its centre, and no phone or live server has run it. Answer: with no snapshot, or nothing unsent, it does what it did before, and tests hold it to that.
+- **Existing tests touched:** none.
+- **Tests:** 10 in a622, 11 in a623, 13 in TwoPeopleOneJobTest; the old fault is planted in each file. The first full website run caught a fault of mine: the batch read had no limit and would have stopped at 1000 jobs. Website, sandboxed (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): 0 fail. Gates 28/28. Android: 2124 tests, 0 failed, 1 ignored.
+- **Refused:** running `scripts/run-offline-tests.mjs` through the sandbox. The documented `node --test` form was used instead.
+- **Not checked:** a browser, a phone, two real devices, the live database. No native speaker has read the new Spanish and French sentence.

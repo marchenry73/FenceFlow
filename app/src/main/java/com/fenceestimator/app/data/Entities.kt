@@ -374,6 +374,9 @@ data class Job(
      * had just set, and the first three move the footage price-job bills.
      * It also names the columns a crew phone changed that the server will not
      * take from crew, so they go to the office as a note instead of vanishing.
+     * An owner's phone uses it to leave alone what the office changed since
+     * (JobSync.ownerRowToPush), and every phone to keep its unsent edits when
+     * a newer copy comes down (JobSync.pulledKeepingEdits).
      *
      * Bookkeeping, never sent: not on CloudJob, and writing it never touches
      * [updatedAt].

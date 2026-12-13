@@ -5,7 +5,7 @@
 **Measured tonight**
 - Page gates: 28/28.
 - Offline website suite: 558 of 594 files run, 558 pass, 0 fail. 35 need the live services and 1 a file that isn't here.
-- Android unit tests: 2094 before tonight's fix, 2100 after, 2104 after cycle 2, 2111 after cycle 3, 0 failed, 1 ignored. The app compiles here now. The SDK is found; the build then stopped because `google-services.json` is missing. A made-up one at `app/src/debug/` (gitignored, debug only, no real key) gets past that. `./gradlew testDebugUnitTest` works; a full run took about 13 minutes the first time.
+- Android unit tests: 2094 before tonight's fix, 2100 after, 2104 after cycle 2, 2111 after cycle 3, 2124 after cycle 6, 0 failed, 1 ignored. The app compiles here now. The SDK is found; the build then stopped because `google-services.json` is missing. A made-up one at `app/src/debug/` (gitignored, debug only, no real key) gets past that. `./gradlew testDebugUnitTest` works; a full run took about 13 minutes the first time.
 - Not checked: a browser, a phone, the live database, real Stripe, Square or mail.
 - (c) = checked in the code tonight. (o) = carried over from older notes, not checked again.
 
@@ -15,7 +15,13 @@
 - [x] (cycle 2) Admin screen on the phone: a monthly price typed as `$99` or `1,250` was sent as "no change" and nothing said so. The catalog's "covers feet" box dropped what it could not read, so a panel width typed `6ft` became no width and the estimate could count the wrong number of panels. Both now read it or refuse it. Same for the house box on the drawing. `0,125` is an eighth, not 125. ThousandsCommaTest. Needs an app build. By eye: type `6ft` in a panel's width in the catalog, and `1.2.3` in a house marker's width, en/es/fr, light and dark.
 - [x] (cycle 3, a615) Two people editing the same field of one job: the last save won, with no warning. Save on the office job sheet now reads the edited fields again, shows what the other person put there, and asks. No SQL. OWNER: deploy the website. By eye: open one job in two windows, change the notes in both, save both; light and dark, at 360px, en/es/fr.
   - [x] (cycle 5, a621) Calendar: dragging a job over a day somebody else had set meanwhile undid theirs without a word. It now keeps theirs, shows it and says so. No SQL, same website deploy. By eye: that red line above the calendar, light and dark, at 360px, en/es/fr.
-  - [ ] (cycle 3) Not covered: the phone, the new client wizard, and the date and crew set on several jobs at once from the Jobs list. Two saves in the same second can still cross.
+  - [x] (cycle 6, a622) Setting a date or crew on several jobs at once from the Jobs list: the question now names the jobs somebody else changed and what they say now. No SQL, same website deploy. By eye: that question with a few names in it, light and dark, at 360px, en/es/fr.
+  - [x] (cycle 6, a623) New client wizard: every Next wrote all of that step's boxes back, so "Finish setting up" could undo notes, a rate or a date changed meanwhile, and took a crew member who has left off the job. It now saves only edited boxes and asks about a clash, like the job sheet. Same deploy. By eye: reopen the wizard on a half-finished job, change one box, Next.
+  - [x] (cycle 6, TwoPeopleOneJobTest) The phone. One edit on an owner's phone sent its whole old copy over what the office had changed; and an edit made with no signal was dropped if the office touched the job afterwards. Each side now keeps what it changed. "Unassigned" on the phone now reaches the office, and the other way round. Needs an app build. To try on two devices: phone in flight mode, add a note; change the date in the office; phone back online: both should be there.
+    - [ ] (cycle 6) Not covered on the phone: the money columns (rates, markup, deposit, discount). They are kept out of the phone's snapshot on purpose, so there the newer copy still wins whole. A fix needs a second snapshot that is wiped when somebody loses the right to see money.
+    - [ ] (cycle 6) The same field changed on the phone and in the office: the newer one wins, and nobody is told.
+    - [ ] (cycle 6) When the office changed waste, scale or teardown feet and the phone then edits the job, the phone may send one total worked out from its old copy. The next sync corrects it. Read in the code, not tested.
+  - [ ] (cycle 3) Two saves in the same second can still cross.
 - [x] (cycle 2, a612) A lost reply followed by a retry added a fence run twice, in the new client wizard and the satellite tool, and the customer was quoted for both. The form now keeps one id until the server answers. No SQL: the function already took an id, and the table already refuses a second one. OWNER: deploy the website. By eye: the red line when the run was changed between tries, light and dark, at 360px, en/es/fr.
 - [x] (cycle 2, a613) The same fault made a new client's job twice, charged a delivery fee to a job twice, and added a part to the catalog twice from the estimate step. Same deploy, no SQL.
 - [x] (cycle 3, a614) The rest of the office had it too: punch list items, suppliers, tiers, catalog items, crew, build templates, the starter catalog and the starter tiers. Fixed, same deploy, no SQL. A mail template could not double, but showed the database's own words; it now says the name is taken. By eye: that red line in Settings, en/es/fr.
@@ -57,7 +63,7 @@
 
 ## State, 12 December 2026, 19:30
 
-- Next free numbers: test file a622, SQL file r95.
+- Next free numbers: test file a624, SQL file r95.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - The afternoon of 12 December, LIVE that evening: a603 to a611, the a532 additions, r92 and r93 (both applied), send-follow-ups, and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
 - The app went to the owner's company only. Everyone else is still on 1.1350.
