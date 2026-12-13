@@ -60,6 +60,40 @@ test("nor once the customer has agreed, the job is cancelled, or the reader may 
   assert.equal(note(job(), [run()], [], { money: false }), "", "their lines were never sent to this page");
 });
 
+async function wizardNote({ j = job(), li = [], runs = [run()], fail = null, money = true, meanwhile = () => {} } = {}) {
+  const box = { style: { display: "none" }, textContent: "" };
+  const wiz = { job: j };
+  const asked = [];
+  const db = { from: (t) => {
+    const q = { select: () => q, is: () => q, eq: (k, v) => { asked.push([t, k, v]); return q; } };
+    return Object.assign(q, { table: t });
+  } };
+  await load(["decodeRunGates", "fenceWithNoMaterials", "wizNoteNoMaterials"], {
+    wiz, db, decodeRunPoints, canSeeMoney: () => money, tr: (k) => DICT.en[k] ?? k,
+    $: (id) => (id === "wz_q_nomaterials" ? box : null),
+    pagedRows: async (build) => {
+      const t = build().table;
+      meanwhile(wiz);
+      return t === fail ? { data: null, error: { message: "x" } } : { data: t === "fence_runs" ? runs : li, error: null };
+    },
+  }).wizNoteNoMaterials();
+  return { said: box.style.display === "block" ? box.textContent : "", asked };
+}
+
+test("the new client wizard says it too, from the database's lines, and claims nothing it could not read", async () => {
+  const bare = await wizardNote();
+  assert.equal(bare.said, DICT.en.qNoMaterials);
+  assert.deepEqual(bare.asked, [["estimate_line_items", "job_sync_id", "J1"], ["fence_runs", "job_sync_id", "J1"]]);
+  assert.equal((await wizardNote({ li: PRICED })).said, "");
+  assert.equal((await wizardNote({ fail: "estimate_line_items" })).said, "", "a failed read is not 'no materials'");
+  assert.equal((await wizardNote({ fail: "fence_runs" })).said, "");
+  assert.equal((await wizardNote({ money: false })).said, "");
+  assert.equal((await wizardNote({ j: job({ signed_at: "2026-12-01" }) })).said, "");
+  assert.equal((await wizardNote({ meanwhile: (w) => { w.job = job({ sync_id: "J2" }); } })).said, "", "another client was opened meanwhile");
+  assert.match(grab("wizRenderStep"), /case 7: body\.innerHTML = wizStepSendHtml\(\); wizWireSend\(\); wizNoteNoMaterials\(\); break;/);
+  assert.match(grab("wizStepSendHtml"), /id="wz_q_nomaterials"/);
+});
+
 test("it is painted with the job's loaded lines, beside the quote link, and blocks nothing", () => {
   assert.match(grab("paintJobLedger"), /const li=items\.filter\(i=>i\.job_sync_id===sid\);[\s\S]*paintNoMaterials\(li\);/);
   assert.equal((src.match(/id="q_nomaterials"/g) || []).length, 1);

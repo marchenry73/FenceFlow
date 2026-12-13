@@ -26494,7 +26494,7 @@ async function wizRenderStep(){
     case 4: body.innerHTML = wizStepPricingHtml(); wizWirePricing(); break;
     case 5: body.innerHTML = wizStepEstimateHtml(); await wizRunDryRun(); break;
     case 6: body.innerHTML = wizStepScheduleHtml(); break;
-    case 7: body.innerHTML = wizStepSendHtml(); wizWireSend(); break;
+    case 7: body.innerHTML = wizStepSendHtml(); wizWireSend(); wizNoteNoMaterials(); break;
   }
   // What each box was filled with, and from which values: see wizSaveEdited.
   wiz.shown = { ...wiz.job };
@@ -27667,6 +27667,7 @@ function wizStepSendHtml(){
              door of the three that could freeze a $0 price on the job permanently. -->
         <button class="btn btn-sm btn-grey" id="wz_q_sent" type="button" ${zeroQuote?'disabled':''} style="${zeroQuote?'opacity:.5':''}" title="${zeroQuote?esc(tr('qBlockZeroBtnTitle')):''}">${esc(tr('wizMarkSentBtn'))}</button>
       </div>
+      <div class="note" id="wz_q_nomaterials" role="status" style="display:none;margin:9px 0 0"></div>
       <p class="sub" style="margin-top:9px">${esc(bits.join(' '))}</p>
     </div>
     <div class="panel"><h2>${esc(tr('wizAllSetHead'))}</h2>
@@ -27676,6 +27677,21 @@ function wizStepSendHtml(){
           `<button class="btn btn-sm btn-grey" type="button" data-wiz-goto="${i+1}">${esc(tr('wizChangeStepBtn', tr(key)))}</button>`).join('')}
       </div>
     </div>`;
+}
+
+/* The job sheet's note (paintNoMaterials) on the wizard's own door to the quote
+   link. The lines and fences were written by earlier steps, so they are read
+   from the database here; if either cannot be read, nothing is claimed. */
+async function wizNoteNoMaterials(){
+  const j = wiz.job;
+  if (!canSeeMoney() || j.quote_approved_at || j.signed_at || j.cancelled_at) return;
+  const [li, fr] = await Promise.all(['estimate_line_items', 'fence_runs'].map(t => pagedRows(() =>
+    db.from(t).select('*').is('deleted_at', null).eq('job_sync_id', j.sync_id))));
+  if (li.error || fr.error || !wiz || wiz.job.sync_id !== j.sync_id) return;
+  const box = $('wz_q_nomaterials');
+  if (!box || !fenceWithNoMaterials(j, fr.data, li.data)) return;
+  box.textContent = tr('qNoMaterials');
+  box.style.display = 'block';
 }
 
 function wizWireSend(){

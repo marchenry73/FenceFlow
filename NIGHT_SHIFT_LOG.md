@@ -4052,3 +4052,4 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
   - **Existing tests touched:** a26 as above; a507 is given the new paint function. No other assertion changed.
   - **Tests:** 5 in a625, 2 in a26. Website, sandboxed: 0 fail. Gates 28/28. Android: the full run passes.
   - **Not checked:** the dialogs on a phone, the note in a browser, light and dark, 360px. If the office cannot load a job's lines, the note shows although the job may have some, like the empty Materials list beside it. No native speaker has read the new Spanish and French sentence.
+- **Third commit (a625):** the same note on the new client wizard's last step. It reads the job's lines and fences from the database, and says nothing if it can't. 1 new test. Website, sandboxed: 0 fail. Gates 28/28. No Kotlin changed. Left alone: the wizard doesn't refuse unchecked prices as the job sheet does; that is a question for the owner in NIGHT_SHIFT.md.

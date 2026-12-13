@@ -43,7 +43,8 @@
   - [x] (cycle 8) Photos too: a deleted photo could stay on other devices, and a new one's file might never reach them.
   - [ ] (cycle 8) The joined-ends table (`RunJoin`) still uses the bare phone clock. No screen or price reads it yet; use `clockAfter` before one does.
 - [x] (cycle 9, a625, a26) A fence with no materials priced quotes labour only and looks finished; the engine's own note gives $800 for what should be $2,120. Only a card in the estimate's list said so. The phone now asks before it sends the contract, or texts, emails or schedules the quote. The office says it on the job sheet, beside the quote link. Neither blocks: some customers supply the materials. No SQL. OWNER: same app build, same website deploy. By eye: both dialogs and the yellow note, light and dark, at 360px, en/es/fr.
-  - [ ] (cycle 9) The new client wizard's last step doesn't say it. It also doesn't name unchecked prices, which the job sheet does.
+  - [x] (cycle 9, a625) The new client wizard's last step says it too. Same deploy. By eye: that yellow note on step 7.
+  - [ ] (cycle 9) OWNER: the job sheet won't hand over a quote link while a price is still FenceFlow's starting figure; the new client wizard will (a25 pins this). Should the wizard refuse too? A new company on the starting list could then not send from the wizard until it has checked its prices.
 - [ ] (cycle 8) `./gradlew lintDebug` finishes its analysis, then hangs. Twice now, once running alone for 20 minutes. No lint result exists for this branch.
 
 **2. Asked for, not finished**
