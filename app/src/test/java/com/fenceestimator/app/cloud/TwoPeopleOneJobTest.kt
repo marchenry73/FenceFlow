@@ -125,7 +125,7 @@ class TwoPeopleOneJobTest {
         val still = inStep.copy(updatedAt = ms(t0), lastSyncedAt = ms(t0))
         val taken = refsToAdopt(still, refs(office, still), office)!!
         assertEquals(2L, taken.assignedEmployeeId)
-        assertTrue(crewChangedKeys(snap(taken), decodeSnapshot(taken.crewBase)).isEmpty())
+        assertEquals(emptySet<String>(), crewChangedKeys(snap(taken), decodeSnapshot(taken.crewBase)))
         assertNull(refsToAdopt(taken, refs(office, taken), office))
         assertNull("typed on and not sent yet", refsToAdopt(still.edited { copy(assignedEmployeeId = null) }, refs(office, still), office))
     }
