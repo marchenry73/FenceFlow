@@ -5427,8 +5427,14 @@ function openEdit(id) {
   $('e_price').disabled = !!editing.stripe_subscription_id;
   $('e_priceNote').style.display = editing.stripe_subscription_id ? 'inline' : 'none';
   $('e_email').value = editing.billing_email || editing.email || '';
-  $('e_grace').value = editing.grace_ends_at ? editing.grace_ends_at.slice(0, 10) : '';
+  // The day it ends HERE, as every other date on this page is shown. The first
+  // ten characters of the stored time are the day in London.
+  const ends = editing.grace_ends_at ? new Date(editing.grace_ends_at) : null;
+  $('e_grace').value = ends
+    ? [ends.getFullYear(), String(ends.getMonth() + 1).padStart(2, '0'), String(ends.getDate()).padStart(2, '0')].join('-') : '';
   $('e_notes').value = editing.admin_notes || '';
+  // What the boxes held when they were opened: Save writes only the changed ones.
+  editing.atOpen = Object.fromEntries(['e_plan', 'e_contact', 'e_price', 'e_email', 'e_grace', 'e_notes'].map(id => [id, $(id).value]));
   // admin_companies() returns neither of these columns; read them on their own.
   $('e_passfee').checked = false; $('e_passfee').disabled = true;
   $('e_sandboxRow').style.display = 'none';
@@ -5476,6 +5482,10 @@ async function saveEdit() {
   if (!editing) return;
   const mine = editing, here = () => editing === mine && $('editDialog').open;
   $('editMsg').textContent = tr('savingEllipsis');
+  /* Every box used to be written back. Saving a note also cut a customer's extra
+     time back to midnight in London, and put an old contact address over one
+     the company had changed since. */
+  const changed = id => !mine.atOpen || $(id).value !== mine.atOpen[id];
   const patch = {
     // An empty box is an empty string, never null. companies.email is NOT NULL
     // with a '' default, so "|| null" made Save changes fail outright on any
@@ -5484,14 +5494,16 @@ async function saveEdit() {
     // companies.email itself is handled below, after this object, because an
     // empty or malformed box must be LEFT OUT of the patch rather than
     // written straight through -- see isValidCompanyEmail above.
-    billing_email: $('e_email').value.trim(),
-    grace_ends_at: $('e_grace').value ? new Date($('e_grace').value).toISOString() : null,
-    admin_notes: $('e_notes').value,
-    ...($('e_passfee').disabled ? {} : { pass_card_fee: $('e_passfee').checked })
+    ...(changed('e_email') ? { billing_email: $('e_email').value.trim() } : {}),
+    // Through the end of the day that was picked. A bare date is midnight in
+    // London, which is the evening BEFORE here.
+    ...(changed('e_grace') ? { grace_ends_at: $('e_grace').value ? new Date($('e_grace').value + 'T23:59:59').toISOString() : null } : {}),
+    ...(changed('e_notes') ? { admin_notes: $('e_notes').value } : {}),
+    ...($('e_passfee').disabled || $('e_passfee').checked === mine.pass_card_fee ? {} : { pass_card_fee: $('e_passfee').checked })
   };
   if (!editing.stripe_subscription_id) {
-    patch.subscription_plan = $('e_plan').value.trim();
-    patch.monthly_price = Number($('e_price').value || 0);
+    if (changed('e_plan')) patch.subscription_plan = $('e_plan').value.trim();
+    if (changed('e_price')) patch.monthly_price = Number($('e_price').value || 0);
   }
 
   // companies.email is the SAME NOT-NULL column Business Settings guards in
@@ -5503,7 +5515,9 @@ async function saveEdit() {
   // what the admin typed with no explanation.
   let emailSkippedMsg = '';
   const newContactEmail = $('e_contact').value.trim();
-  if (newContactEmail === '') {
+  if (!changed('e_contact')) {
+    // Left alone, so there is nothing to write and nothing to say about it.
+  } else if (newContactEmail === '') {
     emailSkippedMsg = tr('editEmailBlankMsg');
   } else if (!isValidCompanyEmail(newContactEmail)) {
     emailSkippedMsg = tr('editEmailInvalidMsg', newContactEmail);
@@ -5536,7 +5550,7 @@ async function saveEdit() {
   }
   const graceBefore = editing.grace_ends_at ? new Date(editing.grace_ends_at).getTime() : 0;
   const graceAfter = patch.grace_ends_at ? new Date(patch.grace_ends_at).getTime() : 0;
-  if (graceBefore !== graceAfter) {
+  if ('grace_ends_at' in patch && graceBefore !== graceAfter) {
     moneyChanges.push(graceAfter
       ? tr('moneyChangeGraceUntil', new Date(graceAfter).toLocaleDateString())
       : tr('moneyChangeGraceRemoved'));
@@ -5555,6 +5569,11 @@ async function saveEdit() {
     if (!ok) { $('editMsg').textContent = tr('editNothingChanged'); return; }
   }
 
+  if (!Object.keys(patch).length) {
+    $('editMsg').textContent = emailSkippedMsg;
+    if (!emailSkippedMsg) $('editDialog').close();
+    return;
+  }
   if (!(await secondFactorFresh())) return;
   // .select('id') so the save is judged on what it actually changed, not on
   // the absence of an error. CORRECTED (2026-09-28): there is no single

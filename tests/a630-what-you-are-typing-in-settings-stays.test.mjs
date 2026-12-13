@@ -94,7 +94,7 @@ test("a chosen colour comes back, and the product's blue can be chosen again", (
 test("after a save, only what was sent counts as saved", () => {
   const save = lift("async function saveSettings(){");
   assert.ok(save.indexOf("const sent = ") < save.indexOf("await writeSettings()"));
-  assert.match(page, /if \(!emailSkippedMsg && sent\) \{ SET_CLEAN = sent; settingsDirtyPaint\(\); \}/);
+  assert.match(page, /if \(sent\) \{ SET_CLEAN = emailSkippedMsg && SET_CLEAN \? \{ \.\.\.sent, s_email: SET_CLEAN\.s_email \} : sent; settingsDirtyPaint\(\); \}/);
 });
 
 test("a customer's approval does not take the page from somebody typing", () => {

@@ -211,7 +211,7 @@ console.log("\n5. THE CANARY: revert the fix and the check above must go red:");
 // relative to what the real source does, so this still tests the DETECTOR if
 // the fix is ever genuinely lost.
 {
-  const marker = "if (isValidCompanyEmail(blobEmail)) payload.email = blobEmail;";
+  const marker = "if (isValidCompanyEmail(blobEmail) && typedHere('s_email')) payload.email = blobEmail;";
   ok("the fix is present in the shipped source as one line",
     REAL.includes(marker),
     "the marker moved -- update this canary to match, do not delete it");

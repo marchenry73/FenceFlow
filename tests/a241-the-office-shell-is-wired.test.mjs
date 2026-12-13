@@ -678,14 +678,14 @@ ok("21b and the header's copies keep the settings ones in step the other way",
    /hl\.addEventListener\('change', \(\) => \{ sl\.value = hl\.value; \}\)/.test(page));
 ok("21c there is still exactly one writer of ff_theme",
    count('localStorage.setItem("ff_theme"') === 1);
-/* SCOPED TO THE SET MAP ON PURPOSE. Those are the exact fields saveSettings()
+/* SCOPED TO THE SET MAP, AND THE EMAIL BOX, ON PURPOSE. Those are the exact fields saveSettings()
    sends, so the bar cannot claim a field is unsaved that Save would not have
    written, nor miss one that it would. The alert toggles and the payment
    methods save themselves on change; a bar calling them unsaved would be the
    wrong kind of true. */
 ok("21d the dirty check reads the same field list that Save writes",
-   /Object\.keys\(SET\)\.forEach\(id => \{ const el = \$\(id\); if \(el\) o\[id\] = el\.value; \}\)/.test(page) &&
-   /if \(e\.target\.id in SET\) settingsDirtyPaint\(\)/.test(page));
+   /\[\.\.\.Object\.keys\(SET\), 's_email'\]\.forEach\(id => \{ const el = \$\(id\); if \(el\) o\[id\] = el\.value; \}\)/.test(page) &&
+   /if \(e\.target\.id in SET \|\| e\.target\.id === 's_email'\) settingsDirtyPaint\(\)/.test(page));
 ok("21e Discard re-reads the server copy, not the boxes' opening values",
    /\$\('setDirtyDiscard'\)\?\.addEventListener\('click', \(\) => \{ loadSettings\(true\); \}\)/.test(page));
 ok("21f Save defers to the button that already exists, so there is one save",

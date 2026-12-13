@@ -194,7 +194,9 @@ test("no stored job is repriced: nothing reads the company default onto an exist
   const outsideCreateJob = writers.filter(({ p, l }) =>
     !(p === F.jobsVm && /gateRatePerFt\s*=\s*defaults\.defaultGateRatePerFt/.test(l)) &&
     !(p === F.store) &&
-    !(p === F.sync && /defaultGateRatePerFt\s*=\s*cloud\.gateRate/.test(l)));
+    !(p === F.sync && /defaultGateRatePerFt\s*=\s*cloud\.gateRate/.test(l)) &&
+    // The settings screen's save: the stored company figure back onto the profile, no job.
+    !(p === F.sync && /\.copy\(defaultGateRatePerFt = stored\.defaultGateRatePerFt\)/.test(l)));
   assert.deepEqual(outsideCreateJob.map(({ p, i }) => `${p}:${i}`), [],
     "the company gate rate is read somewhere other than createJob and the merge -- an existing job may be repriced");
 });

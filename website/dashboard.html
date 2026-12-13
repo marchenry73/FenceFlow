@@ -31493,6 +31493,11 @@ async function saveSettings(){
   // figure -- a blank minimum charge became no minimum at all. Blank numerics
   // are simply left out, and the server keeps whatever is already there.
   const payload={};
+  /* Only what was changed on this page. It used to send every box, so a tab
+     left open since the morning put its old markup back over one set on a
+     phone meanwhile. No record of what was loaded: everything, as before. */
+  const typedHere = el => typeof SET_CLEAN === 'undefined' || !SET_CLEAN || !(el in SET_CLEAN)
+    || ($(el)?.value ?? '') !== SET_CLEAN[el];
   /* Blank TEXT keys that mean "unchanged" rather than "empty".
      A blank numeric was already skipped above; a blank text key was written
      as ''. For tools_list that is not merely useless, it is misleading: both
@@ -31502,6 +31507,7 @@ async function saveSettings(){
      Declared here rather than beside SET_NUM -- see the note there. */
   const SET_BLANK_KEEPS=['s_tools_list'];
   Object.entries(SET).forEach(([el,key])=>{
+    if(!typedHere(el)) return;
     const raw=$(el)?.value??'';
     if(SET_NUM.includes(el)){
       if(String(raw).trim()==='') return;
@@ -31540,7 +31546,7 @@ async function saveSettings(){
      stores.test.mjs holds all of it, and reads the Kotlin to confirm the
      phone still prints from this key rather than from the companies row. */
   const blobEmail = profile.role === 'OWNER' ? ($('s_email')?.value.trim() ?? '') : '';
-  if (isValidCompanyEmail(blobEmail)) payload.email = blobEmail;
+  if (isValidCompanyEmail(blobEmail) && typedHere('s_email')) payload.email = blobEmail;
 
   /* THE OVERTIME RULE IS ONE RULE, AND IT IS SOMEBODY'S WAGE.
      Nested here, not at module scope, for the same reason
@@ -31589,7 +31595,8 @@ async function saveSettings(){
   }
   const otRule = overtimeRuleFrom($('s_ot_after')?.value, $('s_ot_mult')?.value);
   if (!otRule.ok) return msg('setMsg', tr(otRule.why), 'err');
-  if (otRule.set) { payload.ot_after_hours = otRule.after; payload.ot_multiplier = otRule.mult; }
+  // Half a rule is nobody's, so one box changed sends both.
+  if (otRule.set && (typedHere('s_ot_after') || typedHere('s_ot_mult'))) { payload.ot_after_hours = otRule.after; payload.ot_multiplier = otRule.mult; }
   else { delete payload.ot_after_hours; delete payload.ot_multiplier; }
 
   /* A gate PRICE and a waste percentage, with the same treatment for the same
@@ -31629,8 +31636,10 @@ async function saveSettings(){
     }
   }
 
-  const {error}=await db.rpc('save_company_settings',{new_settings:payload});
-  if(error) return msg('setMsg',error.message,'err');
+  if (Object.keys(payload).length) {
+    const {error}=await db.rpc('save_company_settings',{new_settings:payload});
+    if(error) return msg('setMsg',error.message,'err');
+  }
 
   // companies.email is a separate table from company_settings, and RLS
   // (companies_update) only lets the OWNER write it -- the field is disabled
@@ -31674,7 +31683,7 @@ async function saveSettings(){
       emailSkippedMsg = tr('settingsEmailBlankMsg');
     } else if (!isValidCompanyEmail(newEmail)) {
       emailSkippedMsg = tr('settingsEmailInvalidMsg', newEmail);
-    } else {
+    } else if (typedHere('s_email')) {
       // .select('id') so the save is judged on what it actually changed, not
       // on the absence of an error -- fixed the same way admin.html's own
       // company save was (see tests/a10-admin-save-zero-rows.test.mjs).
@@ -31724,7 +31733,7 @@ async function saveSettings(){
     const companyRecord = {};
     for (const [id, col] of [['s_businessName','name'], ['s_phone','phone'], ['s_license','license_no']]) {
       const typed = $(id)?.value.trim() ?? '';
-      if (typed !== '') companyRecord[col] = typed;
+      if (typed !== '' && typedHere(id)) companyRecord[col] = typed;
     }
     if (Object.keys(companyRecord).length) {
       const { data: savedRecordRows, error: recordErr } = await db.from('companies')
@@ -31740,8 +31749,11 @@ async function saveSettings(){
   // starts as". The loose settings keys above are still written too (just
   // did, in payload), so a phone that predates templates keeps the defaults
   // it always had.
+  //
+  // Only when one of the four was changed: a save of anything else put these
+  // boxes back over a template edited in Templates.
   const fallbackVinyl = buildTemplates.find(t=>t.is_shipped && t.sync_id==='00000000-0000-4000-8000-000000000001');
-  if(fallbackVinyl){
+  if(fallbackVinyl && ['s_spacing','s_pw','s_ph','s_bags'].some(typedHere)){
     const existingDefault = buildTemplates.find(t=>!t.is_shipped && t.is_default && t.fence_type==='VINYL');
     const vinylPatch = vinylDefaultTemplatePayload(existingDefault, fallbackVinyl,
       { spacing:$('s_spacing')?.value, pw:$('s_pw')?.value, ph:$('s_ph')?.value, bags:$('s_bags')?.value });
@@ -31759,7 +31771,7 @@ async function saveSettings(){
   }
 
   // Saved, so nothing is unsaved -- except an address that was refused.
-  if (!emailSkippedMsg && sent) { SET_CLEAN = sent; settingsDirtyPaint(); }
+  if (sent) { SET_CLEAN = emailSkippedMsg && SET_CLEAN ? { ...sent, s_email: SET_CLEAN.s_email } : sent; settingsDirtyPaint(); }
   if (payload.brand_color && typeof colourUnset !== 'undefined') colourUnset = false;
   msg('setMsg', emailSkippedMsg ? tr('settingsSavedMsg') + ' ' + emailSkippedMsg : tr('settingsSavedMsg'), emailSkippedMsg ? 'err' : 'ok');
   // Setting a labour rate should clear the warning about not having one,
@@ -36882,14 +36894,14 @@ function setSettingsSub(g){
 }
 
 /* ---- The dirty bar -----------------------------------------------------
- * SET is the exact list of fields saveSettings() writes, so the bar can
+ * SET, and the email box, are the exact fields saveSettings() writes, so the bar can
  * never claim a field is unsaved that Save would not have sent -- and can
  * never miss one that it would.
  */
 let SET_CLEAN = null;
 function settingsSnapshot(){
   const o = {};
-  Object.keys(SET).forEach(id => { const el = $(id); if (el) o[id] = el.value; });
+  [...Object.keys(SET), 's_email'].forEach(id => { const el = $(id); if (el) o[id] = el.value; });
   return o;
 }
 function settingsMarkClean(){ SET_CLEAN = settingsSnapshot(); settingsDirtyPaint(); }
@@ -36935,8 +36947,8 @@ function settingsDirtyPaint(){
     });
     syncSettingsSubtabs();
 
-    box.addEventListener('input', e => { if (e.target.id in SET) settingsDirtyPaint(); });
-    box.addEventListener('change', e => { if (e.target.id in SET) settingsDirtyPaint(); });
+    box.addEventListener('input', e => { if (e.target.id in SET || e.target.id === 's_email') settingsDirtyPaint(); });
+    box.addEventListener('change', e => { if (e.target.id in SET || e.target.id === 's_email') settingsDirtyPaint(); });
   }
   $('setDirtySave')?.addEventListener('click', () => $('saveSettings')?.click());
   $('setDirtyDiscard')?.addEventListener('click', () => { loadSettings(true); });
