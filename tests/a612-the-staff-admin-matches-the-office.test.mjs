@@ -181,3 +181,66 @@ test("your own company can be neither suspended nor removed from Manage", () => 
   assert.match(open, /\$\('e_remove'\)\.style\.display = isMine\(editing\) \? 'none'/);
   assert.match(open, /\$\('e_suspend'\)\.style\.display = isMine\(editing\) && !editing\.suspended \? 'none'/);
 });
+
+// ------------------------------------- what the second look found (13 Dec)
+
+/** The Manage dialog's runner, with the dialog and the open company in hand. */
+function manageRunner() {
+  const els = { msg: { textContent: "" }, editMsg: { textContent: "" }, editDialog: { open: true, close() { this.open = false; } } };
+  const box = { editing: { id: "A" } };
+  const run = new Function("$", "box", "with(box){" + grab(admin, "fromManage") + "\nreturn fromManage;}")((id) => els[id], box);
+  return { els, box, run };
+}
+
+test("an action's answer closes the dialog it was pressed in", async () => {
+  const { els, run } = manageRunner();
+  await run(async (done) => { done(); return true; });
+  assert.equal(els.editDialog.open, false);
+});
+
+test("and never the next company's, nor puts its refusal there", async () => {
+  for (const ok of [true, false]) {
+    const { els, box, run } = manageRunner();
+    await run(async (done) => {
+      box.editing = { id: "B" };
+      if (ok) done(); else els.msg.textContent = "refused";
+      return ok;
+    });
+    assert.equal(els.editDialog.open, true, "company B was closed by company A's answer");
+    assert.equal(els.editMsg.textContent, "");
+  }
+});
+
+test("a refusal is shown in the dialog it belongs to", async () => {
+  const { els, run } = manageRunner();
+  await run(async () => { els.msg.textContent = "refused"; return false; });
+  assert.deepEqual([els.editDialog.open, els.editMsg.textContent], [true, "refused"]);
+});
+
+test("a suspended company can still be given a price", () => {
+  const actions = (c) => {
+    const out = [], row = { appendChild: (b) => out.push(b) };
+    new Function("$", "tr", "drawerButton", "c", grab(admin, "buildQuickActions") + "\nbuildQuickActions(c);")(
+      () => row, (k) => k, (label) => label, c);
+    return out;
+  };
+  assert.deepEqual(actions({ suspended: true, joined_at: "x", subscription_status: "past_due" }), ["reinstateBtn", "specialBtn"]);
+  assert.deepEqual(actions({ suspended: true, subscription_status: "pending", invited_at: "x" }),
+    ["reinstateBtn", "reinviteBtn", "copySetupCodeBtn", "specialBtn"]);
+});
+
+test("a language change before the data is in draws nothing from it", () => {
+  const fn = grab(admin, "setLang");
+  assert.ok(fn.indexOf("if (!dataReady) return;") > 0 && fn.indexOf("if (!dataReady) return;") < fn.indexOf("renderKpis()"));
+  assert.match(grab(admin, "loadAll"), /\$\('attList'\)\.textContent = error\.message/, "a refused read must not stay on Loading");
+});
+
+test("a reload reads the open view once the companies are in", () => {
+  const fn = grab(admin, "afterSignedIn");
+  assert.ok(fn.indexOf("await loadAll()") < fn.indexOf("await loadViewData()"));
+  assert.match(grab(admin, "switchView"), /dataReady && \(name !== 'audit' \|\| !auditRows\.length\)/);
+});
+
+test("what went wrong is said above every view, not inside one of them", () => {
+  assert.ok(admin.indexOf('id="msg"') < admin.indexOf('<section id="view-overview">'));
+});

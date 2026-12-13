@@ -250,6 +250,9 @@
   #menuBtn{display:none}
   #scrim{position:fixed;inset:0;z-index:64;background:rgba(9,14,23,.55)}
   #scrim[hidden]{display:none}
+  #msg:empty{margin:0;min-height:0}
+  .sort-sm{display:none;align-items:center;gap:8px;margin:12px 0 0}
+  .sort-sm select{width:auto}
   .content{max-width:1500px;margin:0 auto;padding:20px 26px 48px}
   .vbar{display:flex;gap:2px;margin:0 0 16px;border-bottom:1px solid var(--line)}
   .vbar button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;margin:0 0 -1px;
@@ -258,8 +261,8 @@
   .vbar button.on{color:var(--text);border-bottom-color:var(--orange)}
   @media (min-width:1024px){ body.signed-in{padding-left:240px} #scrim{display:none} }
   @media (max-width:1023.98px){
-    #side{width:270px;z-index:65;transform:translateX(-100%);visibility:hidden;transition:transform .18s ease,visibility .18s}
-    #side.open{transform:none;visibility:visible}
+    #side{width:270px;z-index:65;transform:translateX(-100%);visibility:hidden;transition:transform .18s ease,visibility 0s .18s}
+    #side.open{transform:none;visibility:visible;transition:transform .18s ease}
     #menuBtn{position:fixed;top:9px;left:12px;z-index:41;width:38px;height:38px;padding:0;
         display:inline-flex;align-items:center;justify-content:center}
     #menuBtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
@@ -292,6 +295,7 @@
     .kbd,.staff-pill{display:none}
     table.cards,table.cards tbody{display:block}
     table.cards thead{display:none}
+    .sort-sm{display:flex}
     table.cards tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
     table.cards td,table.cards td:first-child{display:block;width:auto;min-width:0;max-width:none!important;padding:0;border:none;
         text-align:left;white-space:normal!important;overflow-wrap:anywhere}
@@ -540,6 +544,8 @@
   <div id="scrim" hidden></div>
 
   <div class="content">
+    <!-- Above every view: an action or a refresh can fail from any of them. -->
+    <div class="msg" id="msg" role="status"></div>
 
     <section id="view-overview">
       <!-- First: the reason to open this page. The totals can wait. -->
@@ -570,7 +576,16 @@
             <button id="exportCsv" type="button" data-t="exportCsvBtn">Export CSV</button>
           </div>
         </div>
-        <div class="msg" id="msg"></div>
+        <label class="sort-sm"><span data-t="sortBy">Sort by</span>
+          <select id="sortPick">
+            <option value="name" data-t="colCompany">Company</option>
+            <option value="subscription_status" data-t="colStatus">Status</option>
+            <option value="health" data-t="colHealth">Using it</option>
+            <option value="monthly_price" data-t="colPriceMo">$/mo</option>
+            <option value="people" data-t="colSeats">People</option>
+            <option value="jobs" data-t="colJobs">Jobs</option>
+            <option value="last_seen" data-t="colLastSeen">Last seen</option>
+          </select></label>
         <div class="scroll">
           <table class="cards">
             <thead><tr>
@@ -1166,6 +1181,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, m =>
    catalog units follow on the other pages. */
 const TL = {
   en: {
+    attCrashesAny:'%s not handled yet.', sortBy:'Sort by',
     mailHead:'Mail service', mailSub:'Carries the mail of every company that has not connected its own inbox.', mailUse:'Use %s', mailInUse:'%s (in use)', mailAskTitle:'Send through %s?', mailAskBrevo:'Every company’s next quote, follow-up and reply goes out through Brevo. It has to be set up on the server first; if it is not, sending stops until you switch back.', mailAskResend:'Every company’s mail goes back through Resend.', mailUnread:'Could not read which service is in use.',
     navSettings:'Settings', adminSub:'Staff admin', staffPill:'Staff only', menuTitle:'Sections', openOffice:'Open the office', vtabCurrent:'Current', attHead:'Needs you', attNone:'Nothing needs you right now.', attLook:'Look', attPastDue:'Payment is late.', attPastDueGrace:'Payment is late. The grace period ends %s.', attTrialOver:'The trial ended %s.', attTrialEnds:'The trial ends %s.', attNotJoined:'Invited %s days ago and has not joined.', attDormant:'A customer, but nobody has opened the app in 30 days.', attCrashes:'%s not handled yet, still happening on the current version.', attDrift:'%s where the office and the phone gave different prices.', attUnread:'Could not be read. Press Refresh.', lookHead:'Appearance and language', lookSub:'The same choice as in the office, on this browser.', themeLabel:'Appearance', themeSystem:'Same as this computer', themeLight:'Light', themeDark:'Dark', pwBody:'We email you a link to set a new one.', pwBtn:'Email me the link', pwNoEmail:'Could not tell which address you are signed in with. Reload the page.', twoFactorHead:'Two-factor sign-in', rowMine:'Your company', rowMineTitle:'The company your own login is in. It cannot be suspended or removed from here.',
     searchPh:'Search companies — name, email, plan, status',
@@ -1517,6 +1533,7 @@ const TL = {
     crashMarkSeenUnconfirmed:'That may or may not have been marked: re-reading the crash rows did not answer, so treat this one as still open until the list shows it handled.',
   },
   es: {
+    attCrashesAny:'%s sin atender.', sortBy:'Ordenar por',
     mailHead:'Servicio de correo', mailSub:'Lleva el correo de toda empresa que no ha conectado su propio buzón.', mailUse:'Usar %s', mailInUse:'%s (en uso)', mailAskTitle:'¿Enviar por %s?', mailAskBrevo:'La próxima cotización, seguimiento y respuesta de cada empresa saldrá por Brevo. Antes debe estar configurado en el servidor; si no, los envíos se detienen hasta que vuelva a cambiar.', mailAskResend:'El correo de todas las empresas vuelve a salir por Resend.', mailUnread:'No se pudo leer qué servicio está en uso.',
     navSettings:'Ajustes', adminSub:'Administración', staffPill:'Solo personal', menuTitle:'Secciones', openOffice:'Abrir la oficina', vtabCurrent:'Actuales', attHead:'Requiere atención', attNone:'Nada requiere su atención ahora mismo.', attLook:'Ver', attPastDue:'El pago está atrasado.', attPastDueGrace:'El pago está atrasado. El período de gracia termina el %s.', attTrialOver:'La prueba terminó el %s.', attTrialEnds:'La prueba termina el %s.', attNotJoined:'Invitada hace %s días y aún no se ha unido.', attDormant:'Es cliente, pero nadie ha abierto la app en 30 días.', attCrashes:'%s sin atender, siguen ocurriendo en la versión actual.', attDrift:'%s con precios distintos en la oficina y el teléfono.', attUnread:'No se pudo leer. Pulse Actualizar.', lookHead:'Apariencia e idioma', lookSub:'La misma elección que en la oficina, en este navegador.', themeLabel:'Apariencia', themeSystem:'Igual que este equipo', themeLight:'Claro', themeDark:'Oscuro', pwBody:'Le enviamos un enlace para crear una nueva.', pwBtn:'Enviarme el enlace', pwNoEmail:'No se pudo saber con qué correo inició sesión. Recargue la página.', twoFactorHead:'Verificación en dos pasos', rowMine:'Su empresa', rowMineTitle:'La empresa de su propio acceso. No se puede suspender ni quitar desde aquí.',
     searchPh:'Buscar empresas — nombre, correo, plan, estado',
@@ -1868,6 +1885,7 @@ const TL = {
     crashMarkSeenUnconfirmed:'Puede que se haya marcado o no: volver a leer las filas de fallos no dio respuesta, así que trate este como abierto hasta que la lista lo muestre atendido.',
   },
   fr: {
+    attCrashesAny:'%s non traités.', sortBy:'Trier par',
     mailHead:'Service de courriel', mailSub:'Achemine le courriel de toute entreprise qui n’a pas connecté sa propre boîte.', mailUse:'Utiliser %s', mailInUse:'%s (utilisé)', mailAskTitle:'Envoyer par %s ?', mailAskBrevo:'Le prochain devis, suivi et message de chaque entreprise partira par Brevo. Il doit d’abord être configuré sur le serveur ; sinon, les envois s’arrêtent jusqu’au retour en arrière.', mailAskResend:'Le courriel de toutes les entreprises repart par Resend.', mailUnread:'Impossible de lire quel service est utilisé.',
     navSettings:'Paramètres', adminSub:'Administration', staffPill:'Réservé au personnel', menuTitle:'Sections', openOffice:'Ouvrir le bureau', vtabCurrent:'Actuelles', attHead:'À traiter', attNone:'Rien à traiter pour le moment.', attLook:'Voir', attPastDue:'Le paiement est en retard.', attPastDueGrace:'Le paiement est en retard. Le délai de grâce se termine le %s.', attTrialOver:'L’essai s’est terminé le %s.', attTrialEnds:'L’essai se termine le %s.', attNotJoined:'Invitée il y a %s jours, pas encore inscrite.', attDormant:'Cliente, mais personne n’a ouvert l’application depuis 30 jours.', attCrashes:'%s non traités, toujours présents dans la version actuelle.', attDrift:'%s avec des prix différents au bureau et sur le téléphone.', attUnread:'Lecture impossible. Appuyez sur Actualiser.', lookHead:'Apparence et langue', lookSub:'Le même choix que dans le bureau, sur ce navigateur.', themeLabel:'Apparence', themeSystem:'Comme cet ordinateur', themeLight:'Clair', themeDark:'Sombre', pwBody:'Nous vous envoyons un lien pour en créer un nouveau.', pwBtn:'M’envoyer le lien', pwNoEmail:'Impossible de savoir avec quelle adresse vous êtes connecté. Rechargez la page.', twoFactorHead:'Double authentification', rowMine:'Votre entreprise', rowMineTitle:'L’entreprise de votre propre compte. Elle ne peut être ni suspendue ni retirée d’ici.',
     navEmail:'Courriel aux clients',
@@ -2273,14 +2291,24 @@ function setLang(code) {
   // re-run those too, not just the static markup -- otherwise the header
   // and nav would change language while every table stayed in the old one.
   if ($('app').style.display !== 'none') {
+    // Not before the data is in: drawn from nothing, these say "nothing needs
+    // you" and "two-factor is off".
+    if (!dataReady) return;
     renderKpis(); renderCompaniesTable(); renderCrashes(); renderReleases(); renderDrift();
-    renderRecentSignIns(); renderAttention(); renderMfaStatus(); renderMailSender();
+    renderRecentSignIns(); renderAttention(); renderMailSender();
+    if (auditRows.length) renderAudit();
+    // A half-finished two-factor setup stays open.
+    const open = ['mfaEnrollBox', 'mfaOff'].map(id => [id, $(id).style.display]);
+    renderMfaStatus();
+    if (open[0][1] !== 'none') open.forEach(([id, d]) => { $(id).style.display = d; });
   }
 }
 
 applyStaticText();
 
 let clients = [];
+// True once loadAll() has got all the way through.
+let dataReady = false;
 // Set by loadAll() when admin_companies_count disagrees with the number of
 // rows admin_companies actually returned -- i.e. the request was truncated
 // (the API caps a single call at a thousand rows and admin_companies has no
@@ -2798,6 +2826,8 @@ async function afterSignedIn(session) {
   // Back where this tab was: a reload used to throw you to Overview.
   switchView(storeGet('sessionStorage', 'ff-admin-view') || 'overview');
   await loadAll();
+  // What that view draws needs the companies, which have only now arrived.
+  if (dataReady) await loadViewData();
 }
 
 /**
@@ -2946,7 +2976,10 @@ function emNewSendId() {
   emSendId = (crypto.randomUUID && crypto.randomUUID()) || null;
 }
 
-async function loadEmailClients() {
+/* keepPicks: Refresh re-reads the roster without undoing who was ticked.
+   Opening the view starts with nobody. */
+async function loadEmailClients(keepPicks) {
+  const picked = new Set(keepPicks ? emPicked() : []);
   msg('emMsg', '', '');
   // clients is the admin_companies list this page already holds. The picker
   // offers every company; which of them can actually be mailed is the
@@ -2981,6 +3014,7 @@ async function loadEmailClients() {
     // would make the roster look shorter than it is; leaving it tickable
     // would promise a send that cannot happen.
     box.disabled = !canMail;
+    box.checked = canMail && picked.has(c.id);
     box.addEventListener('change', emUpdateCount);
     tdPick.appendChild(box);
     const tdName = document.createElement('td');
@@ -3254,8 +3288,15 @@ const VIEW_TITLE = { overview: 'navOverview', companies: 'navCompanies', email: 
   releases: 'navReleases', drift: 'navDrift', audit: 'navAudit', bin: 'navCompanies', account: 'navSettings' };
 let currentView = 'overview';
 
+function setBehindMenu(inert) {
+  document.querySelectorAll('header, .content').forEach(el => { el.inert = inert; });
+}
 function closeMenu() {
+  const was = $('side').classList.contains('open');
+  setBehindMenu(false);
   $('side').classList.remove('open');
+  // The button just pressed is about to be hidden with the drawer.
+  if (was) $('menuBtn').focus();
   $('scrim').hidden = true;
   $('menuBtn').setAttribute('aria-expanded', 'false');
 }
@@ -3285,22 +3326,35 @@ function switchView(name) {
   // The audit log is fetched when it is first opened rather than at boot:
   // thousands of rows behind a screen nobody has looked at is a page load
   // spent on nothing.
-  if (name === 'email') loadMailSender();
-  if (name === 'audit' && !auditRows.length) {
-    fillAuditPickers();
-    loadAudit(false).then(fillAuditPickers);
+  //
+  // The bin and the email roster are read every time: a company added, removed
+  // or given an address since the last look must not leave a stale list on
+  // screen. A fresh compose window gets a fresh client_send_id.
+  if (name === 'email') emNewSendId();
+  // The audit log and the roster name companies, so before loadAll() has
+  // answered they would draw without any. afterSignedIn() reads them then.
+  if (name === 'bin' || (dataReady && (name !== 'audit' || !auditRows.length))) loadViewData();
+}
+
+/** What the open view reads for itself, beyond what loadAll() brings. */
+function loadViewData(keepPicks) {
+  if (currentView === 'audit') return loadAudit(false).then(fillAuditPickers);
+  if (currentView === 'bin') return loadBin().catch(e => msg('binMsg', String(e && e.message || e), 'err'));
+  if (currentView === 'email') {
+    loadMailSender();
+    return loadEmailClients(keepPicks).catch(e => msg('emMsg', String(e && e.message || e), 'err'));
   }
-  // Read when it is opened, and read again every time: a company removed or
-  // restored since the last look must not leave a stale bin on screen.
-  if (name === 'bin') loadBin().catch(e => msg('binMsg', String(e && e.message || e), 'err'));
-  // Read every time it is opened, like the bin and for the same reason: a
-  // company added, removed or given an address since the last look must not
-  // leave a stale picker on screen. A fresh compose window gets a fresh
-  // client_send_id.
-  if (name === 'email') {
-    emNewSendId();
-    loadEmailClients().catch(e => msg('emMsg', String(e && e.message || e), 'err'));
-  }
+}
+
+/** The bar's Refresh is on every view, so it reads what that view shows too. */
+async function refreshAll() {
+  $('refresh').disabled = true;
+  try {
+    await loadAll();
+    if (dataReady) await loadViewData(true);
+  } catch (e) {
+    $('msg').textContent = String(e && e.message || e);
+  } finally { $('refresh').disabled = false; }
 }
 
 /* ---------------------------------------------------------------- data ---- */
@@ -3341,7 +3395,11 @@ async function loadAll() {
   // computed 'allowed' the app itself gates on, plus days left on trial, so
   // this page and the phone can never disagree about who has access.
   const { data, error } = await db.rpc('admin_companies');
-  if (error) { $('msg').textContent = error.message; return; }
+  if (error) {
+    $('msg').textContent = error.message;
+    $('attList').textContent = error.message;
+    return;
+  }
   clients = data || [];
   $('msg').textContent = '';
 
@@ -3474,6 +3532,7 @@ async function loadAll() {
   renderReleases();
   renderDrift();
   renderAttention();
+  dataReady = true;
 }
 
 /* ---------------------------------------------------- what needs you ---- */
@@ -3511,7 +3570,7 @@ function attentionItems(now = Date.now()) {
     if (failed) out.push({ kind: 'bad', rank, name: tr(title), text: tr('attUnread'), view });
     else if (n) out.push({ kind, rank, name: tr(title), text: tr(words, n), view });
   };
-  about(1, 'navCrashes', 'crashes', crashesError, openCrashes().length, 'attCrashes', 'bad');
+  about(1, 'navCrashes', 'crashes', crashesError, openCrashes().length, currentBuild() ? 'attCrashes' : 'attCrashesAny', 'bad');
   about(5, 'navDrift', 'drift', drift.loadError, drift.length, 'attDrift', 'warn');
   return out.sort((a, b) => a.rank - b.rank);
 }
@@ -3713,7 +3772,7 @@ async function loadDrift() {
 let mfaListError = '';
 async function loadMfaStatus() {
   const { data, error } = await db.auth.mfa.listFactors();
-  if (error) { mfaListError = error.message; mfaFactor = null; return; }
+  if (error) { mfaListError = error.message; mfaFactor = null; renderMfaStatus(); return; }
   mfaListError = '';
   mfaFactor = (data?.totp || []).find(f => f.status === 'verified') || null;
   renderMfaStatus();
@@ -4197,7 +4256,7 @@ function compareClients(a, b) {
 
 /* The new end date is named before it is granted. One function for the row and
    for Manage, which used to hand out fourteen days without asking how many. */
-async function askExtendTrial(id, b) {
+async function askExtendTrial(id, b, onDone) {
   const named = x => (clients.find(c => c.id === x) || {}).name || tr('companyFallbackWord');
   const c = clients.find(x => x.id === id) || {};
   // HOW LONG IS TYPED, NOT ASSUMED. Fourteen days was the only answer
@@ -4228,7 +4287,7 @@ async function askExtendTrial(id, b) {
     title: tr('confirmExtendTitle'),
     body: tr('extendConfirmBody', c.name || named(id), String(days), day(to.toISOString())),
     confirmLabel: tr('confirmExtendLabel', day(to.toISOString()))
-  }, b);
+  }, b, onDone);
 }
 
 function renderCompaniesTable() {
@@ -4397,7 +4456,7 @@ function ask({ title, body, confirmLabel = tr('confirmDefaultLabel'), danger = f
  * Returns whether it actually ran, so a caller in the drawer knows whether to
  * close it (a cancelled confirmation or a failed call should leave it open).
  */
-async function adminAction(fn, args, confirmOpts, btn) {
+async function adminAction(fn, args, confirmOpts, btn, onDone) {
   // A console left open for days must not suspend anybody on a code from last week.
   if (!(await secondFactorFresh())) return false;
   let call = args;
@@ -4418,13 +4477,15 @@ async function adminAction(fn, args, confirmOpts, btn) {
   let error;
   try {
     ({ error } = await db.rpc(fn, call));
+    if (error) { $('msg').textContent = error.message; return false; }
+    $('msg').textContent = '';
+    // Before the reload, which takes seconds: done is done.
+    if (onDone) onDone();
+    await loadAll();
+    return true;
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.was || btn.textContent; }
   }
-  if (error) { $('msg').textContent = error.message; return false; }
-  $('msg').textContent = '';
-  await loadAll();
-  return true;
 }
 
 /**
@@ -5086,7 +5147,7 @@ function renderDrift() {
     // The word "apart" is translated; the dollar amount and the percentage
     // are formatted the same way in every language -- never a figure this
     // page is told not to touch.
-    return '<span style="' + (bad ? 'color:#b3261e;font-weight:600' : '') + '">' +
+    return '<span style="' + (bad ? 'color:var(--bad);font-weight:600' : '') + '">' +
       esc(tr('driftApart', money(gap))) + (base > 0.005 ? ' (' + pct.toFixed(1) + '%)' : '') + '</span>';
   };
 
@@ -5126,7 +5187,7 @@ function renderDrift() {
       // and again, and concludes the button does nothing.
       if (error) { b.textContent = tr('driftMarkFailed', error.message); return; }
       if (!data || !data.length) { b.textContent = tr('driftMarkNoRowsMsg'); return; }
-      await loadDrift(); renderDrift();
+      await loadDrift(); renderDrift(); renderAttention();
     }));
 }
 
@@ -5136,20 +5197,22 @@ function drawerButton(label, handler, cls) {
   b.type = 'button';
   b.textContent = label;
   if (cls) b.className = cls;
-  b.addEventListener('click', handler);
+  b.addEventListener('click', () => handler(b));
   return b;
 }
 
-async function drawerAction(fn, args, confirmOpts) {
-  $('msg').textContent = '';
-  closeIfDone(await adminAction(fn, args, confirmOpts, null));
+function drawerAction(fn, args, confirmOpts, btn) {
+  return fromManage(done => adminAction(fn, args, confirmOpts, btn, done));
 }
-
-/** Close on success; otherwise bring the reason in front of the dialog.
- *  adminAction() writes it on the Companies list, which is behind this. */
-function closeIfDone(ok) {
-  if (ok) $('editDialog').close();
-  else $('editMsg').textContent = $('msg').textContent;
+/* Runs one action from the Manage dialog. It closes, or shows the refusal in,
+   the dialog it was pressed in: by the time the answer comes another company
+   may be open there. */
+async function fromManage(run) {
+  const from = editing;
+  const here = () => editing === from && $('editDialog').open;
+  $('msg').textContent = ''; $('editMsg').textContent = '';
+  const ok = await run(() => { if (here()) $('editDialog').close(); });
+  if (!ok && here()) $('editMsg').textContent = $('msg').textContent;
 }
 
 async function copySetupCode() {
@@ -5177,43 +5240,39 @@ function buildQuickActions(c) {
   const named = c.name || tr('companyFallbackWord');
 
   if (c.suspended) {
-    row.appendChild(drawerButton(tr('reinstateBtn'), () => drawerAction(
+    row.appendChild(drawerButton(tr('reinstateBtn'), b => drawerAction(
       'admin_unsuspend', { target: c.id }, {
         title: tr('confirmReinstateTitle', named),
         body: tr('confirmReinstateBody'),
         confirmLabel: tr('reinstateBtn')
-      }), 'primary'));
-    return;
-  }
-
-  if (c.subscription_status === 'pending' || (!c.allowed && !c.trial_ends_at)) {
-    row.appendChild(drawerButton(tr('startTrialBtn'), () => drawerAction(
+      }, b), 'primary'));
+  } else if (c.subscription_status === 'pending' || (!c.allowed && !c.trial_ends_at)) {
+    row.appendChild(drawerButton(tr('startTrialBtn'), b => drawerAction(
       'admin_start_trial', { target: c.id, days: 14 }, {
         title: tr('confirmStartTrialTitle'),
         body: tr('confirmStartTrialShortBody', named),
         confirmLabel: tr('confirmStartTrialLabel')
-      }), 'primary'));
+      }, b), 'primary'));
   }
-  if (c.subscription_status === 'trialing') {
-    row.appendChild(drawerButton(tr('extendBtn'), async () => {
-      $('msg').textContent = '';
-      closeIfDone(await askExtendTrial(c.id, null));
-    }));
-    row.appendChild(drawerButton(tr('makeCustomerBtn'), () => drawerAction(
+  if (c.suspended) {
+    // Access first; a price or an invitation can still be arranged below.
+  } else if (c.subscription_status === 'trialing') {
+    row.appendChild(drawerButton(tr('extendBtn'), b => fromManage(done => askExtendTrial(c.id, b, done))));
+    row.appendChild(drawerButton(tr('makeCustomerBtn'), b => drawerAction(
       'admin_grant_access', { target: c.id, note: null }, {
         title: tr('confirmGrantTitle'),
         body: tr('confirmGrantBodyShort', named),
         confirmLabel: tr('confirmGrantLabel')
-      }), 'primary'));
+      }, b), 'primary'));
   } else {
-    row.appendChild(drawerButton(tr('grantOpenAccessBtn'), () => drawerAction(
+    row.appendChild(drawerButton(tr('grantOpenAccessBtn'), b => drawerAction(
       'admin_grant_access', { target: c.id, note: null }, {
         title: tr('confirmGrantTitle'),
         body: tr('confirmGrantBodyLong', named),
         confirmLabel: tr('confirmGrantLabel')
-      })));
+      }, b)));
   }
-  if (c.subscription_status === 'past_due') {
+  if (!c.suspended && c.subscription_status === 'past_due') {
     row.appendChild(drawerButton(tr('chasePaymentBtn'), () => chase(c.id)));
   }
   if (!c.joined_at) {
@@ -5222,7 +5281,7 @@ function buildQuickActions(c) {
       switchView('companies');
       inviteCompany(c.id, c.name || '', c.invited_email || c.email || c.billing_email || '', !!c.invited_at);
     }));
-    row.appendChild(drawerButton(tr('copySetupCodeBtn'), copySetupCode));
+    row.appendChild(drawerButton(tr('copySetupCodeBtn'), () => copySetupCode()));
   }
   row.appendChild(drawerButton(tr('specialBtn'), () => {
     // It answers on the Companies list, so that is where it is asked from.
@@ -5414,6 +5473,7 @@ function isValidCompanyEmail(email){
 
 async function saveEdit() {
   if (!editing) return;
+  const mine = editing, here = () => editing === mine && $('editDialog').open;
   $('editMsg').textContent = tr('savingEllipsis');
   const patch = {
     // An empty box is an empty string, never null. companies.email is NOT NULL
@@ -5523,7 +5583,7 @@ async function saveEdit() {
   // tests/a10-admin-save-zero-rows.test.mjs -- whose own header comment still
   // names the old, now-nonexistent policy; that file is outside this wave's
   // scope (new a12-admin-* test files only) so it was not corrected here.
-  const { data: savedRows, error } = await db.from('companies').update(patch).eq('id', editing.id).select('id');
+  const { data: savedRows, error } = await db.from('companies').update(patch).eq('id', mine.id).select('id');
 
   if (error) { $('editMsg').textContent = error.message; return; }
   if (!savedRows || !savedRows.length) { $('editMsg').textContent = tr('editSaveNoRowsMsg'); return; }
@@ -5537,12 +5597,13 @@ async function saveEdit() {
     await loadAll();
     return;
   }
-  $('editDialog').close();
+  if (here()) $('editDialog').close();
   await loadAll();
 }
 
 async function toggleSuspend() {
   if (!editing) return;
+  const mine = editing, here = () => editing === mine && $('editDialog').open;
   const turningOn = !editing.suspended;
 
   let args = { target: editing.id };
@@ -5558,10 +5619,13 @@ async function toggleSuspend() {
 
   if (!(await secondFactorFresh())) return;
   $('editMsg').textContent = tr('workingEllipsis');
-  const { error } = await db.rpc(turningOn ? 'admin_suspend' : 'admin_unsuspend', args);
-  if (error) { $('editMsg').textContent = error.message; return; }
-  $('editMsg').textContent = '';
-  $('editDialog').close();
+  $('e_suspend').disabled = true;
+  let error;
+  try { ({ error } = await db.rpc(turningOn ? 'admin_suspend' : 'admin_unsuspend', args)); }
+  finally { $('e_suspend').disabled = false; }
+  // To the list if the dialog has moved on to another company meanwhile.
+  if (error) { $(here() ? 'editMsg' : 'msg').textContent = error.message; return; }
+  if (here()) { $('editMsg').textContent = ''; $('editDialog').close(); }
   await loadAll();
 }
 
@@ -5801,10 +5865,13 @@ $('menuBtn').addEventListener('click', () => {
   $('scrim').hidden = false;
   $('menuBtn').setAttribute('aria-expanded', 'true');
   document.querySelector('.rail button.on').focus();
+  setBehindMenu(true);
 });
+// Widened past the drawer while it was open: nothing may stay out of reach.
+matchMedia('(min-width:1024px)').addEventListener('change', closeMenu);
 $('scrim').addEventListener('click', closeMenu);
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && $('side').classList.contains('open')) { closeMenu(); $('menuBtn').focus(); }
+  if (e.key === 'Escape' && $('side').classList.contains('open')) { closeMenu(); }
   // The office's key for its search box.
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && document.body.classList.contains('signed-in')
       && !document.querySelector('dialog[open]')) {
@@ -5888,6 +5955,7 @@ document.querySelectorAll('#view-companies [data-sort]').forEach(el => {
     const key = el.dataset.sort;
     sortDir = (sortKey === key) ? -sortDir : 1;
     sortKey = key;
+    $('sortPick').value = key;
     document.querySelectorAll('#view-companies [data-sort]').forEach(t => {
       t.classList.remove('sort-on');
       const arrow = t.querySelector('.arrow');
@@ -5897,6 +5965,13 @@ document.querySelectorAll('#view-companies [data-sort]').forEach(el => {
     el.insertAdjacentHTML('beforeend', `<span class="arrow">${sortDir > 0 ? '▲' : '▼'}</span>`);
     renderCompaniesTable();
   });
+});
+
+// Phones have no column headings to press. Words A to Z, figures biggest first.
+$('sortPick').addEventListener('change', e => {
+  sortKey = e.target.value;
+  sortDir = ['name', 'subscription_status', 'health'].includes(sortKey) ? 1 : -1;
+  renderCompaniesTable();
 });
 
 $('search').addEventListener('input', () => {
@@ -5915,7 +5990,7 @@ $('newPassword2').addEventListener('keydown', e => { if (e.key === 'Enter') subm
 $('mfaChallengeSubmit').addEventListener('click', submitMfaChallenge);
 $('mfaChallengeCode').addEventListener('keydown', e => { if (e.key === 'Enter') submitMfaChallenge(); });
 
-$('refresh').addEventListener('click', loadAll);
+$('refresh').addEventListener('click', refreshAll);
 $('addCompany').addEventListener('click', createCompany);
 $('newCancel').addEventListener('click', () => $('newDialog').close());
 $('newCreate').addEventListener('click', submitNewCompany);
@@ -5946,7 +6021,7 @@ $('e_remove').addEventListener('click', () => editing && drawerAction(
     body: tr('confirmRemoveBody'),
     confirmLabel: tr('removeBtn'),
     danger: true
-  }));
+  }, $('e_remove')));
 $('copyId').addEventListener('click', copyCompanyId);
 
 $('mfaTurnOn').addEventListener('click', startMfaEnroll);

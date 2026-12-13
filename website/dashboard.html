@@ -31964,7 +31964,11 @@ function leadRangeFromForm(on, rows){
     const low = String(r.low ?? '').trim(), high = String(r.high ?? '').trim();
     if (!r.bad && !low && !high) continue;
     const a = Number(low), b = Number(high);
-    if (r.bad || !low || !high || !(a > 0) || !(b > 0) || b > 1000) return { error: 'leadRangeBad', which: r.type };
+    const bad = r.bad || !low || !high || !(a > 0) || !(b > 0) || b > 1000;
+    // Switching it off must always work: the boxes are hidden then, so a
+    // half-typed one could not even be found.
+    if (!on && (bad || !(b > a))) continue;
+    if (bad) return { error: 'leadRangeBad', which: r.type };
     // Equal prices would be one price dressed up as a range.
     if (!(b > a)) return { error: 'leadRangeOrder', which: r.type };
     rates[r.type] = { low: a, high: b };

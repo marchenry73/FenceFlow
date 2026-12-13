@@ -268,6 +268,8 @@ test("bad prices are refused by name and nothing is saved", () => {
   for (const r of [row("40", "40"), row("41", "40")]) assert.equal(f(true, r).error, "leadRangeOrder");
   assert.equal(f(true, row("", "")).error, "leadRangeEmpty");
   assert.deepEqual(f(false, row("", "")).value, { on: false, rates: {} }, "switching off needs no prices");
+  for (const r of [row("40", ""), row("41", "40"), row("x", "50")])
+    assert.deepEqual(f(false, r).value, { on: false, rates: {} }, "a hidden box must not stop it being switched off");
 });
 
 test("the office, the server and the page offer the same fences, in every language", () => {

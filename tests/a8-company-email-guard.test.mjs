@@ -184,7 +184,7 @@ function buildSaveEdit(fnSrc, { contactEmailValue }) {
     editMsg: fakeEl(),
   };
   const dialog = { closed: false };
-  els.editDialog = { close: () => { dialog.closed = true; } };
+  els.editDialog = { open: true, close: () => { dialog.closed = true; } };
   const $ = (id) => els[id] || (els[id] = fakeEl());
   const db = makeAdminDb();
   const tr = (key, ...args) => key + (args.length ? "|" + args.join("|") : "");

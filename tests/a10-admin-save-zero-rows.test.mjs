@@ -57,7 +57,7 @@ test("admin.html's saveEdit() reads back affected rows with .select() before cla
   const body = adminGrab("saveEdit");
   assert.match(
     body,
-    /\.update\(patch\)\.eq\('id',\s*editing\.id\)\.select\(/,
+    /\.update\(patch\)\.eq\('id',\s*mine\.id\)\.select\(/,
     "the companies update must chain .select(...) so PostgREST returns the rows it actually touched"
   );
 });
@@ -130,7 +130,7 @@ function buildSaveEdit(fnSrc, { contactEmailValue = "owner@fenceflow.com", updat
     editMsg: fakeEl(),
   };
   const dialog = { closed: false };
-  els.editDialog = { close: () => { dialog.closed = true; } };
+  els.editDialog = { open: true, close: () => { dialog.closed = true; } };
   const $ = (id) => els[id] || (els[id] = fakeEl());
   const db = makeAdminDb(updateResult);
   const tr = (key, ...args) => key + (args.length ? "|" + args.join("|") : "");
@@ -268,7 +268,7 @@ test("PLANTED FAILURE: the pre-fix admin.html saveEdit reports success on a zero
     editMsg: fakeEl(),
   };
   const dialog = { closed: false };
-  els.editDialog = { close: () => { dialog.closed = true; } };
+  els.editDialog = { open: true, close: () => { dialog.closed = true; } };
   const $ = (id) => els[id] || (els[id] = fakeEl());
   const tr = (key, ...args) => key + (args.length ? "|" + args.join("|") : "");
   const ask = async () => true;

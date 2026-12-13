@@ -73,11 +73,11 @@ function runGate(fnSrc, config) {
     auth: { signOut: async () => { calls.signOut++; return {}; } },
   };
   const fn = new Function("db", "$", "tr", "showGate", "loadAll", "window",
-    "document", "switchView", "storeGet",
+    "document", "switchView", "storeGet", "dataReady",
     fnSrc + "\nreturn afterSignedIn;")(
     db, $, tr, (w) => calls.gate.push(w), async () => { calls.loadAll++; },
     { FENCEFLOW_CONFIG: config },
-    { body: { classList: { add() {} } } }, () => {}, () => null);
+    { body: { classList: { add() {} } } }, () => {}, () => null, false);
   return { fn, bag, calls };
 }
 

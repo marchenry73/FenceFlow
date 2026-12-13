@@ -92,9 +92,9 @@ function runGate(fnSrc, { probe, profile, config = {} }) {
   const loadAll = async () => { calls.loadAll++; };
   const win = { FENCEFLOW_CONFIG: config };
   const fn = new Function("db", "$", "tr", "showGate", "loadAll", "window",
-    "document", "switchView", "storeGet",
+    "document", "switchView", "storeGet", "dataReady",
     fnSrc + "\nreturn afterSignedIn;")(db, $, tr, showGate, loadAll, win,
-    { body: { classList: { add() {} } } }, () => {}, () => null);
+    { body: { classList: { add() {} } } }, () => {}, () => null, false);
   return { fn, els, calls, $ };
 }
 
