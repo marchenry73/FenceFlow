@@ -2,6 +2,7 @@
 
 ## State, 12 December 2026, 19:30 (read this first)
 
+- Next free numbers: test file a611, SQL file r94.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - This afternoon, committed and NOT live: a603 to a605, the a532 additions, r92 (NOT APPLIED), and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
 - To go live: apply r92, deploy send-follow-ups, push the website, build the app. In any order.
