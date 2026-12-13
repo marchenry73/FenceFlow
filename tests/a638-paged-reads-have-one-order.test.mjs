@@ -21,7 +21,7 @@ function server(tables) {
   return { calls, db: { auth: { getSession: async () => ({ data: { session: { access_token: "t" } } }) }, from: (t) => {
     const by = [], where = [];
     const q = {
-      select: () => q, not: () => q, is: () => q,
+      select: (c) => { calls.push(["select", t, c]); return q; }, not: () => q, is: () => q,
       order: (c, o) => { by.push([c, o?.ascending === false ? -1 : 1]); return q; },
       eq: (c, v) => { where.push((r) => r[c] === v); return q; },
       gte: (c, v) => { calls.push([c, ">=", v]); where.push((r) => r[c] >= v); return q; },
@@ -85,7 +85,7 @@ test("a late answer to the last question does not land in this one, and older li
 test("From and To are days here, the whole of both", async () => {
   const p = audit([], { auditFrom: "2026-12-01", auditTo: "2026-12-01" });
   await p.loadAudit(false);
-  assert.deepEqual(p.calls, [
+  assert.deepEqual(p.calls.filter((c) => c[0] === "at"), [
     ["at", ">=", new Date(2026, 11, 1).toISOString()], ["at", "<", new Date(2026, 11, 2).toISOString()]]);
   assert.equal(p.localDayStart("2026-12-31", 1), new Date(2027, 0, 1).toISOString());
 });
@@ -102,11 +102,11 @@ test("a company's card-fee answer is dropped once another company is open", () =
   assert.ok(i > 0 && ADMIN.slice(i, i + 260).includes("if (editing !== asked) return;"));
 });
 
-function exporter(tables, answer) {
+function exporter(tables, answer, some = { data: null, error: { message: "not there yet" } }) {
   const s = server(tables);
-  s.db.rpc = async (fn) => (assert.equal(fn, "export_tables"), answer);
+  s.db.rpc = async (fn) => ({ export_tables: answer, export_columns: some })[fn];
   const code = cut(DASH, "let exportOrder = new Map()", "function exportRowsToCsv");
-  return new Function("db", "tr", `${code}; return { discoverTables, fetchAllRows };`)(s.db, (k) => k);
+  return { ...new Function("db", "tr", `${code}; return { discoverTables, fetchAllRows };`)(s.db, (k) => k), calls: s.calls };
 }
 
 test("the data export holds every row once", async () => {
@@ -118,6 +118,14 @@ test("the data export holds every row once", async () => {
     assert.equal(rows.length, 2500);
     once(rows, 2500);
   }
+});
+
+test("a table that keeps some fields private gives up the rest", async () => {
+  const x = exporter({ companies: tied(1), jobs: tied(1) },
+    { data: [{ name: "companies", order_by: ["id"] }, { name: "jobs", order_by: ["id"] }], error: null },
+    { data: [{ name: "companies", cols: ["id", "name"] }], error: null });
+  for (const t of await x.discoverTables()) await x.fetchAllRows(t);
+  assert.deepEqual(x.calls, [["select", "companies", "id,name"], ["select", "jobs", "*"]]);
 });
 
 test("CANARY: with no order named, that server does lose rows", async () => {

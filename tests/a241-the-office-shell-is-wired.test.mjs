@@ -1035,7 +1035,7 @@ ok("24h the export uses the signed-in session and no other credential",
    "opened the file -- and would put one in public source");
 
 ok("24i it reads through db.from, so RLS applies unchanged",
-   /let q = db\.from\(table\)\.select\('\*'\);[\s\S]{0,160}?await q\.range\(from/.test(page),
+   /let q = db\.from\(table\)\.select\(exportCols\.get\(table\) \|\| '\*'\);[\s\S]{0,160}?await q\.range\(from/.test(page),
    "a raw fetch past the client is a second read path to keep in step");
 
 /* A VIEW CAN RETURN A DIFFERENT SHAPE PER ROW. */

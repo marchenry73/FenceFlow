@@ -20414,11 +20414,15 @@ function makeZip(files){
  * a guessed subset that looks like a backup is worse than no backup.
  */
 let exportOrder = new Map(); // table -> the columns its pages are read in order of
+let exportCols = new Map();  // table that keeps some fields private -> the rest
 async function discoverTables(){
   const { data, error } = await db.rpc('export_tables');
   if (error) throw new Error(error.message || String(error));
   if (!Array.isArray(data) || !data.length) throw new Error(tr('expNoSchema'));
   exportOrder = new Map(data.map(t => [t.name, t.order_by || []]));
+  // Unanswered, such a table is refused by name, as it was.
+  const some = await db.rpc('export_columns');
+  exportCols = new Map((some.data || []).map(t => [t.name, t.cols.join(',')]));
   return data.map(t => t.name).sort();
 }
 
@@ -20431,7 +20435,7 @@ async function fetchAllRows(table){
   const out = [];
   for (let from = 0; ; from += EXPORT_PAGE) {
     // In no stated order, pages repeat some rows and leave others out.
-    let q = db.from(table).select('*');
+    let q = db.from(table).select(exportCols.get(table) || '*');
     for (const col of exportOrder.get(table) || []) q = q.order(col);
     const { data, error } = await q.range(from, from + EXPORT_PAGE - 1);
     if (error) return { rows: null, error };
