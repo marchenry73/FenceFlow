@@ -204,7 +204,7 @@ class TwoPeopleOnePriceTest {
         val daos = File("src/main/java/com/fenceestimator/app/data/Daos.kt").readText()
         val scrub = daos.substring(daos.indexOf("\"UPDATE jobs SET \""), daos.indexOf("suspend fun scrubMoney(): Int"))
         assertTrue(scrub.contains("moneyBase = '{}'"))
-        assertEquals(listOf("ALTER TABLE `jobs` ADD COLUMN `moneyBase` TEXT"), SchemaV60.MIGRATION_59_60_STATEMENTS)
+        assertTrue("ALTER TABLE `jobs` ADD COLUMN `moneyBase` TEXT" in SchemaV60.MIGRATION_59_60_STATEMENTS)
         assertEquals("{}", NO_MONEY_HERE)
     }
 }

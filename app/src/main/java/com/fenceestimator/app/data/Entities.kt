@@ -28,6 +28,13 @@ val Job.isWon: Boolean
     get() = status.isWon && cancelledAt == null
 
 /**
+ * Cancelled after its materials were ordered, so they still cost money. Never
+ * true together with [isWon], so the two can be added up side by side.
+ */
+val Job.cancelledAfterOrdering: Boolean
+    get() = cancelledAt != null && materialsOrderedAt != null
+
+/**
  * The status once a quote has just gone out: Draft, or a no from before it,
  * becomes Quote Sent. A customer who has agreed stays agreed, and a finished or
  * cancelled job stays what it is. The office's markSentUnlessAgreed() is the
@@ -482,6 +489,15 @@ data class Job(
     val cancelledAt: Long? = null,
     val cancelledBy: String = "",
     val cancellationReason: String = "",
+    /**
+     * What the company keeps on a cancelled job, as the server froze it when
+     * the job was cancelled (r71). Null on a live job, or when no figure was
+     * ever written: "not known", never zero. See JobMoney.owedAgainst.
+     * Read and never sent, like the three above.
+     */
+    val cancellationRetained: Double? = null,
+    /** When the office marked the materials ordered. Null is "not ordered". Read and never sent. */
+    val materialsOrderedAt: Long? = null,
     /**
      * When this job was first marked COMPLETED, and when the automatic review
      * request went out.

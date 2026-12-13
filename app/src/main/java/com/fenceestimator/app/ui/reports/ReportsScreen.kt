@@ -563,7 +563,11 @@ fun ReportsScreen(onBack: () -> Unit) {
                                 EmptyNote(stringResource(R.string.rep_empty_all_paid))
                             } else {
                                 data.outstanding.forEach { o ->
-                                    ReportRow("${o.customer}  (${o.status.lowercase()})", currency.format(o.outstanding))
+                                    val status = stringResource(
+                                        com.fenceestimator.app.data.JobStatus.entries.firstOrNull { it.name == o.status }
+                                            ?.labelRes() ?: R.string.rep_owed_cancelled
+                                    )
+                                    ReportRow("${o.customer}  ($status)", currency.format(o.outstanding))
                                 }
                             }
                         }

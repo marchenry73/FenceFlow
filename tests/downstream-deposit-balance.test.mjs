@@ -168,7 +168,12 @@ const ok = (label, cond, detail = "") => {
 // failed only this hash -- netPaid, balance and stillOwed in every money
 // shape.
 //
-const JOB_MONEY_FINGERPRINT = "853062d3374aff3f";
+// Moved 13 Dec 2026, 853062d3374aff3f -> bb28cc492f38afe5. --numstat over
+// JobMoney.kt reads 12 added, ZERO REMOVED, so no transcribed body moved. The
+// one new definition is owedAgainst(): what a balance is measured against once
+// a job is cancelled (the kept amount). It calls none of the names transcribed
+// below, and none of them calls it.
+const JOB_MONEY_FINGERPRINT = "bb28cc492f38afe5";
 const jobMoneyNow = createHash("sha256")
   .update(readFileSync("app/src/main/java/com/fenceestimator/app/estimate/JobMoney.kt", "utf8").split(String.fromCharCode(13)).join(""))
   .digest("hex").slice(0, 16);

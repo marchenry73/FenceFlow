@@ -148,6 +148,9 @@ data class CloudJob(
     @SerialName("cancelled_at") val cancelledAt: String? = null,
     @SerialName("cancelled_by") val cancelledBy: String? = null,
     @SerialName("cancellation_reason") val cancellationReason: String? = null,
+    /** Frozen by the server at the cancellation (r71). The crew door does not carry it. */
+    @SerialName("cancellation_retained") val cancellationRetained: Double? = null,
+    @SerialName("materials_ordered_at") val materialsOrderedAt: String? = null,
     /** Only jobs_crew sends this (r89): false is "not cancelled", null is "this view cannot say". */
     @SerialName("is_cancelled") val isCancelled: Boolean? = null,
     @SerialName("quote_approved_at") val quoteApprovedAt: String? = null,
@@ -1607,6 +1610,13 @@ object JobSync {
                         local.copy(acceptedTotal = acceptedTotalToAdopt(local.acceptedTotal, cloudJob.acceptedTotal))
                     )
                     downloaded++
+                } else if (scope == MoneyScope.ALLOWED && cloudJob.syncId !in pushedThisPass) {
+                    // Jobs cancelled before this phone knew these columns: their
+                    // clock already matches, so nothing above would fetch them.
+                    officeFactsToAdopt(local, cloudJob)?.let {
+                        repository.updateJobFromCloud(it)
+                        downloaded++
+                    }
                 }
 
                 // A job pulled by an older build carries no sync stamp, because
@@ -2001,6 +2011,9 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     cancelledBy = if (keepMoney) (cancelledBy ?: "").ifBlank { local.cancelledBy } else cancelledBy ?: "",
     cancellationReason = if (keepMoney && isCancelled == null) (cancellationReason ?: "").ifBlank { local.cancellationReason }
         else cancellationReason ?: "",
+    // Both can go back to nothing: a cancellation undone, an order taken back.
+    cancellationRetained = if (keepMoney) local.cancellationRetained else cancellationRetained,
+    materialsOrderedAt = if (keepMoney) local.materialsOrderedAt else CloudTime.parseMillis(materialsOrderedAt),
     quoteApprovedAt = CloudTime.parseMillis(quoteApprovedAt) ?: local.quoteApprovedAt,
     quoteApprovedName = quoteApprovedName.ifBlank { local.quoteApprovedName },
     reapprovalRequiredAt = CloudTime.parseMillis(reapprovalRequiredAt),
@@ -2160,6 +2173,8 @@ internal fun CloudJob.toLocalJob(): Job = Job(
     cancelledAt = CloudTime.parseMillis(cancelledAt),
     cancelledBy = cancelledBy ?: "",
     cancellationReason = cancellationReason ?: "",
+    cancellationRetained = cancellationRetained,
+    materialsOrderedAt = CloudTime.parseMillis(materialsOrderedAt),
     quoteApprovedAt = CloudTime.parseMillis(quoteApprovedAt),
     quoteApprovedName = quoteApprovedName,
     reapprovalRequiredAt = CloudTime.parseMillis(reapprovalRequiredAt),
@@ -2565,6 +2580,17 @@ internal fun acceptedTotalToAdopt(local: Double?, cloud: Double?): Double? {
     if (cloud == null) return null
     if (local != null && kotlin.math.abs(local - cloud) <= 0.005) return null
     return cloud
+}
+
+/**
+ * [local] with the cloud's figure for what a cancellation kept and its date
+ * for the materials order, or null when the phone already has both. No edit
+ * clock moves: only the server writes these.
+ */
+internal fun officeFactsToAdopt(local: Job, cloud: CloudJob): Job? {
+    val ordered = CloudTime.parseMillis(cloud.materialsOrderedAt)
+    if (local.cancellationRetained == cloud.cancellationRetained && local.materialsOrderedAt == ordered) return null
+    return local.copy(cancellationRetained = cloud.cancellationRetained, materialsOrderedAt = ordered)
 }
 
 /**

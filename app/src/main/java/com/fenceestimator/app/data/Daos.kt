@@ -118,7 +118,7 @@ interface JobDao {
             "pricingTierName = '', supplierQuoteReference = '', quoteSentAt = NULL, " +
             // The remembered rates go too, and the row says its figures are
             // not real ones (NO_MONEY_HERE).
-            "moneyBase = '{}'"
+            "moneyBase = '{}', cancellationRetained = NULL"
     )
     suspend fun scrubMoney(): Int
 

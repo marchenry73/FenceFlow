@@ -1223,6 +1223,7 @@
     <string name="rep_crew_row_jobs">%1$s  (%2$d trabajos, %3$s h)</string>
     <string name="rep_works_out_per_hr">Equivale a %1$s/h</string>
     <string name="rep_still_owed">Todavía te deben</string>
+    <string name="rep_owed_cancelled">cancelado, la parte retenida</string>
     <string name="rep_empty_all_paid">Todo en este rango está pagado.</string>
     <string name="rep_clock_in_out">Entrada / salida</string>
     <string name="rep_empty_no_shifts">No hay turnos terminados en este rango.</string>

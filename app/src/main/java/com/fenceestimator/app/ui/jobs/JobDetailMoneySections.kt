@@ -434,7 +434,14 @@ internal fun PaymentFields(job: Job, profile: BusinessProfile, viewModel: JobDet
     // same figure now, through the contract_total JobSync pushes.
     val liveTotal = totals.grandTotal
     val anchored = JobMoney.anchoredTotal(job, orders)
-    val contractTotal = anchored ?: liveTotal
+    val billable = anchored ?: liveTotal
+    // A cancelled job is measured against what was kept, so the balance below
+    // is the refund or the rest of the fee, never the price of a fence nobody
+    // is building. With no figure from the office yet, the price is shown as
+    // before and nothing is asked for (requestAmount).
+    val keptOnCancel = if (job.cancelledAt != null && job.cancellationRetained != null)
+        JobMoney.owedAgainst(job, billable) else null
+    val contractTotal = keptOnCancel ?: billable
     val netPaid = JobMoney.netPaid(job)
     val stillOwed = JobMoney.stillOwed(job, contractTotal)
 
@@ -468,24 +475,31 @@ internal fun PaymentFields(job: Job, profile: BusinessProfile, viewModel: JobDet
             }
         }
     }
-    val depositOverContract = contractTotal > 0.0 && job.depositAmount > contractTotal + 0.005
-    val paidOverContract = JobMoney.overpaid(job, contractTotal)
+    // Neither is a mistake on a cancelled job: the balance line says what goes back.
+    val depositOverContract = keptOnCancel == null && contractTotal > 0.0 && job.depositAmount > contractTotal + 0.005
+    val paidOverContract = keptOnCancel == null && JobMoney.overpaid(job, contractTotal)
 
-    if (contractTotal > 0.0) {
+    if (contractTotal > 0.0 || keptOnCancel != null) {
         Card(
             Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
         ) {
             Column(Modifier.padding(12.dp)) {
                 MoneyLine(
-                    stringResource(if (anchored != null) R.string.jd_accepted_price else R.string.jd_contract_total),
+                    stringResource(
+                        when {
+                            keptOnCancel != null -> R.string.jd_cancel_kept
+                            anchored != null -> R.string.jd_accepted_price
+                            else -> R.string.jd_contract_total
+                        }
+                    ),
                     contractTotal
                 )
                 // Both figures when they part company, so nobody wonders which
                 // one is real: the accepted price is what is billed, and the
                 // estimate moving since changes nothing until the customer
                 // agrees to it (a signed change order, or a new approval).
-                if (anchored != null && kotlin.math.abs(liveTotal - anchored) > 0.005) {
+                if (keptOnCancel == null && anchored != null && kotlin.math.abs(liveTotal - anchored) > 0.005) {
                     Text(
                         stringResource(
                             R.string.jd_accepted_vs_estimate,
@@ -583,7 +597,7 @@ internal fun PaymentFields(job: Job, profile: BusinessProfile, viewModel: JobDet
                 // the figure the customer accepted.
                 val extraWork = if (anchored != null) JobMoney.extraWorkSinceAcceptance(job, orders)
                     else totals.changeOrderCost
-                if (extraWork > 0.0) {
+                if (keptOnCancel == null && extraWork > 0.0) {
                     Text(
                         stringResource(R.string.jd_includes_extra_work, Money.format(extraWork).removePrefix("$")),
                         style = MaterialTheme.typography.bodySmall,
@@ -707,8 +721,9 @@ internal fun PaymentFields(job: Job, profile: BusinessProfile, viewModel: JobDet
         plan = stringResource(R.string.plan_crew)
     ) {
     val paymentDescription = stringResource(R.string.jd_payment_description, job.address.ifBlank { job.customerName })
-    val requestAmount = JobMoney.nextRequestAmount(job, contractTotal)
-    val requestLabel = JobMoney.nextRequestLabel(job, contractTotal)
+    val askAgainst = JobMoney.owedAgainst(job, billable)
+    val requestAmount = JobMoney.nextRequestAmount(job, askAgainst)
+    val requestLabel = JobMoney.nextRequestLabel(job, askAgainst)
 
     // The button below calls create-payment-link, which mints a live Stripe
     // (or Square) checkout link -- money moving, not money merely displayed.

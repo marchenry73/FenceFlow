@@ -331,8 +331,14 @@ test("the transcription is of the Kotlin that is actually in the tree", () => {
   // the pin, so the transcription already reflects them. Dating the pin to a
   // COMMIT rather than to a day is what told the two apart -- by date they
   // looked like changes this pin had never seen.
+  //
+  // Moved 13 Dec 2026, 853062d3374aff3f -> bb28cc492f38afe5. --numstat over
+  // JobMoney.kt reads 12 added, ZERO REMOVED. The one new definition is
+  // owedAgainst(): what a balance is measured against once a job is cancelled
+  // (the kept amount). It calls none of the functions transcribed above and
+  // none of them calls it. All were re-read against the Kotlin and still match.
   const pins = {
-    [JOB_MONEY]: "853062d3374aff3f",
+    [JOB_MONEY]: "bb28cc492f38afe5",
     [PROJECT_STATUS]: "1ccd57a4590503be",
   };
   for (const [path, want] of Object.entries(pins)) {

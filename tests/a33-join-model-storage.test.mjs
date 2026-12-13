@@ -215,6 +215,8 @@ function freshDb(statements) {
  *       every crew member already using it, on the release meant to widen access.
  *   60  jobs.moneyBase -- the rates as this phone last took them from the cloud, so it can tell
  *       which ones were changed here. Null for existing jobs: "cannot tell", as before.
+ *       jobs.cancellationRetained / materialsOrderedAt -- what a cancellation kept and when the
+ *       materials were ordered. Server-written, pull-only, null until the next sync.
  * Bump this line, and nothing else here, when a 61 lands.
  *
  * NOTE for whoever lands the owed DROP TABLE mentioned below: it was written expecting to be

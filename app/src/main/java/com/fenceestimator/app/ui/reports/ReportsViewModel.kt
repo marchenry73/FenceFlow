@@ -12,6 +12,7 @@ import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.PaymentStatus
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.TimeEntry
+import com.fenceestimator.app.data.cancelledAfterOrdering
 import com.fenceestimator.app.data.isWon
 import com.fenceestimator.app.geometry.FenceCodec
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -180,6 +181,11 @@ data class OwedRow(val customer: String, val status: String, val contractTotal: 
      * disagreeing looks like from the outside; this is the other half of it.
      */
     val outstanding: Double get() = JobMoney.owedFrom(contractTotal, paid)
+
+    companion object {
+        /** Not a status: cancelling leaves the status alone. Said here so the row explains its small figure. */
+        const val CANCELLED = "CANCELLED"
+    }
 }
 
 data class TimeRow(val date: Long, val job: String, val start: Long, val end: Long, val hours: Double, val cost: Double)
@@ -404,7 +410,9 @@ class ReportsViewModel(
                 // card gave two different answers to one question and neither
                 // said why. They now agree by construction: same won jobs, same
                 // billableTotal contract, same netPaid subtraction, same floor.
-                outstanding = allJobs.filter { it.isWon }.map { job ->
+                // A cancelled job is here for the part that was kept, if it is
+                // still unpaid (JobMoney.owedAgainst).
+                outstanding = allJobs.filter { it.isWon }.plus(allJobs.filter { it.cancelledAt != null }).map { job ->
                     val runs = repository.getFenceRuns(job.id)
                     val orders = repository.getChangeOrders(job.id)
                     val live = EstimateEngine.computeTotals(
@@ -418,9 +426,10 @@ class ReportsViewModel(
                     // the payment link bill it. The live recompute moves after
                     // acceptance, and listed a job accepted at $3,620 as owing
                     // nothing because it now recomputed to $200.
-                    val contract = JobMoney.billableTotal(job, live, orders)
+                    val contract = JobMoney.owedAgainst(job, JobMoney.billableTotal(job, live, orders))
                     OwedRow(
-                        job.customerName.ifBlank { untitled }, job.status.name,
+                        job.customerName.ifBlank { untitled },
+                        if (job.cancelledAt != null) OwedRow.CANCELLED else job.status.name,
                         contract, JobMoney.netPaid(job)
                     )
                 }.filter { it.outstanding > 0.01 }.sortedByDescending { it.outstanding },
@@ -454,7 +463,8 @@ class ReportsViewModel(
         // on every quote in the window meant a busy quoting month subtracted
         // the cost of fences nobody ever ordered -- profit and margin read low
         // exactly when the most estimating was being done.
-        materialCost = jobs.filter { it.isWon }.sumOf { materials[it.id] ?: 0.0 },
+        materialCost = jobs.filter { it.isWon }.sumOf { materials[it.id] ?: 0.0 } +
+            jobs.filter { it.cancelledAfterOrdering }.sumOf { materials[it.id] ?: 0.0 },
         laborCost = times.sumOf { it.laborCost },
         otherExpenses = expenses.sumOf { it.amount },
         jobsWon = jobs.count { it.isWon },
@@ -492,7 +502,10 @@ class ReportsViewModel(
         // The costs beside it are period costs, so a lifetime figure made the
         // comparison meaningless as well as inconsistent.
         ChartRow("Collected", payments.sumOf { it.amount }),
-        ChartRow("Materials", jobs.filter { it.isWon }.sumOf { materials[it.id] ?: 0.0 }),
+        ChartRow(
+            "Materials",
+            jobs.filter { it.isWon || it.cancelledAfterOrdering }.sumOf { materials[it.id] ?: 0.0 }
+        ),
         ChartRow("Labor", times.sumOf { it.laborCost }),
         ChartRow("Other", expenses.sumOf { it.amount })
     ).filter { it.value > 0 }

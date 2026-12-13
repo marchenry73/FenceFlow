@@ -5,7 +5,7 @@
 **Measured tonight**
 - Page gates: 28/28.
 - Offline website suite: 558 of 594 files run, 558 pass, 0 fail. 35 need the live services and 1 a file that isn't here.
-- Android unit tests: 2094 before tonight's fix, 2100 after, 2104 after cycle 2, 2111 after cycle 3, 2124 after cycle 6, 0 failed, 1 ignored. The app compiles here now. The SDK is found; the build then stopped because `google-services.json` is missing. A made-up one at `app/src/debug/` (gitignored, debug only, no real key) gets past that. `./gradlew testDebugUnitTest` works; a full run took about 13 minutes the first time.
+- Android unit tests: 2094 before tonight's fix, 2100 after, 2104 after cycle 2, 2111 after cycle 3, 2124 after cycle 6, 0 failed, 1 ignored. Cycle 7 added 20; the full run passed, its total was not added up. The app compiles here now. The SDK is found; the build then stopped because `google-services.json` is missing. A made-up one at `app/src/debug/` (gitignored, debug only, no real key) gets past that. `./gradlew testDebugUnitTest` works; a full run took about 13 minutes the first time.
 - Not checked: a browser, a phone, the live database, real Stripe, Square or mail.
 - (c) = checked in the code tonight. (o) = carried over from older notes, not checked again.
 
@@ -18,9 +18,12 @@
   - [x] (cycle 6, a622) Setting a date or crew on several jobs at once from the Jobs list: the question now names the jobs somebody else changed and what they say now. No SQL, same website deploy. By eye: that question with a few names in it, light and dark, at 360px, en/es/fr.
   - [x] (cycle 6, a623) New client wizard: every Next wrote all of that step's boxes back, so "Finish setting up" could undo notes, a rate or a date changed meanwhile, and took a crew member who has left off the job. It now saves only edited boxes and asks about a clash, like the job sheet. Same deploy. By eye: reopen the wizard on a half-finished job, change one box, Next.
   - [x] (cycle 6, TwoPeopleOneJobTest) The phone. One edit on an owner's phone sent its whole old copy over what the office had changed; and an edit made with no signal was dropped if the office touched the job afterwards. Each side now keeps what it changed. "Unassigned" on the phone now reaches the office, and the other way round. Needs an app build. To try on two devices: phone in flight mode, add a note; change the date in the office; phone back online: both should be there.
-    - [ ] (cycle 6) Not covered on the phone: the money columns (rates, markup, deposit, discount). They are kept out of the phone's snapshot on purpose, so there the newer copy still wins whole. A fix needs a second snapshot that is wiped when somebody loses the right to see money.
+    - [x] (cycle 7, TwoPeopleOnePriceTest) The money columns (rates, markup, deposit, discount) are covered too, with a second snapshot (`jobs.moneyBase`, app database version 60) that is wiped when somebody loses the right to see money. A price list chosen on one side brings all its figures. Needs the same app build. To try on two devices: office changes the markup, phone in flight mode changes the discount; both should stand.
+    - [x] (cycle 7) Somebody newly allowed to see money: the phone's zero rates could go up with their next edit, every job could be priced from them, and an untouched job never got its real rates back. Such a row is now marked, sends no money, is not priced, and takes the real figures on that sync. Read in the code and tested in parts; not tried with a real account. To try: switch a test login from Crew to Manager and sync.
     - [ ] (cycle 6) The same field changed on the phone and in the office: the newer one wins, and nobody is told.
-    - [ ] (cycle 6) When the office changed waste, scale or teardown feet and the phone then edits the job, the phone may send one total worked out from its old copy. The next sync corrects it. Read in the code, not tested.
+    - [x] (cycle 7) The phone sent one total worked out from its old waste, scale, teardown or rates after the office changed them. It now prices the job as it will stand after the sync.
+      - [ ] (cycle 7) Fence lines and materials the office changed still arrive after that total is sent, so a total from old lines can go up once. The next sync corrects it.
+    - [ ] (cycle 7) If both sides change a rate, a deposit that follows the price may have been worked out from one of the two. Opening the job's estimate on the phone works it out again, unless the customer has already agreed or paid.
   - [ ] (cycle 3) Two saves in the same second can still cross.
 - [x] (cycle 2, a612) A lost reply followed by a retry added a fence run twice, in the new client wizard and the satellite tool, and the customer was quoted for both. The form now keeps one id until the server answers. No SQL: the function already took an id, and the table already refuses a second one. OWNER: deploy the website. By eye: the red line when the run was changed between tries, light and dark, at 360px, en/es/fr.
 - [x] (cycle 2, a613) The same fault made a new client's job twice, charged a delivery fee to a job twice, and added a part to the catalog twice from the estimate step. Same deploy, no SQL.
@@ -38,7 +41,7 @@
 - [ ] (c) Google sign-in: in the web office, not in the app.
 - [ ] (c) 1099, W-2 and pay stubs: nothing built. Needs the owner's accountant first.
 - [ ] (c) Customer signature at the opening walkthrough: only the closing one is signed.
-- [ ] (c) The phone is not told whether materials were ordered or what a cancellation kept, so its Reports leave both out.
+- [x] (cycle 7, CancelledJobMoneyTest) The phone is now told whether materials were ordered and what a cancellation kept. Reports and the home total count what is still owed of the kept part, and the cost of ordered materials. The job page asked for the whole price of a cancelled fence; it now shows "Kept in total" and what goes back. No SQL, same app build. By eye: a cancelled job's money card and "Still owed" in Reports, light and dark, en/es/fr.
 - [ ] (c) Emails with attachments, and replies, cannot be sent later.
 - [ ] (o) Finished photos: the office can email them. Missing: from the phone, a reminder when the job is done, clearing them from the cloud afterwards.
 - [ ] (o) One place to choose what the crew sees.
@@ -72,7 +75,7 @@
 - Also live: r93 (a608). Before it, a job with no saved scale never asked for a new approval when its drawing changed. Half the live jobs have none.
 - JobSync.statusToPush: an edit on a phone that missed an online approval no longer puts the job back to Quote Sent.
 - The phone's job page shows a customer's request to cancel. Quote page buttons are 44px (a606), two stale sentences gone (a607), the Spanish front page fits a phone.
-- [ ] The phone is not told whether materials were ordered or what a cancellation kept, so its Reports leave out both on a cancelled job. Needs `materials_ordered_at` and `cancellation_retained` in CloudJob.
+- [x] (13 Dec, cycle 7) The phone is told whether materials were ordered and what a cancellation kept.
 - [x] A customer's online no is no longer overwritten by an edit on a phone that missed it (`statusToPush`, `cloudMovedOn` from `lastSyncedAt`). Not tried on a phone.
 - The office was opened in a real browser on a made-up company (desktop, tablet, 360px; en/es/fr). Fixed, NOT live: every tab slid sideways on a phone, the Jobs list cut its prices off, the email window's Discard was off the screen, small buttons, an untranslated search box, an old error staying up after the thing worked (a609).
 - New client wizard walked end to end. Fixed, NOT live (a610): a typed run was dropped by Next; "Change Fence line" or "Change Pricing" went back to Send at the OLD price; no templates was a dead end.

@@ -1158,9 +1158,15 @@ internal object SchemaV60 {
      * Job.moneyBase: the rates as this phone last took them from the cloud, so
      * it can tell which ones were changed here. Null for every existing job,
      * which the sync reads as "cannot tell" and treats as it always did.
+     *
+     * Job.cancellationRetained / materialsOrderedAt: what a cancellation kept,
+     * and when the materials were ordered. Both the server's to write. Null
+     * until the next sync brings them (JobSync's officeFactsToAdopt).
      */
     val MIGRATION_59_60_STATEMENTS: List<String> = listOf(
-        "ALTER TABLE `jobs` ADD COLUMN `moneyBase` TEXT"
+        "ALTER TABLE `jobs` ADD COLUMN `moneyBase` TEXT",
+        "ALTER TABLE `jobs` ADD COLUMN `cancellationRetained` REAL",
+        "ALTER TABLE `jobs` ADD COLUMN `materialsOrderedAt` INTEGER"
     )
 }
 
