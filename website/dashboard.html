@@ -16508,6 +16508,7 @@ function syncCatHeightField(){
 function openCatItemDialog(existing, forcedType){
   if(!canEdit()) return;
   openCatItem = existing || null;
+  saveCatItemDialog.newId = null;   // a fresh form is a new item
   setT($('catItemDialogTitle'), existing ? 'ciEditTitle' : 'ciNewTitle');
   $('ci_name').value = existing?.name || '';
   $('ci_fence_type').value = existing?.fence_type || forcedType || 'VINYL';
@@ -16583,7 +16584,10 @@ async function saveCatItemDialog(){
       form.height_ft = h.value;
     }
   }
-  const row = catalogItemPayload(openCatItem, form, crypto.randomUUID());
+  // When a save gets no answer it may still have landed, so the next press of
+  // the same open form keeps its id and writes over that row instead of adding
+  // a second one. The supplier, tier and crew forms do the same. a614.
+  const row = catalogItemPayload(openCatItem, form, saveCatItemDialog.newId || crypto.randomUUID());
   if(catalogHasSupplierPrice()){
     row.supplier_unit_price = $('ci_supplier').value==='' ? null : num($('ci_supplier').value);
   }
@@ -16602,10 +16606,11 @@ async function saveCatItemDialog(){
   try {
   const { error } = await db.from('material_items')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
-  if(error){ msg('catItemDialogMsg', error.message, 'err'); return; }
+  // Postgres gives every refusal a code; without one no answer came back.
+  if(error){ if(!error.code) saveCatItemDialog.newId = row.sync_id; msg('catItemDialogMsg', error.message, 'err'); return; }
   $('catItemOverlay').classList.remove('on'); msg('catItemDialogMsg', '');
   await refreshCatalog();
-  } catch (e) { msg('catItemDialogMsg', String(e?.message || e), 'err'); }
+  } catch (e) { saveCatItemDialog.newId = row.sync_id; msg('catItemDialogMsg', String(e?.message || e), 'err'); }
   finally { if (saveBtn) saveBtn.disabled = false; }
 }
 
@@ -16650,6 +16655,7 @@ async function refreshManufacturers(){
 function openSupplierDialog(existing){
   if(!canEdit()) return;
   openSupplier = existing || null;
+  saveSupplierDialog.newId = null;
   setT($('supDialogTitle'), existing ? 'supEditTitle' : 'supNewTitle');
   $('sup_name').value = existing?.name || '';
   $('sup_phone').value = existing?.phone || '';
@@ -16667,7 +16673,7 @@ async function saveSupplierDialog(){
   const name = $('sup_name').value.trim();
   if(!name){ msg('supDialogMsg', tr('supNameRequiredMsg'), 'err'); return; }
   const row = {
-    sync_id: openSupplier ? openSupplier.sync_id : crypto.randomUUID(),
+    sync_id: openSupplier ? openSupplier.sync_id : (saveSupplierDialog.newId || crypto.randomUUID()),
     name, phone: $('sup_phone').value.trim(), email: $('sup_email').value.trim(),
     address: $('sup_address').value.trim(), hours: $('sup_hours').value.trim(),
     notes: $('sup_notes').value.trim(),
@@ -16679,10 +16685,10 @@ async function saveSupplierDialog(){
   try {
   const { error } = await db.from('manufacturers')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
-  if(error){ msg('supDialogMsg', error.message, 'err'); return; }
+  if(error){ if(!error.code) saveSupplierDialog.newId = row.sync_id; msg('supDialogMsg', error.message, 'err'); return; }
   $('supOverlay').classList.remove('on'); msg('supDialogMsg', '');
   await refreshManufacturers();
-  } catch (e) { msg('supDialogMsg', String(e?.message || e), 'err'); }
+  } catch (e) { saveSupplierDialog.newId = row.sync_id; msg('supDialogMsg', String(e?.message || e), 'err'); }
   finally { if (saveBtn) saveBtn.disabled = false; }
 }
 
@@ -16739,20 +16745,32 @@ async function startFromSeedCatalog(){
   });
   if(!ok || seedCatalogBusy) return;
   const payload = toAdd.map(s => ({ ...s, sync_id: crypto.randomUUID(), company_id: profile.company_id }));
+  // A try that got no answer may have landed whole: its rows keep their ids, so
+  // the second try is refused instead of doubling the catalog. a614.
+  for (const row of payload) {
+    const was = startFromSeedCatalog.unanswered?.find(u =>
+      u.fence_type === row.fence_type && u.role === row.role && u.name === row.name);
+    if (was) row.sync_id = was.sync_id;
+  }
   // Held through the reload too: until refreshCatalog fills `catalog`, a tap
   // would offer the same rows again.
   let inserted = false;
   setSeedCatalogBusy(true);
   try {
     const { error } = await db.from('material_items').insert(payload);
-    if(error){ msg(target, error.message, 'err'); return; }
+    const alreadyIn = error?.code === '23505' && /material_items_company_sync/.test(error.message || '');
+    if(error && !alreadyIn){
+      if(!error.code) startFromSeedCatalog.unanswered = payload;
+      msg(target, error.message, 'err'); return;
+    }
     inserted = true;
+    startFromSeedCatalog.unanswered = null;
     msg(target, payload.length === 1 ? tr('catSeedAddedOne') : tr('catSeedAddedMany', payload.length), 'ok');
     await refreshCatalog();
   } catch (e) {
     // A thrown (offline) insert says so; a failed reload after a saved
     // insert is not a failed add.
-    if(!inserted) msg(target, String(e?.message || e), 'err');
+    if(!inserted){ startFromSeedCatalog.unanswered = payload; msg(target, String(e?.message || e), 'err'); }
   } finally { setSeedCatalogBusy(false); }
 }
 
@@ -20673,6 +20691,7 @@ function tierFormPayload(existing, form, newSyncId){
 
 function openTierDialog(existing){
   openTier = existing || null;
+  saveTierDialog.newId = null;
   setT($('tierDialogTitle'), existing ? 'tierDialogTitleEdit' : 'tierDialogTitleNew');
   $('t_name').value = existing?.name || '';
   $('t_labor_rate').value = existing?.labor_rate_per_ft ?? '';
@@ -20711,7 +20730,7 @@ async function saveTierDialog(){
     sort_order: Math.round(num($('t_sort').value)) || 0,
   };
   if(!form.name){ msg('tierDialogMsg', tr('tierNameRequiredMsg'), 'err'); return; }
-  const row = tierFormPayload(openTier, form, crypto.randomUUID());
+  const row = tierFormPayload(openTier, form, saveTierDialog.newId || crypto.randomUUID());
   // Held while the write is out, as the catalog dialogs' Save is: a new tier
   // gets a fresh sync_id per call, so a double tap added it twice, and the
   // copy showed up in every quote's tier picker. a351.
@@ -20722,10 +20741,10 @@ async function saveTierDialog(){
   // updates in place -- the same unique index the phone's own sync relies on.
   const { error } = await db.from('pricing_tiers')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
-  if(error){ msg('tierDialogMsg', error.message, 'err'); return; }
+  if(error){ if(!error.code) saveTierDialog.newId = row.sync_id; msg('tierDialogMsg', error.message, 'err'); return; }
   $('tierOverlay').classList.remove('on'); msg('tierDialogMsg', '');
   await refreshTiers();
-  } catch (e) { msg('tierDialogMsg', String(e?.message || e), 'err'); }
+  } catch (e) { saveTierDialog.newId = row.sync_id; msg('tierDialogMsg', String(e?.message || e), 'err'); }
   finally { if (saveBtn) saveBtn.disabled = false; }
 }
 
@@ -20765,6 +20784,8 @@ async function addStarterTiers(){
   if(!canEdit() || tiers.length || starterTiersBusy) return;
   const rows = starterTierRows();
   const payload = rows.map(r => ({ ...r, sync_id: crypto.randomUUID(), company_id: profile.company_id }));
+  // As the starter catalog: a set that got no answer keeps its ids. a614.
+  payload.forEach((row, i) => { row.sync_id = addStarterTiers.unanswered?.[i]?.sync_id || row.sync_id; });
   // Reachable from the Settings panel directly, or from inside the setup
   // wizard's own Pricing tiers step -- #tierMsg sits on the Settings tab,
   // which the wizard's overlay covers, so the wizard's own #swMsg gets it.
@@ -20775,12 +20796,17 @@ async function addStarterTiers(){
   setStarterTiersBusy(true);
   try {
     const { error } = await db.from('pricing_tiers').insert(payload);
-    if(error){ msg(box(), error.message, 'err'); return; }
+    const alreadyIn = error?.code === '23505' && /pricing_tiers_company_sync/.test(error.message || '');
+    if(error && !alreadyIn){
+      if(!error.code) addStarterTiers.unanswered = payload;
+      msg(box(), error.message, 'err'); return;
+    }
     inserted = true;
+    addStarterTiers.unanswered = null;
     await refreshTiers();
   } catch (e) {
     // A failed reload after a saved insert is not a failed add.
-    if(!inserted) msg(box(), String(e?.message || e), 'err');
+    if(!inserted){ addStarterTiers.unanswered = payload; msg(box(), String(e?.message || e), 'err'); }
   } finally { setStarterTiersBusy(false); }
 }
 
@@ -20870,7 +20896,34 @@ async function reloadTemplates(){
   renderTemplates();
 }
 
+/* A TEMPLATE WHOSE REPLY WAS LOST. a614.
+   save_build_template makes a new template's id itself, so a save that landed
+   without its answer coming back cannot be asked for by id, and pressing Save
+   again made the template twice. The form that asked remembers what it sent
+   (tplNoAnswer); its next press looks for a company template by that name that
+   this page did not know (tplFindLost) and saves over it.
+   `form` lives as long as what was typed: the dialog's own save, wiz, sw. */
+function tplNoAnswer(form, sent){
+  form.tplLost ||= { sent: [], known: new Set(buildTemplates.map(t => t.sync_id).concat(wizSaveBuild.made || [])) };
+  // The name may be changed between tries, and any of them may be the one in.
+  form.tplLost.sent.push({ name: sent.name, fence_type: sent.fence_type });
+}
+
+/** Puts the lost template's id in `payload` when it did land. Answers the
+    error when the list could not be read: saving blind could double it. */
+async function tplFindLost(form, payload){
+  const lost = form.tplLost;
+  if(payload.sync_id) return null;
+  const { data, error } = await db.rpc('my_build_templates');
+  if(error) return error;
+  const made = (data || []).find(t => !t.is_shipped && !lost.known.has(t.sync_id)
+    && lost.sent.some(s => s.name === t.name && s.fence_type === t.fence_type));
+  if(made) payload.sync_id = made.sync_id;
+  return null;
+}
+
 function openTplDialog(existing, copyFrom){
+  saveTplDialog.tplLost = null;   // a fresh form is a new template
   // existing: editing one of "Your templates" in place -- it has its own
   // sync_id, so Save updates that row. copyFrom: a shipped row being copied
   // (see wizSaveBuild's own "mustClone" comment for why a shipped row can
@@ -20952,8 +21005,15 @@ async function saveTplDialog(){
   const saveBtn = $('tplDialogSave');
   if (saveBtn) saveBtn.disabled = true;
   try {
-  const { error } = await db.rpc('save_build_template', { p: payload });
-  if(error){ msg('tplDialogMsg', error.message, 'err'); return; }
+  const unread = saveTplDialog.tplLost && await tplFindLost(saveTplDialog, payload);
+  if(unread){ msg('tplDialogMsg', unread.message, 'err'); return; }
+  let error;
+  try { ({ error } = await db.rpc('save_build_template', { p: payload })); }
+  catch (e) { error = { message: String(e?.message || e) }; }
+  if(error){
+    if(!error.code && !payload.sync_id) tplNoAnswer(saveTplDialog, payload);
+    msg('tplDialogMsg', error.message, 'err'); return;
+  }
   $('tplOverlay').classList.remove('on'); msg('tplDialogMsg', '');
   await reloadTemplates();
   } catch (e) { msg('tplDialogMsg', String(e?.message || e), 'err'); }
@@ -25011,17 +25071,28 @@ async function addPunchItem(){
     resolved: false,
     updated_at: new Date().toISOString()
   };
+  // The same item pressed again after a lost reply keeps its id, so it is
+  // written once. a614.
+  const lost = addPunchItem.unanswered;
+  if (lost && lost.job === row.job_sync_id && lost.text === text) row.sync_id = lost.id;
+  const noAnswer = () => { addPunchItem.unanswered = { job: row.job_sync_id, text, id: row.sync_id }; };
   if (addBtn) addBtn.disabled = true;
   try {
   const { data, error } = await db.from('punch_list_items').insert(row).select('sync_id');
-  if (error) return msg('punchMsg', plainError(error.message || String(error)), 'err');
+  const alreadyIn = error?.code === '23505' && /punch_list_items_company_sync/.test(error.message || '');
+  if (error && !alreadyIn) {
+    if (!error.code) noAnswer();
+    return msg('punchMsg', plainError(error.message || String(error)), 'err');
+  }
+  addPunchItem.unanswered = null;
   // A policy that filters an INSERT returns no rows and no error, which
   // reads exactly like success -- the same check every other write on
   // this page makes.
-  if (!data || !data.length) return msg('punchMsg', tr('jobPunchNoRows'), 'err');
+  if (!alreadyIn && (!data || !data.length)) return msg('punchMsg', tr('jobPunchNoRows'), 'err');
   $('punchNew').value = '';
   msg('punchMsg', '', 'ok');
   } catch (e) {
+    noAnswer();
     return msg('punchMsg', plainError((e && e.message) || String(e)), 'err');
   }
   finally { if (addBtn) addBtn.disabled = false; }
@@ -26667,8 +26738,16 @@ async function wizSaveBuild(){
   if(saveAsTemplate || mustClone){
     const name = ($('wz_tpl_name')?.value||'').trim() || tr('wizBuildTplMine', wizFenceTypeLabel(wiz.spec.fence_type));
     const payload = Object.assign({}, wiz.spec, { name, is_default: makeDefault });
+    const unread = wiz.tplLost && await tplFindLost(wiz, payload);
+    if(unread){ msg('wizMsg', tr('wizMsgTemplateSaveFailed', unread.message), 'err'); return false; }
     const { data, error } = await db.rpc('save_build_template', { p: payload });
-    if(error){ msg('wizMsg', tr('wizMsgTemplateSaveFailed', error.message), 'err'); return false; }
+    if(error){
+      if(!error.code && !payload.sync_id) tplNoAnswer(wiz, payload);
+      msg('wizMsg', tr('wizMsgTemplateSaveFailed', error.message), 'err'); return false;
+    }
+    wiz.tplLost = null;
+    // buildTemplates is not reloaded here, so tplNoAnswer is told of this one.
+    (wizSaveBuild.made ||= []).push(data);
     wiz.templateSyncId = data;
     wiz.templates = []; // stale until the next load; step 3 will reload it if needed
   } else if(makeDefault && selected && !selected.is_shipped){
@@ -27795,8 +27874,14 @@ async function swSaveBuild(){
     sync_id: mine ? t.sync_id : undefined,
     derived_from_sync_id: mine ? (t.derived_from_sync_id || null) : (t ? t.sync_id : null),
   });
+  const unread = sw.tplLost && await tplFindLost(sw, payload);
+  if(unread){ msg('swMsg', tr('swStdBuildSaveFailed', unread.message), 'err'); return false; }
   const { data, error } = await db.rpc('save_build_template', { p: payload });
-  if(error){ msg('swMsg', tr('swStdBuildSaveFailed', error.message), 'err'); return false; }
+  if(error){
+    if(!error.code && !payload.sync_id) tplNoAnswer(sw, payload);
+    msg('swMsg', tr('swStdBuildSaveFailed', error.message), 'err'); return false;
+  }
+  sw.tplLost = null;
   sw.templateSyncId = data;
   const def = await db.rpc('save_company_settings', { new_settings: { default_build_template: data } });
   // Reloaded either way: a second press must find this template and edit it,
@@ -30822,6 +30907,7 @@ function syncEmpPayNote(){
 }
 async function showEmp(id){
   openEmp = id ? employees.find(e=>String(e.id)===String(id)) : null;
+  saveEmp.newId = null;   // a fresh form is a new person
   // A name is not a key: setUntranslated drops the data-t, or a language
   // change would put "Crew Member" over the name of the person being edited.
   if (openEmp?.name) setUntranslated($('empTitle'), openEmp.name);
@@ -30911,17 +30997,26 @@ async function saveEmp(){
   // so loadAll repainting the Team table never re-enables it early. a347.
   const saveBtn = $('saveEmp');
   saveBtn.disabled = true;
-  let res;
+  let res, landed = false;
+  // One id for this new person until the server answers: a lost reply and a
+  // second Save put them on the Team list twice. a614.
+  const newId = openEmp ? null : (saveEmp.newId || crypto.randomUUID());
   try {
     res = openEmp
       ? await db.from('employees').update(patch).eq('id',openEmp.id).select('id')
       // sync_id back, so a brand-new crew member can be invited by the same
       // call below without a second round trip to find their row again.
-      : await db.from('employees').insert({...patch,company_id:profile.company_id}).select('sync_id');
+      : await db.from('employees').insert({...patch,company_id:profile.company_id,sync_id:newId}).select('sync_id');
+    landed = !openEmp && res.error?.code === '23505' && /employees_company_sync/.test(res.error.message || '');
+    // The first try did add them. Write what is in the form now over it.
+    if(landed) res = await db.from('employees').update(patch)
+      .eq('company_id', profile.company_id).eq('sync_id', newId).select('sync_id');
   }
   catch (e) { res = { error: { message: String(e?.message || e) } }; }
   finally { saveBtn.disabled = false; }
   if(res.error){
+    // Kept when no answer came back, and when the first try is known to be in.
+    if(newId && (landed || !res.error.code)) saveEmp.newId = newId;
     // 23505 is the unique-violation code Postgres uses once
     // supabase_employee_profile_link_unique.sql is applied -- the honest
     // message replaces the raw constraint-name error so this reads as the
@@ -30929,7 +31024,7 @@ async function saveEmp(){
     if(res.error.code === '23505') return msg('empMsg', tr('empLinkedLoginConflictErr'), 'err');
     return msg('empMsg',res.error.message,'err');
   }
-  if(openEmp && !(res.data || [])[0]) return msg('empMsg', tr('empSaveNothingChangedErr'), 'err');
+  if((openEmp || landed) && !(res.data || [])[0]) return msg('empMsg', tr('empSaveNothingChangedErr'), 'err');
   const savedSyncId = openEmp ? openEmp.sync_id : res.data?.[0]?.sync_id;
   $('empOverlay').classList.remove('on'); msg('empMsg', ''); await loadAll();
   // Same reason as the import hook above: the setup wizard's Crew step, if
@@ -31386,8 +31481,11 @@ async function saveSettings(){
     const vinylPatch = vinylDefaultTemplatePayload(existingDefault, fallbackVinyl,
       { spacing:$('s_spacing')?.value, pw:$('s_pw')?.value, ph:$('s_ph')?.value, bags:$('s_bags')?.value });
     if(vinylPatch){
-      const {error:tplErr} = await db.rpc('save_build_template', {p: vinylPatch});
+      const unread = saveSettings.tplLost && await tplFindLost(saveSettings, vinylPatch);
+      const {error:tplErr} = unread ? {error:unread} : await db.rpc('save_build_template', {p: vinylPatch});
+      if(!tplErr) saveSettings.tplLost = null;
       if(tplErr){
+        if(!unread && !tplErr.code && !vinylPatch.sync_id) tplNoAnswer(saveSettings, vinylPatch);
         msg('setMsg', tr('settingsVinylUpdateFailedMsg', tplErr.message) + (emailSkippedMsg ? ' ' + emailSkippedMsg : ''), 'err');
         return;
       }
@@ -34218,6 +34316,14 @@ async function saveTemplate(){
     return msg('mtp_msg', plainError((e && e.message) || String(e)), 'err');
   }
   finally { if (saveBtn) saveBtn.disabled = false; }
+  if (res.error && res.error.code === '23505') {
+    // The name is taken: by another template, or by this one when the first
+    // try landed and its reply was lost. The list is read again so it can be
+    // seen; it used to show the database's own words. a614.
+    msg('mtp_msg', tr('setTplNameTaken'), 'err');
+    loadTemplateSettings();
+    return;
+  }
   if (res.error) { msg('mtp_msg', plainError(res.error.message), 'err'); return; }
   if (editId && !res.data) {
     // The update matched no row: the template was deleted (another tab, a
