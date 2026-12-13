@@ -12,7 +12,9 @@
 **Day shift 13 December, after the runner**
 - [x] Settings, crew sheet and the staff company editor send only what was changed (a632, a633, a347, TwoPeopleOneSettingTest). An old copy no longer puts an old markup, rate or pay back.
 - [x] A second reader went through the phone/office sync before release. Fixed: a settings save that waited behind a pull; a job given to somebody the phone had not heard of yet; a drawing's scale, a date or a held-up mark that came back after being emptied; a half-finished save in Settings and the staff editor; "still owed" on a cancelled job with no kept amount. Not every fix has its own test: the waiting save, the cancelled job and the two newly-allowed-to-see-money cases were checked by reading.
-- [ ] Left, rare and puts itself right on the next sync: when one table has a real error AND the lines time out in the same pull, AutoSync counts the lines as arrived and may send one price from old lines. EntitySync.pullAll reports one error only; it would have to say whether the lines came.
+- [x] Rare: when one table had a real error AND the lines timed out in the same pull, the phone counted the lines as arrived and could send one price from old lines. EntitySync.linesTimedOut.
+- [x] Staff admin (a634, AdminDayTest): adding a company again after a lost answer or a failed invitation made a second one, on the website and the phone. On the phone, a save refused because the second factor had lapsed looked saved; a list that failed had no way to try again; the audit log, client mail and failed sign-ins showed London time.
+- [x] Office on a phone: the top bar ran off the side in French; the account button is a person with the address in its menu.
 - Once an app with database version 60 is released its columns may never change. Anything more is 61.
 
 **1. Broken**

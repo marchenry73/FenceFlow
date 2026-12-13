@@ -79,4 +79,14 @@ class PriceWaitsForTheLinesTest {
         assertTrue("scope == MoneyScope.ALLOWED && !deadSpot" in auto)
         assertTrue(auto.indexOf("?: 0) > 0) pendingSync.set(true)", pulled) > pulled)
     }
+
+    /** A real fault in another table is reported first, and hid the timeout. */
+    @Test fun `lines lost to a dead spot keep prices waiting whatever else failed`() {
+        val timeout = Result.failure<Int>(java.net.SocketTimeoutException("timeout"))
+        assertTrue(EntitySync.linesNeverCame(listOf(Result.success(3), timeout)))
+        assertFalse(EntitySync.linesNeverCame(listOf(Result.success(3), Result.failure<Int>(IllegalStateException("column")))))
+        assertFalse(EntitySync.linesNeverCame(listOf(Result.success(0), Result.success(0))))
+        val auto = File("src/main/java/com/fenceestimator/app/cloud/AutoSync.kt").readText()
+        assertTrue("!EntitySync.linesTimedOut" in auto.substring(0, auto.indexOf("JobSync.pricesSeen.linesPulled()")))
+    }
 }

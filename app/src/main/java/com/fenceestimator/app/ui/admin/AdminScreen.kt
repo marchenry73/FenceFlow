@@ -255,15 +255,24 @@ private sealed interface Load<out T> {
 private fun <T> Section(
     state: Load<T>,
     emptyText: String,
+    onRetry: suspend () -> Unit,
     row: @Composable (T) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+    var retrying by remember { mutableStateOf(false) }
     when (state) {
         is Load.Loading -> Row(
             Modifier.fillMaxWidth().padding(Space.lg),
             horizontalArrangement = Arrangement.Center
         ) { CircularProgressIndicator() }
 
-        is Load.Failed -> EmptyState("Could not load this: ${state.why}")
+        is Load.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            EmptyState("Could not load this: ${state.why}")
+            OutlinedButton(
+                enabled = !retrying,
+                onClick = { scope.launch { retrying = true; onRetry(); retrying = false } },
+            ) { Text(if (retrying) "Trying..." else "Try again") }
+        }
 
         is Load.Rows -> if (state.rows.isEmpty()) EmptyState(emptyText)
         else LazyColumn(
@@ -317,7 +326,8 @@ private fun OverviewTab(openTab: (String) -> Unit) {
     // Null until every read has answered, so "Nothing needs you" is never on
     // screen while the questions are still being asked.
     var needs by remember { mutableStateOf<List<AdminNeed>?>(null) }
-    LaunchedEffect(ownCompany) {
+    var asked by remember { mutableStateOf(0) }
+    LaunchedEffect(ownCompany, asked) {
         val companies = AdminRepository.companies()
         state = companies.fold({ Load.Rows(it) }, { Load.Failed(shownError(it, "unknown error")) })
         val rows = companies.getOrNull() ?: return@LaunchedEffect
@@ -334,11 +344,17 @@ private fun OverviewTab(openTab: (String) -> Unit) {
     }
     when (val s = state) {
         is Load.Loading -> Text("Loading...", style = MaterialTheme.typography.bodyMedium)
-        is Load.Failed -> Text(
-            s.why,
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium
-        )
+        is Load.Failed -> Column {
+            Text(
+                s.why,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            OutlinedButton(
+                onClick = { state = Load.Loading; asked++ },
+                modifier = Modifier.padding(top = Space.sm)
+            ) { Text("Try again") }
+        }
         is Load.Rows -> {
             val all = s.rows
             // "On trial" and "paying" by the console's own tests, not a second
@@ -511,6 +527,12 @@ private fun CompaniesTab() {
                         scope.launch {
                             busy = true
                             addError = null
+                            // Asked now, not read off the screen: what is there
+                            // decides whether a lost answer made it.
+                            val before = AdminRepository.companies()
+                                .onFailure { addError = shownError(it, "Could not create it.") }
+                                .getOrNull()?.map { it.id }?.toSet()
+                            if (before == null) { busy = false; return@launch }
                             AdminRepository.createCompany(newName.trim(), newEmail.trim())
                                 .onSuccess { made ->
                                     val name = newName.trim()
@@ -522,7 +544,19 @@ private fun CompaniesTab() {
                                     done = "$name is set up. Its owner can also join with the code " +
                                         "${made.setupCode}."
                                 }
-                                .onFailure { addError = shownError(it, "Could not create it.") }
+                                .onFailure { problem ->
+                                    val after = AdminRepository.companies().getOrNull()
+                                    val made = after?.let { AdminRepository.madeAnyway(before, it, newName) }
+                                    if (made != null) {
+                                        newName = ""; newEmail = ""; adding = false; load()
+                                        if (made.inviteAddress().isNotBlank()) pending = made to AdminAction.Invite
+                                        done = "${made.name} was set up, but the answer was lost on the way. " +
+                                            "Do not add it again."
+                                    } else {
+                                        addError = shownError(problem, "Could not create it.") +
+                                            (if (after == null) " Look for it in the list before you try again." else "")
+                                    }
+                                }
                             busy = false
                         }
                     },
@@ -577,7 +611,7 @@ private fun CompaniesTab() {
         })
     } else everyone
 
-    Section(shown, if (find.isBlank()) "No companies." else "No company matches that.") { c ->
+    Section(shown, if (find.isBlank()) "No companies." else "No company matches that.", { load() }) { c ->
         AdminCard(
             title = c.name.ifBlank { "(unnamed)" } +
                 (if (c.id == ownCompany) "  (your company)" else ""),
@@ -732,7 +766,7 @@ private fun CompaniesTab() {
                         value = price, onValueChange = { price = it },
                         label = { Text("Monthly price") }, singleLine = true, enabled = !saving,
                         isError = !priceOk,
-                        supportingText = if (priceOk) null else ({ Text(androidx.compose.ui.res.stringResource(com.fenceestimator.app.R.string.num_amount_refused)) }),
+                        supportingText = if (priceOk && price.isBlank() && c.monthlyPrice != null) ({ Text("Blank leaves the price as it is.") }) else if (priceOk) null else ({ Text(androidx.compose.ui.res.stringResource(com.fenceestimator.app.R.string.num_amount_refused)) }),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1166,7 +1200,7 @@ private fun ReleasesTab() {
             modifier = Modifier.fillMaxWidth().padding(bottom = Space.sm)
         )
     }
-    Section(state, "No releases.") { r ->
+    Section(state, "No releases.", { load() }) { r ->
         AdminCard(
             title = "${r.versionName} (${r.versionCode})",
             lines = listOf(
@@ -1282,7 +1316,8 @@ private fun ErrorsTab() {
     Section(
         shown,
         if (hidden > 0) "Nothing on the current version. $hidden on older ones; untick the box to see them."
-        else "Nothing has failed in the last 14 days."
+        else "Nothing has failed in the last 14 days.",
+        { load() }
     ) { e ->
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -1362,7 +1397,7 @@ private fun DriftTab() {
             modifier = Modifier.padding(bottom = Space.sm)
         )
     }
-    Section(state, "The two engines have not disagreed about a total.") { d ->
+    Section(state, "The two engines have not disagreed about a total.", { load() }) { d ->
         AdminCard(
             title = "$" + String.format("%,.2f", d.gap) + " apart",
             lines = listOf(
@@ -1411,11 +1446,13 @@ private fun AuditTab() {
     var state by remember { mutableStateOf<Load<AdminRepository.AuditEntry>>(Load.Loading) }
     var rows by remember { mutableStateOf<List<AdminRepository.AuditEntry>>(emptyList()) }
     var reachedEnd by remember { mutableStateOf(false) }
+    var moreError by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val page = 50
 
     suspend fun load(more: Boolean) {
         val offset = if (more) rows.size else 0
+        moreError = null
         AdminRepository.auditLog(limit = page, offset = offset)
             .onSuccess { got ->
                 rows = if (more) rows + got else got
@@ -1425,14 +1462,18 @@ private fun AuditTab() {
                 reachedEnd = got.size < page
                 state = Load.Rows(rows)
             }
-            .onFailure { state = Load.Failed(shownError(it, "unknown error")) }
+            .onFailure {
+                // What is already on screen stays there.
+                if (more) moreError = shownError(it, "Could not read more.")
+                else state = Load.Failed(shownError(it, "unknown error"))
+            }
     }
 
     LaunchedEffect(Unit) { load(false) }
 
     Column {
         Box(Modifier.weight(1f, fill = false)) {
-            Section(state, "Nothing has been changed yet.") { e ->
+            Section(state, "Nothing has been changed yet.", { load(false) }) { e ->
                 AdminCard(
                     // The label the log writes for itself where there is one:
                     // "Job: Smith" says more than "jobs".
@@ -1454,11 +1495,14 @@ private fun AuditTab() {
                             // blank, never null, for a change nothing was
                             // signed in for.
                             e.actorEmail.takeIf { it.isNotBlank() },
-                            e.at,
+                            e.at?.let { momentHere(it) },
                         ).joinToString("   "),
                     )
                 )
             }
+        }
+        moreError?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         if (state is Load.Rows && rows.isNotEmpty() && !reachedEnd) {
             OutlinedButton(
@@ -1500,7 +1544,7 @@ private fun BinTab() {
                 modifier = Modifier.padding(bottom = Space.sm)
             )
         }
-        Section(state, "Nothing has been removed.") { c ->
+        Section(state, "Nothing has been removed.", { refresh() }) { c ->
             AdminCard(
                 title = c.name,
                 lines = listOfNotNull(
@@ -1548,7 +1592,7 @@ private fun BinTab() {
                 ) { Text(if (busy) "Restoring..." else "Restore") }
             },
             dismissButton = {
-                OutlinedButton(onClick = { confirming = null }) { Text("Cancel") }
+                OutlinedButton(enabled = !busy, onClick = { confirming = null }) { Text("Cancel") }
             }
         )
     }
@@ -1580,10 +1624,11 @@ private fun ClientMailTab() {
     var reading by remember { mutableStateOf(false) }
     BackHandler(enabled = open != null) { open = null; thread = emptyList(); threadError = null }
 
-    LaunchedEffect(Unit) {
+    suspend fun load() {
         state = AdminRepository.clientEmailThreads()
             .fold({ Load.Rows(it) }, { Load.Failed(shownError(it, "unknown error")) })
     }
+    LaunchedEffect(Unit) { load() }
 
     val chosen = open
     if (chosen == null) {
@@ -1596,7 +1641,7 @@ private fun ClientMailTab() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = Space.sm)
             )
-            Section(state, "Nothing has been sent to a client yet.") { t ->
+            Section(state, "Nothing has been sent to a client yet.", { load() }) { t ->
                 AdminCard(
                     title = t.companyName?.takeIf { it.isNotBlank() } ?: t.toEmail,
                     lines = listOfNotNull(
@@ -1667,7 +1712,7 @@ private fun ClientMailTab() {
                             },
                             listOfNotNull(
                                 m.sentByEmail?.takeIf { it.isNotBlank() },
-                                m.createdAt,
+                                m.createdAt?.let { momentHere(it) },
                             ).joinToString("   ").takeIf { it.isNotBlank() },
                         )
                     )
@@ -1680,14 +1725,15 @@ private fun ClientMailTab() {
 @Composable
 private fun SignInsTab() {
     var state by remember { mutableStateOf<Load<AdminRepository.SignInAttemptGroup>>(Load.Loading) }
-    LaunchedEffect(Unit) {
+    suspend fun load() {
         state = AdminRepository.signInAttempts()
             .fold({ Load.Rows(it) }, { Load.Failed(shownError(it, "unknown error")) })
     }
-    Section(state, "No failed sign-ins in the last 7 days.") { s ->
+    LaunchedEffect(Unit) { load() }
+    Section(state, "No failed sign-ins in the last 7 days.", { load() }) { s ->
         AdminCard(
             title = s.email,
-            lines = listOf("${s.attempts} failed attempts" + (s.lastAt?.let { ", last $it" } ?: ""))
+            lines = listOf("${s.attempts} failed attempts" + (s.lastAt?.let { ", last " + momentHere(it) } ?: ""))
         )
     }
 }
@@ -1700,3 +1746,12 @@ internal fun dayHere(stored: String, zone: java.time.ZoneId = java.time.ZoneId.s
     com.fenceestimator.app.cloud.CloudTime.parseMillis(stored)
         ?.let { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
         ?: stored.take(10)
+
+/** The day and the time a stored moment was HERE. */
+internal fun momentHere(stored: String, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String =
+    com.fenceestimator.app.cloud.CloudTime.parseMillis(stored)
+        ?.let {
+            java.time.Instant.ofEpochMilli(it).atZone(zone)
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+        }
+        ?: stored

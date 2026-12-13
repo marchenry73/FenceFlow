@@ -1440,6 +1440,7 @@ const TL = {
     newTestNoCode:'The test company was created, but no code came back. Find it in the list and send a setup code from there.',
     newMsgCreatingInviting:'Creating and sending the invitation…', newMsgCreating:'Creating…',
     newMsgCreatedNotSent:'Company created, but the invitation did not send: %s',
+    newMsgMadeNoCode:'%s was created, but its setup code was lost with the signal. Add a contact email here and press again to send an invitation.',
 
     crashesHead:'Crashes',
     crashesSub:'Grouped, newest first, last 14 days. Unhandled ones sit at the top. Nobody reports a crash — they just stop using the app — so this is the only place you find out.',
@@ -1792,6 +1793,7 @@ const TL = {
     newTestNoCode:'La empresa de prueba se creó, pero no llegó ningún código. Búsquela en la lista y envíe un código desde ahí.',
     newMsgCreatingInviting:'Creando y enviando la invitación…', newMsgCreating:'Creando…',
     newMsgCreatedNotSent:'La empresa se creó, pero la invitación no se envió: %s',
+    newMsgMadeNoCode:'%s se creó, pero su código de configuración se perdió con la señal. Agregue aquí un correo de contacto y pulse otra vez para enviar una invitación.',
 
     crashesHead:'Fallos',
     crashesSub:'Agrupados, los más recientes primero, últimos 14 días. Los no atendidos quedan arriba. Nadie reporta un fallo — simplemente dejan de usar la app — así que este es el único lugar donde se entera.',
@@ -2144,6 +2146,7 @@ const TL = {
     newTestNoCode:'L’entreprise de test a été créée, mais aucun code n’est revenu. Trouvez-la dans la liste et envoyez-lui un code depuis là.',
     newMsgCreatingInviting:'Création et envoi de l\'invitation…', newMsgCreating:'Création…',
     newMsgCreatedNotSent:'Entreprise créée, mais l\'invitation n\'a pas été envoyée : %s',
+    newMsgMadeNoCode:'%s a été créée, mais son code de configuration s\'est perdu avec le signal. Ajoutez ici un e-mail de contact et appuyez de nouveau pour envoyer une invitation.',
 
     crashesHead:'Plantages',
     crashesSub:'Regroupés, les plus récents en premier, 14 derniers jours. Ceux non traités restent en haut. Personne ne signale un plantage — les gens arrêtent simplement d\'utiliser l\'appli — c\'est donc le seul endroit où vous l\'apprenez.',
@@ -4499,6 +4502,7 @@ async function adminAction(fn, args, confirmOpts, btn, onDone) {
 function createCompany() {
   $('newName').value = '';
   $('newEmail').value = '';
+  newMade = null;
   $('newMsg').textContent = '';
   fillTestSourceOptions();
   $('newTestWrap').open = false;
@@ -4552,6 +4556,7 @@ async function submitNewTestCompany() {
   $('setupDialog').showModal();
 }
 
+let newMade = null;
 async function submitNewCompany() {
   const name = $('newName').value.trim();
   const email = $('newEmail').value.trim();
@@ -4561,12 +4566,24 @@ async function submitNewCompany() {
   $('newCreate').disabled = true;
   $('newMsg').textContent = email ? tr('newMsgCreatingInviting') : tr('newMsgCreating');
 
-  const { data, error } = await db.rpc('admin_create_company', {
-    company_name: name, contact_email: email || null
-  });
-  if (error) { $('newMsg').textContent = error.message; $('newCreate').disabled = false; return; }
-
-  const row = Array.isArray(data) ? data[0] : data;
+  // Made by an earlier press, when only its invitation or its answer was lost:
+  // pressing again used to make a second company.
+  let row = newMade && newMade.name === name ? newMade : null;
+  if (!row) {
+    const had = new Set(clients.map(c => c.id)), known = had.size > 0;
+    const { data, error } = await db.rpc('admin_create_company', {
+      company_name: name, contact_email: email || null
+    });
+    row = Array.isArray(data) ? data[0] : data;
+    if (error) {
+      await loadAll();
+      const made = known && clients.find(c => !had.has(c.id) && (c.name || '').trim() === name);
+      if (!made) { $('newMsg').textContent = error.message; $('newCreate').disabled = false; return; }
+      row = { company_id: made.id, setup_code: null };
+      if (!email) $('newMsg').textContent = tr('newMsgMadeNoCode', name);
+    }
+    if (row) newMade = { ...row, name };
+  }
   const companyId = row && row.company_id;
   const code = row && row.setup_code;
 

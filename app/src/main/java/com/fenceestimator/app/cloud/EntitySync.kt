@@ -2603,6 +2603,19 @@ object EntitySync {
     }
 
     /**
+     * The last [pullAll] lost the fence lines or the materials to a dead spot.
+     * Asked apart from its answer, which names a real fault in some other table
+     * first: that read as "the lines are here", and a price worked out from old
+     * ones went up.
+     */
+    @Volatile
+    internal var linesTimedOut = false
+        private set
+
+    internal fun linesNeverCame(pulls: List<Result<*>>): Boolean =
+        pulls.any { r -> r.exceptionOrNull()?.let { SyncFailure.isTransientNetwork(it) } ?: false }
+
+    /**
      * Brings down anything this device doesn't have yet -- the path that makes
      * "new phone, sign in, everything's there" actually work.
      *
@@ -2644,7 +2657,13 @@ object EntitySync {
                 // comment beside pullJobChildren below for what happened when
                 // nothing did.
                 val runsPull = async { runCatching { netGate.withPermit { pullFenceRuns(repository, companyId) } } }
-                listOf(
+                val childrenPull = async {
+                    runsPull.join()
+                    runCatching { netGate.withPermit {
+                        pullJobChildren(repository, companyId, scope, employeePayScope)
+                    } }
+                }
+                val all = listOf(
                     // Photo rows, so downloadMissing() has something to fetch.
                     // Reads the local jobs table like pullJobChildren does, so
                     // it needs no ordering against the other pulls.
@@ -2713,14 +2732,11 @@ object EntitySync {
                     // alternative -- every line item on a new phone waiting a
                     // whole extra sync, and the price on screen being wrong
                     // until it arrives -- it is not close.
-                    async {
-                        runsPull.join()
-                        runCatching { netGate.withPermit {
-                            pullJobChildren(repository, companyId, scope, employeePayScope)
-                        } }
-                    },
+                    childrenPull,
                     async { runCatching { netGate.withPermit { pullBuildTemplates(repository, companyId) } } }
                 ).awaitAll()
+                linesTimedOut = linesNeverCame(listOf(runsPull.await(), childrenPull.await()))
+                all
             }
             val failures = results.mapNotNull { it.exceptionOrNull() }
             // A real fault first, a dead spot only if that is all there was.

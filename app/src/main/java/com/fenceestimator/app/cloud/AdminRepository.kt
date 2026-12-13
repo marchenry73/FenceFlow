@@ -347,6 +347,18 @@ object AdminRepository {
 
     // --------------------------------------------------------------- write
 
+    /** Row security answers a refused UPDATE with no rows and no error, so a
+     *  session whose second factor had lapsed was told its change was saved. */
+    private const val NOTHING_SAVED =
+        "Nothing was saved. Leave Admin, come back, and enter your authenticator code again."
+
+    /**
+     * The company an attempt made although its answer never came back: one by
+     * that name that was not there [before]. Trying again would make a second.
+     */
+    fun madeAnyway(before: Set<String>, after: List<Company>, name: String): Company? =
+        after.firstOrNull { it.id !in before && it.name.trim() == name.trim() }
+
     /** A new fence company. [contactEmail] may be blank; the console allows it. */
     suspend fun createCompany(name: String, contactEmail: String?): Result<NewCompany> = io {
         SupabaseModule.client.postgrest.rpc(
@@ -535,7 +547,11 @@ object AdminRepository {
         }
         if (patch.isEmpty()) return@io Unit
         SupabaseModule.client.postgrest.from("companies")
-            .update(patch) { filter { eq("id", companyId) } }
+            .update(patch) {
+                filter { eq("id", companyId) }
+                select(Columns.raw("id"))
+            }.decodeList<IdRow>()
+            .ifEmpty { error(NOTHING_SAVED) }
         Unit
     }
 
@@ -686,7 +702,8 @@ object AdminRepository {
         if (patch.isEmpty()) return@io Unit
         SupabaseModule.client.postgrest.from("companies").update(patch) {
             filter { eq("id", id) }
-        }
+            select(Columns.raw("id"))
+        }.decodeList<IdRow>().ifEmpty { error(NOTHING_SAVED) }
         Unit
     }
 

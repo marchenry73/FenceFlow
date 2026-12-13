@@ -921,7 +921,7 @@ class AutoSync(
             // phone's prices for good. Only a phone that may see money pulls
             // the materials at all.
             val deadSpot = pullResult.exceptionOrNull()?.let { SyncFailure.isTransientNetwork(it) } ?: false
-            if (scope == MoneyScope.ALLOWED && !deadSpot) {
+            if (scope == MoneyScope.ALLOWED && !deadSpot && !EntitySync.linesTimedOut) {
                 JobSync.pricesSeen.linesPulled()
                 if ((result.getOrNull()?.totalsWaiting ?: 0) > 0) pendingSync.set(true)
             }
