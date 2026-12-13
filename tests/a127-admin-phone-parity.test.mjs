@@ -165,7 +165,7 @@ test("3. the audit read is paged, not an unpaged select", () => {
   );
   assert.ok(fn.length > 200, "could not find auditLog");
   assert.match(fn, /range\(offset\.toLong\(\)/, "auditLog no longer pages");
-  assert.match(fn, /order\("at"/, "auditLog no longer orders, so paging means nothing");
+  assert.match(fn, /order\("id"/, "auditLog no longer orders, so paging means nothing");
   // And the screen asks for more rather than pretending the first page is all.
   assert.match(SCREEN_CODE, /reachedEnd = got\.size < page/,
     "the audit tab no longer works out whether there is more to read");

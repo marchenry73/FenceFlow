@@ -264,6 +264,7 @@ object AdminRepository {
      */
     @Serializable
     data class AuditEntry(
+        val id: Long = 0,
         val at: String? = null,
         @SerialName("actor_email") val actorEmail: String = "",
         @SerialName("table_name") val tableName: String = "",
@@ -291,14 +292,20 @@ object AdminRepository {
     ): Result<List<AuditEntry>> = io {
         SupabaseModule.client.postgrest.from("audit_log")
             .select(
-                Columns.list("at", "actor_email", "table_name", "action", "field", "old_value", "new_value", "label")
+                Columns.list("id", "at", "actor_email", "table_name", "action", "field", "old_value", "new_value", "label")
             ) {
                 filter { eq("company_id", companyId) }
-                order("at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+                // Not by time: one save writes many rows with the same one, and a
+                // page boundary among them repeated some and left others out.
+                order("id", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
                 range(offset, offset + limit - 1)
             }
             .decodeList<AuditEntry>()
     }
+
+    /** [have] and the page under it. Rows written since push the rest down, so some come twice. */
+    internal fun withOlder(have: List<AuditEntry>, page: List<AuditEntry>): List<AuditEntry> =
+        (have + page).distinctBy { it.id }
 
     /** Every fence company on the platform, with the server's own verdicts. */
     suspend fun companies(): Result<List<Company>> = io {
@@ -611,9 +618,11 @@ object AdminRepository {
                 // model: one table, one shape. Asking for more here would
                 // mean a second AuditEntry, and two models for one table is
                 // how two screens come to disagree about what a row holds.
-                Columns.list("at", "actor_email", "table_name", "action", "field", "old_value", "new_value", "label")
+                Columns.list("id", "at", "actor_email", "table_name", "action", "field", "old_value", "new_value", "label")
             ) {
-                order("at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+                // Not by time: one save writes many rows with the same one, and a
+                // page boundary among them repeated some and left others out.
+                order("id", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
                 range(offset.toLong(), (offset + limit - 1).toLong())
             }
             .decodeList<AuditEntry>()

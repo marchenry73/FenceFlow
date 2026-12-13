@@ -719,7 +719,7 @@ private fun CompaniesTab() {
                 scope.launch {
                     AdminRepository.companyHistory(c.id, offset = history.size.toLong())
                         .onSuccess { page ->
-                            history = history + page
+                            history = AdminRepository.withOlder(history, page)
                             // A full page means there is probably another; a
                             // short one is the end. The same test every paged
                             // read in this project makes.
@@ -1470,7 +1470,7 @@ private fun AuditTab() {
         moreError = null
         AdminRepository.auditLog(limit = page, offset = offset)
             .onSuccess { got ->
-                rows = if (more) rows + got else got
+                rows = if (more) AdminRepository.withOlder(rows, got) else got
                 // FEWER THAN A FULL PAGE MEANS THE END. Asked this way rather
                 // than by counting the table: a count is another round trip
                 // and would be stale by the time it arrived.
