@@ -17,7 +17,19 @@ What it costs: an email set for 8:00 can leave that evening or in the night. The
 screens say so since 13 December ("It can leave several hours after that, never
 before"). Put the old wording back once the clock below is running.
 
-## The fix: a clock inside Supabase (NOT APPLIED, the owner decides)
+## Scheduled email: the clock is in place (r97, 13 December 2026)
+
+`supabase_r97_scheduled_email_leaves_on_time.sql` is applied. Every five minutes
+the database looks, and calls `mail-send` only when an email is due. It does
+nothing until the owner saves the same new value in three places:
+
+1. Supabase > Edge Functions > Secrets: `MAIL_SCHEDULED_TRIGGER_SECRET`
+2. Supabase > Vault: `mail_scheduled_trigger_secret`
+3. GitHub > repository secrets: `MAIL_SCHEDULED_TRIGGER_SECRET`
+
+Once a real email has left on time, put the old "Send later" wording back.
+
+## The other three jobs (NOT APPLIED, the owner decides)
 
 `pg_cron` is available on this project and not switched on. It costs nothing
 extra, and about 20,000 function calls a month (the free allowance is 500,000;
