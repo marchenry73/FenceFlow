@@ -293,6 +293,18 @@ object JobMoney {
         anchoredTotal(job, changeOrders) ?: liveGrandTotal
 
     /**
+     * The figure a job's balance is measured against: [billable]
+     * ([billableTotal]), or on a cancelled job only the part that was kept. A
+     * kept amount nobody recorded asks for nothing, because the full price is
+     * certainly wrong. The office's owedAgainstOf() is the same rule.
+     *
+     * For what is owed only. The price on a document stays [billableTotal],
+     * and so does what JobSync sends.
+     */
+    fun owedAgainst(job: Job, billable: Double): Double =
+        if (job.cancelledAt == null) billable else job.cancellationRetained?.coerceAtLeast(0.0) ?: 0.0
+
+    /**
      * [billableTotal] for a document whose caller may not have the change
      * orders to hand ([changeOrders] null -- the PDF export's callers, until
      * they pass them).

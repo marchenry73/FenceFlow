@@ -57,7 +57,9 @@ class JobsViewModel(
     ) { allJobs, _ -> allJobs }
         .map { allJobs ->
             val won = allJobs.filter { it.isWon }
-            if (won.isEmpty()) return@map 0.0
+            // A cancelled job can still owe what was kept (JobMoney.owedAgainst).
+            val owing = won + allJobs.filter { it.cancelledAt != null }
+            if (owing.isEmpty()) return@map 0.0
             // Three queries for the whole business, not three per job. Fetching
             // per job meant the home screen fired 3xN round trips every time any
             // payment landed, which is what made it slow to settle once a company
@@ -65,7 +67,7 @@ class JobsViewModel(
             val itemsByJob = repository.getAllLineItemsByJob()
             val runsByJob = repository.getAllFenceRunsByJob()
             val ordersByJob = repository.getAllChangeOrdersByJob()
-            won.sumOf { job ->
+            owing.sumOf { job ->
                 val runs = runsByJob[job.id].orEmpty()
                 val totals = com.fenceestimator.app.estimate.EstimateEngine.computeTotals(
                     job,
@@ -82,8 +84,11 @@ class JobsViewModel(
                 // $3,620 less payments.
                 com.fenceestimator.app.estimate.JobMoney.stillOwed(
                     job,
-                    com.fenceestimator.app.estimate.JobMoney.billableTotal(
-                        job, totals.grandTotal, ordersByJob[job.id].orEmpty()
+                    com.fenceestimator.app.estimate.JobMoney.owedAgainst(
+                        job,
+                        com.fenceestimator.app.estimate.JobMoney.billableTotal(
+                            job, totals.grandTotal, ordersByJob[job.id].orEmpty()
+                        )
                     )
                 )
             }

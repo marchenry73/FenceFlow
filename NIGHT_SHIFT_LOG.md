@@ -3998,3 +3998,58 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 7 in a618 (5 failed before the fix; 200 orderings of two requests each for one plan and for two), 4 in a619, 6 in a620. Offline suite: 567 files run, 567 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Gates 28/28.
 - **Not checked:** real Stripe, a deployed function, a browser. r94 was only compared with r75 as text: no Postgres here, and installing the throwaway one was refused. The workflow has never run on GitHub.
 - **Second commit (a621):** before a calendar drag is saved, the job's stored day is read again. If somebody changed it, theirs stays and a red line says so. It tells rather than asks, because dragging again is quick. A change in the moment between the look and the write can still cross: tests pin the write's exact form, so the check isn't inside it. 6 new tests, no existing one changed. Offline suite after it: 568 files run, 568 pass, 0 fail. Gates 28/28. Android: 2111 tests, 0 failed, 1 ignored (started before this calendar change; no Kotlin changed). No native speaker has read the Spanish and French.
+
+## 2026-12-13, cycle 6: two people on one job, the places still missing (a622, a623, TwoPeopleOneJobTest)
+- **What, Jobs list (a622):** before the batch question is asked, the selected jobs are read again, 200 at a time. Jobs whose day or crew somebody else changed are named in it (eight at most).
+- **What, wizard (a623):** steps 1, 4 and 6 save through `wizSaveEdited`: only boxes that differ from what they were filled with, and a clash asks first.
+- **What, phone:** `Job.crewBase`, the snapshot crew phones already used, now serves every phone. `ownerRowToPush` leaves out columns this phone did not touch and the cloud holds differently. `pulledKeepingEdits` keeps unsent edits when a newer copy comes down. A photo and its scale, and a signature and its footage and price, are never split between two people.
+- **Choice:** where both changed the same field, the newer one still wins, as before.
+- **Strongest argument against:** this changes the sync at its centre, and no phone or live server has run it. Answer: with no snapshot, or nothing unsent, it does what it did before, and tests hold it to that.
+- **Existing tests touched:** none.
+- **Tests:** 10 in a622, 11 in a623, 13 in TwoPeopleOneJobTest; the old fault is planted in each file. The first full website run caught a fault of mine: the batch read had no limit and would have stopped at 1000 jobs. Website, sandboxed (`node --test --import ./scripts/sandbox/register.mjs "tests/*.test.mjs"`): 0 fail. Gates 28/28. Android: 2124 tests, 0 failed, 1 ignored.
+- **Refused:** running `scripts/run-offline-tests.mjs` through the sandbox. The documented `node --test` form was used instead.
+- **Not checked:** a browser, a phone, two real devices, the live database. No native speaker has read the new Spanish and French sentence.
+
+## 2026-12-13, cycle 7: prices merge like the rest, and the phone knows what a cancellation kept (TwoPeopleOnePriceTest, CancelledJobMoneyTest)
+- **What, prices (e2b45dbb):** `Job.moneyBase` remembers the rates as last taken from the cloud, so each side keeps the ones it changed. Figures that belong together (price list, deposit, payment link, refund, signature and signed total) move together. The total sent is priced from the job as it will stand after the sync. `{}` in that column means "this phone was never given the figures": such a row sends no money and is not priced.
+- **What, cancelled jobs:** the phone reads `cancellation_retained` and `materials_ordered_at` and never sends them. `JobMoney.owedAgainst` is the office's `owedAgainstOf`. With no kept amount recorded, the job page shows the price as before and asks for nothing.
+- **Strongest argument against:** the sync changed at its centre again, and no phone or live server has run it. Answer: with no snapshot it does what it did before, and tests hold it to that. Try it on two devices before the release goes wide.
+- **Existing tests touched:** a33's register of database versions, now 60. The `JobMoney.kt` fingerprint in a66, a110 and downstream-deposit-balance, moved the way those files ask: 12 lines added, none removed, the copied functions read again. No assertion changed.
+- **Slips:** e2b45dbb was committed after its a33 fix without another full website run; the full run afterwards showed nothing wrong in it. The first version of the cancelled-job change broke a191, and the code was changed, not the test. The rewrite then left cancelled jobs out of the home total with every test green; found on re-reading, and a test checks it now.
+- **Tests:** 14 in TwoPeopleOnePriceTest, 6 in CancelledJobMoneyTest. Website, sandboxed: 5031 tests, 4898 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: the full run passes; its total was not added up.
+- **Refused:** `awk` for that total, and running one test file without `--test`.
+- **Not checked:** a phone, two real devices, the live database, light and dark, 360px. No native speaker has read "cancelado, la parte retenida" and "annulé, la part retenue".
+- **Third commit, the same field changed by two people (ClashNoteTest):** `lostInClash` compares what both started from, the side that gave way and what stands now. The loss becomes an ordinary field note (a report, not a request). It is written by the phone that syncs, on a push and on a pull. A deposit or duration the app worked out, and a status that only moved forward, make no note.
+  - **Money:** every crew login can read `field_changes`, so a money column is named and its figure never written. A test goes through all of them.
+  - **Strongest argument against:** it tells, it does not ask, so the lost value has to be typed again. Answer: a sync runs with nobody looking at the screen, and the value is in the note.
+  - **Tests:** 7 new. Website: 5031 tests, 4898 pass, 0 fail, 130 skipped, 3 todo. Android: the full run passes. No existing test touched. Gates not run again: no page changed since the 28/28.
+  - **Not checked:** the note on a real phone or in a browser, or that the server takes it (it uses the same path as the crew's notes). No native speaker has read the new Spanish and French.
+
+## 2026-12-13, cycle 8: independent review of the night (OwnEditsAreNotSomebodyElsesTest, a624)
+- **Read:** the night's phone changes and dashboard.html in full, create-checkout-session and r94. The test files only where a fix touched them. The 12 December afternoon work was not reviewed again.
+- **What, slow clock:** `editClock` and `clockAfter` in Repository.kt stamp an edit past the clock its row already carries. Before, a phone behind the server lost edits to jobs, fences, tiers and catalog prices. This fault is older than tonight.
+- **What, own sends:** JobSync keeps what it last sent per job (`sentRows`, in memory) and `creditingOwnSend` counts it as this phone's own once the cloud holds it. Before, cycle 7's clash note could blame a second person for one person's typing, and cycle 6's merge could put older words back after a lost reply.
+- **What, batch (a624):** `applyJobBatch` asks one question at a time. a622 had put a read before the question, which left a gap.
+- **Strongest argument against:** an edit always stamped later means a phone with a slow clock now wins clashes it used to lose. Answer: it really was the later edit of the copy it changed, and a clash leaves a note.
+- **Existing test touched:** a46 pinned the old spelling of the catalog clock in a check and in its mutant. Both now name the new one, and a mutant was added for a clock that falls behind.
+- **Tests:** 9 new Kotlin, 3 new website; the old fault is planted in both files. Android: the full run passes (2160 tests, 1 skipped). Website, sandboxed: 0 fail. Gates 28/28.
+- **Second commit:** photos and redrawn joins on a fence use the same clock. a153 pinned the old spelling and now names the new one. Android full run and the website suite pass after it.
+- **Android lint gave no result again:** it went quiet after `lintAnalyzeDebugUnitTest` and was stopped after about 20 minutes.
+- **Not checked:** a phone, two devices, a browser, the live database.
+
+## 2026-12-13, cycle 9: a price waits for the fence it belongs to (PriceWaitsForTheLinesTest)
+- **What:** `PricesSeen` in JobSync.kt remembers which pricing of each job (`priced_at`) this phone holds the lines for. If somebody else has priced the job since, the phone sends no total in that pass. AutoSync pulls the lines and runs one more pass at once.
+- **Why:** a pass sends totals before it pulls lines, so after an office correction the phone put the old price back until its next sync.
+- **Strongest argument against:** after an app restart every priced job counts as "behind" once, so a price changed on this phone goes up one pass later. Answer: that pass follows at once, unless the signal drops in between, and then the price would not have arrived either.
+- **Choice:** only a lost connection keeps a price waiting. A table the server refuses every time does not, or that phone would never send a price again.
+- **Not covered:** another phone's lines go up a moment after its price. A sync in that gap can still send one old total.
+- **Existing tests touched:** none.
+- **Tests:** 7 new. The old fault was read in the code, not reproduced: the sync cannot run in a unit test, so the rule is tested on its own and its wiring by reading the source. Android: the full run passes. Website, sandboxed: 0 fail; the one X is a known to-do test.
+- **Not checked:** a phone, two devices, the live database.
+- **Second commit, a fence with no materials (a625, a26):** the phone asks before the contract goes, and before a quote is texted, emailed or scheduled. The office shows a note beside the quote link. Neither asks again once the customer has agreed.
+  - **Choice:** a26 carried a to-do for a lock on the send buttons. It asks instead, because the warning on that same screen says a customer who supplies the materials is fine. That to-do, and the pin saying the gap was still there, are replaced by tests of the question.
+  - **Strongest argument against:** a question can be tapped through, and an accepted quote is binding. Answer: so can the one about unchecked prices, and a lock would stop honest labour-only jobs.
+  - **Existing tests touched:** a26 as above; a507 is given the new paint function. No other assertion changed.
+  - **Tests:** 5 in a625, 2 in a26. Website, sandboxed: 0 fail. Gates 28/28. Android: the full run passes.
+  - **Not checked:** the dialogs on a phone, the note in a browser, light and dark, 360px. If the office cannot load a job's lines, the note shows although the job may have some, like the empty Materials list beside it. No native speaker has read the new Spanish and French sentence.
+- **Third commit (a625):** the same note on the new client wizard's last step. It reads the job's lines and fences from the database, and says nothing if it can't. 1 new test. Website, sandboxed: 0 fail. Gates 28/28. No Kotlin changed. Left alone: the wizard doesn't refuse unchecked prices as the job sheet does; that is a question for the owner in NIGHT_SHIFT.md.

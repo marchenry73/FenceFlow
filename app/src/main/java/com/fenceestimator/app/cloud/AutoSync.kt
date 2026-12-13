@@ -3,6 +3,7 @@ package com.fenceestimator.app.cloud
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.notify.Notifications
+import com.fenceestimator.app.ui.components.labelRes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -854,7 +855,14 @@ class AutoSync(
                 // A promotion needs nothing extra here: an ALLOWED phone
                 // reads the real jobs table and JobSync brings every held job
                 // back on that answer alone (planJobHolds).
-                jobScope = jobScope
+                jobScope = jobScope,
+                clashNote = ClashNote(
+                    summary = { labels -> context.getString(R.string.sync_clash_summary, labels.joinToString(", ")) },
+                    label = { column -> crewColumnLabel(column) },
+                    value = { column, raw -> clashValue(column, raw) },
+                    by = sessionNow.email ?: "",
+                    role = sessionNow.role.label
+                )
             )
 
             // Everything else. Failures here are swallowed on purpose -- a
@@ -902,6 +910,17 @@ class AutoSync(
             } else {
                 pushResult = EntitySync.pushAll(repository, companyId, scope, employeePayScope)
                 pullResult = EntitySync.pullAll(repository, companyId, scope, employeePayScope)
+            }
+
+            // The lines are here: prices that waited for them go up in a pass
+            // of their own, straight after this one. Only a dead spot keeps
+            // them waiting; a table that fails every time must not stop this
+            // phone's prices for good. Only a phone that may see money pulls
+            // the materials at all.
+            val deadSpot = pullResult.exceptionOrNull()?.let { SyncFailure.isTransientNetwork(it) } ?: false
+            if (scope == MoneyScope.ALLOWED && !deadSpot) {
+                JobSync.pricesSeen.linesPulled()
+                if ((result.getOrNull()?.totalsWaiting ?: 0) > 0) pendingSync.set(true)
             }
 
             // Files last, and never allowed to fail the sync. A signature that
@@ -1183,7 +1202,30 @@ class AutoSync(
         "hoa_approval_status" -> context.getString(R.string.jd_hoa_status)
         "permit_number" -> context.getString(R.string.jd_permit_number)
         "permit_status" -> context.getString(R.string.jd_permit_status)
+        "status" -> context.getString(R.string.jd_status)
+        "scheduled_date" -> context.getString(R.string.sync_clash_date)
+        "assigned_employee_sync_id" -> context.getString(R.string.jd_assigned_crew)
+        "estimated_duration_hours" -> context.getString(R.string.jd_est_duration)
+        "markup_percent" -> context.getString(R.string.jd_markup_pct)
+        "discount_percent" -> context.getString(R.string.jd_discount_pct)
+        "tax_rate_percent" -> context.getString(R.string.jd_tax_rate)
+        "labor_rate_per_ft" -> context.getString(R.string.jd_labor_per_ft)
+        "labor_flat_fee" -> context.getString(R.string.jd_labor_flat_fee)
+        "minimum_job_charge" -> context.getString(R.string.jd_min_job_charge)
+        "gate_rate_per_ft" -> context.getString(R.string.jd_gate_rate)
+        "deposit_amount" -> context.getString(R.string.jd_deposit_amount)
         else -> column.replace('_', ' ')
+    }
+
+    /** A value that was not kept, as a person reads it; null where only the field's name is worth showing. */
+    private fun clashValue(column: String, raw: String): String? = when (column) {
+        "status" -> com.fenceestimator.app.data.JobStatus.entries.firstOrNull { it.name == raw }
+            ?.let { context.getString(it.labelRes()) }
+        "scheduled_date" -> CloudTime.parseMillis(raw)
+            ?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) } ?: raw
+        // An id, and codes the screens show as words of their own.
+        "assigned_employee_sync_id", "hoa_approval_status", "permit_status" -> null
+        else -> raw
     }
 
     private companion object {

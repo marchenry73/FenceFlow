@@ -4884,6 +4884,7 @@
       <p class="sub" id="q_valid" style="display:none"></p>
       <div id="q_declined" style="display:none"></div>
       <div class="msg err" id="q_block" style="display:none"></div>
+      <div class="note" id="q_nomaterials" role="status" style="display:none;margin:9px 0 0"></div>
       <p class="sub" id="q_provisional" style="display:none;margin-top:9px"></p>
     </div>
 
@@ -13470,14 +13471,23 @@ async function applyJobBatch(patch, question, done){
   // A list left open shows old days and old crew, and a batch wrote over what
   // somebody else had set since without a word. Those jobs are named in the
   // question, with what they say now. a622.
-  const theirs = await changedSinceLoaded();
-  const ok = await ask({
-    title: question,
-    body: [tr('jobBatchAskBody', jobsCountWords(ids.length)),
-      ...(theirs.length ? ['', tr('jobBatchClash'), ...theirs] : [])].join('\n'),
-    confirmLabel: tr('jobBatchAskBtn', ids.length),
-    danger: theirs.length > 0,
-  });
+  //
+  // One question at a time: there is one dialog, and the read before it leaves
+  // a gap. A date picked in that gap put a second question over the first, and
+  // a single Yes answered both. a624.
+  if(applyJobBatch.asking) return false;
+  applyJobBatch.asking = true;
+  let theirs, ok;
+  try {
+    theirs = await changedSinceLoaded();
+    ok = await ask({
+      title: question,
+      body: [tr('jobBatchAskBody', jobsCountWords(ids.length)),
+        ...(theirs.length ? ['', tr('jobBatchClash'), ...theirs] : [])].join('\n'),
+      confirmLabel: tr('jobBatchAskBtn', ids.length),
+      danger: theirs.length > 0,
+    });
+  } finally { applyJobBatch.asking = false; }
   if(!ok){
     if(theirs.length) await loadAll();   // the list now shows their version
     return false;
@@ -25457,6 +25467,32 @@ function paintJobRuns(){
    time clocked." for a job that has hours). */
 let jobLedgerFor = null;
 
+/* A fence to build with no materials priced: the total is labour alone and
+   reads like a finished quote. EstimateEngine.hasFenceWithNoMaterials, which
+   the phone asks about before it sends. `li` is the job's own lines, loaded. */
+function fenceWithNoMaterials(job, allRuns, li){
+  const materials = (li || []).reduce((s, i) =>
+    s + (Number(i.quantity) || 0) * (Number(i.supplier_unit_price ?? i.unit_price) || 0), 0);
+  if (!job || materials > 0.005) return false;
+  const noScale = job.survey_storage_path != null && job.calibration_pixels_per_foot == null;
+  return (allRuns || []).some(r => r && r.job_sync_id === job.sync_id && !r.deleted_at && !r.is_teardown
+    && (Number(r.manual_linear_feet) > 0
+      || (!noScale && (decodeRunPoints(r.points_encoded).length >= 2 || decodeRunGates(r.gates_encoded).length > 0))));
+}
+
+/* Said beside the quote link, and it blocks nothing: some customers supply the
+   materials. Not once the customer has agreed or the job is over. */
+function paintNoMaterials(li){
+  const box = $('q_nomaterials');
+  if (!box) return;
+  const j = openJob;
+  // Somebody who may not see prices is not given the lines: that is not "none".
+  const show = canSeeMoney() && !j.quote_approved_at && !j.signed_at && !j.cancelled_at
+    && fenceWithNoMaterials(j, runs, li);
+  box.style.display = show ? 'block' : 'none';
+  box.textContent = show ? tr('qNoMaterials') : '';
+}
+
 /* Materials, deposit and balance, expenses, delivery costs, time, progress. */
 function paintJobLedger(){
   if (!openJob) return;
@@ -25469,6 +25505,7 @@ function paintJobLedger(){
       <td class="num">${money(i.unit_price)}</td><td class="num">${money((i.quantity||0)*(i.unit_price||0))}</td></tr>`).join('')}
     </tbody></table></div><div class="li-total"><span>${esc(tr('jobItemsMaterials'))}</span><span>${money(liTotal)}</span></div>`
     : `<div class="empty">${esc(tr('jobItemsEmpty'))}</div>`;
+  paintNoMaterials(li);
 
   // Deposit and balance straight off the job row and the same balance math
   // the job header already shows -- no pricing call needed for these two,
@@ -26475,7 +26512,7 @@ async function wizRenderStep(){
     case 4: body.innerHTML = wizStepPricingHtml(); wizWirePricing(); break;
     case 5: body.innerHTML = wizStepEstimateHtml(); await wizRunDryRun(); break;
     case 6: body.innerHTML = wizStepScheduleHtml(); break;
-    case 7: body.innerHTML = wizStepSendHtml(); wizWireSend(); break;
+    case 7: body.innerHTML = wizStepSendHtml(); wizWireSend(); wizNoteNoMaterials(); break;
   }
   // What each box was filled with, and from which values: see wizSaveEdited.
   wiz.shown = { ...wiz.job };
@@ -27648,6 +27685,7 @@ function wizStepSendHtml(){
              door of the three that could freeze a $0 price on the job permanently. -->
         <button class="btn btn-sm btn-grey" id="wz_q_sent" type="button" ${zeroQuote?'disabled':''} style="${zeroQuote?'opacity:.5':''}" title="${zeroQuote?esc(tr('qBlockZeroBtnTitle')):''}">${esc(tr('wizMarkSentBtn'))}</button>
       </div>
+      <div class="note" id="wz_q_nomaterials" role="status" style="display:none;margin:9px 0 0"></div>
       <p class="sub" style="margin-top:9px">${esc(bits.join(' '))}</p>
     </div>
     <div class="panel"><h2>${esc(tr('wizAllSetHead'))}</h2>
@@ -27657,6 +27695,21 @@ function wizStepSendHtml(){
           `<button class="btn btn-sm btn-grey" type="button" data-wiz-goto="${i+1}">${esc(tr('wizChangeStepBtn', tr(key)))}</button>`).join('')}
       </div>
     </div>`;
+}
+
+/* The job sheet's note (paintNoMaterials) on the wizard's own door to the quote
+   link. The lines and fences were written by earlier steps, so they are read
+   from the database here; if either cannot be read, nothing is claimed. */
+async function wizNoteNoMaterials(){
+  const j = wiz.job;
+  if (!canSeeMoney() || j.quote_approved_at || j.signed_at || j.cancelled_at) return;
+  const [li, fr] = await Promise.all(['estimate_line_items', 'fence_runs'].map(t => pagedRows(() =>
+    db.from(t).select('*').is('deleted_at', null).eq('job_sync_id', j.sync_id))));
+  if (li.error || fr.error || !wiz || wiz.job.sync_id !== j.sync_id) return;
+  const box = $('wz_q_nomaterials');
+  if (!box || !fenceWithNoMaterials(j, fr.data, li.data)) return;
+  box.textContent = tr('qNoMaterials');
+  box.style.display = 'block';
 }
 
 function wizWireSend(){

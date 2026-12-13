@@ -28,6 +28,13 @@ val Job.isWon: Boolean
     get() = status.isWon && cancelledAt == null
 
 /**
+ * Cancelled after its materials were ordered, so they still cost money. Never
+ * true together with [isWon], so the two can be added up side by side.
+ */
+val Job.cancelledAfterOrdering: Boolean
+    get() = cancelledAt != null && materialsOrderedAt != null
+
+/**
  * The status once a quote has just gone out: Draft, or a no from before it,
  * becomes Quote Sent. A customer who has agreed stays agreed, and a finished or
  * cancelled job stays what it is. The office's markSentUnlessAgreed() is the
@@ -170,6 +177,9 @@ data class PendingResurrection(
     @PrimaryKey val syncId: String,
     val queuedAt: Long = System.currentTimeMillis()
 )
+
+/** [Job.moneyBase] on a phone that may not see money: an empty snapshot. */
+const val NO_MONEY_HERE = "{}"
 
 /**
  * A customer/property. Holds the shared survey image + calibration (one
@@ -374,11 +384,27 @@ data class Job(
      * had just set, and the first three move the footage price-job bills.
      * It also names the columns a crew phone changed that the server will not
      * take from crew, so they go to the office as a note instead of vanishing.
+     * An owner's phone uses it to leave alone what the office changed since
+     * (JobSync.ownerRowToPush), and every phone to keep its unsent edits when
+     * a newer copy comes down (JobSync.pulledKeepingEdits).
      *
      * Bookkeeping, never sent: not on CloudJob, and writing it never touches
      * [updatedAt].
      */
     val crewBase: String? = null,
+    /**
+     * The money half of [crewBase]: the rates, deposit and discount as they
+     * were when this phone last took the cloud's copy (JobSync.jobMoneySnapshot).
+     * Apart from it because it is money, and is wiped with the rest of it
+     * (JobDao.scrubMoney) while the field work's snapshot has to stay.
+     *
+     * Null: not known, as on every job from before this column.
+     * [NO_MONEY_HERE]: this phone was not allowed to see money, so the figures
+     * on this row are defaults and must never be sent or priced from.
+     *
+     * Bookkeeping, never sent, and writing it never touches [updatedAt].
+     */
+    val moneyBase: String? = null,
     /**
      * When this phone stopped receiving the job because its person is no
      * longer on it -- a crew member taken off, or an access that ended
@@ -463,6 +489,15 @@ data class Job(
     val cancelledAt: Long? = null,
     val cancelledBy: String = "",
     val cancellationReason: String = "",
+    /**
+     * What the company keeps on a cancelled job, as the server froze it when
+     * the job was cancelled (r71). Null on a live job, or when no figure was
+     * ever written: "not known", never zero. See JobMoney.owedAgainst.
+     * Read and never sent, like the three above.
+     */
+    val cancellationRetained: Double? = null,
+    /** When the office marked the materials ordered. Null is "not ordered". Read and never sent. */
+    val materialsOrderedAt: Long? = null,
     /**
      * When this job was first marked COMPLETED, and when the automatic review
      * request went out.

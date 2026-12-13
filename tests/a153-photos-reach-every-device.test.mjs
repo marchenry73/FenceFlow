@@ -153,7 +153,7 @@ test("a153 a newly uploaded photo's path propagates", () => {
   const at = body.indexOf('FileSync.upload(companyId, job.syncId, "photo"');
   assert.notEqual(at, -1, "the photo upload call is gone -- re-aim this test");
   const near = body.slice(at, at + 300);
-  assert.match(near, /storagePath = remote, updatedAt = System\.currentTimeMillis\(\)/,
+  assert.match(near, /storagePath = remote, updatedAt = com\.fenceestimator\.app\.data\.clockAfter\(photo\.updatedAt\)/,
     "the storage path is stored without moving the clock, so it never goes up");
 });
 

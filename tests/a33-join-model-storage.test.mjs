@@ -213,7 +213,11 @@ function freshDb(statements) {
  *   59  employees.canClockIn -- whether this person may clock in. Defaults to 1, EVERYONE can,
  *       which is what the owner asked for; defaulting to 0 would have taken the clock away from
  *       every crew member already using it, on the release meant to widen access.
- * Bump this line, and nothing else here, when a 60 lands.
+ *   60  jobs.moneyBase -- the rates as this phone last took them from the cloud, so it can tell
+ *       which ones were changed here. Null for existing jobs: "cannot tell", as before.
+ *       jobs.cancellationRetained / materialsOrderedAt -- what a cancellation kept and when the
+ *       materials were ordered. Server-written, pull-only, null until the next sync.
+ * Bump this line, and nothing else here, when a 61 lands.
  *
  * NOTE for whoever lands the owed DROP TABLE mentioned below: it was written expecting to be
  * SchemaV51. 51 went to the marker sizes and 52 to the marker mark, so that drop is now a 53.
@@ -227,7 +231,7 @@ function freshDb(statements) {
  * RunJoin::class leaves that list, THIS file is replaced by a59-join-storage-roundtrip.test.mjs -- do
  * not retire it before then.
  */
-const DB_VERSION = 59;
+const DB_VERSION = 60;
 
 /** Differences between the RunJoin entity and a SQLite built from the migration's statements, plus the wiring. Empty is good. */
 function schemaViolations(runJoinKt, appDatabaseKt) {

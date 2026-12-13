@@ -1,4 +1,4 @@
--- supabase_admin_drift_mark_seen_patch.sql -- ADDITIVE. NOT APPLIED.
+-- supabase_admin_drift_mark_seen_patch.sql -- ADDITIVE. APPLIED live 13 December 2026.
 -- Run in: Supabase -> SQL Editor -> New query -> Run  (when you decide to).
 --
 -- What this fixes: website/admin.html's Pricing Drift panel has a "Mark seen"

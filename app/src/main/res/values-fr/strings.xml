@@ -1223,6 +1223,7 @@
     <string name="rep_crew_row_jobs">%1$s  (%2$d chantiers, %3$s h)</string>
     <string name="rep_works_out_per_hr">Soit %1$s/h</string>
     <string name="rep_still_owed">Reste à vous payer</string>
+    <string name="rep_owed_cancelled">annulé, la part retenue</string>
     <string name="rep_empty_all_paid">Tout est réglé sur cette période.</string>
     <string name="rep_clock_in_out">Pointage entrée / sortie</string>
     <string name="rep_empty_no_shifts">Aucun quart terminé sur cette période.</string>
@@ -1929,6 +1930,8 @@
     <string name="est_use_suggested">Utiliser la suggestion</string>
     <string name="est_delete_needs_permission">Supprimer une ligne que vous avez modifiée ou saisie demande l\'autorisation de supprimer.</string>
     <string name="sync_crew_unsent_summary">Modifié sur un téléphone d\'équipe mais non enregistré : %1$s</string>
+    <string name="sync_clash_summary">Deux personnes ont modifié la même chose, et la modification la plus récente a été gardée. Non gardé : %1$s</string>
+    <string name="sync_clash_date">Date prévue</string>
     <string name="sync_delete_refused_title">Un élément supprimé est revenu</string>
     <string name="sync_delete_refused_body">Le supprimer demande l\'autorisation de supprimer, il a donc été rétabli. Demandez au propriétaire de le supprimer.</string>
 

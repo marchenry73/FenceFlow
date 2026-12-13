@@ -196,22 +196,41 @@ test("no pricing formula moved BY THIS CHANGE: the no-materials warning is not p
 //     easy to scroll past entirely".
 //   * The cost is jobs where the customer supplies the materials. No field says so, and the exit today is to price
 //     something: a hand-entered line with an amount, or the starting list.
-// NOT WIRED: the lock lives in EstimateScreen.zeroQuoteBlocked, a file this change did not own. The two tests below record
-// that as it is: a pinned gap that passes while it is true, and the behaviour wanted, as a todo.
+// WIRED 13 Dec 2026, AS A QUESTION AND NOT A LOCK. A lock would stop the jobs where the customer buys the materials, and
+// the warning on the same screen tells the owner that case is fine ("you can ignore this"). So every way a price leaves
+// the phone stops and asks, and "Send anyway" sends. The pinned gap and the todo that stood here are the tests below.
 
-test("GAP (pinned): the Estimate screen does not consult hasFenceWithNoMaterials, so Send Contract is not locked for a drawn fence with no materials", () => {
+test("Send Contract asks before a drawn fence with no materials goes out, through the one pre-send dialog, and does not lock it", () => {
   const code = stripKt(SCREEN);
   assert.match(code, /EstimateEngine\.hasUnmeasurablePhotoWork\(job, runs\)/, "control: the reader finds the existing lock's predicate in the screen");
   assert.match(code, /val zeroQuoteBlocked = totals\.grandTotal <= 0\.005 &&/, "control: it finds the existing lock");
-  assert.ok(!/hasFenceWithNoMaterials/.test(code), "the screen calls hasFenceWithNoMaterials now -- update this pin, and read the todo below");
-  assert.match(code, /EstimateEngine\.estimateWarnings\(currentJob, runs, lineItems, totals, changeOrders\)/, "but the warning card does show the new warning");
+  assert.match(code, /EstimateEngine\.estimateWarnings\(currentJob, runs, lineItems, totals, changeOrders\)/, "the warning card still shows it");
+
+  assert.match(code, /if \(EstimateEngine\.hasFenceWithNoMaterials\(currentJob, runs, totals\)\) add\(SendBlocker\.NO_MATERIALS\)/);
+  assert.match(code, /if \(SendBlocker\.NO_MATERIALS in sendBlockers\) \{\s*Text\(\s*stringResource\(R\.string\.warn_no_materials\)/, "the dialog says which problem it is");
+  const lock = code.slice(code.indexOf("fun estimateSendLock("), code.indexOf("fun TotalSendBar("));
+  assert.ok(lock.length > 100 && !/hasFenceWithNoMaterials/.test(lock), "a customer who supplies the materials must still be able to get a contract");
 });
 
-test("SHOULD (todo): Send Contract and Send Invoice are disabled for a drawn fence with no materials", { todo: "EstimateScreen.zeroQuoteBlocked reads only hasUnmeasurablePhotoWork; wire hasFenceWithNoMaterials(job, runs, totals) into it, with its own caption string in all three locales" }, () => {
-  const code = stripKt(SCREEN);
-  const at = code.indexOf("val zeroQuoteBlocked");
-  const decl = code.slice(at, code.indexOf("\n\n", at) > 0 ? code.indexOf("\n\n", at) : at + 400);
-  assert.match(decl, /hasFenceWithNoMaterials\(job, runs, totals\)/);
+test("the job page asks the same before it texts, emails or schedules a quote, and not for opening the link", () => {
+  const code = stripKt(read("app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailScreen.kt"));
+  const ASK = "if (!mayGoWithoutMaterials(j)) return@launch";
+  const LINK = "val link = quoteLinkFor(context, app, session.signedIn, j.syncId)";
+  const asked = (src) => src.split(LINK).slice(0, -1).map((before) => before.slice(before.lastIndexOf("scope.launch {")).includes(ASK));
+  assert.equal(asked(code).length, 4, "control: four places fetch a quote link");
+  assert.equal(asked(code).filter(Boolean).length, 3, "the three that reach a customer ask");
+  // TEETH: one of them forgotten is counted.
+  assert.equal(asked(code.replace(ASK, "")).filter(Boolean).length, 2);
+
+  const at = code.indexOf("suspend fun mayGoWithoutMaterials(");
+  const fn = code.slice(at, code.indexOf("\n    }", at));
+  assert.match(fn, /if \(!EstimateEngine\.hasFenceWithNoMaterials\(job, runs, jobTotals\)\) return true/, "a job with materials is never asked about");
+  assert.match(fn, /return answer\.await\(\)/, "the send waits for the answer");
+  const dlg = code.slice(code.indexOf("noMaterialsAsk?.let { ask ->"));
+  const box = dlg.slice(0, dlg.indexOf("\n    }"));
+  assert.match(box, /onDismissRequest = \{ noMaterialsAsk = null; ask\.complete\(false\) \}/, "a tap outside is a no");
+  assert.equal((box.match(/ask\.complete\(true\)/g) ?? []).length, 1);
+  assert.match(box, /R\.string\.warn_no_materials/);
 });
 
 // ============================================================ 4. THE COMMENT (c) ==

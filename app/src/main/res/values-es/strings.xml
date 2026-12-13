@@ -1223,6 +1223,7 @@
     <string name="rep_crew_row_jobs">%1$s  (%2$d trabajos, %3$s h)</string>
     <string name="rep_works_out_per_hr">Equivale a %1$s/h</string>
     <string name="rep_still_owed">Todavía te deben</string>
+    <string name="rep_owed_cancelled">cancelado, la parte retenida</string>
     <string name="rep_empty_all_paid">Todo en este rango está pagado.</string>
     <string name="rep_clock_in_out">Entrada / salida</string>
     <string name="rep_empty_no_shifts">No hay turnos terminados en este rango.</string>
@@ -1929,6 +1930,8 @@
     <string name="est_use_suggested">Usar lo sugerido</string>
     <string name="est_delete_needs_permission">Para eliminar una línea que cambiaste o escribiste necesitas el permiso de eliminar.</string>
     <string name="sync_crew_unsent_summary">Cambiado en un teléfono de la cuadrilla pero no guardado: %1$s</string>
+    <string name="sync_clash_summary">Dos personas cambiaron lo mismo y quedó el cambio más reciente. No se guardó: %1$s</string>
+    <string name="sync_clash_date">Fecha programada</string>
     <string name="sync_delete_refused_title">Algo que eliminaste volvió</string>
     <string name="sync_delete_refused_body">Para eliminarlo se necesita el permiso de eliminar, así que se restauró. Pídele al dueño que lo elimine.</string>
 

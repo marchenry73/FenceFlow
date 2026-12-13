@@ -1,5 +1,5 @@
 -- r94: pressing "Create my company" in two places at once makes one company
--- NOT APPLIED. Written 13 December 2026. Additive: no table, column or grant changes.
+-- APPLIED live 13 December 2026. Written 13 December 2026. Additive: no table, column or grant changes.
 --
 -- BEFORE: the "already belong to a business" check took no lock. Two tabs, or the
 -- office and the phone, could both pass it and make two companies. The profile ended

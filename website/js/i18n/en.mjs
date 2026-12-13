@@ -223,6 +223,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     jobSecMail:'Email', jobMailEmailBtn:'Email customer',
     jobMailNoEmail:'Add the customer’s email above first.',
     jobQuoteMailBtn:'Email the quote',
+    qNoMaterials:'No materials are priced on this job, so the total covers labor only. Check that before you send the quote. If the customer is supplying the materials, you can ignore this.',
     jobQuoteNoPhone:'No phone on this job — whoever opens the link can approve it unchecked.',
     quoteSentStampFailed:'The email went out, but the job could not be marked as sent. Open the job again and press “Mark as sent”.',
     jobMailBadEmail:'The email above is not an address FenceFlowApp can send to.',

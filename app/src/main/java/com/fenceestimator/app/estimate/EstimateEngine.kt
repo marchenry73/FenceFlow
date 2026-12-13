@@ -2352,10 +2352,8 @@ object EstimateEngine {
      * [estimateWarnings] reads, so a hand-entered lump-sum line counts as
      * materials and silences this.
      *
-     * It locks nothing by itself. [estimateWarnings] shows it as a warning.
-     * Whether the send buttons should also refuse is the screen's call, the way
-     * its zeroQuoteBlocked already refuses a $0 quote from
-     * [hasUnmeasurablePhotoWork].
+     * It locks nothing. [estimateWarnings] shows it as a warning, and the
+     * screens that send a contract or a quote ask about it first.
      */
     fun hasFenceWithNoMaterials(job: Job, runs: List<FenceRun>, totals: Totals): Boolean =
         totals.materialsSubtotal <= 0.005 &&
