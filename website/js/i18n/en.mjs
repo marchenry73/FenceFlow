@@ -584,6 +584,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     jobBatchAssignQ:'Assign %s to %s?', jobBatchAssignDone:'%s assigned to %s.',
     jobBatchSchedQ:'Schedule %s for %s?', jobBatchSchedDone:'%s scheduled for %s.',
     jobBatchAskBody:'This changes %s. You can change them back the same way.', jobBatchAskBtn:'Change %s',
+    jobBatchClash:'Somebody else changed some of them since this list was loaded, and yours would replace it. They now say:',
     jobBatchNothingChangedErr:'Nothing was changed — the write matched none of the selected jobs. They may have been removed or moved since you selected them. Reload and try again.',
     jobBatchPartialMsg:'%s of %s changed — the rest did not match (removed or moved since you selected them). Reloading to show which.',
     jobBatchThatCrew:'that crew member',

@@ -13450,12 +13450,21 @@ function jobsCountWords(n){ return tr(n === 1 ? 'jobsCountAllSing' : 'jobsCountA
 async function applyJobBatch(patch, question, done){
   const ids = [...jobSel];
   if(!ids.length || !canEdit()) return false;
+  // A list left open shows old days and old crew, and a batch wrote over what
+  // somebody else had set since without a word. Those jobs are named in the
+  // question, with what they say now. a622.
+  const theirs = await changedSinceLoaded();
   const ok = await ask({
     title: question,
-    body: tr('jobBatchAskBody', jobsCountWords(ids.length)),
+    body: [tr('jobBatchAskBody', jobsCountWords(ids.length)),
+      ...(theirs.length ? ['', tr('jobBatchClash'), ...theirs] : [])].join('\n'),
     confirmLabel: tr('jobBatchAskBtn', ids.length),
+    danger: theirs.length > 0,
   });
-  if(!ok) return false;
+  if(!ok){
+    if(theirs.length) await loadAll();   // the list now shows their version
+    return false;
+  }
   // .select('id') so `done` is only shown for what the write actually
   // changed, not for the absence of an error -- jobs_update is a plain
   // company_id row filter, so a job removed or moved to another company by
@@ -13477,6 +13486,34 @@ async function applyJobBatch(patch, question, done){
   msg('jobsMsg', done, 'ok');
   await loadAll();
   return true;
+
+  /** One line, "Ann: Dec 21, 2026", for each selected job whose stored value
+      is neither what this list shows nor what is about to be written. None
+      when they cannot be read: the write itself then says what is wrong. */
+  async function changedSinceLoaded(){
+    const k = Object.keys(patch)[0], isDate = k === 'scheduled_date';
+    const same = (a, b) => isDate
+      ? (a ? new Date(a).getTime() : 0) === (b ? new Date(b).getTime() : 0)
+      : (a || '') === (b || '');
+    try {
+      const stored = [];
+      for(let i = 0; i < ids.length; i += 200){   // an answer stops at 1000 rows without saying so
+        const { data, error } = await db.from('jobs').select('id,' + k).in('id', ids.slice(i, i + 200)).limit(200);
+        if(error || !data) return [];
+        stored.push(...data);
+      }
+      const lines = [];
+      for(const now of stored){
+        const shown = jobs.find(j=>String(j.id) === String(now.id));
+        if(!shown || same(now[k], shown[k]) || same(now[k], patch[k])) continue;
+        const says = isDate
+          ? (now[k] ? d(now[k]).toLocaleDateString(dateLocale(), { dateStyle:'medium' }) : tr('jobClashEmpty'))
+          : (now[k] ? (employees.find(x=>x.sync_id===now[k])?.name || tr('jobBatchThatCrew')) : tr('jobBatchUnassigned'));
+        lines.push((shown.customer_name || tr('jobUntitled')) + ': ' + says);
+      }
+      return lines.length > 8 ? [...lines.slice(0, 7), tr('qBlockAndMore', lines[7])] : lines;
+    } catch(e){ return []; }
+  }
 }
 
 $('jobBatchCrew').addEventListener('change', async e=>{
@@ -26328,6 +26365,58 @@ async function wizPatchJob(patch){
   return { data };
 }
 
+/** Saves one step's boxes. Every Next used to write all of them back as they
+    were when the step opened, so going through "Finish setting up" undid a
+    phone number or notes the phone had changed meanwhile. Only edited boxes
+    are sent, and one somebody else changed too is shown and asked about, like
+    saveJob does. `boxes` is column -> input id. True once saved. a623. */
+async function wizSaveEdited(patch, boxes, nextStep){
+  const started = wiz, before = wiz.shown || wiz.job;
+  const edited = Object.keys(patch).filter(k => {
+    const el = $(boxes[k]);
+    return el.filledWith === undefined || (el.type === 'checkbox' ? el.checked : el.value) !== el.filledWith;
+  });
+  const send = Object.fromEntries(edited.map(k => [k, patch[k]]));
+  const same = (k, a, b) => {
+    if (k === 'scheduled_date') return (a ? new Date(a).getTime() : 0) === (b ? new Date(b).getTime() : 0);
+    if (typeof patch[k] === 'number') return Math.abs(num(a) - num(b)) < 0.0001;
+    if (typeof patch[k] === 'boolean') return !a === !b;
+    return String(a ?? '') === String(b ?? '');
+  };
+  let now = null;
+  if (edited.length) {
+    try {
+      const { data, error } = await db.from('jobs').select(edited.join(',')).eq('id', started.job.id).maybeSingle();
+      if (!error) now = data;
+    } catch (e) { /* the save itself then says what is wrong */ }
+  }
+  const theirs = !now ? [] : edited.filter(k => !same(k, now[k], before[k]) && !same(k, now[k], patch[k])).map(k => {
+    const el = $(boxes[k]), v = now[k];
+    const shown = k === 'scheduled_date' && v ? d(v).toLocaleDateString(dateLocale(), { dateStyle: 'medium' })
+      : el.type === 'checkbox' ? (v ? '✓' : '✗')
+      : [...(el.options || [])].find(o => o.value === String(v ?? ''))?.textContent || String(v ?? '');
+    const text = shown.trim() || tr('jobClashEmpty');
+    const label = (el.closest('label') || el.previousElementSibling)?.textContent || k;
+    return label.replace('*', '').trim() + ': ' + (text.length > 300 ? text.slice(0, 300) + '…' : text);
+  });
+  if (theirs.length && !await ask({
+    title: tr('jobClashTitle', started.job.customer_name || tr('jobUntitled')),
+    body: [tr('jobClashBody'), '', ...theirs, '', tr('jobClashAsk')].join('\n'),
+    confirmLabel: tr('jobClashYes'), danger: true,
+  })) {
+    // Opening the job again then shows their version; what was typed stays.
+    await loadAll();
+    if (wiz === started) { wizRefreshJob(); msg('wizMsg', tr('jobClashKept'), 'err'); }
+    return false;
+  }
+  if (wiz !== started) return false;   // closed while we were asking
+  if (nextStep) send.wizard_step = nextStep;
+  if (!Object.keys(send).length) return true;
+  const { error } = await wizPatchJob(send);
+  if (error) { msg('wizMsg', error.message, 'err'); return false; }
+  return true;
+}
+
 /** After a loadAll() (adding a run, adding a catalog item) the jobs array is
     an entirely new set of objects; wiz.job would otherwise keep pointing at
     a detached one that never sees the refresh. */
@@ -26370,6 +26459,11 @@ async function wizRenderStep(){
     case 6: body.innerHTML = wizStepScheduleHtml(); break;
     case 7: body.innerHTML = wizStepSendHtml(); wizWireSend(); break;
   }
+  // What each box was filled with, and from which values: see wizSaveEdited.
+  wiz.shown = { ...wiz.job };
+  body.querySelectorAll('input,select,textarea').forEach(el => {
+    el.filledWith = el.type === 'checkbox' ? el.checked : el.value;
+  });
   $('wizBack').style.display = wiz.step>1 ? '' : 'none';
   // Step 5 commits through its own "Looks right" button inside the estimate
   // panel (the same pattern as the job sheet's keepOfficePrice) so a dry_run
@@ -26554,10 +26648,10 @@ async function wizSaveWho(){
     wiz.job = data;
     return true;
   }
-  if(!wiz.revisit) patch.wizard_step = 2;
-  const {error} = await wizPatchJob(patch);
-  if(error){ msg('wizMsg', error.message, 'err'); return false; }
-  return true;
+  return wizSaveEdited(patch, {
+    customer_name:'wz_customer_name', phone:'wz_phone', email:'wz_email', address:'wz_address',
+    referral_source:'wz_referral_source', notes:'wz_notes',
+  }, wiz.revisit ? 0 : 2);
 }
 
 /* ---------- step 2: build ---------- */
@@ -27263,9 +27357,13 @@ async function wizSavePricing(){
     teardown_flat_fee:num($('wz_teardown_flat').value), teardown_rate_per_ft:num($('wz_teardown_ft').value),
     trash_haul_fee:num($('wz_trash_haul').value),
   };
-  if(!wiz.revisit) patch.wizard_step = 5;
-  const {error} = await wizPatchJob(patch);
-  if(error){ msg('wizMsg', error.message, 'err'); return false; }
+  if(!await wizSaveEdited(patch, {
+    tax_rate_percent:'wz_tax', markup_percent:'wz_markup', discount_percent:'wz_discount',
+    labor_rate_per_ft:'wz_labor_ft', labor_flat_fee:'wz_labor_flat', minimum_job_charge:'wz_min_charge',
+    minimum_labor_charge:'wz_min_labor_charge', waste_percent:'wz_waste', gate_rate_per_ft:'wz_gate_rate',
+    teardown_enabled:'wz_teardown_on', teardown_feet:'wz_teardown_feet', teardown_flat_fee:'wz_teardown_flat',
+    teardown_rate_per_ft:'wz_teardown_ft', trash_haul_fee:'wz_trash_haul',
+  }, wiz.revisit ? 0 : 5)) return false;
   await wizPriceIsStale();
   return true;
 }
@@ -27491,10 +27589,12 @@ async function wizSaveSchedule(){
   };
   const sd = scheduledDatePatch($('wz_sched_date').value, wiz.job.scheduled_date);
   if (sd !== undefined) patch.scheduled_date = sd;
-  if(!wiz.revisit) patch.wizard_step = 7;
-  const {error} = await wizPatchJob(patch);
-  if(error){ msg('wizMsg', error.message, 'err'); return false; }
-  return true;
+  return wizSaveEdited(patch, {
+    scheduled_date:'wz_sched_date', estimated_duration_hours:'wz_sched_hours',
+    assigned_employee_sync_id:'wz_sched_crew', deposit_amount:'wz_deposit',
+    hoa_name:'wz_hoa_name', hoa_email:'wz_hoa_email', hoa_approval_status:'wz_hoa_status',
+    permit_number:'wz_permit_number', permit_status:'wz_permit_status',
+  }, wiz.revisit ? 0 : 7);
 }
 
 /* ---------- step 7: send ---------- */

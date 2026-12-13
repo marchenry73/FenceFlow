@@ -573,6 +573,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     jobBatchAssignQ:'¿Asignar %s a %s?', jobBatchAssignDone:'Hecho: %s para %s.',
     jobBatchSchedQ:'¿Programar %s para el %s?', jobBatchSchedDone:'Hecho: %s con fecha %s.',
     jobBatchAskBody:'Esto cambia %s. Puede revertirlo de la misma manera.', jobBatchAskBtn:'Cambiar %s',
+    jobBatchClash:'Alguien más cambió algunos desde que se cargó esta lista, y lo suyo lo reemplazaría. Ahora dicen:',
     jobBatchNothingChangedErr:'No se cambió nada: la escritura no coincidió con ninguno de los trabajos seleccionados. Puede que se hayan eliminado o movido desde que los seleccionó. Recargue e inténtelo de nuevo.',
     jobBatchPartialMsg:'%s de %s cambiados: el resto no coincidió (se eliminaron o movieron desde que los seleccionó). Recargando para mostrar cuáles.',
     jobBatchThatCrew:'ese miembro de la cuadrilla',

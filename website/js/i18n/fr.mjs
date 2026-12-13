@@ -573,6 +573,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     jobBatchAssignQ:'Assigner %s à %s ?', jobBatchAssignDone:'Fait : %s pour %s.',
     jobBatchSchedQ:'Planifier %s le %s ?', jobBatchSchedDone:'Fait : %s, date fixée au %s.',
     jobBatchAskBody:'Cela modifie %s. Vous pourrez revenir en arrière de la même façon.', jobBatchAskBtn:'Modifier %s',
+    jobBatchClash:'Quelqu\'un d\'autre en a modifié certains depuis le chargement de cette liste, et votre choix remplacerait le sien. On y lit maintenant :',
     jobBatchNothingChangedErr:'Rien n\'a été modifié — l\'écriture n\'a touché aucun des chantiers sélectionnés. Ils ont peut-être été supprimés ou déplacés depuis leur sélection. Rechargez et réessayez.',
     jobBatchPartialMsg:'%s sur %s modifiés — le reste n\'a pas été touché (supprimé ou déplacé depuis leur sélection). Rechargement pour montrer lesquels.',
     jobBatchThatCrew:'ce membre de l’équipe',
