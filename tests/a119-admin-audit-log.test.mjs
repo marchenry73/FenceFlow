@@ -41,7 +41,7 @@ test("it is PAGED, because an unpaged read stops at a thousand and says nothing"
 
 test("the To box means the whole of that day", () => {
   const fn = region(ADMIN, "function auditQuery()", "async function loadAudit");
-  assert.match(fn, /new Date\(to\)\.getTime\(\) \+ 864e5/,
+  assert.match(fn, /lt\('at', localDayStart\(to, 1\)\)/,
     "the To date is used as an instant, so 1 Oct to 1 Oct returns nothing and reads as 'no activity'");
 });
 
@@ -101,10 +101,10 @@ test("CANARY: the paging check fails on an unbounded read", () => {
 });
 
 test("CANARY: the end-of-day arithmetic really covers the day", () => {
-  const to = "2026-10-01";
-  const bound = new Date(new Date(to).getTime() + 864e5).toISOString();
-  const lateThatDay = new Date("2026-10-01T23:59:00.000Z").toISOString();
+  const localDayStart = new Function(region(ADMIN, "function localDayStart", "/** The next page") + "; return localDayStart;")();
+  const bound = localDayStart("2026-10-01", 1);
+  const lateThatDay = new Date(2026, 9, 1, 23, 59).toISOString();
   assert.ok(lateThatDay < bound, "a change at 23:59 on the To date falls outside the range");
-  const nextDay = new Date("2026-10-02T00:01:00.000Z").toISOString();
+  const nextDay = new Date(2026, 9, 2, 0, 1).toISOString();
   assert.ok(nextDay > bound, "a change the following morning is inside the range");
 });

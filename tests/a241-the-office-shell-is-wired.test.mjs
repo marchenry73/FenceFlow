@@ -985,19 +985,19 @@ ok("24b and there is exactly one of it",
     .replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
 
   ok("24c0 discoverTables' body was found",
-     disc.length > 300 && disc.includes("rest/v1"),
+     disc.length > 200 && disc.includes("export_tables"),
      `body is ${disc.length} chars; 24c would pass over anything`);
 
   /* Every value this function can hand back, and there must be exactly one:
-     the names it read out of the schema document. */
+     the names the database answered with. */
   const returns = [...disc.matchAll(/\breturn\b([^;]*);/g)].map(m => m[1].trim());
   ok("24c the table list is asked of the database, and is the only thing returned",
-     /await fetch\(`\$\{SUPA_URL\}\/rest\/v1\/`/.test(disc) &&
-     /doc && doc\.definitions/.test(disc) &&
-     returns.length === 1 && returns[0] === "names.sort()",
+     /const \{ data, error \} = await db\.rpc\('export_tables'\);/.test(disc) &&
+     /if \(error\) throw/.test(disc) &&
+     returns.length === 1 && returns[0] === "data.map(t => t.name).sort()",
      `it can return ${returns.length} different things: [${returns.join(" | ")}]. ` +
      `A literal list anywhere in here is already going stale, and one placed ` +
-     `above the fetch leaves the fetch sitting there unreached.`);
+     `above the question leaves it sitting there unreached.`);
 }
 
 ok("24d a failed discovery STOPS the export",
@@ -1029,14 +1029,13 @@ ok("24g and the on-screen summary says so too",
 
 /* THE SAME DOOR AS EVERY OTHER READ. */
 ok("24h the export uses the signed-in session and no other credential",
-   /const \{ data: sess \} = await db\.auth\.getSession\(\);/.test(page) &&
-   /Authorization: `Bearer \$\{token\}`/.test(page) &&
+   /await db\.rpc\('export_tables'\)/.test(page) &&
    !/SERVICE_ROLE|service_role|SUPABASE_SERVICE/.test(page),
    "a service key on this page would hand every company's data to whoever " +
    "opened the file -- and would put one in public source");
 
 ok("24i it reads through db.from, so RLS applies unchanged",
-   /await db\.from\(table\)\n\s*\.select\('\*'\)\.range\(/.test(page),
+   /let q = db\.from\(table\)\.select\('\*'\);[\s\S]{0,160}?await q\.range\(from/.test(page),
    "a raw fetch past the client is a second read path to keep in step");
 
 /* A VIEW CAN RETURN A DIFFERENT SHAPE PER ROW. */

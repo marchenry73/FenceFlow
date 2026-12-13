@@ -9888,7 +9888,8 @@ async function loadStageEvents(sinceISO){
   for (let from = 0; ; from += PAGE) {
     let qb = db.from('job_stage_events').select('*');
     if (sinceISO) qb = qb.gte('entered_at', sinceISO);
-    const res = await qb.order('entered_at', { ascending: true }).range(from, from + PAGE - 1);
+    const res = await qb.order('entered_at', { ascending: true }).order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
     if (res.error) return res;
     const got = res.data || [];
     all.push(...got);
@@ -10799,7 +10800,9 @@ async function loadTrash(){
           .select('sync_id, deleted_at, deleted_by, ' + spec.label)
           .eq('company_id', profile.company_id)
           .not('deleted_at','is',null)
-          .order('deleted_at',{ ascending:false })
+          // Things deleted together share a time; without sync_id a page could
+          // repeat some of them and leave others out.
+          .order('deleted_at',{ ascending:false }).order('sync_id')
           .range(from, from + 499);
         if(error) throw error;
         (data||[]).forEach(r=>found.push({
@@ -20405,32 +20408,18 @@ function makeZip(files){
 /* WHAT IS IN THE DATABASE, asked of the database.
  *
  * A hardcoded list is the failure this repo already had: one went thirteen
- * tables behind and the backup it produced looked complete. PostgREST
- * publishes its own schema at the REST root, so the list is read from there
- * every time. If that read fails the export STOPS -- a guessed subset that
- * looks like a backup is worse than no backup.
+ * tables behind and the backup it produced looked complete. So the list is
+ * asked for every time (supabase_r95; the REST root used to answer it, until
+ * Supabase kept that for secret keys). If that read fails the export STOPS --
+ * a guessed subset that looks like a backup is worse than no backup.
  */
+let exportOrder = new Map(); // table -> the columns its pages are read in order of
 async function discoverTables(){
-  const { data: sess } = await db.auth.getSession();
-  const token = sess?.session?.access_token;
-  if (!token) throw new Error(tr('expNoSession'));
-  const res = await fetch(`${SUPA_URL}/rest/v1/`, {
-    headers: {
-      apikey: window.FENCEFLOW_CONFIG.SUPABASE_KEY,
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/openapi+json',
-    },
-  });
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-  const doc = await res.json();
-  const defs = doc && doc.definitions;
-  if (!defs || typeof defs !== 'object') throw new Error(tr('expNoSchema'));
-  /* Views and RPC shapes come back here too. Both are readable and both are
-     the person's own data, so both are exported; the manifest says which is
-     which only insofar as PostgREST does. */
-  const names = Object.keys(defs).filter(n => !n.startsWith('(') && !n.includes('.'));
-  if (!names.length) throw new Error(tr('expNoSchema'));
-  return names.sort();
+  const { data, error } = await db.rpc('export_tables');
+  if (error) throw new Error(error.message || String(error));
+  if (!Array.isArray(data) || !data.length) throw new Error(tr('expNoSchema'));
+  exportOrder = new Map(data.map(t => [t.name, t.order_by || []]));
+  return data.map(t => t.name).sort();
 }
 
 /* PAST THE THOUSAND-ROW CAP. An unpaged PostgREST read returns at most 1000
@@ -20441,8 +20430,10 @@ const EXPORT_PAGE = 1000;
 async function fetchAllRows(table){
   const out = [];
   for (let from = 0; ; from += EXPORT_PAGE) {
-    const { data, error } = await db.from(table)
-      .select('*').range(from, from + EXPORT_PAGE - 1);
+    // In no stated order, pages repeat some rows and leave others out.
+    let q = db.from(table).select('*');
+    for (const col of exportOrder.get(table) || []) q = q.order(col);
+    const { data, error } = await q.range(from, from + EXPORT_PAGE - 1);
     if (error) return { rows: null, error };
     out.push(...(data || []));
     if (!data || data.length < EXPORT_PAGE) break;

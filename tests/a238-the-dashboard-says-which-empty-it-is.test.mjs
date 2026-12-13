@@ -457,10 +457,10 @@ function runLoadTrash(fnSrc, failingTables) {
       .replace("const TRASH_TABLES = ", "") + ");")();
   const db = {
     from: (table) => ({
-      select: () => ({ eq: () => ({ not: () => ({ order: () => ({ range: async () => {
+      select: () => ({ eq: () => ({ not: () => ({ order: () => ({ order: () => ({ range: async () => {
         if (failingTables.includes(table)) return { data: null, error: { message: "permission denied for table " + table } };
         return { data: table === "jobs" ? [{ sync_id: "j1", deleted_at: "2026-11-20T10:00:00Z", deleted_by: "a@b.c", customer_name: "A. Homeowner" }] : [], error: null };
-      } }) }) }) }),
+      } }) }) }) }) }),
     }),
   };
   const captured = {};
