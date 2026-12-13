@@ -1066,6 +1066,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     setSubMail:'Courriel',
     setSubAlerts:'Alertes et données',
     setLookHead:'Apparence et langue',
+    cvs_title:'Ce que l’équipe voit sur un chantier', cvs_phone:'Téléphone du client', cvs_phone_note:'Affiche aussi le bouton de message « En route ».', cvs_notes:'Notes du chantier', cvs_notes_note:'Ce que le bureau a écrit dans les notes du chantier.', cvs_walk:'Liste d’arrivée', cvs_walk_note:'Le tour avec le client avant de commencer.', cvs_when:'Les téléphones de l’équipe reçoivent le changement à la prochaine ouverture de l’application. L’adresse, le plan, les avertissements de sécurité, les étapes de pose et la signature finale s’affichent toujours.', cvs_load_failed:'Impossible de les lire, ils sont donc verrouillés. Rechargez la page et réessayez.', cvs_save_failed:'Non enregistré, rien n’a changé. %s', cvs_saved:'Enregistré.',
     setLookBody:'Ils ne concernent que vous, sur ce navigateur. Votre équipe et vos clients ne sont pas touchés.',
     setDirtyMsg:'Modifications non enregistrées',
     setDirtyDiscard:'Abandonner',

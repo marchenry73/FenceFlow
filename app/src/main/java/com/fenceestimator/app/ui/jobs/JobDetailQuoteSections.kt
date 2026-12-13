@@ -246,7 +246,7 @@ internal fun JobMailSection(jobSyncId: String) {
  * line (crew_save_job's allowlist, CREW_WRITABLE_JOB_KEYS).
  */
 @Composable
-internal fun CustomerFields(job: Job, editable: Boolean, showContact: Boolean, viewModel: JobDetailViewModel) {
+internal fun CustomerFields(job: Job, editable: Boolean, showContact: Boolean, showNotes: Boolean, viewModel: JobDetailViewModel) {
     if (!editable) {
         ReadOnlyField(stringResource(R.string.field_customer_name), job.customerName)
         ReadOnlyField(stringResource(R.string.field_address), job.address)
@@ -254,7 +254,7 @@ internal fun CustomerFields(job: Job, editable: Boolean, showContact: Boolean, v
             ReadOnlyField(stringResource(R.string.field_phone), job.phone)
             ReadOnlyField(stringResource(R.string.field_email), job.email)
         }
-        if (job.notes.isNotBlank()) ReadOnlyField(stringResource(R.string.field_notes), job.notes)
+        if (showNotes && job.notes.isNotBlank()) ReadOnlyField(stringResource(R.string.field_notes), job.notes)
         return
     }
     DraftTextField(

@@ -2513,6 +2513,15 @@
     <string name="jd_hoa_sent_to">Sent to %1$s. A reply comes back to your business inbox.</string>
     <string name="emp_can_clock_in">Can clock in</string>
     <string name="emp_can_clock_in_note">Off means this person cannot start a shift on any phone.</string>
+    <string name="set_crew_sees_title">What the crew sees on a job</string>
+    <string name="set_crew_sees_phone">Customer’s phone number</string>
+    <string name="set_crew_sees_phone_note">Also shows the “On my way” text button.</string>
+    <string name="set_crew_sees_notes">Job notes</string>
+    <string name="set_crew_sees_notes_note">What the office typed in the notes box on the job.</string>
+    <string name="set_crew_sees_walk">Arrival checklist</string>
+    <string name="set_crew_sees_walk_note">The walk around with the customer before work starts.</string>
+    <string name="set_crew_sees_when">Crew phones pick up a change the next time they open the app. Address, fence plan, safety warnings, install steps and the final sign-off always show.</string>
+    <string name="set_clock_in_title">Who can clock in</string>
     <string name="set_clock_in_intro">Switch somebody off and they cannot start a shift on any phone. Saved as you tap.</string>
     <string name="set_clock_in_off">Clock-in is off</string>
     <string name="set_clock_in_no_crew">No crew yet. Add people in Crew and they show here.</string>

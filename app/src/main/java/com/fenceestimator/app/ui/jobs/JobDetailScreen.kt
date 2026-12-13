@@ -219,6 +219,8 @@ fun JobDetailScreen(
     val timeEntries by viewModel.timeEntries.collectAsState()
     val profile by app.settingsStore.profile.collectAsState(initial = BusinessProfile())
     val session by app.session.state.collectAsState()
+    // Settings, Crew view. Only ever hides them from the crew.
+    val showNotes = profile.crewShowNotes != false || session.seesAllJobs
     // Who answers plan-change requests. It was never set, so decisions were
     // recorded with a blank name and the cannot-approve-your-own check had
     // nothing to compare against.
@@ -690,7 +692,7 @@ fun JobDetailScreen(
                 JobSectionCard(
                     title = stringResource(R.string.section_customer),
                     icon = Icons.Filled.Person,
-                    summary = listOf(currentJob.customerName, currentJob.phone)
+                    summary = listOf(currentJob.customerName, currentJob.phone.takeIf { session.canSeeCustomerContact }.orEmpty())
                         .filter { it.isNotBlank() }.joinToString("  ·  "),
                     startExpanded = true
                 ) {
@@ -698,6 +700,7 @@ fun JobDetailScreen(
                         job = currentJob,
                         editable = session.canEditJobs,
                         showContact = session.canSeeCustomerContact,
+                        showNotes = showNotes,
                         viewModel = viewModel
                     )
                     // Call, text, navigate -- the three things done with a job
@@ -1447,6 +1450,7 @@ fun JobDetailScreen(
                         // guard (guard_job_assignment) refuses the whole save,
                         // and crew_save_job strips it (crew_strip_assignment)
                         // -- so offering it there changed one phone.
+                        showNotes = showNotes,
                         canMoveDate = session.canScheduleAndAssign,
                         canSetDuration = session.canEditJobs || session.canScheduleAndAssign,
                         // WHY the date will not move, when it will not. A

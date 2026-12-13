@@ -2435,6 +2435,15 @@
     <string name="jd_hoa_sent_to">Enviado a %1$s. La respuesta llega al buzón de su empresa.</string>
     <string name="emp_can_clock_in">Puede registrar entrada</string>
     <string name="emp_can_clock_in_note">Desactivado significa que esta persona no puede iniciar un turno en ningún teléfono.</string>
+    <string name="set_crew_sees_title">Lo que la cuadrilla ve en un trabajo</string>
+    <string name="set_crew_sees_phone">Teléfono del cliente</string>
+    <string name="set_crew_sees_phone_note">También muestra el botón de texto «Voy en camino».</string>
+    <string name="set_crew_sees_notes">Notas del trabajo</string>
+    <string name="set_crew_sees_notes_note">Lo que la oficina escribió en las notas del trabajo.</string>
+    <string name="set_crew_sees_walk">Lista de llegada</string>
+    <string name="set_crew_sees_walk_note">El recorrido con el cliente antes de empezar.</string>
+    <string name="set_crew_sees_when">Los teléfonos de la cuadrilla reciben el cambio la próxima vez que abran la aplicación. La dirección, el plano, los avisos de seguridad, los pasos de instalación y la firma final siempre se muestran.</string>
+    <string name="set_clock_in_title">Quién puede registrar entrada</string>
     <string name="set_clock_in_intro">Desactive a alguien y no podrá iniciar un turno en ningún teléfono. Se guarda al tocar.</string>
     <string name="set_clock_in_off">Registro de entrada desactivado</string>
     <string name="set_clock_in_no_crew">Aún no hay cuadrilla. Agregue personas en Cuadrilla y aparecerán aquí.</string>

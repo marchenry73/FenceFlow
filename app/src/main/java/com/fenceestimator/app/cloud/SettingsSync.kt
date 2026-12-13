@@ -95,6 +95,10 @@ data class CloudSettings(
     // company's own pace is the company's, instead of every phone keeping a
     // private copy of a number the office cannot see or set.
     @SerialName("feet_per_day") val feetPerDay: Double? = null,
+    // What the crew's job screen shows. Null until somebody chooses.
+    @SerialName("crew_show_phone") val crewShowPhone: Boolean? = null,
+    @SerialName("crew_show_notes") val crewShowNotes: Boolean? = null,
+    @SerialName("crew_show_walkthrough") val crewShowWalkthrough: Boolean? = null,
     @SerialName("prices_reviewed") val pricesReviewed: Boolean? = null
 )
 
@@ -131,7 +135,11 @@ private data class CrewSettings(
     @SerialName("tools_list") val toolsList: String? = null,
     @SerialName("order_template") val orderTemplate: String? = null,
     @SerialName("hoa_template") val hoaTemplate: String? = null,
-    @SerialName("review_template") val reviewTemplate: String? = null
+    @SerialName("review_template") val reviewTemplate: String? = null,
+    // The crew phone is the one these are for (supabase_r98).
+    @SerialName("crew_show_phone") val crewShowPhone: Boolean? = null,
+    @SerialName("crew_show_notes") val crewShowNotes: Boolean? = null,
+    @SerialName("crew_show_walkthrough") val crewShowWalkthrough: Boolean? = null
 )
 
 /** One company_settings row, exactly as the table hands it over. */
@@ -331,7 +339,14 @@ internal fun settingsFormOver(form: BusinessProfile, opened: BusinessProfile, st
     val now = companySnapshot(stored)
     return form.with(JsonObject(typed.mapValues { (key, value) -> if (before[key] == value) now[key] ?: value else value }))
         // No screen here sets the company's gate rate.
-        .copy(defaultGateRatePerFt = stored.defaultGateRatePerFt)
+        .copy(
+            defaultGateRatePerFt = stored.defaultGateRatePerFt,
+            // Absent from the form's copy until chosen, so one chosen elsewhere
+            // while the form was open has to be taken from [stored] by hand.
+            crewShowPhone = if (form.crewShowPhone != opened.crewShowPhone) form.crewShowPhone else stored.crewShowPhone,
+            crewShowNotes = if (form.crewShowNotes != opened.crewShowNotes) form.crewShowNotes else stored.crewShowNotes,
+            crewShowWalkthrough = if (form.crewShowWalkthrough != opened.crewShowWalkthrough) form.crewShowWalkthrough else stored.crewShowWalkthrough,
+        )
 }
 
 /**
@@ -376,6 +391,9 @@ private fun BusinessProfile.toCloud() = CloudSettings(
     orderTemplate = orderEmailTemplate,
     hoaTemplate = hoaEmailTemplate,
     reviewTemplate = reviewRequestTemplate,
+    crewShowPhone = crewShowPhone,
+    crewShowNotes = crewShowNotes,
+    crewShowWalkthrough = crewShowWalkthrough,
     pricesReviewed = pricesReviewed
 )
 
@@ -448,6 +466,9 @@ internal fun BusinessProfile.mergedWith(cloud: CloudSettings) = copy(
     orderEmailTemplate = cloud.orderTemplate?.ifBlank { orderEmailTemplate } ?: orderEmailTemplate,
     hoaEmailTemplate = cloud.hoaTemplate?.ifBlank { hoaEmailTemplate } ?: hoaEmailTemplate,
     reviewRequestTemplate = cloud.reviewTemplate?.ifBlank { reviewRequestTemplate } ?: reviewRequestTemplate,
+    crewShowPhone = cloud.crewShowPhone ?: crewShowPhone,
+    crewShowNotes = cloud.crewShowNotes ?: crewShowNotes,
+    crewShowWalkthrough = cloud.crewShowWalkthrough ?: crewShowWalkthrough,
     // One-way on purpose: once anyone at the company has reviewed the
     // prices, a phone that has not synced lately must not un-review them.
     // Absence was already harmless here -- `||` with false changes nothing --
@@ -476,5 +497,8 @@ private fun BusinessProfile.mergedWith(crew: CrewSettings) = copy(
     defaultToolsListCsv = crew.toolsList?.ifBlank { defaultToolsListCsv } ?: defaultToolsListCsv,
     orderEmailTemplate = crew.orderTemplate?.ifBlank { orderEmailTemplate } ?: orderEmailTemplate,
     hoaEmailTemplate = crew.hoaTemplate?.ifBlank { hoaEmailTemplate } ?: hoaEmailTemplate,
-    reviewRequestTemplate = crew.reviewTemplate?.ifBlank { reviewRequestTemplate } ?: reviewRequestTemplate
+    reviewRequestTemplate = crew.reviewTemplate?.ifBlank { reviewRequestTemplate } ?: reviewRequestTemplate,
+    crewShowPhone = crew.crewShowPhone ?: crewShowPhone,
+    crewShowNotes = crew.crewShowNotes ?: crewShowNotes,
+    crewShowWalkthrough = crew.crewShowWalkthrough ?: crewShowWalkthrough
 )

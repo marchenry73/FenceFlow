@@ -4067,6 +4067,24 @@
           </div>
         </div>
       </div>
+      <!-- The phone's Settings, Crew view, holds the same three. a641. -->
+      <div class="panel" data-set="look" id="crewViewPanel">
+        <h2 data-t="cvs_title">What the crew sees on a job</h2>
+        <p class="set-note" data-t="cvs_when">Crew phones pick up a change the next time they open the app. Address, fence plan, safety warnings, install steps and the final sign-off always show.</p>
+        <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:10px 0">
+          <input type="checkbox" id="crewSeePhone" disabled style="margin-top:3px">
+          <span><strong data-t="cvs_phone">Customer’s phone number</strong><br><span class="sub" data-t="cvs_phone_note">Also shows the “On my way” text button.</span></span>
+        </label>
+        <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:10px 0">
+          <input type="checkbox" id="crewSeeNotes" disabled style="margin-top:3px">
+          <span><strong data-t="cvs_notes">Job notes</strong><br><span class="sub" data-t="cvs_notes_note">What the office typed in the notes box on the job.</span></span>
+        </label>
+        <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:10px 0">
+          <input type="checkbox" id="crewSeeWalk" disabled style="margin-top:3px">
+          <span><strong data-t="cvs_walk">Arrival checklist</strong><br><span class="sub" data-t="cvs_walk_note">The walk around with the customer before work starts.</span></span>
+        </label>
+        <div class="msg" id="crewViewMsg"></div>
+      </div>
       <div class="panel" data-set="brand" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
         <div>
           <h2 style="margin:0" data-t="setupAgainHead">Business setup</h2>
@@ -32385,6 +32403,46 @@ async function readStoredPaymentMethods(){
   }
 }
 
+/* ---------- what the crew's job screen shows ----------
+   Same rule as loadDeviceLock: a box stays shut until what is stored has been
+   read, and "Saved" is only said about what was read back. Never chosen means
+   shown, which is how the phones read it. a641. */
+const CREW_VIEW = { crewSeePhone:'crew_show_phone', crewSeeNotes:'crew_show_notes', crewSeeWalk:'crew_show_walkthrough' };
+async function readCrewView(){
+  const { data, error } = await db.from('company_settings')
+    .select('crew_show_phone:settings->crew_show_phone, crew_show_notes:settings->crew_show_notes, crew_show_walkthrough:settings->crew_show_walkthrough')
+    .eq('company_id', profile.company_id).maybeSingle();
+  if (error) throw error;
+  return data || {};
+}
+async function loadCrewView(){
+  const ids = Object.keys(CREW_VIEW);
+  ids.forEach(id => { $(id).disabled = true; });
+  let now;
+  try { now = await readCrewView(); }
+  catch (e) {
+    console.error('loadCrewView failed:', e);
+    return msg('crewViewMsg', tr('cvs_load_failed'), 'err');
+  }
+  ids.forEach(id => { $(id).checked = now[CREW_VIEW[id]] !== false; $(id).disabled = !canEdit(); });
+  $('crewViewMsg').className = 'msg';
+}
+async function saveCrewView(id){
+  if (!canEdit()) return;
+  const key = CREW_VIEW[id], want = $(id).checked;
+  Object.keys(CREW_VIEW).forEach(x => { $(x).disabled = true; });
+  let why = '';
+  try {
+    const { error } = await db.rpc('save_company_settings', { new_settings: { [key]: want } });
+    if (error) why = error.message;
+  } catch (e) { why = String(e?.message || e); }
+  // Read back whatever happened, so the box shows what is stored.
+  await loadCrewView();
+  if ($(id).disabled) return;
+  if (why || $(id).checked !== want) return msg('crewViewMsg', tr('cvs_save_failed', why), 'err');
+  msg('crewViewMsg', tr('cvs_saved'), 'ok');
+}
+
 async function loadPaymentMethods(){
   const panel = $('payMethodsPanel');
   if (!panel) return;
@@ -35947,6 +36005,7 @@ function switchTab(name){
   // Its own load, its own failure message: the payment boxes lock themselves
   // when what is stored cannot be read, and that must not depend on the
   // business-settings load beside it succeeding.
+  if(name==='settings') loadCrewView().catch(e=>console.error('loadCrewView threw:', e));
   if(name==='settings') loadPaymentMethods().catch(e=>console.error('loadPaymentMethods threw:', e));
   if(name==='settings') loadJobPayments().catch(e=>console.error('loadJobPayments threw:', e));
   if(name==='settings') loadLeadRange().catch(e=>console.error('loadLeadRange threw:', e));
@@ -36509,6 +36568,7 @@ $('dkMintBtn').addEventListener('click', mintDeviceKey);
 // switch that does something. A control that silently does nothing is the
 // whole defect being fixed here.
 $('dkRequireKey')?.addEventListener('change', () => saveDeviceLock());
+Object.keys(CREW_VIEW).forEach(id => $(id)?.addEventListener('change', () => saveCrewView(id)));
 // Straight to the product-key panel. switchTab on its own lands at the top of
 // the Crew tab, where that panel is the fifth thing down -- which is the whole
 // reason the owner could not find it.

@@ -67,6 +67,9 @@ import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.IntentHelpers
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.NewPhotoTarget
+import com.fenceestimator.app.data.crewSeesNotes
+import com.fenceestimator.app.data.crewSeesPhone
+import com.fenceestimator.app.data.crewSeesWalkthrough
 import com.fenceestimator.app.ui.components.PhotoFiles
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.label
@@ -360,7 +363,7 @@ fun CrewJobScreen(
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(currentJob.address, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        if (currentJob.phone.isNotBlank()) {
+                        if (crewProfile.crewSeesPhone && currentJob.phone.isNotBlank()) {
                             Text(currentJob.phone, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.padding(top = Space.sm)) {
@@ -375,7 +378,16 @@ fun CrewJobScreen(
                                 Text("  " + stringResource(R.string.crew_fence_plan))
                             }
                         }
-                        if (currentJob.phone.isNotBlank()) {
+                        if (crewProfile.crewSeesNotes && currentJob.notes.isNotBlank()) {
+                            Text(
+                                stringResource(R.string.field_notes),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(top = Space.sm)
+                            )
+                            Text(currentJob.notes, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                        if (crewProfile.crewSeesPhone && currentJob.phone.isNotBlank()) {
                             OutlinedButton(
                                 onClick = {
                                     IntentHelpers.openSmsDraft(
@@ -666,7 +678,10 @@ fun CrewJobScreen(
                     )
                 }
 
-                item {
+                // The only checklist that can be switched off: nothing waits on
+                // it. Install steps open "Mark complete", and the final
+                // walkthrough is what the customer signs.
+                if (crewProfile.crewSeesWalkthrough) item {
                     StepSection(
                         title = stringResource(R.string.crew_walkthrough),
                         subtitle = stringResource(R.string.misc_crew_walkthrough_subtitle),

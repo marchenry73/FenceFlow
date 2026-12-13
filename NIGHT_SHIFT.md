@@ -66,7 +66,7 @@
 - [x] (cycle 7, CancelledJobMoneyTest) The phone is now told whether materials were ordered and what a cancellation kept. Reports and the home total count what is still owed of the kept part, and the cost of ordered materials. The job page asked for the whole price of a cancelled fence; it now shows "Kept in total" and what goes back. No SQL, same app build. By eye: a cancelled job's money card and "Still owed" in Reports, light and dark, en/es/fr.
 - [ ] (c) Emails with attachments, and replies, cannot be sent later.
 - [ ] (o) Finished photos: the office can email them. Missing: from the phone, a reminder when the job is done, clearing them from the cloud afterwards.
-- [ ] (o) One place to choose what the crew sees. (Started 13 Dec: the phone's Crew view card now holds who may clock in, a switch a person, and the office's crew form has it too.)
+- [x] (o) One place to choose what the crew sees. (Started 13 Dec: the phone's Crew view card now holds who may clock in, a switch a person, and the office's crew form has it too.)
 - [ ] (o) Server-sent text messages, a live QuickBooks sync, and scanned PDF price lists.
 
 **Patched rather than fixed**
@@ -89,7 +89,7 @@
 ## State, 12 December 2026, 19:30
 
 - 13 December, day shift: r94 and supabase_admin_drift_mark_seen_patch.sql are APPLIED on the live database. Do not run them again. Still waiting on the owner: deploy create-checkout-session (a618).
-- Next free numbers: test file a641, SQL file r98.
+- Next free numbers: test file a642, SQL file r99.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - The afternoon of 12 December, LIVE that evening: a603 to a611, the a532 additions, r92 and r93 (both applied), send-follow-ups, and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
 - The app went to the owner's company only. Everyone else is still on 1.1350.

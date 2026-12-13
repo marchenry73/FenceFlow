@@ -1066,6 +1066,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     setSubMail:'Correo',
     setSubAlerts:'Alertas y datos',
     setLookHead:'Apariencia e idioma',
+    cvs_title:'Lo que la cuadrilla ve en un trabajo', cvs_phone:'Teléfono del cliente', cvs_phone_note:'También muestra el botón de texto «Voy en camino».', cvs_notes:'Notas del trabajo', cvs_notes_note:'Lo que la oficina escribió en las notas del trabajo.', cvs_walk:'Lista de llegada', cvs_walk_note:'El recorrido con el cliente antes de empezar.', cvs_when:'Los teléfonos de la cuadrilla reciben el cambio la próxima vez que abran la aplicación. La dirección, el plano, los avisos de seguridad, los pasos de instalación y la firma final siempre se muestran.', cvs_load_failed:'No se pudieron leer, así que están bloqueados. Recargue la página e inténtelo de nuevo.', cvs_save_failed:'No se guardó, así que nada cambió. %s', cvs_saved:'Guardado.',
     setLookBody:'Son solo suyos, en este navegador. No afectan a su cuadrilla ni a sus clientes.',
     setDirtyMsg:'Cambios sin guardar',
     setDirtyDiscard:'Descartar',

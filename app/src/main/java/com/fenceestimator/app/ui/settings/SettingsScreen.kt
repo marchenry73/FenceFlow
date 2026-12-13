@@ -643,6 +643,26 @@ fun SettingsScreen(
                    the Crew screen too: the server will not save a crew record
                    for anybody else. */
                 SectionCard(stringResource(R.string.set_crew_view), icon = Icons.Filled.Dashboard, scope = SettingScope.COMPANY) {
+                    Text(stringResource(R.string.set_crew_sees_title), style = MaterialTheme.typography.titleSmall)
+                    CrewSeesRow(
+                        R.string.set_crew_sees_phone, R.string.set_crew_sees_phone_note,
+                        on = local.crewShowPhone != false, enabled = editable
+                    ) { local = local.copy(crewShowPhone = it) }
+                    CrewSeesRow(
+                        R.string.set_crew_sees_notes, R.string.set_crew_sees_notes_note,
+                        on = local.crewShowNotes != false, enabled = editable
+                    ) { local = local.copy(crewShowNotes = it) }
+                    CrewSeesRow(
+                        R.string.set_crew_sees_walk, R.string.set_crew_sees_walk_note,
+                        on = local.crewShowWalkthrough != false, enabled = editable
+                    ) { local = local.copy(crewShowWalkthrough = it) }
+                    Text(
+                        stringResource(R.string.set_crew_sees_when),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    Text(stringResource(R.string.set_clock_in_title), style = MaterialTheme.typography.titleSmall)
                     if (!session.canSeePay) {
                         Text(
                             stringResource(R.string.set_clock_in_not_yours),
@@ -957,6 +977,10 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth().menuAnchor()
                         )
                         DropdownMenu(expanded = manufacturerMenuExpanded, onDismissRequest = { manufacturerMenuExpanded = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.set_none_selected)) },
+                                onClick = { local = local.copy(preferredManufacturerId = 0L); manufacturerMenuExpanded = false }
+                            )
                             manufacturers.forEach { m ->
                                 DropdownMenuItem(text = { Text(m.name) }, onClick = { local = local.copy(preferredManufacturerId = m.id); manufacturerMenuExpanded = false })
                             }
@@ -1408,6 +1432,32 @@ internal enum class SettingsCardId(val group: SettingsGroup?) {
      * office keeps help -- in its header menu, outside the six sub-tabs.
      */
     HELP_FEEDBACK(null),
+}
+
+/** One thing the crew's job screen shows. The whole row is the switch. */
+@Composable
+private fun CrewSeesRow(title: Int, note: Int, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(
+                value = on,
+                enabled = enabled,
+                role = androidx.compose.ui.semantics.Role.Switch,
+                onValueChange = onChange
+            )
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = null, enabled = enabled)
+    }
 }
 
 @Composable

@@ -1080,6 +1080,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     setSubMail:'Email',
     setSubAlerts:'Alerts & Data',
     setLookHead:'Appearance & Language',
+    cvs_title:'What the crew sees on a job', cvs_phone:'Customer’s phone number', cvs_phone_note:'Also shows the “On my way” text button.', cvs_notes:'Job notes', cvs_notes_note:'What the office typed in the notes box on the job.', cvs_walk:'Arrival checklist', cvs_walk_note:'The walk around with the customer before work starts.', cvs_when:'Crew phones pick up a change the next time they open the app. Address, fence plan, safety warnings, install steps and the final sign-off always show.', cvs_load_failed:'Could not read these, so they are locked. Reload the page and try again.', cvs_save_failed:'That did not save, so nothing changed. %s', cvs_saved:'Saved.',
     setLookBody:'These are yours alone, on this browser. Your crew and your customers are unaffected.',
     setDirtyMsg:'Unsaved changes',
     setDirtyDiscard:'Discard',

@@ -362,6 +362,7 @@ internal fun ScheduleFields(
     runs: List<FenceRun>,
     timeEntries: List<com.fenceestimator.app.data.TimeEntry>,
     profile: BusinessProfile,
+    showNotes: Boolean,
     canMoveDate: Boolean,
     canSetDuration: Boolean,
     /** Why the schedule is locked, or null when it is not. See [ScheduleLock]. */
@@ -531,7 +532,7 @@ internal fun ScheduleFields(
                 IntentHelpers.addToCalendar(
                     context = context,
                     title = calendarTitle,
-                    description = job.notes,
+                    description = if (showNotes) job.notes else "",
                     location = job.address,
                     startMillis = scheduledDate,
                     durationHours = job.estimatedDurationHours

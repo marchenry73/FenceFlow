@@ -96,6 +96,11 @@ fun BusinessProfile.guestEditableOver(stored: BusinessProfile): BusinessProfile 
         squareLocationId = squareLocationId,
     )
 
+/** Whether the crew's job screen shows each of these. Not chosen means shown. */
+val BusinessProfile.crewSeesPhone: Boolean get() = crewShowPhone != false
+val BusinessProfile.crewSeesNotes: Boolean get() = crewShowNotes != false
+val BusinessProfile.crewSeesWalkthrough: Boolean get() = crewShowWalkthrough != false
+
 data class BusinessProfile(
     val businessName: String = "",
     val ownerName: String = "",
@@ -200,6 +205,16 @@ data class BusinessProfile(
     val orderEmailTemplate: String = DEFAULT_ORDER_TEMPLATE,
     val hoaEmailTemplate: String = DEFAULT_HOA_TEMPLATE,
     val reviewRequestTemplate: String = DEFAULT_REVIEW_TEMPLATE,
+    /**
+     * What the crew's job screen shows, company-wide. Null: nobody has chosen,
+     * which reads as shown ([crewSeesPhone] and the two beside it).
+     *
+     * Null and not true, because a phone that has never been asked must never
+     * push a "true" over a "false" the owner chose on another one.
+     */
+    val crewShowPhone: Boolean? = null,
+    val crewShowNotes: Boolean? = null,
+    val crewShowWalkthrough: Boolean? = null,
     /**
      * The terms printed on the contract the customer signs.
      *
@@ -751,6 +766,9 @@ class SettingsStore(private val context: Context) {
             prefs[Keys.ORDER_TEMPLATE] = profile.orderEmailTemplate
             prefs[Keys.HOA_TEMPLATE] = profile.hoaEmailTemplate
             prefs[Keys.REVIEW_TEMPLATE] = profile.reviewRequestTemplate
+            profile.crewShowPhone.let { if (it == null) prefs.remove(Keys.CREW_SHOW_PHONE) else prefs[Keys.CREW_SHOW_PHONE] = it }
+            profile.crewShowNotes.let { if (it == null) prefs.remove(Keys.CREW_SHOW_NOTES) else prefs[Keys.CREW_SHOW_NOTES] = it }
+            profile.crewShowWalkthrough.let { if (it == null) prefs.remove(Keys.CREW_SHOW_WALKTHROUGH) else prefs[Keys.CREW_SHOW_WALKTHROUGH] = it }
             prefs[Keys.SQUARE_TOKEN] = profile.squareAccessToken
             prefs[Keys.SQUARE_LOCATION] = profile.squareLocationId
             if (!fromCloud) {
@@ -793,6 +811,9 @@ class SettingsStore(private val context: Context) {
         val ORDER_TEMPLATE = stringPreferencesKey("order_template")
         val HOA_TEMPLATE = stringPreferencesKey("hoa_template")
         val REVIEW_TEMPLATE = stringPreferencesKey("review_template")
+        val CREW_SHOW_PHONE = booleanPreferencesKey("crew_show_phone")
+        val CREW_SHOW_NOTES = booleanPreferencesKey("crew_show_notes")
+        val CREW_SHOW_WALKTHROUGH = booleanPreferencesKey("crew_show_walkthrough")
         val SQUARE_TOKEN = stringPreferencesKey("square_token")
         val SQUARE_LOCATION = stringPreferencesKey("square_location")
         val AUTO_LOCK_MINUTES = intPreferencesKey("auto_lock_minutes")
@@ -896,6 +917,9 @@ class SettingsStore(private val context: Context) {
             orderEmailTemplate = prefs[Keys.ORDER_TEMPLATE] ?: BusinessProfile.defaultOrderTemplate(language),
             hoaEmailTemplate = prefs[Keys.HOA_TEMPLATE] ?: BusinessProfile.defaultHoaTemplate(language),
             reviewRequestTemplate = prefs[Keys.REVIEW_TEMPLATE] ?: BusinessProfile.defaultReviewTemplate(language),
+            crewShowPhone = prefs[Keys.CREW_SHOW_PHONE],
+            crewShowNotes = prefs[Keys.CREW_SHOW_NOTES],
+            crewShowWalkthrough = prefs[Keys.CREW_SHOW_WALKTHROUGH],
             squareAccessToken = prefs[Keys.SQUARE_TOKEN].orEmpty(),
             squareLocationId = prefs[Keys.SQUARE_LOCATION].orEmpty(),
             autoLockMinutes = prefs[Keys.AUTO_LOCK_MINUTES] ?: 0,

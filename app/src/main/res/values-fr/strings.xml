@@ -2435,6 +2435,15 @@
     <string name="jd_hoa_sent_to">Envoyé à %1$s. La réponse arrive dans la boîte de votre entreprise.</string>
     <string name="emp_can_clock_in">Peut pointer</string>
     <string name="emp_can_clock_in_note">Désactivé signifie que cette personne ne peut démarrer aucun poste sur aucun téléphone.</string>
+    <string name="set_crew_sees_title">Ce que l’équipe voit sur un chantier</string>
+    <string name="set_crew_sees_phone">Téléphone du client</string>
+    <string name="set_crew_sees_phone_note">Affiche aussi le bouton de message « En route ».</string>
+    <string name="set_crew_sees_notes">Notes du chantier</string>
+    <string name="set_crew_sees_notes_note">Ce que le bureau a écrit dans les notes du chantier.</string>
+    <string name="set_crew_sees_walk">Liste d’arrivée</string>
+    <string name="set_crew_sees_walk_note">Le tour avec le client avant de commencer.</string>
+    <string name="set_crew_sees_when">Les téléphones de l’équipe reçoivent le changement à la prochaine ouverture de l’application. L’adresse, le plan, les avertissements de sécurité, les étapes de pose et la signature finale s’affichent toujours.</string>
+    <string name="set_clock_in_title">Qui peut pointer</string>
     <string name="set_clock_in_intro">Désactivez quelqu’un et cette personne ne peut démarrer aucun poste, sur aucun téléphone. Enregistré dès que vous touchez.</string>
     <string name="set_clock_in_off">Pointage désactivé</string>
     <string name="set_clock_in_no_crew">Aucune équipe pour l’instant. Ajoutez des personnes dans Équipe, elles apparaîtront ici.</string>
