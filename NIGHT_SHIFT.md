@@ -40,7 +40,9 @@
 - [x] (cycle 8 review, OwnEditsAreNotSomebodyElsesTest) A phone whose clock ran behind the server lost edits without a word: a change made soon after a sync looked older than the copy just taken, so it was never sent and the next sync replaced it. Jobs, fences, price tiers and catalog prices. An edit is now always stamped later than the copy it changes. Needs the same app build. To try: set a test phone 5 minutes slow, sync, change a note, sync again.
 - [x] (cycle 8 review, same test) Faults in cycles 6 and 7, not released: typing on while a sync was out left a false "two people changed the same thing" note. After a lost reply, the phone's own earlier words came back over the newer ones; on a brand new job, everything typed since was lost. The phone now knows its own sends. That memory is gone if the app is killed in between.
 - [x] (cycle 8 review, a624) Fault in a622, not live: picking a crew and then a date on the Jobs list before the first question appeared put two questions on one dialog, and a single Yes did both. One question at a time now; the second pick is ignored. Same website deploy.
-- [ ] (cycle 8) Fence joins and photos use the phone's clock too and were not changed. Read, not tested.
+  - [x] (cycle 8) Photos too: a deleted photo could stay on other devices, and a new one's file might never reach them.
+  - [ ] (cycle 8) The joined-ends table (`RunJoin`) still uses the bare phone clock. No screen or price reads it yet; use `clockAfter` before one does.
+- [ ] (cycle 8) `./gradlew lintDebug` finishes its analysis, then hangs. Twice now, once running alone for 20 minutes. No lint result exists for this branch.
 
 **2. Asked for, not finished**
 - [ ] (c) Charging the saved card when a job is completed: the server reads `companies.auto_charge_balance`, but no screen sets it. Needs a switch, and consent wording the owner approves.

@@ -4033,4 +4033,6 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** an edit always stamped later means a phone with a slow clock now wins clashes it used to lose. Answer: it really was the later edit of the copy it changed, and a clash leaves a note.
 - **Existing test touched:** a46 pinned the old spelling of the catalog clock in a check and in its mutant. Both now name the new one, and a mutant was added for a clock that falls behind.
 - **Tests:** 9 new Kotlin, 3 new website; the old fault is planted in both files. Android: the full run passes (2160 tests, 1 skipped). Website, sandboxed: 0 fail. Gates 28/28.
-- **Not checked:** a phone, two devices, a browser, the live database. Android lint was not run.
+- **Second commit:** photos and redrawn joins on a fence use the same clock. a153 pinned the old spelling and now names the new one. Android full run and the website suite pass after it.
+- **Android lint gave no result again:** it went quiet after `lintAnalyzeDebugUnitTest` and was stopped after about 20 minutes.
+- **Not checked:** a phone, two devices, a browser, the live database.

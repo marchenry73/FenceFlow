@@ -66,8 +66,12 @@ class OwnEditsAreNotSomebodyElsesTest {
         // A fence, a tier and a catalog price are judged by the same comparison.
         assertEquals(101L, clockAfter(carried = 100L, now = 5L))
         assertEquals(500L, clockAfter(carried = 100L, now = 500L))
-        listOf("run.copy(updatedAt = clockAfter(", "tier.copy(updatedAt = clockAfter(", "item.copy(lastUpdated = clockAfter(")
+        listOf("run.copy(updatedAt = clockAfter(", "tier.copy(updatedAt = clockAfter(", "item.copy(lastUpdated = clockAfter(",
+            "run.copy(updatedAt = clockAfter(run.updatedAt, now))", "photo.copy(deletedAt = now, updatedAt = clockAfter(")
             .forEach { assertTrue(it, it in source) }
+        // Or the place a picture was stored never reaches another device.
+        val uploader = File("src/main/java/com/fenceestimator/app/cloud/JobFileUploader.kt").readText()
+        assertTrue("storagePath = remote, updatedAt = com.fenceestimator.app.data.clockAfter(photo.updatedAt)" in uploader)
         assertFalse(Regex("(job|signed)\\.copy\\([^\\n]*updatedAt = System\\.currentTimeMillis").containsMatchIn(source))
     }
 

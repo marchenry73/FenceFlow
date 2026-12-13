@@ -859,7 +859,7 @@ class Repository(private val db: AppDatabase) {
                     // untouched, so its clock does not move for nothing and a
                     // just-pulled office edit is not made to look older.
                     if (current[run.syncId] == run) continue
-                    fenceRunDao.update(run.copy(updatedAt = now))
+                    fenceRunDao.update(run.copy(updatedAt = clockAfter(run.updatedAt, now)))
                     changed++
                 }
                 changed > 0
@@ -1346,7 +1346,7 @@ class Repository(private val db: AppDatabase) {
      */
     suspend fun deletePhoto(photo: JobPhoto) = guardWrite("deletePhoto") {
         val now = System.currentTimeMillis()
-        jobPhotoDao.update(photo.copy(deletedAt = now, updatedAt = now))
+        jobPhotoDao.update(photo.copy(deletedAt = now, updatedAt = clockAfter(photo.updatedAt, now)))
     }
 
     /** Every photo, tombstones included -- for the sync only. */

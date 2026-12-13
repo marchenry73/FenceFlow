@@ -104,7 +104,7 @@ class JobFileUploader(
                         // learn where the picture is -- the same silence the
                         // missing rows caused in the first place.
                         repository.updatePhoto(
-                            photo.copy(storagePath = remote, updatedAt = System.currentTimeMillis())
+                            photo.copy(storagePath = remote, updatedAt = com.fenceestimator.app.data.clockAfter(photo.updatedAt))
                         )
                     }
                     if (toUpload != photo.filePath) {
