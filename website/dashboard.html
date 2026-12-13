@@ -585,7 +585,8 @@
     /* es/fr status + stage ("Rechazado" + "Pagado por completo") is wider
        than row 3 at 360px; a nowrap pill pushed the card sideways. Here a
        badge may wrap to two lines -- 6px corners still read as one badge. a380 */
-    #jobRows .pill,#jobRows .pill + .pill{white-space:normal;margin-left:0}
+    #jobRows .pill{white-space:normal}
+    #jobRows .pill + .pill{margin-left:0}
   }
   /* THE MATERIALS TAB ON A PHONE IS TWO LISTS OF CARDS, NOT TWO TABLES.
      "What to buy" is five columns and "By job" four; at 390px both
