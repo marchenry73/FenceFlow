@@ -603,7 +603,7 @@ private fun CompaniesTab() {
                     AdminRepository.Health.NOT_STARTED ->
                         if (c.invitedAt == null) "Not invited yet" else "Invited, never signed in"
                 },
-                c.lastActive?.let { "Last active " + it.take(10) } ?: "Never active",
+                c.lastActive?.let { "Last active " + dayHere(it) } ?: "Never active",
                 c.adminNotes,
             )
         ) {
@@ -785,9 +785,9 @@ private fun CompaniesTab() {
                         // WHAT THE LIST ALREADY KNOWS. No extra read: these come
                         // off the Company row admin_companies returned.
                         val dates = buildList {
-                            c.joinedAt?.let { add("Joined " + it.take(10)) }
-                            c.trialEndsAt?.let { add("Trial ends " + it.take(10)) }
-                            c.lastActive?.let { add("Last active " + it.take(10)) }
+                            c.joinedAt?.let { add("Joined " + dayHere(it)) }
+                            c.trialEndsAt?.let { add("Trial ends " + dayHere(it)) }
+                            c.lastActive?.let { add("Last active " + dayHere(it)) }
                             c.daysLeft?.let { add("$it days left") }
                             add("${c.people} people, ${c.jobs} jobs")
                             add("Last 30 days: ${c.activePeople30d} active, ${c.jobs30d} jobs, ${c.quotes30d} quotes")
@@ -818,7 +818,7 @@ private fun CompaniesTab() {
                         for (h in history) {
                             Column(Modifier.padding(top = Space.xs)) {
                                 Text(
-                                    (h.at?.let { it.take(10) } ?: "") + "  " +
+                                    (h.at?.let { dayHere(it) } ?: "") + "  " +
                                         h.action.lowercase() + " " + h.tableName,
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -860,13 +860,16 @@ private fun CompaniesTab() {
                                 // is 0, and a blank box writing a real zero over
                                 // a real figure is the bug the office's own save
                                 // was fixed for.
-                                monthlyPrice = price.takeIf { it.isNotBlank() }?.let { typedAmount(it) },
+                                monthlyPrice = price.takeIf { it.isNotBlank() }?.let { typedAmount(it) }
+                                    ?.takeIf { it != c.monthlyPrice },
                                 billingEmail = billing.trim().takeIf { it.isNotEmpty() },
                                 // Notes go as typed, blank included: the box is
                                 // pre-filled with what is stored, so deleting
                                 // the text is the only way to clear a note and
                                 // there is no ambiguity about what blank means.
-                                adminNotes = notes,
+                                // Left alone, they are not sent: the office may have
+                                // written some since this opened.
+                                adminNotes = notes.takeIf { it != c.adminNotes },
                             )
                                 .onSuccess { managing = null; load() }
                                 // Stays open with what was typed still in it.
@@ -1290,7 +1293,7 @@ private fun ErrorsTab() {
                 Text(
                     "${e.whereAt} - ${e.occurrences} times" +
                         (if (e.devices > 0) " on ${e.devices} phones" else "") +
-                        (e.lastSeen?.let { ", last " + it.take(10) } ?: ""),
+                        (e.lastSeen?.let { ", last " + dayHere(it) } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1366,7 +1369,7 @@ private fun DriftTab() {
                 "Office $" + String.format("%,.2f", d.officeTotal) +
                     "   Phone $" + String.format("%,.2f", d.phoneTotal),
                 "Engines " + d.officeEngine + " / " + d.phoneEngine,
-                d.notedAt?.let { "Noted " + it.take(10) } ?: "",
+                d.notedAt?.let { "Noted " + dayHere(it) } ?: "",
                 if (d.seenAt == null) "Not looked at yet" else "Seen",
                 "Job " + d.jobSyncId.take(8),
             ),
@@ -1503,7 +1506,7 @@ private fun BinTab() {
                 lines = listOfNotNull(
                     c.email?.takeIf { it.isNotBlank() },
                     "${c.people} people, ${c.jobs} jobs - all still here",
-                    c.removedAt?.let { "Removed " + it.take(10) },
+                    c.removedAt?.let { "Removed " + dayHere(it) },
                 ),
                 footer = {
                     OutlinedButton(
@@ -1603,7 +1606,7 @@ private fun ClientMailTab() {
                             if (t.unconfirmedCount > 0) append("  -  ${t.unconfirmedCount} not confirmed")
                         },
                         t.lastSubject?.takeIf { it.isNotBlank() },
-                        t.lastAt?.let { "Last " + it.take(10) },
+                        t.lastAt?.let { "Last " + dayHere(it) },
                     ),
                     footer = {
                         OutlinedButton(
@@ -1688,3 +1691,12 @@ private fun SignInsTab() {
         )
     }
 }
+
+/**
+ * The day a stored time falls on HERE, as the website shows it. Its first ten
+ * characters are the day in London, which in the evening is already tomorrow.
+ */
+internal fun dayHere(stored: String, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String =
+    com.fenceestimator.app.cloud.CloudTime.parseMillis(stored)
+        ?.let { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
+        ?: stored.take(10)
