@@ -2165,7 +2165,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     // The wizard's Build step. Its field labels reuse the template dialog's
     // tplField* keys; the template picker's last two headings reuse Settings'.
     wizTplGroupRecent:'Recent', wizTplGroupCompanyDefault:'Company default',
-    wizBuildStartFromHead:'Start from', wizBuildNoTemplates:'No templates yet — fill in the spec below and save one.',
+    wizBuildStartFromHead:'Start from', wizBuildKeepsRuns:'Fences already added keep the build they have. To change one, remove it on the Fence line step and add it again.', wizBuildNoTemplates:'No templates yet — fill in the spec below and save one.',
     wizBuildSpecHead:'The build', wizBuildGateHead:'Gate defaults for this build',
     wizBuildGateSub:'What a new gate on step 3 starts as — still editable per gate.',
     wizBuildSaveTpl:'Save as my template', wizBuildTplName:'Template name', wizBuildTplMine:'%s — mine',

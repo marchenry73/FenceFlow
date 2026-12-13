@@ -2108,7 +2108,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     wizMarkSentBtn:'Marcar como enviado', wizAllSetHead:'Todo listo',
     wizAllSetBody:'Cambie lo que quiera antes de enviarlo:', wizChangeStepBtn:'Cambiar: %s',
     wizTplGroupRecent:'Recientes', wizTplGroupCompanyDefault:'Predeterminada de la empresa',
-    wizBuildStartFromHead:'Empezar desde', wizBuildNoTemplates:'Aún no hay plantillas — complete los datos de abajo y guarde una.',
+    wizBuildStartFromHead:'Empezar desde', wizBuildKeepsRuns:'Las cercas ya añadidas conservan su diseño. Para cambiar una, quítela en el paso de la línea de cerca y añádala de nuevo.', wizBuildNoTemplates:'Aún no hay plantillas — complete los datos de abajo y guarde una.',
     wizBuildSpecHead:'La construcción', wizBuildGateHead:'Valores de portón para esta construcción',
     wizBuildGateSub:'Cómo empieza un portón nuevo en el paso 3 — se puede cambiar en cada portón.',
     wizBuildSaveTpl:'Guardar como mi plantilla', wizBuildTplName:'Nombre de la plantilla', wizBuildTplMine:'%s — mía',

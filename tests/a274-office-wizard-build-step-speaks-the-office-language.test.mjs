@@ -72,12 +72,19 @@ const TEMPLATES = [
   { sync_id: "c", name: "Mine", is_shipped: false, is_default: false, my_last_used_at: null },
 ];
 
-function render(c, spec, templates = TEMPLATES) {
+function render(c, spec, templates = TEMPLATES, runs = []) {
   const body = [groupsSrc, typesSrc, labelSrc, lockSrc, blockSrc,
     "function wizTypeBlockHtml(){ return fenceTypeBlockHtml(wiz.spec, 'wz'); }", buildSrc].join("\n");
-  return new Function("wiz", "tr", "esc", body + "\nreturn wizStepBuildHtml();")(
-    { templates, spec, templateSyncId: "b" }, trFor(c), esc);
+  return new Function("wiz", "tr", "esc", "runs", body + "\nreturn wizStepBuildHtml();")(
+    { templates, spec, templateSyncId: "b", job: { sync_id: "j" } }, trFor(c), esc, runs);
 }
+
+test("once a fence is added, the Build step says it keeps its own build", () => {
+  const spec = { fence_type: "VINYL" };
+  assert.doesNotMatch(render("es", spec), /wizBuildKeeps/);
+  assert.doesNotMatch(render("es", spec, TEMPLATES, [{ job_sync_id: "other" }]), /wizBuildKeeps/);
+  assert.match(render("es", spec, TEMPLATES, [{ job_sync_id: "j" }]), /id="wizBuildKeeps">Las cercas ya/);
+});
 
 test("the Build step and the shared fence-type block have none of the old English", () => {
   const src = code([groupsSrc, blockSrc, buildSrc, saveSrc].join("\n"));

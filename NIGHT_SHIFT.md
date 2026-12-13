@@ -2,7 +2,7 @@
 
 ## State, 12 December 2026, 19:30 (read this first)
 
-- Next free numbers: test file a611, SQL file r94.
+- Next free numbers: test file a612, SQL file r94.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - This afternoon, committed and NOT live: a603 to a605, the a532 additions, r92 (NOT APPLIED), and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
 - To go live: apply r92, deploy send-follow-ups, push the website, build the app. In any order.
@@ -17,7 +17,8 @@
 - New client wizard walked end to end. Fixed, NOT live (a610): a typed run was dropped by Next; "Change Fence line" or "Change Pricing" went back to Send at the OLD price; no templates was a dead end.
 - Office, NOT live: What to buy leaves out a customer who asked to cancel and says so; the calendar marks them, and its days keep one width; a crew member needs a name; a window that saves takes its own old warning down.
 - Phone, NOT built as a version: typed money goes through `ui/components/TypedAmount.kt`. `25/hr` was saved as $0 pay, `15%` as a 0% markup, `1,250` as $1.25, and `25,5` as 255 on supplier prices. Use it for any new amount box; never `toDoubleOrNull() ?: 0.0`. Crew, supplier, tier and catalog windows need a name.
-- [ ] New client wizard: "Change Build" from the Send step does nothing to runs already added (they keep the old type and colour), and the screen does not say so.
+- [x] New client wizard: "Change Build" now says that fences already added keep their build.
+- Settings, the job sheet and the wizard refuse a rate that cannot be right, e.g. 700% tax (a611). NOT live.
 
 ## Inventory 2026-12-12
 **Measured tonight**

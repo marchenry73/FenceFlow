@@ -2108,7 +2108,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     wizMarkSentBtn:'Marquer comme envoyé', wizAllSetHead:'Tout est prêt',
     wizAllSetBody:'Modifiez ce que vous voulez avant l’envoi :', wizChangeStepBtn:'Modifier : %s',
     wizTplGroupRecent:'Récents', wizTplGroupCompanyDefault:'Par défaut de l’entreprise',
-    wizBuildStartFromHead:'Partir de', wizBuildNoTemplates:'Aucun modèle pour l’instant — remplissez la fiche ci-dessous et enregistrez-en un.',
+    wizBuildStartFromHead:'Partir de', wizBuildKeepsRuns:'Les clôtures déjà ajoutées gardent leur modèle. Pour en changer une, retirez-la à l’étape du tracé, puis ajoutez-la de nouveau.', wizBuildNoTemplates:'Aucun modèle pour l’instant — remplissez la fiche ci-dessous et enregistrez-en un.',
     wizBuildSpecHead:'La construction', wizBuildGateHead:'Portails par défaut pour cette construction',
     wizBuildGateSub:'Ce qu’un nouveau portail de l’étape 3 reprend au départ — modifiable pour chaque portail.',
     wizBuildSaveTpl:'Enregistrer comme mon modèle', wizBuildTplName:'Nom du modèle', wizBuildTplMine:'%s — le mien',

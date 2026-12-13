@@ -26474,12 +26474,16 @@ function wizStepBuildHtml(){
       </div>
     </div>`).join('');
 
+  // Each fence carries its own build from the moment it is added, so changing
+  // it here reaches only the ones added next. Said, or nobody would know.
+  const already = runs.some(r => r.job_sync_id === wiz.job?.sync_id);
   const s = wiz.spec;
   const lockedSpacing = wizLockedSpacing(s.fence_type);
 
   // The field labels reuse the Settings template dialog's tplField* keys: the
   // two screens edit the same build template, so they name its fields alike.
   return `
+    ${already ? `<div class="msg info" id="wizBuildKeeps">${esc(tr('wizBuildKeepsRuns'))}</div>` : ''}
     <div class="panel"><h2>${esc(tr('wizBuildStartFromHead'))}</h2>
       ${groups.length ? cards : `<div class="empty">${esc(tr('wizBuildNoTemplates'))}</div>`}
     </div>
