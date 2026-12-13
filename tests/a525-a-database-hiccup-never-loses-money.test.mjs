@@ -336,10 +336,11 @@ function checkoutDb(failing) {
         if (failing === `${table}:${q.op}`) return { data: null, count: null, error: { message: "connection reset" } };
         if (q.op === "count") return { count: 1, error: null };
         if (table === "profiles") return { data: { company_id: CO, role: "OWNER" }, error: null };
+        if (q.op === "write") return { data: [{ id: CO }], error: null };
         return { data: { name: "Co", stripe_customer_id: null, stripe_subscription_id: null }, error: null };
       };
       return Object.assign(q, { select: (_c, o) => { if (o?.head) q.op = "count"; return q; }, update: () => { q.op = "write"; return q; },
-        eq: () => q, single: run, then: (ok, bad) => run().then(ok, bad) });
+        eq: () => q, is: () => q, single: run, then: (ok, bad) => run().then(ok, bad) });
     } };
 }
 async function buy(failing) {

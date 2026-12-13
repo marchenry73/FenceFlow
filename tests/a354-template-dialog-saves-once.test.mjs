@@ -54,9 +54,11 @@ function harness({ canEdit = true, plant = false, name = "Cedar 6 ft", openTpl =
     tr: (k) => k,
     db: { rpc: (fn, args) => new Promise((resolve, reject) => pending.push({ fn, args, resolve, reject })) },
     reloadTemplates: async () => { reloaded++; },
+    // Read by the two helpers for a save that got no answer. a614.
+    buildTemplates: [], wizSaveBuild: {}, wiz: null,
   };
   const names = Object.keys(env);
-  const body = plant ? stripGuard(grab("saveTplDialog")) : grab("saveTplDialog");
+  const body = grab("tplNoAnswer") + "\n" + grab("tplFindLost") + "\n" + (plant ? stripGuard(grab("saveTplDialog")) : grab("saveTplDialog"));
   const save = new Function(...names, body + "\nreturn saveTplDialog;")(...names.map((n) => env[n]));
   // The real button: a click on a disabled <button> never fires its listener.
   const click = () => ($("tplDialogSave").disabled ? undefined : save());

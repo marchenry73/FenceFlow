@@ -1,0 +1,97 @@
+# Runs the phone app's unit tests when something they depend on changes.
+#
+# tests.yml runs the website half only, so the two thousand Kotlin tests ran
+# when somebody remembered to. Like tests.yml this reports and blocks nothing,
+# and it needs no secrets: it signs nothing, publishes nothing, and builds no APK.
+#
+# A few Kotlin tests also read two numbers out of website/dashboard.html. That
+# file changes on nearly every push, so it is left out of the list below; press
+# "Run workflow" to run them after changing the PDF limits or the settings tabs.
+name: Android tests
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'gradlew'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'fixtures/pricing/**'
+      - 'tests/a29-deposit-rule-vectors.json'
+      - 'supabase_*.sql'
+      - '.github/workflows/android-tests.yml'
+  pull_request:
+    # The same list as above.
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'gradlew'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'fixtures/pricing/**'
+      - 'tests/a29-deposit-rule-vectors.json'
+      - 'supabase_*.sql'
+      - '.github/workflows/android-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      # The Firebase plugin refuses to configure without this file, and the real
+      # one is not in the repo. Debug only, so a link or release build still
+      # stops without the real one. Nothing in it is a key.
+      - name: Stand-in Firebase file
+        run: |
+          mkdir -p app/src/debug
+          cat > app/src/debug/google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "placeholder-for-unit-tests-only",
+              "storage_bucket": "placeholder-for-unit-tests-only.invalid"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                  "android_client_info": { "package_name": "com.fenceestimator.app" }
+                },
+                "oauth_client": [],
+                "api_key": [{ "current_key": "placeholder-not-a-key" }],
+                "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSON
+
+      # Through bash: gradlew is stored without its executable bit.
+      - name: Unit tests
+        run: bash ./gradlew testDebugUnitTest --console=plain
+
+      - name: Keep the report when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-report
+          path: app/build/reports/tests/testDebugUnitTest
+          retention-days: 7

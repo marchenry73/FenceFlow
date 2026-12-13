@@ -139,7 +139,7 @@ test("a quote closed and reopened is still that quote, and a line about the lett
   assert.ok(!("send_at" in w.table[0]));
   assert.match(w.said(), /No payment link\.$/);
   await w.p.closeCompose();
-  await w.p.openMailDraft("d1");
+  await w.p.openMailDraft(w.table[0].id);   // the page picks a new draft's id. a617.
   assert.equal(w.p.c().quoteSendFor, JOB);
   const plain = office();
   await plain.p.openCompose({ to: "a@example.org" });

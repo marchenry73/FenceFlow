@@ -3966,3 +3966,34 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 12 in a614, 8 in a615, 4 more in ThousandsCommaTest; each fault was reproduced. Website, sandboxed: 4923 tests, 4790 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: 2104 tests, 0 failed, 1 ignored.
 - **Slip:** commit e6e38745 (phone) was made before the website suite had run, and broke a46, which reads the Kotlin source. The next commit fixes it. Run both suites before committing phone work.
 - **Not checked:** a browser, a phone, or a connection really dropping. No native speaker has read the new Spanish and French sentence.
+
+## 2026-12-13, cycle 3: the rest of the lost replies, and two people on one field (a614, a615, SendAttemptsTest)
+- **What, office lists (a614):** a form that got no answer keeps its id, so the next press writes over that row. Opening the form afresh is a new row. `save_build_template` makes a new template's id itself, so there the next press looks for a template by that name that the page did not know.
+- **What, phone:** `SendAttempts` keeps one send id per job, address and subject until mail-send says "sent" or "failed", for ten minutes at most. A quote queued for later uses that id as the draft row's key, so a second press moves the same row.
+- **What, job sheet (a615):** Save reads the edited fields again before writing. If one differs from what the sheet opened with and from what is being saved, it shows the stored value and asks. No leaves everything as it was.
+- **Why ten minutes:** an id whose fate the server never learned can never send again, so keeping it for ever would block the letter.
+- **Strongest argument against:** a colleague who makes a template of the same name in the moment between a lost save and the retry would have theirs written over. Answer: rare, and the alternative was a duplicate every time. For a615: one more read on each save; if it fails, the save goes ahead as before.
+- **Existing tests touched:** a354 loads the two new helper functions. No assertion changed.
+- **Tests:** 37 in a614 (the old fault is planted and doubles the row), 8 in a615, 7 in SendAttemptsTest. Website, sandboxed: 4968 tests, 4835 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: 2111 tests, 0 failed, 1 ignored.
+- **Not checked:** a browser, a phone, real mail, the live database, or a connection really dropping. That `mail_drafts` takes the upsert was read from its policy, not tried. No native speaker has read the new Spanish and French.
+
+## 2026-12-13, cycle 4: independent review of cycles 1 to 3 (a616, a617)
+- **Read:** the whole diff of the five commits since 6cd3108d, with the SQL and mail-send code they rely on. The index names match. No fault found in the phone half (number boxes, SendAttempts).
+- **What, templates (a616):** the search for a lost template now also knows the wizard's own list, and a template saved before a failed job write keeps its id on the next press. This narrows cycle 3's "argument against"; a same-named template made between the lost save and the retry can still be written over.
+- **What, costs and punch items (a616):** removing or resolving the lost one forgets its id.
+- **What, email window (a617):** a "Send later" with no answer is treated as scheduled (`armed`), so a529's rule applies. A new draft has one id, picked by the page, until the server answers.
+- **Strongest argument against:** closing the window untouched after that message leaves the email scheduled, if it was. The message says so and points to Drafts.
+- **Existing tests touched:** a18 and a354 are given a page global they lacked; a529 opens the draft by its real id, not "d1". No assertion changed.
+- **Tests:** 7 in a616, 12 in a617; every fault was reproduced first. Website, sandboxed: 4987 tests, 4854 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: 2111 tests, 0 failed, 1 ignored; no Kotlin changed.
+- **Not checked:** a browser, a phone, the live database, real mail. No native speaker has read the new Spanish and French sentence.
+- **Android lint gave no result:** `./gradlew lintDebug` got through its analysis, then printed nothing for over 20 minutes and was stopped. Run it alone, with nothing else going, before the app release.
+
+## 2026-12-13, cycle 5: two tabs, one company and one subscription (a618, a619, a620)
+- **What, checkout (a618):** create-checkout-session stores a new Stripe customer only if no other tab has stored one since. After opening a checkout it lists the customer's open ones, keeps the newest, closes the rest, then asks for subscriptions again. If it can't finish that, it closes its own and gives no link.
+- **What, company (a619):** r94 adds a lock per person to `create_company_with_owner`, and hands back a company of the same name that the same owner made in the last ten minutes. NOT applied.
+- **What, email note (a620):** the note keeps one id until the server answers, like the other lists.
+- **What, CI:** `android-tests.yml` runs the Kotlin unit tests.
+- **Strongest argument against:** choosing a plan in a second tab now kills the checkout open in the first, perhaps while the card is being typed. Answer: Stripe says that page expired, and the alternative is paying twice.
+- **Existing tests touched:** a525's stand-in answers the new write. a317's exact row now includes the note's id; that expected value did change.
+- **Tests:** 7 in a618 (5 failed before the fix; 200 orderings of two requests each for one plan and for two), 4 in a619, 6 in a620. Offline suite: 567 files run, 567 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Gates 28/28.
+- **Not checked:** real Stripe, a deployed function, a browser. r94 was only compared with r75 as text: no Postgres here, and installing the throwaway one was refused. The workflow has never run on GitHub.

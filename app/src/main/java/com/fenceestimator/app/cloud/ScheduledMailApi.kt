@@ -45,6 +45,12 @@ import java.util.UUID
  */
 @Serializable
 data class CloudScheduledMail(
+    /**
+     * The row's own key, the same value as the send id. A second press after a
+     * lost reply then lands on the row already queued, with the time just
+     * chosen, instead of queueing the letter twice.
+     */
+    val id: String,
     @SerialName("company_id") val companyId: String,
     @SerialName("author_id") val authorId: String,
     /**
@@ -72,6 +78,8 @@ data class CloudScheduledMail(
 )
 
 object ScheduledMailApi {
+
+    private val attempts = SendAttempts()
 
     sealed interface Result {
         /** Queued. [sendAtMillis] is the moment it is due, for the message on screen. */
@@ -114,7 +122,10 @@ object ScheduledMailApi {
             return Result.Failed("That is more than a year away.")
         }
 
+        val letter = SendAttempts.letter(jobSyncId, toAddress, subject)
+        val sendId = attempts.idFor(letter, nowMillis) { UUID.randomUUID().toString() }
         val row = CloudScheduledMail(
+            id = sendId,
             companyId = company,
             authorId = uid,
             toText = toAddress.trim(),
@@ -122,13 +133,14 @@ object ScheduledMailApi {
             body = body,
             jobSyncId = jobSyncId.takeIf { it.isNotBlank() },
             sendAt = CloudTime.format(sendAtMillis),
-            clientSendId = UUID.randomUUID().toString(),
+            clientSendId = sendId,
             hideCtaUrl = true,
             quoteSendFor = jobSyncId.takeIf { it.isNotBlank() },
         )
 
         return runCatching {
-            SupabaseModule.client.postgrest.from("mail_drafts").insert(row)
+            SupabaseModule.client.postgrest.from("mail_drafts").upsert(row) { onConflict = "id" }
+            attempts.answered(letter)
             Result.Ok(sendAtMillis) as Result
         }.getOrElse { e ->
             // RLS refusing this is the expected failure for a crew phone, and
