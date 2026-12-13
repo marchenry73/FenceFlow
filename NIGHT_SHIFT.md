@@ -14,6 +14,8 @@
 - [x] A second reader went through the phone/office sync before release. Fixed: a settings save that waited behind a pull; a job given to somebody the phone had not heard of yet; a drawing's scale, a date or a held-up mark that came back after being emptied; a half-finished save in Settings and the staff editor; "still owed" on a cancelled job with no kept amount. Not every fix has its own test: the waiting save, the cancelled job and the two newly-allowed-to-see-money cases were checked by reading.
 - [x] Rare: when one table had a real error AND the lines timed out in the same pull, the phone counted the lines as arrived and could send one price from old lines. EntitySync.linesTimedOut.
 - [x] Staff admin (a634, AdminDayTest): adding a company again after a lost answer or a failed invitation made a second one, on the website and the phone. On the phone, a save refused because the second factor had lapsed looked saved; a list that failed had no way to try again; the audit log, client mail and failed sign-ins showed London time.
+- [x] Office (a635, a262): a refused removal says so, and an unfinished client no longer pushes the prices off a phone. Staff admin (a636): messages of the client that was pressed, long links fit, dates in the page language.
+- [ ] Live feed on the phone (RealtimeWatcher): waits for the sign-in, gives up on a dead join after 45 s. Compiles and its source test passes, but nobody has watched it on a real phone: change a job in the office and the open phone should follow within seconds.
 - [x] Office on a phone: the top bar ran off the side in French; the account button is a person with the address in its menu.
 - Once an app with database version 60 is released its columns may never change. Anything more is 61.
 
@@ -86,7 +88,7 @@
 ## State, 12 December 2026, 19:30
 
 - 13 December, day shift: r94 and supabase_admin_drift_mark_seen_patch.sql are APPLIED on the live database. Do not run them again. Still waiting on the owner: deploy create-checkout-session (a618).
-- Next free numbers: test file a632, SQL file r95.
+- Next free numbers: test file a637, SQL file r95.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - The afternoon of 12 December, LIVE that evening: a603 to a611, the a532 additions, r92 and r93 (both applied), send-follow-ups, and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
 - The app went to the owner's company only. Everyone else is still on 1.1350.
