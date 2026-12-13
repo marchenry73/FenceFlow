@@ -188,6 +188,9 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
     val sendBlockers = buildList {
         if (legalGap) add(SendBlocker.LEGAL)
         if (unverified.isNotEmpty()) add(SendBlocker.UNVERIFIED_PRICES)
+        // Labour only, and it reads like a finished quote. Asked, not
+        // refused: the customer may be supplying the materials.
+        if (EstimateEngine.hasFenceWithNoMaterials(currentJob, runs, totals)) add(SendBlocker.NO_MATERIALS)
     }
     var showPreSendCheck by remember { mutableStateOf(false) }
     val sendLock = estimateSendLock(job = currentJob, runs = runs, totals = totals)
@@ -372,6 +375,12 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
                     // One paragraph per problem, in the order they would hurt:
                     // a price the customer will hold you to, then paperwork
                     // that may not hold up.
+                    if (SendBlocker.NO_MATERIALS in sendBlockers) {
+                        Text(
+                            stringResource(R.string.warn_no_materials),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     if (SendBlocker.UNVERIFIED_PRICES in sendBlockers) {
                         Text(
                             stringResource(R.string.presend_unverified_body, unverified.size),
@@ -1839,7 +1848,7 @@ private fun ExportSection(
 }
 
 /** What a document can be carrying that a customer should not receive quietly. */
-private enum class SendBlocker { LEGAL, UNVERIFIED_PRICES }
+private enum class SendBlocker { LEGAL, UNVERIFIED_PRICES, NO_MATERIALS }
 
 @Composable
 private fun EditLineItemDialog(

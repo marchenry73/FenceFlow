@@ -214,6 +214,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobSecMail:'Correo', jobMailEmailBtn:'Escribir al cliente',
     jobMailNoEmail:'Primero añada arriba el correo del cliente.',
     jobQuoteMailBtn:'Enviar el presupuesto',
+    qNoMaterials:'Este trabajo no tiene materiales con precio, así que el total cubre solo la mano de obra. Revíselo antes de enviar el presupuesto. Si el cliente pone los materiales, puede ignorar este aviso.',
     jobQuoteNoPhone:'Este trabajo no tiene teléfono: quien abra el enlace puede aprobarlo sin verificación.',
     quoteSentStampFailed:'El correo se envió, pero el trabajo no se pudo marcar como enviado. Abra el trabajo otra vez y pulse «Marcar como enviado».',
     jobMailBadEmail:'El correo de arriba no es una dirección a la que FenceFlowApp pueda escribir.',

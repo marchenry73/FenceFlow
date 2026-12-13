@@ -214,6 +214,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     jobSecMail:'E-mails', jobMailEmailBtn:'Écrire au client',
     jobMailNoEmail:'Ajoutez d’abord le courriel du client ci-dessus.',
     jobQuoteMailBtn:'Envoyer le devis',
+    qNoMaterials:'Aucun matériau n’est chiffré sur ce chantier : le total ne couvre que la main-d’œuvre. Vérifiez-le avant d’envoyer le devis. Si le client fournit les matériaux, vous pouvez ignorer cet avis.',
     jobQuoteNoPhone:'Aucun téléphone sur ce chantier : quiconque ouvre le lien peut l’approuver sans contrôle.',
     quoteSentStampFailed:'Le courriel est parti, mais le chantier n’a pas pu être marqué comme envoyé. Rouvrez le chantier et appuyez sur « Marquer comme envoyé ».',
     jobMailBadEmail:'Le courriel ci-dessus n’est pas une adresse à laquelle FenceFlowApp peut écrire.',

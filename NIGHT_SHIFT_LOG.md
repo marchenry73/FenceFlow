@@ -4046,3 +4046,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing tests touched:** none.
 - **Tests:** 7 new. The old fault was read in the code, not reproduced: the sync cannot run in a unit test, so the rule is tested on its own and its wiring by reading the source. Android: the full run passes. Website, sandboxed: 0 fail; the one X is a known to-do test.
 - **Not checked:** a phone, two devices, the live database.
+- **Second commit, a fence with no materials (a625, a26):** the phone asks before the contract goes, and before a quote is texted, emailed or scheduled. The office shows a note beside the quote link. Neither asks again once the customer has agreed.
+  - **Choice:** a26 carried a to-do for a lock on the send buttons. It asks instead, because the warning on that same screen says a customer who supplies the materials is fine. That to-do, and the pin saying the gap was still there, are replaced by tests of the question.
+  - **Strongest argument against:** a question can be tapped through, and an accepted quote is binding. Answer: so can the one about unchecked prices, and a lock would stop honest labour-only jobs.
+  - **Existing tests touched:** a26 as above; a507 is given the new paint function. No other assertion changed.
+  - **Tests:** 5 in a625, 2 in a26. Website, sandboxed: 0 fail. Gates 28/28. Android: the full run passes.
+  - **Not checked:** the dialogs on a phone, the note in a browser, light and dark, 360px. If the office cannot load a job's lines, the note shows although the job may have some, like the empty Materials list beside it. No native speaker has read the new Spanish and French sentence.

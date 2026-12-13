@@ -308,6 +308,21 @@ fun JobDetailScreen(
         return answer.await()
     }
 
+    // The same shape for the other thing worth saying before a price leaves:
+    // a fence with no materials on it quotes labour alone and looks finished.
+    // Asked, not refused, because some customers supply the materials. Once
+    // the customer has agreed, the price is settled and there is nothing to ask.
+    var noMaterialsAsk by remember {
+        mutableStateOf<kotlinx.coroutines.CompletableDeferred<Boolean>?>(null)
+    }
+    suspend fun mayGoWithoutMaterials(job: Job): Boolean {
+        if (JobMoney.isAccepted(job)) return true
+        if (!EstimateEngine.hasFenceWithNoMaterials(job, runs, jobTotals)) return true
+        val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        noMaterialsAsk = answer
+        return answer.await()
+    }
+
     // The order of the sections below, in one place. Some are hidden from crew
     // accounts, so a hardcoded index would land on the wrong card for them.
     //
@@ -765,6 +780,7 @@ fun JobDetailScreen(
                 OutlinedButton(
                     onClick = {
                         scope.launch {
+                            if (!mayGoWithoutMaterials(j)) return@launch
                             if (!mayGoWithoutAPhone(j.phone)) return@launch
                             val link = quoteLinkFor(context, app, session.signedIn, j.syncId)
                             val url = (link as? QuoteLink.Ready)?.url
@@ -1067,6 +1083,7 @@ fun JobDetailScreen(
                     OutlinedButton(
                         onClick = {
                             scope.launch {
+                                if (!mayGoWithoutMaterials(j)) return@launch
                                 if (!mayGoWithoutAPhone(j.phone)) return@launch
                                 // The same three-way answer the share button
                                 // gets, so "no signal" is never blamed for a
@@ -1206,6 +1223,7 @@ fun JobDetailScreen(
                        place for that link check to rot. */
                     val scheduleAt: (Long) -> Unit = { millis ->
                         scope.launch {
+                            if (!mayGoWithoutMaterials(j)) return@launch
                             if (!mayGoWithoutAPhone(j.phone)) return@launch
                             val link = quoteLinkFor(context, app, session.signedIn, j.syncId)
                             val url = (link as? QuoteLink.Ready)?.url
@@ -2011,6 +2029,25 @@ fun JobDetailScreen(
             },
             dismissButton = {
                 OutlinedButton(onClick = { viewModel.dismissHideDeclined() }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
+    // The question mayGoWithoutMaterials asks, in the words the estimate uses.
+    noMaterialsAsk?.let { ask ->
+        AlertDialog(
+            onDismissRequest = { noMaterialsAsk = null; ask.complete(false) },
+            title = { Text(stringResource(R.string.presend_title)) },
+            text = { Text(stringResource(R.string.warn_no_materials)) },
+            confirmButton = {
+                Button(onClick = { noMaterialsAsk = null; ask.complete(true) }) {
+                    Text(stringResource(R.string.contract_legal_gap_send))
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { noMaterialsAsk = null; ask.complete(false) }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }

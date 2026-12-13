@@ -4867,6 +4867,7 @@
       <p class="sub" id="q_valid" style="display:none"></p>
       <div id="q_declined" style="display:none"></div>
       <div class="msg err" id="q_block" style="display:none"></div>
+      <div class="note" id="q_nomaterials" role="status" style="display:none;margin:9px 0 0"></div>
       <p class="sub" id="q_provisional" style="display:none;margin-top:9px"></p>
     </div>
 
@@ -25448,6 +25449,32 @@ function paintJobRuns(){
    time clocked." for a job that has hours). */
 let jobLedgerFor = null;
 
+/* A fence to build with no materials priced: the total is labour alone and
+   reads like a finished quote. EstimateEngine.hasFenceWithNoMaterials, which
+   the phone asks about before it sends. `li` is the job's own lines, loaded. */
+function fenceWithNoMaterials(job, allRuns, li){
+  const materials = (li || []).reduce((s, i) =>
+    s + (Number(i.quantity) || 0) * (Number(i.supplier_unit_price ?? i.unit_price) || 0), 0);
+  if (!job || materials > 0.005) return false;
+  const noScale = job.survey_storage_path != null && job.calibration_pixels_per_foot == null;
+  return (allRuns || []).some(r => r && r.job_sync_id === job.sync_id && !r.deleted_at && !r.is_teardown
+    && (Number(r.manual_linear_feet) > 0
+      || (!noScale && (decodeRunPoints(r.points_encoded).length >= 2 || decodeRunGates(r.gates_encoded).length > 0))));
+}
+
+/* Said beside the quote link, and it blocks nothing: some customers supply the
+   materials. Not once the customer has agreed or the job is over. */
+function paintNoMaterials(li){
+  const box = $('q_nomaterials');
+  if (!box) return;
+  const j = openJob;
+  // Somebody who may not see prices is not given the lines: that is not "none".
+  const show = canSeeMoney() && !j.quote_approved_at && !j.signed_at && !j.cancelled_at
+    && fenceWithNoMaterials(j, runs, li);
+  box.style.display = show ? 'block' : 'none';
+  box.textContent = show ? tr('qNoMaterials') : '';
+}
+
 /* Materials, deposit and balance, expenses, delivery costs, time, progress. */
 function paintJobLedger(){
   if (!openJob) return;
@@ -25460,6 +25487,7 @@ function paintJobLedger(){
       <td class="num">${money(i.unit_price)}</td><td class="num">${money((i.quantity||0)*(i.unit_price||0))}</td></tr>`).join('')}
     </tbody></table></div><div class="li-total"><span>${esc(tr('jobItemsMaterials'))}</span><span>${money(liTotal)}</span></div>`
     : `<div class="empty">${esc(tr('jobItemsEmpty'))}</div>`;
+  paintNoMaterials(li);
 
   // Deposit and balance straight off the job row and the same balance math
   // the job header already shows -- no pricing call needed for these two,

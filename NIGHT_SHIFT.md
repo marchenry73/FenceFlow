@@ -42,6 +42,8 @@
 - [x] (cycle 8 review, a624) Fault in a622, not live: picking a crew and then a date on the Jobs list before the first question appeared put two questions on one dialog, and a single Yes did both. One question at a time now; the second pick is ignored. Same website deploy.
   - [x] (cycle 8) Photos too: a deleted photo could stay on other devices, and a new one's file might never reach them.
   - [ ] (cycle 8) The joined-ends table (`RunJoin`) still uses the bare phone clock. No screen or price reads it yet; use `clockAfter` before one does.
+- [x] (cycle 9, a625, a26) A fence with no materials priced quotes labour only and looks finished; the engine's own note gives $800 for what should be $2,120. Only a card in the estimate's list said so. The phone now asks before it sends the contract, or texts, emails or schedules the quote. The office says it on the job sheet, beside the quote link. Neither blocks: some customers supply the materials. No SQL. OWNER: same app build, same website deploy. By eye: both dialogs and the yellow note, light and dark, at 360px, en/es/fr.
+  - [ ] (cycle 9) The new client wizard's last step doesn't say it. It also doesn't name unchecked prices, which the job sheet does.
 - [ ] (cycle 8) `./gradlew lintDebug` finishes its analysis, then hangs. Twice now, once running alone for 20 minutes. No lint result exists for this branch.
 
 **2. Asked for, not finished**
@@ -74,7 +76,7 @@
 
 ## State, 12 December 2026, 19:30
 
-- Next free numbers: test file a625, SQL file r95.
+- Next free numbers: test file a626, SQL file r95.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - The afternoon of 12 December, LIVE that evening: a603 to a611, the a532 additions, r92 and r93 (both applied), send-follow-ups, and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
 - The app went to the owner's company only. Everyone else is still on 1.1350.
