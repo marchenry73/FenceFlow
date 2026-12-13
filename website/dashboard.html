@@ -543,6 +543,7 @@
   .jb select,.jb input[type=date]{width:auto;padding:6px 9px;font-size:13px}
   .jb .spacer{margin-left:auto}
   td.selcol,th.selcol{width:34px;padding-right:0}
+  #jobRows .pill + .pill{margin-left:4px}
   td.selcol input,th.selcol input{width:auto;cursor:pointer;margin:0}
   /* THE JOBS LIST ON A PHONE IS A STACK OF CARDS, NOT A TABLE. Eight
      columns at 390px made a table about 850px wide inside a ~320px box:
@@ -569,7 +570,7 @@
     #jobRows td.jc-cust{grid-column:2 / span 3;grid-row:1;min-width:0;overflow-wrap:anywhere}
     #jobRows td.jc-addr{grid-column:2 / span 3;grid-row:2;min-width:0;overflow-wrap:anywhere;
       color:var(--text-secondary);font-size:13px}
-    #jobRows td.jc-status{grid-column:2;grid-row:3}
+    #jobRows td.jc-status{grid-column:2;grid-row:3;display:flex;flex-wrap:wrap;gap:4px}
     #jobRows td.jc-stage{grid-column:3 / span 3;grid-row:3}
     /* On its own line: beside two badges it was wider than a 360px phone, and
        the prices went off the right edge. No date, no line. */
@@ -584,7 +585,7 @@
     /* es/fr status + stage ("Rechazado" + "Pagado por completo") is wider
        than row 3 at 360px; a nowrap pill pushed the card sideways. Here a
        badge may wrap to two lines -- 6px corners still read as one badge. a380 */
-    #jobRows .pill{white-space:normal}
+    #jobRows .pill,#jobRows .pill + .pill{white-space:normal;margin-left:0}
   }
   /* THE MATERIALS TAB ON A PHONE IS TWO LISTS OF CARDS, NOT TWO TABLES.
      "What to buy" is five columns and "By job" four; at 390px both
@@ -13386,8 +13387,8 @@ function renderJobs(){
       <td class="jc-cust"><strong>${esc(j.customer_name)||tr('jobUntitled')}</strong></td>
       <td class="jc-addr">${esc(j.address)||tr('jobNoValue')}</td>
       <td class="jc-status"><span class="pill ${esc(j.status)}">${esc(jobStatusLabel(j.status))}</span>
-        ${j.cancelled_at ? '<span class="pill no" style="margin-left:4px;white-space:nowrap">'+esc(tr('jobCancelledBadge'))+'</span>' : ''}
-        ${j.wizard_step ? '<span class="pill" style="background:var(--warn-bg);color:var(--warn-fg);margin-left:4px;white-space:nowrap">'+esc(tr('jobWizardBadge'))+'</span>' : ''}</td>
+        ${j.cancelled_at ? '<span class="pill no">'+esc(tr('jobCancelledBadge'))+'</span>' : ''}
+        ${j.wizard_step ? '<span class="pill" style="background:var(--warn-bg);color:var(--warn-fg)">'+esc(tr('jobWizardBadge'))+'</span>' : ''}</td>
       <td class="jc-stage"><span class="pill na">${esc(stageLabel(stageOf(j)))}</span></td>
       <td class="jc-date${j.scheduled_date?'':' jc-none'}">${j.scheduled_date?d(j.scheduled_date).toLocaleDateString(dateLocale()):'—'}</td>
       <td class="jobTotalCell num"${seeMoneyHere?'':' style="display:none"'}>${seeMoneyHere?money(contractTotalOf(j)||0):''}</td>
@@ -27493,9 +27494,9 @@ function wizRenderEstimateResult(){
       <div class="sub" style="margin-bottom:6px">${esc(tr('wizNoMatchOn', u.role,
         run ? (run.label || tr('opUntitledRun')) : tr('wizARunWord'), wizFenceTypeLabel(ft)))}</div>
       <div class="wiz-row3">
-        <div><label>${esc(tr('ciLabelName'))}</label><input id="wz_cat_name_${i}" placeholder="${esc(tr('wizEstCatNamePh'))}"></div>
-        <div><label>${esc(tr('ciLabelUnit'))}</label><input id="wz_cat_unit_${i}" value="EA"></div>
-        <div><label>${esc(tr('ciLabelPrice'))}</label><input id="wz_cat_price_${i}" type="number" step="0.01"></div>
+        <div><label for="wz_cat_name_${i}">${esc(tr('ciLabelName'))}</label><input id="wz_cat_name_${i}" placeholder="${esc(tr('wizEstCatNamePh'))}"></div>
+        <div><label for="wz_cat_unit_${i}">${esc(tr('ciLabelUnit'))}</label><input id="wz_cat_unit_${i}" value="EA"></div>
+        <div><label for="wz_cat_price_${i}">${esc(tr('ciLabelPrice'))}</label><input id="wz_cat_price_${i}" type="number" step="0.01"></div>
       </div>
       <button class="btn btn-sm" type="button" data-add-cat="${i}" data-role="${esc(u.role)}" data-ft="${esc(ft)}"
         style="margin-top:8px">${esc(tr('wizEstAddCatBtn'))}</button>

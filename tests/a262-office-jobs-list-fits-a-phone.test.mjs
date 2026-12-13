@@ -120,3 +120,13 @@ test("print keeps the table", () => {
     }
   }
 });
+
+// 13 Dec 2026: the "finish setup" badge was kept on one line by its own style,
+// so one unfinished client pushed every price off a 360px phone in Spanish.
+test("no badge in a jobs row is forced onto one line", () => {
+  const page = readFileSync("website/dashboard.html", "utf8");
+  const at = page.indexOf("$('jobRows').innerHTML=shown.map");
+  const row = page.slice(at, page.indexOf(".join('')", at));
+  assert.ok(row.includes("jobWizardBadge"));
+  assert.doesNotMatch(row, /nowrap/);
+});
