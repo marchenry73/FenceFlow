@@ -6,11 +6,15 @@ import com.fenceestimator.app.data.SettingsStore
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 /**
@@ -146,25 +150,50 @@ object SettingsSync {
     // phone's "I have nothing to say about markup" into the company's stored
     // answer, and handing every other phone the null this fix exists to refuse.
     // [toCloud] never produces a null today; this makes it impossible to start.
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
+    internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
 
-    /** Pushes the company-level settings up. Device-only fields are left behind. */
-    suspend fun push(profile: BusinessProfile): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            val payload = json.encodeToString(CloudSettings.serializer(), profile.toCloud())
+    /** One at a time: a push and a pull both read and write what the cloud is known to hold. */
+    private val turn = Mutex()
+
+    /**
+     * Pushes the company-level settings changed on this phone. Device-only
+     * fields are left behind.
+     *
+     * Only the changed ones ([settingsToPush]): this used to send every
+     * setting the phone held, so saving a review message put last week's
+     * markup back over the one the office had set since.
+     */
+    suspend fun push(store: SettingsStore, profile: BusinessProfile): Result<Unit> = withContext(Dispatchers.IO) {
+        turn.withLock { send(store, profile) }
+    }
+
+    private suspend fun send(store: SettingsStore, profile: BusinessProfile): Result<Unit> = runCatching {
+        val mine = companySnapshot(profile)
+        val base = decodeBase(store.companyBase())
+        val changed = settingsToPush(mine, base)
+        if (changed.isNotEmpty()) {
             SupabaseModule.client.postgrest.rpc(
                 "save_company_settings",
-                buildJsonObject { put("new_settings", json.parseToJsonElement(payload)) }
+                buildJsonObject { put("new_settings", changed) }
             )
-            Unit
         }
+        // Typed on while this was out: still unsent, and the next push has it.
+        val nothingSince = companySnapshot(store.profile.first()) == mine
+        store.recordCompanyBase(JsonObject(base.orEmpty() + changed).toString(), sent = nothingSince)
     }
+
+    private fun decodeBase(stored: String?): JsonObject? =
+        stored?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }
 
     /**
      * Pulls company settings down and writes them into the local store,
      * preserving this device's own theme, language, and Square credentials.
      */
     suspend fun pull(store: SettingsStore, companyId: String): Result<Boolean> = withContext(Dispatchers.IO) {
+        turn.withLock { take(store, companyId) }
+    }
+
+    private suspend fun take(store: SettingsStore, companyId: String): Result<Boolean> =
         runCatching {
             // company_settings carries labor_rate, markup and min_job_charge --
             // the INPUTS a price is built from -- so the whole row is now hidden
@@ -199,17 +228,83 @@ object SettingsSync {
             // setting they had changed revert after an update and reasonably
             // concluded the save was broken. It was not: it was being
             // overwritten by an older copy.
-            if (!cloudIsNewer(row.updatedAt, local.updatedAt)) return@runCatching false
+            //
+            // That clock now only decides for a phone with no record of what
+            // the cloud held, and between two people who changed the same
+            // setting. Everything else is settled setting by setting.
+            val base = decodeBase(store.companyBase())
+            val unsent = store.hasUnsentCompanyEdit()
+            val next = pulledSettings(local, row.settings, base, unsent, cloudIsNewer(row.updatedAt, local.updatedAt))
+                ?: return@runCatching false
 
             // Newer is not the same as complete, and that gap was the bug. The
             // row that wins here may carry two keys out of twenty-three -- the
             // office saving one thing stamps updated_at for all of them. The
             // merge is per-field for exactly that reason: winning the timestamp
             // earns the cloud the fields it actually sent, and nothing else.
-            store.save(local.mergedWith(row.settings), stamp = false)
-            true
+            if (next.profile != local) store.save(next.profile, stamp = false)
+            store.recordCompanyBase(next.base.toString(), sent = base == null)
+            // A save made with no signal used to stay on this phone for good.
+            if (base != null && unsent) send(store, next.profile)
+            next.profile != local
         }
-    }
+}
+
+/** The company settings on this phone, as a push would send them. */
+internal fun companySnapshot(profile: BusinessProfile): JsonObject =
+    SettingsSync.json.encodeToJsonElement(CloudSettings.serializer(), profile.toCloud()).jsonObject
+
+/**
+ * The settings in [mine] that differ from what the cloud is known to hold.
+ * Null [base]: not known, so all of them, as every push used to. A setting the
+ * cloud has never had differs, and goes.
+ */
+internal fun settingsToPush(mine: JsonObject, base: JsonObject?): JsonObject =
+    if (base == null) mine else JsonObject(mine.filter { (key, value) -> base[key] != value })
+
+/** What a pull leaves on the phone, and what it then knows the cloud holds. */
+internal class PulledSettings(val profile: BusinessProfile, val base: JsonObject)
+
+/**
+ * [local] after taking [cloud], keeping what was changed here and not sent.
+ * Where both sides changed the same setting the newer one stands. Null when
+ * there is nothing to go by ([base] is null) and this phone's copy is newer.
+ */
+internal fun pulledSettings(
+    local: BusinessProfile,
+    cloud: CloudSettings,
+    base: JsonObject?,
+    unsent: Boolean,
+    cloudNewer: Boolean
+): PulledSettings? {
+    if (base == null && !cloudNewer) return null
+    val taken = local.mergedWith(cloud)
+    val said = SettingsSync.json.encodeToJsonElement(CloudSettings.serializer(), cloud).jsonObject.keys
+    val theirs = companySnapshot(taken)
+    val known = JsonObject(theirs.filterKeys { it in said })
+    if (base == null || !unsent) return PulledSettings(taken, known)
+
+    val kept = settingsToPush(companySnapshot(local), base)
+        .filterKeys { key -> !(cloudNewer && key in said && theirs[key] != base[key]) }
+    return PulledSettings(taken.with(JsonObject(theirs + kept)), known)
+}
+
+/** This profile with the company settings of [snapshot], which must be a whole one ([companySnapshot]). */
+private fun BusinessProfile.with(snapshot: JsonObject): BusinessProfile =
+    mergedWith(SettingsSync.json.decodeFromJsonElement(CloudSettings.serializer(), snapshot))
+
+/**
+ * What the settings screen saves. It holds a copy of everything from the
+ * moment it was opened, so only what was changed on it ([form] against
+ * [opened]) goes over [stored], which the office may have changed since.
+ */
+internal fun settingsFormOver(form: BusinessProfile, opened: BusinessProfile, stored: BusinessProfile): BusinessProfile {
+    val typed = companySnapshot(form)
+    val before = companySnapshot(opened)
+    val now = companySnapshot(stored)
+    return form.with(JsonObject(typed.mapValues { (key, value) -> if (before[key] == value) now[key] ?: value else value }))
+        // No screen here sets the company's gate rate.
+        .copy(defaultGateRatePerFt = stored.defaultGateRatePerFt)
 }
 
 /**

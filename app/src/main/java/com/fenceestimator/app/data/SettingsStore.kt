@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "business_settings")
@@ -323,6 +324,7 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit {
             it[Keys.PRICES_REVIEWED] = true
             it[Keys.UPDATED_AT] = System.currentTimeMillis()
+            it[Keys.COMPANY_UNSENT] = true
         }
     }
 
@@ -773,6 +775,9 @@ class SettingsStore(private val context: Context) {
         val SNAP_INTRO_SEEN = androidx.datastore.preferences.core.booleanPreferencesKey("snap_intro_seen")
         val OWNER_CLOCK_IN = androidx.datastore.preferences.core.booleanPreferencesKey("owner_clock_in")
         val UPDATED_AT = androidx.datastore.preferences.core.longPreferencesKey("settings_updated_at")
+        /** See [companyBase] and [hasUnsentCompanyEdit]. Both go with the rest in [clearAllPrefs]. */
+        val COMPANY_BASE = stringPreferencesKey("company_settings_base")
+        val COMPANY_UNSENT = booleanPreferencesKey("company_settings_unsent")
         val TAX_RATE = doublePreferencesKey("tax_rate")
         val MARKUP = doublePreferencesKey("markup")
         val POST_SPACING = floatPreferencesKey("post_spacing")
@@ -936,6 +941,26 @@ class SettingsStore(private val context: Context) {
      */
     suspend fun save(profile: BusinessProfile, stamp: Boolean = true) {
         val toWrite = if (stamp) profile.copy(updatedAt = System.currentTimeMillis()) else profile
-        context.dataStore.edit { writeProfile(it, toWrite, fromCloud = !stamp) }
+        context.dataStore.edit {
+            writeProfile(it, toWrite, fromCloud = !stamp)
+            if (stamp) it[Keys.COMPANY_UNSENT] = true
+        }
+    }
+
+    /**
+     * The company settings as this phone last knew them to be in the cloud
+     * (SettingsSync), or null when it has never found out.
+     */
+    suspend fun companyBase(): String? = context.dataStore.data.first()[Keys.COMPANY_BASE]
+
+    /** Somebody saved here and the cloud has not taken it yet. */
+    suspend fun hasUnsentCompanyEdit(): Boolean = context.dataStore.data.first()[Keys.COMPANY_UNSENT] == true
+
+    /** Bookkeeping, never an edit: [Keys.UPDATED_AT] does not move. */
+    suspend fun recordCompanyBase(base: String, sent: Boolean) {
+        context.dataStore.edit {
+            it[Keys.COMPANY_BASE] = base
+            if (sent) it[Keys.COMPANY_UNSENT] = false
+        }
     }
 }

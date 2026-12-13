@@ -6,6 +6,7 @@ import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.Manufacturer
 import com.fenceestimator.app.data.PricingTier
 import com.fenceestimator.app.cloud.SettingsSync
+import com.fenceestimator.app.cloud.settingsFormOver
 import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.SettingsStore
@@ -89,13 +90,16 @@ class SettingsViewModel(
      * states at length why flipping it on without per-screen work would trade
      * "silently wrong" for "crashes, at random, per screen", and that reasoning
      * is unchanged. This closes the one write that escapes the demo entirely.
+     *
+     * @param opened what the screen held when it opened, or last saved.
      */
-    fun save(profile: BusinessProfile) {
+    fun save(profile: BusinessProfile, opened: BusinessProfile) {
         appScope.launch {
+            val stored = settingsStore.profile.first()
             val profile = if (guestDemo()) {
-                profile.guestEditableOver(settingsStore.profile.first())
+                profile.guestEditableOver(stored)
             } else {
-                profile
+                settingsFormOver(profile, opened, stored)
             }
             // Local write first and uncancellable: settings must survive even if
             // the cloud is unreachable or the user backs out immediately. This
@@ -117,7 +121,7 @@ class SettingsViewModel(
             // not be reached at all. Ask the Result that push actually hands
             // back.
             val synced = if (SupabaseModule.isConfigured) {
-                SettingsSync.push(profile).isSuccess
+                SettingsSync.push(settingsStore, profile).isSuccess
             } else {
                 true // Nothing to sync to, so the local save is the whole story.
             }

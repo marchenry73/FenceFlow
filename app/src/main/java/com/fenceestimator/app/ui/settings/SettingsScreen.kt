@@ -232,7 +232,7 @@ fun SettingsScreen(
     androidx.compose.runtime.LaunchedEffect(local) {
         if (local == lastSaved) return@LaunchedEffect
         kotlinx.coroutines.delay(1_200)
-        viewModel.save(local)
+        viewModel.save(local, lastSaved)
         lastSaved = local
     }
 
@@ -246,7 +246,7 @@ fun SettingsScreen(
     val saved = androidx.compose.runtime.rememberUpdatedState(lastSaved)
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
-            if (pending.value != saved.value) viewModel.save(pending.value)
+            if (pending.value != saved.value) viewModel.save(pending.value, saved.value)
         }
     }
 
@@ -1102,7 +1102,7 @@ fun SettingsScreen(
                 // screen afterwards reads as "did that work?" and invites a
                 // second press.
                 Button(
-                    onClick = { viewModel.save(local); onBack() },
+                    onClick = { viewModel.save(local, lastSaved); onBack() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(stringResource(R.string.settings_save))

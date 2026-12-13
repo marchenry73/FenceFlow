@@ -797,6 +797,7 @@ fun JobsListScreen(
                                                 // company already answered.
                                                 runCatching {
                                                     com.fenceestimator.app.cloud.SettingsSync.push(
+                                                        app.settingsStore,
                                                         app.settingsStore.profile.first()
                                                     )
                                                 }
@@ -813,6 +814,7 @@ fun JobsListScreen(
                                                 // company already answered.
                                                 runCatching {
                                                     com.fenceestimator.app.cloud.SettingsSync.push(
+                                                        app.settingsStore,
                                                         app.settingsStore.profile.first()
                                                     )
                                                 }
