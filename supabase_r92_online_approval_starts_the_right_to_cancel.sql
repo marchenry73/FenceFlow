@@ -1,5 +1,5 @@
 -- r92: approving a quote online starts the three business days to cancel
--- NOT APPLIED. Written 12 December 2026 on the owner's decision of the same day
+-- APPLIED to production 2026-12-12. Written 12 December 2026 on the owner's decision of the same day
 -- (NIGHT_SHIFT.md, 'Owner decisions' item 8). Additive: no table or column changes.
 --
 -- BEFORE: a job approved on the quote page, with no signed contract, had no

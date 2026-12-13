@@ -1,5 +1,5 @@
 -- r93: changing the drawing asks for a new approval on a job with no saved scale too
--- NOT APPLIED. Written 12 December 2026. Additive: no table or column changes.
+-- APPLIED to production 2026-12-12. Written 12 December 2026. Additive: no table or column changes.
 --
 -- BEFORE: a job drawn on the plain grid and never given a scale is priced at 20
 -- units a foot (DrawingScale.kt, pricing/load.ts), but the approval check measured

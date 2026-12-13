@@ -4,11 +4,11 @@
 
 - Next free numbers: test file a612, SQL file r94.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
-- This afternoon, committed and NOT live: a603 to a605, the a532 additions, r92 (NOT APPLIED), and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
-- To go live: apply r92, deploy send-follow-ups, push the website, build the app. In any order.
+- The afternoon of 12 December, LIVE that evening: a603 to a611, the a532 additions, r92 and r93 (both applied), send-follow-ups, and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
+- The app went to the owner's company only. Everyone else is still on 1.1350.
 - Found this afternoon and fixed: a customer who already had their quote could get the "someone will be in touch shortly" letter.
 - Owner decisions 5 to 8 are all built.
-- Also NOT live: r93 (NOT APPLIED, a608): a job with no saved scale never asked for a new approval when its drawing changed. Half the live jobs have none.
+- Also live: r93 (a608). Before it, a job with no saved scale never asked for a new approval when its drawing changed. Half the live jobs have none.
 - JobSync.statusToPush: an edit on a phone that missed an online approval no longer puts the job back to Quote Sent.
 - The phone's job page shows a customer's request to cancel. Quote page buttons are 44px (a606), two stale sentences gone (a607), the Spanish front page fits a phone.
 - [ ] The phone is not told whether materials were ordered or what a cancellation kept, so its Reports leave out both on a cancelled job. Needs `materials_ordered_at` and `cancellation_retained` in CloudJob.
