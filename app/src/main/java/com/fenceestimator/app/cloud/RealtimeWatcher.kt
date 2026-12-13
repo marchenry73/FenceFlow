@@ -3,6 +3,8 @@ package com.fenceestimator.app.cloud
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CancellationException
@@ -154,75 +156,104 @@ class RealtimeWatcher(
         // because it looks like it is working.
         var backoffMs = INITIAL_BACKOFF_MS
         while (true) {
-            val result = runCatching {
-                val channel = SupabaseModule.client.channel("company-$companyId")
-
-                val jobChanges = channel.postgresChangeFlow<PostgresAction.Update>(schema = "public") {
-                    table = "jobs"
-                    filter("company_id", io.github.jan.supabase.postgrest.query.filter.FilterOperator.EQ, companyId)
-                }
-                val paymentChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                    table = "job_payments"
-                    filter("company_id", io.github.jan.supabase.postgrest.query.filter.FilterOperator.EQ, companyId)
-                }
-
-                // Access changes, applied within seconds.
-                //
-                // An owner revoking someone's access is frequently not routine
-                // housekeeping -- it is somebody being cut off part way through
-                // doing something. The app only re-read a profile at startup or
-                // on the Account screen, so a revocation could sit unapplied on
-                // the other phone for as long as they kept it open. Watching the
-                // whole company's profiles rather than only our own row also
-                // keeps the owner's view of the team current.
-                val accessChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                    table = "profiles"
-                    filter("company_id", io.github.jan.supabase.postgrest.query.filter.FilterOperator.EQ, companyId)
-                }
-
-                scope.launch { paymentChanges.collect { autoSync.requestSyncFromRemote() } }
-                scope.launch { accessChanges.collect { session.refresh() } }
-
-                // Everything else that syncs. The channel used to carry jobs,
-                // the Stripe-link table and profiles and nothing more, so a
-                // payment recorded by hand, a redrawn fence, a ticked
-                // walkthrough step or a clocked shift on one phone reached the
-                // other only on the next heartbeat. Each table is its own
-                // flow; all of them just ask for a sync, and the sync path
-                // applies its own merge rules as before.
-                LIVE_TABLES.forEach { tableName ->
-                    val flow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                        table = tableName
+            // The company is remembered from last time, so it is here before
+            // the sign-in is. Joined signed out, the server refuses every table
+            // ("invalid column for filter company_id", seen live) and does not
+            // say so in a way the client notices.
+            SupabaseModule.client.auth.sessionStatus.first { it is SessionStatus.Authenticated }
+            val channel = SupabaseModule.client.channel("company-$companyId")
+            val startedAt = System.currentTimeMillis()
+            val joined = try {
+                coroutineScope {
+                    val jobChanges = channel.postgresChangeFlow<PostgresAction.Update>(schema = "public") {
+                        table = "jobs"
                         filter("company_id", io.github.jan.supabase.postgrest.query.filter.FilterOperator.EQ, companyId)
                     }
-                    // Decisions jump the queue. A shift approval or a field-
-                    // request answer is something a person is watching the
-                    // screen for; waiting out the bulk-edit quiet period made
-                    // an approval take up to twenty seconds to appear, which
-                    // reads as "it did not work".
-                    val urgent = tableName in URGENT_TABLES
-                    scope.launch {
-                        flow.collect {
-                            if (urgent) autoSync.requestUrgentSyncFromRemote()
-                            else autoSync.requestSyncFromRemote()
+                    val paymentChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                        table = "job_payments"
+                        filter("company_id", io.github.jan.supabase.postgrest.query.filter.FilterOperator.EQ, companyId)
+                    }
+
+                    // Access changes, applied within seconds.
+                    //
+                    // An owner revoking someone's access is frequently not routine
+                    // housekeeping -- it is somebody being cut off part way through
+                    // doing something. The app only re-read a profile at startup or
+                    // on the Account screen, so a revocation could sit unapplied on
+                    // the other phone for as long as they kept it open. Watching the
+                    // whole company's profiles rather than only our own row also
+                    // keeps the owner's view of the team current.
+                    val accessChanges = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                        table = "profiles"
+                        filter("company_id", io.github.jan.supabase.postgrest.query.filter.FilterOperator.EQ, companyId)
+                    }
+
+                    launch { paymentChanges.collect { autoSync.requestSyncFromRemote() } }
+                    launch { accessChanges.collect { session.refresh() } }
+
+                    // Everything else that syncs. The channel used to carry jobs,
+                    // the Stripe-link table and profiles and nothing more, so a
+                    // payment recorded by hand, a redrawn fence, a ticked
+                    // walkthrough step or a clocked shift on one phone reached the
+                    // other only on the next heartbeat. Each table is its own
+                    // flow; all of them just ask for a sync, and the sync path
+                    // applies its own merge rules as before.
+                    LIVE_TABLES.forEach { tableName ->
+                        val flow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                            table = tableName
+                            filter("company_id", io.github.jan.supabase.postgrest.query.filter.FilterOperator.EQ, companyId)
+                        }
+                        // Decisions jump the queue. A shift approval or a field-
+                        // request answer is something a person is watching the
+                        // screen for; waiting out the bulk-edit quiet period made
+                        // an approval take up to twenty seconds to appear, which
+                        // reads as "it did not work".
+                        val urgent = tableName in URGENT_TABLES
+                        launch {
+                            flow.collect {
+                                if (urgent) autoSync.requestUrgentSyncFromRemote()
+                                else autoSync.requestSyncFromRemote()
+                            }
                         }
                     }
+
+                    // Pull rather than apply. The payload says what changed; the
+                    // sync path knows the rules -- that a cleared payment never
+                    // goes backwards, that a pull must not wipe the calibration.
+                    // Bypassing it here would be a second, weaker merge.
+                    launch { jobChanges.collect { autoSync.requestSyncFromRemote() } }
+
+                    SupabaseModule.client.realtime.connect()
+                    // With a limit, as the access feed has: waited on for ever,
+                    // one refused join was no live changes until a restart.
+                    val subscribed = withTimeoutOrNull(JOIN_TIMEOUT_MS) {
+                        channel.subscribe(blockUntilSubscribed = true)
+                        true
+                    } ?: false
+                    if (subscribed) {
+                        // Anything that changed while nobody was listening.
+                        if (backoffMs > INITIAL_BACKOFF_MS) autoSync.requestSyncFromRemote()
+                        channel.status.first { it == RealtimeChannel.Status.UNSUBSCRIBED }
+                    }
+                    coroutineContext.cancelChildren()
+                    subscribed
                 }
-
-                SupabaseModule.client.realtime.connect()
-                channel.subscribe(blockUntilSubscribed = true)
-                backoffMs = INITIAL_BACKOFF_MS
-
-                // Pull rather than apply. The payload says what changed; the
-                // sync path knows the rules -- that a cleared payment never
-                // goes backwards, that a pull must not wipe the calibration.
-                // Bypassing it here would be a second, weaker merge.
-                jobChanges.collect { autoSync.requestSyncFromRemote() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.i("RealtimeWatcher", "feed not joined: ${e.message}")
+                false
+            } finally {
+                withContext(NonCancellable) {
+                    withTimeoutOrNull(ACCESS_LEAVE_TIMEOUT_MS) {
+                        runCatching { SupabaseModule.client.realtime.removeChannel(channel) }
+                    }
+                }
             }
-            if (result.isSuccess) return
-
+            val held = joined && System.currentTimeMillis() - startedAt >= ACCESS_HEALTHY_MS
+            if (held) backoffMs = INITIAL_BACKOFF_MS
             delay(backoffMs)
-            backoffMs = (backoffMs * 2).coerceAtMost(MAX_BACKOFF_MS)
+            if (!held) backoffMs = (backoffMs * 2).coerceAtMost(MAX_BACKOFF_MS)
         }
     }
 
@@ -247,7 +278,11 @@ class RealtimeWatcher(
         )
 
         const val INITIAL_BACKOFF_MS = 2_000L
-        const val MAX_BACKOFF_MS = 60_000L
+        /** The open app looks for itself every minute, so a server saying no is not asked more than this. */
+        const val MAX_BACKOFF_MS = 5 * 60_000L
+
+        /** Longer than the access feed's: this join sets up every table. */
+        const val JOIN_TIMEOUT_MS = 45_000L
 
         /**
          * On their own channel -- see [listenForAccess] for why these two must

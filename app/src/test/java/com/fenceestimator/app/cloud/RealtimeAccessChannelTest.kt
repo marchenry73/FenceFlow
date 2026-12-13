@@ -60,6 +60,17 @@ class RealtimeAccessChannelTest {
         assertTrue("a join that never completes is waited on for ever", body.contains("withTimeoutOrNull"))
     }
 
+    @Test
+    fun `the main feed waits for the sign-in and never waits for ever`() {
+        val start = source.indexOf("private suspend fun listen(")
+        val body = source.substring(start, source.indexOf("private companion object", start))
+        val signIn = body.indexOf("SessionStatus.Authenticated")
+        assertTrue("joined before the sign-in is ready", signIn in 0 until body.indexOf(".channel("))
+        assertTrue("a refused join is waited on for ever", body.contains("withTimeoutOrNull(JOIN_TIMEOUT_MS)"))
+        assertTrue("a dead channel is left registered", body.contains("removeChannel(channel)"))
+        assertFalse("a collector that outlives its channel", body.contains("scope.launch"))
+    }
+
     // Planted failure: the extractor sees the tables when they are there.
     @Test
     fun `a main channel that named them would be caught`() {
