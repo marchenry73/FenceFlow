@@ -35,7 +35,7 @@ function harness({ openEmp = null, canEdit = true, fnSrc = grabFn(SRC, "saveEmp"
   const els = {
     e_name: { value: "Ana" }, e_role: { value: "Crew" }, e_phone: { value: "" },
     e_email: { value: "ana@example.com" }, e_notes: { value: "" },
-    e_hourly_rate: { value: "25" }, e_pay_type: { value: "HOURLY" }, e_per_foot_rate: { value: "" },
+    e_hourly_rate: { value: "25" }, e_pay_type: { value: "HOURLY" }, e_per_foot_rate: { value: "" }, e_can_clock_in: { value: "yes" },
     e_profile_id: { value: "" },
     saveEmp: { disabled: false },
     empOverlay: overlay,

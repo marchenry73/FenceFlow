@@ -1657,7 +1657,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     supRetireBody:'Los artículos del catálogo que ya apuntan a este proveedor conservan su propio registro — retirarlo aquí solo deja de ofrecerlo como opción en artículos nuevos o editados.',
 
     empTitleFallback:'Miembro de la cuadrilla', empRolePh:'Capataz, obrero…', empLabelHourlyRate:'Tarifa por hora ($)',
-    empLabelPayType:'Pago', empPayHourly:'Por hora', empPayPerFoot:'Por pie',
+    empLabelPayType:'Pago', empPayHourly:'Por hora', empPayPerFoot:'Por pie', empLabelClockIn:'Puede registrar entrada', empClockInYes:'Sí', empClockInNo:'No, en ningún teléfono',
     empLabelPerFootRate:'Tarifa por pie ($/pie)',
     ratePerHr:'%s/hora', ratePerFt:'%s/pie',
     empPayNoteHourly:'El pago se estima con las horas aprobadas a la tarifa por hora.',

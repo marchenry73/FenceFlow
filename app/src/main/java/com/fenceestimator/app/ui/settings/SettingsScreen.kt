@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -142,8 +143,15 @@ fun SettingsScreen(
             snackbarHostState.showSnackbar(if (synced) savedMessage else savedNotSyncedMessage)
         }
     }
+    val crewFailContext = LocalContext.current
+    LaunchedEffect(Unit) {
+        viewModel.crewSaveFailed.collect { why ->
+            snackbarHostState.showSnackbar(crewFailContext.getString(R.string.vm_couldnt_save_employee, why))
+        }
+    }
     val pricingTiers by viewModel.pricingTiers.collectAsState()
     val manufacturers by viewModel.manufacturers.collectAsState()
+    val crew by viewModel.crew.collectAsState()
     val loadedProfile = profile
 
     if (loadedProfile == null) {
@@ -622,28 +630,74 @@ fun SettingsScreen(
                 }
             }
             SettingsCardId.CREW_VIEW -> {
-                /* WHAT THE CREW VIEW OFFERS.
-                   The first of the on/off switches, and deliberately its own
-                   section: the next ones belong beside it rather than
-                   scattered through the screen.
+                /* WHO ON THE CREW MAY CLOCK IN, one switch a person.
 
-                   Stored in DataStore rather than in `local` (the settings
-                   object this screen saves as a whole) because it is a
-                   per-phone preference about what a screen shows, not part of
-                   the company's settings -- and because it has to be readable
-                   from the crew job screen without loading all of them. */
-                SectionCard(stringResource(R.string.set_crew_view), icon = Icons.Filled.Dashboard) {
-                    // THE SWITCH THAT USED TO BE HERE IS GONE, and that is the
-                    // whole change: who may clock in is decided per PERSON now
-                    // (Employee.canClockIn, supabase_r68), not per phone and not
-                    // by role. Leaving the old control on screen would have left
-                    // a switch that looks live and changes nothing -- somebody
-                    // toggles it, sees no difference, and concludes the clock is
-                    // broken. So it says where the real one is instead.
-                    Text(
-                        stringResource(R.string.set_clock_in_moved),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                   This card held a single switch for the whole phone until the
+                   answer moved onto each person (Employee.canClockIn,
+                   supabase_r68). It then held one sentence saying where the
+                   switch had gone, and the owner opened it and read an empty
+                   card. So the switches are here as well as in Crew: the same
+                   record, saved at the tap.
+
+                   Only for an account that may see pay, which is the rule on
+                   the Crew screen too: the server will not save a crew record
+                   for anybody else. */
+                SectionCard(stringResource(R.string.set_crew_view), icon = Icons.Filled.Dashboard, scope = SettingScope.COMPANY) {
+                    if (!session.canSeePay) {
+                        Text(
+                            stringResource(R.string.set_clock_in_not_yours),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    } else {
+                        Text(
+                            stringResource(R.string.set_clock_in_intro),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (crew.isEmpty()) {
+                            Text(
+                                stringResource(R.string.set_clock_in_no_crew),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        crew.forEach { person ->
+                            androidx.compose.runtime.key(person.id) {
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .toggleable(
+                                            value = person.canClockIn,
+                                            enabled = editable,
+                                            role = androidx.compose.ui.semantics.Role.Switch,
+                                            onValueChange = { on -> viewModel.setCanClockIn(person.id, on) }
+                                        )
+                                        .padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(person.name, style = MaterialTheme.typography.bodyMedium)
+                                        Text(
+                                            stringResource(
+                                                if (person.canClockIn) R.string.emp_can_clock_in
+                                                else R.string.set_clock_in_off
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    // The whole row is the control, so the
+                                    // switch itself takes no tap of its own.
+                                    androidx.compose.material3.Switch(
+                                        checked = person.canClockIn,
+                                        onCheckedChange = null,
+                                        enabled = editable
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedButton(onClick = onOpenEmployees, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.set_clock_in_open_crew))
+                        }
+                    }
                 }
             }
             SettingsCardId.JOB_DEFAULTS -> {

@@ -1657,7 +1657,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     supRetireBody:'Les articles du catalogue qui pointent déjà vers ce fournisseur conservent leur propre enregistrement — le retirer ici arrête seulement de l\'offrir comme choix sur les articles nouveaux ou modifiés.',
 
     empTitleFallback:'Membre de l\'équipe', empRolePh:'Contremaître, manœuvre…', empLabelHourlyRate:'Taux horaire ($)',
-    empLabelPayType:'Payé', empPayHourly:'À l\'heure', empPayPerFoot:'Au pied',
+    empLabelPayType:'Payé', empPayHourly:'À l\'heure', empPayPerFoot:'Au pied', empLabelClockIn:'Peut pointer', empClockInYes:'Oui', empClockInNo:'Non, sur aucun téléphone',
     empLabelPerFootRate:'Tarif au pied ($/pi)',
     ratePerHr:'%s/h', ratePerFt:'%s/pi',
     empPayNoteHourly:'La paie est estimée à partir des heures approuvées au taux horaire.',

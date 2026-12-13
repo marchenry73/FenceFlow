@@ -96,10 +96,6 @@ const EXEMPT = {
   "SettingsScreen.kt#settings_account_team":
     "navigation, not a setting -- buttons through to Account, Admin and Crew, " +
     "each of which is a screen of its own with its own scope",
-  "SettingsScreen.kt#set_crew_view":
-    "holds no control at all any more: one line of text saying who may clock " +
-    "in is now decided per person in Crew. A scope badge would imply there " +
-    "is something here to save",
   "SettingsScreen.kt#set_export_title":
     "an action, not a setting -- it writes a file from data that already " +
     "exists and stores no preference",

@@ -1671,7 +1671,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     supRetireBody:'Catalog items already pointing at this supplier keep their own record of it — retiring it here only stops it from being offered as a choice on new or edited items.',
 
     empTitleFallback:'Crew Member', empRolePh:'Foreman, Laborer…', empLabelHourlyRate:'Hourly rate ($)',
-    empLabelPayType:'Paid', empPayHourly:'By the hour', empPayPerFoot:'By the foot',
+    empLabelPayType:'Paid', empPayHourly:'By the hour', empPayPerFoot:'By the foot', empLabelClockIn:'Can clock in', empClockInYes:'Yes', empClockInNo:'No, not on any phone',
     empLabelPerFootRate:'Rate per foot ($/ft)',
     // A crew member's pay rate with its unit: "$32.00/hr", "$1.50/ft".
     ratePerHr:'%s/hr', ratePerFt:'%s/ft',

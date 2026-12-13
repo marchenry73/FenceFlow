@@ -3,6 +3,7 @@ package com.fenceestimator.app.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fenceestimator.app.data.BusinessProfile
+import com.fenceestimator.app.data.Employee
 import com.fenceestimator.app.data.Manufacturer
 import com.fenceestimator.app.data.PricingTier
 import com.fenceestimator.app.cloud.SettingsSync
@@ -59,6 +60,33 @@ class SettingsViewModel(
 
     val manufacturers: StateFlow<List<Manufacturer>> = repository.observeManufacturers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** The crew as it stands now, for the clock-in switches in the Crew view card. */
+    val crew: StateFlow<List<Employee>> = repository.observeActiveEmployees()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Why a clock-in switch could not be saved, when it could not. */
+    private val _crewSaveFailed = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val crewSaveFailed: SharedFlow<String> = _crewSaveFailed
+
+    /**
+     * Who may clock in. Saved at the tap, not with the Save button: it is the
+     * person's own record (Employee.canClockIn), the same one Crew edits.
+     *
+     * The record is read again here, so the switch changes that one answer and
+     * never puts an older copy of the person back over a newer one.
+     */
+    fun setCanClockIn(employeeId: Long, allowed: Boolean) {
+        if (guestDemo()) return
+        appScope.launch {
+            runCatching {
+                val now = repository.getAllEmployees().firstOrNull { it.id == employeeId }
+                if (now != null && now.canClockIn != allowed) {
+                    repository.saveEmployee(now.copy(canClockIn = allowed))
+                }
+            }.onFailure { _crewSaveFailed.tryEmit(it.message.orEmpty()) }
+        }
+    }
 
     /** True when the save reached the cloud, false when it only landed on this phone. */
     private val _saved = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)

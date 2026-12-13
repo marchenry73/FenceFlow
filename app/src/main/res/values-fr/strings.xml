@@ -2435,7 +2435,11 @@
     <string name="jd_hoa_sent_to">Envoyé à %1$s. La réponse arrive dans la boîte de votre entreprise.</string>
     <string name="emp_can_clock_in">Peut pointer</string>
     <string name="emp_can_clock_in_note">Désactivé signifie que cette personne ne peut démarrer aucun poste sur aucun téléphone.</string>
-    <string name="set_clock_in_moved">Qui peut pointer se règle par personne : Équipe, touchez quelqu’un, « Peut pointer ».</string>
+    <string name="set_clock_in_intro">Désactivez quelqu’un et cette personne ne peut démarrer aucun poste, sur aucun téléphone. Enregistré dès que vous touchez.</string>
+    <string name="set_clock_in_off">Pointage désactivé</string>
+    <string name="set_clock_in_no_crew">Aucune équipe pour l’instant. Ajoutez des personnes dans Équipe, elles apparaîtront ici.</string>
+    <string name="set_clock_in_open_crew">Ouvrir Équipe</string>
+    <string name="set_clock_in_not_yours">Seule une personne qui voit la paie peut changer qui peut pointer.</string>
     <string name="crew_clock_in_switched_off">Le pointage est désactivé pour vous. Demandez au bureau si c’est une erreur.</string>
     <string name="acct_faces_title">Connectés sur ce téléphone</string>
     <string name="acct_faces_needs_password">Mot de passe requis</string>

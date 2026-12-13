@@ -2435,7 +2435,11 @@
     <string name="jd_hoa_sent_to">Enviado a %1$s. La respuesta llega al buzón de su empresa.</string>
     <string name="emp_can_clock_in">Puede registrar entrada</string>
     <string name="emp_can_clock_in_note">Desactivado significa que esta persona no puede iniciar un turno en ningún teléfono.</string>
-    <string name="set_clock_in_moved">Quién puede registrar entrada se define por persona: Cuadrilla, toque a alguien, "Puede registrar entrada".</string>
+    <string name="set_clock_in_intro">Desactive a alguien y no podrá iniciar un turno en ningún teléfono. Se guarda al tocar.</string>
+    <string name="set_clock_in_off">Registro de entrada desactivado</string>
+    <string name="set_clock_in_no_crew">Aún no hay cuadrilla. Agregue personas en Cuadrilla y aparecerán aquí.</string>
+    <string name="set_clock_in_open_crew">Abrir Cuadrilla</string>
+    <string name="set_clock_in_not_yours">Solo quien puede ver los pagos puede cambiar quién registra entrada.</string>
     <string name="crew_clock_in_switched_off">El registro de entrada está desactivado para usted. Consulte a la oficina si es un error.</string>
     <string name="acct_faces_title">Han iniciado sesión en este teléfono</string>
     <string name="acct_faces_needs_password">Se necesita la contraseña</string>

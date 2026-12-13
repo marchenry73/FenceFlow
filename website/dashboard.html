@@ -5702,6 +5702,11 @@
         <div id="e_per_foot_wrap"><label data-t="empLabelPerFootRate" for="e_per_foot_rate">Rate per foot ($/ft)</label><input id="e_per_foot_rate" type="number" step="0.05" min="0"></div>
       </div>
       <p class="sub" id="e_pay_note" style="margin:4px 0 0"></p>
+      <label data-t="empLabelClockIn" for="e_can_clock_in">Can clock in</label>
+      <select id="e_can_clock_in">
+        <option value="yes" data-t="empClockInYes">Yes</option>
+        <option value="no" data-t="empClockInNo">No, not on any phone</option>
+      </select>
       <label data-t="supLabelNotes" for="e_notes">Notes</label><textarea id="e_notes"></textarea>
       <label data-t="empLabelLinkedLogin" for="e_profile_id">Linked login</label>
       <select id="e_profile_id"><option value="" data-t="empLinkedLoginNone">Not linked</option></select>
@@ -31216,6 +31221,11 @@ async function showEmp(id){
   typeSel.disabled = !employeesHavePay || !canEdit();
   footInput.value = employeesHavePay ? (openEmp?.per_foot_rate ?? '') : '';
   footInput.disabled = !employeesHavePay;
+  // Who may start a shift. The fallback roster does not carry the answer, so
+  // it is shut there by the same rule as the rates. a640.
+  const clockSel = $('e_can_clock_in');
+  clockSel.value = openEmp?.can_clock_in === false ? 'no' : 'yes';
+  clockSel.disabled = !employeesHavePay || !canEdit();
   footInput.placeholder = employeesHavePay ? '' : tr('empRateNotVisiblePh');
   syncEmpPayNote();
   $('deleteEmp').style.display=openEmp?'inline-block':'none';
@@ -31244,6 +31254,8 @@ async function saveEmp(){
     patch.hourly_rate = num($('e_hourly_rate').value);
     patch.pay_type = $('e_pay_type').value === 'PER_FOOT' ? 'PER_FOOT' : 'HOURLY';
     patch.per_foot_rate = num($('e_per_foot_rate').value);
+    const mayClock = $('e_can_clock_in').value !== 'no';
+    if (!openEmp || mayClock !== (openEmp.can_clock_in !== false)) patch.can_clock_in = mayClock;
     // The database refuses a negative rate (employees_*_nonneg); saying so
     // here keeps the reason on screen instead of a raw constraint name.
     if (patch.hourly_rate < 0 || patch.per_foot_rate < 0) return msg('empMsg', tr('empRateNegativeErr'), 'err');
