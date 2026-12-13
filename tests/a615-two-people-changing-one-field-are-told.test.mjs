@@ -117,7 +117,7 @@ test("every box's label is where the page looks for it", () => {
   const TEXT = [...src.matchAll(/^const J_(?:TEXT|NUM|SEL)=\[([^\]]*)\]/gm)].flatMap((m) => [...m[1].matchAll(/'(\w+)'/g)].map((x) => x[1]));
   assert.ok(TEXT.length > 15);
   for (const k of [...TEXT, "scheduled_date", "assigned_employee_id"])
-    assert.match(src, new RegExp(`<label data-t="\\w+">[^<]*</label><(?:input|select|textarea) id="j_${k}"`), k);
+    assert.match(src, new RegExp(`<label data-t="\\w+"(?: for="j_${k}")?>[^<]*</label><(?:input|select|textarea) id="j_${k}"`), k);
   assert.match(src, /<label for="j_opted_out"/);
   assert.match(src, /<label [^>]*>\s*<input type="checkbox" id="j_locate_not_required"/);
 });

@@ -130,6 +130,9 @@
   :root[data-theme="light"]{color-scheme:light}
   :root[data-theme="dark"]{color-scheme:dark}
   *{box-sizing:border-box;margin:0;padding:0}
+  /* The line above also took away a dialog's own centring: every confirmation
+     opened in the top left corner. */
+  dialog{margin:auto}
   body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
   /* The header carries the brand: graphite steel with the safety-orange
      hairline along the top — the one loud element, kept to three pixels. */
@@ -419,7 +422,7 @@
   .cal .ev .who{font-weight:700;font-size:9.5px;opacity:.85;flex:none}
   .cal .ev:hover{filter:brightness(.92)}
   /* A continuation of a job that started earlier — same colour, quieter. */
-  .cal .ev.cont{opacity:.62;border-left:3px solid rgba(255,255,255,.75)}
+  .cal .ev.cont{opacity:.85;border-left:3px solid rgba(255,255,255,.75)}
   .cal .more{font-size:10.5px;color:var(--muted);cursor:pointer;padding:1px 2px}
   .cal-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
   /* A week has a seventh of the cells a month does, so each one can be
@@ -2412,15 +2415,15 @@
   <p style="color:var(--muted);font-size:14px" id="authSub" data-t="authSubSignin">Same account as FenceFlowApp.</p>
   <div class="msg" id="authMsg"></div>
   <div id="signupFields" style="display:none">
-    <label data-t="authYourName">Your name</label><input type="text" id="suName" autocomplete="name">
-    <label data-t="authCompanyName">Company name</label><input type="text" id="suCompany" autocomplete="organization">
+    <label data-t="authYourName" for="suName">Your name</label><input type="text" id="suName" autocomplete="name">
+    <label data-t="authCompanyName" for="suCompany">Company name</label><input type="text" id="suCompany" autocomplete="organization">
     <div id="setupCodeField" style="display:none">
       <!-- BOTH keys sit on their own span. The label used to carry
            authSetupCodeLabel itself while holding the hint span inside it,
            and applyStaticText does textContent = tr(k) on every [data-t] in
            document order -- so the label was rewritten first and the hint
            was deleted with it, on every load, in every language. -->
-      <label><span data-t="authSetupCodeLabel">Setup code</span> <span style="color:var(--muted);font-weight:400" data-t="authSetupCodeHint">— if FenceFlowApp sent you one</span></label>
+      <label for="suSetupCode"><span data-t="authSetupCodeLabel">Setup code</span> <span style="color:var(--muted);font-weight:400" data-t="authSetupCodeHint">— if FenceFlowApp sent you one</span></label>
       <input type="text" id="suSetupCode" autocomplete="off" data-t="authSetupCodePlaceholder" placeholder="Leave blank if you don't have one"
              style="text-transform:uppercase">
       <p style="font-size:12px;color:var(--muted);margin:4px 0 0" data-t="authSetupCodeBody">
@@ -2430,8 +2433,8 @@
     </div>
   </div>
   <div id="loginFields">
-    <label data-t="authEmailLabel">Email</label><input type="email" id="email" autocomplete="email">
-    <label data-t="authPasswordLabel">Password</label><input type="password" id="password" autocomplete="current-password">
+    <label data-t="authEmailLabel" for="email">Email</label><input type="email" id="email" autocomplete="email">
+    <label data-t="authPasswordLabel" for="password">Password</label><input type="password" id="password" autocomplete="current-password">
   </div>
   <div style="margin-top:14px"><button class="btn" id="signIn" style="width:100%" data-t="authSignInBtn">Sign in</button></div>
   <!-- ANOTHER WAY IN, AND ONLY WHEN IT EXISTS.
@@ -2497,9 +2500,9 @@
   <p style="color:var(--muted);font-size:14px" data-t="recoverySub">You opened a password-reset link. Pick a new password below — FenceFlowApp on your phone signs in with the same one.</p>
   <div class="msg" id="recoveryMsg"></div>
   <div id="recoveryForm">
-    <label data-t="recoveryNewLabel">New password</label>
+    <label data-t="recoveryNewLabel" for="recoveryNew">New password</label>
     <input type="password" id="recoveryNew" autocomplete="new-password">
-    <label data-t="recoveryConfirmLabel">Confirm new password</label>
+    <label data-t="recoveryConfirmLabel" for="recoveryNew2">Confirm new password</label>
     <input type="password" id="recoveryNew2" autocomplete="new-password">
     <div style="margin-top:14px">
       <button class="btn" id="recoverySet" style="width:100%" data-t="recoverySetBtn">Set password and continue</button>
@@ -2979,13 +2982,13 @@
         <div class="sub" id="fuStateNote" style="display:none"></div>
         <div id="fuRulesRows"></div>
         <div class="row2" style="margin-top:10px">
-          <div><label data-t="fuQuietStart">Quiet hours start (local)</label>
+          <div><label data-t="fuQuietStart" for="fu_quiet_start">Quiet hours start (local)</label>
             <select id="fu_quiet_start"></select></div>
-          <div><label data-t="fuQuietEnd">Quiet hours end (local)</label>
+          <div><label data-t="fuQuietEnd" for="fu_quiet_end">Quiet hours end (local)</label>
             <select id="fu_quiet_end"></select></div>
         </div>
         <div class="row2">
-          <div><label data-t="fuTimezone">Timezone</label>
+          <div><label data-t="fuTimezone" for="fu_timezone">Timezone</label>
             <select id="fu_timezone">
               <option value="America/New_York">America/New_York</option>
               <option value="America/Chicago">America/Chicago</option>
@@ -2995,11 +2998,11 @@
               <option value="America/Anchorage">America/Anchorage</option>
               <option value="Pacific/Honolulu">Pacific/Honolulu</option>
             </select></div>
-          <div><label data-t="fuDailyCap">Daily cap (all kinds combined)</label>
+          <div><label data-t="fuDailyCap" for="fu_daily_cap">Daily cap (all kinds combined)</label>
             <input id="fu_daily_cap" type="number" min="1" step="1"></div>
         </div>
         <div>
-          <label data-t="fuReviewUrl">Review link (for the review request)</label>
+          <label data-t="fuReviewUrl" for="fu_review_url">Review link (for the review request)</label>
           <input id="fu_review_url" type="url" placeholder="https://g.page/r/..." autocomplete="off">
           <div class="sub" id="fuReviewUrlNote" data-t="fuReviewUrlHint">Where the review request sends the customer.
             Without it, no review request can be sent.</div>
@@ -3220,9 +3223,9 @@
           <div class="msg" id="dkLockMsg"></div>
         </div>
         <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px">
-          <div><label style="display:block;font-size:12px;color:var(--muted)" data-t="dkLabelLabel">Which phone is it for</label>
+          <div><label style="display:block;font-size:12px;color:var(--muted)" data-t="dkLabelLabel" for="dkLabelInput">Which phone is it for</label>
             <input id="dkLabelInput" type="text" style="width:200px" data-t="dkLabelPh"></div>
-          <div><label style="display:block;font-size:12px;color:var(--muted)" data-t="dkLabelDays">Days good for</label>
+          <div><label style="display:block;font-size:12px;color:var(--muted)" data-t="dkLabelDays" for="dkDaysInput">Days good for</label>
             <input id="dkDaysInput" type="number" min="1" max="30" step="1" value="7" style="width:80px"></div>
           <button class="btn btn-sm" type="button" id="dkMintBtn" data-t="dkMintBtn">Issue a product key</button>
         </div>
@@ -3260,18 +3263,18 @@
              gating hides rates from, and the rate is not the office's to
              restate anyway (stamp_time_entry_rate rewrites it server-side
              from the employee record on every write). -->
-        <label data-t="fixTimeLabelWorker">Who worked it</label>
+        <label data-t="fixTimeLabelWorker" for="fixTimeWorker">Who worked it</label>
         <select id="fixTimeWorker"></select>
         <p class="sub" id="fixTimeWorkerNote"></p>
         <div class="row2">
-          <div><label data-t="fixTimeLabelStart">Started</label><input type="datetime-local" id="fixTimeStart"></div>
-          <div><label data-t="fixTimeLabelEnd">Ended</label><input type="datetime-local" id="fixTimeEnd"></div>
+          <div><label data-t="fixTimeLabelStart" for="fixTimeStart">Started</label><input type="datetime-local" id="fixTimeStart"></div>
+          <div><label data-t="fixTimeLabelEnd" for="fixTimeEnd">Ended</label><input type="datetime-local" id="fixTimeEnd"></div>
         </div>
-        <label data-t="fixTimeLabelBreak">Unpaid break (minutes)</label>
+        <label data-t="fixTimeLabelBreak" for="fixTimeBreak">Unpaid break (minutes)</label>
         <input id="fixTimeBreak" type="number" min="0" step="1" data-t="fixTimeBreakPh"
           placeholder="Leave blank — no break recorded">
         <p class="sub" id="fixTimeBreakNote"></p>
-        <label data-t="fixTimeLabelReason">Why is it being changed?</label>
+        <label data-t="fixTimeLabelReason" for="fixTimeReason">Why is it being changed?</label>
         <input id="fixTimeReason" data-t="fixTimeReasonPh" placeholder="Forgot to clock in, was on site at 8:30" maxlength="200">
         <p class="sub" data-t="fixTimeBody">The clock's own times are kept. This records what you changed and why,
           and it will show on the shift from now on.</p>
@@ -3307,9 +3310,9 @@
           <button class="chip on" data-range="all" data-t="timeRangeAll">All time</button>
         </div>
         <div class="range">
-          <div><label data-t="timeFilterWho">Who</label>
+          <div><label data-t="timeFilterWho" for="timeWho">Who</label>
             <select id="timeWho"><option value="" data-t="reportsFilterAll">All</option></select></div>
-          <div><label data-t="timeFilterJob">Job</label>
+          <div><label data-t="timeFilterJob" for="timeJob">Job</label>
             <select id="timeJob"><option value="" data-t="reportsFilterAll">All</option></select></div>
         </div>
         <div id="timeRangeLabel" class="range-label"></div>
@@ -3417,13 +3420,13 @@
              a sidebar eats the width the table needs. McMaster needs facets
              for nine thousand parts; this is not that. -->
         <div class="range" style="margin-bottom:8px">
-          <div><label data-t="catFilterType">Fence type</label>
+          <div><label data-t="catFilterType" for="catFType">Fence type</label>
             <select id="catFType"><option value="" data-t="reportsFilterAll">All</option></select></div>
-          <div><label data-t="catFilterRole">Role</label>
+          <div><label data-t="catFilterRole" for="catFRole">Role</label>
             <select id="catFRole"><option value="" data-t="reportsFilterAll">All</option></select></div>
-          <div><label data-t="catFilterSupplier">Supplier</label>
+          <div><label data-t="catFilterSupplier" for="catFSupplier">Supplier</label>
             <select id="catFSupplier"><option value="" data-t="reportsFilterAll">All</option></select></div>
-          <div><label data-t="catFilterStatus">Status</label>
+          <div><label data-t="catFilterStatus" for="catFStatus">Status</label>
             <select id="catFStatus">
               <option value="active" data-t="catStatusActive">In use</option>
               <option value="retired" data-t="catStatusRetired">Retired</option>
@@ -3447,9 +3450,9 @@
              once there is something to apply. -->
         <div id="catBulkBox" class="panel" style="display:none;margin:0 0 12px">
           <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
-            <div><label data-t="catBulkPct">Change by (%)</label>
+            <div><label data-t="catBulkPct" for="catBulkPercent">Change by (%)</label>
               <input type="number" id="catBulkPercent" step="0.1" style="max-width:120px"></div>
-            <div><label data-t="catBulkRound">Round to</label>
+            <div><label data-t="catBulkRound" for="catBulkRound">Round to</label>
               <select id="catBulkRound">
                 <option value="cent" data-t="catBulkRoundCent">The cent</option>
                 <option value="dollar" data-t="catBulkRoundDollar">The dollar</option>
@@ -3484,9 +3487,9 @@
           <button class="chip" data-days="0" data-t="repAllTime">All time</button>
         </div>
         <div class="range">
-          <div><label data-t="repFromLabel">From</label><input type="date" id="repFrom"></div>
-          <div><label data-t="repToLabel">To</label><input type="date" id="repTo"></div>
-          <div><label data-t="repHoursOfDayLabel">Hours of day</label>
+          <div><label data-t="repFromLabel" for="repFrom">From</label><input type="date" id="repFrom"></div>
+          <div><label data-t="repToLabel" for="repTo">To</label><input type="date" id="repTo"></div>
+          <div><label data-t="repHoursOfDayLabel" for="repHours">Hours of day</label>
             <select id="repHours">
               <option value="all" data-t="repHoursAll">All hours</option>
               <option value="early" data-t="repHoursEarly">Before 8am</option>
@@ -3710,15 +3713,15 @@
 
           <div class="panel filters biz-filters">
             <div class="range">
-              <div><label data-t="reportsFilterEmployee">Employee</label>
+              <div><label data-t="reportsFilterEmployee" for="repBizEmployee">Employee</label>
                 <select id="repBizEmployee"><option value="" data-t="reportsFilterAll">All</option></select></div>
-              <div><label data-t="reportsFilterFenceType">Fence type</label>
+              <div><label data-t="reportsFilterFenceType" for="repBizFenceType">Fence type</label>
                 <select id="repBizFenceType"><option value="" data-t="reportsFilterAll">All</option></select></div>
-              <div><label data-t="reportsFilterStatus">Job status</label>
+              <div><label data-t="reportsFilterStatus" for="repBizStatus">Job status</label>
                 <select id="repBizStatus"><option value="" data-t="reportsFilterAll">All</option></select></div>
-              <div><label data-t="bizFilterSource">Lead source</label>
+              <div><label data-t="bizFilterSource" for="repBizSource">Lead source</label>
                 <select id="repBizSource"><option value="" data-t="reportsFilterAll">All</option></select></div>
-              <div><label data-t="bizCompareLabel">Compare to</label>
+              <div><label data-t="bizCompareLabel" for="repBizCompare">Compare to</label>
                 <select id="repBizCompare">
                   <option value="prev" data-t="bizComparePrev">Previous period</option>
                   <option value="yoy" data-t="bizCompareYoy">Same period last year</option>
@@ -4098,9 +4101,9 @@
              #s_emailOwnerNote. -->
         <p id="s_companyOwnerNote" style="display:none;font-size:12px;color:var(--muted);margin:0 0 8px" data-t="settingsCompanyOwnerOnly">Business name, phone and license number save to your phones from here, but the copy your customers see — on quote pages, crew invitations and payment links — can only be changed by the owner.</p>
         <div class="row2">
-          <div><label data-t="settingsLabelBizName">Business name</label><input id="s_businessName"></div>
-          <div><label data-t="settingsLabelOwnerName">Owner name</label><input id="s_ownerName"></div>
-          <div><label data-t="settingsLabelPhone">Phone</label><input id="s_phone"></div>
+          <div><label data-t="settingsLabelBizName" for="s_businessName">Business name</label><input id="s_businessName"></div>
+          <div><label data-t="settingsLabelOwnerName" for="s_ownerName">Owner name</label><input id="s_ownerName"></div>
+          <div><label data-t="settingsLabelPhone" for="s_phone">Phone</label><input id="s_phone"></div>
           <!-- disabled by default, not just when loadSettings() confirms a non-owner:
                a manager who opens this tab while loadSettings() is failing (a network
                blip, a missing table) must never see an editable box, because
@@ -4111,20 +4114,20 @@
                a load that hasn't run yet) leaves it exactly as it starts here. That
                makes the failure mode "cannot type into it" instead of "typed into it,
                told Saved, nothing happened." -->
-          <div><label data-t="settingsLabelEmail">Company email (customers see it)</label><input id="s_email" type="email" disabled>
+          <div><label data-t="settingsLabelEmail" for="s_email">Company email (customers see it)</label><input id="s_email" type="email" disabled>
             <span style="font-size:12px;color:var(--muted)" data-t="settingsEmailNote">Printed on your quotes, and the reply-to on crew invitations, follow-ups and FenceFlowApp mail until you connect your own inbox. Your company's own address, not a personal one.</span>
             <span id="s_emailOwnerNote" style="display:none;font-size:12px;color:var(--muted)" data-t="settingsEmailOwnerOnly">Only the owner can change this.</span>
           </div>
-          <div><label data-t="settingsLabelLicense">License number</label><input id="s_license"></div>
-          <div><label data-t="settingsLabelTax">Tax rate (%)</label><input id="s_tax" type="number" min="0" max="30" step="0.1"></div>
-          <div><label data-t="settingsLabelMarkup">Markup (%)</label><input id="s_markup" type="number" min="0" max="1000" step="0.1"></div>
-          <div><label data-t="settingsLabelLabor">Labor rate ($/ft)</label><input id="s_labor" type="number" min="0" step="0.1"></div>
-          <div><label data-t="settingsLabelSpacing">Post spacing (ft)</label><input id="s_spacing" type="number" min="1" max="20" step="0.1"></div>
-          <div><label data-t="settingsLabelBags">Concrete bags/post</label><input id="s_bags" type="number" min="0" max="50" step="0.1"></div>
-          <div><label data-t="settingsLabelPanelW">Panel width (ft)</label><input id="s_pw" type="number" min="1" max="40" step="0.1"></div>
-          <div><label data-t="settingsLabelPanelH">Panel height (ft)</label><input id="s_ph" type="number" min="1" max="20" step="0.1"></div>
-          <div><label data-t="settingsLabelMinCharge">Minimum job charge ($)</label><input id="s_min" type="number" min="0" step="1"></div>
-          <div><label data-t="settingsLabelMinLaborCharge">Minimum labor charge ($)</label><input id="s_min_labor" type="number" min="0" step="1"></div>
+          <div><label data-t="settingsLabelLicense" for="s_license">License number</label><input id="s_license"></div>
+          <div><label data-t="settingsLabelTax" for="s_tax">Tax rate (%)</label><input id="s_tax" type="number" min="0" max="30" step="0.1"></div>
+          <div><label data-t="settingsLabelMarkup" for="s_markup">Markup (%)</label><input id="s_markup" type="number" min="0" max="1000" step="0.1"></div>
+          <div><label data-t="settingsLabelLabor" for="s_labor">Labor rate ($/ft)</label><input id="s_labor" type="number" min="0" step="0.1"></div>
+          <div><label data-t="settingsLabelSpacing" for="s_spacing">Post spacing (ft)</label><input id="s_spacing" type="number" min="1" max="20" step="0.1"></div>
+          <div><label data-t="settingsLabelBags" for="s_bags">Concrete bags/post</label><input id="s_bags" type="number" min="0" max="50" step="0.1"></div>
+          <div><label data-t="settingsLabelPanelW" for="s_pw">Panel width (ft)</label><input id="s_pw" type="number" min="1" max="40" step="0.1"></div>
+          <div><label data-t="settingsLabelPanelH" for="s_ph">Panel height (ft)</label><input id="s_ph" type="number" min="1" max="20" step="0.1"></div>
+          <div><label data-t="settingsLabelMinCharge" for="s_min">Minimum job charge ($)</label><input id="s_min" type="number" min="0" step="1"></div>
+          <div><label data-t="settingsLabelMinLaborCharge" for="s_min_labor">Minimum labor charge ($)</label><input id="s_min_labor" type="number" min="0" step="1"></div>
           <!-- GATE RATE AND WASTE, WHICH THE SETUP WIZARD COULD ALWAYS SET AND
                THIS PANEL COULD NOT. Both are read by createJob/the New client
                wizard off company_settings (settingOr(stored,'gate_rate',20)),
@@ -4132,8 +4135,8 @@
                had to run the setup wizard again or write the row by hand.
                Blank means "I did not set this": the placeholder names the
                figure a blank actually produces, which is what the job gets. -->
-          <div><label data-t="settingsLabelGateRate">Gate rate ($/ft)</label><input id="s_gate_rate" type="number" step="0.5" min="0" data-t="settingsPhGateRate"></div>
-          <div><label data-t="settingsLabelWaste">Waste (%)</label><input id="s_waste" type="number" step="0.5" min="0" max="100" data-t="settingsPhWaste"></div>
+          <div><label data-t="settingsLabelGateRate" for="s_gate_rate">Gate rate ($/ft)</label><input id="s_gate_rate" type="number" step="0.5" min="0" data-t="settingsPhGateRate"></div>
+          <div><label data-t="settingsLabelWaste" for="s_waste">Waste (%)</label><input id="s_waste" type="number" step="0.5" min="0" max="100" data-t="settingsPhWaste"></div>
         </div>
         <!-- WHICH JOBS THE GATE RATE AND WASTE ACTUALLY REACH.
              THE GATE RATE HALF IS CLOSED, 7 Dec 2026, on the owner's
@@ -4197,8 +4200,8 @@
           <label data-t="settingsOtHead">Overtime, as you pay it</label>
           <p style="font-size:12px;color:var(--muted);margin:2px 0 8px" data-t="settingsOtNote">This is crew pay, not a price a customer sees. Leave both boxes empty and FenceFlowApp uses the federal rule -- over 40 hours in a week at one and a half times -- which is what the Estimated pay table says on screen. Several states start overtime after 8 hours in a day instead; if that is your rule, put it here so the office and your phones split a week the same way. The two numbers are one rule: fill in both, or neither.</p>
           <div class="row2">
-            <div><label data-t="settingsLabelOtAfter">Overtime after (hours a week)</label><input id="s_ot_after" type="number" step="0.5" min="1" max="168" data-t="settingsPhOtAfter"></div>
-            <div><label data-t="settingsLabelOtMult">Overtime multiplier</label><input id="s_ot_mult" type="number" step="0.05" min="1" max="3" data-t="settingsPhOtMult"></div>
+            <div><label data-t="settingsLabelOtAfter" for="s_ot_after">Overtime after (hours a week)</label><input id="s_ot_after" type="number" step="0.5" min="1" max="168" data-t="settingsPhOtAfter"></div>
+            <div><label data-t="settingsLabelOtMult" for="s_ot_mult">Overtime multiplier</label><input id="s_ot_mult" type="number" step="0.05" min="1" max="3" data-t="settingsPhOtMult"></div>
           </div>
         </div>
         <!-- CREW PACE, which only exists as a box because the key finally has a
@@ -4233,7 +4236,7 @@
           <label data-t="settingsPaceHead">How fast your crew installs</label>
           <p style="font-size:12px;color:var(--muted);margin:2px 0 8px" data-t="settingsPaceNote">A schedule, not a price. FenceFlowApp divides a job's fence feet by this to say how many days the work takes, and it reaches no quote and nobody's wage. Leave it empty and a phone uses 125 feet a day. It reaches an owner's or a manager's phone -- a crew member's phone stays on 125, because the short list of settings a crew phone is allowed to read does not include this one. Hours in a workday and break time stay on each phone.</p>
           <div class="row2">
-            <div><label data-t="settingsLabelFeetPerDay">Feet per day</label><input id="s_feet_per_day" type="number" step="5" min="1" max="5000" data-t="settingsPhFeetPerDay"></div>
+            <div><label data-t="settingsLabelFeetPerDay" for="s_feet_per_day">Feet per day</label><input id="s_feet_per_day" type="number" step="5" min="1" max="5000" data-t="settingsPhFeetPerDay"></div>
           </div>
         </div>
         <!-- THE COMPANY'S LOGO. Its own block rather than a box in the grid
@@ -4273,9 +4276,9 @@
           </div>
           <div class="msg" id="s_logoMsg"></div>
         </div>
-        <label data-t="settingsLabelOrderTpl">Order email template</label><textarea id="s_order"></textarea>
-        <label data-t="settingsLabelHoaTpl">HOA email template</label><textarea id="s_hoa"></textarea>
-        <label data-t="settingsLabelReviewTpl">Review request message</label><textarea id="s_review"></textarea>
+        <label data-t="settingsLabelOrderTpl" for="s_order">Order email template</label><textarea id="s_order"></textarea>
+        <label data-t="settingsLabelHoaTpl" for="s_hoa">HOA email template</label><textarea id="s_hoa"></textarea>
+        <label data-t="settingsLabelReviewTpl" for="s_review">Review request message</label><textarea id="s_review"></textarea>
         <!-- THE TRUCK TOOLS LIST. Beside the three templates because it is the
              fourth piece of text a phone pulls down, and because it shares
              their one unusual property: it reaches a CREW phone as well as an
@@ -4693,16 +4696,16 @@
 
     <div class="panel"><h2 data-t="jobSecCustomer">Customer</h2>
       <div class="row2">
-        <div><label data-t="jobLabelCustomerName">Customer name</label><input id="j_customer_name"></div>
-        <div><label data-t="jobLabelPhone">Phone</label><input id="j_phone"></div>
+        <div><label data-t="jobLabelCustomerName" for="j_customer_name">Customer name</label><input id="j_customer_name"></div>
+        <div><label data-t="jobLabelPhone" for="j_phone">Phone</label><input id="j_phone"></div>
       </div>
-      <label data-t="jobLabelAddress">Property address</label><input id="j_address" data-t="jobAddressPh" placeholder="Street, City, ST ZIP">
+      <label data-t="jobLabelAddress" for="j_address">Property address</label><input id="j_address" data-t="jobAddressPh" placeholder="Street, City, ST ZIP">
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
         <button class="btn btn-sm btn-grey" id="j_addr_verify" type="button" data-t="jobVerifyAddrBtn">Verify address</button>
         <span class="sub" id="j_addr_result"></span>
       </div>
       <div class="row2">
-        <div><label data-t="jobLabelEmail">Email</label><input id="j_email"></div>
+        <div><label data-t="jobLabelEmail" for="j_email">Email</label><input id="j_email"></div>
         <!-- Under the email address on purpose: it is a fact ABOUT that
              address, and the follow-up rules are the only thing that reads
              it. Set here, honoured by send-follow-ups (which skips any job
@@ -4712,10 +4715,10 @@
           <label for="j_opted_out" data-t="jobOptedOut" style="margin:0">Do not send follow-up emails to this customer</label>
         </div>
         <div id="j_opted_out_when" class="muted" style="font-size:12px;margin-top:2px"></div>
-        <div><label data-t="jobLabelReferral">How they found us</label><select id="j_referral_source"></select>
+        <div><label data-t="jobLabelReferral" for="j_referral_source">How they found us</label><select id="j_referral_source"></select>
           <input id="j_referral_other" style="display:none;margin-top:6px" data-t="refOtherPh" placeholder="Where did they hear about you?"></div>
       </div>
-      <label data-t="jobLabelNotes">Notes</label><textarea id="j_notes"></textarea>
+      <label data-t="jobLabelNotes" for="j_notes">Notes</label><textarea id="j_notes"></textarea>
     </div>
 
     <!-- Company email with this customer. Hidden unless initMail() found
@@ -4791,35 +4794,35 @@
       <div class="readout" id="j_total_readout" style="margin-bottom:10px"></div>
       <p class="sub" id="j_priced_by_readout" style="margin-top:0"></p>
       <div class="row3">
-        <div><label data-t="jobLabelTaxRate">Tax rate (%)</label><input id="j_tax_rate_percent" type="number" min="0" max="30" step="0.1"></div>
-        <div><label data-t="jobLabelMarkup">Markup (%)</label><input id="j_markup_percent" type="number" min="0" max="1000" step="0.1"></div>
-        <div><label data-t="jobLabelDiscount">Discount (%)</label><input id="j_discount_percent" type="number" min="0" max="100" step="0.1"></div>
-        <div><label data-t="jobLabelJobType">Job type</label><select id="j_job_type">
+        <div><label data-t="jobLabelTaxRate" for="j_tax_rate_percent">Tax rate (%)</label><input id="j_tax_rate_percent" type="number" min="0" max="30" step="0.1"></div>
+        <div><label data-t="jobLabelMarkup" for="j_markup_percent">Markup (%)</label><input id="j_markup_percent" type="number" min="0" max="1000" step="0.1"></div>
+        <div><label data-t="jobLabelDiscount" for="j_discount_percent">Discount (%)</label><input id="j_discount_percent" type="number" min="0" max="100" step="0.1"></div>
+        <div><label data-t="jobLabelJobType" for="j_job_type">Job type</label><select id="j_job_type">
           <option value="" data-t="jobTypeUnset">Not set</option>
           <option value="RESIDENTIAL" data-t="jobTypeResidential">Residential</option>
           <option value="COMMERCIAL" data-t="jobTypeCommercial">Commercial</option>
           <option value="OTHER" data-t="jobTypeOther">Other</option></select></div>
-        <div><label data-t="jobLabelLaborRate">Labor $/ft</label><input id="j_labor_rate_per_ft" type="number" min="0" step="0.1"></div>
-        <div><label data-t="jobLabelLaborFlat">Labor flat fee ($)</label><input id="j_labor_flat_fee" type="number" step="1"></div>
+        <div><label data-t="jobLabelLaborRate" for="j_labor_rate_per_ft">Labor $/ft</label><input id="j_labor_rate_per_ft" type="number" min="0" step="0.1"></div>
+        <div><label data-t="jobLabelLaborFlat" for="j_labor_flat_fee">Labor flat fee ($)</label><input id="j_labor_flat_fee" type="number" step="1"></div>
         <!-- HIDDEN, NOT REMOVED. One floor is enough: the labour minimum below
              does the work, and this one only ever fires on a discounted small
              job, where it silently undoes the discount. The input stays in the
              page so every script that reads or writes it keeps working -- J_NUM,
              the audit field list and the save path all name it. -->
-        <div style="display:none"><label data-t="jobLabelMinCharge">Minimum charge ($)</label><input id="j_minimum_job_charge" type="number" step="1"></div>
-        <div><label data-t="jobLabelMinLaborCharge">Minimum labor charge ($)</label><input id="j_minimum_labor_charge" type="number" step="1"></div>
+        <div style="display:none"><label data-t="jobLabelMinCharge" for="j_minimum_job_charge">Minimum charge ($)</label><input id="j_minimum_job_charge" type="number" step="1"></div>
+        <div><label data-t="jobLabelMinLaborCharge" for="j_minimum_labor_charge">Minimum labor charge ($)</label><input id="j_minimum_labor_charge" type="number" step="1"></div>
       </div>
     </div>
 
     <div class="panel" id="panelSchedule"><h2 data-t="jobSecSchedule">Schedule &amp; status</h2>
       <div class="row2">
-        <div><label data-t="jobLabelStatus">Status</label><select id="j_status">
+        <div><label data-t="jobLabelStatus" for="j_status">Status</label><select id="j_status">
           <option value="DRAFT" data-t="jobOptDraft">Draft</option><option value="SENT" data-t="jobOptSent">Sent</option>
           <option value="ACCEPTED" data-t="jobOptAccepted">Accepted</option><option value="COMPLETED" data-t="jobOptCompleted">Completed</option>
           <option value="DECLINED" data-t="jobOptDeclined">Declined</option></select></div>
-        <div><label data-t="jobLabelScheduledDate">Scheduled date</label><input id="j_scheduled_date" type="date"></div>
-        <div><label data-t="jobLabelEstHours">Estimated hours</label><input id="j_estimated_duration_hours" type="number" step="0.5"></div>
-        <div><label data-t="jobLabelAssignedCrew">Assigned crew</label><select id="j_assigned_employee_id"></select>
+        <div><label data-t="jobLabelScheduledDate" for="j_scheduled_date">Scheduled date</label><input id="j_scheduled_date" type="date"></div>
+        <div><label data-t="jobLabelEstHours" for="j_estimated_duration_hours">Estimated hours</label><input id="j_estimated_duration_hours" type="number" step="0.5"></div>
+        <div><label data-t="jobLabelAssignedCrew" for="j_assigned_employee_id">Assigned crew</label><select id="j_assigned_employee_id"></select>
           <p class="sub" id="j_lead_login_note" style="display:none;margin:4px 0 0;color:var(--warn-fg)"></p></div>
       </div>
       <!-- Everyone else on the job, access let in by request, and requests
@@ -4831,10 +4834,10 @@
 
     <div class="panel" id="panelPayment"><h2 data-t="jobSecPayment">Payment</h2>
       <div class="row3">
-        <div><label data-t="jobLabelDeposit">Deposit ($)</label><input id="j_deposit_amount" type="number" step="1"></div>
+        <div><label data-t="jobLabelDeposit" for="j_deposit_amount">Deposit ($)</label><input id="j_deposit_amount" type="number" step="1"></div>
         <div><label data-t="jobLabelAmountPaid">Amount paid</label>
           <div id="j_paid_readout" class="readout"></div></div>
-        <div><label data-t="jobLabelPayStatus">Payment status</label><select id="j_payment_status">
+        <div><label data-t="jobLabelPayStatus" for="j_payment_status">Payment status</label><select id="j_payment_status">
           <option value="UNPAID" data-t="jobOptUnpaid">Unpaid</option><option value="DEPOSIT_PAID" data-t="jobOptDepositPaid">Part paid</option>
           <option value="PAID_IN_FULL" data-t="jobOptPaidFull">Paid in full</option></select></div>
       </div>
@@ -4963,13 +4966,13 @@
 
     <div class="panel" id="panelMaterials"><h2 data-t="jobSecMaterials">Materials</h2>
       <div class="row2">
-        <div><label data-t="jobLabelMatStatus">Status</label><select id="j_materials_status">
+        <div><label data-t="jobLabelMatStatus" for="j_materials_status">Status</label><select id="j_materials_status">
           <option value="NOT_ORDERED" data-t="jobOptNotOrdered">Not ordered</option>
           <option value="ORDERED" data-t="jobOptOrdered">Ordered</option>
           <option value="RECEIVED" data-t="jobOptReceived">Received</option>
           <option value="NOT_NEEDED" data-t="jobOptNotNeeded">Not needed</option>
         </select></div>
-        <div><label data-t="jobLabelMatNote">Note</label><input id="j_materials_note" data-t="jobMatNotePh" placeholder="Yard says Thursday"></div>
+        <div><label data-t="jobLabelMatNote" for="j_materials_note">Note</label><input id="j_materials_note" data-t="jobMatNotePh" placeholder="Yard says Thursday"></div>
       </div>
       <p class="sub" id="materialsWhen"></p>
 
@@ -5025,13 +5028,13 @@
 
     <div class="panel" id="panelHoa"><h2 data-t="jobSecHoa">HOA &amp; permits</h2>
       <div class="row3">
-        <div><label data-t="jobLabelHoaName">HOA name</label><input id="j_hoa_name"></div>
-        <div><label data-t="jobLabelHoaEmail">HOA email</label><input id="j_hoa_email"></div>
-        <div><label data-t="jobLabelHoaStatus">HOA status</label><select id="j_hoa_approval_status">
+        <div><label data-t="jobLabelHoaName" for="j_hoa_name">HOA name</label><input id="j_hoa_name"></div>
+        <div><label data-t="jobLabelHoaEmail" for="j_hoa_email">HOA email</label><input id="j_hoa_email"></div>
+        <div><label data-t="jobLabelHoaStatus" for="j_hoa_approval_status">HOA status</label><select id="j_hoa_approval_status">
           <option value="NOT_REQUIRED" data-t="jobOptNotRequired">Not required</option><option value="PENDING" data-t="jobOptPending">Pending</option>
           <option value="APPROVED" data-t="jobOptApproved">Approved</option><option value="DENIED" data-t="jobOptDenied">Denied</option></select></div>
-        <div><label data-t="jobLabelPermitNumber">Permit number</label><input id="j_permit_number"></div>
-        <div><label data-t="jobLabelPermitStatus">Permit status</label><select id="j_permit_status">
+        <div><label data-t="jobLabelPermitNumber" for="j_permit_number">Permit number</label><input id="j_permit_number"></div>
+        <div><label data-t="jobLabelPermitStatus" for="j_permit_status">Permit status</label><select id="j_permit_status">
           <option value="NOT_REQUIRED" data-t="jobOptNotRequired">Not required</option><option value="PENDING" data-t="jobOptPending">Pending</option>
           <option value="APPROVED" data-t="jobOptApproved">Approved</option></select></div>
       </div>
@@ -5270,16 +5273,16 @@
     <button class="btn btn-sm btn-ghost" id="tierDialogClose" type="button" data-t="tplCloseBtn">Close</button></div>
   <div class="sheet-body"><div class="msg" id="tierDialogMsg"></div>
     <div class="panel">
-      <label data-t="tierFieldName">Name</label><input id="t_name" placeholder="Good, Better, Best…" data-t="tierNamePh">
+      <label data-t="tierFieldName" for="t_name">Name</label><input id="t_name" placeholder="Good, Better, Best…" data-t="tierNamePh">
       <div class="row2">
-        <div><label data-t="tierFieldLaborRate">Labor $/ft</label><input id="t_labor_rate" type="number" step="0.1"></div>
-        <div><label data-t="tierFieldLaborFlat">Labor flat fee ($)</label><input id="t_labor_flat" type="number" step="1"></div>
+        <div><label data-t="tierFieldLaborRate" for="t_labor_rate">Labor $/ft</label><input id="t_labor_rate" type="number" step="0.1"></div>
+        <div><label data-t="tierFieldLaborFlat" for="t_labor_flat">Labor flat fee ($)</label><input id="t_labor_flat" type="number" step="1"></div>
       </div>
       <div class="row2">
-        <div><label data-t="tierFieldMarkup">Markup (%)</label><input id="t_markup" type="number" step="0.1"></div>
-        <div><label data-t="tierFieldDiscount">Discount (%)</label><input id="t_discount" type="number" step="0.1"></div>
+        <div><label data-t="tierFieldMarkup" for="t_markup">Markup (%)</label><input id="t_markup" type="number" step="0.1"></div>
+        <div><label data-t="tierFieldDiscount" for="t_discount">Discount (%)</label><input id="t_discount" type="number" step="0.1"></div>
       </div>
-      <label data-t="tierFieldSort">Sort order</label><input id="t_sort" type="number" step="1">
+      <label data-t="tierFieldSort" for="t_sort">Sort order</label><input id="t_sort" type="number" step="1">
     </div>
   </div>
   <div class="sheet-foot">
@@ -5300,27 +5303,27 @@
   <div class="sheet-body"><div class="msg" id="tplDialogMsg"></div>
     <div class="panel">
       <div class="row2">
-        <div><label data-t="tplFieldName">Name</label><input id="tpl_name"></div>
-        <div><label data-t="tplFieldFenceType">Fence type</label><select id="tpl_fence_type">
+        <div><label data-t="tplFieldName" for="tpl_name">Name</label><input id="tpl_name"></div>
+        <div><label data-t="tplFieldFenceType" for="tpl_fence_type">Fence type</label><select id="tpl_fence_type">
           <option value="VINYL" data-t="fenceTypeVinyl">Vinyl</option><option value="WOOD" data-t="fenceTypeWood">Wood</option>
           <option value="CHAIN_LINK" data-t="fenceTypeChainLink">Chain link</option><option value="ALUMINUM" data-t="fenceTypeAluminum">Aluminum</option>
           <option value="ORNAMENTAL_IRON" data-t="fenceTypeOrnamentalIron">Ornamental iron</option>
           <option value="SPLIT_RAIL" data-t="fenceTypeSplitRail">Split rail</option><option value="COMPOSITE" data-t="fenceTypeComposite">Composite</option>
         </select></div>
       </div>
-      <label data-t="tplFieldDescription">Description</label><input id="tpl_description">
+      <label data-t="tplFieldDescription" for="tpl_description">Description</label><input id="tpl_description">
       <div class="row3">
-        <div><label data-t="tplFieldColor">Colour / finish</label><input id="tpl_color"></div>
-        <div><label data-t="tplFieldHeight">Height (ft)</label><input id="tpl_panel_h" type="number" step="0.5"></div>
-        <div><label data-t="tplFieldPanelWidth">Panel width (ft)</label><input id="tpl_panel_w" type="number" step="0.5"></div>
-        <div><label data-t="tplFieldSpacing">Post spacing (ft)</label><input id="tpl_spacing" type="number" step="0.5"></div>
-        <div><label data-t="tplFieldBags">Bags of concrete / post</label><input id="tpl_bags" type="number" step="0.5"></div>
+        <div><label data-t="tplFieldColor" for="tpl_color">Colour / finish</label><input id="tpl_color"></div>
+        <div><label data-t="tplFieldHeight" for="tpl_panel_h">Height (ft)</label><input id="tpl_panel_h" type="number" step="0.5"></div>
+        <div><label data-t="tplFieldPanelWidth" for="tpl_panel_w">Panel width (ft)</label><input id="tpl_panel_w" type="number" step="0.5"></div>
+        <div><label data-t="tplFieldSpacing" for="tpl_spacing">Post spacing (ft)</label><input id="tpl_spacing" type="number" step="0.5"></div>
+        <div><label data-t="tplFieldBags" for="tpl_bags">Bags of concrete / post</label><input id="tpl_bags" type="number" step="0.5"></div>
       </div>
       <p class="sub" id="tpl_spacing_note" style="margin-top:-6px;display:none" data-t="tplSpacingNote">Post spacing follows panel width on this fence type.</p>
       <div id="tpl_type_block" style="margin-top:6px"></div>
       <div class="row2" style="margin-top:10px">
-        <div><label data-t="tplFieldGateWidth">Gate width (ft)</label><input id="tpl_gate_w" type="number" step="0.5"></div>
-        <div><label data-t="tplFieldGateMount">Gate mounting</label><select id="tpl_gate_m">
+        <div><label data-t="tplFieldGateWidth" for="tpl_gate_w">Gate width (ft)</label><input id="tpl_gate_w" type="number" step="0.5"></div>
+        <div><label data-t="tplFieldGateMount" for="tpl_gate_m">Gate mounting</label><select id="tpl_gate_m">
           <option value="LINE" data-t="gateMountLine">Line</option><option value="WALL" data-t="gateMountWall">Wall</option>
           <option value="LINE_TO_WALL" data-t="gateMountLineToWall">Line to wall</option>
           <option value="LATCHES_TO_WALL" data-t="gateMountLatchesToWall">Latches to a wall</option>
@@ -5348,19 +5351,19 @@
     <button class="btn btn-sm btn-ghost" id="catItemDialogClose" type="button" data-t="ciCloseBtn">Close</button></div>
   <div class="sheet-body"><div class="msg" id="catItemDialogMsg"></div>
     <div class="panel">
-      <label data-t="ciLabelName">Name</label><input id="ci_name" data-t="ciNamePh" placeholder="6' Dog-Ear Wood Picket, PT Pine">
+      <label data-t="ciLabelName" for="ci_name">Name</label><input id="ci_name" data-t="ciNamePh" placeholder="6' Dog-Ear Wood Picket, PT Pine">
       <div class="wiz-row2">
         <!-- Option VALUEs are fence_type written straight to material_items and
              compared everywhere against the run's own fence type -- never
              translated. Only the visible option text changes. -->
-        <div><label data-t="ciLabelFenceType">Fence type</label><select id="ci_fence_type">
+        <div><label data-t="ciLabelFenceType" for="ci_fence_type">Fence type</label><select id="ci_fence_type">
           <option value="VINYL" data-t="fenceTypeVinyl">Vinyl</option><option value="WOOD" data-t="fenceTypeWood">Wood</option>
           <option value="CHAIN_LINK" data-t="fenceTypeChainLink">Chain link</option><option value="ALUMINUM" data-t="fenceTypeAluminum">Aluminum</option>
           <option value="ORNAMENTAL_IRON" data-t="fenceTypeOrnamentalIron">Ornamental iron</option>
           <option value="SPLIT_RAIL" data-t="fenceTypeSplitRail">Split rail</option><option value="COMPOSITE" data-t="fenceTypeComposite">Composite</option>
           <option value="UNIVERSAL" data-t="catUniversalOption">Universal — used by every fence</option>
         </select></div>
-        <div><label data-t="ciLabelCategory">Category</label><select id="ci_category">
+        <div><label data-t="ciLabelCategory" for="ci_category">Category</label><select id="ci_category">
           <option value="PANEL" data-t="catCategoryPanel">Panel</option><option value="POST" data-t="catCategoryPost">Post</option>
           <option value="CAP" data-t="catCategoryCap">Cap</option><option value="CONCRETE" data-t="catCategoryConcrete">Concrete</option>
           <option value="HARDWARE" data-t="catCategoryHardware">Hardware</option><option value="GATE" data-t="catCategoryGate">Gate</option>
@@ -5372,7 +5375,7 @@
       <div class="wiz-row2">
         <!-- Option VALUEs are the role compared against, everywhere, by the
              estimator's part-matching -- never translated. -->
-        <div><label data-t="ciLabelRole">Role</label><select id="ci_role">
+        <div><label data-t="ciLabelRole" for="ci_role">Role</label><select id="ci_role">
           <option value="NONE" data-t="ciRoleNone">No role (not auto-matched)</option>
           <option value="PANEL" data-t="catCategoryPanel">Panel</option><option value="GATE_PANEL" data-t="ciRoleGatePanel">Gate panel</option>
           <option value="LINE_POST" data-t="ciRoleLinePost">Line post</option><option value="END_POST" data-t="ciRoleEndPost">End post</option>
@@ -5389,30 +5392,30 @@
           <option value="RAIL_END" data-t="ciRoleRailEnd">Rail end</option><option value="BARBED_WIRE_ARM" data-t="ciRoleBarbedWireArm">Barbed wire arm</option>
           <option value="PRIVACY_SLAT" data-t="ciRolePrivacySlat">Privacy slat</option>
         </select></div>
-        <div><label data-t="ciLabelColor">Colour / finish</label><input id="ci_color" data-t="ciColorPh" placeholder="White, Black, Tan…"></div>
+        <div><label data-t="ciLabelColor" for="ci_color">Colour / finish</label><input id="ci_color" data-t="ciColorPh" placeholder="White, Black, Tan…"></div>
       </div>
       <div class="wiz-row3">
-        <div><label data-t="ciLabelUnit">Unit</label><input id="ci_unit" placeholder="EA"></div>
-        <div><label data-t="ciLabelPrice">Unit price ($)</label><input id="ci_price" type="number" step="0.01"></div>
-        <div><label data-t="ciLabelCovers">Covers (ft)</label><input id="ci_covers" type="number" step="0.5" data-t="ciCoversPh" placeholder="Optional"></div>
+        <div><label data-t="ciLabelUnit" for="ci_unit">Unit</label><input id="ci_unit" placeholder="EA"></div>
+        <div><label data-t="ciLabelPrice" for="ci_price">Unit price ($)</label><input id="ci_price" type="number" step="0.01"></div>
+        <div><label data-t="ciLabelCovers" for="ci_covers">Covers (ft)</label><input id="ci_covers" type="number" step="0.5" data-t="ciCoversPh" placeholder="Optional"></div>
       </div>
       <!-- How tall a panel or gate panel is. Offered only for those two roles, and only once the
            column exists: the pricing engines read a height on no other role, so a box on a post
            or a cap would save a number that changes nothing. Blank is a real answer (the row
            does not say); a typed 0 is refused rather than read as blank. -->
       <div id="ci_height_wrap" class="wiz-row2" style="display:none">
-        <div><label data-t="ciLabelHeight">Height (ft)</label><input id="ci_height" type="number" step="0.5" min="0" data-t="ciCoversPh" placeholder="Optional"></div>
+        <div><label data-t="ciLabelHeight" for="ci_height">Height (ft)</label><input id="ci_height" type="number" step="0.5" min="0" data-t="ciCoversPh" placeholder="Optional"></div>
         <p class="sub" style="margin:22px 0 0" data-t="ciHeightHelp">Only Panel and Gate panel rows use this. When two rows are the same width, an estimate takes the one whose height matches the fence run, so a 4 ft run is not priced with a 6 ft panel. Leave it blank if you do not know it.</p>
       </div>
       <div id="ci_supplier_wrap" style="display:none">
-        <label data-t="ciLabelSupplierPrice">Supplier price ($)</label><input id="ci_supplier" type="number" step="0.01">
+        <label data-t="ciLabelSupplierPrice" for="ci_supplier">Supplier price ($)</label><input id="ci_supplier" type="number" step="0.01">
       </div>
       <div class="wiz-row2">
-        <div><label data-t="ciLabelSupplier">Supplier</label><select id="ci_manufacturer">
+        <div><label data-t="ciLabelSupplier" for="ci_manufacturer">Supplier</label><select id="ci_manufacturer">
           <option value="" data-t="ciNotSetOption">Not set</option>
         </select></div>
         <div id="ci_sku_wrap" style="display:none">
-          <label data-t="ciLabelSku">Supplier SKU / part #</label>
+          <label data-t="ciLabelSku" for="ci_sku">Supplier SKU / part #</label>
           <input id="ci_sku" data-t="ciSkuPh" placeholder="Whatever the yard's own system calls it">
         </div>
       </div>
@@ -5451,14 +5454,14 @@
     <button class="btn btn-sm btn-ghost" id="supDialogClose" type="button" data-t="ciCloseBtn">Close</button></div>
   <div class="sheet-body"><div class="msg" id="supDialogMsg"></div>
     <div class="panel">
-      <label data-t="catColSupName">Name</label><input id="sup_name" placeholder="Acme Fence Supply">
+      <label data-t="catColSupName" for="sup_name">Name</label><input id="sup_name" placeholder="Acme Fence Supply">
       <div class="wiz-row2">
-        <div><label data-t="catColSupPhone">Phone</label><input id="sup_phone"></div>
-        <div><label data-t="catColSupEmail">Email</label><input id="sup_email"></div>
+        <div><label data-t="catColSupPhone" for="sup_phone">Phone</label><input id="sup_phone"></div>
+        <div><label data-t="catColSupEmail" for="sup_email">Email</label><input id="sup_email"></div>
       </div>
-      <label data-t="supLabelAddress">Address</label><input id="sup_address">
-      <label data-t="catColSupHours">Hours</label><input id="sup_hours" data-t="supHoursPh" placeholder="Mon-Fri 7am-4pm, Sat 8am-12pm">
-      <label data-t="supLabelNotes">Notes</label><input id="sup_notes">
+      <label data-t="supLabelAddress" for="sup_address">Address</label><input id="sup_address">
+      <label data-t="catColSupHours" for="sup_hours">Hours</label><input id="sup_hours" data-t="supHoursPh" placeholder="Mon-Fri 7am-4pm, Sat 8am-12pm">
+      <label data-t="supLabelNotes" for="sup_notes">Notes</label><input id="sup_notes">
     </div>
   </div>
   <div class="sheet-foot">
@@ -5496,7 +5499,7 @@
     <div class="panel" id="impPreviewBox" style="display:none">
       <h2 style="margin:0 0 8px" data-t="impPreviewHead">What will be imported</h2>
       <div style="display:flex;gap:8px;align-items:center;margin:0 0 8px;flex-wrap:wrap">
-        <label style="margin:0" data-t="impKindLabel">This file is</label>
+        <label style="margin:0" data-t="impKindLabel" for="impKind">This file is</label>
         <select id="impKind" style="max-width:220px">
           <option value="customers" data-t="impKindCustomers">Customers</option>
           <option value="jobs" data-t="impKindJobs">Jobs and quotes</option>
@@ -5533,12 +5536,12 @@
     </div>
     <div class="panel" id="ppForm">
       <p class="sub" style="margin:0 0 10px" data-t="ppIntro">Pick the supplier the list is from, then add their price list. You see every change, the old price beside the new one, before anything is saved. Items that are not in the file are left exactly as they are. Owners and managers can do this.</p>
-      <label data-t="ppSupplierLabel">Price list from</label>
+      <label data-t="ppSupplierLabel" for="ppSupplier">Price list from</label>
       <select id="ppSupplier"></select>
-      <label data-t="ppFileLabel">Price list file</label>
+      <label data-t="ppFileLabel" for="ppFile">Price list file</label>
       <input type="file" id="ppFile" accept=".csv,.tsv,.txt,.xlsx,.xls,.pdf,text/csv,text/plain" style="margin-bottom:6px">
       <p class="sub" style="margin:0 0 10px" data-t="ppFileHint">Reads CSV, TSV, Excel (.xlsx) and PDF quotes or price lists that contain real text. A scanned PDF (a picture of a page) or an old .xls file cannot be read reliably here. For those, save or download the list as CSV or .xlsx from Excel or Google Sheets and add that instead.</p>
-      <label data-t="ppPasteLabel">Or paste the rows</label>
+      <label data-t="ppPasteLabel" for="ppText">Or paste the rows</label>
       <textarea id="ppText" style="min-height:90px;font-family:ui-monospace,monospace;font-size:13px"
         data-t="ppPastePh" placeholder="Item name, Price"></textarea>
       <button class="btn btn-sm btn-grey" id="ppReadBtn" type="button" style="margin-top:10px" data-t="ppReadBtn">Preview changes</button>
@@ -5547,16 +5550,16 @@
       <h2 style="margin:0 0 6px" data-t="ppColsHead">Columns read from the file</h2>
       <p class="sub" id="ppPdfNote" style="display:none;margin:0 0 8px"></p>
       <p class="sub" id="ppReadNote" style="margin:0 0 8px"></p>
-      <div id="ppSheetWrap" style="display:none"><label data-t="ppSheetLabel">Sheet in this workbook</label><select id="ppSheet"></select></div>
+      <div id="ppSheetWrap" style="display:none"><label data-t="ppSheetLabel" for="ppSheet">Sheet in this workbook</label><select id="ppSheet"></select></div>
       <div id="ppColPickers">
         <p class="sub" style="margin:0 0 8px" data-t="ppColsNote">Check these. The price column is the one that decides every new price.</p>
         <div class="wiz-row2">
-          <div><label data-t="ppColName">Item name</label><select id="ppColName"></select></div>
-          <div><label data-t="ppColPrice">Price you pay</label><select id="ppColPrice"></select></div>
+          <div><label data-t="ppColName" for="ppColName">Item name</label><select id="ppColName"></select></div>
+          <div><label data-t="ppColPrice" for="ppColPrice">Price you pay</label><select id="ppColPrice"></select></div>
         </div>
         <div class="wiz-row2">
-          <div><label data-t="ppColSku">Part number (optional)</label><select id="ppColSku"></select></div>
-          <div><label data-t="ppColUnit">Unit (optional)</label><select id="ppColUnit"></select></div>
+          <div><label data-t="ppColSku" for="ppColSku">Part number (optional)</label><select id="ppColSku"></select></div>
+          <div><label data-t="ppColUnit" for="ppColUnit">Unit (optional)</label><select id="ppColUnit"></select></div>
         </div>
       </div>
       <label id="ppAssignRow" style="display:flex;align-items:center;gap:8px;margin-top:10px">
@@ -5600,13 +5603,13 @@
           <!-- openSatGatePopup swaps this title's data-t with its text, so a
                language change repaints "Edit gate" and not "New gate". -->
           <div style="font-weight:700;font-size:12px" id="satGatePopTitle" data-t="satGateNew">New gate</div>
-          <label data-t="wizGateWidthLbl">Width (ft)</label><input id="satGateWidth" type="number" step="0.5">
-          <label data-t="wizGateMountLbl">Mounting</label><select id="satGateMounting">
+          <label data-t="wizGateWidthLbl" for="satGateWidth">Width (ft)</label><input id="satGateWidth" type="number" step="0.5">
+          <label data-t="wizGateMountLbl" for="satGateMounting">Mounting</label><select id="satGateMounting">
             <option value="LINE" data-t="gateMountLine">Line</option><option value="WALL" data-t="gateMountWall">Wall</option>
             <option value="LINE_TO_WALL" data-t="gateMountLineToWall">Line to wall</option>
             <option value="LATCHES_TO_WALL" data-t="gateMountLatchesToWall">Latches to a wall</option>
           </select>
-          <label data-t="wizGateSwingLbl">Swing</label><select id="satGateSwing">
+          <label data-t="wizGateSwingLbl" for="satGateSwing">Swing</label><select id="satGateSwing">
             <option value="IN" data-t="wizSwingIn">In</option><option value="OUT" data-t="wizSwingOut">Out</option>
           </select>
           <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap">
@@ -5641,15 +5644,15 @@
       <div style="font-size:30px;font-weight:800;font-variant-numeric:tabular-nums" id="satTotal">0 ft</div>
       <p class="sub" id="satBreak" style="margin:2px 0 12px"></p>
       <div class="grid2">
-        <div><label data-t="wizRunNameLbl">Call it</label><input id="satLabel" placeholder="Back yard" data-t="wizRunNamePh"></div>
-        <div><label data-t="tplFieldFenceType">Fence type</label><select id="satType">
+        <div><label data-t="wizRunNameLbl" for="satLabel">Call it</label><input id="satLabel" placeholder="Back yard" data-t="wizRunNamePh"></div>
+        <div><label data-t="tplFieldFenceType" for="satType">Fence type</label><select id="satType">
           <option value="WOOD" data-t="fenceTypeWood">Wood</option><option value="VINYL" data-t="fenceTypeVinyl">Vinyl</option>
           <option value="CHAIN_LINK" data-t="fenceTypeChainLink">Chain link</option><option value="ALUMINUM" data-t="fenceTypeAluminum">Aluminum</option>
           <option value="ORNAMENTAL_IRON" data-t="fenceTypeOrnamentalIron">Ornamental iron</option>
           <option value="COMPOSITE" data-t="fenceTypeComposite">Composite</option><option value="SPLIT_RAIL" data-t="fenceTypeSplitRail">Split rail</option>
         </select></div>
-        <div><label data-t="tplFieldHeight">Height (ft)</label><input id="satHeight" type="number" step="0.5" value="6"></div>
-        <div><label data-t="satSpacingLbl">Posts every (ft)</label><input id="satSpacing" type="number" step="0.5" value="8"></div>
+        <div><label data-t="tplFieldHeight" for="satHeight">Height (ft)</label><input id="satHeight" type="number" step="0.5" value="6"></div>
+        <div><label data-t="satSpacingLbl" for="satSpacing">Posts every (ft)</label><input id="satSpacing" type="number" step="0.5" value="8"></div>
       </div>
       <!-- The wizard swaps this to "Use this trace" (openSatelliteForWizard),
            data-t and text together, and wizReturnFromSatellite swaps it back. -->
@@ -5673,24 +5676,24 @@
     <button class="btn btn-sm btn-ghost" id="closeEmp" type="button" data-t="ciCloseBtn">Close</button></div>
   <div class="sheet-body"><div class="msg" id="empMsg"></div>
     <div class="panel">
-      <label data-t="crewColName">Name</label><input id="e_name">
-      <label data-t="crewColRole">Role</label><input id="e_role" data-t="empRolePh" placeholder="Foreman, Laborer…">
+      <label data-t="crewColName" for="e_name">Name</label><input id="e_name">
+      <label data-t="crewColRole" for="e_role">Role</label><input id="e_role" data-t="empRolePh" placeholder="Foreman, Laborer…">
       <div class="row2">
-        <div><label data-t="crewColPhone">Phone</label><input id="e_phone"></div>
-        <div><label data-t="crewColEmail">Email</label><input id="e_email"></div>
+        <div><label data-t="crewColPhone" for="e_phone">Phone</label><input id="e_phone"></div>
+        <div><label data-t="crewColEmail" for="e_email">Email</label><input id="e_email"></div>
       </div>
-      <label data-t="empLabelPayType">Paid</label>
+      <label data-t="empLabelPayType" for="e_pay_type">Paid</label>
       <select id="e_pay_type">
         <option value="HOURLY" data-t="empPayHourly">By the hour</option>
         <option value="PER_FOOT" data-t="empPayPerFoot">By the foot</option>
       </select>
       <div class="row2">
-        <div id="e_hourly_wrap"><label data-t="empLabelHourlyRate">Hourly rate ($)</label><input id="e_hourly_rate" type="number" step="0.5" min="0"></div>
-        <div id="e_per_foot_wrap"><label data-t="empLabelPerFootRate">Rate per foot ($/ft)</label><input id="e_per_foot_rate" type="number" step="0.05" min="0"></div>
+        <div id="e_hourly_wrap"><label data-t="empLabelHourlyRate" for="e_hourly_rate">Hourly rate ($)</label><input id="e_hourly_rate" type="number" step="0.5" min="0"></div>
+        <div id="e_per_foot_wrap"><label data-t="empLabelPerFootRate" for="e_per_foot_rate">Rate per foot ($/ft)</label><input id="e_per_foot_rate" type="number" step="0.05" min="0"></div>
       </div>
       <p class="sub" id="e_pay_note" style="margin:4px 0 0"></p>
-      <label data-t="supLabelNotes">Notes</label><textarea id="e_notes"></textarea>
-      <label data-t="empLabelLinkedLogin">Linked login</label>
+      <label data-t="supLabelNotes" for="e_notes">Notes</label><textarea id="e_notes"></textarea>
+      <label data-t="empLabelLinkedLogin" for="e_profile_id">Linked login</label>
       <select id="e_profile_id"><option value="" data-t="empLinkedLoginNone">Not linked</option></select>
       <p class="sub" id="e_link_note" data-t="empLinkedLoginNote" style="margin:4px 0 0">Connect this crew member to one of your company's logins so they can see their own corrected hours and accept or dispute them from the phone. Nobody sees pay or other crew members' records through this.</p>
     </div>
@@ -13538,15 +13541,16 @@ document.querySelectorAll('#tab-jobs th.sortable').forEach(th=>{
 /* ---------- calendar ---------- */
 /* Colour carries the job's stage, and only its stage — the same palette the
    pipeline uses, so the two screens speak one language. */
+// White names sit on these at 11px, so each is 4.5:1 or better in both themes. a631.
 const CAL_STAGE = {
-  'New Lead':     '#8A93A3',
-  'Quote Sent':   '#2a78d6',
+  'New Lead':     '#667085',
+  'Quote Sent':   '#256DC4',
   'Approved':     '#7A5EC8',
-  'Deposit Paid': '#0E8C7B',
-  'Scheduled':    '#eb6834',
+  'Deposit Paid': '#0B7A6B',
+  'Scheduled':    '#C2410C',
   'Installed':    '#3F6B4A',
-  'Paid in Full': 'var(--ok)',
-  'Lost':         '#B9C0CA',
+  'Paid in Full': '#0B6B4F',
+  'Lost':         '#70675F',
 };
 
 /* ===================== Jobs on the map ====================================
@@ -13685,7 +13689,7 @@ async function renderJobsMap(){
   pins.forEach(p=>{
     const {x,y}=px(p);
     if(x<0||y<0||x>cvs.width||y>cvs.height){ outside++; return; }
-    const col=CAL_STAGE[stageOf(p)]||'#8A93A3';
+    const col=CAL_STAGE[stageOf(p)]||'#667085';
     g.beginPath(); g.arc(x,y,8*k,0,7); g.fillStyle=col; g.fill();
     g.lineWidth=2.5*k; g.strokeStyle='#fff'; g.stroke();
     g.font='700 '+Math.round(12*k)+'px Barlow Condensed,sans-serif'; g.fillStyle='#12151A';
@@ -13712,7 +13716,7 @@ async function renderJobsMap(){
     + (geo.failed ? ' ' + tr('mapSomeNotPlacedNote', geo.failed) : '');
   const used=[...new Set(pins.map(p=>stageOf(p)))];
   $('mapLegend').innerHTML=used.map(st=>
-    '<span><i style="background:'+(CAL_STAGE[st]||'#8A93A3')+'"></i>'+esc(stageLabel(st))+'</span>').join('');
+    '<span><i style="background:'+(CAL_STAGE[st]||'#667085')+'"></i>'+esc(stageLabel(st))+'</span>').join('');
 }
 
 /* ===================== QuickBooks CSVs ====================================
@@ -13986,7 +13990,7 @@ function renderCal(){
         // own, so only the chip on the actual start day can be picked up.
         return '<div class="ev'+(cont?' cont':'')+'" data-id="'+j.id+'"'
           +(cont?'':' draggable="true"')
-          +' style="background:'+(CAL_STAGE[stage]||'#8A93A3')+((!week && i>=3)?';display:none':'')+'"'
+          +' style="background:'+(CAL_STAGE[stage]||'#667085')+((!week && i>=3)?';display:none':'')+'"'
           +' title="'+esc(j.customer_name||tr('jobUntitled'))+' — '+esc(stageLabel(stage))
           +(crew.length?' — '+esc(crew.map(e=>e.name||tr('jobCrewUnnamed')).join(', ')):'')+(cont?' '+esc(tr('calContinues')):'')
           +(askedToCancel(j)?' — '+esc(tr('alertCancelRequested')):'')+'">'
@@ -26445,19 +26449,19 @@ function wizStepWhoHtml(){
   const j = wiz.job || {};
   return `
     <div class="panel">
-      <label>${esc(tr('jobLabelCustomerName'))} *</label><input id="wz_customer_name" value="${esc(j.customer_name||'')}">
+      <label for="wz_customer_name">${esc(tr('jobLabelCustomerName'))} *</label><input id="wz_customer_name" value="${esc(j.customer_name||'')}">
       <div class="wiz-row2">
-        <div><label>${esc(tr('jobLabelPhone'))}</label><input id="wz_phone" value="${esc(j.phone||'')}"></div>
-        <div><label>${esc(tr('jobLabelEmail'))}</label><input id="wz_email" value="${esc(j.email||'')}"></div>
+        <div><label for="wz_phone">${esc(tr('jobLabelPhone'))}</label><input id="wz_phone" value="${esc(j.phone||'')}"></div>
+        <div><label for="wz_email">${esc(tr('jobLabelEmail'))}</label><input id="wz_email" value="${esc(j.email||'')}"></div>
       </div>
-      <label>${esc(tr('jobLabelAddress'))}</label><input id="wz_address" placeholder="${esc(tr('jobAddressPh'))}" value="${esc(j.address||'')}">
+      <label for="wz_address">${esc(tr('jobLabelAddress'))}</label><input id="wz_address" placeholder="${esc(tr('jobAddressPh'))}" value="${esc(j.address||'')}">
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
         <button class="btn btn-sm btn-grey" id="wz_addr_verify" type="button">${esc(tr('jobVerifyAddrBtn'))}</button>
         <span class="sub" id="wz_addr_result"></span>
       </div>
-      <label>${esc(tr('jobLabelReferral'))}</label><select id="wz_referral_source"></select>
+      <label for="wz_referral_source">${esc(tr('jobLabelReferral'))}</label><select id="wz_referral_source"></select>
       <input id="wz_referral_other" style="display:none;margin-top:6px" placeholder="${esc(tr('refOtherPh'))}">
-      <label>${esc(tr('jobLabelNotes'))}</label><textarea id="wz_notes">${esc(j.notes||'')}</textarea>
+      <label for="wz_notes">${esc(tr('jobLabelNotes'))}</label><textarea id="wz_notes">${esc(j.notes||'')}</textarea>
     </div>`;
 }
 
@@ -26712,15 +26716,15 @@ function wizStepBuildHtml(){
     </div>
     <div class="panel"><h2>${esc(tr('wizBuildSpecHead'))}</h2>
       <div class="wiz-row3">
-        <div><label>${esc(tr('tplFieldFenceType'))}</label><select id="wz_fence_type">
+        <div><label for="wz_fence_type">${esc(tr('tplFieldFenceType'))}</label><select id="wz_fence_type">
           ${WIZ_FENCE_TYPES.map(t=>`<option value="${t}" ${s.fence_type===t?'selected':''}>${esc(wizFenceTypeLabel(t))}</option>`).join('')}
         </select></div>
-        <div><label>${esc(tr('tplFieldColor'))}</label><input id="wz_color" value="${esc(s.color_or_finish||'')}"></div>
-        <div><label>${esc(tr('tplFieldHeight'))}</label><input id="wz_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
-        <div><label>${esc(tr('tplFieldPanelWidth'))}</label><input id="wz_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
-        <div><label>${esc(tr('tplFieldSpacing'))}</label>
+        <div><label for="wz_color">${esc(tr('tplFieldColor'))}</label><input id="wz_color" value="${esc(s.color_or_finish||'')}"></div>
+        <div><label for="wz_panel_h">${esc(tr('tplFieldHeight'))}</label><input id="wz_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
+        <div><label for="wz_panel_w">${esc(tr('tplFieldPanelWidth'))}</label><input id="wz_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
+        <div><label for="wz_spacing">${esc(tr('tplFieldSpacing'))}</label>
           <input id="wz_spacing" type="number" step="0.5" value="${s.post_spacing_ft??6}" ${lockedSpacing?'disabled':''}></div>
-        <div><label>${esc(tr('tplFieldBags'))}</label><input id="wz_bags" type="number" step="0.5" value="${s.concrete_bags_per_post??1}"></div>
+        <div><label for="wz_bags">${esc(tr('tplFieldBags'))}</label><input id="wz_bags" type="number" step="0.5" value="${s.concrete_bags_per_post??1}"></div>
       </div>
       ${lockedSpacing ? `<p class="sub" style="margin-top:4px">${esc(tr('tplSpacingNote'))}</p>` : ''}
       <div id="wz_type_block" style="margin-top:10px">${wizTypeBlockHtml()}</div>
@@ -26728,8 +26732,8 @@ function wizStepBuildHtml(){
     <div class="panel"><h2>${esc(tr('wizBuildGateHead'))}</h2>
       <p class="sub" style="margin-top:0">${esc(tr('wizBuildGateSub'))}</p>
       <div class="wiz-row2">
-        <div><label>${esc(tr('tplFieldGateWidth'))}</label><input id="wz_gate_w" type="number" step="0.5" value="${s.gate_width_ft??4}"></div>
-        <div><label>${esc(tr('wizGateMountLbl'))}</label><select id="wz_gate_m">
+        <div><label for="wz_gate_w">${esc(tr('tplFieldGateWidth'))}</label><input id="wz_gate_w" type="number" step="0.5" value="${s.gate_width_ft??4}"></div>
+        <div><label for="wz_gate_m">${esc(tr('wizGateMountLbl'))}</label><select id="wz_gate_m">
           <option value="LINE" ${s.gate_mounting==='LINE'?'selected':''}>${esc(tr('gateMountLine'))}</option>
           <option value="WALL" ${s.gate_mounting==='WALL'?'selected':''}>${esc(tr('gateMountWall'))}</option>
           <option value="LINE_TO_WALL" ${s.gate_mounting==='LINE_TO_WALL'?'selected':''}>${esc(tr('gateMountLineToWall'))}</option>
@@ -26742,7 +26746,7 @@ function wizStepBuildHtml(){
         <input type="checkbox" id="wz_save_tpl" style="width:auto"> ${esc(tr('wizBuildSaveTpl'))}
       </label>
       <div id="wz_save_tpl_name" style="display:none;margin-top:6px">
-        <label>${esc(tr('wizBuildTplName'))}</label><input id="wz_tpl_name" placeholder="${esc(tr('wizBuildTplMine', wizFenceTypeLabel(s.fence_type)))}">
+        <label for="wz_tpl_name">${esc(tr('wizBuildTplName'))}</label><input id="wz_tpl_name" placeholder="${esc(tr('wizBuildTplMine', wizFenceTypeLabel(s.fence_type)))}">
       </div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:10px">
         <input type="checkbox" id="wz_make_default" style="width:auto"> ${esc(tr('tplDefaultLabelPrefix', wizFenceTypeLabel(s.fence_type)))}
@@ -26926,10 +26930,10 @@ function wizStepRunsHtml(){
   return `
     <div class="panel"><h2>${esc(tr('wizRunsHead'))}</h2>${list}</div>
     <div class="panel"><h2>${esc(tr('wizAddRunHead'))}</h2>
-      <label>${esc(tr('wizRunNameLbl'))}</label><input id="wz_run_label" placeholder="${esc(tr('wizRunNamePh'))}" value="${esc(cr.label)}">
+      <label for="wz_run_label">${esc(tr('wizRunNameLbl'))}</label><input id="wz_run_label" placeholder="${esc(tr('wizRunNamePh'))}" value="${esc(cr.label)}">
       <div class="wiz-row2">
-        <div><label>${esc(tr('wizRunFeetLbl'))}</label><input id="wz_run_feet" type="number" step="0.5" value="${esc(cr.manual_linear_feet)}" ${cr.points?'disabled':''}></div>
-        <div><label>${esc(tr('wizRunCornersLbl'))}</label><input id="wz_run_corners" type="number" step="1" value="${cr.manual_corner_count||0}" ${cr.points?'disabled':''}></div>
+        <div><label for="wz_run_feet">${esc(tr('wizRunFeetLbl'))}</label><input id="wz_run_feet" type="number" step="0.5" value="${esc(cr.manual_linear_feet)}" ${cr.points?'disabled':''}></div>
+        <div><label for="wz_run_corners">${esc(tr('wizRunCornersLbl'))}</label><input id="wz_run_corners" type="number" step="1" value="${cr.manual_corner_count||0}" ${cr.points?'disabled':''}></div>
       </div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:6px">
         <input type="checkbox" id="wz_run_loop" ${cr.closed_loop?'checked':''} style="width:auto" ${cr.points?'disabled':''}> ${esc(tr('wizClosedLoopLbl'))}
@@ -27239,15 +27243,15 @@ function wizStepPricingHtml(){
   return `
     <div class="panel"><h2>${esc(tr('wizPriceRatesHead'))}</h2>
       <div class="wiz-row3">
-        <div><label>${esc(tr('jobLabelTaxRate'))}</label><input id="wz_tax" type="number" step="0.1" value="${j.tax_rate_percent??0}" min="0" max="30"></div>
-        <div><label>${esc(tr('jobLabelMarkup'))}</label><input id="wz_markup" type="number" step="0.1" value="${j.markup_percent??0}" min="0" max="1000"></div>
-        <div><label>${esc(tr('jobLabelDiscount'))}</label><input id="wz_discount" type="number" step="0.1" value="${j.discount_percent??0}" min="0" max="100"></div>
-        <div><label>${esc(tr('jobLabelLaborRate'))}</label><input id="wz_labor_ft" type="number" step="0.1" value="${j.labor_rate_per_ft??0}" min="0"></div>
-        <div><label>${esc(tr('jobLabelLaborFlat'))}</label><input id="wz_labor_flat" type="number" step="1" value="${j.labor_flat_fee??0}"></div>
-        <div><label>${esc(tr('jobLabelMinCharge'))}</label><input id="wz_min_charge" type="number" step="1" value="${j.minimum_job_charge??0}"></div>
-        <div><label>${esc(tr('jobLabelMinLaborCharge'))}</label><input id="wz_min_labor_charge" type="number" step="1" value="${j.minimum_labor_charge??0}"></div>
-        <div><label>${esc(tr('settingsLabelWaste'))}</label><input id="wz_waste" type="number" step="0.5" value="${j.waste_percent??0}" min="0" max="100"></div>
-        <div><label>${esc(tr('wizPriceGateRate'))}</label><input id="wz_gate_rate" type="number" step="0.5" value="${j.gate_rate_per_ft??0}" min="0"></div>
+        <div><label for="wz_tax">${esc(tr('jobLabelTaxRate'))}</label><input id="wz_tax" type="number" step="0.1" value="${j.tax_rate_percent??0}" min="0" max="30"></div>
+        <div><label for="wz_markup">${esc(tr('jobLabelMarkup'))}</label><input id="wz_markup" type="number" step="0.1" value="${j.markup_percent??0}" min="0" max="1000"></div>
+        <div><label for="wz_discount">${esc(tr('jobLabelDiscount'))}</label><input id="wz_discount" type="number" step="0.1" value="${j.discount_percent??0}" min="0" max="100"></div>
+        <div><label for="wz_labor_ft">${esc(tr('jobLabelLaborRate'))}</label><input id="wz_labor_ft" type="number" step="0.1" value="${j.labor_rate_per_ft??0}" min="0"></div>
+        <div><label for="wz_labor_flat">${esc(tr('jobLabelLaborFlat'))}</label><input id="wz_labor_flat" type="number" step="1" value="${j.labor_flat_fee??0}"></div>
+        <div><label for="wz_min_charge">${esc(tr('jobLabelMinCharge'))}</label><input id="wz_min_charge" type="number" step="1" value="${j.minimum_job_charge??0}"></div>
+        <div><label for="wz_min_labor_charge">${esc(tr('jobLabelMinLaborCharge'))}</label><input id="wz_min_labor_charge" type="number" step="1" value="${j.minimum_labor_charge??0}"></div>
+        <div><label for="wz_waste">${esc(tr('settingsLabelWaste'))}</label><input id="wz_waste" type="number" step="0.5" value="${j.waste_percent??0}" min="0" max="100"></div>
+        <div><label for="wz_gate_rate">${esc(tr('wizPriceGateRate'))}</label><input id="wz_gate_rate" type="number" step="0.5" value="${j.gate_rate_per_ft??0}" min="0"></div>
       </div>
     </div>
     <div class="panel"><h2>${esc(tr('wizTdHead'))}</h2>
@@ -27255,10 +27259,10 @@ function wizStepPricingHtml(){
         <input type="checkbox" id="wz_teardown_on" ${j.teardown_enabled?'checked':''} style="width:auto"> ${esc(tr('wizTdOnLbl'))}
       </label>
       <div class="wiz-row3" style="margin-top:8px">
-        <div><label>${esc(tr('wizTdFeetLbl'))}</label><input id="wz_teardown_feet" type="number" step="1" value="${j.teardown_feet??0}"></div>
-        <div><label>${esc(tr('wizTdFlatLbl'))}</label><input id="wz_teardown_flat" type="number" step="1" value="${j.teardown_flat_fee??0}"></div>
-        <div><label>${esc(tr('wizTdRateLbl'))}</label><input id="wz_teardown_ft" type="number" step="0.5" value="${j.teardown_rate_per_ft??0}"></div>
-        <div><label>${esc(tr('wizTdHaulLbl'))}</label><input id="wz_trash_haul" type="number" step="1" value="${j.trash_haul_fee??0}"></div>
+        <div><label for="wz_teardown_feet">${esc(tr('wizTdFeetLbl'))}</label><input id="wz_teardown_feet" type="number" step="1" value="${j.teardown_feet??0}"></div>
+        <div><label for="wz_teardown_flat">${esc(tr('wizTdFlatLbl'))}</label><input id="wz_teardown_flat" type="number" step="1" value="${j.teardown_flat_fee??0}"></div>
+        <div><label for="wz_teardown_ft">${esc(tr('wizTdRateLbl'))}</label><input id="wz_teardown_ft" type="number" step="0.5" value="${j.teardown_rate_per_ft??0}"></div>
+        <div><label for="wz_trash_haul">${esc(tr('wizTdHaulLbl'))}</label><input id="wz_trash_haul" type="number" step="1" value="${j.trash_haul_fee??0}"></div>
       </div>
       <!-- D5: keep every field, and say what it is pricing. Filled by
            wizWirePricing() on mount and on every keystroke. -->
@@ -27465,27 +27469,27 @@ function wizStepScheduleHtml(){
   return `
     <div class="panel"><h2>${L('wizSchedHead')}</h2>
       <div class="wiz-row3">
-        <div><label>${L('jobLabelScheduledDate')}</label><input id="wz_sched_date" type="date" value="${dateVal}"></div>
-        <div><label>${L('jobLabelEstHours')}</label><input id="wz_sched_hours" type="number" step="0.5" value="${j.estimated_duration_hours??''}"></div>
-        <div><label>${L('jobLabelAssignedCrew')}</label><select id="wz_sched_crew"><option value="">${L('jobHdrUnassigned')}</option>${crewOpts}</select></div>
+        <div><label for="wz_sched_date">${L('jobLabelScheduledDate')}</label><input id="wz_sched_date" type="date" value="${dateVal}"></div>
+        <div><label for="wz_sched_hours">${L('jobLabelEstHours')}</label><input id="wz_sched_hours" type="number" step="0.5" value="${j.estimated_duration_hours??''}"></div>
+        <div><label for="wz_sched_crew">${L('jobLabelAssignedCrew')}</label><select id="wz_sched_crew"><option value="">${L('jobHdrUnassigned')}</option>${crewOpts}</select></div>
       </div>
     </div>
     <div class="panel"><h2>${L('wizDepositHead')}</h2>
-      <label>${L('wizDepositLbl')}</label>
+      <label for="wz_deposit">${L('wizDepositLbl')}</label>
       <input id="wz_deposit" type="number" step="1" value="${j.deposit_amount?j.deposit_amount:''}">
     </div>
     <div class="panel"><h2>${L('jobSecHoa')}</h2>
       <div class="wiz-row3">
-        <div><label>${L('jobLabelHoaName')}</label><input id="wz_hoa_name" value="${esc(j.hoa_name||'')}"></div>
-        <div><label>${L('jobLabelHoaEmail')}</label><input id="wz_hoa_email" value="${esc(j.hoa_email||'')}"></div>
-        <div><label>${L('jobLabelHoaStatus')}</label><select id="wz_hoa_status">
+        <div><label for="wz_hoa_name">${L('jobLabelHoaName')}</label><input id="wz_hoa_name" value="${esc(j.hoa_name||'')}"></div>
+        <div><label for="wz_hoa_email">${L('jobLabelHoaEmail')}</label><input id="wz_hoa_email" value="${esc(j.hoa_email||'')}"></div>
+        <div><label for="wz_hoa_status">${L('jobLabelHoaStatus')}</label><select id="wz_hoa_status">
           ${opt('NOT_REQUIRED', j.hoa_approval_status, 'jobOptNotRequired')}
           ${opt('PENDING', j.hoa_approval_status, 'jobOptPending')}
           ${opt('APPROVED', j.hoa_approval_status, 'jobOptApproved')}
           ${opt('DENIED', j.hoa_approval_status, 'jobOptDenied')}
         </select></div>
-        <div><label>${L('jobLabelPermitNumber')}</label><input id="wz_permit_number" value="${esc(j.permit_number||'')}"></div>
-        <div><label>${L('jobLabelPermitStatus')}</label><select id="wz_permit_status">
+        <div><label for="wz_permit_number">${L('jobLabelPermitNumber')}</label><input id="wz_permit_number" value="${esc(j.permit_number||'')}"></div>
+        <div><label for="wz_permit_status">${L('jobLabelPermitStatus')}</label><select id="wz_permit_status">
           ${opt('NOT_REQUIRED', j.permit_status, 'jobOptNotRequired')}
           ${opt('PENDING', j.permit_status, 'jobOptPending')}
           ${opt('APPROVED', j.permit_status, 'jobOptApproved')}
@@ -27772,11 +27776,11 @@ function swBusinessHtml(){
   return `<div class="panel"><h2>${esc(tr('swStepBusiness'))}</h2>
     <p class="sub" style="margin-top:0">${esc(tr('swBizSub'))}</p>
     <div class="wiz-row2">
-      <div><label>${esc(tr('settingsLabelBizName'))}</label><input id="sw_business_name" value="${esc(swBizValue('business_name','name'))}"></div>
-      <div><label>${esc(tr('settingsLabelOwnerName'))}</label><input id="sw_owner_name" value="${esc(s.owner_name||'')}"></div>
-      <div><label>${esc(tr('settingsLabelPhone'))}</label><input id="sw_phone" value="${esc(swBizValue('phone','phone'))}"></div>
-      <div><label>${esc(tr('jobLabelEmail'))}</label><input id="sw_email" value="${esc(swBizValue('email','email'))}"></div>
-      <div><label>${esc(tr('settingsLabelLicense'))}</label><input id="sw_license" value="${esc(swBizValue('license_number','license_no'))}"></div>
+      <div><label for="sw_business_name">${esc(tr('settingsLabelBizName'))}</label><input id="sw_business_name" value="${esc(swBizValue('business_name','name'))}"></div>
+      <div><label for="sw_owner_name">${esc(tr('settingsLabelOwnerName'))}</label><input id="sw_owner_name" value="${esc(s.owner_name||'')}"></div>
+      <div><label for="sw_phone">${esc(tr('settingsLabelPhone'))}</label><input id="sw_phone" value="${esc(swBizValue('phone','phone'))}"></div>
+      <div><label for="sw_email">${esc(tr('jobLabelEmail'))}</label><input id="sw_email" value="${esc(swBizValue('email','email'))}"></div>
+      <div><label for="sw_license">${esc(tr('settingsLabelLicense'))}</label><input id="sw_license" value="${esc(swBizValue('license_number','license_no'))}"></div>
     </div>
     <p class="sub" style="margin-top:8px">${esc(tr('swBizOptionalNote', tr('setupStepBusinessLabel')))}</p>
     <button class="btn btn-sm btn-grey" type="button" id="sw_skip_business">${esc(tr('swBizSkipBtn'))}</button>
@@ -27826,13 +27830,13 @@ function swRatesHtml(){
   const v = (x) => esc(String(x ?? ''));
   return `<div class="panel"><h2>${esc(tr('swStepRates'))}</h2>
     <div class="wiz-row3">
-      <div><label>${esc(tr('settingsLabelLabor'))}</label><input id="sw_labor_rate" type="number" step="0.1" value="${v(s.labor_rate)}"></div>
-      <div><label>${esc(tr('jobLabelLaborFlat'))}</label><input id="sw_labor_flat" type="number" step="1" value="${v(s.labor_flat_fee ?? 0)}"></div>
-      <div><label>${esc(tr('settingsLabelMarkup'))}</label><input id="sw_markup" type="number" step="0.1" value="${v(s.markup)}"></div>
-      <div><label>${esc(tr('settingsLabelTax'))}</label><input id="sw_tax" type="number" step="0.1" value="${v(s.tax_rate)}"></div>
-      <div><label>${esc(tr('settingsLabelMinCharge'))}</label><input id="sw_min" type="number" step="1" value="${v(s.min_job_charge)}"></div>
-      <div><label>${esc(tr('settingsLabelGateRate'))}</label><input id="sw_gate_rate" type="number" step="0.5" value="${v(s.gate_rate ?? 20)}"></div>
-      <div><label>${esc(tr('settingsLabelWaste'))}</label><input id="sw_waste" type="number" step="0.5" value="${v(s.waste ?? 0)}"></div>
+      <div><label for="sw_labor_rate">${esc(tr('settingsLabelLabor'))}</label><input id="sw_labor_rate" type="number" step="0.1" value="${v(s.labor_rate)}"></div>
+      <div><label for="sw_labor_flat">${esc(tr('jobLabelLaborFlat'))}</label><input id="sw_labor_flat" type="number" step="1" value="${v(s.labor_flat_fee ?? 0)}"></div>
+      <div><label for="sw_markup">${esc(tr('settingsLabelMarkup'))}</label><input id="sw_markup" type="number" step="0.1" value="${v(s.markup)}"></div>
+      <div><label for="sw_tax">${esc(tr('settingsLabelTax'))}</label><input id="sw_tax" type="number" step="0.1" value="${v(s.tax_rate)}"></div>
+      <div><label for="sw_min">${esc(tr('settingsLabelMinCharge'))}</label><input id="sw_min" type="number" step="1" value="${v(s.min_job_charge)}"></div>
+      <div><label for="sw_gate_rate">${esc(tr('settingsLabelGateRate'))}</label><input id="sw_gate_rate" type="number" step="0.5" value="${v(s.gate_rate ?? 20)}"></div>
+      <div><label for="sw_waste">${esc(tr('settingsLabelWaste'))}</label><input id="sw_waste" type="number" step="0.5" value="${v(s.waste ?? 0)}"></div>
     </div>
     <p class="sub" style="margin-top:8px">${esc(tr('swRatesDepositNote'))}</p>
   </div>`;
@@ -27909,15 +27913,15 @@ function swBuildHtml(){
     </div>
     <div class="panel"><h2>${esc(tr('setupStepBuildLabel'))}</h2>
       <div class="wiz-row3">
-        <div><label>${esc(tr('tplFieldFenceType'))}</label><select id="sw_fence_type">
+        <div><label for="sw_fence_type">${esc(tr('tplFieldFenceType'))}</label><select id="sw_fence_type">
           ${WIZ_FENCE_TYPES.map(t=>`<option value="${t}" ${s.fence_type===t?'selected':''}>${esc(wizFenceTypeLabel(t))}</option>`).join('')}
         </select></div>
-        <div><label>${esc(tr('tplFieldColor'))}</label><input id="sw_color" value="${esc(s.color_or_finish||'')}"></div>
-        <div><label>${esc(tr('tplFieldHeight'))}</label><input id="sw_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
-        <div><label>${esc(tr('tplFieldPanelWidth'))}</label><input id="sw_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
-        <div><label>${esc(tr('tplFieldSpacing'))}</label>
+        <div><label for="sw_color">${esc(tr('tplFieldColor'))}</label><input id="sw_color" value="${esc(s.color_or_finish||'')}"></div>
+        <div><label for="sw_panel_h">${esc(tr('tplFieldHeight'))}</label><input id="sw_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
+        <div><label for="sw_panel_w">${esc(tr('tplFieldPanelWidth'))}</label><input id="sw_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
+        <div><label for="sw_spacing">${esc(tr('tplFieldSpacing'))}</label>
           <input id="sw_spacing" type="number" step="0.5" value="${s.post_spacing_ft??6}" ${locked?'disabled':''}></div>
-        <div><label>${esc(tr('tplFieldBags'))}</label><input id="sw_bags" type="number" step="0.5" value="${s.concrete_bags_per_post??1}"></div>
+        <div><label for="sw_bags">${esc(tr('tplFieldBags'))}</label><input id="sw_bags" type="number" step="0.5" value="${s.concrete_bags_per_post??1}"></div>
       </div>
       ${locked ? `<p class="sub" style="margin-top:4px">${esc(tr('tplSpacingNote'))}</p>` : ''}
       <div id="sw_type_block" style="margin-top:10px">${fenceTypeBlockHtml(s,'sw')}</div>
@@ -36168,7 +36172,7 @@ function jobsMapPins(){
     id:j.id,
     label:(j.customer_name||tr('jobUntitled')).slice(0,40),
     lat:j.site_lat, lon:j.site_lon,
-    color:CAL_STAGE[stageOf(j)]||'#8A93A3',
+    color:CAL_STAGE[stageOf(j)]||'#667085',
   }));
 }
 

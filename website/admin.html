@@ -429,8 +429,8 @@
       and signing out here does not sign you out of the office.
     </p>
     <div class="msg" id="gateMsg"></div>
-    <label data-t="emailLabel">Email</label><input id="email" type="email" autocomplete="username">
-    <label data-t="passwordLabel">Password</label><input id="password" type="password" autocomplete="current-password">
+    <label data-t="emailLabel" for="email">Email</label><input id="email" type="email" autocomplete="username">
+    <label data-t="passwordLabel" for="password">Password</label><input id="password" type="password" autocomplete="current-password">
     <label class="check"><input type="checkbox" id="rememberMe"><span data-t="rememberMeLabel">Keep me signed in on this computer</span></label>
     <p class="gate-note" data-t="rememberMeHint">
       Leave it off on a shared computer: you then stay signed in only in this tab, until you
@@ -453,8 +453,8 @@
   <div id="recoveryPanel" class="panel gate" style="display:none">
     <h2 style="margin-top:0;text-transform:none;letter-spacing:0;font-family:inherit" data-t="recoveryHead">Set a new password</h2>
     <div class="msg" id="recoveryMsg"></div>
-    <label data-t="newPasswordLabel">New password</label><input id="newPassword" type="password" autocomplete="new-password">
-    <label data-t="confirmPasswordLabel">Confirm password</label><input id="newPassword2" type="password" autocomplete="new-password">
+    <label data-t="newPasswordLabel" for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password">
+    <label data-t="confirmPasswordLabel" for="newPassword2">Confirm password</label><input id="newPassword2" type="password" autocomplete="new-password">
     <div style="margin-top:14px"><button class="primary" id="setPassword" data-t="setPasswordBtn">Set password and continue</button></div>
   </div>
 
@@ -480,7 +480,7 @@
     </p>
     <p class="gate-note" id="mfaWho" style="display:none"></p>
     <div class="msg" id="mfaChallengeMsg" style="margin-top:8px"></div>
-    <label data-t="codeLabel">Code</label>
+    <label data-t="codeLabel" for="mfaChallengeCode">Code</label>
     <input id="mfaChallengeCode" class="code-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
     <div style="margin-top:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
       <button class="primary" id="mfaChallengeSubmit" data-t="mfaVerifyContinueBtn">Verify and continue</button>
@@ -726,14 +726,14 @@
           record, and what the value was before and after. Append-only — no account, this console included, can
           write to it or edit it.</p>
         <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
-          <div><label data-t="auditFilterCompany">Company</label>
+          <div><label data-t="auditFilterCompany" for="auditCompany">Company</label>
             <select id="auditCompany"><option value="" data-t="auditAll">All</option></select></div>
-          <div><label data-t="auditFilterTable">Table</label>
+          <div><label data-t="auditFilterTable" for="auditTable">Table</label>
             <select id="auditTable"><option value="" data-t="auditAll">All</option></select></div>
-          <div><label data-t="auditFilterWho">Who</label>
+          <div><label data-t="auditFilterWho" for="auditWho">Who</label>
             <input id="auditWho" data-t="auditWhoPh" placeholder="email contains…" style="max-width:200px"></div>
-          <div><label data-t="auditFilterFrom">From</label><input type="date" id="auditFrom"></div>
-          <div><label data-t="auditFilterTo">To</label><input type="date" id="auditTo"></div>
+          <div><label data-t="auditFilterFrom" for="auditFrom">From</label><input type="date" id="auditFrom"></div>
+          <div><label data-t="auditFilterTo" for="auditTo">To</label><input type="date" id="auditTo"></div>
           <div style="display:flex;gap:6px;align-items:flex-end">
             <button class="btn" type="button" id="auditApply" data-t="auditApplyBtn">Show</button>
             <button class="btn secondary" type="button" id="auditCsv" data-t="auditCsvBtn">CSV</button>
@@ -839,7 +839,7 @@
             <img id="mfaQr" alt="Two-factor QR code" data-t-title="mfaQrAlt" title="Two-factor QR code">
             <div>
               <div class="secret" id="mfaSecret"></div>
-              <label data-t="mfaEnrollCodeLabel">Enter the 6-digit code it shows</label>
+              <label data-t="mfaEnrollCodeLabel" for="mfaEnrollCode">Enter the 6-digit code it shows</label>
               <input id="mfaEnrollCode" class="code-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
               <div style="margin-top:10px;display:flex;gap:8px">
                 <button class="primary" id="mfaVerifyEnroll" type="button" data-t="mfaVerifyTurnOnBtn">Verify and turn on</button>
@@ -855,7 +855,7 @@
             Two-factor is on. Turning it off needs one more code from your app, so a stolen
             or left-open session alone cannot switch it off.
           </p>
-          <label data-t="mfaCurrentCodeLabel">Current 6-digit code</label>
+          <label data-t="mfaCurrentCodeLabel" for="mfaOffCode">Current 6-digit code</label>
           <input id="mfaOffCode" class="code-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
           <div style="margin-top:10px"><button class="danger" id="mfaTurnOff" type="button" data-t="mfaTurnOffBtn">Turn off two-factor</button></div>
         </div>
@@ -937,9 +937,9 @@
     their details, the agreement and choosing a plan. You can follow how far
     they get from this list.
   </p>
-  <label data-t="newDialogNameLabel">Company name</label>
+  <label data-t="newDialogNameLabel" for="newName">Company name</label>
   <input id="newName" data-t="newDialogNamePh" placeholder="Coastal Fence &amp; Gate">
-  <label data-t="newDialogEmailLabel">Owner's email</label>
+  <label data-t="newDialogEmailLabel" for="newEmail">Owner's email</label>
   <input id="newEmail" type="email" placeholder="name@theircompany.com">
   <p style="color:var(--muted);font-size:12.5px;margin:8px 0 0" data-t="newDialogEmailHint">
     Leave the email blank to create the company without inviting anyone — you
@@ -960,7 +960,7 @@
       be mistaken for the real business. Nobody is invited; you join it with
       the code.
     </p>
-    <label data-t="newTestSourceLabel">Copy the price list and settings from</label>
+    <label data-t="newTestSourceLabel" for="newTestSource">Copy the price list and settings from</label>
     <select id="newTestSource"></select>
     <div style="margin-top:10px;text-align:right">
       <button id="newTestCreate" type="button" data-t="newTestCreateBtn">Create a test company</button>
@@ -1014,7 +1014,7 @@
   <div id="e_sandboxRow" style="display:none;font-size:13px;font-weight:600;margin:0 0 10px;
        padding:8px 10px;border-radius:6px;background:var(--warn-bg);color:var(--warn-fg)"></div>
   <div class="row2">
-    <div><label data-t="editPlanLabel">Plan</label>
+    <div><label data-t="editPlanLabel" for="e_plan">Plan</label>
       <select id="e_plan">
         <!-- Stored values ('', 'solo', 'crew', 'pro') never change -- only the
              visible option text is translated, same as the plan-name rule
@@ -1026,17 +1026,17 @@
       </select>
       <span id="e_planNote" style="display:none;font-size:12px;color:var(--muted)" data-t="setByStripeNote">Set by Stripe — change it there, not here.</span>
     </div>
-    <div><label data-t="editPriceLabel">Price per month ($)</label><input id="e_price" type="number" step="1">
+    <div><label data-t="editPriceLabel" for="e_price">Price per month ($)</label><input id="e_price" type="number" step="1">
       <span id="e_priceNote" style="display:none;font-size:12px;color:var(--muted)" data-t="setByStripeNote">Set by Stripe — change it there, not here.</span>
     </div>
-    <div><label data-t="editContactLabel">Company email (customers see it)</label><input id="e_contact" type="email" data-t="editContactPh" placeholder="shown on this company's quotes">
+    <div><label data-t="editContactLabel" for="e_contact">Company email (customers see it)</label><input id="e_contact" type="email" data-t="editContactPh" placeholder="shown on this company's quotes">
       <span style="font-size:12px;color:var(--muted)" data-t="editContactNote">Printed on the company's quotes for its customers; also the reply-to on the crew invitations, follow-up emails and FenceFlowApp mail it sends (until the company connects its own inbox), and where a FenceFlowApp invitation goes when no other address is on file. The company's own address, not one person's. Never a login.</span>
     </div>
-    <div><label data-t="editBillingLabel">Billing email</label><input id="e_email" type="email" data-t="editBillingPh" placeholder="where receipts go"></div>
-    <div><label data-t="editGraceLabel">Grace period ends</label><input id="e_grace" type="date"></div>
+    <div><label data-t="editBillingLabel" for="e_email">Billing email</label><input id="e_email" type="email" data-t="editBillingPh" placeholder="where receipts go"></div>
+    <div><label data-t="editGraceLabel" for="e_grace">Grace period ends</label><input id="e_grace" type="date"></div>
   </div>
   <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="e_passfee" style="width:auto"><span data-t="editPassFeeLabel">Their subscription price includes the Stripe fee (applies at their next checkout or plan change)</span></label>
-  <label data-t="editNotesLabel">Notes (only you see these)</label><textarea id="e_notes" rows="3"></textarea>
+  <label data-t="editNotesLabel" for="e_notes">Notes (only you see these)</label><textarea id="e_notes" rows="3"></textarea>
   <!-- THIS COMPANY'S HISTORY. Shut by default: the dialog is opened to change
        something far more often than to read what happened, and an unrolled
        audit list would push the Save button off a laptop screen. -->
@@ -3010,6 +3010,7 @@ async function loadEmailClients(keepPicks) {
     box.type = 'checkbox';
     box.className = 'emPick';
     box.value = c.id;
+    box.setAttribute('aria-label', c.name || '');
     // A company with no usable address is shown and NOT offered. Hiding it
     // would make the roster look shorter than it is; leaving it tickable
     // would promise a send that cannot happen.
