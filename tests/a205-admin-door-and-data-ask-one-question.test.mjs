@@ -92,7 +92,9 @@ function runGate(fnSrc, { probe, profile, config = {} }) {
   const loadAll = async () => { calls.loadAll++; };
   const win = { FENCEFLOW_CONFIG: config };
   const fn = new Function("db", "$", "tr", "showGate", "loadAll", "window",
-    fnSrc + "\nreturn afterSignedIn;")(db, $, tr, showGate, loadAll, win);
+    "document", "switchView", "storeGet",
+    fnSrc + "\nreturn afterSignedIn;")(db, $, tr, showGate, loadAll, win,
+    { body: { classList: { add() {} } } }, () => {}, () => null);
   return { fn, els, calls, $ };
 }
 
@@ -203,7 +205,7 @@ function runLoadAll(fnSrc, { companies, probe }) {
     "crashes", "crashesError", "crashes7d", "crashes7dError", "crashRows", "loadCrashRows",
     "releases", "releaseError", "releaseAudience", "releaseAudienceError",
     "loadDrift", "loadMfaStatus", "loadRecentSignIns",
-    "renderKpis", "renderCompaniesTable", "renderCrashes", "renderReleases", "renderDrift",
+    "renderKpis", "renderCompaniesTable", "renderCrashes", "renderReleases", "renderDrift", "renderAttention",
     fnSrc + "\nreturn loadAll;")(
     db, $, tr, { warn() {}, error() {} }, (s) => String(s),
     null, [], null, "", (t) => { calls.blind.push(t); },
@@ -211,7 +213,8 @@ function runLoadAll(fnSrc, { companies, probe }) {
     [], "", [], "",
     spy("loadDrift", calls.load), spy("loadMfa", calls.load), spy("loadSignIns", calls.load),
     spy("kpis", calls.render), spy("companies", calls.render),
-    spy("crashes", calls.render), spy("releases", calls.render), spy("drift", calls.render));
+    spy("crashes", calls.render), spy("releases", calls.render), spy("drift", calls.render),
+    spy("attention", calls.render));
   return { fn, els, calls, $ };
 }
 

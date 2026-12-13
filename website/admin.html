@@ -14,90 +14,98 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=DM+Sans:wght@400;500;600;700&display=swap">
 <style>
-  /* Same house identity as the dashboard -- graphite, safety orange, steel
-     teal, Barlow Condensed for headings, IBM Plex Sans for running text --
-     just denser, because this page is read by one person who opens it fifteen
-     times a day rather than a customer who opens it once. */
+  /* THE OFFICE'S OWN LOOK, value for value (dashboard.html): the same dark
+     column on the left, the same white bar, the same canvas, type and
+     colours. One person moves between the two all day. tests/a612 holds the
+     two pages to the same values. What says "this is not the office" is the
+     word under the mark and the pill in the bar. */
   :root{
-    --graphite:#0F1826; --graphite2:#1E2A3D;
-    --orange:#FF5A1F;
-    /* CTA pair, the office's values (dashboard.html). --orange stays the brand
-       mark (logo, header rule, focus rings, the selected rail tab); anything you
-       read -- a button label, a link, a stat's note -- uses --cta. */
-    --cta:#C43B08; --on-cta:#FFFFFF; --cta-hover:#A33006;
-    --teal:#0E8C7B; --red:#E5484D;
-    /* Teal you read (the "ok" pill, a success message, "up and running"):
-       the office's --teal-ink. --teal stays for beads, borders and tints;
-       as text it is 4.2:1 on white and under 4.5:1 on the dark surface. */
-    --teal-ink:#0B6E60;
-    /* Red you read (danger buttons, errors, the "bad" pill, a lagging app
-       version): the office's --bad. --red stays for borders and tints only;
-       as text it is 3.9:1 on white. */
-    --bad:#8C1114;
-    --paper:#F7F8FA; --surface:#ffffff; --line:#E3E7ED;
-    --text:#12151A; --muted:#5A6472;
-    --warn-ink:#8A5A00;
+    --brand-ink:#0F1826; --brand-ink-2:#1E2A3D; --ink-deep:#090E17;
+    --side-text:#B8C4D4; --side-muted:#8C98AA;
+    /* --orange is the brand mark only (logo, focus rings, the line under an
+       open view). Anything you read in orange uses --cta. */
+    --orange:#FF5A1F; --cta:#C43B08; --on-cta:#FFFFFF; --cta-hover:#A33006;
+    /* --teal and --red are for beads, borders and tints; words take
+       --teal-ink and --bad, which clear AA. */
+    --teal:#0E8C7B; --teal-ink:#0B6E60; --red:#E5484D; --bad:#8C1114;
+    --bg:#F1F4F8; --paper:#F7F8FA; --surface:#FFFFFF; --line:#D7DEE8;
+    --divider:#E7ECF2; --row-hover:#F7F8FA;
+    --text:#0F1826; --muted:#5A6577; --warn-ink:#8A5200;
+    --warn-bg:#FFF4E5; --warn-fg:#7A4B00;
+    --bad-bg:#FDECEC; --bad-fg:#8C1114; --info-bg:#EEF2F7; --info-fg:#25313F;
     --display:"Barlow Condensed","Arial Narrow",sans-serif;
+    --body:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --paper:#0B121C; --surface:#141C29; --line:#243044; --text:#EDF1F6; --muted:#93A0B4;
-      --warn-ink:#E8B04A;
-      --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
-      --bad:#FF8A80; --teal-ink:#2CC4AE;
+      --bg:#0B111C; --paper:#1A2433; --surface:#131C2B; --line:#2B3646; --divider:#2B3646;
+      --row-hover:#1A2433; --text:#EEF0F4; --muted:#93A1B5;
+      --orange:#FF7A45; --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
+      --teal:#3FB9A6; --teal-ink:#2CC4AE; --bad:#FF8A80; --warn-ink:#F2B544;
+      --warn-bg:#3A2B12; --warn-fg:#FAD79A;
+      --bad-bg:#3E1A1A; --bad-fg:#FFBDB6; --info-bg:#12263D; --info-fg:#B6D6F7;
     }
   }
   :root[data-theme="dark"]{
-    --paper:#0B121C; --surface:#141C29; --line:#243044; --text:#EDF1F6; --muted:#93A0B4;
-    --warn-ink:#E8B04A;
-    --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
-    --bad:#FF8A80; --teal-ink:#2CC4AE;
+      --bg:#0B111C; --paper:#1A2433; --surface:#131C2B; --line:#2B3646; --divider:#2B3646;
+      --row-hover:#1A2433; --text:#EEF0F4; --muted:#93A1B5;
+      --orange:#FF7A45; --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
+      --teal:#3FB9A6; --teal-ink:#2CC4AE; --bad:#FF8A80; --warn-ink:#F2B544;
+      --warn-bg:#3A2B12; --warn-fg:#FAD79A;
+      --bad-bg:#3E1A1A; --bad-fg:#FFBDB6; --info-bg:#12263D; --info-fg:#B6D6F7;
   }
+  /* Native controls (select lists, date pickers, scrollbars) follow too. */
+  :root{color-scheme:light dark}
+  :root[data-theme="light"]{color-scheme:light}
+  :root[data-theme="dark"]{color-scheme:dark}
 
   *{box-sizing:border-box}
-  body{margin:0;background:var(--paper);color:var(--text);
-       font:400 15px/1.55 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;
-       -webkit-font-smoothing:antialiased}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:400 14.5px/1.5 var(--body);-webkit-font-smoothing:antialiased}
 
-  header{background:linear-gradient(180deg,var(--graphite2),var(--graphite));color:#fff;
-         padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
-         border-top:3px solid var(--orange)}
-  .logo{font:700 22px/1 var(--display);letter-spacing:.02em;text-transform:uppercase;
-        text-decoration:none;color:#fff;flex:none}
+  /* ---- The top bar, as the office's ---------------------------------- */
+  header{position:sticky;top:0;z-index:30;min-height:56px;padding:9px 18px;
+         display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+         background:var(--surface);color:var(--text);border-bottom:1px solid var(--line)}
+  .logo{font:700 19px/1 var(--display);letter-spacing:.03em;text-transform:uppercase;
+        text-decoration:none;color:var(--text);flex:none}
   .logo span{color:var(--orange)}
-  .logo small{font:400 12px/1 "IBM Plex Sans",sans-serif;color:#8A93A3;
-              text-transform:none;letter-spacing:0;margin-left:6px}
-  .logo:hover{opacity:.85}
-  .logo:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:3px}
+  .logo:focus-visible{outline:2px solid var(--orange);outline-offset:3px;border-radius:3px}
+  .top-title{display:none;min-width:0;margin:0;font:600 17px/1.3 var(--display);letter-spacing:.06em;
+        text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top-right{display:flex;align-items:center;gap:8px;margin-left:auto}
+  .staff-pill{flex:none;padding:3px 9px;border-radius:20px;background:var(--bad-bg);color:var(--bad-fg);
+        font-size:12px;font-weight:700;white-space:nowrap}
+  body.signed-in .head-logo,body.signed-in #langPicker{display:none}
+  body.signed-in .top-title{display:block}
+  body:not(.signed-in) #refresh,body:not(.signed-in) .staff-pill{display:none}
 
-  .search-wrap{flex:1;min-width:170px;max-width:420px;position:relative}
+  .search-wrap{flex:1;min-width:170px;max-width:440px;position:relative}
   .search-wrap svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);opacity:.6;pointer-events:none}
-  .search-wrap input{width:100%;padding:8px 10px 8px 32px;border-radius:8px;
-        border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);
-        color:#fff;font-size:13.5px}
-  .search-wrap input::placeholder{color:#9AA4B4}
-  .search-wrap input:focus{outline:2px solid var(--orange);outline-offset:1px;background:rgba(255,255,255,.14)}
-  .who{font-size:12.5px;color:#AEB8C6;white-space:nowrap}
+  .search-wrap input{padding:9px 64px 9px 32px;background:var(--paper);font-size:13.5px}
+  .kbd{position:absolute;right:9px;top:50%;transform:translateY(-50%);pointer-events:none;
+        font:500 12px/1 ui-monospace,monospace;color:var(--muted);background:var(--surface);
+        border:1px solid var(--line);border-radius:4px;padding:4px 5px}
+  .search-wrap input:focus ~ .kbd,.kbd:empty{display:none}
 
   button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--surface);
          color:var(--text);padding:8px 13px;cursor:pointer}
+  button:hover{background:var(--paper);border-color:var(--muted)}
   button.primary{background:var(--cta);border-color:var(--cta);color:var(--on-cta);font-weight:600}
   button.primary:hover{background:var(--cta-hover);border-color:var(--cta-hover)}
   button.danger{color:var(--bad);border-color:color-mix(in srgb, var(--red) 45%, var(--line))}
   button.danger:hover{background:color-mix(in srgb, var(--red) 10%, transparent)}
-  button.ghost{background:transparent;border-color:rgba(255,255,255,.3);color:#fff}
-  button.ghost:hover{background:rgba(255,255,255,.12)}
   button.small{padding:5px 10px;font-size:12.5px}
   button.linklike{background:none;border:none;padding:0;color:var(--cta);
         text-decoration:underline;cursor:pointer;font-size:12.5px}
   button:disabled{opacity:.5;cursor:default}
-  button:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+  button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
 
   input, textarea, select{font:inherit;width:100%;box-sizing:border-box;padding:8px 10px;
-        border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--text)}
-  label{display:block;font-size:11px;font-weight:600;color:var(--muted);margin:12px 0 4px;
+        border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
+  label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:12px 0 4px;
         text-transform:uppercase;letter-spacing:.04em}
   .row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
   .msg{color:var(--muted);font-size:13px;min-height:18px}
@@ -113,7 +121,7 @@
   .amm{border:1px solid var(--line);border-radius:14px;margin:0 0 10px auto;background:var(--paper);
        max-width:82%;position:relative;border-right:3px solid var(--teal);
        border-bottom-right-radius:4px}
-  .amm-cap{display:block;font-size:11px;color:var(--muted);margin:0 2px 2px 0;text-align:right}
+  .amm-cap{display:block;font-size:12px;color:var(--muted);margin:0 2px 2px 0;text-align:right}
   .amm-head{padding:10px 12px 0;font-size:14px;font-weight:600;overflow-wrap:anywhere}
   .amm-body{padding:4px 12px 11px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
   .amm-foot{padding:0 12px 10px;font-size:12px;color:var(--muted)}
@@ -142,21 +150,22 @@
   .gate summary{cursor:pointer;color:var(--text);font-weight:600}
   .gate details p{margin:8px 0 0;line-height:1.5}
 
-  dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);
-         color:var(--text);max-width:560px;width:92%;padding:20px}
+  dialog{border:1px solid var(--line);border-radius:8px;background:var(--surface);
+         color:var(--text);max-width:620px;width:92%;padding:20px}
   dialog::backdrop{background:rgba(10,15,22,.55)}
   dialog h3{font:600 17px/1.2 var(--display);text-transform:uppercase;letter-spacing:.02em;margin:0 0 8px}
 
-  .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
-  .panel h2{font:600 18px/1.2 var(--display);text-transform:uppercase;letter-spacing:.02em;margin:0 0 4px}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px 18px;margin-bottom:16px}
+  .panel h2{font:600 16px/1.2 var(--display);text-transform:uppercase;letter-spacing:.04em;margin:0 0 4px}
   .panel .sub{color:var(--muted);font-size:13.5px;margin:0 0 12px;max-width:70ch}
   .gate{max-width:420px;margin:60px auto}
 
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px;margin-bottom:18px}
-  .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:13px 15px;text-align:left;font:inherit;color:inherit;display:block;width:100%}
+  button.stat:hover{background:var(--surface);border-color:var(--muted)}
   .stat b{display:block;font:700 27px/1.15 var(--display);font-variant-numeric:tabular-nums}
-  .stat span{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}
-  .stat .note{display:block;font-size:11px;color:var(--cta);margin-top:3px;text-transform:none;letter-spacing:0}
+  .stat span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+  .stat .note{display:block;font-size:12px;color:var(--cta);margin-top:3px;text-transform:none;letter-spacing:0}
 
   .scroll{overflow-x:auto}
   table{width:100%;border-collapse:collapse;font-size:13.5px}
@@ -165,8 +174,8 @@
      the price under the plan, the build under the last-seen date, the
      setup track under the company's name. Smaller and quieter, so the first
      line of each cell is still what the eye reads down the column. */
-  .sub-line{margin-top:3px;font-size:11.5px;color:var(--muted);line-height:1.35}
-  .sub-line .pill{font-size:10.5px}
+  .sub-line{margin-top:3px;font-size:12px;color:var(--muted);line-height:1.35}
+  .sub-line .pill{font-size:12px}
   /* Figures people compare down a column read right-aligned and in a tabular
      face, so the digits line up. */
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -192,8 +201,9 @@
      stretched the column far past the panel or let the text run straight over
      whatever sat next to it. Cells wrap by default now; the handful of columns
      that are always short (dates, counts, pills) opt into .nowrap by name. */
-  th, td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;
+  th, td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--divider);vertical-align:top}
+  tbody tr:hover td{background:var(--row-hover)}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;
      white-space:nowrap;cursor:default;user-select:none}
   th [data-sort],th[data-sort]{cursor:pointer}
   th [data-sort]:hover,th[data-sort]:hover{color:var(--text)}
@@ -204,29 +214,93 @@
   th .arrow{font-size:9px;margin-left:3px}
   .nowrap{white-space:nowrap}
 
-  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700}
+  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:700}
   .pill.ok    { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal-ink); }
   .pill.warn  { background: color-mix(in srgb, #C98A00 18%, transparent);     color: var(--warn-ink); }
   .pill.bad   { background: color-mix(in srgb, var(--red) 14%, transparent);  color: var(--bad); }
   .pill.muted { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
 
   /* ---------------------------------------------------------- shell ---- */
-  .shell{display:flex;align-items:flex-start}
-  .rail{width:184px;flex:none;padding:16px 10px;display:flex;flex-direction:column;gap:2px;
-        position:sticky;top:0;align-self:flex-start}
-  .rail button{text-align:left;background:none;border:none;border-radius:8px;padding:10px 12px;
-        color:var(--muted);font-weight:600;font-size:13.5px}
-  .rail button:hover{background:var(--surface);color:var(--text)}
-  .rail button.on{background:var(--surface);color:var(--text);box-shadow:inset 3px 0 0 var(--orange)}
-  .content{flex:1;min-width:0;padding:18px 20px 44px}
-  @media (max-width:820px){
-    .shell{flex-direction:column}
-    .rail{position:static;width:100%;flex-direction:row;overflow-x:auto;gap:4px;
-          padding:10px 14px;border-bottom:1px solid var(--line)}
-    .rail button{white-space:nowrap;flex:none}
-    .rail button.on{box-shadow:inset 0 -3px 0 var(--orange)}
-    .content{padding:14px}
+  /* The office's column: fixed on a computer, a drawer on anything narrower. */
+  #side{position:fixed;left:0;top:0;bottom:0;width:240px;z-index:40;display:flex;flex-direction:column;
+        background:var(--brand-ink);color:var(--side-text);border-right:1px solid var(--ink-deep)}
+  .side-brand{display:flex;align-items:center;gap:10px;padding:14px 16px}
+  .side-mark{flex:none;width:30px;height:30px;border-radius:6px;background:#FF5A1F;color:#0B111C;
+        font:700 14px/30px var(--display);text-align:center;letter-spacing:.06em}
+  #side .logo{color:#fff}
+  #side .side-sub{display:block;margin-top:3px;font:600 12px/1 var(--display);letter-spacing:.12em;color:var(--side-muted)}
+  .rail{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 8px 10px}
+  .nav-group{margin-bottom:11px}
+  .nav-group + .nav-group:not(.nav-pinned){padding-top:11px;border-top:1px solid var(--brand-ink-2)}
+  .nav-pinned{margin-top:auto;margin-bottom:0;padding-top:10px;border-top:1px solid var(--brand-ink-2)}
+  .rail button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:8px 10px;
+        margin:0 0 1px;border:none;border-radius:6px;background:none;color:var(--side-text);
+        font-size:13.5px;font-weight:500}
+  .rail button::before{content:"";flex:none;width:3px;height:15px;border-radius:2px;background:transparent}
+  .rail button:hover,.rail button.on{background:var(--brand-ink-2);color:#fff}
+  .rail button.on::before{background:#FF5A1F}
+  .rail button:focus-visible{outline-offset:-2px}
+  .rail .ti{flex:none;width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;
+        stroke-linecap:round;stroke-linejoin:round;opacity:.82}
+  .rail .n{margin-left:auto;padding:1px 7px;border-radius:20px;background:#C43B08;color:#fff;font-size:12px;font-weight:700}
+  .rail .n:empty{display:none}
+  .side-foot{flex:none;padding:12px 16px 14px;border-top:1px solid var(--brand-ink-2);font-size:12px;overflow-wrap:anywhere}
+  .side-foot .who{display:block;color:var(--side-muted)}
+  .side-foot a{display:inline-block;margin-top:4px;padding:6px 0;color:#fff;font-weight:600}
+  #menuBtn{display:none}
+  #scrim{position:fixed;inset:0;z-index:64;background:rgba(9,14,23,.55)}
+  #scrim[hidden]{display:none}
+  .content{max-width:1500px;margin:0 auto;padding:20px 26px 48px}
+  .vbar{display:flex;gap:2px;margin:0 0 16px;border-bottom:1px solid var(--line)}
+  .vbar button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;margin:0 0 -1px;
+        padding:8px 12px;color:var(--muted);font-size:13px;font-weight:600}
+  .vbar button:hover{color:var(--text)}
+  .vbar button.on{color:var(--text);border-bottom-color:var(--orange)}
+  @media (min-width:1024px){ body.signed-in{padding-left:240px} #scrim{display:none} }
+  @media (max-width:1023.98px){
+    #side{width:270px;z-index:65;transform:translateX(-100%);visibility:hidden;transition:transform .18s ease,visibility .18s}
+    #side.open{transform:none;visibility:visible}
+    #menuBtn{position:fixed;top:9px;left:12px;z-index:41;width:38px;height:38px;padding:0;
+        display:inline-flex;align-items:center;justify-content:center}
+    #menuBtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+    body.signed-in header{padding-left:62px}
+    .rail button{min-height:44px}
+  }
+  @media (prefers-reduced-motion:reduce){#side{transition:none!important}}
+
+  /* ---- What needs you ------------------------------------------------ */
+  .att{display:flex;align-items:center;gap:10px 14px;padding:10px 0;border-bottom:1px solid var(--divider)}
+  .att:last-child{border-bottom:none}
+  .att .dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--muted)}
+  .att.bad .dot{background:var(--red)}
+  .att.warn .dot{background:var(--warn-ink)}
+  .att .t{flex:1;min-width:0;overflow-wrap:anywhere}
+  .att .t small{display:block;color:var(--muted);font-size:13px}
+  .att button{flex:none}
+
+  /* ---- A table on a phone: one card a row, each value under its column's
+     word (labelCells() copies the header onto the cells). --------------- */
+  @media (max-width:760px){
+    .content{padding:14px 12px 32px}
+    .panel{padding:14px 12px}
     .row2{grid-template-columns:1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    button,select,input:not([type=checkbox]){min-height:44px}
+    button.linklike{min-height:32px}
+    body.signed-in .search-wrap{display:none!important}
+    body.signed-in[data-view="companies"] .search-wrap{display:block!important;order:9;flex:1 0 calc(100% + 44px);max-width:none;margin-left:-44px}
+    .kbd,.staff-pill{display:none}
+    table.cards,table.cards tbody{display:block}
+    table.cards thead{display:none}
+    table.cards tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
+    table.cards td,table.cards td:first-child{display:block;width:auto;min-width:0;max-width:none!important;padding:0;border:none;
+        text-align:left;white-space:normal!important;overflow-wrap:anywhere}
+    table.cards td:first-child,table.cards td:last-child,table.cards td[colspan]{grid-column:1/-1}
+    table.cards td:empty{display:none}
+    table.cards td[data-label]::before{content:attr(data-label);display:block;font-size:12px;font-weight:600;color:var(--muted)}
+    table.cards td:first-child::before{display:none}
+    table.cards tbody tr:hover td{background:none}
+    dialog{width:96%;max-height:94vh;padding:16px 14px}
   }
 
   /* -------------------------------------------------------- crashes ---- */
@@ -248,7 +322,7 @@
      lets the assigned track width actually win, and the value itself
      truncates with an ellipsis rather than spilling. */
   .crash-row > div{min-width:0}
-  .crash-row .lbl{display:none;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .crash-row .lbl{display:block;font-size:12px;color:var(--muted)}
   .crash-msg b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
         overflow:hidden;word-break:break-word;font-size:13.5px;font-weight:600}
   .crash-msg button{display:block;margin-top:4px}
@@ -259,11 +333,10 @@
   .crash-controls label.check{margin:0;font-weight:600}
   .crash-controls .sub{margin:0}
   .crash-msg .pill{margin:0 0 4px}
-  .crash-msg .merged{display:block;margin-top:2px;font-size:11.5px;color:var(--muted)}
+  .crash-msg .merged{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
   .crash-ver .pill{margin-top:4px;white-space:normal}
   @media (max-width:900px){
     .crash-row{grid-template-columns:1fr 1fr 1fr;row-gap:8px}
-    .crash-row .lbl{display:block}
   }
   @media (max-width:560px){
     .crash-row{grid-template-columns:1fr 1fr}
@@ -299,28 +372,45 @@
   .qa-row{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 16px;padding-bottom:14px;
         border-bottom:1px solid var(--line)}
   .qa-row:empty{display:none}
+  /* Always in view: the form above it is longer than a laptop screen. */
+  .dlg-foot{position:sticky;bottom:-20px;background:var(--surface);margin:16px 0 -20px;padding:12px 0 20px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .dlg-foot .gap{flex:1}
+  .tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:4px;font-size:12px;font-weight:700;
+        border:1px solid currentColor;white-space:nowrap}
+  .tag.mine{background:var(--info-bg);color:var(--info-fg)}
+  .tag.sandbox{background:var(--warn-bg);color:var(--warn-fg)}
 </style>
+<!-- The office's own choice (Settings, Appearance there), read before the
+     first paint so this page never flashes the other theme. -->
+<script>
+  try {
+    var t = localStorage.getItem("ff_theme");
+    if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+  } catch (e) { /* the system theme it is */ }
+</script>
 </head>
 <body>
 
 <header>
-  <a class="logo" href="index.html" title="Back to the FenceFlowApp home page">Fence<span>FlowApp</span><small>Admin</small></a>
+  <a class="logo head-logo" href="index.html" title="Back to the FenceFlowApp home page">Fence<span>FlowApp</span></a>
+  <h1 class="top-title" id="viewTitle" data-t="navOverview">Overview</h1>
   <div class="search-wrap" id="searchWrap" style="display:none">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
     <input id="search" type="search" data-t="searchPh" placeholder="Search companies — name, email, plan, status">
+    <span class="kbd" id="searchKbd" aria-hidden="true"></span>
   </div>
-  <div style="display:flex;align-items:center;gap:10px;margin-left:auto">
-    <!-- Same mechanism and same localStorage key ('ff_lang') as dashboard.html,
-         so picking a language once here or in the office answers for both --
-         this page has no link between them to carry a query parameter on, and
-         it does not need one. -->
-    <select id="langPicker" class="ghost small" aria-label="Language" title="Language" style="padding-right:6px">
+  <div class="top-right">
+    <!-- Shown on the sign-in form. Once in, language lives in Settings beside
+         Appearance, where the office keeps it. Same key ('ff_lang') as
+         dashboard.html, so one choice answers for both pages. -->
+    <select id="langPicker" aria-label="Language" title="Language" style="width:auto">
       <option value="en">EN</option>
       <option value="es">ES</option>
       <option value="fr">FR</option>
     </select>
-    <span class="who" id="who" style="display:none"></span>
-    <button class="ghost small" id="signOut" data-t="signOut" style="display:none">Sign out</button>
+    <span class="staff-pill" data-t="staffPill">Staff only</span>
+    <button id="refresh" type="button" data-t="refreshBtn">Refresh</button>
+    <button id="signOut" type="button" data-t="signOut" style="display:none">Sign out</button>
   </div>
 </header>
 
@@ -410,38 +500,66 @@
   </div>
 </main>
 
-<div id="app" class="shell" style="display:none">
-  <nav class="rail">
-    <button data-view="overview" class="on" type="button" data-t="navOverview">Overview</button>
-    <button data-view="companies" type="button" data-t="navCompanies">Companies</button>
-    <button data-view="email" type="button" data-t="navEmail">Email clients</button>
-    <button data-view="crashes" type="button" data-t="navCrashes">Crashes</button>
-    <button data-view="releases" type="button" data-t="navReleases">Releases</button>
-    <button data-view="drift" type="button" data-t="navDrift">Pricing drift</button>
-    <button data-view="audit" type="button" data-t="navAudit">Audit log</button>
-    <button data-view="bin" type="button" data-t="navBin">Recycle bin</button>
-    <button data-view="account" type="button" data-t="navAccount">Account</button>
-  </nav>
+<div id="app" style="display:none">
+  <button type="button" id="menuBtn" data-t-title="menuTitle" title="Sections" aria-label="Sections" aria-expanded="false" aria-controls="side">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <aside id="side">
+    <div class="side-brand">
+      <span class="side-mark" aria-hidden="true">FF</span>
+      <a class="logo" href="#" id="brandHome">Fence<span>FlowApp</span> <b class="side-sub" data-t="adminSub">Staff admin</b></a>
+    </div>
+    <!-- THREE GROUPS, in the order the questions come: who the clients are,
+         whether the app is well, and what was changed. Your own settings sit
+         at the foot, where the office keeps its own. The recycle bin holds
+         nothing but companies, so it is a view of Companies rather than a
+         place of its own. -->
+    <nav class="rail">
+      <div class="nav-group">
+      <button data-view="overview" class="on" aria-current="page" type="button"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg><span data-t="navOverview">Overview</span></button>
+      <button data-view="companies" type="button"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 7.5a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6zM1.8 13.4c0-2.3 1.9-3.6 4.2-3.6s4.2 1.3 4.2 3.6M11 3.2a2.3 2.3 0 010 4.4M12 10.1c1.3.4 2.2 1.4 2.2 3.3"/></svg><span data-t="navCompanies">Companies</span></button>
+      <button data-view="email" type="button"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12v8H2zM2 4.4l6 4.2 6-4.2"/></svg><span data-t="navEmail">Email clients</span></button>
+      </div>
+      <div class="nav-group">
+      <button data-view="crashes" type="button"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l6.2 11.3H1.8zM8 6.4v3.4M8 11.6v.2"/></svg><span data-t="navCrashes">Crashes</span><span class="n" id="nCrashes"></span></button>
+      <button data-view="drift" type="button"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5l4-4 3 2.5 5-6M10.5 4H14v3.5"/></svg><span data-t="navDrift">Pricing drift</span><span class="n" id="nDrift"></span></button>
+      <button data-view="releases" type="button"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.8 7L8 10.2 11.2 7M2.5 13.5h11"/></svg><span data-t="navReleases">Releases</span></button>
+      </div>
+      <div class="nav-group">
+      <button data-view="audit" type="button"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h8v12H4zM6 5h4M6 8h4M6 11h2.5"/></svg><span data-t="navAudit">Audit log</span></button>
+      </div>
+      <div class="nav-group nav-pinned">
+      <button data-view="account" type="button"><svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10.1a2.1 2.1 0 100-4.2 2.1 2.1 0 000 4.2zM8 1.8v1.6M8 12.6v1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M1.8 8h1.6M12.6 8h1.6M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg><span data-t="navSettings">Settings</span></button>
+      </div>
+    </nav>
+    <div class="side-foot">
+      <span class="who" id="who" style="display:none"></span>
+      <a href="dashboard.html" data-t="openOffice">Open the office</a>
+    </div>
+  </aside>
+  <div id="scrim" hidden></div>
 
   <div class="content">
 
     <section id="view-overview">
+      <!-- First: the reason to open this page. The totals can wait. -->
+      <div class="panel">
+        <h2 data-t="attHead">Needs you</h2>
+        <div id="attList"><span class="sub" data-t="companiesLoading">Loading…</span></div>
+      </div>
       <div class="panel">
         <h2 style="margin-top:0" data-t="overviewHead">Overview</h2>
         <p class="sub" data-t="overviewSub">Your clients, not theirs — who's paying, who isn't, and what to do about it.</p>
-        <div id="companiesFloorNote" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;
-          background:color-mix(in srgb, #C98A00 18%, transparent);color:#8A5A00;font-size:13px"></div>
-        <div class="stats" id="stats"></div>
-      </div>
-      <div class="panel">
-        <h2 style="margin-top:0" data-t="suspensionHowHead">How suspension works</h2>
-        <!-- Not a plain data-t: "past due" and "Suspend" are bolded inline, and
-             tr()'s %s substitution has no way to carry markup through
-             textContent, so this paragraph is filled by JS with innerHTML
-             (same treatment as dashboard.html's crewLoginsBody). -->
-        <p style="color:var(--muted);font-size:14px;margin:0" id="suspensionHowBody"></p>
+        <div id="companiesFloorNote" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:6px;
+          background:var(--warn-bg);color:var(--warn-fg);font-size:13px"></div>
+        <div class="stats" id="stats" style="margin-bottom:0"></div>
       </div>
     </section>
+
+    <div class="vbar" id="vbarCompanies" style="display:none">
+      <button type="button" data-view="companies" data-t="vtabCurrent">Current</button>
+      <button type="button" data-view="bin" data-t="navBin">Recycle bin</button>
+    </div>
 
     <section id="view-companies" style="display:none">
       <div class="panel">
@@ -449,13 +567,12 @@
           <h2 style="margin:0" data-t="companiesHead">Client companies</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="primary" id="addCompany" type="button" data-t="addCompanyBtn">Add a company</button>
-            <button id="refresh" type="button" data-t="refreshBtn">Refresh</button>
             <button id="exportCsv" type="button" data-t="exportCsvBtn">Export CSV</button>
           </div>
         </div>
         <div class="msg" id="msg"></div>
         <div class="scroll">
-          <table>
+          <table class="cards">
             <thead><tr>
               <th data-sort="name" data-t="colCompany">Company</th>
               <th data-sort="subscription_status" data-t="colStatus">Status</th>
@@ -474,6 +591,12 @@
           </table>
         </div>
         <div class="msg" id="empty" style="display:none" data-t="companiesEmpty">No client companies yet.</div>
+        <details style="margin-top:14px">
+          <summary style="cursor:pointer;font-weight:600;color:var(--muted)" data-t="suspensionHowHead">How suspension works</summary>
+          <!-- Filled by JS with innerHTML: two words inside it are bold, and
+               tr() has no way to carry markup through textContent. -->
+          <p style="color:var(--muted);font-size:14px;margin:8px 0 0;max-width:75ch" id="suspensionHowBody"></p>
+        </details>
       </div>
     </section>
 
@@ -564,7 +687,7 @@
         <h2 style="margin-top:0" data-t="releasesHead">Releases</h2>
         <p class="sub" data-t="releasesSub">What has shipped — publish a new one from the CLI, not here. A limited release can be promoted to everyone from this page.</p>
         <div class="scroll">
-          <table>
+          <table class="cards">
             <thead><tr><th data-t="colVersion">Version</th><th data-t="colNotes">Notes</th><th data-t="colUpdate">Update</th><th data-t="colAudience">Audience</th><th class="nowrap" data-t="colPublished">Published</th><th></th></tr></thead>
             <tbody id="releaseRows"></tbody>
           </table>
@@ -595,7 +718,7 @@
         </div>
         <div class="msg" id="auditNote"></div>
         <div class="scroll">
-          <table>
+          <table class="cards">
             <thead><tr>
               <th class="nowrap" data-t="auditColWhen">When</th><th data-t="auditColWho">Who</th>
               <th data-t="colCompany">Company</th><th data-t="auditColWhat">What</th>
@@ -614,7 +737,7 @@
         <p class="sub" data-t="driftSub">Where the office's price and the phone's on-site price disagreed on the same job.</p>
         <div class="msg" id="driftNote" style="margin-bottom:10px"></div>
         <div class="scroll">
-          <table>
+          <table class="cards">
             <thead><tr>
               <th data-t="colCompany">Company</th><th data-t="colJob">Job</th><th data-t="colHowFarApart">How far apart</th>
               <th data-t="colEngines">Engines</th><th class="nowrap" data-t="colNoted">Noted</th><th></th>
@@ -631,7 +754,7 @@
         <p class="sub" data-t="binSub">Companies you removed. Nothing of theirs was deleted — their jobs, payments, drawings and email are all still here, and Restore brings the whole company back exactly as it was.</p>
         <div class="msg" id="binMsg"></div>
         <div class="scroll">
-          <table>
+          <table class="cards">
             <thead><tr>
               <th data-t="colCompany">Company</th>
               <th class="num" data-t="colSeats">People</th>
@@ -648,9 +771,33 @@
 
     <section id="view-account" style="display:none">
       <div class="panel">
-        <h2 style="margin-top:0" data-t="accountHead">Account</h2>
-        <p class="sub" data-t="accountSub">Your own sign-in to this console — password and two-factor.</p>
+        <h2 data-t="lookHead">Appearance and language</h2>
+        <p class="sub" data-t="lookSub">The same choice as in the office, on this browser.</p>
+        <div class="row2" style="max-width:560px">
+          <div><label for="themePicker" data-t="themeLabel">Appearance</label>
+            <select id="themePicker">
+              <option value="system" data-t="themeSystem">Same as this computer</option>
+              <option value="light" data-t="themeLight">Light</option>
+              <option value="dark" data-t="themeDark">Dark</option>
+            </select></div>
+          <div><label for="langPicker2" data-t="langLabel">Language</label>
+            <select id="langPicker2">
+              <option value="en">English</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+            </select></div>
+        </div>
+      </div>
 
+      <div class="panel">
+        <h2 data-t="passwordLabel">Password</h2>
+        <p class="sub" data-t="pwBody">We email you a link to set a new one.</p>
+        <button id="pwReset" type="button" data-t="pwBtn">Email me the link</button>
+        <div class="msg" id="pwMsg"></div>
+      </div>
+
+      <div class="panel">
+        <h2 data-t="twoFactorHead">Two-factor sign-in</h2>
         <div class="mfa-status">
           <span class="pill muted" id="mfaPill" data-t="mfaChecking">Checking…</span>
           <span id="mfaText" style="color:var(--muted);font-size:13.5px"></span>
@@ -842,7 +989,7 @@
        keys off, so a checkbox here would be a way to make a test company
        start mailing real people by misclick. -->
   <div id="e_sandboxRow" style="display:none;font-size:13px;font-weight:600;margin:0 0 10px;
-       padding:8px 10px;border-radius:6px;background:#4a3c00;color:#ffdf7e"></div>
+       padding:8px 10px;border-radius:6px;background:var(--warn-bg);color:var(--warn-fg)"></div>
   <div class="row2">
     <div><label data-t="editPlanLabel">Plan</label>
       <select id="e_plan">
@@ -854,13 +1001,13 @@
         <option value="crew" data-t="planOptCrew">Crew — 6 logins</option>
         <option value="pro" data-t="planOptPro">Pro — unlimited logins</option>
       </select>
-      <span id="e_planNote" style="display:none;font-size:11px;color:var(--muted)" data-t="setByStripeNote">Set by Stripe — change it there, not here.</span>
+      <span id="e_planNote" style="display:none;font-size:12px;color:var(--muted)" data-t="setByStripeNote">Set by Stripe — change it there, not here.</span>
     </div>
     <div><label data-t="editPriceLabel">Price per month ($)</label><input id="e_price" type="number" step="1">
-      <span id="e_priceNote" style="display:none;font-size:11px;color:var(--muted)" data-t="setByStripeNote">Set by Stripe — change it there, not here.</span>
+      <span id="e_priceNote" style="display:none;font-size:12px;color:var(--muted)" data-t="setByStripeNote">Set by Stripe — change it there, not here.</span>
     </div>
     <div><label data-t="editContactLabel">Company email (customers see it)</label><input id="e_contact" type="email" data-t="editContactPh" placeholder="shown on this company's quotes">
-      <span style="font-size:11px;color:var(--muted)" data-t="editContactNote">Printed on the company's quotes for its customers; also the reply-to on the crew invitations, follow-up emails and FenceFlowApp mail it sends (until the company connects its own inbox), and where a FenceFlowApp invitation goes when no other address is on file. The company's own address, not one person's. Never a login.</span>
+      <span style="font-size:12px;color:var(--muted)" data-t="editContactNote">Printed on the company's quotes for its customers; also the reply-to on the crew invitations, follow-up emails and FenceFlowApp mail it sends (until the company connects its own inbox), and where a FenceFlowApp invitation goes when no other address is on file. The company's own address, not one person's. Never a login.</span>
     </div>
     <div><label data-t="editBillingLabel">Billing email</label><input id="e_email" type="email" data-t="editBillingPh" placeholder="where receipts go"></div>
     <div><label data-t="editGraceLabel">Grace period ends</label><input id="e_grace" type="date"></div>
@@ -885,9 +1032,11 @@
     <button class="small" id="histMore" type="button" style="display:none;margin-top:6px" data-t="histMoreBtn">Show more</button>
   </details>
   <div class="msg" id="editMsg"></div>
-  <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
-    <button id="e_cancel" type="button" data-t="cancelBtn">Cancel</button>
+  <div class="dlg-foot">
     <button class="danger" id="e_suspend" type="button" data-t="suspendBtn">Suspend</button>
+    <button class="danger" id="e_remove" type="button" data-t="removeBtn">Remove</button>
+    <span class="gap"></span>
+    <button id="e_cancel" type="button" data-t="cancelBtn">Cancel</button>
     <button class="primary" id="e_save" type="button" data-t="saveBtn">Save</button>
   </div>
 </dialog>
@@ -947,7 +1096,7 @@ const db = createClient(SUPA_URL, window.FENCEFLOW_CONFIG.SUPABASE_KEY, {
 });
 
 const $ = id => document.getElementById(id);
-const money = n => '$' + Number(n || 0).toFixed(0);
+const money = n => '$' + Math.round(Number(n || 0)).toLocaleString('en-US');
 const d = v => v ? new Date(v) : null;
 const day = v => { const x = d(v); return x ? x.toLocaleDateString() : '—'; };
 
@@ -1009,6 +1158,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, m =>
    catalog units follow on the other pages. */
 const TL = {
   en: {
+    navSettings:'Settings', adminSub:'Staff admin', staffPill:'Staff only', menuTitle:'Sections', openOffice:'Open the office', vtabCurrent:'Current', attHead:'Needs you', attNone:'Nothing needs you right now.', attLook:'Look', attPastDue:'Payment is late.', attPastDueGrace:'Payment is late. The grace period ends %s.', attTrialOver:'The trial ended %s.', attTrialEnds:'The trial ends %s.', attNotJoined:'Invited %s days ago and has not joined.', attDormant:'A customer, but nobody has opened the app in 30 days.', attCrashes:'%s not handled yet, still happening on the current version.', attDrift:'%s where the office and the phone gave different prices.', attUnread:'Could not be read. Press Refresh.', lookHead:'Appearance and language', lookSub:'The same choice as in the office, on this browser.', themeLabel:'Appearance', themeSystem:'Same as this computer', themeLight:'Light', themeDark:'Dark', pwBody:'We email you a link to set a new one.', pwBtn:'Email me the link', pwNoEmail:'Could not tell which address you are signed in with. Reload the page.', twoFactorHead:'Two-factor sign-in', rowMine:'Your company', rowMineTitle:'The company your own login is in. It cannot be suspended or removed from here.',
     searchPh:'Search companies — name, email, plan, status',
     signOut:'Sign out',
     langLabel:'Language',
@@ -1358,6 +1508,7 @@ const TL = {
     crashMarkSeenUnconfirmed:'That may or may not have been marked: re-reading the crash rows did not answer, so treat this one as still open until the list shows it handled.',
   },
   es: {
+    navSettings:'Configuración', adminSub:'Administración', staffPill:'Solo personal', menuTitle:'Secciones', openOffice:'Abrir la oficina', vtabCurrent:'Actuales', attHead:'Te necesita', attNone:'Nada te necesita ahora mismo.', attLook:'Ver', attPastDue:'El pago está atrasado.', attPastDueGrace:'El pago está atrasado. El período de gracia termina el %s.', attTrialOver:'La prueba terminó el %s.', attTrialEnds:'La prueba termina el %s.', attNotJoined:'Invitada hace %s días y aún no se ha unido.', attDormant:'Es cliente, pero nadie ha abierto la app en 30 días.', attCrashes:'%s sin atender, siguen ocurriendo en la versión actual.', attDrift:'%s con precios distintos en la oficina y el teléfono.', attUnread:'No se pudo leer. Pulsa Actualizar.', lookHead:'Apariencia e idioma', lookSub:'La misma elección que en la oficina, en este navegador.', themeLabel:'Apariencia', themeSystem:'Igual que este equipo', themeLight:'Claro', themeDark:'Oscuro', pwBody:'Te enviamos un enlace para crear una nueva.', pwBtn:'Enviarme el enlace', pwNoEmail:'No se pudo saber con qué correo iniciaste sesión. Recarga la página.', twoFactorHead:'Verificación en dos pasos', rowMine:'Tu empresa', rowMineTitle:'La empresa de tu propio acceso. No se puede suspender ni quitar desde aquí.',
     searchPh:'Buscar empresas — nombre, correo, plan, estado',
     signOut:'Cerrar sesión',
     langLabel:'Idioma',
@@ -1707,6 +1858,7 @@ const TL = {
     crashMarkSeenUnconfirmed:'Puede que se haya marcado o no: volver a leer las filas de fallos no dio respuesta, así que trate este como abierto hasta que la lista lo muestre atendido.',
   },
   fr: {
+    navSettings:'Paramètres', adminSub:'Administration', staffPill:'Réservé au personnel', menuTitle:'Sections', openOffice:'Ouvrir le bureau', vtabCurrent:'Actuelles', attHead:'À traiter', attNone:'Rien à traiter pour le moment.', attLook:'Voir', attPastDue:'Le paiement est en retard.', attPastDueGrace:'Le paiement est en retard. Le délai de grâce se termine le %s.', attTrialOver:'L’essai s’est terminé le %s.', attTrialEnds:'L’essai se termine le %s.', attNotJoined:'Invitée il y a %s jours, pas encore inscrite.', attDormant:'Cliente, mais personne n’a ouvert l’application depuis 30 jours.', attCrashes:'%s non traités, toujours présents dans la version actuelle.', attDrift:'%s avec des prix différents au bureau et sur le téléphone.', attUnread:'Lecture impossible. Appuyez sur Actualiser.', lookHead:'Apparence et langue', lookSub:'Le même choix que dans le bureau, sur ce navigateur.', themeLabel:'Apparence', themeSystem:'Comme cet ordinateur', themeLight:'Clair', themeDark:'Sombre', pwBody:'Nous vous envoyons un lien pour en créer un nouveau.', pwBtn:'M’envoyer le lien', pwNoEmail:'Impossible de savoir avec quelle adresse vous êtes connecté. Rechargez la page.', twoFactorHead:'Double authentification', rowMine:'Votre entreprise', rowMineTitle:'L’entreprise de votre propre compte. Elle ne peut être ni suspendue ni retirée d’ici.',
     navEmail:'Courriel aux clients',
     emOneWay:'Un seul c\u00f4t\u00e9 de la conversation : les r\u00e9ponses arrivent \u00e0 votre adresse de support, que cette console ne lit pas. Voici ce que vous avez envoy\u00e9.',
     emNMessages:'%s envoy\u00e9s',
@@ -2089,8 +2241,7 @@ function applyStaticText() {
     // needs this one extra line rather than a second data attribute.
     if (el.tagName === 'IMG') el.alt = tr(el.getAttribute('data-t-title'));
   });
-  const picker = $('langPicker');
-  if (picker) picker.value = LANG;
+  for (const id of ['langPicker', 'langPicker2']) if ($(id)) $(id).value = LANG;
 
   // Not plain data-t: each bolds a word or two mid-sentence, and tr()'s %s
   // substitution has no way to carry markup through textContent -- the same
@@ -2112,7 +2263,7 @@ function setLang(code) {
   // and nav would change language while every table stayed in the old one.
   if ($('app').style.display !== 'none') {
     renderKpis(); renderCompaniesTable(); renderCrashes(); renderReleases(); renderDrift();
-    renderRecentSignIns();
+    renderRecentSignIns(); renderAttention(); renderMfaStatus();
   }
 }
 
@@ -2182,6 +2333,7 @@ let leavingOnPurpose = false;
 
 function showGate(which) {
   $('app').style.display = 'none';
+  document.body.classList.remove('signed-in');
   // afterSignedIn() hides the whole gate; a gate raised after that (the
   // sign-out-everywhere failure) has to bring it back or it shows nothing.
   $('gate').style.display = '';
@@ -2631,6 +2783,9 @@ async function afterSignedIn(session) {
   $('who').style.display = '';
   $('who').textContent = session.user.email || '';
   $('signOut').style.display = '';
+  document.body.classList.add('signed-in');
+  // Back where this tab was: a reload used to throw you to Overview.
+  switchView(storeGet('sessionStorage', 'ff-admin-view') || 'overview');
   await loadAll();
 }
 
@@ -2649,6 +2804,7 @@ function paintPlatformBlind(text) {
   $('errNote').textContent = text;
   $('releaseRows').innerHTML = '';
   $('releaseNote').textContent = text;
+  $('attList').innerHTML = `<p class="sub" style="margin:0">${esc(text)}</p>`;
   $('driftRows').innerHTML =
     '<tr><td colspan="6" style="color:var(--muted)">' + esc(text) + '</td></tr>';
 }
@@ -3082,9 +3238,46 @@ async function openEmailThread(companyId, name) {
 
 /* -------------------------------------------------------------- nav ---- */
 const VIEWS = ['overview', 'companies', 'email', 'crashes', 'releases', 'drift', 'audit', 'bin', 'account'];
+// What the top bar calls each view. The recycle bin is a view of Companies.
+const VIEW_TITLE = { overview: 'navOverview', companies: 'navCompanies', email: 'navEmail', crashes: 'navCrashes',
+  releases: 'navReleases', drift: 'navDrift', audit: 'navAudit', bin: 'navCompanies', account: 'navSettings' };
+let currentView = 'overview';
+
+function closeMenu() {
+  $('side').classList.remove('open');
+  $('scrim').hidden = true;
+  $('menuBtn').setAttribute('aria-expanded', 'false');
+}
+
 function switchView(name) {
+  if (!VIEWS.includes(name)) name = 'overview';
+  currentView = name;
+  document.body.dataset.view = name;
+  storeSet('sessionStorage', 'ff-admin-view', name);
   VIEWS.forEach(v => { $('view-' + v).style.display = (v === name) ? '' : 'none'; });
-  document.querySelectorAll('.rail button').forEach(b => b.classList.toggle('on', b.dataset.view === name));
+  const companies = name === 'companies' || name === 'bin';
+  $('vbarCompanies').style.display = companies ? '' : 'none';
+  document.querySelectorAll('.rail button').forEach(b => {
+    const on = b.dataset.view === (companies ? 'companies' : name);
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.vbar button').forEach(b => {
+    b.classList.toggle('on', b.dataset.view === name);
+    b.setAttribute('aria-pressed', String(b.dataset.view === name));
+  });
+  // On data-t as well, so a language change repaints it with everything else.
+  $('viewTitle').setAttribute('data-t', VIEW_TITLE[name]);
+  $('viewTitle').textContent = tr(VIEW_TITLE[name]);
+  closeMenu();
+  window.scrollTo(0, 0);
+  // The audit log is fetched when it is first opened rather than at boot:
+  // thousands of rows behind a screen nobody has looked at is a page load
+  // spent on nothing.
+  if (name === 'audit' && !auditRows.length) {
+    fillAuditPickers();
+    loadAudit(false).then(fillAuditPickers);
+  }
   // Read when it is opened, and read again every time: a company removed or
   // restored since the last look must not leave a stale bin on screen.
   if (name === 'bin') loadBin().catch(e => msg('binMsg', String(e && e.message || e), 'err'));
@@ -3268,6 +3461,69 @@ async function loadAll() {
   renderCrashes();
   renderReleases();
   renderDrift();
+  renderAttention();
+}
+
+/* ---------------------------------------------------- what needs you ---- */
+/**
+ * The things on this page somebody has to act on, worst first.
+ *
+ * Nothing new is worked out here: each line repeats a rule another view
+ * already applies (statusPill, healthOf, crashGroups, pricing_drift), so this
+ * list and those views cannot disagree. Test companies and the admin's own
+ * are left out: nobody has to chase either.
+ *
+ * A read that failed is a line of its own. "Nothing needs you" is a claim
+ * about the business, and is only made when every question was answered.
+ */
+function attentionItems(now = Date.now()) {
+  const out = [];
+  const daysAgo = v => Math.floor((now - new Date(v).getTime()) / 86400000);
+  for (const c of clients) {
+    if (c.suspended || c.is_sandbox === true || isMine(c)) continue;
+    const add = (kind, rank, text) =>
+      out.push({ kind, rank, name: c.name || tr('rowUnnamedCompany'), text, id: c.id });
+    if (c.subscription_status === 'past_due') {
+      add('bad', 0, c.grace_ends_at ? tr('attPastDueGrace', day(c.grace_ends_at)) : tr('attPastDue'));
+    } else if (!c.joined_at) {
+      if (c.invited_at && daysAgo(c.invited_at) >= 3) add('warn', 3, tr('attNotJoined', daysAgo(c.invited_at)));
+    } else if (c.subscription_status === 'trialing' && c.trial_ends_at) {
+      const left = (new Date(c.trial_ends_at).getTime() - now) / 86400000;
+      if (left <= 0) add('bad', 1, tr('attTrialOver', day(c.trial_ends_at)));
+      else if (left <= 7) add('warn', 2, tr('attTrialEnds', day(c.trial_ends_at)));
+    } else if (c.subscription_status === 'active' && healthOf(c).state === 'dormant') {
+      add('warn', 4, tr('attDormant'));
+    }
+  }
+  const about = (rank, title, view, failed, n, words, kind) => {
+    if (failed) out.push({ kind: 'bad', rank, name: tr(title), text: tr('attUnread'), view });
+    else if (n) out.push({ kind, rank, name: tr(title), text: tr(words, n), view });
+  };
+  about(1, 'navCrashes', 'crashes', crashesError, openCrashes().length, 'attCrashes', 'bad');
+  about(5, 'navDrift', 'drift', drift.loadError, drift.length, 'attDrift', 'warn');
+  return out.sort((a, b) => a.rank - b.rank);
+}
+
+/** Unhandled problems the current build still has. With no release to compare
+ *  with, every unhandled one counts. */
+function openCrashes() {
+  const cur = currentBuild();
+  return crashGroups(cur).filter(g => g.any_unseen && (!cur || g.onCurrent || g.office));
+}
+
+function renderAttention() {
+  if (platformBlind) return;
+  $('nCrashes').textContent = (!crashesError && openCrashes().length) || '';
+  $('nDrift').textContent = drift.length || '';
+  const items = attentionItems();
+  $('attList').innerHTML = items.length ? items.map(i => `
+    <div class="att ${i.kind}"><span class="dot" aria-hidden="true"></span>
+      <div class="t"><b>${esc(i.name)}</b><small>${esc(i.text)}</small></div>
+      <button type="button" ${i.view ? `data-go="${i.view}"` : `data-open="${esc(i.id)}"`}>${
+        esc(i.view ? tr('attLook') : tr('manageBtn'))}</button></div>`).join('')
+    : `<p class="sub" style="margin:0">${esc(tr('attNone'))}</p>`;
+  $('attList').querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.go)));
+  $('attList').querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openEdit(b.dataset.open)));
 }
 
 /* ---------------------------------------------------------- audit ----
@@ -3615,19 +3871,20 @@ function renderKpis() {
   }
 
   $('stats').innerHTML = `
-    <div class="stat"><b>${num(clients.length)}${floorMark}</b><span>${esc(tr('kpiCompanies'))}</span></div>
-    <div class="stat"><b>${num(trialing.length)}${floorMark}</b><span>${esc(tr('kpiOnTrial'))}</span></div>
-    <div class="stat"><b>${num(paying.length)}${floorMark}</b><span>${esc(tr('kpiPaying'))}</span></div>
-    <div class="stat"><b>${num(suspended.length)}${floorMark}</b><span>${esc(tr('kpiSuspended'))}</span></div>
-    <div class="stat"><b>${platformBlind ? '—' : money(mrr)}${floorMark}</b><span>${esc(tr('kpiMrrListPrice'))}</span>${
+    <button type="button" class="stat" data-view="companies"><b>${num(clients.length)}${floorMark}</b><span>${esc(tr('kpiCompanies'))}</span></button>
+    <button type="button" class="stat" data-view="companies"><b>${num(trialing.length)}${floorMark}</b><span>${esc(tr('kpiOnTrial'))}</span></button>
+    <button type="button" class="stat" data-view="companies"><b>${num(paying.length)}${floorMark}</b><span>${esc(tr('kpiPaying'))}</span></button>
+    <button type="button" class="stat" data-view="companies"><b>${num(suspended.length)}${floorMark}</b><span>${esc(tr('kpiSuspended'))}</span></button>
+    <button type="button" class="stat" data-view="companies"><b>${platformBlind ? '—' : money(mrr)}${floorMark}</b><span>${esc(tr('kpiMrrListPrice'))}</span>${
       unpriced && !platformBlind ? `<span class="note">${esc(tr('kpiUnpricedNote', unpriced))}</span>` : ''
-    }</div>
-    <div class="stat"><b>${!platformBlind && healthKnown ? usingIt + floorMark : '—'}</b><span>${
+    }</button>
+    <button type="button" class="stat" data-view="companies"><b>${!platformBlind && healthKnown ? usingIt + floorMark : '—'}</b><span>${
       esc(tr('kpiUsingIt'))}</span>${
       !platformBlind && healthKnown && dormant ? `<span class="note">${esc(tr('kpiDormantNote', dormant))}</span>` : ''
-    }</div>
-    <div class="stat"><b>${crashTile}</b><span>${esc(tr('kpiCrashes7d'))}</span></div>
-    <div class="stat"><b>${versions.size || '—'}</b><span>${esc(tr('kpiAppVersionsField'))}</span></div>`;
+    }</button>
+    <button type="button" class="stat" data-view="crashes"><b>${crashTile}</b><span>${esc(tr('kpiCrashes7d'))}</span></button>
+    <button type="button" class="stat" data-view="releases"><b>${versions.size || '—'}</b><span>${esc(tr('kpiAppVersionsField'))}</span></button>`;
+  for (const b of $('stats').querySelectorAll?.('button') || []) b.addEventListener('click', () => switchView(b.dataset.view));
 }
 
 /* -------------------------------------------------------- companies ---- */
@@ -3664,7 +3921,7 @@ function onboardingTrack(c) {
     ? tr('onbUpRunning')
     : (anyDone ? tr('onbWaitingPrefix') : tr('onbNotStartedPrefix')) + (next ? next.label.toLowerCase() : '');
   return `<div style="display:flex;gap:4px;align-items:center">${beads}</div>
-    <span style="font-size:11.5px;color:${done ? 'var(--teal-ink)' : 'var(--muted)'}">${esc(caption)}</span>`;
+    <span style="font-size:12px;color:${done ? 'var(--teal-ink)' : 'var(--muted)'}">${esc(caption)}</span>`;
 }
 
 /* Is this company actually using FenceFlowApp?
@@ -3730,7 +3987,7 @@ function healthCell(c) {
   const cls = { active: 'ok', quiet: 'warn', dormant: 'bad' }[h.state];
   const label = { active: tr('healthActive'), quiet: tr('healthQuiet'), dormant: tr('healthDormant') }[h.state];
   return `<span class="pill ${cls}" title="${esc(tr('healthRuleTitle'))}">${esc(label)}</span>` +
-    `<br><span style="font-size:11px;color:var(--muted)">${
+    `<br><span style="font-size:12px;color:var(--muted)">${
       esc(tr('healthDetail', h.people, h.jobs, h.quotes))}</span>`;
 }
 
@@ -3741,7 +3998,7 @@ function statusPill(c) {
   if (c.suspended) {
     const held = c.suspended_reason === 'HOLD';
     return `<span class="pill bad">${esc(tr('pillSuspended'))}</span>` +
-      `<br><span style="font-size:11px;color:var(--muted)">${esc(held
+      `<br><span style="font-size:12px;color:var(--muted)">${esc(held
         ? tr('pillSuspendedHeld')
         : tr('pillSuspendedUnpaid'))}</span>`;
   }
@@ -3749,10 +4006,10 @@ function statusPill(c) {
     case 'active':   return `<span class="pill ok">${esc(tr('pillActive'))}</span>`;
     case 'trialing': return `<span class="pill ok">${esc(tr('pillTrial'))}</span>`;
     case 'past_due': return `<span class="pill warn">${esc(tr('pillPastDue'))}</span>` +
-      `<br><span style="font-size:11px;color:var(--muted)">${esc(tr('pillPastDueNote'))}</span>`;
+      `<br><span style="font-size:12px;color:var(--muted)">${esc(tr('pillPastDueNote'))}</span>`;
     case 'canceled': return `<span class="pill bad">${esc(tr('pillCancelled'))}</span>`;
     case 'pending':  return `<span class="pill muted">${esc(tr('pillInvited'))}</span>` +
-      `<br><span style="font-size:11px;color:var(--muted)">${esc(tr('pillInvitedNote'))}</span>`;
+      `<br><span style="font-size:12px;color:var(--muted)">${esc(tr('pillInvitedNote'))}</span>`;
     default:         return `<span class="pill muted">${esc(tr('pillNoPlan'))}</span>`;
   }
 }
@@ -3840,50 +4097,37 @@ function identityLines(c) {
                          tr('rowContactLabel'), contact || tr('rowContactNone'));
 }
 
+/* ONE BUTTON A ROW, the one that company is waiting for, beside Manage.
+   There used to be up to six, the last of them off the edge of the screen,
+   with Suspend and Remove a thumb's width from everything else. Those two,
+   the special price and "Make customer" are in Manage now (buildQuickActions
+   and the dialog's foot): same calls, same questions asked first.
+
+   Only the button text is translated. The data-* attributes the handlers key
+   off and the stored values tested here are not. */
 function accessButton(c) {
-  // Never offer to suspend the company you are standing in. It takes your own
-  // office offline -- every job, estimate, shift and payment, for you, your
-  // managers and your crew -- and on 2026-09-23 it was done by accident from
-  // this list, because a company is shown here by its name and companies.email
-  // and neither looked like this admin's own address. The server refuses it now
-  // as well (admin_suspend); this is so the button is not there to press.
-  //
-  // Reinstate stays available on it: if it is somehow suspended, this is the
-  // page that has to be able to undo that.
-  if (isMine(c) && !c.suspended) {
-    return `<span title="Suspending your own company would lock you and your crew out of everything."
-                  style="color:var(--muted);font-size:12px">Your company</span>`;
-  }
-  // Reinstate lifts the suspension and nothing else.
-  //
-  // It used to share the [data-grant] handler with "Make customer", so the
-  // obvious green button on a company suspended for non-payment opened a
-  // dialog warning against using it for a billing problem -- and pressing
-  // through it set subscription_status to active and access_note to a
-  // permanent grant. A company that owed money came back as a customer paying
-  // nothing, with no trial clock and no plan, and no sign on the row that it
-  // had happened.
-  //
-  // Only the button text below is translated -- the data-* attributes the
-  // click handlers key off (data-unsuspend, data-start, data-extend, ...)
-  // and the c.subscription_status / c.allowed / c.trial_ends_at checks that
-  // choose which button to show are untouched.
+  // Reinstate lifts the suspension and nothing else: not the plan, not the
+  // billing. Offered on your own company too, because this is the page that
+  // has to be able to undo that.
   if (c.suspended) {
     return `<button class="primary" data-unsuspend="${c.id}" type="button">${esc(tr('reinstateBtn'))}</button>`;
+  }
+  if (isMine(c)) return '';
+  if (!c.joined_at) {
+    return `<button data-invite="${c.id}" data-email="${esc(c.invited_email || c.email || c.billing_email || '')}"
+             data-name="${esc(c.name || '')}" data-reinvite="${c.invited_at ? '1' : '0'}"
+             type="button">${esc(tr(c.invited_at ? 'reinviteBtn' : 'inviteBtn'))}</button>`;
   }
   if (c.subscription_status === 'pending' || (!c.allowed && !c.trial_ends_at)) {
     return `<button class="primary" data-start="${c.id}" type="button">${esc(tr('startTrialBtn'))}</button>`;
   }
   if (c.subscription_status === 'trialing') {
-    return `<button data-extend="${c.id}" type="button">${esc(tr('extendBtn'))}</button>
-            <button class="primary" data-grant="${c.id}" type="button">${esc(tr('makeCustomerBtn'))}</button>`;
+    return `<button data-extend="${c.id}" type="button">${esc(tr('extendBtn'))}</button>`;
   }
-  // Past due is the one status with something to say before something to do.
   if (c.subscription_status === 'past_due') {
-    return `<button data-chase="${c.id}" type="button">${esc(tr('chasePaymentBtn'))}</button>
-            <button class="danger" data-suspend="${c.id}" type="button">${esc(tr('suspendBtn'))}</button>`;
+    return `<button data-chase="${c.id}" type="button">${esc(tr('chasePaymentBtn'))}</button>`;
   }
-  return `<button class="danger" data-suspend="${c.id}" type="button">${esc(tr('suspendBtn'))}</button>`;
+  return '';
 }
 
 /** The newest build a company's phones have reported, as a number. 0 when
@@ -3908,6 +4152,42 @@ function compareClients(a, b) {
   if (av < bv) return -1 * sortDir;
   if (av > bv) return 1 * sortDir;
   return 0;
+}
+
+/* The new end date is named before it is granted. One function for the row and
+   for Manage, which used to hand out fourteen days without asking how many. */
+async function askExtendTrial(id, b) {
+  const named = x => (clients.find(c => c.id === x) || {}).name || tr('companyFallbackWord');
+  const c = clients.find(x => x.id === id) || {};
+  // HOW LONG IS TYPED, NOT ASSUMED. Fourteen days was the only answer
+  // this button had, and a trial that needs three more days or another
+  // month had to be nudged in fourteens.
+  const answer = await ask({
+    title: tr('confirmExtendTitle'),
+    // The company is NAMED in the question, before any number is typed:
+    // these rows look alike, several share a contact address, and the
+    // one thing worth being certain of is which business this is about.
+    body: tr('extendAskBody', c.name || named(id)),
+    confirmLabel: tr('extendAskNext'),
+    fields: [{ id: 'ex_days', label: tr('extendAskDays'), value: '14' }],
+  });
+  if (!answer) return false;
+  const days = Math.round(Number(String(answer.ex_days ?? '').replace(/[^0-9]/g, '')));
+  if (!Number.isFinite(days) || days < 1 || days > 365) {
+    msg('msg', tr('extendBadDays'), 'err');
+    return false;
+  }
+  const from = c.trial_ends_at && new Date(c.trial_ends_at) > new Date()
+    ? new Date(c.trial_ends_at) : new Date();
+  const to = new Date(from.getTime() + days * 86400000);
+  // Then the confirmation, with the company AND the date it lands on --
+  // worked out from where their trial actually ends, not from today, so
+  // the date shown is the date granted.
+  return adminAction('admin_extend_trial', { target: id, days }, {
+    title: tr('confirmExtendTitle'),
+    body: tr('extendConfirmBody', c.name || named(id), String(days), day(to.toISOString())),
+    confirmLabel: tr('confirmExtendLabel', day(to.toISOString()))
+  }, b);
 }
 
 function renderCompaniesTable() {
@@ -3939,16 +4219,10 @@ function renderCompaniesTable() {
   $('rows').innerHTML = filtered.map(c => `
     <tr>
       <td><b>${esc(c.name || tr('rowUnnamedCompany'))}</b>${isMine(c) ? `
-          <span style="display:inline-block;margin-left:6px;padding:2px 6px;border-radius:4px;
-                       font-size:11px;font-weight:700;letter-spacing:.4px;
-                       background:#4c1d24;color:#ffb3c4;border:1px solid #ffb3c4">YOUR COMPANY</span>` : ''}
+          <span class="tag mine" title="${esc(tr('rowMineTitle'))}">${esc(tr('rowMine'))}</span>` : ''}
           ${c.is_sandbox === true ? `
-          <span title="Marked for testing. It cannot hold a mailbox or a card connection, and nothing it sends reaches a real customer."
-                style="display:inline-block;margin-left:6px;padding:2px 6px;border-radius:4px;
-                       font-size:11px;font-weight:700;letter-spacing:.4px;
-                       background:#4a3c00;color:#ffdf7e;border:1px solid #ffdf7e">SANDBOX</span>` : ''}
-          ${identityLines(c)}${isMine(c) ? `
-          <br><span style="color:#ffb3c4;font-size:12px">This is the company your own login is in.</span>` : ''}
+          <span class="tag sandbox" title="${esc(tr('editSandboxLine'))}">SANDBOX</span>` : ''}
+          ${identityLines(c)}
           <div class="sub-line">${onboardingTrack(c)}</div></td>
       <td>${statusPill(c)}</td>
       <td>${healthCell(c)}</td>
@@ -3963,14 +4237,7 @@ function renderCompaniesTable() {
       <td class="nowrap">${day(c.last_seen)}<div class="sub-line">${versionCell(c)}</div></td>
       <td style="white-space:nowrap">
         ${accessButton(c)}
-        ${c.joined_at ? '' :
-          `<button data-invite="${c.id}" data-email="${esc(c.invited_email || c.email || c.billing_email || '')}"
-             data-name="${esc(c.name || '')}" data-reinvite="${c.invited_at ? '1' : '0'}"
-             type="button">${c.invited_at ? esc(tr('reinviteBtn')) : esc(tr('inviteBtn'))}</button>`}
         <button data-edit="${c.id}" type="button">${esc(tr('manageBtn'))}</button>
-        <button data-special="${c.id}" type="button">${esc(tr('specialBtn'))}</button>
-        ${isMine(c) ? '' :
-          `<button data-remove="${c.id}" type="button">${esc(tr('removeBtn'))}</button>`}
       </td>
     </tr>`).join('');
 
@@ -3980,24 +4247,6 @@ function renderCompaniesTable() {
 
   document.querySelectorAll('[data-edit]').forEach(b =>
     b.addEventListener('click', () => openEdit(b.dataset.edit)));
-
-  // REMOVE, never "delete". It stamps a date and nothing else: every job,
-  // payment, drawing and email that company has stays exactly where it is,
-  // and Restore brings the whole thing back. The confirmation says that,
-  // because a button that reads as destroying somebody's records is one
-  // nobody will press when they should -- or will press once when they
-  // should not.
-  document.querySelectorAll('[data-special]').forEach(b =>
-    b.addEventListener('click', () => openSpecial(b.dataset.special)));
-
-  document.querySelectorAll('[data-remove]').forEach(b =>
-    b.addEventListener('click', () => adminAction(
-      'admin_remove_company', { target: b.dataset.remove }, {
-        title: tr('confirmRemoveTitle', named(b.dataset.remove)),
-        body: tr('confirmRemoveBody'),
-        confirmLabel: tr('removeBtn'),
-        danger: true
-      }, b)));
 
   const named = id => (clients.find(c => c.id === id) || {}).name || tr('companyFallbackWord');
 
@@ -4009,41 +4258,8 @@ function renderCompaniesTable() {
         confirmLabel: tr('confirmStartTrialLabel')
       }, b)));
 
-  // The new end date is named before it is granted, not after. This was the
-  // one action with no question at all.
   document.querySelectorAll('[data-extend]').forEach(b =>
-    b.addEventListener('click', async () => {
-      const id = b.dataset.extend;
-      const c = clients.find(x => x.id === id) || {};
-      // HOW LONG IS TYPED, NOT ASSUMED. Fourteen days was the only answer
-      // this button had, and a trial that needs three more days or another
-      // month had to be nudged in fourteens.
-      const answer = await ask({
-        title: tr('confirmExtendTitle'),
-        // The company is NAMED in the question, before any number is typed:
-        // these rows look alike, several share a contact address, and the
-        // one thing worth being certain of is which business this is about.
-        body: tr('extendAskBody', c.name || named(id)),
-        confirmLabel: tr('extendAskNext'),
-        fields: [{ id: 'ex_days', label: tr('extendAskDays'), value: '14' }],
-      });
-      if (!answer) return;
-      const days = Math.round(Number(String(answer.ex_days ?? '').replace(/[^0-9]/g, '')));
-      if (!Number.isFinite(days) || days < 1 || days > 365) {
-        return msg('msg', tr('extendBadDays'), 'err');
-      }
-      const from = c.trial_ends_at && new Date(c.trial_ends_at) > new Date()
-        ? new Date(c.trial_ends_at) : new Date();
-      const to = new Date(from.getTime() + days * 86400000);
-      // Then the confirmation, with the company AND the date it lands on --
-      // worked out from where their trial actually ends, not from today, so
-      // the date shown is the date granted.
-      adminAction('admin_extend_trial', { target: id, days }, {
-        title: tr('confirmExtendTitle'),
-        body: tr('extendConfirmBody', c.name || named(id), String(days), day(to.toISOString())),
-        confirmLabel: tr('confirmExtendLabel', day(to.toISOString()))
-      }, b);
-    }));
+    b.addEventListener('click', () => askExtendTrial(b.dataset.extend, b)));
 
   // Reinstate: lifts the suspension and leaves plan and billing untouched.
   document.querySelectorAll('[data-unsuspend]').forEach(b =>
@@ -4054,27 +4270,12 @@ function renderCompaniesTable() {
         confirmLabel: tr('reinstateBtn')
       }, b)));
 
-  document.querySelectorAll('[data-grant]').forEach(b =>
-    b.addEventListener('click', () => adminAction(
-      'admin_grant_access', { target: b.dataset.grant, note: null }, {
-        title: tr('confirmGrantTitle'),
-        body: tr('confirmGrantBodyLong', named(b.dataset.grant)),
-        confirmLabel: tr('confirmGrantLabel')
-      }, b)));
-
-  document.querySelectorAll('[data-suspend]').forEach(b =>
-    b.addEventListener('click', () => adminAction(
-      'admin_suspend', { target: b.dataset.suspend, note: null }, {
-        title: tr('confirmSuspendTitle', named(b.dataset.suspend)),
-        body: tr('confirmSuspendBody'),
-        confirmLabel: tr('suspendBtn'),
-        danger: true,
-        withHold: true
-      }, b)));
-
   document.querySelectorAll('[data-chase]').forEach(b =>
     b.addEventListener('click', () => chase(b.dataset.chase)));
 }
+
+/** Answers the question now on screen "no", if there is one. */
+let dropAsk = null;
 
 /**
  * Asks before doing something that affects a customer.
@@ -4087,6 +4288,11 @@ function renderCompaniesTable() {
  * Resolves to false when cancelled, or the (possibly empty) options object.
  */
 function ask({ title, body, confirmLabel = tr('confirmDefaultLabel'), danger = false, withHold = false, fields = null }) {
+  // One question at a time, and one answer to one question. They share this
+  // dialog and its buttons, so a question still waiting here would take the
+  // next one's "yes" as its own: Suspend would also send the price typed for
+  // a special nobody confirmed.
+  if (dropAsk) dropAsk();
   return new Promise(resolve => {
     $('askTitle').textContent = title;
     $('askBody').textContent = body;
@@ -4117,6 +4323,7 @@ function ask({ title, body, confirmLabel = tr('confirmDefaultLabel'), danger = f
     });
 
     const done = value => {
+      dropAsk = null;
       $('askYes').removeEventListener('click', onYes);
       $('askNo').removeEventListener('click', onNo);
       $('askDialog').removeEventListener('close', onNo);
@@ -4128,7 +4335,14 @@ function ask({ title, body, confirmLabel = tr('confirmDefaultLabel'), danger = f
       (fields || []).forEach(f => { typed[f.id] = ($(f.id) || {}).value ?? ''; });
       done({ hold: withHold && $('askHold').checked, ...typed });
     };
-    const onNo = () => done(false);
+    const onNo = e => {
+      // "close" is delivered late. Two questions in a row (extend a trial: how
+      // many days, then are you sure) and the first one's arrives while the
+      // second is already up, answering it "no".
+      if (e?.type === 'close' && $('askDialog').open) return;
+      done(false);
+    };
+    dropAsk = () => done(false);
 
     $('askYes').addEventListener('click', onYes);
     $('askNo').addEventListener('click', onNo);
@@ -4743,14 +4957,14 @@ function renderReleases() {
       : `<span class="pill bad">${esc(tr('releaseLimited'))}</span><br>` +
         // names are stored company names -- passed through esc() untranslated,
         // exactly like every other company name on this page.
-        `<span style="color:var(--muted);font-size:11.5px">${
+        `<span style="color:var(--muted);font-size:12px">${
           names.length ? esc(names.join(', '))
           : releaseAudienceError ? esc(tr('releaseAudienceUnread'))
           : esc(tr('releaseNoCompaniesNamed'))}</span>`)
       + (pending ? `<br><span class="pill warn">${esc(tr('releaseNotYetVisible', day(r.available_from)))}</span>` : '');
     return `
     <tr>
-      <td><b>${esc(r.version_name)}</b><br><span style="color:var(--muted);font-size:11.5px">${esc(tr('releaseBuildLabel', r.version_code))}</span></td>
+      <td><b>${esc(r.version_name)}</b><br><span style="color:var(--muted);font-size:12px">${esc(tr('releaseBuildLabel', r.version_code))}</span></td>
       <td style="white-space:normal;max-width:420px">${esc(r.notes || '—')}</td>
       <td>${r.is_mandatory ? `<span class="pill bad">${esc(tr('releaseRequired'))}</span>` : `<span class="pill muted">${esc(tr('releaseOptional'))}</span>`}</td>
       <td>${audienceCell}</td>
@@ -4886,8 +5100,15 @@ function drawerButton(label, handler, cls) {
 }
 
 async function drawerAction(fn, args, confirmOpts) {
-  const ok = await adminAction(fn, args, confirmOpts, null);
+  $('msg').textContent = '';
+  closeIfDone(await adminAction(fn, args, confirmOpts, null));
+}
+
+/** Close on success; otherwise bring the reason in front of the dialog.
+ *  adminAction() writes it on the Companies list, which is behind this. */
+function closeIfDone(ok) {
   if (ok) $('editDialog').close();
+  else $('editMsg').textContent = $('msg').textContent;
 }
 
 async function copySetupCode() {
@@ -4933,14 +5154,10 @@ function buildQuickActions(c) {
       }), 'primary'));
   }
   if (c.subscription_status === 'trialing') {
-    const from = c.trial_ends_at && new Date(c.trial_ends_at) > new Date() ? new Date(c.trial_ends_at) : new Date();
-    const to = new Date(from.getTime() + 14 * 86400000);
-    row.appendChild(drawerButton(tr('extendBtn'), () => drawerAction(
-      'admin_extend_trial', { target: c.id, days: 14 }, {
-        title: tr('confirmExtendTitle'),
-        body: tr('confirmExtendShortBody', named, day(to.toISOString())),
-        confirmLabel: tr('confirmExtendLabel', day(to.toISOString()))
-      })));
+    row.appendChild(drawerButton(tr('extendBtn'), async () => {
+      $('msg').textContent = '';
+      closeIfDone(await askExtendTrial(c.id, null));
+    }));
     row.appendChild(drawerButton(tr('makeCustomerBtn'), () => drawerAction(
       'admin_grant_access', { target: c.id, note: null }, {
         title: tr('confirmGrantTitle'),
@@ -4959,8 +5176,19 @@ function buildQuickActions(c) {
     row.appendChild(drawerButton(tr('chasePaymentBtn'), () => chase(c.id)));
   }
   if (!c.joined_at) {
+    row.appendChild(drawerButton(tr(c.invited_at ? 'reinviteBtn' : 'inviteBtn'), () => {
+      $('editDialog').close();
+      switchView('companies');
+      inviteCompany(c.id, c.name || '', c.invited_email || c.email || c.billing_email || '', !!c.invited_at);
+    }));
     row.appendChild(drawerButton(tr('copySetupCodeBtn'), copySetupCode));
   }
+  row.appendChild(drawerButton(tr('specialBtn'), () => {
+    // It answers on the Companies list, so that is where it is asked from.
+    $('editDialog').close();
+    switchView('companies');
+    openSpecial(c.id);
+  }));
 }
 
 /* ---- one company's history --------------------------------------------
@@ -5117,6 +5345,11 @@ function openEdit(id) {
     }
   });
   $('e_suspend').textContent = editing.suspended ? tr('unsuspendBtn') : tr('suspendBtn');
+  // Never offer to suspend or remove the company you are standing in: it
+  // takes your own office offline, and on 2026-09-23 that was done by
+  // accident. The server refuses the suspension too (admin_suspend).
+  $('e_suspend').style.display = isMine(editing) && !editing.suspended ? 'none' : '';
+  $('e_remove').style.display = isMine(editing) ? 'none' : '';
   $('editMsg').textContent = '';
   $('editDialog').showModal();
 }
@@ -5519,17 +5752,68 @@ async function signOutEverywhere() {
 })();
 
 /* ------------------------------------------------------------- wiring ---- */
-document.querySelectorAll('.rail button').forEach(b =>
-  b.addEventListener('click', () => {
-    switchView(b.dataset.view);
-    // The audit log is fetched when its tab is first opened rather than at
-    // boot: 5,170 rows behind a screen nobody has looked at is a page load
-    // spent on nothing, and this console is opened to do one thing at a time.
-    if (b.dataset.view === 'audit' && !auditRows.length) {
-      fillAuditPickers();
-      loadAudit(false).then(fillAuditPickers);
-    }
-  }));
+document.querySelectorAll('.rail button, .vbar button').forEach(b =>
+  b.addEventListener('click', () => switchView(b.dataset.view)));
+$('brandHome').addEventListener('click', e => { e.preventDefault(); switchView('overview'); });
+$('menuBtn').addEventListener('click', () => {
+  $('side').classList.add('open');
+  $('scrim').hidden = false;
+  $('menuBtn').setAttribute('aria-expanded', 'true');
+  document.querySelector('.rail button.on').focus();
+});
+$('scrim').addEventListener('click', closeMenu);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('side').classList.contains('open')) { closeMenu(); $('menuBtn').focus(); }
+  // The office's key for its search box.
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && document.body.classList.contains('signed-in')
+      && !document.querySelector('dialog[open]')) {
+    e.preventDefault();
+    if (currentView !== 'companies') switchView('companies');
+    $('search').focus(); $('search').select();
+  }
+});
+$('searchKbd').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+
+/* Appearance. The same key the office writes, so one choice covers both. */
+{
+  const saved = storeGet('localStorage', 'ff_theme');
+  $('themePicker').value = saved === 'light' || saved === 'dark' ? saved : 'system';
+}
+$('themePicker').addEventListener('change', e => {
+  const t = e.target.value;
+  if (t === 'system') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+  storeSet('localStorage', 'ff_theme', t);
+});
+$('langPicker2').addEventListener('change', e => setLang(e.target.value));
+
+/* A new password, without signing out to find "Forgot your password?". */
+$('pwReset').addEventListener('click', async () => {
+  const email = (await db.auth.getSession())?.data?.session?.user?.email;
+  if (!email) return msg('pwMsg', tr('pwNoEmail'), 'err');
+  $('pwReset').disabled = true;
+  msg('pwMsg', tr('gateSending'), 'info');
+  const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/admin.html' });
+  $('pwReset').disabled = false;
+  if (error) return msg('pwMsg', error.message, 'err');
+  msg('pwMsg', tr('gateCheckEmail'), 'info');
+});
+
+/* Phone layout: each cell carries its column's word, because the header row
+   is gone there. Watched rather than called from five renderers, so a table
+   redrawn in another language is relabelled too. */
+function labelCells(body) {
+  const heads = [...body.closest('table').tHead.rows[0].cells]
+    .map(h => h.textContent.replace(/[▲▼]/g, '').replace(/\s+/g, ' ').trim());
+  for (const row of body.rows) for (const cell of row.cells) {
+    const word = cell.colSpan > 1 ? '' : heads[cell.cellIndex];
+    if (word) cell.setAttribute('data-label', word); else cell.removeAttribute('data-label');
+  }
+}
+document.querySelectorAll('table.cards tbody').forEach(body => {
+  new MutationObserver(() => labelCells(body)).observe(body, { childList: true });
+  labelCells(body);
+});
 
 // Email clients. The send is confirmed inside sendClientEmail, which names
 // who it is going to -- this leaves the building, so the last word before it
@@ -5574,7 +5858,11 @@ document.querySelectorAll('#view-companies [data-sort]').forEach(el => {
   });
 });
 
-$('search').addEventListener('input', renderCompaniesTable);
+$('search').addEventListener('input', () => {
+  // Typing here from another view used to filter a table nobody could see.
+  if (currentView !== 'companies') { switchView('companies'); $('search').focus(); }
+  renderCompaniesTable();
+});
 $('langPicker').addEventListener('change', e => setLang(e.target.value));
 
 $('signIn').addEventListener('click', signIn);
@@ -5608,6 +5896,16 @@ $('crashCurrentOnly').addEventListener('change', e => {
 $('e_cancel').addEventListener('click', () => $('editDialog').close());
 $('e_save').addEventListener('click', saveEdit);
 $('e_suspend').addEventListener('click', toggleSuspend);
+// REMOVE, never "delete". It stamps a date and nothing else: every job,
+// payment, drawing and email stays where it is, and Restore brings the whole
+// company back. The question says so.
+$('e_remove').addEventListener('click', () => editing && drawerAction(
+  'admin_remove_company', { target: editing.id }, {
+    title: tr('confirmRemoveTitle', editing.name || tr('companyFallbackWord')),
+    body: tr('confirmRemoveBody'),
+    confirmLabel: tr('removeBtn'),
+    danger: true
+  }));
 $('copyId').addEventListener('click', copyCompanyId);
 
 $('mfaTurnOn').addEventListener('click', startMfaEnroll);

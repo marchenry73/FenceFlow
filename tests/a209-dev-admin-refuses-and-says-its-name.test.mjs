@@ -73,9 +73,11 @@ function runGate(fnSrc, config) {
     auth: { signOut: async () => { calls.signOut++; return {}; } },
   };
   const fn = new Function("db", "$", "tr", "showGate", "loadAll", "window",
+    "document", "switchView", "storeGet",
     fnSrc + "\nreturn afterSignedIn;")(
     db, $, tr, (w) => calls.gate.push(w), async () => { calls.loadAll++; },
-    { FENCEFLOW_CONFIG: config });
+    { FENCEFLOW_CONFIG: config },
+    { body: { classList: { add() {} } } }, () => {}, () => null);
   return { fn, bag, calls };
 }
 
@@ -168,7 +170,7 @@ test("DEFECT: the wordmark reads FenceFlowApp, the name without the collision", 
 });
 
 test("PLANTED FAILURE: the check catches the split wordmark it replaced", () => {
-  const planted = src.replace("Fence<span>FlowApp</span>", "Fence<span>Flow</span>");
+  const planted = src.replaceAll("Fence<span>FlowApp</span>", "Fence<span>Flow</span>");
   assert.notEqual(planted, src, "the plant must actually differ from the shipped page");
   const words = logo(planted).replace(/<[^>]*>/g, "");
   assert.doesNotMatch(words, /FenceFlowApp/);

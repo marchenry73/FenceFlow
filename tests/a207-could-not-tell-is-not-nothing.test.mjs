@@ -379,7 +379,7 @@ test("loadAll captures crashesError, crashes7dError and releaseAudienceError", a
     "crashes", "crashesError", "crashes7d", "crashes7dError", "crashRows", "loadCrashRows",
     "releases", "releaseError", "releaseAudience", "releaseAudienceError",
     "loadDrift", "loadMfaStatus", "loadRecentSignIns",
-    "renderKpis", "renderCompaniesTable", "renderCrashes", "renderReleases", "renderDrift",
+    "renderKpis", "renderCompaniesTable", "renderCrashes", "renderReleases", "renderDrift", "renderAttention",
     grab("loadAll") + "\nreturn { loadAll, peek: () => ({ crashesError, crashes7dError, releaseAudienceError }) };")(
     db, (id) => ({ textContent: "", innerHTML: "", value: "", style: {} }), TR,
     { warn() {}, error() {} }, ESC,
@@ -387,7 +387,7 @@ test("loadAll captures crashesError, crashes7dError and releaseAudienceError", a
     [], "", [], "", null, async () => null,
     [], "", [], "",
     async () => {}, async () => {}, async () => {},
-    () => {}, () => {}, () => {}, () => {}, () => {});
+    () => {}, () => {}, () => {}, () => {}, () => {}, () => {});
   await built.loadAll();
   const p = built.peek();
   assert.equal(p.crashesError, "refused", "the 14-day summary's error must survive to the panel that renders it");
