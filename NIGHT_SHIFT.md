@@ -57,8 +57,8 @@
 
 ## State, 12 December 2026, 19:30
 
-- 13 December, about 4am: everything below through a621 and a630 is merged and the WEBSITE is live. Still waiting on the owner: deploy create-checkout-session (a618), run r94 (a619), and run supabase_admin_drift_mark_seen_patch.sql, without which staff cannot mark another company's pricing difference as seen. Business name, phone, email and licence typed on the PHONE reach company_settings but not companies, so quote pages keep the old ones.
-- Next free numbers: test file a631, SQL file r95.
+- 13 December, about 5am: everything below through a622, a623, a630 and a631 is merged and the WEBSITE is live. Still waiting on the owner: deploy create-checkout-session (a618), run r94 (a619), and run supabase_admin_drift_mark_seen_patch.sql, without which staff cannot mark another company's pricing difference as seen. Business name, phone, email and licence typed on the PHONE reach company_settings but not companies, so quote pages keep the old ones.
+- Next free numbers: test file a632, SQL file r95.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - The afternoon of 12 December, LIVE that evening: a603 to a611, the a532 additions, r92 and r93 (both applied), send-follow-ups, and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
 - The app went to the owner's company only. Everyone else is still on 1.1350.

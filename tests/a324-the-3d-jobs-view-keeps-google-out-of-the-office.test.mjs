@@ -266,7 +266,7 @@ if (!process.env.A324_CHILD) {
     ["dash", "5a", "an unavailable frame leaves a blank 3D panel up",
       "    show3dMap(false);", "    return;"],
     ["dash", "4a", "the 3D pins invent their own stage colours",
-      "    color:CAL_STAGE[stageOf(j)]||'#8A93A3',", "    color:'#ff0000',"],
+      "    color:CAL_STAGE[stageOf(j)]||'#667085',", "    color:'#ff0000',"],
     ["jobs", "2a", "the frame accepts messages from anywhere",
       "  if (e.origin !== location.origin) return;", "  if (false) return;"],
     ["jobs", "2c", "pins with broken coordinates are drawn",

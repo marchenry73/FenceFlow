@@ -144,7 +144,7 @@ function drawPins(pins) {
       label: p.label || '',
     });
     m.append(new PinElement({
-      background: p.color || '#8A93A3',
+      background: p.color || '#667085',
       borderColor: '#FFFFFF',
       glyphColor: '#FFFFFF',
       scale: 1.1,
@@ -171,7 +171,7 @@ window.addEventListener('message', (e) => {
   lastPins = usable.map((p) => ({
     id: p.id, label: String(p.label || ''),
     lat: Number(p.lat), lon: Number(p.lon),
-    color: typeof p.color === 'string' ? p.color : '#8A93A3',
+    color: typeof p.color === 'string' ? p.color : '#667085',
   }));
   const dropped = d.pins.length - lastPins.length;
   if (!map3d) return;
