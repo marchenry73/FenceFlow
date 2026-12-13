@@ -1217,7 +1217,7 @@
     <string name="jd_quote_send_later">Send later</string>
     <string name="jd_quote_schedule_title">When should it send?</string>
     <string name="jd_quote_schedule_pick">Choose a date and time…</string>
-    <string name="jd_quote_scheduled_ok">Queued for %1$s. It can leave several hours after that, never before. The pay button is left off, because a payment link can only charge the amount it was made for.</string>
+    <string name="jd_quote_scheduled_ok">Queued for %1$s. It leaves within about 5 minutes after that, never before. The pay button is left off, because a payment link can only charge the amount it was made for.</string>
     <string name="jd_quote_schedule_failed">Not queued.</string>
     <string name="jd_quote_email_sent">Quote emailed to the customer.</string>
     <string name="jd_quote_email_failed">The quote was not sent.</string>

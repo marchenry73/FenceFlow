@@ -308,9 +308,13 @@ Deno.serve(async (req) => {
   const { data: fallbackRow } = await asCaller
     .from("mail_platform_settings").select("fallback_provider").eq("id", 1)
     .maybeSingle();
-  const primary = asSender(senderRow?.sender_provider) ?? "resend";
+  const chosen = asSender(senderRow?.sender_provider) ?? "resend";
   const fallback = asSender(fallbackRow?.fallback_provider);
   const keyFor = (p: Sender) => (p === "brevo" ? env("BREVO_API_KEY") : env("MAIL_API_KEY"));
+  // The chosen service, unless it has no key here and the other one does: the
+  // same rule as usableSenders() in mail-send.
+  const other: Sender = chosen === "brevo" ? "resend" : "brevo";
+  const primary: Sender = !keyFor(chosen) && keyFor(other) ? other : chosen;
   if (!keyFor(primary)) {
     return json({
       error_code: "not_configured",
@@ -409,7 +413,7 @@ Deno.serve(async (req) => {
     // The fallback is for "this service is down", never for "this service
     // looked at the message and refused it" -- the other one would refuse it
     // for the same reason, and trying twice risks sending twice.
-    if (outcome.kind === "unconfirmed" && fallback && keyFor(fallback)) {
+    if (outcome.kind === "unconfirmed" && fallback && fallback !== primary && keyFor(fallback)) {
       const secondPayload = fallback === "brevo" ? buildBrevoEmail(mail) : buildResendEmail(mail);
       const second = await post(fallback, keyFor(fallback), secondPayload);
       if (second.kind === "sent") {

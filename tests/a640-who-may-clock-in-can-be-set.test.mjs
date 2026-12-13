@@ -71,5 +71,5 @@ test("no screen promises the timed work sooner than it happens", () => {
     const t = read(`website/js/i18n/${l}.mjs`);
     assert.doesNotMatch(t, /server (checks these|every) every hour|revisa(n)? (en el servidor )?cada hora|toutes les heures[.,]|every 5 minutes otherwise/);
   }
-  assert.match(read("app/src/main/res/values/strings.xml"), /jd_quote_scheduled_ok">Queued for %1\$s\. It can leave several hours after/);
+  assert.match(read("app/src/main/res/values/strings.xml"), /jd_quote_scheduled_ok">Queued for %1\$s\. It leaves within about 5 minutes after/);
 });

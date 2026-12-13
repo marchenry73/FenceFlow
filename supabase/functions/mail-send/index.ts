@@ -1116,6 +1116,24 @@ function providerKey(deps: SendDeps, provider: Sender): string {
 }
 
 /**
+ * The chosen service, unless it has no key here and the other one does.
+ *
+ * On 13 December 2026 the sender was switched to Brevo before Brevo had a key,
+ * and every company's mail stopped although Resend was set up and idle. With no
+ * key nothing has been handed to anybody, so using the other service cannot
+ * send a letter twice. With neither key the choice stands, and the refusal
+ * names the service that was chosen.
+ */
+export function usableSenders(
+  deps: SendDeps,
+  chosen: { primary: Sender; fallback: Sender | null },
+): { primary: Sender; fallback: Sender | null } {
+  if (providerKey(deps, chosen.primary)) return chosen;
+  const other: Sender = chosen.primary === "brevo" ? "resend" : "brevo";
+  return providerKey(deps, other) ? { primary: other, fallback: null } : chosen;
+}
+
+/**
  * Whether a refusal is one the OTHER service could still carry.
  *
  * The list is short on purpose, and the exclusion is the whole design:
@@ -1317,7 +1335,7 @@ async function viaFenceflow(caller: MailCaller, deps: SendDeps, req: SendRequest
   // limit, the attachments, the threading. Only the last step differs, which
   // is the whole reason the choice lives here and not in a second copy of all
   // of it.
-  const { primary: provider, fallback } = await senderProvider(caller);
+  const { primary: provider, fallback } = usableSenders(deps, await senderProvider(caller));
   const key = providerKey(deps, provider);
   const mailFrom = envOf(deps, "MAIL_FROM");
   if (!key || !mailFrom) {

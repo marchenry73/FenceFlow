@@ -1603,10 +1603,33 @@ test("brevo: the same refusals mean the same things, and no answer is never 'fai
   delete ENV.BREVO_API_KEY;
 });
 
-test("brevo: selected but unconfigured is refused BEFORE anything is recorded or spent, and says which key is missing", async () => {
+test("a chosen service with no key hands over to the one that has a key, once", async () => {
+  for (const chosen of ["brevo", "resend"]) {
+    resetWorld();
+    fenceflowEnv();
+    if (chosen === "brevo") delete ENV.BREVO_API_KEY;
+    else { delete ENV.MAIL_API_KEY; ENV.BREVO_API_KEY = "brevo-test-key"; }
+    world.db.mail_platform_settings[0].sender_provider = chosen;
+    world.db.mail_platform_settings[0].fallback_provider = chosen === "brevo" ? "resend" : "brevo";
+    const { deps, log } = makeDeps({
+      fetchImpl: async (url) => url.includes("brevo")
+        ? new Response(JSON.stringify({ messageId: "<a@b.c>" }), { status: 201 })
+        : new Response(JSON.stringify({ id: "re_1" }), { status: 200 }),
+    });
+    const res = await call(sendBody("fenceflow"), deps);
+    assert.equal(res.status, 200, res.text);
+    assert.equal(log.fetches.length, 1, `${chosen} chosen: the letter was posted more than once`);
+    assert.ok(log.fetches[0].url.includes(chosen === "brevo" ? "resend" : "brevo"));
+    assert.equal(sends().length, 1);
+    delete ENV.BREVO_API_KEY;
+  }
+});
+
+test("brevo: selected with neither service configured is refused BEFORE anything is recorded or spent, and says which key is missing", async () => {
   resetWorld();
   fenceflowEnv();
   delete ENV.BREVO_API_KEY;
+  delete ENV.MAIL_API_KEY;
   world.db.mail_platform_settings[0].sender_provider = "brevo";
   const { deps, log } = makeDeps();
   const res = await call(sendBody("fenceflow"), deps);
