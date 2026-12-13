@@ -339,8 +339,8 @@ internal fun settingsFormOver(form: BusinessProfile, opened: BusinessProfile, st
     val now = companySnapshot(stored)
     return form.with(JsonObject(typed.mapValues { (key, value) -> if (before[key] == value) now[key] ?: value else value }))
         // No screen here sets the company's gate rate.
+        .copy(defaultGateRatePerFt = stored.defaultGateRatePerFt)
         .copy(
-            defaultGateRatePerFt = stored.defaultGateRatePerFt,
             // Absent from the form's copy until chosen, so one chosen elsewhere
             // while the form was open has to be taken from [stored] by hand.
             crewShowPhone = if (form.crewShowPhone != opened.crewShowPhone) form.crewShowPhone else stored.crewShowPhone,

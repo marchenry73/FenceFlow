@@ -804,6 +804,10 @@
   /* Settings -> "How customers can pay you": a switch with its method's name
      beside it, then the box that method needs. The bare label rule above is
      small uppercase muted text, which is wrong for a thing you switch on. */
+  /* A switch with a title and a line under it. A bare label is small capitals
+     and a bare input is full width, which pushed both out of place. */
+  .set-switch{display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:12px 0;font-size:14px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--text)}
+  .set-switch input{width:auto;flex:none;margin:3px 0 0}
   .pm-switch{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text);margin:16px 0 6px;cursor:pointer}
   .pm-switch input{width:auto}
   .pm-hint{display:block;font-size:12px;color:var(--muted);margin-top:4px}
@@ -3221,8 +3225,8 @@
              work at all -- a manager sees the real state, locked, and can still
              issue keys. -->
         <div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 14px">
-          <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
-            <input type="checkbox" id="dkRequireKey" disabled style="margin-top:3px">
+          <label class="set-switch" style="margin:0">
+            <input type="checkbox" id="dkRequireKey" disabled>
             <span>
               <strong data-t="dkLockSwitch">Only one phone per login</strong><br>
               <span class="sub" data-t="dkLockSwitchHint">Signing a login in on a second phone is refused unless whoever does it types a product key from this page. This applies to your own owner logins too, and only one owner phone is active across the business at a time.</span>
@@ -4071,16 +4075,16 @@
       <div class="panel" data-set="look" id="crewViewPanel">
         <h2 data-t="cvs_title">What the crew sees on a job</h2>
         <p class="set-note" data-t="cvs_when">Crew phones pick up a change the next time they open the app. Address, fence plan, safety warnings, install steps and the final sign-off always show.</p>
-        <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:10px 0">
-          <input type="checkbox" id="crewSeePhone" disabled style="margin-top:3px">
+        <label class="set-switch">
+          <input type="checkbox" id="crewSeePhone" disabled>
           <span><strong data-t="cvs_phone">Customer’s phone number</strong><br><span class="sub" data-t="cvs_phone_note">Also shows the “On my way” text button.</span></span>
         </label>
-        <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:10px 0">
-          <input type="checkbox" id="crewSeeNotes" disabled style="margin-top:3px">
+        <label class="set-switch">
+          <input type="checkbox" id="crewSeeNotes" disabled>
           <span><strong data-t="cvs_notes">Job notes</strong><br><span class="sub" data-t="cvs_notes_note">What the office typed in the notes box on the job.</span></span>
         </label>
-        <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:10px 0">
-          <input type="checkbox" id="crewSeeWalk" disabled style="margin-top:3px">
+        <label class="set-switch">
+          <input type="checkbox" id="crewSeeWalk" disabled>
           <span><strong data-t="cvs_walk">Arrival checklist</strong><br><span class="sub" data-t="cvs_walk_note">The walk around with the customer before work starts.</span></span>
         </label>
         <div class="msg" id="crewViewMsg"></div>
