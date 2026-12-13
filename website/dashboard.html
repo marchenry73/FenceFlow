@@ -2025,6 +2025,10 @@
      stylesheet: a "show" rule would have to be !important and would then
      un-gate them. Hiding with !important is safe in the other direction,
      because a hidden panel staying hidden is the same answer. */
+  /* Two dozen price boxes for something switched off. Save stays, or it could
+     not be switched off again. */
+  #leadRangePanel:has(#lr_on:not(:checked)) :is(.lr-row,#leadRangeRows,.pm-hint){display:none}
+
   #tab-settings[data-sub="brand"]  > .panel[data-set]:not([data-set="brand"]),
   #tab-settings[data-sub="look"]   > .panel[data-set]:not([data-set="look"]),
   #tab-settings[data-sub="est"]    > .panel[data-set]:not([data-set="est"]),
@@ -4081,36 +4085,6 @@
         <div class="msg" id="setupHiddenMsg"></div>
       </div>
       <div class="panel" data-set="brand">
-        <h2 data-t="leadPageHead">Your get-a-quote page</h2>
-        <p class="sub" data-t="leadPageSub">A homeowner opens this link, asks for a fence and lands in
-          your pipeline as a Website lead. Put it on your business card, your Facebook page or a QR
-          code on your truck.</p>
-        <div style="display:flex;gap:8px;align-items:center;margin:10px 0 18px;flex-wrap:wrap">
-          <button class="btn btn-sm" id="copyLeadLink" data-t="leadPageCopyBtn">Copy my link</button>
-          <span class="sub" id="leadLinkNote"></span>
-        </div>
-
-        <!-- The rough price range on that page. Off until this company switches
-             it on. Stored whole in company_settings.settings ->
-             'lead_price_range'; only lead-intake reads it, and it sends the
-             homeowner a rounded range, never these per-foot prices. Same rules
-             as the payment panel below: hidden from anyone who cannot change
-             it, and locked until a read of what is stored has succeeded. Rows
-             are WIZ_FENCE_TYPES; tests/a510 holds the lists together. -->
-        <div id="leadRangePanel" style="display:none;margin:0 0 18px;padding:12px;border:1px solid var(--line);border-radius:10px">
-          <h3 class="pm-h3" style="margin-top:0" data-t="leadRangeHead">Price range on your get-a-quote page</h3>
-          <p class="sub" data-t="leadRangeSub">A homeowner picks a fence and a length and sees a rough range, marked as an estimate and not a quote. They never see these per-foot prices, but someone trying many lengths could work them out roughly.</p>
-          <div class="msg" id="leadRangeMsg"></div>
-          <label class="pm-switch">
-            <input type="checkbox" id="lr_on" disabled>
-            <span data-t="leadRangeOn">Show a price range</span>
-          </label>
-          <p class="pm-hint" data-t="leadRangeHint">Type what a customer pays for a foot of finished fence, installed, everything included: your lowest and your highest. Leave a fence empty and it is not offered. If the footage comes to less than your minimum job charge, no range is shown.</p>
-          <div class="lr-row lr-head"><span></span><span id="lrh_low" data-t="leadRangeLow">Low, $ per foot</span><span id="lrh_high" data-t="leadRangeHigh">High, $ per foot</span></div>
-          <div id="leadRangeRows"></div>
-          <div style="margin-top:14px"><button class="btn btn-sm" id="saveLeadRange" type="button" data-t="leadRangeSaveBtn" disabled>Save price range</button></div>
-        </div>
-
         <h2 data-t="settingsFormHead">Business Settings</h2>
         <div id="setReadonly"></div><div id="setNote"></div><div class="msg" id="setMsg"></div>
         <!-- Not `disabled` like the email box above, because these three boxes are
@@ -4339,6 +4313,67 @@
   build template below (creating one from FenceFlowApp's shipped Vinyl privacy 6&nbsp;ft if you
   have none yet) — the same four numbers, now read from one place instead of two.</span>
         </p>
+      </div>
+
+      <div class="panel" data-set="brand">
+        <h2 data-t="leadPageHead">Your get-a-quote page</h2>
+        <p class="sub" data-t="leadPageSub">A homeowner opens this link, asks for a fence and lands in
+          your pipeline as a Website lead. Put it on your business card, your Facebook page or a QR
+          code on your truck.</p>
+        <div style="display:flex;gap:8px;align-items:center;margin:10px 0 18px;flex-wrap:wrap">
+          <button class="btn btn-sm" id="copyLeadLink" data-t="leadPageCopyBtn">Copy my link</button>
+          <span class="sub" id="leadLinkNote"></span>
+        </div>
+
+        <!-- The rough price range on that page. Off until this company switches
+             it on. Stored whole in company_settings.settings ->
+             'lead_price_range'; only lead-intake reads it, and it sends the
+             homeowner a rounded range, never these per-foot prices. Same rules
+             as the payment panel below: hidden from anyone who cannot change
+             it, and locked until a read of what is stored has succeeded. Rows
+             are WIZ_FENCE_TYPES; tests/a510 holds the lists together. -->
+        <div id="leadRangePanel" style="display:none;margin:0 0 18px;padding:12px;border:1px solid var(--line);border-radius:10px">
+          <h3 class="pm-h3" style="margin-top:0" data-t="leadRangeHead">Price range on your get-a-quote page</h3>
+          <p class="sub" data-t="leadRangeSub">A homeowner picks a fence and a length and sees a rough range, marked as an estimate and not a quote. They never see these per-foot prices, but someone trying many lengths could work them out roughly.</p>
+          <div class="msg" id="leadRangeMsg"></div>
+          <label class="pm-switch">
+            <input type="checkbox" id="lr_on" disabled>
+            <span data-t="leadRangeOn">Show a price range</span>
+          </label>
+          <p class="pm-hint" data-t="leadRangeHint">Type what a customer pays for a foot of finished fence, installed, everything included: your lowest and your highest. Leave a fence empty and it is not offered. If the footage comes to less than your minimum job charge, no range is shown.</p>
+          <div class="lr-row lr-head"><span></span><span id="lrh_low" data-t="leadRangeLow">Low, $ per foot</span><span id="lrh_high" data-t="leadRangeHigh">High, $ per foot</span></div>
+          <div id="leadRangeRows"></div>
+          <div style="margin-top:14px"><button class="btn btn-sm" id="saveLeadRange" type="button" data-t="leadRangeSaveBtn" disabled>Save price range</button></div>
+        </div>
+      </div>
+
+      <div class="panel" data-set="pay" id="cardPayPanel">
+        <h2 data-t="billGetPaidHead">Getting Paid by Customers</h2>
+        <p style="font-size:14px;color:var(--muted)" id="billGetPaidBody">
+          Deposits and invoices your customers pay <em>you</em> are a separate thing from the
+          FenceFlowApp subscription above &mdash; that money goes straight to your own account,
+          never through us. Request one from any job in the app:
+          <strong>Payment &amp; Invoice → Request by Card</strong>.
+        </p>
+
+        <div id="processorBox" style="margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:8px">
+          <h3 style="margin:0 0 4px;font-size:15px" data-t="billProcessorHead">How you take card payments</h3>
+          <p class="sub" style="margin:0 0 10px" data-t="billProcessorBody">Use whichever you already have. Whatever you
+            pick, the money goes to your account, not ours &mdash; we only record that it
+            arrived so the job stops showing a balance.</p>
+          <div id="processorChoices" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+          <div class="msg" id="processorMsg"></div>
+          <p class="sub" style="margin:10px 0 0" data-t="billProcessorCashNote">Take cash, a check or a card over the phone
+            instead? Record it against the job in the app under Payment &amp; Invoice &mdash;
+            nothing here has to be connected for that.</p>
+        </div>
+        <div class="scroll" style="margin-top:12px"><table>
+          <thead><tr><th data-t="billColJob">Job</th><th data-t="billColType">Type</th><th data-t="billColAmount">Amount</th><th data-t="billColStatus">Status</th><th data-t="billColRequested">Requested</th></tr></thead>
+          <tbody id="payRows"></tbody></table></div>
+        <div class="empty" id="payEmpty" style="display:none" data-t="billPayEmptyMsg">No payment requests yet.</div>
+        <!-- Only ever filled when the payment list could NOT be read. Empty
+             is the normal state; #payEmpty above is the honest empty. -->
+        <div class="msg" id="payReadNote"></div>
       </div>
 
       <!-- How customers can pay you. These are typed here and read by ONE
@@ -4611,33 +4646,12 @@
         </p>
       </div>
 
+      <!-- A signpost, not a second copy: the payment server still tells people
+           to connect "from the Billing tab", and this is where they land. -->
       <div class="panel">
         <h2 data-t="billGetPaidHead">Getting Paid by Customers</h2>
-        <p style="font-size:14px;color:var(--muted)" id="billGetPaidBody">
-          Deposits and invoices your customers pay <em>you</em> are a separate thing from the
-          FenceFlowApp subscription above &mdash; that money goes straight to your own account,
-          never through us. Request one from any job in the app:
-          <strong>Payment &amp; Invoice → Request by Card</strong>.
-        </p>
-
-        <div id="processorBox" style="margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:8px">
-          <h3 style="margin:0 0 4px;font-size:15px" data-t="billProcessorHead">How you take card payments</h3>
-          <p class="sub" style="margin:0 0 10px" data-t="billProcessorBody">Use whichever you already have. Whatever you
-            pick, the money goes to your account, not ours &mdash; we only record that it
-            arrived so the job stops showing a balance.</p>
-          <div id="processorChoices" style="display:flex;gap:8px;flex-wrap:wrap"></div>
-          <div class="msg" id="processorMsg"></div>
-          <p class="sub" style="margin:10px 0 0" data-t="billProcessorCashNote">Take cash, a check or a card over the phone
-            instead? Record it against the job in the app under Payment &amp; Invoice &mdash;
-            nothing here has to be connected for that.</p>
-        </div>
-        <div class="scroll" style="margin-top:12px"><table>
-          <thead><tr><th data-t="billColJob">Job</th><th data-t="billColType">Type</th><th data-t="billColAmount">Amount</th><th data-t="billColStatus">Status</th><th data-t="billColRequested">Requested</th></tr></thead>
-          <tbody id="payRows"></tbody></table></div>
-        <div class="empty" id="payEmpty" style="display:none" data-t="billPayEmptyMsg">No payment requests yet.</div>
-        <!-- Only ever filled when the payment list could NOT be read. Empty
-             is the normal state; #payEmpty above is the honest empty. -->
-        <div class="msg" id="payReadNote"></div>
+        <p class="sub" data-t="billGetPaidMoved">Stripe, Square and your payment requests are in Settings, General, Payments.</p>
+        <button type="button" class="btn btn-sm btn-grey" id="billToPayments" data-t="billGetPaidOpen">Open Payments</button>
       </div>
     </div>
   </div>
@@ -9667,7 +9681,7 @@ function settleAfterSquare(){
   if (!which) return;
   const p = q.get('square') || q.get('stripe');
   history.replaceState({}, '', location.pathname + location.hash);
-  switchTab('billing');
+  switchTab('settings'); setSettingsSub('pay');
   // Connected needs no line here: the panel says it, with the account's name.
   if (p === 'connected') return;
   const [key, kind] = {
@@ -35389,6 +35403,7 @@ function switchTab(name){
   // when what is stored cannot be read, and that must not depend on the
   // business-settings load beside it succeeding.
   if(name==='settings') loadPaymentMethods().catch(e=>console.error('loadPaymentMethods threw:', e));
+  if(name==='settings') loadJobPayments().catch(e=>console.error('loadJobPayments threw:', e));
   if(name==='settings') loadLeadRange().catch(e=>console.error('loadLeadRange threw:', e));
   // Billing, for exactly the reason Settings above is reloaded on open, and
   // reported the same way: "I am not able to see what plan I am on." It had
@@ -36378,6 +36393,8 @@ function syncSettingsSubtabs(){
   // change, a sign-in as somebody else. Fall back rather than show nothing.
   if (!live(active) && first) { active = first; setSettingsSub(active); }
 }
+
+$('billToPayments')?.addEventListener('click', () => { switchTab('settings'); setSettingsSub('pay'); });
 
 function setSettingsSub(g){
   const box = $('tab-settings');

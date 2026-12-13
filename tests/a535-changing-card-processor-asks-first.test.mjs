@@ -74,20 +74,20 @@ test("what happened at Square or Stripe is said after the page has loaded, in he
     const back = (search) => {
       const said = [], tabs = [];
       const ctx = vm.createContext({ URLSearchParams, location: { search, pathname: "/", hash: "" }, history: { replaceState() {} },
-        tr: say(lang), switchTab: (t) => tabs.push(t), msg: (_el, text, kind) => said.push([text, kind]), renderProcessor: () => said.push(["panel", ""]) });
+        tr: say(lang), switchTab: (t) => tabs.push(t), setSettingsSub: (t) => tabs.push(t), msg: (_el, text, kind) => said.push([text, kind]), renderProcessor: () => said.push(["panel", ""]) });
       vm.runInContext(cut("let processorReturn", "\n") + fn("settleAfterSquare") + "settleAfterSquare();" + load + load, ctx);
       return { said, tabs };
     };
     for (const [p, kind] of [["failed", "err"], ["expired", "err"], ["cancelled", "info"], ["who-knows", "err"]]) {
       const { said, tabs } = back("?square=" + p);
-      assert.deepEqual(tabs, ["billing"]);
+      assert.deepEqual(tabs, ["settings", "pay"]);
       assert.deepEqual(said.map(([, k]) => k), ["", kind, ""], `${p}: after the panel, and once`);
       if (p !== "expired") assert.match(said[1][0], /Square/);
       if (lang !== "en") assert.ok(!Object.values(DICT.en).includes(said[1][0]));
     }
     assert.match(back("?stripe=failed").said[1][0], /Stripe/);
     // Connected: the panel's own line says so, with the account's name.
-    assert.deepEqual(back("?square=connected"), { said: [["panel", ""], ["panel", ""]], tabs: ["billing"] });
+    assert.deepEqual(back("?square=connected"), { said: [["panel", ""], ["panel", ""]], tabs: ["settings", "pay"] });
     assert.deepEqual(back(""), { said: [["panel", ""], ["panel", ""]], tabs: [] });
   }
 });

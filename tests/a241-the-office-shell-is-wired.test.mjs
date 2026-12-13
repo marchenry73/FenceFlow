@@ -617,7 +617,7 @@ console.log("\n20. SEVENTEEN HEADINGS BECOME SIX QUESTIONS");
      that: it went red the moment the data-export panel landed. Was 10; the
      eleventh is data-set="alerts", the "& Data" half of that tab's name. */
   ok("20a every settings panel is tagged with the group it belongs to",
-     panels.length === 11 && panels.every(a => /\bdata-set="(brand|look|est|pay|mail|alerts)"/.test(a)),
+     panels.length === 13 && panels.every(a => /\bdata-set="(brand|look|est|pay|mail|alerts)"/.test(a)),
      `${panels.filter(a => !/data-set=/.test(a)).length} untagged of ${panels.length}`);
   ok("20b all six groups exist and each has at least one panel",
      ["brand", "look", "est", "pay", "mail", "alerts"].every(g =>
