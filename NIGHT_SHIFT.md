@@ -9,9 +9,15 @@
 - Not checked: a browser, a phone, the live database, real Stripe, Square or mail.
 - (c) = checked in the code tonight. (o) = carried over from older notes, not checked again.
 
+**Day shift 13 December, after the runner**
+- [x] Settings, crew sheet and the staff company editor send only what was changed (a632, a633, a347, TwoPeopleOneSettingTest). An old copy no longer puts an old markup, rate or pay back.
+- [x] A second reader went through the phone/office sync before release. Fixed: a settings save that waited behind a pull; a job given to somebody the phone had not heard of yet; a drawing's scale, a date or a held-up mark that came back after being emptied; a half-finished save in Settings and the staff editor; "still owed" on a cancelled job with no kept amount. Not every fix has its own test: the waiting save, the cancelled job and the two newly-allowed-to-see-money cases were checked by reading.
+- [ ] Left, rare and puts itself right on the next sync: when one table has a real error AND the lines time out in the same pull, AutoSync counts the lines as arrived and may send one price from old lines. EntitySync.pullAll reports one error only; it would have to say whether the lines came.
+- Once an app with database version 60 is released its columns may never change. Anything more is 61.
+
 **1. Broken**
 - [x] (c) Typed `1,250` was still read as 1.25 in places yesterday's fix missed: Record payment, Record refund, an estimate line's quantity and price, a fence's "Total feet", and the gate, scale and cut-a-side windows. Fixed, ThousandsCommaTest. One rule now, `withoutCommas` in TypedAmount.kt. Needs an app build. By eye: type `125 ft` in "Total feet" on the estimate; the box should turn red and say why, en/es/fr, light and dark.
-- [ ] Payments already recorded through those two windows may be 1000 times too small. Look for hand-recorded payments under $10.
+- [x] Payments already recorded through those two windows may be 1000 times too small. Looked, 13 December: none are.
 - [x] (cycle 2) Admin screen on the phone: a monthly price typed as `$99` or `1,250` was sent as "no change" and nothing said so. The catalog's "covers feet" box dropped what it could not read, so a panel width typed `6ft` became no width and the estimate could count the wrong number of panels. Both now read it or refuse it. Same for the house box on the drawing. `0,125` is an eighth, not 125. ThousandsCommaTest. Needs an app build. By eye: type `6ft` in a panel's width in the catalog, and `1.2.3` in a house marker's width, en/es/fr, light and dark.
 - [x] (cycle 3, a615) Two people editing the same field of one job: the last save won, with no warning. Save on the office job sheet now reads the edited fields again, shows what the other person put there, and asks. No SQL. OWNER: deploy the website. By eye: open one job in two windows, change the notes in both, save both; light and dark, at 360px, en/es/fr.
   - [x] (cycle 5, a621) Calendar: dragging a job over a day somebody else had set meanwhile undid theirs without a word. It now keeps theirs, shows it and says so. No SQL, same website deploy. By eye: that red line above the calendar, light and dark, at 360px, en/es/fr.
