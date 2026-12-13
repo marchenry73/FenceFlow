@@ -59,6 +59,11 @@ object QuoteEmailApi {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    private val attempts = SendAttempts()
+
+    /** The only two answers that settle a letter: it went, or it certainly did not. */
+    internal fun settles(state: String?): Boolean = state == "sent" || state == "failed"
+
     /**
      * @param jobSyncId   links the thread to the job, as the office does
      * @param to          the customer's address
@@ -85,11 +90,13 @@ object QuoteEmailApi {
                 socketTimeoutMillis = 30_000
             }
         }
+        val letter = SendAttempts.letter(jobSyncId, to, subject)
         try {
             val payload = buildJsonObject {
-                // One per attempt. mail-send never sends the same one twice,
-                // so a retry after a timeout cannot double-send.
-                put("client_send_id", UUID.randomUUID().toString())
+                // One per letter, not per press. mail-send never sends the
+                // same one twice, so pressing again after a timeout cannot
+                // double-send.
+                put("client_send_id", attempts.idFor(letter, System.currentTimeMillis()) { UUID.randomUUID().toString() })
                 put("from_account_id", "fenceflow")
                 put("to", JsonArray(listOf(JsonPrimitive(to.trim()))))
                 put("subject", subject)
@@ -131,6 +138,7 @@ object QuoteEmailApi {
             // there would show him "refused" with nothing to act on in place
             // of "20 an hour reached" or "no mailbox".
             val state = obj?.get("state")?.jsonPrimitive?.contentOrNullSafe()
+            if (settles(state)) attempts.answered(letter)
             val why = obj?.get("message")?.jsonPrimitive?.contentOrNullSafe()?.takeIf { it.isNotBlank() }
                 ?: obj?.get("send_error")?.jsonPrimitive?.contentOrNullSafe()?.takeIf { it.isNotBlank() }
                 ?: obj?.get("error_code")?.jsonPrimitive?.contentOrNullSafe()?.takeIf { it.isNotBlank() }
