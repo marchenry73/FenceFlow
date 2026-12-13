@@ -687,14 +687,14 @@ ok("21d the dirty check reads the same field list that Save writes",
    /Object\.keys\(SET\)\.forEach\(id => \{ const el = \$\(id\); if \(el\) o\[id\] = el\.value; \}\)/.test(page) &&
    /if \(e\.target\.id in SET\) settingsDirtyPaint\(\)/.test(page));
 ok("21e Discard re-reads the server copy, not the boxes' opening values",
-   /\$\('setDirtyDiscard'\)\?\.addEventListener\('click', \(\) => \{ loadSettings\(\); \}\)/.test(page));
+   /\$\('setDirtyDiscard'\)\?\.addEventListener\('click', \(\) => \{ loadSettings\(true\); \}\)/.test(page));
 ok("21f Save defers to the button that already exists, so there is one save",
    /\$\('setDirtySave'\)\?\.addEventListener\('click', \(\) => \$\('saveSettings'\)\?\.click\(\)\)/.test(page) &&
    count('id="saveSettings"') === 1);
 ok("21g the snapshot is taken after BOTH paths of loadSettings",
    /if \(typeof settingsMarkClean === 'function'\) settingsMarkClean\(\);\n\}\n\nasync function saveSettings/.test(page));
 ok("21h and the bar stays down for anyone who could not save anyway",
-   /bar\.hidden = !dirty \|\| !canEdit\(\)/.test(page));
+   /function settingsIsDirty\(\)\{\n  if \(!SET_CLEAN \|\| !canEdit\(\)\) return false;/.test(page) && /bar\.hidden = !settingsIsDirty\(\)/.test(page));
 ok("21i the ten new keys are in all three languages",
    ["setSubBrand", "setSubLook", "setSubEst", "setSubPay", "setSubMail", "setSubAlerts",
     "setLookHead", "setLookBody", "setDirtyMsg", "setDirtyDiscard"]

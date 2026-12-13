@@ -1,5 +1,6 @@
 package com.fenceestimator.app.ui.admin
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -93,6 +94,9 @@ fun AdminScreen(onBack: () -> Unit) {
     // Survives turning the phone, which used to throw you back to Overview.
     var tab by rememberSaveable { mutableStateOf(0) }
 
+    // Could not ask, which is not the answer "no".
+    var entryError by remember { mutableStateOf<String?>(null) }
+
     /** Re-reads who this is and how far the session has got. */
     suspend fun refreshEntry() {
         val admin = AdminRepository.isPlatformAdmin()
@@ -100,6 +104,12 @@ fun AdminScreen(onBack: () -> Unit) {
         // A failed admin lookup must not read as "not an admin": that would
         // hide the console from the real admin over a network blip. Hold the
         // previous answer and let the sections report their own failures.
+        val why = admin.exceptionOrNull()
+        if (why != null && entry == null) {
+            entryError = shownError(why, "No answer from the server.")
+            return
+        }
+        entryError = null
         val isAdmin = admin.getOrNull() ?: (entry != null && entry != AdminEntry.HIDDEN)
         entry = adminEntryFor(
             signedIn = true,
@@ -125,7 +135,13 @@ fun AdminScreen(onBack: () -> Unit) {
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(Space.md)) {
             when (entry) {
-                null -> Row(
+                null -> if (entryError != null) Column {
+                    Text("Could not check this account: $entryError", style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(
+                        onClick = { entryError = null; scope.launch { refreshEntry() } },
+                        modifier = Modifier.padding(top = Space.md)
+                    ) { Text("Try again") }
+                } else Row(
                     Modifier.fillMaxWidth().padding(Space.lg),
                     horizontalArrangement = Arrangement.Center
                 ) { CircularProgressIndicator() }
@@ -199,6 +215,8 @@ fun AdminScreen(onBack: () -> Unit) {
                         "Overview", "Companies", "Mail", "Errors",
                         "Drift", "Releases", "Audit", "Bin", "Sign-ins",
                     )
+                    // Back goes to the Overview first, then out.
+                    BackHandler(enabled = tab != 0) { tab = 0 }
                     ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
                         tabs.forEachIndexed { i, title ->
                             Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
@@ -430,9 +448,11 @@ private fun CompaniesTab() {
     val ownCompany = ownCompanyId()
     var find by rememberSaveable { mutableStateOf("") }
     var state by remember { mutableStateOf<Load<AdminRepository.Company>>(Load.Loading) }
-    var adding by remember { mutableStateOf(false) }
-    var newName by remember { mutableStateOf("") }
-    var newEmail by remember { mutableStateOf("") }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var newName by rememberSaveable { mutableStateOf("") }
+    var newEmail by rememberSaveable { mutableStateOf("") }
+    // What went through, where a refusal is said in actionError.
+    var done by remember { mutableStateOf<String?>(null) }
     var addError by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     // The company an action is waiting to be confirmed for, and which action.
@@ -492,8 +512,15 @@ private fun CompaniesTab() {
                             busy = true
                             addError = null
                             AdminRepository.createCompany(newName.trim(), newEmail.trim())
-                                .onSuccess {
+                                .onSuccess { made ->
+                                    val name = newName.trim()
+                                    val mailed = newEmail.isNotBlank()
                                     newName = ""; newEmail = ""; adding = false; load()
+                                    val row = (state as? Load.Rows)?.rows?.find { it.id == made.companyId }
+                                    // Asked before it goes out, like every other mail to a client.
+                                    if (mailed && row != null) pending = row to AdminAction.Invite
+                                    done = "$name is set up. Its owner can also join with the code " +
+                                        "${made.setupCode}."
                                 }
                                 .onFailure { addError = shownError(it, "Could not create it.") }
                             busy = false
@@ -519,6 +546,14 @@ private fun CompaniesTab() {
         Text(
             why,
             color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.fillMaxWidth().padding(bottom = Space.sm)
+        )
+    }
+
+    done?.let { said ->
+        Text(
+            said,
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.fillMaxWidth().padding(bottom = Space.sm)
         )
@@ -565,7 +600,8 @@ private fun CompaniesTab() {
                     AdminRepository.Health.QUIET ->
                         "Quiet - ${c.activePeople30d} seen in 30 days, nothing built"
                     AdminRepository.Health.DORMANT -> "Dormant - nobody opened it in 30 days"
-                    AdminRepository.Health.NOT_STARTED -> "Invited, never signed in"
+                    AdminRepository.Health.NOT_STARTED ->
+                        if (c.invitedAt == null) "Not invited yet" else "Invited, never signed in"
                 },
                 c.lastActive?.let { "Last active " + it.take(10) } ?: "Never active",
                 c.adminNotes,
@@ -588,7 +624,12 @@ private fun CompaniesTab() {
                         enabled = !busy,
                         onClick = { actionError = null; pending = c to AdminAction.Reinstate },
                     ) { Text("Reinstate") }
-                } else if (c.joinedAt != null && (c.subscriptionStatus == "trialing" || !c.allowed)) {
+                } else if (c.joinedAt == null && c.inviteAddress().isNotBlank()) {
+                    OutlinedButton(
+                        enabled = !busy,
+                        onClick = { actionError = null; done = null; pending = c to AdminAction.Invite },
+                    ) { Text(if (c.invitedAt == null) "Invite" else "Invite again") }
+                } else if (c.joinedAt != null && c.canExtendTrial() && (c.subscriptionStatus == "trialing" || !c.allowed)) {
                     // Any number of days: the dialog asks, and says the date.
                     OutlinedButton(
                         enabled = !busy,
@@ -613,6 +654,8 @@ private fun CompaniesTab() {
         // Blank leaves the price alone. Anything else has to be a number:
         // "$199" used to be dropped without a word while Save looked fine.
         val priceOk = price.isBlank() || typedAmount(price) != null
+        val typed = billing.isNotBlank() || notes != c.adminNotes || plan != (c.subscriptionPlan ?: "") ||
+            price != (c.monthlyPrice?.let { "%.2f".format(it) } ?: "")
         // HISTORY, read on demand. Keyed on c.id so opening a second company
         // never shows the first one's rows while its own are in flight.
         var showHistory by remember(c.id) { mutableStateOf(false) }
@@ -639,7 +682,8 @@ private fun CompaniesTab() {
             }
         }
         AlertDialog(
-            onDismissRequest = { if (!saving) managing = null },
+            // A stray touch outside must not drop what was typed. Cancel does.
+            onDismissRequest = { if (!saving && !typed) managing = null },
             title = { Text(c.name.ifBlank { "(unnamed)" }) },
             text = {
                 // Scrolls: a history runs to dozens of rows, and without this
@@ -649,13 +693,17 @@ private fun CompaniesTab() {
                     verticalArrangement = Arrangement.spacedBy(Space.sm)
                 ) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        OutlinedButton(
-                            enabled = !saving,
+                        if (c.canExtendTrial()) OutlinedButton(
+                            enabled = !saving && !typed,
                             onClick = { actionError = null; extendDays = "14"; managing = null; extendFor = c },
                         ) { Text("Give time\u2026") }
+                        if (c.joinedAt == null && c.inviteAddress().isNotBlank()) OutlinedButton(
+                            enabled = !saving && !typed,
+                            onClick = { actionError = null; done = null; managing = null; pending = c to AdminAction.Invite },
+                        ) { Text(if (c.invitedAt == null) "Invite" else "Invite again") }
                         if (c.suspended) {
                             OutlinedButton(
-                                enabled = !saving,
+                                enabled = !saving && !typed,
                                 onClick = { actionError = null; managing = null; pending = c to AdminAction.Reinstate },
                             ) { Text("Reinstate") }
                         } else if (c.id != ownCompany) {
@@ -663,10 +711,13 @@ private fun CompaniesTab() {
                             // own office offline, and that has been done by
                             // accident. The server refuses it as well.
                             OutlinedButton(
-                                enabled = !saving,
+                                enabled = !saving && !typed,
                                 onClick = { actionError = null; managing = null; pending = c to AdminAction.Suspend },
                             ) { Text("Suspend", color = MaterialTheme.colorScheme.error) }
                         }
+                    }
+                    if (typed) {
+                        Text("Save or cancel your changes first.", style = MaterialTheme.typography.bodySmall)
                     }
                     Text("Plan", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -933,6 +984,9 @@ private fun CompaniesTab() {
                                     AdminRepository.suspendCompany(company.id, null, hold = false)
                                 AdminAction.Reinstate ->
                                     AdminRepository.unsuspendCompany(company.id)
+                                AdminAction.Invite ->
+                                    AdminRepository.inviteCompany(company.id, company.inviteAddress(), company.name)
+                                        .onSuccess { done = "Invitation sent to ${company.inviteAddress()}." }
                             }
                             // The server decides; the list is re-read rather
                             // than patched in place, so what is on screen is
@@ -1063,13 +1117,15 @@ private enum class AdminAction(val confirmLabel: String) {
     // running trial. The quick buttons remain; they open the new dialog
     // pre-filled.
     Suspend("Suspend"),
-    Reinstate("Reinstate");
+    Reinstate("Reinstate"),
+    Invite("Send it");
 
     fun title(c: AdminRepository.Company): String {
         val name = c.name.ifBlank { "this company" }
         return when (this) {
             Suspend -> "Suspend $name?"
             Reinstate -> "Reinstate $name?"
+            Invite -> "Invite $name?"
         }
     }
 
@@ -1078,6 +1134,9 @@ private enum class AdminAction(val confirmLabel: String) {
             "Everyone at ${c.name.ifBlank { "this company" }} is locked out of the office and the " +
                 "app until this is lifted. Nothing is deleted. They are still offered a plan, " +
                 "so paying would let them back in."
+        Invite ->
+            "An email with a link to set up their account goes to ${c.inviteAddress()}." +
+                (if (c.invitedAt == null) "" else " They have been invited before.")
         Reinstate ->
             "The suspension is lifted. Their plan and billing are left exactly as they are, " +
                 "so if the trial has also run out they will still need more time or a plan."
@@ -1216,7 +1275,12 @@ private fun ErrorsTab() {
         else -> state
     }
 
-    Section(shown, "Nothing has failed in the last 14 days.") { e ->
+    val hidden = ((state as? Load.Rows)?.rows?.size ?: 0) - ((shown as? Load.Rows)?.rows?.size ?: 0)
+    Section(
+        shown,
+        if (hidden > 0) "Nothing on the current version. $hidden on older ones; untick the box to see them."
+        else "Nothing has failed in the last 14 days."
+    ) { e ->
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -1278,10 +1342,22 @@ private fun ErrorsTab() {
  */
 @Composable
 private fun DriftTab() {
+    val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<Load<AdminRepository.Drift>>(Load.Loading) }
-    LaunchedEffect(Unit) {
+    var busy by remember { mutableStateOf(false) }
+    var why by remember { mutableStateOf<String?>(null) }
+    suspend fun load() {
         state = AdminRepository.drift()
             .fold({ Load.Rows(it) }, { Load.Failed(shownError(it, "unknown error")) })
+    }
+    LaunchedEffect(Unit) { load() }
+    why?.let {
+        Text(
+            it,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(bottom = Space.sm)
+        )
     }
     Section(state, "The two engines have not disagreed about a total.") { d ->
         AdminCard(
@@ -1293,7 +1369,23 @@ private fun DriftTab() {
                 d.notedAt?.let { "Noted " + it.take(10) } ?: "",
                 if (d.seenAt == null) "Not looked at yet" else "Seen",
                 "Job " + d.jobSyncId.take(8),
-            )
+            ),
+            footer = if (d.seenAt != null) null else ({
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            why = null
+                            AdminRepository.markDriftSeen(d.id)
+                                .onFailure { why = shownError(it, "That did not go through.") }
+                            load()
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.padding(top = Space.sm)
+                ) { Text("Mark seen") }
+            })
         )
     }
 }
@@ -1389,6 +1481,7 @@ private fun BinTab() {
     var confirming by remember { mutableStateOf<AdminRepository.RemovedCompany?>(null) }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
+    var refused by remember { mutableStateOf<String?>(null) }
 
     suspend fun refresh() {
         state = AdminRepository.removedCompanies()
@@ -1414,7 +1507,7 @@ private fun BinTab() {
                 ),
                 footer = {
                     OutlinedButton(
-                        onClick = { confirming = c },
+                        onClick = { refused = null; confirming = c },
                         modifier = Modifier.padding(top = Space.sm)
                     ) { Text("Restore") }
                 }
@@ -1427,13 +1520,14 @@ private fun BinTab() {
     // thing to do by brushing a list.
     confirming?.let { c ->
         AlertDialog(
-            onDismissRequest = { confirming = null },
+            onDismissRequest = { if (!busy) confirming = null },
             title = { Text("Put ${c.name} back?") },
             text = {
                 Text(
                     "Their office opens again and their ${c.people} people can sign in. " +
                         "Nothing of theirs was deleted, so their ${c.jobs} jobs, payments, " +
-                        "drawings and email all come back exactly as they were."
+                        "drawings and email all come back exactly as they were." +
+                        (refused?.let { "\n\n$it" } ?: "")
                 )
             },
             confirmButton = {
@@ -1444,7 +1538,7 @@ private fun BinTab() {
                             busy = true
                             AdminRepository.restoreCompany(c.id)
                                 .onSuccess { note = "${c.name} is back."; confirming = null; refresh() }
-                                .onFailure { note = shownError(it, "That could not be undone.") }
+                                .onFailure { refused = shownError(it, "That could not be undone.") }
                             busy = false
                         }
                     }
@@ -1480,6 +1574,8 @@ private fun ClientMailTab() {
     var open by remember { mutableStateOf<AdminRepository.ClientEmailThread?>(null) }
     var thread by remember { mutableStateOf<List<AdminRepository.ClientEmail>>(emptyList()) }
     var threadError by remember { mutableStateOf<String?>(null) }
+    var reading by remember { mutableStateOf(false) }
+    BackHandler(enabled = open != null) { open = null; thread = emptyList(); threadError = null }
 
     LaunchedEffect(Unit) {
         state = AdminRepository.clientEmailThreads()
@@ -1515,9 +1611,14 @@ private fun ClientMailTab() {
                                 open = t
                                 threadError = null
                                 thread = emptyList()
+                                reading = true
                                 scope.launch {
-                                    AdminRepository.clientEmailThread(t.companyId)
-                                        .onSuccess { thread = it }
+                                    val got = AdminRepository.clientEmailThread(t.companyId)
+                                    // Another client may be open by the time this
+                                    // answers, and these are not their messages.
+                                    if (open !== t) return@launch
+                                    reading = false
+                                    got.onSuccess { thread = it }
                                         .onFailure { threadError = shownError(it, "unknown error") }
                                 }
                             },
@@ -1540,6 +1641,7 @@ private fun ClientMailTab() {
             threadError?.let {
                 EmptyState("Could not load this: $it")
             }
+            if (reading) Text("Loading...", style = MaterialTheme.typography.bodyMedium)
             // Oldest first, which is the SQL's ordering: a conversation reads
             // downwards, newest at the bottom where a reply would go.
             LazyColumn(

@@ -31172,7 +31172,12 @@ const SET_NUM=['s_tax','s_markup','s_labor','s_spacing','s_bags','s_pw','s_ph','
 /* The failure sentence loadSettings last wrote into #setNote, or null. Read
    by repaintSettingsForLang to repaint it in a new language. */
 let settingsLoadFailShown = null;
-async function loadSettings(){
+// True while this company has never picked a colour for its emails.
+var colourUnset = false;
+async function loadSettings(discard){
+  // Not over what somebody is typing. Every visit to this tab, and every
+  // reload of the page's data, used to refill the form and lose it.
+  if (!discard && typeof settingsIsDirty === 'function' && settingsIsDirty()) return;
   // "the office does not have the business name, it's not synching" -- the
   // data was in the cloud the whole time. What was missing was this call
   // ever running: loadAll() awaited loadAutomationState/Runs/Flags first,
@@ -31201,6 +31206,10 @@ async function loadSettings(){
     settingsLoadFailShown = null;
     const s=data?.settings||{};
     Object.entries(SET).forEach(([el,key])=>{const e=$(el); if(e) e.value=s[key]??'';});
+    // A colour box cannot be empty: given '' it turns black, and Save then sent
+    // black to every customer email. Nothing chosen shows the product's blue.
+    const colour=$('s_brandColor');
+    if(colour){ colour.value = s.brand_color || colour.defaultValue; colourUnset = !s.brand_color; }
     const emailEl=$('s_email');
     if(emailEl){
       emailEl.value = company.data?.email ?? '';
@@ -31293,6 +31302,8 @@ async function saveSettings(){
   // instead of a stuck button. a348.
   const saveBtn = $('saveSettings');
   if (saveBtn) saveBtn.disabled = true;
+  // What is being saved. Anything typed while it is out is still unsaved.
+  const sent = typeof settingsSnapshot === 'function' ? settingsSnapshot() : null;
   try { await writeSettings(); }
   catch (e) { msg('setMsg', String(e?.message || e), 'err'); }
   finally { if (saveBtn) saveBtn.disabled = false; }
@@ -31320,6 +31331,8 @@ async function saveSettings(){
     } else {
       // See SET_BLANK_KEEPS: a blank here is "unchanged", not "empty".
       if(SET_BLANK_KEEPS.includes(el) && String(raw).trim()==='') return;
+      // Showing the product's blue is not choosing it.
+      if(el==='s_brandColor' && typeof colourUnset!=='undefined' && colourUnset && raw===$(el).defaultValue) return;
       payload[key]=raw;
     }
   });
@@ -31567,6 +31580,9 @@ async function saveSettings(){
     }
   }
 
+  // Saved, so nothing is unsaved -- except an address that was refused.
+  if (!emailSkippedMsg && sent) { SET_CLEAN = sent; settingsDirtyPaint(); }
+  if (payload.brand_color && typeof colourUnset !== 'undefined') colourUnset = false;
   msg('setMsg', emailSkippedMsg ? tr('settingsSavedMsg') + ' ' + emailSkippedMsg : tr('settingsSavedMsg'), emailSkippedMsg ? 'err' : 'ok');
   // Setting a labour rate should clear the warning about not having one,
   // now, rather than on the next full page load.
@@ -32124,6 +32140,7 @@ async function loadPaymentMethods(){
   // the row anyway -- the blob is hidden from them by policy).
   if (!canEdit()) { panel.style.display = 'none'; return; }
   panel.style.display = '';
+  if (panel.dataset?.typed && payMethodsLoaded) return msg('payMethMsg', tr('setDirtyMsg'), 'info');
   payMethodsLoaded = false;
   $('savePayMethods').disabled = true;
   const got = await readStoredPaymentMethods();
@@ -32173,6 +32190,7 @@ async function savePaymentMethods(){
     // returns nothing, so no error is not proof that a write happened.
     if (!sameOtherMethods(back.other, other.value)) return msg('payMethMsg', tr('payMethVerifyFailed'), 'err');
     const m = $('payMethMsg');
+    if ($('payMethodsPanel')?.dataset) delete $('payMethodsPanel').dataset.typed;
     m.textContent = tr('payMethSavedMsg');
     m.className = 'msg ok';
   } finally {
@@ -32258,6 +32276,7 @@ async function loadLeadRange(){
       <div class="lr-row"><span id="lr_${t}_n" data-t="${keys[t]}">${esc(tr(keys[t]))}</span>
         ${cell(t, 'low')}${cell(t, 'high')}</div>`).join('');
   }
+  if (panel.dataset?.typed && leadRangeLoaded) return msg('leadRangeMsg', tr('setDirtyMsg'), 'info');
   leadRangeLoaded = false;
   $('saveLeadRange').disabled = true;
   leadRangeBoxes().forEach(e => { e.disabled = true; });
@@ -32290,6 +32309,7 @@ async function saveLeadRange(){
     const back = await readStoredLeadRange();
     if (!back.ok || JSON.stringify(canonLeadRange(back.value)) !== JSON.stringify(canonLeadRange(built.value)))
       return msg('leadRangeMsg', tr('leadRangeVerifyFailed'), 'err');
+    if ($('leadRangePanel')?.dataset) delete $('leadRangePanel').dataset.typed;
     msg('leadRangeMsg', tr(built.value.on ? 'leadRangeSavedOn' : 'leadRangeSavedOff'), 'ok');
   } finally {
     btn.disabled = !leadRangeLoaded;
@@ -36072,7 +36092,11 @@ try{
       if(j.quote_approved_at && !(payload.old||{}).quote_approved_at){
         msg('jobsMsg',tr('quoteApprovedLiveMsg', j.quote_approved_name||tr('quoteApprovedWho'),
           j.customer_name||tr('quoteApprovedAJob')),'ok');
-        switchTab('jobs');
+        // The message shows on any tab. Taking the page away from somebody
+        // halfway through a sentence is not how to tell them.
+        const typing = document.activeElement?.matches('input:not([type=checkbox]),textarea,select,[contenteditable]')
+          || settingsIsDirty() || document.querySelector('dialog[open]');
+        if (!typing) switchTab('jobs');
         loadAll();
       }
     }).subscribe();
@@ -36691,13 +36715,14 @@ function settingsSnapshot(){
   return o;
 }
 function settingsMarkClean(){ SET_CLEAN = settingsSnapshot(); settingsDirtyPaint(); }
+function settingsIsDirty(){
+  if (!SET_CLEAN || !canEdit()) return false;
+  const now = settingsSnapshot();
+  return Object.keys(now).some(k => now[k] !== SET_CLEAN[k]);
+}
 function settingsDirtyPaint(){
   const bar = $('setDirty');
-  if (!bar) return;
-  if (!SET_CLEAN) { bar.hidden = true; return; }
-  const now = settingsSnapshot();
-  const dirty = Object.keys(now).some(k => now[k] !== SET_CLEAN[k]);
-  bar.hidden = !dirty || !canEdit();
+  if (bar) bar.hidden = !settingsIsDirty();
 }
 {
   const box = $('tab-settings');
@@ -36736,7 +36761,17 @@ function settingsDirtyPaint(){
     box.addEventListener('change', e => { if (e.target.id in SET) settingsDirtyPaint(); });
   }
   $('setDirtySave')?.addEventListener('click', () => $('saveSettings')?.click());
-  $('setDirtyDiscard')?.addEventListener('click', () => { loadSettings(); });
+  $('setDirtyDiscard')?.addEventListener('click', () => { loadSettings(true); });
+  /* The two panels with their own Save. Typed and not saved, they are left as
+     they are and say so, rather than being refilled on the next visit. */
+  for (const id of ['payMethodsPanel', 'leadRangePanel']) {
+    const mark = e => { if (e.target.closest('input,textarea,select,button:not(#savePayMethods,#saveLeadRange)')) $(id).dataset.typed = '1'; };
+    $(id)?.addEventListener('input', mark);
+    $(id)?.addEventListener('change', mark);
+  }
+  addEventListener('beforeunload', e => {
+    if (canEdit() && (settingsIsDirty() || document.querySelector('[data-typed]'))) e.preventDefault();
+  });
 
   /* The two mirrors. Each writes through the function that already owns the
      setting, then puts its twin in step -- so there is one answer, given in

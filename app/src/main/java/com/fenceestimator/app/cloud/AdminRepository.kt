@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -347,15 +348,35 @@ object AdminRepository {
     // --------------------------------------------------------------- write
 
     /** A new fence company. [contactEmail] may be blank; the console allows it. */
-    suspend fun createCompany(name: String, contactEmail: String?): Result<Unit> = io {
+    suspend fun createCompany(name: String, contactEmail: String?): Result<NewCompany> = io {
         SupabaseModule.client.postgrest.rpc(
             "admin_create_company",
             buildJsonObject {
                 put("company_name", name)
                 put("contact_email", contactEmail?.takeIf { it.isNotBlank() })
             }
-        )
-        Unit
+        ).decodeList<NewCompany>().first()
+    }
+
+    /** What making a company gives back. The code is the way in for an owner
+     *  nobody can email. */
+    @Serializable
+    data class NewCompany(
+        @SerialName("company_id") val companyId: String = "",
+        @SerialName("setup_code") val setupCode: String = "",
+    )
+
+    /**
+     * A pricing difference has been looked at. An UPDATE row security refuses
+     * comes back as no rows and no error, so the rows are counted.
+     */
+    suspend fun markDriftSeen(id: String): Result<Unit> = io {
+        val changed = SupabaseModule.client.postgrest.from("pricing_drift")
+            .update(buildJsonObject { put("seen_at", java.time.Instant.now().toString()) }) {
+                filter { eq("id", id) }
+                select(Columns.raw("id"))
+            }.decodeList<IdRow>()
+        if (changed.isEmpty()) error("Not marked. The database still lets a company mark only its own differences.")
     }
 
     // ------------------------------------------------- company access
@@ -598,7 +619,7 @@ object AdminRepository {
     suspend fun restoreCompany(companyId: String): Result<Unit> = io {
         SupabaseModule.client.postgrest.rpc(
             "admin_restore_company",
-            buildJsonObject { put("p_company_id", companyId) }
+            buildJsonObject { put("target", companyId) }
         )
         Unit
     }
@@ -678,7 +699,7 @@ object AdminRepository {
      * all call Edge Functions this way, and adding a module for one call is
      * not worth the build weight.
      */
-    suspend fun inviteCompany(companyId: String, email: String): Result<Unit> = io {
+    suspend fun inviteCompany(companyId: String, email: String, companyName: String): Result<Unit> = io {
         if (!SupabaseModule.isConfigured) error("Cloud isn't set up on this build.")
         val token = SupabaseModule.client.auth.currentSessionOrNull()?.accessToken
             ?: error("This phone isn't signed in to FenceFlowApp.")
@@ -697,8 +718,9 @@ object AdminRepository {
                 contentType(ContentType.Application.Json)
                 setBody(
                     buildJsonObject {
-                        put("company_id", companyId)
+                        put("companyId", companyId)
                         put("email", email)
+                        put("companyName", companyName)
                     }.toString()
                 )
             }
@@ -706,6 +728,11 @@ object AdminRepository {
                 // The body carries the reason; a bare status code sends him
                 // looking in the wrong place.
                 error("Invite service replied ${response.status.value}: ${response.bodyAsText().take(200)}")
+            }
+            // A 200 can still say the mail did not go.
+            val body = Json.parseToJsonElement(response.bodyAsText()) as? JsonObject
+            if ((body?.get("sent") as? JsonPrimitive)?.contentOrNull != "true") {
+                error((body?.get("error") as? JsonPrimitive)?.contentOrNull ?: "The invitation was not sent.")
             }
             Unit
         } finally {

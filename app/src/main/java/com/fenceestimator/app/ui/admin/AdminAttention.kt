@@ -102,3 +102,10 @@ internal fun atLeast(version: String?, current: String): Boolean {
     val a = build(version) ?: return false
     return a >= (build(current) ?: return version == current)
 }
+
+/** Where an invitation goes, or blank when there is no address to send one to. */
+fun Company.inviteAddress(): String = email.ifBlank { billingEmail.orEmpty() }.trim()
+
+/** Giving trial time PUTS a company on a trial. One that is paying, or late,
+ *  would stop being a customer and be locked out when the days ran out. */
+fun Company.canExtendTrial(): Boolean = subscriptionStatus != "active" && subscriptionStatus != "past_due"

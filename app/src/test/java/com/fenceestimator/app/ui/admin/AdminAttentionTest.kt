@@ -92,4 +92,20 @@ class AdminAttentionTest {
         val got = adminNeeds(listOf(company("late", "past_due")), emptyList(), emptyList(), "1.2", "own", null, now)
         assertEquals(listOf("late", "Practice companies"), got.map { it.title })
     }
+
+    @Test
+    fun `a paying or late customer is never offered a trial`() {
+        assertEquals(
+            listOf(false, false, true, true),
+            listOf("active", "past_due", "trialing", "pending").map { company("c", it).canExtendTrial() }
+        )
+    }
+
+    @Test
+    fun `an invitation goes to the contact address, then the billing one`() {
+        val c = company("c", "pending")
+        assertEquals("a@x.test", c.copy(email = "a@x.test", billingEmail = "b@x.test").inviteAddress())
+        assertEquals("b@x.test", c.copy(email = "", billingEmail = "b@x.test").inviteAddress())
+        assertEquals("", c.copy(email = "", billingEmail = null).inviteAddress())
+    }
 }
