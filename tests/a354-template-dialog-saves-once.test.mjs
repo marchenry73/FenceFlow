@@ -55,7 +55,7 @@ function harness({ canEdit = true, plant = false, name = "Cedar 6 ft", openTpl =
     db: { rpc: (fn, args) => new Promise((resolve, reject) => pending.push({ fn, args, resolve, reject })) },
     reloadTemplates: async () => { reloaded++; },
     // Read by the two helpers for a save that got no answer. a614.
-    buildTemplates: [], wizSaveBuild: {},
+    buildTemplates: [], wizSaveBuild: {}, wiz: null,
   };
   const names = Object.keys(env);
   const body = grab("tplNoAnswer") + "\n" + grab("tplFindLost") + "\n" + (plant ? stripGuard(grab("saveTplDialog")) : grab("saveTplDialog"));

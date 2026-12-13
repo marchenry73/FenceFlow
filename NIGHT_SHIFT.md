@@ -19,7 +19,9 @@
 - [x] (cycle 2, a613) The same fault made a new client's job twice, charged a delivery fee to a job twice, and added a part to the catalog twice from the estimate step. Same deploy, no SQL.
 - [x] (cycle 3, a614) The rest of the office had it too: punch list items, suppliers, tiers, catalog items, crew, build templates, the starter catalog and the starter tiers. Fixed, same deploy, no SQL. A mail template could not double, but showed the database's own words; it now says the name is taken. By eye: that red line in Settings, en/es/fr.
 - [x] (cycle 3) The phone: what it saves goes through its own database first, so it cannot double. Two direct sends could: pressing "Email the quote" again after a timeout emailed the customer twice, and "send later" queued the letter twice. Fixed, SendAttemptsTest. Needs an app build.
-  - [ ] (cycle 3) Read, not fixed: an internal note on an email, a new label and a new draft in the office's mail could still be added twice.
+  - [ ] (cycle 3) Read, not fixed: an internal note on an email could still be added twice. (A label cannot: its name is unique.)
+- [x] (cycle 4 review, a617) An office email set with "Send later" whose reply was lost: the window said it had failed, the time was on it all the same, and the next autosave wrote half a sentence into a letter still due to go to the customer. The next change now takes the time off, and the line says the email may be scheduled. A new draft whose first reply was lost no longer leaves a second copy in Drafts to be sent again. No SQL. OWNER: deploy the website. By eye: that red line in the email window, light and dark, at 360px, en/es/fr.
+- [x] (cycle 4 review, a616) Faults in cycles 2 and 3, none of them live. A retry in the new client wizard could write over a template of the same name made on another computer. A template was saved twice when the job's own save failed after it. A cost removed, or a punch item resolved, after a lost reply could not be added again: nothing was saved, and the cost was even reported as added. "Saved.Phones pick this up" had lost its space in all three languages. Same deploy.
 - [ ] (o) Two tabs at once can still make two companies or two checkouts. The page guards cover one tab only (SQL, and an edge function).
 
 **2. Asked for, not finished**
@@ -51,7 +53,7 @@
 
 ## State, 12 December 2026, 19:30
 
-- Next free numbers: test file a616, SQL file r94.
+- Next free numbers: test file a618, SQL file r94.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - The afternoon of 12 December, LIVE that evening: a603 to a611, the a532 additions, r92 and r93 (both applied), send-follow-ups, and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
 - The app went to the owner's company only. Everyone else is still on 1.1350.

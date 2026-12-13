@@ -3976,3 +3976,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing tests touched:** a354 loads the two new helper functions. No assertion changed.
 - **Tests:** 37 in a614 (the old fault is planted and doubles the row), 8 in a615, 7 in SendAttemptsTest. Website, sandboxed: 4968 tests, 4835 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: 2111 tests, 0 failed, 1 ignored.
 - **Not checked:** a browser, a phone, real mail, the live database, or a connection really dropping. That `mail_drafts` takes the upsert was read from its policy, not tried. No native speaker has read the new Spanish and French.
+
+## 2026-12-13, cycle 4: independent review of cycles 1 to 3 (a616, a617)
+- **Read:** the whole diff of the five commits since 6cd3108d, with the SQL and mail-send code they rely on. The index names match. No fault found in the phone half (number boxes, SendAttempts).
+- **What, templates (a616):** the search for a lost template now also knows the wizard's own list, and a template saved before a failed job write keeps its id on the next press. This narrows cycle 3's "argument against"; a same-named template made between the lost save and the retry can still be written over.
+- **What, costs and punch items (a616):** removing or resolving the lost one forgets its id.
+- **What, email window (a617):** a "Send later" with no answer is treated as scheduled (`armed`), so a529's rule applies. A new draft has one id, picked by the page, until the server answers.
+- **Strongest argument against:** closing the window untouched after that message leaves the email scheduled, if it was. The message says so and points to Drafts.
+- **Existing tests touched:** a18 and a354 are given a page global they lacked; a529 opens the draft by its real id, not "d1". No assertion changed.
+- **Tests:** 7 in a616, 12 in a617; every fault was reproduced first. Website, sandboxed: 4987 tests, 4854 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: 2111 tests, 0 failed, 1 ignored; no Kotlin changed.
+- **Not checked:** a browser, a phone, the live database, real mail. No native speaker has read the new Spanish and French sentence.

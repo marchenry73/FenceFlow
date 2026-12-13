@@ -20904,7 +20904,11 @@ async function reloadTemplates(){
    this page did not know (tplFindLost) and saves over it.
    `form` lives as long as what was typed: the dialog's own save, wiz, sw. */
 function tplNoAnswer(form, sent){
-  form.tplLost ||= { sent: [], known: new Set(buildTemplates.map(t => t.sync_id).concat(wizSaveBuild.made || [])) };
+  // The wizard's own list is read when it opens, so it can hold one made on
+  // another computer since this page loaded. Not known here, it was taken for
+  // the lost one and written over. a616.
+  form.tplLost ||= { sent: [], known: new Set(buildTemplates.concat(wiz?.templates || [])
+    .map(t => t.sync_id).concat(wizSaveBuild.made || [])) };
   // The name may be changed between tries, and any of them may be the one in.
   form.tplLost.sent.push({ name: sent.name, fence_type: sent.fence_type });
 }
@@ -21586,6 +21590,8 @@ async function retireJobCost(syncId){
     .select();
   if(error){ msg('jcMsg', error.message, 'err'); return; }
   if(!data || !data.length){ msg('jcMsg', tr('jobCostRetireNothingChangedErr'), 'err'); return; }
+  // Removed, so it is known to have been in: the same cost again is a new one. a616.
+  if(addJobCost.unanswered?.id === syncId) addJobCost.unanswered = null;
   expenses = expenses.filter(e => e.sync_id !== syncId);
   renderJobCosts(openJob.sync_id);
 }
@@ -25109,6 +25115,8 @@ async function setPunchResolved(syncId, done){
     .select('sync_id');
   if (error) return msg('punchMsg', plainError(error.message || String(error)), 'err');
   if (!data || !data.length) return msg('punchMsg', tr('jobPunchNoRows'), 'err');
+  // As in retireJobCost: the same snag found again later is a new item. a616.
+  if (addPunchItem.unanswered?.id === syncId) addPunchItem.unanswered = null;
   await loadJobExtras(openJob.sync_id);
 }
 
@@ -26786,6 +26794,9 @@ async function wizSaveBuild(){
   if(saveAsTemplate || mustClone){
     const name = ($('wz_tpl_name')?.value||'').trim() || tr('wizBuildTplMine', wizFenceTypeLabel(wiz.spec.fence_type));
     const payload = Object.assign({}, wiz.spec, { name, is_default: makeDefault });
+    // Saved by the press before, whose write to the job then failed: the same
+    // one again, not a second. Picking another template ends that. a616.
+    if(wiz.tplMade && wiz.tplMade === wiz.templateSyncId) payload.sync_id = wiz.tplMade;
     const unread = wiz.tplLost && await tplFindLost(wiz, payload);
     if(unread){ msg('wizMsg', tr('wizMsgTemplateSaveFailed', unread.message), 'err'); return false; }
     const { data, error } = await db.rpc('save_build_template', { p: payload });
@@ -26796,7 +26807,7 @@ async function wizSaveBuild(){
     wiz.tplLost = null;
     // buildTemplates is not reloaded here, so tplNoAnswer is told of this one.
     (wizSaveBuild.made ||= []).push(data);
-    wiz.templateSyncId = data;
+    wiz.templateSyncId = wiz.tplMade = data;
     wiz.templates = []; // stale until the next load; step 3 will reload it if needed
   } else if(makeDefault && selected && !selected.is_shipped){
     const payload = Object.assign({}, wiz.spec, { sync_id: selected.sync_id, name: selected.name, is_default: true });
@@ -26808,6 +26819,7 @@ async function wizSaveBuild(){
   if(!wiz.revisit) patch.wizard_step = 3;
   const {error} = await wizPatchJob(patch);
   if(error){ msg('wizMsg', error.message, 'err'); return false; }
+  wiz.tplMade = null;
   return true;
 }
 
@@ -33645,14 +33657,21 @@ async function scheduleCompose(){
     // saveComposeDraft() has already said why if it could not save.
     if (!await saveComposeDraft() || !c.draftId) return;
 
-    const { data, error } = await db.from('mail_drafts').update({
-      send_at: when.toISOString(),
-      send_state: null,
-      send_error: null,
-      client_send_id: c.clientSendId,
-      hide_cta_url: !!c.quoteSendFor,
-      quote_send_for: c.quoteSendFor || null,
-    }).eq('id', c.draftId).select('id');
+    let data, error;
+    try {
+      ({ data, error } = await db.from('mail_drafts').update({
+        send_at: when.toISOString(),
+        send_state: null,
+        send_error: null,
+        client_send_id: c.clientSendId,
+        hide_cta_url: !!c.quoteSendFor,
+        quote_send_for: c.quoteSendFor || null,
+      }).eq('id', c.draftId).select('id'));
+    } catch (e) { error = { message: String(e?.message || e) }; }
+    // Postgres gives every refusal a code. Without one no answer came back, and
+    // the time may be on the row: treated as if it is, so the next change takes
+    // it off instead of going out half written. a617.
+    if (error && !error.code) { c.armed = true; msg('mc_msg', tr('mailLaterNoAnswer'), 'err'); return; }
     if (error) { msg('mc_msg', plainError(error.message), 'err'); return; }
     if (!(data || []).length) { msg('mc_msg', tr('mailDraftGone'), 'err'); return; }
   } finally {
@@ -33709,6 +33728,16 @@ async function saveComposeDraft(){
   c.draftSaving = true;
   try {
     let res, went = false;
+    // One id for this letter's row until the server answers, or a lost reply
+    // made a second draft, and the first stayed in Drafts after the letter had
+    // gone, to be sent again. Refused as a duplicate, it is in: write over it. a617.
+    const addDraft = async () => {
+      c.newDraftId ||= crypto.randomUUID();
+      const made = await db.from('mail_drafts').insert({ id: c.newDraftId, ...row }).select('id').maybeSingle();
+      return made.error && made.error.code === '23505'
+        ? db.from('mail_drafts').update(row).eq('id', c.newDraftId).select('id').maybeSingle() : made;
+    };
+    try {
     if (c.draftId) {
       let q = db.from('mail_drafts').update(row).eq('id', c.draftId);
       // Not once the sweep has it: that row is the letter that went.
@@ -33719,9 +33748,10 @@ async function saveComposeDraft(){
         went = ['sending', 'sent'].includes(now.data && now.data.send_state);
       }
       // What he has typed since is kept, as a draft of its own.
-      if (went) { composeEarlierWent(c); res = await db.from('mail_drafts').insert(row).select('id').maybeSingle(); }
+      if (went) { composeEarlierWent(c); res = await addDraft(); }
     }
-    else           res = await db.from('mail_drafts').insert(row).select('id').maybeSingle();
+    else           res = await addDraft();
+    } catch (e) { res = { error: { message: String(e?.message || e) } }; }
     // A draft that failed to save must not claim it saved. The note says what
     // happened and the next edit tries again.
     if (res.error) { msg('mc_msg', plainError(res.error.message), 'err'); return false; }
@@ -33752,7 +33782,7 @@ async function saveComposeDraft(){
    with the first one's "sent", and no claim on the first one's row. */
 function composeEarlierWent(c){
   c.armed = c.unscheduled = false;
-  c.draftId = null;
+  c.draftId = c.newDraftId = null;
   c.clientSendId = crypto.randomUUID();
   c.notice = tr('mailScheduledWent');
 }
@@ -33762,9 +33792,10 @@ function composeEarlierWent(c){
    banner about bookkeeping helps nobody at that point. */
 async function dropComposeDraft(){
   const c = mailCompose;
-  if (!c || !c.draftId) return;
-  const id = c.draftId;
-  c.draftId = null;
+  // newDraftId: the first save may be in although its reply never came.
+  const id = c && (c.draftId || c.newDraftId);
+  if (!id) return;
+  c.draftId = c.newDraftId = null;
   await db.from('mail_drafts').delete().eq('id', id);
 }
 

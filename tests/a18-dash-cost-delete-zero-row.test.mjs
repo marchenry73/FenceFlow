@@ -94,8 +94,9 @@ function buildRetireJobCost(fnSrc, { updateResult, startingExpenses }) {
   const renderJobCosts = (sid) => renderCalls.push(sid);
   const wrapper = new Function(
     "db", "profile", "openJob", "expenses", "canEdit", "msg", "tr", "renderJobCosts", "console",
+    "addJobCost",   // holds the id of a cost that got no answer. a616.
     `"use strict"; ${fnSrc}\nreturn { retireJobCost, getExpenses: () => expenses };`
-  )(db, profile, openJob, startingExpenses.slice(), () => true, msg, tr, renderJobCosts, console);
+  )(db, profile, openJob, startingExpenses.slice(), () => true, msg, tr, renderJobCosts, console, {});
   return { wrapper, db, msgCalls, renderCalls };
 }
 
