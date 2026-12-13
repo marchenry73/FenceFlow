@@ -926,7 +926,7 @@ object JobSync {
             /** What an owner's phone sends for [job]; see ownerRowToPush. */
             fun ownerRow(payload: CloudJob, job: Job, cloud: CloudJob): JsonObject = ownerRowToPush(
                 payload, job, current = snapshotOf(job), base = snapshotBase(job),
-                ifTaken = snapshotOf(withCloudRefs(cloud, cloud.mergeOnto(job)))
+                ifTaken = withCloudIds(snapshotOf(withCloudRefs(cloud, cloud.mergeOnto(job))), cloud)
             )
 
             /** Leaves a note on the job when one person's change gave way to another's. */
@@ -938,7 +938,7 @@ object JobSync {
 
             /** What the cloud's row says about [job], gaps filled from here as a pull would fill them. */
             fun cloudSays(cloud: CloudJob, job: Job): JsonObject =
-                snapshotOf(withCloudRefs(cloud, cloud.mergeOnto(job, keepMoney = scope != MoneyScope.ALLOWED)))
+                withCloudIds(snapshotOf(withCloudRefs(cloud, cloud.mergeOnto(job, keepMoney = scope != MoneyScope.ALLOWED))), cloud)
 
             /**
              * [job] with what this phone's last send put in the cloud counted
@@ -1706,7 +1706,11 @@ object JobSync {
                 } else if (scope == MoneyScope.ALLOWED && cloudJob.syncId !in pushedThisPass) {
                     // Jobs cancelled before this phone knew these columns: their
                     // clock already matches, so nothing above would fetch them.
-                    officeFactsToAdopt(local, cloudJob)?.let {
+                    // And a person or supplier the office had only just added,
+                    // whose row reached this phone after the job did.
+                    val named = withCloudRefs(cloudJob, local)
+                    val facts = officeFactsToAdopt(local, cloudJob)
+                    (refsToAdopt(facts ?: local, named, cloudJob) ?: facts)?.let {
                         repository.updateJobFromCloud(it)
                         downloaded++
                     }
@@ -2031,6 +2035,11 @@ private fun Job.toCloud(
     buildTemplateSyncId = buildTemplateSyncId
 )
 
+/** The cloud's survey picture is not the one this phone's scale was set on. */
+private fun CloudJob.bringsAnotherPicture(local: Job): Boolean = surveyStoragePath != null &&
+    surveyStoragePath != local.surveyStoragePath &&
+    (local.surveyStoragePath != null || local.surveyImagePath == null)
+
 /**
  * Applies the cloud's copy of the shared fields onto the row this phone already
  * has, leaving everything the cloud does not carry exactly as it was.
@@ -2090,8 +2099,9 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     pricingTierName = if (keepMoney) local.pricingTierName else pricingTierName.ifBlank { local.pricingTierName },
     tipAmount = if (keepMoney) local.tipAmount else (tipAmount ?: local.tipAmount),
     gridFeetPerSquare = if (gridFeetPerSquare > 0f) gridFeetPerSquare else local.gridFeetPerSquare,
-    calibrationPixelsPerFoot = calibrationPixelsPerFoot ?: local.calibrationPixelsPerFoot,
-    calibrationKnownFeet = calibrationKnownFeet ?: local.calibrationKnownFeet,
+    // A scale belongs to its picture: another picture without one has none yet.
+    calibrationPixelsPerFoot = calibrationPixelsPerFoot ?: local.calibrationPixelsPerFoot.takeUnless { bringsAnotherPicture(local) },
+    calibrationKnownFeet = calibrationKnownFeet ?: local.calibrationKnownFeet.takeUnless { bringsAnotherPicture(local) },
     supplierQuoteReference = if (keepMoney) local.supplierQuoteReference else supplierQuoteReference.ifBlank { local.supplierQuoteReference },
     durationManuallySet = durationManuallySet,
     paymentLinkUrl = if (keepMoney) local.paymentLinkUrl else paymentLinkUrl.ifBlank { local.paymentLinkUrl },
@@ -2153,7 +2163,8 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     reapprovalReason = reapprovalReason,
     reapprovalCount = reapprovalCount,
     finalSignOffAt = CloudTime.parseMillis(finalSignOffAt) ?: local.finalSignOffAt,
-    blockedAt = CloudTime.parseMillis(blockedAt) ?: local.blockedAt,
+    // No reason and no date there is an answer: somebody cleared it.
+    blockedAt = CloudTime.parseMillis(blockedAt) ?: local.blockedAt.takeIf { blockedReason.isNotBlank() },
     customerNotifiedAt = CloudTime.parseMillis(customerNotifiedAt) ?: local.customerNotifiedAt,
     materialPricesConfirmedAt = CloudTime.parseMillis(materialPricesConfirmedAt) ?: local.materialPricesConfirmedAt,
     locateCalledAt = CloudTime.parseMillis(locateCalledAt) ?: local.locateCalledAt,
@@ -2434,7 +2445,7 @@ internal val SHARED_MONEY_KEYS: Set<String> = setOf(
     "tax_rate_percent", "markup_percent", "discount_percent",
     "labor_rate_per_ft", "labor_flat_fee", "minimum_job_charge", "minimum_labor_charge",
     "teardown_flat_fee", "teardown_rate_per_ft", "gate_rate_per_ft", "trash_haul_fee",
-    "deposit_amount", "deposit_is_auto", "tip_amount", "is_invoiced",
+    "deposit_amount", "deposit_is_auto", "tip_amount", "is_invoiced", "payment_status",
     "payment_link_url", "payment_link_amount", "pricing_tier_name", "supplier_quote_reference",
     "signed_contract_total", "refunded_at", "refund_reason", "payments_from_processor"
 )
@@ -2548,6 +2559,16 @@ private fun withTheirGroups(keys: Set<String>): Set<String> =
         (if ("pricing_tier_name" in keys) COLUMNS_A_TIER_SETS else emptySet())
 
 /**
+ * Columns a person can empty on the phone. SyncJson leaves a null out, so the
+ * server kept the old value and handed it straight back: a drawing's scale
+ * stayed on the photo that replaced it, and priced it.
+ */
+private val COLUMNS_THAT_CAN_BE_CLEARED: Set<String> = setOf(
+    "calibration_pixels_per_foot", "calibration_known_feet", "blocked_at", "scheduled_date",
+    "locate_called_at", "locate_dig_after", "locate_expires_at"
+)
+
+/**
  * The row an owner's or manager's phone sends for an ordinary edit.
  *
  * It used to be this phone's whole copy, so correcting a phone number put last
@@ -2582,7 +2603,8 @@ internal fun ownerRowToPush(
     // straight back with the server's answer.
     val unassigned = if (job.assignedEmployeeId == null && "assigned_employee_sync_id" in base)
         mapOf("assigned_employee_sync_id" to JsonNull) else emptyMap()
-    return JsonObject(full.filterKeys { it !in theirs } + unassigned)
+    val cleared = COLUMNS_THAT_CAN_BE_CLEARED.filter { it in base && it !in ours }.associateWith { JsonNull }
+    return JsonObject(full.filterKeys { it !in theirs } + unassigned + cleared)
 }
 
 /**
@@ -2593,7 +2615,7 @@ internal fun ownerRowToPush(
 internal fun jobOncePushed(row: JsonObject, job: Job, cloud: CloudJob): Job {
     val landed = SyncJson.decodeFromJsonElement(
         CloudJob.serializer(),
-        JsonObject(SyncJson.encodeToJsonElement(CloudJob.serializer(), cloud).jsonObject + row.filterValues { it != JsonNull })
+        JsonObject((SyncJson.encodeToJsonElement(CloudJob.serializer(), cloud).jsonObject + row).filterValues { it != JsonNull })
     ).mergeOnto(job)
     val signedHere = job.signedAt != null && landed.signedAt == job.signedAt &&
         CloudTime.parseMillis(cloud.signedAt) != job.signedAt
@@ -2804,6 +2826,34 @@ internal fun acceptedTotalToAdopt(local: Double?, cloud: Double?): Double? {
     if (cloud == null) return null
     if (local != null && kotlin.math.abs(local - cloud) <= 0.005) return null
     return cloud
+}
+
+/**
+ * [says] with the person and supplier the cloud itself names. One this phone
+ * has not pulled yet maps to nobody here, so the row read as if the office had
+ * changed nothing, and the next edit put the old person back on the job.
+ */
+internal fun withCloudIds(says: JsonObject, cloud: CloudJob): JsonObject = JsonObject(
+    says + listOfNotNull(
+        cloud.assignedEmployeeSyncId?.let { "assigned_employee_sync_id" to JsonPrimitive(it) },
+        cloud.preferredManufacturerSyncId?.let { "preferred_manufacturer_sync_id" to JsonPrimitive(it) }
+    )
+)
+
+/**
+ * [local] with the person and supplier of [mapped], once this phone knows them,
+ * or null when nothing differs or something here is still unsent.
+ */
+internal fun refsToAdopt(local: Job, mapped: Job, cloud: CloudJob): Job? {
+    if (com.fenceestimator.app.data.jobHoldsUnpushedEdit(local)) return null
+    val person = if (cloud.assignedEmployeeSyncId == null) local.assignedEmployeeId else mapped.assignedEmployeeId
+    val supplier = if (cloud.preferredManufacturerSyncId == null) local.preferredManufacturerId else mapped.preferredManufacturerId
+    if (local.assignedEmployeeId == person && local.preferredManufacturerId == supplier) return null
+    return local.copy(
+        assignedEmployeeId = person,
+        preferredManufacturerId = supplier,
+        crewBase = decodeSnapshot(local.crewBase)?.let { encodeSnapshot(withCloudIds(it, cloud)) }
+    )
 }
 
 /**

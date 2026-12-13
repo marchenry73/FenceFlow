@@ -796,10 +796,7 @@ fun JobsListScreen(
                                                 // or every other phone keeps asking a question the
                                                 // company already answered.
                                                 runCatching {
-                                                    com.fenceestimator.app.cloud.SettingsSync.push(
-                                                        app.settingsStore,
-                                                        app.settingsStore.profile.first()
-                                                    )
+                                                    com.fenceestimator.app.cloud.SettingsSync.push(app.settingsStore)
                                                 }
                                             }
                                             onOpenCatalog()
@@ -813,10 +810,7 @@ fun JobsListScreen(
                                                 // or every other phone keeps asking a question the
                                                 // company already answered.
                                                 runCatching {
-                                                    com.fenceestimator.app.cloud.SettingsSync.push(
-                                                        app.settingsStore,
-                                                        app.settingsStore.profile.first()
-                                                    )
+                                                    com.fenceestimator.app.cloud.SettingsSync.push(app.settingsStore)
                                                 }
                                             } },
                                         modifier = Modifier.weight(1f)

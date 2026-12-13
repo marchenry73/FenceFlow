@@ -836,6 +836,9 @@ class AutoSync(
             // signed price is silent and unrecoverable.
             if (promoted) {
                 runCatching { repository.clearAllChangeOrderPendingPush() }
+                // The job rows too. One wiped by the app before this mark
+                // existed would have priced and sent its zero rates.
+                repository.markJobsMoneyless()
             }
 
             // Jobs first: fence runs and time entries reference their job by

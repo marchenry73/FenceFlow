@@ -28,6 +28,7 @@ async function edit(type, company = {}, source = lift("async function saveEdit()
   out.shown = $("e_grace").value;
   for (const [id, v] of Object.entries(type)) $(id).value = v;
   await api.saveEdit();
+  out.again = async (more) => { for (const [id, v] of Object.entries(more)) $(id).value = v; out.patch = null; await api.saveEdit(); return out.patch; };
   return out;
 }
 
@@ -86,4 +87,12 @@ test("a contact address that is wrong is refused and said", async () => {
   assert.equal(r.patch, null);
   assert.equal(r.$("editMsg").textContent, "editEmailInvalidMsg");
   assert.equal(r.$("editDialog").open, true);
+});
+
+test("a price put back after a half-finished save is saved again", async () => {
+  const r = await edit({ e_price: "49", e_notes: "n", e_contact: "nope" });
+  assert.deepEqual(r.patch, { monthly_price: 49, admin_notes: "n" });
+  assert.equal(r.$("editDialog").open, true);
+  assert.deepEqual(await r.again({ e_price: "99", e_contact: "c@d.co" }), { monthly_price: 99, email: "c@d.co" });
+  assert.equal(r.$("editDialog").open, false);
 });

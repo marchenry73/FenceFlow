@@ -20,6 +20,7 @@ import com.fenceestimator.app.data.guestEditableOver
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -95,17 +96,21 @@ class SettingsViewModel(
      */
     fun save(profile: BusinessProfile, opened: BusinessProfile) {
         appScope.launch {
-            val stored = settingsStore.profile.first()
-            val profile = if (guestDemo()) {
-                profile.guestEditableOver(stored)
-            } else {
-                settingsFormOver(profile, opened, stored)
-            }
             // Local write first and uncancellable: settings must survive even if
             // the cloud is unreachable or the user backs out immediately. This
             // write is never gated on the push below, so a dead connection
             // cannot slow down or block the local save.
-            withContext(NonCancellable) { settingsStore.save(profile) }
+            withContext(NonCancellable) {
+                SettingsSync.writing.withLock {
+                    val stored = settingsStore.profile.first()
+                    val profile = if (guestDemo()) {
+                        profile.guestEditableOver(stored)
+                    } else {
+                        settingsFormOver(profile, opened, stored)
+                    }
+                    settingsStore.save(profile)
+                }
+            }
 
             // Then push to the company account so a reinstall or a second phone
             // gets the same setup. This used to fail silently -- the "Saved"
@@ -121,7 +126,7 @@ class SettingsViewModel(
             // not be reached at all. Ask the Result that push actually hands
             // back.
             val synced = if (SupabaseModule.isConfigured) {
-                SettingsSync.push(settingsStore, profile).isSuccess
+                SettingsSync.push(settingsStore).isSuccess
             } else {
                 true // Nothing to sync to, so the local save is the whole story.
             }

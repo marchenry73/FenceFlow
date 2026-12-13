@@ -59,7 +59,7 @@ class TwoPeopleOneJobTest {
             signedAt = job.signedAt?.let { CloudTime.format(it) }, surveyStoragePath = job.surveyStoragePath,
             calibrationPixelsPerFoot = job.calibrationPixelsPerFoot, markupPercent = job.markupPercent
         )
-        return ownerRowToPush(payload, job, snap(job), decodeSnapshot(job.crewBase), snap(refs(cloud, cloud.mergeOnto(job))))
+        return ownerRowToPush(payload, job, snap(job), decodeSnapshot(job.crewBase), withCloudIds(snap(refs(cloud, cloud.mergeOnto(job))), cloud))
     }
 
     private fun pull(cloud: CloudJob, local: Job, keepMoney: Boolean = false) =
@@ -108,6 +108,50 @@ class TwoPeopleOneJobTest {
         val free = refs(nobody, nobody.toLocalJob()).let { it.copy(crewBase = encodeSnapshot(snap(it))) }
         assertFalse("assigned_employee_sync_id" in push(free.edited { copy(phone = "1") }, before))
     }
+
+    @Test
+    fun `somebody hired since this phone last looked keeps the job`() {
+        val office = before.copy(assignedEmployeeSyncId = "emp-new")
+        val phone = inStep.edited { copy(notes = "dog bites") }
+        assertFalse("assigned_employee_sync_id" in push(phone, office))
+        // Planted failure: read through this phone's list, nothing had changed.
+        assertEquals(JsonPrimitive("emp-1"), snap(refs(office, office.mergeOnto(phone)))["assigned_employee_sync_id"])
+        assertEquals(JsonPrimitive("emp-new"), withCloudIds(snap(phone), office)["assigned_employee_sync_id"])
+    }
+
+    @Test
+    fun `and is shown here once this phone knows them`() {
+        val office = before.copy(assignedEmployeeSyncId = "emp-2")
+        val still = inStep.copy(updatedAt = ms(t0), lastSyncedAt = ms(t0))
+        val taken = refsToAdopt(still, refs(office, still), office)!!
+        assertEquals(2L, taken.assignedEmployeeId)
+        assertTrue(crewChangedKeys(snap(taken), decodeSnapshot(taken.crewBase)).isEmpty())
+        assertNull(refsToAdopt(taken, refs(office, taken), office))
+        assertNull("typed on and not sent yet", refsToAdopt(still.edited { copy(assignedEmployeeId = null) }, refs(office, still), office))
+    }
+
+    @Test
+    fun `a new picture does not keep the old drawing's scale`() {
+        val gone = inStep.edited { copy(surveyStoragePath = null, calibrationPixelsPerFoot = null) }
+        assertEquals(JsonNull, push(gone, before)["calibration_pixels_per_foot"])
+        // Another phone, when the new picture arrives with no scale.
+        val swapped = before.copy(surveyStoragePath = "co-1/job-1/new.jpg", calibrationPixelsPerFoot = null)
+        assertNull(swapped.mergeOnto(inStep).calibrationPixelsPerFoot)
+        // The same picture from a server that says nothing keeps it.
+        assertEquals(20f, before.copy(calibrationPixelsPerFoot = null).mergeOnto(inStep).calibrationPixelsPerFoot)
+    }
+
+    @Test
+    fun `no longer held up stays that way`() {
+        val held = before.copy(blockedReason = "HOA", blockedAt = t0)
+        val here = refs(held, held.toLocalJob()).let { it.copy(id = 7, crewBase = encodeSnapshot(snap(it))) }
+        val row = cloudRowOf(here.edited { copy(blockedReason = "", blockedAt = null) })
+        val sent = ownerRowToPush(row.first, row.second, snap(row.second), decodeSnapshot(here.crewBase), snap(refs(held, held.mergeOnto(row.second))))
+        assertEquals(JsonNull, sent["blocked_at"])
+        assertNull(before.copy(blockedReason = "", blockedAt = null).mergeOnto(here).blockedAt)
+    }
+
+    private fun cloudRowOf(job: Job) = before.copy(blockedReason = job.blockedReason, blockedAt = null) to job
 
     // ---- the office's copy is the newer one ----
 

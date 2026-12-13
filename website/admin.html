@@ -5486,6 +5486,7 @@ async function saveEdit() {
      time back to midnight in London, and put an old contact address over one
      the company had changed since. */
   const changed = id => !mine.atOpen || $(id).value !== mine.atOpen[id];
+  const boxes = mine.atOpen && Object.fromEntries(Object.keys(mine.atOpen).map(id => [id, $(id).value]));
   const patch = {
     // An empty box is an empty string, never null. companies.email is NOT NULL
     // with a '' default, so "|| null" made Save changes fail outright on any
@@ -5607,6 +5608,9 @@ async function saveEdit() {
 
   if (error) { $('editMsg').textContent = error.message; return; }
   if (!savedRows || !savedRows.length) { $('editMsg').textContent = tr('editSaveNoRowsMsg'); return; }
+  // Saved, so this is what a second Save in the same window starts from.
+  Object.assign(mine, patch);
+  if (mine.atOpen) mine.atOpen = { ...boxes, e_contact: 'email' in patch ? boxes.e_contact : mine.atOpen.e_contact };
   if (emailSkippedMsg) {
     // Everything else in patch saved. Closing the dialog now, the way an
     // ordinary successful save does below, would hide the one line saying

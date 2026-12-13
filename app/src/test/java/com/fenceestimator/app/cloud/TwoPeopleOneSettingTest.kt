@@ -137,4 +137,11 @@ class TwoPeopleOneSettingTest {
         val saved = settingsFormOver(form, opened = start, stored = start)
         assertEquals(form, saved)
     }
+
+    @Test
+    fun `words cleared with no signal stay cleared`() {
+        val next = pull(start.copy(reviewRequestTemplate = "", updatedAt = 2_000L), rowWith(), unsent = true)!!
+        assertEquals("", next.profile.reviewRequestTemplate)
+        assertEquals(JsonPrimitive(""), settingsToPush(companySnapshot(next.profile), next.base)["review_template"])
+    }
 }

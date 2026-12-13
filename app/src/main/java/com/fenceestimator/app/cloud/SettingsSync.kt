@@ -163,12 +163,21 @@ object SettingsSync {
      * setting the phone held, so saving a review message put last week's
      * markup back over the one the office had set since.
      */
-    suspend fun push(store: SettingsStore, profile: BusinessProfile): Result<Unit> = withContext(Dispatchers.IO) {
-        turn.withLock { send(store, profile) }
+    suspend fun push(store: SettingsStore): Result<Unit> = withContext(Dispatchers.IO) {
+        turn.withLock { send(store) }
     }
 
-    private suspend fun send(store: SettingsStore, profile: BusinessProfile): Result<Unit> = runCatching {
-        val mine = companySnapshot(profile)
+    /**
+     * Held while the profile is read, changed and written back, so that a save
+     * and a pull cannot each put back what the other just wrote. Never held
+     * over the network.
+     */
+    val writing = Mutex()
+
+    // Read here and not handed in: a save that waited its turn behind a pull
+    // carried the markup from before it, and sent that back.
+    private suspend fun send(store: SettingsStore): Result<Unit> = runCatching {
+        val mine = companySnapshot(store.profile.first())
         val base = decodeBase(store.companyBase())
         val changed = settingsToPush(mine, base)
         if (changed.isNotEmpty()) {
@@ -178,8 +187,10 @@ object SettingsSync {
             )
         }
         // Typed on while this was out: still unsent, and the next push has it.
-        val nothingSince = companySnapshot(store.profile.first()) == mine
-        store.recordCompanyBase(JsonObject(base.orEmpty() + changed).toString(), sent = nothingSince)
+        writing.withLock {
+            val nothingSince = companySnapshot(store.profile.first()) == mine
+            store.recordCompanyBase(JsonObject(base.orEmpty() + changed).toString(), sent = nothingSince)
+        }
     }
 
     private fun decodeBase(stored: String?): JsonObject? =
@@ -213,40 +224,48 @@ object SettingsSync {
                             .rpc("crew_settings")
                             .decodeAs<CrewSettings>()
                     }.getOrNull() ?: return@runCatching false
-                    val local0 = store.profile.first()
-                    store.save(local0.mergedWith(crew), stamp = false)
+                    writing.withLock {
+                        val local0 = store.profile.first()
+                        store.save(local0.mergedWith(crew), stamp = false)
+                    }
                     return@runCatching true
                 }
 
-            val local = store.profile.first()
+            writing.lock()
+            var retry = false
+            val changedHere = try {
+                val local = store.profile.first()
 
-            // The cloud only wins when it is genuinely newer.
-            //
-            // This used to overwrite every local value unconditionally, and it
-            // runs on every session refresh -- so a save whose push had not
-            // landed was quietly undone on the next app start. The user saw a
-            // setting they had changed revert after an update and reasonably
-            // concluded the save was broken. It was not: it was being
-            // overwritten by an older copy.
-            //
-            // That clock now only decides for a phone with no record of what
-            // the cloud held, and between two people who changed the same
-            // setting. Everything else is settled setting by setting.
-            val base = decodeBase(store.companyBase())
-            val unsent = store.hasUnsentCompanyEdit()
-            val next = pulledSettings(local, row.settings, base, unsent, cloudIsNewer(row.updatedAt, local.updatedAt))
-                ?: return@runCatching false
+                // The cloud only wins when it is genuinely newer.
+                //
+                // This used to overwrite every local value unconditionally, and it
+                // runs on every session refresh -- so a save whose push had not
+                // landed was quietly undone on the next app start. The user saw a
+                // setting they had changed revert after an update and reasonably
+                // concluded the save was broken. It was not: it was being
+                // overwritten by an older copy.
+                //
+                // That clock now only decides for a phone with no record of what
+                // the cloud held, and between two people who changed the same
+                // setting. Everything else is settled setting by setting.
+                val base = decodeBase(store.companyBase())
+                val unsent = store.hasUnsentCompanyEdit()
+                val next = pulledSettings(local, row.settings, base, unsent, cloudIsNewer(row.updatedAt, local.updatedAt))
+                    ?: return@runCatching false
 
-            // Newer is not the same as complete, and that gap was the bug. The
-            // row that wins here may carry two keys out of twenty-three -- the
-            // office saving one thing stamps updated_at for all of them. The
-            // merge is per-field for exactly that reason: winning the timestamp
-            // earns the cloud the fields it actually sent, and nothing else.
-            if (next.profile != local) store.save(next.profile, stamp = false)
-            store.recordCompanyBase(next.base.toString(), sent = base == null)
-            // A save made with no signal used to stay on this phone for good.
-            if (base != null && unsent) send(store, next.profile)
-            next.profile != local
+                // Newer is not the same as complete, and that gap was the bug. The
+                // row that wins here may carry two keys out of twenty-three -- the
+                // office saving one thing stamps updated_at for all of them. The
+                // merge is per-field for exactly that reason: winning the timestamp
+                // earns the cloud the fields it actually sent, and nothing else.
+                if (next.profile != local) store.save(next.profile, stamp = false)
+                store.recordCompanyBase(next.base.toString(), sent = base == null)
+                // A save made with no signal used to stay on this phone for good.
+                retry = base != null && unsent
+                next.profile != local
+            } finally { writing.unlock() }
+            if (retry) send(store)
+            changedHere
         }
 }
 
@@ -290,8 +309,16 @@ internal fun pulledSettings(
 }
 
 /** This profile with the company settings of [snapshot], which must be a whole one ([companySnapshot]). */
-private fun BusinessProfile.with(snapshot: JsonObject): BusinessProfile =
-    mergedWith(SettingsSync.json.decodeFromJsonElement(CloudSettings.serializer(), snapshot))
+private fun BusinessProfile.with(snapshot: JsonObject): BusinessProfile {
+    val whole = SettingsSync.json.decodeFromJsonElement(CloudSettings.serializer(), snapshot)
+    return mergedWith(whole).copy(
+        // Emptied here on purpose. From the cloud an empty one reads as "not said".
+        defaultToolsListCsv = whole.toolsList ?: defaultToolsListCsv,
+        orderEmailTemplate = whole.orderTemplate ?: orderEmailTemplate,
+        hoaEmailTemplate = whole.hoaTemplate ?: hoaEmailTemplate,
+        reviewRequestTemplate = whole.reviewTemplate ?: reviewRequestTemplate
+    )
+}
 
 /**
  * What the settings screen saves. It holds a copy of everything from the

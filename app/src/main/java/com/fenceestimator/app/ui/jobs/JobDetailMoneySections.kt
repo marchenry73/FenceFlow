@@ -441,6 +441,8 @@ internal fun PaymentFields(job: Job, profile: BusinessProfile, viewModel: JobDet
     // before and nothing is asked for (requestAmount).
     val keptOnCancel = if (job.cancelledAt != null && job.cancellationRetained != null)
         JobMoney.owedAgainst(job, billable) else null
+    // Cancelled, and nobody has said what was kept: no balance to show or collect.
+    val balanceUnknown = job.cancelledAt != null && keptOnCancel == null
     val contractTotal = keptOnCancel ?: billable
     val netPaid = JobMoney.netPaid(job)
     val stillOwed = JobMoney.stillOwed(job, contractTotal)
@@ -528,7 +530,7 @@ internal fun PaymentFields(job: Job, profile: BusinessProfile, viewModel: JobDet
                 val balance = JobMoney.balance(job, contractTotal)
                 if (balance < -0.005) {
                     MoneyLine(stringResource(R.string.jd_you_owe_customer), -balance, bold = true)
-                } else {
+                } else if (!balanceUnknown) {
                     MoneyLine(stringResource(R.string.jd_still_owed), balance.coerceAtLeast(0.0), bold = true)
                 }
 
@@ -559,7 +561,7 @@ internal fun PaymentFields(job: Job, profile: BusinessProfile, viewModel: JobDet
                             com.fenceestimator.app.data.PaymentMethodRules.parseOrNull(cache.methodsJson)
                         )
                     }
-                    val owed = balance.coerceAtLeast(0.0)
+                    val owed = if (balanceUnknown) 0.0 else balance.coerceAtLeast(0.0)
                     val link = remember(methods.cashAppOn, methods.cashAppTag, owed) {
                         if (methods.cashAppOn) com.fenceestimator.app.data.CashApp.link(methods.cashAppTag, owed)
                         else null

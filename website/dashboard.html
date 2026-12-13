@@ -31498,6 +31498,8 @@ async function saveSettings(){
   // figure -- a blank minimum charge became no minimum at all. Blank numerics
   // are simply left out, and the server keeps whatever is already there.
   const payload={};
+  // Boxes written to a second place further down.
+  const SET_TWICE=['s_businessName','s_phone','s_license','s_email','s_spacing','s_pw','s_ph','s_bags'];
   /* Only what was changed on this page. It used to send every box, so a tab
      left open since the morning put its old markup back over one set on a
      phone meanwhile. No record of what was loaded: everything, as before. */
@@ -31644,6 +31646,15 @@ async function saveSettings(){
   if (Object.keys(payload).length) {
     const {error}=await db.rpc('save_company_settings',{new_settings:payload});
     if(error) return msg('setMsg',error.message,'err');
+    // That half is in. If a later one fails, a box put back to what it was
+    // before has changed again, and so has one whose second copy is still out.
+    if (typeof SET_CLEAN !== 'undefined' && SET_CLEAN && sent) {
+      SET_CLEAN = { ...SET_CLEAN };
+      for (const [el, key] of [...Object.entries(SET), ['s_email', 'email']]) {
+        if (!(key in payload)) continue;
+        if (SET_TWICE.includes(el)) delete SET_CLEAN[el]; else SET_CLEAN[el] = sent[el];
+      }
+    }
   }
 
   // companies.email is a separate table from company_settings, and RLS
