@@ -118,7 +118,7 @@ test("1b. every phone tab is wired to a different composable", () => {
   const at = SCREEN_CODE.indexOf("when (tab) {");
   assert.ok(at > 0, "the phone's tab dispatch is gone");
   const body = SCREEN_CODE.slice(at, SCREEN_CODE.indexOf("\n                }", at));
-  const called = [...body.matchAll(/->\s*(\w+Tab)\(\)/g)].map((m) => m[1]);
+  const called = [...body.matchAll(/->\s*(\w+Tab)\(/g)].map((m) => m[1]);
   assert.equal(called.length, phoneTabs().length,
     `${phoneTabs().length} tabs but ${called.length} bodies: ${called.join(", ")}`);
   assert.equal(new Set(called).size, called.length,

@@ -1,9 +1,13 @@
 package com.fenceestimator.app.ui.admin
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +40,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import com.fenceestimator.app.cloud.AdminRepository
 import com.fenceestimator.app.cloud.shownError
 import com.fenceestimator.app.ui.components.EmptyState
+import com.fenceestimator.app.ui.components.currentApp
+import com.fenceestimator.app.ui.components.typedAmount
 import com.fenceestimator.app.ui.theme.Space
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,7 +90,8 @@ fun AdminScreen(onBack: () -> Unit) {
     var code by remember { mutableStateOf("") }
     var stepUpError by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var tab by remember { mutableStateOf(0) }
+    // Survives turning the phone, which used to throw you back to Overview.
+    var tab by rememberSaveable { mutableStateOf(0) }
 
     /** Re-reads who this is and how far the session has got. */
     suspend fun refreshEntry() {
@@ -185,9 +194,10 @@ fun AdminScreen(onBack: () -> Unit) {
                     // would shrink every label until none of them could be
                     // read -- the three added here (Mail, Audit, Bin) are the
                     // last of the console's views the phone did not have.
+                    // In the order of the website's own column.
                     val tabs = listOf(
-                        "Overview", "Companies", "Mail", "Releases",
-                        "Errors", "Drift", "Audit", "Bin", "Sign-ins",
+                        "Overview", "Companies", "Mail", "Errors",
+                        "Drift", "Releases", "Audit", "Bin", "Sign-ins",
                     )
                     ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
                         tabs.forEachIndexed { i, title ->
@@ -195,12 +205,12 @@ fun AdminScreen(onBack: () -> Unit) {
                         }
                     }
                     when (tab) {
-                        0 -> OverviewTab()
+                        0 -> OverviewTab(openTab = { tab = tabs.indexOf(it) })
                         1 -> CompaniesTab()
                         2 -> ClientMailTab()
-                        3 -> ReleasesTab()
-                        4 -> ErrorsTab()
-                        5 -> DriftTab()
+                        3 -> ErrorsTab()
+                        4 -> DriftTab()
+                        5 -> ReleasesTab()
                         6 -> AuditTab()
                         7 -> BinTab()
                         else -> SignInsTab()
@@ -271,25 +281,38 @@ private fun AdminCard(
 }
 
 /**
- * Is anything on fire, in six numbers.
+ * What needs you, then the six numbers.
  *
- * Built from the SAME one call the Companies tab makes, so the two can never
- * disagree about how many companies there are -- and so opening this costs one
- * request rather than seven.
+ * The numbers come from the SAME one call the Companies tab makes, so the two
+ * can never disagree about how many companies there are. If that read is ever
+ * truncated they are a floor rather than a total; the web console says so when
+ * it happens, and the phone would need the same note first. With eleven
+ * companies it is not a live concern.
  *
- * Every figure here is a count of rows that came back. If that read is ever
- * truncated the numbers are a floor rather than a total; the web console says
- * so in those words when it happens, and the phone would need the same note
- * before any of these could be treated as exact. With eleven companies it is
- * not a live concern, and it is written down here so it is not forgotten when
- * it becomes one.
+ * The other reads only feed "Needs you", and each one that fails is said
+ * there. See [adminNeeds].
  */
 @Composable
-private fun OverviewTab() {
+private fun OverviewTab(openTab: (String) -> Unit) {
+    val ownCompany = ownCompanyId()
     var state by remember { mutableStateOf<Load<AdminRepository.Company>>(Load.Loading) }
-    LaunchedEffect(Unit) {
-        state = AdminRepository.companies()
-            .fold({ Load.Rows(it) }, { Load.Failed(shownError(it, "unknown error")) })
+    // Null until every read has answered, so "Nothing needs you" is never on
+    // screen while the questions are still being asked.
+    var needs by remember { mutableStateOf<List<AdminNeed>?>(null) }
+    LaunchedEffect(ownCompany) {
+        val companies = AdminRepository.companies()
+        state = companies.fold({ Load.Rows(it) }, { Load.Failed(shownError(it, "unknown error")) })
+        val rows = companies.getOrNull() ?: return@LaunchedEffect
+        needs = adminNeeds(
+            companies = rows,
+            errors = AdminRepository.errorSummary().getOrNull(),
+            drift = AdminRepository.drift().getOrNull(),
+            currentVersion = AdminRepository.releases().getOrNull()
+                ?.let { currentVersion(it, java.time.Instant.now()) },
+            ownCompanyId = ownCompany,
+            testCompanyIds = AdminRepository.testCompanyIds().getOrNull(),
+            now = java.time.Instant.now(),
+        )
     }
     when (val s = state) {
         is Load.Loading -> Text("Loading...", style = MaterialTheme.typography.bodyMedium)
@@ -317,31 +340,95 @@ private fun OverviewTab() {
             }
             val usingIt = all.count { it.health == AdminRepository.Health.ACTIVE }
             val dormant = all.count { it.health == AdminRepository.Health.DORMANT }
-            Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Tile("${all.size}", "companies")
-                Tile("$usingIt", "used it in the last 30 days")
-                Tile("$dormant", "dormant -- nobody opened it in 30 days")
-                Tile("${onTrial.size}", "on trial")
-                Tile("${paying.size}", "paying")
-                Tile("${all.count { it.suspended }}", "suspended")
+            val companies = { openTab("Companies") }
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Space.sm),
+                verticalArrangement = Arrangement.spacedBy(Space.sm)
+            ) {
+                Text("Needs you", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                val list = needs
+                when {
+                    list == null -> Text("Checking...", style = MaterialTheme.typography.bodyMedium)
+                    list.isEmpty() ->
+                        Text("Nothing needs you right now.", style = MaterialTheme.typography.bodyMedium)
+                    else -> list.forEach { NeedRow(it) { openTab(it.tab) } }
+                }
+                Text(
+                    "Totals",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = Space.sm)
+                )
+                TilePair("${all.size}", "companies", "${paying.size}", "paying", companies)
+                TilePair("${onTrial.size}", "on trial", "${all.count { it.suspended }}", "suspended", companies)
+                TilePair("$usingIt", "used it in 30 days", "$dormant", "dormant for 30 days", companies)
             }
         }
     }
 }
 
+/** The company this phone's own login belongs to, which the admin screens
+ *  never offer to suspend. Null when it is not known. */
 @Composable
-private fun Tile(figure: String, label: String) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun ownCompanyId(): String? {
+    val session by currentApp().session.state.collectAsState()
+    return session.companyId
+}
+
+@Composable
+private fun NeedRow(need: AdminNeed, onOpen: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open ${need.tab}", onClick = onOpen)
+    ) {
         Column(Modifier.padding(Space.md)) {
-            Text(figure, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                need.title,
+                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (need.urgent) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                need.why,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
 @Composable
+private fun TilePair(
+    figureA: String, labelA: String,
+    figureB: String, labelB: String,
+    onOpen: () -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Tile(figureA, labelA, Modifier.weight(1f), onOpen)
+        Tile(figureB, labelB, Modifier.weight(1f), onOpen)
+    }
+}
+
+@Composable
+private fun Tile(figure: String, label: String, modifier: Modifier, onOpen: () -> Unit) {
+    Card(modifier = modifier.clickable(onClick = onOpen)) {
+        Column(Modifier.padding(Space.md)) {
+            Text(figure, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun CompaniesTab() {
     val scope = rememberCoroutineScope()
+    val ownCompany = ownCompanyId()
+    var find by rememberSaveable { mutableStateOf("") }
     var state by remember { mutableStateOf<Load<AdminRepository.Company>>(Load.Loading) }
     var adding by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
@@ -437,11 +524,28 @@ private fun CompaniesTab() {
         )
     }
 
-    MailSenderRow()
+    // Only once there is enough to look through.
+    val everyone = state
+    if (everyone is Load.Rows && everyone.rows.size > 5) {
+        OutlinedTextField(
+            value = find,
+            onValueChange = { find = it },
+            label = { Text("Find a company") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(bottom = Space.sm)
+        )
+    }
+    val shown: Load<AdminRepository.Company> = if (everyone is Load.Rows && find.isNotBlank()) {
+        Load.Rows(everyone.rows.filter { c ->
+            listOfNotNull(c.name, c.email, c.billingEmail, c.subscriptionStatus, c.subscriptionPlan)
+                .any { it.contains(find.trim(), ignoreCase = true) }
+        })
+    } else everyone
 
-    Section(state, "No companies.") { c ->
+    Section(shown, if (find.isBlank()) "No companies." else "No company matches that.") { c ->
         AdminCard(
-            title = c.name.ifBlank { "(unnamed)" },
+            title = c.name.ifBlank { "(unnamed)" } +
+                (if (c.id == ownCompany) "  (your company)" else ""),
             lines = listOf(
                 c.email,
                 // The server's own verdict, not re-derived here: the office
@@ -463,47 +567,38 @@ private fun CompaniesTab() {
                     AdminRepository.Health.DORMANT -> "Dormant - nobody opened it in 30 days"
                     AdminRepository.Health.NOT_STARTED -> "Invited, never signed in"
                 },
-                c.lastActive?.let { "Last active $it" } ?: "Never active",
+                c.lastActive?.let { "Last active " + it.take(10) } ?: "Never active",
                 c.adminNotes,
             )
         ) {
             // EVERY ONE OF THESE ASKS FIRST. They change whether somebody
             // else's business can open tomorrow morning, from a phone, with a
             // thumb -- the console asks before each of them and so does this.
-            Row(
+            //
+            // ONE BUTTON BESIDE MANAGE, the one this company is waiting for,
+            // the way the website's rows are. There were five in a Row that
+            // cannot wrap, so on a phone the last was squeezed to nothing, and
+            // the last was Suspend or Reinstate.
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 modifier = Modifier.padding(top = Space.sm)
             ) {
-                OutlinedButton(
-                    enabled = !busy,
-                    onClick = { actionError = null; managing = c },
-                ) { Text("Manage") }
-                OutlinedButton(
-                    enabled = !busy,
-                    onClick = { actionError = null; extendDays = "1"; extendFor = c },
-                ) { Text("+1 day") }
-                OutlinedButton(
-                    enabled = !busy,
-                    onClick = { actionError = null; extendDays = "14"; extendFor = c },
-                ) { Text("+14 days") }
-                // ANY number of days, which is what the owner asked for: the
-                // two fixed buttons could not give somebody a month, and a
-                // month is what a prospect who got locked out needs.
-                OutlinedButton(
-                    enabled = !busy,
-                    onClick = { actionError = null; extendDays = "30"; extendFor = c },
-                ) { Text("Give time\u2026") }
                 if (c.suspended) {
                     OutlinedButton(
                         enabled = !busy,
                         onClick = { actionError = null; pending = c to AdminAction.Reinstate },
                     ) { Text("Reinstate") }
-                } else {
+                } else if (c.joinedAt != null && (c.subscriptionStatus == "trialing" || !c.allowed)) {
+                    // Any number of days: the dialog asks, and says the date.
                     OutlinedButton(
                         enabled = !busy,
-                        onClick = { actionError = null; pending = c to AdminAction.Suspend },
-                    ) { Text("Suspend") }
+                        onClick = { actionError = null; extendDays = "14"; extendFor = c },
+                    ) { Text("Give time\u2026") }
                 }
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = { actionError = null; managing = c },
+                ) { Text("Manage") }
             }
         }
     }
@@ -514,6 +609,10 @@ private fun CompaniesTab() {
         var billing by remember(c.id) { mutableStateOf("") }
         var notes by remember(c.id) { mutableStateOf(c.adminNotes) }
         var saving by remember(c.id) { mutableStateOf(false) }
+        var saveError by remember(c.id) { mutableStateOf<String?>(null) }
+        // Blank leaves the price alone. Anything else has to be a number:
+        // "$199" used to be dropped without a word while Save looked fine.
+        val priceOk = price.isBlank() || typedAmount(price) != null
         // HISTORY, read on demand. Keyed on c.id so opening a second company
         // never shows the first one's rows while its own are in flight.
         var showHistory by remember(c.id) { mutableStateOf(false) }
@@ -543,8 +642,34 @@ private fun CompaniesTab() {
             onDismissRequest = { if (!saving) managing = null },
             title = { Text(c.name.ifBlank { "(unnamed)" }) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                // Scrolls: a history runs to dozens of rows, and without this
+                // everything past the bottom of the dialog could not be seen.
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm)
+                ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        OutlinedButton(
+                            enabled = !saving,
+                            onClick = { actionError = null; extendDays = "14"; managing = null; extendFor = c },
+                        ) { Text("Give time\u2026") }
+                        if (c.suspended) {
+                            OutlinedButton(
+                                enabled = !saving,
+                                onClick = { actionError = null; managing = null; pending = c to AdminAction.Reinstate },
+                            ) { Text("Reinstate") }
+                        } else if (c.id != ownCompany) {
+                            // Never offered on your own company: it takes your
+                            // own office offline, and that has been done by
+                            // accident. The server refuses it as well.
+                            OutlinedButton(
+                                enabled = !saving,
+                                onClick = { actionError = null; managing = null; pending = c to AdminAction.Suspend },
+                            ) { Text("Suspend", color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                    Text("Plan", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         for (p in listOf("solo", "crew", "pro")) {
                             OutlinedButton(
                                 enabled = !saving && plan != p,
@@ -555,6 +680,9 @@ private fun CompaniesTab() {
                     OutlinedTextField(
                         value = price, onValueChange = { price = it },
                         label = { Text("Monthly price") }, singleLine = true, enabled = !saving,
+                        isError = !priceOk,
+                        supportingText = if (priceOk) null else ({ Text("Type a number, like 199") }),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
                     )
                     // Said where the box is, not in a comment nobody reads:
@@ -578,6 +706,14 @@ private fun CompaniesTab() {
                         label = { Text("Notes") }, enabled = !saving, minLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    saveError?.let {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
 
                     // ---- THIS COMPANY'S HISTORY --------------------------
                     //
@@ -661,9 +797,10 @@ private fun CompaniesTab() {
             },
             confirmButton = {
                 TextButton(
-                    enabled = !saving,
+                    enabled = !saving && priceOk,
                     onClick = {
                         saving = true
+                        saveError = null
                         scope.launch {
                             AdminRepository.updateCompany(
                                 companyId = c.id,
@@ -672,17 +809,20 @@ private fun CompaniesTab() {
                                 // is 0, and a blank box writing a real zero over
                                 // a real figure is the bug the office's own save
                                 // was fixed for.
-                                monthlyPrice = price.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull(),
+                                monthlyPrice = price.takeIf { it.isNotBlank() }?.let { typedAmount(it) },
                                 billingEmail = billing.trim().takeIf { it.isNotEmpty() },
                                 // Notes go as typed, blank included: the box is
                                 // pre-filled with what is stored, so deleting
                                 // the text is the only way to clear a note and
                                 // there is no ambiguity about what blank means.
                                 adminNotes = notes,
-                            ).onFailure { actionError = shownError(it, "That did not go through.") }
+                            )
+                                .onSuccess { managing = null; load() }
+                                // Stays open with what was typed still in it.
+                                // It used to close and leave the reason behind
+                                // on the list, with the typing gone.
+                                .onFailure { saveError = shownError(it, "That did not go through.") }
                             saving = false
-                            managing = null
-                            load()
                         }
                     }
                 ) { Text(if (saving) "Saving..." else "Save") }
@@ -1025,7 +1165,9 @@ private fun ReleasesTab() {
 private fun ErrorsTab() {
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<Load<AdminRepository.ErrorGroup>>(Load.Loading) }
-    var currentOnly by remember { mutableStateOf(false) }
+    var currentOnly by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var why by remember { mutableStateOf<String?>(null) }
     // What "the current build" means: the newest release on record, not this
     // handset's own version. An admin looking at crashes is asking about the
     // fleet, and the phone in his hand may not be on the newest build itself.
@@ -1034,7 +1176,7 @@ private fun ErrorsTab() {
         state = AdminRepository.errorSummary()
             .fold({ Load.Rows(it) }, { Load.Failed(shownError(it, "unknown error")) })
         newestVersion = AdminRepository.releases().getOrNull()
-            ?.maxByOrNull { it.versionCode }?.versionName
+                ?.let { currentVersion(it, java.time.Instant.now()) }
     }
     LaunchedEffect(Unit) { load() }
 
@@ -1049,6 +1191,15 @@ private fun ErrorsTab() {
         )
     }
 
+    why?.let {
+        Text(
+            it,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(bottom = Space.sm)
+        )
+    }
+
     val shown = when (val st = state) {
         is Load.Rows -> Load.Rows(
             st.rows.filter { e ->
@@ -1059,7 +1210,7 @@ private fun ErrorsTab() {
                 // this screen, every office failure disappeared. The web
                 // console had exactly this bug until it was fixed this
                 // morning; the rule is written here rather than rediscovered.
-                !currentOnly || e.isOffice || newestVersion == null || e.latestVersion == newestVersion
+                !currentOnly || e.isOffice || newestVersion == null || atLeast(e.latestVersion, newestVersion.orEmpty())
             }
         )
         else -> state
@@ -1067,12 +1218,7 @@ private fun ErrorsTab() {
 
     Section(shown, "Nothing has failed in the last 14 days.") { e ->
         Card(
-            modifier = Modifier.fillMaxWidth().clickable {
-                scope.launch {
-                    AdminRepository.markErrorsSeen(e.message, e.whereAt)
-                    load()
-                }
-            },
+            modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(Modifier.padding(Space.md)) {
@@ -1080,7 +1226,7 @@ private fun ErrorsTab() {
                 Text(
                     "${e.whereAt} - ${e.occurrences} times" +
                         (if (e.devices > 0) " on ${e.devices} phones" else "") +
-                        (e.lastSeen?.let { ", last $it" } ?: ""),
+                        (e.lastSeen?.let { ", last " + it.take(10) } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1099,11 +1245,24 @@ private fun ErrorsTab() {
                     color = if (e.isOffice) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    "Tap to mark seen",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                // A button, not the whole card: scrolling with a thumb marked
+                // problems as handled, and there is no way to unmark one.
+                if (e.anyUnseen) {
+                    OutlinedButton(
+                        enabled = !busy,
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                why = null
+                                AdminRepository.markErrorsSeen(e.message, e.whereAt)
+                                    .onFailure { why = shownError(it, "That did not go through.") }
+                                load()
+                                busy = false
+                            }
+                        },
+                        modifier = Modifier.padding(top = Space.sm)
+                    ) { Text("Mark seen") }
+                }
             }
         }
     }
@@ -1131,7 +1290,7 @@ private fun DriftTab() {
                 "Office $" + String.format("%,.2f", d.officeTotal) +
                     "   Phone $" + String.format("%,.2f", d.phoneTotal),
                 "Engines " + d.officeEngine + " / " + d.phoneEngine,
-                d.notedAt?.let { "Noted $it" } ?: "",
+                d.notedAt?.let { "Noted " + it.take(10) } ?: "",
                 if (d.seenAt == null) "Not looked at yet" else "Seen",
                 "Job " + d.jobSyncId.take(8),
             )
@@ -1251,7 +1410,7 @@ private fun BinTab() {
                 lines = listOfNotNull(
                     c.email?.takeIf { it.isNotBlank() },
                     "${c.people} people, ${c.jobs} jobs - all still here",
-                    c.removedAt?.let { "Removed $it" },
+                    c.removedAt?.let { "Removed " + it.take(10) },
                 ),
                 footer = {
                     OutlinedButton(
@@ -1330,6 +1489,7 @@ private fun ClientMailTab() {
     val chosen = open
     if (chosen == null) {
         Column {
+            MailSenderRow()
             Text(
                 "Replies come back to your support address, which this app does not read. " +
                     "What you sent is here. Sending is on the admin website.",
@@ -1347,7 +1507,7 @@ private fun ClientMailTab() {
                             if (t.unconfirmedCount > 0) append("  -  ${t.unconfirmedCount} not confirmed")
                         },
                         t.lastSubject?.takeIf { it.isNotBlank() },
-                        t.lastAt?.let { "Last $it" },
+                        t.lastAt?.let { "Last " + it.take(10) },
                     ),
                     footer = {
                         OutlinedButton(

@@ -85,6 +85,8 @@ object AdminRepository {
         @SerialName("jobs_30d") val jobs30d: Long = 0,
         @SerialName("quotes_30d") val quotes30d: Long = 0,
         @SerialName("joined_at") val joinedAt: String? = null,
+        @SerialName("invited_at") val invitedAt: String? = null,
+        @SerialName("grace_ends_at") val graceEndsAt: String? = null,
     ) {
         /** Active / Quiet / Dormant, by the console's own rule. */
         val health: Health
@@ -116,6 +118,8 @@ object AdminRepository {
         val audience: String = "",
         @SerialName("is_mandatory") val isMandatory: Boolean = false,
         @SerialName("download_url") val downloadUrl: String? = null,
+        /** Still ahead means scheduled: nobody has it yet. */
+        @SerialName("available_from") val availableFrom: String? = null,
     )
 
     @Serializable
@@ -298,6 +302,17 @@ object AdminRepository {
     /** Every fence company on the platform, with the server's own verdicts. */
     suspend fun companies(): Result<List<Company>> = io {
         SupabaseModule.client.postgrest.rpc("admin_companies").decodeList<Company>()
+    }
+
+    @Serializable
+    private data class IdRow(val id: String = "")
+
+    /** The practice companies. Not a column admin_companies() returns, so it
+     *  is asked for separately, the way the web console does. */
+    suspend fun testCompanyIds(): Result<Set<String>> = io {
+        SupabaseModule.client.postgrest.from("companies")
+            .select(Columns.raw("id")) { filter { eq("is_sandbox", true) } }
+            .decodeList<IdRow>().map { it.id }.toSet()
     }
 
     /**
