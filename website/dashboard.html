@@ -2516,7 +2516,7 @@
 <dialog id="askDialog" style="border:1px solid var(--line);border-radius:14px;background:var(--surface-2);
   color:var(--text);max-width:min(440px,92vw);width:92%;padding:20px">
   <h3 style="margin:0 0 6px;font-size:17px" id="askTitle"></h3>
-  <p style="color:var(--muted);font-size:14px;margin:0;line-height:1.5" id="askBody"></p>
+  <p style="color:var(--muted);font-size:14px;margin:0;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere" id="askBody"></p>
   <div style="margin-top:18px;display:flex;gap:8px;justify-content:flex-end">
     <button id="askNo" class="btn btn-grey" data-t="askCancelBtn">Cancel</button>
     <button id="askYes" class="btn"></button>
@@ -25600,11 +25600,30 @@ async function saveJob(){
   const savedId = openJob.id, savedJob = openJob;
   const saveBtn = $('saveJob');
   saveBtn.disabled = true;
-  let res;
-  try { res = await db.from('jobs').update(patch).eq('id',savedId).select('id,sync_id,updated_at'); }
+  let res, stop = false;
+  try {
+    // THE SAME FIELD, CHANGED BY TWO PEOPLE. Only what was edited here is sent,
+    // but a field somebody else also changed since this sheet opened was still
+    // overwritten without a word: two sets of notes, and one was gone. Those
+    // fields are read again and shown before anything is written. a615.
+    const theirs = await changedMeanwhile();
+    stop = theirs.length > 0 && !await ask({
+      title: tr('jobClashTitle', savedJob.customer_name || tr('jobDeclinedHideNoName')),
+      body: [tr('jobClashBody'), '', ...theirs, '', tr('jobClashAsk')].join('\n'),
+      confirmLabel: tr('jobClashYes'), danger: true,
+    });
+    if (!stop) res = await db.from('jobs').update(patch).eq('id',savedId).select('id,sync_id,updated_at');
+  }
   catch (e) { res = { error: { message: String(e?.message || e) } }; }
   finally { saveBtn.disabled = false; }
   const line = openJob === savedJob ? 'jobMsg' : 'jobsMsg';
+  if (stop) {
+    msg(line, tr('jobClashKept'), 'err');
+    // The list is read again, so opening the job again shows their version.
+    // What was typed here stays on the sheet.
+    await loadAll();
+    return;
+  }
   if(res.error) return msg(line,res.error.message,'err');
   const saved = (res.data || [])[0];
   if(!saved) return msg(line, tr('jobSaveNothingChangedErr'), 'err');
@@ -25659,6 +25678,35 @@ async function saveJob(){
   // the old price -- or another customer, if he has opened the next job already.
   if (becameCompleted) await offerBalanceEmail(savedId);
   if (becameScheduled) await offerScheduledEmail(patch.scheduled_date, savedId);
+
+  /** One line, "Phone: 555-0100", for each edited field whose stored value is
+      neither what this sheet opened with nor what is about to be saved. None
+      when the job cannot be read: the save itself then says what is wrong. */
+  async function changedMeanwhile(){
+    let now = null;
+    try {
+      const { data, error } = await db.from('jobs').select(Object.keys(patch).join(',')).eq('id', savedId).maybeSingle();
+      if (!error) now = data;
+    } catch (e) { /* as above */ }
+    if (!now) return [];
+    const same = (k, a, b) => {
+      if (k === 'opted_out_at') return !a === !b;   // a tick; the moment does not matter
+      if (k === 'scheduled_date') return (a ? new Date(a).getTime() : 0) === (b ? new Date(b).getTime() : 0);
+      if (J_NUM.includes(k)) return Math.abs(num(a) - num(b)) < 0.0001;
+      return String(a ?? '') === String(b ?? '');
+    };
+    const BOX = { opted_out_at: 'j_opted_out', assigned_employee_sync_id: 'j_assigned_employee_id' };
+    return Object.keys(patch).filter(k => k in savedJob && k in now
+      && !same(k, now[k], savedJob[k]) && !same(k, now[k], patch[k])).map(k => {
+      const id = BOX[k] || 'j_' + k, el = $(id), v = now[k];
+      const label = document.querySelector('label[for="' + id + '"]') || el.closest('label') || el.previousElementSibling;
+      const shown = k === 'scheduled_date' && v ? d(v).toLocaleDateString(dateLocale(), { dateStyle: 'medium' })
+        : el.type === 'checkbox' ? (v ? '✓' : '✗')
+        : [...(el.options || [])].find(o => o.value === String(v ?? ''))?.textContent || String(v ?? '');
+      const text = shown.trim() || tr('jobClashEmpty');
+      return (label?.textContent || k).trim() + ': ' + (text.length > 300 ? text.slice(0, 300) + '…' : text);
+    });
+  }
 }
 
 /* The date is set: offer to tell the customer, and what to do before the day.

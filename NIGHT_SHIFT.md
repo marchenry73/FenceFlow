@@ -5,7 +5,7 @@
 **Measured tonight**
 - Page gates: 28/28.
 - Offline website suite: 558 of 594 files run, 558 pass, 0 fail. 35 need the live services and 1 a file that isn't here.
-- Android unit tests: 2094 before tonight's fix, 2100 after, 2104 after cycle 2, 0 failed, 1 ignored. The app compiles here now. The SDK is found; the build then stopped because `google-services.json` is missing. A made-up one at `app/src/debug/` (gitignored, debug only, no real key) gets past that. `./gradlew testDebugUnitTest` works; a full run took about 13 minutes the first time.
+- Android unit tests: 2094 before tonight's fix, 2100 after, 2104 after cycle 2, 2111 after cycle 3, 0 failed, 1 ignored. The app compiles here now. The SDK is found; the build then stopped because `google-services.json` is missing. A made-up one at `app/src/debug/` (gitignored, debug only, no real key) gets past that. `./gradlew testDebugUnitTest` works; a full run took about 13 minutes the first time.
 - Not checked: a browser, a phone, the live database, real Stripe, Square or mail.
 - (c) = checked in the code tonight. (o) = carried over from older notes, not checked again.
 
@@ -13,10 +13,13 @@
 - [x] (c) Typed `1,250` was still read as 1.25 in places yesterday's fix missed: Record payment, Record refund, an estimate line's quantity and price, a fence's "Total feet", and the gate, scale and cut-a-side windows. Fixed, ThousandsCommaTest. One rule now, `withoutCommas` in TypedAmount.kt. Needs an app build. By eye: type `125 ft` in "Total feet" on the estimate; the box should turn red and say why, en/es/fr, light and dark.
 - [ ] Payments already recorded through those two windows may be 1000 times too small. Look for hand-recorded payments under $10.
 - [x] (cycle 2) Admin screen on the phone: a monthly price typed as `$99` or `1,250` was sent as "no change" and nothing said so. The catalog's "covers feet" box dropped what it could not read, so a panel width typed `6ft` became no width and the estimate could count the wrong number of panels. Both now read it or refuse it. Same for the house box on the drawing. `0,125` is an eighth, not 125. ThousandsCommaTest. Needs an app build. By eye: type `6ft` in a panel's width in the catalog, and `1.2.3` in a house marker's width, en/es/fr, light and dark.
-- [ ] (o) Two people editing the same field of one job: the last save wins, with no warning.
+- [x] (cycle 3, a615) Two people editing the same field of one job: the last save won, with no warning. Save on the office job sheet now reads the edited fields again, shows what the other person put there, and asks. No SQL. OWNER: deploy the website. By eye: open one job in two windows, change the notes in both, save both; light and dark, at 360px, en/es/fr.
+  - [ ] (cycle 3) Not covered: the phone, the new client wizard and the calendar. Two saves in the same second can still cross.
 - [x] (cycle 2, a612) A lost reply followed by a retry added a fence run twice, in the new client wizard and the satellite tool, and the customer was quoted for both. The form now keeps one id until the server answers. No SQL: the function already took an id, and the table already refuses a second one. OWNER: deploy the website. By eye: the red line when the run was changed between tries, light and dark, at 360px, en/es/fr.
 - [x] (cycle 2, a613) The same fault made a new client's job twice, charged a delivery fee to a job twice, and added a part to the catalog twice from the estimate step. Same deploy, no SQL.
-- [ ] (c) Not checked for it yet: punch list items, suppliers, pricing tiers, employees and mail templates in the office, and the phone.
+- [x] (cycle 3, a614) The rest of the office had it too: punch list items, suppliers, tiers, catalog items, crew, build templates, the starter catalog and the starter tiers. Fixed, same deploy, no SQL. A mail template could not double, but showed the database's own words; it now says the name is taken. By eye: that red line in Settings, en/es/fr.
+- [x] (cycle 3) The phone: what it saves goes through its own database first, so it cannot double. Two direct sends could: pressing "Email the quote" again after a timeout emailed the customer twice, and "send later" queued the letter twice. Fixed, SendAttemptsTest. Needs an app build.
+  - [ ] (cycle 3) Read, not fixed: an internal note on an email, a new label and a new draft in the office's mail could still be added twice.
 - [ ] (o) Two tabs at once can still make two companies or two checkouts. The page guards cover one tab only (SQL, and an edge function).
 
 **2. Asked for, not finished**
@@ -48,7 +51,7 @@
 
 ## State, 12 December 2026, 19:30
 
-- Next free numbers: test file a614, SQL file r94.
+- Next free numbers: test file a616, SQL file r94.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - The afternoon of 12 December, LIVE that evening: a603 to a611, the a532 additions, r92 and r93 (both applied), send-follow-ups, and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
 - The app went to the owner's company only. Everyone else is still on 1.1350.

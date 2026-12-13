@@ -3966,3 +3966,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 12 in a612, 8 in a613, 4 more in ThousandsCommaTest; each fault was reproduced. Website, sandboxed: 4923 tests, 4790 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: 2104 tests, 0 failed, 1 ignored.
 - **Slip:** commit e6e38745 (phone) was made before the website suite had run, and broke a46, which reads the Kotlin source. The next commit fixes it. Run both suites before committing phone work.
 - **Not checked:** a browser, a phone, or a connection really dropping. No native speaker has read the new Spanish and French sentence.
+
+## 2026-12-13, cycle 3: the rest of the lost replies, and two people on one field (a614, a615, SendAttemptsTest)
+- **What, office lists (a614):** a form that got no answer keeps its id, so the next press writes over that row. Opening the form afresh is a new row. `save_build_template` makes a new template's id itself, so there the next press looks for a template by that name that the page did not know.
+- **What, phone:** `SendAttempts` keeps one send id per job, address and subject until mail-send says "sent" or "failed", for ten minutes at most. A quote queued for later uses that id as the draft row's key, so a second press moves the same row.
+- **What, job sheet (a615):** Save reads the edited fields again before writing. If one differs from what the sheet opened with and from what is being saved, it shows the stored value and asks. No leaves everything as it was.
+- **Why ten minutes:** an id whose fate the server never learned can never send again, so keeping it for ever would block the letter.
+- **Strongest argument against:** a colleague who makes a template of the same name in the moment between a lost save and the retry would have theirs written over. Answer: rare, and the alternative was a duplicate every time. For a615: one more read on each save; if it fails, the save goes ahead as before.
+- **Existing tests touched:** a354 loads the two new helper functions. No assertion changed.
+- **Tests:** 37 in a614 (the old fault is planted and doubles the row), 8 in a615, 7 in SendAttemptsTest. Website, sandboxed: 4968 tests, 4835 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: 2111 tests, 0 failed, 1 ignored.
+- **Not checked:** a browser, a phone, real mail, the live database, or a connection really dropping. That `mail_drafts` takes the upsert was read from its policy, not tried. No native speaker has read the new Spanish and French.
