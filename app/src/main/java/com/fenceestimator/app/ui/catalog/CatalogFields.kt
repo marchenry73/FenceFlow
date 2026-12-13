@@ -3,6 +3,9 @@ package com.fenceestimator.app.ui.catalog
 import com.fenceestimator.app.data.Manufacturer
 import com.fenceestimator.app.data.MaterialItem
 import com.fenceestimator.app.data.MaterialRole
+import com.fenceestimator.app.ui.components.typedFeet
+import com.fenceestimator.app.ui.components.withoutCommas
+import com.fenceestimator.app.ui.survey.SurveyViewModel.NumberRefusal
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
@@ -65,13 +68,13 @@ internal sealed class HeightEntry {
 /**
  * Reads the height box. Blank is checked FIRST and stays blank: it must not fall
  * through to a number parse and come out as 0, because a row holding 0 would claim to
- * be a zero-foot fence rather than a row that does not say. A comma is accepted as the
- * decimal mark, as everywhere else in the app.
+ * be a zero-foot fence rather than a row that does not say. Commas follow the app's one
+ * rule (withoutCommas).
  */
 internal fun parseHeightEntry(text: String): HeightEntry {
-    val cleaned = text.trim().replace(',', '.')
+    val cleaned = text.trim()
     if (cleaned.isEmpty()) return HeightEntry.Blank
-    val feet = cleaned.toFloatOrNull() ?: return HeightEntry.NotAHeight
+    val feet = withoutCommas(cleaned)?.toFloatOrNull() ?: return HeightEntry.NotAHeight
     if (feet.isNaN() || feet.isInfinite() || feet <= 0f || feet > MAX_HEIGHT_FT) return HeightEntry.NotAHeight
     return HeightEntry.Feet(feet)
 }
@@ -119,6 +122,20 @@ internal fun heightToSave(role: MaterialRole, typed: String, saved: Float?): Flo
     if (sizeFieldsFor(role) != SizeFields.WIDTH_AND_HEIGHT) return saved
     val entry = parseHeightEntry(typed)
     return if (entry is HeightEntry.Feet) entry.feet else saved
+}
+
+/**
+ * Why the coversFt box (panel width, fabric height) cannot be saved, or null when it can.
+ *
+ * `6ft` used to be saved as NO width, and the estimate then priced the panel as if it were
+ * the size the run asked for. Blank is still a real answer. Zero is refused only where the
+ * estimate reads the number; on any other role it is harmless, and refusing it would stop
+ * somebody changing that row's price.
+ */
+internal fun coversRefusal(role: MaterialRole, typed: String): NumberRefusal? {
+    if (typed.isBlank()) return null
+    val feet = typedFeet(typed) ?: return NumberRefusal.NOT_A_NUMBER
+    return if (feet <= 0f && sizeFieldsFor(role) != SizeFields.OTHER) NumberRefusal.NOT_POSITIVE else null
 }
 
 /** 6.0 reads "6" and 4.5 reads "4.5", the way a person would type them. */

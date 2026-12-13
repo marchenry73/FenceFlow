@@ -78,6 +78,7 @@ import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.label
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.currentApp
+import com.fenceestimator.app.ui.components.typedFeet
 import com.fenceestimator.app.ui.survey.SurveyViewModel
 import com.fenceestimator.app.ui.survey.numberRefusalMessage
 import com.fenceestimator.app.ui.theme.Radius
@@ -854,13 +855,21 @@ private fun RunSection(
             // measurement, not a survey.
             Text(stringResource(R.string.est_know_length), style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.height(Space.sm))
+            // Not a number, so not saved, and the box says so. It used to drop
+            // the typed length and quietly go back to the drawing's.
+            val feetUnreadable = feetText.isNotBlank() && typedFeet(feetText) == null
             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 OutlinedTextField(
                     value = feetText,
                     onValueChange = {
                         feetText = it
-                        onManualFeet(it.replace(',', '.').toFloatOrNull(), cornerText.toIntOrNull() ?: 0)
+                        val feet = typedFeet(it)
+                        if (feet != null || it.isBlank()) onManualFeet(feet, cornerText.toIntOrNull() ?: 0)
                     },
+                    isError = feetUnreadable,
+                    supportingText = if (feetUnreadable) {
+                        { Text(stringResource(R.string.num_not_a_number)) }
+                    } else null,
                     label = { Text(stringResource(R.string.est_total_feet)) },
                     singleLine = true,
                     readOnly = !mayReprice,
@@ -871,7 +880,8 @@ private fun RunSection(
                     value = cornerText,
                     onValueChange = {
                         cornerText = it
-                        onManualFeet(feetText.replace(',', '.').toFloatOrNull(), it.toIntOrNull() ?: 0)
+                        val feet = if (feetUnreadable) run.manualLinearFeet else typedFeet(feetText)
+                        onManualFeet(feet, it.toIntOrNull() ?: 0)
                     },
                     label = { Text(stringResource(R.string.est_corners)) },
                     singleLine = true,
@@ -892,14 +902,14 @@ private fun RunSection(
             // from, the gates marked on it and every other run stay wrong.
             // This goes the other way: it works the scale out from the line as
             // drawn, which corrects the whole plan at once.
-            val typedFeet = feetText.replace(',', '.').toFloatOrNull()
-            if (mayReprice && wasDrawn && typedFeet != null && typedFeet > 0f) {
+            val measured = typedFeet(feetText)
+            if (mayReprice && wasDrawn && measured != null && measured > 0f) {
                 Spacer(Modifier.height(Space.sm))
                 OutlinedButton(
-                    onClick = { onFixScaleFromFeet(typedFeet) },
+                    onClick = { onFixScaleFromFeet(measured) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(stringResource(R.string.est_match_drawing, "%.0f".format(typedFeet)))
+                    Text(stringResource(R.string.est_match_drawing, "%.0f".format(measured)))
                 }
                 Text(
                     stringResource(R.string.est2_measured_on_site),

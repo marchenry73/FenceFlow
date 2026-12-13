@@ -493,8 +493,8 @@ private fun SplitSideDialog(
     // Live, so he can see both pieces before committing. Only for a number
     // that is actually in range: a preview of an impossible cut would be
     // telling him it is fine right up until the button says it is not.
-    val asked = text.replace(',', '.').toFloatOrNull()
-    val previewable = asked != null && asked.isFinite() &&
+    val asked = SurveyViewModel.readPositiveMeasure(text).value
+    val previewable = asked != null &&
         asked >= RunSplit.MIN_PIECE_FT && asked <= totalFeet - RunSplit.MIN_PIECE_FT
 
     AlertDialog(
@@ -505,7 +505,7 @@ private fun SplitSideDialog(
                 Text(stringResource(R.string.run_split_total, feetText(totalFeet)))
                 OutlinedTextField(
                     value = text,
-                    onValueChange = { raw -> text = raw.replace(',', '.'); refusal = null },
+                    onValueChange = { raw -> text = raw; refusal = null },
                     label = { Text(stringResource(R.string.run_split_feet_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,

@@ -539,6 +539,8 @@ private fun CompaniesTab() {
                 }
             }
         }
+        // "$99/mo" used to be sent as "no change", with nothing said.
+        val priceUnreadable = com.fenceestimator.app.ui.components.isUnreadable(price)
         AlertDialog(
             onDismissRequest = { if (!saving) managing = null },
             title = { Text(c.name.ifBlank { "(unnamed)" }) },
@@ -555,6 +557,10 @@ private fun CompaniesTab() {
                     OutlinedTextField(
                         value = price, onValueChange = { price = it },
                         label = { Text("Monthly price") }, singleLine = true, enabled = !saving,
+                        isError = priceUnreadable,
+                        supportingText = if (priceUnreadable) {
+                            { Text(androidx.compose.ui.res.stringResource(com.fenceestimator.app.R.string.num_amount_refused)) }
+                        } else null,
                         modifier = Modifier.fillMaxWidth()
                     )
                     // Said where the box is, not in a comment nobody reads:
@@ -661,7 +667,7 @@ private fun CompaniesTab() {
             },
             confirmButton = {
                 TextButton(
-                    enabled = !saving,
+                    enabled = !saving && !priceUnreadable,
                     onClick = {
                         saving = true
                         scope.launch {
@@ -672,7 +678,8 @@ private fun CompaniesTab() {
                                 // is 0, and a blank box writing a real zero over
                                 // a real figure is the bug the office's own save
                                 // was fixed for.
-                                monthlyPrice = price.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull(),
+                                monthlyPrice = price.takeIf { it.isNotBlank() }
+                                    ?.let { com.fenceestimator.app.ui.components.typedAmount(it) },
                                 billingEmail = billing.trim().takeIf { it.isNotEmpty() },
                                 // Notes go as typed, blank included: the box is
                                 // pre-filled with what is stored, so deleting
