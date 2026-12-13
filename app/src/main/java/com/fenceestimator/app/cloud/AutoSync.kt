@@ -912,6 +912,17 @@ class AutoSync(
                 pullResult = EntitySync.pullAll(repository, companyId, scope, employeePayScope)
             }
 
+            // The lines are here: prices that waited for them go up in a pass
+            // of their own, straight after this one. Only a dead spot keeps
+            // them waiting; a table that fails every time must not stop this
+            // phone's prices for good. Only a phone that may see money pulls
+            // the materials at all.
+            val deadSpot = pullResult.exceptionOrNull()?.let { SyncFailure.isTransientNetwork(it) } ?: false
+            if (scope == MoneyScope.ALLOWED && !deadSpot) {
+                JobSync.pricesSeen.linesPulled()
+                if ((result.getOrNull()?.totalsWaiting ?: 0) > 0) pendingSync.set(true)
+            }
+
             // Files last, and never allowed to fail the sync. A signature that
             // hasn't uploaded yet is a retry; a job list that didn't sync is a
             // problem, and conflating the two would hide the one that matters.

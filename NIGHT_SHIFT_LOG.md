@@ -4036,3 +4036,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Second commit:** photos and redrawn joins on a fence use the same clock. a153 pinned the old spelling and now names the new one. Android full run and the website suite pass after it.
 - **Android lint gave no result again:** it went quiet after `lintAnalyzeDebugUnitTest` and was stopped after about 20 minutes.
 - **Not checked:** a phone, two devices, a browser, the live database.
+
+## 2026-12-13, cycle 9: a price waits for the fence it belongs to (PriceWaitsForTheLinesTest)
+- **What:** `PricesSeen` in JobSync.kt remembers which pricing of each job (`priced_at`) this phone holds the lines for. If somebody else has priced the job since, the phone sends no total in that pass. AutoSync pulls the lines and runs one more pass at once.
+- **Why:** a pass sends totals before it pulls lines, so after an office correction the phone put the old price back until its next sync.
+- **Strongest argument against:** after an app restart every priced job counts as "behind" once, so a price changed on this phone goes up one pass later. Answer: that pass follows at once, unless the signal drops in between, and then the price would not have arrived either.
+- **Choice:** only a lost connection keeps a price waiting. A table the server refuses every time does not, or that phone would never send a price again.
+- **Not covered:** another phone's lines go up a moment after its price. A sync in that gap can still send one old total.
+- **Existing tests touched:** none.
+- **Tests:** 7 new. The old fault was read in the code, not reproduced: the sync cannot run in a unit test, so the rule is tested on its own and its wiring by reading the source. Android: the full run passes. Website, sandboxed: 0 fail; the one X is a known to-do test.
+- **Not checked:** a phone, two devices, the live database.

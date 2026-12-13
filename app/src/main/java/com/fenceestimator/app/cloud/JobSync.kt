@@ -362,7 +362,9 @@ data class SyncResult(
      */
     val accessEnded: Int = 0,
     /** Held jobs that came back this pass: access granted, or put back on the crew. */
-    val accessRestored: Int = 0
+    val accessRestored: Int = 0,
+    /** Totals not sent because somebody else's newer lines were still to come ([PricesSeen]). */
+    val totalsWaiting: Int = 0
 ) {
     val changed: Boolean get() = uploaded > 0 || downloaded > 0
 }
@@ -606,6 +608,7 @@ object JobSync {
             }
             // Returned only on success: a failed stamp must not be re-asserted
             // over whatever the cloud still holds.
+            pricesSeen.own(jobSyncId, stamp.at)
             stamp
         }.getOrNull()
     }
@@ -709,6 +712,9 @@ object JobSync {
      * than it did before this existed.
      */
     private val sentRows = java.util.concurrent.ConcurrentHashMap<String, Map<String, JsonElement?>>()
+
+    /** Whose price this phone has the lines for; AutoSync reports each finished pull to it. */
+    internal val pricesSeen = PricesSeen()
 
     /**
      * @param jobScope which jobs this person may see ([JobAccess.askJobScope]),
@@ -852,6 +858,8 @@ object JobSync {
                 else cloudJobsRaw.filterNot { it.isTestFixture }
 
             val cloudBySyncId = cloudJobs.associateBy { it.syncId }
+            pricesSeen.read(cloudJobs.associate { it.syncId to it.pricedAt })
+            var totalsWaiting = 0
             var uploaded = 0
             var downloaded = 0
             var heldBack = 0
@@ -1210,10 +1218,15 @@ object JobSync {
                 val priced = if (mayPrice && cloudJob != null) toPrice(job, cloudJob) else job
                 val anchored = if (mayPrice)
                     JobMoney.anchoredTotal(priced, ordersByJob[job.id].orEmpty()) else null
+                // Priced by somebody else since this phone last took the fence
+                // lines and materials: those arrive later in this pass, so a
+                // total worked out now would be the old one. AutoSync runs
+                // another pass as soon as they are here (PricesSeen).
+                val linesBehind = cloudJob != null && pricesSeen.isBehind(job.syncId, cloudJob.pricedAt)
                 if (anchored != null) {
                     if (cloudJob != null && cloudJob.deletedAt == null &&
                         (cloudJob.contractTotal == null || kotlin.math.abs(cloudJob.contractTotal - anchored) > 0.005)
-                    ) {
+                    ) if (linesBehind) totalsWaiting++ else {
                         decidedStamp = pushContractTotal(companyId, job.syncId, anchored)
                         decidedTotal = anchored
                     }
@@ -1250,7 +1263,7 @@ object JobSync {
                     val freshTotal = totalFor(priced)
                     if (hasWorking && cloudJob != null && cloudJob.deletedAt == null &&
                         (cloudJob.contractTotal == null || kotlin.math.abs(cloudJob.contractTotal - freshTotal) > 0.005)
-                    ) {
+                    ) if (linesBehind) totalsWaiting++ else {
                         // The office can price a job now too (price-job, the New
                         // Client wizard), so a phone recompute that disagrees
                         // with an OFFICE price is no longer automatically this
@@ -1715,10 +1728,50 @@ object JobSync {
 
             SyncResult(
                 uploaded, downloaded, incoming, heldBack, deleteRefused,
-                accessEnded = holds.hide.size, accessRestored = restored
+                accessEnded = holds.hide.size, accessRestored = restored,
+                totalsWaiting = totalsWaiting
             )
         }
     }
+}
+
+/**
+ * Which pricing of each job this phone holds the fence lines and materials for.
+ *
+ * A pass sends totals before it pulls lines, so after the office changed a
+ * fence the phone worked out the old price and sent it over the new one, and a
+ * quote opened in that moment showed it. A job priced by somebody else since
+ * the last pull ([isBehind]) waits for the lines instead.
+ *
+ * priced_at does not move the job's own clock, so the job row cannot answer
+ * this. Kept in memory: after a restart every job counts as behind until the
+ * first pull, which costs one extra pass and never a wrong price.
+ */
+internal class PricesSeen {
+    private val taken = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val reading = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** The jobs table as this pass read it: priced_at by sync id. Lines pulled after this are at least as new. */
+    fun read(pricedAt: Map<String, String?>) {
+        reading.clear()
+        pricedAt.forEach { (syncId, at) -> CloudTime.parseMillis(at)?.let { reading[syncId] = it } }
+    }
+
+    /** Somebody else priced this job and their lines are not here yet. */
+    fun isBehind(syncId: String, pricedAt: String?): Boolean {
+        val at = CloudTime.parseMillis(pricedAt) ?: return false
+        return taken[syncId] != at
+    }
+
+    /** This phone priced the job itself, from the lines it holds. */
+    fun own(syncId: String, pricedAt: String) {
+        val at = CloudTime.parseMillis(pricedAt) ?: return
+        taken[syncId] = at
+        reading[syncId] = at
+    }
+
+    /** The lines of every job last [read] have been pulled. */
+    fun linesPulled() = taken.putAll(reading)
 }
 
 /**
