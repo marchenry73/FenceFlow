@@ -22,4 +22,10 @@ class TypedAmountTest {
         for (bad in listOf("25/hr", "abc", "-5", "1.2.3", "$", "%", "1e5", "NaN", "Infinity", "5f", "1,25,0.5", "12 50", "."))
             assertNull(bad, typedAmount(bad))
     }
+
+    @Test fun `the general number box reads the same way, and allows a minus`() {
+        for ((text, n) in listOf("1,250" to 1250f, "8,5" to 8.5f, "" to 0f, "-5" to -5f, "15%" to 15f, "1." to 1f))
+            assertEquals(text, n, draftNumber(text)!!, 1e-4f)
+        for (bad in listOf("8ft", "-", "--5", "1.2.3")) assertNull(bad, draftNumber(bad))
+    }
 }

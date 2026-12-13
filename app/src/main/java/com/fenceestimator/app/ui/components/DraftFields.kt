@@ -102,22 +102,32 @@ fun DraftNumberField(
             // A Spanish or French keyboard offers a comma as the decimal mark.
             // toFloatOrNull only reads a dot, so "8,5" parsed as nothing and
             // the field looked like it accepted the number but never saved it.
-            val newText = raw.replace(',', '.')
-            text = newText
+            // Kept as typed, because the same comma in "1,250" is a thousand:
+            // turning it into a dot at once priced a $1,250 fee at $1.25.
+            text = raw
             // Clearing the field means zero. It used to mean "keep whatever
             // was there" -- a markup wiped out to leave it at nothing quietly
             // stayed at 15%, and the blank box said otherwise.
-            val parsed = if (newText.isBlank()) 0f else newText.toFloatOrNull()
-            parsed?.let {
+            draftNumber(raw)?.let {
                 lastPushed = it
                 onValueChange(it)
             }
         },
         label = { Text(label) },
         enabled = enabled,
+        // Not a number, so not saved. It used to look as if it had been.
+        isError = draftNumber(text) == null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier.onFocusChanged { focused = it.isFocused }
     )
+}
+
+/** [typedAmount], plus a minus sign: this box is not only for money. */
+internal fun draftNumber(text: String): Float? {
+    val t = text.trim()
+    val size = typedAmount(t.removePrefix("-")) ?: return null
+    if (t == "-") return null
+    return (if (t.startsWith("-")) -size else size).toFloat()
 }
 
 private fun formatFloat(value: Float): String =
