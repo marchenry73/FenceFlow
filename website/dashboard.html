@@ -31231,6 +31231,11 @@ async function saveEmp(){
     }
     patch.profile_id = linkChoice;
   }
+  // What was changed on this sheet, against the row it was opened from. All of
+  // it went before, so fixing a phone number on a sheet left open put the old
+  // pay rate back over a raise given on the phone.
+  const diff = openEmp && Object.fromEntries(Object.entries(patch).filter(([k, v]) => String(v || '') !== String(openEmp[k] || '')));
+  const change = diff && Object.keys(diff).length ? diff : { name: patch.name };
   // The previous email, from before this save, decides whether an invite
   // goes out below -- selected while openEmp still points at the old row.
   const priorEmail = (openEmp?.email||'').trim();
@@ -31255,7 +31260,7 @@ async function saveEmp(){
   const newId = openEmp ? null : (saveEmp.newId || crypto.randomUUID());
   try {
     res = openEmp
-      ? await db.from('employees').update(patch).eq('id',openEmp.id).select('id')
+      ? await db.from('employees').update(change).eq('id',openEmp.id).select('id')
       // sync_id back, so a brand-new crew member can be invited by the same
       // call below without a second round trip to find their row again.
       : await db.from('employees').insert({...patch,company_id:profile.company_id,sync_id:newId}).select('sync_id');

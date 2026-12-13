@@ -154,3 +154,31 @@ test("PLANTED: without the guard a double tap inserts twice", async () => {
   h.click(); await h.tick();
   assert.equal(h.writes.length, 2, "the planted copy must reproduce the bug");
 });
+
+const ROW = { id: 7, sync_id: "s7", name: "Ana", role: "Crew", phone: "", email: "ana@example.com", notes: null,
+  hourly_rate: 25, pay_type: "HOURLY", per_foot_rate: null, profile_id: null };
+
+test("only what was changed on the sheet is written", async () => {
+  const h = harness({ openEmp: ROW });
+  h.els.e_phone.value = "555";
+  const p = h.click(); await h.tick();
+  assert.deepEqual(h.writes[0].kind.update, { phone: "555" }, "an old pay rate went along with a phone number");
+  h.writes[0].resolve({ data: [{ id: 7 }], error: null }); await p;
+  assert.equal(h.overlay.removed, 1);
+});
+
+test("a rate, a rate taken to zero and a login taken off are still written", async () => {
+  const h = harness({ openEmp: { ...ROW, per_foot_rate: 2, profile_id: "u1" } });
+  h.els.e_hourly_rate.value = "30";
+  const p = h.click(); await h.tick();
+  assert.deepEqual(h.writes[0].kind.update, { hourly_rate: 30, per_foot_rate: 0, profile_id: null });
+  h.writes[0].resolve({ data: [{ id: 7 }], error: null }); await p;
+});
+
+test("control: without the comparison the whole row goes", async () => {
+  const src = grabFn(SRC, "saveEmp").replace("String(v || '') !== String(openEmp[k] || '')", "true");
+  const h = harness({ openEmp: ROW, fnSrc: src });
+  h.els.e_phone.value = "555";
+  h.click(); await h.tick();
+  assert.equal(h.writes[0].kind.update.hourly_rate, 25);
+});
