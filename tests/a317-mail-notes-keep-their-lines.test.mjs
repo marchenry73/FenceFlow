@@ -85,7 +85,7 @@ function harness() {
   const boxes = { current: { value: "" } };
   const ctx = {
     mailThread: { id: "A" }, mailView: { selected: "A" },
-    profile: { id: "u1", company_id: "c1" },
+    profile: { id: "u1", company_id: "c1" }, crypto: { randomUUID: () => "note-id" },
     $: id => (id === "mnt_text" ? boxes.current : null),
     plainError: s => `plain:${s}`,
     mailSyncNote: (m, bad) => notes.push([m, bad]),
@@ -105,7 +105,7 @@ test("a double tap on Add stores the note once, and the box on screen now is cle
   const p1 = h.ctx.add(), p2 = h.ctx.add();
   assert.equal(h.inserts.length, 1, "second tap ignored while the first is out");
   assert.deepEqual(JSON.parse(JSON.stringify(h.inserts[0])), ["mail_thread_notes",
-    { thread_id: "A", company_id: "c1", body: "Gate code 4412\ncall first", author_id: "u1" }]);
+    { id: "note-id", thread_id: "A", company_id: "c1", body: "Gate code 4412\ncall first", author_id: "u1" }]);
   // A redraw while the insert is out: a fresh box carrying the note over.
   const old = h.boxes.current;
   h.boxes.current = { value: old.value };

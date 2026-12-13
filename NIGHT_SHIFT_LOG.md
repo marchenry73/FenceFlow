@@ -3987,3 +3987,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 7 in a616, 12 in a617; every fault was reproduced first. Website, sandboxed: 4987 tests, 4854 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: 2111 tests, 0 failed, 1 ignored; no Kotlin changed.
 - **Not checked:** a browser, a phone, the live database, real mail. No native speaker has read the new Spanish and French sentence.
 - **Android lint gave no result:** `./gradlew lintDebug` got through its analysis, then printed nothing for over 20 minutes and was stopped. Run it alone, with nothing else going, before the app release.
+
+## 2026-12-13, cycle 5: two tabs, one company and one subscription (a618, a619, a620)
+- **What, checkout (a618):** create-checkout-session stores a new Stripe customer only if no other tab has stored one since. After opening a checkout it lists the customer's open ones, keeps the newest, closes the rest, then asks for subscriptions again. If it can't finish that, it closes its own and gives no link.
+- **What, company (a619):** r94 adds a lock per person to `create_company_with_owner`, and hands back a company of the same name that the same owner made in the last ten minutes. NOT applied.
+- **What, email note (a620):** the note keeps one id until the server answers, like the other lists.
+- **What, CI:** `android-tests.yml` runs the Kotlin unit tests.
+- **Strongest argument against:** choosing a plan in a second tab now kills the checkout open in the first, perhaps while the card is being typed. Answer: Stripe says that page expired, and the alternative is paying twice.
+- **Existing tests touched:** a525's stand-in answers the new write. a317's exact row now includes the note's id; that expected value did change.
+- **Tests:** 7 in a618 (5 failed before the fix; 200 orderings of two requests each for one plan and for two), 4 in a619, 6 in a620. Offline suite: 567 files run, 567 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Gates 28/28.
+- **Not checked:** real Stripe, a deployed function, a browser. r94 was only compared with r75 as text: no Postgres here, and installing the throwaway one was refused. The workflow has never run on GitHub.

@@ -332,11 +332,30 @@ Deno.serve(async (req) => {
       customerId = customer.id;
       // Before checkout, and it must land: the guard above finds a second
       // subscription by this id, and nothing has been paid yet.
-      const { error: customerError } = await admin.from("companies")
+      //
+      // Only over the value read above. Another tab may have stored its own
+      // customer since; two customers would hide each tab's checkout, and the
+      // subscription it buys, from the other.
+      const mine = admin.from("companies")
         .update({ stripe_customer_id: customerId }).eq("id", profile.company_id);
+      const { data: stored, error: customerError } = await (knownCustomerId === null
+        ? mine.is("stripe_customer_id", null)
+        : mine.eq("stripe_customer_id", knownCustomerId)).select("id");
       if (customerError) {
         console.error("create-checkout-session: could not store the customer", customerError.message);
         throw new Error(NOTHING_CHANGED);
+      }
+      if (!stored?.length) {
+        const { data: now, error: nowError } = await admin.from("companies")
+          .select("stripe_customer_id").eq("id", profile.company_id).single();
+        if (nowError || !now?.stripe_customer_id) {
+          console.error("create-checkout-session: could not read the other tab's customer", nowError?.message ?? "none");
+          throw new Error(NOTHING_CHANGED);
+        }
+        // The spare one holds nothing. Leaving it behind costs nothing either.
+        await stripe("DELETE", `/customers/${encodeURIComponent(String(customerId))}`)
+          .catch((e) => console.error("create-checkout-session: spare customer not removed", String(e)));
+        customerId = now.stripe_customer_id;
       }
     }
 
@@ -366,11 +385,70 @@ Deno.serve(async (req) => {
       "metadata[plan]": plan,
     });
 
-    return json({ url: session.url });
+    const only = await leaveOneCheckoutOpen(customerId!, session, plan);
+    return "url" in only ? json({ url: only.url }) : json({ error: only.error }, 409);
   } catch (e) {
     return json({ error: String(e instanceof Error ? e.message : e) }, 400);
   }
 });
+
+/** Closes a checkout so it can no longer be paid. One that is already paid or
+ *  expired cannot be closed, and that is not a failure. */
+async function closeCheckout(id: string): Promise<void> {
+  const path = `/checkout/sessions/${encodeURIComponent(id)}`;
+  try {
+    await stripe("POST", `${path}/expire`, {});
+  } catch (e) {
+    // deno-lint-ignore no-explicit-any
+    const now = await stripe("GET", path) as any;
+    if (now?.status !== "complete" && now?.status !== "expired") throw e;
+  }
+}
+
+/** Two open checkouts for one company are two monthly charges waiting to be
+ *  paid: another tab, or one left open an hour ago.
+ *
+ *  Looked at AFTER ours exists, so of two tabs at once at least one sees both.
+ *  The newest stays, the id settling a tie, so both tabs pick the same one.
+ *  Subscriptions are asked for last: a checkout paid before we closed it has
+ *  already become one. If any of this cannot be answered, ours is closed and
+ *  no link is handed out. */
+async function leaveOneCheckoutOpen(
+  customerId: string,
+  // deno-lint-ignore no-explicit-any
+  mine: any,
+  plan: string,
+): Promise<{ url: string } | { error: string }> {
+  const customer = encodeURIComponent(customerId);
+  try {
+    // deno-lint-ignore no-explicit-any
+    const list = await stripe("GET", `/checkout/sessions?customer=${customer}&status=open&limit=100`) as any;
+    // deno-lint-ignore no-explicit-any
+    const others: any[] = (list?.data ?? []).filter((s: any) => s?.mode === "subscription" && s.id !== mine.id);
+    const keep = others.reduce((best, s) =>
+      s.created > best.created || (s.created === best.created && s.id > best.id) ? s : best, mine);
+
+    for (const s of [mine, ...others]) if (s !== keep) await closeCheckout(String(s.id));
+    if (list?.has_more) throw new Error("more open checkouts than one pass can close");
+
+    // deno-lint-ignore no-explicit-any
+    const subs = await stripe("GET", `/subscriptions?customer=${customer}&status=all&limit=100`) as any;
+    // deno-lint-ignore no-explicit-any
+    if ((subs?.data ?? []).some((s: any) => !FINISHED.has(String(s?.status ?? "")))) {
+      await closeCheckout(String(keep.id));
+      return { error: "This company already has a subscription, started a moment ago in another window. " +
+        "No second one was opened. Refresh this page to see it." };
+    }
+    if (keep === mine || keep.metadata?.plan === plan) return { url: keep.url };
+    return { error: "Another window just opened a checkout for a different plan, so this one was closed. " +
+      "Nothing has been charged. Use that window, or try again here." };
+  } catch (e) {
+    console.error("create-checkout-session: could not make sure only one checkout is open", String(e));
+    await closeCheckout(String(mine.id))
+      .catch((again) => console.error("create-checkout-session: checkout left open, link not given out", String(again)));
+    throw new Error(NOTHING_CHANGED);
+  }
+}
 
 /** What to do about a company's subscriptions, decided from Stripe's answer.
  *

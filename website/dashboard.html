@@ -34189,15 +34189,23 @@ async function addThreadNote(){
   const body = el.value.trim();
   if (!body) return;
   mailNoteSaving = t.id;
+  // The same note pressed again after a lost reply keeps its id, so it is
+  // written once: the table refuses the second. a620.
+  const lost = addThreadNote.unanswered;
+  const id = lost && lost.thread === t.id && lost.body === body ? lost.id : crypto.randomUUID();
   let error;
   try {
     ({ error } = await db.from('mail_thread_notes')
-      .insert({ thread_id: t.id, company_id: profile.company_id, body, author_id: profile.id }));
+      .insert({ id, thread_id: t.id, company_id: profile.company_id, body, author_id: profile.id }));
   } catch (e) {
     error = e;
   } finally {
     mailNoteSaving = null;
   }
+  if (error?.code === '23505' && /mail_thread_notes_pkey/.test(error.message || '')) error = null;
+  // No code means nobody answered, so it may have been saved all the same.
+  if (!error) addThreadNote.unanswered = null;
+  else if (!error.code) addThreadNote.unanswered = { thread: t.id, body, id };
   if (error) { mailSyncNote(plainError(String(error.message || error)), true); return; }
   /* Clear the box that is on screen now, not the one read above: the reader
      is rebuilt while the insert is out (labels arriving, an expand), and the
