@@ -394,7 +394,9 @@
   .cal-sum div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 13px}
   .cal-sum b{display:block;font:700 22px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
   .cal-sum span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
-  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  /* minmax(0,..): a plain 1fr grew with its contents, so one long customer
+     name made its weekday three times as wide as the others. */
+  .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
   .cal .dow{font-size:11px;font-weight:700;color:var(--muted);text-align:center;padding:5px 0 7px;text-transform:uppercase;letter-spacing:.5px}
   .cal .day{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:96px;padding:5px 6px;font-size:12px;position:relative}
   /* Weekends recede; the working week is what the calendar is for. */
@@ -413,6 +415,7 @@
   .cal .dnum .hrs{font-weight:600;font-size:10.5px;color:var(--teal-ink);font-variant-numeric:tabular-nums}
   .cal .ev{border-radius:5px;padding:3px 6px;margin-bottom:3px;cursor:pointer;font-size:11px;line-height:1.3;
            overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#fff;display:flex;gap:5px;align-items:baseline}
+  .cal .ev .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .cal .ev .who{font-weight:700;font-size:9.5px;opacity:.85;flex:none}
   .cal .ev:hover{filter:brightness(.92)}
   /* A continuation of a job that started earlier — same colour, quieter. */
@@ -13778,9 +13781,12 @@ function renderUnscheduled(){
          address after it is cut off. The title carries the whole of it --
          without that, the clipped half is simply gone. */
       `<button type="button" class="chip" data-unsched="${esc(String(j.id))}"` +
-      ` title="${esc((j.customer_name || tr('jobUntitled')) + (j.address ? ' \u00b7 ' + j.address : ''))}">` +
+      ` title="${esc((j.customer_name || tr('jobUntitled')) + (j.address ? ' \u00b7 ' + j.address : '')
+        + (askedToCancel(j) ? ' \u00b7 ' + tr('alertCancelRequested') : ''))}">` +
       `${esc(j.customer_name || tr('jobUntitled'))}` +
-      (j.address ? `<span style="color:var(--muted)"> \u00b7 ${esc(String(j.address).split(',')[0])}</span>` : '') +
+      // Giving a day to somebody who has asked to cancel is the wrong next step.
+      (askedToCancel(j) ? `<span style="color:var(--bad,#b3261e)"> \u00b7 ${esc(tr('alertCancelRequested'))}</span>`
+        : j.address ? `<span style="color:var(--muted)"> \u00b7 ${esc(String(j.address).split(',')[0])}</span>` : '') +
       '</button>').join('') + '</div>';
   host.querySelectorAll('[data-unsched]').forEach(b =>
     b.addEventListener('click', () => showJob(b.dataset.unsched)));
@@ -13944,9 +13950,10 @@ function renderCal(){
           +(cont?'':' draggable="true"')
           +' style="background:'+(CAL_STAGE[stage]||'#8A93A3')+((!week && i>=3)?';display:none':'')+'"'
           +' title="'+esc(j.customer_name||tr('jobUntitled'))+' — '+esc(stageLabel(stage))
-          +(crew.length?' — '+esc(crew.map(e=>e.name||tr('jobCrewUnnamed')).join(', ')):'')+(cont?' '+esc(tr('calContinues')):'')+'">'
+          +(crew.length?' — '+esc(crew.map(e=>e.name||tr('jobCrewUnnamed')).join(', ')):'')+(cont?' '+esc(tr('calContinues')):'')
+          +(askedToCancel(j)?' — '+esc(tr('alertCancelRequested')):'')+'">'
           +(emp?'<span class="who">'+esc(initials(emp.name))+(crew.length>1?'+'+(crew.length-1):'')+'</span>':'')
-          +esc(j.customer_name||tr('jobUntitled'))+'</div>';
+          +'<span class="nm">'+(askedToCancel(j)?'\u26a0 ':'')+esc(j.customer_name||tr('jobUntitled'))+'</span></div>';
       }).join('')
       +(hidden>0?'<div class="more" data-day="'+k+'">'+esc(tr('calMoreN', hidden))+'</div>':'')
       +'</div>';

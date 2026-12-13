@@ -58,6 +58,12 @@ test('an error goes once the same thing on the same job works, and not before', 
   assert.equal(els.cancelMsg.className, 'msg err', 'a success tidying itself away does not hide a newer error');
 });
 
+// One long customer name made its weekday three times as wide as the rest.
+test('the seven days of the calendar are one width, whatever is in them', () => {
+  assert.match(html, /\.cal\{display:grid;grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/);
+  assert.match(html, /\.cal \.ev \.nm\{min-width:0;overflow:hidden;text-overflow:ellipsis\}/);
+});
+
 // Discard sat wholly off the left edge of a phone, and Send was cut in half.
 test('the email window wraps its buttons on a phone', () => {
   assert.match(html, /#mailOverlay \.sheet-foot\{flex-wrap:wrap\}/);

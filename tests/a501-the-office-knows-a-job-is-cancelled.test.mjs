@@ -195,7 +195,7 @@ test("backlog, materials waiting, the undated list and the work views leave it o
 
   const els = {};
   const $ = (id) => (els[id] ||= { style: {}, innerHTML: "", textContent: "", querySelectorAll: () => [] });
-  load(["renderUnscheduled"], { $, jobs: [live, gone], d: (x) => new Date(x), esc: String, tr: (k) => k, showJob() {} }).renderUnscheduled();
+  load(["renderUnscheduled"], { $, jobs: [live, gone], d: (x) => new Date(x), esc: String, tr: (k) => k, showJob() {}, askedToCancel: () => false }).renderUnscheduled();
   assert.equal(els.calUnschedN.textContent.trim(), "1");
 
   for (const [view, when] of [["UNSCHEDULED", null], ["WEEK", iso(Date.now() + 60e3)]]) {

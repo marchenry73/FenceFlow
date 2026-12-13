@@ -107,6 +107,7 @@ console.log("\n4. THE LIST ITSELF, RUN FOR REAL");
     customer_name: o.name, address: o.address || null,
     scheduled_date: o.when || null,
     quote_approved_at: o.sold, created_at: o.sold, ...o });
+  let asked = false;
   const jobs = [
     job({ id: "new", name: "Jo Nguyen", address: "55 Sandpiper Way, Riverview, FL 33578", sold: "2026-11-20T00:00:00Z" }),
     job({ id: "old", name: "Makayla Brown", address: "14 Oak Ridge Dr, Riverview, FL 33578", sold: "2026-09-02T00:00:00Z" }),
@@ -115,7 +116,7 @@ console.log("\n4. THE LIST ITSELF, RUN FOR REAL");
   ];
   const scope = {
     $: el, esc: (x) => String(x == null ? "" : x), tr: (k) => k,
-    d: (x) => new Date(x), jobs, showJob: () => {},
+    d: (x) => new Date(x), jobs, showJob: () => {}, askedToCancel: (j) => j.id === "old" && asked,
   };
   const P = load(["renderUnscheduled"], scope);
   P.renderUnscheduled();
@@ -141,6 +142,13 @@ console.log("\n4. THE LIST ITSELF, RUN FOR REAL");
     visible.includes("14 Oak Ridge Dr") && !visible.includes("Riverview"),
     visible.slice(0, 300));
   ok("4i", "each chip opens its job", /data-unsched="old"/.test(h));
+
+  asked = true;
+  P.renderUnscheduled();
+  const held = els.calUnsched.innerHTML.replace(/ title="[^"]*"/g, "");
+  ok("4i2", "somebody who asked to cancel is marked, not offered as a job to book",
+    (held.match(/alertCancelRequested/g) || []).length === 1 && !held.includes("14 Oak Ridge Dr") && held.includes("55 Sandpiper Way"), held);
+  asked = false;
 
   // Now with nothing undated at all.
   const els2 = {};
