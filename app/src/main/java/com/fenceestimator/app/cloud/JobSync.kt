@@ -687,6 +687,7 @@ object JobSync {
         repository.updateJobAtomically(pushed.id) { current ->
             val next = jobAfterPush(pushed, current, returned, keepMoney) ?: return@updateJobAtomically null
             adoptedWhole = current.updatedAt == pushed.updatedAt
+            if (adoptedWhole) sentRows.remove(pushed.syncId)
             if (adoptedWhole) finish(returned, next) else next
         }
         return adoptedWhole
@@ -698,6 +699,16 @@ object JobSync {
      * each one once, not on every pass until they restart the app.
      */
     private val reportedRefusals: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /**
+     * What this phone last sent for each job ([ownSend]), written down before
+     * the request leaves, by sync id. Kept until the cloud's copy has been
+     * taken whole: typing on while a push was out, or after its reply was
+     * lost, left this phone's own words in the cloud looking like somebody
+     * else's ([creditingOwnSend]). Lost with the process, which costs no more
+     * than it did before this existed.
+     */
+    private val sentRows = java.util.concurrent.ConcurrentHashMap<String, Map<String, JsonElement?>>()
 
     /**
      * @param jobScope which jobs this person may see ([JobAccess.askJobScope]),
@@ -792,7 +803,7 @@ object JobSync {
             // one. Said on the row, for the day the answer changes.
             if (scope == MoneyScope.DENIED) repository.markJobsMoneyless()
 
-            val localJobs = repository.getAllJobs()
+            val jobsAsRead = repository.getAllJobs()
 
             // Three reads for the whole sync rather than three per job. The
             // same shape JobsViewModel uses for the home screen, and for the
@@ -920,6 +931,23 @@ object JobSync {
             /** What the cloud's row says about [job], gaps filled from here as a pull would fill them. */
             fun cloudSays(cloud: CloudJob, job: Job): JsonObject =
                 snapshotOf(withCloudRefs(cloud, cloud.mergeOnto(job, keepMoney = scope != MoneyScope.ALLOWED)))
+
+            /**
+             * [job] with what this phone's last send put in the cloud counted
+             * as its own ([creditingOwnSend]), on disk too so the pull below
+             * sees it. Only the snapshots are written, onto the row as it is now.
+             */
+            suspend fun creditLanded(job: Job, cloud: CloudJob?): Job {
+                val sent = sentRows[job.syncId] ?: return job
+                if (cloud == null || cloud.deletedAt != null) return job
+                val credited = job.creditingOwnSend(sent, snapshotOf(withCloudRefs(cloud, cloud.toLocalJob())))
+                if (credited == job) return job
+                repository.updateJobAtomically(job.id) {
+                    it.copy(crewBase = credited.crewBase, moneyBase = credited.moneyBase)
+                }
+                return credited
+            }
+            val localJobs = jobsAsRead.map { creditLanded(it, cloudBySyncId[it.syncId]) }
 
             /**
              * [job] as it will stand at the end of this pass, for working out
@@ -1317,6 +1345,7 @@ object JobSync {
                         // cloud goes up at the price that was signed, not at a
                         // recompute from the moment the signal came back.
                         val insertTotal = JobMoney.anchoredTotal(job, ordersByJob[job.id].orEmpty()) ?: totalFor(job)
+                        snapshotOf(job).let { sentRows[job.syncId] = ownSend(it.keys, it) }
                         val written = SupabaseModule.client.postgrest.from("jobs").insert(job.toCloud(companyId, insertTotal, job.assignedEmployeeId?.let { employeeSyncById[it] }, job.preferredManufacturerId?.let { manufacturerSyncById[it] })) {
                             // The row as the insert left it, triggers and
                             // all, from the same statement -- see adoptPushedRow.
@@ -1369,6 +1398,7 @@ object JobSync {
                         val rowIn = buildCrewSaveJobPayload(
                             payload, mayReschedule = mayReschedule, onlyKeys = crewChangedKeys(current, base)
                         )
+                        sentRows[job.syncId] = ownSend(rowIn.keys, current)
                         val accepted = runCatching {
                             SupabaseModule.client.postgrest.rpc(
                                 "crew_save_job",
@@ -1506,6 +1536,7 @@ object JobSync {
                     // Not the whole row: a column this phone never touched and
                     // somebody else has changed since stays theirs.
                     val rowOut = ownerRow(payload, job, cloudJob)
+                    sentRows[job.syncId] = ownSend(rowOut.keys, snapshotOf(job))
                     val written = SupabaseModule.client.postgrest.from("jobs").update(rowOut) {
                         // The row as the update left it, triggers and all,
                         // from the same statement -- see adoptPushedRow.
@@ -1633,6 +1664,7 @@ object JobSync {
                     // the damage was latent rather than absent; fixing the
                     // parsing without fixing this would have armed it.
                     repository.updateJobFromCloud(next)
+                    sentRows.remove(local.syncId)
                     if (com.fenceestimator.app.data.jobHoldsUnpushedEdit(local)) {
                         tellOfClash(local, lostInClash(snapshotBase(local), lost = snapshotOf(local), stands = snapshotOf(next)))
                     }
@@ -2381,6 +2413,38 @@ internal fun Job.withSnapshot(snapshot: JsonObject, keepMoney: Boolean): Job {
 /** Both halves of what [job] looked like when this phone last took the cloud's copy; null when not known. */
 internal fun snapshotBase(job: Job): JsonObject? =
     decodeSnapshot(job.crewBase)?.let { JsonObject(it + decodeSnapshot(job.moneyBase).orEmpty()) }
+
+/**
+ * What a push of [keys] puts in the cloud, as column to the value
+ * [current] (the row's snapshot) gives it. Null is a column sent empty.
+ */
+internal fun ownSend(keys: Set<String>, current: JsonObject): Map<String, JsonElement?> =
+    keys.filterTo(HashSet()) { it !in SNAPSHOT_SKIPPED_KEYS }.associateWith { current[it] }
+
+/**
+ * This row with the columns of [sent] that the cloud now holds ([cloudSays])
+ * recorded in its snapshot, so they read as this phone's own and not as a
+ * change somebody else made. The edit clock does not move.
+ *
+ * Without it, carrying on typing while a push was out left a note saying two
+ * people had changed the job, and after a lost reply this phone's own earlier
+ * words came back over the newer ones. Anything the cloud holds differently is
+ * left out: that is somebody else's, or never landed.
+ *
+ * A job with no snapshot is left alone unless it was never in step with the
+ * cloud, which makes it one this phone made and whose first reply was lost.
+ */
+internal fun Job.creditingOwnSend(sent: Map<String, JsonElement?>, cloudSays: JsonObject): Job {
+    val base = snapshotBase(this) ?: if (lastSyncedAt == null) JsonObject(emptyMap()) else return this
+    val moneyKnown = crewBase == null || SHARED_MONEY_KEYS.any { it in base }
+    val landed = sent.filter { (key, value) ->
+        cloudSays[key] == value && base[key] != value && (moneyKnown || key !in SHARED_MONEY_KEYS)
+    }
+    if (landed.isEmpty()) return this
+    val next = LinkedHashMap<String, JsonElement>(base)
+    landed.forEach { (key, value) -> if (value == null) next.remove(key) else next[key] = value }
+    return withSnapshot(JsonObject(next), keepMoney = moneyBase == NO_MONEY_HERE)
+}
 
 /** [snapshot] without the money when [base] has none: then nobody can tell who changed it. */
 private fun comparableWith(base: JsonObject, snapshot: JsonObject): JsonObject =

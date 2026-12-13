@@ -13453,14 +13453,23 @@ async function applyJobBatch(patch, question, done){
   // A list left open shows old days and old crew, and a batch wrote over what
   // somebody else had set since without a word. Those jobs are named in the
   // question, with what they say now. a622.
-  const theirs = await changedSinceLoaded();
-  const ok = await ask({
-    title: question,
-    body: [tr('jobBatchAskBody', jobsCountWords(ids.length)),
-      ...(theirs.length ? ['', tr('jobBatchClash'), ...theirs] : [])].join('\n'),
-    confirmLabel: tr('jobBatchAskBtn', ids.length),
-    danger: theirs.length > 0,
-  });
+  //
+  // One question at a time: there is one dialog, and the read before it leaves
+  // a gap. A date picked in that gap put a second question over the first, and
+  // a single Yes answered both. a624.
+  if(applyJobBatch.asking) return false;
+  applyJobBatch.asking = true;
+  let theirs, ok;
+  try {
+    theirs = await changedSinceLoaded();
+    ok = await ask({
+      title: question,
+      body: [tr('jobBatchAskBody', jobsCountWords(ids.length)),
+        ...(theirs.length ? ['', tr('jobBatchClash'), ...theirs] : [])].join('\n'),
+      confirmLabel: tr('jobBatchAskBtn', ids.length),
+      danger: theirs.length > 0,
+    });
+  } finally { applyJobBatch.asking = false; }
   if(!ok){
     if(theirs.length) await loadAll();   // the list now shows their version
     return false;

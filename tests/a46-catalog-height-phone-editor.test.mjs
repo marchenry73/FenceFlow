@@ -368,7 +368,8 @@ const GROUPS = {
     const db = stripCode(s.appdb);
     if (!/ALTER TABLE `material_items` ADD COLUMN `heightFt` REAL"/.test(db)) f.push("no Room migration adds heightFt");
     if (!/MIGRATION_48_49|SchemaV49/.test(db)) f.push("schema 49 is not wired");
-    if (!/materialDao\.update\(item\.copy\(lastUpdated = System\.currentTimeMillis\(\)\)\)/.test(stripCode(s.repo))) f.push("updateMaterialItem no longer bumps lastUpdated, the clock the push compares");
+    if (!/materialDao\.update\(item\.copy\(lastUpdated = clockAfter\(item\.lastUpdated\)\)\)/.test(stripCode(s.repo))) f.push("updateMaterialItem no longer bumps lastUpdated, the clock the push compares");
+    if (!/fun clockAfter\(carried: Long, now: Long = System\.currentTimeMillis\(\)\): Long = maxOf\(now, carried \+ 1\)/.test(stripCode(s.repo))) f.push("an edit's clock can fall behind the row it changes");
     const sync = stripCode(s.sync);
     const push = braceBody(sync, /private suspend fun pushCatalog\(repository: Repository, companyId: String\): Int \{/);
     if (!/heightFt = it\.heightFt/.test(push)) f.push("pushCatalog does not send heightFt");
@@ -608,7 +609,8 @@ test("TEETH: every group fails on a mutant of what it guards", () => {
   // the hops
   fails("hops", mutate(SRC, "sync", "heightFt = it.heightFt", "heightFt = null"));
   fails("hops", mutate(SRC, "sync", /@SerialName\("height_ft"\) val heightFt: Float\? = null/, '@SerialName("height") val heightFt: Float? = null'));
-  fails("hops", mutate(SRC, "repo", "materialDao.update(item.copy(lastUpdated = System.currentTimeMillis()))", "materialDao.update(item)"));
+  fails("hops", mutate(SRC, "repo", "materialDao.update(item.copy(lastUpdated = clockAfter(item.lastUpdated)))", "materialDao.update(item)"));
+  fails("hops", mutate(SRC, "repo", "maxOf(now, carried + 1)", "now"));
   fails("hops", mutate(SRC, "appdb", '"ALTER TABLE `material_items` ADD COLUMN `heightFt` REAL"', '"ALTER TABLE `material_items` ADD COLUMN `height` REAL"'));
   fails("hops", mutate(SRC, "engine", "c.heightFt == run.panelHeightFt ||", "c.coversFt == run.panelHeightFt ||"));
   // the limitation pair

@@ -37,6 +37,11 @@
 - [x] (cycle 5, a619) Two tabs could make two companies. `supabase_r94_one_person_makes_one_company.sql` makes them wait for each other, and a retry after a lost reply gets the company already made. NOT applied, and never run on a Postgres: installing the throwaway one was refused. OWNER: run it. By eye afterwards, with a throwaway account: "Create my company" in two tabs.
   - [ ] (cycle 5) Joining by code or invitation doesn't take that lock, so joining in one tab while creating in another can still cross. Very rare.
 
+- [x] (cycle 8 review, OwnEditsAreNotSomebodyElsesTest) A phone whose clock ran behind the server lost edits without a word: a change made soon after a sync looked older than the copy just taken, so it was never sent and the next sync replaced it. Jobs, fences, price tiers and catalog prices. An edit is now always stamped later than the copy it changes. Needs the same app build. To try: set a test phone 5 minutes slow, sync, change a note, sync again.
+- [x] (cycle 8 review, same test) Faults in cycles 6 and 7, not released: typing on while a sync was out left a false "two people changed the same thing" note. After a lost reply, the phone's own earlier words came back over the newer ones; on a brand new job, everything typed since was lost. The phone now knows its own sends. That memory is gone if the app is killed in between.
+- [x] (cycle 8 review, a624) Fault in a622, not live: picking a crew and then a date on the Jobs list before the first question appeared put two questions on one dialog, and a single Yes did both. One question at a time now; the second pick is ignored. Same website deploy.
+- [ ] (cycle 8) Fence joins and photos use the phone's clock too and were not changed. Read, not tested.
+
 **2. Asked for, not finished**
 - [ ] (c) Charging the saved card when a job is completed: the server reads `companies.auto_charge_balance`, but no screen sets it. Needs a switch, and consent wording the owner approves.
 - [ ] (c) Google sign-in: in the web office, not in the app.
@@ -67,7 +72,7 @@
 
 ## State, 12 December 2026, 19:30
 
-- Next free numbers: test file a624, SQL file r95.
+- Next free numbers: test file a625, SQL file r95.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - The afternoon of 12 December, LIVE that evening: a603 to a611, the a532 additions, r92 and r93 (both applied), send-follow-ups, and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
 - The app went to the owner's company only. Everyone else is still on 1.1350.

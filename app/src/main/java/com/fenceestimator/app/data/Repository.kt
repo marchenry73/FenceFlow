@@ -56,6 +56,21 @@ internal fun jobHoldsUnpushedEdit(job: Job): Boolean =
     job.lastSyncedAt == null || job.updatedAt > job.lastSyncedAt
 
 /**
+ * The time to stamp on an edit made here to [job]: [now], but always past the
+ * clock the job already carries.
+ *
+ * That clock is the server's after a sync. On a phone running even a little
+ * behind it, the device's own time was older than the copy just taken, so the
+ * edit did not count as one ([jobHoldsUnpushedEdit]), was never sent, and the
+ * next copy from the cloud replaced it without a word.
+ */
+internal fun editClock(job: Job, now: Long = System.currentTimeMillis()): Long =
+    clockAfter(maxOf(job.updatedAt, job.lastSyncedAt ?: 0L), now)
+
+/** [editClock]'s rule for anything else compared with the cloud by its clock: a fence, a tier, a price. */
+internal fun clockAfter(carried: Long, now: Long = System.currentTimeMillis()): Long = maxOf(now, carried + 1)
+
+/**
  * What happened when a crew member tapped End Break, spelled out so the
  * screen can say why nothing was saved instead of guessing from a null.
  */
@@ -268,7 +283,7 @@ class Repository(private val db: AppDatabase) {
     suspend fun createJob(job: Job): Long =
         guardWrite("createJob", bypass = GuestMarker.isGuestSeeded(job)) { jobDao.insert(job) }
     suspend fun updateJob(job: Job) =
-        guardWrite("updateJob") { jobDao.update(job.copy(updatedAt = System.currentTimeMillis())) }
+        guardWrite("updateJob") { jobDao.update(job.copy(updatedAt = editClock(job))) }
 
     /**
      * Writes a job pulled from the cloud WITHOUT touching updatedAt -- the
@@ -551,7 +566,7 @@ class Repository(private val db: AppDatabase) {
      */
     suspend fun recordSignedAcceptance(signed: Job) = guardWrite("recordSignedAcceptance") {
         db.withTransaction {
-            jobDao.update(signed.copy(updatedAt = System.currentTimeMillis()))
+            jobDao.update(signed.copy(updatedAt = editClock(signed)))
             changeOrderDao.markAllInAcceptedTotal(signed.id)
         }
     }
@@ -697,7 +712,9 @@ class Repository(private val db: AppDatabase) {
     }
     /** A user edit, so this phone's clock moves. */
     suspend fun updateFenceRun(run: FenceRun) = guardWrite("updateFenceRun") {
-        fenceRunDao.update(run.copy(updatedAt = System.currentTimeMillis()))
+        // Undo hands back an older copy, so the clock on disk counts too.
+        val stored = fenceRunDao.getById(run.id)?.updatedAt ?: 0L
+        fenceRunDao.update(run.copy(updatedAt = clockAfter(maxOf(run.updatedAt, stored))))
     }
     /**
      * The pull half of fence-run sync. Stores the row exactly as handed in --
@@ -1043,7 +1060,7 @@ class Repository(private val db: AppDatabase) {
         materialDao.insert(item.copy(lastUpdated = System.currentTimeMillis()))
     }
     suspend fun updateMaterialItem(item: MaterialItem) = guardWrite("updateMaterialItem") {
-        materialDao.update(item.copy(lastUpdated = System.currentTimeMillis()))
+        materialDao.update(item.copy(lastUpdated = clockAfter(item.lastUpdated)))
     }
     /**
      * The pull half of catalog sync. Stores the row exactly as handed in --
@@ -1299,7 +1316,7 @@ class Repository(private val db: AppDatabase) {
     fun observePricingTiers(): Flow<List<PricingTier>> = pricingTierDao.observeAll()
     /** A user edit (including the initial creation of a new tier), so this phone's clock moves. */
     suspend fun savePricingTier(tier: PricingTier): Long = guardWrite("savePricingTier") {
-        val stamped = tier.copy(updatedAt = System.currentTimeMillis())
+        val stamped = tier.copy(updatedAt = clockAfter(tier.updatedAt))
         if (stamped.id == 0L) pricingTierDao.insert(stamped) else { pricingTierDao.update(stamped); stamped.id }
     }
     /**
@@ -1386,7 +1403,7 @@ class Repository(private val db: AppDatabase) {
         }
         openJobs.forEach { job ->
             jobDao.update(
-                job.copy(assignedEmployeeId = reassignTo, updatedAt = System.currentTimeMillis())
+                job.copy(assignedEmployeeId = reassignTo, updatedAt = editClock(job))
             )
         }
         employeeDao.update(

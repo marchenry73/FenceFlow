@@ -4024,3 +4024,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
   - **Strongest argument against:** it tells, it does not ask, so the lost value has to be typed again. Answer: a sync runs with nobody looking at the screen, and the value is in the note.
   - **Tests:** 7 new. Website: 5031 tests, 4898 pass, 0 fail, 130 skipped, 3 todo. Android: the full run passes. No existing test touched. Gates not run again: no page changed since the 28/28.
   - **Not checked:** the note on a real phone or in a browser, or that the server takes it (it uses the same path as the crew's notes). No native speaker has read the new Spanish and French.
+
+## 2026-12-13, cycle 8: independent review of the night (OwnEditsAreNotSomebodyElsesTest, a624)
+- **Read:** the night's phone changes and dashboard.html in full, create-checkout-session and r94. The test files only where a fix touched them. The 12 December afternoon work was not reviewed again.
+- **What, slow clock:** `editClock` and `clockAfter` in Repository.kt stamp an edit past the clock its row already carries. Before, a phone behind the server lost edits to jobs, fences, tiers and catalog prices. This fault is older than tonight.
+- **What, own sends:** JobSync keeps what it last sent per job (`sentRows`, in memory) and `creditingOwnSend` counts it as this phone's own once the cloud holds it. Before, cycle 7's clash note could blame a second person for one person's typing, and cycle 6's merge could put older words back after a lost reply.
+- **What, batch (a624):** `applyJobBatch` asks one question at a time. a622 had put a read before the question, which left a gap.
+- **Strongest argument against:** an edit always stamped later means a phone with a slow clock now wins clashes it used to lose. Answer: it really was the later edit of the copy it changed, and a clash leaves a note.
+- **Existing test touched:** a46 pinned the old spelling of the catalog clock in a check and in its mutant. Both now name the new one, and a mutant was added for a clock that falls behind.
+- **Tests:** 9 new Kotlin, 3 new website; the old fault is planted in both files. Android: the full run passes (2160 tests, 1 skipped). Website, sandboxed: 0 fail. Gates 28/28.
+- **Not checked:** a phone, two devices, a browser, the live database. Android lint was not run.
