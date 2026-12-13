@@ -13776,6 +13776,19 @@ async function rescheduleJobToDate(jobId, iso){
   return { moved: !!(data && data.length) };
 }
 
+/** A calendar left open all morning shows old days, and a drag wrote over a
+    day somebody else had set since without a word. The day stored now, when
+    it is not the one this calendar shows; null when it is, or when it cannot
+    be read (the move itself then says what is wrong). a621. */
+async function dateChangedMeanwhile(job){
+  const at = v => v ? new Date(v).getTime() : 0;
+  try {
+    const { data, error } = await db.from('jobs').select('scheduled_date').eq('id', job.id).maybeSingle();
+    if (error || !data || at(data.scheduled_date) === at(job.scheduled_date)) return null;
+    return { date: data.scheduled_date };
+  } catch (e) { return null; }
+}
+
 /* The sold jobs with no date on them. Sold is the same test used
    everywhere else on this page -- ACCEPTED or COMPLETED -- so a draft
    nobody has quoted yet does not show up here demanding a day. */
@@ -14046,6 +14059,14 @@ function renderCal(){
       const [ny,nm,nd]=dayEl.dataset.date.split('-').map(Number);
       const next=new Date(ny, nm-1, nd, hh, mm);
       const iso=next.toISOString();
+      const theirs = await dateChangedMeanwhile(job);
+      if(theirs){
+        job.scheduled_date=theirs.date;
+        renderCal();
+        msg('calMsg', tr('calMoveClash', job.customer_name || tr('jobUntitled'),
+          theirs.date ? d(theirs.date).toLocaleDateString(dateLocale(), { dateStyle:'medium' }) : tr('jobClashEmpty')), 'err');
+        return;
+      }
       const { moved, error } = await rescheduleJobToDate(job.id, iso);
       if(error){
         console.error(error);

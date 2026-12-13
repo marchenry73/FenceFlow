@@ -2040,6 +2040,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     alertPrefSaveFailed:'Not saved \u2014 this switch will come back at the next reload.',
     calMoveFailed:'That date was not saved: %s',
     calMoveRefused:'The server did not take that move, so the job is back where it was. Reload and try again.',
+    calMoveClash:'%s: somebody else changed the day while this calendar was open. It now says: %s. Your move was not saved. Drag it again if you still want it.',
     desktopAlertsBlocked:'Blocked in this browser — allow notifications for this site to turn it back on.',
     desktopAlertsOn:'On — this browser will pop up a notification for a critical or urgent item while this tab is in the background.',
     desktopAlertsEnableBtn:'Turn on desktop alerts',

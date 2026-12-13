@@ -14,7 +14,8 @@
 - [ ] Payments already recorded through those two windows may be 1000 times too small. Look for hand-recorded payments under $10.
 - [x] (cycle 2) Admin screen on the phone: a monthly price typed as `$99` or `1,250` was sent as "no change" and nothing said so. The catalog's "covers feet" box dropped what it could not read, so a panel width typed `6ft` became no width and the estimate could count the wrong number of panels. Both now read it or refuse it. Same for the house box on the drawing. `0,125` is an eighth, not 125. ThousandsCommaTest. Needs an app build. By eye: type `6ft` in a panel's width in the catalog, and `1.2.3` in a house marker's width, en/es/fr, light and dark.
 - [x] (cycle 3, a615) Two people editing the same field of one job: the last save won, with no warning. Save on the office job sheet now reads the edited fields again, shows what the other person put there, and asks. No SQL. OWNER: deploy the website. By eye: open one job in two windows, change the notes in both, save both; light and dark, at 360px, en/es/fr.
-  - [ ] (cycle 3) Not covered: the phone, the new client wizard and the calendar. Two saves in the same second can still cross.
+  - [x] (cycle 5, a621) Calendar: dragging a job over a day somebody else had set meanwhile undid theirs without a word. It now keeps theirs, shows it and says so. No SQL, same website deploy. By eye: that red line above the calendar, light and dark, at 360px, en/es/fr.
+  - [ ] (cycle 3) Not covered: the phone, the new client wizard, and the date and crew set on several jobs at once from the Jobs list. Two saves in the same second can still cross.
 - [x] (cycle 2, a614) A lost reply followed by a retry added a fence run twice, in the new client wizard and the satellite tool, and the customer was quoted for both. The form now keeps one id until the server answers. No SQL: the function already took an id, and the table already refuses a second one. OWNER: deploy the website. By eye: the red line when the run was changed between tries, light and dark, at 360px, en/es/fr.
 - [x] (cycle 2, a615) The same fault made a new client's job twice, charged a delivery fee to a job twice, and added a part to the catalog twice from the estimate step. Same deploy, no SQL.
 - [x] (cycle 3, a614) The rest of the office had it too: punch list items, suppliers, tiers, catalog items, crew, build templates, the starter catalog and the starter tiers. Fixed, same deploy, no SQL. A mail template could not double, but showed the database's own words; it now says the name is taken. By eye: that red line in Settings, en/es/fr.
@@ -56,6 +57,7 @@
 
 ## State, 12 December 2026, 19:30
 
+- 13 December, about 4am: everything below through a621 and a630 is merged and the WEBSITE is live. Still waiting on the owner: deploy create-checkout-session (a618), run r94 (a619), and run supabase_admin_drift_mark_seen_patch.sql, without which staff cannot mark another company's pricing difference as seen. Business name, phone, email and licence typed on the PHONE reach company_settings but not companies, so quote pages keep the old ones.
 - Next free numbers: test file a631, SQL file r95.
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - The afternoon of 12 December, LIVE that evening: a603 to a611, the a532 additions, r92 and r93 (both applied), send-follow-ups, and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
