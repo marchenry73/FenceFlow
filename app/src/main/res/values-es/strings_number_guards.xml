@@ -16,4 +16,6 @@
     <string name="num_kept_last_good">No guardado. Se sigue usando %1$s.</string>
     <string name="num_calibration_refused_title">Escala no definida</string>
     <string name="num_gate_width_refused">No se añadió el portón.</string>
+    <string name="num_name_needed">Escriba primero un nombre.</string>
+    <string name="num_amount_refused">Escriba un importe simple, como 12.50. No puede ser menor que cero.</string>
 </resources>

@@ -29,4 +29,6 @@
     <string name="num_kept_last_good">Not saved. Still using %1$s.</string>
     <string name="num_calibration_refused_title">Scale not set</string>
     <string name="num_gate_width_refused">The gate was not added.</string>
+    <string name="num_name_needed">Give it a name first.</string>
+    <string name="num_amount_refused">Type a plain amount, like 12.50. It cannot be below zero.</string>
 </resources>

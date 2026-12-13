@@ -574,8 +574,11 @@ private fun EditItemDialog(
     // The dropdowns build their text outside composition, so resolve through Context.
     val context = LocalContext.current
 
+    // A blank price is not a free one, so here an empty box is a mistake too.
+    fun typedPrice(): Double? = if (priceText.isBlank()) null else com.fenceestimator.app.ui.components.typedAmount(priceText)
+
     fun currentEdits(): MaterialItem {
-        val price = priceText.replace(',', '.').toDoubleOrNull() ?: item.unitPrice
+        val price = typedPrice() ?: item.unitPrice
         // A row that carries a real source (an invoice reference) keeps it while its price is unchanged.
         // Saving a size or a name used to overwrite it with the bare word "Confirmed", and the reference
         // was the only record of where that price came from. A changed price no longer matches that
@@ -600,7 +603,8 @@ private fun EditItemDialog(
             // this form is taller than a short phone leaves an AlertDialog room for. Without it the
             // fields at the bottom (taxable, price confirmed, duplicate) can be pushed out of reach.
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.cat_name)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.cat_name)) },
+                    supportingText = if (name.isBlank()) { { Text(stringResource(R.string.num_name_needed)) } } else null, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(Space.sm))
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text(stringResource(R.string.est_unit)) }, modifier = Modifier.weight(1f))
@@ -721,7 +725,10 @@ private fun EditItemDialog(
                         OutlinedButton(
                             onClick = {
                                 val problem = heightProblem(role, heightFtText, item.heightFt)
-                                if (problem != null) {
+                                if (typedPrice() == null) {
+                                    // It used to copy the OLD price and say nothing.
+                                    priceError = true
+                                } else if (problem != null) {
                                     heightProblemShown = problem
                                 } else {
                                     val target = duplicateTarget ?: otherManufacturers.first()
@@ -744,8 +751,8 @@ private fun EditItemDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                val priceBad = priceText.replace(',', '.').toDoubleOrNull() == null
+            Button(enabled = name.isNotBlank(), onClick = {
+                val priceBad = typedPrice() == null
                 val problem = heightProblem(role, heightFtText, item.heightFt)
                 if (priceBad) priceError = true
                 if (problem != null) heightProblemShown = problem

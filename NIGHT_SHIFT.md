@@ -1,6 +1,6 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## State, 12 December 2026, 17:30 (read this first)
+## State, 12 December 2026, 19:30 (read this first)
 
 - Everything below marked done before 14:00 is merged and LIVE, r82 to r91 included. Their "OWNER: deploy" notes are finished.
 - This afternoon, committed and NOT live: a603 to a605, the a532 additions, r92 (NOT APPLIED), and the app fixes (a cancelled job is no sale; sending a quote again keeps a yes; the sync stops sending when the sign-in lapses).
@@ -14,6 +14,8 @@
 - [x] A customer's online no is no longer overwritten by an edit on a phone that missed it (`statusToPush`, `cloudMovedOn` from `lastSyncedAt`). Not tried on a phone.
 - The office was opened in a real browser on a made-up company (desktop, tablet, 360px; en/es/fr). Fixed, NOT live: every tab slid sideways on a phone, the Jobs list cut its prices off, the email window's Discard was off the screen, small buttons, an untranslated search box, an old error staying up after the thing worked (a609).
 - New client wizard walked end to end. Fixed, NOT live (a610): a typed run was dropped by Next; "Change Fence line" or "Change Pricing" went back to Send at the OLD price; no templates was a dead end.
+- Office, NOT live: What to buy leaves out a customer who asked to cancel and says so; the calendar marks them, and its days keep one width; a crew member needs a name; a window that saves takes its own old warning down.
+- Phone, NOT built as a version: typed money goes through `ui/components/TypedAmount.kt`. `25/hr` was saved as $0 pay, `15%` as a 0% markup, `1,250` as $1.25, and `25,5` as 255 on supplier prices. Use it for any new amount box; never `toDoubleOrNull() ?: 0.0`. Crew, supplier, tier and catalog windows need a name.
 - [ ] New client wizard: "Change Build" from the Send step does nothing to runs already added (they keep the old type and colour), and the screen does not say so.
 
 ## Inventory 2026-12-12

@@ -1061,7 +1061,7 @@ internal fun AddExpenseDialog(onConfirm: (ExpenseCategory, String, Double) -> Un
     var description by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
-    val amount = amountText.toDoubleOrNull() ?: 0.0
+    val amount = com.fenceestimator.app.ui.components.typedAmount(amountText) ?: 0.0
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1311,8 +1311,11 @@ internal fun AddChangeOrderDialog(
     var costText by remember { mutableStateOf(existing?.additionalCost?.takeIf { it > 0 }?.toString() ?: "") }
     var materialText by remember { mutableStateOf(existing?.materialCost?.takeIf { it > 0 }?.toString() ?: "") }
 
-    val cost = costText.toDoubleOrNull() ?: 0.0
-    val materials = materialText.toDoubleOrNull() ?: 0.0
+    val cost = com.fenceestimator.app.ui.components.typedAmount(costText) ?: 0.0
+    // Refused, not read as zero: "1,250" of materials used to be recorded as none.
+    val typedMaterials = com.fenceestimator.app.ui.components.typedAmount(materialText)
+    val typedFeet = com.fenceestimator.app.ui.components.typedAmount(feetText)
+    val materials = typedMaterials ?: 0.0
     val materialsTooHigh = materials > cost && cost > 0.0
 
     AlertDialog(
@@ -1328,6 +1331,8 @@ internal fun AddChangeOrderDialog(
                 OutlinedTextField(
                     value = feetText, onValueChange = { feetText = it },
                     label = { Text(stringResource(R.string.jd_additional_feet)) },
+                    isError = typedFeet == null,
+                    supportingText = if (typedFeet == null) { { Text(stringResource(R.string.num_amount_refused)) } } else null,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1342,7 +1347,8 @@ internal fun AddChangeOrderDialog(
                 OutlinedTextField(
                     value = materialText, onValueChange = { materialText = it },
                     label = { Text(stringResource(R.string.jd_of_that_materials)) },
-                    isError = materialsTooHigh,
+                    isError = materialsTooHigh || typedMaterials == null,
+                    supportingText = if (typedMaterials == null) { { Text(stringResource(R.string.num_amount_refused)) } } else null,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1367,7 +1373,7 @@ internal fun AddChangeOrderDialog(
                 onClick = {
                     onConfirm(
                         description,
-                        feetText.toDoubleOrNull() ?: 0.0,
+                        typedFeet ?: 0.0,
                         cost,
                         materials
                     )
@@ -1376,7 +1382,8 @@ internal fun AddChangeOrderDialog(
                 // this accepted a signed change order charging nothing: extra
                 // work authorised on the job, counted into the contract total
                 // at $0, and billed for nothing. Same gate as RefundControl.
-                enabled = description.isNotBlank() && cost > 0.0 && !materialsTooHigh
+                enabled = description.isNotBlank() && cost > 0.0 && !materialsTooHigh &&
+                    typedMaterials != null && typedFeet != null
             ) { Text(stringResource(if (existing == null) R.string.action_add else R.string.action_save)) }
         },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
@@ -1416,7 +1423,7 @@ internal fun RefundControl(job: Job, contractTotal: Double, viewModel: JobDetail
             mutableStateOf(if (overpaid > 0.005) "%.2f".format(java.util.Locale.US, overpaid) else "")
         }
         var reason by remember { mutableStateOf("") }
-        val amount = amountText.toDoubleOrNull() ?: 0.0
+        val amount = com.fenceestimator.app.ui.components.typedAmount(amountText) ?: 0.0
         val tooMuch = amount > netPaid + 0.005
 
         AlertDialog(
@@ -1555,7 +1562,7 @@ internal fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Jo
         var reference by remember { mutableStateOf("") }
         val dayFormat = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US) }
         var dateText by remember { mutableStateOf(dayFormat.format(java.util.Date())) }
-        val amount = amountText.toDoubleOrNull() ?: 0.0
+        val amount = com.fenceestimator.app.ui.components.typedAmount(amountText) ?: 0.0
         // MORE THAN THE BALANCE.
         //
         // Pre-filling the outstanding figure is right -- retyping a number the

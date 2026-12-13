@@ -1628,34 +1628,41 @@ private fun EditTierDialog(
     // tier that was never saved.
     var confirmingDelete by remember { mutableStateOf(false) }
     var discount by remember { mutableStateOf(tier.discountPercent.toString()) }
+    val typed = listOf(laborRate, laborFlat, markup, discount).map { com.fenceestimator.app.ui.components.typedAmount(it) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (tier.id == 0L) R.string.set_new_tier else R.string.set_edit_tier)) },
         text = {
             Column {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.set_tier_name)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.set_tier_name)) },
+                    supportingText = if (name.isBlank()) { { Text(stringResource(R.string.num_name_needed)) } } else null,
+                    modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = laborRate, onValueChange = { laborRate = it }, label = { Text(stringResource(R.string.set_tier_labor_per_ft)) }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = laborFlat, onValueChange = { laborFlat = it }, label = { Text(stringResource(R.string.set_tier_labor_flat)) }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = laborRate, onValueChange = { laborRate = it }, label = { Text(stringResource(R.string.set_tier_labor_per_ft)) }, isError = typed[0] == null, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = laborFlat, onValueChange = { laborFlat = it }, label = { Text(stringResource(R.string.set_tier_labor_flat)) }, isError = typed[1] == null, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = markup, onValueChange = { markup = it }, label = { Text(stringResource(R.string.set_tier_markup)) }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = discount, onValueChange = { discount = it }, label = { Text(stringResource(R.string.set_tier_discount)) }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = markup, onValueChange = { markup = it }, label = { Text(stringResource(R.string.set_tier_markup)) }, isError = typed[2] == null, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = discount, onValueChange = { discount = it }, label = { Text(stringResource(R.string.set_tier_discount)) }, isError = typed[3] == null, modifier = Modifier.weight(1f))
                 }
+                if (null in typed) Text(
+                    stringResource(R.string.num_amount_refused),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error
+                )
             }
         },
         confirmButton = {
-            Button(onClick = {
+            Button(enabled = name.isNotBlank() && null !in typed, onClick = {
                 onSave(
                     tier.copy(
-                        name = name,
-                        laborRatePerFt = laborRate.replace(',', '.').toDoubleOrNull() ?: 0.0,
-                        laborFlatFee = laborFlat.replace(',', '.').toDoubleOrNull() ?: 0.0,
-                        markupPercent = markup.replace(',', '.').toDoubleOrNull() ?: 0.0,
-                        discountPercent = discount.replace(',', '.').toDoubleOrNull() ?: 0.0
+                        name = name.trim(),
+                        laborRatePerFt = typed[0] ?: tier.laborRatePerFt,
+                        laborFlatFee = typed[1] ?: tier.laborFlatFee,
+                        markupPercent = typed[2] ?: tier.markupPercent,
+                        discountPercent = typed[3] ?: tier.discountPercent
                     )
                 )
             }) { Text(stringResource(R.string.action_save)) }

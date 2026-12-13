@@ -193,7 +193,8 @@ private fun EditManufacturerDialog(
         title = { Text(stringResource(if (manufacturer.id == 0L) R.string.mfr_new_manufacturer else R.string.mfr_edit_manufacturer)) },
         text = {
             Column {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.mfr_name)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.mfr_name)) },
+                    supportingText = if (name.isBlank()) { { Text(stringResource(R.string.num_name_needed)) } } else null, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text(stringResource(R.string.mfr_order_email)) }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
@@ -210,7 +211,7 @@ private fun EditManufacturerDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(manufacturer.copy(name = name, email = email, phone = phone, address = address, hours = hours, notes = notes)) }) {
+            Button(enabled = name.isNotBlank(), onClick = { onSave(manufacturer.copy(name = name.trim(), email = email, phone = phone, address = address, hours = hours, notes = notes)) }) {
                 Text(stringResource(R.string.action_save))
             }
         },

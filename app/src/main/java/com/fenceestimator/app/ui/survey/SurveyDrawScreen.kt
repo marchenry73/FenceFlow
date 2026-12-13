@@ -3695,17 +3695,17 @@ private fun SiteMarkerDialog(
                     Spacer(Modifier.height(Space.xs))
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         OutlinedTextField(
-                            value = wFt, onValueChange = { wFt = it.filter { c -> c.isDigit() || c == '.' } },
+                            value = wFt, onValueChange = { wFt = it.replace(',', '.').filter { c -> c.isDigit() || c == '.' } },
                             label = { Text(stringResource(R.string.draw_marker_width_ft)) },
                             singleLine = true, modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
-                            value = hFt, onValueChange = { hFt = it.filter { c -> c.isDigit() || c == '.' } },
+                            value = hFt, onValueChange = { hFt = it.replace(',', '.').filter { c -> c.isDigit() || c == '.' } },
                             label = { Text(stringResource(R.string.draw_marker_depth_ft)) },
                             singleLine = true, modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
-                            value = rotDeg, onValueChange = { rotDeg = it.filter { c -> c.isDigit() || c == '.' } },
+                            value = rotDeg, onValueChange = { rotDeg = it.replace(',', '.').filter { c -> c.isDigit() || c == '.' } },
                             label = { Text(stringResource(R.string.draw_marker_turn_deg)) },
                             singleLine = true, modifier = Modifier.weight(1f)
                         )

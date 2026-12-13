@@ -82,7 +82,7 @@ fun SupplierPricesScreen(jobId: Long, onBack: () -> Unit) {
 
     val catalogTotal = lineItems.sumOf { it.quantity * it.unitPrice }
     val quotedTotal = lineItems.sumOf { item ->
-        val typed = entered[item.id]?.replace(',', '.')?.toDoubleOrNull()
+        val typed = supplierPriceTyped(entered[item.id])
         item.quantity * (typed ?: item.effectiveUnitPrice)
     }
     val difference = quotedTotal - catalogTotal
@@ -165,9 +165,11 @@ fun SupplierPricesScreen(jobId: Long, onBack: () -> Unit) {
             if (editable) {
                 item {
                     Button(
+                        // A price that cannot be read was dropped without a word.
+                        enabled = entered.values.none { it.isNotBlank() && supplierPriceTyped(it) == null },
                         onClick = {
                             val prices = lineItems.mapNotNull { item ->
-                                entered[item.id]?.trim()?.replace(',', '.')?.toDoubleOrNull()?.let { item.id to it }
+                                supplierPriceTyped(entered[item.id])?.let { item.id to it }
                             }.toMap()
                             viewModel.applySupplierPrices(prices, reference.trim())
                             onBack()
@@ -179,6 +181,10 @@ fun SupplierPricesScreen(jobId: Long, onBack: () -> Unit) {
         }
     }
 }
+
+/** Null for an empty box (no price from them) as well as for one that is not a number. */
+private fun supplierPriceTyped(text: String?): Double? =
+    text?.takeIf { it.isNotBlank() }?.let { com.fenceestimator.app.ui.components.typedAmount(it) }
 
 @Composable
 private fun SupplierPriceRow(
@@ -204,7 +210,9 @@ private fun SupplierPriceRow(
         }
         OutlinedTextField(
             value = typed,
-            onValueChange = { onChange(it.filter { c -> c.isDigit() || c == '.' }) },
+            // The comma stays: dropping it turned 25,5 into 255.
+            onValueChange = { onChange(it.filter { c -> c.isDigit() || c == '.' || c == ',' }) },
+            isError = typed.isNotBlank() && supplierPriceTyped(typed) == null,
             readOnly = !editable,
             label = { Text(stringResource(R.string.est2_their_price)) },
             singleLine = true,

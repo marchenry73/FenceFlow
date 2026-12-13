@@ -16,4 +16,6 @@
     <string name="num_kept_last_good">Non enregistré. Toujours %1$s.</string>
     <string name="num_calibration_refused_title">Échelle non définie</string>
     <string name="num_gate_width_refused">La barrière n\'a pas été ajoutée.</string>
+    <string name="num_name_needed">Indiquez d\'abord un nom.</string>
+    <string name="num_amount_refused">Saisissez un montant simple, comme 12.50. Il ne peut pas être négatif.</string>
 </resources>

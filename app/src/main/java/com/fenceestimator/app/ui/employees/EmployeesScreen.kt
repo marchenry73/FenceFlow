@@ -310,12 +310,19 @@ private fun EditEmployeeDialog(
     var email by remember { mutableStateOf(employee.email) }
     var notes by remember { mutableStateOf(employee.notes) }
 
+    // Only the box on screen can hold Save back: the other one is not there to fix.
+    val hourly = com.fenceestimator.app.ui.components.typedAmount(hourlyRate)
+    val perFoot = com.fenceestimator.app.ui.components.typedAmount(perFootRate)
+    val rateBad = (if (payType == com.fenceestimator.app.data.PayType.HOURLY) hourly else perFoot) == null
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (employee.id == 0L) R.string.emp_new_crew_member else R.string.emp_edit_crew_member)) },
         text = {
             Column {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.emp_name)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.emp_name)) },
+                    supportingText = if (name.isBlank()) { { Text(stringResource(R.string.num_name_needed)) } } else null,
+                    modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(Space.sm))
                 OutlinedTextField(value = role, onValueChange = { role = it }, label = { Text(stringResource(R.string.emp_role_hint)) }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(Space.sm))
@@ -335,6 +342,8 @@ private fun EditEmployeeDialog(
                     OutlinedTextField(
                         value = hourlyRate, onValueChange = { hourlyRate = it },
                         label = { Text(stringResource(R.string.emp_hourly_rate)) },
+                        isError = rateBad,
+                        supportingText = if (rateBad) { { Text(stringResource(R.string.num_amount_refused)) } } else null,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
                         ),
@@ -344,6 +353,8 @@ private fun EditEmployeeDialog(
                     OutlinedTextField(
                         value = perFootRate, onValueChange = { perFootRate = it },
                         label = { Text(stringResource(R.string.emp_rate_per_foot)) },
+                        isError = rateBad,
+                        supportingText = if (rateBad) { { Text(stringResource(R.string.num_amount_refused)) } } else null,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
                         ),
@@ -389,13 +400,13 @@ private fun EditEmployeeDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
+            Button(enabled = name.isNotBlank() && !rateBad, onClick = {
                 onSave(
                     employee.copy(
-                        name = name, role = role, phone = phone, email = email, notes = notes,
+                        name = name.trim(), role = role, phone = phone, email = email, notes = notes,
                         payType = payType,
-                        hourlyRate = hourlyRate.replace(',', '.').toDoubleOrNull() ?: 0.0,
-                        perFootRate = perFootRate.replace(',', '.').toDoubleOrNull() ?: 0.0,
+                        hourlyRate = hourly ?: employee.hourlyRate,
+                        perFootRate = perFoot ?: employee.perFootRate,
                         canClockIn = canClockIn
                     )
                 )
