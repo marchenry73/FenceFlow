@@ -171,6 +171,9 @@ data class PendingResurrection(
     val queuedAt: Long = System.currentTimeMillis()
 )
 
+/** [Job.moneyBase] on a phone that may not see money: an empty snapshot. */
+const val NO_MONEY_HERE = "{}"
+
 /**
  * A customer/property. Holds the shared survey image + calibration (one
  * scale for the whole property) plus job-level pricing. The actual fence
@@ -382,6 +385,19 @@ data class Job(
      * [updatedAt].
      */
     val crewBase: String? = null,
+    /**
+     * The money half of [crewBase]: the rates, deposit and discount as they
+     * were when this phone last took the cloud's copy (JobSync.jobMoneySnapshot).
+     * Apart from it because it is money, and is wiped with the rest of it
+     * (JobDao.scrubMoney) while the field work's snapshot has to stay.
+     *
+     * Null: not known, as on every job from before this column.
+     * [NO_MONEY_HERE]: this phone was not allowed to see money, so the figures
+     * on this row are defaults and must never be sent or priced from.
+     *
+     * Bookkeeping, never sent, and writing it never touches [updatedAt].
+     */
+    val moneyBase: String? = null,
     /**
      * When this phone stopped receiving the job because its person is no
      * longer on it -- a crew member taken off, or an access that ended

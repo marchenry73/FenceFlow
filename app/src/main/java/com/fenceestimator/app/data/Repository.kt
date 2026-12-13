@@ -277,6 +277,9 @@ class Repository(private val db: AppDatabase) {
      */
     suspend fun updateJobFromCloud(job: Job) = jobDao.update(job)
 
+    /** See [JobDao.markMoneyless]. */
+    suspend fun markJobsMoneyless(): Int = jobDao.markMoneyless()
+
     suspend fun updateJobSyncStamp(jobId: Long, syncedAt: Long) {
         jobDao.getById(jobId)?.let { jobDao.update(it.copy(lastSyncedAt = syncedAt)) }
     }

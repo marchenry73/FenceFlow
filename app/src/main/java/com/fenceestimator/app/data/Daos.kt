@@ -115,9 +115,20 @@ interface JobDao {
             // MONEY_KEYS column with a Job field is missing from it.
             "signedContractTotal = 0.0, acceptedTotal = NULL, tipAmount = 0.0, " +
             "paymentLinkUrl = '', paymentLinkAmount = 0.0, " +
-            "pricingTierName = '', supplierQuoteReference = '', quoteSentAt = NULL"
+            "pricingTierName = '', supplierQuoteReference = '', quoteSentAt = NULL, " +
+            // The remembered rates go too, and the row says its figures are
+            // not real ones (NO_MONEY_HERE).
+            "moneyBase = '{}'"
     )
     suspend fun scrubMoney(): Int
+
+    /**
+     * Marks every job on a phone that may not see money ([NO_MONEY_HERE]), so
+     * that the day it may, its zeros are neither sent nor priced from. Writes
+     * only rows not marked yet, so a pass that has nothing to do writes nothing.
+     */
+    @Query("UPDATE jobs SET moneyBase = '{}' WHERE moneyBase IS NULL OR moneyBase <> '{}'")
+    suspend fun markMoneyless(): Int
 }
 
 @Dao
