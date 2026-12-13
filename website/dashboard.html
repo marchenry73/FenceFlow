@@ -4991,13 +4991,13 @@
            way to confuse "not recorded" with a recorded zero (a row either
            exists with a real amount, or it does not exist at all). */-->
       <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
-        <label style="margin:0" data-t="jobLabelDeliveryMisc">Delivery / misc costs</label>
+        <label id="jc_title" style="margin:0" data-t="jobLabelDeliveryMisc">Delivery / misc costs</label>
         <p class="sub" data-t="jobDeliveryMiscBody" style="margin:2px 0 8px">The yard's delivery fee, a permit run, anything
           that does not fit a catalog line. Logged here so it reaches this job's cost report --
           never the customer's price, which is computed separately and does not read this.</p>
         <div id="jobCostRows"></div>
         <div class="row3" style="margin-top:8px">
-          <div><select id="jc_kind"><option value="DELIVERY" data-t="jobOptDelivery">Delivery</option><option value="MISC" data-t="jobOptMisc">Misc</option></select></div>
+          <div><select id="jc_kind" aria-labelledby="jc_title"><option value="DELIVERY" data-t="jobOptDelivery">Delivery</option><option value="MISC" data-t="jobOptMisc">Misc</option></select></div>
           <div><input id="jc_desc" data-t="jobCostDescPh" placeholder="What it was"></div>
           <div><input id="jc_amount" type="number" step="0.01" data-t="jobCostAmountPh" placeholder="Amount ($)"></div>
         </div>
@@ -5494,7 +5494,7 @@
         and drop the file here, one at a time. Jobber, JobNimbus, Housecall Pro, QuickBooks and a
         homemade spreadsheet all come out differently; the columns are worked out for you and shown
         before anything is saved.</p>
-      <input type="file" id="impFile" accept=".csv,.txt,text/csv" style="margin-bottom:10px">
+      <input type="file" id="impFile" aria-labelledby="impIntro" accept=".csv,.txt,text/csv" style="margin-bottom:10px">
       <label data-t="ppPasteLabel">Or paste the rows</label>
       <!-- The placeholder is a sample file in the office's language
            (impSamplePh). mapImportColumns reads English, Spanish and French
@@ -24956,7 +24956,7 @@ function renderJobCrewAccess(){
   box.innerHTML =
     `<div style="margin-top:12px"><label>${esc(tr('jobAlsoOnJob'))}</label>
        <div>${crew.length ? crew.map(chip).join('') : `<span class="sub">${esc(tr('jobAlsoOnJobNone'))}</span>`}</div>
-       ${addable.length ? `<select id="jcaAdd" style="max-width:280px;margin-top:4px">
+       ${addable.length ? `<select id="jcaAdd" aria-label="${esc(tr('jobCrewAddPh'))}" style="max-width:280px;margin-top:4px">
          <option value="">${esc(tr('jobCrewAddPh'))}</option>${addable.map(e =>
            `<option value="${esc(String(e.sync_id))}">${esc(e.name) || esc(tr('jobCrewUnnamed'))}</option>`).join('')}
        </select>` : ''}</div>` +
