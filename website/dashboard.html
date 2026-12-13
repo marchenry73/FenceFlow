@@ -36169,7 +36169,7 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
     summary: 'Drawing put back from the office',
     detail: 'The office put ' + (st.run.label || 'a fence line')
       + ' back to the drawing that was there before the change of '
-      + String(row.at).slice(0, 10) + '.'
+      + new Date(row.at).toLocaleDateString('en-CA') + '.'
       + (st.full ? ''
         : ' That change was recorded before the drawing history kept the typed'
           + ' footage and the teardown setting, so only the fence line itself'
