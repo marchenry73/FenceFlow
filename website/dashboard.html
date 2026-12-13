@@ -35226,11 +35226,12 @@ async function markQuoteSentAfterEmail(syncId, sentTo){
       stored.every(a => sentTo.includes(a));
     if (!same) patch.email = sentTo.join(', ');
   }
-  const { error } = await db.from('jobs').update(patch).eq('sync_id', syncId);
+  const { data: wrote, error } = await db.from('jobs').update(patch).eq('sync_id', syncId).select('id');
   // Said out loud rather than swallowed: the email DID go, and if the stamp
   // did not land the job will still read "not sent yet" and the follow-up
-  // rules will not know it went out.
-  if (error) { msg('jobMsg', tr('quoteSentStampFailed'), 'err'); return; }
+  // rules will not know it went out. A refused update answers with no rows
+  // and no error, so no rows is a stamp that did not land either.
+  if (error || !wrote?.length) { msg('jobMsg', tr('quoteSentStampFailed'), 'err'); return; }
   // A new quote after a no is a live quote again. Left at Declined, the customer
   // opened it to read that they are not going ahead, and it stayed under Lost.
   if (j && (j.status === 'DRAFT' || j.status === 'DECLINED')) {
@@ -36064,8 +36065,8 @@ $('q_copy').addEventListener('click', async ()=>{
   const first=!openJob.quote_sent_at;
   if(first || copied){
     const job=openJob, sentAt=job.quote_sent_at||new Date().toISOString();
-    const {error}=await db.from('jobs').update({quote_sent_at:sentAt}).eq('id',job.id);
-    if(error) return msg('jobMsg',tr('quoteLinkStampFailed'),'err');
+    const {data:wrote,error}=await db.from('jobs').update({quote_sent_at:sentAt}).eq('id',job.id).select('id');
+    if(error || !wrote?.length) return msg('jobMsg',tr('quoteLinkStampFailed'),'err');
     job.quote_sent_at=sentAt;
     if(openJob!==job) return;
     renderQuoteBlock();
