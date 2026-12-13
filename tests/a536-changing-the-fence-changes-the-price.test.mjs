@@ -117,6 +117,7 @@ function office({ job = {}, priceFails = null, noScale = false, approvedPoints =
     const runEditClose = () => { runEdit = null; };
     const loadAll = async () => { jobs = [{ ...row }]; };
     ${grab("repriceAfterRunChange")}
+    ${grab("runTryId")} ${grab("runTryResult")}
     ${grab("saveSatelliteRun")}
     return async (e) => { ${call} };`)(...names.map((n) => env[n]), row, btn);
   return {

@@ -21474,6 +21474,11 @@ async function addJobCost(){
     amount,
     spent_at: new Date().toISOString(),
   };
+  // The same cost pressed again after a lost reply keeps its id, so it is
+  // written once. Any change to it is a new cost. a613.
+  const same = JSON.stringify([row.job_sync_id, row.category, row.description, amount]);
+  if(addJobCost.unanswered?.same === same) row.sync_id = addJobCost.unanswered.id;
+  const noAnswer = () => { addJobCost.unanswered = { same, id: row.sync_id }; };
   // Add is held while the insert is out. Each call mints a fresh sync_id, so a
   // double tap logged the same delivery twice: two expense rows, the job's
   // costs (and its profit in Reports) off by the whole amount. The boxes are
@@ -21483,13 +21488,19 @@ async function addJobCost(){
   if (addBtn) addBtn.disabled = true;
   try {
   const { error } = await db.from('expenses').insert(row);
-  if(error){ msg('jcMsg', error.message, 'err'); return; }
-  expenses.push(row);
+  const alreadyIn = error?.code === '23505' && /expenses_company_sync/.test(error.message || '');
+  // Postgres gives every refusal a code; without one no answer came back.
+  if(error && !alreadyIn){ if(!error.code) noAnswer(); msg('jcMsg', error.message, 'err'); return; }
+  addJobCost.unanswered = null;
+  if(!expenses.some(e => e.sync_id === row.sync_id)) expenses.push(row);
   $('jc_desc').value=''; $('jc_amount').value='';
   msg('jcMsg', tr('jobCostAddedMsg'), 'ok');
   // The sheet may have been closed while the insert was out.
   if (openJob) renderJobCosts(openJob.sync_id);
-  } catch (e) { msg('jcMsg', String(e?.message || e), 'err'); }
+  } catch (e) {
+    if(!expenses.includes(row)) noAnswer();   // thrown by the insert, not by the repaint
+    msg('jcMsg', String(e?.message || e), 'err');
+  }
   finally { if (addBtn) addBtn.disabled = false; }
 }
 
@@ -23022,6 +23033,7 @@ async function openSatellite(){
   // could never show. A failed save has to be able to say so.
   $('satMsg').textContent = ''; $('satMsg').className = 'msg'; $('satMsg').style.display = '';
   SAT.job = j; SAT.pts = []; SAT.z = 20;
+  SAT.tryId = SAT.trySent = null;   // a new trace is a new run (runTryId)
   // Forget the last property until this one is placed (see satHasPlace), and
   // give tiles that failed last time another chance.
   SAT.cLat = SAT.cLon = null;
@@ -23418,6 +23430,29 @@ function closeSatelliteOverlay(){
   if(SAT.fromWizard) wizReturnFromSatellite();
 }
 
+/* ONE RUN, ONE ID, UNTIL THE SERVER ANSWERS. a612.
+   A save can land and its reply be lost on the way back. Each press used to
+   send a new sync_id, so trying again added the same fence a second time and
+   the customer was quoted for both. The id now stays with the form. If the
+   first try did land, the second is refused by fence_runs_company_sync_idx,
+   which means the run is in.
+   `form` is whatever lives as long as what was typed: wiz.currentRun, or SAT. */
+function runTryId(form){ return (form.tryId ||= crypto.randomUUID()); }
+
+/** 'saved', 'refused', or 'earlier': an earlier try was saved, and what is in
+    the form has been changed since. */
+function runTryResult(form, sent, error){
+  if(error && !(error.code === '23505' && /fence_runs_company_sync/.test(error.message || ''))){
+    // Postgres gives every refusal a code. Without one no answer came back, so
+    // this try may be in.
+    if(!error.code) (form.trySent ||= []).push(sent);
+    return 'refused';
+  }
+  const changed = !!error && (form.trySent || []).some(s => s !== sent);
+  form.tryId = form.trySent = null;
+  return changed ? 'earlier' : 'saved';
+}
+
 /** Writes what was measured as a fence run, in the same coordinate space the
     app's own drawing screen uses: 20 pixels to the foot, first corner at the
     origin. The estimator downstream cannot tell the difference, which is the
@@ -23460,7 +23495,7 @@ async function saveSatelliteRun(){
   const mine = runs.filter(r => r.job_sync_id === j.sync_id);
   const row = {
     company_id: profile.company_id,
-    sync_id: crypto.randomUUID(),
+    sync_id: runTryId(SAT),
     job_sync_id: j.sync_id,
     label: ($('satLabel').value || '').trim() || 'Measured from satellite',
     fence_type: $('satType').value,
@@ -23495,9 +23530,18 @@ async function saveSatelliteRun(){
   let error;
   try { ({ error } = await db.from('fence_runs').insert(row)); }
   catch (e) { error = { message: String(e?.message || e) }; }
-  if(error){
+  const result = runTryResult(SAT, JSON.stringify({ ...row, sort_order: 0 }), error);
+  if(result === 'refused'){
     msg('satMsg', tr('satSaveErr', error.message), 'err');
     $('satSave').disabled = false;
+    return;
+  }
+  if(result === 'earlier'){
+    // The trace stays up: only the person can say whether it replaces that run.
+    msg('satMsg', tr('runSavedEarlier'), 'err');
+    $('satSave').disabled = false;
+    await loadAll();
+    await repriceAfterRunChange(j.id, tr('runSavedEarlier'));
     return;
   }
   const ft = Math.round(satLength(SAT.pts, loop, SAT.cLat, SAT.z));
@@ -26319,8 +26363,12 @@ async function wizSaveWho(){
     }
     const gateRate = settingOr(stored, 'gate_rate', 20);
     const waste = settingOr(stored, 'waste', 0);
+    const typed = { ...patch };
+    // One id for this new client until it is in. Without it, a lost reply and
+    // a second Next made the same customer's job twice. a613.
+    wiz.newJobId ||= crypto.randomUUID();
     Object.assign(patch, {
-      company_id: profile.company_id, status: 'DRAFT', wizard_step: 2,
+      company_id: profile.company_id, sync_id: wiz.newJobId, status: 'DRAFT', wizard_step: 2,
       // numOr, not num(x)||dflt: a typed 0 is an answer, not a blank. See numOr.
       tax_rate_percent: numOr($('s_tax').value, 7), markup_percent: numOr($('s_markup').value, 15),
       labor_rate_per_ft: numOr($('s_labor').value, 8),
@@ -26340,6 +26388,19 @@ async function wizSaveWho(){
       calibration_pixels_per_foot: 20,
     });
     const {data,error} = await db.from('jobs').insert(patch).select().maybeSingle();
+    if(error && error.code === '23505' && /jobs_company_sync_id/.test(error.message || '')){
+      // The first try did make the job. Carry on with it, and write what is in
+      // the form now: a phone number may have been put right in between.
+      const made = await db.from('jobs').select()
+        .eq('company_id', profile.company_id).eq('sync_id', wiz.newJobId).maybeSingle();
+      if(made.data){
+        if(!jobs.some(j=>j.sync_id===made.data.sync_id)) jobs.push(made.data);
+        wiz.job = made.data;
+        const fix = await wizPatchJob(typed);
+        if(fix.error){ msg('wizMsg', fix.error.message, 'err'); return false; }
+        return true;
+      }
+    }
     if(error){ msg('wizMsg', error.message, 'err'); return false; }
     jobs.push(data);
     wiz.job = data;
@@ -26888,6 +26949,8 @@ async function wizAddRun(){
   // The a376 form, so an Error("") or a thrown null never prints "Error" or
   // "null" in red. a379.
   const started = wiz;
+  const sent = JSON.stringify([wiz.templateSyncId, overrides]);
+  overrides.sync_id = runTryId(cr);
   let error;
   try {
     ({ error } = await db.rpc('create_run_from_template', {
@@ -26897,7 +26960,8 @@ async function wizAddRun(){
     error = { message: plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork') };
   }
   $('wz_add_run').disabled = false;
-  if(error){ msg('wizRunMsg', error.message, 'err'); return; }
+  const result = runTryResult(cr, sent, error);
+  if(result === 'refused'){ msg('wizRunMsg', error.message, 'err'); return; }
 
   // Closed (or closed and reopened on another job) while the call was out:
   // the run IS saved, so reload the office list, but leave the wizard alone.
@@ -26911,13 +26975,16 @@ async function wizAddRun(){
 
   // The run is saved. Clear the form even if the reload after it throws:
   // otherwise the old values stay on screen and a second tap adds the same
-  // run again.
-  wiz.currentRun = wizBlankRun();
+  // run again. Kept when an earlier try is what was saved: it was changed
+  // since, and only the person can say whether it replaces that run.
+  if(result === 'saved') wiz.currentRun = wizBlankRun();
   try { await loadAll(); wizRefreshJob(); }
   catch (e) { console.warn('wizAddRun: reload after a saved run failed', e); }
   if (wiz === started) await wizPriceIsStale();
-  msg('wizRunMsg', tr('wizRunAdded'), 'ok');
+  if(result === 'saved') msg('wizRunMsg', tr('wizRunAdded'), 'ok');
   await wizRenderStep();
+  // After the redraw, which empties the line. This one has to be read.
+  if(result === 'earlier' && wiz === started) msg('wizRunMsg', tr('runSavedEarlier'), 'err');
 }
 
 async function wizRemoveRun(id, label){
@@ -27140,14 +27207,20 @@ async function wizAddCatalogItem(i, role, fenceType){
     name, role, fence_type: fenceType, unit, unit_price: price,
     taxable: true, is_active: true,
   };
+  // As in addJobCost: the same item after a lost reply keeps its id. a613.
+  const same = JSON.stringify([name, role, fenceType, unit, price]);
+  if(wizAddCatalogItem.unanswered?.same === same) row.sync_id = wizAddCatalogItem.unanswered.id;
+  const noAnswer = () => { wizAddCatalogItem.unanswered = { same, id: row.sync_id }; };
   const btn = document.querySelector('[data-add-cat="' + i + '"]');
   wizCatAdding = true;
   if(btn) btn.disabled = true;
   let inserted = false;
   try {
     const {error} = await db.from('material_items').insert(row);
-    if(error){ msg('wizEstMsg', error.message, 'err'); return; }
+    const alreadyIn = error?.code === '23505' && /material_items_company_sync/.test(error.message || '');
+    if(error && !alreadyIn){ if(!error.code) noAnswer(); msg('wizEstMsg', error.message, 'err'); return; }
     inserted = true;
+    wizAddCatalogItem.unanswered = null;
     // Saved: emptied, so if the reload below fails and the form stays, a
     // second tap is refused as unnamed instead of adding it again.
     const nameEl = $('wz_cat_name_'+i);
@@ -27159,7 +27232,7 @@ async function wizAddCatalogItem(i, role, fenceType){
     // A thrown (offline) insert says so. After a saved insert -- the wizard
     // closed mid-reload, or the reload failed -- the item is in the catalog,
     // so it is not reported as a failed add.
-    if(!inserted) msg('wizEstMsg', String(e?.message || e), 'err');
+    if(!inserted){ noAnswer(); msg('wizEstMsg', String(e?.message || e), 'err'); }
   } finally {
     wizCatAdding = false;
     if(btn) btn.disabled = false;

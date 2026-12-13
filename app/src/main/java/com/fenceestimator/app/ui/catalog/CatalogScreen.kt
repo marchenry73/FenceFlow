@@ -758,12 +758,12 @@ private fun EditItemDialog(
             }
         },
         confirmButton = {
-            Button(enabled = name.isNotBlank(), onClick = {
+            Button(enabled = name.isNotBlank() && coversRefusal(role, coversFtText) == null, onClick = {
                 val priceBad = typedPrice() == null
                 val problem = heightProblem(role, heightFtText, item.heightFt)
                 if (priceBad) priceError = true
                 if (problem != null) heightProblemShown = problem
-                if (!priceBad && problem == null && coversRefusal(role, coversFtText) == null) onSave(currentEdits())
+                if (!priceBad && problem == null) onSave(currentEdits())
             }) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {

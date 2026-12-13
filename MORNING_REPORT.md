@@ -3607,4 +3607,10 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** have a lawyer read the new wording, release the app, and deploy the website. If you ever pressed "Use the standard federal notice", your saved contract keeps the old sentence, so change it by hand.
   - **Please decide:** customers who signed the old contract were promised no fee. Do you still want to keep the $1 a foot from them? Today the figure includes it, and the office can't take it out.
   - **Please decide:** the contract charges only materials that can't be returned, plus work already done. The office keeps all ordered materials at the quoted price and nothing for work done. Which is right?
+- **2026-12-13, cycle 1: typing 1,250 on the phone no longer records $1.25.** Record payment, Record refund, an estimate line's price and a fence's "Total feet" all read the comma as a decimal point. They now read 1,250 as one thousand two hundred and fifty, and 8,5 still as eight and a half. Android tests pass (2100, 0 failed); not tried on a phone.
+  - **You need to:** release the app. Then look through payments you recorded by hand for any under $10: they may be a thousand times too small.
+  - The list of what is broken, unfinished or never built is at the top of NIGHT_SHIFT.md, under "Inventory 2026-12-13".
+- **2026-12-13, cycle 2: pressing a button again after a bad connection no longer saves the same thing twice.** In the office, if the save went through but the reply got lost, a second press added the same fence again, and the customer was quoted for both. The same could happen to a new client's job, a delivery or misc cost, and a part added from the estimate step. All four are fixed. Tested with made-up data, not in a browser.
+  - **You need to:** deploy the website. No database change.
+  - **On the phone:** a panel width typed as `6ft` in the catalog was saved as no width, which can change how many panels are ordered. It is now refused with a message. The last number boxes with the 1,250 problem are fixed too. This needs the same app release as cycle 1.
 

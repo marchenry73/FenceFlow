@@ -3948,3 +3948,21 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** the cutoff is a date in the code, not a record of what was signed. Answer: a record needs a new column on the phone and the server; the date is right for every contract signed so far.
 - **Tests:** 3 new (a545). The old wording is rebuilt and matches the fingerprint of the text that shipped. a42's "no figure" rule became "the $1 a foot and no other figure", as the owner decided. Full suite: 543 files pass, 0 fail (35 need the live database, 1 a fixture). Gates 28/28.
 - **Not checked:** the Kotlin was not compiled and its unit tests did not run ("SDK location not found"). No browser. No lawyer and no native speaker has read the wording.
+
+## 2026-12-13, cycle 1: inventory, and 1,250 is a thousand everywhere it matters (ThousandsCommaTest)
+- **What:** the comma rule moved into one function, `withoutCommas`. The payment and refund boxes keep the comma as typed, and the estimate's line items, footage, and drawing windows read through the same rule. "Total feet" now marks what it cannot read and keeps the last good length.
+- **Why:** yesterday's fix taught the reader about `1,250`, but the payment boxes turned the comma into a dot first, so $1,250 was still recorded as $1.25.
+- **Strongest argument against:** somebody who writes decimals with a comma and types three of them (`4,125` for a gate) now gets 4125. Answer: one rule everywhere, three decimals of a foot are rare, and the money boxes already worked this way.
+- **Tests:** 6 new. The three for the fault failed before the fix. No existing test changed. Android: 2100 tests, 0 failed, 1 ignored.
+- **Build:** the Android tests run in this worktree now. The Firebase file is a made-up placeholder, so a debug build from here gets no push messages. A link or release build does not read it.
+- **Not checked:** a phone or an emulator. The boxes were tested through their readers and a check of the source, not by typing into them.
+
+## 2026-12-13, cycle 2: the last number boxes, and a lost reply saves nothing twice (a612, a613)
+- **What, phone:** cycle 1's work was uncommitted; reviewed, one hole fixed (`0,125` read as 125), committed. The catalog's width and height, the house box, the corner angle and the admin price now use the same comma rule. The width, the house box and the admin price refuse what they cannot read instead of dropping it.
+- **What, office:** adding a fence (wizard and satellite), a new client's job, a job cost and a catalog item from the estimate keep one id until the server answers. A second press is then refused by the table's own unique index, which the page reads as "already saved". If a fence was changed between the two tries, the office is told and the form is kept.
+- **Why:** each press sent a new id, so a lost reply and a retry quoted the same fence twice. The old note said this needed SQL. It did not: `create_run_from_template` already takes a `sync_id`.
+- **Strongest argument against:** the page recognises the refusal by the index's name, so renaming an index would show an error again. Answer: it would still not save twice, and a612 and a613 check the names against the saved copy of the live schema.
+- **Existing tests touched:** a367, a375, a379 and a536 load the two new helper functions. No assertion changed.
+- **Tests:** 12 in a612, 8 in a613, 4 more in ThousandsCommaTest; each fault was reproduced. Website, sandboxed: 4923 tests, 4790 pass, 0 fail, 130 skipped (live), 3 todo. Gates 28/28. Android: 2104 tests, 0 failed, 1 ignored.
+- **Slip:** commit e6e38745 (phone) was made before the website suite had run, and broke a46, which reads the Kotlin source. The next commit fixes it. Run both suites before committing phone work.
+- **Not checked:** a browser, a phone, or a connection really dropping. No native speaker has read the new Spanish and French sentence.

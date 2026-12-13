@@ -616,6 +616,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     satNotPlacedErr:'Could not place that address. It usually needs the city and ZIP. Fix it on the job and try again.',
     satGateNeedsLineErr:'Draw at least two points on the fence line before placing a gate.',
     satSaving:'Saving…', satSaveErr:'It would not save: %s',
+    runSavedEarlier:'Your first try did save this run, as it was before you changed it. Check the job’s runs before you add another.',
     satNeedsCalibration:'This job is drawn over a survey photo that nobody has calibrated, so there is no scale to save a trace in. Calibrate it on the phone first, then trace it here.',
     satSavedRun:'%s ft saved as a fence run.', satSavedRunGateOne:'%s ft saved as a fence run with 1 gate.',
     satSavedRunGates:'%s ft saved as a fence run with %s gates.',

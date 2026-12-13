@@ -72,9 +72,9 @@ internal sealed class HeightEntry {
  * rule (withoutCommas).
  */
 internal fun parseHeightEntry(text: String): HeightEntry {
-    val cleaned = text.trim()
+    val cleaned = withoutCommas(text.trim()) ?: return HeightEntry.NotAHeight
     if (cleaned.isEmpty()) return HeightEntry.Blank
-    val feet = withoutCommas(cleaned)?.toFloatOrNull() ?: return HeightEntry.NotAHeight
+    val feet = cleaned.toFloatOrNull() ?: return HeightEntry.NotAHeight
     if (feet.isNaN() || feet.isInfinite() || feet <= 0f || feet > MAX_HEIGHT_FT) return HeightEntry.NotAHeight
     return HeightEntry.Feet(feet)
 }
