@@ -3052,7 +3052,7 @@
       <div class="panel" id="attnPanel">
         <h2 style="margin-bottom:2px" data-t="attnHead">Alerts that run with the office closed</h2>
         <p class="sub" style="margin-top:0" data-t="attnBody">The rules above only run while this page is open. These nine
-          are checked on the server every hour whether anyone is looking or not: money already at risk,
+          are checked on the server a few times a day whether anyone is looking or not: money already at risk,
           a crew about to be sent to a job that is not ready, and 811, permit and HOA deadlines.
           They only notify &mdash; they never change a job, move money or delete anything.</p>
         <div class="msg" id="attnMsg"></div>
@@ -4461,7 +4461,7 @@
              this panel is opened, so the number is current and not whatever
              it was when the Email tab last loaded. -->
         <p class="sub" id="mailAllowance" style="margin-top:-4px"></p>
-        <p class="sub" data-t="mailWindowNote">FenceFlowApp shows mail from the 30 days before a mailbox was connected onward. Older mail stays in your mailbox. New mail is checked every minute while this tab is open, and every 5 minutes otherwise. Replies to mail you sent from FenceFlowApp arrive the moment they land.</p>
+        <p class="sub" data-t="mailWindowNote">FenceFlowApp shows mail from the 30 days before a mailbox was connected onward. Older mail stays in your mailbox. New mail is checked every minute while this tab is open, and a few times a day otherwise. Replies to mail you sent from FenceFlowApp arrive the moment they land.</p>
         <div class="msg" id="ms_msg"></div>
         <div id="ms_accounts"></div>
         <p class="sub" id="ms_ownerOnly" style="display:none" data-t="setMailOwnerOnly">Only the owner can connect or change the company mailbox.</p>
@@ -33814,7 +33814,8 @@ function composeDraftTouched(){
    use for (the send id, whether the letter hides its button addresses, and the
    job whose quote this is so the sweep can stamp it when it actually goes).
 
-   The sweep runs every five minutes, so "8:00" means at or just after 8:00 and
+   The sweep is asked for every five minutes, but GitHub starts it every 8 to 16 hours
+   (measured 6-13 Dec 2026, docs/TIMED_JOBS.md), so "8:00" means some time after 8:00 and
    never before it. Said plainly in the confirmation rather than implied. */
 /* datetime-local holds a LOCAL wall clock with no zone attached.
    toISOString() is UTC, so filling the box with it moves the time by the

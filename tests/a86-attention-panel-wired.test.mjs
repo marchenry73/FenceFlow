@@ -122,7 +122,7 @@ ok("4b", "and that string actually says an empty list would not mean all clear",
 // and must not assert a completed run.
 ok("4c", "when it is on and genuinely empty, it names the schedule rather than claiming a check happened",
   page.includes("attnNoneOpen") &&
-  /The server checks these every hour/.test(page) &&
+  /The server checks these a few times a day/.test(page) &&
   !/Checked within the last hour/.test(page));
 ok("4d", "severity is not carried by colour alone -- critical reuses the filled brief-dot",
   page.includes("f.severity === 'critical' ? ' urgent' : ''"));
