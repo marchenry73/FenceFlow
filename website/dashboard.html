@@ -390,7 +390,7 @@
   #q_reapproval .btn-ghost{border-color:var(--warn);color:var(--warn-fg)}
   /* Calendar */
   .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px;flex-wrap:wrap}
-  .cal-head .nav{display:flex;gap:6px}
+  .cal-head .nav{display:flex;gap:6px;flex-wrap:wrap}
   /* The month in one line before the grid: how much work is booked, how many
      hours actually happened, what money landed. */
   .cal-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
@@ -1393,6 +1393,8 @@
   .hmenu-row label{font-size:13px;color:var(--muted);margin:0}
   .hmenu-row select{font-size:13px;padding:3px 6px}
   .hmenu-sep{height:1px;background:var(--line);margin:4px 6px}
+  #acctBtn .ti,#whoFull{display:none}
+  #whoFull{padding:6px 10px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
   #acctBtn .who{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   a.hmenu-item{text-decoration:none}
   .brief-rows{display:flex;flex-direction:column;gap:1px}
@@ -1728,9 +1730,9 @@
     #tab-cal .cal-sum{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
     #tab-cal .cal-sum div{padding:8px 9px;min-width:0}
     #tab-cal .cal-sum b{font-size:18px;overflow-wrap:anywhere}
-    #tab-cal .cal-sum span{font-size:10px;letter-spacing:.2px}
+    #tab-cal .cal-sum span{font-size:11px;letter-spacing:0}
     #cal:not(.week){gap:3px}
-    #cal:not(.week) .dow{font-size:10px;letter-spacing:0}
+    #cal:not(.week) .dow{font-size:11px;letter-spacing:0}
     #cal:not(.week) .day{min-height:58px;padding:3px 3px 4px;font-size:11px}
     #cal:not(.week) .day.has-ev{cursor:pointer}
     /* "7.5h" beside the date doesn't fit in 36px; the week rows show it. */
@@ -1963,10 +1965,13 @@
   @media (max-width:640px){
     /* A real email address is wider than what is left of a phone's bar, and it
        would not shrink: every tab slid sideways (477px on a 360px phone). */
-    header>div:has(>#acctBox){min-width:0;max-width:100%}
+    header>div:has(>#acctBox){min-width:0;max-width:100%;gap:6px!important;flex-wrap:wrap}
     #acctBox{flex:0 1 auto;min-width:0}
-    #acctBtn{max-width:100%;overflow:hidden;padding-left:10px;padding-right:10px}
-    #acctBtn .who{display:block;min-width:0}
+    /* Three letters of an address said nothing: a person here, the address in the menu. */
+    #acctBtn{width:44px;padding-left:0;padding-right:0;display:inline-flex;align-items:center;justify-content:center;position:relative}
+    #acctBtn .who{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    #acctBtn .ti{display:block;width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+    #whoFull{display:block}
     #newBtn{white-space:nowrap;padding-left:10px;padding-right:10px}
     #refresh{flex:none;padding-left:8px;padding-right:8px}
   }
@@ -2338,9 +2343,11 @@
     <div class="hmenu" id="acctBox" style="display:none">
       <button class="btn btn-sm btn-ghost" id="acctBtn" type="button" aria-haspopup="menu"
               aria-expanded="false" aria-controls="acctMenu">
+        <svg class="ti" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 7.6a2.8 2.8 0 100-5.6 2.8 2.8 0 000 5.6zM2.6 14c.5-2.7 2.6-4.2 5.4-4.2s4.9 1.5 5.4 4.2"/></svg>
         <span class="who" id="who"></span>
       </button>
       <div class="hmenu-pop" id="acctMenu" role="menu" hidden style="min-width:230px">
+        <div id="whoFull"></div>
         <div class="hmenu-row">
           <label for="langPicker" data-t="menuLanguage">Language</label>
           <select id="langPicker" aria-label="Language">
@@ -4252,7 +4259,7 @@
              rows with NO error. Disabled-by-default means a manager cannot
              pick a file, upload it, and be told nothing. -->
         <div style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px">
-          <label data-t="settingsLabelLogo">Company logo</label>
+          <label id="s_logoTitle" for="s_logoFile" data-t="settingsLabelLogo">Company logo</label>
           <p style="font-size:12px;color:var(--muted);margin:2px 0 8px" data-t="settingsLogoNote">Printed on your PDF quotes and contracts, shown on the quote page your customer opens, and at the top of the emails FenceFlowApp sends them. PNG, JPG or WEBP, up to 20&nbsp;MB -- it is shrunk here before it is sent, so a big file straight off a camera is fine. A wide logo on a light background reads best.</p>
           <!-- Two spans, not one data-t on the <p>: the second sentence names the
                account and role, and a key on the <p> made a language change drop it. -->
@@ -4270,7 +4277,7 @@
               <img id="s_logoImg" alt="" style="max-width:100%;max-height:100%;object-fit:contain">
             </div>
             <span id="s_logoNone" style="font-size:12px;color:var(--muted)" data-t="settingsLogoNone">No logo yet.</span>
-            <input type="file" id="s_logoFile" accept="image/png,image/jpeg,image/webp" disabled>
+            <input type="file" id="s_logoFile" aria-labelledby="s_logoTitle" accept="image/png,image/jpeg,image/webp" disabled>
             <button class="btn" id="s_logoUpload" disabled data-t="settingsLogoUploadBtn">Upload</button>
             <button class="btn secondary" id="s_logoRemove" style="display:none" disabled data-t="settingsLogoRemoveBtn">Remove</button>
           </div>
@@ -16175,7 +16182,7 @@ function catItemRowHtml(c, hasSupplierPrice, hasSku, hasHeight){
     <td>${c.covers_ft?c.covers_ft+' ft':'—'}</td>
     ${heightCell}
     ${hasSku?`<td>${c.supplier_sku?esc(c.supplier_sku):'—'}</td>`:''}
-    <td style="text-align:center"><input type="checkbox" data-cat-active="${c.sync_id}"
+    <td style="text-align:center"><input type="checkbox" data-cat-active="${c.sync_id}" aria-label="${esc(tr('catColActive') + ': ' + c.name)}"
       ${c.is_active!==false?'checked':''} style="width:auto" ${canEdit()?'':'disabled'}></td>
     <td style="white-space:nowrap">${canEdit() ? `
       <button class="btn btn-sm btn-grey" type="button" data-cat-edit="${c.sync_id}">${esc(tr('catEditBtn'))}</button>
@@ -37144,7 +37151,8 @@ function settingsDirtyPaint(){
   const me = document.getElementById('sideWho');
   const who = document.getElementById('who');
   if (me && who) {
-    const syncWho = () => { me.textContent = who.textContent || ''; };
+    const inMenu = document.getElementById('whoFull');
+    const syncWho = () => { me.textContent = who.textContent || ''; if (inMenu) inMenu.textContent = me.textContent; };
     syncWho();
     new MutationObserver(syncWho).observe(who, { childList: true, characterData: true, subtree: true });
   }
