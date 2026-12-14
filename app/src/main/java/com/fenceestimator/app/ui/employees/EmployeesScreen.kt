@@ -136,7 +136,7 @@ fun EmployeesScreen(onBack: () -> Unit) {
     editing?.let { e ->
         EditEmployeeDialog(
             employee = e,
-            onSave = { viewModel.save(it); editing = null },
+            onSave = { viewModel.save(it, opened = e); editing = null },
             onRemoveFromCrew = { editing = null; removing = e },
             onPutBackOnCrew = { viewModel.putBack(e, app.session.state.value); editing = null },
             onLeavingChecklist = { editing = null; removing = e },

@@ -217,7 +217,9 @@ function freshDb(statements) {
  *       which ones were changed here. Null for existing jobs: "cannot tell", as before.
  *       jobs.cancellationRetained / materialsOrderedAt -- what a cancellation kept and when the
  *       materials were ordered. Server-written, pull-only, null until the next sync.
- * Bump this line, and nothing else here, when a 61 lands.
+ *   61  employees.cloudBase -- the crew record as the cloud last had it, so the phone sends only
+ *       what was changed on it. Null for everybody already there: "cannot tell", the cloud wins.
+ * Bump this line, and nothing else here, when a 62 lands.
  *
  * NOTE for whoever lands the owed DROP TABLE mentioned below: it was written expecting to be
  * SchemaV51. 51 went to the marker sizes and 52 to the marker mark, so that drop is now a 53.
@@ -231,7 +233,7 @@ function freshDb(statements) {
  * RunJoin::class leaves that list, THIS file is replaced by a59-join-storage-roundtrip.test.mjs -- do
  * not retire it before then.
  */
-const DB_VERSION = 60;
+const DB_VERSION = 61;
 
 /** Differences between the RunJoin entity and a SQLite built from the migration's statements, plus the wiring. Empty is good. */
 function schemaViolations(runJoinKt, appDatabaseKt) {

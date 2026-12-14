@@ -109,7 +109,8 @@ that first pull. The lasting fix is persisted (Blocked, B1).
 
 Looked for after F2, as asked. The same "no mark, cloud overwrites" pull exists in:
 
-- **employees**: unconditional push, and the pull overwrites every row (`pullEmployees`). A crew
+- **employees**: FIXED 14 December 2026 with a saved snapshot (`Employee.cloudBase`,
+  `CrewListSync.kt`). As it was: unconditional push, and the pull overwrites every row (`pullEmployees`). A crew
   record edited on the website is undone by a phone that has not pulled it; an edit on the phone
   while a pass runs is overwritten. Not changed: the pay fields, the roster rows and the
   promotion pass (which deliberately pulls before it pushes) make the in-memory approach riskier

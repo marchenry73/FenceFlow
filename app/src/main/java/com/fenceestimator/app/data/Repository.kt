@@ -1,6 +1,7 @@
 package com.fenceestimator.app.data
 
 import androidx.room.withTransaction
+import com.fenceestimator.app.cloud.editedFrom
 import com.fenceestimator.app.guest.GuestMarker
 import com.fenceestimator.app.guest.GuestWriteGuard
 import kotlinx.coroutines.Dispatchers
@@ -1407,13 +1408,13 @@ class Repository(private val db: AppDatabase) {
             )
         }
         employeeDao.update(
-            employee.copy(isActive = false, deactivatedAt = System.currentTimeMillis())
+            employee.copy(isActive = false, deactivatedAt = System.currentTimeMillis()).editedFrom(employee)
         )
     }
 
     /** Puts somebody back on the crew. */
     suspend fun reactivateEmployee(employee: Employee) = guardWrite("reactivateEmployee") {
-        employeeDao.update(employee.copy(isActive = true, deactivatedAt = null))
+        employeeDao.update(employee.copy(isActive = true, deactivatedAt = null).editedFrom(employee))
     }
 
     /** Their unfinished jobs, so you can be told what is about to move. */
@@ -1421,9 +1422,38 @@ class Repository(private val db: AppDatabase) {
         jobDao.getAll().filter {
             it.assignedEmployeeId == employeeId && it.status != JobStatus.COMPLETED
         }
-    suspend fun saveEmployee(e: Employee): Long = guardWrite("saveEmployee") {
-        if (e.id == 0L) employeeDao.insert(e) else { employeeDao.update(e); e.id }
+    /**
+     * A person's save, never the sync's: somebody new is marked as made here.
+     *
+     * @param opened the copy the person was looking at when they began. See [editedFrom].
+     */
+    suspend fun saveEmployee(e: Employee, opened: Employee? = null): Long = guardWrite("saveEmployee") {
+        db.withTransaction {
+            val row = e.editedFrom(opened ?: employeeDao.getById(e.id))
+            if (row.id == 0L) employeeDao.insert(row) else { employeeDao.update(row); row.id }
+        }
     }
+
+    /**
+     * Writes what the sync decides about one crew record, from the row as it is
+     * at that moment: the list the sync read may be older than a save made
+     * while it waited for the cloud. [decide] gets null when there is no such
+     * row, and returns null to leave things alone.
+     *
+     * @return whether anything changed.
+     */
+    suspend fun updateEmployeeFromCloud(syncId: String, decide: (Employee?) -> Employee?): Boolean =
+        guardWrite("updateEmployeeFromCloud") {
+            db.withTransaction {
+                val now = employeeDao.getBySyncId(syncId)
+                val next = decide(now)
+                when {
+                    next == null || next == now -> false
+                    now == null -> { employeeDao.insert(next); true }
+                    else -> { employeeDao.update(next); true }
+                }
+            }
+        }
     /**
      * Removes a crew member everywhere, not just here.
      *

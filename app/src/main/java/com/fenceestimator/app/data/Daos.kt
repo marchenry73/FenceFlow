@@ -809,6 +809,9 @@ interface EmployeeDao {
     @Query("SELECT * FROM employees WHERE id = :id")
     suspend fun getById(id: Long): Employee?
 
+    @Query("SELECT * FROM employees WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): Employee?
+
     @Insert
     suspend fun insert(employee: Employee): Long
 
@@ -827,8 +830,11 @@ interface EmployeeDao {
      * not scrubbed along with everyone else's pay. Callers with no employee
      * row to protect pass a value that matches no real profileId, so every
      * row -- including ones with a blank profileId -- is scrubbed.
+     *
+     * cloudBase goes too: it holds the same rates, and beside it the zeros
+     * would read as an edit made here and be sent.
      */
-    @Query("UPDATE employees SET hourlyRate = 0.0, perFootRate = 0.0 WHERE profileId != :keepProfileId")
+    @Query("UPDATE employees SET hourlyRate = 0.0, perFootRate = 0.0, cloudBase = NULL WHERE profileId != :keepProfileId")
     suspend fun scrubMoneyExcept(keepProfileId: String): Int
 }
 

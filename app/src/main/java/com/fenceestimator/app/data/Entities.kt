@@ -1680,8 +1680,20 @@ data class Employee(
      * fall back to matching email addresses, and why it cannot be enforced in
      * the database. With this filled in, it is a fact instead of a guess.
      */
-    val profileId: String = ""
+    val profileId: String = "",
+    /**
+     * This row as last taken from, or given to, the cloud (JSON, CrewListSync.kt),
+     * so the sync can tell what was changed here. Null: cannot tell, and then
+     * the cloud's copy wins. [MADE_HERE]: added on this phone, not seen in the
+     * cloud yet.
+     *
+     * Holds pay, so it is wiped with it (EmployeeDao.scrubMoneyExcept). Never sent.
+     */
+    val cloudBase: String? = null
 )
+
+/** [Employee.cloudBase] of somebody added on this phone: an empty snapshot. */
+const val MADE_HERE = "{}"
 
 @Entity(
     tableName = "expenses",
