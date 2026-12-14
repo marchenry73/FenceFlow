@@ -77,7 +77,7 @@ console.log("\n1b. Sending a queued email NOW takes it out of the queue:");
   // already true for ordinary drafts; scheduling is what makes it matter.
   const sent = body(DASH, "function composeSent(");
   ok("a confirmed send drops the draft row", /dropComposeDraft\(\)/.test(sent));
-  const drop = body(DASH, "async function dropComposeDraft(");
+  const drop = body(DASH, "async function deleteMailDraft(") + body(DASH, "async function dropComposeDraft(");
   ok("and dropping it really deletes the row by id",
     /from\('mail_drafts'\)\.delete\(\)\.eq\('id', id\)/.test(drop));
   // It must be reached ONLY on a confirmed send: a 'sending' answer may still

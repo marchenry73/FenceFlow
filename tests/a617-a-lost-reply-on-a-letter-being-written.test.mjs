@@ -45,7 +45,7 @@ function composer({ thrown = false } = {}) {
       maybeSingle: () => { one = true; return run(); }, then: (ok, no) => run().then(ok, no) };
     return q;
   };
-  const p = load(["scheduleCompose", "saveComposeDraft", "composeEarlierWent", "dropComposeDraft", "composeSnapshot", "composeDirty"], {
+  const p = load(["scheduleCompose", "saveComposeDraft", "composeEarlierWent", "deleteMailDraft", "dropComposeDraft", "composeSnapshot", "composeDirty"], {
     $, tr: (k) => k, db: { from }, msg: (_b, text, kind) => said.push([text, kind]), plainError: (m) => m, cleanLine: String,
     parseAddressList: (s) => ({ ok: s ? [s] : [], bad: [] }), profile: { company_id: "C", id: "U" }, dateLocale: () => "en-US",
     closeCompose() {}, refreshFailedMail() {}, loadMailPeople() {}, loadMailThreads() {},

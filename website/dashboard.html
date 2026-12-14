@@ -34551,17 +34551,26 @@ function composeEarlierWent(c){
   c.notice = tr('mailScheduledWent');
 }
 
-/* Removes the draft row, after a send or a deliberate discard. Quiet on
-   failure: the message went, or he asked for it to be thrown away, and a red
-   banner about bookkeeping helps nobody at that point. */
+/* Removes a draft row. False when it may still be there. */
+async function deleteMailDraft(id){
+  try { return !(await db.from('mail_drafts').delete().eq('id', id)).error; }
+  catch (e) { return false; }
+}
+
+/* The same for the letter in the window, after a send or a deliberate discard.
+   After a send a failure is bookkeeping and nobody is told. A discard asks:
+   with a time on it, a row that stayed is a letter that still goes out. */
 async function dropComposeDraft(){
   const c = mailCompose;
   // newDraftId: the first save may be in although its reply never came.
   const id = c && (c.draftId || c.newDraftId);
-  if (!id) return;
+  if (!id) return true;
+  const had = [c.draftId, c.newDraftId];
   c.draftId = c.newDraftId = null;
-  await db.from('mail_drafts').delete().eq('id', id);
+  const gone = await deleteMailDraft(id);
+  if (!gone) [c.draftId, c.newDraftId] = had;
   refreshFailedMail();
+  return gone;
 }
 
 /* The message a reply draft answers. The draft keeps its conversation, not the
@@ -34894,7 +34903,11 @@ async function discardCompose(){
     if (!ok) return;
   }
   clearTimeout(mailDraftTimer);
-  await dropComposeDraft();
+  c.busy = true;
+  const gone = await dropComposeDraft();
+  c.busy = false;
+  if (mailCompose !== c) return;
+  if (!gone) { msg('mc_msg', tr('mailDiscardFailed'), 'err'); return; }
   $('mailOverlay').classList.remove('on');
   mailCompose = null;
   if (mailView.folder === 'drafts') loadMailThreads(true);
@@ -36022,7 +36035,7 @@ $('mailThreads').addEventListener('click', e => {
   if (del) {
     e.stopPropagation();
     ask({ title: tr('mailDiscardQ'), body: tr('mailDiscardBody'), confirmLabel: tr('mailDiscardBtn'), danger: true })
-      .then(ok => { if (ok) db.from('mail_drafts').delete().eq('id', del.dataset.draftDel).then(() => { loadMailThreads(true); refreshFailedMail(); }); });
+      .then(ok => { if (ok) deleteMailDraft(del.dataset.draftDel).then(gone => { if (!gone) return msg('mailMsg', tr('mailDiscardFailed'), 'err'); loadMailThreads(true); refreshFailedMail(); }); });
     return;
   }
   const draft = e.target.closest('[data-draft]');
