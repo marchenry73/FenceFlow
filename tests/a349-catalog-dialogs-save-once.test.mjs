@@ -143,6 +143,6 @@ for (const kind of Object.keys(DIALOGS)) {
 test("the two Save buttons exist once each and are wired to these functions", () => {
   for (const d of Object.values(DIALOGS)) {
     assert.equal([...SRC.matchAll(new RegExp(`id="${d.btn}"`, "g"))].length, 1, d.btn);
-    assert.match(SRC, new RegExp(`\\$\\('${d.btn}'\\)\\.addEventListener\\('click', ${d.fn}\\);`));
+    assert.match(SRC, new RegExp(`\\$\\('${d.btn}'\\)\\.addEventListener\\('click', whileSaving\\('\\w+Overlay', ${d.fn}\\)\\);`));
   }
 });

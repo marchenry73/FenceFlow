@@ -1,7 +1,7 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
 ## Night shift 14 December 2026 (branch night-shift-2026-12-14, NOT live)
-Next free: test a653, SQL r100. No SQL tonight. Website only, except two app wordings.
+Next free: test a654, SQL r100. No SQL tonight. Website only, except two app wordings.
 - [x] (a649) A failed read of jobs, payments, hours or any other main list drew "No jobs yet", "$0.00" and "All clear" with no warning, and emptied a working screen when it failed on a reload. The list now keeps what it held, the strip at the top names what did not load, and "All clear" is only said when everything arrived. QuickBooks and payroll files are refused while part of the data is missing.
 - [x] (a648, a264) The job sheet says when its materials, hours or expenses could not be read, instead of "none". Materials > What to buy names sold jobs with no materials list.
 - [x] (a650) Billing: when the card connection could not be read it was shown as none, and one tap on a processor disconnected a working account without asking.
@@ -10,6 +10,7 @@ Next free: test a653, SQL r100. No SQL tonight. Website only, except two app wor
 - [x] (dashboard-crew-access) "Nobody is booked" now also warns when the only crew on a future job has left.
 - [x] (a647, a12) Staff console: Pricing drift and four refusals in plain words, the company by name. The old note said another company's row could not be marked, which has not been true since 13 December.
 - [x] (quote-summary) The quote page names the fence type in Spanish and French.
+- [x] (a653) Welcome page: when the profile could not be read, somebody with a business was told there was nothing to set up. It says it could not check, and Try again starts over.
 - [x] (ReportFrontTest) App, Reports: the hours beside "Labor cost" are the approved hours the cost comes from. They were the clocked ones. The cost itself was always approved hours only, like the office; the handoff's "known leftover" was wrong. Needs an app build.
 - [ ] Somebody let go stays listed as extra crew on their upcoming jobs. The office warns when nobody else is on the job, but does not take them off.
 

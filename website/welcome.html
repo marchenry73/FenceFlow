@@ -678,6 +678,7 @@ function showNeedLink(reason) {
   }
 }
 
+let startAgain = false;   // the page stopped before it knew who this is
 async function boot() {
   const problem = linkProblem();
   if (problem) { showNeedLink(problem); return; }
@@ -686,7 +687,18 @@ async function boot() {
   if (!user) { showNeedLink(null); return; }
 
   // The invite carries the company they were created for, so nobody types a code.
-  const { data: prof } = await db.from('profiles').select('company_id, full_name').eq('id', user.id).maybeSingle();
+  const { data: prof, error: profError } = await db.from('profiles').select('company_id, full_name').eq('id', user.id).maybeSingle();
+  // Unread, this said "nothing to set up" to somebody who has a business. Try
+  // again starts over here, because nothing below has run yet. a653.
+  if (profError) {
+    startAgain = true;
+    state = { ...state, known:false, why:'', detail: profError.message };
+    $('loading').style.display = 'none';
+    $('flow').style.display = 'block';
+    render();
+    return;
+  }
+  startAgain = false;
   // Claiming, not joining.
   //
   // join_company deliberately puts everyone in as CREW -- letting a joiner
@@ -847,6 +859,12 @@ function render() {
    a dead end; this is the remedy. */
 $('retryConfirm').addEventListener('click', async () => {
   say('confirmMsg', tr('checkingAgain'));
+  if (startAgain) {
+    $('flow').style.display = 'none';   // boot() shows whichever screen it ends on
+    await boot();
+    say('confirmMsg', startAgain ? tr('stillCannotConfirm') : '', 'err');
+    return;
+  }
   const again = await read();
   if (!again.known) {
     state = { ...again, why: state.why || again.why };
