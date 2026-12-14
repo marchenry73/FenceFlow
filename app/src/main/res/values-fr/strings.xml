@@ -596,6 +596,8 @@
     <string name="acct_join_the_team">Rejoindre l\'équipe</string>
     <string name="acct_trash_only_deleters_restore">Seule une personne autorisée à supprimer des enregistrements peut les restaurer.</string>
     <string name="acct_loading">Chargement...</string>
+    <string name="acct_trash_unread">Cette liste est incomplète. Lecture impossible pour l\'instant : %1$s. Rien n\'est perdu.</string>
+    <string name="acct_trash_retry">Réessayer</string>
     <string name="acct_trash_empty">Rien n\'a été supprimé. Tout ce que vous supprimez apparaît ici et peut être restauré.</string>
     <string name="acct_trash_deleted_on">supprimé le %1$s</string>
     <string name="acct_trash_deleted_by">par %1$s</string>

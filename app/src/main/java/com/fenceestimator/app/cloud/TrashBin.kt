@@ -28,6 +28,25 @@ data class TrashedRecord(
     val deletedBy: String
 )
 
+/** What is in the bin, and the kinds that could not be read just now. */
+data class TrashList(val records: List<TrashedRecord>, @StringRes val unreadKinds: List<Int>)
+
+/** Everything [read] found, with the ones it failed on named rather than dropped. */
+internal suspend fun <S, R> readEach(specs: List<S>, read: suspend (S) -> List<R>): Pair<List<R>, List<S>> {
+    val found = mutableListOf<R>()
+    val failed = mutableListOf<S>()
+    for (spec in specs) {
+        try {
+            found += read(spec)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed += spec
+        }
+    }
+    return found to failed
+}
+
 /**
  * What has been deleted, and putting it back.
  *
@@ -66,14 +85,15 @@ object TrashBin {
         @StringRes val kindRes: Int
     )
 
-    suspend fun list(companyId: String): Result<List<TrashedRecord>> =
+    suspend fun list(companyId: String): Result<TrashList> =
         withContext(Dispatchers.IO) {
             runCatching {
-                RECOVERABLE.flatMap { spec ->
-                    // Failing on one table must not empty the whole list -- a
-                    // recovery screen that shows nothing because one query broke
-                    // is indistinguishable from having nothing to recover.
-                    runCatching {
+                // Failing on one table must not empty the whole list -- a
+                // recovery screen that shows nothing because one query broke
+                // is indistinguishable from having nothing to recover. Nor may
+                // it pass in silence: with no signal all seven failed, and the
+                // screen said nothing had ever been deleted.
+                val (records, unread) = readEach(RECOVERABLE) { spec ->
                         // Paged, like every other read in the sync layer.
                         //
                         // This one asked once and took what came back, and the
@@ -122,8 +142,8 @@ object TrashBin {
                                     deletedBy = row.text("deleted_by")
                                 )
                             }
-                    }.getOrDefault(emptyList())
-                }.sortedByDescending { it.deletedAt ?: 0L }
+                }
+                TrashList(records.sortedByDescending { it.deletedAt ?: 0L }, unread.map { it.kindRes })
             }
         }
 

@@ -62,6 +62,7 @@ fun TrashScreen(onBack: () -> Unit) {
     )
     val session by app.session.state.collectAsState()
     val items by viewModel.items.collectAsState()
+    val unread by viewModel.unread.collectAsState()
     val busy by viewModel.busy.collectAsState()
     val message by viewModel.message.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -136,7 +137,21 @@ fun TrashScreen(onBack: () -> Unit) {
                 }
             }
 
-            if (!busy && items.isEmpty()) {
+            if (!busy && unread.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        val kinds = unread.map { stringResource(it) }.joinToString(", ")
+                        Text(
+                            stringResource(R.string.acct_trash_unread, kinds),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        TextButton(onClick = { viewModel.load() }) { Text(stringResource(R.string.acct_trash_retry)) }
+                    }
+                }
+            }
+
+            if (!busy && items.isEmpty() && unread.isEmpty()) {
                 item {
                     EmptyState(stringResource(R.string.acct_trash_empty))
                 }

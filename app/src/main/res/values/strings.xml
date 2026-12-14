@@ -632,6 +632,8 @@
     <string name="acct_join_the_team">Join the team</string>
     <string name="acct_trash_only_deleters_restore">Only someone allowed to delete records can restore them.</string>
     <string name="acct_loading">Loading...</string>
+    <string name="acct_trash_unread">This list is incomplete. It could not be read just now for: %1$s. Nothing is lost.</string>
+    <string name="acct_trash_retry">Try again</string>
     <string name="acct_trash_empty">Nothing has been deleted. Anything you delete shows up here and can be put back.</string>
     <string name="acct_trash_deleted_on">deleted %1$s</string>
     <string name="acct_trash_deleted_by">by %1$s</string>

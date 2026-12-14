@@ -3866,15 +3866,14 @@ object EntitySync {
         // pay card could only say "rate not set", including for per-foot pay.
         // Rows returned here are real rows, not roster rows: their contact
         // fields and profile link are taken as-is below.
-        val ownRows: List<CloudEmployee> = if (fromRoster) {
-            val uid = SupabaseModule.currentUserId()
-            if (uid.isNullOrBlank()) emptyList()
+        val uid = if (fromRoster) SupabaseModule.currentUserId().orEmpty() else ""
+        val ownRead: Result<List<CloudEmployee>> = if (uid.isBlank()) Result.success(emptyList())
             else runCatching {
                 pagedList<CloudEmployee>("employees") {
                     eq("company_id", companyId); eq("profile_id", uid); notDeleted()
                 }
-            }.getOrDefault(emptyList())
-        } else emptyList()
+            }
+        val ownRows = ownRead.getOrDefault(emptyList())
         // Never the roster: it carries no pay, so it is not what the table holds.
         if (maySeePay) cloudMirror.pulled("employees", CloudEmployee.serializer(), roster)
         val ownSyncIds = ownRows.map { it.syncId }.toSet()
@@ -3887,6 +3886,7 @@ object EntitySync {
             if (row.syncId.isBlank()) return@forEach
             val rosterRow = fromRoster && row.syncId !in ownSyncIds
             val existing = localBySyncId[row.syncId]
+            val keepPay = existing != null && rosterRow && ownRead.isFailure && existing.profileId == uid
             if (existing == null) {
                 repository.saveEmployee(
                     Employee(
@@ -3919,15 +3919,20 @@ object EntitySync {
                 // this phone cached back when the table was readable. Without
                 // it, hiding pay server-side would leave yesterday's figures
                 // sitting in Room for ever.
+                //
+                // Except this person's OWN row when the read of it just
+                // failed: the roster's zero is then not an answer about their
+                // pay, and one bad request turned their pay card into "rate
+                // not set".
                 val merged = existing.copy(
                     name = row.name, role = row.role,
                     phone = if (rosterRow) existing.phone else row.phone,
                     email = if (rosterRow) existing.email else row.email,
                     notes = if (rosterRow) existing.notes else row.notes,
-                    hourlyRate = row.hourlyRate,
-                    payType = runCatching { PayType.valueOf(row.payType) }
-                        .getOrDefault(existing.payType),
-                    perFootRate = row.perFootRate,
+                    hourlyRate = if (keepPay) existing.hourlyRate else row.hourlyRate,
+                    payType = if (keepPay) existing.payType
+                        else runCatching { PayType.valueOf(row.payType) }.getOrDefault(existing.payType),
+                    perFootRate = if (keepPay) existing.perFootRate else row.perFootRate,
                     // A roster row carries no can_clock_in, and CloudEmployee
                     // declares that field with a default of true, so an
                     // unguarded assignment wrote

@@ -20,6 +20,10 @@ class TrashViewModel(
     private val _items = MutableStateFlow<List<TrashedRecord>>(emptyList())
     val items: StateFlow<List<TrashedRecord>> = _items
 
+    /** Kinds the last read could not answer for. Empty is the only "that is all of it". */
+    private val _unread = MutableStateFlow<List<Int>>(emptyList())
+    val unread: StateFlow<List<Int>> = _unread
+
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
 
@@ -34,7 +38,7 @@ class TrashViewModel(
         viewModelScope.launch {
             _busy.value = true
             TrashBin.list(companyId)
-                .onSuccess { _items.value = it }
+                .onSuccess { _items.value = it.records; _unread.value = it.unreadKinds }
                 .onFailure { _message.value = UiMessage(R.string.vm_couldnt_load_deleted, listOf(it.message.orEmpty())) }
             _busy.value = false
         }
