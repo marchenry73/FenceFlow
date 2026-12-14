@@ -2417,6 +2417,10 @@
      The office is where the card lives, so the warning belongs here too. -->
 <div id="serviceBanner" style="display:none"></div>
 
+<!-- Somebody whose login a company ended. The words are endedNoticeHtml(). -->
+<div class="auth" id="loginEnded" style="display:none"><div id="loginEndedWords"></div>
+  <p style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn btn-grey" id="loginEndedOut" type="button" data-t="signOut">Sign out</button>
+  <button class="btn btn-ghost" id="loginEndedOther" type="button" data-t="lgOther">I have my own company</button></p></div>
 <div class="auth" id="auth">
   <div class="auth-brand">
     <span class="auth-badge" aria-hidden="true">FF</span>
@@ -5738,7 +5742,38 @@
   </div>
   <div class="sheet-foot">
     <button class="btn btn-grey" id="deleteEmp" data-t="empDeleteBtn">Delete</button>
+    <button class="btn btn-grey" id="leaveEmp" type="button" data-t="lgOpenBtn">Let them go</button>
     <button class="btn" id="saveEmp" data-t="ciSaveBtn">Save</button>
+  </div>
+</div></div>
+
+<!-- Letting somebody go: js/lib/letting-go.mjs. -->
+<div class="overlay" id="leaveOverlay"><div class="sheet" style="max-width:560px">
+  <div class="sheet-head"><strong id="leaveTitle"></strong>
+    <button class="btn btn-sm btn-ghost" id="closeLeave" type="button" data-t="ciCloseBtn">Close</button></div>
+  <div class="sheet-body"><div class="msg" id="leaveMsg" role="status"></div>
+    <div class="panel">
+      <p class="sub" data-t="lgKept" style="margin-top:0">Everything they did stays: their hours, the jobs they worked, and what those jobs cost.</p>
+      <p id="leaveClocked" style="color:var(--bad);margin:0"></p>
+      <h3 id="leaveLoginHead" data-t="lgLoginHead">Their login</h3>
+      <p id="leaveLogin" style="margin:0 0 6px"></p>
+      <select id="leaveLoginPick" aria-labelledby="leaveLoginHead" style="display:none"></select>
+      <div id="leaveJobsBox"><h3 data-t="lgJobsHead">Their jobs</h3>
+        <label for="leaveJobsTo" id="leaveJobsCount"></label><select id="leaveJobsTo"></select></div>
+      <h3 data-t="lgRecordHead">For your records</h3>
+      <div class="row2">
+        <div><label data-t="lgLastDay" for="leaveDay">Last day</label><input id="leaveDay" type="date"></div>
+        <div><label data-t="lgReason" for="leaveReason">Reason</label><select id="leaveReason"></select></div>
+      </div>
+      <label data-t="lgNote" for="leaveNote">Private note. Only people who can see pay can read it.</label><textarea id="leaveNote" maxlength="4000"></textarea>
+      <h3 data-t="lgStepsHead">Leaving checklist</h3>
+      <p class="sub" data-t="lgStepsLater" style="margin:0 0 6px">Tick these as you go. You can come back and finish later.</p>
+      <div id="leaveSteps"></div>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn btn-grey" id="leaveBack" type="button" data-t="lgBackBtn">Put back on the crew</button>
+    <button class="btn" id="leaveSave" type="button"></button>
   </div>
 </div></div>
 
@@ -5780,6 +5815,7 @@ import {
 import { buildPhotosEmail } from './js/lib/photos-email.mjs';
 import { createCrewChat } from './js/lib/crew-chat.mjs';
 import { buildCancelEmail } from './js/lib/cancel-email.mjs';
+import { createLettingGo, endedNoticeHtml } from './js/lib/letting-go.mjs';
 import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
@@ -8859,6 +8895,15 @@ async function boot(){
       return;
     }
 
+    // A login a company ended: say so, and who to ask. Without this they were
+    // asked to name a business, as if they had just signed up. An error reads
+    // as "not removed", which is what this page showed before.
+    if (!boot.ownCompany) {
+      let ended = null;
+      try { ended = ((await db.rpc('my_removal_notice')).data || [])[0] || null; } catch (e) { console.warn('removal notice not read', e); }
+      if (ended) { showLoginEnded(ended); return; }
+    }
+
     // No company yet. If they told us its name at sign-up, create it now;
     // otherwise ask for it -- never bounce them to the phone app.
     let pending = JSON.parse(localStorage.getItem('ff_pending_company')||'null');
@@ -8974,6 +9019,35 @@ async function boot(){
     crewChat.start().catch(e => console.error('crew chat did not start:', e));
   }
 }
+
+function showLoginEnded(n){
+  $('booting').style.display = $('auth').style.display = $('app').style.display = 'none';
+  $('loginEndedWords').innerHTML = endedNoticeHtml(n, { tr, esc, dateLocale });
+  $('loginEnded').style.display = 'block';
+}
+$('loginEndedOut').addEventListener('click', async () => { await db.auth.signOut({ scope:'local' }); location.reload(); });
+$('loginEndedOther').addEventListener('click', () => { $('loginEnded').style.display = 'none'; boot.ownCompany = true; boot(); });
+
+const lettingGo = createLettingGo({
+  db, $, tr, esc, ask, notSavedWhy,
+  words: e => plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork'),
+  isOwner: () => profile?.role === 'OWNER',
+  company: () => profile && profile.company_id,
+  employees: () => employees,
+  jobs: () => jobs,
+  clockedIn: e => !!e.sync_id && times.some(t => t.employee_sync_id === e.sync_id && !t.ended_at),
+  today: () => { const n = new Date(); return new Date(n - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); },
+  reload: () => loadAll(),
+});
+$('leaveEmp').addEventListener('click', () => {
+  if (!openEmp || !canEdit()) return;
+  const e = openEmp;
+  $('empOverlay').classList.remove('on');
+  lettingGo.open(e);
+});
+$('closeLeave').addEventListener('click', () => lettingGo.close());
+$('leaveSave').addEventListener('click', () => lettingGo.save());
+$('leaveBack').addEventListener('click', () => lettingGo.putBack());
 
 function repaintChatForLang(){ crewChat.repaint(); }
 const crewChat = createCrewChat({
@@ -31267,6 +31341,9 @@ async function showEmp(id){
   footInput.placeholder = employeesHavePay ? '' : tr('empRateNotVisiblePh');
   syncEmpPayNote();
   $('deleteEmp').style.display=openEmp?'inline-block':'none';
+  // Not for an account without pay: the record is not theirs to write.
+  $('leaveEmp').style.display = openEmp && openEmp.sync_id && employeesHavePay && canEdit() ? '' : 'none';
+  setT($('leaveEmp'), openEmp && openEmp.is_active === false ? 'lgStepsHead' : 'lgOpenBtn');
   // A brand-new crew member has no row yet, so there is nothing to attach a
   // login to until after the first Save -- offering the picker here would
   // save a value nowhere.
