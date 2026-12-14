@@ -1226,7 +1226,7 @@
     <string name="rep_empty_no_shifts">Aucun quart terminé sur cette période.</string>
     <string name="rep_shift_hrs_cost">%1$s h  %2$s</string>
     <string name="rep_showing_recent_shifts">Affichage des 40 plus récents sur %1$d quarts.</string>
-    <string name="rep_profit_footnote">Le bénéfice ici correspond à l\'argent réellement encaissé moins le coût des matériaux du catalogue, la main-d\'oeuvre pointée et les dépenses enregistrées. Il n\'inclut pas les frais généraux comme l\'assurance, les véhicules ou le bureau.</string>
+    <string name="rep_profit_footnote">Le bénéfice ici correspond à la valeur des contrats gagnés moins le coût des matériaux du catalogue, la main-d\'oeuvre pointée et les dépenses enregistrées. Il n\'inclut pas les frais généraux comme l\'assurance, les véhicules ou le bureau.</string>
     <string name="rep_ok">OK</string>
     <string name="rep_collapse">Réduire %1$s</string>
     <string name="rep_expand">Développer %1$s</string>
@@ -1236,14 +1236,14 @@
     <string name="rep_col_amount">Montant</string>
     <string name="rep_collected_how">Tous les paiements reçus sur cette période, additionnés, moins les remboursements effectués sur la même période. Un paiement compte le jour où l\'argent est arrivé, pas le jour où le chantier a été réservé ou terminé.</string>
     <string name="rep_collected_caveat_empty">Rien n\'a été reçu sur cette période. L\'argent des chantiers réservés sur cette période mais payés plus tard apparaîtra dans la période du paiement.</string>
-    <string name="rep_profit_how">Ce que vous avez encaissé, moins ce que le travail vous a coûté.</string>
+    <string name="rep_profit_how">La valeur des contrats gagnés, moins ce que le travail vous a coûté. Un chantier pas encore payé compte aussi.</string>
     <string name="rep_line_materials">Matériaux</string>
     <string name="rep_line_materials_sub">D\'après les lignes chiffrées</string>
     <string name="rep_line_labour">Main-d\'oeuvre</string>
     <string name="rep_line_labour_sub">Heures d\'équipe approuvées uniquement</string>
     <string name="rep_line_other_expenses_sub">Carburant, locations, permis</string>
     <string name="rep_profit_caveat">Ceci n\'inclut pas les frais généraux : assurance, véhicules, outils, téléphone, bureau. C\'est le bénéfice sur le travail, pas ce que l\'entreprise a gagné.</string>
-    <string name="rep_margin_how">Le bénéfice en part de ce que vous avez encaissé. Dix pour cent signifie qu\'il restait dix cents sur chaque dollar encaissé une fois le travail payé.</string>
+    <string name="rep_margin_how">Le bénéfice en part de la valeur des contrats. Dix pour cent signifie qu\'il reste dix cents sur chaque dollar facturé une fois le travail payé.</string>
     <string name="rep_margin_caveat">Mêmes exclusions que le bénéfice : pas de frais généraux.</string>
     <string name="rep_jobs_won_how">Chantiers de cette période acceptés par le client ou terminés.</string>
     <string name="rep_close_rate_how">Sur les %1$d devis envoyés sur cette période, %2$d sont devenus des chantiers.</string>

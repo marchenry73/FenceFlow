@@ -82,7 +82,7 @@ object StatDetails {
         value = money(totals.profit),
         howItWorks = context.getString(R.string.rep_profit_how),
         lines = listOf(
-            DetailLine(context.getString(R.string.reports_collected), amount = money(totals.collected)),
+            DetailLine(context.getString(R.string.rep_contract_value), amount = money(totals.contractValue)),
             DetailLine(context.getString(R.string.rep_line_materials), context.getString(R.string.rep_line_materials_sub), money(totals.materialCost), isNegative = true),
             DetailLine(context.getString(R.string.rep_line_labour), context.getString(R.string.rep_line_labour_sub), money(totals.laborCost), isNegative = true),
             DetailLine(context.getString(R.string.rep_line_other_expenses), context.getString(R.string.rep_line_other_expenses_sub), money(totals.otherExpenses), isNegative = true)

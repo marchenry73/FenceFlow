@@ -78,10 +78,19 @@ data class ReportTotals(
     val jobsWon: Int = 0,
     val quotesSent: Int = 0,
     val hoursClocked: Double = 0.0,
-    val tipsToInstallers: Double = 0.0
+    val tipsToInstallers: Double = 0.0,
+    /** What the customers of this period's won jobs agreed to pay, paid yet or not. */
+    val contractValue: Double = 0.0
 ) {
-    val profit: Double get() = collected - materialCost - laborCost - otherExpenses
-    val marginPercent: Double get() = if (collected > 0) profit / collected * 100 else 0.0
+    val totalCost: Double get() = materialCost + laborCost + otherExpenses
+
+    /**
+     * Against the contract, as the office's report has it. It was what had been
+     * COLLECTED less the costs, so a job paid for next month read as a loss
+     * today, and the phone and the office gave two profits for one job.
+     */
+    val profit: Double get() = contractValue - totalCost
+    val marginPercent: Double get() = if (contractValue > 0) profit / contractValue * 100 else 0.0
     val closeRatePercent: Double get() = if (quotesSent > 0) jobsWon.toDouble() / quotesSent * 100 else 0.0
     val averageJob: Double get() = if (jobsWon > 0) collected / jobsWon else 0.0
 }
@@ -353,7 +362,11 @@ class ReportsViewModel(
                 unapprovedShifts = unapproved,
                 orphanShifts = orphans,
                 quietQuotes = quiet,
-                totals = buildTotals(jobs, expenses, times, materialsByJob, paymentsInPeriod),
+                totals = buildTotals(jobs, expenses, times, materialsByJob, paymentsInPeriod).copy(
+                    // The same jobs whose materials are counted: won, or
+                    // cancelled after ordering for the part that was kept.
+                    contractValue = jobs.filter { j -> j.isWon || j.cancelledAfterOrdering }.sumOf { contractOf(it) }
+                ),
                 revenueByMonth = revenueByMonth(paymentsInPeriod),
                 costBreakdown = costBreakdown(jobs, expenses, times, materialsByJob, paymentsInPeriod),
                 // Keyed by the enum name; the screen translates it for display,
@@ -413,20 +426,7 @@ class ReportsViewModel(
                 // A cancelled job is here for the part that was kept, if it is
                 // still unpaid (JobMoney.owedAgainst).
                 outstanding = allJobs.filter { it.isWon }.plus(allJobs.filter { it.cancelledAt != null }).map { job ->
-                    val runs = repository.getFenceRuns(job.id)
-                    val orders = repository.getChangeOrders(job.id)
-                    val live = EstimateEngine.computeTotals(
-                        job,
-                        repository.getLineItems(job.id),
-                        EstimateEngine.linearFeet(job, runs),
-                        orders,
-                        runs
-                    ).grandTotal
-                    // What the customer agreed to pay, as the job screen and
-                    // the payment link bill it. The live recompute moves after
-                    // acceptance, and listed a job accepted at $3,620 as owing
-                    // nothing because it now recomputed to $200.
-                    val contract = JobMoney.owedAgainst(job, JobMoney.billableTotal(job, live, orders))
+                    val contract = contractOf(job)
                     OwedRow(
                         job.customerName.ifBlank { untitled },
                         if (job.cancelledAt != null) OwedRow.CANCELLED else job.status.name,
@@ -448,6 +448,20 @@ class ReportsViewModel(
                 }
             )
         }
+    }
+
+    /**
+     * What the customer agreed to pay, as the job screen and the payment link
+     * bill it. The live recompute moves after acceptance, and listed a job
+     * accepted at $3,620 as owing nothing because it now recomputed to $200.
+     */
+    private suspend fun contractOf(job: Job): Double {
+        val runs = repository.getFenceRuns(job.id)
+        val orders = repository.getChangeOrders(job.id)
+        val live = EstimateEngine.computeTotals(
+            job, repository.getLineItems(job.id), EstimateEngine.linearFeet(job, runs), orders, runs
+        ).grandTotal
+        return JobMoney.owedAgainst(job, JobMoney.billableTotal(job, live, orders))
     }
 
     private fun buildTotals(

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The front page of the Reports screen. -->
+<resources>
+    <string name="rep_face_title">Performance report</string>
+    <string name="rep_at_a_glance">At a glance</string>
+    <string name="rep_statement">Profit statement</string>
+    <string name="rep_statement_note">Won jobs in this period at their full contract value, whether or not they have been paid yet.</string>
+    <string name="rep_needs_attention">Needs your attention</string>
+    <string name="rep_contract_value">Contract value</string>
+    <string name="rep_share_of_contract" formatted="false">% of contract</string>
+    <string name="rep_kp_up">Money in is up %1$s</string>
+    <string name="rep_kp_down">Money in is down %1$s</string>
+    <string name="rep_kp_same">Money in is level</string>
+    <string name="rep_kp_against">%1$s collected, against %2$s in the period before.</string>
+    <string name="rep_kp_only">%1$s collected</string>
+    <string name="rep_kp_no_prev">There is nothing in an earlier period to compare it with.</string>
+    <string name="rep_kp_none">No payments were received in this period.</string>
+    <string name="rep_kp_kept">You keep %1$s of what you charge</string>
+    <string name="rep_kp_loss">These jobs cost %1$s more than they are worth</string>
+    <string name="rep_kp_costs">Costs come to %1$s on contracts worth %2$s.</string>
+    <string name="rep_kp_won">%1$d of %2$d quotes won</string>
+    <string name="rep_kp_won_body">That is %1$s of the quotes in this period.</string>
+</resources>
