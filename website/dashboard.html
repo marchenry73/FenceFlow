@@ -844,7 +844,6 @@
   .rf-id dl div{display:flex;gap:7px}
   .rf-id dt{color:#8A93A3}.rf-id dd{margin:0;color:#fff;font-variant-numeric:tabular-nums}
   #repHeroBand{display:flex;gap:26px;align-items:flex-end;flex-wrap:wrap;cursor:pointer}
-  .rf-tools{display:flex;justify-content:flex-end;padding:10px 28px 0}
   #tab-reports #repHero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin:0;border-bottom:1px solid var(--line)}
   #tab-reports #repHero .stat{display:flex;flex-direction:column;align-items:flex-start;border:0;border-radius:0;
     background:none;padding:18px 28px;box-shadow:none;position:relative}
@@ -863,7 +862,7 @@
   .rf-statement{width:100%;border-collapse:collapse}
   #tab-reports .rf-statement th{background:none;border-bottom:2px solid var(--text);padding:0 0 7px;text-transform:none;letter-spacing:0;font-weight:500}
   #tab-reports .rf-statement td{border-bottom:1px solid var(--divider);padding:9px 0;font-size:14.5px;background:none}
-  .rf-statement .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .rf-statement .num{text-align:right;font-family:var(--font-body)!important;font-variant-numeric:tabular-nums;white-space:nowrap}
   .rf-statement .pc{color:var(--muted);width:24%}
   #tab-reports .rf-statement .lead td{font-weight:600}
   .rf-statement tr:not(.lead):not(.total) td:first-child{padding-left:16px}
@@ -873,7 +872,7 @@
   .rf-act{border-top:1px solid var(--line);padding:22px 28px 24px}
   .rf-act .attn{display:block;margin:0;border-top:2px solid var(--text)}
   .rf-act .attn .a{display:grid;grid-template-columns:minmax(92px,auto) minmax(0,1fr) 12px;column-gap:18px;align-items:baseline;
-    border:0;border-bottom:1px solid var(--divider);border-radius:0;padding:11px 4px;background:none}
+    border:0;border-bottom:1px solid var(--divider);border-radius:0;padding:12px 0;background:none}
   .rf-act .attn .a:hover{background:var(--row-hover)}
   .rf-act .attn .a b{grid-row:1 / 3;font-size:22px}
   .rf-act .attn .a span{grid-column:2;font-size:14px;font-weight:600}
@@ -887,7 +886,6 @@
     #tab-reports #repHero{grid-template-columns:1fr 1fr}
     #tab-reports #repHero .stat{padding:14px 18px}
     #tab-reports #repHero .stat:nth-child(odd)::before{display:none}
-    .rf-tools{padding:10px 18px 0}
   }
   .delta{display:inline-block;font-size:12px;font-weight:700;border-radius:12px;
          padding:2px 9px;margin-top:6px;font-variant-numeric:tabular-nums}
@@ -3583,7 +3581,8 @@
               <option value="work" data-t="repHoursWork">8am – 5pm</option>
               <option value="late" data-t="repHoursLate">After 5pm</option>
             </select></div>
-          <div style="display:flex;align-items:flex-end"><button class="btn btn-sm" id="repApply" data-t="repApplyBtn">Apply</button></div>
+          <div style="display:flex;align-items:flex-end"><button class="btn btn-sm" id="repApply" data-t="repApplyBtn">Apply</button>
+            <button class="btn btn-sm btn-grey" id="repPrint" type="button" style="margin-left:8px" data-t="bizPrintBtn">Print / PDF</button></div>
         </div>
         <div id="repRangeLabel" class="range-label"></div>
       </div>
@@ -3593,7 +3592,6 @@
           <div class="rf-id" id="repMast"></div>
           <div id="repHeroBand"></div>
         </div>
-        <div class="rf-tools"><button class="btn btn-sm btn-grey" id="repPrint" type="button" data-t="bizPrintBtn">Print / PDF</button></div>
         <div class="stats" id="repHero"></div>
         <div class="rf-two">
           <section><h3 data-t="rfAtAGlance">At a glance</h3><div id="repPoints"></div></section>
@@ -3798,7 +3796,7 @@
               #tab-reports .stats{grid-template-columns:repeat(4,1fr)}
               /* The front page prints as a letterhead: ink on white, with one
                  strong rule, not a block of dark toner. */
-              #tab-reports .rf-tools,#tab-reports #rep3dPanel{display:none !important}
+              #tab-reports #rep3dPanel{display:none !important}
               .rf-sheet{border:0 !important;border-radius:0;overflow:visible}
               .rf-sheet .hero-band{background:none !important;color:#12151A !important;padding:0 0 12px !important;
                 border-top:0;border-bottom:3px solid #12151A}
@@ -19115,9 +19113,11 @@ function renderCancelReasons(){
 /* The front page's words. Company name and logo are read once and kept; a
    failed read leaves the name off rather than holding up the report. */
 let repCompany = null;
+/** A headline in whole dollars; the statement and every list keep the cents. */
+const wholeMoney = v => money(Math.round(Number(v) || 0)).replace(/[.,]00(?=\D*$)/, '');
 async function renderReportFace(v){
   const fx = { tr, esc, money };
-  $('repPoints').innerHTML = keyPointsHtml(keyPoints(v, fx), fx);
+  $('repPoints').innerHTML = keyPointsHtml(keyPoints(v, { tr, money: wholeMoney }), fx);
   $('repStatementBox').style.display = v.statement ? '' : 'none';
   $('repStatement').innerHTML = statementHtml(v.statement, fx);
   const mast = () => { $('repMast').innerHTML = mastheadHtml(Object.assign({}, v, repCompany), fx); };
@@ -19227,7 +19227,7 @@ async function renderReports(){
   // print that nothing as "$0.00 profit, 0% margin".
   const heroMoney = hasPerm('SEE_MONEY');
   const proTiles = !(hasAdvancedReports() && heroMoney) ? '' : `
-    <div class="stat askable" data-xp="profit"><div class="n">${money(profit)}</div><div class="l">${esc(tr('repEstProfitLabel'))}</div></div>
+    <div class="stat askable" data-xp="profit"><div class="n">${wholeMoney(profit)}</div><div class="l">${esc(tr('rfProfit'))}</div></div>
     <div class="stat askable" data-xp="margin"><div class="n">${margin.toFixed(0)}%</div><div class="l">${esc(tr('repMarginLabel'))}</div></div>`;
   $('repRangeLabel').title = tr('repRangeLabelTitle');
   // ---- movement against the same-length window immediately before -------
@@ -19362,7 +19362,6 @@ async function renderReports(){
     renderReportFace({ seeMoney: heroMoney, collected, prevCollected: canCompare ? prevCollected : null,
       delivered: quotes, wonOfDelivered: heroH.deliveredWonNow,
       statement: hasAdvancedReports() && heroMoney ? profitStatement(costingIn) : null,
-      staleOwed: staleSum, staleCount: staleOwed.length,
       period: allTime ? tr('repAllTime') : day(repFrom) + ' – ' + day(repTo),
       compared: canCompare ? day(prevFrom) + ' – ' + day(prevTo) : '', prepared: day(new Date()) });
   }

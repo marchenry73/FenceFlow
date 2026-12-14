@@ -39,7 +39,7 @@ test('the sentences compare only when there is something to compare with', () =>
 
 test('a login that may not see money is given no amount', () => {
   const pts = keyPoints({ seeMoney: false, collected: 99, prevCollected: 10, delivered: 4, wonOfDelivered: 1,
-    staleOwed: 77, staleCount: 2, statement: profitStatement([row(1000, 1, 1, 1)]) }, fx);
+    statement: profitStatement([row(1000, 1, 1, 1)]) }, fx);
   assert.deepEqual(pts.map(p => p.head), ['rfWon|1|4']);
 });
 

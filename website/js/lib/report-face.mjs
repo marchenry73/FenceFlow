@@ -21,7 +21,7 @@ export function profitStatement(rows) {
   return Math.abs(s.contract - s.material - s.labour - s.other - s.profit) > 1 ? null : s;
 }
 
-/** What happened, in at most four sentences. v: the figures; null = not known.
+/** What happened, in at most three points. v: the figures; null = not known.
     Each is { tone, head, body }; tone is 'good', 'bad' or ''. */
 export function keyPoints(v, { tr, money }) {
   const out = [];
@@ -46,9 +46,6 @@ export function keyPoints(v, { tr, money }) {
   }
   if (v.delivered > 0) {
     out.push({ tone: '', head: tr('rfWon', v.wonOfDelivered, v.delivered), body: tr('rfWonBody', pct(v.wonOfDelivered / v.delivered * 100)) });
-  }
-  if (v.seeMoney && v.staleOwed > 0.5) {
-    out.push({ tone: 'bad', head: tr('rfStale', money(v.staleOwed)), body: tr(v.staleCount === 1 ? 'rfStaleOne' : 'rfStaleMany', v.staleCount) });
   }
   return out;
 }
