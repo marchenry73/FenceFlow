@@ -1882,7 +1882,28 @@ class Repository(private val db: AppDatabase) {
     suspend fun deleteChangeOrder(order: ChangeOrder) = deleteSynced(order.syncId, "change_orders") { changeOrderDao.delete(order) }
 
     fun observeJobSteps(jobId: Long): Flow<List<JobStep>> = jobStepDao.observeForJob(jobId)
-    suspend fun updateJobStep(step: JobStep) = guardWrite("updateJobStep") { jobStepDao.update(step) }
+    /** A person's tick: owed to the cloud until it says it has it. */
+    suspend fun updateJobStep(step: JobStep) =
+        guardWrite("updateJobStep") { jobStepDao.update(step.copy(tickOwed = true)) }
+
+    /** The sync's write, from the row as it is at that moment: somebody may have just ticked it. */
+    suspend fun updateJobStepFromCloud(syncId: String, merge: (JobStep) -> JobStep) =
+        guardWrite("updateJobStepFromCloud") {
+            db.withTransaction {
+                val now = jobStepDao.getBySyncId(syncId)
+                val next = now?.let(merge)
+                if (next != null && next != now) jobStepDao.update(next)
+            }
+        }
+
+    /** The cloud holds the ticks of [sent], as they were read for the push. */
+    suspend fun markStepTicksTaken(sent: List<JobStep>) = db.withTransaction {
+        sent.forEach { jobStepDao.tickTaken(it.syncId, it.checked, it.completedAt) }
+    }
+
+    suspend fun markPunchTicksTaken(sent: List<PunchListItem>) = db.withTransaction {
+        sent.forEach { punchListDao.tickTaken(it.syncId, it.resolved) }
+    }
 
     /** Used by cloud pull to restore records made on another phone. */
     suspend fun insertJobStep(step: JobStep): Long = jobStepDao.insert(step)
@@ -1969,7 +1990,18 @@ class Repository(private val db: AppDatabase) {
 
     fun observePunchList(jobId: Long): Flow<List<PunchListItem>> = punchListDao.observeForJob(jobId)
     suspend fun addPunchListItem(item: PunchListItem): Long = guardWrite("addPunchListItem") { punchListDao.insert(item) }
-    suspend fun updatePunchListItem(item: PunchListItem) = guardWrite("updatePunchListItem") { punchListDao.update(item) }
+    suspend fun updatePunchListItem(item: PunchListItem) =
+        guardWrite("updatePunchListItem") { punchListDao.update(item.copy(tickOwed = true)) }
+
+    /** See [updateJobStepFromCloud]. */
+    suspend fun updatePunchListItemFromCloud(syncId: String, merge: (PunchListItem) -> PunchListItem) =
+        guardWrite("updatePunchListItemFromCloud") {
+            db.withTransaction {
+                val now = punchListDao.getBySyncId(syncId)
+                val next = now?.let(merge)
+                if (next != null && next != now) punchListDao.update(next)
+            }
+        }
     suspend fun deletePunchListItem(item: PunchListItem) = deleteSynced(item.syncId, "punch_list_items") { punchListDao.delete(item) }
 }
 

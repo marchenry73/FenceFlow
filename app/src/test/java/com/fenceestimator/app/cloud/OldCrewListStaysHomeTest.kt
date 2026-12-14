@@ -170,6 +170,6 @@ class OldCrewListStaysHomeTest {
         assertFalse(pull.contains("saveEmployee("))
         val dao = File("src/main/java/com/fenceestimator/app/data/Daos.kt").readText()
         assertTrue(dao.contains("perFootRate = 0.0, cloudBase = NULL WHERE profileId"))
-        assertEquals(listOf("ALTER TABLE `employees` ADD COLUMN `cloudBase` TEXT"), SchemaV61.MIGRATION_60_61_STATEMENTS)
+        assertTrue("ALTER TABLE `employees` ADD COLUMN `cloudBase` TEXT" in SchemaV61.MIGRATION_60_61_STATEMENTS)
     }
 }

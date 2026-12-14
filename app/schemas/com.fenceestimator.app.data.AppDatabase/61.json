@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 61,
-    "identityHash": "4be2f5deb35c5af62bde2482e2b93f49",
+    "identityHash": "743a5438506160f38703eff8b4c5e77d",
     "entities": [
       {
         "tableName": "jobs",
@@ -1596,7 +1596,7 @@
       },
       {
         "tableName": "punch_list_items",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `jobId` INTEGER NOT NULL, `description` TEXT NOT NULL, `resolved` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `resolvedAt` INTEGER, `photoPath` TEXT, FOREIGN KEY(`jobId`) REFERENCES `jobs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `jobId` INTEGER NOT NULL, `description` TEXT NOT NULL, `resolved` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `resolvedAt` INTEGER, `photoPath` TEXT, `tickOwed` INTEGER, FOREIGN KEY(`jobId`) REFERENCES `jobs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1645,6 +1645,12 @@
             "columnName": "photoPath",
             "affinity": "TEXT",
             "notNull": false
+          },
+          {
+            "fieldPath": "tickOwed",
+            "columnName": "tickOwed",
+            "affinity": "INTEGER",
+            "notNull": false
           }
         ],
         "primaryKey": {
@@ -1680,7 +1686,7 @@
       },
       {
         "tableName": "job_steps",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `jobId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `description` TEXT NOT NULL, `checked` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, `completedAt` INTEGER, `verifiedWithCustomer` INTEGER NOT NULL, `stepKey` TEXT, FOREIGN KEY(`jobId`) REFERENCES `jobs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `jobId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `description` TEXT NOT NULL, `checked` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, `completedAt` INTEGER, `verifiedWithCustomer` INTEGER NOT NULL, `stepKey` TEXT, `tickOwed` INTEGER, FOREIGN KEY(`jobId`) REFERENCES `jobs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1740,6 +1746,12 @@
             "fieldPath": "stepKey",
             "columnName": "stepKey",
             "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "tickOwed",
+            "columnName": "tickOwed",
+            "affinity": "INTEGER",
             "notNull": false
           }
         ],
@@ -2979,7 +2991,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4be2f5deb35c5af62bde2482e2b93f49')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '743a5438506160f38703eff8b4c5e77d')"
     ]
   }
 }

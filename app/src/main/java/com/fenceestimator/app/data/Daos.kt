@@ -788,6 +788,13 @@ interface JobStepDao {
     @Query("SELECT COUNT(*) FROM job_steps WHERE jobId = :jobId")
     suspend fun countForJob(jobId: Long): Int
 
+    @Query("SELECT * FROM job_steps WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): JobStep?
+
+    /** The cloud took this tick. Only while the row still holds it: a newer one is still owed. */
+    @Query("UPDATE job_steps SET tickOwed = 0 WHERE syncId = :syncId AND checked = :checked AND completedAt IS :completedAt")
+    suspend fun tickTaken(syncId: String, checked: Boolean, completedAt: Long?): Int
+
     @Insert
     suspend fun insertAll(steps: List<JobStep>)
 
@@ -869,6 +876,13 @@ interface PunchListDao {
     suspend fun getForJob(jobId: Long): List<PunchListItem>
     @Query("SELECT * FROM punch_list_items WHERE jobId = :jobId ORDER BY resolved ASC, createdAt DESC")
     fun observeForJob(jobId: Long): Flow<List<PunchListItem>>
+
+    @Query("SELECT * FROM punch_list_items WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): PunchListItem?
+
+    /** See [JobStepDao.tickTaken]. */
+    @Query("UPDATE punch_list_items SET tickOwed = 0 WHERE syncId = :syncId AND resolved = :resolved")
+    suspend fun tickTaken(syncId: String, resolved: Boolean): Int
 
     @Insert
     suspend fun insert(item: PunchListItem): Long

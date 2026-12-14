@@ -1164,9 +1164,15 @@ internal object SchemaV61 {
      * Employee.cloudBase: the crew record as the cloud last had it, so the sync
      * sends only what was changed here. Null for everybody already on the
      * phone: "cannot tell", and then the cloud's copy wins.
+     *
+     * tickOwed on the checklists and the punch list: a tick set here that the
+     * cloud has not taken. Null for the rows already there: not known, and the
+     * first fetch settles it.
      */
     val MIGRATION_60_61_STATEMENTS: List<String> = listOf(
-        "ALTER TABLE `employees` ADD COLUMN `cloudBase` TEXT"
+        "ALTER TABLE `employees` ADD COLUMN `cloudBase` TEXT",
+        "ALTER TABLE `job_steps` ADD COLUMN `tickOwed` INTEGER",
+        "ALTER TABLE `punch_list_items` ADD COLUMN `tickOwed` INTEGER"
     )
 }
 

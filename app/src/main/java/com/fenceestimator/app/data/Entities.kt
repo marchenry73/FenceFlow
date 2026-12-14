@@ -1365,7 +1365,12 @@ data class JobStep(
      * from [DefaultJobSteps], never edited afterward, so a foreman's own wording
      * for a shipped step never quietly gets replaced by the canned text.
      */
-    val stepKey: String? = null
+    val stepKey: String? = null,
+    /**
+     * The tick was set here and the cloud has not taken it yet (TickSync.kt).
+     * Null on a step from before this column: not known. A bookkeeping mark, never sent.
+     */
+    val tickOwed: Boolean? = true
 )
 
 /**
@@ -1729,7 +1734,9 @@ data class PunchListItem(
     val resolved: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val resolvedAt: Long? = null,
-    val photoPath: String? = null
+    val photoPath: String? = null,
+    /** See [JobStep.tickOwed]. */
+    val tickOwed: Boolean? = true
 )
 
 /** How money arrived. Card payments post themselves; the rest are recorded by hand. */

@@ -115,7 +115,9 @@ Looked for after F2, as asked. The same "no mark, cloud overwrites" pull exists 
   while a pass runs is overwritten. Not changed: the pay fields, the roster rows and the
   promotion pass (which deliberately pulls before it pushes) make the in-memory approach riskier
   here than for suppliers, and nothing was reported against employees.
-- **expenses, punch list, job steps, site markers**: the pull overwrites existing rows; the push is
+- **expenses, punch list, job steps, site markers**: FIXED. Markers have had their own mark since
+  version 52; the others since 14 December 2026 (`tickOwed`, `TickSync.kt`; expenses are insert-only).
+  As it was: the pull overwrites existing rows; the push is
   gated by the job clock (`mayPushJobChildren`: held back when the cloud's job row is newer than the
   phone's). A job the office touches between the job sync and the children's clock read holds that
   job's children back for a pass, and the pull of the same pass then overwrites the phone's
