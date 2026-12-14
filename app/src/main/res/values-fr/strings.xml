@@ -968,13 +968,10 @@
     <string name="emp_no_crew_yet">Aucun membre d\'équipe pour l\'instant. Ajoutez votre équipe pour l\'affecter à des chantiers.</string>
     <string name="emp_unnamed">Sans nom</string>
     <string name="emp_no_longer_on_crew">Ne fait plus partie de l\'équipe. Ses heures et chantiers sont conservés.</string>
-    <string name="emp_take_off_crew_title">Retirer %1$s de l\'équipe ?</string>
     <string name="emp_this_person">cette personne</string>
-    <string name="emp_take_off_crew_body">Cette personne n\'apparaîtra plus lors de l\'affectation du travail et ne pourra plus se connecter. Tout ce qu\'elle a fait est conservé : ses heures, les chantiers réalisés et leur coût.</string>
     <string name="emp_no_unfinished_jobs">Aucun chantier en cours à son nom.</string>
     <string name="emp_unfinished_jobs_who">%1$d chantier(s) en cours à son nom. Qui les reprend ?</string>
     <string name="emp_leave_unassigned">Les laisser non affectés pour l\'instant</string>
-    <string name="emp_take_them_off">Retirer</string>
     <string name="emp_new_crew_member">Nouveau membre d\'équipe</string>
     <string name="emp_edit_crew_member">Modifier le membre d\'équipe</string>
     <string name="emp_name">Nom</string>
@@ -1833,7 +1830,6 @@
     <string name="vm_couldnt_save_refused">Impossible d\'enregistrer : le serveur a refusé la modification</string>
     <string name="vm_couldnt_save_employee">Impossible d’enregistrer cet employé : %1$s</string>
     <string name="vm_couldnt_delete_employee">Impossible de supprimer cet employé : %1$s. Rien n’a été retiré.</string>
-    <string name="vm_couldnt_deactivate_employee">Impossible de le retirer de l’équipe : %1$s. Il est toujours actif.</string>
     <string name="vm_couldnt_reactivate_employee">Impossible de le remettre dans l’équipe : %1$s</string>
     <string name="vm_couldnt_update_item">Impossible d’enregistrer cette coche : %1$s</string>
     <string name="vm_couldnt_attach_photo">Impossible de joindre la photo : %1$s</string>

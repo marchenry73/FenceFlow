@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Letting somebody go (ui/employees/LeavingScreen.kt) and what they see (ui/onboarding/LoginEnded.kt). -->
+<resources>
+    <string name="leave_title">Let %1$s go</string>
+    <string name="leave_title_done">%1$s: leaving checklist</string>
+    <string name="leave_kept_note">Everything they did stays: their hours, the jobs they worked, and what those jobs cost.</string>
+    <string name="leave_clocked_in">%1$s is still clocked in. End that shift first, or it stays open.</string>
+    <string name="leave_login_head">Their login</string>
+    <string name="leave_login_unreachable">Could not check their login. You need signal for this. Nothing has changed.</string>
+    <string name="leave_login_ended">Ended. They can no longer see or change anything of yours.</string>
+    <string name="leave_login_owner_only">Only the owner can end a login. Until then they can still sign in.</string>
+    <string name="leave_login_none">They have no login, so there is nothing to end.</string>
+    <string name="leave_login_ends">%1$s\'s login ends now, not on the last day. Their phone tells them it is no longer active and how to reach you.</string>
+    <string name="leave_login_which">Which login is theirs? It ends now, not on the last day.</string>
+    <string name="leave_login_no_login">They have no login</string>
+    <string name="leave_jobs_head">Their jobs</string>
+    <string name="leave_record_head">For your records</string>
+    <string name="leave_last_day">Last day: %1$s</string>
+    <string name="leave_reason_quit">They quit</string>
+    <string name="leave_reason_let_go">Let go</string>
+    <string name="leave_reason_laid_off">No work for now</string>
+    <string name="leave_reason_season">Season ended</string>
+    <string name="leave_reason_other">Other</string>
+    <string name="leave_note">Private note</string>
+    <string name="leave_note_who">Only people who can see pay can read this.</string>
+    <string name="leave_steps_head">Leaving checklist</string>
+    <string name="leave_steps_later">Tick these as you go. You can come back and finish later.</string>
+    <string name="leave_step_uploaded">They opened the app with signal, so their last hours and photos came through</string>
+    <string name="leave_step_hours">Last hours checked and approved</string>
+    <string name="leave_step_final_pay">Final pay given (many states set a deadline; check yours)</string>
+    <string name="leave_step_property">Tools, keys, truck and cards handed back</string>
+    <string name="leave_step_codes">Shared passwords and gate codes changed</string>
+    <string name="leave_step_paperwork">Address confirmed for tax papers</string>
+    <string name="leave_btn">Let them go</string>
+    <string name="leave_failed_login">Their login was not ended, so nothing was changed. Try again.</string>
+    <string name="leave_failed_crew">Their login is closed, but they are still on the crew list. Try again.</string>
+    <string name="leave_failed_record">They are off the crew, but this checklist was not saved. Try again.</string>
+    <string name="leave_back_code">Back on the crew. To sign in again they join with your team code.</string>
+    <string name="leave_back_login_closed">Back on the crew. If their login was ended, the owner has to open it again under Billing in the office.</string>
+    <string name="ended_the_company">the company</string>
+    <string name="ended_title">Your login is no longer active</string>
+    <string name="ended_body">%1$s has ended your login, so this app no longer opens their jobs.</string>
+    <string name="ended_body_on">%1$s ended your login on %2$s, so this app no longer opens their jobs.</string>
+    <string name="ended_contact">Your hours and work are kept. If you think this is a mistake, or have a question about your pay, contact %1$s.</string>
+    <string name="ended_call">Call %1$s</string>
+    <string name="ended_email">Email %1$s</string>
+    <string name="ended_sign_out">Sign out</string>
+    <string name="ended_check_again">Check again</string>
+    <string name="ended_other_company">I am joining another company</string>
+</resources>

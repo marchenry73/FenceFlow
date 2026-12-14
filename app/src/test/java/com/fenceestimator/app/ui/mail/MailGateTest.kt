@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MailGateTest {
-    private val owner = SessionState(signedIn = true, companyId = "c", role = UserRole.OWNER)
+    private val owner = SessionState(signedIn = true, companyId = "c", role = UserRole.OWNER, accessKnown = true)
     private val unasked = MailApi.Access()
 
     @Test
@@ -21,6 +21,7 @@ class MailGateTest {
         assertFalse(mayUseMail(owner.copy(role = UserRole.CREW), MailApi.Access("me", allowed = true)))
         assertFalse(mayUseMail(owner.copy(signedIn = false), unasked))
         assertFalse(mayUseMail(owner.copy(companyId = null), unasked))
+        assertFalse("not before the phone knows who this is", mayUseMail(owner.copy(accessKnown = false), unasked))
     }
 
     @Test

@@ -373,6 +373,13 @@ class MainActivity : FragmentActivity() {
                                 // and the block screen's answer -- sign out --
                                 // is the wrong one while this is set.
                                 val heldWork by app.dataOwnership.heldWork.collectAsState()
+                                // Their login was ended and they have read so: the app opens
+                                // with no company, where they can join another.
+                                var lookingElsewhere by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                                // Back in (or somewhere new): the next ending is said again.
+                                LaunchedEffect(appSession.companyId) {
+                                    if (appSession.companyId != null) lookingElsewhere = false
+                                }
 
                                 // Re-asked whenever the app comes back to the
                                 // foreground, not only when somebody signs in.
@@ -451,6 +458,7 @@ class MainActivity : FragmentActivity() {
                                 if (heldWork != null) {
                                     com.fenceestimator.app.ui.onboarding.HeldWorkScreen(
                                         held = heldWork!!,
+                                        removal = appSession.removal,
                                         signingOut = signingOut,
                                         onSignOutKeeping = {
                                             signingOut = true
@@ -480,6 +488,29 @@ class MainActivity : FragmentActivity() {
                                                 app.session.refresh()
                                             }
                                         }
+                                    )
+                                } else if (appSession.signedIn && appSession.removal != null && !lookingElsewhere) {
+                                    com.fenceestimator.app.ui.onboarding.LoginEndedScreen(
+                                        notice = appSession.removal!!,
+                                        signingOut = signingOut,
+                                        onSignOut = {
+                                            signingOut = true
+                                            app.applicationScope.launch {
+                                                runCatching {
+                                                    // Not forced: work that never went up raises
+                                                    // the held-work screen instead of being lost.
+                                                    if (app.dataOwnership.onSignedOut()) {
+                                                        com.fenceestimator.app.cloud.ServiceGate.clear(applicationContext)
+                                                        com.fenceestimator.app.cloud.SupabaseModule.signOut()
+                                                        com.fenceestimator.app.cloud.SupabaseModule.justSignedOut = true
+                                                    }
+                                                }
+                                                app.session.refresh()
+                                                signingOut = false
+                                            }
+                                        },
+                                        onCheckAgain = { app.session.refresh() },
+                                        onUseAnotherCompany = { lookingElsewhere = true }
                                     )
                                 } else if (checkedService && blocked) {
                                     com.fenceestimator.app.ui.onboarding.ServiceBlockedScreen(

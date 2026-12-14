@@ -3,6 +3,7 @@ package com.fenceestimator.app.ui.employees
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fenceestimator.app.R
+import com.fenceestimator.app.cloud.Departures
 import com.fenceestimator.app.data.Employee
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.ui.components.UiMessage
@@ -72,26 +73,24 @@ class EmployeesViewModel(private val repository: Repository) : ViewModel() {
         }
     }
 
-    /** Their unfinished jobs, so the screen can say what is about to move. */
-    suspend fun openJobsFor(employee: Employee) = repository.openJobsFor(employee.id)
-
     /**
-     * Takes somebody off the crew, keeping everything they did.
-     *
-     * @param reassignTo who picks up their unfinished jobs. Finished ones keep
-     *   their name -- they did that work and the record should say so.
+     * Back on the crew. If their login was ended when they left, it is also
+     * opened again: they join with the team code, as they did the first time.
      */
-    fun deactivate(employee: Employee, reassignTo: Long?) {
-        viewModelScope.launch {
-            runCatching { repository.deactivateEmployee(employee, reassignTo) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_deactivate_employee, listOf(it.message.orEmpty())) }
-        }
-    }
-
-    fun reactivate(employee: Employee) {
+    fun putBack(employee: Employee, session: com.fenceestimator.app.cloud.SessionState) {
         viewModelScope.launch {
             runCatching { repository.reactivateEmployee(employee) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_reactivate_employee, listOf(it.message.orEmpty())) }
+                .onFailure {
+                    _message.value = UiMessage(R.string.vm_couldnt_reactivate_employee, listOf(it.message.orEmpty()))
+                    return@launch
+                }
+            if (session.companyId == null) return@launch
+            val profile = runCatching { Departures.load(employee.syncId)?.profileId }
+            val ended = profile.getOrNull()
+            if (profile.isSuccess && ended == null) return@launch
+            val opened = ended != null && session.role == com.fenceestimator.app.cloud.UserRole.OWNER &&
+                runCatching { Departures.letBackIn(ended) }.isSuccess
+            _message.value = UiMessage(if (opened) R.string.leave_back_code else R.string.leave_back_login_closed, emptyList())
         }
     }
 }

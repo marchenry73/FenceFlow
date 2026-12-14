@@ -1,10 +1,7 @@
 package com.fenceestimator.app.ui.employees
 
-import com.fenceestimator.app.data.Job
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -141,73 +138,15 @@ fun EmployeesScreen(onBack: () -> Unit) {
             employee = e,
             onSave = { viewModel.save(it); editing = null },
             onRemoveFromCrew = { editing = null; removing = e },
-            onPutBackOnCrew = { viewModel.reactivate(e); editing = null },
+            onPutBackOnCrew = { viewModel.putBack(e, app.session.state.value); editing = null },
+            onLeavingChecklist = { editing = null; removing = e },
             onDismiss = { editing = null }
         )
     }
 
     // Taking somebody off the crew, and deciding who picks up their work.
     removing?.let { leaver ->
-        var openJobs by remember(leaver.id) { mutableStateOf<List<Job>>(emptyList()) }
-        LaunchedEffect(leaver.id) { openJobs = viewModel.openJobsFor(leaver) }
-        var reassignTo by remember(leaver.id) { mutableStateOf<Long?>(null) }
-        val candidates = employees.filter { it.isActive && it.id != leaver.id }
-
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text(stringResource(R.string.emp_take_off_crew_title, leaver.name.ifBlank { stringResource(R.string.emp_this_person) })) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(Space.row)) {
-                    Text(
-                        stringResource(R.string.emp_take_off_crew_body),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    if (openJobs.isEmpty()) {
-                        Text(
-                            stringResource(R.string.emp_no_unfinished_jobs),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        Text(
-                            stringResource(R.string.emp_unfinished_jobs_who, openJobs.size),
-                            fontWeight = FontWeight.Medium
-                        )
-                        // Finished jobs deliberately keep their name -- they did
-                        // that work and the record should say so.
-                        candidates.forEach { candidate ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable { reassignTo = candidate.id }
-                            ) {
-                                RadioButton(
-                                    selected = reassignTo == candidate.id,
-                                    onClick = { reassignTo = candidate.id }
-                                )
-                                Text(candidate.name.ifBlank { stringResource(R.string.emp_unnamed) })
-                            }
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().clickable { reassignTo = null }
-                        ) {
-                            RadioButton(selected = reassignTo == null, onClick = { reassignTo = null })
-                            Text(stringResource(R.string.emp_leave_unassigned))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.deactivate(leaver, reassignTo)
-                    removing = null
-                }) { Text(stringResource(R.string.emp_take_them_off)) }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { removing = null }) { Text(stringResource(R.string.action_cancel)) }
-            }
-        )
+        LeavingScreen(leaver, employees, onClose = { removing = null }, onDone = { removing = null })
     }
     if (showNew) {
         EditEmployeeDialog(
@@ -298,6 +237,7 @@ private fun EditEmployeeDialog(
     onSave: (Employee) -> Unit,
     onRemoveFromCrew: () -> Unit = {},
     onPutBackOnCrew: () -> Unit = {},
+    onLeavingChecklist: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf(employee.name) }
@@ -320,6 +260,12 @@ private fun EditEmployeeDialog(
         title = { Text(stringResource(if (employee.id == 0L) R.string.emp_new_crew_member else R.string.emp_edit_crew_member)) },
         text = {
             Column {
+                if (employee.id != 0L && !employee.isActive) {
+                    OutlinedButton(onClick = onLeavingChecklist, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.leave_steps_head))
+                    }
+                    Spacer(Modifier.height(Space.sm))
+                }
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.emp_name)) },
                     supportingText = if (name.isBlank()) { { Text(stringResource(R.string.num_name_needed)) } } else null,
                     modifier = Modifier.fillMaxWidth())
@@ -415,7 +361,7 @@ private fun EditEmployeeDialog(
             }
         },
         dismissButton = {
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 // Taking somebody off the crew is the normal way to remove a
                 // person: it keeps their hours, their jobs and what those jobs
                 // cost, which is the record payroll and tax actually need.
@@ -427,7 +373,6 @@ private fun EditEmployeeDialog(
                     } else {
                         OutlinedButton(onClick = onPutBackOnCrew) { Text(stringResource(R.string.emp_put_back_on)) }
                     }
-                    Spacer(Modifier.width(Space.sm))
                 }
                 OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
             }

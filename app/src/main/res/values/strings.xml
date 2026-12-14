@@ -1007,13 +1007,10 @@
     <string name="emp_no_crew_yet">No crew members yet. Add your team so you can assign them to jobs.</string>
     <string name="emp_unnamed">Unnamed</string>
     <string name="emp_no_longer_on_crew">No longer on the crew. Their hours and jobs are kept.</string>
-    <string name="emp_take_off_crew_title">Take %1$s off the crew?</string>
     <string name="emp_this_person">this person</string>
-    <string name="emp_take_off_crew_body">They stop appearing when you assign work and can no longer sign in. Everything they did stays: their hours, the jobs they worked, and what those jobs cost.</string>
     <string name="emp_no_unfinished_jobs">They have no unfinished jobs.</string>
     <string name="emp_unfinished_jobs_who">%1$d unfinished job(s) are theirs. Who takes them on?</string>
     <string name="emp_leave_unassigned">Leave them unassigned for now</string>
-    <string name="emp_take_them_off">Take them off</string>
     <string name="emp_new_crew_member">New Crew Member</string>
     <string name="emp_edit_crew_member">Edit Crew Member</string>
     <string name="emp_name">Name</string>
@@ -1895,7 +1892,6 @@
     <string name="vm_couldnt_save_refused">Couldn\'t save: the server refused the change</string>
     <string name="vm_couldnt_save_employee">Couldn’t save this crew member: %1$s</string>
     <string name="vm_couldnt_delete_employee">Couldn’t delete this crew member: %1$s. Nothing was removed.</string>
-    <string name="vm_couldnt_deactivate_employee">Couldn’t take them off the crew: %1$s. They’re still active.</string>
     <string name="vm_couldnt_reactivate_employee">Couldn’t put them back on the crew: %1$s</string>
     <string name="vm_couldnt_update_item">Couldn’t save that check: %1$s</string>
     <string name="vm_couldnt_attach_photo">Couldn’t attach the photo: %1$s</string>

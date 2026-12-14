@@ -968,13 +968,10 @@
     <string name="emp_no_crew_yet">Aún no hay miembros de la cuadrilla. Agrega a tu equipo para asignarlos a trabajos.</string>
     <string name="emp_unnamed">Sin nombre</string>
     <string name="emp_no_longer_on_crew">Ya no está en la cuadrilla. Sus horas y trabajos se conservan.</string>
-    <string name="emp_take_off_crew_title">¿Quitar a %1$s de la cuadrilla?</string>
     <string name="emp_this_person">esta persona</string>
-    <string name="emp_take_off_crew_body">Dejará de aparecer al asignar trabajo y ya no podrá iniciar sesión. Todo lo que hizo se conserva: sus horas, los trabajos en los que participó y lo que costaron.</string>
     <string name="emp_no_unfinished_jobs">No tiene trabajos pendientes.</string>
     <string name="emp_unfinished_jobs_who">Tiene %1$d trabajo(s) pendiente(s). ¿Quién se encarga?</string>
     <string name="emp_leave_unassigned">Dejarlos sin asignar por ahora</string>
-    <string name="emp_take_them_off">Quitar</string>
     <string name="emp_new_crew_member">Nuevo miembro de la cuadrilla</string>
     <string name="emp_edit_crew_member">Editar miembro de la cuadrilla</string>
     <string name="emp_name">Nombre</string>
@@ -1833,7 +1830,6 @@
     <string name="vm_couldnt_save_refused">No se pudo guardar: el servidor rechazó el cambio</string>
     <string name="vm_couldnt_save_employee">No se pudo guardar este trabajador: %1$s</string>
     <string name="vm_couldnt_delete_employee">No se pudo eliminar este trabajador: %1$s. No se quitó nada.</string>
-    <string name="vm_couldnt_deactivate_employee">No se pudo sacarlo de la cuadrilla: %1$s. Sigue activo.</string>
     <string name="vm_couldnt_reactivate_employee">No se pudo volver a ponerlo en la cuadrilla: %1$s</string>
     <string name="vm_couldnt_update_item">No se pudo guardar esa marca: %1$s</string>
     <string name="vm_couldnt_attach_photo">No se pudo adjuntar la foto: %1$s</string>

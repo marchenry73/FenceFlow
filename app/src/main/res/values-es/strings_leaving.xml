@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Letting somebody go (ui/employees/LeavingScreen.kt) and what they see (ui/onboarding/LoginEnded.kt). -->
+<resources>
+    <string name="leave_title">Dar de baja a %1$s</string>
+    <string name="leave_title_done">%1$s: lista de salida</string>
+    <string name="leave_kept_note">Todo lo que hizo se conserva: sus horas, los trabajos en que participó y lo que costaron.</string>
+    <string name="leave_clocked_in">%1$s todavía tiene un turno abierto. Ciérrelo primero o quedará abierto.</string>
+    <string name="leave_login_head">Su acceso</string>
+    <string name="leave_login_unreachable">No se pudo comprobar su acceso. Necesita señal. No ha cambiado nada.</string>
+    <string name="leave_login_ended">Cerrado. Ya no puede ver ni cambiar nada suyo.</string>
+    <string name="leave_login_owner_only">Solo el dueño puede cerrar un acceso. Hasta entonces todavía puede entrar.</string>
+    <string name="leave_login_none">No tiene acceso, así que no hay nada que cerrar.</string>
+    <string name="leave_login_ends">El acceso de %1$s se cierra ahora, no el último día. Su teléfono le avisa de que ya no está activo y cómo contactarle.</string>
+    <string name="leave_login_which">¿Cuál es su acceso? Se cierra ahora, no el último día.</string>
+    <string name="leave_login_no_login">No tiene acceso</string>
+    <string name="leave_jobs_head">Sus trabajos</string>
+    <string name="leave_record_head">Para sus registros</string>
+    <string name="leave_last_day">Último día: %1$s</string>
+    <string name="leave_reason_quit">Renunció</string>
+    <string name="leave_reason_let_go">Despido</string>
+    <string name="leave_reason_laid_off">Falta de trabajo</string>
+    <string name="leave_reason_season">Fin de temporada</string>
+    <string name="leave_reason_other">Otro</string>
+    <string name="leave_note">Nota privada</string>
+    <string name="leave_note_who">Solo lo lee quien puede ver los pagos.</string>
+    <string name="leave_steps_head">Lista de salida</string>
+    <string name="leave_steps_later">Márquelos a medida que avance. Puede terminar más tarde.</string>
+    <string name="leave_step_uploaded">Abrió la aplicación con señal y llegaron sus últimas horas y fotos</string>
+    <string name="leave_step_hours">Últimas horas revisadas y aprobadas</string>
+    <string name="leave_step_final_pay">Pago final entregado (muchos estados fijan un plazo; revise el suyo)</string>
+    <string name="leave_step_property">Herramientas, llaves, camión y tarjetas devueltos</string>
+    <string name="leave_step_codes">Contraseñas y códigos compartidos cambiados</string>
+    <string name="leave_step_paperwork">Dirección confirmada para los papeles de impuestos</string>
+    <string name="leave_btn">Dar de baja</string>
+    <string name="leave_failed_login">No se cerró su acceso, así que no se cambió nada. Inténtelo de nuevo.</string>
+    <string name="leave_failed_crew">Su acceso está cerrado, pero sigue en la lista del equipo. Inténtelo de nuevo.</string>
+    <string name="leave_failed_record">Ya no está en el equipo, pero esta lista no se guardó. Inténtelo de nuevo.</string>
+    <string name="leave_back_code">De vuelta en el equipo. Para entrar de nuevo debe unirse con el código de su equipo.</string>
+    <string name="leave_back_login_closed">De vuelta en el equipo. Si se cerró su acceso, el dueño debe abrirlo de nuevo en Facturación, en la oficina.</string>
+    <string name="ended_the_company">la empresa</string>
+    <string name="ended_title">Su acceso ya no está activo</string>
+    <string name="ended_body">%1$s cerró su acceso, así que esta aplicación ya no abre sus trabajos.</string>
+    <string name="ended_body_on">%1$s cerró su acceso el %2$s, así que esta aplicación ya no abre sus trabajos.</string>
+    <string name="ended_contact">Sus horas y su trabajo se conservan. Si cree que es un error, o tiene preguntas sobre su pago, contacte a %1$s.</string>
+    <string name="ended_call">Llamar al %1$s</string>
+    <string name="ended_email">Escribir a %1$s</string>
+    <string name="ended_sign_out">Cerrar sesión</string>
+    <string name="ended_check_again">Comprobar de nuevo</string>
+    <string name="ended_other_company">Me uno a otra empresa</string>
+</resources>

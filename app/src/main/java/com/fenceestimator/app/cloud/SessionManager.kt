@@ -264,7 +264,12 @@ data class SessionState(
      * phone that has just lost its sign-in from one that never had any: both
      * are signed out, and only the first of them is a fault.
      */
-    val hadAccount: Boolean = false
+    val hadAccount: Boolean = false,
+    /**
+     * Set when a company ended this login: who they were, and how to reach
+     * them. Null for somebody who has simply not joined a company yet.
+     */
+    val removal: RemovalNotice? = null
 ) {
     /**
      * What this person can actually do, role plus their own adjustments.
@@ -788,7 +793,12 @@ class SessionManager(private val scope: CoroutineScope) {
                     accessUnavailable = false,
                     resolved = true
                 )
-            } else if (read == ProfileRead.NO_COMPANY) {
+            } else if (answered) {
+                // NO_COMPANY, or a profile whose company is blank: somebody who
+                // was removed keeps their row. That second case matched no
+                // branch, so a removed person's phone went on showing the
+                // company and the role it remembered.
+                val removal = runCatching { Departures.notice() }.getOrNull()
                 // A real answer, and the answer is that this account belongs to
                 // no company. Distinct from a failed read: nothing to remember,
                 // and anything remembered before is now wrong.
@@ -800,7 +810,8 @@ class SessionManager(private val scope: CoroutineScope) {
                 current = SessionState(
                     signedIn = true, email = email,
                     role = UserRole.CREW,
-                    accessKnown = true, resolved = true
+                    accessKnown = true, resolved = true,
+                    removal = removal
                 )
             } else if (cached == null) {
                 // The read failed and this phone has never known who it is, so

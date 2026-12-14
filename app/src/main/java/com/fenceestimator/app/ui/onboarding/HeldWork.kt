@@ -44,6 +44,8 @@ import com.fenceestimator.app.ui.theme.Space
 @Composable
 fun HeldWorkScreen(
     held: DataOwnership.HeldWork,
+    /** Set when it is because their login was ended, so this screen says so too. */
+    removal: com.fenceestimator.app.cloud.RemovalNotice? = null,
     signingOut: Boolean,
     onSignOutKeeping: () -> Unit,
     onDiscard: () -> Unit
@@ -55,6 +57,14 @@ fun HeldWorkScreen(
         verticalArrangement = Arrangement.spacedBy(Space.md, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (removal != null) {
+            val company = removal.companyName.ifBlank { stringResource(R.string.ended_the_company) }
+            Text(
+                stringResource(R.string.ended_body, company) + " " + stringResource(R.string.ended_contact, company) +
+                    listOf(removal.phone, removal.email).filter { it.isNotBlank() }.joinToString("") { "\n$it" },
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
         Text(
             stringResource(R.string.held_work_title),
             style = MaterialTheme.typography.titleLarge,

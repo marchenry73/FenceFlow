@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Letting somebody go (ui/employees/LeavingScreen.kt) and what they see (ui/onboarding/LoginEnded.kt). -->
+<resources>
+    <string name="leave_title">Départ de %1$s</string>
+    <string name="leave_title_done">%1$s : liste de départ</string>
+    <string name="leave_kept_note">Tout ce que cette personne a fait est conservé : ses heures, ses chantiers et leur coût.</string>
+    <string name="leave_clocked_in">%1$s a encore un pointage en cours. Terminez-le d’abord, sinon il restera ouvert.</string>
+    <string name="leave_login_head">Son accès</string>
+    <string name="leave_login_unreachable">Impossible de vérifier son accès. Il faut du réseau. Rien n’a changé.</string>
+    <string name="leave_login_ended">Fermé. Cette personne ne peut plus rien voir ni modifier chez vous.</string>
+    <string name="leave_login_owner_only">Seul le propriétaire peut fermer un accès. D’ici là, cette personne peut encore se connecter.</string>
+    <string name="leave_login_none">Cette personne n’a pas d’accès, il n’y a donc rien à fermer.</string>
+    <string name="leave_login_ends">L’accès de %1$s se ferme maintenant, pas le dernier jour. Son téléphone lui indique qu’il n’est plus actif et comment vous joindre.</string>
+    <string name="leave_login_which">Quel est son accès ? Il se ferme maintenant, pas le dernier jour.</string>
+    <string name="leave_login_no_login">Cette personne n’a pas d’accès</string>
+    <string name="leave_jobs_head">Ses chantiers</string>
+    <string name="leave_record_head">Pour vos dossiers</string>
+    <string name="leave_last_day">Dernier jour : %1$s</string>
+    <string name="leave_reason_quit">Démission</string>
+    <string name="leave_reason_let_go">Renvoi</string>
+    <string name="leave_reason_laid_off">Manque de travail</string>
+    <string name="leave_reason_season">Fin de saison</string>
+    <string name="leave_reason_other">Autre</string>
+    <string name="leave_note">Note privée</string>
+    <string name="leave_note_who">Visible seulement par ceux qui voient les paies.</string>
+    <string name="leave_steps_head">Liste de départ</string>
+    <string name="leave_steps_later">Cochez au fur et à mesure. Vous pourrez terminer plus tard.</string>
+    <string name="leave_step_uploaded">L’application a été ouverte avec du réseau : ses dernières heures et photos sont arrivées</string>
+    <string name="leave_step_hours">Dernières heures vérifiées et approuvées</string>
+    <string name="leave_step_final_pay">Dernière paie versée (beaucoup d’États fixent un délai ; vérifiez le vôtre)</string>
+    <string name="leave_step_property">Outils, clés, camion et cartes rendus</string>
+    <string name="leave_step_codes">Mots de passe et codes partagés changés</string>
+    <string name="leave_step_paperwork">Adresse confirmée pour les papiers fiscaux</string>
+    <string name="leave_btn">Confirmer le départ</string>
+    <string name="leave_failed_login">Son accès n’a pas été fermé, donc rien n’a changé. Réessayez.</string>
+    <string name="leave_failed_crew">Son accès est fermé, mais cette personne est encore dans la liste de l’équipe. Réessayez.</string>
+    <string name="leave_failed_record">Cette personne n’est plus dans l’équipe, mais cette liste n’a pas été enregistrée. Réessayez.</string>
+    <string name="leave_back_code">De retour dans l’équipe. Pour se reconnecter, il faut rejoindre avec votre code d’équipe.</string>
+    <string name="leave_back_login_closed">De retour dans l’équipe. Si son accès a été fermé, le propriétaire doit le rouvrir dans Facturation, au bureau.</string>
+    <string name="ended_the_company">l’entreprise</string>
+    <string name="ended_title">Votre accès n’est plus actif</string>
+    <string name="ended_body">%1$s a fermé votre accès. Cette application n’ouvre donc plus ses chantiers.</string>
+    <string name="ended_body_on">%1$s a fermé votre accès le %2$s. Cette application n’ouvre donc plus ses chantiers.</string>
+    <string name="ended_contact">Vos heures et votre travail sont conservés. Si vous pensez que c’est une erreur, ou pour une question sur votre paie, contactez %1$s.</string>
+    <string name="ended_call">Appeler le %1$s</string>
+    <string name="ended_email">Écrire à %1$s</string>
+    <string name="ended_sign_out">Se déconnecter</string>
+    <string name="ended_check_again">Vérifier à nouveau</string>
+    <string name="ended_other_company">Je rejoins une autre entreprise</string>
+</resources>
