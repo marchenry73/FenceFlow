@@ -59,3 +59,10 @@ test('the page builds the statement only for money on the plan that has it, and 
     for (const k of used) assert.ok(text.includes(`    ${k}:'`), `${l} ${k}`);
   }
 });
+
+test('a month on the chart is named after itself, not the one before', () => {
+  const page = readFileSync('website/dashboard.html', 'utf8');
+  assert.ok(!page.includes("new Date(k+'-01')"), 'a bare date is midnight UTC: still last month in America');
+  assert.equal(page.split("new Date(k+'-01T12:00')").length - 1, 2);
+  assert.equal(new Date('2026-09-01T12:00').getMonth(), 8);
+});

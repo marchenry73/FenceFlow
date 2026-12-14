@@ -863,7 +863,7 @@
   #tab-reports .rf-statement th{background:none;border-bottom:2px solid var(--text);padding:0 0 7px;text-transform:none;letter-spacing:0;font-weight:500}
   #tab-reports .rf-statement td{border-bottom:1px solid var(--divider);padding:9px 0;font-size:14.5px;background:none}
   .rf-statement .num{text-align:right;font-family:var(--font-body)!important;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .rf-statement .pc{color:var(--muted);width:24%}
+  #tab-reports .rf-statement .pc{color:var(--muted);width:24%;padding-left:14px}
   #tab-reports .rf-statement .lead td{font-weight:600}
   .rf-statement tr:not(.lead):not(.total) td:first-child{padding-left:16px}
   /* The accountant's double rule: this line is the answer. */
@@ -989,8 +989,8 @@
   .reptabs{margin:2px 0 14px}
   /* The pages behind it, in the same hand. */
   #tab-reports .filters{padding:12px 16px}
-  #tab-reports .reptabs{display:flex;gap:0;flex-wrap:nowrap;overflow-x:auto;border-bottom:1px solid var(--line);margin:0 0 18px}
-  #tab-reports .reptabs .chip{border:0;border-radius:0;background:none;padding:11px 16px;font-size:14px;white-space:nowrap;
+  #tab-reports .reptabs{display:flex;gap:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;border-bottom:1px solid var(--line);margin:0 0 18px}
+  #tab-reports .reptabs .chip{flex:none;border:0;border-radius:0;background:none;padding:11px 16px;font-size:14px;white-space:nowrap;
     border-bottom:3px solid transparent;margin-bottom:-1px;color:var(--muted)}
   #tab-reports .reptabs .chip.on{color:var(--text);border-bottom-color:var(--orange)}
   #tab-reports .cat .panel h2{font:700 19px/1.2 var(--font-display);letter-spacing:.2px}
@@ -3582,7 +3582,7 @@
               <option value="late" data-t="repHoursLate">After 5pm</option>
             </select></div>
           <div style="display:flex;align-items:flex-end"><button class="btn btn-sm" id="repApply" data-t="repApplyBtn">Apply</button>
-            <button class="btn btn-sm btn-grey" id="repPrint" type="button" style="margin-left:8px" data-t="bizPrintBtn">Print / PDF</button></div>
+            <button class="btn btn-sm btn-grey" id="repPrint" type="button" style="margin-left:8px;white-space:nowrap" data-t="bizPrintBtn">Print / PDF</button></div>
         </div>
         <div id="repRangeLabel" class="range-label"></div>
       </div>
@@ -3785,7 +3785,7 @@
                 --orange-dk:#B23800;--teal-ink:#0B6E60}
               body{background:#fff !important;color:#12151A !important}
               *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-              header,.tabs,#loadWarnings,#serviceBanner,#booting,#xpOverlay,
+              header,.tabs,#loadWarnings,#serviceBanner,#booting,#xpOverlay,#toasts,
               #tab-reports .btn,#tab-reports .hint,#tab-reports .chips,#tab-reports .range,.biz-actions{display:none !important}
               #tab-reports .filters{position:static}
               #tab-reports .cat-body{display:block !important}
@@ -3809,6 +3809,7 @@
               .rf-two{grid-template-columns:1fr 1.1fr !important}
               .rf-point,.rf-statement,.rf-act .attn .a{break-inside:avoid}
               #tab-reports .rf-statement th,#tab-reports .cat th{border-bottom:1.5px solid #12151A !important}
+              #tab-reports .rf-statement .total td{border-bottom:4px double #12151A !important}
               #tab-reports .cat{break-before:page}
               #tab-reports .cat .cat-head{display:flex !important;font:700 22px/1.2 var(--font-display);
                 border-bottom:3px solid #12151A;padding:0 0 8px;margin-bottom:14px}
@@ -19444,9 +19445,11 @@ async function renderReports(){
     byMonth[k]=(byMonth[k]||0)+(p.amount||0);
   });
   const monthKeys = Object.keys(byMonth).sort().slice(-12);
+  // Noon, not a bare date: a bare one is midnight in London, which is still
+  // the month BEFORE in America, and every label here said so.
   areaTrend('chartRevenue',
     monthKeys.map(k=>({
-      label:new Date(k+'-01').toLocaleDateString(dateLocale(),{month:'short'}),
+      label:new Date(k+'-01T12:00').toLocaleDateString(dateLocale(),{month:'short'}),
       value:byMonth[k]
     })), money);
   pickable('chartRevenue', i => {
@@ -19457,7 +19460,7 @@ async function renderReports(){
       return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}` === k;
     });
     showExplain({
-      title: new Date(k+'-01').toLocaleDateString(dateLocale(),{month:'long',year:'numeric'}),
+      title: new Date(k+'-01T12:00').toLocaleDateString(dateLocale(),{month:'long',year:'numeric'}),
       value: money(byMonth[k]),
       // The keys were already in all three tables; this popup never read them.
       how: tr('repXpMonthHow'),
