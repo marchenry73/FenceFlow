@@ -122,7 +122,7 @@ ok("4b the counts are counted from the same array the rows come from",
    /acCounts\.prod  = visible\.filter/.test(page) &&
    /acCounts\.all   = visible\.length/.test(page));
 ok("4c empty-in-this-tab and empty-everywhere are different sentences",
-   /visible\.length \? tr\('acNoneInTab'\) : tr\('alertAllClearMsg'\)/.test(page),
+   /visible\.length \? tr\('acNoneInTab'\) : tr\(allClearKey\(\)\)/.test(page),
    "saying all clear over a filter is the bug this page keeps re-learning");
 ok("4d the card does NOT hide itself when the alert list is empty",
    !/attentionPanel'\)[\s\S]{0,80}style\.display/.test(page),

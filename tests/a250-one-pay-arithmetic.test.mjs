@@ -76,6 +76,7 @@ function harness(opts) {
     // all, and this page ships three languages.
     tr: (k, ...a) => [k, ...a].join("|"),
     $: id => notes[id] || { textContent: "" },
+    loadWarnings: o.loadWarnings || [],
     downloadCsv: (name, header, rows) => files.push({ name, header, rows }),
     getOtSettings: async () => o.ot,
     perFootCredits,
@@ -241,7 +242,13 @@ await ta("5a. no approved shifts at all: a sentence, no file", async () => {
   const E = harness({ inWindow: [], times: [], jobs: [], employees: EMPLOYEES, runs: [] });
   await E.runExport();
   assert.equal(E.files.length, 0);
-  assert.match(E.notes.payrollNote.textContent, /nothing to pay/);
+  assert.match(E.notes.payrollNote.textContent, /payrollNothing/);
+});
+await ta("5a2. hours that did not all load: a sentence, no file", async () => {
+  const E = harness({ inWindow: H.times, times: H.times, jobs: H.jobs, employees: EMPLOYEES, runs: H.runs, loadWarnings: ["lwOldTimes"] });
+  await E.runExport();
+  assert.equal(E.files.length, 0);
+  assert.equal(E.notes.payrollNote.textContent, "exportShort");
 });
 t("5b. a readable overtime rule raises no warning", () =>
   assert.ok(!/otRuleUnreadable/.test(H.notes.payrollNote.textContent),

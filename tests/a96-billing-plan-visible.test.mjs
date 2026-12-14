@@ -58,7 +58,7 @@ const CHECKS = [
     "setLang repaints billing after a language change",
     (s) => /renderBilling/.test(setLangRedrawList(s)),
     (s) => s.replace(
-      "for (const redraw of [renderFollowUps, renderAttention, renderBilling]) {",
+      "for (const redraw of [renderFollowUps, renderAttention, renderBilling, renderLoadWarnings]) {",
       "for (const redraw of [renderFollowUps, renderAttention]) {"),
   ],
   [

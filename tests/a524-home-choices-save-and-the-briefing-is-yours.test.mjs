@@ -70,7 +70,7 @@ function office({ row = SAVED, money = true, lang = "en", items = [], jobs = [] 
     ALERT_DEFS: [{ key: "stale_quote" }, { key: "unpaid" }, { key: "punch" }],
     tr: (k, ...a) => { assert.ok(k in TL[lang], k); return a.reduce((s, v) => s.replace("%s", v), TL[lang][k]); },
     attentionItems: items, jobs, payments: [], stageEvents: [], dashSnapshot: null, isAlertSeen: () => false,
-    jobBySync: () => null, showJob() {}, switchTab() {}, showExplain() {} };
+    jobBySync: () => null, showJob() {}, switchTab() {}, showExplain() {}, allClearKey: () => "alertAllClearMsg" };
   const api = new Function(...Object.keys(scope), `
     let profile = { id: 'U1' }, mutedAlerts = new Set(), dismissedSetupSteps = new Set(), seenAlerts = new Map();
     const renderSetup = () => {}, renderAlertPrefs = () => {};

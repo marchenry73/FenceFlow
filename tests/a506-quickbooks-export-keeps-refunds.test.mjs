@@ -14,7 +14,7 @@ async function run(amounts, lang = "en") {
   const job = { id: 1, sync_id: "J1", customer_name: "Pat", status: "ACCEPTED", created_at: "2026-11-01T12:00:00Z" };
   const payments = amounts.map((amount, i) => ({ amount, job_sync_id: "J1", received_at: "2026-11-02T17:00:00Z", sync_id: `ref0000${i}-x` }));
   await load(["exportQuickBooks"], {
-    jobs: [job], payments, ensureFullPayments: async () => {}, owedAgainstOf: () => 1000, jobBySync: () => job,
+    jobs: [job], payments, loadWarnings: [], ensureFullPayments: async () => {}, owedAgainstOf: () => 1000, jobBySync: () => job,
     downloadCsv: (name, head, rows) => { files[name] = rows; }, msg: (_id, text) => said.push(text),
     tr: (k, ...a) => { let i = 0; return String(DICT[lang][k] ?? k).replace(/%s/g, () => a[i++]); },
   }).exportQuickBooks();

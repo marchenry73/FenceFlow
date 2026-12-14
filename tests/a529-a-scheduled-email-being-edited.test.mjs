@@ -164,7 +164,7 @@ test("a cancelled job is not missing its sign-off, and QuickBooks gets an invoic
   assert.match(src, /add\('completedNoSignoff', jobs\.filter\(j => j\.status === 'COMPLETED' && !j\.final_sign_off_at && !j\.cancelled_at\)\)/);
   const files = {};
   const job = (o) => ({ id: 1, customer_name: "Pat", status: "DECLINED", ...o });
-  await load(["exportQuickBooks"], { ensureFullPayments: async () => {}, jobs: [job({ cancelled_at: WHEN, owed: 120 }), job({ id: 2, owed: 900 }),
+  await load(["exportQuickBooks"], { loadWarnings: [], ensureFullPayments: async () => {}, jobs: [job({ cancelled_at: WHEN, owed: 120 }), job({ id: 2, owed: 900 }),
     job({ id: 3, status: "ACCEPTED", owed: 500 }), job({ id: 4, cancelled_at: WHEN, owed: 0 })], payments: [], jobBySync: () => null,
     owedAgainstOf: (j) => j.owed, downloadCsv: (name, _h, rows) => { files[name] = rows; }, msg() {}, tr: String }).exportQuickBooks();
   assert.deepEqual(files["quickbooks-invoices.csv"].map((r) => [r[0], r[5]]), [["FF-0001", "120.00"], ["FF-0003", "500.00"]]);

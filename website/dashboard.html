@@ -6138,7 +6138,7 @@ async function setLang(code) {
   // keeps the "cheap and already in memory" promise above; it is synchronous
   // for the same reason, since an async function's rejection would sail past
   // the try/catch below.
-  for (const redraw of [renderFollowUps, renderAttention, renderBilling]) {
+  for (const redraw of [renderFollowUps, renderAttention, renderBilling, renderLoadWarnings]) {
     try { redraw(); } catch (e) { console.error('setLang: could not redraw a panel:', e); }
   }
   // The Schedule writes its weekday and month names itself, from memory. Only
@@ -9244,12 +9244,24 @@ let setupSteps=[];
 let onboardingUnfinished=false;
 // Which optional tables failed to load this pass -- see reportLoadIssue() in
 // loadAll(). An empty array here means "nothing failed", not "nothing checked".
+// Holds the words' KEYS (lwJobs...), so the line follows a language change.
 let loadWarnings=[];
+// Refused is not failed: a role without the permission is told so elsewhere.
+// "All clear" is only said when everything it is drawn from arrived.
+const allClearKey = () => loadWarnings.length ? 'alertAllClearUnsure' : 'alertAllClearMsg';
+const readFailed = res => !!(res && res.error) && res.error.code !== '42501';
+function noteLoad(key, failed){
+  if (failed === loadWarnings.includes(key)) return;
+  loadWarnings = failed ? [...loadWarnings, key] : loadWarnings.filter(k => k !== key);
+  renderLoadWarnings();
+}
 function renderLoadWarnings(){
   const el = $('loadWarnings');
   if (!el) return;
   if (!loadWarnings.length) { el.classList.remove('on'); el.textContent=''; return; }
-  el.textContent = tr('loadWarningPrefix') + ' ' + loadWarnings.join(', ');
+  // Without the jobs every figure below is a zero that means nothing.
+  el.textContent = loadWarnings.includes('lwJobs') && !jobs.length ? tr('loadJobsFailed')
+    : tr('loadWarningPrefix') + ' ' + loadWarnings.map(k => tr(k)).join(', ') + '. ' + tr('loadWarningRetry');
   el.classList.add('on');
 }
 let paymentConn=null;
@@ -9948,14 +9960,16 @@ async function ensureExpensesForJobs(syncIds){
 // chunked fetch above for Reports and for the Time/Pay tabs, which have no
 // window at all: those need every row, so this pulls the rest of the table
 // once per page load and remembers that it did.
+// False when it could not be read: what is in memory is then only part of it,
+// the strip at the top says so, and no file is made from it (a649).
 async function ensureFullTimes(){
-  if (timesFullyLoaded) return;
+  if (timesFullyLoaded) return true;
   const PAGE = 1000;
   const all = [];
   for (let from = 0; ; from += PAGE) {
     const res = await db.from(timesTable).select('*').is('deleted_at', null)
       .order('id', { ascending: true }).range(from, from + PAGE - 1);
-    if (res.error) { console.error('ensureFullTimes failed:', res.error); return; }
+    if (res.error) { console.error('ensureFullTimes failed:', res.error); noteLoad('lwOldTimes', true); return false; }
     const got = res.data || [];
     all.push(...got);
     if (got.length < PAGE || all.length >= PAGE * 50) break;
@@ -9963,6 +9977,8 @@ async function ensureFullTimes(){
   const liveJobs = new Set(jobs.map(j => j.sync_id));
   times = all.filter(t => liveJobs.has(t.job_sync_id));
   timesFullyLoaded = true;
+  noteLoad('lwOldTimes', false);
+  return true;
 }
 
 // Same shape as ensureFullTimes, same reason: a payment's received_at, not
@@ -9971,13 +9987,13 @@ async function ensureFullTimes(){
 // either question. loadAll() only bounds the first paint to the recent
 // window; this is the one-time top-up to the rest of the ledger.
 async function ensureFullPayments(){
-  if (paymentsFullyLoaded) return;
+  if (paymentsFullyLoaded) return true;
   const PAGE = 1000;
   const all = [];
   for (let from = 0; ; from += PAGE) {
     const res = await db.from('payment_records').select('*').is('deleted_at', null)
       .order('id', { ascending: true }).range(from, from + PAGE - 1);
-    if (res.error) { console.error('ensureFullPayments failed:', res.error); return; }
+    if (res.error) { console.error('ensureFullPayments failed:', res.error); noteLoad('lwOldPayments', true); return false; }
     const got = res.data || [];
     all.push(...got);
     if (got.length < PAGE || all.length >= PAGE * 50) break;
@@ -9985,6 +10001,8 @@ async function ensureFullPayments(){
   const liveJobs = new Set(jobs.map(j => j.sync_id));
   payments = all.filter(p => liveJobs.has(p.job_sync_id));
   paymentsFullyLoaded = true;
+  noteLoad('lwOldPayments', false);
+  return true;
 }
 
 /* job_stage_events is append-only with no soft-delete, so it cannot go
@@ -10536,27 +10554,39 @@ async function loadAll(){
   // #loadWarnings can say so, instead of a silent empty list standing in for
   // "couldn't load".
   loadWarnings = [];
-  const reportLoadIssue = (label, res) => { if (res && res.error) loadWarnings.push(label); };
-  reportLoadIssue('manufacturers', mf);
-  reportLoadIssue('job history', se);
-  reportLoadIssue('field changes', fc);
-  reportLoadIssue('declined payments', fjp);
-  reportLoadIssue('crew on jobs', await crewAccessLoad);
+  const reportLoadIssue = (label, res) => { if (readFailed(res)) loadWarnings.push(label); };
+  // The main lists were never in it: one timeout on jobs drew "No jobs yet",
+  // "$0.00 still owed" and "All clear". A list that fails now keeps what it
+  // held, because this runs again after nearly every save and a hiccup must
+  // not empty a screen somebody is working on. Signing out reloads the page,
+  // so what is kept is always this person's. a649.
+  const took = (label, res, had) => {
+    if (!res.error) return res.data || [];
+    reportLoadIssue(label, res);
+    return readFailed(res) ? had : [];
+  };
+  reportLoadIssue('lwSuppliers', mf);
+  reportLoadIssue('lwHistory', se);
+  reportLoadIssue('lwFieldChanges', fc);
+  reportLoadIssue('lwFailedCards', fjp);
+  reportLoadIssue('lwCrewOnJobs', await crewAccessLoad);
   const asksRead = await cancelAsksLoad;
-  reportLoadIssue('cancellation requests', asksRead);
+  reportLoadIssue('lwCancelAsks', asksRead);
   cancelAsks = asksRead.data || [];
   const declinesRead = await quoteDeclinesLoad;
-  reportLoadIssue('declined quotes', declinesRead);
+  reportLoadIssue('lwDeclines', declinesRead);
   quoteDeclines = declinesRead.data || [];
-  renderLoadWarnings();
 
   fieldChanges = fc && !fc.error ? (fc.data || []) : [];
   failedJobPayments = fjp && !fjp.error ? (fjp.data || []) : [];
-  allJobsLoaded = j.data||[];
+  allJobsLoaded = took('lwJobs', j, allJobsLoaded);
   jobs=visibleJobs(allJobsLoaded, profile?.role, showTestPref());
-  runs=r.data||[]; items=i.data||[];
-  expenses=x.data||[]; punch=p.data||[]; orders=o.data||[]; times=tm.data||[];
-  catalog=c.data||[]; tiers=ti.data||[]; payments=pay.data||[];
+  runs=took('lwRuns', r, runs); items=took('lwItems', i, items);
+  expenses=took('lwExpenses', x, expenses); punch=took('lwPunch', p, punch);
+  orders=took('lwOrders', o, orders); times=took('lwTimes', tm, times);
+  catalog=took('lwCatalog', c, catalog); tiers=took('lwTiers', ti, tiers);
+  payments=took('lwPayments', pay, payments);
+  renderLoadWarnings();
   manufacturers=mf&&!mf.error ? (mf.data||[]) : [];
   stageEvents = se && !se.error ? (se.data || []) : [];
   timesFullyLoaded = false;
@@ -10644,6 +10674,7 @@ async function loadAll(){
     const costing = await db.rpc('job_costing', { from_date: null, to_date: null });
     // Quoted, profit and margin re-based on the accepted price wherever one
     // stands -- see anchorCostingRow(). Every other row is the server's own.
+    noteLoad('lwCosting', canSeeMoney() && readFailed(costing));
     const costJobs = new Map(jobs.map(x2 => [String(x2.sync_id), x2]));
     jobCosting = costing.error ? [] : (costing.data || []).map(r => {
       const cj = costJobs.get(String(r.job_sync_id));
@@ -10760,6 +10791,7 @@ async function loadAll(){
   try {
     if (hasAdvancedReports()) {
       const aging = await db.rpc('ar_aging');
+      noteLoad('lwAging', canSeeMoney() && readFailed(aging));
       arAgingServer = aging.error ? [] : (aging.data || []);
       // Re-based on the accepted price -- see anchorArRows(). Only the
       // function's real answer is: an error stays an empty list.
@@ -12532,7 +12564,7 @@ function renderDash(){
      an empty answer read as good news. */
   $('attention').innerHTML = (inTab.length
     ? cut.shown.map(rowHtml).join('') + cut.more
-    : `<div class="empty">${esc(visible.length ? tr('acNoneInTab') : tr('alertAllClearMsg'))}</div>`)
+    : `<div class="empty">${esc(visible.length ? tr('acNoneInTab') : tr(allClearKey()))}</div>`)
     + (seenCount ? `<div class="empty" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px">${esc(tr('alertSeenCountMsg', seenCount))}</div>` : '');
   acPaintTabs();
   acWireMore($('attention'));
@@ -12872,7 +12904,7 @@ function renderBriefing(){
   $('briefingBody').innerHTML = `
     ${nonEmpty.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:20px">
       ${sectionsHtml}
-    </div>` : `<div class="empty">${esc(tr(hiddenHasLines ? 'briefNoneShownMsg' : 'alertAllClearMsg'))}</div>`}
+    </div>` : `<div class="empty">${esc(tr(hiddenHasLines ? 'briefNoneShownMsg' : allClearKey()))}</div>`}
     ${nothingElseHtml}
     ${todayLine ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:13px">${esc(todayLine)}</div>` : ''}
   `;
@@ -13498,7 +13530,7 @@ function renderJobs(){
   const empty = $('jobsEmpty');
   empty.style.display = shown.length ? 'none' : 'block';
   empty.textContent = jobs.length === 0
-    ? tr('jobsEmptyNone')
+    ? tr(loadWarnings.includes('lwJobs') ? 'loadJobsFailed' : 'jobsEmptyNone')
     : tr('jobsEmptyFiltered');
 
   $('jobsCount').textContent = filtering
@@ -13931,7 +13963,9 @@ async function exportQuickBooks(){
   // recent window is exactly the failure this page is trying to stop being
   // known for: not a slow file, a wrong one, and nobody importing it into
   // QuickBooks would have any way to tell it was short a year of payments.
-  await ensureFullPayments();
+  // Nothing is kept for a file either: a short one looks exactly like a whole one.
+  if (await ensureFullPayments() === false || loadWarnings.some(k => ['lwJobs','lwPayments','lwOrders'].includes(k)))
+    return msg('jobsMsg', tr('exportShort'), 'err');
   const dt=x=>x?new Date(x).toLocaleDateString('en-US'):'';
   downloadCsv('quickbooks-customers.csv',
     ['Name','Phone','Email','Billing Address'],
@@ -19238,6 +19272,7 @@ async function renderReports(){
   $('repAttention').innerHTML = attn.length
     ? attn.map((a,i)=>'<div class="a" data-attn="'+i+'"><b>'+esc(a.n)+'</b>'
         +'<span>'+esc(a.what)+'</span><span class="why">'+esc(a.why)+'</span></div>').join('')
+    : loadWarnings.length ? '<div class="a"><span>'+esc(tr('alertAllClearUnsure'))+'</span></div>'
     : '<div class="a clear"><b>'+esc(tr('repAttnAllClearTitle'))+'</b><span>'+esc(tr('repAttnAllClearBody'))+'</span></div>';
   document.querySelectorAll('#repAttention .a[data-attn]').forEach(el=>
     el.addEventListener('click',()=>attn[Number(el.dataset.attn)].open()));
@@ -37048,12 +37083,16 @@ $('exportPayroll').addEventListener('click',async ()=>{
   // arithmetic the Pay tab's table runs, so the figure on the screen and the
   // figure in this file are the same figure. Sharing only the predicate is
   // exactly what let them drift; payWeekRows' own comment has the numbers.
+  // Pay worked out from part of the hours is somebody paid short.
+  if (loadWarnings.some(k => ['lwJobs','lwRuns','lwTimes','lwOldTimes'].includes(k))) {
+    $('payrollNote').textContent = tr('exportShort');
+    return;
+  }
   const inWindow=(window._repExport?.times||[]).filter(t=>isPayableShift(t));
   // An empty file downloaded silently is worse than no file: it reads as "no
   // hours were worked" rather than "nothing has been approved yet".
   if (!inWindow.length) {
-    $('payrollNote').textContent = 'No approved shifts in this period, so there is nothing to pay '
-      + 'yet. Approve the shifts in the phone app under Time, then export again.';
+    $('payrollNote').textContent = tr('payrollNothing');
     return;
   }
   // WHAT IT LEFT BEHIND, in numbers. Payroll pays approved hours only --

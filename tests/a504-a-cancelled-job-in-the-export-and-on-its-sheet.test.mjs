@@ -20,7 +20,7 @@ const job = (o = {}) => ({ id: 7, sync_id: "J1", customer_name: "Pat", status: "
 async function invoices(...jobs) {
   const files = {};
   const page = load([...MONEY_FNS, "exportQuickBooks"], {
-    jobs, payments: [], ensureFullPayments: async () => {}, contractTotalOf: (j) => j.contract, jobBySync: () => null,
+    jobs, payments: [], loadWarnings: [], ensureFullPayments: async () => {}, contractTotalOf: (j) => j.contract, jobBySync: () => null,
     downloadCsv: (name, head, rows) => { files[name] = rows; }, msg() {}, tr: trFor("en"), $: () => ({}),
   });
   await page.exportQuickBooks();
