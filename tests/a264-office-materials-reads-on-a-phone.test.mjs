@@ -125,7 +125,7 @@ test("no Materials layout rule leaks outside the phone block", () => {
   assert.deepEqual(leaks.map((r) => `${r.media || "(top level)"} ${r.selector}`), []);
 });
 
-async function render(jobs, items, asked = []) {
+async function render(jobs, items, asked = [], money = true) {
   const els = {};
   const el = () => ({ innerHTML: "", style: {} });
   const T = { matColNeededBy: "Needed by", matColJobs: "Jobs", matColScheduled: "Scheduled",
@@ -135,7 +135,7 @@ async function render(jobs, items, asked = []) {
     matStatusOrderedNotReceived: "Ordered, not received" };
   const ctx = {
     jobs, items, Date,
-    askedToCancel: (j) => asked.includes(j.sync_id),
+    askedToCancel: (j) => asked.includes(j.sync_id), canSeeMoney: () => money,
     $: (id) => (els[id] ||= el()),
     tr: (k, n) => (T[k] ?? k).replace("{0}", n),
     msg: (id, text, kind) => { els[id] = { text, kind }; },
@@ -190,6 +190,21 @@ test("nothing is bought for a customer who asked to cancel, and the screen says 
   assert.deepEqual(els.materialsMsg, { text: "matOnHold", kind: "info" });
   assert.match(els.materialsJobRows.innerHTML, /Asked.*alertCancelRequested/s, "still listed by job");
   assert.equal((await render(jobs, items)).materialsMsg.text, "", "nobody asked: no note");
+});
+
+// "Nothing to buy right now" was the whole answer for a sold job nobody had
+// worked out the materials for.
+test("a sold job with no materials list is named, not passed over", async () => {
+  const job = (sync_id, customer_name, materials_status) => ({ sync_id, customer_name, materials_status, status: "ACCEPTED" });
+  const items = [{ job_sync_id: "a", description: "Panel", unit: "ea", quantity: 13 }];
+  const none = await render([job("b", "Bare")], []);
+  assert.equal(none.materialsMsg.text, "matNoList");
+  assert.notEqual(none.materialsBuyEmpty.style.display, "block", "not 'nothing to buy'");
+  assert.equal((await render([job("a", "Listed"), job("b", "Bare")], items)).materialsMsg.text, "matNoList");
+  assert.equal((await render([job("a", "Listed")], items)).materialsMsg.text, "");
+  assert.equal((await render([job("b", "Bare", "ORDERED")], [])).materialsMsg.text, "", "ordered already");
+  assert.equal((await render([job("b", "Bare")], [], ["b"])).materialsMsg.text, "matOnHold", "asked to cancel comes first");
+  assert.equal((await render([job("b", "Bare")], [], [], false)).materialsMsg.text, "", "may not see prices: not given the lines");
 });
 
 // 4. A late order stands out by colour as well as by the "(overdue)" word,

@@ -227,7 +227,7 @@ test("showJob paints through the helpers and stops if another job was opened mea
   assert.ok(show.indexOf("paintJobRuns();") > show.indexOf("renderJobMail();"));
   const afterAwait = show.slice(show.indexOf("await Promise.all([ensureItemsForJobs"));
   assert.match(afterAwait,
-    /if \(!openJob \|\| openJob\.sync_id !== sid\) return;\s*jobLedgerFor = sid;\s*paintJobLedger\(\);\s*[\s\S]*showCancellationState\(\);\s*\$\('jobOverlay'\)\.classList\.add\('on'\);\s*\}\s*$/);
+    /if \(!openJob \|\| openJob\.sync_id !== sid\) return;\s*(?:\/\/[^\n]*\n\s*)?jobLedgerMissed = \{[^}]*\};\s*jobLedgerFor = sid;\s*paintJobLedger\(\);\s*[\s\S]*showCancellationState\(\);\s*\$\('jobOverlay'\)\.classList\.add\('on'\);\s*\}\s*$/);
   // showCancellationState prints its sentence through the narrow painter.
   assert.match(fn("showCancellationState"), /if\(when\)\{\s*paintCancelledNote\(\);/);
   assert.doesNotMatch(fn("paintCancelledNote"), /cancelFigures|cancelMsg/, "the narrow painter must not close a half-filled cancellation");

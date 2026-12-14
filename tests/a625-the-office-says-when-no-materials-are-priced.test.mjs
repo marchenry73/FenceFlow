@@ -19,7 +19,7 @@ const PRICED = [{ quantity: 10, unit_price: 52 }];
 function note(j, runs, li, { money = true, lang = "en" } = {}) {
   const box = { style: {}, textContent: "left from the last job" };
   load(["decodeRunGates", "fenceWithNoMaterials", "paintNoMaterials"], {
-    openJob: j, runs, decodeRunPoints, canSeeMoney: () => money,
+    openJob: j, runs, decodeRunPoints, jobLedgerMissed: {}, canSeeMoney: () => money,
     $: (id) => (id === "q_nomaterials" ? box : null), tr: (k) => DICT[lang][k] ?? k,
   }).paintNoMaterials(li);
   assert.equal(box.style.display === "block", box.textContent !== "", "shown exactly when it says something");

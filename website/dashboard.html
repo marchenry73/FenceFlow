@@ -615,9 +615,9 @@
       color:var(--text-secondary);min-width:0;overflow-wrap:anywhere}
     #materialsJobRows td.mj-name{grid-column:1;grid-row:1;font-weight:700;min-width:0;overflow-wrap:anywhere}
     #materialsJobRows td.mj-items{grid-column:2;grid-row:1;padding-left:10px;font-size:13px;white-space:nowrap}
-    #materialsJobRows td.mj-status{grid-column:1;grid-row:2;font-size:13px}
-    #materialsJobRows td.mj-date{grid-column:2;grid-row:2;padding-left:10px;font-size:12.5px;
-      color:var(--muted);white-space:nowrap;text-align:right}
+    #materialsJobRows td.mj-status{grid-column:1 / -1;grid-row:2;font-size:13px}
+    #materialsJobRows td.mj-date{grid-column:1 / -1;grid-row:3;font-size:12.5px;
+      color:var(--muted);white-space:nowrap}
     #materialsBuyRows td[data-label]::before,
     #materialsJobRows td[data-label]::before{content:attr(data-label) " ";color:var(--muted)}
   }
@@ -9905,15 +9905,20 @@ async function ensureItemsForJobs(syncIds){
 
 async function ensureTimesForJobs(syncIds){
   const ids = [...new Set((syncIds || []).filter(Boolean))];
-  if (!ids.length) return;
+  if (!ids.length) return { failedIds: new Set() };
   const CHUNK = 150;
   const chunks = [];
   for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK));
   const results = await Promise.all(chunks.map(c =>
     db.from(timesTable).select('*').is('deleted_at', null).in('job_sync_id', c)));
   const byId = new Map(times.map(t => [t.id, t]));
-  results.forEach(res => { if (!res.error) (res.data || []).forEach(t => byId.set(t.id, t)); });
+  const failedIds = new Set();
+  results.forEach((res, i) => {
+    if (res.error) chunks[i].forEach(id => failedIds.add(id));
+    else (res.data || []).forEach(t => byId.set(t.id, t));
+  });
   times = [...byId.values()];
+  return { failedIds };
 }
 
 // Same shape as ensureItemsForJobs: expenses are scoped to one job (unlike
@@ -9921,15 +9926,20 @@ async function ensureTimesForJobs(syncIds){
 // no need to pull the whole table the way ensureFullPayments does.
 async function ensureExpensesForJobs(syncIds){
   const ids = [...new Set((syncIds || []).filter(Boolean))];
-  if (!ids.length) return;
+  if (!ids.length) return { failedIds: new Set() };
   const CHUNK = 150;
   const chunks = [];
   for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK));
   const results = await Promise.all(chunks.map(c => pagedRows(() =>
     db.from('expenses').select('*').is('deleted_at', null).in('job_sync_id', c))));
   const byId = new Map(expenses.map(e => [e.id, e]));
-  results.forEach(res => { if (!res.error) (res.data || []).forEach(e => byId.set(e.id, e)); });
+  const failedIds = new Set();
+  results.forEach((res, i) => {
+    if (res.error) chunks[i].forEach(id => failedIds.add(id));
+    else (res.data || []).forEach(e => byId.set(e.id, e));
+  });
   expenses = [...byId.values()];
+  return { failedIds };
 }
 
 // Reports lets someone pick "All time" or hand-type a date going back years,
@@ -13010,7 +13020,16 @@ async function renderProcurement(){
   });
 
   const namesOf = list => list.map(j => j.customer_name || j.address || tr('matUntitledJob')).join(', ');
-  const holdNote = onHold.length ? tr('matOnHold', namesOf(onHold)) : '';
+  // A sold job nobody has worked out the materials for adds nothing above, and
+  // "Nothing to buy right now" was then the whole answer. Ordered already, or
+  // marked Not needed, is settled. Somebody who may not see prices is not given
+  // the lines at all, so for them this would name every job. a648.
+  const hasLines = new Set(items.map(i => i.job_sync_id));
+  const noList = canSeeMoney() ? knownJobs.filter(j => !askedToCancel(j)
+    && (j.materials_status || 'NOT_ORDERED') === 'NOT_ORDERED' && !hasLines.has(j.sync_id)) : [];
+  const holdNote = [onHold.length ? tr('matOnHold', namesOf(onHold)) : '',
+    noList.length ? tr('matNoList', namesOf(noList.slice(0, 8)) + (noList.length > 8 ? ' +' + (noList.length - 8) : '')) : '']
+    .filter(Boolean).join(' ');
   msg('materialsMsg', unknownJobs.length
     ? tr(unknownJobs.length === 1 ? 'matCouldNotLoadSing' : 'matCouldNotLoadPlur', unknownJobs.length)
       + tr('matCouldNotLoadSuffix', namesOf(unknownJobs)) + (holdNote ? ' ' + holdNote : '')
@@ -13028,7 +13047,7 @@ async function renderProcurement(){
       + `<td class="mb-qty">${r.qty}</td><td class="mb-need"${needLabel}>${neededByHtml}</td>`
       + `<td class="mb-jobs" data-label="${esc(tr('matColJobs'))}">${esc(jobNames.join(', '))}</td></tr>`;
   }).join('');
-  if (!rows.length) $('materialsBuyEmpty').style.display = 'block';
+  if (!rows.length && !noList.length) $('materialsBuyEmpty').style.display = 'block';
 
   $('materialsJobRows').innerHTML = candidates.map(j => {
     const name = j.customer_name || j.address || tr('matUntitledJob');
@@ -25480,12 +25499,15 @@ async function showJob(id){
   // for a job that plainly has all three is the empty-answer-reads-as-
   // good-news failure, so all three are topped up for this one job before
   // anything below reads from them.
-  await Promise.all([ensureItemsForJobs([sid]), ensureTimesForJobs([sid]), ensureExpensesForJobs([sid])]);
+  const [gotItems, gotTimes, gotExpenses] = await Promise.all([ensureItemsForJobs([sid]), ensureTimesForJobs([sid]), ensureExpensesForJobs([sid])]);
   // Another job was opened while this one's top-up was in flight. That job's
   // own showJob paints its sheet. Before this check, the late top-up painted
   // THIS job's items, expenses and hours (filtered by `sid`) under the other
   // job's name, beside the other job's progress and readiness.
   if (!openJob || openJob.sync_id !== sid) return;
+  // A read that failed is not an empty list. a648.
+  jobLedgerMissed = { items: gotItems.failedIds.has(sid), times: gotTimes.failedIds.has(sid),
+    expenses: gotExpenses.failedIds.has(sid) };
   jobLedgerFor = sid;
   paintJobLedger();
 
@@ -25591,6 +25613,7 @@ function paintJobRuns(){
    change during it must not paint them first from a half-loaded list ("No
    time clocked." for a job that has hours). */
 let jobLedgerFor = null;
+let jobLedgerMissed = {};   // which of this job's lists could not be read
 
 /* A fence to build with no materials priced: the total is labour alone and
    reads like a finished quote. EstimateEngine.hasFenceWithNoMaterials, which
@@ -25612,7 +25635,8 @@ function paintNoMaterials(li){
   if (!box) return;
   const j = openJob;
   // Somebody who may not see prices is not given the lines: that is not "none".
-  const show = canSeeMoney() && !j.quote_approved_at && !j.signed_at && !j.cancelled_at
+  // Nor is a list that could not be read.
+  const show = canSeeMoney() && !jobLedgerMissed.items && !j.quote_approved_at && !j.signed_at && !j.cancelled_at
     && fenceWithNoMaterials(j, runs, li);
   box.style.display = show ? 'block' : 'none';
   box.textContent = show ? tr('qNoMaterials') : '';
@@ -25622,14 +25646,18 @@ function paintNoMaterials(li){
 function paintJobLedger(){
   if (!openJob) return;
   const sid = openJob.sync_id;
+  // Under a list whose read failed, in place of "none": what is already in
+  // memory may be only part of it, so the line stays under a filled list too.
+  const unread = kind => jobLedgerMissed[kind]
+    ? `<div class="msg err" style="display:block">${esc(tr('jobListUnread'))}</div>` : '';
   const li=items.filter(i=>i.job_sync_id===sid);
   const liTotal=li.reduce((s,i)=>s+(i.quantity||0)*(i.unit_price||0),0);
   $('jobItems').innerHTML = li.length ? `<div class="scroll"><table>
     <thead><tr><th>${esc(tr('jobItemsColItem'))}</th><th class="num">${esc(tr('jobItemsColQty'))}</th><th class="num">${esc(tr('jobItemsColUnit'))}</th><th class="num">${esc(tr('jobItemsColTotal'))}</th></tr></thead>
     <tbody>${li.map(i=>`<tr><td>${esc(i.description)}</td><td class="num">${i.quantity}</td>
       <td class="num">${money(i.unit_price)}</td><td class="num">${money((i.quantity||0)*(i.unit_price||0))}</td></tr>`).join('')}
-    </tbody></table></div><div class="li-total"><span>${esc(tr('jobItemsMaterials'))}</span><span>${money(liTotal)}</span></div>`
-    : `<div class="empty">${esc(tr('jobItemsEmpty'))}</div>`;
+    </tbody></table></div><div class="li-total"><span>${esc(tr('jobItemsMaterials'))}</span><span>${money(liTotal)}</span></div>` + unread('items')
+    : unread('items') || `<div class="empty">${esc(tr('jobItemsEmpty'))}</div>`;
   paintNoMaterials(li);
 
   // Deposit and balance straight off the job row and the same balance math
@@ -25656,8 +25684,8 @@ function paintJobLedger(){
   const ex=expenses.filter(e=>e.job_sync_id===sid);
   $('jobExpenses').innerHTML = ex.length
     ? ex.map(e=>`<div class="li-row"><span>${esc(e.description)||esc(expenseCatLabel(e.category))}</span><span>${money(e.amount)}</span></div>`).join('')
-      + `<div class="li-total"><span>${esc(tr('jobTotalLabel'))}</span><span>${money(ex.reduce((s,e)=>s+(e.amount||0),0))}</span></div>`
-    : `<div class="empty">${esc(tr('jobExpEmpty'))}</div>`;
+      + `<div class="li-total"><span>${esc(tr('jobTotalLabel'))}</span><span>${money(ex.reduce((s,e)=>s+(e.amount||0),0))}</span></div>` + unread('expenses')
+    : unread('expenses') || `<div class="empty">${esc(tr('jobExpEmpty'))}</div>`;
 
   renderJobCosts(sid);
 
@@ -25672,8 +25700,8 @@ function paintJobLedger(){
   $('jobTime').innerHTML = tt.length
     ? tt.map(t=>`<div class="li-row"><span>${d(t.started_at).toLocaleDateString(dateLocale())}</span><span>${
         esc(tr('jobTimeHours', fmtHrs(hoursOf(t), 2)))}</span></div>`).join('')
-      + `<div class="li-total"><span>${esc(tr('jobTotalLabel'))}</span><span>${esc(tr('jobTimeHours', fmtHrs(th, 1)))}</span></div>`
-    : `<div class="empty">${esc(tr('jobTimeEmpty'))}</div>`;
+      + `<div class="li-total"><span>${esc(tr('jobTotalLabel'))}</span><span>${esc(tr('jobTimeHours', fmtHrs(th, 1)))}</span></div>` + unread('times')
+    : unread('times') || `<div class="empty">${esc(tr('jobTimeEmpty'))}</div>`;
 
   // Same seven stages the phone shows, derived the same way.
   //

@@ -122,7 +122,7 @@ test("the estimate panel's balance and the progress list follow the cancellation
   for (const [j, balance, next] of [[job(), "$4950.00", true], [gone(), "$70.00", false]]) {
     const { els, $ } = page();
     load([...MONEY_FNS, "paintJobLedger"], { openJob: j, $, esc, money, tr: trFor("en"), uiIcon: () => "", canSeeMoney: () => true,
-      items: [{ job_sync_id: "J1", quantity: 1, unit_price: 1 }], expenses: [], times: [], renderJobCosts() {}, paintNoMaterials() {},
+      items: [{ job_sync_id: "J1", quantity: 1, unit_price: 1 }], expenses: [], times: [], jobLedgerMissed: {}, renderJobCosts() {}, paintNoMaterials() {},
       billableTotalOf: () => 5000, anchorOrdersOf: () => [], depositAskedOf: () => 1000 }).paintJobLedger();
     assert.ok(els.jobEstDepositBalance.innerHTML.includes(balance), els.jobEstDepositBalance.innerHTML);
     assert.equal(els.jobProgress.innerHTML.includes("is-next"), next);
