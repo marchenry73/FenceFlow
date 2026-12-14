@@ -35,6 +35,8 @@
     <string name="leave_btn">Dar de baja</string>
     <string name="leave_failed_login">No se cerró su acceso, así que no se cambió nada. Inténtelo de nuevo.</string>
     <string name="leave_failed_crew">Su acceso está cerrado, pero sigue en la lista de la cuadrilla. Inténtelo de nuevo.</string>
+    <string name="leave_extra_jobs">También es parte de la cuadrilla en %1$d trabajo(s) sin terminar. Se le quita de esos.</string>
+    <string name="leave_failed_extra">Ya no está en la cuadrilla, pero sigue anotado en un trabajo. Inténtelo de nuevo.</string>
     <string name="leave_failed_record">Ya no está en la cuadrilla, pero esta lista no se guardó. Inténtelo de nuevo.</string>
     <string name="leave_back_code">De vuelta en la cuadrilla. Para entrar de nuevo debe unirse con el código de su equipo.</string>
     <string name="leave_back_login_closed">De vuelta en la cuadrilla. Si se cerró su acceso, el dueño debe abrirlo de nuevo en Facturación, en la oficina.</string>

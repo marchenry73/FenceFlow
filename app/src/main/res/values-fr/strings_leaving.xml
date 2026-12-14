@@ -35,6 +35,8 @@
     <string name="leave_btn">Confirmer le départ</string>
     <string name="leave_failed_login">Son accès n’a pas été fermé, donc rien n’a changé. Réessayez.</string>
     <string name="leave_failed_crew">Son accès est fermé, mais cette personne est encore dans la liste de l’équipe. Réessayez.</string>
+    <string name="leave_extra_jobs">Cette personne est aussi en renfort sur %1$d chantier(s) non terminé(s). Elle en est retirée.</string>
+    <string name="leave_failed_extra">Cette personne n’est plus dans l’équipe, mais reste inscrite sur un chantier. Réessayez.</string>
     <string name="leave_failed_record">Cette personne n’est plus dans l’équipe, mais cette liste n’a pas été enregistrée. Réessayez.</string>
     <string name="leave_back_code">De retour dans l’équipe. Pour se reconnecter, il faut rejoindre avec votre code d’équipe.</string>
     <string name="leave_back_login_closed">De retour dans l’équipe. Si son accès a été fermé, le propriétaire doit le rouvrir dans Facturation, au bureau.</string>

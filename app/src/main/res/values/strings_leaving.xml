@@ -35,6 +35,8 @@
     <string name="leave_btn">Let them go</string>
     <string name="leave_failed_login">Their login was not ended, so nothing was changed. Try again.</string>
     <string name="leave_failed_crew">Their login is closed, but they are still on the crew list. Try again.</string>
+    <string name="leave_extra_jobs">They are also extra crew on %1$d unfinished job(s). They come off those.</string>
+    <string name="leave_failed_extra">They are off the crew, but still listed as extra crew on a job. Try again.</string>
     <string name="leave_failed_record">They are off the crew, but this checklist was not saved. Try again.</string>
     <string name="leave_back_code">Back on the crew. To sign in again they join with your team code.</string>
     <string name="leave_back_login_closed">Back on the crew. If their login was ended, the owner has to open it again under Billing in the office.</string>

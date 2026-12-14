@@ -1118,6 +1118,8 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     lgStep_paperwork:'Adresse confirmée pour les papiers fiscaux',
     lgFailedLogin:'Son accès n’a pas été fermé, donc rien n’a changé. %s',
     lgFailedCrew:'Cette personne est encore dans la liste de l’équipe. Appuyez à nouveau pour terminer. %s',
+    lgExtra:'Cette personne est aussi en renfort sur %s chantier(s) non terminé(s). Elle en est retirée.',
+    lgFailedExtra:'Cette personne n’est plus dans l’équipe, mais reste inscrite sur un chantier. Appuyez à nouveau. %s',
     lgFailedJobs:'Cette personne n’est plus dans l’équipe, mais ses chantiers n’ont pas été transmis. Appuyez à nouveau. %s',
     lgFailedRecord:'Tout le reste est fait, mais cette liste n’a pas été enregistrée. Appuyez à nouveau. %s',
     lgBackBtn:'Remettre dans l’équipe',

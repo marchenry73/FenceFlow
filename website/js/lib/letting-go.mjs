@@ -27,6 +27,13 @@ export function whoseLogin(emp, employees, logins) {
 export const openJobsOf = (emp, jobs) =>
   jobs.filter(j => emp.sync_id && j.assigned_employee_sync_id === emp.sync_id && j.status !== 'COMPLETED' && !j.deleted_at);
 
+/** Their places as extra crew on unfinished jobs. Nobody takes these over: the job has its lead. */
+export const extraPlacesOf = (emp, assignments, jobs) => {
+  const open = new Set(jobs.filter(j => j.status !== 'COMPLETED' && !j.deleted_at).map(j => String(j.sync_id)));
+  return (assignments || []).filter(a => emp.sync_id && a.kind === 'CREW' && !a.ended_at
+    && String(a.employee_sync_id) === String(emp.sync_id) && open.has(String(a.job_sync_id)));
+};
+
 /** What somebody whose login was ended reads in place of the office. */
 export function endedNoticeHtml(n, { tr, esc, dateLocale }) {
   const who = n.company_name || tr('lgTheCompany');
@@ -41,7 +48,7 @@ export function endedNoticeHtml(n, { tr, esc, dateLocale }) {
     <p style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px">${contact}</p>`;
 }
 
-export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwner, company, employees, jobs, clockedIn, today, reload }) {
+export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwner, company, employees, jobs, assignments = () => [], clockedIn, today, reload }) {
   let emp = null, ended = null, picked = null, offCrew = false, loginKnown = false, turn = 0;
   // One person at a time: closed and opened on somebody else during a slow save,
   // the first one's record took the second one's login.
@@ -86,6 +93,8 @@ export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwn
     // Shown for somebody already off the crew too, while any job is still theirs.
     $('leaveJobsBox').style.display = theirs.length ? '' : 'none';
     $('leaveJobsCount').textContent = tr('lgJobsWho', theirs.length);
+    const extra = extraPlacesOf(e, assignments(), jobs()).length;
+    $('leaveExtra').textContent = extra ? tr('lgExtra', extra) : '';
     $('leaveJobsTo').innerHTML = option('', tr('lgJobsNobody'))
       + employees().filter(x => x.is_active !== false && x.sync_id && x.id !== e.id).map(x => option(x.sync_id, nameOf(x))).join('');
     $('leaveJobsTo').value = '';
@@ -153,6 +162,11 @@ export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwn
         .neq('status', 'COMPLETED').is('deleted_at', null).select('id'));
       if (error) return tr('lgFailedJobs', error.message);
     }
+    // Ending one already ended answers "no" and is not an error, so a second try is safe.
+    for (const id of form.extra) {
+      const { error } = await call(() => db.rpc('end_job_assignment', { p_assignment_id: id }));
+      if (error) return tr('lgFailedExtra', error.message);
+    }
     const { error } = await call(() => db.from('employee_departures').upsert({
       company_id: company(), employee_sync_id: form.sync_id, profile_id: ended,
       last_day: form.day, reason: form.reason, note: form.note, done: form.done,
@@ -167,6 +181,7 @@ export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwn
       id: emp.id, sync_id: emp.sync_id, day: $('leaveDay').value || null, reason: $('leaveReason').value,
       note: $('leaveNote').value.trim().slice(0, 4000), done: LEAVE_STEPS.filter(s => $('leaveStep_' + s).checked),
       jobs: $('leaveJobsBox').style.display !== 'none', to: $('leaveJobsTo').value || null,
+      extra: extraPlacesOf(emp, assignments(), jobs()).map(a => a.id),
     };
     $('leaveSave').disabled = true;
     busy(true);

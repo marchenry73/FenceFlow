@@ -59,6 +59,11 @@ import com.fenceestimator.app.data.Employee
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
+import com.fenceestimator.app.cloud.AccessResult
+import com.fenceestimator.app.cloud.AssignmentKind
+import com.fenceestimator.app.cloud.JobAccess
+import com.fenceestimator.app.cloud.JobAssignment
+import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.theme.Space
 import java.text.DateFormat
@@ -77,10 +82,11 @@ import kotlinx.coroutines.launch
 class LeavingViewModel(
     private val repository: Repository,
     private val employee: Employee,
-    private val companyId: String?
+    private val companyId: String?,
+    private val mayAssign: Boolean
 ) : ViewModel() {
     enum class Login { LOADING, READY, UNREACHABLE }
-    enum class Problem { LOGIN_NOT_ENDED, CREW_NOT_SAVED, RECORD_NOT_SAVED }
+    enum class Problem { LOGIN_NOT_ENDED, CREW_NOT_SAVED, STILL_ON_A_JOB, RECORD_NOT_SAVED }
 
     var access by mutableStateOf(Login.LOADING); private set
     /** Whose login it is. Null: they have none, or nobody has said which. */
@@ -92,6 +98,8 @@ class LeavingViewModel(
     var notEndable by mutableStateOf(false); private set
     var openJobs by mutableStateOf<List<Job>>(emptyList()); private set
     var clockedIn by mutableStateOf(false); private set
+    /** Their places as extra crew on unfinished jobs; they come off these. */
+    var extraPlaces by mutableStateOf<List<JobAssignment>>(emptyList()); private set
 
     var lastDay by mutableStateOf(today())
     var reason by mutableStateOf("other")
@@ -117,6 +125,9 @@ class LeavingViewModel(
                 clockedIn = repository.getAllTimeEntries().any { it.employeeId == employee.id && it.endedAt == null }
             }
             if (companyId == null) { access = Login.READY; return@launch }
+            if (mayAssign) JobAccess.readAssignments(companyId).getOrNull()?.let { open ->
+                extraPlaces = extraPlacesOf(employee.syncId, open, repository.getAllJobs())
+            }
             runCatching {
                 val logins = Departures.logins()
                 val links = Departures.links()
@@ -152,6 +163,11 @@ class LeavingViewModel(
                 }
             }
             if (!offCrew) step(Problem.CREW_NOT_SAVED) { repository.deactivateEmployee(employee, reassignTo); offCrew = true }
+            for (place in extraPlaces) step(Problem.STILL_ON_A_JOB) {
+                // Already ended answers Ok(false), so a second try is safe.
+                val r = JobAccess.endAssignment(place.id)
+                if (r is AccessResult.Refused) error(r.reason.name.lowercase().replace('_', ' '))
+            }
             if (companyId != null) step(Problem.RECORD_NOT_SAVED) {
                 Departures.save(
                     Departure(
@@ -169,6 +185,14 @@ class LeavingViewModel(
 
     private companion object {
         fun today(): String = dayFormat().format(System.currentTimeMillis())
+    }
+}
+
+/** The office's rule (extraPlacesOf in letting-go.mjs): extra crew only, and only on work not finished. */
+internal fun extraPlacesOf(employeeSyncId: String, open: List<JobAssignment>, jobs: List<Job>): List<JobAssignment> {
+    val unfinished = jobs.filter { it.status != JobStatus.COMPLETED }.map { it.syncId }.toSet()
+    return open.filter {
+        it.kind == AssignmentKind.CREW && it.endedAt == null && it.employeeSyncId == employeeSyncId && it.jobSyncId in unfinished
     }
 }
 
@@ -200,7 +224,7 @@ fun LeavingScreen(employee: Employee, crew: List<Employee>, onClose: () -> Unit,
     val session = remember { app.session.state.value }
     val vm: LeavingViewModel = viewModel(
         key = "leaving-${employee.syncId}-${employee.isActive}",
-        factory = GenericViewModelFactory { LeavingViewModel(app.repository, employee, session.companyId) }
+        factory = GenericViewModelFactory { LeavingViewModel(app.repository, employee, session.companyId, session.canScheduleAndAssign) }
     )
     // Kept by the Employees screen between visits, so it asks again each time it is opened.
     LaunchedEffect(Unit) { if (vm.access != LeavingViewModel.Login.LOADING) vm.load() }
@@ -262,6 +286,9 @@ fun LeavingScreen(employee: Employee, crew: List<Employee>, onClose: () -> Unit,
                     }
                 }
 
+                if (vm.extraPlaces.isNotEmpty())
+                    Text(stringResource(R.string.leave_extra_jobs, vm.extraPlaces.size))
+
                 if (hasCompany) {
                     Head(R.string.leave_record_head)
                     OutlinedButton(onClick = {
@@ -304,6 +331,7 @@ fun LeavingScreen(employee: Employee, crew: List<Employee>, onClose: () -> Unit,
                             when (p) {
                                 LeavingViewModel.Problem.LOGIN_NOT_ENDED -> R.string.leave_failed_login
                                 LeavingViewModel.Problem.CREW_NOT_SAVED -> R.string.leave_failed_crew
+                                LeavingViewModel.Problem.STILL_ON_A_JOB -> R.string.leave_failed_extra
                                 LeavingViewModel.Problem.RECORD_NOT_SAVED -> R.string.leave_failed_record
                             }
                         ) + if (vm.why.isBlank()) "" else " (${vm.why})",

@@ -1118,6 +1118,8 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     lgStep_paperwork:'Dirección confirmada para los papeles de impuestos',
     lgFailedLogin:'No se cerró su acceso, así que no se cambió nada. %s',
     lgFailedCrew:'Sigue en la lista de la cuadrilla. Pulse otra vez para terminar. %s',
+    lgExtra:'También es parte de la cuadrilla en %s trabajo(s) sin terminar. Se le quita de esos.',
+    lgFailedExtra:'Ya no está en la cuadrilla, pero sigue anotado en un trabajo. Pulse otra vez para terminar. %s',
     lgFailedJobs:'Ya no está en la cuadrilla, pero sus trabajos no se pasaron. Pulse otra vez para terminar. %s',
     lgFailedRecord:'Todo lo demás está hecho, pero esta lista no se guardó. Pulse otra vez. %s',
     lgBackBtn:'Devolver a la cuadrilla',

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createLettingGo, endedNoticeHtml, openJobsOf, whoseLogin, LEAVE_REASONS, LEAVE_STEPS } from '../website/js/lib/letting-go.mjs';
+import { createLettingGo, endedNoticeHtml, extraPlacesOf, openJobsOf, whoseLogin, LEAVE_REASONS, LEAVE_STEPS } from '../website/js/lib/letting-go.mjs';
 
 const CAL = { id: 1, sync_id: 'e-cal', name: 'Cal', profile_id: 'p-cal', is_active: true };
 const DEE = { id: 2, sync_id: 'e-dee', name: 'Dee', profile_id: null, is_active: true };
@@ -13,7 +13,7 @@ const JOBS = [
   { sync_id: 'j3', assigned_employee_sync_id: 'e-dee', status: 'SCHEDULED' },
 ];
 
-function office({ owner = true, saved = null, refuse = {}, logins } = {}) {
+function office({ assignments = [], owner = true, saved = null, refuse = {}, logins } = {}) {
   const els = {}, calls = [];
   const $ = id => els[id] ??= { style: {}, value: '', textContent: '', innerHTML: '', checked: false, disabled: false,
     classList: { on: new Set(), add(c) { this.on.add(c); }, remove(c) { this.on.delete(c); }, toggle(c, v) { v ? this.add(c) : this.remove(c); } } };
@@ -33,7 +33,7 @@ function office({ owner = true, saved = null, refuse = {}, logins } = {}) {
   let reloads = 0;
   const go = createLettingGo({ db, $, tr: (k, ...a) => [k, ...a].join('|'), esc: s => String(s), ask: async () => true,
     notSavedWhy: r => r.error ? r.error.message : (r.data || []).length ? null : 'nothing changed', words: e => e.message,
-    isOwner: () => owner, company: () => 'co', employees: () => [CAL, DEE], jobs: () => JOBS, clockedIn: () => false,
+    isOwner: () => owner, company: () => 'co', employees: () => [CAL, DEE], jobs: () => JOBS, assignments: () => assignments, clockedIn: () => false,
     today: () => '2026-12-13', reload: async () => { reloads++; } });
   return { $, db, go, calls, writes: () => calls.filter(c => c[0] !== 'company_members'), reloads: () => reloads };
 }
@@ -164,4 +164,34 @@ test('the sheet stays put while it saves, so the next person is never mixed with
   await o.go.open(PAM); await o.go.save();
   const pam = o.calls.filter(c => c[0] === 'employees').at(-1);
   assert.deepEqual([pam[1].is_active, pam[2]], [false, [['eq', 'id', 3]]], 'and Pam does leave the crew');
+});
+
+const place = (id, job_sync_id, o = {}) => ({ id, job_sync_id, employee_sync_id: 'e-cal', kind: 'CREW', ended_at: null, ...o });
+
+test('they come off the unfinished jobs where they are extra crew, and nothing else is touched', async () => {
+  const all = [place('a1', 'j3'), place('a2', 'j2'), place('a3', 'j3', { kind: 'ACCESS' }), place('a4', 'j3', { ended_at: 'x' }),
+    place('a5', 'j3', { employee_sync_id: 'e-dee' }), place('a6', 'gone')];
+  assert.deepEqual(extraPlacesOf(CAL, all, JOBS).map(a => a.id), ['a1']);
+  const o = office({ assignments: all }); await o.go.open(CAL);
+  assert.equal(o.$('leaveExtra').textContent, 'lgExtra|1', 'said before it is done');
+  await o.go.save();
+  assert.deepEqual(o.writes().map(c => c[0]), ['release_seat', 'employees', 'jobs', 'end_job_assignment', 'employee_departures']);
+  assert.deepEqual(o.writes()[3][1], { p_assignment_id: 'a1' });
+});
+
+test('no extra places: nothing said, nothing asked', async () => {
+  const o = office(); await o.go.open(CAL);
+  assert.equal(o.$('leaveExtra').textContent, '');
+  await o.go.save();
+  assert.ok(!o.writes().some(c => c[0] === 'end_job_assignment'));
+});
+
+test('a place that would not end is said, and the next try finishes', async () => {
+  const refuse = { end_job_assignment: 'offline' }, o = office({ assignments: [place('a1', 'j3')], refuse });
+  await o.go.open(CAL); await o.go.save();
+  assert.equal(o.$('leaveMsg').textContent, 'lgFailedExtra|offline');
+  assert.equal(o.reloads(), 0);
+  delete refuse.end_job_assignment; await o.go.save();
+  assert.equal(o.writes().at(-1)[0], 'employee_departures');
+  assert.equal(o.reloads(), 1);
 });

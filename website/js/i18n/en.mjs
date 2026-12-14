@@ -1132,6 +1132,8 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     lgStep_paperwork:'Address confirmed for tax papers',
     lgFailedLogin:'Their login was not ended, so nothing was changed. %s',
     lgFailedCrew:'They are still on the crew list. Press again to finish. %s',
+    lgExtra:'They are also extra crew on %s unfinished job(s). They come off those.',
+    lgFailedExtra:'They are off the crew, but still listed as extra crew on a job. Press again to finish. %s',
     lgFailedJobs:'They are off the crew, but their jobs were not handed over. Press again to finish. %s',
     lgFailedRecord:'Everything else is done, but this checklist was not saved. Press again. %s',
     lgBackBtn:'Put back on the crew',

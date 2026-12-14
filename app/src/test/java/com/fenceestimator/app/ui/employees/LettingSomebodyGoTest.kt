@@ -1,11 +1,15 @@
 package com.fenceestimator.app.ui.employees
 
+import com.fenceestimator.app.cloud.AssignmentKind
 import com.fenceestimator.app.cloud.CompanyLogin
 import com.fenceestimator.app.cloud.Departure
 import com.fenceestimator.app.cloud.Departures
 import com.fenceestimator.app.cloud.LEAVE_REASONS
 import com.fenceestimator.app.cloud.LEAVE_STEPS
+import com.fenceestimator.app.cloud.JobAssignment
 import com.fenceestimator.app.cloud.cloudJson
+import com.fenceestimator.app.data.Job
+import com.fenceestimator.app.data.JobStatus
 import java.io.File
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
@@ -59,9 +63,18 @@ class LettingSomebodyGoTest {
             .first { it.isDirectory }.resolve(path).readText()
 
     @Test
+    fun `only unfinished jobs where they are extra crew are given up`() {
+        fun at(id: String, job: String, kind: AssignmentKind = AssignmentKind.CREW, who: String = "e-cal", ended: Long? = null) =
+            JobAssignment(id, job, who, kind, null, null, ended)
+        val jobs = listOf(Job(syncId = "open", customerName = "A", status = JobStatus.ACCEPTED), Job(syncId = "done", customerName = "B", status = JobStatus.COMPLETED))
+        val all = listOf(at("1", "open"), at("2", "done"), at("3", "open", AssignmentKind.ACCESS), at("4", "open", who = "e-dee"), at("5", "open", ended = 1L), at("6", "gone"))
+        assertEquals(listOf("1"), extraPlacesOf("e-cal", all, jobs).map { it.id })
+    }
+
+    @Test
     fun `the login ends before anything else is changed`() {
         val finish = code("ui/employees/LeavingScreen.kt").substringAfter("fun finish(")
-        val at = listOf("Departures.endLogin(", "repository.deactivateEmployee(", "Departures.save(").map { finish.indexOf(it) }
+        val at = listOf("Departures.endLogin(", "repository.deactivateEmployee(", "JobAccess.endAssignment(", "Departures.save(").map { finish.indexOf(it) }
         assertTrue(at.toString(), at.all { it >= 0 } && at == at.sorted())
     }
 
