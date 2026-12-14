@@ -1371,6 +1371,7 @@
      given a fixed size that would be wrong at most of them. */
   .osearch-wrap{position:relative;flex:1 1 260px;max-width:520px;margin:0 12px}
   .osearch-wrap input{width:100%}
+  .mc-who{position:relative} .mc-who .osr-item{min-height:44px}
   .osearch-results{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:60;
     background:var(--surface-2);border:1px solid var(--line);border-radius:10px;
     box-shadow:0 10px 30px rgba(0,0,0,.28);max-height:min(60vh,420px);overflow:auto;padding:4px}
@@ -5142,11 +5143,11 @@
     <select id="mc_from"></select>
     <p class="sub" id="mc_replies" style="margin:4px 0 0"></p>
     <label for="mc_to" data-t="mailToLbl">To</label>
-    <input id="mc_to" type="text" autocomplete="off" spellcheck="false" data-t="mailToPh" placeholder="name@example.com, another@example.com">
+    <div class="mc-who"><input role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mc_to_list" id="mc_to" type="text" autocomplete="off" spellcheck="false" data-t="mailToPh" placeholder="name@example.com, another@example.com"><div class="osearch-results" id="mc_to_list" role="listbox" hidden></div></div>
     <button class="btn btn-sm btn-grey" id="mc_ccToggle" type="button" style="margin-top:6px" data-t="mailShowCcBtn">Cc / Bcc</button>
     <div class="row2" id="mc_ccRow" style="display:none">
-      <div><label for="mc_cc" data-t="mailCcLbl">Cc</label><input id="mc_cc" type="text" autocomplete="off" spellcheck="false"></div>
-      <div><label for="mc_bcc" data-t="mailBccLbl">Bcc</label><input id="mc_bcc" type="text" autocomplete="off" spellcheck="false"></div>
+      <div><label for="mc_cc" data-t="mailCcLbl">Cc</label><div class="mc-who"><input role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mc_cc_list" id="mc_cc" type="text" autocomplete="off" spellcheck="false"><div class="osearch-results" id="mc_cc_list" role="listbox" hidden></div></div></div>
+      <div><label for="mc_bcc" data-t="mailBccLbl">Bcc</label><div class="mc-who"><input role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mc_bcc_list" id="mc_bcc" type="text" autocomplete="off" spellcheck="false"><div class="osearch-results" id="mc_bcc_list" role="listbox" hidden></div></div></div>
     </div>
     <label for="mc_subject" data-t="mailSubjectLbl">Subject</label>
     <input id="mc_subject" type="text" maxlength="300">
@@ -5759,7 +5760,7 @@ import {
 } from './js/lib/follow-ups.mjs';
 import {
   MAIL_LIMITS, MAIL_ERROR_KEYS, mailSandboxAttr, buildSrcdoc, sanitizeMailHtml, textToHtml, htmlToPlain,
-  quoteForReply, forwardBlock, replySubject, replyRecipients, parseAddressList, addressLabel, listLabel,
+  quoteForReply, forwardBlock, replySubject, replyRecipients, parseAddressList, addressBook, suggestAddresses, pickAddress, addressLabel, listLabel,
   safeFilename, formatBytes, mailErrorParts, threadRowHtml, cleanLine, cleanBlock, mailTimeLabel, senderWarning,
   fillTemplate, firstNameOf, TEMPLATE_VARS, unfilledPlaceholders,
 } from './js/lib/mail-render.mjs';
@@ -6521,6 +6522,7 @@ const ALERT_DEFS = [
   { key:'customer_cancelled',   labelKey:'alertCustomerCancelled' },
   { key:'cancel_todos',         labelKey:'alertCancelTodos' },
   { key:'quote_declined',       labelKey:'alertQuoteDeclined' },
+  { key:'mail_failed',          labelKey:'alertMailFailed' },
   { key:'paid_then_declined',   labelKey:'alertPaidThenDeclined' },
   { key:'paid_then_cancelled',  labelKey:'alertPaidThenCancelled' },
   { key:'stage_stalled',        labelKey:'alertStageStalled' },
@@ -6578,6 +6580,7 @@ const ALERT_SEVERITY = {
   paid_then_declined:     'critical', // money collected on a job marked lost -- somebody owes somebody
   paid_then_cancelled:    'critical', // a cancelled job still holds money that has to go back
   payment_failed:         'critical', // a real charge attempt was declined or cancelled
+  mail_failed:            'critical', // a scheduled email never left: the customer is waiting and nobody knows
   // -- a crew about to be sent to a job that is not ready --
   materials_missing:      'critical', // truck would arrive with nothing to build with
   unassigned_scheduled:   'critical', // a date on the calendar with nobody assigned to show up
@@ -6956,7 +6959,7 @@ const ALERT_TOPIC = {
   uncontacted_lead:'money', dispute_open:'money', unsigned_approved:'money',
   approved_unverified:'money', stale_quote:'money', no_deposit:'money',
   unverified_prices:'money', paid_then_declined:'money', payment_failed:'money',
-  paid_then_cancelled:'money', cancel_requested:'money', customer_cancelled:'money', cancel_todos:'money', quote_declined:'money',
+  paid_then_cancelled:'money', cancel_requested:'money', customer_cancelled:'money', cancel_todos:'money', quote_declined:'money', mail_failed:'money',
   needs_reapproval:'money', material_over_budget:'money', job_overrun:'money',
   labour_over:'money', weekly_digest:'money',
   clocked_in_long:'field', clocked_in_finished:'field', unassigned_scheduled:'field',
@@ -7035,6 +7038,8 @@ function renderBell(){
       bellClose();
       showJob(it.id);
     });
+    // Not marked read: opening the letter does not send it.
+    else if (it.mailDraft) row.addEventListener('click', () => { bellClose(); openFailedMail(it.mailDraft); });
     else row.addEventListener('click', bellClose);
     const wrap = document.createElement('div');
     wrap.style.display = 'flex';
@@ -10247,6 +10252,7 @@ async function loadCancelRequests(){
 }
 
 let quoteDeclines = [];
+let failedMail = [];   // this person's scheduled emails that could not be sent
 /** Customers who said no to a quote from their quote page (r87). The same
     rules: empty and silent without the table, never throws. */
 async function loadQuoteDeclines(){
@@ -12354,6 +12360,14 @@ function renderDash(){
         fp: j.scheduled_date + '|' + missing.map(i => i.label).join(',') });
     });
 
+  // A scheduled email that could not go out said so only in Drafts, where nobody
+  // looks for a letter they believe has gone. It stays until it is sent again
+  // or deleted.
+  if (alertOn('mail_failed')) failedMail.forEach(m =>
+    items.push({ urgent:true, severity:'critical',
+      text: tr('alertTxtMailFailed', cleanLine(m.to_text) || cleanLine(m.subject) || '—', cleanLine(m.send_error) || '—'),
+      mailDraft: m.id, key:'mail_failed:'+m.id, fp: m.send_at }));
+
   // Open punch-list items, by job.
   const openBy = {};
   punch.filter(p=>!p.resolved).forEach(p=>{ openBy[p.job_sync_id]=(openBy[p.job_sync_id]||0)+1; });
@@ -12453,7 +12467,9 @@ function renderDash(){
      now one line inside a card that stays. */
   document.querySelectorAll('.att-row').forEach(el=>{
     el.querySelectorAll('.att-open').forEach(span=>span.addEventListener('click',()=>{
-      if (el.dataset.attId) showJob(el.dataset.attId);
+      const it = visible[Number(el.dataset.attIdx)];
+      if (it && it.mailDraft) openFailedMail(it.mailDraft);
+      else if (el.dataset.attId) showJob(el.dataset.attId);
       else if (el.dataset.attGo) switchTab(el.dataset.attGo);
     }));
   });
@@ -12599,7 +12615,7 @@ function acWireMore(root){
 
 const BRIEFING_SECTION_BY_KEY = {
   uncontacted_lead:'sales', stale_quote:'sales', unverified_prices:'sales',
-  approved_unscheduled:'sales', draft_stale:'sales', quote_declined:'sales',
+  approved_unscheduled:'sales', draft_stale:'sales', quote_declined:'sales', mail_failed:'sales',
   unassigned_scheduled:'production', stage_stalled:'production',
   job_overrun:'production', scheduled_but_blocked:'production',
   materials_missing:'materials', punch:'materials',
@@ -32842,8 +32858,32 @@ async function initMail(isRetry){
   mailBadgeTimer = setInterval(() => { if (!document.hidden) refreshMailBadge(); }, 5 * 60000);
 }
 
+/* Their own drafts only: the table shows a draft to nobody but its author, so
+   the warning reaches the person who wrote the letter. A failed read keeps what
+   is known. */
+async function refreshFailedMail(){
+  if (!canUseMail) return;
+  let res;
+  try {
+    res = await db.from('mail_drafts').select('id, to_text, subject, send_at, send_error')
+      .eq('send_state', 'failed').order('send_at', { ascending: false }).limit(20);
+  } catch (e) { return; }
+  if (res.error) return;
+  const now = res.data || [];
+  const same = now.map(m => m.id + m.send_at).join() === failedMail.map(m => m.id + m.send_at).join();
+  failedMail = now;
+  // dashSnapshot: before the first full load there is nothing to repaint yet,
+  // and that load reads failedMail itself.
+  if (!same && dashSnapshot) renderDash();
+}
+async function openFailedMail(id){
+  switchTab('mail');
+  await openMailDraft(id);
+}
+
 async function refreshMailBadge(){
   if (!canUseMail) return;
+  refreshFailedMail();
   const { data, error } = await db.rpc('mail_unread_count');
   if (error || typeof data !== 'number') return;
   mailUnreadTotal = data;
@@ -33821,6 +33861,7 @@ async function openCompose(opts){
   // change rewrites "Reply" as "Responder" instead of the markup's "New email".
   setT($('mc_title'), o.forwardOf ? 'mailForwardTitle' : o.replyToMessageId ? 'mailReplyTitle' : 'mailComposeTitle');
   loadMailTemplates();
+  loadMailPeople();
   $('mc_to').value = o.to || '';
   $('mc_cc').value = o.cc || '';
   $('mc_bcc').value = o.bcc || '';
@@ -33842,6 +33883,71 @@ async function openCompose(opts){
     target.focus();
     if (target === $('mc_body')) { try { target.setSelectionRange(0, 0); } catch (e) { /* not a text field */ } target.scrollTop = 0; }
   }, 0);
+}
+
+/* ---------- who to write to ----------
+   Clicking To offers the people this company wrote to last, then the customers
+   on its jobs; typing narrows it. Read again each time the window opens, so an
+   address used this morning is there this afternoon. */
+let mailPeople = [];
+let mailWho = null;   // { id, rows, at } while a list is open
+
+async function loadMailPeople(){
+  let sent = [];
+  try {
+    const { data } = await db.from('mail_messages').select('to_list, cc_list, sent_at, send_state')
+      .eq('folder_role', 'sent').order('sent_at', { ascending: false, nullsFirst: false }).limit(400);
+    sent = data || [];
+  } catch (e) { /* the customers below are still worth offering */ }
+  mailPeople = addressBook({ sent, jobs, own: mailOwnAddresses(), domains: mailReplyDomains() });
+  const at = document.activeElement;
+  if (at && ['mc_to', 'mc_cc', 'mc_bcc'].includes(at.id)) showMailPeople(at.id);
+}
+function hideMailPeople(){
+  if (!mailWho) return;
+  $(mailWho.id + '_list').hidden = true;
+  $(mailWho.id).setAttribute('aria-expanded', 'false');
+  $(mailWho.id).removeAttribute('aria-activedescendant');
+  mailWho = null;
+}
+function showMailPeople(id){
+  hideMailPeople();
+  const rows = suggestAddresses(mailPeople, $(id).value);
+  if (!rows.length) return;
+  mailWho = { id, rows, at: -1 };
+  const box = $(id + '_list');
+  box.setAttribute('aria-label', tr('mailPeopleAria'));
+  box.innerHTML = rows.map((r, i) => `<button type="button" class="osr-item" role="option" tabindex="-1" id="${id}_opt${i}" data-who="${i}">`
+    + `<span class="osr-t">${esc(cleanLine(r.name || r.address))}</span>`
+    + (r.name ? `<div class="osr-s">${esc(r.address)}</div>` : '') + '</button>').join('');
+  box.hidden = false;
+  $(id).setAttribute('aria-expanded', 'true');
+}
+function pickMailPerson(i){
+  if (!mailWho || !mailWho.rows[i]) return;
+  const { id, rows } = mailWho;
+  $(id).value = pickAddress($(id).value, rows[i].address);
+  hideMailPeople();
+  composeDraftTouched();
+  $(id).focus();
+}
+function mailPeopleKey(e){
+  if (!mailWho || e.isComposing) return;
+  // Handled here, so the window behind does not close on the same key.
+  if (e.key === 'Escape') { e.preventDefault(); hideMailPeople(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const n = mailWho.rows.length;
+    mailWho.at = e.key === 'ArrowDown' ? (mailWho.at + 1) % n : (mailWho.at <= 0 ? n : mailWho.at) - 1;
+    $(mailWho.id + '_list').querySelectorAll('.osr-item').forEach((el, i) => {
+      el.classList.toggle('on', i === mailWho.at);
+      el.setAttribute('aria-selected', i === mailWho.at ? 'true' : 'false');
+      if (i === mailWho.at) el.scrollIntoView({ block: 'nearest' });
+    });
+    $(mailWho.id).setAttribute('aria-activedescendant', mailWho.id + '_opt' + mailWho.at);
+    return;
+  }
+  if (e.key === 'Enter' && mailWho.at >= 0) { e.preventDefault(); pickMailPerson(mailWho.at); }
 }
 
 function composeSnapshot(){
@@ -34037,6 +34143,7 @@ async function scheduleCompose(){
   c.done = true;
   closeCompose();
   loadMailThreads(true);
+  refreshFailedMail();
 }
 
 /** True only when what is on screen is now in the row. */
@@ -34151,6 +34258,7 @@ async function dropComposeDraft(){
   if (!id) return;
   c.draftId = c.newDraftId = null;
   await db.from('mail_drafts').delete().eq('id', id);
+  refreshFailedMail();
 }
 
 /* The message a reply draft answers. The draft keeps its conversation, not the
@@ -35611,7 +35719,7 @@ $('mailThreads').addEventListener('click', e => {
   if (del) {
     e.stopPropagation();
     ask({ title: tr('mailDiscardQ'), body: tr('mailDiscardBody'), confirmLabel: tr('mailDiscardBtn'), danger: true })
-      .then(ok => { if (ok) db.from('mail_drafts').delete().eq('id', del.dataset.draftDel).then(() => loadMailThreads(true)); });
+      .then(ok => { if (ok) db.from('mail_drafts').delete().eq('id', del.dataset.draftDel).then(() => { loadMailThreads(true); refreshFailedMail(); }); });
     return;
   }
   const draft = e.target.closest('[data-draft]');
@@ -35815,6 +35923,20 @@ async function applyMailTemplate(){
 }
 for (const f of ['mc_to', 'mc_cc', 'mc_bcc', 'mc_subject', 'mc_body']) {
   $(f).addEventListener('input', composeDraftTouched);
+}
+for (const f of ['mc_to', 'mc_cc', 'mc_bcc']) {
+  $(f).addEventListener('focus', () => showMailPeople(f));
+  $(f).addEventListener('click', () => { if (!mailWho) showMailPeople(f); });
+  $(f).addEventListener('input', () => showMailPeople(f));
+  $(f).addEventListener('keydown', mailPeopleKey);
+  $(f).addEventListener('blur', hideMailPeople);
+  // Pressing on a name must not take the cursor out of the box first: blur
+  // would hide the list before the click landed.
+  $(f + '_list').addEventListener('mousedown', e => e.preventDefault());
+  $(f + '_list').addEventListener('click', e => {
+    const b = e.target.closest('[data-who]');
+    if (b) pickMailPerson(Number(b.dataset.who));
+  });
 }
 $('mc_from').addEventListener('change', composeFromPicked);
 $('mc_ccToggle').addEventListener('click', () => {

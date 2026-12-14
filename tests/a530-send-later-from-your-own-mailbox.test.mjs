@@ -240,7 +240,7 @@ function office({ draftId = null, armed = false } = {}) {
   const timers = [];
   const p = load(["scheduleCompose", "saveComposeDraft", "composeSnapshot", "composeDirty", "composeFromPicked", "composeDraftTouched"], {
     $, db: { from: () => q }, tr: String, msg() {}, plainError: String, cleanLine: String, profile: { company_id: CO, id: AUTHOR },
-    parseAddressList: (s) => ({ ok: s ? [s] : [], bad: [] }), dateLocale: () => "en-US", closeCompose() {}, loadMailThreads() {}, updateComposeReplies() {},
+    parseAddressList: (s) => ({ ok: s ? [s] : [], bad: [] }), dateLocale: () => "en-US", closeCompose() {}, loadMailThreads() {}, refreshFailedMail() {}, updateComposeReplies() {},
     setTimeout: (f) => timers.push(f), clearTimeout() {}, draftId, armed,
   }, `let mailDraftTimer = null;
       let mailCompose = { clientSendId: "x", files: [], done: false, busy: false, draftSaving: false, draftId, armed };`, { c: "() => mailCompose" });

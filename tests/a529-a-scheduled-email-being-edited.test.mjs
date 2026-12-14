@@ -48,7 +48,7 @@ function office({ rows = [], lang = "en", answer = null } = {}) {
     "composeSnapshot", "composeDirty", "composeFileCount", "composeFileBytes"], {
     $, tr, db: { from }, msg: (id, text) => { $(id).textContent = text; }, setT() {}, plainError: String, cleanLine: String,
     parseAddressList: (s) => ({ ok: String(s).split(",").map((x) => x.trim()).filter(Boolean), bad: [] }),
-    profile: { company_id: "C", id: "U" }, dateLocale: () => "en-US", loadMailStatus: async () => {}, loadMailTemplates() {}, loadMailThreads() {},
+    profile: { company_id: "C", id: "U" }, dateLocale: () => "en-US", loadMailStatus: async () => {}, loadMailTemplates() {}, loadMailPeople() {}, refreshFailedMail() {}, loadMailThreads() {},
     renderComposeFiles() {}, renderComposeJob() {}, renderComposeFrom() {}, mailSyncNote: (t) => notes.push(t), canUseMail: true, setTimeout: () => 0,
     MAIL_LIMITS: { maxRecipientsFenceflow: 9, maxRecipientsSmtp: 9, subjectMaxChars: 300, textMaxBytes: 1e5, maxAttachments: 9, attachmentsTotalBytes: 9 },
     unfilledPlaceholders: () => [], composeSent: (c) => { c.done = true; sent.push("composeSent"); },

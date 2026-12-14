@@ -48,7 +48,7 @@ function composer({ thrown = false } = {}) {
   const p = load(["scheduleCompose", "saveComposeDraft", "composeEarlierWent", "dropComposeDraft", "composeSnapshot", "composeDirty"], {
     $, tr: (k) => k, db: { from }, msg: (_b, text, kind) => said.push([text, kind]), plainError: (m) => m, cleanLine: String,
     parseAddressList: (s) => ({ ok: s ? [s] : [], bad: [] }), profile: { company_id: "C", id: "U" }, dateLocale: () => "en-US",
-    closeCompose() {}, loadMailThreads() {},
+    closeCompose() {}, refreshFailedMail() {}, loadMailPeople() {}, loadMailThreads() {},
   }, `let mailDraftTimer = null;
       let mailCompose = { clientSendId: "S1", replyTo: null, forwardOf: null, files: [], busy: false, done: false, draftId: null, draftSaving: false };`,
   { c: "() => mailCompose" });

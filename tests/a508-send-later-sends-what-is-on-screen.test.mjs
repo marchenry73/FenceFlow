@@ -46,7 +46,7 @@ async function composer({ from = "fenceflow", rows = [], opts = {}, saveError = 
     $, tr, db: { from: from_ }, msg: (_i, text, kind) => said.push([text, kind]), plainError: (m) => m, cleanLine: (s) => String(s),
     parseAddressList: (s) => { const all = String(s).split(",").map((x) => x.trim()).filter(Boolean);
       return { ok: all.filter((x) => x.includes("@")), bad: all.filter((x) => !x.includes("@")) }; },
-    profile: { company_id: "C", id: "U" }, dateLocale: () => "en-US", closeCompose() {}, loadMailThreads: () => notes.push("reload"),
+    profile: { company_id: "C", id: "U" }, dateLocale: () => "en-US", closeCompose() {}, refreshFailedMail() {}, loadMailPeople() {}, loadMailThreads: () => notes.push("reload"),
     mailSyncNote: (t) => notes.push(t), openCompose: async (o) => opened.push(o), opts,
   }, `let mailDraftTimer = null, mailThread = null;
       let mailCompose = { clientSendId: "${SENT_ID}", replyTo: null, forwardOf: null, files: [], jobSyncId: null, quoteSendFor: null,

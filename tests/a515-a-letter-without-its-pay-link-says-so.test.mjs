@@ -28,7 +28,7 @@ async function letter(which, answer, { lang = "en", noSender = false, job = {}, 
     contractTotalOf: () => 5000, nextRequestAmountOf: () => 4000, nextRequestLabelOf: () => "balance", balanceOf: () => 4000, dateLocale: () => "en-US",
     buildQuoteSendEmail: (d) => ({ subject: "Quote", text: "QUOTE " + (d.payUrl || "no link") }),
     buildJobEmail: () => ({ subject: "Done", text: "DONE" }), QUOTE_SEND_WORDS: { en: { payHere: (u) => "Pay " + u } },
-    loadMailStatus: async () => {}, loadMailTemplates() {}, setT() {}, renderComposeFiles() {}, renderComposeJob() {}, setTimeout() {},
+    loadMailStatus: async () => {}, loadMailTemplates() {}, loadMailPeople() {}, setT() {}, renderComposeFiles() {}, renderComposeJob() {}, setTimeout() {},
     renderComposeFrom: () => { if (noSender) msg("mc_msg", "NO SENDER", "info"); },
   }, "let mailCompose = null;");
   await (which === "quote" ? p.jobQuoteMailCompose() : p.jobBalanceMailCompose(j, 5000, 4000));

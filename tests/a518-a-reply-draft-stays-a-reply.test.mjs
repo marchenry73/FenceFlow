@@ -50,7 +50,7 @@ function office({ drafts = [], lang = "en", readError = null } = {}) {
   const p = load(["openCompose", "openMailDraft", "mailDraftParent", "saveComposeDraft", "scheduleCompose", "composeSnapshot", "composeDirty"], {
     $, tr, db: { from }, msg: (id, text) => { $(id).textContent = text; }, setT: (el, k) => { el.textContent = tr(k); },
     plainError: (m) => m, cleanLine: String, profile: { company_id: "C", id: "U" }, dateLocale: () => "en-US",
-    loadMailStatus: async () => {}, loadMailTemplates() {}, loadMailThreads() {}, renderComposeFiles() {}, renderComposeJob() {},
+    loadMailStatus: async () => {}, loadMailTemplates() {}, loadMailPeople() {}, refreshFailedMail() {}, loadMailThreads() {}, renderComposeFiles() {}, renderComposeJob() {},
     renderComposeFrom: (v) => { $("mc_from").value = v; }, mailSyncNote: (t) => notes.push(t), canUseMail: true, setTimeout: () => 0,
   }, `let mailDraftTimer = null, mailCompose = null, mailThread = { id: "T2" };`, { c: "() => mailCompose" });
   return { p, $, notes, drafts: tables.mail_drafts };

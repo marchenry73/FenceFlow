@@ -459,6 +459,67 @@ export function parseAddressList(input) {
 }
 
 /**
+ * Who the To box can offer: people this company has written to, newest first,
+ * then the customers on its jobs. Only SENT mail is read. Anyone can write in
+ * under any name, and an address offered here is one click from being sent a
+ * quote. `own` addresses and the reply `domains` are never offered.
+ */
+export function addressBook({ sent = [], jobs = [], own = [], domains = [] } = {}) {
+  const book = new Map();
+  const mine = new Set(own.map((a) => String(a || "").trim().toLowerCase()));
+  const add = (raw, name, at) => {
+    const address = String(raw || "").trim().toLowerCase();
+    if (!isValidAddress(address) || mine.has(address)) return;
+    if (domains.includes(address.slice(address.lastIndexOf("@") + 1))) return;
+    const label = String(name || "").trim();
+    const had = book.get(address);
+    if (!had) { book.set(address, { address, name: label, at: String(at || "") }); return; }
+    if (!had.name) had.name = label;
+    if (String(at || "") > had.at) had.at = String(at);
+  };
+  for (const m of sent) {
+    if (!m || m.send_state === "failed") continue;
+    for (const p of [...(Array.isArray(m.to_list) ? m.to_list : []), ...(Array.isArray(m.cc_list) ? m.cc_list : [])]) {
+      add(p && p.address, p && p.name, m.sent_at);
+    }
+  }
+  for (const j of jobs) for (const a of parseAddressList(j && j.email).ok) add(a, j.customer_name, "");
+  return [...book.values()].sort((a, b) =>
+    b.at.localeCompare(a.at) || (a.name || a.address).localeCompare(b.name || b.address));
+}
+
+/** The part of a To box still being typed: what follows the last separator. */
+export function addressTail(text) {
+  return String(text ?? "").split(/[,;\n\r]/).pop().trim();
+}
+
+/** What to offer for what is typed. Nothing typed yet offers the latest people.
+ *  A name or address that STARTS a word with it comes before one that only
+ *  contains it. Anybody already in the box is left out. */
+export function suggestAddresses(book, text, limit = 6) {
+  const taken = new Set(parseAddressList(text).ok);
+  const q = addressTail(text).toLowerCase();
+  const rank = (e) => {
+    const hay = `${e.name} ${e.address}`.toLowerCase();
+    if (!q) return 0;
+    const i = hay.indexOf(q);
+    if (i < 0) return -1;
+    return hay.split(/[\s@._-]+/).some((w) => w.startsWith(q)) || hay.startsWith(q) ? 0 : 1;
+  };
+  return (book || []).filter((e) => !taken.has(e.address))
+    .map((e) => [rank(e), e]).filter(([r]) => r >= 0)
+    .sort((a, b) => a[0] - b[0]).slice(0, limit).map(([, e]) => e);
+}
+
+/** The box with the half-typed part replaced by the address that was picked. */
+export function pickAddress(text, address) {
+  const s = String(text ?? "");
+  const cut = Math.max(s.lastIndexOf(","), s.lastIndexOf(";"), s.lastIndexOf("\n"), s.lastIndexOf("\r")) + 1;
+  const before = s.slice(0, cut).trim();
+  return (before ? before + " " : "") + address + ", ";
+}
+
+/**
  * Whether the reader warns that a message's sender was never checked, and
  * how loudly. A FenceFlowApp mail reply (source resend_inbound) comes in through
  * a reply address every customer has seen and anyone can write to, and
