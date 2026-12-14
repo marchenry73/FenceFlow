@@ -1368,7 +1368,9 @@ data class JobStep(
     val stepKey: String? = null,
     /**
      * The tick was set here and the cloud has not taken it yet (TickSync.kt).
-     * Null on a step from before this column: not known. A bookkeeping mark, never sent.
+     * Null on a step from before this column, and on one nobody has touched since
+     * the checklist was started here: not known, the next fetch settles it.
+     * A bookkeeping mark, never sent.
      */
     val tickOwed: Boolean? = true
 )

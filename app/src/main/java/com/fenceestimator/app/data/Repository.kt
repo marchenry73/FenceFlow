@@ -1905,8 +1905,14 @@ class Repository(private val db: AppDatabase) {
         sent.forEach { punchListDao.tickTaken(it.syncId, it.resolved) }
     }
 
-    /** Used by cloud pull to restore records made on another phone. */
-    suspend fun insertJobStep(step: JobStep): Long = jobStepDao.insert(step)
+    /**
+     * A step from the cloud this phone did not have when the fetch began. The
+     * checklist may have been started here since, with the same ids
+     * ([DefaultJobSteps.missingRows]); that row stays and the next fetch settles it.
+     */
+    suspend fun insertJobStepFromCloud(step: JobStep) = db.withTransaction {
+        if (jobStepDao.getBySyncId(step.syncId) == null) jobStepDao.insert(step)
+    }
     suspend fun insertTimeEntry(entry: TimeEntry): Long = timeEntryDao.insert(entry)
 
     // ---- Changes the crew made on site ----
@@ -1966,26 +1972,16 @@ class Repository(private val db: AppDatabase) {
      * being stuck without one forever.
      */
     suspend fun ensureJobStepsSeeded(jobId: Long) = guardWrite("ensureJobStepsSeeded") {
-        val existing = jobStepDao.getForJob(jobId)
-        val present = existing.map { it.kind }.toSet()
-        val toAdd = mutableListOf<JobStep>()
-
-        if (JobStepKind.WALKTHROUGH !in present) {
-            toAdd += DefaultJobSteps.WALKTHROUGH.mapIndexed { index, step ->
-                JobStep(jobId = jobId, kind = JobStepKind.WALKTHROUGH, description = step.text, sortOrder = index, stepKey = step.key)
+        // One transaction: the screen opened twice, or a sync landing in
+        // between, must not add the same list again.
+        db.withTransaction {
+            val job = jobDao.getById(jobId)
+            if (job != null) {
+                val present = jobStepDao.getForJob(jobId).map { it.kind }.toSet()
+                val toAdd = DefaultJobSteps.missingRows(job, present)
+                if (toAdd.isNotEmpty()) jobStepDao.insertAll(toAdd)
             }
         }
-        if (JobStepKind.INSTALL !in present) {
-            toAdd += DefaultJobSteps.INSTALL.mapIndexed { index, step ->
-                JobStep(jobId = jobId, kind = JobStepKind.INSTALL, description = step.text, sortOrder = index, stepKey = step.key)
-            }
-        }
-        if (JobStepKind.FINAL_WALKTHROUGH !in present) {
-            toAdd += DefaultJobSteps.FINAL.mapIndexed { index, step ->
-                JobStep(jobId = jobId, kind = JobStepKind.FINAL_WALKTHROUGH, description = step.text, sortOrder = index, stepKey = step.key)
-            }
-        }
-        if (toAdd.isNotEmpty()) jobStepDao.insertAll(toAdd)
     }
 
     fun observePunchList(jobId: Long): Flow<List<PunchListItem>> = punchListDao.observeForJob(jobId)

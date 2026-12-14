@@ -3779,7 +3779,7 @@ object EntitySync {
                 .getOrDefault(JobStepKind.INSTALL)
             val existing = localStepsBySyncId[row.syncId]
             if (existing == null) {
-                skipIfOrphaned { repository.insertJobStep(
+                skipIfOrphaned { repository.insertJobStepFromCloud(
                     JobStep(
                         syncId = row.syncId, jobId = jobId,
                         kind = kind,

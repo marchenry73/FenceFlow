@@ -142,6 +142,10 @@ class CloudMirrorTest {
     fun `an undecided request never mentions the decision, and a decided one names both halves`() {
         val undecided = changes(change).single()
         assertFalse("approved_at" in undecided || "rejected_at" in undecided)
+        // Sent as empty text, these wiped the reason the office gave for a refusal.
+        assertFalse("decided_by" in undecided || "decision_note" in undecided)
+        val refused = changes(change.copy(rejectedAt = "2026-12-02T10:00:00Z", decidedBy = "Sam", decisionNote = "Too close")).single()
+        assertEquals("\"Too close\"", refused["decision_note"].toString())
         val approved = changes(change.copy(approvedAt = "2026-12-02T10:00:00Z")).single()
         assertEquals(JsonNull, approved["rejected_at"])
         assertEquals(2, inSameColumnBatches(listOf(undecided, approved)).size)
