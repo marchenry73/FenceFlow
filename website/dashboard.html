@@ -15002,6 +15002,13 @@ function breakHoursOf(t){ return breakRecorded(t) ? Number(t.break_minutes)/60 :
 // break. Floored at zero so a bad manual entry (caught at save time, but a
 // stale row could still exist) can't produce negative "hours".
 function paidHoursOf(t){ return Math.max(0, hoursOf(t) - breakHoursOf(t)); }
+// What a shift counts for in a report, as in the Business report: its paid
+// hours, waiting or signed off, and nothing once the office has refused it.
+function countedHoursOf(t){ return shiftState(t) === 'rejected' ? 0 : paidHoursOf(t); }
+// What it costs by the hour. The one place a report prices a shift: each used
+// to do it alone, most of them with breaks and refused shifts in it. Somebody
+// paid by the foot costs nothing here; their pay is in perFootCredits.
+function shiftHourCost(t){ return isPerFootShift(t) ? 0 : countedHoursOf(t) * Number(t.hourly_rate || 0); }
 function jobBySync(sid){ return jobs.find(j=>j.sync_id===sid); }
 /* A shift shows the corrected time, with the clock's own time underneath when
    the two differ. Hiding the original would make the correction invisible to
@@ -15332,7 +15339,7 @@ async function renderTime(){
       <td>${d(t.ended_at).toLocaleString(dateLocale())}${wasEnd}</td>
       <td class="num">${h.toFixed(2)}${brk}</td><td class="num">${isPerFootShift(t)
         ? `<span class="sub" title="${esc(tr('timePerFootCellTitle'))}">${esc(tr('timePerFootCell'))}</span>`
-        : money(paidHoursOf(t)*(t.hourly_rate||0))}</td>
+        : money(shiftHourCost(t))}</td>
       <td>${(() => {
         const st = shiftState(t);
         if (st === 'approved') return `<span class="pill ok">${esc(tr('timeStateApproved'))}</span>`
@@ -15372,7 +15379,7 @@ async function renderTime(){
   // Paid hours, not clock hours -- see the money column above.
   // Per-foot shifts cost nothing by the hour; their crew's pay is the
   // per-foot credit on each completed job instead.
-  const tc=done.reduce((s,t)=>s+(isPerFootShift(t)?0:paidHoursOf(t)*(t.hourly_rate||0)),0)
+  const tc=done.reduce((s,t)=>s+shiftHourCost(t),0)
     + perFootCredits(jobs, times, employees, runs).reduce((s,c)=>s+c.pay,0);
   $('timeTotals').textContent = done.length
     ? tr('timeTotalsLine', th.toFixed(1), money(tc)) : '';
@@ -18713,12 +18720,13 @@ function crewIndex(timesIn){
       shifts: [], hours: 0, cost: 0, jobs: new Set(), days: new Set(),
       approvedH: 0, pendingH: 0, rejectedH: 0
     });
-    const b = idx.get(key), h = hoursOf(t);
+    const b = idx.get(key), h = paidHoursOf(t);
     b.shifts.push(t);
-    b.hours += h;
+    // Not the refused ones: these hours stand beside the cost they make.
+    b.hours += countedHoursOf(t);
     // A PER_FOOT shift costs nothing by the hour; its pay is added below
     // from perFootCredits, the same helper the timesheet and pay tabs use.
-    if (!isPerFootShift(t)) b.cost += h * (t.hourly_rate || 0);
+    b.cost += shiftHourCost(t);
     b.jobs.add(t.job_sync_id);
     b.days.add(d(t.started_at).toDateString());
     if (t.rejected_at && !t.approved_at) b.rejectedH += h;
@@ -18787,7 +18795,7 @@ function renderPeople(timesIn){
     const monday = new Date(d(t.started_at));
     monday.setHours(0,0,0,0);
     monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-    weeks.set(monday.getTime(), (weeks.get(monday.getTime()) || 0) + hoursOf(t));
+    weeks.set(monday.getTime(), (weeks.get(monday.getTime()) || 0) + countedHoursOf(t));
   });
   colsV('chartCrewWeeks',
     [...weeks.entries()].sort((a,b) => a[0] - b[0]).map(([k,v]) => ({
@@ -18819,10 +18827,12 @@ function renderScorecard(){
   if (!c){ $('scorecardPanel').style.display = 'none'; return; }
   $('scorecardPanel').style.display = '';
 
-  const shiftHours = c.shifts.map(hoursOf);
+  const shiftHours = c.shifts.map(paidHoursOf);
   const longest = shiftHours.length ? Math.max(...shiftHours) : 0;
-  const avg = shiftHours.length ? c.hours / shiftHours.length : 0;
-  const pct = c.hours > 0 ? (c.approvedH / c.hours) * 100 : 0;
+  // Every shift, refused ones too: the sign-off bar shows all three states.
+  const allH = c.approvedH + c.pendingH + c.rejectedH;
+  const avg = shiftHours.length ? allH / shiftHours.length : 0;
+  const pct = allH > 0 ? (c.approvedH / allH) * 100 : 0;
   // Hedge: "not visible" is a permission gate (crew never see money), and
   // must read distinctly from "no rate on file" -- collapsing the two would
   // tell a crew member their own pay is missing rather than hidden.
@@ -18838,9 +18848,9 @@ function renderScorecard(){
   c.shifts.forEach(t => {
     const k = t.job_sync_id;
     if (!byJob.has(k)) byJob.set(k, {job: jobBySync(k), hours:0, cost:0, first:null, last:null, shifts:0});
-    const b = byJob.get(k), h = hoursOf(t), st = d(t.started_at);
-    b.hours += h; b.shifts++;
-    if (!isPerFootShift(t)) b.cost += h * (t.hourly_rate || 0);
+    const b = byJob.get(k), st = d(t.started_at);
+    b.hours += countedHoursOf(t); b.shifts++;
+    b.cost += shiftHourCost(t);
     if (!b.first || st < b.first) b.first = st;
     if (!b.last  || st > b.last)  b.last  = st;
   });
@@ -18859,7 +18869,7 @@ function renderScorecard(){
   // Colour-class names ('pill no'/'pill ok'/'pill wait') stay fixed CSS
   // hooks; only the text inside each pill is translated.
   const shiftRows = c.shifts.map(t => {
-    const j = jobBySync(t.job_sync_id), h = hoursOf(t);
+    const j = jobBySync(t.job_sync_id), h = paidHoursOf(t);
     const state = (t.rejected_at && !t.approved_at) ? '<span class="pill no">' + esc(tr('repRejectedWord')) + '</span>'
       : t.approved_at ? '<span class="pill ok">' + esc(tr('repSignedOffWord')) + '</span>'
                       : '<span class="pill wait">' + esc(tr('repWaitingWord')) + '</span>';
@@ -18869,7 +18879,7 @@ function renderScorecard(){
       + '<td>' + (t.ended_at ? d(t.ended_at).toLocaleTimeString(dateLocale(), {hour:'numeric', minute:'2-digit'}) : '—') + '</td>'
       + '<td class="num">' + h.toFixed(2) + '</td>'
       + '<td class="num">' + (isPerFootShift(t) ? esc(tr('empPayPerFoot')) : money(t.hourly_rate || 0)) + '</td>'
-      + '<td class="num">' + (isPerFootShift(t) ? '—' : money(h * (t.hourly_rate || 0))) + '</td>'
+      + '<td class="num">' + (isPerFootShift(t) ? '—' : money(shiftHourCost(t))) + '</td>'
       + '<td>' + state + '</td>'
       + '<td>' + esc(t.approved_by || '') + '</td>'
       + '<td>' + esc(t.review_note || t.notes || '') + '</td></tr>';
@@ -18897,7 +18907,7 @@ function renderScorecard(){
     ? '<div class="scroll"><table><thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
     : '<div class="no-data">' + esc(empty) + '</div>';
 
-  const pctW = v => (c.hours ? 100 * v / c.hours : 0) + '%';
+  const pctW = v => (allH ? 100 * v / allH : 0) + '%';
 
   $('scorecard').innerHTML =
     '<div class="sc-head"><div><h3>' + esc(c.name) + '</h3>'
@@ -18964,11 +18974,11 @@ function renderScorecard(){
     slug + '-shifts.csv',
     ['Date','Job','Address','In','Out','Hours','Rate','Cost','Sign-off','Approved by','Note'],
     c.shifts.map(t => {
-      const j = jobBySync(t.job_sync_id), h = hoursOf(t);
+      const j = jobBySync(t.job_sync_id), h = paidHoursOf(t);
       return [d(t.started_at).toLocaleDateString(), j?.customer_name || '', j?.address || '',
               d(t.started_at).toLocaleTimeString(),
               t.ended_at ? d(t.ended_at).toLocaleTimeString() : '',
-              h.toFixed(2), (t.hourly_rate || 0).toFixed(2), (h * (t.hourly_rate || 0)).toFixed(2),
+              h.toFixed(2), (t.hourly_rate || 0).toFixed(2), shiftHourCost(t).toFixed(2),
               (t.rejected_at && !t.approved_at) ? 'Rejected' : t.approved_at ? 'Signed off' : 'Waiting',
               t.approved_by || '', t.review_note || t.notes || ''];
     })));
@@ -19279,7 +19289,7 @@ async function renderReports(){
   let material=items.filter(i=>syncIds.has(i.job_sync_id))
     .reduce((s,i)=>s+(i.quantity||0)*(i.unit_price||0),0);
   let other=expenses.filter(e=>syncIds.has(e.job_sync_id)).reduce((s,e)=>s+(e.amount||0),0);
-  let labor=timesIn.reduce((s,t)=>s+hoursOf(t)*(t.hourly_rate||0),0);
+  let labor=timesIn.reduce((s,t)=>s+shiftHourCost(t),0);
   // Ledger again, over the report's own window, so this agrees with the app
   // and with the tile above it.
   const collected=paymentsIn.reduce((s,p)=>s+(p.amount||0),0);
@@ -19619,19 +19629,15 @@ async function renderReports(){
     v=>v===1 ? tr('repTypesRunOne') : tr('repTypesRuns', v));
 
   // Hours by crew
+  // The same people and figures as the cards (crewIndex), so the table, its
+  // file and the cards cannot disagree, and per-foot pay is in all three.
   const byEmp={};
-  timesIn.forEach(t=>{
-    const j=jobBySync(t.job_sync_id);
-    // The entry's own crew member first. Attributing by the job's assignee
-    // credited a second person's hours to whoever the job belonged to, which
-    // is exactly wrong on the two-man jobs where the report matters most.
-    const emp=employees.find(e=>e.sync_id===t.employee_sync_id)
-      || employees.find(e=>e.id===j?.assigned_employee_id);
-    const key=emp?(emp.name||tr('crewUnnamed')):tr('jobBatchUnassigned');
-    byEmp[key]=byEmp[key]||{jobs:new Set(),hours:0,cost:0};
-    byEmp[key].jobs.add(t.job_sync_id);
-    byEmp[key].hours+=hoursOf(t);
-    byEmp[key].cost+=hoursOf(t)*(t.hourly_rate||0);
+  crewIndex(timesIn).forEach(c=>{
+    const key=c.emp?c.name:tr('jobBatchUnassigned');
+    const b=byEmp[key]=byEmp[key]||{jobs:new Set(),hours:0,cost:0};
+    c.jobs.forEach(j=>b.jobs.add(j));
+    b.hours+=c.hours;
+    b.cost+=c.cost;
   });
   // Everything per-person: cards, weekly hours, sign-off mix, scorecard.
   renderPeople(timesIn);
@@ -19779,13 +19785,15 @@ function renderDetailTables(byEmp, timesIn){
   const hm = {hour:'2-digit',minute:'2-digit'};
   $('repTimeRows').innerHTML = timesIn.length
     ? timesIn.sort((a,b)=>d(b.started_at)-d(a.started_at)).map(t=>{
-        const j=jobBySync(t.job_sync_id), h=hoursOf(t);
+        const j=jobBySync(t.job_sync_id), h=paidHoursOf(t);
+        // Why this row has hours and no cost.
+        const refused=shiftState(t)==='rejected'?`<div class="sub">${esc(tr('repRejectedWord'))}</div>`:'';
         return `<tr><td class="dt-date">${esc(d(t.started_at).toLocaleDateString(dateLocale()))}</td>
-          <td class="dt-job">${esc(j?.customer_name)||'—'}</td>
+          <td class="dt-job">${esc(j?.customer_name)||'—'}${refused}</td>
           <td class="dt-in"${lab('repColIn')}>${esc(d(t.started_at).toLocaleTimeString(dateLocale(),hm))}</td>
           <td class="dt-out"${lab('repColOut')}>${esc(d(t.ended_at).toLocaleTimeString(dateLocale(),hm))}</td>
           <td class="num dt-hours"${lab('repColHours')}>${h.toFixed(2)}</td>
-          <td class="num dt-cost"${lab('repColCost')}>${money(h*(t.hourly_rate||0))}</td></tr>`;
+          <td class="num dt-cost"${lab('repColCost')}>${money(shiftHourCost(t))}</td></tr>`;
       }).join('')
     : empty(6, 'repNoClockedTimeMsg');
 
@@ -37392,10 +37400,10 @@ $('exportOwed').addEventListener('click',()=>downloadCsv('outstanding.csv',
 $('exportTime').addEventListener('click',()=>downloadCsv('time-detail.csv',
   ['Date','Job','In','Out','Hours','Cost'],
   (window._repExport?.times||[]).map(t=>{
-    const j=jobBySync(t.job_sync_id), h=hoursOf(t);
+    const j=jobBySync(t.job_sync_id), h=paidHoursOf(t);
     return [d(t.started_at).toLocaleDateString(), j?.customer_name||'',
             d(t.started_at).toLocaleTimeString(), d(t.ended_at).toLocaleTimeString(),
-            h.toFixed(2), (h*(t.hourly_rate||0)).toFixed(2)];
+            h.toFixed(2), shiftHourCost(t).toFixed(2)];
   })));
 /* The arrows step by whatever is on screen. Stepping a month while looking
    at a week would jump four weeks and look like the buttons are broken. */

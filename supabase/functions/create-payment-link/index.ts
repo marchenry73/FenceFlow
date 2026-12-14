@@ -174,9 +174,21 @@ async function stripe(
     body: new URLSearchParams(form),
   });
   const body = await res.json();
-  if (!res.ok) throw new Error(body?.error?.message ?? "Stripe rejected the request");
+  if (!res.ok) {
+    throw Object.assign(new Error(body?.error?.message ?? "Stripe rejected the request"), {
+      // A plain no. Not one: a 5xx, a 409 (the first try is still running) and
+      // a 429 (too busy to look). An earlier try may have gone through.
+      refused: res.status < 500 && res.status !== 409 && res.status !== 429,
+    });
+  }
   return body;
 }
+
+/**
+ * Stripe said no, as against not answering. Only a no proves that nothing was
+ * charged: a dropped connection, an unreadable reply or a 5xx proves nothing.
+ */
+const stripeRefused = (e: unknown): boolean => (e as { refused?: unknown } | null)?.refused === true;
 
 /** Stripe's reads are GETs with the parameters in the query string. */
 async function stripeGet(path: string, query: Record<string, string>) {
@@ -1323,7 +1335,7 @@ async function makeLink(
     // have moved since (see the top of this file). The read falls back to the
     // old column list only when the database has no accepted_total yet.
     // cancelled_at and cancellation_retained arrived in the same migration (r45).
-    const jobColumns = "contract_total, amount_paid, refunded_amount, quote_approved_at, cancelled_at, cancellation_retained, status";
+    const jobColumns = "contract_total, amount_paid, refunded_amount, quote_approved_at, cancelled_at, cancellation_retained, status, deleted_at";
     let { data: jobRow, error: jobReadError } = await admin
       .from("jobs")
       .select(`${jobColumns}, ${ACCEPTANCE_COLUMNS}`)
@@ -1351,6 +1363,25 @@ async function makeLink(
         code: "open_links_unreadable",
         error: "Could not check what this job already owes and has open, so no link was made. Try again in a moment.",
       }, 500);
+    }
+
+    // No such job is not a job without a price. The cap below is silent on a
+    // missing total, so any figure went through here, and the money could not
+    // be recorded against anything. The usual cause is a job made on a phone
+    // that has not synced yet, so that is what the sentence says.
+    if (!jobRow) {
+      return json(publicDoor ? { code: "quote_unavailable" } : {
+        code: "job_not_found",
+        error: "This job is not in the cloud yet, so no payment was requested. Let the phone finish syncing, then try again.",
+      }, 404);
+    }
+    // Before anything is made or charged: the second look in handOut closes a
+    // link on a deleted job, but a saved-card charge never reaches it.
+    if (jobRow.deleted_at) {
+      return json(publicDoor ? { code: "quote_unavailable" } : {
+        code: "job_deleted",
+        error: "This job was deleted, so no payment was requested. Restore it first if the customer still owes something.",
+      }, 409);
     }
 
     // Cancelled in the moment between door two's own check and this read.
@@ -2011,24 +2042,43 @@ async function makeLink(
       }
 
       let intent;
+      const charge = () => stripe("/payment_intents", {
+        amount: String(amount),
+        currency: "usd",
+        customer: String(cardJob.stripe_customer_id),
+        payment_method: String(cardJob.stripe_payment_method_id),
+        /* off_session says she is not here to authenticate, and confirm
+           says take it now. Together they are what the agreement she gave
+           at the deposit actually buys. */
+        off_session: "true",
+        confirm: "true",
+        description,
+        "metadata[job_sync_id]": jobSyncId,
+        "metadata[company_id]": profile.company_id,
+        "metadata[kind]": kind,
+        "metadata[off_session]": "true",
+      }, account, "ff-charge-" + a.clientChargeId);
       try {
-        intent = await stripe("/payment_intents", {
-          amount: String(amount),
-          currency: "usd",
-          customer: String(cardJob.stripe_customer_id),
-          payment_method: String(cardJob.stripe_payment_method_id),
-          /* off_session says she is not here to authenticate, and confirm
-             says take it now. Together they are what the agreement she gave
-             at the deposit actually buys. */
-          off_session: "true",
-          confirm: "true",
-          description,
-          "metadata[job_sync_id]": jobSyncId,
-          "metadata[company_id]": profile.company_id,
-          "metadata[kind]": kind,
-          "metadata[off_session]": "true",
-        }, account, "ff-charge-" + a.clientChargeId);
+        /* No answer is asked again once, with the SAME key: Stripe then repeats
+           what it did the first time, so this can never be a second charge. */
+        intent = await charge().catch((e) => {
+          if (stripeRefused(e)) throw e;
+          console.error("create-payment-link off-session charge, asking again", jobSyncId, String((e as Error)?.message ?? e));
+          return charge();
+        });
       } catch (e) {
+        /* Still no answer. Saying "not charged" here got the customer charged
+           again by the next press, which carries a new key. The code is the one
+           the office page already stops on; if the money did move, the webhook
+           records it on the job by itself. */
+        if (!stripeRefused(e)) {
+          console.error("create-payment-link off-session charge, no answer", jobSyncId, String((e as Error)?.message ?? e));
+          return json({
+            code: "charge_unrecorded",
+            error: "Stripe did not answer, so we do not know whether the card was charged. " +
+                   "Do not charge it again yet: wait a few minutes and see whether the payment shows on the job.",
+          }, 502);
+        }
         /* A card that needs her present fails HERE, which is the expected
            unhappy path rather than a bug: the office is told in words it can
            act on, and the balance email is the way through. */

@@ -4065,3 +4065,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 5 in a654; 3 of them fail without the fix. Offline website suite before: 598 pass, 0 fail. After: 599 of 635 run, 599 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Page gates before: 28/28; not run again, no page changed. Android: did not build, before any change.
 - **Refused:** listing the Android SDK folder and printing `ANDROID_HOME`.
 - **Not checked:** real Stripe, the live database, a browser. Whether anybody has been charged early.
+
+## 2026-12-14, evening, cycle 2: no payment without a job, and one cost for a shift (a655, a656)
+- **What, payment link (a655):** `create-payment-link` refuses a job it cannot find (404) and a deleted one (409), before Stripe is asked. A saved-card charge with no answer from Stripe is asked again once under the same key; with still no answer it returns `charge_unrecorded`, the code the office page already stops on.
+- **What, reports (a656):** `countedHoursOf` and `shiftHourCost` in dashboard.html are the one rule for the crew cards, the crew and clock tables, the Time tab's labor cost and the exported files: paid hours, nothing for a refused shift. The crew table is now built from `crewIndex`, so per-foot pay is in it.
+- **Strongest argument against:** a payment asked for on a phone before its new job has synced used to work and is now refused. Answer: that payment had no job to be recorded on, and the message says to let the phone sync.
+- **Figures that will move:** hours and labor cost on those report screens go down for companies that record breaks or refuse shifts. The "Hours clocked" tile still shows clock hours.
+- **Existing test touched:** a267's stand-in page is given the real shift rules. No assertion changed.
+- **Tests:** 8 in a655, 7 in a656, each with the old fault in it. Offline website suite: 601 of 637 files run, 601 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Page gates 28/28. Android: not built, SDK missing.
+- **Not checked:** real Stripe, a browser, the live database.

@@ -3641,4 +3641,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** put the Android SDK back on this computer, or correct its path in `local.properties`. The app could not be built or tested tonight.
   - **Worst fault still open:** when the app starts, an owner's or manager's phone can put back an old pay rate, or put somebody you let go back on the crew. Until it is fixed, check the crew list in the office after changing it there. The fix is planned but needs the SDK.
   - **Please decide:** somebody who picks a plan at the end of the free month gets 14 more free days. Keep that, or charge when the month ends?
+- **2026-12-14, evening, cycle 2: safer card payments, and crew cost in the office reports is right. Not live yet.** A payment could be asked for on a job that does not exist, for any amount. And if Stripe's answer to a saved-card charge got lost, the office was told "not charged", so pressing again charged the customer twice. Both are fixed. In the office reports, a crew member's cost included unpaid breaks and shifts you had refused; it no longer does, so some of those numbers will go down. The website tests pass; not tried in a browser or with the real Stripe.
+  - **You need to:** deploy `create-payment-link`, and publish the website.
+  - **Please try:** open Reports, pick a crew member with a break or a refused shift, and compare the hours and cost.
 

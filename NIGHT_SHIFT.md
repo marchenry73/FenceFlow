@@ -8,7 +8,8 @@
 - Android: NOT built, NOT tested, no lint. `./gradlew testDebugUnitTest` stopped twice at "SDK location not found". `sdk.dir` in `local.properties` names `AppData\Local\Android\Sdk`, and Gradle says that folder does not exist. It worked from there on 13 December. Looking outside the project for it was refused.
 - [ ] OWNER: put the Android SDK back (Android Studio > Settings > Android SDK), or correct `sdk.dir`. Until then no app fix can be proved.
 - Not checked: a browser, a phone or emulator, the live database, real Stripe, Square, QuickBooks or mail.
-- Next free: test a655, SQL r100, app database version 61.
+- Cycle 2, same evening: the SDK is still missing (tried once more), so only website and server functions were worked on.
+- Next free: test a658, SQL r100, app database version 61.
 
 (r) = the code was read today and the fault is there; nobody has seen it happen. (a) = a second reader found it in the code today and it was not read again. (o) = carried over from older notes.
 
@@ -23,13 +24,17 @@
 - [x] (a654) Free month against Stripe. Signing up gives 30 free days; `create-checkout-session` always told Stripe 14, so somebody who picked a plan on day 1 was charged on day 15. It now gives Stripe the days that are left. No SQL. NOT LIVE.
   - [ ] OWNER: deploy `create-checkout-session`. Then look in Stripe for subscriptions still in their trial that were started during a free month: their first charge comes too early, and only Stripe can move it.
   - [ ] OWNER: decide. Somebody who picks a plan late in the month, or after it, still gets 14 free days on top, as today. The website only promises the month. Left as it was, so nobody is charged sooner than now.
-- [ ] (r) `create-payment-link`, office door: when the job does not exist the amount has no ceiling. Needs a deploy of that function.
+  - If an old shift keeps its rate, a rate typed wrong can no longer be put right by approving the shift again, and no screen edits a shift's rate. Build that door together with the SQL. The SQL tests here need `pglite`, which is not installed.
+- [x] (a655) `create-payment-link`: a job that does not exist had no ceiling on the amount, and a deleted job's saved card could be charged. Both are refused now. No SQL. NOT LIVE.
+  - [x] (a655) Stripe's lost reply to a saved-card charge was reported as "not charged", and the next press charged again. It now asks once more under the same key, and otherwise says it is not known.
+  - [ ] OWNER: deploy `create-payment-link`.
+  - [ ] (r) The same on the page: when the function's own answer is lost, `offerCardCharge` says the charge failed and offers the balance letter. a90 pins that answer, so it was left. No screen can save a card today, so nobody is hit yet. Fix it before the saved-card switch is built.
 - [ ] (r) The same fault as the crew list, in job expenses, punch list, checklist steps and answers to crew requests (they go up from the old copy on the first sync after a start), and in suppliers (what was changed here is only remembered until the app closes).
 - [ ] (a) An owner's or manager's phone holding hours not yet sent loses them when another device deletes that job. Crew phones are protected. Needs an app database change.
-- [ ] (a) Office: a crew member's cost on their own card counts breaks and refused shifts, so it is higher than the Pay tab. Website only.
+- [x] (a656) Office: a crew member's cost counted breaks and refused shifts on their card, in the crew and clock tables and in three files. One rule now, `shiftHourCost`. Website only, NOT LIVE. Still different on purpose: the Pay tab counts signed-off shifts only and adds overtime.
 - [ ] (a) Crew can read the photos and signed files of every job in their company, not only their own. Needs SQL.
 - [ ] (a) A manager can open and send from every company mailbox, billing included. SQL first, then the function, then the screen; the other order takes mail down.
-- [ ] (a) `quote-map` accepts the public key alone, so anybody can run up the map bill.
+- [ ] (r) OWNER: `quote-map` accepts the public key alone. Read again: that is a written-down choice, and it can only cost money if a Google or Mapbox key is set. If one is, put a spending limit on it at Google or Mapbox.
 - [ ] (a) Any signed-in user can fill `app_errors` without limit. `jobs.quote_token` is not unique in the database. Both need SQL.
 - [ ] (r) Clock on a shared phone: one clock per job, not per person. With somebody already clocked in, a second person cannot start, and Clock out or a break is put on the first person's shift. Written down in the code as a choice, but it loses hours when one phone is passed round.
 - [ ] (o) `lintDebug` hung on both earlier tries, so lint has never had a result. Today it could not start (no SDK).
