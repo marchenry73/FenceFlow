@@ -1,6 +1,13 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## Night shift 14 December 2026 (branch night-shift-2026-12-14, NOT live)
+## Morning shift 14 December 2026 (branch shift-2026-12-14-morning, NOT live)
+No SQL. Needs a website push and an app build.
+- [x] (a644, LettingSomebodyGoTest) Letting somebody go also takes them off unfinished jobs where they were extra crew, office and phone. Both say how many first. Finished jobs keep them.
+- [x] (UnreadIsNotEmptyTest) Phone, Deleted items: with no signal it said "Nothing has been deleted". It names what could not be read and offers Try again.
+- [x] (UnreadIsNotEmptyTest) Crew phone: when the read of their own record failed, the roster's zero replaced their own pay rate until a later sync.
+- Checked, nothing wrong: the office with 814 jobs; the setup wizard and leaving window with long names at 360 px; every save in Settings, Automation and Production with the server refusing.
+
+## Night shift 14 December 2026 (LIVE on the website since 8:13am; the app wording waits for a build)
 Next free: test a654, SQL r100. No SQL tonight. Website only, except two app wordings.
 - [x] (a649) A failed read of jobs, payments, hours or any other main list drew "No jobs yet", "$0.00" and "All clear" with no warning, and emptied a working screen when it failed on a reload. The list now keeps what it held, the strip at the top names what did not load, and "All clear" is only said when everything arrived. QuickBooks and payroll files are refused while part of the data is missing.
 - [x] (a648, a264) The job sheet says when its materials, hours or expenses could not be read, instead of "none". Materials > What to buy names sold jobs with no materials list.
@@ -12,7 +19,6 @@ Next free: test a654, SQL r100. No SQL tonight. Website only, except two app wor
 - [x] (quote-summary) The quote page names the fence type in Spanish and French.
 - [x] (a653) Welcome page: when the profile could not be read, somebody with a business was told there was nothing to set up. It says it could not check, and Try again starts over.
 - [x] (ReportFrontTest) App, Reports: the hours beside "Labor cost" are the approved hours the cost comes from. They were the clocked ones. The cost itself was always approved hours only, like the office; the handoff's "known leftover" was wrong. Needs an app build.
-- [ ] Somebody let go stays listed as extra crew on their upcoming jobs. The office warns when nobody else is on the job, but does not take them off.
 
 ## Inventory 2026-12-13 (read this first)
 
