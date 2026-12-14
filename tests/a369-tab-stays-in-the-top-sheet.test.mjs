@@ -214,7 +214,7 @@ test("wiring: one document listener, after sheetEscape, and every sheet has stop
   }
   // Each of the 15 overlays opens with a sheet head holding a Close button, so a stop always exists.
   const ids = [...SRC.matchAll(/<div class="overlay" id="(\w+)">/g)].map((m) => m[1]);
-  assert.equal(ids.length, 15);
+  assert.equal(ids.length, 16);
   for (const id of ids) {
     const at = SRC.indexOf('<div class="overlay" id="' + id + '">');
     const chunk = SRC.slice(at, at + 1500);

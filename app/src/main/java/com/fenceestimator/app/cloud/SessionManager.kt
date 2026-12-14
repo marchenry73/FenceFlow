@@ -793,7 +793,7 @@ class SessionManager(private val scope: CoroutineScope) {
                     accessUnavailable = false,
                     resolved = true
                 )
-            } else if (answered) {
+            } else if (read == ProfileRead.NO_COMPANY || read == ProfileRead.FOUND) {
                 // NO_COMPANY, or a profile whose company is blank: somebody who
                 // was removed keeps their row. That second case matched no
                 // branch, so a removed person's phone went on showing the

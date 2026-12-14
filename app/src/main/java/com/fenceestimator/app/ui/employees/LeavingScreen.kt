@@ -82,12 +82,14 @@ class LeavingViewModel(
     enum class Login { LOADING, READY, UNREACHABLE }
     enum class Problem { LOGIN_NOT_ENDED, CREW_NOT_SAVED, RECORD_NOT_SAVED }
 
-    var login by mutableStateOf(Login.LOADING); private set
+    var access by mutableStateOf(Login.LOADING); private set
     /** Whose login it is. Null: they have none, or nobody has said which. */
     var chosen by mutableStateOf<CompanyLogin?>(null)
     var unlinked by mutableStateOf<List<CompanyLogin>>(emptyList()); private set
     /** The record already there, when they have left before or the checklist is being finished. */
     var ended by mutableStateOf(false); private set
+    /** The login is an owner's, or the one holding this phone. */
+    var notEndable by mutableStateOf(false); private set
     var openJobs by mutableStateOf<List<Job>>(emptyList()); private set
     var clockedIn by mutableStateOf(false); private set
 
@@ -106,25 +108,31 @@ class LeavingViewModel(
     init { load() }
 
     fun load() {
-        login = Login.LOADING
+        access = Login.LOADING
+        // Asked afresh each time: they may have been put back on since.
+        offCrew = !employee.isActive
         viewModelScope.launch {
             runCatching {
                 openJobs = repository.openJobsFor(employee.id)
                 clockedIn = repository.getAllTimeEntries().any { it.employeeId == employee.id && it.endedAt == null }
             }
-            if (companyId == null) { login = Login.READY; return@launch }
+            if (companyId == null) { access = Login.READY; return@launch }
             runCatching {
                 val logins = Departures.logins()
                 val links = Departures.links()
                 Departures.load(employee.syncId)?.let { d ->
                     endedProfile = d.profileId
-                    ended = d.profileId != null && logins.none { it.id == d.profileId }
                     d.lastDay?.let { lastDay = it }
                     reason = d.reason; note = d.note; done = d.done.toSet()
                 }
+                val linked = links[employee.syncId]
+                // Gone from the company already, here or on the Billing page.
+                if (linked != null) endedProfile = linked
+                ended = endedProfile != null && logins.none { it.id == endedProfile }
                 chosen = Departures.loginFor(employee.syncId, links, logins)
-                unlinked = if (chosen == null) Departures.unlinked(links, logins) else emptyList()
-            }.fold({ login = Login.READY }, { login = Login.UNREACHABLE })
+                unlinked = if (ended) emptyList() else Departures.unlinked(employee.syncId, links, logins)
+                notEndable = linked != null && !ended && chosen == null
+            }.fold({ access = Login.READY }, { access = Login.UNREACHABLE })
         }
     }
 
@@ -147,7 +155,7 @@ class LeavingViewModel(
             if (companyId != null) step(Problem.RECORD_NOT_SAVED) {
                 Departures.save(
                     Departure(
-                        companyId = companyId, employeeSyncId = employee.syncId, profileId = endedProfile,
+                        companyId = companyId, employeeSyncId = employee.syncId, profileId = endedProfile.takeIf { ended },
                         lastDay = lastDay, reason = reason, note = note.trim().take(4000),
                         done = LEAVE_STEPS.filter { it in done }
                     )
@@ -195,7 +203,7 @@ fun LeavingScreen(employee: Employee, crew: List<Employee>, onClose: () -> Unit,
         factory = GenericViewModelFactory { LeavingViewModel(app.repository, employee, session.companyId) }
     )
     // Kept by the Employees screen between visits, so it asks again each time it is opened.
-    LaunchedEffect(Unit) { if (vm.login != LeavingViewModel.Login.LOADING) vm.load() }
+    LaunchedEffect(Unit) { if (vm.access != LeavingViewModel.Login.LOADING) vm.load() }
     val context = LocalContext.current
     val name = employee.name.ifBlank { stringResource(R.string.emp_this_person) }
     val isOwner = session.role == UserRole.OWNER
@@ -220,12 +228,13 @@ fun LeavingScreen(employee: Employee, crew: List<Employee>, onClose: () -> Unit,
                 if (hasCompany) {
                     Head(R.string.leave_login_head)
                     when {
-                        vm.login == LeavingViewModel.Login.LOADING -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                        vm.login == LeavingViewModel.Login.UNREACHABLE -> {
+                        vm.access == LeavingViewModel.Login.LOADING -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                        vm.access == LeavingViewModel.Login.UNREACHABLE -> {
                             Text(stringResource(R.string.leave_login_unreachable), color = MaterialTheme.colorScheme.error)
                             TextButton(onClick = vm::load) { Text(stringResource(R.string.mail_retry_btn)) }
                         }
                         vm.ended -> Text(stringResource(R.string.leave_login_ended))
+                        vm.notEndable -> Text(stringResource(R.string.leave_login_not_here))
                         !isOwner && vm.chosen != null -> Text(
                             stringResource(R.string.leave_login_owner_only), color = MaterialTheme.colorScheme.error
                         )
@@ -305,7 +314,7 @@ fun LeavingScreen(employee: Employee, crew: List<Employee>, onClose: () -> Unit,
                 Button(
                     // Not while the login is unknown: they would come off the
                     // crew list and still be able to sign in, with nobody told.
-                    enabled = !vm.working && vm.login == LeavingViewModel.Login.READY,
+                    enabled = !vm.working && vm.access == LeavingViewModel.Login.READY,
                     onClick = { vm.finish(isOwner) { onDone() } },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(if (employee.isActive) R.string.leave_btn else R.string.action_save)) }

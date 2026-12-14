@@ -9,6 +9,7 @@
     <string name="leave_login_unreachable">Could not check their login. You need signal for this. Nothing has changed.</string>
     <string name="leave_login_ended">Ended. They can no longer see or change anything of yours.</string>
     <string name="leave_login_owner_only">Only the owner can end a login. Until then they can still sign in.</string>
+    <string name="leave_login_not_here">This is your own login or an owner’s, so it is not ended here.</string>
     <string name="leave_login_none">They have no login, so there is nothing to end.</string>
     <string name="leave_login_ends">%1$s\'s login ends now, not on the last day. Their phone tells them it is no longer active and how to reach you.</string>
     <string name="leave_login_which">Which login is theirs? It ends now, not on the last day.</string>

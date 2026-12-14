@@ -1079,6 +1079,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     lgLoginUnreadable:'Impossible de vérifier son accès, rien ne peut donc être modifié. Fermez et réessayez.',
     lgLoginEnded:'Fermé. Cette personne ne peut plus rien voir ni modifier chez vous.',
     lgLoginOwnerOnly:'Seul le propriétaire peut fermer ou rouvrir un accès. Tant qu’il est ouvert, la connexion reste possible.',
+    lgLoginNotHere:'C’est votre propre accès ou celui d’un propriétaire, il ne se ferme donc pas ici.',
     lgLoginNone:'Cette personne n’a pas d’accès, il n’y a donc rien à fermer.',
     lgLoginEnds:'L’accès de %s se ferme maintenant, pas le dernier jour. Son téléphone lui indique qu’il n’est plus actif et comment vous joindre.',
     lgLoginWhich:'Quel est son accès ? Il se ferme maintenant, pas le dernier jour.',

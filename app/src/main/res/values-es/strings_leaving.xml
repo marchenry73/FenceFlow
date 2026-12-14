@@ -9,6 +9,7 @@
     <string name="leave_login_unreachable">No se pudo comprobar su acceso. Necesita señal. No ha cambiado nada.</string>
     <string name="leave_login_ended">Cerrado. Ya no puede ver ni cambiar nada suyo.</string>
     <string name="leave_login_owner_only">Solo el dueño puede cerrar un acceso. Hasta entonces todavía puede entrar.</string>
+    <string name="leave_login_not_here">Es su propio acceso o el de un dueño, así que no se cierra aquí.</string>
     <string name="leave_login_none">No tiene acceso, así que no hay nada que cerrar.</string>
     <string name="leave_login_ends">El acceso de %1$s se cierra ahora, no el último día. Su teléfono le avisa de que ya no está activo y cómo contactarle.</string>
     <string name="leave_login_which">¿Cuál es su acceso? Se cierra ahora, no el último día.</string>
@@ -33,10 +34,10 @@
     <string name="leave_step_paperwork">Dirección confirmada para los papeles de impuestos</string>
     <string name="leave_btn">Dar de baja</string>
     <string name="leave_failed_login">No se cerró su acceso, así que no se cambió nada. Inténtelo de nuevo.</string>
-    <string name="leave_failed_crew">Su acceso está cerrado, pero sigue en la lista del equipo. Inténtelo de nuevo.</string>
-    <string name="leave_failed_record">Ya no está en el equipo, pero esta lista no se guardó. Inténtelo de nuevo.</string>
-    <string name="leave_back_code">De vuelta en el equipo. Para entrar de nuevo debe unirse con el código de su equipo.</string>
-    <string name="leave_back_login_closed">De vuelta en el equipo. Si se cerró su acceso, el dueño debe abrirlo de nuevo en Facturación, en la oficina.</string>
+    <string name="leave_failed_crew">Su acceso está cerrado, pero sigue en la lista de la cuadrilla. Inténtelo de nuevo.</string>
+    <string name="leave_failed_record">Ya no está en la cuadrilla, pero esta lista no se guardó. Inténtelo de nuevo.</string>
+    <string name="leave_back_code">De vuelta en la cuadrilla. Para entrar de nuevo debe unirse con el código de su equipo.</string>
+    <string name="leave_back_login_closed">De vuelta en la cuadrilla. Si se cerró su acceso, el dueño debe abrirlo de nuevo en Facturación, en la oficina.</string>
     <string name="ended_the_company">la empresa</string>
     <string name="ended_title">Su acceso ya no está activo</string>
     <string name="ended_body">%1$s cerró su acceso, así que esta aplicación ya no abre sus trabajos.</string>

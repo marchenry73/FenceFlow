@@ -94,6 +94,17 @@ test('an unlinked login is asked about, never guessed', async () => {
   assert.deepEqual(o.writes()[0], ['release_seat', { member_id: 'p-x' }]);
 });
 
+test('a login already removed on the Billing page is ended, and nobody else’s is offered', async () => {
+  const o = office({ logins: [{ id: 'p-me', role: 'OWNER', is_me: true }, { id: 'p-x', full_name: 'Xan', role: 'CREW' }] });
+  await o.go.open(CAL);
+  assert.deepEqual([o.$('leaveLogin').textContent, o.$('leaveLoginPick').style.display], ['lgLoginEnded', 'none']);
+  await o.go.save();
+  assert.ok(!o.writes().some(c => c[0] === 'release_seat'));
+  assert.equal(o.writes().at(-1)[1].profile_id, 'p-cal');
+  const own = office(); await own.go.open({ ...CAL, profile_id: 'p-me' });
+  assert.equal(own.$('leaveLogin').textContent, 'lgLoginNotHere');
+});
+
 test('nobody is offered their own login or an owner’s', () => {
   const logins = [{ id: 'a', role: 'OWNER' }, { id: 'b', role: 'MANAGER', is_me: true }];
   assert.deepEqual(whoseLogin({ profile_id: 'a' }, [], logins), { theirs: null, unlinked: [] });

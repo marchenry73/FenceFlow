@@ -9,6 +9,7 @@
     <string name="leave_login_unreachable">Impossible de vérifier son accès. Il faut du réseau. Rien n’a changé.</string>
     <string name="leave_login_ended">Fermé. Cette personne ne peut plus rien voir ni modifier chez vous.</string>
     <string name="leave_login_owner_only">Seul le propriétaire peut fermer un accès. D’ici là, cette personne peut encore se connecter.</string>
+    <string name="leave_login_not_here">C’est votre propre accès ou celui d’un propriétaire, il ne se ferme donc pas ici.</string>
     <string name="leave_login_none">Cette personne n’a pas d’accès, il n’y a donc rien à fermer.</string>
     <string name="leave_login_ends">L’accès de %1$s se ferme maintenant, pas le dernier jour. Son téléphone lui indique qu’il n’est plus actif et comment vous joindre.</string>
     <string name="leave_login_which">Quel est son accès ? Il se ferme maintenant, pas le dernier jour.</string>

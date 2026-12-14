@@ -35,7 +35,8 @@ class LettingSomebodyGoTest {
 
     @Test
     fun `an unknown login is asked about, without anybody else's in the list`() {
-        assertEquals(listOf(dee), Departures.unlinked(mapOf("e1" to "cal"), all))
+        assertEquals(listOf(dee), Departures.unlinked("e2", mapOf("e1" to "cal"), all))
+        assertTrue("linked already: never a list of other people", Departures.unlinked("e1", mapOf("e1" to "gone"), all).isEmpty())
     }
 
     @Test
@@ -68,7 +69,7 @@ class LettingSomebodyGoTest {
     fun `a profile with no company is a removed person, not a question to retry`() {
         // It used to match no branch, and the phone kept the company it remembered.
         val s = code("cloud/SessionManager.kt")
-        assertTrue("} else if (answered) {" in s && "removal = removal" in s)
+        assertTrue("} else if (read == ProfileRead.NO_COMPANY || read == ProfileRead.FOUND) {" in s && "removal = removal" in s)
         assertTrue("LoginEndedScreen(" in code("MainActivity.kt"))
     }
 }

@@ -314,8 +314,8 @@ function wiring(src) {
     signedOutBranch !== null && signedOutBranch.includes("noteAccountEvidence(") &&
     signedOutBranch.includes("noteLogin(judgeLogin(AuthStatusKind.NOT_AUTHENTICATED") &&
     signedOutBranch.includes("CachedIdentity.clear"));
-  t("S5 'this account belongs to no company' needs a VERIFIED empty answer (ProfileRead.NO_COMPANY)",
-    session.includes("} else if (read == ProfileRead.NO_COMPANY) {") &&
+  t("S5 'this account belongs to no company' needs a VERIFIED answer: none at all, or a row whose company is blank",
+    session.includes("} else if (read == ProfileRead.NO_COMPANY || read == ProfileRead.FOUND) {") &&
     !session.includes("} else if (fetched.isSuccess && profile == null) {"));
   const wipeHook = session.indexOf("dataOwnership?.onSignedInWithoutCompany()");
   const gate = session.lastIndexOf("if (", session.lastIndexOf("runCatching {", wipeHook));
@@ -479,7 +479,7 @@ console.log("\n4. teeth for the wiring -- each defect restored in a scratch copy
     WIRE.filter(([, p]) => !p).map(([l]) => l.split(" ")[0]).join(","));
   const cases = [
     ["a verified-empty answer is no longer required for 'no company' (the wipe hazard back)", "session",
-      "} else if (read == ProfileRead.NO_COMPANY) {", "} else if (fetched.isSuccess && profile == null) {", ["S5"]],
+      "} else if (read == ProfileRead.NO_COMPANY || read == ProfileRead.FOUND) {", "} else if (fetched.isSuccess && profile == null) {", ["S5"]],
     ["the no-company wipe hook is gated on 'did not throw' again", "session",
       "            if (answered) runCatching {\n                val wiped =", "            if (fetched.isSuccess) runCatching {\n                val wiped =", ["S6"]],
     ["the settle timeout goes back to saying nothing", "session",

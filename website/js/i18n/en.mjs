@@ -1093,6 +1093,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     lgLoginUnreadable:'Could not check their login, so nothing can be changed yet. Close this and try again.',
     lgLoginEnded:'Ended. They can no longer see or change anything of yours.',
     lgLoginOwnerOnly:'Only the owner can end or reopen a login. Until it is ended they can still sign in.',
+    lgLoginNotHere:'This is your own login or an owner’s, so it is not ended here.',
     lgLoginNone:'They have no login, so there is nothing to end.',
     lgLoginEnds:'%s’s login ends now, not on the last day. Their phone tells them it is no longer active and how to reach you.',
     lgLoginWhich:'Which login is theirs? It ends now, not on the last day.',

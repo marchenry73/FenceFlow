@@ -20,7 +20,7 @@ export function whoseLogin(emp, employees, logins) {
   const can = endable(logins);
   const theirs = can.find(l => emp.profile_id && l.id === emp.profile_id) || null;
   const taken = new Set(employees.map(e => e.profile_id).filter(Boolean));
-  return { theirs, unlinked: theirs ? [] : can.filter(l => !taken.has(l.id)) };
+  return { theirs, unlinked: emp.profile_id ? [] : can.filter(l => !taken.has(l.id)) };
 }
 
 /** The unfinished jobs that need somebody else. The same rule as the phone's openJobsFor. */
@@ -53,6 +53,7 @@ export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwn
     picked = theirs;
     $('leaveLoginPick').style.display = 'none';
     if (ended) box.textContent = tr('lgLoginEnded');
+    else if (emp.profile_id && !theirs) box.textContent = tr('lgLoginNotHere');
     else if (!isOwner() && (theirs || unlinked.length)) box.textContent = tr('lgLoginOwnerOnly');
     else if (theirs) box.textContent = tr('lgLoginEnds', theirs.full_name || nameOf(emp));
     else if (!unlinked.length) box.textContent = tr('lgLoginNone');
@@ -107,14 +108,16 @@ export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwn
       return;
     }
     const d = saved.data, live = logins.data || [];
+    // Gone from the company already, here or on the Billing page.
+    const was = e.profile_id || (d && d.profile_id);
+    if (was && !live.some(l => l.id === was)) ended = was;
     if (d) {
-      if (d.profile_id && !live.some(l => l.id === d.profile_id)) ended = d.profile_id;
       $('leaveDay').value = d.last_day || $('leaveDay').value;
       $('leaveReason').value = d.reason;
       $('leaveNote').value = d.note || '';
       for (const s of LEAVE_STEPS) $('leaveStep_' + s).checked = (d.done || []).includes(s);
     }
-    paintLogin(whoseLogin(e, employees(), live));
+    paintLogin(ended ? { theirs: null, unlinked: [] } : whoseLogin(e, employees(), live));
     loginKnown = true;
     $('leaveSave').disabled = false;
   }

@@ -94,7 +94,7 @@ object Departures {
 
     fun choices(logins: List<CompanyLogin>): List<CompanyLogin> = logins.filter { !it.isMe && it.role != "OWNER" }
 
-    /** Logins no crew member is linked to, when this one's is unknown. */
-    fun unlinked(links: Map<String, String>, logins: List<CompanyLogin>): List<CompanyLogin> =
-        choices(logins).filter { it.id !in links.values }
+    /** Logins to ask about: ones no crew member is linked to, and only when this one's is unknown. */
+    fun unlinked(employeeSyncId: String, links: Map<String, String>, logins: List<CompanyLogin>): List<CompanyLogin> =
+        if (employeeSyncId in links) emptyList() else choices(logins).filter { it.id !in links.values }
 }
