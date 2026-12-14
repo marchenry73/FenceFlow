@@ -279,6 +279,10 @@ class MainActivity : FragmentActivity() {
                             )
                         } else {
                         var locked by remember { mutableStateOf(false) }
+                        // Keeps the open screen while the lock is up. The lock takes the
+                        // app off the screen, and without this unlocking always came back
+                        // to Home, whatever had been open.
+                        val behindLock = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
                         // Re-check on every return to the foreground; that's when a
                         // phone left on a truck seat would have gone idle.
@@ -301,7 +305,7 @@ class MainActivity : FragmentActivity() {
                                 useBiometric = profile.biometricUnlockEnabled,
                                 onUnlocked = { locked = false }
                             )
-                        } else {
+                        } else behindLock.SaveableStateProvider("app") {
                             // Any touch anywhere counts as activity, so the timer
                             // only fires on genuine inactivity.
                             Box(
@@ -795,6 +799,40 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
     val requestedChat by crewChat.requestedChat.collectAsState()
 
     NavHost(navController = navController, startDestination = startDestination) {
+        composable(Routes.MAIL) {
+            com.fenceestimator.app.ui.mail.MailListScreen(
+                onBack = { navController.popBackStack() },
+                onOpenThread = { id -> navController.navigate(Routes.mailThread(id)) },
+                onOpenDraft = { id -> navController.navigate(Routes.mailWrite(draft = id)) },
+                onWrite = { navController.navigate(Routes.mailWrite()) }
+            )
+        }
+        composable(
+            Routes.MAIL_THREAD,
+            arguments = listOf(navArgument("threadId") { type = NavType.StringType })
+        ) { entry ->
+            com.fenceestimator.app.ui.mail.MailThreadScreen(
+                threadId = entry.arguments?.getString("threadId").orEmpty(),
+                onBack = { navController.popBackStack() },
+                onAnswer = { message, kind -> navController.navigate(Routes.mailWrite(message = message, kind = kind)) },
+                onOpenJob = { id -> navController.navigate(Routes.jobDetail(id)) }
+            )
+        }
+        composable(
+            Routes.MAIL_WRITE,
+            arguments = listOf("draft", "message", "kind", "to", "job").map {
+                navArgument(it) { type = NavType.StringType; defaultValue = "" }
+            }
+        ) { entry ->
+            fun part(name: String) = entry.arguments?.getString(name).orEmpty()
+            com.fenceestimator.app.ui.mail.MailComposeScreen(
+                start = com.fenceestimator.app.ui.mail.ComposeStart(
+                    draftId = part("draft"), messageId = part("message"), kind = part("kind"),
+                    to = part("to"), jobSyncId = part("job")
+                ),
+                onBack = { navController.popBackStack() }
+            )
+        }
         composable(Routes.CHATS) {
             com.fenceestimator.app.ui.chat.ChatListScreen(
                 onBack = { navController.popBackStack() },
@@ -825,7 +863,8 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenAccessRequests = { navController.navigate(Routes.ACCESS_REQUESTS) },
                 onOpenCrewJob = { id -> navController.navigate(Routes.crewJob(id)) },
                 onOpenTrash = { navController.navigate(Routes.TRASH) },
-                onOpenChats = { navController.navigate(Routes.CHATS) }
+                onOpenChats = { navController.navigate(Routes.CHATS) },
+                onOpenMail = { navController.navigate(Routes.MAIL) }
             )
         }
         // A scoped crew member asking for a job they are not on. No guard:
@@ -902,6 +941,8 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenPullSheet = { id -> navController.navigate(Routes.pullSheet(id)) },
                 onOpen3D = { id -> navController.navigate(Routes.earth3d(id)) },
                 onOpenChat = { key -> navController.navigate(Routes.chat(key)) },
+                onOpenMailThread = { id -> navController.navigate(Routes.mailThread(id)) },
+                onWriteMail = { to, job -> navController.navigate(Routes.mailWrite(to = to, job = job)) },
                 onDeleted = { navController.popBackStack(Routes.JOBS, inclusive = false) }
             )
         }

@@ -57,7 +57,7 @@ fun ScheduleScreen(onOpenJob: (Long) -> Unit, onBack: () -> Unit) {
     // the week of the twelfth free", which is the question every time somebody
     // rings wanting a date. Neither is a worse version of the other.
     var monthView by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var monthStart by remember {
+    var monthStart by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(
             java.util.Calendar.getInstance().apply {
                 set(java.util.Calendar.DAY_OF_MONTH, 1)
@@ -68,7 +68,7 @@ fun ScheduleScreen(onOpenJob: (Long) -> Unit, onBack: () -> Unit) {
             }.timeInMillis
         )
     }
-    var selectedDay by remember { mutableStateOf<Long?>(null) }
+    var selectedDay by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
 
     Scaffold(
         topBar = {

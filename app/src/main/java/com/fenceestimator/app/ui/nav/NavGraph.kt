@@ -78,6 +78,17 @@ object Routes {
     /** The job's property in Google's 3D Earth (the website's studio in a WebView). */
     const val EARTH_3D = "job/{jobId}/3d"
 
+    /** Company email. */
+    const val MAIL = "mail"
+    const val MAIL_THREAD = "mail/thread/{threadId}"
+    /** Every part is optional: none is a blank letter. Ids and an address only, never the words. */
+    const val MAIL_WRITE = "mail/write?draft={draft}&message={message}&kind={kind}&to={to}&job={job}"
+    fun mailThread(threadId: String) = "mail/thread/$threadId"
+    fun mailWrite(draft: String = "", message: String = "", kind: String = "", to: String = "", job: String = ""): String {
+        fun safe(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+        return "mail/write?draft=${safe(draft)}&message=${safe(message)}&kind=${safe(kind)}&to=${safe(to)}&job=${safe(job)}"
+    }
+
     /** The team chat and the job chats. */
     const val CHATS = "chats"
 
@@ -163,6 +174,8 @@ data class JobsNavGates(
     val canEditCatalogAndSettings: Boolean,
     val canDelete: Boolean,
     val trashWired: Boolean,
+    /** Company email, which the server decides. Never true for crew. */
+    val canUseMail: Boolean = false,
 )
 
 /**
@@ -174,6 +187,7 @@ data class JobsNavGates(
  * of the bar was to label four frequent destinations, not to lose five.
  */
 enum class JobsMoreEntry(val route: String) {
+    MAIL(Routes.MAIL),
     CUSTOMERS(Routes.CUSTOMERS),
     PIPELINE(Routes.PIPELINE),
     REPORTS(Routes.REPORTS),
@@ -199,6 +213,7 @@ object JobsBottomNav {
      * because they shared one `if` on the old bar.
      */
     fun moreEntries(gates: JobsNavGates): List<JobsMoreEntry> = buildList {
+        if (gates.canUseMail) add(JobsMoreEntry.MAIL)
         if (gates.canSeeCustomerContact) add(JobsMoreEntry.CUSTOMERS)
         if (gates.canSeeMoney && gates.pipelineEntitled) {
             add(JobsMoreEntry.PIPELINE)

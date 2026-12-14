@@ -22,10 +22,8 @@ import kotlinx.serialization.json.put
  * granted to authenticated, and is what the office's own job panel calls. Two
  * of his jobs came back with seven and six threads the moment it was asked.
  *
- * READ ONLY, and that is a decision rather than a shortcut. Replying from
- * here would need the compose window, attachments, drafts and the rate
- * ledger; what he asked for is to SEE them. A list that is honest about being
- * a list beats a mail client that is half of one.
+ * The list only. Opening one, answering it and writing a new one are MailApi's
+ * and the screens in ui/mail.
  *
  * WHO SEES IT IS THE SERVER'S ANSWER, NOT THIS FILE'S. mail_for_job runs
  * under the caller's own rights, so a login with no mail access gets an empty

@@ -195,7 +195,7 @@ class JobsBottomNavTest {
         // Pipeline and Reports only for an account that had them before.
         val full = JobsNavGates(
             canSeeCustomerContact = true, canSeeMoney = true, pipelineEntitled = true,
-            canEditCatalogAndSettings = true, canDelete = true, trashWired = true
+            canEditCatalogAndSettings = true, canDelete = true, trashWired = true, canUseMail = true
         )
         val entries = JobsBottomNav.moreEntries(full)
         listOf(JobsMoreEntry.CUSTOMERS, JobsMoreEntry.PIPELINE, JobsMoreEntry.REPORTS).forEach {
@@ -238,6 +238,15 @@ class JobsBottomNavTest {
         assertFalse(JobsMoreEntry.TRASH in JobsBottomNav.moreEntries(none.copy(canDelete = true)))
     }
 
+    @Test
+    fun `email is in More only for a login that may use company email`() {
+        allGates().forEach { g ->
+            assertFalse("email offered under $g", JobsMoreEntry.MAIL in JobsBottomNav.moreEntries(g))
+            assertTrue(JobsMoreEntry.MAIL in JobsBottomNav.moreEntries(g.copy(canUseMail = true)))
+        }
+        assertTrue("canUseMail must be the mail gate's answer", "canUseMail = com.fenceestimator.app.ui.mail.rememberMayUseMail()" in code(screenBody))
+    }
+
     // ---- measured from the screen, not from the list above ----------------
 
     @Test
@@ -270,12 +279,16 @@ class JobsBottomNavTest {
         ).forEach {
             assertFalse("the old top-bar shape is still here: $it", it in body)
         }
-        // Messages is the one action (12 Dec 2026): its button carries the
-        // unread count, which has to be seen from every section. One, and that one.
+        // Email and Messages (the owner asked for email on 13 Dec 2026): each
+        // carries an unread count, which has to be seen from every section.
         assertEquals(
-            "the top bar's actions are no longer Messages alone",
-            listOf("com.fenceestimator.app.ui.chat.ChatButton(null, onOpenChats)"),
-            Regex("actions = \\{([^}]*)\\}").findAll(body).map { it.groupValues[1].trim() }.toList()
+            "the top bar's actions are no longer Email and Messages alone",
+            listOf(
+                "com.fenceestimator.app.ui.mail.MailButton(onOpenMail)",
+                "com.fenceestimator.app.ui.chat.ChatButton(null, onOpenChats)"
+            ),
+            Regex("actions = \\{([^}]*)\\}").findAll(body)
+                .flatMap { it.groupValues[1].trim().lines() }.map { it.trim() }.toList()
         )
     }
 

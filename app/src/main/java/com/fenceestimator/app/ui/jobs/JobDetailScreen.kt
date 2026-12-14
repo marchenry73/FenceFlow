@@ -176,6 +176,9 @@ fun JobDetailScreen(
     onOpenRun: (Long) -> Unit,
     onOpenInventory: (Long) -> Unit,
     onOpenCrewView: (Long) -> Unit,
+    onOpenMailThread: (String) -> Unit,
+    /** The customer's address and the job's sync id. */
+    onWriteMail: (String, String) -> Unit,
     /**
      * The crew's pull sheet.
      *
@@ -400,7 +403,9 @@ fun JobDetailScreen(
     // WHICH TAB IS SHOWING. Keyed on the job, like the rest of this screen's
     // per-job state, so opening another job starts on Quote rather than
     // wherever the last one was left.
-    var selectedTab by remember(currentJob.syncId) { mutableStateOf(JobTab.QUOTE) }
+    // Saveable, so coming back from the drawing or the estimate lands on the
+    // tab they were opened from.
+    var selectedTab by rememberSaveable(currentJob.syncId) { mutableStateOf(JobTab.QUOTE) }
     val tabs = remember(sectionOrder) { tabsWorthShowing(sectionOrder) }
     // A tab this account has nothing on is absent, so the remembered choice can
     // name a tab that is not there -- a crew account on a job whose Money tab
@@ -714,7 +719,7 @@ fun JobDetailScreen(
                     )
                 }
             }
-            if (shows("mail")) item(key = "mail") { JobMailSection(currentJob.syncId) }
+            if (shows("mail")) item(key = "mail") { JobMailSection(currentJob.syncId, currentJob.email, onOpenMailThread, onWriteMail) }
             if (shows("saved-notice")) item(key = "saved-notice") {
                 // Everything already saves as you type -- this is here because
                 // an app with no Save button leaves people unsure whether their
@@ -2195,7 +2200,7 @@ private suspend fun quoteLinkFor(
  * or null when the write did not go through, so nothing local gets stamped
  * for a send the cloud never saw.
  */
-private suspend fun markQuoteSent(
+internal suspend fun markQuoteSent(
     context: android.content.Context,
     syncId: String,
     keepExisting: Long?

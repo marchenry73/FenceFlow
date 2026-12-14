@@ -178,33 +178,37 @@ import java.util.Locale
 /**
  * The emails sent and received about this job.
  *
- * Read only. Replying needs the compose window, attachments, drafts and the
- * rate ledger; what was asked for is to SEE them, and a list that is honest
- * about being a list beats half a mail client.
+ * Each opens in the app's own email screens, and a new one starts with the
+ * customer's address in it and stays with the job.
  *
- * DRAWN ONLY WHEN THERE IS SOMETHING TO DRAW. mail_for_job runs under the
- * caller's own rights, so a login with no mail access gets an empty list --
- * and an empty "Email" card on every job would imply a feature that login
- * does not have. A failure is silent for the same reason: this is history
+ * ONLY FOR A LOGIN WITH COMPANY EMAIL. mail_for_job runs under the caller's own
+ * rights, so anybody else gets an empty list, and an empty "Email" card would
+ * imply a feature that login does not have. A failure is silent for the same reason: this is history
  * beside the job, not the job, and it must never be the reason a job sheet
  * shows an error.
  */
 @Composable
-internal fun JobMailSection(jobSyncId: String) {
+internal fun JobMailSection(
+    jobSyncId: String,
+    customerEmail: String,
+    onOpenThread: (String) -> Unit,
+    onWrite: (String, String) -> Unit
+) {
     var threads by remember(jobSyncId) { mutableStateOf<List<JobMail.Thread>>(emptyList()) }
     LaunchedEffect(jobSyncId) {
         threads = JobMail.forJob(jobSyncId).getOrDefault(emptyList())
     }
-    if (threads.isEmpty()) return
+    val mayWrite = com.fenceestimator.app.ui.mail.rememberMayUseMail()
+    if (threads.isEmpty() && !mayWrite) return
 
     val dateFormat = remember { SimpleDateFormat("MMM d, h:mm a", Locale.US) }
     JobSectionCard(
         title = stringResource(R.string.jd_section_email),
         icon = Icons.Filled.Email,
-        summary = stringResource(R.string.jd_email_count, threads.size)
+        summary = if (threads.isEmpty()) "" else stringResource(R.string.jd_email_count, threads.size)
     ) {
         for (t in threads) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column(Modifier.fillMaxWidth().clickable { onOpenThread(t.id) }.padding(vertical = 8.dp)) {
                 Text(t.title, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
                 if (t.snippet.isNotBlank()) {
                     Text(
@@ -228,6 +232,9 @@ internal fun JobMailSection(jobSyncId: String) {
                 )
             }
         }
+        if (mayWrite) OutlinedButton(
+            onClick = { onWrite(customerEmail, jobSyncId) }, modifier = Modifier.fillMaxWidth()
+        ) { Text(stringResource(R.string.mail_compose_btn)) }
     }
 }
 

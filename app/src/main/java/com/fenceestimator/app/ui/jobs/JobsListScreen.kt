@@ -2,6 +2,7 @@ package com.fenceestimator.app.ui.jobs
 
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.FormatListBulleted
@@ -65,6 +66,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
@@ -105,6 +107,7 @@ import java.util.Calendar
 fun JobsListScreen(
     /** The team chat and the job chats, from the one button in the top bar. */
     onOpenChats: () -> Unit,
+    onOpenMail: () -> Unit,
     onOpenJob: (Long) -> Unit,
     onOpenCatalog: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -159,8 +162,8 @@ fun JobsListScreen(
     val jobTotals by viewModel.jobTotals.collectAsState()
     val pendingPlanChanges by viewModel.pendingPlanChanges.collectAsState()
     // Search and status filter for the job list below the dashboard.
-    var query by remember { mutableStateOf("") }
-    var statusFilter by remember { mutableStateOf<JobStatus?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var statusFilter by rememberSaveable { mutableStateOf<JobStatus?>(null) }
     val outstanding by viewModel.outstandingTotal.collectAsState()
     var pendingDelete by remember { mutableStateOf<Job?>(null) }
 
@@ -171,7 +174,11 @@ fun JobsListScreen(
     // is the one tab that navigates away, so it is never the selected tab --
     // tapping it leaves for Routes.SCHEDULE and the selection stays where it
     // was, which is what a back press returns to.
-    var tab by remember { mutableStateOf(JobsTab.HOME) }
+    //
+    // Saveable, like the search and filter above: this screen is thrown away while
+    // another one is open, and a plain remember put everybody who came back from
+    // Settings on Home instead of on More, where they had been.
+    var tab by rememberSaveable { mutableStateOf(JobsTab.HOME) }
     val moreGates = com.fenceestimator.app.ui.nav.JobsNavGates(
         canSeeCustomerContact = session.canSeeCustomerContact,
         canSeeMoney = session.canSeeMoney,
@@ -179,6 +186,7 @@ fun JobsListScreen(
         canEditCatalogAndSettings = session.canEditCatalogAndSettings,
         canDelete = session.canDelete,
         trashWired = onOpenTrash != null,
+        canUseMail = com.fenceestimator.app.ui.mail.rememberMayUseMail(),
     )
 
     // Shown once, on the first open. Covers only the things that are not
@@ -446,9 +454,12 @@ fun JobsListScreen(
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
                     actionIconContentColor = MaterialTheme.colorScheme.onBackground
                 ),
-                // Messages is the one action here. Its button carries the count of
+                // Email and Messages, and nothing else. Both carry a count of
                 // unread ones, which has to be seen from every section below.
-                actions = { com.fenceestimator.app.ui.chat.ChatButton(null, onOpenChats) },
+                actions = {
+                    com.fenceestimator.app.ui.mail.MailButton(onOpenMail)
+                    com.fenceestimator.app.ui.chat.ChatButton(null, onOpenChats)
+                },
                 // NO OTHER ACTION ICONS. The five that stood here -- Schedule,
                 // Customers, Pipeline, Reports and a More overflow -- are the
                 // four-tab NavigationBar in `bottomBar` below, and the More
@@ -566,6 +577,7 @@ fun JobsListScreen(
                 onOpenCatalog = onOpenCatalog,
                 onOpenSettings = onOpenSettings,
                 onOpenTrash = onOpenTrash,
+                onOpenMail = onOpenMail,
                 modifier = Modifier.fillMaxWidth().weight(1f)
             )
         } else {
@@ -1417,6 +1429,7 @@ private fun JobsMoreSection(
     onOpenCatalog: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTrash: (() -> Unit)?,
+    onOpenMail: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -1436,6 +1449,7 @@ private fun JobsMoreSection(
             // for its contentDescription, and the same one the screen it opens
             // titles itself with -- one word per thing, in one place.
             val label = when (entry) {
+                JobsMoreEntry.MAIL -> stringResource(R.string.mail_title)
                 JobsMoreEntry.CUSTOMERS -> stringResource(R.string.misc_customers_title)
                 JobsMoreEntry.PIPELINE -> stringResource(R.string.misc_pipeline_title)
                 JobsMoreEntry.REPORTS -> stringResource(R.string.reports_title)
@@ -1444,6 +1458,7 @@ private fun JobsMoreSection(
                 JobsMoreEntry.TRASH -> stringResource(R.string.acct_deleted_items)
             }
             val icon = when (entry) {
+                JobsMoreEntry.MAIL -> Icons.Filled.Email
                 JobsMoreEntry.CUSTOMERS -> Icons.Filled.People
                 JobsMoreEntry.PIPELINE -> Icons.Filled.ViewKanban
                 JobsMoreEntry.REPORTS -> Icons.Filled.BarChart
@@ -1457,6 +1472,7 @@ private fun JobsMoreSection(
             // keeps the row from being a tap that does nothing if that ever
             // stops being true.
             val onClick: () -> Unit = when (entry) {
+                JobsMoreEntry.MAIL -> onOpenMail
                 JobsMoreEntry.CUSTOMERS -> onOpenCustomers
                 JobsMoreEntry.PIPELINE -> onOpenPipeline
                 JobsMoreEntry.REPORTS -> onOpenReports
