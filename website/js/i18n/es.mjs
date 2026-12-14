@@ -1692,6 +1692,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     planFeatCloudBackup:'Respaldo en la nube de fotos y documentos', planFeatPrioritySupport:'Soporte prioritario',
     billProcStripeBlurb:'Tarjetas, Apple Pay y Google Pay. Si ya factura con Stripe, use este.',
     billProcSquareBlurb:'Común en el gremio. Si ya cobra con un lector de Square, use este.',
+    billProcUnread:'No se pudo leer su conexión de pagos con tarjeta en este momento. Nada ha cambiado. Pulse Actualizar para intentarlo de nuevo.',
     billProcNotSetUpMsg:'Su dueño todavía no ha configurado los pagos con tarjeta.',
     billProcThroughMsg:'Los pagos con tarjeta pasan por %s.',
     billProcConnectedWord:'conectado', billProcChosenWord:'elegido',

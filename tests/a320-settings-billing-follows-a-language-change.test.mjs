@@ -79,7 +79,7 @@ function makeCtx() {
   };
   vm.createContext(ctx);
   vm.runInContext(
-    line("let paymentConn") + region("\nconst PROCESSORS = [", "];") + "];\n" + fn("renderProcessor") +
+    line("let paymentConn=") + line("let paymentConnUnread") + region("\nconst PROCESSORS = [", "];") + "];\n" + fn("renderProcessor") +
     line("let jobPaymentsShown = ") + fn("paintJobPayments") +
     line("let settingsLoadFailShown = ") + fn("repaintSettingsForLang") +
     "this.set = (k, v) => { if (k === 'pay') jobPaymentsShown = v; else if (k === 'conn') paymentConn = v; else settingsLoadFailShown = v; };" +

@@ -9363,6 +9363,8 @@ function renderLoadWarnings(){
   el.classList.add('on');
 }
 let paymentConn=null;
+// The last read of it failed and nothing is held: "not known", never "none".
+let paymentConnUnread=false;
 let setupBlocks=false;
 // Setup-checklist steps this user has dismissed -- "small stuff, I can just
 // get a reminder, I should be able to dismiss them." Per-user, same table
@@ -9586,6 +9588,15 @@ function renderProcessor(idPrefix){
   idPrefix = idPrefix || '';
   const box = $(idPrefix + 'processorBox');
   if (!box) return;
+  // Read as "none", a failed read offered both processors, and the question
+  // that guards a working account was not asked: one tap disconnected it. a650.
+  if (paymentConnUnread) {
+    $(idPrefix + 'processorChoices').innerHTML = '';
+    msg(idPrefix + 'processorMsg', tr('billProcUnread'), 'err');
+    return;
+  }
+  // Readable again: nothing below takes that line down when none is chosen.
+  if ($(idPrefix + 'processorMsg')?.textContent === tr('billProcUnread')) msg(idPrefix + 'processorMsg', '', 'info');
   const owner = profile?.role === 'OWNER';
   const chosen = (paymentConn?.processor || 'none').toLowerCase();
   const connected = !!paymentConn?.connected;
@@ -10855,7 +10866,8 @@ async function loadAll(){
     // Which processor this company takes card payments through, if any. Never
     // the credential -- that lives where only the backend can read it.
     const connRes = await db.rpc('my_payment_connection');
-    paymentConn = connRes.error ? null : ((connRes.data || [])[0] || null);
+    if (!connRes.error) paymentConn = (connRes.data || [])[0] || null;
+    paymentConnUnread = !!connRes.error && !paymentConn;
 
     // Build templates: what a new fence run starts as. The office wizard's own
     // template picker and the Business setup wizard's "Your standard build"

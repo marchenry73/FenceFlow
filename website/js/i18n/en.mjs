@@ -1706,6 +1706,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     planFeatCloudBackup:'Cloud photo & document backup', planFeatPrioritySupport:'Priority support',
     billProcStripeBlurb:'Cards, Apple Pay and Google Pay. If you already invoice through Stripe, use this.',
     billProcSquareBlurb:'Common in the trades. If you take cards on a Square reader today, use this.',
+    billProcUnread:'Your card payment connection could not be read just now. Nothing has changed. Press Refresh to try again.',
     billProcNotSetUpMsg:'Your owner has not set up card payments yet.',
     billProcThroughMsg:'Card payments go through %s.',
     billProcConnectedWord:'connected', billProcChosenWord:'chosen',

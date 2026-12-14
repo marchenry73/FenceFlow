@@ -1692,6 +1692,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     planFeatCloudBackup:'Sauvegarde infonuagique des photos et documents', planFeatPrioritySupport:'Support prioritaire',
     billProcStripeBlurb:'Cartes, Apple Pay et Google Pay. Si vous facturez déjà avec Stripe, utilisez celui-ci.',
     billProcSquareBlurb:'Courant dans le métier. Si vous encaissez déjà avec un lecteur Square, utilisez celui-ci.',
+    billProcUnread:'Votre connexion de paiement par carte n’a pas pu être lue pour l’instant. Rien n’a changé. Appuyez sur Actualiser pour réessayer.',
     billProcNotSetUpMsg:'Votre propriétaire n\'a pas encore configuré les paiements par carte.',
     billProcThroughMsg:'Les paiements par carte passent par %s.',
     billProcConnectedWord:'connecté', billProcChosenWord:'choisi',

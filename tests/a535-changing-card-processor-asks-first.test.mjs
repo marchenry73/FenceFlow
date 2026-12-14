@@ -31,7 +31,7 @@ function panel({ lang = "en", conn, answer = false }) {
   for (const id of ["stripe", "square"]) buttons[id] = { dataset: { proc: id }, addEventListener(_t, f) { this.press = f; } };
   const els = { processorBox: { querySelectorAll: () => Object.values(buttons) }, processorMsg: {},
     processorChoices: { insertAdjacentHTML() {} }, connectProc: { addEventListener() {} } };
-  const ctx = vm.createContext({ $: (id) => els[id], esc: String, tr: say(lang), profile: { role: "OWNER" }, paymentConn: conn, msg() {},
+  const ctx = vm.createContext({ $: (id) => els[id], esc: String, tr: say(lang), profile: { role: "OWNER" }, paymentConn: conn, paymentConnUnread: false, msg() {},
     ask: async (q) => { asked.push(q); return answer; },
     db: { rpc: async (name, args) => { calls.push([name, args?.which]); return { data: [], error: null }; } } });
   vm.runInContext(cut("\nconst PROCESSORS = [", "\n];") + fn("renderProcessor") + "renderProcessor();", ctx);

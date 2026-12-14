@@ -155,7 +155,7 @@ test("the office can connect Square again, in every language, and Stripe is as i
         processorChoices: { set innerHTML(v) { drawn = v; }, insertAdjacentHTML: (_w, v) => { drawn += v; } },
         connectProc: { addEventListener: () => { pressed++; } } };
       const ctx = vm.createContext({ $: (id) => els[id], esc: String, tr: (k) => { assert.ok(dict[k], `${lang} ${k}`); return dict[k]; },
-        profile: { role: "OWNER" }, paymentConn: { processor, connected, display_name: "Acme" }, msg: (_id, _t, k) => { said = k; } });
+        profile: { role: "OWNER" }, paymentConn: { processor, connected, display_name: "Acme" }, paymentConnUnread: false, msg: (_id, _t, k) => { said = k; } });
       vm.runInContext(src + "renderProcessor();", ctx);
       assert.equal(drawn.includes('id="connectProc"'), !!label, `${lang} ${processor} ${connected}`);
       if (label) assert.ok(drawn.includes(`>${dict[label]}<`), `${lang} ${label}`);
