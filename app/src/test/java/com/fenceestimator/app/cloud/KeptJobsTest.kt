@@ -1,5 +1,6 @@
 package com.fenceestimator.app.cloud
 
+import com.fenceestimator.app.data.Employee
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.TimeEntry
 import kotlinx.serialization.json.Json
@@ -89,6 +90,37 @@ class KeptJobsTest {
         val upper = job("AB-CD", heldAt = 1L)
         val shifts = mapOf(upper.id to listOf(shift("S-1", upper.id)))
         assertEquals(listOf(upper), keptJobsToForget(listOf(upper), setOf("ab-cd"), shifts, setOf("s-1")))
+    }
+
+    // ---- a job still on screen when the office deletes it ----
+
+    private val me = Employee(id = 1, syncId = "e1", name = "Sam", profileId = "p1")
+    private val mate = Employee(id = 2, syncId = "e2", name = "Lee", profileId = "p2")
+    private fun holding(shifts: List<TimeEntry>, scoped: Boolean) =
+        shiftsThatKeepADeletedJob(shifts, listOf(me, mate), scoped, "p1", null).map { it.syncId }
+
+    @Test
+    fun `hours not yet sent keep a deleted job, whoever worked them, on a phone that sends for everybody`() {
+        val shifts = listOf(shift("mine", 1).copy(employeeId = 1), shift("lee", 1).copy(employeeId = 2))
+        assertEquals(listOf("mine", "lee"), holding(shifts, scoped = false))
+    }
+
+    @Test
+    fun `a crew phone waits for its own hours and for nameless ones, never for a colleague's`() {
+        val shifts = listOf(
+            shift("mine", 1).copy(employeeId = 1), shift("lee", 1).copy(employeeId = 2),
+            shift("nobody", 1), shift("gone", 1).copy(employeeId = 9)
+        )
+        assertEquals(listOf("mine", "nobody", "gone"), holding(shifts, scoped = true))
+    }
+
+    @Test
+    fun `a deleted job is never removed without asking about its hours`() {
+        val remove = sync.substring(sync.indexOf("suspend fun removeDeletedJob("), sync.indexOf("for (job in localJobs) {", sync.indexOf("suspend fun removeDeletedJob(")))
+        assertTrue(remove.indexOf("keptJobsToForget(") in 0 until remove.indexOf("deleteJobLocallyOnly(job)"))
+        val afterwards = sync.substring(sync.indexOf("if (cloudJob?.deletedAt != null) {"))
+        assertFalse("a deleted job takes its hours with it", afterwards.contains("repository.deleteJobLocallyOnly("))
+        assertEquals(2, Regex("""if \(removeDeletedJob\((job|it)\)\) downloaded\+\+""").findAll(afterwards).count())
     }
 
     // ---- the answer deleted_job_sync_ids() comes back as ----

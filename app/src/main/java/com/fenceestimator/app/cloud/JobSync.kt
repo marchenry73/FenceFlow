@@ -1118,6 +1118,31 @@ object JobSync {
                 it.syncId !in forgotten && com.fenceestimator.app.data.jobHoldsUnpushedEdit(it)
             }
 
+            // The same rule for a job still on screen when the office deletes
+            // it: deleting it here took a running clock, or a shift finished
+            // with no signal, before the shift push further down this pass had
+            // sent it. It stays until the cloud shows every one of its shifts,
+            // normally the next pass. Asked at the moment of deleting, so a
+            // clock-in made during this pass counts too.
+            val stillHoldsHours = HashSet<String>()
+            suspend fun removeDeletedJob(job: com.fenceestimator.app.data.Job): Boolean {
+                if (job.syncId in stillHoldsHours) return false
+                val shifts = shiftsThatKeepADeletedJob(
+                    repository.getTimeEntries(job.id), repository.getAllEmployees(), access is JobScope.Scoped,
+                    SupabaseModule.currentUserId(), SupabaseModule.currentUserEmail()
+                )
+                val finished = shifts.filter { !it.isRunning }.map { it.syncId }
+                val inCloud = if (finished.isEmpty()) emptySet()
+                    else runCatching { crewDoorShiftSyncIds(companyId, finished) }.getOrNull()
+                if (keptJobsToForget(listOf(job), setOf(job.syncId), mapOf(job.id to shifts), inCloud).isEmpty()) {
+                    stillHoldsHours += job.syncId
+                    android.util.Log.i("JobSync", "a deleted job stays here until its hours are in the cloud")
+                    return false
+                }
+                repository.deleteJobLocallyOnly(job)
+                return true
+            }
+
             for (job in localJobs) {
                 if (job.syncId in neverPushSyncIds) continue
                 // Nothing is pushed for a kept job (see keptNow): it waits on
@@ -1138,8 +1163,7 @@ object JobSync {
                 // deleted. Nothing is pushed for a deleted row -- it is removed
                 // here instead, and stays recoverable from the cloud trash.
                 if (cloudJob?.deletedAt != null) {
-                    repository.deleteJobLocallyOnly(job)
-                    downloaded++
+                    if (removeDeletedJob(job)) downloaded++
                     continue
                 }
 
@@ -1606,7 +1630,7 @@ object JobSync {
                 // half of the loop: the pull used to treat a tombstoned row as
                 // simply "a job this phone is missing".
                 if (cloudJob.deletedAt != null) {
-                    local?.let { repository.deleteJobLocallyOnly(it); downloaded++ }
+                    local?.let { if (removeDeletedJob(it)) downloaded++ }
                     continue
                 }
 
@@ -1817,6 +1841,28 @@ internal fun keptJobsToForget(
         job.syncId.lowercase() in deleted && shiftsByJob[job.id].orEmpty().all { shift ->
             !shift.isRunning && sent != null && shift.syncId.lowercase() in sent
         }
+    }
+}
+
+/**
+ * The shifts of a deleted job that may exist only on this phone.
+ *
+ * Somebody who sees only their own jobs ([scoped]) is not shown a colleague's
+ * shift and may not send one, so waiting for it would keep the job for ever.
+ * A colleague's is here only because the cloud once sent it. One whose worker
+ * this phone cannot name still counts: the Time screen asks who worked it.
+ */
+internal fun shiftsThatKeepADeletedJob(
+    shifts: List<com.fenceestimator.app.data.TimeEntry>,
+    employees: List<com.fenceestimator.app.data.Employee>,
+    scoped: Boolean,
+    signedInProfileId: String?,
+    signedInEmail: String?
+): List<com.fenceestimator.app.data.TimeEntry> {
+    if (!scoped) return shifts
+    val known = employees.mapTo(HashSet()) { it.id }
+    return shifts.filter {
+        it.employeeId !in known || isOwnShiftToPush(it, employees, signedInProfileId, signedInEmail)
     }
 }
 
