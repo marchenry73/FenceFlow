@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { profitStatement, keyPoints, statementHtml, mastheadHtml, pageRule } from '../website/js/lib/report-face.mjs';
+import { soldCosts, profitStatement, keyPoints, statementHtml, mastheadHtml, pageRule } from '../website/js/lib/report-face.mjs';
 
 const fx = { tr: (k, ...a) => [k, ...a].join('|'), esc: s => String(s).replace(/</g, '&lt;'), money: v => '$' + Number(v).toFixed(2) };
 const row = (q, m, l, o) => ({ quoted: q, material_cost: m, labour_cost: l, other_cost: o, projected_profit: q - m - l - o });
@@ -65,4 +65,15 @@ test('a month on the chart is named after itself, not the one before', () => {
   assert.ok(!page.includes("new Date(k+'-01')"), 'a bare date is midnight UTC: still last month in America');
   assert.equal(page.split("new Date(k+'-01T12:00')").length - 1, 2);
   assert.equal(new Date('2026-09-01T12:00').getMonth(), 8);
+});
+
+test('only sales are profit: not an unsigned quote, not a cancelled job at full price', () => {
+  const row = id => ({ job_sync_id: id, quoted: 1000, material_cost: 300, labour_cost: 100, other_cost: 0, projected_profit: 600 });
+  const jobs = [{ sync_id: 'won', status: 'ACCEPTED' }, { sync_id: 'quote', status: 'SENT' },
+    { sync_id: 'off', status: 'ACCEPTED', cancelled_at: 'x' },
+    { sync_id: 'kept', status: 'ACCEPTED', cancelled_at: 'x', materials_ordered_at: 'y', kept: 250 }];
+  const out = soldCosts(['won', 'quote', 'off', 'kept', 'elsewhere'].map(row), jobs,
+    { isWonJob: j => !!j && !j.cancelled_at && j.status === 'ACCEPTED', keptOf: j => j.kept });
+  assert.deepEqual(out.map(r => [r.job_sync_id, r.quoted, r.projected_profit]), [['won', 1000, 600], ['kept', 250, -150]]);
+  assert.equal(profitStatement(out).profit, 450, 'and the statement still adds up');
 });

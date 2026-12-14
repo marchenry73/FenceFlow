@@ -8,6 +8,22 @@
 const n2 = v => Number(v) || 0;
 const pct = v => Math.round(v) + '%';
 
+/** The job_costing() rows that are sales. The server sends one for every job,
+    so a $50,000 quote nobody had signed counted as profit, and so did a job
+    cancelled since. A job cancelled after its materials were ordered stays in,
+    at the part that was kept. The phone's ReportsViewModel is the same rule. */
+export function soldCosts(rows, jobs, { isWonJob, keptOf }) {
+  const byId = new Map(jobs.map(j => [j.sync_id, j]));
+  return (rows || []).flatMap(r => {
+    const j = byId.get(r.job_sync_id);
+    if (isWonJob(j)) return [r];
+    if (!j || !j.cancelled_at || !j.materials_ordered_at) return [];
+    const kept = n2(keptOf(j));
+    return [Object.assign({}, r, { quoted: kept,
+      projected_profit: kept - n2(r.material_cost) - n2(r.labour_cost) - n2(r.other_cost) })];
+  });
+}
+
 /** Sums the per-job rows into one statement, or null when there is none to make. */
 export function profitStatement(rows) {
   const s = { contract: 0, material: 0, labour: 0, other: 0, profit: 0, jobs: 0 };

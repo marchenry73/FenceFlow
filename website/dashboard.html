@@ -3623,9 +3623,7 @@
           </div>
           <div class="panel">
             <h2 data-t="repCostsHead">Where the money goes</h2>
-            <p class="sub" data-t="repCostsSub">What came in during this period, against the full cost of every job
-              touched in it. A job you have quoted but not yet been paid for shows its costs here
-              with none of its money — that is the gap, not a loss.</p>
+            <p class="sub" data-t="repCostsSub">What came in during this period, against the full cost of the won jobs active in it. A won job you have not been paid for yet shows its costs here with none of its money — that is the gap, not a loss.</p>
             <div id="chartCosts"></div>
           </div>
           <div class="panel">
@@ -5914,7 +5912,7 @@ import {
 import { buildPhotosEmail } from './js/lib/photos-email.mjs';
 import { createCrewChat } from './js/lib/crew-chat.mjs';
 import { buildCancelEmail } from './js/lib/cancel-email.mjs';
-import { profitStatement, keyPoints, keyPointsHtml, statementHtml, mastheadHtml, pageRule } from './js/lib/report-face.mjs';
+import { soldCosts, profitStatement, keyPoints, keyPointsHtml, statementHtml, mastheadHtml, pageRule } from './js/lib/report-face.mjs';
 import { createLettingGo, endedNoticeHtml } from './js/lib/letting-go.mjs';
 import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
@@ -19193,10 +19191,10 @@ async function renderReports(){
   const won = heroH.won;
   const timesIn=times.filter(t=>t.ended_at&&inPeriod(t.started_at)&&hourFilterOk(d(t.started_at)));
 
-  const material=items.filter(i=>syncIds.has(i.job_sync_id))
+  let material=items.filter(i=>syncIds.has(i.job_sync_id))
     .reduce((s,i)=>s+(i.quantity||0)*(i.unit_price||0),0);
-  const other=expenses.filter(e=>syncIds.has(e.job_sync_id)).reduce((s,e)=>s+(e.amount||0),0);
-  const labor=timesIn.reduce((s,t)=>s+hoursOf(t)*(t.hourly_rate||0),0);
+  let other=expenses.filter(e=>syncIds.has(e.job_sync_id)).reduce((s,e)=>s+(e.amount||0),0);
+  let labor=timesIn.reduce((s,t)=>s+hoursOf(t)*(t.hourly_rate||0),0);
   // Ledger again, over the report's own window, so this agrees with the app
   // and with the tile above it.
   const collected=paymentsIn.reduce((s,p)=>s+(p.amount||0),0);
@@ -19213,7 +19211,7 @@ async function renderReports(){
   // come from the same set of jobs: contract value less that job's own costs,
   // which is the same projected_profit the per-job table below shows and the
   // same figure the database computes for the app.
-  const costingIn = jobCosting.filter(r => syncIds.has(r.job_sync_id));
+  const costingIn = soldCosts(jobCosting, jobsIn, { isWonJob, keptOf: cancelledKeptOf });
   const quotedIn  = costingIn.reduce((s,r)=>s+Number(r.quoted||0),0);
   const profit    = costingIn.reduce((s,r)=>s+Number(r.projected_profit||0),0);
   const margin    = quotedIn>0?(profit/quotedIn*100):0;
@@ -19227,6 +19225,12 @@ async function renderReports(){
   // counts): without it job_costing() returns nothing, and the tiles used to
   // print that nothing as "$0.00 profit, 0% margin".
   const heroMoney = hasPerm('SEE_MONEY');
+  if (hasAdvancedReports() && heroMoney) {
+    // One set of costs on the page: the chart and the pop-up take the
+    // statement's, not a second sum with rules of its own.
+    const sum = k => costingIn.reduce((s, r) => s + Number(r[k] || 0), 0);
+    material = sum('material_cost'); labor = sum('labour_cost'); other = sum('other_cost');
+  }
   const proTiles = !(hasAdvancedReports() && heroMoney) ? '' : `
     <div class="stat askable" data-xp="profit"><div class="n">${wholeMoney(profit)}</div><div class="l">${esc(tr('rfProfit'))}</div></div>
     <div class="stat askable" data-xp="margin"><div class="n">${margin.toFixed(0)}%</div><div class="l">${esc(tr('repMarginLabel'))}</div></div>`;
@@ -19415,7 +19419,8 @@ async function renderReports(){
     profit: () => ({
       title: tr('repXpProfitTitle'), value:money(profit),
       how: tr('repXpProfitHow'),
-      math:[{label:tr('repXpMaterialsMath'), value:money(material), op:'−', neg:true},
+      math:[{label:tr('rfContract'), value:money(quotedIn)},
+            {label:tr('repXpMaterialsMath'), value:money(material), op:'−', neg:true},
             {label:tr('repXpLabourMath'), value:money(labor), op:'−', neg:true},
             {label:tr('repXpOtherExpensesMath'), value:money(other), op:'−', neg:true},
             {label:tr('repXpEstProfitMath'), value:money(profit), total:true}],
