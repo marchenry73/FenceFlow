@@ -1138,7 +1138,7 @@
     <string name="rep_empty_no_expenses">No hay gastos de combustible, alquiler ni permisos registrados.</string>
     <string name="rep_the_numbers">Las cifras</string>
     <string name="rep_how_month">Todo pago registrado en este mes, sumado. Los reembolsos se cuentan aquí como negativos, así que un mes con un reembolso grande puede sumar menos de lo que recuerdas haber cobrado.</string>
-    <string name="rep_how_cost_part">Parte de lo que te costaron estos trabajos. Los materiales vienen de las líneas del presupuesto, la mano de obra de las horas registradas a la tarifa de cada persona, y los gastos de lo que se anotó contra el trabajo.</string>
+    <string name="rep_how_cost_part">Parte de lo que te costaron estos trabajos. Los materiales vienen de las líneas del presupuesto, la mano de obra de las horas aprobadas a la tarifa de cada persona, y los gastos de lo que se anotó contra el trabajo.</string>
     <string name="rep_how_expense_cat">Todo lo registrado en esta categoría, en un trabajo con actividad en este período.</string>
     <string name="rep_how_stage">Todo trabajo que está en esta etapa ahora mismo. Este no se limita al período del reporte — el embudo muestra lo que está abierto hoy.</string>
     <string name="rep_how_funnel">Cuántos trabajos llegaron a este paso. El porcentaje debajo de cada paso indica cuántos del paso anterior llegaron hasta aquí.</string>
@@ -1196,7 +1196,7 @@
     <string name="rep_line_labor">Mano de obra</string>
     <string name="rep_pct_of_step_above">%1$s%% del paso anterior</string>
     <string name="rep_row_material_cost">Costo de materiales</string>
-    <string name="rep_row_labor_cost">Mano de obra (%1$s h fichadas)</string>
+    <string name="rep_row_labor_cost">Mano de obra (%1$s h aprobadas)</string>
     <string name="rep_line_other_expenses">Otros gastos</string>
     <string name="rep_row_average_job">Trabajo promedio</string>
     <string name="rep_row_tips">Propinas (todo para los instaladores)</string>
@@ -1226,7 +1226,7 @@
     <string name="rep_empty_no_shifts">No hay turnos terminados en este rango.</string>
     <string name="rep_shift_hrs_cost">%1$s h  %2$s</string>
     <string name="rep_showing_recent_shifts">Mostrando los 40 más recientes de %1$d turnos.</string>
-    <string name="rep_profit_footnote">Aquí la ganancia es el valor de los contratos ganados menos el costo de materiales del catálogo, la mano de obra fichada y los gastos registrados. No incluye gastos generales como seguros, vehículos u oficina.</string>
+    <string name="rep_profit_footnote">Aquí la ganancia es el valor de los contratos ganados menos el costo de materiales del catálogo, las horas de trabajo aprobadas y los gastos registrados. No incluye gastos generales como seguros, vehículos u oficina.</string>
     <string name="rep_ok">Aceptar</string>
     <string name="rep_collapse">Contraer %1$s</string>
     <string name="rep_expand">Expandir %1$s</string>

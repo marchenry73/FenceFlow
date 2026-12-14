@@ -70,6 +70,9 @@ data class ChartRow(
     val key: String = ""
 )
 
+/** What the period's labor cost counts: breaks off, and nothing nobody has approved. */
+internal fun approvedHours(times: List<TimeEntry>): Double = times.sumOf { it.payableHours }
+
 data class ReportTotals(
     val collected: Double = 0.0,
     val materialCost: Double = 0.0,
@@ -78,6 +81,9 @@ data class ReportTotals(
     val jobsWon: Int = 0,
     val quotesSent: Int = 0,
     val hoursClocked: Double = 0.0,
+    /** The hours [laborCost] was worked out from. Clocked hours were printed
+     *  beside it, so the two did not multiply while a shift waited for approval. */
+    val hoursApproved: Double = 0.0,
     val tipsToInstallers: Double = 0.0,
     /** What the customers of this period's won jobs agreed to pay, paid yet or not. */
     val contractValue: Double = 0.0
@@ -484,6 +490,7 @@ class ReportsViewModel(
         jobsWon = jobs.count { it.isWon },
         quotesSent = jobs.count { it.status != JobStatus.DRAFT },
         hoursClocked = times.sumOf { it.hours },
+        hoursApproved = approvedHours(times),
         tipsToInstallers = jobs.sumOf { it.tipAmount }
     )
 

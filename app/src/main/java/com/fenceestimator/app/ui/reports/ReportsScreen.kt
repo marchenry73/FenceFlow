@@ -366,7 +366,7 @@ fun ReportsScreen(onBack: () -> Unit) {
                             Divider(Modifier.padding(vertical = 6.dp))
                             ReportRow(stringResource(R.string.rep_contract_value), currency.format(totals.contractValue))
                             ReportRow(stringResource(R.string.rep_row_material_cost), currency.format(totals.materialCost))
-                            ReportRow(stringResource(R.string.rep_row_labor_cost, "%.1f".format(totals.hoursClocked)), currency.format(totals.laborCost))
+                            ReportRow(stringResource(R.string.rep_row_labor_cost, "%.1f".format(totals.hoursApproved)), currency.format(totals.laborCost))
                             ReportRow(stringResource(R.string.rep_line_other_expenses), currency.format(totals.otherExpenses))
                             Divider(Modifier.padding(vertical = 6.dp))
                             ReportRow(stringResource(R.string.rep_stat_profit), currency.format(totals.profit), bold = true)

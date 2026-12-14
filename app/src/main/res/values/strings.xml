@@ -1178,7 +1178,7 @@
     <string name="rep_empty_no_expenses">No fuel, rental, or permit expenses logged.</string>
     <string name="rep_the_numbers">The numbers</string>
     <string name="rep_how_month">Every payment recorded in this month, added up. Refunds are in here as negatives, so a month with a big refund can total less than you remember taking.</string>
-    <string name="rep_how_cost_part">Part of what these jobs cost you. Materials come from the estimate lines, labor from clocked hours at each person\'s rate, and expenses from what was logged against the job.</string>
+    <string name="rep_how_cost_part">Part of what these jobs cost you. Materials come from the estimate lines, labor from approved hours at each person\'s rate, and expenses from what was logged against the job.</string>
     <string name="rep_how_expense_cat">Everything logged in this category, on a job touched in this period.</string>
     <string name="rep_how_stage">Every job sitting at this stage right now. This one is not limited to the report period — a pipeline is what is open today.</string>
     <string name="rep_how_funnel">How many jobs reached this step. The percentage under each step is how many of the step above made it this far.</string>
@@ -1236,7 +1236,7 @@
     <string name="rep_line_labor">Labor</string>
     <string name="rep_pct_of_step_above">%1$s%% of the step above</string>
     <string name="rep_row_material_cost">Material cost</string>
-    <string name="rep_row_labor_cost">Labor cost (%1$s clocked hrs)</string>
+    <string name="rep_row_labor_cost">Labor cost (%1$s approved hrs)</string>
     <string name="rep_line_other_expenses">Other expenses</string>
     <string name="rep_row_average_job">Average job</string>
     <string name="rep_row_tips">Tips (all to installers)</string>
@@ -1266,7 +1266,7 @@
     <string name="rep_empty_no_shifts">No finished shifts in this range.</string>
     <string name="rep_shift_hrs_cost">%1$s hrs  %2$s</string>
     <string name="rep_showing_recent_shifts">Showing the 40 most recent of %1$d shifts.</string>
-    <string name="rep_profit_footnote">Profit here is the contract value of won jobs minus catalog material cost, clocked labor, and logged expenses. It doesn\'t include overhead like insurance, vehicles, or office costs.</string>
+    <string name="rep_profit_footnote">Profit here is the contract value of won jobs minus catalog material cost, approved labor hours, and logged expenses. It doesn\'t include overhead like insurance, vehicles, or office costs.</string>
     <string name="rep_ok">OK</string>
     <string name="rep_collapse">Collapse %1$s</string>
     <string name="rep_expand">Expand %1$s</string>

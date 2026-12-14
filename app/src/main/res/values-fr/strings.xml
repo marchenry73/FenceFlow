@@ -1138,7 +1138,7 @@
     <string name="rep_empty_no_expenses">Aucune dépense de carburant, de location ou de permis enregistrée.</string>
     <string name="rep_the_numbers">Les chiffres</string>
     <string name="rep_how_month">Tous les paiements enregistrés ce mois-ci, additionnés. Les remboursements comptent ici comme des montants négatifs, donc un mois avec un gros remboursement peut totaliser moins que ce dont vous vous souvenez avoir encaissé.</string>
-    <string name="rep_how_cost_part">Une partie de ce que ces chantiers vous ont coûté. Les matériaux viennent des lignes du devis, la main-d\'œuvre des heures pointées au taux de chaque personne, et les dépenses de ce qui a été inscrit sur le chantier.</string>
+    <string name="rep_how_cost_part">Une partie de ce que ces chantiers vous ont coûté. Les matériaux viennent des lignes du devis, la main-d\'œuvre des heures approuvées au taux de chaque personne, et les dépenses de ce qui a été inscrit sur le chantier.</string>
     <string name="rep_how_expense_cat">Tout ce qui a été inscrit dans cette catégorie, sur un chantier touché durant cette période.</string>
     <string name="rep_how_stage">Tous les chantiers qui se trouvent à cette étape en ce moment. Celui-ci ne se limite pas à la période du rapport — le pipeline montre ce qui est ouvert aujourd\'hui.</string>
     <string name="rep_how_funnel">Combien de chantiers ont atteint cette étape. Le pourcentage sous chaque étape indique combien de l\'étape précédente sont arrivés jusque-là.</string>
@@ -1196,7 +1196,7 @@
     <string name="rep_line_labor">Main-d\'œuvre</string>
     <string name="rep_pct_of_step_above">%1$s%% de l\'étape précédente</string>
     <string name="rep_row_material_cost">Coût des matériaux</string>
-    <string name="rep_row_labor_cost">Main-d\'oeuvre (%1$s h pointées)</string>
+    <string name="rep_row_labor_cost">Main-d\'œuvre (%1$s h approuvées)</string>
     <string name="rep_line_other_expenses">Autres dépenses</string>
     <string name="rep_row_average_job">Chantier moyen</string>
     <string name="rep_row_tips">Pourboires (tout aux installateurs)</string>
@@ -1226,7 +1226,7 @@
     <string name="rep_empty_no_shifts">Aucun quart terminé sur cette période.</string>
     <string name="rep_shift_hrs_cost">%1$s h  %2$s</string>
     <string name="rep_showing_recent_shifts">Affichage des 40 plus récents sur %1$d quarts.</string>
-    <string name="rep_profit_footnote">Le bénéfice ici correspond à la valeur des contrats gagnés moins le coût des matériaux du catalogue, la main-d\'oeuvre pointée et les dépenses enregistrées. Il n\'inclut pas les frais généraux comme l\'assurance, les véhicules ou le bureau.</string>
+    <string name="rep_profit_footnote">Le bénéfice ici correspond à la valeur des contrats gagnés moins le coût des matériaux du catalogue, les heures de travail approuvées et les dépenses enregistrées. Il n\'inclut pas les frais généraux comme l\'assurance, les véhicules ou le bureau.</string>
     <string name="rep_ok">OK</string>
     <string name="rep_collapse">Réduire %1$s</string>
     <string name="rep_expand">Développer %1$s</string>

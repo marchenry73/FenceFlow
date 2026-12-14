@@ -1,6 +1,7 @@
 package com.fenceestimator.app.ui.reports
 
 import com.fenceestimator.app.R
+import com.fenceestimator.app.data.TimeEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +22,18 @@ class ReportFrontTest {
         assertEquals(350.0, unpaid.profit, 0.001)
         assertEquals(35.0, unpaid.marginPercent, 0.001)
         assertEquals("the statement adds up", unpaid.contractValue, unpaid.profit + unpaid.totalCost, 0.001)
+    }
+
+    @Test
+    fun `the hours beside the labor cost are the hours it was worked out from`() {
+        val hour = 3_600_000L
+        val shift = TimeEntry(jobId = 1L, startedAt = 0L, endedAt = 8 * hour, hourlyRate = 25.0)
+        val times = listOf(shift.copy(approvedAt = 1L), shift)
+        assertEquals(8.0, approvedHours(times), 0.001)
+        assertEquals("hours x rate is the cost", times.sumOf { it.laborCost }, approvedHours(times) * 25.0, 0.001)
+        assertEquals("control: more was clocked", 16.0, times.sumOf { it.hours }, 0.001)
+        val screen = File("src/main/java/com/fenceestimator/app/ui/reports/ReportsScreen.kt").readText()
+        assertTrue(screen.contains("rep_row_labor_cost, \"%.1f\".format(totals.hoursApproved)"))
     }
 
     @Test
