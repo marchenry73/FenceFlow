@@ -32,13 +32,13 @@ export function endedNoticeHtml(n, { tr, esc, dateLocale }) {
   const who = n.company_name || tr('lgTheCompany');
   const on = n.removed_at ? new Date(n.removed_at).toLocaleDateString(dateLocale(), { dateStyle: 'long' }) : '';
   const contact = [
-    n.phone && `<a class="btn" href="tel:${esc(String(n.phone).replace(/[^\d+]/g, ''))}">${esc(tr('lgCall', n.phone))}</a>`,
+    n.phone && `<a class="btn btn-grey" href="tel:${esc(String(n.phone).replace(/[^\d+]/g, ''))}">${esc(tr('lgCall', n.phone))}</a>`,
     n.email && `<a class="btn btn-grey" href="mailto:${esc(encodeURIComponent(n.email).replace('%40', '@'))}">${esc(tr('lgEmail', n.email))}</a>`,
   ].filter(Boolean).join(' ');
   return `<h2>${esc(tr('lgEndedTitle'))}</h2>
-    <p>${esc(on ? tr('lgEndedBodyOn', who, on) : tr('lgEndedBody', who))}</p>
-    <p>${esc(tr('lgEndedContact', who))}</p>
-    <p style="display:flex;flex-wrap:wrap;gap:8px">${contact}</p>`;
+    <p style="margin:10px 0">${esc(on ? tr('lgEndedBodyOn', who, on) : tr('lgEndedBody', who))}</p>
+    <p style="margin:10px 0">${esc(tr('lgEndedContact', who))}</p>
+    <p style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px">${contact}</p>`;
 }
 
 export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwner, company, employees, jobs, clockedIn, today, reload }) {
@@ -88,7 +88,7 @@ export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwn
     $('leaveDay').value = today();
     $('leaveNote').value = '';
     $('leaveSteps').innerHTML = LEAVE_STEPS.map(s =>
-      `<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" style="width:auto;margin-top:3px" id="leaveStep_${s}"> <span>${esc(tr('lgStep_' + s))}</span></label>`).join('');
+      `<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:400;font-size:14px;text-transform:none;letter-spacing:0;color:inherit"><input type="checkbox" style="width:auto;margin-top:3px" id="leaveStep_${s}"> <span>${esc(tr('lgStep_' + s))}</span></label>`).join('');
     $('leaveLogin').textContent = tr('lgLoginChecking');
     $('leaveLoginPick').style.display = 'none';
     $('leaveOverlay').classList.add('on');
