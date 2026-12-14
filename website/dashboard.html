@@ -9029,7 +9029,7 @@ $('loginEndedOut').addEventListener('click', async () => { await db.auth.signOut
 $('loginEndedOther').addEventListener('click', () => { $('loginEnded').style.display = 'none'; boot.ownCompany = true; boot(); });
 
 const lettingGo = createLettingGo({
-  db, $, tr, esc, ask, notSavedWhy,
+  db, $, tr, esc, ask, notSavedWhy: wr => notSavedWhy(wr),   // declared further down: asked when used, not now
   words: e => plainError(e instanceof Error ? e.message : String(e ?? '')) || tr('errNetwork'),
   isOwner: () => profile?.role === 'OWNER',
   company: () => profile && profile.company_id,
