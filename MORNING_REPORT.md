@@ -3636,4 +3636,9 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** nothing extra. It goes with the same app release and website deploy as above. No database change.
   - **Please try:** correct a side on a test job in the office, sync the phone, and check the office's price stays. Then make a test job with a drawn fence and no materials, and press Send.
   - **Please decide:** the job sheet won't give you the quote link while a price is still our starting figure, but the new client wizard will. Should the wizard refuse too?
+- **2026-12-14, evening, cycle 1: new customers were charged before their free month was over. Fixed here, not live yet.** Somebody who signed up and picked a plan on the first day was charged on day 15, not day 31. The card is now first charged when the free month ends. The website tests pass; not tried with the real Stripe. There is also a new list of everything broken or unfinished at the top of NIGHT_SHIFT.md.
+  - **You need to:** deploy `create-checkout-session`. Then look in Stripe for customers still in their trial who signed up with a free month, because their first charge is set too early.
+  - **You need to:** put the Android SDK back on this computer, or correct its path in `local.properties`. The app could not be built or tested tonight.
+  - **Worst fault still open:** when the app starts, an owner's or manager's phone can put back an old pay rate, or put somebody you let go back on the crew. Until it is fixed, check the crew list in the office after changing it there. The fix is planned but needs the SDK.
+  - **Please decide:** somebody who picks a plan at the end of the free month gets 14 more free days. Keep that, or charge when the month ends?
 

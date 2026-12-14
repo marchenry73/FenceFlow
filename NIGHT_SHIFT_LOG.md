@@ -4053,3 +4053,15 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
   - **Tests:** 5 in a625, 2 in a26. Website, sandboxed: 0 fail. Gates 28/28. Android: the full run passes.
   - **Not checked:** the dialogs on a phone, the note in a browser, light and dark, 360px. If the office cannot load a job's lines, the note shows although the job may have some, like the empty Materials list beside it. No native speaker has read the new Spanish and French sentence.
 - **Third commit (a625):** the same note on the new client wizard's last step. It reads the job's lines and fences from the database, and says nothing if it can't. 1 new test. Website, sandboxed: 0 fail. Gates 28/28. No Kotlin changed. Left alone: the wizard doesn't refuse unchecked prices as the job sheet does; that is a question for the owner in NIGHT_SHIFT.md.
+
+## 2026-12-14, evening, cycle 1: inventory, and the free month is no longer cut short (a654)
+- **Inventory:** at the top of NIGHT_SHIFT.md. Two readers compared the owner's requests and the old defect documents with the code; lines marked (a) are theirs and were not read again.
+- **What:** `create-checkout-session` asks Stripe for the days left of the company's free month (`freeDays`), not a fixed 14. Never under 14, never over 730.
+- **Why:** picking a plan on day 1 was charged on day 15, while the site promises the first month free.
+- **Why not the worst fault:** that is the phone's crew list. It needs a change to the app's database, and the app cannot be built here today. Its plan is in the inventory.
+- **Strongest argument against:** somebody who picks a plan on day 29 still gets 14 more free days than the site promises. Answer: that is how it is today. Ending it charges people sooner, so the owner decides.
+- **Assumption:** 730 days as Stripe's longest trial is from memory, not looked up today. It only matters when staff give more than two years.
+- **Slip:** the new function first stood where a101 cuts the file, and 16 of its tests failed. The function was moved; no existing test was touched.
+- **Tests:** 5 in a654; 3 of them fail without the fix. Offline website suite before: 598 pass, 0 fail. After: 599 of 635 run, 599 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Page gates before: 28/28; not run again, no page changed. Android: did not build, before any change.
+- **Refused:** listing the Android SDK folder and printing `ANDROID_HOME`.
+- **Not checked:** real Stripe, the live database, a browser. Whether anybody has been charged early.

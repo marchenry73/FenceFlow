@@ -1,5 +1,80 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
+## Inventory 2026-12-14 (read this first)
+
+**State at the start** (460426dd, which is what is live)
+- Offline website suite: 598 of 634 files run, 598 pass, 0 fail. 35 need the live services, 1 a file that isn't here.
+- Page gates: 28/28.
+- Android: NOT built, NOT tested, no lint. `./gradlew testDebugUnitTest` stopped twice at "SDK location not found". `sdk.dir` in `local.properties` names `AppData\Local\Android\Sdk`, and Gradle says that folder does not exist. It worked from there on 13 December. Looking outside the project for it was refused.
+- [ ] OWNER: put the Android SDK back (Android Studio > Settings > Android SDK), or correct `sdk.dir`. Until then no app fix can be proved.
+- Not checked: a browser, a phone or emulator, the live database, real Stripe, Square, QuickBooks or mail.
+- Next free: test a655, SQL r100, app database version 61.
+
+(r) = the code was read today and the fault is there; nobody has seen it happen. (a) = a second reader found it in the code today and it was not read again. (o) = carried over from older notes.
+
+**1. Broken**
+- [ ] (r) The phone's crew list. After the app starts, an owner's or manager's phone sends its whole old crew list before it fetches the new one. A pay rate changed in the office, or somebody let go there, while the app was closed is put back. The other way round, a change on the phone that could not be sent is undone by the next fetch. The worst one open. Not started: it needs a change to the app's database, and that is not committed without a build. Do this first once the SDK is back:
+  - A new column `Employee.cloudBase` (text, may be empty, database version 61; a33's version register moves with it): the row as last taken from or given to the cloud, like `Job.moneyBase`. Empty means "cannot tell", and then the cloud's copy wins. `{}` means "made here, not sent yet".
+  - Sending: only the columns that differ from `cloudBase`, as a PATCH that asks back which row it changed. No row changed, or refused: empty the column, so the next fetch corrects the phone. An "empty" row goes up insert-only, a `{}` row whole.
+  - Fetching: the cloud's values, except columns changed here. Re-read the row inside the transaction. A crew phone (no pay) keeps today's rule with the column empty.
+  - Clear it in `EmployeeDao.scrubMoneyExcept`: it holds pay. The fetch needs its own insert, or `saveEmployee` would mark fetched people as made here.
+  - Keep `pushOwed("employees"` and `existing.copy(` in place: CloudMirrorTest and a218 read them.
+- [ ] (r) A shift keeps the pay rate of the day it was last touched, not the day it was worked. The database trigger `stamp_time_entry_rate` takes the rate from the crew record on every change, so approving or correcting an old shift after a raise pays it at the new rate. Needs SQL, so the owner has to apply it. Also an owner's choice: should an old shift ever follow a new rate?
+- [x] (a654) Free month against Stripe. Signing up gives 30 free days; `create-checkout-session` always told Stripe 14, so somebody who picked a plan on day 1 was charged on day 15. It now gives Stripe the days that are left. No SQL. NOT LIVE.
+  - [ ] OWNER: deploy `create-checkout-session`. Then look in Stripe for subscriptions still in their trial that were started during a free month: their first charge comes too early, and only Stripe can move it.
+  - [ ] OWNER: decide. Somebody who picks a plan late in the month, or after it, still gets 14 free days on top, as today. The website only promises the month. Left as it was, so nobody is charged sooner than now.
+- [ ] (r) `create-payment-link`, office door: when the job does not exist the amount has no ceiling. Needs a deploy of that function.
+- [ ] (r) The same fault as the crew list, in job expenses, punch list, checklist steps and answers to crew requests (they go up from the old copy on the first sync after a start), and in suppliers (what was changed here is only remembered until the app closes).
+- [ ] (a) An owner's or manager's phone holding hours not yet sent loses them when another device deletes that job. Crew phones are protected. Needs an app database change.
+- [ ] (a) Office: a crew member's cost on their own card counts breaks and refused shifts, so it is higher than the Pay tab. Website only.
+- [ ] (a) Crew can read the photos and signed files of every job in their company, not only their own. Needs SQL.
+- [ ] (a) A manager can open and send from every company mailbox, billing included. SQL first, then the function, then the screen; the other order takes mail down.
+- [ ] (a) `quote-map` accepts the public key alone, so anybody can run up the map bill.
+- [ ] (a) Any signed-in user can fill `app_errors` without limit. `jobs.quote_token` is not unique in the database. Both need SQL.
+- [ ] (r) Clock on a shared phone: one clock per job, not per person. With somebody already clocked in, a second person cannot start, and Clock out or a break is put on the first person's shift. Written down in the code as a choice, but it loses hours when one phone is passed round.
+- [ ] (o) `lintDebug` hung on both earlier tries, so lint has never had a result. Today it could not start (no SDK).
+
+**2. Asked for, not finished**
+- [ ] (r) Charging the saved card by itself when a job is finished. The server part is there; no screen can turn it on, the customer is not asked to agree to it on the quote page, and today somebody presses a button.
+- [ ] (a) Changing down or cancelling a FenceFlow plan yourself. Not there: the function refuses it.
+- [ ] (a) Google sign-in in the app. Website only today.
+- [ ] (a) Finished photos: emailing them from the phone, a reminder to do it, and clearing them from the cloud afterwards.
+- [ ] (a) Clock-in tied to the place, to the day somebody is booked, or to an approval. Only a yes/no per person exists.
+- [ ] (a) The letter to the homeowners' association: the app can only send it to the association, the office only to the customer. Each needs the other's choice.
+- [ ] (a) Schedule in the app: no week view and no who-is-where-each-day view. The office has both.
+- [ ] (a) App staff console: no special price and no "remove company". The website's has both.
+- [ ] (a) App reports: no feet per hour. The office has it.
+- [ ] (a) App mail: no templates and no count of what is left for today.
+- [ ] (a) The office never shows that a review request went out. The app does.
+- [ ] (a) Languages: English, Spanish and French. Five more were asked for. The staff console is English only.
+- [ ] (a) Scanned supplier PDFs are refused; only PDFs with real text are read.
+- [ ] (a) Books: job costs and a QuickBooks file. No bank feed, no matching against the bank, no live QuickBooks.
+- [ ] (a) Permanent delete from the bin is for jobs only.
+- [ ] (o) The opening walkthrough has no customer signature. Replies and attachments cannot be sent later. Texts go through the phone's own messages app.
+- [ ] (o) 1099, W-2 and pay stubs: wait for an accountant.
+- [ ] (o) OWNER: timed jobs run 2 or 3 times a day, see `docs/TIMED_JOBS.md`.
+- [ ] (o) OWNER: the list of features that went missing over time. Restore nothing until they choose.
+- [ ] (o) OWNER: change the passwords that were typed into old chats.
+
+**Differs from what was first asked**
+- Few steps and short screens were the wish. The job sheet is long and the new client wizard has 7 steps.
+- Long press for help in the drawing was replaced, on purpose, by a sentence under the chosen tool.
+- The quote page says no card fee is added. A notice about a fee had been asked for, so one of the two is the owner's to choose.
+- The $200 minimum exists as a setting, but starts at 0.
+
+**3. Architecture, reliability, tests**
+- [ ] (o) One way of marking "changed here, not sent yet" for every table. There are four today.
+- [ ] (o) The live feed and the app as a whole have not been watched on a real phone.
+- [ ] (a) Vinyl gate hardware: the takeoff counts 4 U-channels; `docs/MATERIALS_AUDIT.md` says the supplier quotes carry 2. The owner should confirm before it changes a price.
+- [ ] (a) Gate concrete ignores the "bags per post" setting when it is above 1.
+- [ ] (a) Staff second factor: an account with none set up passes the check in the database. Tightening it could lock the owner out.
+
+**4. Polish**
+- [ ] (o) Public pages have no dark mode.
+- [ ] (a) A few English words left in the drawing screen ("Smaller grid", "Bigger grid") and two "Back" labels for screen readers.
+
+Out of date, do not work from them: `MONEY_DISAGREEMENTS.md`, `SUPABASE_EDGE_FUNCTION_AUDIT.md`, `docs/SYNC_RISKS.md`, `docs/OFFICE_DEPLOY_PENDING.md`, `docs/PANEL_HEIGHT_BLINDNESS.md`, `docs/PENDING_SURVEYDRAWSCREEN_EDITS.md`, `docs/overnight-2026-10-24/MASTER_BACKLOG.md`.
+
 ## Morning shift 14 December 2026 (branch shift-2026-12-14-morning, NOT live)
 No SQL. Needs a website push and an app build.
 - [x] (a644, LettingSomebodyGoTest) Letting somebody go also takes them off unfinished jobs where they were extra crew, office and phone. Both say how many first. Finished jobs keep them.
@@ -20,7 +95,7 @@ Next free: test a654, SQL r100. No SQL tonight. Website only, except two app wor
 - [x] (a653) Welcome page: when the profile could not be read, somebody with a business was told there was nothing to set up. It says it could not check, and Try again starts over.
 - [x] (ReportFrontTest) App, Reports: the hours beside "Labor cost" are the approved hours the cost comes from. They were the clocked ones. The cost itself was always approved hours only, like the office; the handoff's "known leftover" was wrong. Needs an app build.
 
-## Inventory 2026-12-13 (read this first)
+## Inventory 2026-12-13 (older)
 
 **Measured tonight**
 - Page gates: 28/28.
