@@ -303,8 +303,8 @@ ok("8a2 panels and KPI tiles then lift by exactly one token, defined in both the
                  /(^|[\s,])\.(panel|stat|sheet|auth)\b/.test(r.sel));
   const literal = cardRules.filter(r => !/box-shadow:(none|var\(--elev\))/.test(r.dec));
   ok("8a3 CANARY: every card rule's shadow is none or --elev, and there are some",
-     cardRules.length === 4 && literal.length === 0,
-     `${cardRules.length} card rules (want 4), ${literal.length} with a literal shadow: ` +
+     cardRules.length === 5 && literal.length === 0,
+     `${cardRules.length} card rules (want 5), ${literal.length} with a literal shadow: ` +
      literal.map(r => (r.sel + "{" + r.dec).slice(0, 70).replace(/\s+/g, " ")).join(" | "));
 }
 ok("8b no thick left accent bar is left on the setup panel",
@@ -480,8 +480,8 @@ ok("14a the sandbox strip takes the warn tokens, so it is readable in dark",
    logo is often a dark wordmark on a transparent ground, and on a dark tile
    it disappears. Tokenised so there is one place to change it -- and the
    token is deliberately the same value in all three theme forms. */
-ok("14b both logo tiles read one token instead of an inline white",
-   (page.match(/background:var\(--logo-tile\)/g) || []).length === 2 &&
+ok("14b every logo tile reads one token instead of an inline white",
+   (page.match(/background:var\(--logo-tile\)/g) || []).length === 3 &&
    !/style="[^"]*background:#fff[;"]/.test(page),
    `${(page.match(/background:var\(--logo-tile\)/g) || []).length} tiles`);
 ok("14c and that token is the same in every theme form, on purpose",

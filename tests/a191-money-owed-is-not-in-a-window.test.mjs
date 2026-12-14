@@ -117,7 +117,10 @@ test("the two screens compute the same balance the same way", () => {
   // recompute, or they would still disagree -- that is the bug a142 and the
   // billableTotal funnel exist for.
   const block = outstandingBlock();
-  assert.match(block, /JobMoney\.billableTotal\(job, live, orders\)/,
+  // Priced by contractOf(), the one the profit statement uses as well.
+  assert.match(block, /val contract = contractOf\(job\)/);
+  const from = REPORTS_CODE.indexOf("fun contractOf(");
+  assert.match(REPORTS_CODE.slice(from, from + 700), /JobMoney\.owedAgainst\(job, JobMoney\.billableTotal\(job, live, orders\)\)/,
     "Reports no longer prices the balance against the accepted contract");
   assert.match(block, /JobMoney\.netPaid\(job\)/,
     "Reports no longer nets off what has actually been paid");
