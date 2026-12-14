@@ -9021,7 +9021,7 @@ async function boot(){
 }
 
 function showLoginEnded(n){
-  $('booting').style.display = $('auth').style.display = $('app').style.display = 'none';
+  $('booting').style.display = $('auth').style.display = 'none';   // #app has not been opened yet
   $('loginEndedWords').innerHTML = endedNoticeHtml(n, { tr, esc, dateLocale });
   $('loginEnded').style.display = 'block';
 }
