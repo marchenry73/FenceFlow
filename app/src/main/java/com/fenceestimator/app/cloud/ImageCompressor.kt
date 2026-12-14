@@ -98,10 +98,39 @@ object ImageCompressor {
         }.getOrDefault(localPath)
     }
 
-    private fun scaleToMaxEdge(bitmap: Bitmap): Bitmap {
+    /**
+     * Draws a picture again as a JPEG into [into], always: unlike
+     * [compressForUpload], which leaves a small photo alone, what comes out
+     * never carries the place it was taken. For the crew chat.
+     *
+     * @return its width and height, or null when this phone cannot draw it.
+     */
+    fun redraw(source: File, into: File, maxEdge: Int = 2048): Pair<Int, Int>? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(source.path, bounds)
+        val longest = maxOf(bounds.outWidth, bounds.outHeight)
+        if (longest <= 0) return null
+        var sample = 1
+        while (longest / (sample * 2) >= maxEdge) sample *= 2
+        val decoded = BitmapFactory.decodeFile(source.path, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: return null
+        val upright = applyExifRotation(scaleToMaxEdge(decoded, maxEdge), source.path)
+        val flat = if (!upright.hasAlpha()) upright
+        else Bitmap.createBitmap(upright.width, upright.height, Bitmap.Config.ARGB_8888).also {
+            // JPEG has no see-through; left alone it comes out black.
+            android.graphics.Canvas(it).apply {
+                drawColor(android.graphics.Color.WHITE)
+                drawBitmap(upright, 0f, 0f, null)
+            }
+        }
+        val wrote = into.outputStream().use { flat.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        if (wrote) flat.width to flat.height else null
+    }.getOrNull()
+
+    private fun scaleToMaxEdge(bitmap: Bitmap, maxEdge: Int = MAX_EDGE): Bitmap {
         val longest = maxOf(bitmap.width, bitmap.height)
-        if (longest <= MAX_EDGE) return bitmap
-        val ratio = MAX_EDGE.toFloat() / longest
+        if (longest <= maxEdge) return bitmap
+        val ratio = maxEdge.toFloat() / longest
         return Bitmap.createScaledBitmap(
             bitmap,
             (bitmap.width * ratio).toInt().coerceAtLeast(1),

@@ -112,6 +112,99 @@ class CrewChatTest {
         assertTrue(c.people.isEmpty() && c.outbox[0].tagged.isEmpty())
     }
 
+    @Test
+    fun `the phone, the office and the server refuse the same kinds of file`() {
+        fun kinds(path: String) = Regex("""apk\|[a-z0-9|]+""").find(source(path))!!.value.split("|").toSet()
+        val server = kinds("supabase_r110_chat_like_texting.sql")
+        assertEquals(server, kinds("app/src/main/java/com/fenceestimator/app/cloud/ChatFiles.kt"))
+        assertEquals(server, kinds("website/js/lib/chat-files.mjs"))
+        assertEquals(ChatFiles.Problem.KIND, ChatFiles.problemWith("Setup.EXE", 10))
+        assertEquals(ChatFiles.Problem.BIG, ChatFiles.problemWith("a.zip", ChatFiles.MAX_BYTES + 1))
+        assertEquals(ChatFiles.Problem.EMPTY, ChatFiles.problemWith("a.txt", 0))
+        assertNull(ChatFiles.problemWith("Plan.pdf", ChatFiles.MAX_BYTES))
+    }
+
+    @Test
+    fun `the phone and the office offer the same emoji`() {
+        val office = Regex("'([^'\\s]+)'").findAll(
+            Regex("export const QUICK = [\\s\\S]*?\\];\\s*export const MORE = [\\s\\S]*?\\];")
+                .find(source("website/js/lib/crew-chat.mjs"))!!.value
+        ).map { it.groupValues[1] }.toList()
+        val phone = Regex("\"([^\"]+)\"").findAll(
+            source("app/src/main/java/com/fenceestimator/app/ui/chat/ChatMessageMenu.kt")
+                .substringAfter("QUICK_EMOJI =").substringBefore("/** What can be done")
+        ).map { it.groupValues[1] }.toList()
+        assertEquals(office, phone)
+    }
+
+    @Test
+    fun `a file's name cannot lead out of its place`() {
+        assertEquals("2-etc_pass_wd", ChatFiles.pathName(2, "../../etc/pass wd"))
+        assertEquals("0-file", ChatFiles.pathName(0, "///"))
+        val folder = File("build/chat-got")
+        assertNull(ChatFiles.inside(folder, "../other.txt"))
+        assertNull(ChatFiles.inside(folder, "a/../../other.txt"))
+        assertNull(ChatFiles.inside(folder, ""))
+        assertEquals("b.jpg", ChatFiles.inside(folder, "co/team/b.jpg")!!.name)
+    }
+
+    @Test
+    fun `a change lands on the one message it is for`() {
+        val c = ChatCache().withChat(job, listOf(said("a", "2026-12-12T10:00:00+00:00"), said("b", "2026-12-12T11:00:00+00:00")))
+        val next = c.withChanged(c.messages[job]!![0].copy(reactions = mapOf("me" to "👍")))
+        assertEquals(listOf("👍", null), next.messages[job]!!.map { it.reactions["me"] })
+        assertEquals(c, c.withChanged(said("elsewhere", "2026-12-12T10:00:00+00:00")))
+    }
+
+    @Test
+    fun `a muted chat is left out of the total unless it names the reader`() {
+        val c = ChatCache(chats = listOf(ChatSummary(unread = 2, muted = true), ChatSummary(jobSyncId = job, unread = 3, muted = true, tagged = true)))
+        assertEquals(3, c.unread)
+    }
+
+    @Test
+    fun `only my own message can be edited, and only for fifteen minutes`() {
+        val sent = CloudTime.parseMillis("2026-12-12T10:00:00+00:00")!!
+        val m = said("a", "2026-12-12T10:00:00+00:00")
+        assertTrue(canEdit(m, "cal", sent + 14 * 60_000))
+        assertTrue(!canEdit(m, "cal", sent + 15 * 60_000))
+        assertTrue(!canEdit(m, "dee", sent))
+        assertTrue(!canEdit(m, null, sent))
+        assertTrue(!canEdit(m.copy(deletedAt = "x"), "cal", sent))
+    }
+
+    @Test
+    fun `seen is who has read as far as my last message`() {
+        val m = said("a", "2026-12-12T10:00:00.5+00:00")
+        val seen = listOf(ChatSeen("dee", "2026-12-12T10:00:00.5+00:00"), ChatSeen("sam", "2026-12-12T10:00:00+00:00"))
+        assertEquals(listOf("dee"), seenBy(m, "cal", seen))
+        assertTrue(seenBy(m, "dee", seen).isEmpty())
+        assertTrue(seenBy(null, "cal", seen).isEmpty())
+    }
+
+    @Test
+    fun `a message from a server without files opens, and so does one with everything`() {
+        val old = Json.decodeFromString<ChatMessage>("""{"id":"a","body":"x","sent_at":"t"}""")
+        assertTrue(old.files.isEmpty() && old.reactions.isEmpty() && old.deletedAt == null)
+        val all = Json.decodeFromString<ChatMessage>("""{"id":"a","body":"","sent_at":"t","files":[{"path":"p","name":"n.jpg",
+            "type":"image/jpeg","size":5,"w":3,"h":4,"ms":null}],"reactions":{"dee":"👍"},"reply_to":"b","edited_at":null,"deleted_at":null}""")
+        assertEquals(ChatFiles.Kind.IMAGE, all.files[0].kind)
+        assertEquals("b", all.replyTo)
+    }
+
+    @Test
+    fun `a missing file is not waited for`() {
+        assertEquals(SendFailure.REFUSED, classifySendFailure(java.io.FileNotFoundException("gone")))
+        assertEquals(SendFailure.KEEP_TRYING, classifySendFailure(java.io.IOException("no signal")))
+        assertEquals("1:05", ChatFiles.lengthText(65_400))
+    }
+
+    @Test
+    fun `a web address ends where the sentence does`() {
+        val text = "see https://a.b/c?d=1. Or (http://x.y)"
+        assertEquals(listOf("https://a.b/c?d=1", "http://x.y"), com.fenceestimator.app.ui.chat.linksIn(text).map { text.substring(it) })
+    }
+
     private fun source(path: String): String =
         listOf(File(path), File("../$path")).first { it.exists() }.readText()
 }

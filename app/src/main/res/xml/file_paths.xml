@@ -5,4 +5,6 @@
     <files-path name="survey_images" path="surveys/" />
     <files-path name="job_photos" path="photos/" />
     <files-path name="inventory_photos" path="inventory/" />
+    <files-path name="chat_files" path="crew_chat/got/" />
+    <files-path name="chat_drafts" path="crew_chat/draft/" />
 </paths>
