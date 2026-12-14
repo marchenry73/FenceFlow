@@ -45,6 +45,7 @@ Deno.serve(async (req) => {
     const { data: m, error: mErr } = await admin.from("crew_messages").select("*").eq("id", id).maybeSingle();
     if (mErr) throw new Error(`crew_messages: ${mErr.message}`);
     if (!m) return json({ skipped: "no such message" });
+    if (m.deleted_at) return json({ skipped: "deleted" });
     if (Date.now() - Date.parse(m.sent_at) > MAX_AGE_MS) return json({ skipped: "old" });
 
     // A private chat's id sits where a job's would, and is asked about first:
@@ -67,8 +68,14 @@ Deno.serve(async (req) => {
       job = data;
     }
 
-    const devices = await devicesOf(
-      admin, m.company_id, await crewMessageRecipients(admin, m as CrewMessage, job, members));
+    // Whoever muted this chat hears it only when it names them. A failed read
+    // rings as before: a missed message is worse than one ring too many.
+    const { data: mutes } = await admin.from("crew_chat_mutes").select("user_id")
+      .eq("company_id", m.company_id).eq("chat", m.job_sync_id ?? "team");
+    const muted = new Set((mutes ?? []).map((x: { user_id: string }) => x.user_id));
+    const ring = (await crewMessageRecipients(admin, m as CrewMessage, job, members))
+      .filter((id) => !muted.has(id) || (m.tagged ?? []).includes(id));
+    const devices = ring.length ? await devicesOf(admin, m.company_id, ring) : [];
     if (!devices.length) { log("nobody"); return json({ sent: 0 }); }
 
     const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");

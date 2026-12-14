@@ -22,6 +22,24 @@ export interface CrewMessage {
   sent_at: string;
   /** The people it names (supabase_r91_chat_people.sql). */
   tagged?: string[] | null;
+  /** Pictures, documents, recordings (supabase_r110_chat_like_texting.sql). */
+  files?: { type?: string; name?: string }[] | null;
+}
+
+/**
+ * What stands for a message with no words, in every language at once. The same
+ * as crew_files_label() in supabase_r110_chat_like_texting.sql.
+ */
+export function filesLabel(files: CrewMessage["files"]): string {
+  const list = files ?? [];
+  if (!list.length) return "";
+  const kinds = new Set(list.map((f) => String(f.type ?? "").split("/")[0]));
+  const only = kinds.size === 1 ? [...kinds][0] : "";
+  const many = list.length > 1 ? ` ${list.length}` : "";
+  if (only === "image") return "📷" + many;
+  if (only === "video") return "🎬" + many;
+  if (only === "audio") return "🎤";
+  return `📎 ${list[0].name ?? ""}${list.length > 1 ? ` +${list.length - 1}` : ""}`;
 }
 
 /** FCM refuses a data payload over 4096 bytes; the chat itself has the rest. */
@@ -44,13 +62,14 @@ export interface ChatPlace {
 export function crewMessageData(m: CrewMessage, place: ChatPlace, to?: string): Record<string, string> {
   const who = m.sender_name.trim() || "Someone";
   const jobName = place.jobName;
-  const chars = [...m.body];
+  const said = m.body || filesLabel(m.files);
+  const chars = [...said];
   return {
     kind: KIND,
     // "Cal - Smith". The team chat has no name of its own here: the phone
     // writes that word in its own language when `chat` is "team".
     title: m.job_sync_id && !place.members ? `${who} - ${jobName?.trim() || "Job"}` : who,
-    body: chars.length > MAX_ALERT_CHARS ? chars.slice(0, MAX_ALERT_CHARS - 1).join("") + "…" : m.body,
+    body: chars.length > MAX_ALERT_CHARS ? chars.slice(0, MAX_ALERT_CHARS - 1).join("") + "…" : said,
     chat: m.job_sync_id ?? "team",
     sender: who,
     jobName: jobName?.trim() ?? "",
