@@ -43,6 +43,10 @@ export function endedNoticeHtml(n, { tr, esc, dateLocale }) {
 
 export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwner, company, employees, jobs, clockedIn, today, reload }) {
   let emp = null, ended = null, picked = null, offCrew = false, loginKnown = false, turn = 0;
+  // One person at a time: closed and opened on somebody else during a slow save,
+  // the first one's record took the second one's login.
+  let saving = false;
+  const busy = on => { saving = on; $('closeLeave').disabled = on; };
 
   const say = text => { $('leaveMsg').textContent = text || ''; $('leaveMsg').className = text ? 'msg err' : 'msg'; };
   const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
@@ -68,6 +72,7 @@ export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwn
   }
 
   async function open(e) {
+    if (saving) return;
     const mine = ++turn;
     emp = e; ended = null; picked = null; loginKnown = false; offCrew = e.is_active === false;
     say('');
@@ -122,7 +127,7 @@ export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwn
     $('leaveSave').disabled = false;
   }
 
-  const close = () => { turn++; emp = null; $('leaveOverlay').classList.remove('on'); };
+  const close = () => { if (saving) return; turn++; emp = null; $('leaveOverlay').classList.remove('on'); };
 
   const call = async run => { try { return await run(); } catch (x) { return { error: { message: words(x) } }; } };
 
@@ -157,16 +162,17 @@ export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwn
   }
 
   async function save() {
-    if (!emp || !loginKnown || $('leaveSave').disabled) return;
+    if (saving || !emp || !loginKnown || $('leaveSave').disabled) return;
     const form = {
       id: emp.id, sync_id: emp.sync_id, day: $('leaveDay').value || null, reason: $('leaveReason').value,
       note: $('leaveNote').value.trim().slice(0, 4000), done: LEAVE_STEPS.filter(s => $('leaveStep_' + s).checked),
       jobs: $('leaveJobsBox').style.display !== 'none', to: $('leaveJobsTo').value || null,
     };
     $('leaveSave').disabled = true;
+    busy(true);
     say('');
     let wrong;
-    try { wrong = await write(form); } finally { $('leaveSave').disabled = false; }
+    try { wrong = await write(form); } finally { $('leaveSave').disabled = false; busy(false); }
     if (wrong) { say(wrong); return; }
     close();
     await reload();
@@ -174,11 +180,12 @@ export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwn
 
   /** Back on the crew, and their login opened again if it was ended with them. */
   async function putBack() {
-    if (!emp || !loginKnown || $('leaveBack').disabled) return;
+    if (saving || !emp || !loginKnown || $('leaveBack').disabled) return;
     const who = emp, login = ended;
     if (!await ask({ title: tr('lgBackQ', nameOf(who)), body: tr(login ? 'lgBackCode' : 'lgBackPlain'), confirmLabel: tr('lgBackBtn') })) return;
     if (login && !isOwner()) { say(tr('lgLoginOwnerOnly')); return; }
     $('leaveBack').disabled = true;
+    busy(true);
     try {
       if (login) {
         const { error } = await call(() => db.rpc('allow_rejoin', { member_id: login }));
@@ -186,7 +193,7 @@ export function createLettingGo({ db, $, tr, esc, ask, notSavedWhy, words, isOwn
       }
       const why = notSavedWhy(await call(() => db.from('employees').update({ is_active: true, deactivated_at: null }).eq('id', who.id).select('id')));
       if (why) { say(why); return; }
-    } finally { $('leaveBack').disabled = false; }
+    } finally { $('leaveBack').disabled = false; busy(false); }
     close();
     await reload();
   }

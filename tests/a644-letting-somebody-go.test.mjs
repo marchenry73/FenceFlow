@@ -35,7 +35,7 @@ function office({ owner = true, saved = null, refuse = {}, logins } = {}) {
     notSavedWhy: r => r.error ? r.error.message : (r.data || []).length ? null : 'nothing changed', words: e => e.message,
     isOwner: () => owner, company: () => 'co', employees: () => [CAL, DEE], jobs: () => JOBS, clockedIn: () => false,
     today: () => '2026-12-13', reload: async () => { reloads++; } });
-  return { $, go, calls, writes: () => calls.filter(c => c[0] !== 'company_members'), reloads: () => reloads };
+  return { $, db, go, calls, writes: () => calls.filter(c => c[0] !== 'company_members'), reloads: () => reloads };
 }
 
 test('the login ends first, then the crew record, the jobs and the record', async () => {
@@ -144,4 +144,24 @@ test('a removed person is told, before they are asked to name a business', () =>
   const page = readFileSync('website/dashboard.html', 'utf8');
   const at = page.indexOf("db.rpc('my_removal_notice')");
   assert.ok(at > 0 && at < page.indexOf("setAuthMode('company');", at) && at < page.indexOf("db.rpc('create_company_with_owner'", at));
+});
+
+test('the sheet stays put while it saves, so the next person is never mixed with this one', async () => {
+  const PAM = { id: 3, sync_id: 'e-pam', name: 'Pam', profile_id: 'p-x', is_active: true };
+  const o = office();
+  let release; const held = new Promise(r => { release = r; });
+  await o.go.open(CAL);
+  const before = o.calls.length;
+  const rpc = o.db.rpc;
+  o.db.rpc = async (n, p) => { if (n === 'release_seat') await held; return rpc(n, p); };
+  const saving = o.go.save();
+  assert.equal(o.$('closeLeave').disabled, true, 'Close and Escape wait');
+  o.go.close(); await o.go.open(PAM);
+  assert.equal(o.$('leaveTitle').textContent, 'lgTitle|Cal', 'still the person being saved');
+  release(); await saving;
+  assert.equal(o.calls.slice(before).find(c => c[0] === 'employee_departures')[1].profile_id, 'p-cal', "Cal's record carries Cal's login");
+  assert.equal(o.$('closeLeave').disabled, false);
+  await o.go.open(PAM); await o.go.save();
+  const pam = o.calls.filter(c => c[0] === 'employees').at(-1);
+  assert.deepEqual([pam[1].is_active, pam[2]], [false, [['eq', 'id', 3]]], 'and Pam does leave the crew');
 });
