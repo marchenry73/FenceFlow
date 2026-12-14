@@ -302,13 +302,15 @@ Deno.serve(async (req) => {
   // The primary comes from a column that certainly exists; the fallback is
   // asked for separately and allowed to be missing, which is the same answer
   // as "no fallback configured".
-  const { data: senderRow } = await asCaller
-    .from("mail_platform_settings").select("sender_provider").eq("id", 1)
-    .maybeSingle();
+  //
+  // ASKED THROUGH admin_mail_sender() (r27), the admin page's own door. A
+  // signed-in person may not read the table itself, so the plain select here
+  // was refused every time and the choice was always taken for resend.
+  const { data: senderName } = await asCaller.rpc("admin_mail_sender");
   const { data: fallbackRow } = await asCaller
     .from("mail_platform_settings").select("fallback_provider").eq("id", 1)
     .maybeSingle();
-  const chosen = asSender(senderRow?.sender_provider) ?? "resend";
+  const chosen = asSender(senderName) ?? "resend";
   const fallback = asSender(fallbackRow?.fallback_provider);
   const keyFor = (p: Sender) => (p === "brevo" ? env("BREVO_API_KEY") : env("MAIL_API_KEY"));
   // The chosen service, unless it has no key here and the other one does: the
