@@ -113,6 +113,7 @@ fun ReportsScreen(onBack: () -> Unit) {
     val hourFilter by viewModel.hourFilter.collectAsState()
     val data by viewModel.data.collectAsState()
     val totals = data.totals
+    val company = app.settingsStore.profile.collectAsState(initial = null).value?.businessName.orEmpty()
 
     val currency = remember { NumberFormat.getCurrencyInstance(Locale.US) }
     val dayFormat = remember { java.text.SimpleDateFormat("d MMM yyyy", Locale.US) }
@@ -142,6 +143,28 @@ fun ReportsScreen(onBack: () -> Unit) {
             contentPadding = PaddingValues(Space.screen),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // ---- The headline, said once and said large ------------------
+            item {
+                HeroBand(
+                    company = company,
+                    period = if (from == 0L) stringResource(R.string.reports_period_all)
+                        else dateFmt.format(from) + " – " + dateFmt.format(to),
+                    collected = currency.format(totals.collected),
+                    delta = deltaOf(totals.collected, data.prev.collected, data.prev.comparable),
+                    weekly = weeklyCollected(data.payments),
+                    onTap = {
+                        showing = StatDetails.collected(
+                            context = context,
+                            totals = totals,
+                            payments = data.payments,
+                            jobNameFor = { id -> data.jobNamesById[id] ?: context.getString(R.string.rep_untitled) },
+                            money = { currency.format(it) },
+                            date = { dayFormat.format(java.util.Date(it)) }
+                        )
+                    }
+                )
+            }
+
             // ---- Filters -------------------------------------------------
             item {
                 Card(Modifier.fillMaxWidth()) {
@@ -187,23 +210,45 @@ fun ReportsScreen(onBack: () -> Unit) {
                 }
             }
 
-            // ---- The headline, said once and said large ------------------
+            // ---- The figures, in one ruled card --------------------------
             item {
-                HeroBand(
-                    collected = currency.format(totals.collected),
-                    delta = deltaOf(totals.collected, data.prev.collected, data.prev.comparable),
-                    weekly = weeklyCollected(data.payments),
-                    onTap = {
-                        showing = StatDetails.collected(
-                            context = context,
-                            totals = totals,
-                            payments = data.payments,
-                            jobNameFor = { id -> data.jobNamesById[id] ?: context.getString(R.string.rep_untitled) },
-                            money = { currency.format(it) },
-                            date = { dayFormat.format(java.util.Date(it)) }
-                        )
+                val fig = buildList {
+                    if (ent.advancedReports) {
+                        add(Figure(stringResource(R.string.rep_stat_profit), currency.format(totals.profit)) {
+                            showing = StatDetails.profit(context, totals) { currency.format(it) }
+                        })
+                        add(Figure(stringResource(R.string.reports_margin), "${"%.0f".format(totals.marginPercent)}%") {
+                            showing = StatDetails.margin(context, totals)
+                        })
                     }
+                    add(Figure(
+                        stringResource(R.string.rep_stat_jobs_won), totals.jobsWon.toString(),
+                        deltaOf(totals.jobsWon.toDouble(), data.prev.jobsWon.toDouble(), data.prev.comparable)
+                    ) { showing = StatDetails.jobsWon(context, totals, data.wonJobNames) })
+                    add(Figure(
+                        stringResource(R.string.rep_stat_close_rate), "${"%.0f".format(totals.closeRatePercent)}%",
+                        deltaOf(totals.closeRatePercent, data.prev.closeRatePercent, data.prev.comparable)
+                    ) { showing = StatDetails.closeRate(context, totals) })
+                    add(Figure(
+                        stringResource(R.string.rep_stat_hours_clocked), "%.1f".format(totals.hoursClocked),
+                        deltaOf(totals.hoursClocked, data.prev.hoursClocked, data.prev.comparable)
+                    ) { showing = StatDetails.hoursClocked(context, totals) { currency.format(it) } })
+                }
+                FigureCard(fig)
+            }
+            // Below Pro, say what is missing rather than leave a silent gap.
+            if (!ent.advancedReports) item {
+                LockedNote(
+                    feature = stringResource(R.string.rep_profit_margin_locked),
+                    plan = stringResource(R.string.plan_pro),
+                    modifier = Modifier.fillMaxWidth()
                 )
+            }
+            item {
+                KeyPointsCard(keyPoints(totals, data.prev, seeProfit = ent.advancedReports) { currency.format(it) })
+            }
+            if (ent.advancedReports && totals.contractValue > 0.0) item {
+                StatementCard(totals) { currency.format(it) }
             }
 
             // ---- What is sitting still -----------------------------------
@@ -211,57 +256,6 @@ fun ReportsScreen(onBack: () -> Unit) {
             // Found from the data on every load; each card opens its rows.
             item {
                 AttentionRow(data = data, dayFormat = dayFormat) { showing = it }
-            }
-
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.row), modifier = Modifier.fillMaxWidth()) {
-                    if (ent.advancedReports) {
-                        BigStat(stringResource(R.string.rep_stat_profit), currency.format(totals.profit), Modifier.weight(1f)) {
-                            showing = StatDetails.profit(context, totals) { currency.format(it) }
-                        }
-                    } else {
-                        // Costs and expenses stay visible below Pro -- they are the
-                        // owner's own records entered by their own company. Profit
-                        // and margin are the money intelligence Pro is sold on, so
-                        // this says what is missing instead of leaving a silent gap
-                        // where the Profit tile used to sit.
-                        LockedNote(
-                            feature = stringResource(R.string.rep_profit_margin_locked),
-                            plan = stringResource(R.string.plan_pro),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    BigStat(
-                        stringResource(R.string.rep_stat_jobs_won), totals.jobsWon.toString(), Modifier.weight(1f),
-                        delta = deltaOf(totals.jobsWon.toDouble(), data.prev.jobsWon.toDouble(), data.prev.comparable)
-                    ) {
-                        showing = StatDetails.jobsWon(context, totals, data.wonJobNames)
-                    }
-                }
-            }
-            if (ent.advancedReports) item {
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.row), modifier = Modifier.fillMaxWidth()) {
-                    BigStat(stringResource(R.string.reports_margin), "${"%.0f".format(totals.marginPercent)}%", Modifier.weight(1f)) {
-                        showing = StatDetails.margin(context, totals)
-                    }
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.row), modifier = Modifier.fillMaxWidth()) {
-                    BigStat(
-                        stringResource(R.string.rep_stat_close_rate), "${"%.0f".format(totals.closeRatePercent)}%", Modifier.weight(1f),
-                        delta = deltaOf(totals.closeRatePercent, data.prev.closeRatePercent, data.prev.comparable)
-                    ) {
-                        showing = StatDetails.closeRate(context, totals)
-                    }
-                    BigStat(
-                        stringResource(R.string.rep_stat_hours_clocked), "%.1f".format(totals.hoursClocked), Modifier.weight(1f),
-                        delta = deltaOf(totals.hoursClocked, data.prev.hoursClocked, data.prev.comparable)
-                    ) {
-                        showing = StatDetails.hoursClocked(context, totals) { currency.format(it) }
-                    }
-                }
             }
 
             // ---- Money ---------------------------------------------------
@@ -369,6 +363,8 @@ fun ReportsScreen(onBack: () -> Unit) {
                         Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(stringResource(R.string.rep_the_numbers), style = MaterialTheme.typography.titleMedium)
                             ReportRow(stringResource(R.string.reports_collected), currency.format(totals.collected))
+                            Divider(Modifier.padding(vertical = 6.dp))
+                            ReportRow(stringResource(R.string.rep_contract_value), currency.format(totals.contractValue))
                             ReportRow(stringResource(R.string.rep_row_material_cost), currency.format(totals.materialCost))
                             ReportRow(stringResource(R.string.rep_row_labor_cost, "%.1f".format(totals.hoursClocked)), currency.format(totals.laborCost))
                             ReportRow(stringResource(R.string.rep_line_other_expenses), currency.format(totals.otherExpenses))
@@ -1120,7 +1116,7 @@ private fun deltaOf(now: Double, prev: Double, comparable: Boolean): Delta? {
 }
 
 @Composable
-private fun DeltaChip(d: Delta) {
+internal fun DeltaChip(d: Delta) {
     val semantic = MaterialTheme.semantic
     val bg = when (d.up) {
         true -> semantic.successContainer
@@ -1170,7 +1166,10 @@ private fun weeklyCollected(payments: List<com.fenceestimator.app.data.PaymentRe
  * the theme's own surface (white in light mode) and go unreadable here.
  */
 @Composable
-private fun HeroBand(collected: String, delta: Delta?, weekly: List<Double>, onTap: () -> Unit) {
+private fun HeroBand(
+    company: String, period: String,
+    collected: String, delta: Delta?, weekly: List<Double>, onTap: () -> Unit
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -1181,6 +1180,15 @@ private fun HeroBand(collected: String, delta: Delta?, weekly: List<Double>, onT
             .clickable { onTap() }
     ) {
         Box(Modifier.fillMaxWidth().height(3.dp).background(SafetyOrange40))
+        // Whose report, and for when: a report without them is a screen.
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp)) {
+            if (company.isNotBlank()) Text(company, style = MaterialTheme.typography.labelMedium, color = OnSteelMuted)
+            Text(
+                stringResource(R.string.rep_face_title),
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = OnSteel
+            )
+            Text(period, style = MaterialTheme.typography.bodySmall, color = OnSteelMuted)
+        }
         Row(
             Modifier.padding(18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1301,39 +1309,8 @@ private fun AttentionRow(
         ))
     }
     if (items.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        items.forEach { item ->
-            Card(
-                onClick = { show(item.detail) },
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            ) {
-                Row(
-                    Modifier.padding(13.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier.width(4.dp).height(34.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(SafetyOrange40)
-                    )
-                    Spacer(Modifier.width(Space.md))
-                    Text(
-                        item.n,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.width(Space.row))
-                    Text(
-                        item.what,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
+    ReportSheet(stringResource(R.string.rep_needs_attention)) {
+        items.forEach { item -> AttentionLine(item.n, item.what) { show(item.detail) } }
     }
 }
 
@@ -1361,35 +1338,6 @@ private fun TapHint() {
 @Composable
 private fun EmptyNote(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
-private fun BigStat(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    delta: Delta? = null,
-    onClick: (() -> Unit)? = null
-) {
-    Card(
-        modifier = modifier,
-        onClick = onClick ?: {},
-        enabled = onClick != null,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            delta?.let { DeltaChip(it) }
-            if (onClick != null) {
-                Text(
-                    stringResource(R.string.rep_tap_for_detail),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-        }
-    }
 }
 
 /**

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The front page of the Reports screen. -->
+<resources>
+    <string name="rep_face_title">Informe de resultados</string>
+    <string name="rep_at_a_glance">De un vistazo</string>
+    <string name="rep_statement">Estado de ganancias</string>
+    <string name="rep_statement_note">Trabajos ganados en este período por el valor total del contrato, se hayan pagado ya o no.</string>
+    <string name="rep_needs_attention">Requiere su atención</string>
+    <string name="rep_contract_value">Valor de los contratos</string>
+    <string name="rep_share_of_contract" formatted="false">% del contrato</string>
+    <string name="rep_kp_up">Lo cobrado sube un %1$s</string>
+    <string name="rep_kp_down">Lo cobrado baja un %1$s</string>
+    <string name="rep_kp_same">Lo cobrado se mantiene</string>
+    <string name="rep_kp_against">%1$s cobrados, frente a %2$s en el período anterior.</string>
+    <string name="rep_kp_only">%1$s cobrados</string>
+    <string name="rep_kp_no_prev">No hay nada en un período anterior con qué compararlo.</string>
+    <string name="rep_kp_none">No se recibió ningún pago en este período.</string>
+    <string name="rep_kp_kept">Le queda el %1$s de lo que cobra</string>
+    <string name="rep_kp_loss">Estos trabajos cuestan %1$s más de lo que valen</string>
+    <string name="rep_kp_costs">Los costos suman %1$s en contratos por %2$s.</string>
+    <string name="rep_kp_won">%1$d de %2$d presupuestos ganados</string>
+    <string name="rep_kp_won_body">Es el %1$s de los presupuestos de este período.</string>
+</resources>

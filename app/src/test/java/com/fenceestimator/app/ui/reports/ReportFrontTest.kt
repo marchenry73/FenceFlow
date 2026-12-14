@@ -1,0 +1,60 @@
+package com.fenceestimator.app.ui.reports
+
+import com.fenceestimator.app.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** The report's summary and statement say what the figures say, and no more. */
+class ReportFrontTest {
+
+    private val money: (Double) -> String = { "$" + "%.0f".format(it) }
+    private val totals = ReportTotals(
+        collected = 500.0, materialCost = 400.0, laborCost = 200.0, otherExpenses = 50.0,
+        jobsWon = 1, quotesSent = 4, contractValue = 1000.0
+    )
+
+    @Test
+    fun `a job not paid for yet is not a loss`() {
+        val unpaid = totals.copy(collected = 0.0)
+        assertEquals(350.0, unpaid.profit, 0.001)
+        assertEquals(35.0, unpaid.marginPercent, 0.001)
+        assertEquals("the statement adds up", unpaid.contractValue, unpaid.profit + unpaid.totalCost, 0.001)
+    }
+
+    @Test
+    fun `no contracts means no margin rather than a division by zero`() {
+        assertEquals(0.0, ReportTotals(materialCost = 10.0).marginPercent, 0.0)
+    }
+
+    @Test
+    fun `money in is compared only when there is something to compare with`() {
+        fun first(prev: PrevTotals, collected: Double = 500.0) =
+            keyPoints(totals.copy(collected = collected), prev, true, money).first()
+
+        val up = first(PrevTotals(comparable = true, collected = 400.0))
+        assertEquals(R.string.rep_kp_up, up.head)
+        assertEquals(listOf<Any>("25%"), up.headArgs)
+        assertEquals(listOf<Any>("$500", "$400"), up.bodyArgs)
+        assertEquals(false, first(PrevTotals(comparable = true, collected = 1000.0)).good)
+        assertEquals(R.string.rep_kp_no_prev, first(PrevTotals(comparable = true)).body)
+        assertEquals(R.string.rep_kp_no_prev, first(PrevTotals(comparable = false, collected = 400.0)).body)
+        assertEquals(R.string.rep_kp_none, first(PrevTotals(), collected = 0.0).body)
+    }
+
+    @Test
+    fun `a loss is said as one, and profit stays off a plan without it`() {
+        val loss = totals.copy(materialCost = 900.0)
+        assertTrue(keyPoints(loss, PrevTotals(), true, money).any { it.head == R.string.rep_kp_loss && it.headArgs == listOf<Any>("$150") })
+        val heads = keyPoints(loss, PrevTotals(), false, money).map { it.head }
+        assertTrue(R.string.rep_kp_loss !in heads && R.string.rep_kp_kept !in heads)
+    }
+
+    @Test
+    fun `the contract value counts the same jobs as the materials do`() {
+        val base = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
+        val vm = File(base, "com/fenceestimator/app/ui/reports/ReportsViewModel.kt").readText()
+        assertTrue("contractValue = jobs.filter { j -> j.isWon || j.cancelledAfterOrdering }.sumOf { contractOf(it) }" in vm)
+    }
+}

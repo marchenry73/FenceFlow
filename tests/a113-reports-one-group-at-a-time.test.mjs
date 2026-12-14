@@ -71,9 +71,10 @@ test("a tab follows the language, because it carries the heading's own key", () 
 });
 
 test("printing the business report selects its tab first", () => {
-  const r = region("$('bizPrintBtn').addEventListener", "window.print();");
+  const r = region("$('bizPrintBtn').addEventListener", "printReport('biz-printing'");
   assert.match(r, /showRepCat\('business'\)/,
     "the print path does not select the business tab, so it can print a display:none section -- a blank page reported as success");
+  assert.match(region("function printReport(", "$('repPrint')"), /window\.print\(\)/, "printReport no longer prints");
 });
 
 test("the range label says how many jobs it caught", () => {

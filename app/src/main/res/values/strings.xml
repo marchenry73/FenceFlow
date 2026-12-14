@@ -1266,7 +1266,7 @@
     <string name="rep_empty_no_shifts">No finished shifts in this range.</string>
     <string name="rep_shift_hrs_cost">%1$s hrs  %2$s</string>
     <string name="rep_showing_recent_shifts">Showing the 40 most recent of %1$d shifts.</string>
-    <string name="rep_profit_footnote">Profit here is money actually collected minus catalog material cost, clocked labor, and logged expenses. It doesn\'t include overhead like insurance, vehicles, or office costs.</string>
+    <string name="rep_profit_footnote">Profit here is the contract value of won jobs minus catalog material cost, clocked labor, and logged expenses. It doesn\'t include overhead like insurance, vehicles, or office costs.</string>
     <string name="rep_ok">OK</string>
     <string name="rep_collapse">Collapse %1$s</string>
     <string name="rep_expand">Expand %1$s</string>
@@ -1276,14 +1276,14 @@
     <string name="rep_col_amount">Amount</string>
     <string name="rep_collected_how">Every payment received in this date range, added up, less any refunds given back in the same range. A payment counts on the day the money arrived -- not the day the job was booked or finished.</string>
     <string name="rep_collected_caveat_empty">Nothing was received in this range. Money from jobs booked in this period but paid later will appear in the period it was paid.</string>
-    <string name="rep_profit_how">What you collected, less what the work cost you.</string>
+    <string name="rep_profit_how">The contract value of the jobs won, less what the work cost you. A job not paid for yet still counts.</string>
     <string name="rep_line_materials">Materials</string>
     <string name="rep_line_materials_sub">From the priced line items</string>
     <string name="rep_line_labour">Labour</string>
     <string name="rep_line_labour_sub">Approved crew hours only</string>
     <string name="rep_line_other_expenses_sub">Fuel, rentals, permits</string>
     <string name="rep_profit_caveat">This does not include overheads -- insurance, vehicles, tools, phone, office. It is profit on the work, not what the business made.</string>
-    <string name="rep_margin_how">Profit as a share of what you collected. Ten percent means ten cents of every dollar collected was left after the work was paid for.</string>
+    <string name="rep_margin_how">Profit as a share of the contract value. Ten percent means ten cents of every dollar charged is left after the work is paid for.</string>
     <string name="rep_margin_caveat">Same exclusions as profit: no overheads.</string>
     <string name="rep_jobs_won_how">Jobs in this range that the customer accepted or that are finished.</string>
     <string name="rep_close_rate_how">Of the %1$d quote(s) that went out in this range, %2$d became work.</string>

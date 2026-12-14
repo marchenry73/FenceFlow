@@ -1226,7 +1226,7 @@
     <string name="rep_empty_no_shifts">No hay turnos terminados en este rango.</string>
     <string name="rep_shift_hrs_cost">%1$s h  %2$s</string>
     <string name="rep_showing_recent_shifts">Mostrando los 40 más recientes de %1$d turnos.</string>
-    <string name="rep_profit_footnote">Aquí la ganancia es el dinero realmente cobrado menos el costo de materiales del catálogo, la mano de obra fichada y los gastos registrados. No incluye gastos generales como seguros, vehículos u oficina.</string>
+    <string name="rep_profit_footnote">Aquí la ganancia es el valor de los contratos ganados menos el costo de materiales del catálogo, la mano de obra fichada y los gastos registrados. No incluye gastos generales como seguros, vehículos u oficina.</string>
     <string name="rep_ok">Aceptar</string>
     <string name="rep_collapse">Contraer %1$s</string>
     <string name="rep_expand">Expandir %1$s</string>
@@ -1236,14 +1236,14 @@
     <string name="rep_col_amount">Monto</string>
     <string name="rep_collected_how">Todos los pagos recibidos en este rango de fechas, sumados, menos los reembolsos devueltos en el mismo rango. Un pago cuenta el día en que llegó el dinero, no el día en que se agendó o terminó el trabajo.</string>
     <string name="rep_collected_caveat_empty">No se recibió nada en este rango. El dinero de trabajos agendados en este periodo pero pagados después aparecerá en el periodo en que se pagó.</string>
-    <string name="rep_profit_how">Lo que cobraste, menos lo que te costó el trabajo.</string>
+    <string name="rep_profit_how">El valor de los contratos ganados, menos lo que le costó el trabajo. Un trabajo aún sin pagar también cuenta.</string>
     <string name="rep_line_materials">Materiales</string>
     <string name="rep_line_materials_sub">De las partidas con precio</string>
     <string name="rep_line_labour">Mano de obra</string>
     <string name="rep_line_labour_sub">Solo horas aprobadas de la cuadrilla</string>
     <string name="rep_line_other_expenses_sub">Combustible, alquileres, permisos</string>
     <string name="rep_profit_caveat">No incluye gastos generales: seguros, vehículos, herramientas, teléfono, oficina. Es la ganancia del trabajo, no lo que ganó el negocio.</string>
-    <string name="rep_margin_how">La ganancia como porcentaje de lo cobrado. Diez por ciento significa que quedaron diez centavos de cada dólar cobrado después de pagar el trabajo.</string>
+    <string name="rep_margin_how">La ganancia como porcentaje del valor de los contratos. Diez por ciento significa que quedan diez centavos de cada dólar facturado después de pagar el trabajo.</string>
     <string name="rep_margin_caveat">Mismas exclusiones que la ganancia: sin gastos generales.</string>
     <string name="rep_jobs_won_how">Trabajos en este rango que el cliente aceptó o que están terminados.</string>
     <string name="rep_close_rate_how">De los %1$d presupuesto(s) enviados en este rango, %2$d se convirtieron en trabajo.</string>

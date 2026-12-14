@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The front page of the Reports screen. -->
+<resources>
+    <string name="rep_face_title">Rapport d\'activité</string>
+    <string name="rep_at_a_glance">En un coup d\'œil</string>
+    <string name="rep_statement">Compte de résultat</string>
+    <string name="rep_statement_note">Chantiers gagnés sur cette période, à la valeur totale du contrat, déjà payés ou non.</string>
+    <string name="rep_needs_attention">À traiter</string>
+    <string name="rep_contract_value">Valeur des contrats</string>
+    <string name="rep_share_of_contract" formatted="false">% du contrat</string>
+    <string name="rep_kp_up">Encaissements en hausse de %1$s</string>
+    <string name="rep_kp_down">Encaissements en baisse de %1$s</string>
+    <string name="rep_kp_same">Encaissements stables</string>
+    <string name="rep_kp_against">%1$s encaissés, contre %2$s sur la période précédente.</string>
+    <string name="rep_kp_only">%1$s encaissés</string>
+    <string name="rep_kp_no_prev">Aucune période antérieure à laquelle comparer.</string>
+    <string name="rep_kp_none">Aucun paiement reçu sur cette période.</string>
+    <string name="rep_kp_kept">Il vous reste %1$s de ce que vous facturez</string>
+    <string name="rep_kp_loss">Ces chantiers coûtent %1$s de plus qu\'ils ne valent</string>
+    <string name="rep_kp_costs">Les coûts s\'élèvent à %1$s pour %2$s de contrats.</string>
+    <string name="rep_kp_won">%1$d devis gagnés sur %2$d</string>
+    <string name="rep_kp_won_body">Soit %1$s des devis de cette période.</string>
+</resources>
