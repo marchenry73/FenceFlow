@@ -24178,8 +24178,10 @@ async function sendHoaLetter(toHoa = false){
   const btns = [$('hoaSendBtn'), $('hoaSendDirectBtn')].filter(Boolean);
   btns.forEach(b => { b.disabled = true; });
   msg('hoaMsg', tr('hoaSendingMsg'), 'working');
+  let asked = false, sent = false;
   try {
     const { data: sess } = await db.auth.getSession();
+    asked = true;
     const res = await fetch(`${SUPA_URL}/functions/v1/hoa-letter`, {
       method:'POST',
       headers:{
@@ -24193,10 +24195,13 @@ async function sendHoaLetter(toHoa = false){
     if (!res.ok) {
       // The server's own sentence, not a generic one: it says which of the
       // half-dozen reasons this was refused, and most of them are fixable
-      // on the job itself.
-      msg('hoaMsg', body.error || tr('hoaCouldNotSendMsg'), 'err');
+      // on the job itself. A fault without a reason, or the function giving
+      // up half way (server_error), may come after the letter left.
+      const unsure = body.code === 'server_error' || (res.status >= 500 && !body.error);
+      msg('hoaMsg', unsure ? tr('hoaMaybeSentMsg', to) : (body.error || tr('hoaCouldNotSendMsg')), 'err');
       return;
     }
+    sent = true;
     // Where the server says it went, not where this page meant it to go.
     msg('hoaMsg', tr('hoaSentMsg', body.to || to), 'ok');
     /* Re-read the stamp so the marker is the SERVER's answer, not this
@@ -24215,7 +24220,10 @@ async function sendHoaLetter(toHoa = false){
       note.className = at ? 'sub ok' : 'sub';
     }
   } catch (e) {
-    msg('hoaMsg', tr('hoaCouldNotSendMsg'), 'err');
+    // Once it was asked for, no answer is not a no: saying "nothing was
+    // emailed" got the same letter sent twice. And a failed look at the date
+    // afterwards does not take "Sent" back.
+    if (!sent) msg('hoaMsg', asked ? tr('hoaMaybeSentMsg', to) : tr('hoaCouldNotSendMsg'), 'err');
   } finally {
     btns.forEach(b => { b.disabled = !canEdit(); });
   }
