@@ -248,3 +248,20 @@ function sampleDocArgs() {
     totalsHeading: 'p', totalsHtml: '<div></div>', approvalText: '',
   };
 }
+
+test('the fence type is in the reader\'s language, for every type the app has', () => {
+  const at = src.indexOf('const FENCE_WORDS=');
+  const words = src.slice(at, src.indexOf('\n};', at) + 3);
+  const fenceWord = new Function(words + '\n' + grab('fenceWord') + '\nreturn fenceWord;')();
+  const kt = readFileSync('app/src/main/java/com/fenceestimator/app/data/Entities.kt', 'utf8');
+  const types = /enum class FenceType \{([^}]*)\}/.exec(kt)[1].split(',').map(s => s.trim()).filter(t => t && t !== 'UNIVERSAL');
+  assert.ok(types.length >= 7, 'control: the list was read');
+  for (const t of types) for (const l of ['es', 'fr']) for (const s of [false, true])
+    assert.ok(fenceWord(t, l, s) && (t === 'COMPOSITE' || fenceWord(t, l, s) !== fenceWord(t, 'en', s)), `${l} ${t}`);
+  assert.equal(fenceWord('VINYL', 'es', true), 'vinilo');
+  assert.equal(fenceWord('VINYL', 'fr', true), 'en vinyle');
+  assert.equal(fenceWord('CHAIN_LINK', 'en'), 'Chain Link', 'English reads as it did');
+  assert.equal(fenceWord('NEW_KIND', 'es'), 'New Kind', 'an unknown type still says something');
+  assert.equal(fenceWord(null, 'fr'), '');
+  assert.equal((src.match(/fenceWord\(r\.type, LANG/g) || []).length, 3, 'the strip and both lines of the breakdown');
+});

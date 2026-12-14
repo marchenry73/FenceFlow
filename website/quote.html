@@ -1112,6 +1112,23 @@ async function load(){
   renderDecline();
 }
 
+/* The fence type in the reader's language: [on its own, after "Cerca de" /
+   "Clôture"]. A Spanish page said "Cerca de Vinyl". English, and a type this
+   list does not know yet, read the stored word. */
+const FENCE_WORDS={
+  es:{VINYL:['Vinilo','vinilo'],WOOD:['Madera','madera'],CHAIN_LINK:['Malla ciclónica','malla ciclónica'],
+    ALUMINUM:['Aluminio','aluminio'],ORNAMENTAL_IRON:['Hierro ornamental','hierro ornamental'],
+    SPLIT_RAIL:['Riel partido','riel partido'],COMPOSITE:['Compuesto','compuesto']},
+  fr:{VINYL:['Vinyle','en vinyle'],WOOD:['Bois','en bois'],CHAIN_LINK:['Grillage','en grillage'],
+    ALUMINUM:['Aluminium','en aluminium'],ORNAMENTAL_IRON:['Fer ornemental','en fer ornemental'],
+    SPLIT_RAIL:['À lisses','à lisses'],COMPOSITE:['Composite','en composite']},
+};
+function fenceWord(type, lang, inSentence){
+  const known=(FENCE_WORDS[lang]||{})[String(type||'').toUpperCase()];
+  if(known) return known[inSentence?1:0];
+  return String(type||'').replace(/_/g,' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+}
+
 // A run's length in feet -- typed measurement first, else the drawing's own
 // pixels at the job's calibration. Shared between the summary chips and the
 // per-run breakdown so the two numbers can never disagree with each other.
@@ -1251,13 +1268,11 @@ function render(){
 
   // The summary strip: fence type(s), total length, gate count -- the shape
   // of the whole job at a glance, before the per-run breakdown below.
-  const label=t=>String(t||'').replace(/_/g,' ').toLowerCase()
-    .replace(/\b\w/g,c=>c.toUpperCase());
   const runs=q.runs||[];
   const types=[];
   runs.forEach(r=>{
     if(r.teardown) return;
-    const t=label(r.type);
+    const t=fenceWord(r.type, LANG);
     if(t && types.indexOf(t)<0) types.push(t);
   });
   const { ft: totalFt, gates: totalGates } = installTotals(runs, q.pxPerFoot);
@@ -1289,8 +1304,8 @@ function render(){
           // because word order and the position of the unit are the
           // translator's to decide, not this expression's.
           +'<span><strong>'
-          +(r.teardown ? tr('scopeRemoveFence', esc(label(r.type)))
-                       : tr('scopeFenceType', esc(label(r.type))))
+          +(r.teardown ? tr('scopeRemoveFence', esc(fenceWord(r.type, LANG, true)))
+                       : tr('scopeFenceType', esc(fenceWord(r.type, LANG, true))))
           +'</strong>'
           +(r.finish?', '+esc(r.finish):'')
           +' — '+tr('scopeHeight', esc(r.heightFt))
