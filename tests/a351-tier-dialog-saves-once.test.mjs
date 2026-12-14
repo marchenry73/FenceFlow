@@ -140,5 +140,5 @@ test("PLANTED: without the guard a double tap writes two tiers with different sy
 
 test("the tier dialog's Save exists once and is wired to saveTierDialog once", () => {
   assert.equal([...SRC.matchAll(/id="tierDialogSave"/g)].length, 1);
-  assert.equal([...SRC.matchAll(/\$\('tierDialogSave'\)\.addEventListener\('click', saveTierDialog\);/g)].length, 1);
+  assert.equal([...SRC.matchAll(/\$\('tierDialogSave'\)\.addEventListener\('click', whileSaving\('tierOverlay', saveTierDialog\)\);/g)].length, 1);
 });

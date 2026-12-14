@@ -28696,7 +28696,7 @@ $('tierAdd').addEventListener('click', () => openTierDialog(null));
 $('tierAddStarter').addEventListener('click', addStarterTiers);
 $('tierDialogClose').addEventListener('click', () => $('tierOverlay').classList.remove('on'));
 $('tierOverlay').addEventListener('click', e => { if(e.target.id==='tierOverlay') $('tierOverlay').classList.remove('on'); });
-$('tierDialogSave').addEventListener('click', saveTierDialog);
+$('tierDialogSave').addEventListener('click', whileSaving('tierOverlay', saveTierDialog));
 $('tierDialogRetire').addEventListener('click', () => { if(openTier) retireTierRow(openTier.sync_id, openTier.name); });
 $('tplNew').addEventListener('click', () => openTplDialog(null));
 $('tplDialogClose').addEventListener('click', () => $('tplOverlay').classList.remove('on'));
@@ -28709,20 +28709,20 @@ $('tpl_fence_type').addEventListener('change', () => { tplSyncSpecFromDom(); tpl
 $('tpl_panel_w').addEventListener('input', () => {
   if(wizLockedSpacing($('tpl_fence_type').value)) $('tpl_spacing').value = $('tpl_panel_w').value;
 });
-$('tplDialogSave').addEventListener('click', saveTplDialog);
+$('tplDialogSave').addEventListener('click', whileSaving('tplOverlay', saveTplDialog));
 $('tplDialogRetire').addEventListener('click', () => { if(openTpl) retireTemplate(openTpl.sync_id); });
 
 $('catStartSeed').addEventListener('click', startFromSeedCatalog);
 $('catItemDialogClose').addEventListener('click', () => $('catItemOverlay').classList.remove('on'));
 $('catItemOverlay').addEventListener('click', e => { if(e.target.id==='catItemOverlay') $('catItemOverlay').classList.remove('on'); });
-$('catItemDialogSave').addEventListener('click', saveCatItemDialog);
+$('catItemDialogSave').addEventListener('click', whileSaving('catItemOverlay', saveCatItemDialog));
 $('ci_role').addEventListener('change', syncCatHeightField);
 $('catItemDialogRetire').addEventListener('click', () => { if(openCatItem) retireCatalogItem(openCatItem.sync_id, openCatItem.name); });
 
 $('supAdd').addEventListener('click', () => openSupplierDialog(null));
 $('supDialogClose').addEventListener('click', () => $('supOverlay').classList.remove('on'));
 $('supOverlay').addEventListener('click', e => { if(e.target.id==='supOverlay') $('supOverlay').classList.remove('on'); });
-$('supDialogSave').addEventListener('click', saveSupplierDialog);
+$('supDialogSave').addEventListener('click', whileSaving('supOverlay', saveSupplierDialog));
 $('supDialogRetire').addEventListener('click', retireSupplierDialog);
 
 $('jcAdd').addEventListener('click', addJobCost);
@@ -37023,7 +37023,7 @@ $('dkPointerBtn').addEventListener('click', () => {
 $('setupHiddenShowBtn').addEventListener('click', () => setSetupStepsDismissed(hiddenSetupKeys(), false));
 $('j_referral_source').addEventListener('change', () => onReferralPick('j_'));
 $('j_referral_other').addEventListener('input', () => onReferralTyped('j_'));
-$('saveEmp').addEventListener('click',saveEmp);
+$('saveEmp').addEventListener('click', whileSaving('empOverlay', saveEmp));
 $('e_pay_type').addEventListener('change',syncEmpPayNote);
 $('deleteEmp').addEventListener('click',deleteEmp);
 $('saveSettings').addEventListener('click',()=>outOfRange(
@@ -37078,6 +37078,21 @@ $('xpOverlay').addEventListener('click', e => { if(e.target.id === 'xpOverlay') 
 const SHEET_ESC_TYPING = 'textarea, select, [contenteditable=""], [contenteditable="true"], '
   + 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])'
   + ':not([type=reset]):not([type=range]):not([type=color]):not([type=file])';
+/* A sheet is not closed while it saves. The save finishes on what the sheet
+   holds by then: closed and opened on somebody else meanwhile, the first
+   person's invitation went out on the second one's crew record, and the second
+   sheet was shut on whatever had been typed. Escape presses Close, so it waits
+   too. Given back as soon as the sheet goes, not after the reload behind it. a652. */
+function whileSaving(overlayId, save){
+  return async () => {
+    const sheet = $(overlayId), close = sheet.querySelector('.sheet-head button');
+    const free = () => { close.disabled = false; seen.disconnect(); };
+    const seen = new MutationObserver(() => { if (!sheet.classList.contains('on')) free(); });
+    seen.observe(sheet, { attributes: true, attributeFilter: ['class'] });
+    close.disabled = true;
+    try { return await save(); } finally { free(); }
+  };
+}
 function sheetEscape(e){
   // e.repeat: a held key must not close the stacked sheets one after another.
   if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || e.isComposing) return;

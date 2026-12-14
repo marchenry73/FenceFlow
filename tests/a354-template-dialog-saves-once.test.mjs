@@ -156,5 +156,5 @@ test("PLANTED: without the guard a double tap sends two id-less saves (two templ
 
 test("the template dialog's Save exists once and is wired to saveTplDialog once", () => {
   assert.equal([...SRC.matchAll(/id="tplDialogSave"/g)].length, 1);
-  assert.equal([...SRC.matchAll(/\$\('tplDialogSave'\)\.addEventListener\('click', saveTplDialog\);/g)].length, 1);
+  assert.equal([...SRC.matchAll(/\$\('tplDialogSave'\)\.addEventListener\('click', whileSaving\('tplOverlay', saveTplDialog\)\);/g)].length, 1);
 });
