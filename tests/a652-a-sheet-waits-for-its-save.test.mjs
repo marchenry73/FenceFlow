@@ -37,7 +37,9 @@ test("the next sheet can be closed although the reload behind the save still run
   let done; const reload = new Promise((r) => { done = r; });
   const run = p.whileSaving("empOverlay", async () => { p.hide(); await reload; })();
   assert.equal(p.close.disabled, false, "freed the moment the sheet went");
-  p.close.disabled = false; done(); await run;
+  p.close.disabled = true;   // the next sheet is saving now
+  done(); await run;
+  assert.equal(p.close.disabled, true, "and the first save's end does not free the second sheet");
 });
 
 test("every sheet that saves by closing itself is wrapped, and its Close is the first button in its head", () => {

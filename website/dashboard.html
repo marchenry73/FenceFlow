@@ -37086,7 +37086,9 @@ const SHEET_ESC_TYPING = 'textarea, select, [contenteditable=""], [contenteditab
 function whileSaving(overlayId, save){
   return async () => {
     const sheet = $(overlayId), close = sheet.querySelector('.sheet-head button');
-    const free = () => { close.disabled = false; seen.disconnect(); };
+    // Once: by the time the reload ends, the next sheet may be saving.
+    let held = true;
+    const free = () => { if (held) { held = close.disabled = false; seen.disconnect(); } };
     const seen = new MutationObserver(() => { if (!sheet.classList.contains('on')) free(); });
     seen.observe(sheet, { attributes: true, attributeFilter: ['class'] });
     close.disabled = true;
