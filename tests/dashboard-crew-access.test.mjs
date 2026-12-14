@@ -108,6 +108,16 @@ test("jobHasCrew: the lead by sync id, or open extra crew -- nothing else", () =
   assert.equal(lib.jobHasCrew(null, []), false);
 });
 
+test("somebody who has left does not make a job crewed", () => {
+  const left = (sid) => sid === "GONE";
+  const extra = (...ids) => ids.map((id) => A({ employee_sync_id: id }));
+  assert.equal(lib.jobHasCrew({ sync_id: "J1", assigned_employee_sync_id: null }, extra("GONE"), left), false, "only a leaver as extra crew");
+  assert.equal(lib.jobHasCrew({ sync_id: "J1", assigned_employee_sync_id: "GONE" }, [], left), false, "the lead has left");
+  assert.equal(lib.jobHasCrew({ sync_id: "J1", assigned_employee_sync_id: "GONE" }, extra("E2"), left), true, "somebody else is on it");
+  assert.equal(lib.jobHasCrew({ sync_id: "J1", assigned_employee_sync_id: "WHO" }, [], left), true, "a person not known to have left");
+  assert.match(src, /!jobHasCrew\(j, jobAssignments, sid => workerBySync\(sid\)\?\.is_active === false\)/, "the warning asks");
+});
+
 test("PLANTED FAILURE: the old predicate (assigned_employee_id, which nothing writes) fails this table", () => {
   // What renderDash used to ask: "is assigned_employee_id empty?".
   const old = (job) => !!job.assigned_employee_id;
@@ -122,7 +132,7 @@ test("the Needs-attention rule and the calendar ask the new helpers, not the dea
   const dash = code(grab("renderDash"));
   const rule = dash.slice(dash.indexOf("alertOn('unassigned_scheduled')"), dash.indexOf("key:'unassigned_scheduled:'"));
   assert.ok(rule.length > 0, "the rule is still there to check");
-  assert.match(rule, /jobHasCrew\(j, jobAssignments\)/);
+  assert.match(rule, /jobHasCrew\(j, jobAssignments, /);
   assert.doesNotMatch(rule, /assigned_employee_id\b/);
   const cal = code(grab("renderCal"));
   assert.match(cal, /jobCrewList\(j, jobAssignments, workerBySync\)/);
