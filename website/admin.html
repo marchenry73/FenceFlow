@@ -708,7 +708,7 @@
     <section id="view-releases" style="display:none">
       <div class="panel">
         <h2 style="margin-top:0" data-t="releasesHead">Releases</h2>
-        <p class="sub" data-t="releasesSub">What has shipped — publish a new one from the CLI, not here. A limited release can be promoted to everyone from this page.</p>
+        <p class="sub" data-t="releasesSub">What has shipped. New versions are published from the computer, not here. A limited release can be promoted to everyone from this page.</p>
         <div class="scroll">
           <table class="cards">
             <thead><tr><th data-t="colVersion">Version</th><th data-t="colNotes">Notes</th><th data-t="colUpdate">Update</th><th data-t="colAudience">Audience</th><th class="nowrap" data-t="colPublished">Published</th><th></th></tr></thead>
@@ -1457,7 +1457,7 @@ const TL = {
     crashSeenOn:'Seen on', crashMerged:'%s wordings of the same problem, counted together.',
 
     releasesHead:'Releases',
-    releasesSub:'What has shipped — publish a new one from the CLI, not here. A limited release can be promoted to everyone from this page.',
+    releasesSub:'What has shipped. New versions are published from the computer, not here. A limited release can be promoted to everyone from this page.',
     colNotes:'Notes', colUpdate:'Update', colAudience:'Audience', colPublished:'Published',
     releaseNoneYet:'No releases recorded yet.', releaseEveryone:'Everyone', releaseLimited:'Limited',
     releaseNoCompaniesNamed:'no companies named -- visible to nobody',
@@ -1468,10 +1468,10 @@ const TL = {
     driftHead:'Pricing drift',
     driftSub:'Where the office\'s price and the phone\'s on-site price disagreed on the same job.',
     colJob:'Job', colHowFarApart:'How far apart', colEngines:'Engines', colNoted:'Noted',
-    driftNoteBody:'You can see every company\'s rows here -- %s grants a platform admin %s. So an empty table means no disagreement has ever been recorded, NOT that one is being hidden from you. A row is written only when the phone re-prices a job the OFFICE priced and gets a different total, so nothing can appear here until jobs are priced from the office: on 21 October 2026 none ever had been, every job reading %s instead. Marking a row seen is still company-scoped (%s, the OWNER or MANAGER of that company), so another company\'s row can be read here but not changed.',
+    driftNoteBody:'Every company\'s differences are listed here. A row is written only when a phone works out again a price the office set, and gets a different total. An empty list means none has been recorded. Mark seen takes a row off the list.',
     driftNoneVisible:'Nothing visible to this account.', driftApart:'%s apart',
     driftMarkFailed:'Could not mark it: %s',
-    driftMarkNoRowsMsg:'Not marked -- the write matched no row. pricing_drift has no admin update policy yet, only one scoped to that company\'s own owner or manager, so a platform admin can see this row but cannot change it (see the note above). It needs that policy added before this button can work on another company\'s row.',
+    driftMarkNoRowsMsg:'Not marked. Sign in again, then retry.',
 
     accountHead:'Account', accountSub:'Your own sign-in to this console — password and two-factor.',
     mfaChecking:'Checking…',
@@ -1520,8 +1520,8 @@ const TL = {
     copySetupCodeCopied:'Setup code copied.', copyCodeFallback:'Code: %s',
     copyIdCopied:'Copied', copyIdFailed:'Copy failed',
 
-    adminFlagButNoAccess:'This account is marked as platform staff, but the server still refuses the platform data. is_platform_admin() also requires the one address it names and a second factor that is still fresh on the server, so the console is NOT opened: every panel behind it would read zero rather than say it could not see. Signed in as %s.',
-    platformBlindNotVisible:'This account cannot see the platform data. No company came back AND is_platform_admin() answers no on the server, so this is not "no customers" -- it is "nothing is being shown to you". Nothing on this page is a count of anything.',
+    adminFlagButNoAccess:'This account is marked as platform staff, but the server still refuses it the platform data. Only one address may use this console, and its 2-step code has to be recent. The console is not opened, because every panel would read zero. Sign out and sign in again with your code. Signed in as %s.',
+    platformBlindNotVisible:'The server is not showing this account any platform data. That does not mean there are no customers, and no number on this page can be trusted. Sign out and sign in again with your code.',
     platformBlindProbeFailed:'No company came back, and whether this account may see the platform could not be checked: %s. So nothing on this page is a count of anything.',
     adminNoDevCopy:'This is the /dev/ copy of the platform console, and it points at the LIVE database -- there is one Supabase project. The dev office limits itself to sandbox companies; this console cannot, because the platform itself is what it administers. It refuses to open here. Use the live console.',
     emNothingSent:'Nothing was sent. Your subject and message have been left exactly as they are and the send id is kept, so you can send again once the reason below is dealt with.',
@@ -1530,7 +1530,7 @@ const TL = {
     releaseAudienceUnread:'which companies could not be read',
     crashLoadError:'The crash summary could not be read, so this is not "no crashes" -- it is no answer at all: %s',
     unverifiedDroppedUnread:'What the flood guard discarded could not be read (%s), so this panel is not saying nothing was dropped -- it is saying nothing.',
-    crashMarkSeenDidNothing:'Nothing changed. This crash is still unhandled, so Mark seen did not take effect -- most likely this account no longer satisfies is_platform_admin() on the server. It has NOT been marked.',
+    crashMarkSeenDidNothing:'Not marked: the server did not accept the change, and this crash is still unhandled. Sign out, sign in again with your code, and try once more.',
     crashMarkSeenUnconfirmed:'That may or may not have been marked: re-reading the crash rows did not answer, so treat this one as still open until the list shows it handled.',
   },
   es: {
@@ -1810,7 +1810,7 @@ const TL = {
     crashSeenOn:'Visto en', crashMerged:'%s formas de escribir el mismo problema, contadas juntas.',
 
     releasesHead:'Versiones',
-    releasesSub:'Lo que se ha publicado — publique una nueva desde la CLI, no aquí. Una versión limitada se puede promover a todos desde esta página.',
+    releasesSub:'Lo que se ha publicado. Las versiones nuevas se publican desde la computadora, no aquí. Una versión limitada se puede promover a todos desde esta página.',
     colNotes:'Notas', colUpdate:'Actualización', colAudience:'Audiencia', colPublished:'Publicada',
     releaseNoneYet:'Todavía no hay versiones registradas.', releaseEveryone:'Todos', releaseLimited:'Limitada',
     releaseNoCompaniesNamed:'no se nombró ninguna empresa — visible para nadie',
@@ -1821,10 +1821,10 @@ const TL = {
     driftHead:'Diferencia de precios',
     driftSub:'Dónde el precio de la oficina y el precio del teléfono en el sitio no coincidieron en el mismo trabajo.',
     colJob:'Trabajo', colHowFarApart:'Qué tan lejos', colEngines:'Motores', colNoted:'Notado',
-    driftNoteBody:'Aquí puede ver las filas de todas las empresas -- %s le concede a un administrador de plataforma %s. Por eso una tabla vacía significa que nunca se ha registrado ningún desacuerdo, NO que se le esté ocultando alguno. Una fila se escribe solo cuando el teléfono vuelve a calcular el precio de un trabajo que cotió la OFICINA y obtiene un total distinto, así que nada puede aparecer aquí hasta que los trabajos se coticen desde la oficina: al 21 de octubre de 2026 ninguno lo había sido, todos con %s. Marcar una fila como vista sigue limitado a la empresa (%s, el DUEÑO o GERENTE de esa empresa), así que la fila de otra empresa se puede leer aquí pero no cambiar.',
+    driftNoteBody:'Aquí se ven las diferencias de todas las empresas. Una fila se escribe solo cuando un teléfono vuelve a calcular un precio fijado por la oficina y obtiene un total distinto. Una lista vacía significa que no se ha registrado ninguna. Marcar visto quita la fila de la lista.',
     driftNoneVisible:'Nada visible para esta cuenta.', driftApart:'%s de diferencia',
     driftMarkFailed:'No se pudo marcar: %s',
-    driftMarkNoRowsMsg:'No se marcó -- la escritura no coincidió con ninguna fila. pricing_drift todavía no tiene una política de actualización para el administrador, solo una limitada al propio dueño o gerente de esa empresa, así que un administrador de la plataforma puede ver esta fila pero no puede cambiarla (vea la nota de arriba). Hace falta agregar esa política para que este botón funcione en la fila de otra empresa.',
+    driftMarkNoRowsMsg:'No se marcó. Inicie sesión de nuevo y reintente.',
 
     accountHead:'Cuenta', accountSub:'Su propio inicio de sesión en esta consola — contraseña y verificación en dos pasos.',
     mfaChecking:'Comprobando…',
@@ -1873,8 +1873,8 @@ const TL = {
     copySetupCodeCopied:'Código de configuración copiado.', copyCodeFallback:'Código: %s',
     copyIdCopied:'Copiado', copyIdFailed:'No se pudo copiar',
 
-    adminFlagButNoAccess:'Esta cuenta está marcada como personal de la plataforma, pero el servidor sigue negando los datos de la plataforma. is_platform_admin() también exige la única dirección que nombra y un segundo factor aún reciente en el servidor, así que la consola NO se abre: cada panel detrás de ella mostraría cero en lugar de decir que no podía ver. Sesión de %s.',
-    platformBlindNotVisible:'Esta cuenta no puede ver los datos de la plataforma. No volvió ninguna empresa Y is_platform_admin() responde no en el servidor, así que esto no es «sin clientes», es «no se le está mostrando nada». Nada en esta página es el recuento de nada.',
+    adminFlagButNoAccess:'Esta cuenta está marcada como personal de la plataforma, pero el servidor sigue negándole los datos. Solo una dirección puede usar esta consola, y su código de 2 pasos tiene que ser reciente. La consola no se abre, porque todos los paneles mostrarían cero. Cierre la sesión y entre de nuevo con su código. Sesión de %s.',
+    platformBlindNotVisible:'El servidor no le está mostrando a esta cuenta ningún dato de la plataforma. Eso no significa que no haya clientes, y ningún número de esta página es fiable. Cierre la sesión y entre de nuevo con su código.',
     platformBlindProbeFailed:'No volvió ninguna empresa, y no se pudo comprobar si esta cuenta puede ver la plataforma: %s. Así que nada en esta página es el recuento de nada.',
     adminNoDevCopy:'Esta es la copia /dev/ de la consola de plataforma, y apunta a la base de datos REAL: hay un solo proyecto de Supabase. La oficina de dev se limita a empresas de prueba; esta consola no puede, porque administra la plataforma misma. Se niega a abrirse aquí. Use la consola real.',
     emNothingSent:'No se envió nada. Su asunto y su mensaje quedaron exactamente como estaban y se conserva el identificador de envío, así que puede enviar de nuevo cuando resuelva el motivo indicado abajo.',
@@ -1883,7 +1883,7 @@ const TL = {
     releaseAudienceUnread:'no se pudo leer qué empresas',
     crashLoadError:'No se pudo leer el resumen de fallos, así que esto no es «sin fallos», es ninguna respuesta: %s',
     unverifiedDroppedUnread:'No se pudo leer lo que descartó el límite contra avalanchas (%s), así que este panel no dice que no se descartó nada: no dice nada.',
-    crashMarkSeenDidNothing:'Nada cambió. Este fallo sigue sin atender, así que «Marcar visto» no tuvo efecto; lo más probable es que esta cuenta ya no cumpla is_platform_admin() en el servidor. NO se ha marcado.',
+    crashMarkSeenDidNothing:'No se marcó: el servidor no aceptó el cambio y este fallo sigue sin atender. Cierre la sesión, entre de nuevo con su código e inténtelo otra vez.',
     crashMarkSeenUnconfirmed:'Puede que se haya marcado o no: volver a leer las filas de fallos no dio respuesta, así que trate este como abierto hasta que la lista lo muestre atendido.',
   },
   fr: {
@@ -2163,7 +2163,7 @@ const TL = {
     crashSeenOn:'Vu sur', crashMerged:'%s formulations du même problème, comptées ensemble.',
 
     releasesHead:'Versions',
-    releasesSub:'Ce qui a été publié — publiez-en une nouvelle depuis la CLI, pas ici. Une version limitée peut être promue à tout le monde depuis cette page.',
+    releasesSub:'Ce qui a été publié. Les nouvelles versions sont publiées depuis l\'ordinateur, pas ici. Une version limitée peut être promue à tout le monde depuis cette page.',
     colNotes:'Notes', colUpdate:'Mise à jour', colAudience:'Public', colPublished:'Publiée',
     releaseNoneYet:'Aucune version enregistrée pour l\'instant.', releaseEveryone:'Tout le monde', releaseLimited:'Limitée',
     releaseNoCompaniesNamed:'aucune entreprise nommée — visible pour personne',
@@ -2174,10 +2174,10 @@ const TL = {
     driftHead:'Écart de prix',
     driftSub:'Où le prix du bureau et le prix du téléphone sur place n\'étaient pas d\'accord sur le même chantier.',
     colJob:'Chantier', colHowFarApart:'Écart', colEngines:'Moteurs', colNoted:'Noté',
-    driftNoteBody:'Vous voyez ici les lignes de toutes les entreprises -- %s accorde à un admin-plateforme %s. Une table vide signifie donc qu\'aucun désaccord n\'a jamais été enregistré, et NON qu\'on vous en cache un. Une ligne n\'est écrite que lorsque le téléphone recalcule le prix d\'un chantier chiffré par le BUREAU et obtient un total différent, donc rien ne peut apparaître ici tant que les chantiers ne sont pas chiffrés depuis le bureau : au 21 octobre 2026 aucun ne l\'avait été, tous affichant %s. Marquer une ligne comme vue reste limité à l\'entreprise (%s, le PROPRIÉTAIRE ou le GÉRANT de cette entreprise), donc la ligne d\'une autre entreprise se lit ici mais ne se modifie pas.',
+    driftNoteBody:'Les écarts de toutes les entreprises sont listés ici. Une ligne n\'est écrite que lorsqu\'un téléphone recalcule un prix fixé par le bureau et obtient un total différent. Une liste vide signifie qu\'aucun n\'a été enregistré. Marquer vu retire la ligne de la liste.',
     driftNoneVisible:'Rien de visible pour ce compte.', driftApart:'%s d\'écart',
     driftMarkFailed:'Impossible de marquer : %s',
-    driftMarkNoRowsMsg:'Non marqué -- l\'écriture n\'a touché aucune ligne. pricing_drift n\'a pas encore de politique de mise à jour pour l\'administrateur, seulement une limitée au propriétaire ou au gérant de cette entreprise, donc un administrateur de la plateforme peut voir cette ligne mais ne peut pas la modifier (voir la note ci-dessus). Il faut ajouter cette politique pour que ce bouton fonctionne sur la ligne d\'une autre entreprise.',
+    driftMarkNoRowsMsg:'Non marqué. Reconnectez-vous, puis réessayez.',
 
     accountHead:'Compte', accountSub:'Votre propre connexion à cette console — mot de passe et vérification en deux étapes.',
     mfaChecking:'Vérification…',
@@ -2226,8 +2226,8 @@ const TL = {
     copySetupCodeCopied:'Code de configuration copié.', copyCodeFallback:'Code : %s',
     copyIdCopied:'Copié', copyIdFailed:'Échec de la copie',
 
-    adminFlagButNoAccess:'Ce compte est marqué comme personnel de la plateforme, mais le serveur refuse toujours les données de la plateforme. is_platform_admin() exige aussi la seule adresse qu\'elle nomme et un second facteur encore récent côté serveur : la console n\'est donc PAS ouverte, car chaque panneau derrière elle afficherait zéro au lieu de dire qu\'il ne pouvait pas voir. Session de %s.',
-    platformBlindNotVisible:'Ce compte ne peut pas voir les données de la plateforme. Aucune entreprise n\'est revenue ET is_platform_admin() répond non côté serveur : ce n\'est donc pas « aucun client », c\'est « on ne vous montre rien ». Rien sur cette page n\'est le compte de quoi que ce soit.',
+    adminFlagButNoAccess:'Ce compte est marqué comme personnel de la plateforme, mais le serveur lui refuse toujours les données. Une seule adresse peut utiliser cette console, et son code en 2 étapes doit être récent. La console n\'est pas ouverte, car tous les panneaux afficheraient zéro. Déconnectez-vous et reconnectez-vous avec votre code. Session de %s.',
+    platformBlindNotVisible:'Le serveur ne montre aucune donnée de la plateforme à ce compte. Cela ne veut pas dire qu\'il n\'y a pas de clients, et aucun chiffre de cette page n\'est fiable. Déconnectez-vous et reconnectez-vous avec votre code.',
     platformBlindProbeFailed:'Aucune entreprise n\'est revenue, et il a été impossible de vérifier si ce compte peut voir la plateforme : %s. Rien sur cette page n\'est donc le compte de quoi que ce soit.',
     adminNoDevCopy:'Ceci est la copie /dev/ de la console de plateforme, et elle pointe vers la base de données RÉELLE : il n\'y a qu\'un projet Supabase. Le bureau de dev se limite aux entreprises de test ; cette console ne peut pas, puisque c\'est la plateforme elle-même qu\'elle administre. Elle refuse de s\'ouvrir ici. Utilisez la console réelle.',
     emNothingSent:'Rien n\'a été envoyé. Votre objet et votre message sont restés exactement tels quels et l\'identifiant d\'envoi est conservé : vous pouvez renvoyer dès que la raison ci-dessous est réglée.',
@@ -2236,7 +2236,7 @@ const TL = {
     releaseAudienceUnread:'impossible de lire quelles entreprises',
     crashLoadError:'Le résumé des plantages n\'a pas pu être lu : ce n\'est donc pas « aucun plantage », c\'est aucune réponse : %s',
     unverifiedDroppedUnread:'Ce que le garde-fou anti-afflux a écarté n\'a pas pu être lu (%s) : ce panneau ne dit donc pas que rien n\'a été écarté, il ne dit rien.',
-    crashMarkSeenDidNothing:'Rien n\'a changé. Ce plantage est toujours non traité : « Marquer vu » n\'a donc pas pris effet -- le plus probable est que ce compte ne satisfait plus is_platform_admin() côté serveur. Il n\'a PAS été marqué.',
+    crashMarkSeenDidNothing:'Non marqué : le serveur n\'a pas accepté le changement et ce plantage reste non traité. Déconnectez-vous, reconnectez-vous avec votre code, puis réessayez.',
     crashMarkSeenUnconfirmed:'Cela a pu être marqué ou non : la relecture des lignes de plantage n\'a pas répondu. Traitez celui-ci comme encore ouvert jusqu\'à ce que la liste le montre traité.',
   },
 };
@@ -3776,14 +3776,7 @@ function auditCsv(){
 }
 
 async function loadDrift() {
-  // pricing_drift's own policy reads "company_id = current_company_id() and
-  // your role is OWNER or MANAGER" -- built for a fencing company looking at
-  // its own drift, with no is_platform_admin() clause the way companies,
-  // app_errors and the setup codes all have. So this can only ever return
-  // rows this admin account's own company (if it has one) is allowed to see,
-  // never the whole platform's. That gap is named for what it is in the
-  // panel itself rather than papered over with a query that looks complete
-  // and is not.
+  // Staff read every company's rows (pricing_drift_admin_read).
   const { data, error } = await db.from('pricing_drift')
     // office_total and phone_total are still selected because the gap is
     // computed from them, and the difference cannot be derived without both.
@@ -5152,22 +5145,10 @@ function renderReleases() {
 
 /* ----------------------------------------------------- pricing drift ---- */
 function renderDrift() {
-  // Every <code> segment travels as its own %s argument so the six identifiers
-  // inside them -- table, function and policy names a person would actually
-  // grep the migrations for -- are never touched by translation, only the
-  // English prose explaining them.
-  // CORRECTED 21 October 2026. This note used to say that a platform-admin
-  // read policy did not exist and that the panel could therefore only ever
-  // be empty. pricing_drift_admin_read DOES exist -- using
-  // (is_platform_admin()) -- so the emptiness had a completely different
-  // cause, and the note was sending whoever read it to go and fix the wrong
-  // thing. The real cause: no job in the product has ever been priced by the
-  // office, so the branch in JobSync that writes a drift row has never been
-  // reached. Checked the same day: priced_by was APP on 23 jobs, blank on 13,
-  // OFFICE on none.
-  $('driftNote').innerHTML = tr('driftNoteBody',
-    '<code>pricing_drift_admin_read</code>', '<code>using (is_platform_admin())</code>',
-    '<code>priced_by = APP</code>', '<code>pricing_drift_update</code>');
+  // Plain words only: this note used to carry policy names and to say another
+  // company's row could not be changed, which stopped being true on 13 December
+  // 2026 (supabase_admin_drift_mark_seen_patch.sql). a647.
+  $('driftNote').textContent = tr('driftNoteBody');
 
   // The note above says, in so many words, that an empty table means no
   // disagreement has ever been recorded and NOT that one is being hidden.
@@ -5207,11 +5188,17 @@ function renderDrift() {
       esc(tr('driftApart', money(gap))) + (base > 0.005 ? ' (' + pct.toFixed(1) + '%)' : '') + '</span>';
   };
 
+  // The company by name. Its id only when the list of companies does not have
+  // it (removed, or that read failed). The customer stays out of it: only the
+  // job's id is shown here, the same reason the totals are not.
+  const driftCompany = (r) => (clients.find(c => c.id === r.company_id) || {}).name
+    || (r.company_id || '').slice(0, 8) + '…';
+
   // r.office_engine / r.phone_engine are raw stored identifiers (which pricing
   // engine ran), not labels -- esc()'d like a company name, never tr()'d.
   $('driftRows').innerHTML = drift.map(r => `
     <tr>
-      <td class="nowrap" title="${esc(r.company_id)}">${esc((r.company_id || '').slice(0, 8))}…</td>
+      <td title="${esc(r.company_id)}">${esc(driftCompany(r))}</td>
       <td class="nowrap" title="${esc(r.job_sync_id)}">${esc((r.job_sync_id || '').slice(0, 8))}…</td>
       <td>${driftGap(r)}</td>
       <td>${esc(r.office_engine)} / ${esc(r.phone_engine)}</td>
@@ -5222,20 +5209,10 @@ function renderDrift() {
   document.querySelectorAll('[data-drift-seen]').forEach(b =>
     b.addEventListener('click', async () => {
       // .select('id') so this is judged on what it actually changed, not on
-      // the absence of an error -- pricing_drift carries an admin SELECT
-      // policy (pricing_drift_admin_read, using (is_platform_admin())) but no
-      // admin UPDATE policy at all. The only UPDATE policy is
-      // pricing_drift_update: company_id = current_company_id() and the
-      // caller's role is OWNER or MANAGER, scoped to that company's own
-      // account, never a platform admin's. Confirmed live, with a positive
-      // control (an admin session that DOES succeed writing companies in the
-      // same probe): clicking this on another company's row matches zero
-      // rows, no error, no data -- exactly a real success's shape. Latent only
-      // because pricing_drift held no rows at the time; it bites on the first
-      // drift row belonging to a company other than the admin's own. See
-      // tests/a12-admin-drift-mark-seen-zero-rows.test.mjs and the additive,
-      // unapplied policy in supabase_admin_drift_mark_seen_patch.sql -- until
-      // that runs, this correctly refuses rather than silently doing nothing.
+      // the absence of an error. Staff may mark any company's row since 13
+      // December 2026 (pricing_drift_admin_update), but that rule also asks
+      // for a recent second factor, and without one the write matches no row
+      // and says nothing. a12.
       const { data, error } = await db.from('pricing_drift')
         .update({ seen_at: new Date().toISOString() }).eq('id', b.dataset.driftSeen).select('id');
       // Said out loud. It used to fail silently, which leaves the row looking

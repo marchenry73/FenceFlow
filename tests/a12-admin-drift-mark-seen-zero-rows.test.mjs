@@ -141,9 +141,9 @@ function buildRenderDrift(fnSrc, { driftRows, updateResult }) {
   const loadDrift = async () => { loadDriftCalls.count++; };
   let drift = driftRows;
   const renderDrift = new Function(
-    "$", "tr", "esc", "money", "day", "document", "db", "drift", "loadDrift", "renderAttention",
+    "$", "tr", "esc", "money", "day", "document", "db", "drift", "loadDrift", "renderAttention", "clients",
     fnSrc + "\nreturn renderDrift;"
-  )($, tr, esc, money, day, document, db, drift, loadDrift, () => {});
+  )($, tr, esc, money, day, document, db, drift, loadDrift, () => {}, []);
   renderDrift();
   return { renderDrift, buttons, db, loadDriftCalls };
 }

@@ -395,7 +395,7 @@ object AdminRepository {
                 filter { eq("id", id) }
                 select(Columns.raw("id"))
             }.decodeList<IdRow>()
-        if (changed.isEmpty()) error("Not marked. The database still lets a company mark only its own differences.")
+        if (changed.isEmpty()) error("Not marked. Sign in again with your code, then retry.")
     }
 
     // ------------------------------------------------- company access
