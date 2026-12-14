@@ -4848,6 +4848,7 @@
           <label for="j_opted_out" data-t="jobOptedOut" style="margin:0">Do not send follow-up emails to this customer</label>
         </div>
         <div id="j_opted_out_when" class="muted" style="font-size:12px;margin-top:2px"></div>
+        <div id="j_review_sent_when" class="muted" style="font-size:12px;margin-top:2px"></div>
         <div><label data-t="jobLabelReferral" for="j_referral_source">How they found us</label><select id="j_referral_source"></select>
           <input id="j_referral_other" style="display:none;margin-top:6px" data-t="refOtherPh" placeholder="Where did they hear about you?"></div>
       </div>
@@ -5182,6 +5183,7 @@
       </div>
       <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button class="btn btn-sm" id="hoaSendBtn" data-t="hoaSendBtn">Email HOA details to the customer</button>
+        <button class="btn btn-sm btn-grey" id="hoaSendDirectBtn" type="button" data-t="hoaSendDirectBtn">Email the details to the HOA</button>
         <span class="sub" id="hoaSentNote"></span>
       </div>
       <div class="sub" id="hoaMsg"></div>
@@ -24148,27 +24150,33 @@ function officePricingErrorMessage(status, body){
 /** The one place this page calls price-job. Built from the caller's own
     session -- never a service key -- so RLS and company_allowed hold exactly
     as they do for every other request this page makes. */
-/* Emails the HOA details to the CUSTOMER, for them to forward.
+/* Emails the HOA details to the CUSTOMER, for them to forward, or with `toHoa`
+   the same letter to the association's own address on the job (as the phone
+   does). The two are separate buttons, so neither can go out as the other.
    Asks first, because this puts a letter in a customer's inbox: the office
    should never send one by brushing a button. The caller's own session goes
    up, exactly as callPriceJob below -- never a service key -- so the function
    reads the job under this person's row security and refuses anything that is
    not theirs. */
-async function sendHoaLetter(){
+async function sendHoaLetter(toHoa = false){
   if (!openJob || !canEdit()) return;
   const job = openJob;   // the job asked about, whatever is open when it answers
-  const to = (job.email || '').trim();
-  if (!to) { msg('hoaMsg', tr('hoaNoEmailMsg'), 'err'); return; }
+  const to = ((toHoa ? job.hoa_email : job.email) || '').trim();
+  // The server sends to the SAVED address, so an address typed and not saved
+  // yet is said here instead of writing to the old one.
+  if (toHoa && ($('j_hoa_email')?.value || '').trim() !== to) { msg('hoaMsg', tr('hoaSaveFirstMsg'), 'err'); return; }
+  if (!to) { msg('hoaMsg', tr(toHoa ? 'hoaNoHoaEmailMsg' : 'hoaNoEmailMsg'), 'err'); return; }
 
   const ok = await ask({
     title: tr('hoaAskTitle'),
-    body: tr('hoaAskBody', to),
+    body: tr(toHoa ? 'hoaAskDirectBody' : 'hoaAskBody', to),
     confirmLabel: tr('hoaAskSendBtn'),
   });
   if (!ok) return;
 
-  const btn = $('hoaSendBtn');
-  if (btn) btn.disabled = true;
+  // Both: a second letter must not start while the first is still going.
+  const btns = [$('hoaSendBtn'), $('hoaSendDirectBtn')].filter(Boolean);
+  btns.forEach(b => { b.disabled = true; });
   msg('hoaMsg', tr('hoaSendingMsg'), 'working');
   try {
     const { data: sess } = await db.auth.getSession();
@@ -24179,7 +24187,7 @@ async function sendHoaLetter(){
         Authorization:`Bearer ${sess?.session?.access_token}`,
         apikey: window.FENCEFLOW_CONFIG.SUPABASE_KEY,
       },
-      body: JSON.stringify({ job_sync_id: job.sync_id }),
+      body: JSON.stringify({ job_sync_id: job.sync_id, recipient: toHoa ? 'hoa' : 'customer' }),
     });
     const body = await res.json().catch(()=>({}));
     if (!res.ok) {
@@ -24189,7 +24197,8 @@ async function sendHoaLetter(){
       msg('hoaMsg', body.error || tr('hoaCouldNotSendMsg'), 'err');
       return;
     }
-    msg('hoaMsg', tr('hoaSentMsg', to), 'ok');
+    // Where the server says it went, not where this page meant it to go.
+    msg('hoaMsg', tr('hoaSentMsg', body.to || to), 'ok');
     /* Re-read the stamp so the marker is the SERVER's answer, not this
        page's assumption. The function reports whether it managed to stamp
        (the email goes first, and a failed stamp is logged rather than
@@ -24208,7 +24217,7 @@ async function sendHoaLetter(){
   } catch (e) {
     msg('hoaMsg', tr('hoaCouldNotSendMsg'), 'err');
   } finally {
-    if (btn) btn.disabled = !canEdit();
+    btns.forEach(b => { b.disabled = !canEdit(); });
   }
 }
 
@@ -25632,8 +25641,7 @@ async function showJob(id){
   // real lead source with nobody having touched the field.
   fillReferralOptions('j_referral_source', openJob.referral_source);
   J_TEXT.forEach(k=>{const el=$('j_'+k); if(el) el.value=openJob[k]||'';});
-  const hoaBtn = $('hoaSendBtn');
-  if (hoaBtn) hoaBtn.disabled = !canEdit();
+  for (const id of ['hoaSendBtn', 'hoaSendDirectBtn']) if ($(id)) $(id).disabled = !canEdit();
 
   // A safety answer, so it is a real edit: saved with the sheet, pushed to
   // every device, and never written as a side effect of opening the job.
@@ -25774,6 +25782,13 @@ function paintJobReadouts(){
   const optedWhen = $('j_opted_out_when');
   if (optedWhen) optedWhen.textContent = openJob.opted_out_at
     ? tr('jobOptedOutSince', d(openJob.opted_out_at).toLocaleDateString(dateLocale()))
+    : '';
+  // The automatic review request, so nobody asks the same customer twice. The
+  // phone's job page says the same. Nothing is said while none has gone: this
+  // sheet cannot tell whether one is going to.
+  const reviewWhen = $('j_review_sent_when');
+  if (reviewWhen) reviewWhen.textContent = openJob.review_email_sent_at
+    ? tr('jobReviewSentOn', d(openJob.review_email_sent_at).toLocaleDateString(dateLocale()))
     : '';
 
   // Net, and shown as the sum it actually is.
@@ -30418,7 +30433,8 @@ $('ppClose').addEventListener('click', ppCloseDialog);
 $('ppOverlay').addEventListener('click', e => { if(e.target.id === 'ppOverlay') ppCloseDialog(); });
 $('ppAddSupplier').addEventListener('click', () => { $('ppOverlay').classList.remove('on'); openSupplierDialog(null); });
 $('ppFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if(f) ppOnFile(f); });
-$('hoaSendBtn')?.addEventListener('click', sendHoaLetter);
+$('hoaSendBtn')?.addEventListener('click', () => sendHoaLetter());
+$('hoaSendDirectBtn')?.addEventListener('click', () => sendHoaLetter(true));
 $('ppReadBtn').addEventListener('click', ppOnPaste);
 $('ppSupplier').addEventListener('change', ppRecompute);
 ['ppColName', 'ppColPrice', 'ppColSku', 'ppColUnit', 'ppAssign', 'ppSaveSku'].forEach(id => $(id).addEventListener('change', ppRecompute));

@@ -4074,3 +4074,8 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing test touched:** a267's stand-in page is given the real shift rules. No assertion changed.
 - **Tests:** 8 in a655, 7 in a656, each with the old fault in it. Offline website suite: 601 of 637 files run, 601 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Page gates 28/28. Android: not built, SDK missing.
 - **Not checked:** real Stripe, a browser, the live database.
+- **Second commit (a657), two things the phone had and the office didn't:** a second button sends the HOA letter to the association's saved address, with its own question; and the job sheet says when the automatic review request went out.
+  - **Strongest argument against:** some associations ignore a letter from a contractor. Answer: the question says so, and the customer button is unchanged and stays first.
+  - **Assumption:** the live `hoa-letter` already knows the association choice, as the repo's does. If it didn't, the letter would go to the customer, and the page would show that address.
+  - **Tests:** 7 in a657; no existing test touched. Offline website suite: 602 of 638 files run, 602 pass, 0 fail. Page gates 28/28.
+  - **Not checked:** a browser, light and dark, 360px, real mail. No native speaker has read the new Spanish and French.

@@ -45,12 +45,14 @@
 - [ ] (a) Google sign-in in the app. Website only today.
 - [ ] (a) Finished photos: emailing them from the phone, a reminder to do it, and clearing them from the cloud afterwards.
 - [ ] (a) Clock-in tied to the place, to the day somebody is booked, or to an approval. Only a yes/no per person exists.
-- [ ] (a) The letter to the homeowners' association: the app can only send it to the association, the office only to the customer. Each needs the other's choice.
+- [x] (a657) The letter to the homeowners' association: the office can now send it to the association too. No function change. Website only, NOT LIVE.
+  - [ ] (a) The app still can't send it to the customer. Needs a build.
+  - [ ] (r) Office: when the answer to that letter is lost, the page says "Nothing was emailed", and it may have gone. Website only, small; take it next.
 - [ ] (a) Schedule in the app: no week view and no who-is-where-each-day view. The office has both.
 - [ ] (a) App staff console: no special price and no "remove company". The website's has both.
 - [ ] (a) App reports: no feet per hour. The office has it.
 - [ ] (a) App mail: no templates and no count of what is left for today.
-- [ ] (a) The office never shows that a review request went out. The app does.
+- [x] (a657) The job sheet says when the automatic review request went out, under the "Do not send follow-up emails" tick. Website only, NOT LIVE. By eye: that line and the new HOA button, light and dark, at 360px, en/es/fr.
 - [ ] (a) Languages: English, Spanish and French. Five more were asked for. The staff console is English only.
 - [ ] (a) Scanned supplier PDFs are refused; only PDFs with real text are read.
 - [ ] (a) Books: job costs and a QuickBooks file. No bank feed, no matching against the bank, no live QuickBooks.

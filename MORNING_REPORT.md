@@ -3644,4 +3644,5 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-14, evening, cycle 2: safer card payments, and crew cost in the office reports is right. Not live yet.** A payment could be asked for on a job that does not exist, for any amount. And if Stripe's answer to a saved-card charge got lost, the office was told "not charged", so pressing again charged the customer twice. Both are fixed. In the office reports, a crew member's cost included unpaid breaks and shifts you had refused; it no longer does, so some of those numbers will go down. The website tests pass; not tried in a browser or with the real Stripe.
   - **You need to:** deploy `create-payment-link`, and publish the website.
   - **Please try:** open Reports, pick a crew member with a break or a refused shift, and compare the hours and cost.
+  - **Also new in the office:** a job's HOA section has a second button that emails the fence details to the association itself, and the job sheet shows when the customer was asked for a review. Try the button on a test job with your own address as the HOA email.
 
