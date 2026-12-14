@@ -37,7 +37,9 @@ test("an unread profile is 'could not check', never 'nothing to set up'", async 
 test("Try again starts over and gets there, or says it still cannot", async () => {
   const p = page([DOWN, DOWN, MINE]);
   await p.boot();
-  await p.retry();
+  const again = p.retry();
+  assert.notEqual(p.els.loading.style.display, "none", "something is on screen while it checks");
+  await again;
   assert.equal(p.said.at(-1), "stillCannotConfirm");
   await p.retry();
   assert.equal(p.said.at(-1), "");

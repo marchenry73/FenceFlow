@@ -5,15 +5,15 @@
 //   node --test --import ./scripts/sandbox/register.mjs tests/a652-a-sheet-waits-for-its-save.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { load, src } from "./a27-pricelist-lib.mjs";
+import { load, grab, src } from "./a27-pricelist-lib.mjs";
 
 function page() {
   const close = { disabled: false }, on = new Set(["on"]);
-  let watch = null;
+  let watch = null, late = null;
   class MutationObserver { constructor(f) { this.f = f; } observe() { watch = this.f; } disconnect() { watch = null; } }
   const sheet = { querySelector: () => close, classList: { contains: (c) => on.has(c) } };
-  const { whileSaving } = load(["whileSaving"], { $: () => sheet, MutationObserver });
-  return { close, whileSaving, watching: () => !!watch, hide: () => { on.delete("on"); watch?.(); } };
+  const { whileSaving } = load(["whileSaving"], { $: () => sheet, MutationObserver, setTimeout: (f) => { late = f; return 1; }, clearTimeout() { late = null; } });
+  return { close, whileSaving, stall: () => late(), watching: () => !!watch, hide: () => { on.delete("on"); watch?.(); } };
 }
 
 test("Close waits for the save, and comes back when it was refused", async () => {
@@ -24,6 +24,20 @@ test("Close waits for the save, and comes back when it was refused", async () =>
   answer(); await run;
   assert.equal(p.close.disabled, false);
   assert.equal(p.watching(), false);
+});
+
+test("a save that never answers does not trap anybody", async () => {
+  const p = page();
+  p.whileSaving("empOverlay", () => new Promise(() => {}))();
+  assert.equal(p.close.disabled, true);
+  p.stall();
+  assert.equal(p.close.disabled, false);
+});
+
+test("a click beside the sheet waits like Close does, and the crew save keeps to the person it began with", () => {
+  for (const [o, b] of [["tier", "tierDialogClose"], ["tpl", "tplDialogClose"], ["catItem", "catItemDialogClose"], ["sup", "supDialogClose"]])
+    assert.ok(src.includes(`if(e.target.id==='${o}Overlay' && !$('${b}').disabled)`), o);
+  assert.equal((grab("saveEmp").match(/openEmp/g) || []).length, 1, "read once, when Save is pressed");
 });
 
 test("and when it threw", async () => {

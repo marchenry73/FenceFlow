@@ -75,17 +75,19 @@ test("an empty screen is good news only when everything arrived", () => {
 // ---- the older rows -------------------------------------------------------
 for (const [fn, key, list] of [["ensureFullTimes", "lwOldTimes", "times"], ["ensureFullPayments", "lwOldPayments", "payments"]]) {
   test(`${fn} says when it could not, and takes it back once it could`, async () => {
-    let answer = FAILED;
-    const q = { select: () => q, is: () => q, order: () => q, range: () => Promise.resolve(answer) };
-    const p = load([fn, "noteLoad"], { db: { from: () => q }, timesTable: "t", jobs: [{ sync_id: "J" }], renderLoadWarnings() {}, console: { error() {} } },
-      `let loadWarnings = [], timesFullyLoaded = false, paymentsFullyLoaded = false, times = [1], payments = [1];`,
+    let answer = FAILED, asked = 0;
+    const q = { select: () => q, is: () => q, order: () => q, range: () => { asked++; return Promise.resolve(answer); } };
+    const p = load([fn, fn.replace("ensure", "read"), "noteLoad"], { db: { from: () => q }, timesTable: "t", jobs: [{ sync_id: "J" }], renderLoadWarnings() {}, console: { error() {} } },
+      `let loadWarnings = [], timesFullyLoaded = false, paymentsFullyLoaded = false, fullTimesRead = null, fullPaymentsRead = null, times = [1], payments = [1];`,
       { warnings: "() => loadWarnings", rows: `() => ${list}` });
     assert.equal(await p[fn](), false);
     assert.equal(await p[fn](), false);
     assert.deepEqual(p.warnings(), [key], "said once");
     assert.deepEqual(p.rows(), [1], "what was there stays");
     answer = { data: [{ job_sync_id: "J" }], error: null };
-    assert.equal(await p[fn](), true);
+    const before = asked;
+    assert.deepEqual(await Promise.all([p[fn](), p[fn]()]), [true, true]);
+    assert.equal(asked, before + 1, "two screens, one read, one answer");
     assert.deepEqual(p.warnings(), []);
     assert.equal(await p[fn](), true, "not read twice");
   });
@@ -100,7 +102,7 @@ async function quickbooks(full, loadWarnings) {
 }
 
 test("QuickBooks gets no file made from part of the payments", async () => {
-  for (const r of [await quickbooks(false, []), await quickbooks(true, ["lwJobs"]), await quickbooks(true, ["lwPayments"])])
+  for (const r of [await quickbooks(false, []), await quickbooks(true, ["lwJobs"]), await quickbooks(true, ["lwPayments"]), await quickbooks(true, ["lwItems"])])
     assert.deepEqual(r, { files: [], said: [["exportShort", "err"]] });
   assert.equal((await quickbooks(true, [])).files.length, 3, "control: it does export");
   assert.equal((await quickbooks(true, ["lwSuppliers"])).files.length, 3, "a list it does not use stops nothing");

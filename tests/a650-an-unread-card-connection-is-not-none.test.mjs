@@ -44,6 +44,16 @@ test("nothing can be pressed while it is not known", () => {
   assert.match(panel(STRIPE, false).html, /billProcConnectedWord/);
 });
 
+test("the red line goes once it can be read, whatever language it was said in", () => {
+  let text = "", lang = "en", unread = true;
+  const el = () => ({ innerHTML: "", insertAdjacentHTML() {}, addEventListener() {}, querySelectorAll: () => [] }), els = {};
+  const draw = () => load(["renderProcessor"], { $: (id) => (els[id] ||= el()), profile: { role: "MANAGER" }, paymentConn: null, paymentConnUnread: unread,
+    esc: String, tr: (k) => lang + k, msg: (_i, t) => { text = t; }, PROCESSORS: [] }).renderProcessor();
+  draw(); assert.equal(text, "enbillProcUnread");
+  lang = "fr"; unread = false; draw();
+  assert.equal(text, "");
+});
+
 test("said in every language", async () => {
   for (const l of ["en", "es", "fr"]) assert.ok((await import(`../website/js/i18n/${l}.mjs`)).default.billProcUnread, l);
 });

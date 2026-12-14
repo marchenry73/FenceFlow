@@ -861,6 +861,7 @@ $('retryConfirm').addEventListener('click', async () => {
   say('confirmMsg', tr('checkingAgain'));
   if (startAgain) {
     $('flow').style.display = 'none';   // boot() shows whichever screen it ends on
+    $('loading').style.display = '';
     await boot();
     say('confirmMsg', startAgain ? tr('stillCannotConfirm') : '', 'err');
     return;

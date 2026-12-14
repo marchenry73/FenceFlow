@@ -176,7 +176,7 @@ test("a rate, a rate taken to zero and a login taken off are still written", asy
 });
 
 test("control: without the comparison the whole row goes", async () => {
-  const src = grabFn(SRC, "saveEmp").replace("String(v || '') !== String(openEmp[k] || '')", "true");
+  const src = grabFn(SRC, "saveEmp").replace("String(v || '') !== String(emp[k] || '')", "true");
   const h = harness({ openEmp: ROW, fnSrc: src });
   h.els.e_phone.value = "555";
   h.click(); await h.tick();

@@ -135,7 +135,7 @@ async function render(jobs, items, asked = [], money = true) {
     matStatusOrderedNotReceived: "Ordered, not received" };
   const ctx = {
     jobs, items, Date,
-    askedToCancel: (j) => asked.includes(j.sync_id), canSeeMoney: () => money,
+    askedToCancel: (j) => asked.includes(j.sync_id), hasPerm: (p) => p === "SEE_MONEY" && money,
     $: (id) => (els[id] ||= el()),
     tr: (k, n) => (T[k] ?? k).replace("{0}", n),
     msg: (id, text, kind) => { els[id] = { text, kind }; },

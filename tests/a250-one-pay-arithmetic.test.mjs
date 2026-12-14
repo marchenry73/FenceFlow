@@ -81,7 +81,7 @@ function harness(opts) {
     getOtSettings: async () => o.ot,
     perFootCredits,
     shiftNeedsAWorker: () => { throw new Error("a fixture shift has no resolvable worker"); },
-    window: { _repExport: { times: o.inWindow } },
+    window: { _repExport: { times: o.inWindow, short: o.short } },
     jobs: o.jobs, employees: o.employees, runs: o.runs, times: o.times,
   };
   const keys = Object.keys(scope);
@@ -249,6 +249,11 @@ await ta("5a2. hours that did not all load: a sentence, no file", async () => {
   await E.runExport();
   assert.equal(E.files.length, 0);
   assert.equal(E.notes.payrollNote.textContent, "exportShort");
+});
+await ta("5a3. a report drawn from part of the hours stays refused once the warning is gone", async () => {
+  const E = harness({ inWindow: H.times, times: H.times, jobs: H.jobs, employees: EMPLOYEES, runs: H.runs, short: true });
+  await E.runExport();
+  assert.equal(E.files.length, 0);
 });
 t("5b. a readable overtime rule raises no warning", () =>
   assert.ok(!/otRuleUnreadable/.test(H.notes.payrollNote.textContent),

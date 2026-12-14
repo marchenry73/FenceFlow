@@ -77,7 +77,7 @@ function makeCtx() {
       els.alertPrefSaveNote = el();
     },
     // Billing's parts and #setNote are a320's; quiet here.
-    paintJobPayments() {}, renderProcessor() {}, settingsLoadFailShown: null,
+    paintJobPayments() {}, renderProcessor() {}, paymentConnUnread: false, settingsLoadFailShown: null,
   };
   ctx.tr = (k, ...a) => {
     let i = 0;

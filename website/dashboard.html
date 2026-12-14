@@ -7558,10 +7558,10 @@ function repaintSettingsForLang(){
       // flight (its "Opening Square…" line and disabled button belong to that
       // click). An error from a click is the one line not rebuilt from
       // paymentConn, so it is put back as it was.
-      if (!drawn('processorChoices')) return;
+      if (!drawn('processorChoices') && !paymentConnUnread) return;
       const m = $('processorMsg');
       if (m && /\bworking\b/.test(m.className)) return;
-      const kept = m && /\berr\b/.test(m.className) ? { text: m.textContent, cls: m.className } : null;
+      const kept = m && !m.unread && /\berr\b/.test(m.className) ? { text: m.textContent, cls: m.className } : null;
       renderProcessor();
       if (kept) { m.textContent = kept.text; m.className = kept.cls; }
     },
@@ -9590,13 +9590,15 @@ function renderProcessor(idPrefix){
   if (!box) return;
   // Read as "none", a failed read offered both processors, and the question
   // that guards a working account was not asked: one tap disconnected it. a650.
+  const said = $(idPrefix + 'processorMsg');
   if (paymentConnUnread) {
     $(idPrefix + 'processorChoices').innerHTML = '';
     msg(idPrefix + 'processorMsg', tr('billProcUnread'), 'err');
+    if (said) said.unread = true;
     return;
   }
   // Readable again: nothing below takes that line down when none is chosen.
-  if ($(idPrefix + 'processorMsg')?.textContent === tr('billProcUnread')) msg(idPrefix + 'processorMsg', '', 'info');
+  if (said?.unread) { said.unread = false; msg(idPrefix + 'processorMsg', '', 'info'); }
   const owner = profile?.role === 'OWNER';
   const chosen = (paymentConn?.processor || 'none').toLowerCase();
   const connected = !!paymentConn?.connected;
@@ -10071,8 +10073,13 @@ async function ensureExpensesForJobs(syncIds){
 // once per page load and remembers that it did.
 // False when it could not be read: what is in memory is then only part of it,
 // the strip at the top says so, and no file is made from it (a649).
+let fullTimesRead = null;   // the one on its way: two screens ask at once, and must get one answer
 async function ensureFullTimes(){
   if (timesFullyLoaded) return true;
+  const mine = fullTimesRead ||= readFullTimes();
+  try { return await mine; } finally { if (fullTimesRead === mine) fullTimesRead = null; }
+}
+async function readFullTimes(){
   const PAGE = 1000;
   const all = [];
   for (let from = 0; ; from += PAGE) {
@@ -10095,8 +10102,13 @@ async function ensureFullTimes(){
 // counts toward "last payment" in Cycles, so a per-job top-up cannot answer
 // either question. loadAll() only bounds the first paint to the recent
 // window; this is the one-time top-up to the rest of the ledger.
+let fullPaymentsRead = null;   // the one on its way: two screens ask at once, and must get one answer
 async function ensureFullPayments(){
   if (paymentsFullyLoaded) return true;
+  const mine = fullPaymentsRead ||= readFullPayments();
+  try { return await mine; } finally { if (fullPaymentsRead === mine) fullPaymentsRead = null; }
+}
+async function readFullPayments(){
   const PAGE = 1000;
   const all = [];
   for (let from = 0; ; from += PAGE) {
@@ -10704,6 +10716,7 @@ async function loadAll(){
   stageEvents = se && !se.error ? (se.data || []) : [];
   timesFullyLoaded = false;
   paymentsFullyLoaded = false;
+  fullTimesRead = fullPaymentsRead = null;   // a read begun before this load is too old to share
 
   // The employees table now carries pay (hourly_rate, pay_type,
   // per_foot_rate) behind a permission most of the company doesn't hold, so
@@ -10763,7 +10776,7 @@ async function loadAll(){
   // after the wrong number is already on screen.
   const untotaledJobIds = jobs.filter(x2 => !x2.deleted_at && x2.contract_total == null)
     .map(x2 => x2.sync_id);
-  if (untotaledJobIds.length) await ensureItemsForJobs(untotaledJobIds);
+  if (untotaledJobIds.length && (await ensureItemsForJobs(untotaledJobIds)).failedIds.size) noteLoad('lwItems', true);
 
   // Same reasoning as untotaledJobIds above, for the Production board: a
   // sold job's last stage move can be older than the recent window
@@ -13171,7 +13184,7 @@ async function renderProcurement(){
   // marked Not needed, is settled. Somebody who may not see prices is not given
   // the lines at all, so for them this would name every job. a648.
   const hasLines = new Set(items.map(i => i.job_sync_id));
-  const noList = canSeeMoney() ? knownJobs.filter(j => !askedToCancel(j)
+  const noList = hasPerm('SEE_MONEY') ? knownJobs.filter(j => !askedToCancel(j)
     && (j.materials_status || 'NOT_ORDERED') === 'NOT_ORDERED' && !hasLines.has(j.sync_id)) : [];
   const holdNote = [onHold.length ? tr('matOnHold', namesOf(onHold)) : '',
     noList.length ? tr('matNoList', namesOf(noList.slice(0, 8)) + (noList.length > 8 ? ' +' + (noList.length - 8) : '')) : '']
@@ -14078,7 +14091,7 @@ async function exportQuickBooks(){
   // known for: not a slow file, a wrong one, and nobody importing it into
   // QuickBooks would have any way to tell it was short a year of payments.
   // Nothing is kept for a file either: a short one looks exactly like a whole one.
-  if (await ensureFullPayments() === false || loadWarnings.some(k => ['lwJobs','lwPayments','lwOrders'].includes(k)))
+  if (await ensureFullPayments() === false || loadWarnings.some(k => ['lwJobs','lwItems','lwPayments','lwOrders'].includes(k)))
     return msg('jobsMsg', tr('exportShort'), 'err');
   const dt=x=>x?new Date(x).toLocaleDateString('en-US'):'';
   downloadCsv('quickbooks-customers.csv',
@@ -19237,7 +19250,7 @@ async function renderReports(){
   // decides whether it is in the window, not which job it belongs to, so
   // those two need the whole table rather than a per-job fetch. All four are
   // one-time per page load (each guarded by its own already-loaded flag).
-  await Promise.all([
+  const got = await Promise.all([
     ensureItemsForJobs(jobsIn.map(j => j.sync_id)),
     ensureExpensesForJobs(jobsIn.map(j => j.sync_id)),
     ensureFullTimes(),
@@ -19713,6 +19726,9 @@ async function renderReports(){
 
   // Tables — the accessible view of the same numbers.
   window._repExport = renderDetailTables(byEmp, timesIn);
+  // This report was drawn from part of the rows; another screen may read the
+  // rest later and take the warning down, but these figures stay short.
+  window._repExport.short = got.includes(false);
 
   // Async (it may wait on business_report()); nothing below depends on it.
   renderBizReport();
@@ -28695,12 +28711,12 @@ $('swNext').addEventListener('click', swNext);
 $('tierAdd').addEventListener('click', () => openTierDialog(null));
 $('tierAddStarter').addEventListener('click', addStarterTiers);
 $('tierDialogClose').addEventListener('click', () => $('tierOverlay').classList.remove('on'));
-$('tierOverlay').addEventListener('click', e => { if(e.target.id==='tierOverlay') $('tierOverlay').classList.remove('on'); });
+$('tierOverlay').addEventListener('click', e => { if(e.target.id==='tierOverlay' && !$('tierDialogClose').disabled) $('tierOverlay').classList.remove('on'); });
 $('tierDialogSave').addEventListener('click', whileSaving('tierOverlay', saveTierDialog));
 $('tierDialogRetire').addEventListener('click', () => { if(openTier) retireTierRow(openTier.sync_id, openTier.name); });
 $('tplNew').addEventListener('click', () => openTplDialog(null));
 $('tplDialogClose').addEventListener('click', () => $('tplOverlay').classList.remove('on'));
-$('tplOverlay').addEventListener('click', e => { if(e.target.id==='tplOverlay') $('tplOverlay').classList.remove('on'); });
+$('tplOverlay').addEventListener('click', e => { if(e.target.id==='tplOverlay' && !$('tplDialogClose').disabled) $('tplOverlay').classList.remove('on'); });
 $('tpl_fence_type').addEventListener('change', () => { tplSyncSpecFromDom(); tplRefreshTypeBlock(); });
 // The spacing field is disabled (not editable) on a locked fence type, but
 // still shows a live number rather than whatever it happened to say when the
@@ -28714,14 +28730,14 @@ $('tplDialogRetire').addEventListener('click', () => { if(openTpl) retireTemplat
 
 $('catStartSeed').addEventListener('click', startFromSeedCatalog);
 $('catItemDialogClose').addEventListener('click', () => $('catItemOverlay').classList.remove('on'));
-$('catItemOverlay').addEventListener('click', e => { if(e.target.id==='catItemOverlay') $('catItemOverlay').classList.remove('on'); });
+$('catItemOverlay').addEventListener('click', e => { if(e.target.id==='catItemOverlay' && !$('catItemDialogClose').disabled) $('catItemOverlay').classList.remove('on'); });
 $('catItemDialogSave').addEventListener('click', whileSaving('catItemOverlay', saveCatItemDialog));
 $('ci_role').addEventListener('change', syncCatHeightField);
 $('catItemDialogRetire').addEventListener('click', () => { if(openCatItem) retireCatalogItem(openCatItem.sync_id, openCatItem.name); });
 
 $('supAdd').addEventListener('click', () => openSupplierDialog(null));
 $('supDialogClose').addEventListener('click', () => $('supOverlay').classList.remove('on'));
-$('supOverlay').addEventListener('click', e => { if(e.target.id==='supOverlay') $('supOverlay').classList.remove('on'); });
+$('supOverlay').addEventListener('click', e => { if(e.target.id==='supOverlay' && !$('supDialogClose').disabled) $('supOverlay').classList.remove('on'); });
 $('supDialogSave').addEventListener('click', whileSaving('supOverlay', saveSupplierDialog));
 $('supDialogRetire').addEventListener('click', retireSupplierDialog);
 
@@ -31583,6 +31599,7 @@ async function showEmp(id){
 }
 async function saveEmp(){
   if(!canEdit()) return;
+  const emp = openEmp;   // whose sheet this was when Save was pressed
   const patch={name:($('e_name').value||'').trim(),role:$('e_role').value,phone:$('e_phone').value,
     email:$('e_email').value,notes:$('e_notes').value};
   // A nameless row is a blank line on the Team list and in every crew picker.
@@ -31596,7 +31613,7 @@ async function saveEmp(){
     patch.pay_type = $('e_pay_type').value === 'PER_FOOT' ? 'PER_FOOT' : 'HOURLY';
     patch.per_foot_rate = num($('e_per_foot_rate').value);
     const mayClock = $('e_can_clock_in').value !== 'no';
-    if (!openEmp || mayClock !== (openEmp.can_clock_in !== false)) patch.can_clock_in = mayClock;
+    if (!emp || mayClock !== (emp.can_clock_in !== false)) patch.can_clock_in = mayClock;
     // The database refuses a negative rate (employees_*_nonneg); saying so
     // here keeps the reason on screen instead of a raw constraint name.
     if (patch.hourly_rate < 0 || patch.per_foot_rate < 0) return msg('empMsg', tr('empRateNegativeErr'), 'err');
@@ -31605,7 +31622,7 @@ async function saveEmp(){
   // created below with no profile_id, exactly like every other column that
   // does not yet exist on a not-yet-saved employee.
   let linkChoice = null;
-  if(openEmp){
+  if(emp){
     linkChoice = $('e_profile_id').value || null;
     // Re-check against the freshest employees list rather than trusting the
     // dropdown's disabled state, which was rendered from whatever was loaded
@@ -31622,11 +31639,11 @@ async function saveEmp(){
   // What was changed on this sheet, against the row it was opened from. All of
   // it went before, so fixing a phone number on a sheet left open put the old
   // pay rate back over a raise given on the phone.
-  const diff = openEmp && Object.fromEntries(Object.entries(patch).filter(([k, v]) => String(v || '') !== String(openEmp[k] || '')));
+  const diff = emp && Object.fromEntries(Object.entries(patch).filter(([k, v]) => String(v || '') !== String(emp[k] || '')));
   const change = diff && Object.keys(diff).length ? diff : { name: patch.name };
   // The previous email, from before this save, decides whether an invite
-  // goes out below -- selected while openEmp still points at the old row.
-  const priorEmail = (openEmp?.email||'').trim();
+  // goes out below -- selected while emp still points at the old row.
+  const priorEmail = (emp?.email||'').trim();
   // .select() on the update so the save is judged on what it changed, the
   // rule saveJob follows: employees_update wants EDIT_CATALOG_AND_SETTINGS and
   // employees_read wants SEE_PAY (or your own row), and an account missing
@@ -31645,14 +31662,14 @@ async function saveEmp(){
   let res, landed = false;
   // One id for this new person until the server answers: a lost reply and a
   // second Save put them on the Team list twice. a614.
-  const newId = openEmp ? null : (saveEmp.newId || crypto.randomUUID());
+  const newId = emp ? null : (saveEmp.newId || crypto.randomUUID());
   try {
-    res = openEmp
-      ? await db.from('employees').update(change).eq('id',openEmp.id).select('id')
+    res = emp
+      ? await db.from('employees').update(change).eq('id',emp.id).select('id')
       // sync_id back, so a brand-new crew member can be invited by the same
       // call below without a second round trip to find their row again.
       : await db.from('employees').insert({...patch,company_id:profile.company_id,sync_id:newId}).select('sync_id');
-    landed = !openEmp && res.error?.code === '23505' && /employees_company_sync/.test(res.error.message || '');
+    landed = !emp && res.error?.code === '23505' && /employees_company_sync/.test(res.error.message || '');
     // The first try did add them. Write what is in the form now over it.
     if(landed) res = await db.from('employees').update(patch)
       .eq('company_id', profile.company_id).eq('sync_id', newId).select('sync_id');
@@ -31669,8 +31686,8 @@ async function saveEmp(){
     if(res.error.code === '23505') return msg('empMsg', tr('empLinkedLoginConflictErr'), 'err');
     return msg('empMsg',res.error.message,'err');
   }
-  if((openEmp || landed) && !(res.data || [])[0]) return msg('empMsg', tr('empSaveNothingChangedErr'), 'err');
-  const savedSyncId = openEmp ? openEmp.sync_id : res.data?.[0]?.sync_id;
+  if((emp || landed) && !(res.data || [])[0]) return msg('empMsg', tr('empSaveNothingChangedErr'), 'err');
+  const savedSyncId = emp ? emp.sync_id : res.data?.[0]?.sync_id;
   $('empOverlay').classList.remove('on'); msg('empMsg', ''); await loadAll();
   // Same reason as the import hook above: the setup wizard's Crew step, if
   // that is what opened this dialog, has its own copy of the crew list.
@@ -37088,7 +37105,8 @@ function whileSaving(overlayId, save){
     const sheet = $(overlayId), close = sheet.querySelector('.sheet-head button');
     // Once: by the time the reload ends, the next sheet may be saving.
     let held = true;
-    const free = () => { if (held) { held = close.disabled = false; seen.disconnect(); } };
+    const free = () => { if (held) { held = close.disabled = false; seen.disconnect(); clearTimeout(late); } };
+    const late = setTimeout(() => free(), 30000);   // a stalled connection must not trap anybody here
     const seen = new MutationObserver(() => { if (!sheet.classList.contains('on')) free(); });
     seen.observe(sheet, { attributes: true, attributeFilter: ['class'] });
     close.disabled = true;
@@ -37277,7 +37295,7 @@ $('exportPayroll').addEventListener('click',async ()=>{
   // figure in this file are the same figure. Sharing only the predicate is
   // exactly what let them drift; payWeekRows' own comment has the numbers.
   // Pay worked out from part of the hours is somebody paid short.
-  if (loadWarnings.some(k => ['lwJobs','lwRuns','lwTimes','lwOldTimes'].includes(k))) {
+  if (window._repExport?.short || loadWarnings.some(k => ['lwJobs','lwRuns','lwTimes','lwOldTimes'].includes(k))) {
     $('payrollNote').textContent = tr('exportShort');
     return;
   }
