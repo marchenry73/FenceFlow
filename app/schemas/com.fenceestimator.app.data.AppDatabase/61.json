@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 61,
-    "identityHash": "743a5438506160f38703eff8b4c5e77d",
+    "identityHash": "1debf25ac923e58df1857f3b0ea393bb",
     "entities": [
       {
         "tableName": "jobs",
@@ -1110,7 +1110,7 @@
       },
       {
         "tableName": "manufacturers",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `name` TEXT NOT NULL, `email` TEXT NOT NULL, `phone` TEXT NOT NULL, `address` TEXT NOT NULL, `hours` TEXT NOT NULL, `notes` TEXT NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `name` TEXT NOT NULL, `email` TEXT NOT NULL, `phone` TEXT NOT NULL, `address` TEXT NOT NULL, `hours` TEXT NOT NULL, `notes` TEXT NOT NULL, `cloudBase` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -1159,6 +1159,12 @@
             "columnName": "notes",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "cloudBase",
+            "columnName": "cloudBase",
+            "affinity": "TEXT",
+            "notNull": false
           }
         ],
         "primaryKey": {
@@ -2991,7 +2997,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '743a5438506160f38703eff8b4c5e77d')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1debf25ac923e58df1857f3b0ea393bb')"
     ]
   }
 }

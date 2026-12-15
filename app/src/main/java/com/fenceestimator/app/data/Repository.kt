@@ -1309,8 +1309,17 @@ class Repository(private val db: AppDatabase) {
     suspend fun getAllManufacturers(): List<Manufacturer> = manufacturerDao.getAll()
     suspend fun getEmployee(id: Long): Employee? = employeeDao.getById(id)
     suspend fun getManufacturer(id: Long): Manufacturer? = manufacturerDao.getById(id)
-    suspend fun saveManufacturer(m: Manufacturer): Long = guardWrite("saveManufacturer") {
-        if (m.id == 0L) manufacturerDao.insert(m) else { manufacturerDao.update(m); m.id }
+    /** @param opened the copy the person was looking at when they began. See [editsOver]. */
+    suspend fun saveManufacturer(m: Manufacturer, opened: Manufacturer? = null): Long = guardWrite("saveManufacturer") {
+        if (m.id == 0L) manufacturerDao.insert(m) else db.withTransaction {
+            val now = opened?.let { manufacturerDao.getById(m.id) }
+            manufacturerDao.update(if (opened == null || now == null) m else m.editsOver(opened, now))
+            m.id
+        }
+    }
+    /** For the sync: what this phone and the cloud both hold now, by sync id ([Manufacturer.cloudBase]). */
+    suspend fun rememberSupplierBases(bases: Map<String, String>) {
+        if (bases.isNotEmpty()) db.withTransaction { bases.forEach { (id, base) -> manufacturerDao.rememberBase(id, base) } }
     }
     suspend fun deleteManufacturer(m: Manufacturer) = deleteSynced(m.syncId, "manufacturers") { manufacturerDao.delete(m) }
 

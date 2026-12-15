@@ -893,6 +893,7 @@ internal fun catalogPushBatches(
  * [ManufacturerSyncLedger] remembers. Not the Room id, which only means
  * something on one phone, and not the company, which is the same on both.
  */
+@Serializable
 internal data class SupplierContent(
     val name: String,
     val email: String,
@@ -905,6 +906,9 @@ internal data class SupplierContent(
 internal fun Manufacturer.supplierContent() = SupplierContent(name, email, phone, address, hours, notes)
 
 internal fun CloudManufacturer.supplierContent() = SupplierContent(name, email, phone, address, hours, notes)
+
+/** As kept in [Manufacturer.cloudBase]. */
+internal fun SupplierContent.encoded(): String = SyncJson.encodeToString(SupplierContent.serializer(), this)
 
 /**
  * Whether this phone owes the cloud this supplier.
@@ -961,18 +965,23 @@ internal fun supplierPullMayOverwrite(
  * What this process knows about each supplier's last agreement with the cloud,
  * and about pushes that failed, by sync id.
  *
- * IN MEMORY ONLY, and that is its limit, not a detail: after the app is killed
- * and restarted it knows nothing, so the first pass behaves exactly as every
- * pass used to (see [supplierNeedsPush]). What it does close is the window while
- * the app is running -- an edit saved while a pass is in flight, an edit whose
- * push failed, and a supplier changed on the website that a phone which has
- * already seen the old copy would have put back. A mark that survives a restart
- * is a column on [Manufacturer], which is a schema change; see
- * docs/SAVE_FAILURES.md.
+ * IN MEMORY ONLY, and that is its limit: what it agreed is also written to
+ * [Manufacturer.cloudBase] at the end of each half of a pass, and [recall]ed
+ * from there by the next process. A supplier with nothing written (from before
+ * that column) behaves as every one used to: see [supplierNeedsPush] and
+ * docs/SAVE_FAILURES.md. A failed push needs no column: the edit differs from
+ * what was agreed, and that alone keeps it.
  */
 internal class ManufacturerSyncLedger {
     private val agreed = java.util.concurrent.ConcurrentHashMap<String, SupplierContent>()
     private val unsent = java.util.concurrent.ConcurrentHashMap<String, SupplierContent>()
+
+    /** Takes up what an earlier process wrote down, where this one has not seen better. */
+    fun recall(suppliers: List<Manufacturer>) = suppliers.forEach { s ->
+        s.cloudBase
+            ?.let { runCatching { SyncJson.decodeFromString(SupplierContent.serializer(), it) }.getOrNull() }
+            ?.let { agreed.putIfAbsent(s.syncId, it) }
+    }
 
     fun agreedFor(syncId: String): SupplierContent? = agreed[syncId]
 
@@ -1557,14 +1566,12 @@ data class CloudTimeEntryWorkerPatch(
  * takes everything but an owed tick. **expenses** -- insert-only: no screen here
  * changes one that exists.
  *
- * **manufacturers** -- whole-row, arbitrated in memory by [ManufacturerSyncLedger]
+ * **manufacturers** -- whole-row, arbitrated by [ManufacturerSyncLedger]
  * ([pushManufacturers], [pullManufacturers]): a supplier goes up only when this
  * phone changed it, or the cloud has none; the pull never writes over a supplier
- * this phone changed and the cloud has not taken. The ledger lives in memory, so
- * after the process restarts it knows nothing and a phone whose copy differs from
- * the cloud's sends its own, as every pass did before (a supplier edited on the
- * website while the app was closed is undone by the first sync after launch). The
- * lasting fix is the same mark on [Manufacturer] (docs/SAVE_FAILURES.md).
+ * this phone changed and the cloud has not taken. What the two last agreed on is
+ * kept in [Manufacturer.cloudBase], so a restart does not forget it. Both sides
+ * changed: the phone's copy wins (docs/SAVE_FAILURES.md).
  *
  * **field_changes** -- append-only requests plus (for the phones allowed to
  * answer them) an update of the answer half; not a last-edit-wins table at all.
@@ -4021,6 +4028,7 @@ object EntitySync {
             eq("company_id", companyId); notDeleted()
         }
         val localBySyncId = repository.getAllManufacturers().associateBy { it.syncId }
+        manufacturerLedger.recall(localBySyncId.values.toList())
         var added = 0
         cloud.forEach { row ->
             val theirs = row.supplierContent()
@@ -4060,8 +4068,15 @@ object EntitySync {
                 // it. (supplierPullMayOverwrite says why, and what it cannot see.)
             }
         }
+        rememberSuppliers(repository, cloud.map { it.syncId })
         return added
     }
+
+    /** Writes down what the ledger knows of [syncIds], for the next time the app starts. */
+    private suspend fun rememberSuppliers(repository: Repository, syncIds: List<String>) =
+        repository.rememberSupplierBases(
+            syncIds.mapNotNull { id -> manufacturerLedger.agreedFor(id)?.let { id to it.encoded() } }.toMap()
+        )
 
     private suspend fun pullFenceRuns(repository: Repository, companyId: String): Int {
         // Paged: three or four runs a job puts this past a thousand at a few
@@ -4282,6 +4297,7 @@ object EntitySync {
     private suspend fun pushManufacturers(repository: Repository, companyId: String): Int {
         val local = repository.getAllManufacturers()
         if (local.isEmpty()) return 0
+        manufacturerLedger.recall(local)
 
         val cloudBySyncId = try {
             pagedList<CloudManufacturer>("manufacturers") {
@@ -4312,6 +4328,7 @@ object EntitySync {
         return try {
             val sent = upsert("manufacturers", owed.map { it.toCloud(companyId) })
             owed.forEach { manufacturerLedger.agree(it.syncId, it.supplierContent()) }
+            rememberSuppliers(repository, owed.map { it.syncId })
             sent
         } catch (e: Exception) {
             // Remembered either way, differently: a refusal means this phone has

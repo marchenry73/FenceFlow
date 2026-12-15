@@ -150,7 +150,7 @@ fun ManufacturersScreen(onBack: () -> Unit) {
     editing?.let { m ->
         EditManufacturerDialog(
             manufacturer = m,
-            onSave = { viewModel.save(it); editing = null },
+            onSave = { viewModel.save(it, opened = m); editing = null },
             onDelete = { viewModel.delete(m); editing = null },
             canDelete = canDelete,
             onDismiss = { editing = null }

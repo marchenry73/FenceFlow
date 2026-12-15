@@ -78,7 +78,7 @@ not erase a supplier the phone has (a choice made before the phone could upload 
 apart from "the office cleared it"), so a supplier cleared on the website does not reach a phone,
 and a supplier the phone chose before this build uploads the next time that item is saved there.
 
-### F2. A supplier edit could be undone by the pass meant to carry it. PARTLY FIXED
+### F2. A supplier edit could be undone by the pass meant to carry it. FIXED
 
 `Manufacturer` carries no edit clock and no "changed here, not yet taken" mark, and both halves
 were unconditional: `pushManufacturers` sent every supplier on every pass, and `pullManufacturers`
@@ -99,7 +99,12 @@ or this phone changed it since they last agreed; the pull never writes over one 
 and the cloud has not taken, nor over one a failed push tried to send. A refused push (not a fault)
 forgets its mark so a crew phone keeps receiving the office's changes.
 
-**What it does not cover, and the test pins it as a KNOWN LIMIT:** it lives in memory. After the app
+**Closed 14 December 2026:** what the two last agreed on is now kept in `Manufacturer.cloudBase`, and
+the ledger takes it up when the app starts (`SupplierAfterRestartTest`). The limit below holds only
+for a supplier with nothing written down yet: the first sync after the update. B1, B2 (the windows
+save only what was changed) and the save half of B3 are done with it.
+
+**What it did not cover, and the test pins it as a KNOWN LIMIT:** it lives in memory. After the app
 is killed it knows nothing, and a phone whose copy differs from the cloud's sends its own, as every
 pass did before. So a supplier edited on the website while the app was closed is still put back by
 the first sync after launch, and an offline edit made before a restart is still at the mercy of

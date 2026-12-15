@@ -957,8 +957,27 @@ data class Manufacturer(
     val address: String = "",
     /** Free text, e.g. "Mon-Fri 7am-4pm, Sat 8am-12pm". Manually kept up to date -- no live data source. */
     val hours: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    /**
+     * What this phone and the cloud last both held for this supplier (JSON,
+     * SupplierContent), so a restart does not forget what was changed here.
+     * Null: never seen to agree. A bookkeeping mark, never sent.
+     */
+    val cloudBase: String? = null
 )
+
+/**
+ * The row to write when a supplier's window is saved: [now], as it is at that
+ * moment, with only what was changed since it was [opened]. The office's new
+ * number may have arrived while the window was open.
+ */
+internal fun Manufacturer.editsOver(opened: Manufacturer, now: Manufacturer): Manufacturer {
+    fun pick(of: (Manufacturer) -> String) = if (of(this) != of(opened)) of(this) else of(now)
+    return now.copy(
+        name = pick { it.name }, email = pick { it.email }, phone = pick { it.phone },
+        address = pick { it.address }, hours = pick { it.hours }, notes = pick { it.notes }
+    )
+}
 
 @Entity(tableName = "pricing_tiers")
 data class PricingTier(

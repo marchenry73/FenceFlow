@@ -13,8 +13,9 @@ class ManufacturersViewModel(private val repository: Repository) : ViewModel() {
     val manufacturers: StateFlow<List<Manufacturer>> = repository.observeManufacturers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun save(manufacturer: Manufacturer) {
-        viewModelScope.launch { repository.saveManufacturer(manufacturer) }
+    /** @param opened the supplier as it was when the window opened; null for a new one. */
+    fun save(manufacturer: Manufacturer, opened: Manufacturer? = null) {
+        viewModelScope.launch { repository.saveManufacturer(manufacturer, opened) }
     }
 
     fun delete(manufacturer: Manufacturer) {

@@ -17094,6 +17094,20 @@ async function saveSupplierDialog(){
   const saveBtn = $('supDialogSave');
   if (saveBtn) saveBtn.disabled = true;
   try {
+  if (openSupplier) {
+    // Only the boxes that were changed: this copy is as old as the page, and
+    // the rest may have been corrected on a phone since.
+    const was = openSupplier;
+    const changed = Object.fromEntries(Object.entries(row).filter(([k, v]) => k !== 'sync_id' && v !== (was[k] || '').trim()));
+    if (Object.keys(changed).length) {
+      const why = notSavedWhy(await db.from('manufacturers').update(changed)
+        .eq('company_id', profile.company_id).eq('sync_id', was.sync_id).is('deleted_at', null).select('sync_id'));
+      if (why) { msg('supDialogMsg', why, 'err'); return; }
+    }
+    $('supOverlay').classList.remove('on'); msg('supDialogMsg', '');
+    await refreshManufacturers();
+    return;
+  }
   const { error } = await db.from('manufacturers')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
   if(error){ if(!error.code) saveSupplierDialog.newId = row.sync_id; msg('supDialogMsg', error.message, 'err'); return; }

@@ -370,6 +370,10 @@ interface ManufacturerDao {
     @Query("SELECT * FROM manufacturers WHERE id = :id")
     suspend fun getById(id: Long): Manufacturer?
 
+    /** One column and nothing else, so a supplier being saved at this moment keeps what was typed. */
+    @Query("UPDATE manufacturers SET cloudBase = :base WHERE syncId = :syncId AND cloudBase IS NOT :base")
+    suspend fun rememberBase(syncId: String, base: String): Int
+
     @Insert
     suspend fun insert(manufacturer: Manufacturer): Long
 

@@ -1090,7 +1090,13 @@ object JobSync {
                     .mapTo(HashSet()) { it.lowercase() }
                 val candidates = keptNow.filter { it.syncId.lowercase() in deletedInCloud }
                 if (candidates.isNotEmpty()) {
-                    val shiftsByJob = candidates.associate { it.id to repository.getTimeEntries(it.id) }
+                    val crew = repository.getAllEmployees()
+                    val shiftsByJob = candidates.associate {
+                        it.id to shiftsThatKeepADeletedJob(
+                            repository.getTimeEntries(it.id), crew, scoped = true,
+                            SupabaseModule.currentUserId(), SupabaseModule.currentUserEmail()
+                        )
+                    }
                     val finished = shiftsByJob.values.flatten().filter { !it.isRunning }.map { it.syncId }
                     val shiftsInCloud = if (finished.isEmpty()) emptySet()
                         else runCatching { crewDoorShiftSyncIds(companyId, finished) }.getOrNull()

@@ -221,6 +221,8 @@ function freshDb(statements) {
  *       what was changed on it. Null for everybody already there: "cannot tell", the cloud wins.
  *       job_steps.tickOwed / punch_list_items.tickOwed -- a tick set here that the cloud has not
  *       taken. Null for existing rows: not known, settled by the first fetch.
+ *       manufacturers.cloudBase -- the supplier as phone and cloud last both had it. Null until the
+ *       next sync.
  * Bump this line, and nothing else here, when a 62 lands.
  *
  * NOTE for whoever lands the owed DROP TABLE mentioned below: it was written expecting to be
