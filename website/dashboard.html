@@ -15594,9 +15594,10 @@ function renderTimesheet(ot){
   const buckets = new Map();
   for(const t of done){
     const who = shiftWhoName(t);
+    const emp = t.employee_sync_id || who;
     const ws  = weekStart(t.started_at);
-    const key = who + '|' + ws.toISOString().slice(0,10);
-    const b = buckets.get(key) || { who, ws, shifts: [] };
+    const key = emp + '|' + ws.toISOString().slice(0,10);
+    const b = buckets.get(key) || { emp, who, ws, shifts: [] };
     b.shifts.push(t);
     buckets.set(key, b);
   }
@@ -15640,14 +15641,14 @@ function renderTimesheet(ot){
           : '')
         + '</div>';
       }).join('');
-    return { who: b.who, ws: b.ws, days: byDay.size, dayList, reg, otHrs, total,
+    return { emp: b.emp, who: b.who, ws: b.ws, days: byDay.size, dayList, reg, otHrs, total,
       breakMinTotal, anyBreakMissing };
   }).sort((a,b) => b.ws - a.ws || a.who.localeCompare(b.who));
 
-  // Footage credited to per-foot crew, in the same who|week buckets.
+  // Footage credited to per-foot crew, in the same person|week buckets.
   const pfWeeks = perFootByWeek(perFootCredits(jobs, times, employees, runs));
   const pfCell = r => {
-    const c = pfWeeks.get(r.who + '|' + r.ws.toISOString().slice(0,10));
+    const c = pfWeeks.get(r.emp + '|' + r.ws.toISOString().slice(0,10));
     return c ? esc(tr('timesheetFeetCell', fmtFeet(c.feet), c.jobs)) : '—';
   };
   $('timesheetEmpty').style.display = rows.length ? 'none' : 'block';
@@ -15719,13 +15720,17 @@ function weekStart(iso){
 function isPerFootShift(t){
   return (employees.find(e => e.sync_id === t.employee_sync_id) || {}).pay_type === 'PER_FOOT';
 }
-/** Credits bucketed the way the timesheet and pay tables bucket shifts. */
+/** Credits bucketed the way the timesheet and pay tables bucket shifts: by the
+    person's crew record, never their name. Two people called Mike are two
+    people; added together they got overtime neither had worked, and an hourly
+    one lost their pay to a per-foot one. */
 function perFootByWeek(credits){
   const m = new Map();
   credits.forEach(c => {
     if (!c.finishedAt) return;
-    const key = c.who + '|' + weekStart(c.finishedAt).toISOString().slice(0,10);
-    const b = m.get(key) || { who: c.who, ws: weekStart(c.finishedAt), feet: 0, pay: 0, rate: c.rate, jobs: 0 };
+    const emp = c.empSyncId || c.who;
+    const key = emp + '|' + weekStart(c.finishedAt).toISOString().slice(0,10);
+    const b = m.get(key) || { emp, who: c.who, ws: weekStart(c.finishedAt), feet: 0, pay: 0, rate: c.rate, jobs: 0 };
     b.feet += c.share; b.pay += c.pay; b.jobs++;
     m.set(key, b);
   });
@@ -15778,9 +15783,10 @@ function payWeekRows(shifts, pfWeeks, ot){
   const buckets = new Map();
   for (const t of shifts || []) {
     const who = shiftWhoName(t);
+    const emp = t.employee_sync_id || who;
     const ws  = weekStart(t.started_at);
-    const key = who + '|' + ws.toISOString().slice(0,10);
-    const b = buckets.get(key) || { who, ws, hours: 0, rate: 0, rated: 0, shifts: 0 };
+    const key = emp + '|' + ws.toISOString().slice(0,10);
+    const b = buckets.get(key) || { emp, who, ws, hours: 0, rate: 0, rated: 0, shifts: 0 };
     // Estimated pay is what an unpaid break shouldn't be counted in --
     // paidHoursOf(), not hoursOf(), is the whole point of this task.
     const h = paidHoursOf(t);
@@ -15800,7 +15806,7 @@ function payWeekRows(shifts, pfWeeks, ot){
   // Per-foot pay lands in the week the worker's last shift on the finished
   // job fell in. A credit with no shift that week still gets its own row.
   (pfWeeks || new Map()).forEach((c, key) => {
-    const b = buckets.get(key) || { who: c.who, ws: c.ws, hours: 0, rate: 0, rated: 0, shifts: 0 };
+    const b = buckets.get(key) || { emp: c.emp, who: c.who, ws: c.ws, hours: 0, rate: 0, rated: 0, shifts: 0 };
     b.perFoot = true; b.pf = c;
     buckets.set(key, b);
   });
@@ -15810,7 +15816,7 @@ function payWeekRows(shifts, pfWeeks, ot){
       const otHrs = Math.max(0, b.hours - ot.otAfter);
       if (b.perFoot) {
         const pf = b.pf || { feet: 0, pay: 0, rate: 0, jobs: 0 };
-        const emp = employees.find(e => e.name === b.who && e.pay_type === 'PER_FOOT');
+        const emp = employees.find(e => e.sync_id === b.emp);
         const ftRate = pf.rate || Number(emp?.per_foot_rate || 0);
         return { ...b, reg, ot: otHrs, rate: ftRate, perFoot: true, feet: pf.feet, pfJobs: pf.jobs, gross: pf.pay };
       }
