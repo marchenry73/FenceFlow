@@ -615,7 +615,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
 jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il est dans quickbooks-refunds.csv : saisissez-le à la main dans QuickBooks, sinon ces clients sembleront avoir trop payé.',
     jobsSetupFirstErr:'Terminez d’abord la configuration : un devis établi avant que le taux de main-d’œuvre, la marge, le montant minimum, la taxe et les prix fournisseurs soient saisis repose sur des champs vides. Demandez à un propriétaire ou à un gestionnaire de la terminer dans Paramètres.',
     jobsImportBtn:'Importer leurs données', jobsNewBtn:'+ Nouveau chantier',
-    jobSearchPh:'Rechercher un client ou une adresse', jobsClearBtn:'Effacer',
+    jobSearchPh:'Rechercher un nom, une adresse, un téléphone ou un courriel', jobsClearBtn:'Effacer',
     jobColCustomer:'Client', jobColAddress:'Adresse', jobColStatus:'Statut',
     jobColScheduled:'Prévu', jobColPaid:'Payé', jobColTotal:'Total', jobColStage:'Étape',
     jobsEmptyNone:'Aucun chantier pour l’instant.',

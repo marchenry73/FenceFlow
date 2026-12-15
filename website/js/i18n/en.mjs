@@ -626,7 +626,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
 jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickbooks-refunds.csv: enter those in QuickBooks by hand, or those customers will look overpaid.',
     jobsSetupFirstErr:'Finish setting up first — a quote built before your labour rate, markup, minimum charge, tax and supplier prices are set is built on blanks. Ask an owner or manager to finish it under Settings.',
     jobsImportBtn:'Import their data', jobsNewBtn:'+ New Job',
-    jobSearchPh:'Search a customer or address', jobsClearBtn:'Clear',
+    jobSearchPh:'Search a name, address, phone or email', jobsClearBtn:'Clear',
     jobColCustomer:'Customer', jobColAddress:'Address', jobColStatus:'Status',
     jobColScheduled:'Scheduled', jobColPaid:'Paid', jobColTotal:'Total', jobColStage:'Stage',
     jobsEmptyNone:'No jobs yet.',

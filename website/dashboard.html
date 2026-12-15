@@ -2930,7 +2930,7 @@
         </div>
         <div class="msg" id="jobsMsg"></div>
         <div class="jt">
-          <input type="search" id="jobSearch" data-t="jobSearchPh" placeholder="Search a customer or address"
+          <input type="search" id="jobSearch" data-t="jobSearchPh" placeholder="Search a name, address, phone or email"
                  autocomplete="off" aria-label="Search jobs">
           <div class="chips" id="jobStatusChips"></div>
           <span class="jt-count" id="jobsCount"></span>
@@ -13618,8 +13618,20 @@ function jobsMatching(){
     if (jobView.status !== 'ALL' && j.status !== jobView.status) return false;
     if (!jobMatchesView(j)) return false;
     if (!q) return true;
-    return ((j.customer_name||'') + ' ' + (j.address||'')).toLowerCase().includes(q);
+    return jobHasText(j, q);
   });
+}
+
+/* What the search box looks in. The app's jobMatchesQuery is the same rule.
+   Something typed as a phone number is compared digit by digit, so dashes and
+   a country code do not matter; from four digits on, or a house number would
+   find half the phone book. */
+function jobHasText(j, q){
+  if ([(j.customer_name||'') + ' ' + (j.address||''), j.email, j.notes]
+    .some(t => (t||'').toLowerCase().includes(q))) return true;
+  if (!/^[\d\s().+-]+$/.test(q)) return false;
+  const digits = s => String(s||'').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  return digits(q).length >= 4 && digits(j.phone).includes(digits(q));
 }
 
 function jobsSorted(list){
