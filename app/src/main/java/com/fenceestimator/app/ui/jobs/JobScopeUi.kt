@@ -9,6 +9,7 @@ import com.fenceestimator.app.cloud.JobAssignment
 import com.fenceestimator.app.cloud.JobScope
 import com.fenceestimator.app.cloud.RequestableJob
 import com.fenceestimator.app.data.Employee
+import com.fenceestimator.app.data.Job
 
 /*
  * The decisions behind "crew see the jobs they are on, and ask for the rest"
@@ -105,6 +106,26 @@ internal fun requestRowOf(job: RequestableJob): RequestRow {
         AccessRequestStatus.APPROVED, AccessRequestStatus.WITHDRAWN, null ->
             RequestRow(null, "", canAsk = true, withdrawId = null)
     }
+}
+
+/**
+ * What the job list's search box looks in. The office's jobHasText is the same
+ * rule. Something typed as a phone number is compared digit by digit, so dashes
+ * and a country code do not matter; from four digits on, or a house number
+ * would find half the phone book.
+ */
+internal fun jobMatchesQuery(job: Job, query: String): Boolean {
+    val q = query.trim()
+    if (q.isEmpty()) return true
+    if (listOf("${job.customerName} ${job.address}", job.email, job.notes).any { it.contains(q, ignoreCase = true) }) return true
+    if (!q.all { it in '0'..'9' || it.isWhitespace() || it in "().+-" }) return false
+    val asked = phoneDigits(q)
+    return asked.length >= 4 && phoneDigits(job.phone).contains(asked)
+}
+
+private fun phoneDigits(s: String): String {
+    val digits = s.filter { it in '0'..'9' }
+    return if (digits.length == 11 && digits[0] == '1') digits.drop(1) else digits
 }
 
 /** The search box: a name or a street, ignoring case and the spaces around it. */

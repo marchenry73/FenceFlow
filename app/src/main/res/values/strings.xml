@@ -1655,6 +1655,7 @@
     <string name="home_see_schedule">See schedule</string>
     <string name="home_last_month">last month %1$s</string>
     <string name="home_jobs">Jobs</string>
+    <string name="home_search_all">Name, address, phone or email</string>
     <string name="home_search_jobs">Search by customer or address</string>
     <string name="home_filter_all">All</string>
     <string name="home_no_matches">No jobs match.</string>

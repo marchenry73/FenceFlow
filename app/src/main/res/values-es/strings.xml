@@ -1598,6 +1598,7 @@
     <string name="home_see_schedule">Ver agenda</string>
     <string name="home_last_month">mes pasado %1$s</string>
     <string name="home_jobs">Trabajos</string>
+    <string name="home_search_all">Nombre, dirección, teléfono o correo</string>
     <string name="home_search_jobs">Buscar por cliente o dirección</string>
     <string name="home_filter_all">Todos</string>
     <string name="home_no_matches">Ningún trabajo coincide.</string>

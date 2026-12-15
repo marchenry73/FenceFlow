@@ -1598,6 +1598,7 @@
     <string name="home_see_schedule">Voir le planning</string>
     <string name="home_last_month">mois dernier %1$s</string>
     <string name="home_jobs">Chantiers</string>
+    <string name="home_search_all">Nom, adresse, téléphone ou courriel</string>
     <string name="home_search_jobs">Rechercher par client ou adresse</string>
     <string name="home_filter_all">Tous</string>
     <string name="home_no_matches">Aucun chantier ne correspond.</string>
