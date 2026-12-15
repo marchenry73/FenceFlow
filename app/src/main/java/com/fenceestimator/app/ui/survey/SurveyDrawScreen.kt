@@ -140,6 +140,7 @@ import com.fenceestimator.app.ui.components.FeetInches
 import com.fenceestimator.app.ui.components.DraftNumberField
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.amountKeys
+import com.fenceestimator.app.ui.components.asMoney
 import com.fenceestimator.app.ui.components.isUnreadable
 import com.fenceestimator.app.ui.components.typedFeet
 import com.fenceestimator.app.ui.components.currentApp
@@ -272,6 +273,7 @@ fun SurveyDrawScreen(
     // True when a drawing change couldn't be re-priced, so materials and the
     // estimate total are stale until someone opens the estimate to recalculate.
     val repriceFailed by viewModel.repriceFailed.collectAsState()
+    val runningPrice by viewModel.runningPrice.collectAsState()
     // For the run a gate creates for itself when the job has no fence drawn --
     // it should carry the same defaults a hand-added run would.
     val runDefaults by app.settingsStore.profile.collectAsState(
@@ -3016,7 +3018,9 @@ fun SurveyDrawScreen(
                         // well, read from the live session like the toolbar's
                         // run delete and the Remove tool do.
                         canDelete = session.canDelete,
-                        scaleNote = scaleNote
+                        scaleNote = scaleNote,
+                        // Money: never on a phone that may not see it.
+                        price = runningPrice.takeIf { session.canSeeMoney }
                     )
 
                     // NudgePad -- unchanged, still bottom-end, still only
@@ -4406,7 +4410,9 @@ private fun PropertyInfoPanel(
      * that was fitted by eye is never read as one that was measured. Null on
      * the grid, whose scale needs no such line.
      */
-    scaleNote: String? = null
+    scaleNote: String? = null,
+    /** The price as drawn. No default: null has to be the caller's answer about who may see money. */
+    price: com.fenceestimator.app.estimate.RunningPrice?
 ) {
     Surface(
         modifier = modifier.widthIn(max = 360.dp),
@@ -4450,6 +4456,20 @@ private fun PropertyInfoPanel(
                         if (expanded) R.string.misc_survey_panel_collapse else R.string.misc_survey_panel_expand
                     )
                 )
+            }
+            if (price != null) {
+                Text(
+                    stringResource(R.string.draw_price_now, price.amount.asMoney()) +
+                        (price.agreed?.let { "  |  " + stringResource(R.string.draw_price_agreed, it.asMoney()) } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                if (price.materialsMissing) {
+                    Text(
+                        stringResource(R.string.draw_price_no_materials),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
             if (scaleNote != null) {
                 Text(

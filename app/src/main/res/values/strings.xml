@@ -360,6 +360,9 @@
     <string name="draw_clear_title">Clear this drawing?</string>
     <string name="draw_clear_text">Every point and gate on this run comes off -- the takeoff, post count, material order and price all come from this drawing. This can’t be undone.</string>
     <string name="draw_to_estimate">To Estimate</string>
+    <string name="draw_price_now">Price now: %1$s</string>
+    <string name="draw_price_agreed">agreed: %1$s</string>
+    <string name="draw_price_no_materials">A side has no materials priced yet.</string>
     <string name="draw_remove_gate_title">Remove this gate?</string>
     <string name="draw_remove">Remove</string>
     <string name="draw_keep">Keep</string>

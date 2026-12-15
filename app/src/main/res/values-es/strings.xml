@@ -331,6 +331,9 @@
     <string name="draw_clear_title">¿Borrar este dibujo?</string>
     <string name="draw_clear_text">Se quitan todos los puntos y portones de este tramo -- el metrado, el conteo de postes, el pedido de materiales y el precio salen de este dibujo. Esto no se puede deshacer.</string>
     <string name="draw_to_estimate">Al presupuesto</string>
+    <string name="draw_price_now">Precio ahora: %1$s</string>
+    <string name="draw_price_agreed">acordado: %1$s</string>
+    <string name="draw_price_no_materials">Un lado aún no tiene materiales con precio.</string>
     <string name="draw_remove_gate_title">¿Quitar este portón?</string>
     <string name="draw_remove">Quitar</string>
     <string name="draw_keep">Dejar</string>

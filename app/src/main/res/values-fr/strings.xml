@@ -331,6 +331,9 @@
     <string name="draw_clear_title">Effacer ce dessin ?</string>
     <string name="draw_clear_text">Tous les points et portails de cette section disparaissent -- le métré, le compte de poteaux, la commande de matériaux et le prix viennent tous de ce dessin. Impossible à annuler.</string>
     <string name="draw_to_estimate">Vers le devis</string>
+    <string name="draw_price_now">Prix actuel : %1$s</string>
+    <string name="draw_price_agreed">convenu : %1$s</string>
+    <string name="draw_price_no_materials">Un côté n\'a pas encore de matériaux chiffrés.</string>
     <string name="draw_remove_gate_title">Retirer ce portail ?</string>
     <string name="draw_remove">Retirer</string>
     <string name="draw_keep">Garder</string>
