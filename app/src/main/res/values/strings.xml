@@ -770,7 +770,10 @@
     <string name="jd_no_crew_yet">No crew added yet -- see Employees in Settings</string>
     <string name="jd_no_manufacturer">No manufacturer selected</string>
     <string name="jd_order_from">Order from</string>
-    <string name="jd_see_attached_estimate">See attached estimate</string>
+    <string name="jd_order_ask_price">please reply with your price</string>
+    <string name="jd_order_high">%1$s ft high</string>
+    <string name="jd_order_no_materials">No materials are worked out for this job yet, so the email will only name the fences.</string>
+    <string name="jd_order_missing">Not in the email, no materials worked out yet: %1$s</string>
     <string name="jd_order_subject">New Order -- %1$s, %2$s</string>
     <string name="jd_add_manufacturer_first">Add a manufacturer first</string>
     <string name="jd_email_order_to">Email Order to %1$s</string>
@@ -895,6 +898,7 @@
     <string name="jd_delete_punch_item_title">Delete this punch-list item?</string>
     <string name="jd_delete_punch_item_body">Deletes “%1$s”. You can bring it back from Deleted Items in Account settings.</string>
     <string name="jd_new_callback_item">New callback item</string>
+    <string name="jd_review_no_link">This message has no review link in it. Paste one here, or save yours on the website under Automation, Review link.</string>
     <string name="jd_review_send_when">Send once the job is finished and the customer is happy.</string>
     <string name="jd_which_message">Which message?</string>
     <string name="jd_message">Message</string>

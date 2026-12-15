@@ -653,7 +653,16 @@ internal fun OrderFields(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-    val seeAttachedEstimate = stringResource(R.string.jd_see_attached_estimate)
+    val order by viewModel.supplierOrder.collectAsState()
+    val building = runs.filterNot { it.isTeardown }
+    val note = when {
+        building.isEmpty() && order.lines.isEmpty() -> null
+        order.lines.isEmpty() -> stringResource(R.string.jd_order_no_materials)
+        order.missing.isNotEmpty() -> stringResource(R.string.jd_order_missing, order.missing.joinToString(", ") { it.ifBlank { "?" } })
+        else -> null
+    }
+    if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    val askPrice = stringResource(R.string.jd_order_ask_price)
     val orderSubject = stringResource(
         R.string.jd_order_subject,
         job.customerName.ifBlank { stringResource(R.string.jd_customer_fallback) },
@@ -662,16 +671,25 @@ internal fun OrderFields(
     Button(
         onClick = {
             val to = selected?.email.orEmpty()
-            val runSummary = runs.joinToString("\n") {
-                val typeName = context.getString(it.fenceType.labelRes())
-                "- ${it.label.ifBlank { typeName }}: $typeName"
+            // No materials worked out: the fences themselves, with their size.
+            val what = order.lines.ifEmpty {
+                building.map {
+                    val feet = TemplateFiller.feetWord(com.fenceestimator.app.estimate.EstimateEngine.linearFeet(job, listOf(it)))
+                    val ft = context.getString(R.string.word_ft)
+                    val high = TemplateFiller.feetWord(it.panelHeightFt)
+                    "- " + listOf(
+                        it.label, context.getString(it.fenceType.labelRes()), it.colorOrFinish,
+                        if (feet.isEmpty()) "" else "$feet $ft",
+                        if (high.isEmpty()) "" else context.getString(R.string.jd_order_high, high)
+                    ).filter { part -> part.isNotBlank() }.distinct().joinToString(", ")
+                }
             }
             val body = TemplateFiller.fillOrderTemplate(
                 template = profile.orderEmailTemplate,
                 customerName = job.customerName,
                 address = job.address,
-                lineItems = runSummary,
-                total = seeAttachedEstimate,
+                lineItems = what.joinToString("\n"),
+                total = askPrice,
                 businessName = profile.businessName
             )
             IntentHelpers.openEmailDraft(context, to, orderSubject, body)

@@ -732,7 +732,10 @@
     <string name="jd_no_crew_yet">Aún no hay cuadrilla -- ve a Empleados en Ajustes</string>
     <string name="jd_no_manufacturer">Ningún fabricante seleccionado</string>
     <string name="jd_order_from">Pedir a</string>
-    <string name="jd_see_attached_estimate">Ver presupuesto adjunto</string>
+    <string name="jd_order_ask_price">por favor respondan con su precio</string>
+    <string name="jd_order_high">%1$s pies de alto</string>
+    <string name="jd_order_no_materials">Este trabajo aún no tiene materiales calculados, así que el correo solo nombrará las cercas.</string>
+    <string name="jd_order_missing">No está en el correo, aún sin materiales calculados: %1$s</string>
     <string name="jd_order_subject">Pedido nuevo -- %1$s, %2$s</string>
     <string name="jd_add_manufacturer_first">Agrega un fabricante primero</string>
     <string name="jd_email_order_to">Enviar pedido por correo a %1$s</string>
@@ -857,6 +860,7 @@
     <string name="jd_delete_punch_item_title">¿Eliminar este pendiente?</string>
     <string name="jd_delete_punch_item_body">Elimina “%1$s”. Puede recuperarlo desde Elementos eliminados, en Ajustes de cuenta.</string>
     <string name="jd_new_callback_item">Nuevo pendiente</string>
+    <string name="jd_review_no_link">Este mensaje no tiene enlace de reseñas. Pega uno aquí, o guarda el tuyo en el sitio web, en Automatización, Enlace de reseñas.</string>
     <string name="jd_review_send_when">Envíalo cuando el trabajo esté terminado y el cliente contento.</string>
     <string name="jd_which_message">¿Qué mensaje?</string>
     <string name="jd_message">Mensaje</string>

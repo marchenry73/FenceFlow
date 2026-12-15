@@ -732,7 +732,10 @@
     <string name="jd_no_crew_yet">Aucune équipe ajoutée -- voir Employés dans les Paramètres</string>
     <string name="jd_no_manufacturer">Aucun fabricant sélectionné</string>
     <string name="jd_order_from">Commander chez</string>
-    <string name="jd_see_attached_estimate">Voir le devis ci-joint</string>
+    <string name="jd_order_ask_price">merci de répondre avec votre prix</string>
+    <string name="jd_order_high">%1$s pi de haut</string>
+    <string name="jd_order_no_materials">Aucun matériau n\'est encore calculé pour ce chantier : le courriel ne nommera que les clôtures.</string>
+    <string name="jd_order_missing">Absent du courriel, matériaux pas encore calculés : %1$s</string>
     <string name="jd_order_subject">Nouvelle commande -- %1$s, %2$s</string>
     <string name="jd_add_manufacturer_first">Ajoutez d\'abord un fabricant</string>
     <string name="jd_email_order_to">Envoyer la commande par e-mail à %1$s</string>
@@ -857,6 +860,7 @@
     <string name="jd_delete_punch_item_title">Supprimer cet élément de la liste de reprises ?</string>
     <string name="jd_delete_punch_item_body">Supprime « %1$s ». Vous pouvez le récupérer depuis Éléments supprimés, dans les paramètres du compte.</string>
     <string name="jd_new_callback_item">Nouveau point à reprendre</string>
+    <string name="jd_review_no_link">Ce message ne contient aucun lien pour les avis. Collez-en un ici, ou enregistrez le vôtre sur le site, sous Automatisation, Lien pour les avis.</string>
     <string name="jd_review_send_when">À envoyer une fois le chantier terminé et le client satisfait.</string>
     <string name="jd_which_message">Quel message ?</string>
     <string name="jd_message">Message</string>

@@ -313,16 +313,26 @@ internal fun ReviewRequestFields(job: Job, profile: BusinessProfile, viewModel: 
     }
     // Editable before it goes out, because the person sending it knows things
     // the job record never will.
-    var body by remember(template, job.id) {
-        mutableStateOf(
-            TemplateFiller.fillReviewTemplate(
-                template = template.body,
-                customerName = job.customerName,
-                businessName = profile.businessName
-            ).replace("{reviewLink}", profile.reviewRequestTemplate.takeIf { it.startsWith("http") } ?: "")
-                .trim()
-        )
+    var typed by remember(template, job.id) { mutableStateOf<String?>(null) }
+    val session by currentApp().session.state.collectAsState()
+    var officeLink by remember(session.companyId) {
+        mutableStateOf(com.fenceestimator.app.cloud.ReviewLink.remembered(session.companyId))
     }
+    var linkAsked by remember(session.companyId) { mutableStateOf(false) }
+    LaunchedEffect(session.companyId) {
+        officeLink = com.fenceestimator.app.cloud.ReviewLink.fetch(session.companyId)
+        linkAsked = true
+    }
+    // The link may arrive after the screen is drawn. It fills the suggested
+    // words, and never replaces ones somebody has already changed.
+    val body = typed ?: TemplateFiller.fillReviewTemplate(
+        template = template.body,
+        customerName = job.customerName,
+        businessName = profile.businessName
+    ).replace(
+        "{reviewLink}",
+        com.fenceestimator.app.cloud.reviewLinkFor(officeLink, profile.reviewRequestTemplate)
+    ).trim()
 
     /* ALREADY ASKED. The server stamped review_email_sent_at when the
        automatic request left, so this is the marker he asked to be left
@@ -385,9 +395,14 @@ internal fun ReviewRequestFields(job: Job, profile: BusinessProfile, viewModel: 
 
     OutlinedTextField(
         value = body,
-        onValueChange = { body = it },
+        onValueChange = { typed = it },
         label = { Text(stringResource(R.string.jd_message)) },
         modifier = Modifier.fillMaxWidth()
+    )
+    if (linkAsked && !com.fenceestimator.app.cloud.hasWebAddress(body)) Text(
+        stringResource(R.string.jd_review_no_link),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error
     )
 
     val thanksSubject = stringResource(R.string.jd_thanks_from, profile.businessName.ifBlank { stringResource(R.string.jd_us) })
