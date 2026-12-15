@@ -1681,6 +1681,8 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     fuKindViewedNotApproved:'Devis ouvert, non approuvé',
     fuKindApprovedNoDeposit:'Approuvé, sans acompte',
     fuKindDrawingChanged:'Plan modifié après l\'approbation : demander une nouvelle approbation (hors plafond quotidien)',
+    fuKindBalanceUnpaid:'Chantier terminé, pas entièrement payé : jusqu\'à 3 rappels, un par semaine',
+    fuBalanceUnpaidNotReady:'Enregistré, sauf le rappel de solde impayé. La base de données doit être mise à jour avant de pouvoir l\'activer.',
     fuDrawingChangedNotReady:'Enregistré, sauf le courriel sur un plan modifié. La base de données doit être mise à jour avant de pouvoir l\'activer.',
     fuDelayHours:'après (heures)', fuDelayDays:'après (jours)',
     fuQuietStart:'Début des heures de silence (local)', fuQuietEnd:'Fin des heures de silence (local)',

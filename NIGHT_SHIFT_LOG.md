@@ -4165,3 +4165,16 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Choice:** the window is on the crew screen because that one already needs "See what people are paid". The hours screen is open to foremen who may not.
 - **Tests:** a670 seen failing 3 of 4 with the old grouping put back. `./gradlew testDebugUnitTest` exit 0, 11 new in PayrollFileTest. Offline website suite 615/615 of 651 files (35 need the live services, 1 a file that isn't here), page gates 28/28. No existing test changed. That the phone and office agree was checked by hand-worked figures on both sides and by the headings, not by running both on one data set.
 - **Not checked:** the new window by eye, saving the file on a phone, lint, a browser, the live services. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 5:00, work cycle: unpaid balance reminder, running price, website lead push (a671, a672, RunningPriceTest)
+- **What, reminder:** new follow-up kind `balance_unpaid`, off by default. A finished job not paid in full gets at most three emails, a week apart, none after 60 days. What is owed comes from `depositFigures`, as on the quote page. No figure in the letter. Not sent while a payment is disputed, a drawing waits for approval, or there is no quote link. Needs r113, NOT APPLIED and never run.
+- **What, phone:** "Price now" under the footage on the drawing screen, for people who may see money. The same sum as the Estimate screen; nothing is stored.
+- **What, push:** a lead from the website already sent a push, worded as "was added to the schedule". It now says a new lead wants a quote. English only, like every push.
+- **What, Reports:** the crew table and crew-report.csv no longer merge two people with one name.
+- **Strongest argument against:** the reminder trusts that payments are written down. Cash nobody recorded means a letter to somebody who paid. Answer: off by default, first letter after a week, and it asks them to say so. For the price: a customer standing there sees it move, and labour moves about a second before the materials.
+- **Side effect:** the office's "would send right now" list now leaves out any letter already sent for the same stage, for every kind. The sender always did.
+- **My mistake, put right:** ce1bc40c was committed before the website suite had run on it. It made one engine function visible outside its file, and a251 failed. The engine file is back to what it was; a251's record was not touched.
+- **Existing tests touched:** a521, a532, a540 and a91 run the office panel with a fixed list of stand-ins; they got one for the new function. a540's "database without it" case now hides the new switch too. No expected result changed.
+- **Tests:** 5 in a671, 12 in a672, 8 in RunningPriceTest. Offline website suite 617/617 of 653 files (35 need the live services, 1 a file that isn't here), page gates 28/28, `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, all on the final code.
+- **Refused:** the offline half of `tests/notify-job-change.test.mjs`, so it was not run.
+- **Not checked:** any SQL, the live trigger behind the push (assumed to fire on new rows, as in the repo), lint, a phone, a browser. No native speaker has read the new Spanish and French.

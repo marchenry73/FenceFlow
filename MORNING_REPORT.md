@@ -3677,4 +3677,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to a website push (the name fault) and an app build (the payroll file).
   - **Until it is live:** if two people on your crew have the same name, add a last initial to one of them in the office.
   - **Please try:** after the build, sync the phone, save last week's payroll file and compare it with the office's file for the same week. The figures should match.
+- **2026-12-15, 5:00: reminders for finished jobs that aren't fully paid, and the price on the drawing screen. Not live.** You can let FenceFlow email a customer whose fence is finished but not paid in full: up to three emails, a week apart, starting a week after the job is done. It is off until you switch it on. On the phone, the drawing screen now shows the price while you draw, only to people who may see money. The phone alert for a new website lead now says it is a lead; before, it said "added to the schedule". The Reports crew table no longer puts two people with the same name on one line. Tested on the computer only, not on a phone or in a browser.
+  - **You need to:** run `supabase_r113_remind_about_an_unpaid_balance.sql` (it has never been run, so try it on a test copy first if you can), and say yes to two server functions (`send-follow-ups`, `notify-job-change`), a website push and an app build. Then tick "Finished job not paid in full" in the office's Automation tab.
+  - **Before you switch it on:** write down any cash or check payments on finished jobs. Otherwise somebody who already paid could get a reminder.
+  - **Please try:** after the build, draw a fence and compare the price there with the Estimate screen. They should match once you stop drawing for a second.
 

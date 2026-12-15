@@ -8099,7 +8099,18 @@ const FOLLOW_UP_KIND_DEFS = [
   { key: 'drawing_changed', enabledField: 'drawing_changed_enabled',
     delayField: 'drawing_changed_hours', delayUnit: 'hours',
     labelKey: 'fuKindDrawingChanged', delayLabelKey: 'fuDelayHours' },
+  // Up to three letters, a week apart: the days are the wait before the first.
+  { key: 'balance_unpaid', enabledField: 'balance_unpaid_enabled',
+    delayField: 'balance_unpaid_days', delayUnit: 'days',
+    labelKey: 'fuKindBalanceUnpaid', delayLabelKey: 'fuDelayDays' },
 ];
+
+/* What is left to pay on each finished job, by the rule the sender uses. A
+   disputed card payment is left out there too. */
+function owedOnFinishedJobs(){
+  return new Map((jobs || []).filter(j => j.status === 'COMPLETED' && !(Number(j.dispute_amount) > 0))
+    .map(j => [j.sync_id, stillOwed(j, billableTotalOf(j, anchorOrdersOf(j)))]));
+}
 
 /* The jobs whose customer has not been told that the drawing changed. Null when
    that could not be read: then nobody is counted. One told row is enough, as in
@@ -8130,7 +8141,7 @@ async function loadFollowUpLog(){
   followUpLog = [];
   try {
     const { data, error } = await db.from('follow_up_log')
-      .select('job_sync_id,kind,sent_at').order('sent_at', { ascending: false }).limit(100);
+      .select('job_sync_id,kind,stage_key,sent_at').order('sent_at', { ascending: false }).limit(100);
     if (!error) followUpLog = data || [];
   } catch (e) { /* table not there yet */ }
 }
@@ -8180,7 +8191,7 @@ function renderFollowUps(){
   // empty and looks like nobody needs chasing. That is the state this company
   // was actually in, with three opened-and-unanswered quotes on the books.
   const anyKindOn = FOLLOW_UP_KIND_DEFS.some(def => !!s[def.enabledField]);
-  const untold = untoldDrawingChanges();
+  const untold = untoldDrawingChanges(), owed = owedOnFinishedJobs();
   const stateNote = $('fuStateNote');
   if (stateNote) {
     const warn = s.enabled && !anyKindOn;
@@ -8242,12 +8253,14 @@ function renderFollowUps(){
   // Keyed on job and kind, not on the stage: every stage key these five rules
   // use is a fixed timestamp (quote_viewed_at, quote_approved_at, created_at,
   // and completed_at, which r47's trigger writes once and never moves), so a
-  // pairing that has been sent cannot come due again.
+  // pairing that has been sent cannot come due again. The unpaid balance is the
+  // exception: up to three letters per job, so it goes by the stage.
   //
   // followUpLog holds the most recent 100 rows, so on a company that has sent
   // more than that this can only ever OVER-count, never under -- which is the
   // safe direction for a number somebody is deciding to switch sending on by.
-  const alreadySent = new Set((followUpLog || []).map(r => r.job_sync_id + '|' + r.kind));
+  const alreadySent = new Set((followUpLog || []).map(r =>
+    r.job_sync_id + '|' + (r.kind === 'balance_unpaid' ? r.stage_key : r.kind)));
   // The sender passes over a customer whose request to cancel is waiting (r84),
   // and one whose quote has run out (r83).
   const askedToCancel = new Set(cancelAsks.map(c => c.job_sync_id));
@@ -8258,15 +8271,17 @@ function renderFollowUps(){
     let n = 0;
     for (const j of chasedJobs) {
       if (alreadySent.has(j.sync_id + '|' + def.key)) continue;
-      if (dueFollowUp(j, only, nowForPreview, untold)) n++;
+      const due = dueFollowUp(j, only, nowForPreview, untold, owed);
+      if (due && !alreadySent.has(j.sync_id + '|' + due.stageKey)) n++;
     }
     return n;
   };
 
-  // A saved row without the column is a database r86 has not reached. A switch
-  // that springs back after Save is worse than none, so it is left out.
+  // A saved row without the column is a database r86 (or r113, for the balance)
+  // has not reached. A switch that springs back after Save is worse than none,
+  // so it is left out.
   rowsEl.innerHTML = FOLLOW_UP_KIND_DEFS.filter(def =>
-    def.key !== 'drawing_changed' || def.enabledField in s).map(def => {
+    !['drawing_changed', 'balance_unpaid'].includes(def.key) || def.enabledField in s).map(def => {
     const on = !!s[def.enabledField];
     const delay = s[def.delayField];
     const waiting = waitingFor(def);
@@ -8293,7 +8308,7 @@ function renderFollowUps(){
   // send-follow-ups skips, so the preview cannot show a job the real send
   // would refuse to touch.
   const sentToday = countSentToday(followUpLog, s, nowForPreview);
-  const preview = previewDueFollowUps(chasedJobs, s, nowForPreview, sentToday, untold);
+  const preview = previewDueFollowUps(chasedJobs, s, nowForPreview, sentToday, untold, owed, followUpLog);
   const previewEl = $('fuPreviewRows'), previewEmpty = $('fuPreviewEmpty');
   if (previewEl) {
     previewEl.innerHTML = preview.map(p => {
@@ -8357,6 +8372,11 @@ async function saveFollowUpSettings(){
   // A company saving for the first time, on a database without r86.
   if (p.drawing_changed_enabled && !followUpSettingsReadFailed && !followUpSettings.drawing_changed_enabled) {
     msg('fuMsg', tr('fuDrawingChangedNotReady'), 'err');
+    return;
+  }
+  // The same, on a database without r113.
+  if (p.balance_unpaid_enabled && !followUpSettingsReadFailed && !('balance_unpaid_enabled' in followUpSettings)) {
+    msg('fuMsg', tr('fuBalanceUnpaidNotReady'), 'err');
     return;
   }
   msg('fuMsg', tr('fuSavedMsg'), 'ok');

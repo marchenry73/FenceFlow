@@ -10,7 +10,10 @@
  */
 
 // For send-follow-ups, whose test harnesses allow only a few modules.
-export { quoteExpiryOf } from "./quote-deposit.ts";
+export {
+  CHANGE_ORDER_COLUMNS, CHANGE_ORDER_COLUMNS_BEFORE_ACCEPTANCE_FLAG,
+  changeOrderInputs, depositFigures, missingAcceptanceFlag, quoteExpiryOf,
+} from "./quote-deposit.ts";
 export { buildJobEmail, jobEmailRefusal } from "./email-templates.ts";
 
 export type FollowUpKind =
@@ -19,7 +22,8 @@ export type FollowUpKind =
   | "quote_viewed_not_approved"
   | "approved_no_deposit"
   | "job_done_review"
-  | "drawing_changed";
+  | "drawing_changed"
+  | "balance_unpaid";
 
 export const FOLLOW_UP_KINDS: FollowUpKind[] = [
   "new_lead_not_contacted",
@@ -28,6 +32,7 @@ export const FOLLOW_UP_KINDS: FollowUpKind[] = [
   "approved_no_deposit",
   "job_done_review",
   "drawing_changed",
+  "balance_unpaid",
 ];
 
 /**
@@ -46,6 +51,13 @@ export const REVIEW_MAX_AGE_DAYS = 30;
  *  to customers about changes made months ago. */
 export const CHANGE_MAX_AGE_DAYS = 14;
 
+/** A finished job that is not paid in full: at most three letters, a week
+ *  apart, and none once the job has been finished for 60 days. After that it is
+ *  a phone call, and switching this on must not write about last season. */
+export const BALANCE_MAX_LETTERS = 3;
+export const BALANCE_EVERY_DAYS = 7;
+export const BALANCE_MAX_AGE_DAYS = 60;
+
 export interface FollowUpSettings {
   enabled: boolean;
   new_lead_not_contacted_enabled: boolean;
@@ -54,12 +66,14 @@ export interface FollowUpSettings {
   approved_no_deposit_enabled: boolean;
   job_done_review_enabled: boolean;
   drawing_changed_enabled: boolean;
+  balance_unpaid_enabled: boolean;
   new_lead_not_contacted_hours: number;
   quote_sent_no_view_days: number;
   quote_viewed_not_approved_days: number;
   approved_no_deposit_days: number;
   job_done_review_days: number;
   drawing_changed_hours: number;
+  balance_unpaid_days: number;
   /** Where the review is left. Blank means no request can be sent. */
   review_url: string;
   quiet_hours_start: number; // 0-23, local
@@ -76,12 +90,14 @@ export const DEFAULT_SETTINGS: FollowUpSettings = {
   approved_no_deposit_enabled: false,
   job_done_review_enabled: false,
   drawing_changed_enabled: false,
+  balance_unpaid_enabled: false,
   new_lead_not_contacted_hours: 4,
   quote_sent_no_view_days: 2,
   quote_viewed_not_approved_days: 3,
   approved_no_deposit_days: 2,
   job_done_review_days: 3,
   drawing_changed_hours: 2,
+  balance_unpaid_days: 7,
   review_url: "",
   quiet_hours_start: 21,
   quiet_hours_end: 8,
@@ -145,9 +161,14 @@ const daysSince = (iso: string, now: Date): number => hoursSince(iso, now) / 24;
  * `untold`: sync_ids of jobs whose customer has not yet been told that a
  * drawing change withdrew the approval (quote_reapprovals; it is not on the
  * job). Without it "drawing_changed" is never due.
+ *
+ * `owed`: what is left to pay on finished jobs, by sync_id, worked out by the
+ * caller because it takes the change orders. Without it "balance_unpaid" is
+ * never due.
  */
 export function dueFollowUp(
-  job: FollowUpJob, settings: FollowUpSettings, now: Date, untold: ReadonlySet<string> | null = null,
+  job: FollowUpJob, settings: FollowUpSettings, now: Date,
+  untold: ReadonlySet<string> | null = null, owed: ReadonlyMap<string, number> | null = null,
 ): DueFollowUp | null {
   if (!settings.enabled) return null;
   if (job.deleted_at) return null;
@@ -191,6 +212,22 @@ export function dueFollowUp(
     daysSince(job.completed_at, now) <= REVIEW_MAX_AGE_DAYS
   ) {
     return { kind: "job_done_review", stageKey: job.completed_at };
+  }
+
+  /* FINISHED AND NOT PAID IN FULL. This answers for every finished job while it
+     is on, due or not, so the deposit nudge below cannot ask for the same money
+     a second time. The stage names the letter: a run that missed a week sends
+     the one that week is for, not all of them at once. No letter without a
+     quote page, which is where the customer sees what is left, nor while a
+     changed drawing has put the price itself in question. */
+  if (settings.balance_unpaid_enabled && owed && job.status === "COMPLETED" && job.completed_at) {
+    const late = daysSince(job.completed_at, now) - settings.balance_unpaid_days;
+    if (
+      late < 0 || daysSince(job.completed_at, now) > BALANCE_MAX_AGE_DAYS ||
+      !job.quote_token || job.reapproval_required_at || !((owed.get(job.sync_id) ?? 0) >= 1)
+    ) return null;
+    const letter = Math.min(BALANCE_MAX_LETTERS, Math.floor(late / BALANCE_EVERY_DAYS) + 1);
+    return { kind: "balance_unpaid", stageKey: `${job.completed_at}#${letter}` };
   }
 
   if (

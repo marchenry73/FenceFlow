@@ -220,7 +220,7 @@ const KIND_DEFS = new Function(page.slice(page.indexOf("const FOLLOW_UP_KIND_DEF
 
 function panel({ settings = SETTINGS, outstanding = [change("a"), change("b", { told_at: hours(1) })] } = {}) {
   const els = {};
-  const scope = { jobs: [job("a"), job("b")], reapprovalsOutstanding: outstanding, FOLLOW_UP_KIND_DEFS: KIND_DEFS,
+  const scope = { jobs: [job("a"), job("b")], reapprovalsOutstanding: outstanding, owedOnFinishedJobs: () => null, FOLLOW_UP_KIND_DEFS: KIND_DEFS,
     $: (id) => (els[id] ??= { style: {}, options: { length: 1 }, innerHTML: "" }), cancelAsks: [], runOutQuotes: new Set(),
     followUpSettings: settings, followUpSettingsReadFailed: false, followUpLog: [], FOLLOW_UP_DEFAULT_SETTINGS: office.DEFAULT_SETTINGS,
     canEdit: () => true, esc: String, tr: (k, ...a) => [k, ...a].join(":"), setT() {}, jobBySync: (id) => ({ customer_name: `<${id}>` }),
@@ -244,7 +244,7 @@ test("saving keeps the new setting, and says when the database could not", async
   const save = async ({ shown = true, after }) => {
     const said = [], calls = [], els = {};
     const scope = { canEdit: () => true, followUpSettings: SETTINGS, FOLLOW_UP_DEFAULT_SETTINGS: office.DEFAULT_SETTINGS, FOLLOW_UP_KIND_DEFS: KIND_DEFS,
-      $: (id) => (els[id] ??= { value: "1", checked: true }), document: { querySelector: (q) => (/drawing_changed/.test(q) && !shown ? null : { checked: true, value: "6" }) },
+      $: (id) => (els[id] ??= { value: "1", checked: true }), document: { querySelector: (q) => (/drawing_changed|balance_unpaid/.test(q) && !shown ? null : { checked: true, value: "6" }) },
       db: { rpc: async (_n, a) => { calls.push(a.p); return {}; } }, followUpSettingsReadFailed: false, loadFollowUpSettings: async () => {},
       renderFollowUps() {}, tr: (k) => k, msg: (_e, t, kind) => said.push([t, kind]) };
     scope.followUpSettings = after;

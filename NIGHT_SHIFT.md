@@ -27,7 +27,8 @@
 - [x] (a669, FenceHeightOnPaperTest) **15 Dec, 3:00, NOT live.** A chain link fence was called 6 ft high whatever its fabric was: quote page, approval email, contract, HOA letter, supplier order, crew screens, office lists. The words only; prices always used the fabric. Also: 4.5 ft read as 5 (contract) or 4 (crew), and the old fence on the contract read like one more new one. Needs a website push, a deploy of `quote-view`, `quote-approval-email` and `hoa-letter`, and an app build. Next free: test a670, SQL r113.
 - [x] (TwoPeopleOneJobTest) **15 Dec, independent review, NOT live.** Code commits from the afternoon of 14 Dec on re-read, except the two big crew chat ones (09758cb1, a9e55f3b; earlier cycles read those) and the checkpoint 5b1de07b on its own. Commits from before 14:00 that day were not. Found and fixed, all in the app's `mergeOnto` (JobSync.kt): the phone kept an old value when the cloud's was emptied. (1) an approval the server withdrew after a drawing change still read "Approved online" and kept the approval-only buttons open; (2) 811 dates cleared in the office stayed, so a new ticket looked expired; (3) job type "Not set" came back as the old type. Needs an app build. A phone that already holds an old value is put right at that job's next change, not before. Next free: test a670, SQL r113.
 - [x] (a670) **15 Dec, 4:30, NOT live.** LIVE fault in pay: the office's Pay tab, payroll.csv and timesheet added shifts up by the person's name. Two people with the same name became one line, with overtime nobody worked; an hourly one lost their pay to a per-foot one. Now by crew record. Needs a website push. Next free: test a671, SQL r113.
-- [ ] Small: the Reports table "Hours by crew" and crew-report.csv still put two people with the same name on one line. Their sums are right, only not split.
+- [x] (a670) The Reports table "Hours by crew" and crew-report.csv keep two people with the same name on two lines. Needs a website push.
+- [x] (a672) **15 Dec, 5:00, NOT live.** Unpaid balance reminder: a finished job not paid in full gets up to three emails, a week apart, from day 7. Off by default; the switch is in the office's Automation tab. OWNER: run `supabase_r113_...sql` (NEVER RUN anywhere), deploy `send-follow-ups`, push the website, then tick the switch. By eye: that row, light and dark, 360px, en/es/fr. **Next free: test a673, SQL r114.**
 - Looked at, left: the office alert "811 expired" also fires for a date with no ticket number, while the sheet says "Not called in". a501 expects it, and it errs on the safe side.
 - The company-mailbox item below, read: `can_use_mailbox` and its table are written (`supabase_m2_...`), nothing calls them, and a236 forbids a caller before that SQL is placed. Today's access is the written-down default, so it is a missing choice for the owner, not a hole.
 - [ ] Split rail shows its panel height. The office can type one, the phone cannot, so a phone-made split rail may say 6 ft without anybody having chosen it.
@@ -82,7 +83,7 @@ Homeowner quote page and public pages
 
 Phone: drawing and estimating
 - [x] 1 (PlanLabelsTest) Measurements, gate widths and a colour key on the PDF plan: contract and site plan sheet. Needs an app build.
-- [ ] 2 Running price while drawing. S
+- [x] 2 (RunningPriceTest) Running price while drawing, in the panel under the footage; only for somebody who may see money. Needs an app build. By eye: the panel, light and dark, 360px, en/es/fr (one or two lines taller).
 - [ ] 3 Better gates: double drive, sliding, drop rod, cane bolt, wheel. M
 - [ ] 4 Company material rules. M
 - [ ] 5 Concrete from hole size; post length; deeper gate posts. S
@@ -103,7 +104,7 @@ Phone: business side
 - [ ] 1 Profit per job, worst jobs, days late on bills. M
 - [x] 2 (PayrollFileTest) Payroll export: Crew & Employees, "Payroll file". Last week, 2 or 4 weeks, or this week. Same columns and sums as the office's payroll.csv. Needs an app build. By eye: the window, light and dark, 360px, en/es/fr, and saving the file. Not there: twice-a-month periods (overtime needs whole weeks).
 - [ ] 3 Customer list with search, notes, call/text. M
-- [ ] 4 Push when a website lead arrives. S
+- [x] 4 (a671) Push when a website lead arrives. One already went out, but said "was added to the schedule". Needs a deploy of `notify-job-change`.
 - [ ] 5 Approve a week of shifts, who is on the clock, overnight flag. S
 - [ ] 6 Lead source from a list, close rate per source, decline reasons. S
 - [ ] 7 Crew productivity. M
@@ -114,7 +115,7 @@ Phone: business side
 - [ ] 12 Subcontractors: 1099 type, expiry reminders. S-M
 - [ ] 13 Bulk price change in the catalog. S
 
-Suggested before, still open: unpaid final balance reminders (top pick), install-date reminder, customer progress page, options on one quote, slope pricing, rain warnings, location on clock-in, crew days off + double-booking warning, customer photos on get-a-quote, warranty and repair visits. SKIP: two-way texting, QuickBooks sync.
+Suggested before, still open (unpaid balance reminders: done, a672): install-date reminder, customer progress page, options on one quote, slope pricing, rain warnings, location on clock-in, crew days off + double-booking warning, customer photos on get-a-quote, warranty and repair visits. SKIP: two-way texting, QuickBooks sync.
 
 (r) = the code was read today and the fault is there; nobody has seen it happen. (a) = a second reader found it in the code today and it was not read again. (o) = carried over from older notes.
 

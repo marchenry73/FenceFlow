@@ -131,7 +131,7 @@ test("the office finds the same quotes run out, none when it cannot tell, and le
     const scope = { jobs, db: { from: () => q }, pagedRows: async (build) => { build(); return answer(jobs); }, console: { warn() {} },
       $: (id) => (els[id] ??= { style: {}, options: { length: 1 }, innerHTML: "" }), cancelAsks: [], followUpSettings: SETTINGS,
       followUpSettingsReadFailed: false, followUpLog: [], FOLLOW_UP_DEFAULT_SETTINGS: SETTINGS, FOLLOW_UP_KIND_DEFS: [], canEdit: () => true,
-      untoldDrawingChanges: () => null, esc: String, tr: (k) => k, setT() {}, jobBySync: (id) => ({ customer_name: `<${id}>` }), fuKindLabel: (k) => k, dateLocale: () => "en-US",
+      untoldDrawingChanges: () => null, owedOnFinishedJobs: () => null, esc: String, tr: (k) => k, setT() {}, jobBySync: (id) => ({ customer_name: `<${id}>` }), fuKindLabel: (k) => k, dateLocale: () => "en-US",
       dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps, countSentToday: office.countSentToday };
     const out = await new Function(...Object.keys(scope), `let runOutQuotes = new Set(["left from before"]);
       ${fn("quoteExpiryOf")}\nasync ${fn("loadRunOutQuotes")}\n${fn("renderFollowUps")}

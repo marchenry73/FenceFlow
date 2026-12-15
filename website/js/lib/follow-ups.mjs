@@ -21,6 +21,7 @@ export const FOLLOW_UP_KINDS = [
   "approved_no_deposit",
   "job_done_review",
   "drawing_changed",
+  "balance_unpaid",
 ];
 
 /** Must equal REVIEW_MAX_AGE_DAYS in the server copy. See it for why. */
@@ -28,6 +29,11 @@ export const REVIEW_MAX_AGE_DAYS = 30;
 
 /** Must equal CHANGE_MAX_AGE_DAYS in the server copy. */
 export const CHANGE_MAX_AGE_DAYS = 14;
+
+/** Must equal the three in the server copy. */
+export const BALANCE_MAX_LETTERS = 3;
+export const BALANCE_EVERY_DAYS = 7;
+export const BALANCE_MAX_AGE_DAYS = 60;
 
 export const DEFAULT_SETTINGS = {
   enabled: false,
@@ -43,6 +49,8 @@ export const DEFAULT_SETTINGS = {
   job_done_review_days: 3,
   drawing_changed_enabled: false,
   drawing_changed_hours: 2,
+  balance_unpaid_enabled: false,
+  balance_unpaid_days: 7,
   review_url: "",
   quiet_hours_start: 21,
   quiet_hours_end: 8,
@@ -60,8 +68,10 @@ const daysSince = (iso, now) => hoursSince(iso, now) / 24;
     isQuietHour() and the caller. Same precedence order as the server copy:
     a job is checked against exactly one condition, the furthest-along one
     that applies. `untold`: sync_ids of jobs whose customer has not yet been
-    told that the drawing changed; without it "drawing_changed" is never due. */
-export function dueFollowUp(job, settings, now, untold = null) {
+    told that the drawing changed; without it "drawing_changed" is never due.
+    `owed`: Map of sync_id to what is left to pay on a finished job; without it
+    "balance_unpaid" is never due. */
+export function dueFollowUp(job, settings, now, untold = null, owed = null) {
   if (!settings.enabled) return null;
   if (job.deleted_at) return null;
   if (job.is_test_fixture) return null;
@@ -84,6 +94,18 @@ export function dueFollowUp(job, settings, now, untold = null) {
     daysSince(job.completed_at, now) <= REVIEW_MAX_AGE_DAYS
   ) {
     return { kind: "job_done_review", stageKey: job.completed_at };
+  }
+
+  // Finished and not paid in full: up to three letters, a week apart. While it
+  // is on it answers for every finished job. The reasons are in the server copy.
+  if (settings.balance_unpaid_enabled && owed && job.status === "COMPLETED" && job.completed_at) {
+    const late = daysSince(job.completed_at, now) - settings.balance_unpaid_days;
+    if (
+      late < 0 || daysSince(job.completed_at, now) > BALANCE_MAX_AGE_DAYS ||
+      !job.quote_token || job.reapproval_required_at || !((owed.get(job.sync_id) ?? 0) >= 1)
+    ) return null;
+    const letter = Math.min(BALANCE_MAX_LETTERS, Math.floor(late / BALANCE_EVERY_DAYS) + 1);
+    return { kind: "balance_unpaid", stageKey: `${job.completed_at}#${letter}` };
   }
 
   if (
@@ -212,8 +234,9 @@ export function countSentToday(log, settings, now) {
     stops everything but the "drawing changed" letter, which is news about her
     own job and does not count toward the cap. This is
     read-only: it never claims a follow_up_log row and never sends anything.
-    `sentToday` is the count already read from follow_up_log for today. */
-export function previewDueFollowUps(jobs, settings, now, sentToday, untold = null) {
+    `sentToday` is the count already read from follow_up_log for today, and
+    `log` its rows: a letter already sent for this stage is not sent again. */
+export function previewDueFollowUps(jobs, settings, now, sentToday, untold = null, owed = null, log = []) {
   if (!settings.enabled) return [];
   const offset = approximateUtcOffsetHours(settings.timezone, now);
   if (isQuietHour(now, settings.quiet_hours_start, settings.quiet_hours_end, offset)) {
@@ -221,11 +244,13 @@ export function previewDueFollowUps(jobs, settings, now, sentToday, untold = nul
   }
   let remaining = settings.daily_cap - (sentToday || 0);
 
+  const sent = new Set((log || []).map((r) => `${r.job_sync_id}|${r.kind}|${r.stage_key}`));
   const out = [];
   for (const job of jobs || []) {
-    const due = dueFollowUp(job, settings, now, untold);
+    const due = dueFollowUp(job, settings, now, untold, owed);
     const counts = due?.kind !== "drawing_changed";
     if (!due || (counts && remaining <= 0)) continue;
+    if (sent.has(`${job.sync_id}|${due.kind}|${due.stageKey}`)) continue;
     out.push({ job_sync_id: job.sync_id, kind: due.kind, stageKey: due.stageKey });
     if (counts) remaining -= 1;
   }

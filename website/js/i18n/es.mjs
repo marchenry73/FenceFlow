@@ -1681,6 +1681,8 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     fuKindViewedNotApproved:'Presupuesto abierto, sin aprobar',
     fuKindApprovedNoDeposit:'Aprobado, sin depósito',
     fuKindDrawingChanged:'El plano cambió después de la aprobación: pedir que lo apruebe de nuevo (no cuenta para el tope diario)',
+    fuKindBalanceUnpaid:'Trabajo terminado sin pagar por completo: hasta 3 recordatorios, uno por semana',
+    fuBalanceUnpaidNotReady:'Guardado, salvo el recordatorio de saldo pendiente. La base de datos necesita una actualización antes de poder activarlo.',
     fuDrawingChangedNotReady:'Guardado, salvo el correo sobre un plano cambiado. La base de datos necesita una actualización antes de poder activarlo.',
     fuDelayHours:'después de (horas)', fuDelayDays:'después de (días)',
     fuQuietStart:'Inicio de horas silenciosas (local)', fuQuietEnd:'Fin de horas silenciosas (local)',

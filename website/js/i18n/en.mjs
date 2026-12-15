@@ -1695,6 +1695,8 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     fuKindViewedNotApproved:'Quote opened, not approved',
     fuKindApprovedNoDeposit:'Approved, no deposit',
     fuKindDrawingChanged:'Drawing changed after approval: ask them to approve again (not counted in the daily cap)',
+    fuKindBalanceUnpaid:'Finished job not paid in full: up to 3 reminders, a week apart',
+    fuBalanceUnpaidNotReady:'Saved, except the unpaid balance reminder. The database needs an update before it can be switched on.',
     fuDrawingChangedNotReady:'Saved, except the letter about a changed drawing. The database needs an update before it can be switched on.',
     fuDelayHours:'after (hours)', fuDelayDays:'after (days)',
     fuQuietStart:'Quiet hours start (local)', fuQuietEnd:'Quiet hours end (local)',
