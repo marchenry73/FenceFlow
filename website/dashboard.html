@@ -5077,6 +5077,26 @@
           <option value="UNPAID" data-t="jobOptUnpaid">Unpaid</option><option value="DEPOSIT_PAID" data-t="jobOptDepositPaid">Part paid</option>
           <option value="PAID_IN_FULL" data-t="jobOptPaidFull">Paid in full</option></select></div>
       </div>
+      <!-- Money taken by hand. It adds a payment; nothing here types over the
+           total. Card payments arrive by themselves. -->
+      <button class="btn btn-sm btn-grey" id="payRecOpen" type="button" style="display:none;margin-top:10px" data-t="payRecHead">Record a payment</button>
+      <div id="payRecForm" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+        <h3 style="margin:0 0 4px" data-t="payRecHead">Record a payment</h3>
+        <p class="sub" style="margin:0 0 8px" data-t="payRecBody">For cash, a check or a transfer. It is added to what is already paid. Card payments made through the link are added by themselves.</p>
+        <div class="row2">
+          <div><label data-t="payRecAmount" for="payRecAmount">Amount received ($)</label><input id="payRecAmount" type="number" min="0.01" step="0.01" inputmode="decimal"></div>
+          <div><label data-t="payRecMethod" for="payRecMethod">How it was paid</label><select id="payRecMethod">
+            <option value="CASH" data-t="payRecCash">Cash</option><option value="CHECK" data-t="payRecCheck">Check</option>
+            <option value="BANK_TRANSFER" data-t="payRecBank">Bank transfer</option><option value="OTHER" data-t="payRecOther">Other</option></select></div>
+          <div><label data-t="payRecDate" for="payRecDate">Date received</label><input id="payRecDate" type="date"></div>
+          <div><label data-t="payRecRef" for="payRecRef">Check number or note (optional)</label><input id="payRecRef" type="text" maxlength="200" autocomplete="off"></div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="payRecSave" type="button" data-t="payRecSave">Add payment</button>
+          <button class="btn btn-grey" id="payRecCancel" type="button" data-t="fixTimeCancelBtn">Cancel</button>
+        </div>
+      </div>
+      <div class="msg" id="payRecMsg" role="status"></div>
     </div>
 
     <div class="panel" id="panelQuotePage"><h2 data-t="jobSecQuotePage">Customer quote page</h2>
@@ -13861,6 +13881,9 @@ function toggleJobSort(key){
   renderJobs();
 }
 $('markContacted').addEventListener('click', markContactedNow);
+$('payRecOpen').addEventListener('click', openPayRec);
+$('payRecSave').addEventListener('click', savePayRec);
+$('payRecCancel').addEventListener('click', resetPayRec);
 $('timeAddBtn').addEventListener('click', openAddTime);
 $('addTimeSave').addEventListener('click', saveAddTime);
 $('addTimeClose').addEventListener('click', closeAddTime);
@@ -26030,6 +26053,7 @@ async function showJob(id){
   // Every field above is filled by now, which is what renderJobMail()
   // remembers to tell a later unsaved edit apart from the job as opened.
   rememberJobSheetFill();
+  resetPayRec();
   renderJobMail();
   paintJobRuns();
 
@@ -26332,6 +26356,144 @@ function relabelJobLeadPicker(){
   [sel, $('j_scheduled_date')].forEach(el => { if (el && el.disabled) el.title = tr('jobAssignNeedsPerm'); });
   const payEl = $('j_payment_status');
   if (payEl && payEl.disabled) payEl.title = tr('jobPayStatusNeedsPerm');
+}
+
+/* ---------- money taken by hand ----------
+   The phone's "Record payment", with the same rules: it adds a row to the
+   ledger and the database works the job's paid figure out from the rows, so a
+   second payment can never type over the first. */
+
+/* What the database asks of somebody who writes to payment_records. */
+function canRecordPayment(){ return canSeeMoney() && hasPerm('REQUEST_PAYMENT'); }
+
+/* What to write, or which refusal to show: { row } or { problem }. Today is
+   now; another day is its noon, so it is the same day wherever it is read. */
+function handPaymentOf(form, now){
+  const amount = Math.round(Number(form.amount) * 100) / 100;
+  if (!String(form.amount).trim() || !(amount > 0)) return { problem: 'payRecAmountRequired' };
+  const at = form.date === localDayInput(now.toISOString()) ? now : new Date(form.date + 'T12:00');
+  if (!form.date || isNaN(at)) return { problem: 'payRecDateRequired' };
+  if (at > now) return { problem: 'payRecNotYet' };
+  return { row: { amount, method: form.method, received_at: at.toISOString(), reference: form.ref.trim() } };
+}
+
+/* The same amount already written down within three days: most often a card
+   payment that added itself, or somebody else who wrote it down first. */
+function samePaymentAlready(row, ledger){
+  return (ledger || []).find(p => Math.abs(Number(p.amount) - row.amount) < 0.005
+    && Math.abs(d(p.received_at) - d(row.received_at)) < 3 * 864e5) || null;
+}
+
+/* Up only, the ladder of nextPaymentStatus() in _shared/record-payment.ts: a
+   payment can not make a job less paid, whatever somebody set by hand. */
+function statusAfterPayment(net, total, current){
+  const steps = ['UNPAID', 'DEPOSIT_PAID', 'PAID_IN_FULL'];
+  const want = net <= 0.005 ? 0 : total > 0 && net >= total - 0.005 ? 2 : 1;
+  return steps[Math.max(want, steps.indexOf(current))];
+}
+
+/* Back to just the button. A payment typed for one job never waits under
+   another one's name. */
+function resetPayRec(){
+  $('payRecForm').style.display = 'none';
+  $('payRecOpen').style.display = openJob && canRecordPayment() ? '' : 'none';
+  $('payRecMsg').className = 'msg'; $('payRecMsg').textContent = '';
+}
+
+function openPayRec(){
+  if (!openJob || !canRecordPayment()) return;
+  const owed = stillOwed(openJob, owedAgainstOf(openJob));
+  $('payRecAmount').value = owed > 0.005 ? owed.toFixed(2) : '';
+  $('payRecMethod').value = 'CASH';
+  $('payRecRef').value = '';
+  $('payRecDate').value = $('payRecDate').max = localDayInput(new Date().toISOString());
+  // One id for this payment however often Add is pressed, so a lost reply
+  // cannot count the same money twice.
+  openPayRec.id = crypto.randomUUID();
+  $('payRecMsg').className = 'msg'; $('payRecMsg').textContent = '';
+  $('payRecOpen').style.display = 'none';
+  $('payRecForm').style.display = 'block';
+  $('payRecAmount').focus();
+}
+
+async function savePayRec(){
+  const j = openJob, id = openPayRec.id, btn = $('payRecSave');
+  if (!j || !canRecordPayment() || btn.disabled) return;
+  // The sheet can be closed, or on another job, by the time an answer comes.
+  const say = (text, kind) => msg(openJob === j && $('jobOverlay').classList.contains('on') ? 'payRecMsg' : 'jobsMsg', text, kind);
+  const { row, problem } = handPaymentOf({ amount: $('payRecAmount').value, method: $('payRecMethod').value,
+    date: $('payRecDate').value, ref: $('payRecRef').value }, new Date());
+  if (problem) return say(tr(problem), 'err');
+  const mine = qb => qb.eq('company_id', profile.company_id);
+  btn.disabled = true;
+  let left = null;
+  try {
+    // Read now, not from the page: what is being looked for is a payment that
+    // landed since it was opened. Unread is not "none", so then nothing is
+    // written.
+    const led = await mine(db.from('payment_records').select('sync_id, amount, received_at'))
+      .eq('job_sync_id', j.sync_id).is('deleted_at', null);
+    if (led.error) return say(plainError(led.error.message), 'err');
+    const ledger = (led.data || []).filter(p => p.sync_id !== id);
+    const net = ledger.reduce((s, p) => s + Number(p.amount || 0), 0);
+    const owed = Math.max(0, owedAgainstOf(j) - net), twin = samePaymentAlready(row, ledger);
+    if (twin && !await ask({ title: tr('payRecTwinTitle'),
+      body: tr('payRecTwinBody', money(row.amount), d(twin.received_at).toLocaleDateString(dateLocale())),
+      confirmLabel: tr('payRecAnyway'), danger: true })) return;
+    if (!twin && row.amount > owed + 0.005 && !await ask({ title: tr('payRecOverTitle'),
+      body: tr('payRecOverBody', money(owed), money(row.amount)),
+      confirmLabel: tr('payRecAnyway'), danger: true })) return;
+
+    let { error } = await db.from('payment_records').insert({ ...row, sync_id: id, company_id: profile.company_id,
+      job_sync_id: j.sync_id, note: '', recorded_by: profile.full_name || profile.email || '' });
+    // An earlier press landed after all: make it say what is on screen now.
+    if (error && error.code === '23505')
+      ({ error } = await mine(db.from('payment_records').update(row)).eq('sync_id', id));
+    if (error) return say(plainError(error.message), 'err');
+    // From here the money is written down, whatever else goes wrong.
+    left = await followPayment(j);
+  } catch (e) {
+    return say(tr('errNetwork'), 'err');
+  } finally { btn.disabled = false; }
+
+  // Not over the next job's sheet, where another payment may be half typed.
+  if (openJob === j) { resetPayRec(); repaintAfterPayment(); }
+  say(tr('payRecSaved', money(row.amount)) + (left ? ' ' + left : ''), left ? 'info' : 'ok');
+  await loadAll();
+}
+
+/* After a payment: the job's new figures, and its status raised to match. The
+   database does the status itself only for somebody who may not set it. Answers
+   with a sentence when the status could not follow. Never throws: the payment
+   is in, and an error here must not read as if it were not. */
+async function followPayment(j){
+  try {
+    const { data: now, error } = await db.from('jobs').select('amount_paid, refunded_amount, payment_status')
+      .eq('id', j.id).maybeSingle();
+    if (error || !now) return tr('payRecReload');
+    Object.assign(j, now);
+    // A cancelled job's status is about the money that was kept, not this.
+    if (j.cancelled_at) return null;
+    const was = j.payment_status || 'UNPAID', want = statusAfterPayment(netPaid(j), owedAgainstOf(j), was);
+    if (want === was) return null;
+    if (canEdit() && hasPerm('RECORD_MONEY')) {
+      // Only from what was just read: a refund in between must stand.
+      const { data } = await db.from('jobs').update({ payment_status: want })
+        .eq('id', j.id).eq('payment_status', was).select('payment_status');
+      if (data && data[0]) j.payment_status = data[0].payment_status;
+    }
+    return j.payment_status === want ? null : tr('payRecStatusLeft');
+  } catch (e) { return tr('payRecReload'); }
+}
+
+/* Only what is read-only, and the status box if nobody has touched it: the
+   rest of the sheet may hold edits that are not saved yet. */
+function repaintAfterPayment(){
+  const box = $('j_payment_status');
+  if (box && box.value === box.filledWith) box.filledWith = box.value = openJob.payment_status || 'UNPAID';
+  for (const paint of [paintJobReadouts, renderJobHeader, renderReadiness, paintJobLedger]) {
+    try { paint(); } catch (e) { console.error('repaintAfterPayment:', e); }
+  }
 }
 
 /** Notes on every box saveJob reads what showJob just put in it, as the browser

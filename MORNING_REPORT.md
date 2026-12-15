@@ -3658,4 +3658,9 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to a website push (811, PDF and contact buttons, missed shifts, office chat) and an app build (the rest).
   - **Please try:** on a job with materials, press "Email Order" and read the draft. Open a quote on an iPhone and press "Print or save as PDF". Type an 811 ticket with an old expiry on a test job: it should turn red under "Installation readiness".
   - **Good to know:** Android chooses the exact time of those alerts, so they can come an hour or more late. Some jobs that looked ready will now show as held up by an expired 811 ticket.
+- **2026-12-15, night: you can record cash, a check or a bank transfer in the office. Not live.** Open a job, go to Payment and press "Record a payment". It adds to what is already paid and updates the payment status. It asks first if the amount is more than is owed, or if the same amount was recorded within three days. Website tests pass; not tried in a browser.
+  - **Also found:** crew logins can still open the photos and signatures of every job in the company, not only their own. A database fix is written (`supabase_r111_...`), and a second one (`supabase_r112_...`) limits crash reports and stops two jobs sharing a quote link. Neither has been run anywhere, not even as a test.
+  - **You need to:** say yes to a website push for the payments. For the two database files, let a daytime session run `scripts/test-job-files-sql.mjs` first, then apply them.
+  - **Please try:** record $1 in cash on a test job and check that the paid amount goes up by $1, in the office and on your phone.
+  - **Good to know:** the office cannot take a wrong payment back yet. Use "Record a refund" on the phone for that.
 

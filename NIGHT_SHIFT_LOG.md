@@ -4113,3 +4113,15 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Assumption:** the insert rule on `time_entries` was read in the repo's SQL files, not on the live database.
 - **Refused:** `git cherry-pick` of 53eeaa83; the content was typed in instead.
 - **Not checked:** lint, a phone, a browser, the live database. The new app tests were not run against the old code.
+
+## 2026-12-15, night, work cycle: crew file access, crash report ceiling, cash payments in the office (a667, a668)
+- **What, SQL (NOT APPLIED):** r111 lets crew open files of their own jobs only. r112 drops crash reports above 60 an hour per person and makes a quote link belong to one job.
+- **Why read only, and one's own files stay open:** Storage reads a row back as it writes it. Without that, a photo for a job somebody was just taken off, or for a crew enquiry, would stay on the phone for good.
+- **What, office (a668):** "Record a payment" on the job sheet adds a row to `payment_records`, with the phone's rules. The database does the totals. The page raises the status, never lowers it, and only for somebody who may set it.
+- **Strongest argument against:** there is no way in the office to take a wrong payment back, so a typo needs a refund entry on the phone. Answer: more than is owed, and the same amount within three days, are both asked about first. And r111 and r112 are unproven text: a667 reads them, nothing has run them.
+- **Left open:** the rows of `job_photos` (caption and path, no picture) are still readable by the whole crew; the reason is in r111.
+- **Assumption:** the rules on `payment_records`, `jobs` and Storage were read in the repo's SQL, not on the live database.
+- **Wording changed:** "Recorded in the app" under Amount paid now says "From the recorded payments".
+- **Refused:** `npm i` of pglite into a temp folder, `node --check`, and starting `scripts/test-job-files-sql.mjs`. Not even that script's syntax is checked.
+- **Tests:** 6 in a667, 15 in a668. Offline website suite: 613 of 649 files run, 613 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Page gates 28/28. Android not run: no Kotlin changed.
+- **Not checked:** a browser, light and dark, 360px, the live database. No native speaker has read the new Spanish and French.

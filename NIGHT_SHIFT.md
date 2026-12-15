@@ -23,6 +23,8 @@
 **Night 14-15 Dec, second review cycle (NOT live).** The owner's ideas list is now below, under "Owner's ideas list": its five bugs are done, work goes on from there.
 - [x] (CrewChatTest) Phone chat, read in full. Half-written words were lost on leaving a chat or changing a sent message; a photo that could not go held back every message behind it; a file the server refuses was retried for ever; a full page dropped older messages.
 - [x] (BackgroundAlertsTest, JobScheduleTest) Late-job alerts: a job of several days rang at 4 in the morning of day two, an American evening rang twice, and "this week" on the home screen left out today's jobs.
+- **After that (work cycle, a667, a668), NOT live.** Next free: test a669, SQL r113. Two SQL files are written and have NEVER RUN anywhere: r111 (crew open only their jobs' photos and signatures) and r112 (crash report ceiling, one job per quote link). Their trial, `scripts/test-job-files-sql.mjs`, has not run either: installing its package and starting it were both refused. Run it first, then apply.
+- By eye, website: "Record a payment" on the job sheet, light and dark, 360px, en/es/fr.
 - By eye on a phone, light and dark, 360px, en/es/fr: the chat's kept words and editing, the two new warnings (order email, review message), a late-job alert with the app closed.
 
 **Owner's ideas list** (checked against the code 14 Dec; order: broken first, then by value, small first. SKIP = the owner decides or pays.)
@@ -35,7 +37,7 @@ Bugs
 - [x] (a662) Quote page: "Print or save as PDF". The .html download is still there.
 
 Office website
-- [ ] 1 Record a cash or check payment in the office. M
+- [x] 1 (a668) Record a cash or check payment: job sheet, Payment, "Record a payment". No SQL. Not there: a list of a job's payments, or taking one back in the office.
 - [ ] 2 A customer page: all jobs, money and emails. L
 - [ ] 3 Upload files to a job. M
 - [x] 4 (a663) 811 ticket number and dates in the office.
@@ -127,10 +129,10 @@ Suggested before, still open: unpaid final balance reminders (top pick), install
 - [x] (32d2641f, d763d2df, 19e1b2d2) The same fault as the crew list, in job expenses, punch list, checklist steps, answers to crew requests and suppliers. Needs an app build.
 - [x] (b3d28c39, KeptJobsTest) Hours not yet sent, or a running clock, were deleted with a job another device deleted. On crew phones too: the old note "Crew phones are protected" was wrong. Needs an app build.
 - [x] (a656) Office: a crew member's cost counted breaks and refused shifts on their card, in the crew and clock tables and in three files. One rule now, `shiftHourCost`. Website only, NOT LIVE. Still different on purpose: the Pay tab counts signed-off shifts only and adds overtime.
-- [ ] (a) Crew can read the photos and signed files of every job in their company, not only their own. Needs SQL.
+- [ ] (r) Crew can read the photos and signed files of every job in their company, not only their own. Read in the code: true. SQL written, `supabase_r111_...`, NOT APPLIED, never run. Uploads are not narrowed, so no photo gets stuck on a phone. OWNER: try it, then apply.
 - [ ] (a) A manager can open and send from every company mailbox, billing included. SQL first, then the function, then the screen; the other order takes mail down.
 - [ ] (r) OWNER: `quote-map` accepts the public key alone. Read again: that is a written-down choice, and it can only cost money if a Google or Mapbox key is set. If one is, put a spending limit on it at Google or Mapbox.
-- [ ] (a) Any signed-in user can fill `app_errors` without limit. `jobs.quote_token` is not unique in the database. Both need SQL.
+- [ ] (a) Any signed-in user can fill `app_errors` without limit. `jobs.quote_token` is not unique in the database. SQL for both written, `supabase_r112_...`, NOT APPLIED, never run. It stops by itself if two jobs already share a link.
 - [ ] (r) Clock on a shared phone: one clock per job, not per person. With somebody already clocked in, a second person cannot start, and Clock out or a break is put on the first person's shift. Written down in the code as a choice, but it loses hours when one phone is passed round.
 - [ ] (o) `lintDebug` hung on both earlier tries, so lint has never had a result. Not tried in the evening review either.
 
