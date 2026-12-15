@@ -20,4 +20,19 @@
     <string name="rep_kp_costs">Los costos suman %1$s en contratos por %2$s.</string>
     <string name="rep_kp_won">%1$d de %2$d presupuestos ganados</string>
     <string name="rep_kp_won_body">Es el %1$s de los presupuestos de este período.</string>
+    <string name="rep_jobs_profit">Ganancia por trabajo</string>
+    <string name="rep_jobs_profit_sub">Primero el menos rentable. Toque un trabajo para ver por qué.</string>
+    <string name="rep_jobs_profit_how">Lo que el cliente aceptó pagar, menos materiales, mano de obra aprobada y otros gastos.</string>
+    <string name="rep_jobs_all">Ver los %1$d trabajos</string>
+    <string name="rep_job_margin">Margen %1$s</string>
+    <string name="rep_job_no_contract">Sin precio de contrato</string>
+    <string name="rep_job_no_materials">Este trabajo no tiene materiales con costo, así que la ganancia se ve demasiado alta. Compruebe que la lista de materiales siga ahí.</string>
+    <string name="rep_job_sell_prices">Este trabajo aún no tiene precios de proveedor. El costo de los materiales sale de los precios de su catálogo, así que la ganancia puede no ser exacta.</string>
+    <string name="rep_job_pending">%1$s horas siguen esperando aprobación y no están en la mano de obra.</string>
+    <string name="rep_job_unrated">%1$s horas aprobadas no tienen tarifa por hora, así que aquí no cuestan nada y la ganancia se ve demasiado alta.</string>
+    <string name="rep_owed_since">Los días se cuentan desde la firma final, o si no desde el día programado, o si no desde el día en que se creó el trabajo.</string>
+    <plurals name="rep_owed_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
 </resources>

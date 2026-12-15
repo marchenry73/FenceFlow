@@ -103,6 +103,8 @@ data class ReportTotals(
 
 data class ReportData(
     val totals: ReportTotals = ReportTotals(),
+    /** Every job behind [ReportTotals.profit], least profitable first. */
+    val jobProfits: List<JobProfitRow> = emptyList(),
     val revenueByMonth: List<ChartRow> = emptyList(),
     val costBreakdown: List<ChartRow> = emptyList(),
     val expensesByCategory: List<ChartRow> = emptyList(),
@@ -170,7 +172,8 @@ data class ExpenseRow(
 /** One job, and the pipeline stage it is sitting at. */
 data class StageJobRow(val stage: String, val jobName: String, val address: String)
 
-data class CrewRow(val name: String, val jobs: Int, val hours: Double, val cost: Double) {
+/** [key] is whose line it is. The name cannot be: two people may share one. */
+data class CrewRow(val name: String, val jobs: Int, val hours: Double, val cost: Double, val key: String = "") {
     val perHour: Double get() = if (hours > 0) cost / hours else 0.0
 }
 
@@ -184,7 +187,9 @@ data class CrewRow(val name: String, val jobs: Int, val hours: Double, val cost:
  * unpaid job the screen said everything was paid up while $6,000 sat
  * uncollected.
  */
-data class OwedRow(val customer: String, val status: String, val contractTotal: Double, val paid: Double) {
+data class OwedRow(
+    val customer: String, val status: String, val contractTotal: Double, val paid: Double, val daysOut: Int = 0
+) {
     /**
      * Read from [JobMoney.owedFrom], not worked out again here.
      *
@@ -313,8 +318,9 @@ class ReportsViewModel(
 
             // Materials come from the priced line items, so this reflects what
             // was actually quoted rather than a guess from footage.
-            val materialsByJob = jobs.associate { it.id to repository.getLineItems(it.id)
-                .sumOf { li -> li.lineTotal } }
+            val linesByJob = jobs.associate { it.id to repository.getLineItems(it.id) }
+            val materialsByJob = linesByJob.mapValues { (_, lines) -> lines.sumOf { li -> li.lineTotal } }
+            val contractByJob = jobs.filter { it.countsAsSale }.associate { it.id to contractOf(it) }
 
             // Movement: the same-length window immediately before this one.
             // Same length and adjacent, so seasonality lies as little as a
@@ -373,6 +379,7 @@ class ReportsViewModel(
                     // cancelled after ordering for the part that was kept.
                     contractValue = jobs.filter { j -> j.isWon || j.cancelledAfterOrdering }.sumOf { contractOf(it) }
                 ),
+                jobProfits = jobProfitRows(jobs, contractByJob, linesByJob, times, expenses, untitled),
                 revenueByMonth = revenueByMonth(paymentsInPeriod),
                 costBreakdown = costBreakdown(jobs, expenses, times, materialsByJob, paymentsInPeriod),
                 // Keyed by the enum name; the screen translates it for display,
@@ -436,7 +443,7 @@ class ReportsViewModel(
                     OwedRow(
                         job.customerName.ifBlank { untitled },
                         if (job.cancelledAt != null) OwedRow.CANCELLED else job.status.name,
-                        contract, JobMoney.netPaid(job)
+                        contract, JobMoney.netPaid(job), daysOut(job, System.currentTimeMillis())
                     )
                 }.filter { it.outstanding > 0.01 }.sortedByDescending { it.outstanding },
                 payments = paymentsInPeriod,
@@ -586,27 +593,10 @@ class ReportsViewModel(
     }
 
     private fun hoursByCrew(jobs: List<Job>, times: List<TimeEntry>, employees: List<Employee>) =
-        crewDetail(jobs, times, employees).map { ChartRow(it.name, it.hours) }
+        crewDetail(jobs, times, employees).map { ChartRow(it.name, it.hours, key = it.key) }
 
-    private fun crewDetail(jobs: List<Job>, times: List<TimeEntry>, employees: List<Employee>): List<CrewRow> {
-        val byName = mutableMapOf<String, MutableList<TimeEntry>>()
-        times.forEach { entry ->
-            // The entry says who clocked in; fall back to whoever the job is
-            // assigned to for older entries that predate per-entry employees.
-            val job = jobs.firstOrNull { it.id == entry.jobId }
-            val id = entry.employeeId ?: job?.assignedEmployeeId
-            val name = employees.firstOrNull { it.id == id }?.name?.ifBlank { "Unnamed" } ?: "Unassigned"
-            byName.getOrPut(name) { mutableListOf() }.add(entry)
-        }
-        return byName.map { (name, entries) ->
-            CrewRow(
-                name = name,
-                jobs = entries.map { it.jobId }.distinct().size,
-                hours = entries.sumOf { it.hours },
-                cost = entries.sumOf { it.laborCost }
-            )
-        }.sortedByDescending { it.hours }
-    }
+    private fun crewDetail(jobs: List<Job>, times: List<TimeEntry>, employees: List<Employee>): List<CrewRow> =
+        crewRows(jobs, times, employees)
 
     /** Scheduled date is when the work happened; fall back to last edit. */
     /**

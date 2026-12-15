@@ -4198,3 +4198,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Refused:** `git merge origin/main`. See MERGE in NIGHT_SHIFT.md.
 - **Not checked:** a phone, a browser, a real send, the live database, any SQL.
 - **Lint, no result:** `lintDebug` was tried once with a 20 minute limit. It printed the three analysis steps and then nothing for over ten minutes.
+
+## 2026-12-15, 7:00, work cycle: profit by job on the phone, and a split rail's height (JobReportTest, a674)
+- **What, height:** every document states a split rail's height, and the phone had no box to set it. It has one now, with the height chips. The starting 6 ft is unchanged.
+- **What, Reports:** "Profit by job", least profitable first; a tap shows price, materials, labor and expenses, and says when the figure misleads (no materials, no supplier prices, hours not approved, hours without a rate). "Still owed to you" shows the days a balance has been open, red from 60. Both only with advanced reports, as in the office.
+- **Fault found with it:** the phone's "Hours by crew" and crew pay added up two people with one name. By crew record now (`crewRows`).
+- **Choice:** the rows add up to the profit already on the page. So a job nobody bought is listed when hours or expenses went into it, and the time-of-day filter changes the rows as it changes the total.
+- **Strongest argument against:** the days follow the office's `ar_aging()`: sign-off, else scheduled day, else the day the job was made. A sold job nobody has scheduled yet can read as 90 days and red before any work is done. The note under the list says how it counts.
+- **Not the same as the office, on purpose:** the office's `job_costing()` goes by the day a job was made and, in the repo's SQL, does not take breaks off labor. The phone's report goes by the scheduled day and takes them off. The two can differ for the same dates.
+- **Tests:** 6 new in JobReportTest, 6 in a674 (not run against the old code). One existing test went red on the way, because the sale rule was written out a third time; the code was changed, not the test. Results on the final code: `./gradlew testDebugUnitTest` BUILD SUCCESSFUL. The full offline website suite (619/619 of 655 files) and the page gates (28/28) ran just before that last small Kotlin change; the four files that read the changed code were run again after it and pass.
+- **Not checked:** a phone, both screens by eye, lint (not tried), the live database. No native speaker has read the new Spanish and French.

@@ -250,6 +250,14 @@ fun ReportsScreen(onBack: () -> Unit) {
             if (ent.advancedReports && totals.contractValue > 0.0) item {
                 StatementCard(totals) { currency.format(it) }
             }
+            if (ent.advancedReports && data.jobProfits.isNotEmpty()) item {
+                JobProfitCard(
+                    rows = data.jobProfits,
+                    money = { currency.format(it) },
+                    onPick = { row -> showing = StatDetails.jobProfit(context, row) { currency.format(it) } },
+                    onAll = { showing = StatDetails.allJobProfits(context, data.jobProfits) { currency.format(it) } }
+                )
+            }
 
             // ---- What is sitting still -----------------------------------
             // The report that only mirrors is a report people stop opening.
@@ -470,7 +478,7 @@ fun ReportsScreen(onBack: () -> Unit) {
                     ChartCard(
                         title = stringResource(R.string.rep_chart_hours_by_crew),
                         onPick = { row ->
-                            val who = data.crewDetail.firstOrNull { it.name == row.label }
+                            val who = data.crewDetail.firstOrNull { it.key == row.key }
                             showing = StatDetail(
                                 title = row.label,
                                 value = "%.1f h".format(row.value),
@@ -564,7 +572,9 @@ fun ReportsScreen(onBack: () -> Unit) {
                                             ?.labelRes() ?: R.string.rep_owed_cancelled
                                     )
                                     ReportRow("${o.customer}  ($status)", currency.format(o.outstanding))
+                                    if (ent.advancedReports) OwedAge(o.daysOut)
                                 }
+                                if (ent.advancedReports) EmptyNote(stringResource(R.string.rep_owed_since))
                             }
                         }
                     }

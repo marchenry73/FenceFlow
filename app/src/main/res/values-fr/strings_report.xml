@@ -20,4 +20,19 @@
     <string name="rep_kp_costs">Les coûts s\'élèvent à %1$s pour %2$s de contrats.</string>
     <string name="rep_kp_won">%1$d devis gagnés sur %2$d</string>
     <string name="rep_kp_won_body">Soit %1$s des devis de cette période.</string>
+    <string name="rep_jobs_profit">Bénéfice par chantier</string>
+    <string name="rep_jobs_profit_sub">Le moins rentable d\'abord. Touchez un chantier pour voir pourquoi.</string>
+    <string name="rep_jobs_profit_how">Ce que le client a accepté de payer, moins les matériaux, la main-d\'œuvre approuvée et les autres dépenses.</string>
+    <string name="rep_jobs_all">Voir les %1$d chantiers</string>
+    <string name="rep_job_margin">Marge %1$s</string>
+    <string name="rep_job_no_contract">Aucun prix de contrat</string>
+    <string name="rep_job_no_materials">Aucun matériau n\'est chiffré sur ce chantier, donc le bénéfice paraît trop élevé. Vérifiez que la liste des matériaux est toujours là.</string>
+    <string name="rep_job_sell_prices">Pas encore de prix fournisseur sur ce chantier. Le coût des matériaux vient des prix de votre catalogue, donc le bénéfice peut être inexact.</string>
+    <string name="rep_job_pending">%1$s heures attendent encore une approbation et ne sont pas dans la main-d\'œuvre.</string>
+    <string name="rep_job_unrated">%1$s heures approuvées n\'ont pas de taux horaire, donc elles ne coûtent rien ici et le bénéfice paraît trop élevé.</string>
+    <string name="rep_owed_since">Les jours sont comptés depuis la signature finale, sinon le jour prévu, sinon le jour où le chantier a été créé.</string>
+    <plurals name="rep_owed_days">
+        <item quantity="one">%1$d jour</item>
+        <item quantity="other">%1$d jours</item>
+    </plurals>
 </resources>

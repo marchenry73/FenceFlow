@@ -3689,4 +3689,9 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** nothing new. Both go out with the app build, website push and `send-follow-ups` already asked for above.
   - **Good to know:** the live version has newer work that this branch does not have yet (the app's email buttons). Joining the two was refused here, so it has to be done, and everything tested again, before any of this goes live.
   - **Until the app build:** take payroll from the office, not from a phone.
+- **2026-12-15, 7:00: see which jobs make money, on your phone. Not live.** Reports now has "Profit by job", with the least profitable job first. Tap a job to see its price, materials, labor and expenses, and a warning if the figure can't be trusted yet. "Still owed to you" shows how many days each balance has been open, in red from 60 days. I also fixed two faults in the app: a split rail fence was called 6 ft high with no way to change it, and Reports added together the hours of two crew members with the same name. Tested on the computer only, not on a phone.
+  - **You need to:** say yes to an app build. No website push or database change is needed for this.
+  - **Please try:** after the build, open Reports and check one job you know well. For split rail jobs, open the side and set the height.
+  - **Good to know:** days count from the final sign-off, or else the scheduled day, or else the day the job was made. So a sold job that has no date yet can show as late. Profit can differ a little from the office, which picks jobs by the day they were made.
+  - **Until the build:** check the height on split rail quotes and contracts. You can change it in the office.
 

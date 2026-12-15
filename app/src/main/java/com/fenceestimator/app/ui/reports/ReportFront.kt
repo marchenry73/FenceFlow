@@ -14,15 +14,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -221,6 +224,58 @@ private fun StatementLine(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+/** Jobs listed on the page itself; the rest are behind "See all". */
+private const val JOBS_SHOWN = 5
+
+/** The least profitable jobs of the period. A tap shows what a job is made of. */
+@Composable
+internal fun JobProfitCard(
+    rows: List<JobProfitRow>, money: (Double) -> String, onPick: (JobProfitRow) -> Unit, onAll: () -> Unit
+) {
+    ReportSheet(stringResource(R.string.rep_jobs_profit)) {
+        Text(
+            stringResource(R.string.rep_jobs_profit_sub), Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        rows.take(JOBS_SHOWN).forEach { row ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onPick(row) }.heightIn(min = 48.dp).padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.md)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(row.name, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        row.marginPercent?.let { stringResource(R.string.rep_job_margin, "%.0f%%".format(it)) }
+                            ?: stringResource(R.string.rep_job_no_contract),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    money(row.profit), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                    color = if (row.profit < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Divider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        if (rows.size > JOBS_SHOWN) {
+            TextButton(onClick = onAll, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.rep_jobs_all, rows.size))
+            }
+        }
+    }
+}
+
+/** How long a balance has been open, under its line. */
+@Composable
+internal fun OwedAge(days: Int) {
+    Text(
+        pluralStringResource(R.plurals.rep_owed_days, days, days),
+        style = MaterialTheme.typography.bodySmall,
+        color = if (days >= LATE_AFTER_DAYS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 /** One thing to act on: how much, what it is, and a tap to see the rows. */

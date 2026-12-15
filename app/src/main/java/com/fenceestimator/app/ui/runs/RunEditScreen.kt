@@ -868,8 +868,18 @@ private fun ChainLinkFields(run: FenceRun, editable: Boolean, viewModel: RunEdit
 
 @Composable
 private fun SplitRailFields(run: FenceRun, editable: Boolean, viewModel: RunEditViewModel) {
-    PositiveCountField(stableKey = run.id, label = stringResource(R.string.est2_rails_per_section), initialValue = run.splitRailCount, enabled = editable, modifier = Modifier.fillMaxWidth()) {
-        viewModel.update { r -> r.copy(splitRailCount = it) }
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.row)) {
+        // The quote, the contract and the crew's sheet all state this height.
+        // Without the field they said 6 ft and nobody here had chosen it.
+        PositiveNumberField(stableKey = run.id, label = stringResource(R.string.est2_fence_height_ft), initialValue = run.panelHeightFt, enabled = editable, modifier = Modifier.weight(1f)) {
+            viewModel.update { r -> r.copy(panelHeightFt = it) }
+        }
+        PositiveCountField(stableKey = run.id, label = stringResource(R.string.est2_rails_per_section), initialValue = run.splitRailCount, enabled = editable, modifier = Modifier.weight(1f)) {
+            viewModel.update { r -> r.copy(splitRailCount = it) }
+        }
+    }
+    HeightChips(current = run.panelHeightFt, enabled = editable) {
+        viewModel.update { r -> r.copy(panelHeightFt = it) }
     }
 }
 
