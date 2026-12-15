@@ -9,8 +9,11 @@ import android.widget.RemoteViews
 import com.fenceestimator.app.FenceEstimatorApp
 import com.fenceestimator.app.MainActivity
 import com.fenceestimator.app.R
+import com.fenceestimator.app.estimate.JobSchedule
+import com.fenceestimator.app.ui.components.wordsIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -31,16 +34,18 @@ class TodaysJobsWidgetProvider : AppWidgetProvider() {
                 val startOfDay = Calendar.getInstance().apply {
                     set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
                 }.timeInMillis
-                val endOfDay = startOfDay + 24 * 60 * 60 * 1000L
+                val endOfDay = JobSchedule.addDays(startOfDay, 1)
                 val jobs = app.repository.getJobsScheduledBetween(startOfDay, endOfDay)
                 val timeFormat = SimpleDateFormat("h:mm a", Locale.US)
+                // The app's own language setting, which the phone's home screen knows nothing about.
+                val words = context.wordsIn(app.settingsStore.profile.first().language)
 
                 val text = if (jobs.isEmpty()) {
-                    "No jobs scheduled today"
+                    words.getString(R.string.widget_none)
                 } else {
                     jobs.joinToString("\n") { job ->
-                        val time = job.scheduledDate?.let { timeFormat.format(it) } ?: ""
-                        "$time  ${job.customerName.ifBlank { "Job" }}\n${job.address}".trim()
+                        val time = job.scheduledDate?.takeIf { JobSchedule.hasStartTime(it) }?.let { timeFormat.format(it) } ?: ""
+                        "$time  ${job.customerName.ifBlank { words.getString(R.string.jobs_untitled) }}\n${job.address}".trim()
                     }
                 }
 
@@ -52,7 +57,7 @@ class TodaysJobsWidgetProvider : AppWidgetProvider() {
 
                 for (widgetId in appWidgetIds) {
                     val views = RemoteViews(context.packageName, R.layout.widget_todays_jobs)
-                    views.setTextViewText(R.id.widget_title, "Today's Jobs (${jobs.size})")
+                    views.setTextViewText(R.id.widget_title, words.getString(R.string.widget_title_count, jobs.size))
                     views.setTextViewText(R.id.widget_jobs, text)
                     views.setOnClickPendingIntent(R.id.widget_jobs, pendingIntent)
                     views.setOnClickPendingIntent(R.id.widget_title, pendingIntent)

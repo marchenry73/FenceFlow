@@ -873,7 +873,7 @@ internal fun DrawingChangeCard(
     viewModel: JobDetailViewModel
 ) {
     val context = LocalContext.current
-    val dateFmt = remember { SimpleDateFormat("MMM d, yyyy", Locale.US) }
+    val dateFmt = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.DATE)
     var confirming by remember { mutableStateOf(false) }
 
     val unknownDate = stringResource(R.string.jd_drawhist_unknown_date)

@@ -335,12 +335,13 @@ fun CrewJobScreen(
                     )
                 ) {
                     Column(Modifier.padding(Space.card)) {
+                        val planned = dayPlan.crewMessage()
                         Text(
-                            dayPlan.crewSummary,
+                            stringResource(planned.textRes, *planned.args.toTypedArray()),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
-                        if (!dayPlan.isFinalDay && dayPlan.totalDays > 1) {
+                        if (dayPlan.crewComesBack) {
                             Text(
                                 stringResource(R.string.misc_crew_back_tomorrow),
                                 style = MaterialTheme.typography.bodySmall

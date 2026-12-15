@@ -8,7 +8,6 @@ import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.PaymentStatus
 import com.fenceestimator.app.data.isWon
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
@@ -114,9 +113,11 @@ object ProjectStatus {
         // at every call site and Kotlin binds a trailing lambda to the LAST
         // parameter.
         billableTotal: Double = 0.0,
+        /** The language [resolve] answers in, for the day's own words. */
+        locale: Locale = Locale.US,
         resolve: (Int, List<Any>) -> String
     ): String {
-        val dateFormat = SimpleDateFormat("EEEE, MMMM d", Locale.US)
+        val dateFormat = DayText.LONG.format(locale)
         val lines = stages(job, jobComplete, billableTotal).joinToString("\n") { stage ->
             val mark = when {
                 stage.done -> "[x]"

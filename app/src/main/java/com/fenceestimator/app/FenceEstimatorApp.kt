@@ -63,13 +63,13 @@ class FenceEstimatorApp : Application() {
 
     /** Monday morning: last week in a line, this week in another. */
     val weeklySummary: com.fenceestimator.app.notify.WeeklySummary by lazy {
-        com.fenceestimator.app.notify.WeeklySummary(applicationScope, repository, session, this, alertTiming)
+        com.fenceestimator.app.notify.WeeklySummary(applicationScope, repository, session, this, { settingsStore.profile.first().language }, alertTiming)
     }
 
     val overdueWatcher: com.fenceestimator.app.notify.OverdueWatcher by lazy {
         com.fenceestimator.app.notify.OverdueWatcher(applicationScope, repository, session, this, {
             settingsStore.profile.first().let { (it.workdayHours - it.breakHoursPerDay).coerceAtLeast(1.0) }
-        }, alertTiming)
+        }, { settingsStore.profile.first().language }, alertTiming)
     }
 
     /** Ties the data on this phone to an account, not to the phone. */

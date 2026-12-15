@@ -6,9 +6,12 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fenceestimator.app.R
 import com.fenceestimator.app.cloud.SessionManager
+import com.fenceestimator.app.data.AppLanguage
+import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.isWon
 import com.fenceestimator.app.estimate.JobSchedule
+import com.fenceestimator.app.ui.components.wordsIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -38,6 +41,8 @@ class WeeklySummary(
     private val repository: Repository,
     private val session: SessionManager,
     private val context: Context,
+    /** The app's own setting; [context] speaks the phone's language. */
+    private val language: suspend () -> AppLanguage,
     private val timing: AlertTiming
 ) {
     private val checking = Mutex()
@@ -91,30 +96,31 @@ class WeeklySummary(
             it.isWon && (it.scheduledDate ?: it.createdAt) in lastWeekStart until thisWeekStart
         }
         val bookedThisWeek = jobs.count {
-            if (it.cancelledAt != null) return@count false
+            if (it.cancelledAt != null || it.status == JobStatus.DECLINED) return@count false
             val d = it.scheduledDate ?: return@count false
             d >= thisWeekStart && d < nextWeekStart
         }
 
         val canSeeMoney = who.canSeeMoney
+        val words = context.wordsIn(language())
         val body = buildString {
             if (canSeeMoney) {
                 val collected = repository.getAllPayments()
                     .filter { it.receivedAt in lastWeekStart until thisWeekStart }
                     .sumOf { it.amount }
                 val money = NumberFormat.getCurrencyInstance(Locale.US).format(collected)
-                append(context.getString(R.string.weekly_last_week_money, money, wonLastWeek))
+                append(words.getString(R.string.weekly_last_week_money, money, wonLastWeek))
             } else {
-                append(context.getString(R.string.weekly_last_week_jobs, wonLastWeek))
+                append(words.getString(R.string.weekly_last_week_jobs, wonLastWeek))
             }
             append(' ')
-            append(context.getString(R.string.weekly_this_week, bookedThisWeek))
+            append(words.getString(R.string.weekly_this_week, bookedThisWeek))
         }
 
         val shown = Notifications.show(
             context = context,
             id = WEEKLY_NOTIFICATION_ID,
-            title = context.getString(R.string.weekly_title),
+            title = words.getString(R.string.weekly_title),
             body = body
         )
         // Only remembered once it actually went out, so a denied permission

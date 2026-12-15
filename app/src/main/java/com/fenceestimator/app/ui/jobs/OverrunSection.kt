@@ -26,9 +26,7 @@ import com.fenceestimator.app.R
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.estimate.JobSchedule
 import com.fenceestimator.app.ui.components.IntentHelpers
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /**
  * A job that has run past the day it was meant to finish.
@@ -49,7 +47,7 @@ fun OverrunSection(
     if (!JobSchedule.hasOverrun(job, workdayHours)) return
 
     val context = androidx.compose.ui.platform.LocalContext.current
-    val dayFormat = remember { SimpleDateFormat("EEEE d MMM", Locale.US) }
+    val dayFormat = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.LONG)
     val days = JobSchedule.daysOverrun(job, workdayHours)
     val next = JobSchedule.nextAffected(job, allJobs, workdayHours)
 

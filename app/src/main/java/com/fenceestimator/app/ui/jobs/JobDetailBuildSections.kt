@@ -370,7 +370,7 @@ internal fun ScheduleFields(
     viewModel: JobDetailViewModel
 ) {
     val context = LocalContext.current
-    val dateFormat = remember { SimpleDateFormat("EEE, MMM d, yyyy", Locale.US) }
+    val dateFormat = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.SHORT_YEAR)
 
     val dateButtonLabel = job.scheduledDate?.let { stringResource(R.string.jd_scheduled_on, dateFormat.format(Date(it))) }
         ?: stringResource(R.string.jd_set_job_date)
@@ -457,7 +457,7 @@ internal fun ScheduleFields(
 
     if (estimate.totalHours > 0.0) {
         Text(
-            stringResource(R.string.jd_calculated, estimate.summary()),
+            stringResource(R.string.jd_calculated, estimate.summary { res, args -> context.getString(res, *args.toTypedArray()) }),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium
         )
@@ -534,7 +534,7 @@ internal fun ScheduleFields(
                     title = calendarTitle,
                     description = if (showNotes) job.notes else "",
                     location = job.address,
-                    startMillis = scheduledDate,
+                    startMillis = com.fenceestimator.app.estimate.JobSchedule.calendarStart(scheduledDate),
                     durationHours = job.estimatedDurationHours
                 )
             },

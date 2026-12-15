@@ -4,11 +4,13 @@ import android.content.Context
 import com.fenceestimator.app.R
 import com.fenceestimator.app.cloud.SessionManager
 import com.fenceestimator.app.cloud.SessionState
+import com.fenceestimator.app.data.AppLanguage
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.isWon
 import com.fenceestimator.app.estimate.JobSchedule
+import com.fenceestimator.app.ui.components.wordsIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -38,6 +40,8 @@ class OverdueWatcher(
     private val context: Context,
     /** The company's own working day, less breaks. */
     private val workdayHours: suspend () -> Double,
+    /** The app's own setting; [context] speaks the phone's language. */
+    private val language: suspend () -> AppLanguage,
     private val timing: AlertTiming
 ) {
     /** The hourly loop and [AlertCheckService] may arrive together; one job rings once. */
@@ -92,6 +96,7 @@ class OverdueWatcher(
         val now = System.currentTimeMillis()
         val today = localDay(now)
         val perDay = workdayHours()
+        val words = context.wordsIn(language())
 
         // Forget jobs warned about long ago, so the file tracks live work
         // rather than every job this phone has ever seen.
@@ -113,23 +118,23 @@ class OverdueWatcher(
 
             val hoursOver = ((now - due) / 3_600_000.0)
             val jobName = job.customerName.ifBlank {
-                context.getString(R.string.ntf_job_number_fallback, job.id)
+                words.getString(R.string.ntf_job_number_fallback, job.id)
             }
             val ago =
-                if (hoursOver < 24) context.getString(R.string.ntf_hours_ago, "%.0f".format(hoursOver))
-                else context.getString(R.string.ntf_days_ago, "%.0f".format(hoursOver / 24))
+                if (hoursOver < 24) words.getString(R.string.ntf_hours_ago, "%.0f".format(hoursOver))
+                else words.getString(R.string.ntf_days_ago, "%.0f".format(hoursOver / 24))
             val tail =
                 if (job.overrunReason.isBlank() && job.blockedReason.isBlank())
-                    context.getString(R.string.ntf_note_what_held)
-                else context.getString(
+                    words.getString(R.string.ntf_note_what_held)
+                else words.getString(
                     R.string.ntf_held_up,
                     job.overrunReason.ifBlank { job.blockedReason }.take(60)
                 )
             Notifications.show(
                 context = context,
                 id = OVERDUE_NOTIFICATION_BASE + job.id.toInt(),
-                title = context.getString(R.string.home_running_late, jobName),
-                body = context.getString(R.string.ntf_overdue_body, ago, tail),
+                title = words.getString(R.string.home_running_late, jobName),
+                body = words.getString(R.string.ntf_overdue_body, ago, tail),
                 channelId = Notifications.CHANNEL_CREW
             )
         }

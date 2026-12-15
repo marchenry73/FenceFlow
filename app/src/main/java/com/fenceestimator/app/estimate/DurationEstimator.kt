@@ -1,5 +1,6 @@
 package com.fenceestimator.app.estimate
 
+import com.fenceestimator.app.R
 import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.FenceType
 import com.fenceestimator.app.data.Job
@@ -70,15 +71,22 @@ object DurationEstimator {
         /** Working days, counting only the hours a crew actually installs in. */
         val days: Double get() = totalHours / installHoursPerDay.coerceAtLeast(1.0)
 
-        fun summary(): String = buildString {
-            append("${"%.2f".format(totalHours)} hrs")
-            if (days > 1.2) append(" (~${"%.1f".format(days)} days)")
-            append(" — ${"%.0f".format(feet)} ft")
-            if (corners > 0) append(", $corners corners")
-            if (gates > 0) append(", $gates gate${if (gates == 1) "" else "s"}")
-            if (trees > 0) append(", $trees tree${if (trees == 1) "" else "s"}")
-            if (obstacles > 0) append(", $obstacles obstacle${if (obstacles == 1) "" else "s"}")
-            if (teardownHours > 0) append(", teardown")
+        /** One line, in the app's language. [say] is `context.getString` in the app. */
+        fun summary(say: (Int, List<Any>) -> String): String = buildString {
+            val hours = "%.2f".format(totalHours)
+            append(
+                if (days > 1.2) say(R.string.dur_hours_days, listOf(hours, "%.1f".format(days)))
+                else say(R.string.dur_hours, listOf(hours))
+            )
+            append(" — ").append(say(R.string.dur_feet, listOf("%.0f".format(feet))))
+            fun count(n: Int, one: Int, many: Int) {
+                if (n > 0) append(", ").append(say(if (n == 1) one else many, listOf(n)))
+            }
+            count(corners, R.string.dur_corner_one, R.string.dur_corner_many)
+            count(gates, R.string.dur_gate_one, R.string.dur_gate_many)
+            count(trees, R.string.dur_tree_one, R.string.dur_tree_many)
+            count(obstacles, R.string.dur_obstacle_one, R.string.dur_obstacle_many)
+            if (teardownHours > 0) append(", ").append(say(R.string.dur_teardown, emptyList()))
         }
     }
 

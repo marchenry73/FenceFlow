@@ -1608,7 +1608,7 @@ private fun ExportSection(
                 }
             }
         } else if (approvedOnlineOnly) {
-            val approvedDateFormat = remember { java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US) }
+            val approvedDateFormat = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.DATE)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = Space.sm)) {
                 Text(
                     stringResource(

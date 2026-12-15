@@ -30,9 +30,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fenceestimator.app.R
+import com.fenceestimator.app.ui.components.DayText
 import com.fenceestimator.app.ui.components.EmptyState
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.currentApp
+import com.fenceestimator.app.ui.components.rememberDayText
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,12 +45,12 @@ fun ScheduleScreen(onOpenJob: (Long) -> Unit, onBack: () -> Unit) {
     val app = currentApp()
     val viewModel: ScheduleViewModel = viewModel(factory = GenericViewModelFactory { ScheduleViewModel(app.repository) })
     val jobs by viewModel.scheduledJobs.collectAsState()
-    val dateFormat = remember { SimpleDateFormat("EEE, MMM d, yyyy", Locale.US) }
+    val dateFormat = rememberDayText(DayText.SHORT_YEAR)
     // Compact date for a row's trailing slot -- the day header above a
     // selected day already carries the full date, so a row only needs the
     // time; the flat list below has no such header, so it needs a short date.
     val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.US) }
-    val shortDateFormat = remember { SimpleDateFormat("EEE, MMM d", Locale.US) }
+    val shortDateFormat = rememberDayText(DayText.SHORT)
     val profile by app.settingsStore.profile.collectAsState(
         initial = com.fenceestimator.app.data.BusinessProfile()
     )
@@ -147,9 +149,11 @@ fun ScheduleScreen(onOpenJob: (Long) -> Unit, onBack: () -> Unit) {
                             customerName = job.customerName.ifBlank { stringResource(R.string.jobs_untitled) },
                             address = job.address,
                             status = job.status,
-                            trailingText = job.scheduledDate?.let { timeFormat.format(java.util.Date(it)) }.orEmpty(),
+                            trailingText = job.scheduledDate?.takeIf { com.fenceestimator.app.estimate.JobSchedule.hasStartTime(it) }
+                                ?.let { timeFormat.format(java.util.Date(it)) }.orEmpty(),
                             caption = com.fenceestimator.app.estimate.JobSchedule
-                                .plan(job, workday, day).crewSummary,
+                                .plan(job, workday, day).calendarMessage()
+                                .let { stringResource(it.textRes, *it.args.toTypedArray()) },
                             onClick = { onOpenJob(job.id) }
                         )
                     }
@@ -173,7 +177,7 @@ fun ScheduleScreen(onOpenJob: (Long) -> Unit, onBack: () -> Unit) {
                             set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
                             set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
                         }.timeInMillis
-                        val end = start + 24 * 60 * 60 * 1000L
+                        val end = com.fenceestimator.app.estimate.JobSchedule.addDays(start, 1)
                         jobs.filter { it.scheduledDate != null && it.scheduledDate in start until end }
                             .sortedBy { it.scheduledDate }
                             .map { it.address }

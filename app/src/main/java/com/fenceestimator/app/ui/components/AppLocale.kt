@@ -36,6 +36,14 @@ private class LocalizedContext(
 }
 
 /**
+ * Words in the app's language where there is no screen: notifications and the
+ * home screen widget. A plain context there answers in the phone's language.
+ * For getString only, never to start an activity (see [LocalizedContext]).
+ */
+fun Context.wordsIn(language: AppLanguage): Context =
+    createConfigurationContext(Configuration(resources.configuration).apply { setLocale(Locale.forLanguageTag(language.tag)) })
+
+/**
  * Applies the user's chosen language to everything drawn inside [content],
  * without changing the device language -- FenceFlowApp can be in Spanish while
  * the rest of the phone stays in English. Arabic also flips layout direction
