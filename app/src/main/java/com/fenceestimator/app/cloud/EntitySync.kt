@@ -496,6 +496,20 @@ internal fun pullMayWriteLine(local: EstimateLineItem?): Boolean = local?.pendin
  */
 internal fun pullMayWriteMarker(local: SiteMarker?): Boolean = local?.pendingPush != true
 
+/**
+ * Who worked a shift this phone already holds, when the cloud's copy arrives.
+ * [cloudWorker] is the cloud's worker as this phone knows them: null when the
+ * cloud names nobody, or somebody this phone does not hold, and then what is
+ * here stands.
+ *
+ * The worker used to be left alone altogether, so a shift the office moved to
+ * somebody else stayed with the first person on every phone, and the payroll
+ * file made there paid them. A pick made here and still owed
+ * ([TimeEntry.workerChangedAt]) stands until the cloud has it.
+ */
+internal fun workerFromCloud(local: TimeEntry, cloudWorker: Long?): Long? =
+    if (local.workerChangedAt != null) local.employeeId else cloudWorker ?: local.employeeId
+
 internal fun pullMayWriteOrder(local: ChangeOrder?): Boolean =
     local == null || !(local.pendingPush || local.signatureClearedAt != null)
 
@@ -2794,8 +2808,12 @@ object EntitySync {
                 // comment beside pullJobChildren below for what happened when
                 // nothing did.
                 val runsPull = async { runCatching { netGate.withPermit { pullFenceRuns(repository, companyId) } } }
+                // And this one: a shift names its worker by sync id, and one that
+                // came down before the crew list did was kept as nobody's.
+                val crewPull = async { runCatching { netGate.withPermit { pullEmployees(repository, companyId, employeePayScope) } } }
                 val childrenPull = async {
                     runsPull.join()
+                    crewPull.join()
                     runCatching { netGate.withPermit {
                         pullJobChildren(repository, companyId, scope, employeePayScope)
                     } }
@@ -2805,7 +2823,7 @@ object EntitySync {
                     // Reads the local jobs table like pullJobChildren does, so
                     // it needs no ordering against the other pulls.
                     async { runCatching { netGate.withPermit { pullJobPhotos(repository, companyId) } } },
-                    async { runCatching { netGate.withPermit { pullEmployees(repository, companyId, employeePayScope) } } },
+                    crewPull,
                     suppliersPull,
                     // Tiers are SEE_MONEY-gated at the base table; asking
                     // while not confirmed ALLOWED would read an empty answer
@@ -3772,9 +3790,8 @@ object EntitySync {
                 added++
             } else {
                 // copy() from the local row, naming only the fields the cloud
-                // actually carries. employeeId is NOT one of them -- overwriting
-                // wholesale would erase which crew member the shift belongs to,
-                // which is payroll.
+                // actually carries. The worker goes by its own rule
+                // (workerFromCloud): it is payroll, and is never blanked here.
                 // Signing off is a one-way ratchet: a decision already made
                 // here is never un-made by a cloud row that has not heard about
                 // it yet.
@@ -3813,6 +3830,7 @@ object EntitySync {
                 // ratchet to argue with here -- whatever it holds wins, and
                 // absence loses.
                 val merged = existing.copy(
+                    employeeId = workerFromCloud(existing, employeeIdBySyncId[row.employeeSyncId]),
                     startedAt = startedAt,
                     endedAt = row.endedAt?.let { at -> CloudTime.parseMillis(at) },
                     hourlyRate = if (payScope == MoneyScope.ALLOWED) row.hourlyRate else existing.hourlyRate,
