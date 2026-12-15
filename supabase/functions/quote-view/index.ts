@@ -2206,7 +2206,9 @@ Deno.serve(async (req) => {
       points: r.points_encoded,
       gates: r.gates_encoded,
       closed: !!r.closed_loop,
-      heightFt: Number(r.panel_height_ft) || Number(r.fabric_height_ft) || 6,
+      // Chain link keeps its height in its own column, and panel_height_ft is
+      // never empty. The rule of _shared/fence-height.ts; a669 holds them equal.
+      heightFt: (r.fence_type === "CHAIN_LINK" && Number(r.fabric_height_ft)) || Number(r.panel_height_ft) || Number(r.fabric_height_ft) || 6,
       postSpacingFt: Number(r.post_spacing_ft) || 8,
       manualFeet: Number(r.manual_linear_feet) || 0,
       woodStyle: r.wood_style, aluminumStyle: r.aluminum_style,

@@ -205,12 +205,7 @@ private fun specProblemRes(problem: RunTypeChange.SpecProblem): Int = when (prob
  */
 @Composable
 private fun specLine(run: FenceRun): String {
-    val h = if (run.fenceType == com.fenceestimator.app.data.FenceType.CHAIN_LINK) {
-        run.fabricHeightFt
-    } else {
-        run.panelHeightFt
-    }
-    return stringResource(R.string.sides_spec_height_ft, trimFt(h))
+    return stringResource(R.string.sides_spec_height_ft, trimFt(run.shownHeightFt))
 }
 
 private fun trimFt(v: Float): String =

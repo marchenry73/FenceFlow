@@ -4138,3 +4138,14 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing tests touched:** none changed; one added to TimeEntryPushDecisionTest, and a comment in a33's version register.
 - **Tests:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL (the run before it: 2,344 run, one failure, in a new test that looked for the wrong spelling; the test was corrected). Offline website suite 613/613, page gates 28/28.
 - **Not checked:** lint, a phone, two phones, the live database, the new card by eye. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 3:00, work cycle: measurements on the PDF plan, and chain link at its real height (a669, PlanLabelsTest, FenceHeightOnPaperTest)
+- **What, plan:** the contract's plan and the site plan sheet carry each side's length, each gate's width and a key. The old fence is grey and dashed, so it survives a black and white copy. No lengths on a photo nobody calibrated or a side quoted from typed feet; a note when the scale was not measured.
+- **What, the fault found on the way:** everything that states a height read `panel_height_ft`, which is never empty (6), so a 4 ft chain link fence was called 6 ft to the customer, the association, the supplier and the crew. One rule now: `FenceRun.shownHeightFt` and `_shared/fence-height.ts`. Pricing untouched: it always used the fabric.
+- **Also:** heights, gate widths and post spacing keep their half feet. The contract's scope line is in the customer's language, and the old fence on it says it is being removed.
+- **Choice:** `quote-view` writes the rule out on one line instead of importing it, because some 18 tests load it with a fixed list of shared files. a669 runs that line and holds it equal to the shared rule.
+- **Strongest argument against:** a figure with no room on a crowded plan is left out without a word. Answer: the alternative is numbers on top of each other, and the side's total is in the list above the plan. And a chain link height typed into the office's old "Height" box was never used for the price; that box is hidden now, so people will see the fabric's height, which is what was bought.
+- **Side effects:** the crew's ticks on a chain link pull sheet reset once (the height is part of the tick's key). A chain link contract's key changes too, so its approval email could go again if it is approved again.
+- **Tests:** a669 failed 6 of 6 before the fix. Offline website suite 614/614 of 650 files (35 need the live services, 1 a file that isn't here), page gates 28/28, `./gradlew testDebugUnitTest` BUILD SUCCESSFUL. No existing test changed. The app's old fault was read in the code, not reproduced.
+- **Refused:** `sed -i`.
+- **Not checked:** a real PDF by eye (the placing of the figures is tested, the drawing is not), lint, a phone, a browser, the live services. No native speaker has read the new Spanish and French.

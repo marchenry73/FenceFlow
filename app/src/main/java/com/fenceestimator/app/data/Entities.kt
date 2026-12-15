@@ -839,6 +839,24 @@ data class FenceRun(
     /** True when this run is quoted from typed-in footage rather than a drawing. */
     val usesManualFeet: Boolean get() = (manualLinearFeet ?: 0f) > 0f
 
+    /**
+     * How tall this fence is, for anybody who READS it: customer, association,
+     * supplier, crew. Chain link keeps its height in [fabricHeightFt]; every
+     * other type in [panelHeightFt], which is never empty (it starts at 6), so
+     * printing that one called a 4 ft chain link fence 6 ft.
+     *
+     * Words only: which catalog row fits a height is EstimateEngine's question.
+     * The server's copy is shownHeightFt in functions/_shared/fence-height.ts.
+     */
+    val shownHeightFt: Float
+        get() {
+            fun usable(v: Float) = if (v.isFinite() && v > 0f) v else 0f
+            val panel = usable(panelHeightFt)
+            val fabric = usable(fabricHeightFt)
+            return if (fenceType == FenceType.CHAIN_LINK) { if (fabric > 0f) fabric else panel }
+            else { if (panel > 0f) panel else fabric }
+        }
+
     companion object {
         /**
          * Starts a run from a saved build template: fence type and every

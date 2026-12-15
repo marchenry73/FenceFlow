@@ -445,7 +445,10 @@ fun CrewJobScreen(
                                 )
                             } else {
                                 val feetText = stringResource(R.string.misc_feet_value, "%.0f".format(feet))
-                                val tallText = stringResource(R.string.misc_crew_feet_tall, run.panelHeightFt.toInt())
+                                val tallText = stringResource(
+                                    R.string.misc_crew_feet_tall,
+                                    com.fenceestimator.app.estimate.displayMeasure(run.shownHeightFt)
+                                )
                                 val typeText = run.fenceType.label()
                                 Text(
                                     buildString {
@@ -460,7 +463,8 @@ fun CrewJobScreen(
                                 Text(
                                     stringResource(
                                         R.string.misc_crew_run_details,
-                                        corners, gates.size, run.postSpacingFt.toInt()
+                                        corners, gates.size,
+                                        com.fenceestimator.app.estimate.displayMeasure(run.postSpacingFt)
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant

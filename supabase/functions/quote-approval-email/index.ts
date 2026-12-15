@@ -90,6 +90,7 @@ import {
   STORED_TEXT_MAX_BYTES,
 } from "../_shared/mail/limits.ts";
 import { addressText, capUtf8, counterpartEmails, snippetOf } from "../_shared/mail/message-meta.ts";
+import { shownHeightFt } from "../_shared/fence-height.ts";
 import { paymentsReadyFrom } from "../_shared/payments-ready.ts";
 import { refuseIfSandbox } from "../_shared/sandbox.ts";
 import type { MailAddress } from "../_shared/mail/message-meta.ts";
@@ -449,7 +450,7 @@ async function loadFacts(db: Db, deps: Deps, job: Row): Promise<Loaded> {
       points: String(r.points_encoded ?? ""),
       gates: String(r.gates_encoded ?? ""),
       closed: !!r.closed_loop,
-      heightFt: Number(r.panel_height_ft) || Number(r.fabric_height_ft) || 6,
+      heightFt: shownHeightFt(r) || 6,
       manualFeet: Number(r.manual_linear_feet) || 0,
     })),
     pxPerFoot: Number(job.calibration_pixels_per_foot) || 20,

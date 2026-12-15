@@ -676,7 +676,7 @@ internal fun OrderFields(
                 building.map {
                     val feet = TemplateFiller.feetWord(com.fenceestimator.app.estimate.EstimateEngine.linearFeet(job, listOf(it)))
                     val ft = context.getString(R.string.word_ft)
-                    val high = TemplateFiller.feetWord(it.panelHeightFt)
+                    val high = TemplateFiller.feetWord(it.shownHeightFt)
                     "- " + listOf(
                         it.label, context.getString(it.fenceType.labelRes()), it.colorOrFinish,
                         if (feet.isEmpty()) "" else "$feet $ft",
@@ -769,7 +769,7 @@ internal fun HoaFields(job: Job, runs: List<FenceRun>, profile: BusinessProfile,
                     context.getString(R.string.word_and),
                 ),
                 height = TemplateFiller.heightPhrase(
-                    building.map { it.panelHeightFt },
+                    building.map { it.shownHeightFt },
                     context.getString(R.string.word_and),
                     context.getString(R.string.word_ft),
                 ),

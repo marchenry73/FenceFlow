@@ -5578,7 +5578,7 @@
       <label data-t="tplFieldDescription" for="tpl_description">Description</label><input id="tpl_description">
       <div class="row3">
         <div><label data-t="tplFieldColor" for="tpl_color">Colour / finish</label><input id="tpl_color"></div>
-        <div><label data-t="tplFieldHeight" for="tpl_panel_h">Height (ft)</label><input id="tpl_panel_h" type="number" step="0.5"></div>
+        <div id="tpl_panel_h_box"><label data-t="tplFieldHeight" for="tpl_panel_h">Height (ft)</label><input id="tpl_panel_h" type="number" step="0.5"></div>
         <div><label data-t="tplFieldPanelWidth" for="tpl_panel_w">Panel width (ft)</label><input id="tpl_panel_w" type="number" step="0.5"></div>
         <div><label data-t="tplFieldSpacing" for="tpl_spacing">Post spacing (ft)</label><input id="tpl_spacing" type="number" step="0.5"></div>
         <div><label data-t="tplFieldBags" for="tpl_bags">Bags of concrete / post</label><input id="tpl_bags" type="number" step="0.5"></div>
@@ -21599,7 +21599,9 @@ function tplGroups(templates){
     enough that two VINYL rows read as different templates, short enough
     not to wrap a table cell. Pure. */
 function tplSpecSummary(t){
-  const bits = [t.panel_height_ft + ' ft tall', t.panel_width_ft + ' ft panels',
+  // Chain link keeps its height in its own column; panel_height_ft is never empty.
+  const tall = t.fence_type==='CHAIN_LINK' && t.fabric_height_ft ? t.fabric_height_ft : t.panel_height_ft;
+  const bits = [tall + ' ft tall', t.panel_width_ft + ' ft panels',
     'posts every ' + t.post_spacing_ft + ' ft'];
   if(t.concrete_bags_per_post) bits.push(t.concrete_bags_per_post + (t.concrete_bags_per_post===1?' bag':' bags'));
   if(t.color_or_finish) bits.push(t.color_or_finish);
@@ -21737,6 +21739,8 @@ function openTplDialog(existing, copyFrom){
 
 function tplRefreshTypeBlock(){
   $('tpl_type_block').innerHTML = fenceTypeBlockHtml(tplDraftSpec, 'tpl');
+  // Chain link is as tall as its fabric, which has its own box in the block above.
+  $('tpl_panel_h_box').style.display = tplDraftSpec.fence_type==='CHAIN_LINK' ? 'none' : '';
   const locked = wizLockedSpacing(tplDraftSpec.fence_type);
   $('tpl_spacing').disabled = locked;
   $('tpl_spacing_note').style.display = locked ? '' : 'none';
@@ -27723,7 +27727,7 @@ function wizStepBuildHtml(){
           ${WIZ_FENCE_TYPES.map(t=>`<option value="${t}" ${s.fence_type===t?'selected':''}>${esc(wizFenceTypeLabel(t))}</option>`).join('')}
         </select></div>
         <div><label for="wz_color">${esc(tr('tplFieldColor'))}</label><input id="wz_color" value="${esc(s.color_or_finish||'')}"></div>
-        <div><label for="wz_panel_h">${esc(tr('tplFieldHeight'))}</label><input id="wz_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
+        <div${s.fence_type==='CHAIN_LINK'?' style="display:none"':''}><label for="wz_panel_h">${esc(tr('tplFieldHeight'))}</label><input id="wz_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
         <div><label for="wz_panel_w">${esc(tr('tplFieldPanelWidth'))}</label><input id="wz_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
         <div><label for="wz_spacing">${esc(tr('tplFieldSpacing'))}</label>
           <input id="wz_spacing" type="number" step="0.5" value="${s.post_spacing_ft??6}" ${lockedSpacing?'disabled':''}></div>
@@ -27904,6 +27908,8 @@ function wizGateRowsHtml(){
     pieces so a Spanish or French office reads its own language -- the run
     list used to say "6 ft tall · 120 ft typed · 2 gates" in every language. */
 function wizRunSummary(r, gateCount){
+  // Chain link keeps its height in its own column; panel_height_ft is never empty.
+  if(r.fence_type==='CHAIN_LINK' && r.fabric_height_ft) r = { ...r, panel_height_ft:r.fabric_height_ft };
   const parts = [wizFenceTypeLabel(r.fence_type), tr('wizRunFtTall', fmtFeetPart(r.panel_height_ft))];
   if(r.manual_linear_feet) parts.push(tr('wizRunFtTyped', fmtFeet(r.manual_linear_feet)));
   else if(r.points_encoded) parts.push(tr('wizRunMeasuredWord'));
@@ -28018,7 +28024,7 @@ async function openSatelliteForWizard(){
   openJob = wiz.job;
   await openSatellite();
   $('satType').value = wiz.spec.fence_type || 'VINYL';
-  $('satHeight').value = wiz.spec.panel_height_ft ?? 6;
+  $('satHeight').value = wiz.spec.fence_type==='CHAIN_LINK' ? wiz.spec.fabric_height_ft ?? 4 : wiz.spec.panel_height_ft ?? 6;
   $('satSpacing').value = wiz.spec.post_spacing_ft ?? 8;
   [$('satType'),$('satHeight'),$('satSpacing')].forEach(el=>{ el.disabled = true; });
   setSatText($('satSave'), 'satUseTraceBtn');
@@ -28969,7 +28975,7 @@ function swBuildHtml(){
           ${WIZ_FENCE_TYPES.map(t=>`<option value="${t}" ${s.fence_type===t?'selected':''}>${esc(wizFenceTypeLabel(t))}</option>`).join('')}
         </select></div>
         <div><label for="sw_color">${esc(tr('tplFieldColor'))}</label><input id="sw_color" value="${esc(s.color_or_finish||'')}"></div>
-        <div><label for="sw_panel_h">${esc(tr('tplFieldHeight'))}</label><input id="sw_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
+        <div${s.fence_type==='CHAIN_LINK'?' style="display:none"':''}><label for="sw_panel_h">${esc(tr('tplFieldHeight'))}</label><input id="sw_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
         <div><label for="sw_panel_w">${esc(tr('tplFieldPanelWidth'))}</label><input id="sw_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
         <div><label for="sw_spacing">${esc(tr('tplFieldSpacing'))}</label>
           <input id="sw_spacing" type="number" step="0.5" value="${s.post_spacing_ft??6}" ${locked?'disabled':''}></div>

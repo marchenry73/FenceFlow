@@ -3667,4 +3667,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Until it is live:** tell the crew to clock out, and let the app sync, before they sign out.
   - **Please try:** on your phone, open a job, press "Clock in someone else" and pick a name. Then try to sign out: it should warn you about 1 shift. Cancel, and clock that person out.
   - **Also fixed:** a foreman's phone never sent the hours it had clocked for somebody else. It should now. That depends on a rule in the live database that was read in the code, not tried.
+- **2026-12-15, 3:00: chain link fences are now called by their real height, and the plan on the PDF has measurements. Not live.** A 4 ft chain link fence was called 6 ft on the quote page, the approval email, the contract, the HOA letter, the supplier order and the crew's phones. Prices were always right; only the words were wrong. The plan on the contract and the site plan now shows the length of each side, the width of each gate and a key. App and website tests pass; nobody has looked at a finished PDF yet.
+  - **You need to:** say yes to a website push, three server functions (`quote-view`, `quote-approval-email`, `hoa-letter`) and an app build. Until then, check the height in any HOA letter or supplier order for chain link before you send it.
+  - **Please try:** after the build, make the contract for a job with a gate and look at the plan: are the numbers readable and in the right place?
+  - **Good to know:** on a crowded plan, a number that has no room is left out. The crew's ticks on chain link pull sheets reset once.
 

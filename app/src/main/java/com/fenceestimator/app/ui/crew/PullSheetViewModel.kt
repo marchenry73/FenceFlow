@@ -174,7 +174,7 @@ private fun toPullSheetRun(job: Job, run: FenceRun): PullSheetRun = PullSheetRun
     id = run.id,
     label = run.label,
     isTeardown = run.isTeardown,
-    fenceHeightFt = run.panelHeightFt,
+    fenceHeightFt = run.shownHeightFt,
     hasWork = run.usesManualFeet || PlanExtent.hasSomethingToDraw(run),
     measurable = !TakeoffRefresher.blockedByUncalibratedPhoto(job, run),
 )

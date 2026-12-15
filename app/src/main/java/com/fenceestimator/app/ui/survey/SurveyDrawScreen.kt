@@ -1309,7 +1309,7 @@ fun SurveyDrawScreen(
                 // three places already, and a fourth opinion on it here
                 // could disagree with the price while looking authoritative.
                 val heightSplits = remember(runs, jointMarkers) {
-                    val heightOf = runs.associate { it.syncId to it.panelHeightFt }
+                    val heightOf = runs.associate { it.syncId to it.shownHeightFt }
                     jointMarkers.mapNotNull { m ->
                         com.fenceestimator.app.geometry.FenceHeights.splitAt(m.ends) { heightOf[it] }
                             ?.let { m.jointId to it }
@@ -2314,7 +2314,7 @@ fun SurveyDrawScreen(
                             // it belongs to, so it reads as that side's.
                             if (showDimensionsLayer) {
                                 drawRunHeightLabel(
-                                    other.run.panelHeightFt, other.points, other.run.closedLoop,
+                                    other.run.shownHeightFt, other.points, other.run.closedLoop,
                                     transform, otherColor, otherRunAlpha(viewZoom),
                                 )
                             }
@@ -2429,7 +2429,7 @@ fun SurveyDrawScreen(
                         // toggle as the lengths: a height is a dimension.
                         if (showDimensionsLayer) {
                             drawRunHeightLabel(
-                                activeRun.panelHeightFt, points, activeRun.closedLoop,
+                                activeRun.shownHeightFt, points, activeRun.closedLoop,
                                 transform, activeLineColor, 1f,
                             )
                         }

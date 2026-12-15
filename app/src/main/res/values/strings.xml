@@ -1526,8 +1526,8 @@
     <string name="misc_crew_untitled_run">Untitled run</string>
     <string name="misc_crew_nothing_measured">Nothing measured for this run yet — check with the office.</string>
     <string name="misc_feet_value">%1$s ft</string>
-    <string name="misc_crew_feet_tall">%1$d ft tall</string>
-    <string name="misc_crew_run_details">%1$d corners · %2$d gate(s) · posts %3$d ft apart</string>
+    <string name="misc_crew_feet_tall">%1$s ft tall</string>
+    <string name="misc_crew_run_details">%1$d corners · %2$d gate(s) · posts %3$s ft apart</string>
     <string name="misc_crew_hours_awaiting">%1$s more hrs waiting to be approved -- not counted yet.</string>
     <string name="misc_crew_works_out_hourly">Works out to $%1$s/hr</string>
     <string name="crew_per_foot_pending_completion">Paid once the job is marked completed. The footage can still change until then.</string>

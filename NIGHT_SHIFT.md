@@ -24,6 +24,9 @@
 - [x] (CrewChatTest) Phone chat, read in full. Half-written words were lost on leaving a chat or changing a sent message; a photo that could not go held back every message behind it; a file the server refuses was retried for ever; a full page dropped older messages.
 - [x] (BackgroundAlertsTest, JobScheduleTest) Late-job alerts: a job of several days rang at 4 in the morning of day two, an American evening rang twice, and "this week" on the home screen left out today's jobs.
 - **After that (work cycle, a667, a668), NOT live.** Next free: test a669, SQL r113. Two SQL files are written and have NEVER RUN anywhere: r111 (crew open only their jobs' photos and signatures) and r112 (crash report ceiling, one job per quote link). Their trial, `scripts/test-job-files-sql.mjs`, has not run either: installing its package and starting it were both refused. Run it first, then apply.
+- [x] (a669, FenceHeightOnPaperTest) **15 Dec, 3:00, NOT live.** A chain link fence was called 6 ft high whatever its fabric was: quote page, approval email, contract, HOA letter, supplier order, crew screens, office lists. The words only; prices always used the fabric. Also: 4.5 ft read as 5 (contract) or 4 (crew), and the old fence on the contract read like one more new one. Needs a website push, a deploy of `quote-view`, `quote-approval-email` and `hoa-letter`, and an app build. Next free: test a670, SQL r113.
+- [ ] Split rail shows its panel height. The office can type one, the phone cannot, so a phone-made split rail may say 6 ft without anybody having chosen it.
+- By eye: the contract and the site plan as PDF (with a photo, without one, en/es/fr); the "Height" box that goes away for chain link in the office's job wizard, setup wizard and template window.
 - By eye, website: "Record a payment" on the job sheet, light and dark, 360px, en/es/fr.
 - By eye on a phone, light and dark, 360px, en/es/fr: "Crew on the clock" and its name picker under the time clock (long names), the sign-out warning with a shift in it, the chat's kept words and editing, the two new warnings (order email, review message), a late-job alert with the app closed.
 
@@ -73,7 +76,7 @@ Homeowner quote page and public pages
 - SKIP 10 iPhone app.
 
 Phone: drawing and estimating
-- [ ] 1 Measurements, gate widths and a colour key on the PDF plan. S
+- [x] 1 (PlanLabelsTest) Measurements, gate widths and a colour key on the PDF plan: contract and site plan sheet. Needs an app build.
 - [ ] 2 Running price while drawing. S
 - [ ] 3 Better gates: double drive, sliding, drop rod, cane bolt, wheel. M
 - [ ] 4 Company material rules. M
@@ -173,7 +176,7 @@ Suggested before, still open: unpaid final balance reminders (top pick), install
 - [ ] (o) One way of marking "changed here, not sent yet" for every table. There are four today.
 - [ ] (o) The live feed and the app as a whole have not been watched on a real phone.
 - [ ] (a) Vinyl gate hardware: the takeoff counts 4 U-channels; `docs/MATERIALS_AUDIT.md` says the supplier quotes carry 2. The owner should confirm before it changes a price.
-- [ ] (a) Gate concrete ignores the "bags per post" setting when it is above 1.
+- [ ] OWNER: gate concrete ignores the "bags per post" setting when it is above 1. Not a bug to fix without an answer: `docs/MATERIALS_AUDIT.md` row 13 asks how many bags a gate post takes.
 - [ ] (a) Staff second factor: an account with none set up passes the check in the database. Tightening it could lock the owner out.
 
 **4. Polish**

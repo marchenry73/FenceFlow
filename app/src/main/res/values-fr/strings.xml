@@ -1474,8 +1474,8 @@
     <string name="misc_crew_untitled_run">Section sans nom</string>
     <string name="misc_crew_nothing_measured">Rien de mesuré pour cette section — voyez avec le bureau.</string>
     <string name="misc_feet_value">%1$s pi</string>
-    <string name="misc_crew_feet_tall">%1$d pi de haut</string>
-    <string name="misc_crew_run_details">%1$d angles · %2$d portail(s) · poteaux tous les %3$d pi</string>
+    <string name="misc_crew_feet_tall">%1$s pi de haut</string>
+    <string name="misc_crew_run_details">%1$d angles · %2$d portail(s) · poteaux tous les %3$s pi</string>
     <string name="misc_crew_hours_awaiting">%1$s h de plus en attente d\'approbation ; pas encore comptées.</string>
     <string name="misc_crew_works_out_hourly">Soit %1$s $/h</string>
     <string name="crew_per_foot_pending_completion">Payé une fois le chantier marqué comme terminé. D\'ici là, le métrage peut encore changer.</string>

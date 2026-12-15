@@ -1474,8 +1474,8 @@
     <string name="misc_crew_untitled_run">Tramo sin nombre</string>
     <string name="misc_crew_nothing_measured">Este tramo aún no tiene medidas — consulta con la oficina.</string>
     <string name="misc_feet_value">%1$s pies</string>
-    <string name="misc_crew_feet_tall">%1$d pies de alto</string>
-    <string name="misc_crew_run_details">%1$d esquinas · %2$d portón(es) · postes cada %3$d pies</string>
+    <string name="misc_crew_feet_tall">%1$s pies de alto</string>
+    <string name="misc_crew_run_details">%1$d esquinas · %2$d portón(es) · postes cada %3$s pies</string>
     <string name="misc_crew_hours_awaiting">%1$s h más pendientes de aprobación; aún no se cuentan.</string>
     <string name="misc_crew_works_out_hourly">Equivale a $%1$s/h</string>
     <string name="crew_per_foot_pending_completion">Se paga cuando el trabajo se marque como terminado. Hasta entonces los pies pueden cambiar.</string>

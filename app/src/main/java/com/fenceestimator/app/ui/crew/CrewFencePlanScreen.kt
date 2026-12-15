@@ -40,6 +40,7 @@ import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.SiteMarker
 import com.fenceestimator.app.estimate.PlanExtent
+import com.fenceestimator.app.estimate.displayMeasure
 import com.fenceestimator.app.geometry.FenceCodec
 import com.fenceestimator.app.geometry.FenceGeometryEngine
 import com.fenceestimator.app.ui.components.EmptyState
@@ -209,10 +210,10 @@ private fun RunCard(job: Job, run: FenceRun) {
                 "${"%.0f".format(feet)} ft" +
                     if (usingManual) stringResource(R.string.crew_plan_measured_on_site) else ""
             )
-            SpecRow(stringResource(R.string.crew_plan_spec_height), "${run.panelHeightFt.toInt()} ft")
+            SpecRow(stringResource(R.string.crew_plan_spec_height), "${displayMeasure(run.shownHeightFt)} ft")
             if (run.colorOrFinish.isNotBlank())
                 SpecRow(stringResource(R.string.crew_plan_spec_color), run.colorOrFinish)
-            SpecRow(stringResource(R.string.crew_plan_spec_spacing), "${run.postSpacingFt.toInt()} ft")
+            SpecRow(stringResource(R.string.crew_plan_spec_spacing), "${displayMeasure(run.postSpacingFt)} ft")
             SpecRow(
                 stringResource(R.string.crew_plan_spec_concrete),
                 stringResource(R.string.crew_plan_bags_per_post, run.concreteBagsPerPost.toString())
@@ -225,7 +226,7 @@ private fun RunCard(job: Job, run: FenceRun) {
                 Text(
                     stringResource(
                         R.string.crew_plan_gate_widths,
-                        gates.joinToString(", ") { "${"%.0f".format(it.widthFt)} ft" }
+                        gates.joinToString(", ") { "${displayMeasure(it.widthFt)} ft" }
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -47,7 +47,7 @@ const FN = "hoa-letter";
  * a sign the measuring had crept back in.
  */
 const RUN_COLUMNS =
-  "sync_id, label, fence_type, color_or_finish, panel_height_ft, " +
+  "sync_id, label, fence_type, color_or_finish, panel_height_ft, fabric_height_ft, " +
   "post_spacing_ft, concrete_bags_per_post, is_teardown, sort_order";
 
 function senderWithName(name: string, address: string): string {
