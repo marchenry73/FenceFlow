@@ -10,11 +10,18 @@
    body carries the quote link, which is a bearer token that can approve and
    sign on her behalf.
 
-   THE GATE IS AT THE FUNNEL. IntentHelpers.openEmailDraft has five callers and
-   gating them one at a time never converges: the sixth, written next month,
-   arrives unguarded. Refusing inside openEmailDraft makes new code refused by
-   default. This file asserts that, structurally, so moving the check back out
-   to the callers goes red.
+   THE GATE IS AT THE FUNNEL. Gating IntentHelpers.openEmailDraft's callers one
+   at a time never converges: the next one, written next month, arrives
+   unguarded. Refusing inside openEmailDraft makes new code refused by default.
+   This file asserts that, structurally, so moving the check back out to the
+   callers goes red.
+
+   HOW MANY CALLERS THERE ARE IS DISCOVERED, NOT LISTED. It was five when this
+   was written. On 14 Dec 2026 the app's email buttons moved onto mail-send and
+   it became two -- and because the positive control below named three files by
+   path, it reported "0 callers" and failed, over a risk that had not changed
+   at all: the function was still reached from two other files. A list of paths
+   rots every time a caller moves. A scan reports what is actually there.
 
    The predicate is transcribed from the Kotlin because this suite is plain node
    and cannot run Kotlin. That is a real limit: it proves the RULE, and the
@@ -22,7 +29,10 @@
    caller passes through. Stated rather than glossed. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const SRC = 'app/src/main/java/com/fenceestimator/app/ui/components/IntentHelpers.kt';
@@ -80,13 +90,80 @@ test('openEmailDraft itself refuses, so every caller is covered', () => {
   );
 });
 
+/* ---- who actually calls it, found by looking -------------------------- */
+
+/** [line] with any `//` comment removed, string literals left alone. */
+const withoutLineComment = (line) => {
+  let inStr = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (inStr && c === '\\') i++;
+    else if (inStr && c === '"') inStr = false;
+    else if (!inStr && c === '"') inStr = true;
+    else if (!inStr && line.startsWith('//', i)) return line.slice(0, i);
+  }
+  return line;
+};
+
+/* Comments off before anything is counted. IntentHelpers' own KDoc names
+   openEmailDraft, and a check that reads a sentence instead of the code
+   answers about code it has not read. */
+const codeOf = (text) =>
+  text.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(withoutLineComment).join('\n');
+
+const KT_ROOT = 'app/src/main/java';
+
+const ktFilesUnder = (rel) =>
+  readdirSync(new URL('../' + rel, import.meta.url), { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && e.name.endsWith('.kt'))
+    .map((e) => (rel + '/' + relative(fileURLToPath(new URL('../' + rel, import.meta.url)),
+                                     join(e.parentPath ?? e.path, e.name))).replace(/\\/g, '/'))
+    .sort();
+
+/**
+ * Every Kotlin source under [rel] that CALLS [name].
+ *
+ * The declaration is not a caller: `fun openEmailDraft(` is struck out first,
+ * or IntentHelpers.kt would count as one and the control could never reach
+ * zero -- which is exactly the shape of a check that cannot fail.
+ */
+const callersOf = (name, rel = KT_ROOT) =>
+  ktFilesUnder(rel).filter((p) => codeOf(read(p)).split('fun ' + name + '(').join('@@DECL@@')
+    .includes(name + '('));
+
 test('POSITIVE CONTROL: there really are several callers to protect', () => {
-  // If this drops to one, the funnel argument weakens and someone should revisit.
-  const callers = ['app/src/main/java/com/fenceestimator/app/ui/feedback/FeedbackScreen.kt',
-                   'app/src/main/java/com/fenceestimator/app/ui/jobs/JobBlockedSection.kt',
-                   'app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailScreen.kt']
-    .filter(p => { try { return read(p).includes('openEmailDraft'); } catch { return false; } });
-  assert.ok(callers.length >= 2, 'expected at least 2 callers, found ' + callers.length);
+  const callers = callersOf('openEmailDraft');
+  // Printed every run, because "how many callers are left" is the question
+  // this control exists to answer, and a bare pass does not answer it.
+  console.log('a76: openEmailDraft is called from ' + callers.length + ' file(s): ' +
+    callers.map((p) => p.split('/').pop()).join(', '));
+  assert.ok(callers.length >= 2,
+    'expected at least 2 callers, found ' + callers.length + ': ' + JSON.stringify(callers) +
+    '. With one caller left the funnel argument weakens -- the gate could live at ' +
+    'that caller and nothing would be worse. Revisit rather than lowering this.');
+});
+
+test('CANARY: the caller scan can reach zero, so a pass means something', () => {
+  // The whole hazard of a scan is that it finds its target no matter what.
+  // Pointed at a tree with no callers it must say so; if it cannot, the
+  // assertion above is decoration.
+  const nowhere = mkdtempSync(join(tmpdir(), 'a76-'));
+  writeFileSync(join(nowhere, 'Nothing.kt'), 'fun hello() { println("openEmailDraft is only a word here") }\n');
+  // ...and a file that merely NAMES it in a comment is not a caller either.
+  writeFileSync(join(nowhere, 'Mentions.kt'), '// openEmailDraft(context, to, s, b) is what this used to do\n/* openEmailDraft( */\nfun x() {}\n');
+  const rel = relative(fileURLToPath(new URL('..', import.meta.url)), nowhere).replace(/\\/g, '/');
+  assert.equal(callersOf('openEmailDraft', rel).length, 0,
+    'the scan found a caller in a directory that has none, so it would pass over ' +
+    'a tree where every caller had gone');
+
+  // And it must still FIND one, or "always zero" would pass the line above
+  // while defending nothing.
+  writeFileSync(join(nowhere, 'Real.kt'), 'fun go() { IntentHelpers.openEmailDraft(context, to, subject, body) }\n');
+  assert.deepEqual(
+    callersOf('openEmailDraft', rel).map((p) => p.split('/').pop()), ['Real.kt'],
+    'the scan missed a real call'
+  );
+  rmSync(nowhere, { recursive: true, force: true });
 });
 
 /* ---- what must be refused ----------------------------------------------- */
