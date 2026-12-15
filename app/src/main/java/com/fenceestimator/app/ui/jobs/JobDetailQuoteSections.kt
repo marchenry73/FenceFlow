@@ -141,6 +141,7 @@ import com.fenceestimator.app.ui.components.DraftTextField
 import com.fenceestimator.app.ui.components.EmptyState
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.IntentHelpers
+import com.fenceestimator.app.ui.components.MailReviewDialog
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.NewPhotoTarget
 import com.fenceestimator.app.ui.components.PhotoFiles
@@ -794,6 +795,9 @@ internal fun ProjectProgressSection(
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     val updateSubject = stringResource(R.string.jd_update_subject)
+    // The update, composed and waiting to be read over. Null until the email
+    // button is pressed; the press itself sends nothing.
+    var updateLetter by remember { mutableStateOf<String?>(null) }
     // The update goes out as plain SMS/email text, so the resources are
     // resolved right here, through the context, at the moment it is built.
     val resolve: (Int, List<Any>) -> String =
@@ -806,16 +810,30 @@ internal fun ProjectProgressSection(
             enabled = job.phone.isNotBlank(),
             modifier = Modifier.weight(1f)
         ) { Text(stringResource(R.string.jd_text_update)) }
+        // EMAILED BY FENCEFLOW, under the company's name. The text button
+        // beside it still hands its words to the phone's texting app, which
+        // is all that can be done for a text.
         OutlinedButton(
             onClick = {
-                IntentHelpers.openEmailDraft(
-                    context, job.email, updateSubject,
-                    ProjectStatus.asMessage(job, jobComplete, profile.businessName, billableTotal, resolve)
-                )
+                updateLetter = ProjectStatus.asMessage(job, jobComplete, profile.businessName, billableTotal, resolve)
             },
             enabled = job.email.isNotBlank(),
             modifier = Modifier.weight(1f)
         ) { Text(stringResource(R.string.jd_email_update)) }
+    }
+    updateLetter?.let { composed ->
+        MailReviewDialog(
+            title = stringResource(R.string.mail_send_title_update),
+            to = job.email,
+            subject = updateSubject,
+            initialBody = composed,
+            jobSyncId = job.syncId,
+            onDismiss = { updateLetter = null },
+            // The update records nothing on the job, so there is nothing to
+            // stamp; the dialog closes back onto the job screen it opened
+            // from, which is the page he was on.
+            onSent = { updateLetter = null }
+        )
     }
 }
 

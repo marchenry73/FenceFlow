@@ -11,6 +11,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
@@ -22,6 +26,7 @@ import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.ui.components.DraftTextField
 import com.fenceestimator.app.ui.components.IntentHelpers
+import com.fenceestimator.app.ui.components.MailReviewDialog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,6 +81,9 @@ fun JobBlockedSection(job: Job, profile: BusinessProfile, viewModel: JobDetailVi
     if (job.blockedReason.isNotBlank()) {
         val message = blockedMessage(context, job, profile)
         val emailSubject = stringResource(R.string.jsec_blocked_email_subject)
+        // The letter is read over before it goes. False until the email
+        // button is pressed, and that press sends nothing by itself.
+        var reviewing by remember { mutableStateOf(false) }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -126,17 +134,32 @@ fun JobBlockedSection(job: Job, profile: BusinessProfile, viewModel: JobDetailVi
             // Text and email are equal alternatives -- either one tells the
             // customer -- so neither gets the filled button; a filled button
             // here would read as "prefer this one" when there is no preference.
+            //
+            // THE EMAIL NOW LEAVES FENCEFLOW, not the phone's mail app: it
+            // opens the review step, and the stamp below is written only when
+            // the mail service says it took the letter. That is a stronger
+            // claim than the one beside it, which can still only know that a
+            // texting app opened.
             OutlinedButton(
-                onClick = {
-                    val opened = IntentHelpers.openEmailDraft(
-                        context, job.email, emailSubject, message
-                    )
-                    if (opened) viewModel.markCustomerNotified()
-                    else android.widget.Toast.makeText(context, draftFailed, android.widget.Toast.LENGTH_SHORT).show()
-                },
+                onClick = { reviewing = true },
                 enabled = job.email.isNotBlank(),
                 modifier = Modifier.weight(1f)
             ) { Text(stringResource(R.string.jsec_blocked_email_customer)) }
+        }
+
+        if (reviewing) {
+            MailReviewDialog(
+                title = stringResource(R.string.mail_send_title_blocked),
+                to = job.email,
+                subject = emailSubject,
+                initialBody = message,
+                jobSyncId = job.syncId,
+                onDismiss = { reviewing = false },
+                // "Customer told", only on the provider's word. The dialog
+                // closing is the return to the job he was already on; there
+                // is no page to pop from a section of it.
+                onSent = { reviewing = false; viewModel.markCustomerNotified() }
+            )
         }
     }
 }

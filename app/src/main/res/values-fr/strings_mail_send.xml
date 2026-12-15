@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- L'étape de relecture -->
+    <string name="mail_send_to">À : %1$s</string>
+    <string name="mail_send_subject">Objet : %1$s</string>
+    <string name="mail_send_body_label">Message</string>
+    <string name="mail_send_send">Envoyer</string>
+    <string name="mail_send_sending">Envoi…</string>
+    <string name="mail_send_cancel">Annuler</string>
+    <string name="mail_send_sent">Envoyé.</string>
+    <string name="mail_send_not_sent">Non envoyé.</string>
+    <string name="mail_send_from_note">FenceFlow l’envoie au nom de votre entreprise : les réponses vous reviennent.</string>
+
+    <!-- Pourquoi l'envoi a été refusé -->
+    <string name="mail_send_not_one_address">Ce n’est pas une seule adresse e-mail. Corrigez l’adresse sur le chantier avant d’envoyer.</string>
+    <string name="mail_send_nothing_to_send">Il n’y a rien à envoyer : le message est vide.</string>
+    <string name="mail_send_signed_out">Ce téléphone n’est pas connecté à FenceFlowApp, il ne peut donc pas envoyer au nom de votre entreprise.</string>
+    <string name="mail_send_no_cloud">Le cloud n’est pas configuré sur cette version.</string>
+    <string name="mail_send_unconfirmed">Impossible de confirmer l’envoi. Vérifiez les messages envoyés avant de renvoyer.</string>
+    <string name="mail_send_unreachable">Impossible de joindre le service de messagerie.</string>
+    <string name="mail_send_open_mail_app">Ouvrir dans mon app de messagerie</string>
+    <string name="mail_send_mail_app_note">Cela quitte FenceFlow et ouvre un brouillon. FenceFlow ne peut pas savoir si vous l’avez envoyé, donc rien ne sera enregistré.</string>
+    <string name="mail_send_no_mail_app">Impossible d’ouvrir une app de messagerie sur ce téléphone.</string>
+
+    <!-- Titres -->
+    <string name="mail_send_title_blocked">Prévenir le client</string>
+    <string name="mail_send_title_order">Commande de matériaux</string>
+    <string name="mail_send_title_review">Demande d’avis</string>
+    <string name="mail_send_title_update">Point sur le chantier</string>
+    <string name="mail_send_title_feedback">Message au bureau</string>
+    <string name="mail_send_title_hoa">Envoyer le dossier HOA</string>
+    <string name="mail_send_hoa_confirm">FenceFlow enverra le dossier HOA à %1$s au nom de votre entreprise, avec le plan en pièce jointe. Les réponses vous reviennent.</string>
+
+    <string name="mail_send_feedback_note">FenceFlow l’envoie à l’adresse de votre entreprise : vous le relisez et appuyez sur Envoyer.</string>
+
+</resources>
