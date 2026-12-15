@@ -1,6 +1,8 @@
 package com.fenceestimator.app.data
 
 import androidx.room.withTransaction
+import com.fenceestimator.app.cloud.editedFrom
+import com.fenceestimator.app.cloud.savedOver
 import com.fenceestimator.app.guest.GuestMarker
 import com.fenceestimator.app.guest.GuestWriteGuard
 import kotlinx.coroutines.Dispatchers
@@ -29,9 +31,11 @@ data class UnsyncedSummary(
      * sign-out dialog) can, without conflating "waiting to upload" with
      * "will never upload."
      */
-    val blockedTimeEntries: Int = 0
+    val blockedTimeEntries: Int = 0,
+    /** Shifts only this phone holds, a running clock included (see [TimeEntry.isOnlyOnThisPhone]). */
+    val shifts: Int = 0
 ) {
-    val isEmpty: Boolean get() = jobs == 0 && files == 0
+    val isEmpty: Boolean get() = jobs == 0 && files == 0 && shifts == 0
 }
 
 /**
@@ -627,10 +631,13 @@ class Repository(private val db: AppDatabase) {
      * upload one: a local path with no storage path yet, on a signature, a
      * survey, a final sign-off, a change-order signature, or a photo.
      *
-     * Time entries, fence runs, employees and the rest carry no per-row sync
-     * flag -- [EntitySync] pushes those tables in full on every pass rather
-     * than tracking what changed -- so there is no local signal to check them
-     * against and they are deliberately left out rather than guessed at.
+     * Shifts are counted by [TimeEntry.isOnlyOnThisPhone]. They used to be left
+     * out for want of a mark, so signing out with the clock running, or after a
+     * day with no signal, deleted the hours without a word.
+     *
+     * Fence runs, employees and the rest carry no per-row sync flag, so there
+     * is no local signal to check them against and they are deliberately left
+     * out rather than guessed at.
      */
     suspend fun unsyncedSummary(): UnsyncedSummary {
         val jobs = jobDao.getAll()
@@ -673,7 +680,8 @@ class Repository(private val db: AppDatabase) {
         return UnsyncedSummary(
             jobs = unsyncedJobIds.size + enquiryCaptureDao.countUnsent(),
             files = files + enquiryCaptureDao.countPhotosNotUploaded(),
-            blockedTimeEntries = timeEntryDao.getSyncBlocked().size
+            blockedTimeEntries = timeEntryDao.getSyncBlocked().size,
+            shifts = timeEntryDao.getAll().count { it.isOnlyOnThisPhone }
         )
     }
 
@@ -1056,11 +1064,37 @@ class Repository(private val db: AppDatabase) {
     fun observeCatalog(): Flow<List<MaterialItem>> = materialDao.observeAllActive()
     fun observeFullCatalog(): Flow<List<MaterialItem>> = materialDao.observeAll()
     suspend fun getByRole(role: MaterialRole): List<MaterialItem> = materialDao.getByRole(role)
+    /** A new item: it has no copy in the cloud to be measured against, so no mark (a copy of another item keeps none). */
     suspend fun saveMaterialItem(item: MaterialItem): Long = guardWrite("saveMaterialItem") {
-        materialDao.insert(item.copy(lastUpdated = System.currentTimeMillis()))
+        materialDao.insert(item.copy(lastUpdated = System.currentTimeMillis(), cloudBase = null))
     }
-    suspend fun updateMaterialItem(item: MaterialItem) = guardWrite("updateMaterialItem") {
-        materialDao.update(item.copy(lastUpdated = clockAfter(item.lastUpdated)))
+    /**
+     * A person's save. Written over the row as it is now ([savedOver]): a price
+     * the office changed while the window was open, and that the person did not
+     * touch, is not put back by the old copy the window held. [opened] is the
+     * item as the person was shown it.
+     */
+    suspend fun updateMaterialItem(typed: MaterialItem, opened: MaterialItem) = guardWrite("updateMaterialItem") {
+        db.withTransaction {
+            val suppliers = manufacturerDao.getAll().associate { it.id to it.syncId }
+            val item = typed.savedOver(materialDao.getById(typed.id), opened, suppliers)
+            materialDao.update(item.copy(lastUpdated = clockAfter(item.lastUpdated)))
+        }
+    }
+    /**
+     * What the sync decides about one catalog item, from the row as it is at
+     * that moment: the list the sync read may be older than a save made while
+     * it waited for the cloud. [decide] returns null to leave things alone.
+     */
+    suspend fun updateMaterialItemFromCloud(syncId: String, decide: (MaterialItem) -> MaterialItem?): Boolean =
+        db.withTransaction {
+            val now = materialDao.getBySyncId(syncId) ?: return@withTransaction false
+            val next = decide(now)
+            if (next == null || next == now) false else { materialDao.update(next); true }
+        }
+    /** For the sync: what this phone and the cloud both hold now, by sync id, where nothing was written down yet. */
+    suspend fun rememberCatalogBases(bases: Map<String, String>) {
+        if (bases.isNotEmpty()) db.withTransaction { bases.forEach { (id, base) -> materialDao.rememberBase(id, base) } }
     }
     /**
      * The pull half of catalog sync. Stores the row exactly as handed in --
@@ -1308,16 +1342,42 @@ class Repository(private val db: AppDatabase) {
     suspend fun getAllManufacturers(): List<Manufacturer> = manufacturerDao.getAll()
     suspend fun getEmployee(id: Long): Employee? = employeeDao.getById(id)
     suspend fun getManufacturer(id: Long): Manufacturer? = manufacturerDao.getById(id)
-    suspend fun saveManufacturer(m: Manufacturer): Long = guardWrite("saveManufacturer") {
-        if (m.id == 0L) manufacturerDao.insert(m) else { manufacturerDao.update(m); m.id }
+    /** @param opened the copy the person was looking at when they began. See [editsOver]. */
+    suspend fun saveManufacturer(m: Manufacturer, opened: Manufacturer? = null): Long = guardWrite("saveManufacturer") {
+        if (m.id == 0L) manufacturerDao.insert(m) else db.withTransaction {
+            val now = opened?.let { manufacturerDao.getById(m.id) }
+            manufacturerDao.update(if (opened == null || now == null) m else m.editsOver(opened, now))
+            m.id
+        }
+    }
+    /** For the sync: what this phone and the cloud both hold now, by sync id ([Manufacturer.cloudBase]). */
+    suspend fun rememberSupplierBases(bases: Map<String, String>) {
+        if (bases.isNotEmpty()) db.withTransaction { bases.forEach { (id, base) -> manufacturerDao.rememberBase(id, base) } }
     }
     suspend fun deleteManufacturer(m: Manufacturer) = deleteSynced(m.syncId, "manufacturers") { manufacturerDao.delete(m) }
 
     fun observePricingTiers(): Flow<List<PricingTier>> = pricingTierDao.observeAll()
-    /** A user edit (including the initial creation of a new tier), so this phone's clock moves. */
-    suspend fun savePricingTier(tier: PricingTier): Long = guardWrite("savePricingTier") {
-        val stamped = tier.copy(updatedAt = clockAfter(tier.updatedAt))
-        if (stamped.id == 0L) pricingTierDao.insert(stamped) else { pricingTierDao.update(stamped); stamped.id }
+    /**
+     * A user edit (including the initial creation of a new tier), so this phone's clock moves.
+     * [opened] is the tier as the person was shown it; see [updateMaterialItem].
+     */
+    suspend fun savePricingTier(typed: PricingTier, opened: PricingTier): Long = guardWrite("savePricingTier") {
+        db.withTransaction {
+            val tier = if (typed.id == 0L) typed.copy(cloudBase = null) else typed.savedOver(pricingTierDao.getById(typed.id), opened)
+            val stamped = tier.copy(updatedAt = clockAfter(tier.updatedAt))
+            if (stamped.id == 0L) pricingTierDao.insert(stamped) else { pricingTierDao.update(stamped); stamped.id }
+        }
+    }
+    /** As [updateMaterialItemFromCloud], for a tier. */
+    suspend fun updatePricingTierFromCloud(syncId: String, decide: (PricingTier) -> PricingTier?): Boolean =
+        db.withTransaction {
+            val now = pricingTierDao.getBySyncId(syncId) ?: return@withTransaction false
+            val next = decide(now)
+            if (next == null || next == now) false else { pricingTierDao.update(next); true }
+        }
+    /** As [rememberCatalogBases], for tiers. */
+    suspend fun rememberTierBases(bases: Map<String, String>) {
+        if (bases.isNotEmpty()) db.withTransaction { bases.forEach { (id, base) -> pricingTierDao.rememberBase(id, base) } }
     }
     /**
      * The pull half of pricing-tier sync. Stores the row exactly as handed in
@@ -1407,13 +1467,13 @@ class Repository(private val db: AppDatabase) {
             )
         }
         employeeDao.update(
-            employee.copy(isActive = false, deactivatedAt = System.currentTimeMillis())
+            employee.copy(isActive = false, deactivatedAt = System.currentTimeMillis()).editedFrom(employee)
         )
     }
 
     /** Puts somebody back on the crew. */
     suspend fun reactivateEmployee(employee: Employee) = guardWrite("reactivateEmployee") {
-        employeeDao.update(employee.copy(isActive = true, deactivatedAt = null))
+        employeeDao.update(employee.copy(isActive = true, deactivatedAt = null).editedFrom(employee))
     }
 
     /** Their unfinished jobs, so you can be told what is about to move. */
@@ -1421,9 +1481,38 @@ class Repository(private val db: AppDatabase) {
         jobDao.getAll().filter {
             it.assignedEmployeeId == employeeId && it.status != JobStatus.COMPLETED
         }
-    suspend fun saveEmployee(e: Employee): Long = guardWrite("saveEmployee") {
-        if (e.id == 0L) employeeDao.insert(e) else { employeeDao.update(e); e.id }
+    /**
+     * A person's save, never the sync's: somebody new is marked as made here.
+     *
+     * @param opened the copy the person was looking at when they began. See [editedFrom].
+     */
+    suspend fun saveEmployee(e: Employee, opened: Employee? = null): Long = guardWrite("saveEmployee") {
+        db.withTransaction {
+            val row = e.editedFrom(opened ?: employeeDao.getById(e.id))
+            if (row.id == 0L) employeeDao.insert(row) else { employeeDao.update(row); row.id }
+        }
     }
+
+    /**
+     * Writes what the sync decides about one crew record, from the row as it is
+     * at that moment: the list the sync read may be older than a save made
+     * while it waited for the cloud. [decide] gets null when there is no such
+     * row, and returns null to leave things alone.
+     *
+     * @return whether anything changed.
+     */
+    suspend fun updateEmployeeFromCloud(syncId: String, decide: (Employee?) -> Employee?): Boolean =
+        guardWrite("updateEmployeeFromCloud") {
+            db.withTransaction {
+                val now = employeeDao.getBySyncId(syncId)
+                val next = decide(now)
+                when {
+                    next == null || next == now -> false
+                    now == null -> { employeeDao.insert(next); true }
+                    else -> { employeeDao.update(next); true }
+                }
+            }
+        }
     /**
      * Removes a crew member everywhere, not just here.
      *
@@ -1561,6 +1650,11 @@ class Repository(private val db: AppDatabase) {
 
     suspend fun clearTimeEntrySyncBlock(entryId: Long) = timeEntryDao.clearSyncBlock(entryId)
 
+    /** The cloud holds these shifts: they are no longer only on this phone. */
+    suspend fun markShiftsInCloud(entries: List<TimeEntry>) {
+        entries.filter { it.uploadOwed == true }.map { it.id }.chunked(500).forEach { timeEntryDao.markInCloud(it) }
+    }
+
     /**
      * The cloud confirmed [entry]'s worker change. Returns 0, and clears
      * nothing, when [entry]'s stamp is stale -- a newer Fix is still owed.
@@ -1570,18 +1664,45 @@ class Repository(private val db: AppDatabase) {
 
     /**
      * Starts the clock for [employeeId] on this job. Returns the existing entry
-     * untouched if a shift is already running -- double-tapping Clock In must
-     * never create two overlapping spans and double-bill the labor.
+     * untouched if THEIR shift is already running -- double-tapping Clock In
+     * must never create two overlapping spans and double-bill the labor.
+     *
+     * Somebody else's running shift is no reason not to start this one. It used
+     * to be: one clock per job, so on a phone passed round the crew the second
+     * person got no shift at all, and their Clock Out ended the first one's.
      */
     suspend fun clockIn(jobId: Long, employeeId: Long?, hourlyRate: Double): TimeEntry = guardWrite("clockIn") {
-        timeEntryDao.runningForJob(jobId)?.let { return@guardWrite it }
-        val entry = TimeEntry(jobId = jobId, employeeId = employeeId, hourlyRate = hourlyRate)
-        val id = timeEntryDao.insert(entry)
-        entry.copy(id = id)
+        db.withTransaction {
+            timeEntryDao.runningForJob(jobId).firstOrNull { it.employeeId == employeeId }?.let { return@withTransaction it }
+            val entry = TimeEntry(jobId = jobId, employeeId = employeeId, hourlyRate = hourlyRate, uploadOwed = true)
+            entry.copy(id = timeEntryDao.insert(entry))
+        }
+    }
+
+    /** [employeeId]'s shifts still running on another job than [jobId]. */
+    suspend fun runningElsewhere(employeeId: Long, jobId: Long): List<TimeEntry> =
+        com.fenceestimator.app.cloud.ClockInIdentity.runningElsewhere(
+            timeEntryDao.runningForEmployee(employeeId), employeeId, jobId
+        )
+
+    /**
+     * Moves [employeeId]'s clock to this job: ends what they have running on
+     * other jobs and starts here, both or neither.
+     */
+    suspend fun switchClock(jobId: Long, employeeId: Long, hourlyRate: Double): TimeEntry = guardWrite("switchClock") {
+        db.withTransaction {
+            runningElsewhere(employeeId, jobId).forEach { clockOut(it.id) }
+            clockIn(jobId, employeeId, hourlyRate)
+        }
+    }
+
+    /** Ends every shift still running on a job: the fence is built, so nobody is on the clock there. */
+    suspend fun clockOutEveryone(jobId: Long) = guardWrite("clockOutEveryone") {
+        timeEntryDao.runningForJob(jobId).forEach { clockOut(it.id) }
     }
 
     /**
-     * Ends the shift and puts it in the queue rather than straight onto the
+     * Ends shift [entryId] and puts it in the queue rather than straight onto the
      * books. Clocking out is a claim about hours worked; approving it is what
      * turns that into pay and into job cost.
      *
@@ -1592,8 +1713,8 @@ class Repository(private val db: AppDatabase) {
      * at the clock-out instant is the same rule [markJobComplete] already
      * applies to a shift left running.
      */
-    suspend fun clockOut(jobId: Long) = guardWrite("clockOut") {
-        val running = timeEntryDao.runningForJob(jobId) ?: return@guardWrite
+    suspend fun clockOut(entryId: Long) = guardWrite("clockOut") {
+        val running = timeEntryDao.getRunning(entryId) ?: return@guardWrite
         val now = System.currentTimeMillis()
         val withBreakClosed = if (running.isOnBreak) {
             val minutes = ((now - running.breakStartedAt!!) / 60_000L).coerceAtLeast(0L)
@@ -1605,7 +1726,7 @@ class Repository(private val db: AppDatabase) {
     }
 
     /**
-     * Starts the unpaid break on the shift running for [jobId].
+     * Starts the unpaid break on the running shift [entryId].
      *
      * Idempotent like [clockIn]: double-tapping Start Break must not restart
      * the clock and quietly shrink the break already in progress. Returns
@@ -1613,8 +1734,8 @@ class Repository(private val db: AppDatabase) {
      * can say why nothing happened instead of the button silently doing
      * nothing.
      */
-    suspend fun startBreak(jobId: Long): TimeEntry? = guardWrite("startBreak") {
-        val running = timeEntryDao.runningForJob(jobId) ?: return@guardWrite null
+    suspend fun startBreak(entryId: Long): TimeEntry? = guardWrite("startBreak") {
+        val running = timeEntryDao.getRunning(entryId) ?: return@guardWrite null
         if (running.isOnBreak) return@guardWrite running
         val updated = running.copy(breakStartedAt = System.currentTimeMillis())
         timeEntryDao.update(updated)
@@ -1635,8 +1756,8 @@ class Repository(private val db: AppDatabase) {
      * clamping would silently record a number the crew member never agreed
      * to.
      */
-    suspend fun endBreak(jobId: Long): BreakResult = guardWrite("endBreak") {
-        val running = timeEntryDao.runningForJob(jobId) ?: return@guardWrite BreakResult.NoRunningShift
+    suspend fun endBreak(entryId: Long): BreakResult = guardWrite("endBreak") {
+        val running = timeEntryDao.getRunning(entryId) ?: return@guardWrite BreakResult.NoRunningShift
         val start = running.breakStartedAt ?: return@guardWrite BreakResult.NoBreakRunning
         if (running.breakEndedAt != null) return@guardWrite BreakResult.Ended(running)
         val now = System.currentTimeMillis()
@@ -1650,6 +1771,8 @@ class Repository(private val db: AppDatabase) {
 
     /** Shifts waiting on a manager or the owner. */
     fun observeTimeAwaitingApproval(): Flow<List<TimeEntry>> = timeEntryDao.observeAwaitingApproval()
+
+    fun observeFinishedTimeEntries(): Flow<List<TimeEntry>> = timeEntryDao.observeFinished()
 
     /** Shifts the crew have said are wrong -- see TimeEntryDao.observeDisputed. */
     fun observeDisputedTimeEntries(): Flow<List<TimeEntry>> = timeEntryDao.observeDisputed()
@@ -1852,10 +1975,37 @@ class Repository(private val db: AppDatabase) {
     suspend fun deleteChangeOrder(order: ChangeOrder) = deleteSynced(order.syncId, "change_orders") { changeOrderDao.delete(order) }
 
     fun observeJobSteps(jobId: Long): Flow<List<JobStep>> = jobStepDao.observeForJob(jobId)
-    suspend fun updateJobStep(step: JobStep) = guardWrite("updateJobStep") { jobStepDao.update(step) }
+    /** A person's tick: owed to the cloud until it says it has it. */
+    suspend fun updateJobStep(step: JobStep) =
+        guardWrite("updateJobStep") { jobStepDao.update(step.copy(tickOwed = true)) }
 
-    /** Used by cloud pull to restore records made on another phone. */
-    suspend fun insertJobStep(step: JobStep): Long = jobStepDao.insert(step)
+    /** The sync's write, from the row as it is at that moment: somebody may have just ticked it. */
+    suspend fun updateJobStepFromCloud(syncId: String, merge: (JobStep) -> JobStep) =
+        guardWrite("updateJobStepFromCloud") {
+            db.withTransaction {
+                val now = jobStepDao.getBySyncId(syncId)
+                val next = now?.let(merge)
+                if (next != null && next != now) jobStepDao.update(next)
+            }
+        }
+
+    /** The cloud holds the ticks of [sent], as they were read for the push. */
+    suspend fun markStepTicksTaken(sent: List<JobStep>) = db.withTransaction {
+        sent.forEach { jobStepDao.tickTaken(it.syncId, it.checked, it.completedAt) }
+    }
+
+    suspend fun markPunchTicksTaken(sent: List<PunchListItem>) = db.withTransaction {
+        sent.forEach { punchListDao.tickTaken(it.syncId, it.resolved) }
+    }
+
+    /**
+     * A step from the cloud this phone did not have when the fetch began. The
+     * checklist may have been started here since, with the same ids
+     * ([DefaultJobSteps.missingRows]); that row stays and the next fetch settles it.
+     */
+    suspend fun insertJobStepFromCloud(step: JobStep) = db.withTransaction {
+        if (jobStepDao.getBySyncId(step.syncId) == null) jobStepDao.insert(step)
+    }
     suspend fun insertTimeEntry(entry: TimeEntry): Long = timeEntryDao.insert(entry)
 
     // ---- Changes the crew made on site ----
@@ -1915,31 +2065,32 @@ class Repository(private val db: AppDatabase) {
      * being stuck without one forever.
      */
     suspend fun ensureJobStepsSeeded(jobId: Long) = guardWrite("ensureJobStepsSeeded") {
-        val existing = jobStepDao.getForJob(jobId)
-        val present = existing.map { it.kind }.toSet()
-        val toAdd = mutableListOf<JobStep>()
-
-        if (JobStepKind.WALKTHROUGH !in present) {
-            toAdd += DefaultJobSteps.WALKTHROUGH.mapIndexed { index, step ->
-                JobStep(jobId = jobId, kind = JobStepKind.WALKTHROUGH, description = step.text, sortOrder = index, stepKey = step.key)
+        // One transaction: the screen opened twice, or a sync landing in
+        // between, must not add the same list again.
+        db.withTransaction {
+            val job = jobDao.getById(jobId)
+            if (job != null) {
+                val present = jobStepDao.getForJob(jobId).map { it.kind }.toSet()
+                val toAdd = DefaultJobSteps.missingRows(job, present)
+                if (toAdd.isNotEmpty()) jobStepDao.insertAll(toAdd)
             }
         }
-        if (JobStepKind.INSTALL !in present) {
-            toAdd += DefaultJobSteps.INSTALL.mapIndexed { index, step ->
-                JobStep(jobId = jobId, kind = JobStepKind.INSTALL, description = step.text, sortOrder = index, stepKey = step.key)
-            }
-        }
-        if (JobStepKind.FINAL_WALKTHROUGH !in present) {
-            toAdd += DefaultJobSteps.FINAL.mapIndexed { index, step ->
-                JobStep(jobId = jobId, kind = JobStepKind.FINAL_WALKTHROUGH, description = step.text, sortOrder = index, stepKey = step.key)
-            }
-        }
-        if (toAdd.isNotEmpty()) jobStepDao.insertAll(toAdd)
     }
 
     fun observePunchList(jobId: Long): Flow<List<PunchListItem>> = punchListDao.observeForJob(jobId)
     suspend fun addPunchListItem(item: PunchListItem): Long = guardWrite("addPunchListItem") { punchListDao.insert(item) }
-    suspend fun updatePunchListItem(item: PunchListItem) = guardWrite("updatePunchListItem") { punchListDao.update(item) }
+    suspend fun updatePunchListItem(item: PunchListItem) =
+        guardWrite("updatePunchListItem") { punchListDao.update(item.copy(tickOwed = true)) }
+
+    /** See [updateJobStepFromCloud]. */
+    suspend fun updatePunchListItemFromCloud(syncId: String, merge: (PunchListItem) -> PunchListItem) =
+        guardWrite("updatePunchListItemFromCloud") {
+            db.withTransaction {
+                val now = punchListDao.getBySyncId(syncId)
+                val next = now?.let(merge)
+                if (next != null && next != now) punchListDao.update(next)
+            }
+        }
     suspend fun deletePunchListItem(item: PunchListItem) = deleteSynced(item.syncId, "punch_list_items") { punchListDao.delete(item) }
 }
 

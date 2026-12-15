@@ -87,6 +87,41 @@ class DataExporterTest {
         assertEquals("", DataExporter.escape(""))
     }
 
+    // ---- hours ----
+
+    private fun shift(minutes: Int?, hours: Int = 8) = TimeEntry(
+        jobId = 1, startedAt = 0L, endedAt = hours * 3_600_000L, hourlyRate = 20.0, breakMinutes = minutes
+    )
+    private fun cells(t: TimeEntry, maySeePay: Boolean = true) =
+        DataExporter.HOURS_HEADER.zip(DataExporter.hoursRow(t, "Smith", "Cal", maySeePay, "Hidden")).toMap()
+
+    @Test
+    fun `an unpaid break is not paid for`() {
+        val c = cells(shift(30))
+        assertEquals(listOf("8.00", "0.50", "7.50", "150.00"), listOf("Hours", "Break", "Paid hours", "Pay").map { c[it] })
+        val none = cells(shift(null))
+        assertEquals(listOf("", "8.00", "160.00"), listOf("Break", "Paid hours", "Pay").map { none[it] })
+    }
+
+    @Test
+    fun `a break longer than the shift pays nothing, never less`() {
+        assertEquals("0.00", cells(shift(120, hours = 1))["Pay"])
+    }
+
+    @Test
+    fun `a shift that was sent back has its hours and no pay`() {
+        val c = cells(shift(null).copy(rejectedAt = 5L))
+        assertEquals(listOf("8.00", "0.00", "Rejected"), listOf("Hours", "Pay", "Approved").map { c[it] })
+    }
+
+    @Test
+    fun `a running shift has no hours yet, and pay stays hidden from who may not see it`() {
+        val running = cells(shift(null).copy(endedAt = null))
+        assertEquals(listOf("", "", ""), listOf("Hours", "Paid hours", "Pay").map { running[it] })
+        val hidden = cells(shift(30), maySeePay = false)
+        assertEquals(listOf("7.50", "Hidden", "Hidden"), listOf("Paid hours", "Rate", "Pay").map { hidden[it] })
+    }
+
     // ---- pay visibility ----
     //
     // crew.csv and hours.csv used to write employee.hourlyRate straight from

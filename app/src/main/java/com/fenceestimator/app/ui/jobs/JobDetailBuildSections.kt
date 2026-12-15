@@ -371,7 +371,7 @@ internal fun ScheduleFields(
     viewModel: JobDetailViewModel
 ) {
     val context = LocalContext.current
-    val dateFormat = remember { SimpleDateFormat("EEE, MMM d, yyyy", Locale.US) }
+    val dateFormat = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.SHORT_YEAR)
 
     val dateButtonLabel = job.scheduledDate?.let { stringResource(R.string.jd_scheduled_on, dateFormat.format(Date(it))) }
         ?: stringResource(R.string.jd_set_job_date)
@@ -458,7 +458,7 @@ internal fun ScheduleFields(
 
     if (estimate.totalHours > 0.0) {
         Text(
-            stringResource(R.string.jd_calculated, estimate.summary()),
+            stringResource(R.string.jd_calculated, estimate.summary { res, args -> context.getString(res, *args.toTypedArray()) }),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium
         )
@@ -535,7 +535,7 @@ internal fun ScheduleFields(
                     title = calendarTitle,
                     description = if (showNotes) job.notes else "",
                     location = job.address,
-                    startMillis = scheduledDate,
+                    startMillis = com.fenceestimator.app.estimate.JobSchedule.calendarStart(scheduledDate),
                     durationHours = job.estimatedDurationHours
                 )
             },
@@ -654,7 +654,16 @@ internal fun OrderFields(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-    val seeAttachedEstimate = stringResource(R.string.jd_see_attached_estimate)
+    val order by viewModel.supplierOrder.collectAsState()
+    val building = runs.filterNot { it.isTeardown }
+    val note = when {
+        building.isEmpty() && order.lines.isEmpty() -> null
+        order.lines.isEmpty() -> stringResource(R.string.jd_order_no_materials)
+        order.missing.isNotEmpty() -> stringResource(R.string.jd_order_missing, order.missing.joinToString(", ") { it.ifBlank { "?" } })
+        else -> null
+    }
+    if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    val askPrice = stringResource(R.string.jd_order_ask_price)
     val orderSubject = stringResource(
         R.string.jd_order_subject,
         job.customerName.ifBlank { stringResource(R.string.jd_customer_fallback) },
@@ -665,16 +674,26 @@ internal fun OrderFields(
     var orderLetter by remember { mutableStateOf<String?>(null) }
     Button(
         onClick = {
-            val runSummary = runs.joinToString("\n") {
-                val typeName = context.getString(it.fenceType.labelRes())
-                "- ${it.label.ifBlank { typeName }}: $typeName"
+            val to = selected?.email.orEmpty()
+            // No materials worked out: the fences themselves, with their size.
+            val what = order.lines.ifEmpty {
+                building.map {
+                    val feet = TemplateFiller.feetWord(com.fenceestimator.app.estimate.EstimateEngine.linearFeet(job, listOf(it)))
+                    val ft = context.getString(R.string.word_ft)
+                    val high = TemplateFiller.feetWord(it.shownHeightFt)
+                    "- " + listOf(
+                        it.label, context.getString(it.fenceType.labelRes()), it.colorOrFinish,
+                        if (feet.isEmpty()) "" else "$feet $ft",
+                        if (high.isEmpty()) "" else context.getString(R.string.jd_order_high, high)
+                    ).filter { part -> part.isNotBlank() }.distinct().joinToString(", ")
+                }
             }
             orderLetter = TemplateFiller.fillOrderTemplate(
                 template = profile.orderEmailTemplate,
                 customerName = job.customerName,
                 address = job.address,
-                lineItems = runSummary,
-                total = seeAttachedEstimate,
+                lineItems = what.joinToString("\n"),
+                total = askPrice,
                 businessName = profile.businessName
             )
         },
@@ -770,7 +789,7 @@ internal fun HoaFields(job: Job, runs: List<FenceRun>, profile: BusinessProfile,
                     context.getString(R.string.word_and),
                 ),
                 height = TemplateFiller.heightPhrase(
-                    building.map { it.panelHeightFt },
+                    building.map { it.shownHeightFt },
                     context.getString(R.string.word_and),
                     context.getString(R.string.word_ft),
                 ),

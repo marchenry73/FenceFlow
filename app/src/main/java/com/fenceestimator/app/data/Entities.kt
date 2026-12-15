@@ -839,6 +839,24 @@ data class FenceRun(
     /** True when this run is quoted from typed-in footage rather than a drawing. */
     val usesManualFeet: Boolean get() = (manualLinearFeet ?: 0f) > 0f
 
+    /**
+     * How tall this fence is, for anybody who READS it: customer, association,
+     * supplier, crew. Chain link keeps its height in [fabricHeightFt]; every
+     * other type in [panelHeightFt], which is never empty (it starts at 6), so
+     * printing that one called a 4 ft chain link fence 6 ft.
+     *
+     * Words only: which catalog row fits a height is EstimateEngine's question.
+     * The server's copy is shownHeightFt in functions/_shared/fence-height.ts.
+     */
+    val shownHeightFt: Float
+        get() {
+            fun usable(v: Float) = if (v.isFinite() && v > 0f) v else 0f
+            val panel = usable(panelHeightFt)
+            val fabric = usable(fabricHeightFt)
+            return if (fenceType == FenceType.CHAIN_LINK) { if (fabric > 0f) fabric else panel }
+            else { if (panel > 0f) panel else fabric }
+        }
+
     companion object {
         /**
          * Starts a run from a saved build template: fence type and every
@@ -957,8 +975,27 @@ data class Manufacturer(
     val address: String = "",
     /** Free text, e.g. "Mon-Fri 7am-4pm, Sat 8am-12pm". Manually kept up to date -- no live data source. */
     val hours: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    /**
+     * What this phone and the cloud last both held for this supplier (JSON,
+     * SupplierContent), so a restart does not forget what was changed here.
+     * Null: never seen to agree. A bookkeeping mark, never sent.
+     */
+    val cloudBase: String? = null
 )
+
+/**
+ * The row to write when a supplier's window is saved: [now], as it is at that
+ * moment, with only what was changed since it was [opened]. The office's new
+ * number may have arrived while the window was open.
+ */
+internal fun Manufacturer.editsOver(opened: Manufacturer, now: Manufacturer): Manufacturer {
+    fun pick(of: (Manufacturer) -> String) = if (of(this) != of(opened)) of(this) else of(now)
+    return now.copy(
+        name = pick { it.name }, email = pick { it.email }, phone = pick { it.phone },
+        address = pick { it.address }, hours = pick { it.hours }, notes = pick { it.notes }
+    )
+}
 
 @Entity(tableName = "pricing_tiers")
 data class PricingTier(
@@ -977,7 +1014,9 @@ data class PricingTier(
      * stores the cloud's own clock here instead of bumping it, so the next
      * push doesn't mistake a just-downloaded row for a fresh local edit.
      */
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    /** As [MaterialItem.cloudBase], for a tier. */
+    val cloudBase: String? = null
 )
 
 @Entity(tableName = "material_items")
@@ -1004,6 +1043,14 @@ data class MaterialItem(
     val isActive: Boolean = true,
     val lastUpdated: Long = System.currentTimeMillis(),
     val sourceDoc: String = "",
+    /**
+     * What this phone and the cloud last both held for this item (JSON, the
+     * columns as they are sent; see CatalogBase.kt), so the sync sends only the
+     * columns changed here and the fetch leaves exactly those alone. Null:
+     * cannot tell, and the clock decides as before. A bookkeeping mark, never
+     * sent. Added by the 60 -> 61 migration ([SchemaV61]).
+     */
+    val cloudBase: String? = null,
     /**
      * How tall this item is, in feet, when the catalog says so. Null = the row
      * does not say, which is every row until somebody fills it in.
@@ -1365,7 +1412,14 @@ data class JobStep(
      * from [DefaultJobSteps], never edited afterward, so a foreman's own wording
      * for a shipped step never quietly gets replaced by the canned text.
      */
-    val stepKey: String? = null
+    val stepKey: String? = null,
+    /**
+     * The tick was set here and the cloud has not taken it yet (TickSync.kt).
+     * Null on a step from before this column, and on one nobody has touched since
+     * the checklist was started here: not known, the next fetch settles it.
+     * A bookkeeping mark, never sent.
+     */
+    val tickOwed: Boolean? = true
 )
 
 /**
@@ -1507,9 +1561,23 @@ data class TimeEntry(
      */
     val correctionSeenAt: Long? = null,
     val correctionDisputedAt: Long? = null,
-    val disputeNote: String = ""
+    val disputeNote: String = "",
+    /**
+     * Clocked on this phone and not in the cloud yet, so this is the only copy
+     * of somebody's hours. Set by clocking in; cleared when the cloud takes the
+     * shift or sends it back. Null on a shift from before this column, and on
+     * one that came from the cloud. A bookkeeping mark, never sent.
+     */
+    val uploadOwed: Boolean? = null
 ) {
     val isRunning: Boolean get() = endedAt == null
+
+    /**
+     * Signing out now would lose these hours. A running shift always counts: no
+     * running shift is ever sent. One the server refuses as it stands does not,
+     * or nobody could sign out until somebody fixed it (see [UnsyncedSummary]).
+     */
+    val isOnlyOnThisPhone: Boolean get() = !isSyncBlocked && (isRunning || uploadOwed == true)
 
     /** True once a permanent rejection has been recorded and not yet cleared. */
     val isSyncBlocked: Boolean get() = syncBlockedReason != null
@@ -1680,8 +1748,20 @@ data class Employee(
      * fall back to matching email addresses, and why it cannot be enforced in
      * the database. With this filled in, it is a fact instead of a guess.
      */
-    val profileId: String = ""
+    val profileId: String = "",
+    /**
+     * This row as last taken from, or given to, the cloud (JSON, CrewListSync.kt),
+     * so the sync can tell what was changed here. Null: cannot tell, and then
+     * the cloud's copy wins. [MADE_HERE]: added on this phone, not seen in the
+     * cloud yet.
+     *
+     * Holds pay, so it is wiped with it (EmployeeDao.scrubMoneyExcept). Never sent.
+     */
+    val cloudBase: String? = null
 )
+
+/** [Employee.cloudBase] of somebody added on this phone: an empty snapshot. */
+const val MADE_HERE = "{}"
 
 @Entity(
     tableName = "expenses",
@@ -1717,7 +1797,9 @@ data class PunchListItem(
     val resolved: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val resolvedAt: Long? = null,
-    val photoPath: String? = null
+    val photoPath: String? = null,
+    /** See [JobStep.tickOwed]. */
+    val tickOwed: Boolean? = true
 )
 
 /** How money arrived. Card payments post themselves; the rest are recorded by hand. */

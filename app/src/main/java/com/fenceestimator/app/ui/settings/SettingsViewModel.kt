@@ -162,8 +162,9 @@ class SettingsViewModel(
         }
     }
 
-    fun saveTier(tier: PricingTier) {
-        appScope.launch { withContext(NonCancellable) { repository.savePricingTier(tier) } }
+    /** [opened]: the tier as the window showed it, so only what was changed in it is saved. */
+    fun saveTier(tier: PricingTier, opened: PricingTier = tier) {
+        appScope.launch { withContext(NonCancellable) { repository.savePricingTier(tier, opened) } }
     }
 
     fun deleteTier(tier: PricingTier) {

@@ -13,6 +13,9 @@
          out the heartbeat while a crew stands in a yard with no bars. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- So the hourly check for late jobs and the Monday note (AlertCheckService)
+         carries on after the phone has been turned off and on. No dialog. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Voice messages in the crew chat. Android asks the person the first time
          they press the microphone, and only then. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -68,6 +71,11 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".notify.AlertCheckService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
 
         <receiver
             android:name=".widget.TodaysJobsWidgetProvider"

@@ -93,6 +93,40 @@ object StatDetails {
         caveat = context.getString(R.string.rep_profit_caveat)
     )
 
+    /** One job: its price, each cost, and anything that makes the figure misleading. */
+    fun jobProfit(context: Context, row: JobProfitRow, money: (Double) -> String) = StatDetail(
+        title = row.name,
+        value = money(row.profit),
+        howItWorks = context.getString(R.string.rep_jobs_profit_how),
+        lines = listOf(
+            DetailLine(context.getString(R.string.rep_contract_value), amount = money(row.contract)),
+            DetailLine(context.getString(R.string.rep_line_materials), amount = money(row.materials), isNegative = row.materials > 0),
+            DetailLine(context.getString(R.string.rep_line_labor), amount = money(row.labor), isNegative = row.labor > 0),
+            DetailLine(context.getString(R.string.rep_line_other_expenses), amount = money(row.other), isNegative = row.other > 0)
+        ),
+        caveat = buildList {
+            if (row.noMaterials) add(context.getString(R.string.rep_job_no_materials))
+            if (row.sellPrices) add(context.getString(R.string.rep_job_sell_prices))
+            if (row.pendingHours > 0.05) add(context.getString(R.string.rep_job_pending, "%.1f".format(row.pendingHours)))
+            if (row.unratedHours > 0.05) add(context.getString(R.string.rep_job_unrated, "%.1f".format(row.unratedHours)))
+        }.joinToString("\n\n").ifEmpty { null }
+    )
+
+    fun allJobProfits(context: Context, rows: List<JobProfitRow>, money: (Double) -> String) = StatDetail(
+        title = context.getString(R.string.rep_jobs_profit),
+        value = money(rows.sumOf { it.profit }),
+        howItWorks = context.getString(R.string.rep_jobs_profit_how),
+        lines = rows.map { row ->
+            DetailLine(
+                label = row.name,
+                sublabel = row.marginPercent?.let { context.getString(R.string.rep_job_margin, "%.0f%%".format(it)) }
+                    ?: context.getString(R.string.rep_job_no_contract),
+                amount = money(kotlin.math.abs(row.profit)),
+                isNegative = row.profit < 0
+            )
+        }
+    )
+
     fun margin(context: Context, totals: ReportTotals) = StatDetail(
         title = context.getString(R.string.reports_margin),
         value = "%.0f".format(totals.marginPercent) + "%",

@@ -6,12 +6,18 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fenceestimator.app.R
 import com.fenceestimator.app.cloud.SessionManager
+import com.fenceestimator.app.data.AppLanguage
+import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.isWon
+import com.fenceestimator.app.estimate.JobSchedule
+import com.fenceestimator.app.ui.components.wordsIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
@@ -27,15 +33,19 @@ private val Context.weeklyStore by preferencesDataStore(name = "weekly_summary")
  *
  * Quiet by design: once a week, only after 7am, only once per week even if
  * the app restarts, and only the money line for someone allowed to see money.
- * Piggybacks on the same hourly tick the overdue watcher uses, so there is no
- * second scheduler to go wrong.
+ * Runs on the same hourly ticks as the overdue watcher: one while the app is
+ * alive, and [AlertCheckService] when it is not.
  */
 class WeeklySummary(
     private val scope: CoroutineScope,
     private val repository: Repository,
     private val session: SessionManager,
-    private val context: Context
+    private val context: Context,
+    /** The app's own setting; [context] speaks the phone's language. */
+    private val language: suspend () -> AppLanguage,
+    private val timing: AlertTiming
 ) {
+    private val checking = Mutex()
     private val lastSentKey = longPreferencesKey("last_sent_week_start")
 
     fun start() {
@@ -48,6 +58,10 @@ class WeeklySummary(
     }
 
     suspend fun checkOnce() {
+        checking.withLock { check() }
+    }
+
+    private suspend fun check() {
         if (!Notifications.hasPermission(context)) return
         // The Monday digest is Pro's morning read. Judged from the last
         // remembered plan so an offline Monday still behaves; a phone that
@@ -70,8 +84,11 @@ class WeeklySummary(
         val thisWeekStart = startOfWeek(cal)
         val prefs = context.weeklyStore.data.first()
         if (prefs[lastSentKey] == thisWeekStart) return
+        // Asked of a settled answer: until then everybody may see money.
+        val who = settledSession(session) ?: return
+        if (!timing.mayRing()) return
 
-        val lastWeekStart = thisWeekStart - WEEK_MS
+        val (lastWeekStart, nextWeekStart) = weeksBeside(thisWeekStart)
         // The visible list: a job kept on this phone after its person was
         // taken off it (Job.accessEndedAt) is not theirs to count.
         val jobs = repository.getVisibleJobs()
@@ -79,30 +96,31 @@ class WeeklySummary(
             it.isWon && (it.scheduledDate ?: it.createdAt) in lastWeekStart until thisWeekStart
         }
         val bookedThisWeek = jobs.count {
-            if (it.cancelledAt != null) return@count false
+            if (it.cancelledAt != null || it.status == JobStatus.DECLINED) return@count false
             val d = it.scheduledDate ?: return@count false
-            d >= thisWeekStart && d < thisWeekStart + WEEK_MS
+            d >= thisWeekStart && d < nextWeekStart
         }
 
-        val canSeeMoney = session.state.value.canSeeMoney
+        val canSeeMoney = who.canSeeMoney
+        val words = context.wordsIn(language())
         val body = buildString {
             if (canSeeMoney) {
                 val collected = repository.getAllPayments()
                     .filter { it.receivedAt in lastWeekStart until thisWeekStart }
                     .sumOf { it.amount }
                 val money = NumberFormat.getCurrencyInstance(Locale.US).format(collected)
-                append(context.getString(R.string.weekly_last_week_money, money, wonLastWeek))
+                append(words.getString(R.string.weekly_last_week_money, money, wonLastWeek))
             } else {
-                append(context.getString(R.string.weekly_last_week_jobs, wonLastWeek))
+                append(words.getString(R.string.weekly_last_week_jobs, wonLastWeek))
             }
             append(' ')
-            append(context.getString(R.string.weekly_this_week, bookedThisWeek))
+            append(words.getString(R.string.weekly_this_week, bookedThisWeek))
         }
 
         val shown = Notifications.show(
             context = context,
             id = WEEKLY_NOTIFICATION_ID,
-            title = context.getString(R.string.weekly_title),
+            title = words.getString(R.string.weekly_title),
             body = body
         )
         // Only remembered once it actually went out, so a denied permission
@@ -118,7 +136,14 @@ class WeeklySummary(
 
     private companion object {
         const val CHECK_INTERVAL_MS = 60 * 60 * 1000L
-        const val WEEK_MS = 7 * 24 * 60 * 60 * 1000L
         const val WEEKLY_NOTIFICATION_ID = 910_001
     }
 }
+
+/**
+ * The Mondays before and after [monday]. Days, not 168 hours: in the week the
+ * clocks go back "last week" began at one in the morning, and left out every
+ * job booked for that Monday, whose date is kept as its midnight.
+ */
+internal fun weeksBeside(monday: Long): Pair<Long, Long> =
+    JobSchedule.addDays(monday, -7) to JobSchedule.addDays(monday, 7)

@@ -728,12 +728,12 @@ fun JobsListScreen(
                         ) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(
-                                    "${pendingHours.size} shift(s) waiting on you",
+                                    stringResource(R.string.time_waiting_card_title, pendingHours.size),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Text(
-                                    "Crew hours don't count towards pay or job cost until approved.",
+                                    stringResource(R.string.time_waiting_card_body),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
@@ -994,13 +994,10 @@ fun JobsListScreen(
                 }
 
                 // The job list, searchable. A contractor with forty jobs was
-                // scrolling for the one they wanted; a name, a street or a
-                // status narrows it in a keystroke.
+                // scrolling for the one they wanted; a name, a street, a phone
+                // number or a status narrows it in a keystroke.
                 val filteredJobs = jobs.filter { j ->
-                    (statusFilter == null || j.status == statusFilter) &&
-                        (query.isBlank() ||
-                            j.customerName.contains(query, ignoreCase = true) ||
-                            j.address.contains(query, ignoreCase = true))
+                    (statusFilter == null || j.status == statusFilter) && jobMatchesQuery(j, query)
                 }
                 // THE JOBS HALF: search, status filters and the rows.
                 if (tab == JobsTab.JOBS && jobs.isNotEmpty()) item {
@@ -1014,7 +1011,7 @@ fun JobsListScreen(
                             value = query,
                             onValueChange = { query = it },
                             singleLine = true,
-                            placeholder = { Text(stringResource(R.string.home_search_jobs)) },
+                            placeholder = { Text(stringResource(R.string.home_search_all)) },
                             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                             trailingIcon = {
                                 if (query.isNotBlank()) {

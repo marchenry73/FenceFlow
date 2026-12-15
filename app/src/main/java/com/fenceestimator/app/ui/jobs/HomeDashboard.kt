@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,11 +50,13 @@ import com.fenceestimator.app.data.HomeCard
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.PaymentRecord
+import com.fenceestimator.app.ui.components.DayText
 import com.fenceestimator.app.ui.components.EmptyState
 import com.fenceestimator.app.ui.components.LocalEntitlements
 import com.fenceestimator.app.ui.components.LockedNote
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.label
+import com.fenceestimator.app.ui.components.rememberDayText
 import com.fenceestimator.app.data.PaymentStatus
 import com.fenceestimator.app.data.isWon
 import com.fenceestimator.app.estimate.JobSchedule
@@ -183,9 +186,9 @@ private fun GreetingRow(ownerName: String) {
         else      -> if (first.isBlank()) stringResource(R.string.home_good_evening)
                      else stringResource(R.string.home_good_evening_named, first)
     }
-    // The device language for the day name, so a Spanish phone reads
-    // "sábado" without the app having to know every weekday in every tongue.
-    val dateLine = remember { SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date()) }
+    // The app's language, as the greeting above it. Not remembered: the screen
+    // can stay open past midnight.
+    val dateLine = rememberDayText(DayText.LONG).format(Date())
     Column {
         Text(greeting, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
@@ -283,9 +286,7 @@ private fun MoneyHero(
 /** The same card for someone who cannot see money: the week, and what is next. */
 @Composable
 private fun ScheduleHero(jobs: List<Job>, onClick: () -> Unit) {
-    val now = System.currentTimeMillis()
-    val weekEnd = now + 7L * 24 * 60 * 60 * 1000
-    val booked = jobs.count { it.scheduledDate != null && it.scheduledDate in now..weekEnd }
+    val booked = jobs.count { JobSchedule.isInComingWeek(it) }
     val next = jobs.filter { (it.scheduledDate ?: 0L) >= startOfToday() }.minByOrNull { it.scheduledDate ?: Long.MAX_VALUE }
     Box(
         Modifier
@@ -484,7 +485,8 @@ private fun ThisWeek(
             .sortedBy { it.scheduledDate }
             .take(3)
     }
-    val dayFmt = remember { SimpleDateFormat("EEE d", Locale.getDefault()) }
+    val appLocale = LocalContext.current.resources.configuration.locales[0]
+    val dayFmt = remember(appLocale) { SimpleDateFormat("EEE d", appLocale) }
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -560,14 +562,13 @@ private fun StatTiles(
     onOpenTimeApproval: () -> Unit
 ) {
     val now = System.currentTimeMillis()
-    val weekEnd = now + 7L * 24 * 60 * 60 * 1000
     val wonThisMonth = jobs.count { it.status.isWon && (it.scheduledDate ?: it.createdAt) >= monthStart }
     val wonLastMonth = jobs.count {
         it.status.isWon && (it.scheduledDate ?: it.createdAt).let { d -> d >= lastMonthStart && d < monthStart }
     }
 
     fun valueFor(card: HomeCard): String = when (card) {
-        HomeCard.SCHEDULED_THIS_WEEK -> jobs.count { it.scheduledDate != null && it.scheduledDate in now..weekEnd }.toString()
+        HomeCard.SCHEDULED_THIS_WEEK -> jobs.count { JobSchedule.isInComingWeek(it, now) }.toString()
         HomeCard.WON_THIS_MONTH -> wonThisMonth.toString()
         HomeCard.COLLECTED_THIS_MONTH -> Money.short(collectedThisMonth)
         // A dash, not a zero, when it has not been worked out yet -- the same

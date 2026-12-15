@@ -670,7 +670,8 @@ private fun SignedInSection(
                             stringResource(
                                 R.string.onb_sign_out_unsynced_warning,
                                 unsynced?.jobs ?: 0,
-                                unsynced?.files ?: 0
+                                unsynced?.files ?: 0,
+                                unsynced?.shifts ?: 0
                             )
                         } else {
                             stringResource(R.string.acct_sign_out_confirm_body)

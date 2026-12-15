@@ -92,7 +92,21 @@ object PlanExtent {
         val scale: Float,
         val drawnW: Float,
         val drawnH: Float,
-    )
+    ) {
+        /**
+         * The same plan at the same scale with more ground around it, so it is
+         * at least [minW] by [minH]. One upright side fits a strip 24 points
+         * wide, where its own length has no room to be written beside it.
+         */
+        fun atLeast(minW: Float, minH: Float): Fit {
+            val w = maxOf(drawnW, minW)
+            val h = maxOf(drawnH, minH)
+            return Fit(
+                minX = minX - (w - drawnW) / 2f / scale, minY = minY - (h - drawnH) / 2f / scale,
+                scale = scale, drawnW = w, drawnH = h,
+            )
+        }
+    }
 
     fun fit(
         fitted: List<FencePoint>,

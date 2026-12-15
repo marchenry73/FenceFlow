@@ -116,10 +116,10 @@ fun ReportsScreen(onBack: () -> Unit) {
     val company = app.settingsStore.profile.collectAsState(initial = null).value?.businessName.orEmpty()
 
     val currency = remember { NumberFormat.getCurrencyInstance(Locale.US) }
-    val dayFormat = remember { java.text.SimpleDateFormat("d MMM yyyy", Locale.US) }
+    val dateFmt = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.DATE)
+    val dayFormat = dateFmt
     // Which figure the reader has asked to see the working for.
     var showing by remember { mutableStateOf<StatDetail?>(null) }
-    val dateFmt = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
     val timeFmt = remember { SimpleDateFormat("MMM d  h:mm a", Locale.getDefault()) }
 
     var pickingFrom by remember { mutableStateOf(false) }
@@ -249,6 +249,14 @@ fun ReportsScreen(onBack: () -> Unit) {
             }
             if (ent.advancedReports && totals.contractValue > 0.0) item {
                 StatementCard(totals) { currency.format(it) }
+            }
+            if (ent.advancedReports && data.jobProfits.isNotEmpty()) item {
+                JobProfitCard(
+                    rows = data.jobProfits,
+                    money = { currency.format(it) },
+                    onPick = { row -> showing = StatDetails.jobProfit(context, row) { currency.format(it) } },
+                    onAll = { showing = StatDetails.allJobProfits(context, data.jobProfits) { currency.format(it) } }
+                )
             }
 
             // ---- What is sitting still -----------------------------------
@@ -470,7 +478,7 @@ fun ReportsScreen(onBack: () -> Unit) {
                     ChartCard(
                         title = stringResource(R.string.rep_chart_hours_by_crew),
                         onPick = { row ->
-                            val who = data.crewDetail.firstOrNull { it.name == row.label }
+                            val who = data.crewDetail.firstOrNull { it.key == row.key }
                             showing = StatDetail(
                                 title = row.label,
                                 value = "%.1f h".format(row.value),
@@ -564,7 +572,9 @@ fun ReportsScreen(onBack: () -> Unit) {
                                             ?.labelRes() ?: R.string.rep_owed_cancelled
                                     )
                                     ReportRow("${o.customer}  ($status)", currency.format(o.outstanding))
+                                    if (ent.advancedReports) OwedAge(o.daysOut)
                                 }
+                                if (ent.advancedReports) EmptyNote(stringResource(R.string.rep_owed_since))
                             }
                         }
                     }

@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
 
     const { data: company, error: companyError } = await admin
       .from("companies")
-      .select("name, stripe_customer_id, stripe_subscription_id, subscription_status, pass_card_fee")
+      .select("name, stripe_customer_id, stripe_subscription_id, subscription_status, pass_card_fee, trial_ends_at")
       .eq("id", profile.company_id).single();
     // A company that could not be read looks exactly like one that has never
     // paid: no customer, no subscription. Carrying on opened a new checkout,
@@ -373,10 +373,14 @@ Deno.serve(async (req) => {
       // Decided from what Stripe just said, not by re-reading the row. The
       // old helper asked the database again for stripe_subscription_id, which
       // made clearing that column -- an obvious-looking tidy-up when a
-      // subscription turns out to be gone -- hand the company a fresh 14-day
-      // trial on its next click. The id is deliberately left alone here for
-      // the same reason; the webhook replaces it when checkout completes.
-      ...(everHadOne ? {} : { "subscription_data[trial_period_days]": "14" }),
+      // subscription turns out to be gone -- hand the company a fresh trial
+      // on its next click. The id is deliberately left alone here for the
+      // same reason; the webhook replaces it when checkout completes.
+      // The free month is the only free time: picking a plan after it ends
+      // charges at once, and on day 20 of it waits the 10 days left.
+      ...(everHadOne || freeDays(company.trial_ends_at, Date.now()) < 1 ? {} : {
+        "subscription_data[trial_period_days]": String(freeDays(company.trial_ends_at, Date.now())),
+      }),
       success_url: `${site}/${back}?billing=success`,
       cancel_url: `${site}/${back}?billing=canceled`,
       "subscription_data[metadata][company_id]": profile.company_id,
@@ -568,4 +572,21 @@ export function decideSubscriptionAction(input: {
 export function priceWithCardFee(baseCents: number): number {
   if (!Number.isFinite(baseCents) || baseCents <= 0) return 0;
   return Math.ceil((baseCents + 30) / (1 - 0.029));
+}
+
+/** Days before a first subscription's first charge; 0 means charge now.
+ *
+ *  Signing up gives 30 free days with no card, and the welcome page offers the
+ *  plans on the first of them. A plan picked during that month is first charged
+ *  when it ends; a plan picked after it is charged at once. The owner's word
+ *  (14 Dec 2026): no extra 14 days after the free month.
+ *
+ *  A part of a day counts as a whole one, so the charge is never early. A
+ *  company with no free month on record (from before it existed) gets the 14
+ *  days a first subscription always had. 730 is the most Stripe accepts. */
+export function freeDays(freeUntil: unknown, now: number): number {
+  if (freeUntil == null || freeUntil === "") return 14;
+  const left = Math.ceil((Date.parse(String(freeUntil)) - now) / 86_400_000);
+  if (!Number.isFinite(left)) return 14;
+  return Math.min(730, Math.max(0, left));
 }

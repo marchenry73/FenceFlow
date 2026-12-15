@@ -4053,3 +4053,212 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
   - **Tests:** 5 in a625, 2 in a26. Website, sandboxed: 0 fail. Gates 28/28. Android: the full run passes.
   - **Not checked:** the dialogs on a phone, the note in a browser, light and dark, 360px. If the office cannot load a job's lines, the note shows although the job may have some, like the empty Materials list beside it. No native speaker has read the new Spanish and French sentence.
 - **Third commit (a625):** the same note on the new client wizard's last step. It reads the job's lines and fences from the database, and says nothing if it can't. 1 new test. Website, sandboxed: 0 fail. Gates 28/28. No Kotlin changed. Left alone: the wizard doesn't refuse unchecked prices as the job sheet does; that is a question for the owner in NIGHT_SHIFT.md.
+
+## 2026-12-14, evening, cycle 1: inventory, and the free month is no longer cut short (a654)
+- **Inventory:** at the top of NIGHT_SHIFT.md. Two readers compared the owner's requests and the old defect documents with the code; lines marked (a) are theirs and were not read again.
+- **What:** `create-checkout-session` asks Stripe for the days left of the company's free month (`freeDays`), not a fixed 14. Never under 14, never over 730.
+- **Why:** picking a plan on day 1 was charged on day 15, while the site promises the first month free.
+- **Why not the worst fault:** that is the phone's crew list. It needs a change to the app's database, and the app cannot be built here today. Its plan is in the inventory.
+- **Strongest argument against:** somebody who picks a plan on day 29 still gets 14 more free days than the site promises. Answer: that is how it is today. Ending it charges people sooner, so the owner decides.
+- **Assumption:** 730 days as Stripe's longest trial is from memory, not looked up today. It only matters when staff give more than two years.
+- **Slip:** the new function first stood where a101 cuts the file, and 16 of its tests failed. The function was moved; no existing test was touched.
+- **Tests:** 5 in a654; 3 of them fail without the fix. Offline website suite before: 598 pass, 0 fail. After: 599 of 635 run, 599 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Page gates before: 28/28; not run again, no page changed. Android: did not build, before any change.
+- **Refused:** listing the Android SDK folder and printing `ANDROID_HOME`.
+- **Not checked:** real Stripe, the live database, a browser. Whether anybody has been charged early.
+
+## 2026-12-14, evening, cycle 2: no payment without a job, and one cost for a shift (a655, a656)
+- **What, payment link (a655):** `create-payment-link` refuses a job it cannot find (404) and a deleted one (409), before Stripe is asked. A saved-card charge with no answer from Stripe is asked again once under the same key; with still no answer it returns `charge_unrecorded`, the code the office page already stops on.
+- **What, reports (a656):** `countedHoursOf` and `shiftHourCost` in dashboard.html are the one rule for the crew cards, the crew and clock tables, the Time tab's labor cost and the exported files: paid hours, nothing for a refused shift. The crew table is now built from `crewIndex`, so per-foot pay is in it.
+- **Strongest argument against:** a payment asked for on a phone before its new job has synced used to work and is now refused. Answer: that payment had no job to be recorded on, and the message says to let the phone sync.
+- **Figures that will move:** hours and labor cost on those report screens go down for companies that record breaks or refuse shifts. The "Hours clocked" tile still shows clock hours.
+- **Existing test touched:** a267's stand-in page is given the real shift rules. No assertion changed.
+- **Tests:** 8 in a655, 7 in a656, each with the old fault in it. Offline website suite: 601 of 637 files run, 601 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Page gates 28/28. Android: not built, SDK missing.
+- **Not checked:** real Stripe, a browser, the live database.
+- **Second commit (a657), two things the phone had and the office didn't:** a second button sends the HOA letter to the association's saved address, with its own question; and the job sheet says when the automatic review request went out.
+  - **Strongest argument against:** some associations ignore a letter from a contractor. Answer: the question says so, and the customer button is unchanged and stays first.
+  - **Assumption:** the live `hoa-letter` already knows the association choice, as the repo's does. If it didn't, the letter would go to the customer, and the page would show that address.
+  - **Tests:** 7 in a657; no existing test touched. Offline website suite: 602 of 638 files run, 602 pass, 0 fail. Page gates 28/28.
+  - **Not checked:** a browser, light and dark, 360px, real mail. No native speaker has read the new Spanish and French.
+
+## 2026-12-14, evening, review cycle: a phone's old copy no longer undoes the office
+- **What:** finished and committed the cut-off tick work (32d2641f). Hours not yet sent are no longer deleted with a job deleted elsewhere (b3d28c39). Two phones make one checklist per job, and an old copy no longer blanks the office's answer to a crew request (d763d2df). Suppliers: the phone remembers across a restart what it last agreed with the cloud (`Manufacturer.cloudBase`, db 61), and both supplier windows save only the boxes changed (19e1b2d2).
+- **Why:** each lost something somebody typed in the office or on another phone, without any message.
+- **Strongest argument against:** a supplier changed on both sides between syncs still goes to the phone's copy, and jobs that already have two checklists keep them. Both are written down in docs/SAVE_FAILURES.md and NIGHT_SHIFT.md.
+- **Tests:** new KeptJobsTest, OneChecklistPerJobTest, SupplierAfterRestartTest, a660, plus additions to CloudMirrorTest, OldTicksStayHomeTest, a33, a659. `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, 605/605 offline website tests, 28/28 page gates. Not run: lint, a phone, a browser.
+- **Then (71af028d, 858d6a10):** the office's catalog item and tier windows also wrote every box from the page's old copy. Now an update of the changed boxes only. Against: a test (a46) pinned the existing-item save as an upsert. Its mock now also takes the update, and two cases gained an edit so their mutation checks still bite; nothing was removed. Tests: a661 (new, with old-code checks), a46, a349, a351, a614, a652; 606/606 offline, 28/28 gates.
+
+## 2026-12-14, evening, work cycle: crew phones stop re-sending approvals (F5)
+- **What:** `toInsertRow` takes `withDecision`; `pushTimeEntries` gets `mayApproveTimeFor(session)` from AutoSync and leaves the decision columns off when the answer is a known "no". Unknown (access not read) keeps the old body.
+- **Why:** `guard_time_entry_approval` refuses any insert with a decision from a phone without APPROVE_TIME, so every approved shift of a crew member failed every sync and the phone said its hours were not sent.
+- **Strongest argument against:** the permission is the session's last known answer, not asked fresh per pass; a crew member just made foreman sends one more refused pass. And if the cloud really lacked a decided shift, it now lands undecided instead of refused (the office decides it again). Both are better than today.
+- **Tests:** new ApprovedShiftResendTest (7, including the old body shown to be the refused shape); TimeEntryPushShapeTest, PushChildTableIsolationTest. Full `./gradlew testDebugUnitTest`: passed (exit 0; a comment in AutoSync was re-wrapped after it started, no code). Not run: lint, a phone.
+
+## 2026-12-14 to 15, night, work cycle: one box of a catalog item at a time, and a chat message that got lost
+- **What, app:** finished the cut-off work in 5b1de07b. `MaterialItem.cloudBase` and `PricingTier.cloudBase` (db 61) hold the row as phone and cloud last both had it; only columns that differ go up, as a PATCH, and the fetch leaves those alone. Reading it back found and fixed: a supplier cleared in the office came back, a category this version does not know was sent back as MISC, a tier adopted by name kept its old mark, and a save from an open window is now measured against what the window showed (`opened`).
+- **What, office chat:** leaving a chat while a message was on its way deleted its uploaded files and said nothing. The files now belong to the send; a failure names the chat and the message waits there, under the same id.
+- **Strongest argument against:** the same box changed on both sides still goes to the phone, without a note as jobs have. And the first sync after the update has no mark yet, so it goes by the clock once more.
+- **Tests:** TwoPeopleOneCatalogItemTest (12), 3 in crew-chat-office.test, one of them seen failing with the old fault put back; the catalog's old fault was read in the code, not reproduced. One full Android run failed on a pinned spelling (OwnEditsAreNotSomebodyElsesTest); the code was matched to it, no test touched, and the next full run passed.
+- **Not checked:** a phone, two devices, a browser, the live database, lint.
+- **Refused:** listing the runner folder, so the owner's ideas file was not read.
+
+## 2026-12-15, night, second review cycle: the phone's chat, the five bugs on the owner's list, the 811 ticket
+- **What, review:** read the night's commits again. Office chat kept half-written words with the wrong chat (c07b9a08). The checkout rule that is live (53eeaa83) was missing here, so a deploy from this branch would have undone it; same content added (c4fa4f4b). Phone chat: see NIGHT_SHIFT.md.
+- **What, the list's bugs:** supplier order with quantities and no prices (`SupplierOrder.kt`, from the same sheet the crew pulls from); review link from the office's saved setting (`ReviewLink.kt`); hours.csv pays paid hours; `AlertCheckService` runs the two alerts about hourly with the app closed; a print / PDF button on the quote page (a662).
+- **What, 811 (a663):** the office read only `locate_called_at`, which nothing writes, so every job said "Not called in", an expired ticket included. It now reads the ticket number as the phone does, and the number and both dates can be typed on the job sheet.
+- **Strongest argument against:** Android decides when the hourly check runs, and a phone that saves battery hard may hold it back for hours; a push from the server would be surer, but needs SQL and a deploy. And jobs that showed as ready with an expired ticket now show as blocked. That is the truth, but it will be new to people.
+- **Existing test changed:** job-command-centre pinned "811 has no fix target, the office has no field for it". The office has one now, so it asserts the real panel.
+- **Caught by the suite:** the new alert code read the sign-in verdict directly, which a28 forbids; it goes through `lostSignIn()` now.
+- **Then, from the list:** call / text / email on the quote page (a664); jobs found by phone, email or notes in the office (a665) and the app (`jobMatchesQuery`, the same rule and cases); "Add a missed shift" in the office (a666), an ordinary insert that the database's own checks already allow, with no rate sent and no sign-off.
+- **Against the missed shift:** the same person can add a shift and then sign it off. The permission is the one that already lets them change any shift, and the reason stays on it.
+- **Assumption:** the insert rule on `time_entries` was read in the repo's SQL files, not on the live database.
+- **Refused:** `git cherry-pick` of 53eeaa83; the content was typed in instead.
+- **Not checked:** lint, a phone, a browser, the live database. The new app tests were not run against the old code.
+
+## 2026-12-15, night, work cycle: crew file access, crash report ceiling, cash payments in the office (a667, a668)
+- **What, SQL (NOT APPLIED):** r111 lets crew open files of their own jobs only. r112 drops crash reports above 60 an hour per person and makes a quote link belong to one job.
+- **Why read only, and one's own files stay open:** Storage reads a row back as it writes it. Without that, a photo for a job somebody was just taken off, or for a crew enquiry, would stay on the phone for good.
+- **What, office (a668):** "Record a payment" on the job sheet adds a row to `payment_records`, with the phone's rules. The database does the totals. The page raises the status, never lowers it, and only for somebody who may set it.
+- **Strongest argument against:** there is no way in the office to take a wrong payment back, so a typo needs a refund entry on the phone. Answer: more than is owed, and the same amount within three days, are both asked about first. And r111 and r112 are unproven text: a667 reads them, nothing has run them.
+- **Left open:** the rows of `job_photos` (caption and path, no picture) are still readable by the whole crew; the reason is in r111.
+- **Assumption:** the rules on `payment_records`, `jobs` and Storage were read in the repo's SQL, not on the live database.
+- **Wording changed:** "Recorded in the app" under Amount paid now says "From the recorded payments".
+- **Refused (this cycle):** `npm i` of pglite into a temp folder, `node --check`, and starting `scripts/test-job-files-sql.mjs`. Not even that script's syntax is checked.
+- **Tests:** 6 in a667, 15 in a668. Offline website suite: 613 of 649 files run, 613 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Page gates 28/28. Android not run: no Kotlin changed.
+- **Not checked:** a browser, light and dark, 360px, the live database. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, early morning, work cycle: hours that were lost on the phone (HoursOnlyOnThisPhoneTest)
+- **What:** signing out counts a running shift and hours not yet sent (`TimeEntry.uploadOwed`, db 61) and warns; before, it deleted them. One clock per person instead of one per job, others listed by name, "Clock in someone else" for whoever may approve time. A colleague's shift clocked on a phone that may not see pay is sent, as a plain insert.
+- **Why:** started as the shared-phone clock on the list. Reading what a sign-out wipes showed the worse fault: `unsyncedSummary` left shifts out on purpose, for want of a mark.
+- **Strongest argument against:** a shift that cannot go up for a reason that keeps being retried (a 403) now stops an ordinary sign-out. Answer: the dialog's "Sign out anyway" still works, and it says what is lost. Shifts marked as refused do not stop it, as before.
+- **Wording changed:** the note about refused shifts said they "will stay on this phone". Signing out deletes them, so it says that.
+- **Choice:** the next fault on the list, an old shift taking a new pay rate, was left: it needs SQL that cannot be run here, and the owner's answer first.
+- **Assumption:** that the plain insert is allowed was read in the repo's SQL (`time_entries_insert` asks only for the same company), not tried live.
+- **Limit:** finished shifts already on a phone when it updates carry no mark.
+- **Old faults:** read in the code, not reproduced on a device. The new tests were not run against the old code.
+- **Existing tests touched:** none changed; one added to TimeEntryPushDecisionTest, and a comment in a33's version register.
+- **Tests:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL (the run before it: 2,344 run, one failure, in a new test that looked for the wrong spelling; the test was corrected). Offline website suite 613/613, page gates 28/28.
+- **Not checked:** lint, a phone, two phones, the live database, the new card by eye. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 3:00, work cycle: measurements on the PDF plan, and chain link at its real height (a669, PlanLabelsTest, FenceHeightOnPaperTest)
+- **What, plan:** the contract's plan and the site plan sheet carry each side's length, each gate's width and a key. The old fence is grey and dashed, so it survives a black and white copy. No lengths on a photo nobody calibrated or a side quoted from typed feet; a note when the scale was not measured.
+- **What, the fault found on the way:** everything that states a height read `panel_height_ft`, which is never empty (6), so a 4 ft chain link fence was called 6 ft to the customer, the association, the supplier and the crew. One rule now: `FenceRun.shownHeightFt` and `_shared/fence-height.ts`. Pricing untouched: it always used the fabric.
+- **Also:** heights, gate widths and post spacing keep their half feet. The contract's scope line is in the customer's language, and the old fence on it says it is being removed.
+- **Choice:** `quote-view` writes the rule out on one line instead of importing it, because some 18 tests load it with a fixed list of shared files. a669 runs that line and holds it equal to the shared rule.
+- **Strongest argument against:** a figure with no room on a crowded plan is left out without a word. Answer: the alternative is numbers on top of each other, and the side's total is in the list above the plan. And a chain link height typed into the office's old "Height" box was never used for the price; that box is hidden now, so people will see the fabric's height, which is what was bought.
+- **Side effects:** the crew's ticks on a chain link pull sheet reset once (the height is part of the tick's key). A chain link contract's key changes too, so its approval email could go again if it is approved again.
+- **Tests:** a669 failed 6 of 6 before the fix. Offline website suite 614/614 of 650 files (35 need the live services, 1 a file that isn't here), page gates 28/28, `./gradlew testDebugUnitTest` BUILD SUCCESSFUL. No existing test changed. The app's old fault was read in the code, not reproduced.
+- **Refused:** `sed -i`.
+- **Not checked:** a real PDF by eye (the placing of the figures is tested, the drawing is not), lint, a phone, a browser, the live services. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, independent review: what the office or server empties is now emptied on the phone (TwoPeopleOneJobTest)
+- **What:** `mergeOnto` filled an empty cloud value from the phone's old one. Right for a column the row may lack, wrong for these: `quote_approved_at`/`_name` (the server takes an approval back when the drawing changes), `locate_dig_after`/`locate_expires_at` (the office can clear them since a663), and `job_type` (blank is "Not set").
+- **Why it is safe:** both doors, `jobs` and `jobs_crew`, carry the approval and 811 columns in the repo's SQL; the phone never writes an approval; its own unsent 811 dates are still kept (tested). A withdrawal moves `updated_at`, so the merge runs.
+- **Strongest argument against:** if a door ever stops carrying one of these columns, the phone reads that as "emptied". The old rule hid that case, at the price of showing approvals that were gone.
+- **Looked at, left alone:** the other columns with the old rule. Nothing found empties them in normal use (a one-off SQL file once did for payment links).
+- **Tests:** each of the three new tests seen failing without its fix. `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, offline website suite 614/614, page gates 28/28. No existing test changed.
+- **Not checked:** lint (not tried this cycle, it hung before), a phone, a browser, the live database (so also not whether the live view matches the repo's SQL).
+
+## 2026-12-15, 4:30, work cycle: a payroll file on the phone, and two people with one name (a670, PayrollFileTest)
+- **What, app:** Crew & Employees has "Payroll file": pick whole weeks, see people, hours and pay, save a CSV. `PayrollFile.kt` follows the office's `payWeekRows` and `perFootCredits`; approved shifts only, and what is left out is counted on screen, not in the file.
+- **What, office (live fault):** the Pay tab, payroll.csv and timesheet grouped by name. Now by `employee_sync_id`; a shift with nobody on it still falls back to the word for that.
+- **Strongest argument against:** the file is made from what the phone holds. A phone that has not synced gives a short file, and the window does not say when it last synced. And two people with one name are now two identical-looking lines; nothing but the figures tells them apart.
+- **Choice:** the window is on the crew screen because that one already needs "See what people are paid". The hours screen is open to foremen who may not.
+- **Tests:** a670 seen failing 3 of 4 with the old grouping put back. `./gradlew testDebugUnitTest` exit 0, 11 new in PayrollFileTest. Offline website suite 615/615 of 651 files (35 need the live services, 1 a file that isn't here), page gates 28/28. No existing test changed. That the phone and office agree was checked by hand-worked figures on both sides and by the headings, not by running both on one data set.
+- **Not checked:** the new window by eye, saving the file on a phone, lint, a browser, the live services. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 5:00, work cycle: unpaid balance reminder, running price, website lead push (a671, a672, RunningPriceTest)
+- **What, reminder:** new follow-up kind `balance_unpaid`, off by default. A finished job not paid in full gets at most three emails, a week apart, none after 60 days. What is owed comes from `depositFigures`, as on the quote page. No figure in the letter. Not sent while a payment is disputed, a drawing waits for approval, or there is no quote link. Needs r113, NOT APPLIED and never run.
+- **What, phone:** "Price now" under the footage on the drawing screen, for people who may see money. The same sum as the Estimate screen; nothing is stored.
+- **What, push:** a lead from the website already sent a push, worded as "was added to the schedule". It now says a new lead wants a quote. English only, like every push.
+- **What, Reports:** the crew table and crew-report.csv no longer merge two people with one name.
+- **Strongest argument against:** the reminder trusts that payments are written down. Cash nobody recorded means a letter to somebody who paid. Answer: off by default, first letter after a week, and it asks them to say so. For the price: a customer standing there sees it move, and labour moves about a second before the materials.
+- **Side effect:** the office's "would send right now" list now leaves out any letter already sent for the same stage, for every kind. The sender always did.
+- **My mistake, put right:** ce1bc40c was committed before the website suite had run on it. It made one engine function visible outside its file, and a251 failed. The engine file is back to what it was; a251's record was not touched.
+- **Existing tests touched:** a521, a532, a540 and a91 run the office panel with a fixed list of stand-ins; they got one for the new function. a540's "database without it" case now hides the new switch too. No expected result changed.
+- **Tests:** 5 in a671, 12 in a672, 8 in RunningPriceTest. Offline website suite 617/617 of 653 files (35 need the live services, 1 a file that isn't here), page gates 28/28, `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, all on the final code.
+- **Refused:** the offline half of `tests/notify-job-change.test.mjs`, so it was not run.
+- **Not checked:** any SQL, the live trigger behind the push (assumed to fire on new rows, as in the repo), lint, a phone, a browser. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 6:00, work cycle: an order to a supplier from the office (a673)
+- **What:** "Email a supplier" on Materials > What to buy. Choose the supplier, the jobs and the lines; the normal compose window opens with the letter. No price in it. Only sold jobs with nothing ordered yet. A job whose changed drawing is not approved starts unticked; fence coming down is left out; a job with a gap in its materials is named. One job uses the company's own order template (as on the phone), several use a letter of their own with addresses and dates, no customer names.
+- **After the send:** it asks whether to mark the jobs as ordered. Never by itself: "Ordered" counts against a customer who cancels.
+- **Fault found with it:** `ensureItemsForJobs` added fresh lines to the old ones and never dropped a deleted one. An office page left open while a phone worked the materials out again could count both. Found by reading; the test fails without the fix. It also feeds Reports and the job sheet.
+- **Strongest argument against:** nothing records which lines went to which supplier. Somebody who buys one job from two places has to remember it, and a letter sent with Send later, or from a reopened draft, does not ask about "ordered" at all. The window says so for Send later.
+- **Existing tests touched:** a368, a369 and a370 count the sheets on the page, 16 to 17. Their rules run on the new one too.
+- **Tests:** 10 in a673. All of `tests/*.test.mjs` through the no-network sandbox: exit 0. Page gates 28/28. Android not run: no Kotlin changed.
+- **Not checked:** a browser, a real send, the live database. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, independent review: who worked a shift, and reminders too close together (TimeEntrySyncRejectionTest, a672)
+- **Read:** the branch's changes to the office page, quote page, server functions, SQL r111 to r113, sync, chat, payroll, PDF plan and job screens. Not re-read: the tests themselves, the word lists, and the small screen edits outside those.
+- **Fault 1, app, pay:** the phone took a moved shift's times and rate from the cloud but never its worker. The office can move a shift to another person, so the phone's payroll file paid the first one. A shift fetched before the crew list stayed nobody's. Now the cloud's worker is taken, unless a pick made on this phone is still waiting to go up; an unknown or empty worker never blanks one. The shifts are now fetched after the crew list.
+- **Fault 2, server and office:** the unpaid balance reminder chose its letter by the job's age only. Switched on late in a letter's week, two went out within hours or days. Both the sender and the office's list now leave out a customer written to in the last 7 days. If that cannot be read, the company is skipped and the run says so.
+- **Strongest argument against:** fetching shifts after the crew list makes a sync slightly longer. And a phone that already printed a payroll file keeps the wrong file; only a new one is right.
+- **Existing test touched:** one a672 case said letter 2 is due two days after letter 1, which was the fault itself. Its first letter is now eight days old, and the two-day case expects nothing.
+- **Tests:** 4 new in TimeEntrySyncRejectionTest, 1 in a672 (seen failing with the sender's check taken out). The Kotlin ones were only seen not compiling without the new function, not failing by result. `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, offline website suite 618/618 of 654 files, page gates 28/28.
+- **Refused:** `git merge origin/main`. See MERGE in NIGHT_SHIFT.md.
+- **Not checked:** a phone, a browser, a real send, the live database, any SQL.
+- **Lint, no result:** `lintDebug` was tried once with a 20 minute limit. It printed the three analysis steps and then nothing for over ten minutes.
+
+## 2026-12-15, 7:00, work cycle: profit by job on the phone, and a split rail's height (JobReportTest, a674)
+- **What, height:** every document states a split rail's height, and the phone had no box to set it. It has one now, with the height chips. The starting 6 ft is unchanged.
+- **What, Reports:** "Profit by job", least profitable first; a tap shows price, materials, labor and expenses, and says when the figure misleads (no materials, no supplier prices, hours not approved, hours without a rate). "Still owed to you" shows the days a balance has been open, red from 60. Both only with advanced reports, as in the office.
+- **Fault found with it:** the phone's "Hours by crew" and crew pay added up two people with one name. By crew record now (`crewRows`).
+- **Choice:** the rows add up to the profit already on the page. So a job nobody bought is listed when hours or expenses went into it, and the time-of-day filter changes the rows as it changes the total.
+- **Strongest argument against:** the days follow the office's `ar_aging()`: sign-off, else scheduled day, else the day the job was made. A sold job nobody has scheduled yet can read as 90 days and red before any work is done. The note under the list says how it counts.
+- **Not the same as the office, on purpose:** the office's `job_costing()` goes by the day a job was made and, in the repo's SQL, does not take breaks off labor. The phone's report goes by the scheduled day and takes them off. The two can differ for the same dates.
+- **Tests:** 6 new in JobReportTest, 6 in a674 (not run against the old code). One existing test went red on the way, because the sale rule was written out a third time; the code was changed, not the test. Results on the final code: `./gradlew testDebugUnitTest` BUILD SUCCESSFUL. The full offline website suite (619/619 of 655 files) and the page gates (28/28) ran just before that last small Kotlin change; the four files that read the changed code were run again after it and pass.
+- **Not checked:** a phone, both screens by eye, lint (not tried), the live database. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 7:10, work cycle: the same hours are not signed off twice, and links on the job sheet (a675, a676, ShiftReviewTest)
+- **Fault, office, live:** the overlap check looked only at the shifts in view, so with a job picked the other half of a pair was not seen, and it compared each shift only with the one before it. "Sign off the N with nothing flagged" then took such a shift. It now looks at all of that person's shifts. A refused shift no longer flags the good one.
+- **Fault, phone:** no overlap check at all, while two phones can have the same person on the clock. `ShiftReview.kt` has the office's rules; the approval card and its window name the other shift.
+- **New:** the office asks before signing off on top of hours already signed off. The Pay tab, payroll.csv and the phone's payroll window say how many paid shifts overlap. The phone has "Approve N with nothing flagged": it asks first, sends one at a time through the same server function, and stops when the connection drops. The approval screen's message can now show twice in a row.
+- **Job sheet:** Call, Text and Directions, from what is in the boxes. Directions opens Google Maps with the address, only when pressed.
+- **Strongest argument against:** nothing stops two overlapping shifts from being approved, it only warns; the server has no such rule. And a phone compares only the shifts it holds.
+- **Existing tests touched:** a195, a250 and downstream-pay-overtime run the page's pay code from a fixed list of functions; they got the new ones. a65 was red since 1b4731ec (see NIGHT_SHIFT.md): its marker is now the function's own line, which still leads to the same commit, 08cdb642. No expected result changed.
+- **Correction:** 7:00's "619/619" was true before its commit; a65 went red with the commit itself.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0, 5 new in ShiftReviewTest. Offline website suite 621/621 of 657 files (35 need the live services, 1 a file that isn't here), page gates 28/28. The two overlap tests in a675 were seen failing with the old code put back.
+- **Not tested:** the phone's `approveAll` itself (the loop and its messages); only the choice of shifts has tests.
+- **Not checked:** a phone, a browser, lint (not tried), the live database. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 7:55, work cycle: one page for one customer in the office (a677)
+- **What:** all jobs, what was sold, paid and is still owed, every payment, and the emails. Opens over the job sheet, or from a customer in the search box (which opened their newest job before). "New job for this customer" starts the wizard with name, phone and email filled in, and the address only when there has been just one.
+- **How jobs are joined** (`customer-page.mjs`): almost no job has a customer record, so by phone or email, and the names must share a word too. Anything weaker is listed under "Maybe the same customer" and not counted.
+- **Money:** the job sheet's own functions. An unanswered quote is not owed; a cancelled job counts for what was kept. Hidden from roles that may not see money.
+- **Strongest argument against:** two people with the same last name under one shared address are added together. If a company types its own email on every job without one, that can happen. The names are shown on the page, but nothing lets you split them.
+- **Limit:** emails are read for the 12 newest jobs, one question to the server each; the page says so.
+- **Existing tests touched:** a368, a369 and a370 count the windows on the page, 17 to 18. Their rules run on the new one too.
+- **Tests:** 13 in a677. Offline website suite 622/622 of 658 files (35 need the live services, 1 a file that isn't here), page gates 28/28, on the final code. Android not run: no Kotlin changed.
+- **Not checked:** a browser, the live database, a real mailbox. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 8:25, independent review: alerts that went quiet on the day itself (a678-a681, r114)
+- **Fault, office, live:** a job's date is stored as its midnight. "No materials", "no crew booked" and "811 never called" asked for a date later than now, so they vanished on the morning of the job. They count from the start of today now. The server's alert function has the same fault; `supabase_r114_...sql` corrects it.
+- **Also, office:** a two-day job begun on a Saturday was called late on Monday while the crew was there, and "0 days" over could show. The today and week lists counted 24-hour blocks, wrong when the clocks change. Extra crew were offered as free. Without the mailbox, unsaved job edits were dropped without a question.
+- **Mistakes in this branch's own work, fixed:** the customer page joined John Smith and John Jones when they shared an address or phone; two phone numbers in one box were dialled as one (job sheet, customer page, quote page).
+- **Phone:** an 811 ticket said "expires today" all the day before. The weekly digest lost or gained a Monday when the clocks change. Who may dig did not change.
+- **Strongest argument against:** automation rule 4 still stops at midnight, because the server checks the same dates, so for today's job the alert shows but that rule does nothing. Two full names that share only a first name are now never joined, also for one person who changed their last name; they show under "Maybe the same customer".
+- **Existing tests touched:** mail-job-sheet and a507 got more of the page loaded; a664, a676 and a677 got new cases and use `firstPhone`. No expected result was weakened.
+- **Tests, on the final code:** offline website suite 626/626 of 662 files (35 need the live services, 1 a file that isn't here), page gates 28/28, `./gradlew testDebugUnitTest` BUILD SUCCESSFUL. Seen failing first: four tests in a679. NOT seen failing with the old code: a681, the new case in a664, the two new Kotlin tests.
+- **Not checked:** r114 on Postgres (only its rules, in SQLite), a browser, a phone, the live database, lint (not tried).
+
+## 2026-12-15, 9:30, independent review: one clock per person, and an overnight shift that can be put right (eef9e628, ff5febe1)
+- **Left behind by the cycle before, reviewed and committed on its own (eef9e628):** days, calendar, widget, reminders and the crew's day message in the app's language; no "12:00 AM" for a job without a start time.
+- **Fault, app, pay:** clocking in checked for a running shift on that job only. The second job got a second clock without a word, and only the approval screen's overlap mark could catch it. Both ways of clocking in now ask, and "End it and start here" does both in one transaction.
+- **Fault, app, pay:** in the review window a changed finish kept the day of the recorded one. Monday 7:00 to Tuesday 8:00, corrected to 15:30, became Tuesday 15:30. It now counts from the start (`correctedEnd`). A finish before the start is the next morning only up to 14 hours, or when it is no later than the clock's own.
+- **Fault, app:** the same window showed the pay without taking the break off, so it disagreed with the card and with what was paid.
+- **Also:** the approval screen was partly English in Spanish and French; the review window scrolls; a few dates on Home, Reports, Catalog and Request access follow the app's language.
+- **Strongest argument against:** a crew member who forgot to clock out yesterday ends that shift now, with a night in it, and whoever approves must see it. It is over 14 hours, so it is marked red and left out of "Approve all". The question says to tell the approver.
+- **Existing tests touched:** a190 looked for the words "%.2f hours" in the screen. It now looks for the string resource with the same raw figure, checks that string in all three languages, and has a new case for the window's price. a66 (in eef9e628): the fingerprint of ProjectStatus.kt was pinned again after its dates were translated.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, offline website suite 626/626 of 662 files (35 need the live services, 1 a file that isn't here), page gates 28/28. With the old finish rule and the old clock-in put back, four of the ten new Kotlin tests fail. NOT seen failing: a190's new case. The transaction itself and the question's window are checked by reading the source only, not by running them.
+- **Not checked:** a phone, every screen by eye, lint (not tried), the live database. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 10:12, work cycle: a shift keeps its pay rate, and three smaller items (a682, a683, ClockReminderTest, a684, r115)
+- **Pay (d59e1089):** the database gave a shift the crew record's rate on every change, so approving last week's hours after a raise paid them at the new rate. `supabase_r115_...sql` keeps the rate; the office can correct one, and is asked about undecided shifts when somebody's rate changes.
+- **Get-a-quote page (4301f8dc):** company name and logo on opening, and a hidden box against scripts. A person whose browser fills that box gets a message, and the second press goes through.
+- **Forgotten clock (8435be24):** a notification after 10 hours, with the app closed and no signal.
+- **Jobs list, office (a684):** filters "No crew booked", "Still owed" and "Cancelled"; the export also has cancelled, phone, email, crew, created, price, still owed and notes. The old five columns keep their places.
+- **Strongest argument against:** r115 makes a rate typed wrong stay wrong on old shifts until somebody corrects them, where the old rule repaired it by accident. The question after a rate change is there for that, but the phone does not ask it. The export now puts phone numbers and emails in a file on the computer.
+- **Existing test touched:** a347 got a stand-in for the new question after saving a crew member, and two more checks. No expected result changed.
+- **Tests, on the final code:** offline website suite 629/629 of 665 files (35 need the live services, 1 a file that isn't here), page gates 28/28. `./gradlew testDebugUnitTest` exit 0 at 8435be24; no Kotlin changed since. a682 shows the old rule giving 30 and the new one 17 for a shift worked at 17. NOT seen failing with the old code: a683, a684, ClockReminderTest.
+- **Refused:** `git merge` of origin/main. Not worked around.
+- **Not checked:** r115 on Postgres, a browser, a phone, a real notification, the live database, lint (not tried). No native speaker has read the new Spanish and French.

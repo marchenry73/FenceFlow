@@ -25,6 +25,8 @@
  * clock of its own, so tests/job-spec.test.mjs runs it under plain Node.
  */
 
+import { shownHeightFt } from "./fence-height.ts";
+
 /** Only the fields the description needs. */
 export interface SpecJob {
   customer_name?: string | null;
@@ -40,6 +42,8 @@ export interface SpecRun {
   fence_type?: string | null;
   color_or_finish?: string | null;
   panel_height_ft?: number | null;
+  /** Chain link's height. See fence-height.ts. */
+  fabric_height_ft?: number | null;
   post_spacing_ft?: number | null;
   concrete_bags_per_post?: number | null;
   is_teardown?: boolean | null;
@@ -192,7 +196,7 @@ export function describeJob(
       label: clean(run.label) || `Side ${sides.length + 1}`,
       fenceType: fenceTypeWords(clean(run.fence_type)),
       color: clean(run.color_or_finish),
-      heightFt: num(run.panel_height_ft),
+      heightFt: shownHeightFt(run),
       feet: runFeet,
       postSpacingFt: num(run.post_spacing_ft),
       setInConcrete: num(run.concrete_bags_per_post) > 0,

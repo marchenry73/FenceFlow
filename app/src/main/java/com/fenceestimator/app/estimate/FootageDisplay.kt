@@ -39,3 +39,14 @@ import java.util.Locale
  * the quote link the same customer approved.
  */
 fun displayFeet(feet: Float): String = String.format(Locale.US, "%.0f", feet)
+
+/**
+ * A measurement somebody builds or orders by -- a fence height, a gate width,
+ * the space between posts -- as it was typed: 6, 4.5, 7.75. Never rounded to
+ * whole feet: a 3.5 ft gate read "4 ft" and a 4.5 ft fence "5 ft" on the
+ * contract, and "4 ft" on the crew's phone. Blank when it is not a measurement.
+ */
+fun displayMeasure(feet: Float): String =
+    if (!feet.isFinite() || feet <= 0f) ""
+    else java.math.BigDecimal(feet.toString()).setScale(2, java.math.RoundingMode.HALF_UP)
+        .stripTrailingZeros().toPlainString()

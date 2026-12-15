@@ -496,6 +496,20 @@ internal fun pullMayWriteLine(local: EstimateLineItem?): Boolean = local?.pendin
  */
 internal fun pullMayWriteMarker(local: SiteMarker?): Boolean = local?.pendingPush != true
 
+/**
+ * Who worked a shift this phone already holds, when the cloud's copy arrives.
+ * [cloudWorker] is the cloud's worker as this phone knows them: null when the
+ * cloud names nobody, or somebody this phone does not hold, and then what is
+ * here stands.
+ *
+ * The worker used to be left alone altogether, so a shift the office moved to
+ * somebody else stayed with the first person on every phone, and the payroll
+ * file made there paid them. A pick made here and still owed
+ * ([TimeEntry.workerChangedAt]) stands until the cloud has it.
+ */
+internal fun workerFromCloud(local: TimeEntry, cloudWorker: Long?): Long? =
+    if (local.workerChangedAt != null) local.employeeId else cloudWorker ?: local.employeeId
+
 internal fun pullMayWriteOrder(local: ChangeOrder?): Boolean =
     local == null || !(local.pendingPush || local.signatureClearedAt != null)
 
@@ -893,6 +907,7 @@ internal fun catalogPushBatches(
  * [ManufacturerSyncLedger] remembers. Not the Room id, which only means
  * something on one phone, and not the company, which is the same on both.
  */
+@Serializable
 internal data class SupplierContent(
     val name: String,
     val email: String,
@@ -905,6 +920,9 @@ internal data class SupplierContent(
 internal fun Manufacturer.supplierContent() = SupplierContent(name, email, phone, address, hours, notes)
 
 internal fun CloudManufacturer.supplierContent() = SupplierContent(name, email, phone, address, hours, notes)
+
+/** As kept in [Manufacturer.cloudBase]. */
+internal fun SupplierContent.encoded(): String = SyncJson.encodeToString(SupplierContent.serializer(), this)
 
 /**
  * Whether this phone owes the cloud this supplier.
@@ -961,18 +979,23 @@ internal fun supplierPullMayOverwrite(
  * What this process knows about each supplier's last agreement with the cloud,
  * and about pushes that failed, by sync id.
  *
- * IN MEMORY ONLY, and that is its limit, not a detail: after the app is killed
- * and restarted it knows nothing, so the first pass behaves exactly as every
- * pass used to (see [supplierNeedsPush]). What it does close is the window while
- * the app is running -- an edit saved while a pass is in flight, an edit whose
- * push failed, and a supplier changed on the website that a phone which has
- * already seen the old copy would have put back. A mark that survives a restart
- * is a column on [Manufacturer], which is a schema change; see
- * docs/SAVE_FAILURES.md.
+ * IN MEMORY ONLY, and that is its limit: what it agreed is also written to
+ * [Manufacturer.cloudBase] at the end of each half of a pass, and [recall]ed
+ * from there by the next process. A supplier with nothing written (from before
+ * that column) behaves as every one used to: see [supplierNeedsPush] and
+ * docs/SAVE_FAILURES.md. A failed push needs no column: the edit differs from
+ * what was agreed, and that alone keeps it.
  */
 internal class ManufacturerSyncLedger {
     private val agreed = java.util.concurrent.ConcurrentHashMap<String, SupplierContent>()
     private val unsent = java.util.concurrent.ConcurrentHashMap<String, SupplierContent>()
+
+    /** Takes up what an earlier process wrote down, where this one has not seen better. */
+    fun recall(suppliers: List<Manufacturer>) = suppliers.forEach { s ->
+        s.cloudBase
+            ?.let { runCatching { SyncJson.decodeFromString(SupplierContent.serializer(), it) }.getOrNull() }
+            ?.let { agreed.putIfAbsent(s.syncId, it) }
+    }
 
     fun agreedFor(syncId: String): SupplierContent? = agreed[syncId]
 
@@ -1545,23 +1568,24 @@ data class CloudTimeEntryWorkerPatch(
  * and takes a signature once -- so a crew phone's stale copy cannot undo the
  * office's edit.
  *
- * **employees** -- unconditional upsert on every push ([pushEmployees]), and the
- * pull writes the cloud's copy over every row it holds ([pullEmployees]). Neither
- * side asks whether the other has moved, so an edit made on the phone while a
- * pass is in flight, or one whose push failed, is undone by the pull of the same
- * pass, and a crew record changed on the website is undone by the phone's next
- * push if the phone has not pulled it yet. Not changed here: it needs the same
- * "changed here, not yet taken" mark the line items and change orders carry, which
- * is a column on [Employee] (docs/SAVE_FAILURES.md).
+ * **employees** -- by column, against the row as the cloud last had it
+ * ([Employee.cloudBase], CrewListSync.kt). Only the columns changed here go up, as
+ * a PATCH, and the pull leaves exactly those alone. Somebody added here goes up
+ * insert-only. The same column changed on both sides: the phone's goes up last and
+ * stands. A change the server refuses is dropped, and the next pull puts the
+ * cloud's value back. Crew phones hold no snapshot and take the roster as it comes.
  *
- * **manufacturers** -- whole-row, arbitrated in memory by [ManufacturerSyncLedger]
+ * **job_steps, punch_list_items** -- new rows insert-only, and over a row the
+ * cloud has only the tick, while it is owed (tickOwed, TickSync.kt). The pull
+ * takes everything but an owed tick. **expenses** -- insert-only: no screen here
+ * changes one that exists.
+ *
+ * **manufacturers** -- whole-row, arbitrated by [ManufacturerSyncLedger]
  * ([pushManufacturers], [pullManufacturers]): a supplier goes up only when this
  * phone changed it, or the cloud has none; the pull never writes over a supplier
- * this phone changed and the cloud has not taken. The ledger lives in memory, so
- * after the process restarts it knows nothing and a phone whose copy differs from
- * the cloud's sends its own, as every pass did before (a supplier edited on the
- * website while the app was closed is undone by the first sync after launch). The
- * lasting fix is the same mark on [Manufacturer] (docs/SAVE_FAILURES.md).
+ * this phone changed and the cloud has not taken. What the two last agreed on is
+ * kept in [Manufacturer.cloudBase], so a restart does not forget it. Both sides
+ * changed: the phone's copy wins (docs/SAVE_FAILURES.md).
  *
  * **field_changes** -- append-only requests plus (for the phones allowed to
  * answer them) an update of the answer half; not a last-edit-wins table at all.
@@ -1589,7 +1613,8 @@ object EntitySync {
     private suspend fun pushOwed(
         table: String,
         rows: List<JsonObject>,
-        send: suspend (List<JsonObject>) -> Int = { upsert(table, it) }
+        insertOnly: Boolean = false,
+        send: suspend (List<JsonObject>) -> Int = { upsert(table, it, insertOnly) }
     ): Int {
         var pushed = 0
         var firstFailure: Throwable? = null
@@ -1600,6 +1625,48 @@ object EntitySync {
                 .onFailure { if (firstFailure == null) firstFailure = it }
         }
         firstFailure?.let { throw it }
+        return pushed
+    }
+
+    /**
+     * Sends ticks over the cloud's copy, and only those (TickSync.kt). [taken]
+     * hears which rows the cloud says it changed; a tick it did not change
+     * stays owed, and the pull leaves it alone meanwhile. One refused row
+     * refuses its whole request, so that one is sent again row by row.
+     */
+    private suspend fun pushTicks(
+        companyId: String,
+        table: String,
+        patches: List<TickPatch>,
+        taken: suspend (List<String>) -> Unit
+    ): Int {
+        var pushed = 0
+        var failure: Throwable? = null
+        suspend fun send(patch: TickPatch) {
+            val answer = runCatching {
+                SupabaseModule.client.postgrest.from(table).update(patch.values) {
+                    select(io.github.jan.supabase.postgrest.query.Columns.list("sync_id"))
+                    filter {
+                        eq("company_id", companyId)
+                        isIn("sync_id", patch.syncIds)
+                    }
+                }.decodeList<SyncIdOnly>().map { it.syncId }
+            }
+            answer.onSuccess { ids -> taken(ids); pushed += ids.size }
+            answer.onFailure { e ->
+                if (patch.syncIds.size > 1 && isNotOursToSync(e)) {
+                    patch.syncIds.forEach { send(TickPatch(patch.values, listOf(it))) }
+                } else {
+                    val kept = failure
+                    if (kept == null || (isNotOursToSync(kept) && !isNotOursToSync(e))) failure = e
+                }
+            }
+        }
+        for (patch in patches) {
+            send(patch)
+            if (failure?.let { SyncFailure.neverReachedServer(it) } == true) break
+        }
+        failure?.let { throw it }
         return pushed
     }
 
@@ -1636,6 +1703,10 @@ object EntitySync {
         // No default value on purpose -- a default is how a caller that was
         // never updated keeps the old behaviour silently.
         employeePayScope: MoneyScope,
+        // [mayApproveTimeFor] of the session, read once per pass in
+        // AutoSync. Decides whether a shift's decision goes up on its insert
+        // ([sendsDecisionOnInsert]). No default, for the reason above.
+        mayApproveTime: Boolean?,
         // True on the one pass right after a DENIED->ALLOWED promotion: pull
         // has to restore real prices and rates before push runs at all, or
         // this phone's zero-priced local copies -- cached from the money-free
@@ -1719,7 +1790,7 @@ object EntitySync {
             // The crew-door read collectJobChildRows made (null when it failed,
             // or was skipped on the promotion pass, which is ALLOWED anyway).
             step("fence runs")     { pushFenceRuns(repository, companyId, scope, rows?.cloudTouchedAt) }
-            step("time entries")   { pushTimeEntries(repository, companyId, employeePayScope) }
+            step("time entries")   { pushTimeEntries(repository, companyId, employeePayScope, mayApproveTime) }
 
             // A DENIED phone holds zero prices for everything in the catalog
             // and every tier; pushing them would be refused at best (1 + up
@@ -1765,12 +1836,23 @@ object EntitySync {
                     // expenses READ policy is unchanged by this feature (the
                     // 26-Aug decision), but an amount is still money, and a
                     // DENIED or unresolved phone does not push one.
+                    //
+                    // Insert-only: no screen here changes an expense that
+                    // exists, so a copy that differs is the older one.
                     if (scope == MoneyScope.ALLOWED)
-                        pushOwed("expenses", asRows(CloudExpense.serializer(), rows.expenses))
+                        pushOwed("expenses", asRows(CloudExpense.serializer(), rows.expenses), insertOnly = true)
                     else 0
                 }
+                // New rows first and insert-only, then the ticks set here. A
+                // row that fails must not hold back the ticks on the others.
                 step("punch list") {
-                    pushOwed("punch_list_items", asRows(CloudPunchItem.serializer(), rows.punch))
+                    val punch = asRows(CloudPunchItem.serializer(), rows.punch)
+                    val new = runCatching { pushOwed("punch_list_items", punch, insertOnly = true) }
+                    val owed = rows.punchSources.filter { it.tickOwed == true }.associateBy { it.syncId }
+                    val ticks = pushTicks(companyId, "punch_list_items", tickPatches(punch, PUNCH_TICK, owed.keys)) { ids ->
+                        repository.markPunchTicksTaken(ids.mapNotNull { owed[it] })
+                    }
+                    new.getOrThrow() + ticks
                 }
                 step("change orders") {
                     when (changeOrderDoor(scope)) {
@@ -1915,7 +1997,15 @@ object EntitySync {
                 // Batched by the columns each row names, or one keyless step
                 // blanked the translation key of every step beside it -- see
                 // jobStepsInSameColumnBatches.
-                step("job steps")     { pushOwed("job_steps", jobStepPushRows(rows.steps).flatten()) }
+                step("job steps") {
+                    val steps = jobStepPushRows(rows.steps).flatten()
+                    val new = runCatching { pushOwed("job_steps", steps, insertOnly = true) }
+                    val owed = rows.stepSources.filter { it.tickOwed == true }.associateBy { it.syncId }
+                    val ticks = pushTicks(companyId, "job_steps", tickPatches(steps, STEP_TICK, owed.keys)) { ids ->
+                        repository.markStepTicksTaken(ids.mapNotNull { owed[it] })
+                    }
+                    new.getOrThrow() + ticks
+                }
                 step("site markers")  { pushSiteMarkers(repository, rows.markers, rows.markerSources) }
                 // Photo ROWS. The files go up in JobFileUploader; without this
                 // step the rows stayed on whichever phone took the picture and
@@ -1969,6 +2059,9 @@ object EntitySync {
         val markerSources: List<SiteMarker> = emptyList(),
         val expenses: List<CloudExpense> = emptyList(),
         val punch: List<CloudPunchItem> = emptyList(),
+        /** The local rows [punch] and [steps] were built from, as read, for the marks on their ticks. */
+        val punchSources: List<com.fenceestimator.app.data.PunchListItem> = emptyList(),
+        val stepSources: List<JobStep> = emptyList(),
         val orders: List<CloudChangeOrder> = emptyList(),
         /**
          * The local rows [orders] were built from, in the same order, so the
@@ -2115,6 +2208,8 @@ object EntitySync {
 
         val expenses = mutableListOf<CloudExpense>()
         val punch = mutableListOf<CloudPunchItem>()
+        val punchSources = mutableListOf<com.fenceestimator.app.data.PunchListItem>()
+        val stepSources = mutableListOf<JobStep>()
         val orders = mutableListOf<CloudChangeOrder>()
         val orderSources = mutableListOf<ChangeOrder>()
         val steps = mutableListOf<CloudJobStep>()
@@ -2125,7 +2220,9 @@ object EntitySync {
             repository.getExpenses(job.id).forEach {
                 expenses += CloudExpense(companyId, it.syncId, js, it.category.name, it.description, it.amount)
             }
-            repository.getPunchList(job.id).forEach {
+            // Rows the cloud may lack or owes a tick for. The rest it already has.
+            repository.getPunchList(job.id).filter { it.tickOwed != false }.forEach {
+                punchSources += it
                 punch += CloudPunchItem(companyId, it.syncId, js, it.description, it.resolved)
             }
             // Only an order this phone changed and the cloud has not taken yet
@@ -2153,7 +2250,8 @@ object EntitySync {
                     signatureStoragePath = changeOrderSignaturePathToSend(it, companyId, js)
                 )
             }
-            repository.getJobSteps(job.id).forEach {
+            repository.getJobSteps(job.id).filter { it.tickOwed != false }.forEach {
+                stepSources += it
                 steps += CloudJobStep(
                     companyId, it.syncId, js, it.kind.name, it.description,
                     it.checked, it.verifiedWithCustomer, it.sortOrder,
@@ -2183,6 +2281,7 @@ object EntitySync {
 
         return JobChildRows(
             lineItems = lineItems, lineItemSources = sentLines, expenses = expenses, punch = punch,
+            punchSources = punchSources, stepSources = stepSources,
             orders = orders, orderSources = orderSources,
             steps = steps, changes = changes,
             // Gathered above, by their own mark, outside the job-clock gate.
@@ -2384,7 +2483,36 @@ object EntitySync {
             catalogIdentity(it.name, it.role, it.fenceType, it.colorOrFinish, it.manufacturerSyncId)
         }
 
-        val rows = local.filter { item ->
+        // An item the cloud holds and this phone has a mark for goes up as a
+        // PATCH of the columns changed here, and not at all when there are
+        // none, whatever the clocks say (CatalogBase.kt). The rest as before.
+        val (marked, unmarked) = local.partition { item ->
+            item.syncId in cloudBySyncId && catalogChangedHere(item, supplierSyncById) != null
+        }
+        var pushed = 0
+        var firstFailure: Throwable? = null
+        for (item in marked) {
+            val patch = patchOf(catalogSnapshot(item, supplierSyncById), catalogChangedHere(item, supplierSyncById)) ?: continue
+            val error = sendColumns("material_items", companyId, item.syncId, patch) { outcome ->
+                when (outcome) {
+                    CrewSend.TAKEN -> {
+                        repository.updateMaterialItemFromCloud(item.syncId) { now ->
+                            now.copy(cloudBase = baseAfterSending(now.cloudBase, patch))
+                        }
+                        pushed++
+                    }
+                    // Unknown again: the next fetch's clock decides, as before the mark.
+                    CrewSend.NOT_OURS -> repository.updateMaterialItemFromCloud(item.syncId) { it.copy(cloudBase = null) }
+                    CrewSend.OWED -> Unit
+                }
+            }
+            if (error != null) {
+                if (firstFailure == null) firstFailure = error
+                if (SyncFailure.neverReachedServer(error)) break
+            }
+        }
+
+        val rows = unmarked.filter { item ->
             val supplier = item.manufacturerId?.let { id -> supplierSyncById[id] }
             val held = cloudBySyncId[item.syncId]
             val heldUnderAnotherId = held == null && cloudByIdentity[
@@ -2414,8 +2542,6 @@ object EntitySync {
         // Batches that name the same columns (catalogPushBatches), every one
         // attempted whatever the one before it did; the first failure is the one
         // reported, after everything that could go up has gone up.
-        var pushed = 0
-        var firstFailure: Throwable? = null
         catalogPushBatches(rows, clears).forEach { batch ->
             val result = runCatching { upsert("material_items", batch) }
             result.onSuccess { pushed += it }
@@ -2449,14 +2575,41 @@ object EntitySync {
         // Paged: same push-side-compare risk as the catalog above -- a tier
         // name past the first thousand rows would read as unclaimed and get
         // re-created under a fresh id every sync.
-        val cloudByName = pagedList<CloudPricingTier>("pricing_tiers") {
+        val cloudTiers = pagedList<CloudPricingTier>("pricing_tiers") {
             // sees-tombstones: a name held by a deleted row must stay taken, or
             // this phone re-creates it and emptying the trash never sticks.
             eq("company_id", companyId)
         }
-            .associateBy { it.name.trim().lowercase() }
+        val cloudByName = cloudTiers.associateBy { it.name.trim().lowercase() }
+        val cloudIds = cloudTiers.mapTo(HashSet()) { it.syncId }
 
-        val rows = local.filter { tier ->
+        // A tier the cloud holds and this phone has a mark for: a PATCH of the
+        // columns changed here, renamed or not, and nothing when there are none
+        // (CatalogBase.kt). The rest as before.
+        val (marked, unmarked) = local.partition { it.syncId in cloudIds && tierChangedHere(it) != null }
+        var pushed = 0
+        var firstFailure: Throwable? = null
+        for (tier in marked) {
+            val patch = patchOf(tierSnapshot(tier), tierChangedHere(tier)) ?: continue
+            val error = sendColumns("pricing_tiers", companyId, tier.syncId, patch) { outcome ->
+                when (outcome) {
+                    CrewSend.TAKEN -> {
+                        repository.updatePricingTierFromCloud(tier.syncId) { now ->
+                            now.copy(cloudBase = baseAfterSending(now.cloudBase, patch))
+                        }
+                        pushed++
+                    }
+                    CrewSend.NOT_OURS -> repository.updatePricingTierFromCloud(tier.syncId) { it.copy(cloudBase = null) }
+                    CrewSend.OWED -> Unit
+                }
+            }
+            if (error != null) {
+                if (firstFailure == null) firstFailure = error
+                if (SyncFailure.neverReachedServer(error)) break
+            }
+        }
+
+        val rows = unmarked.filter { tier ->
             val claimed = cloudByName[tier.name.trim().lowercase()]
             // Push it when the cloud has no tier by that name -- a duplicate of
             // somebody else's copy is the only thing excluded here, not
@@ -2465,13 +2618,12 @@ object EntitySync {
             // only pulled the tier re-pushes its now-stale copy every sync and
             // clobbers a rate changed in the office in between.
             claimed == null || (claimed.syncId == tier.syncId && tier.updatedAt > claimed.updatedAtMillis())
-        }.map {
-            CloudPricingTier(
-                companyId, it.syncId, it.name, it.laborRatePerFt,
-                it.laborFlatFee, it.markupPercent, it.discountPercent, it.sortOrder
-            )
-        }
-        return upsert("pricing_tiers", rows)
+        }.map { it.toCloudTier(companyId) }
+        val sent = runCatching { upsert("pricing_tiers", rows) }
+        sent.onSuccess { pushed += it }
+        // The whole-row fault first: it is the one this step always reported.
+        (sent.exceptionOrNull() ?: firstFailure)?.let { throw it }
+        return pushed
     }
 
     /**
@@ -2623,10 +2775,9 @@ object EntitySync {
      * happens to a record already present depends on the table, and the rule for
      * each is in the conflict-rule block above [EntitySync]: some tables let a
      * newer local edit stand (fence runs, the catalog, pricing tiers, line items,
-     * change orders, and manufacturers while the ledger remembers the edit), and
-     * some take the cloud's copy over the phone's (employees, expenses, the punch
-     * list, job steps and site markers -- none of which carries a mark saying
-     * "changed here, not yet taken"). This used to say existing local rows are
+     * change orders, employees, and manufacturers while the ledger remembers the
+     * edit), checklists and the punch list keep a tick that is still owed, and
+     * expenses take the cloud's copy over the phone's. This used to say existing local rows are
      * never overwritten, which was true of none of the second kind.
      */
     suspend fun pullAll(
@@ -2657,8 +2808,12 @@ object EntitySync {
                 // comment beside pullJobChildren below for what happened when
                 // nothing did.
                 val runsPull = async { runCatching { netGate.withPermit { pullFenceRuns(repository, companyId) } } }
+                // And this one: a shift names its worker by sync id, and one that
+                // came down before the crew list did was kept as nobody's.
+                val crewPull = async { runCatching { netGate.withPermit { pullEmployees(repository, companyId, employeePayScope) } } }
                 val childrenPull = async {
                     runsPull.join()
+                    crewPull.join()
                     runCatching { netGate.withPermit {
                         pullJobChildren(repository, companyId, scope, employeePayScope)
                     } }
@@ -2668,7 +2823,7 @@ object EntitySync {
                     // Reads the local jobs table like pullJobChildren does, so
                     // it needs no ordering against the other pulls.
                     async { runCatching { netGate.withPermit { pullJobPhotos(repository, companyId) } } },
-                    async { runCatching { netGate.withPermit { pullEmployees(repository, companyId, employeePayScope) } } },
+                    crewPull,
                     suppliersPull,
                     // Tiers are SEE_MONEY-gated at the base table; asking
                     // while not confirmed ALLOWED would read an empty answer
@@ -2779,20 +2934,27 @@ object EntitySync {
                 // stamps this phone's clock to the cloud's, not to "now" --
                 // otherwise the very next push would see its own just-pulled
                 // copy as newer and send it straight back up.
-                if (row.updatedAtMillis() > held.updatedAt) {
-                    repository.savePricingTierFromCloud(
-                        held.copy(
-                            name = row.name,
-                            laborRatePerFt = row.laborRatePerFt,
-                            laborFlatFee = row.laborFlatFee,
-                            markupPercent = row.markupPercent,
-                            discountPercent = row.discountPercent,
-                            sortOrder = row.sortOrder,
-                            updatedAt = row.updatedAtMillis()
-                        )
+                //
+                // With a mark (CatalogBase.kt) the clock is not asked: the
+                // cloud's values arrive except in the columns changed here.
+                // Decided on the row as it is now, not as the list read it.
+                val changed = repository.updatePricingTierFromCloud(row.syncId) { now ->
+                    val theirs = now.copy(
+                        name = row.name,
+                        laborRatePerFt = row.laborRatePerFt,
+                        laborFlatFee = row.laborFlatFee,
+                        markupPercent = row.markupPercent,
+                        discountPercent = row.discountPercent,
+                        sortOrder = row.sortOrder,
+                        updatedAt = row.updatedAtMillis()
                     )
-                    added++
+                    when {
+                        tierChangedHere(now) != null -> tierKeepingEdits(now, theirs, row)
+                        row.updatedAtMillis() > now.updatedAt -> theirs
+                        else -> null
+                    }
                 }
+                if (changed) added++
                 return@forEach
             }
             // Unknown id, but the name-matching above still applies: a tier
@@ -2819,7 +2981,9 @@ object EntitySync {
                         markupPercent = row.markupPercent,
                         discountPercent = row.discountPercent,
                         sortOrder = row.sortOrder,
-                        updatedAt = row.updatedAtMillis()
+                        updatedAt = row.updatedAtMillis(),
+                        // Its mark was about the row it was; this one starts unknown.
+                        cloudBase = null
                     )
                 )
                 added++
@@ -2837,6 +3001,14 @@ object EntitySync {
             )
             added++
         }
+        // Where the two copies are now the same, write that down, so the next
+        // pass sends and takes only what changes from here (CatalogBase.kt).
+        val cloudById = cloud.associateBy { it.syncId }
+        repository.rememberTierBases(
+            repository.getAllPricingTiers().mapNotNull { tier ->
+                cloudById[tier.syncId]?.let { tierBaseIfEqual(tier, it) }?.let { tier.syncId to it }
+            }.toMap()
+        )
         return added
     }
 
@@ -2960,31 +3132,44 @@ object EntitySync {
                 // is here otherwise: a cloud row with none cannot be told apart
                 // from a choice this phone made before it could upload one, and
                 // losing it would detach the item from its supplier.
+                //
+                // With a mark (CatalogBase.kt, money phones only) the clock is
+                // not asked: the cloud's values arrive except in the columns
+                // changed here. Decided on the row as it is now.
+                @Suppress("NAME_SHADOWING")
+                fun theirsOver(existing: MaterialItem) = existing.copy(
+                    name = row.name,
+                    category = category,
+                    role = role,
+                    fenceType = fenceType,
+                    colorOrFinish = row.colorOrFinish,
+                    unit = row.unit,
+                    // material_items_crew carries no unit_price column
+                    // at all, so a DENIED pull would otherwise decode
+                    // CloudMaterialItem's bare 0.0 and wipe the real
+                    // price this phone already has cached.
+                    unitPrice = if (scope == MoneyScope.ALLOWED) row.unitPrice else existing.unitPrice,
+                    taxable = row.taxable,
+                    coversFt = row.coversFt,
+                    heightFt = row.heightFt,
+                    isActive = row.isActive,
+                    sourceDoc = row.sourceDoc,
+                    manufacturerId = supplierFromCloud(
+                        row.manufacturerSyncId, supplierIdBySync, existing.manufacturerId
+                    ),
+                    lastUpdated = row.updatedAtMillis()
+                )
+                if (scope == MoneyScope.ALLOWED && catalogChangedHere(existing, supplierSyncById) != null) {
+                    val changed = repository.updateMaterialItemFromCloud(row.syncId) { now ->
+                        if (catalogChangedHere(now, supplierSyncById) == null) null
+                        else catalogKeepingEdits(now, theirsOver(now), row, supplierSyncById)
+                    }
+                    if (changed) added++
+                    return@forEach
+                }
                 if (row.updatedAtMillis() > existing.lastUpdated) {
-                    repository.updateMaterialItemFromCloud(
-                        existing.copy(
-                            name = row.name,
-                            category = category,
-                            role = role,
-                            fenceType = fenceType,
-                            colorOrFinish = row.colorOrFinish,
-                            unit = row.unit,
-                            // material_items_crew carries no unit_price column
-                            // at all, so a DENIED pull would otherwise decode
-                            // CloudMaterialItem's bare 0.0 and wipe the real
-                            // price this phone already has cached.
-                            unitPrice = if (scope == MoneyScope.ALLOWED) row.unitPrice else existing.unitPrice,
-                            taxable = row.taxable,
-                            coversFt = row.coversFt,
-                            heightFt = row.heightFt,
-                            isActive = row.isActive,
-                            sourceDoc = row.sourceDoc,
-                            manufacturerId = supplierFromCloud(
-                                row.manufacturerSyncId, supplierIdBySync, existing.manufacturerId
-                            ),
-                            lastUpdated = row.updatedAtMillis()
-                        )
-                    )
+                    // Any mark still here predates this copy, so it goes.
+                    repository.updateMaterialItemFromCloud(theirsOver(existing).copy(cloudBase = null))
                     added++
                 } else if (existing.lastUpdated == row.updatedAtMillis()) {
                     // Not newer, and nothing typed here since this phone took the
@@ -3067,7 +3252,9 @@ object EntitySync {
                         heightFt = row.heightFt,
                         isActive = row.isActive,
                         sourceDoc = row.sourceDoc,
-                        lastUpdated = row.updatedAtMillis()
+                        lastUpdated = row.updatedAtMillis(),
+                        // Its mark was about the row it was; this one starts unknown.
+                        cloudBase = null
                     )
                 )
                 added++
@@ -3103,6 +3290,17 @@ object EntitySync {
                 )
             )
             added++
+        }
+        // Where the two copies are now the same, write that down, so the next
+        // pass sends and takes only what changes from here (CatalogBase.kt).
+        // Money phones only: a crew phone's copy has no prices to agree on.
+        if (scope == MoneyScope.ALLOWED) {
+            val cloudById = cloud.associateBy { it.syncId }
+            repository.rememberCatalogBases(
+                repository.getAllMaterialItems().mapNotNull { item ->
+                    cloudById[item.syncId]?.let { catalogBaseIfEqual(item, it, supplierSyncById) }?.let { item.syncId to it }
+                }.toMap()
+            )
         }
         return added
     }
@@ -3406,18 +3604,19 @@ object EntitySync {
                 skipIfOrphaned { repository.addPunchListItem(
                     PunchListItem(
                         syncId = row.syncId, jobId = jobId,
-                        description = row.description, resolved = row.resolved
+                        description = row.description, resolved = row.resolved,
+                        tickOwed = false
                     )
                 ) } ?: return@forEach
                 added++
             } else {
                 // Ticking a callback off on site has to reach the office.
-                // copy() keeps createdAt, resolvedAt and the local photo path.
-                val merged = existing.copy(
-                    description = row.description,
-                    resolved = row.resolved
-                )
-                if (merged != existing) { skipIfOrphaned { repository.updatePunchListItem(merged) } ?: return@forEach; added++ }
+                // The copy keeps createdAt, resolvedAt and the local photo path.
+                if (punchFromCloud(existing, row) != existing) {
+                    skipIfOrphaned { repository.updatePunchListItemFromCloud(row.syncId) { punchFromCloud(it, row) } }
+                        ?: return@forEach
+                    added++
+                }
             }
         }
 
@@ -3591,9 +3790,8 @@ object EntitySync {
                 added++
             } else {
                 // copy() from the local row, naming only the fields the cloud
-                // actually carries. employeeId is NOT one of them -- overwriting
-                // wholesale would erase which crew member the shift belongs to,
-                // which is payroll.
+                // actually carries. The worker goes by its own rule
+                // (workerFromCloud): it is payroll, and is never blanked here.
                 // Signing off is a one-way ratchet: a decision already made
                 // here is never un-made by a cloud row that has not heard about
                 // it yet.
@@ -3632,6 +3830,7 @@ object EntitySync {
                 // ratchet to argue with here -- whatever it holds wins, and
                 // absence loses.
                 val merged = existing.copy(
+                    employeeId = workerFromCloud(existing, employeeIdBySyncId[row.employeeSyncId]),
                     startedAt = startedAt,
                     endedAt = row.endedAt?.let { at -> CloudTime.parseMillis(at) },
                     hourlyRate = if (payScope == MoneyScope.ALLOWED) row.hourlyRate else existing.hourlyRate,
@@ -3682,7 +3881,9 @@ object EntitySync {
                     breakStartedAt = CloudTime.parseMillis(row.breakStartedAt)
                         ?: existing.breakStartedAt,
                     breakEndedAt = CloudTime.parseMillis(row.breakEndedAt)
-                        ?: existing.breakEndedAt
+                        ?: existing.breakEndedAt,
+                    // It came from the cloud, so the cloud has it.
+                    uploadOwed = if (existing.uploadOwed == true) false else existing.uploadOwed
                 )
                 if (merged != existing) {
                     skipIfOrphaned { repository.updateTimeEntry(merged) } ?: return@forEach
@@ -3705,7 +3906,7 @@ object EntitySync {
                 .getOrDefault(JobStepKind.INSTALL)
             val existing = localStepsBySyncId[row.syncId]
             if (existing == null) {
-                skipIfOrphaned { repository.insertJobStep(
+                skipIfOrphaned { repository.insertJobStepFromCloud(
                     JobStep(
                         syncId = row.syncId, jobId = jobId,
                         kind = kind,
@@ -3713,7 +3914,8 @@ object EntitySync {
                         verifiedWithCustomer = row.verifiedWithCustomer,
                         sortOrder = row.sortOrder,
                         completedAt = CloudTime.parseMillis(row.completedAt),
-                        stepKey = row.stepKey
+                        stepKey = row.stepKey,
+                        tickOwed = false
                     )
                 ) } ?: return@forEach
                 added++
@@ -3721,39 +3923,13 @@ object EntitySync {
                 // The install checklist is what the crew works from, so a step
                 // ticked on one phone has to read as ticked on the other --
                 // and a tick made here must not be undone by a cloud row that
-                // predates it.
-                //
-                // Whichever side ticked more recently wins. A local tick with
-                // no cloud tick is newer by definition: it has not been pushed
-                // yet, which is the whole reason the cloud does not know. That
-                // exact case is what made the walkthrough impossible to save --
-                // the pull cleared the tick, then the next push uploaded the
-                // cleared value, so it could never take.
-                val cloudCompleted = CloudTime.parseMillis(row.completedAt)
-                val localCompleted = existing.completedAt
-                val takeCloudTick = when {
-                    cloudCompleted == null && localCompleted == null -> true
-                    localCompleted == null -> true
-                    cloudCompleted == null -> false
-                    else -> cloudCompleted >= localCompleted
+                // does not know of it yet. That is what once made the
+                // walkthrough impossible to save. See stepFromCloud.
+                if (stepFromCloud(existing, row) != existing) {
+                    skipIfOrphaned { repository.updateJobStepFromCloud(row.syncId) { stepFromCloud(it, row) } }
+                        ?: return@forEach
+                    added++
                 }
-                val merged = existing.copy(
-                    kind = kind,
-                    description = row.description,
-                    checked = if (takeCloudTick) row.checked else existing.checked,
-                    completedAt = if (takeCloudTick) cloudCompleted else localCompleted,
-                    verifiedWithCustomer =
-                        if (takeCloudTick) row.verifiedWithCustomer
-                        else existing.verifiedWithCustomer,
-                    sortOrder = row.sortOrder,
-                    // A keyless cloud row (an older phone that pulled before
-                    // this column existed, then pushed) must not blank a key
-                    // this phone already resolved -- same rule as the push
-                    // side, just in the other direction. Take the cloud key
-                    // only when it actually has one.
-                    stepKey = row.stepKey ?: existing.stepKey
-                )
-                if (merged != existing) { skipIfOrphaned { repository.updateJobStep(merged) } ?: return@forEach; added++ }
             }
         }
 
@@ -3878,18 +4054,16 @@ object EntitySync {
         if (maySeePay) cloudMirror.pulled("employees", CloudEmployee.serializer(), roster)
         val ownSyncIds = ownRows.map { it.syncId }.toSet()
         val cloud = roster.filter { it.syncId !in ownSyncIds } + ownRows
-        val localBySyncId = repository.getAllEmployees().associateBy { it.syncId }
         var added = 0
         cloud.forEach { row ->
             // A null sync_id decodes as "" now rather than killing the pull;
             // a row with no identity cannot be matched or saved, only skipped.
             if (row.syncId.isBlank()) return@forEach
             val rosterRow = fromRoster && row.syncId !in ownSyncIds
-            val existing = localBySyncId[row.syncId]
-            val keepPay = existing != null && rosterRow && ownRead.isFailure && existing.profileId == uid
-            if (existing == null) {
-                repository.saveEmployee(
-                    Employee(
+            val changed = repository.updateEmployeeFromCloud(row.syncId) { existing ->
+                val keepPay = existing != null && rosterRow && ownRead.isFailure && existing.profileId == uid
+                if (existing == null) {
+                    val new = Employee(
                         syncId = row.syncId, name = row.name, role = row.role,
                         phone = row.phone, email = row.email, notes = row.notes,
                         hourlyRate = row.hourlyRate,
@@ -3901,9 +4075,8 @@ object EntitySync {
                         deactivatedAt = CloudTime.parseMillis(row.deactivatedAt),
                         profileId = row.profileId.orEmpty()
                     )
-                )
-                added++
-            } else {
+                    return@updateEmployeeFromCloud if (maySeePay) crewKeepingEdits(new, new) else new
+                }
                 // A pay rate corrected in the office has to reach the phone that
                 // costs the job -- including the pay arrangement itself, which
                 // the cloud shape now carries.
@@ -3946,9 +4119,24 @@ object EntitySync {
                     // feature.
                     isActive = row.isActive,
                     deactivatedAt = CloudTime.parseMillis(row.deactivatedAt),
-                    profileId = if (rosterRow) existing.profileId else row.profileId.orEmpty()
+                    profileId = if (rosterRow) existing.profileId else row.profileId.orEmpty(),
+                    cloudBase = null
                 )
-                if (merged != existing) { repository.saveEmployee(merged); added++ }
+                // What was changed here and has not gone up yet stays. Only on
+                // a phone that may see pay: the others never send a crew row.
+                if (maySeePay) crewKeepingEdits(existing, merged) else merged
+            }
+            if (changed) added++
+        }
+        // Somebody the cloud had and no longer answers with: unknown again, so
+        // the next push offers the row as a new one. Deleted in the office, it
+        // is still there as a tombstone and the offer changes nothing.
+        if (maySeePay) {
+            val there = cloud.mapTo(HashSet()) { it.syncId }
+            repository.getAllEmployees().filter { it.syncId !in there && !goesUpAsNew(it) }.forEach {
+                repository.updateEmployeeFromCloud(it.syncId) { now ->
+                    now?.takeIf { row -> !goesUpAsNew(row) }?.copy(cloudBase = null)
+                }
             }
         }
         return added
@@ -3960,6 +4148,7 @@ object EntitySync {
             eq("company_id", companyId); notDeleted()
         }
         val localBySyncId = repository.getAllManufacturers().associateBy { it.syncId }
+        manufacturerLedger.recall(localBySyncId.values.toList())
         var added = 0
         cloud.forEach { row ->
             val theirs = row.supplierContent()
@@ -3999,8 +4188,15 @@ object EntitySync {
                 // it. (supplierPullMayOverwrite says why, and what it cannot see.)
             }
         }
+        rememberSuppliers(repository, cloud.map { it.syncId })
         return added
     }
+
+    /** Writes down what the ledger knows of [syncIds], for the next time the app starts. */
+    private suspend fun rememberSuppliers(repository: Repository, syncIds: List<String>) =
+        repository.rememberSupplierBases(
+            syncIds.mapNotNull { id -> manufacturerLedger.agreedFor(id)?.let { id to it.encoded() } }.toMap()
+        )
 
     private suspend fun pullFenceRuns(repository: Repository, companyId: String): Int {
         // Paged: three or four runs a job puts this past a thousand at a few
@@ -4155,6 +4351,35 @@ object EntitySync {
         return added
     }
 
+    /**
+     * One PATCH of [columns] onto the row [syncId] of [table], asking back which
+     * row it changed, so "no such row" and "refused" are told from "taken"
+     * ([crewSendOutcome]). [onOutcome] is told what became of it; the fault, if
+     * there was one, is returned for the caller to report.
+     */
+    private suspend fun sendColumns(
+        table: String,
+        companyId: String,
+        syncId: String,
+        columns: JsonObject,
+        onOutcome: suspend (CrewSend) -> Unit
+    ): Throwable? {
+        val answer = runCatching {
+            SupabaseModule.client.postgrest.from(table).update(columns) {
+                select(io.github.jan.supabase.postgrest.query.Columns.list("sync_id"))
+                filter {
+                    eq("company_id", companyId)
+                    eq("sync_id", syncId)
+                }
+            }.decodeList<SyncIdOnly>()
+        }
+        val error = answer.exceptionOrNull()
+        val outcome = crewSendOutcome(answer.getOrNull()?.size, error, SupabaseModule.hasLiveSession())
+        if (outcome == CrewSend.NOT_OURS) android.util.Log.i("EntitySync", "push $table: $syncId not taken; the next pull decides")
+        onOutcome(outcome)
+        return error
+    }
+
     private suspend fun pushEmployees(repository: Repository, companyId: String, scope: MoneyScope): Int {
         // A phone that isn't confirmed ALLOWED must not send employee rows at
         // all -- UNKNOWN included. Its local copy may have come from the
@@ -4165,8 +4390,48 @@ object EntitySync {
         // already has scope in hand.
         if (scope != MoneyScope.ALLOWED) return 0
 
-        val rows = repository.getAllEmployees().map { it.toCloud(companyId) }
-        return pushOwed("employees", employeePushRows(rows))
+        val (new, known) = repository.getAllEmployees().partition { goesUpAsNew(it) }
+        var pushed = 0
+        var failure: Throwable? = null
+        // Insert-only: a row the cloud already holds is left as the office has it.
+        runCatching { pushOwed("employees", employeePushRows(new.map { it.toCloud(companyId) }), insertOnly = true) }
+            .onSuccess { pushed += it }
+            .onFailure { failure = it }
+
+        for (employee in known) {
+            val patch = crewPatch(employee) ?: continue
+            val answer = runCatching {
+                SupabaseModule.client.postgrest.from("employees").update(patch) {
+                    select(io.github.jan.supabase.postgrest.query.Columns.list("sync_id"))
+                    filter {
+                        eq("company_id", companyId)
+                        eq("sync_id", employee.syncId)
+                    }
+                }.decodeList<SyncIdOnly>()
+            }
+            val error = answer.exceptionOrNull()
+            when (crewSendOutcome(answer.getOrNull()?.size, error, SupabaseModule.hasLiveSession())) {
+                CrewSend.TAKEN -> {
+                    repository.updateEmployeeFromCloud(employee.syncId) { now ->
+                        now?.copy(cloudBase = crewBaseAfterSending(now, patch))
+                    }
+                    pushed++
+                }
+                CrewSend.NOT_OURS -> {
+                    android.util.Log.i("EntitySync", "push employees: ${employee.syncId} not taken; the next pull decides")
+                    repository.updateEmployeeFromCloud(employee.syncId) { now -> now?.copy(cloudBase = null) }
+                }
+                CrewSend.OWED -> Unit
+            }
+            if (error != null) {
+                // A real fault is worth more than a refusal when only one can be reported.
+                val kept = failure
+                if (kept == null || (isNotOursToSync(kept) && !isNotOursToSync(error))) failure = error
+                if (SyncFailure.neverReachedServer(error)) break
+            }
+        }
+        failure?.let { throw it }
+        return pushed
     }
 
     /**
@@ -4181,6 +4446,7 @@ object EntitySync {
     private suspend fun pushManufacturers(repository: Repository, companyId: String): Int {
         val local = repository.getAllManufacturers()
         if (local.isEmpty()) return 0
+        manufacturerLedger.recall(local)
 
         val cloudBySyncId = try {
             pagedList<CloudManufacturer>("manufacturers") {
@@ -4211,6 +4477,7 @@ object EntitySync {
         return try {
             val sent = upsert("manufacturers", owed.map { it.toCloud(companyId) })
             owed.forEach { manufacturerLedger.agree(it.syncId, it.supplierContent()) }
+            rememberSuppliers(repository, owed.map { it.syncId })
             sent
         } catch (e: Exception) {
             // Remembered either way, differently: a refusal means this phone has
@@ -4467,7 +4734,10 @@ object EntitySync {
         // i.e. has_permission('SEE_PAY'). The same answer pullJobChildren uses to
         // choose between time_entries and time_entries_crew, asked once per pass
         // up in AutoSync and handed down rather than re-asked here.
-        payScope: MoneyScope
+        payScope: MoneyScope,
+        // Whether this person may sign off hours -- see [sendsDecisionOnInsert].
+        // Null when the session has not read it yet.
+        mayApproveTime: Boolean?
     ): Int {
         val jobsBySyncId = repository.getAllJobs().associateBy({ it.id }, { it.syncId })
         val allEmployees = repository.getAllEmployees()
@@ -4507,12 +4777,20 @@ object EntitySync {
         // ALLOWED -- "could not ask" must never buy write access, and own
         // shifts (the phone's actual field work) still go up either way, so
         // nothing of this phone's own is held back by being careful.
+        //
+        // Except one this phone clocked itself and the cloud has not got: that
+        // one it IS the author of, and it goes up by a different request (see
+        // [isColleaguesShiftToInsert]).
         val mineOnly = payScope != MoneyScope.ALLOWED
+        val plainInsert = HashSet<String>()
         val finished = if (!mineOnly) everyFinished else {
             val uid = SupabaseModule.currentUserId()
             val email = SupabaseModule.currentUserEmail()
+            everyFinished.forEach { (entry, _) ->
+                if (isColleaguesShiftToInsert(entry, allEmployees, uid, email)) plainInsert += entry.syncId
+            }
             val kept = everyFinished.filter { (entry, _) ->
-                isOwnShiftToPush(entry, allEmployees, uid, email)
+                isOwnShiftToPush(entry, allEmployees, uid, email) || entry.syncId in plainInsert
             }
             if (kept.size < everyFinished.size) {
                 android.util.Log.i(
@@ -4585,7 +4863,7 @@ object EntitySync {
         // shift" is the cause and anything the PATCH says about the same row
         // would only be its symptom.
         val firstSight = runCatching {
-            pushTimeEntryRows(repository, companyId, sendable, employeeSyncById, rejectedThisPass, now)
+            pushTimeEntryRows(repository, companyId, sendable, employeeSyncById, rejectedThisPass, now, mayApproveTime, plainInsert)
         }
         val workerChanges = runCatching {
             pushWorkerChanges(repository, companyId, sendable, employeeSyncById, rejectedThisPass, now)
@@ -4633,11 +4911,14 @@ object EntitySync {
         // Sync ids this pass marks SERVER_REJECTED, for the worker pass behind
         // it. Added to, never cleared.
         rejectedThisPass: MutableSet<String>,
-        now: Long
+        now: Long,
+        mayApproveTime: Boolean?,
+        // Sync ids that go up alone, as a plain insert ([isColleaguesShiftToInsert]).
+        plainInsert: Set<String>
     ): Int {
         val due = shifts.filter { (entry, _) -> isDueForPush(entry, now) }
         if (due.isEmpty()) return 0
-        val (retrying, fresh) = due.partition { (entry, _) -> entry.isSyncBlocked }
+        val (retrying, fresh) = due.partition { (entry, _) -> entry.isSyncBlocked || entry.syncId in plainInsert }
 
         var pushed = 0
         var firstRowFailure: Throwable? = null
@@ -4645,15 +4926,18 @@ object EntitySync {
 
         // One row, on its own, with its outcome written against that shift.
         suspend fun sendOne(entry: TimeEntry, row: CloudTimeEntryPush) {
+            val table = SupabaseModule.client.postgrest.from("time_entries")
             val single = runCatching {
-                SupabaseModule.client.postgrest.from("time_entries")
-                    .upsert(listOf(row)) {
-                        onConflict = "company_id,sync_id"
-                        ignoreDuplicates = true
-                    }
+                if (entry.syncId in plainInsert) {
+                    runCatching { table.insert(row) }.onFailure { if (!isAlreadyInCloud(it)) throw it }
+                } else table.upsert(listOf(row)) {
+                    onConflict = "company_id,sync_id"
+                    ignoreDuplicates = true
+                }
             }
             if (single.isSuccess) {
                 pushed++
+                runCatching { repository.markShiftsInCloud(listOf(entry)) }
                 // A row that goes through clean after previously being marked
                 // (its employee got fixed, or the mark was a wrong guess that
                 // has now expired) is no longer blocked -- clear it rather than
@@ -4691,9 +4975,12 @@ object EntitySync {
             }
         }
 
+        val withDecision = sendsDecisionOnInsert(mayApproveTime)
         fun rowFor(entry: TimeEntry, jobSyncId: String) =
             // The very value the hold-back in pushTimeEntries tested.
-            entry.toInsertRow(companyId, jobSyncId, resolveEmployeeSyncId(entry, employeeSyncById))
+            entry.toInsertRow(
+                companyId, jobSyncId, resolveEmployeeSyncId(entry, employeeSyncById), withDecision
+            )
 
         fresh.map { (entry, jobSyncId) -> entry to rowFor(entry, jobSyncId) }
             .chunked(200)
@@ -4707,6 +4994,7 @@ object EntitySync {
                 }
                 if (whole.isSuccess) {
                     pushed += chunk.size
+                    runCatching { repository.markShiftsInCloud(chunk.map { it.first }) }
                 } else {
                     // Offline: see upsert. Every row would fail the same way --
                     // but only when the request never left the phone; a
@@ -4805,7 +5093,7 @@ private data class SyncIdOnly(@SerialName("sync_id") val syncId: String = "")
 
 /* ---------------- mapping ---------------- */
 
-private fun Employee.toCloud(companyId: String) = CloudEmployee(
+internal fun Employee.toCloud(companyId: String) = CloudEmployee(
     companyId = companyId, syncId = syncId, name = name, role = role,
     phone = phone, email = email, notes = notes, hourlyRate = hourlyRate,
     payType = payType.name, perFootRate = perFootRate,
@@ -4891,7 +5179,11 @@ private fun FenceRun.toCloud(companyId: String, jobSyncId: String) = CloudFenceR
 internal fun TimeEntry.toInsertRow(
     companyId: String,
     jobSyncId: String,
-    employeeSyncId: String? = null
+    employeeSyncId: String? = null,
+    // [sendsDecisionOnInsert]'s answer. False for a phone known to lack
+    // APPROVE_TIME: the decision it holds came down from the cloud, and the
+    // server refuses any insert that carries one from such a phone (F5).
+    withDecision: Boolean = true
 ): CloudTimeEntryPush = CloudTimeEntryPush(
     companyId = companyId, syncId = syncId, jobSyncId = jobSyncId,
     employeeSyncId = employeeSyncId ?: "",
@@ -4901,10 +5193,10 @@ internal fun TimeEntry.toInsertRow(
     // The decision travels only here, on the shift's first and only insert:
     // on a row the cloud already holds it belongs to `approve_time_entry`,
     // which is the only door a phone without SEE_PAY can get through.
-    approvedAt = approvedAt?.let { CloudTime.format(it) },
-    approvedBy = approvedBy,
-    rejectedAt = rejectedAt?.let { CloudTime.format(it) },
-    reviewNote = reviewNote,
+    approvedAt = if (withDecision) approvedAt?.let { CloudTime.format(it) } else null,
+    approvedBy = if (withDecision) approvedBy else "",
+    rejectedAt = if (withDecision) rejectedAt?.let { CloudTime.format(it) } else null,
+    reviewNote = if (withDecision) reviewNote else "",
     // Recorded once, before the shift is ever pushed (a phone cannot edit it
     // after clocking out -- see Repository.clockOut). Null stays out of the
     // body (explicitNulls = false): "no break recorded", never a break of 0.

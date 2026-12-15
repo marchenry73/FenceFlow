@@ -1138,7 +1138,7 @@ internal fun ChangeOrdersSection(orders: List<ChangeOrder>, canDelete: Boolean, 
     // the extra money that signature authorised. Asked first now, and told
     // it can be brought back from Deleted Items, because it can.
     var deletingOrder by remember { mutableStateOf<ChangeOrder?>(null) }
-    val dateFormat = remember { SimpleDateFormat("MMM d, yyyy", Locale.US) }
+    val dateFormat = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.DATE)
     val totals by viewModel.contractTotal.collectAsState()
 
     // The running total sits here on purpose. The quote lives on the Estimate

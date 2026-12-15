@@ -24,12 +24,12 @@ import androidx.compose.ui.unit.dp
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.Job
+import com.fenceestimator.app.ui.components.DayText
 import com.fenceestimator.app.ui.components.DraftTextField
 import com.fenceestimator.app.ui.components.IntentHelpers
 import com.fenceestimator.app.ui.components.MailReviewDialog
-import java.text.SimpleDateFormat
+import com.fenceestimator.app.ui.components.rememberDayText
 import java.util.Date
-import java.util.Locale
 
 /**
  * Why a job didn't get finished, and telling the customer about it.
@@ -44,7 +44,7 @@ import java.util.Locale
 @Composable
 fun JobBlockedSection(job: Job, profile: BusinessProfile, viewModel: JobDetailViewModel) {
     val context = LocalContext.current
-    val dateFormat = remember0()
+    val dateFormat = rememberDayText(DayText.DATE)
 
     DraftTextField(
         stableKey = job.id,
@@ -190,7 +190,3 @@ private fun blockedMessage(context: Context, job: Job, profile: BusinessProfile)
     append(profile.businessName.ifBlank { context.getString(R.string.jsec_blocked_msg_thank_you) })
     if (profile.phone.isNotBlank()) append("\n${profile.phone}")
 }
-
-@Composable
-private fun remember0(): SimpleDateFormat =
-    androidx.compose.runtime.remember { SimpleDateFormat("MMM d, yyyy", Locale.US) }

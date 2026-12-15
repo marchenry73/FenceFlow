@@ -1,0 +1,194 @@
+package com.fenceestimator.app.estimate
+
+import com.fenceestimator.app.data.DataExporter
+import com.fenceestimator.app.data.Employee
+import com.fenceestimator.app.data.FenceRun
+import com.fenceestimator.app.data.Job
+import com.fenceestimator.app.data.JobStatus
+import com.fenceestimator.app.data.PayType
+import com.fenceestimator.app.data.TimeEntry
+import java.time.LocalDate
+import java.util.Locale
+
+/**
+ * The payroll file, made on the phone: one line per person per week.
+ *
+ * The same rows, columns and arithmetic as the office's payroll.csv
+ * (`payWeekRows` in website/dashboard.html, `perFootCredits` in
+ * website/js/lib/pay.mjs), so a bookkeeper handed either file reads the same
+ * figures. Whole weeks only: overtime is a weekly rule, and half a week would
+ * give an overtime figure that is wrong rather than partial.
+ */
+object PayrollFile {
+
+    /** Pay periods to choose from. Weeks run Sunday to Saturday. */
+    enum class Period(private val firstWeekBack: Long, private val weeks: Int) {
+        LAST_WEEK(1, 1), LAST_TWO_WEEKS(2, 2), LAST_FOUR_WEEKS(4, 4), THIS_WEEK(0, 1);
+
+        /** The Sundays this period's weeks start on, oldest first. */
+        fun weekStarts(now: Long): List<LocalDate> {
+            val first = CrewOvertime.weekStart(now).minusWeeks(firstWeekBack)
+            return List(weeks) { first.plusWeeks(it.toLong()) }
+        }
+    }
+
+    data class Row(
+        val employeeId: Long,
+        val who: String,
+        val weekOf: LocalDate,
+        val perFoot: Boolean,
+        val shifts: Int,
+        /** Paid hours: the clock less unpaid breaks. Overtime included. */
+        val hours: Double,
+        val overtime: Double,
+        /** Zero is "nobody has set one". */
+        val rate: Double,
+        val pay: Double,
+    )
+
+    data class Sheet(
+        val rows: List<Row>,
+        /** Finished shifts of these weeks that nobody has approved or sent back yet. */
+        val waiting: Int,
+        /** Approved shifts of these weeks with nobody's name on them. They pay no one. */
+        val nobody: Int,
+        /** Paid shifts of these weeks that overlap another paid shift of the same person. */
+        val overlapping: Int = 0,
+    ) {
+        val hours: Double get() = rows.sumOf { it.hours }
+        val pay: Double get() = rows.sumOf { it.pay }
+        val people: Int get() = rows.map { it.employeeId }.distinct().size
+        val someoneHasNoRate: Boolean get() = rows.any { it.rate <= 0.0 }
+    }
+
+    private class Bucket {
+        var shifts = 0
+        var hours = 0.0
+        var ratedHours = 0.0
+        var ratedPay = 0.0
+        var footPay = 0.0
+    }
+
+    fun build(
+        weeks: List<LocalDate>,
+        shifts: List<TimeEntry>,
+        employees: List<Employee>,
+        jobs: List<Job>,
+        runsByJob: Map<Long, List<FenceRun>>,
+        overtimeAfterHours: Double,
+        overtimeMultiplier: Double,
+    ): Sheet {
+        val wanted = weeks.toSet()
+        val people = employees.associateBy { it.id }
+        val inWeeks = shifts.filter { CrewOvertime.weekStart(it.startedAt) in wanted }
+        fun isPayable(t: TimeEntry) = t.endedAt != null && t.isApproved && t.rejectedAt == null
+        val (named, nobody) = inWeeks.filter(::isPayable).partition { people.containsKey(it.employeeId) }
+        // Against every paid shift, not only these weeks': one can run past Saturday midnight.
+        val twice = ShiftReview.overlaps(shifts.filter(::isPayable))
+
+        // By the person, not by their name: two people called Mike are two
+        // people, and adding their weeks up invents overtime.
+        val buckets = LinkedHashMap<Pair<Long, LocalDate>, Bucket>()
+        fun bucket(person: Long, week: LocalDate) = buckets.getOrPut(person to week) { Bucket() }
+
+        for (t in named) {
+            val b = bucket(t.employeeId!!, CrewOvertime.weekStart(t.startedAt))
+            b.shifts++
+            b.hours += t.paidHours
+            if (t.hourlyRate > 0.0) {
+                b.ratedHours += t.paidHours
+                b.ratedPay += t.paidHours * t.hourlyRate
+            }
+        }
+        for (credit in footCredits(shifts, people, jobs, runsByJob)) {
+            val week = CrewOvertime.weekStart(credit.earnedAt)
+            if (week in wanted) bucket(credit.employeeId, week).footPay += credit.pay
+        }
+
+        val afterHours = CrewOvertime.afterHoursOf(overtimeAfterHours)
+        val multiplier = CrewOvertime.multiplierOf(overtimeMultiplier)
+        val rows = buckets.map { (key, b) ->
+            val person = people.getValue(key.first)
+            val perFoot = person.payType == PayType.PER_FOOT
+            val (regular, overtime) = CrewOvertime.split(b.hours, afterHours)
+            // Rates can differ between shifts: weighted by hours, so one short
+            // shift cannot swing the week.
+            val rate = when {
+                perFoot -> person.perFootRate
+                b.ratedHours > 0.0 -> b.ratedPay / b.ratedHours
+                else -> 0.0
+            }
+            Row(
+                employeeId = person.id, who = person.name, weekOf = key.second, perFoot = perFoot,
+                shifts = b.shifts, hours = b.hours, overtime = overtime, rate = rate,
+                pay = if (perFoot) b.footPay else regular * rate + overtime * rate * multiplier,
+            )
+        }.sortedWith(compareByDescending<Row> { it.weekOf }.thenBy { it.who.lowercase() }.thenBy { it.employeeId })
+
+        return Sheet(
+            rows, waiting = inWeeks.count { it.isAwaitingApproval }, nobody = nobody.size,
+            overlapping = named.count { it.syncId in twice },
+        )
+    }
+
+    private class FootCredit(val employeeId: Long, val earnedAt: Long, val pay: Double)
+
+    /**
+     * One credit per per-foot worker per finished job, dated by their own last
+     * shift on it, or by the job when nobody clocked on and it goes to the
+     * person it is assigned to.
+     */
+    private fun footCredits(
+        shifts: List<TimeEntry>,
+        people: Map<Long, Employee>,
+        jobs: List<Job>,
+        runsByJob: Map<Long, List<FenceRun>>,
+    ): List<FootCredit> {
+        val shiftsByJob = shifts.filter { it.employeeId != null && it.endedAt != null && !it.isRejected }
+            .groupBy { it.jobId }
+        return jobs.filter { it.status == JobStatus.COMPLETED }.flatMap { job ->
+            val worked = shiftsByJob[job.id].orEmpty()
+            val crew = worked.mapNotNull { it.employeeId }.distinct().ifEmpty { listOfNotNull(job.assignedEmployeeId) }
+                .mapNotNull { people[it] }.filter { it.payType == PayType.PER_FOOT }
+            if (crew.isEmpty()) return@flatMap emptyList<FootCredit>()
+            val feet = CrewPay.jobBuiltFeet(
+                runsByJob[job.id].orEmpty(),
+                job.calibrationPixelsPerFoot ?: DrawingScale.PIXELS_PER_FOOT_GRID,
+            )
+            crew.map { person ->
+                FootCredit(
+                    employeeId = person.id,
+                    earnedAt = worked.filter { it.employeeId == person.id }.maxOfOrNull { it.endedAt!! } ?: job.updatedAt,
+                    pay = CrewPay.perFootPay(feet, crew.size, person.perFootRate, jobCompleted = true),
+                )
+            }
+        }
+    }
+
+    internal val HEADER = listOf(
+        "Crew member", "Week beginning", "Pay type", "Approved shifts", "Paid hours", "Rate", "Overtime hours", "Pay"
+    )
+
+    /**
+     * No total and no note inside the file: it is the one export that gets
+     * imported, and a text row arrives in the bookkeeper's software as a crew
+     * member who earned nothing. A blank rate and pay is "no rate on file",
+     * which is not the same as having earned $0.00.
+     */
+    fun csv(sheet: Sheet): String {
+        fun figure(value: Double) = String.format(Locale.US, "%.2f", value)
+        val lines = sheet.rows.map { r ->
+            listOf(
+                r.who, r.weekOf.toString(), r.payTypeName, r.shifts.toString(), figure(r.hours),
+                if (r.rate > 0.0) figure(r.rate) else "",
+                if (r.overtime > 0.0) figure(r.overtime) else "",
+                if (r.rate > 0.0) figure(r.pay) else "",
+            )
+        }
+        // The mark in front tells Excel the accents are UTF-8.
+        return "﻿" + (listOf(HEADER) + lines)
+            .joinToString("") { row -> row.joinToString(",") { DataExporter.escape(it) } + "\r\n" }
+    }
+
+    private val Row.payTypeName: String get() = (if (perFoot) PayType.PER_FOOT else PayType.HOURLY).name
+}

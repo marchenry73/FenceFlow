@@ -7,6 +7,7 @@ import com.fenceestimator.app.cloud.JobAssignment
 import com.fenceestimator.app.cloud.JobScope
 import com.fenceestimator.app.cloud.RequestableJob
 import com.fenceestimator.app.data.Employee
+import com.fenceestimator.app.data.Job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -162,6 +163,24 @@ class JobScopeUiTest {
         assertEquals(listOf("b"), filterRequestable(rows, "PINE").map { it.jobSyncId })
         assertEquals(2, filterRequestable(rows, "   ").size)
         assertTrue(filterRequestable(rows, "Maple").isEmpty())
+    }
+
+    @Test
+    fun `a job is found by name, street, phone, email or notes -- the same cases as the office's a665`() {
+        val jobs = listOf(
+            Job(id = 1, customerName = "Ana Ruiz", address = "12 Oak St", phone = "(555) 010-0123", email = "Ana@Example.test", notes = "gate code 4411"),
+            Job(id = 2, customerName = "Bo Lind", address = "550 Pine Rd", phone = "+1 555 010 0999"),
+            Job(id = 3, customerName = "Cy", email = "cy@other.test", notes = "dog")
+        )
+        fun find(q: String) = jobs.filter { jobMatchesQuery(it, q) }.map { it.id.toInt() }
+        assertEquals(listOf(1, 2, 3), find("  "))
+        listOf("ruiz", "5550100123", "555-010-0123", "+1 555 010 0123", "0123", "ana@example", "4411", "ruiz 12 oak")
+            .forEach { assertEquals(it, listOf(1), find(it)) }
+        listOf("  PINE ", "555 010 0999", "15550100999").forEach { assertEquals(it, listOf(2), find(it)) }
+        // A short number is a house number, and digits inside words are no phone.
+        assertEquals(listOf(1), find("12"))
+        assertEquals(listOf(2), find("550"))
+        assertTrue(find("unit 0123").isEmpty())
     }
 
     // ---- "Also on this job" --------------------------------------------

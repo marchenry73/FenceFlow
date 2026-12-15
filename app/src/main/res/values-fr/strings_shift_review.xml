@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French: signing off the crew's hours, and the question before a second clock starts. -->
+<resources>
+    <string name="crew_other_clock_title">Déjà en service</string>
+    <string name="crew_other_clock_body">Le quart de %1$s est toujours en cours (%2$s), depuis : %3$s. Si vous commencez ici, ce quart se termine maintenant. Si le travail là-bas a fini plus tôt, dites-le à la personne qui approuve les heures pour qu’elle le corrige.</string>
+    <string name="crew_other_clock_switch">Le terminer et commencer ici</string>
+    <string name="crew_other_clock_another_job">un autre chantier</string>
+
+    <string name="time_no_permission">Vous n’avez pas l’autorisation « Approuver les heures de l’équipe ». Demandez au propriétaire si vous devriez l’avoir.</string>
+    <string name="time_nothing_waiting">Rien en attente. Les heures apparaissent ici quand l’équipe pointe son départ.</string>
+    <string name="time_own_shift">C’est votre propre quart. Une autre personne doit l’approuver.</string>
+    <string name="time_still_running">en cours</string>
+    <string name="time_hours_amount">%1$s heures</string>
+    <string name="time_long_shift">Plus de %1$d heures. Vérifiez que l’horloge n’est pas restée en marche.</string>
+    <string name="time_review_help">Corrigez les heures si l’horloge a tourné pendant une pause ou est restée en marche, puis approuvez. Ces heures ne comptent qu’une fois approuvées.</string>
+    <string name="time_times_invalid">Entrez les deux heures au format HH:mm, la fin après le début.</string>
+    <string name="time_waiting_card_title">%1$d quart(s) à approuver</string>
+    <string name="time_waiting_card_body">Les heures de l’équipe ne comptent ni pour la paie ni pour le coût du chantier avant d’être approuvées.</string>
+</resources>

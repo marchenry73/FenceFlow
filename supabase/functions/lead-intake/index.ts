@@ -9,6 +9,7 @@
  *
  *   POST ?c=<leads_token>   {name, phone, email, address, notes, fenceType?, feet?}
  *   GET  ?c=<leads_token>[&type=WOOD&feet=120]   -> {types, estimate}
+ *   GET  ?c=<leads_token>&who=1   -> the same, with company: {name, logoUrl}
  *
  * The token names exactly one company and authorises two things: creating a
  * DRAFT lead there, and asking for a rough price range when that company has
@@ -97,6 +98,19 @@ async function readLeadPricing(admin: ReturnType<typeof createClient>, companyId
   return leadPricingFrom(row?.range, row?.minimum);
 }
 
+/** The logo as a link that works for an hour (the bucket is private), as quote-view does it. */
+async function logoUrlFor(admin: ReturnType<typeof createClient>, path: unknown): Promise<string | null> {
+  const p = String(path ?? "").trim();
+  if (!p) return null;
+  try {
+    const { data } = await admin.storage.from("company-logos").createSignedUrl(p, 3600);
+    return data?.signedUrl ?? null;
+  } catch (e) {
+    console.error("lead-intake: logo", String((e as Error)?.message ?? e));
+    return null;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST" && req.method !== "GET") return json({ error: "POST only." }, 405);
@@ -114,7 +128,7 @@ Deno.serve(async (req) => {
   // contact them directly" sends her away for good; this asks her to try again.
   const tryAgain = () => json({ error: "Could not save the request just now.", code: "not_saved" }, 503);
   const { data: co, error: coError } = await admin
-    .from("companies").select("id, name, suspended")
+    .from("companies").select("id, name, suspended, logo_path")
     .eq("leads_token", token).maybeSingle();
   // 22P02: 36 characters of the right kind that are still no uuid. No such link.
   if (coError && coError.code !== "22P02") {
@@ -159,11 +173,21 @@ Deno.serve(async (req) => {
     return json({
       types: Object.keys(pricing.rates),
       estimate: estimateFor(pricing, url.searchParams.get("type") ?? "", feetFrom(url.searchParams.get("feet"))),
+      // Once, when the page opens: whose form this is.
+      ...(url.searchParams.get("who") === "1"
+        ? { company: { name: co.name, logoUrl: await logoUrlFor(admin, co.logo_path) } }
+        : {}),
     });
   }
 
   const body = (await req.json().catch(() => null)) ?? {};
   const f = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+  // A box nobody can see on lead.html: only a script fills it in. Refused, never
+  // swallowed. A browser that filled it for a real person gets a sentence, and
+  // the page empties the box, so her second press goes through.
+  if (f(body.extra, 200) !== "") {
+    return json({ error: "Please press the button once more.", code: "again" }, 400);
+  }
   const name = f(body.name, 120);
   const phone = f(body.phone, 40);
   const rawEmail = f(body.email, 120);

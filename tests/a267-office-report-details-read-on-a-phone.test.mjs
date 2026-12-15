@@ -177,6 +177,11 @@ function sandbox(over) {
     ...over,
   };
   vm.createContext(ctx);
+  // The page's own rules for what a shift counts and costs (a656).
+  ctx.employees = [];
+  const from = html.indexOf("function breakRecorded("), to = html.indexOf("function jobBySync(");
+  assert.ok(from > 0 && to > from, "the shift rules moved");
+  vm.runInContext([html.slice(from, to), fnSrc("function shiftState("), fnSrc("function isPerFootShift(")].join("\n"), ctx);
   vm.runInContext(`${SRC}\nthis.run = renderDetailTables;`, ctx);
   return { ctx, els };
 }

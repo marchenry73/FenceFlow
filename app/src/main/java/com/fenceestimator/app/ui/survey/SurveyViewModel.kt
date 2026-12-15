@@ -48,6 +48,7 @@ import com.fenceestimator.app.estimate.DrawingScale
 import com.fenceestimator.app.estimate.GridBackdropPlan
 import com.fenceestimator.app.estimate.PhotoFit
 import com.fenceestimator.app.estimate.DurationEstimator
+import com.fenceestimator.app.estimate.RunningPrice
 import com.fenceestimator.app.estimate.TakeoffRefresher
 import com.fenceestimator.app.ui.runs.RunTypeChange
 import kotlinx.coroutines.NonCancellable
@@ -159,6 +160,20 @@ class SurveyViewModel(
 
     val runs: StateFlow<List<FenceRun>> = repository.observeFenceRuns(jobId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /**
+     * What the job comes to as drawn. Labour follows the drawing at once; the
+     * materials follow after [REPRICE_DEBOUNCE_MS], when their lines are rebuilt.
+     * The screen shows it only to somebody who may see money.
+     */
+    val runningPrice: StateFlow<RunningPrice?> = combine(
+        repository.observeJob(jobId),
+        repository.observeFenceRuns(jobId),
+        repository.observeLineItems(jobId),
+        repository.observeChangeOrders(jobId)
+    ) { currentJob, currentRuns, items, orders ->
+        currentJob?.let { RunningPrice.of(it, currentRuns, items, orders) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _repriceFailed = MutableStateFlow(false)
 

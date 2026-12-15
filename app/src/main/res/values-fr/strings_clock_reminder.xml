@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French: the alert for a shift somebody may have forgotten to end. -->
+<resources>
+    <string name="clock_reminder_title">Toujours en service : %1$s</string>
+    <string name="clock_reminder_body">%1$s, depuis : %2$s. Si le travail est fini, ouvrez le chantier et pointez le départ.</string>
+    <string name="clock_reminder_no_job">Un chantier</string>
+</resources>

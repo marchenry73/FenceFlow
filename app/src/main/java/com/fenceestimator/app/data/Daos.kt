@@ -178,6 +178,13 @@ interface MaterialItemDao {
     @Query("SELECT * FROM material_items WHERE id = :id")
     suspend fun getById(id: Long): MaterialItem?
 
+    @Query("SELECT * FROM material_items WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): MaterialItem?
+
+    /** One column and nothing else, so an item being saved at this moment keeps what was typed. */
+    @Query("UPDATE material_items SET cloudBase = :base WHERE syncId = :syncId AND cloudBase IS NULL")
+    suspend fun rememberBase(syncId: String, base: String): Int
+
     @Query("SELECT * FROM material_items WHERE role = :role AND isActive = 1 ORDER BY coversFt ASC")
     suspend fun getByRole(role: MaterialRole): List<MaterialItem>
 
@@ -208,8 +215,13 @@ interface MaterialItemDao {
     @Delete
     suspend fun delete(item: MaterialItem)
 
-    /** See [JobDao.scrubMoney] -- same reasoning, does not touch lastUpdated. */
-    @Query("UPDATE material_items SET unitPrice = 0.0")
+    /**
+     * See [JobDao.scrubMoney] -- same reasoning, does not touch lastUpdated.
+     *
+     * cloudBase goes too: it holds the same prices, and beside it the zeros
+     * would read as a change made here and be sent.
+     */
+    @Query("UPDATE material_items SET unitPrice = 0.0, cloudBase = NULL")
     suspend fun scrubMoney(): Int
 }
 
@@ -370,6 +382,10 @@ interface ManufacturerDao {
     @Query("SELECT * FROM manufacturers WHERE id = :id")
     suspend fun getById(id: Long): Manufacturer?
 
+    /** One column and nothing else, so a supplier being saved at this moment keeps what was typed. */
+    @Query("UPDATE manufacturers SET cloudBase = :base WHERE syncId = :syncId AND cloudBase IS NOT :base")
+    suspend fun rememberBase(syncId: String, base: String): Int
+
     @Insert
     suspend fun insert(manufacturer: Manufacturer): Long
 
@@ -389,6 +405,16 @@ interface PricingTierDao {
 
     @Query("SELECT COUNT(*) FROM pricing_tiers")
     suspend fun count(): Int
+
+    @Query("SELECT * FROM pricing_tiers WHERE id = :id")
+    suspend fun getById(id: Long): PricingTier?
+
+    @Query("SELECT * FROM pricing_tiers WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): PricingTier?
+
+    /** As [MaterialItemDao.rememberBase]. */
+    @Query("UPDATE pricing_tiers SET cloudBase = :base WHERE syncId = :syncId AND cloudBase IS NULL")
+    suspend fun rememberBase(syncId: String, base: String): Int
 
     /** Removes duplicate tiers left behind by the old double-seeding bug, keeping the original of each name. */
     @Query("DELETE FROM pricing_tiers WHERE id NOT IN (SELECT MIN(id) FROM pricing_tiers GROUP BY name)")
@@ -559,6 +585,10 @@ interface TimeEntryDao {
     )
     fun observeAwaitingApproval(): Flow<List<TimeEntry>>
 
+    /** Every shift that has ended: what a waiting one is compared with. */
+    @Query("SELECT * FROM time_entries WHERE endedAt IS NOT NULL")
+    fun observeFinished(): Flow<List<TimeEntry>>
+
     /**
      * Shifts a crew member has objected to, whichever way they were decided.
      *
@@ -580,8 +610,16 @@ interface TimeEntryDao {
     )
     fun observeDisputed(): Flow<List<TimeEntry>>
 
-    @Query("SELECT * FROM time_entries WHERE jobId = :jobId AND endedAt IS NULL LIMIT 1")
-    suspend fun runningForJob(jobId: Long): TimeEntry?
+    /** One per person, not one per job: a phone can be passed round the crew. */
+    @Query("SELECT * FROM time_entries WHERE jobId = :jobId AND endedAt IS NULL")
+    suspend fun runningForJob(jobId: Long): List<TimeEntry>
+
+    /** This person's open shifts, on whichever job. */
+    @Query("SELECT * FROM time_entries WHERE employeeId = :employeeId AND endedAt IS NULL")
+    suspend fun runningForEmployee(employeeId: Long): List<TimeEntry>
+
+    @Query("SELECT * FROM time_entries WHERE id = :id AND endedAt IS NULL")
+    suspend fun getRunning(id: Long): TimeEntry?
 
     @Query("SELECT * FROM time_entries")
     suspend fun getAll(): List<TimeEntry>
@@ -616,6 +654,10 @@ interface TimeEntryDao {
      * snapshot back would undo anything a person did to the shift while the
      * requests were in flight -- a sign-off, or a second Fix.
      */
+
+    /** The cloud holds these shifts now. Callers chunk the list: SQLite caps bind variables. */
+    @Query("UPDATE time_entries SET uploadOwed = 0 WHERE uploadOwed = 1 AND endedAt IS NOT NULL AND id IN (:ids)")
+    suspend fun markInCloud(ids: List<Long>): Int
 
     /** Records the server's refusal of one shift, and when (see [TimeEntry.syncBlockedAt]). */
     @Query(
@@ -788,6 +830,13 @@ interface JobStepDao {
     @Query("SELECT COUNT(*) FROM job_steps WHERE jobId = :jobId")
     suspend fun countForJob(jobId: Long): Int
 
+    @Query("SELECT * FROM job_steps WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): JobStep?
+
+    /** The cloud took this tick. Only while the row still holds it: a newer one is still owed. */
+    @Query("UPDATE job_steps SET tickOwed = 0 WHERE syncId = :syncId AND checked = :checked AND completedAt IS :completedAt")
+    suspend fun tickTaken(syncId: String, checked: Boolean, completedAt: Long?): Int
+
     @Insert
     suspend fun insertAll(steps: List<JobStep>)
 
@@ -809,6 +858,9 @@ interface EmployeeDao {
     @Query("SELECT * FROM employees WHERE id = :id")
     suspend fun getById(id: Long): Employee?
 
+    @Query("SELECT * FROM employees WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): Employee?
+
     @Insert
     suspend fun insert(employee: Employee): Long
 
@@ -827,8 +879,11 @@ interface EmployeeDao {
      * not scrubbed along with everyone else's pay. Callers with no employee
      * row to protect pass a value that matches no real profileId, so every
      * row -- including ones with a blank profileId -- is scrubbed.
+     *
+     * cloudBase goes too: it holds the same rates, and beside it the zeros
+     * would read as an edit made here and be sent.
      */
-    @Query("UPDATE employees SET hourlyRate = 0.0, perFootRate = 0.0 WHERE profileId != :keepProfileId")
+    @Query("UPDATE employees SET hourlyRate = 0.0, perFootRate = 0.0, cloudBase = NULL WHERE profileId != :keepProfileId")
     suspend fun scrubMoneyExcept(keepProfileId: String): Int
 }
 
@@ -863,6 +918,13 @@ interface PunchListDao {
     suspend fun getForJob(jobId: Long): List<PunchListItem>
     @Query("SELECT * FROM punch_list_items WHERE jobId = :jobId ORDER BY resolved ASC, createdAt DESC")
     fun observeForJob(jobId: Long): Flow<List<PunchListItem>>
+
+    @Query("SELECT * FROM punch_list_items WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): PunchListItem?
+
+    /** See [JobStepDao.tickTaken]. */
+    @Query("UPDATE punch_list_items SET tickOwed = 0 WHERE syncId = :syncId AND resolved = :resolved")
+    suspend fun tickTaken(syncId: String, resolved: Boolean): Int
 
     @Insert
     suspend fun insert(item: PunchListItem): Long

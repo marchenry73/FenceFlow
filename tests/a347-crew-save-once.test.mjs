@@ -30,7 +30,7 @@ const grabFn = (src, name) => {
 function harness({ openEmp = null, canEdit = true, fnSrc = grabFn(SRC, "saveEmp") } = {}) {
   const writes = [];      // pending db writes, answered by hand
   const msgs = [];
-  const invites = [];
+  const invites = [], rateAsks = [];
   const overlay = { removed: 0, classList: { remove() { overlay.removed++; } } };
   const els = {
     e_name: { value: "Ana" }, e_role: { value: "Crew" }, e_phone: { value: "" },
@@ -63,13 +63,14 @@ function harness({ openEmp = null, canEdit = true, fnSrc = grabFn(SRC, "saveEmp"
     swCurrentKey: () => null,
     swRenderStep: () => {},
     sendCrewInvite: async emp => { invites.push(emp); },
+    offerNewRate: async (emp, rate) => { rateAsks.push([emp.sync_id, rate]); },   // a682
   };
   const names = Object.keys(env);
   const save = new Function(...names, fnSrc + "\nreturn saveEmp;")(...names.map(n => env[n]));
   // The real button: a click on a disabled <button> never fires its listener.
   const click = () => (els.saveEmp.disabled ? undefined : save());
   const tick = () => new Promise(r => setImmediate(r));
-  return { click, writes, msgs, invites, els, overlay, tick };
+  return { click, writes, msgs, invites, rateAsks, els, overlay, tick };
 }
 
 test("a double tap on a new crew member inserts one row and sends one invitation", async () => {
@@ -165,6 +166,7 @@ test("only what was changed on the sheet is written", async () => {
   assert.deepEqual(h.writes[0].kind.update, { phone: "555" }, "an old pay rate went along with a phone number");
   h.writes[0].resolve({ data: [{ id: 7 }], error: null }); await p;
   assert.equal(h.overlay.removed, 1);
+  assert.deepEqual(h.rateAsks, [], "old hours are only asked about when the rate moved");
 });
 
 test("a rate, a rate taken to zero and a login taken off are still written", async () => {
@@ -173,6 +175,7 @@ test("a rate, a rate taken to zero and a login taken off are still written", asy
   const p = h.click(); await h.tick();
   assert.deepEqual(h.writes[0].kind.update, { hourly_rate: 30, per_foot_rate: 0, profile_id: null });
   h.writes[0].resolve({ data: [{ id: 7 }], error: null }); await p;
+  assert.deepEqual(h.rateAsks, [["s7", 30]]);
 });
 
 test("control: without the comparison the whole row goes", async () => {

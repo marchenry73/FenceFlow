@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish: signing off the crew's hours, and the question before a second clock starts. -->
+<resources>
+    <string name="crew_other_clock_title">Ya está en turno</string>
+    <string name="crew_other_clock_body">%1$s sigue en turno en %2$s desde: %3$s. Si empieza aquí, ese turno termina ahora. Si el trabajo allá terminó antes, avise a quien aprueba las horas para que lo corrija.</string>
+    <string name="crew_other_clock_switch">Terminarlo y empezar aquí</string>
+    <string name="crew_other_clock_another_job">otro trabajo</string>
+
+    <string name="time_no_permission">No tiene el permiso “Aprobar horas de la cuadrilla”. Pregunte al dueño si debería tenerlo.</string>
+    <string name="time_nothing_waiting">Nada pendiente. Las horas aparecen aquí cuando la cuadrilla marca su salida.</string>
+    <string name="time_own_shift">Es su propio turno. Otra persona tiene que aprobarlo.</string>
+    <string name="time_still_running">en curso</string>
+    <string name="time_hours_amount">%1$s horas</string>
+    <string name="time_long_shift">Más de %1$d horas. Revise que el reloj no se haya quedado corriendo.</string>
+    <string name="time_review_help">Corrija las horas si el reloj siguió durante un descanso o se quedó corriendo, y luego apruebe. Estas horas solo cuentan cuando se aprueban.</string>
+    <string name="time_times_invalid">Escriba las dos horas como HH:mm, con el fin después del inicio.</string>
+    <string name="time_waiting_card_title">%1$d turno(s) esperan su aprobación</string>
+    <string name="time_waiting_card_body">Las horas de la cuadrilla no cuentan para el pago ni para el costo del trabajo hasta que se aprueban.</string>
+</resources>

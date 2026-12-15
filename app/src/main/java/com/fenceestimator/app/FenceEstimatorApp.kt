@@ -14,6 +14,7 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class FenceEstimatorApp : Application() {
@@ -52,13 +53,28 @@ class FenceEstimatorApp : Application() {
         com.fenceestimator.app.cloud.RealtimeWatcher(applicationScope, session, autoSync)
     }
 
+    /** When the two below may ring by themselves. */
+    private val alertTiming by lazy {
+        com.fenceestimator.app.notify.AlertTiming(session, { autoSync }) {
+            androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState
+                .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        }
+    }
+
     /** Monday morning: last week in a line, this week in another. */
     val weeklySummary: com.fenceestimator.app.notify.WeeklySummary by lazy {
-        com.fenceestimator.app.notify.WeeklySummary(applicationScope, repository, session, this)
+        com.fenceestimator.app.notify.WeeklySummary(applicationScope, repository, session, this, { settingsStore.profile.first().language }, alertTiming)
     }
 
     val overdueWatcher: com.fenceestimator.app.notify.OverdueWatcher by lazy {
-        com.fenceestimator.app.notify.OverdueWatcher(applicationScope, repository, session, this)
+        com.fenceestimator.app.notify.OverdueWatcher(applicationScope, repository, session, this, {
+            settingsStore.profile.first().let { (it.workdayHours - it.breakHoursPerDay).coerceAtLeast(1.0) }
+        }, { settingsStore.profile.first().language }, alertTiming)
+    }
+
+    /** A shift left running on this phone. */
+    val clockReminder: com.fenceestimator.app.notify.ClockReminder by lazy {
+        com.fenceestimator.app.notify.ClockReminder(applicationScope, repository, this) { settingsStore.profile.first().language }
     }
 
     /** Ties the data on this phone to an account, not to the phone. */
@@ -254,6 +270,9 @@ class FenceEstimatorApp : Application() {
         // flagged on opening the app rather than an hour later.
         overdueWatcher.start()
         weeklySummary.start()
+        clockReminder.start()
+        // The same three while the app is closed.
+        com.fenceestimator.app.notify.AlertCheckService.schedule(this)
     }
 
     private companion object {

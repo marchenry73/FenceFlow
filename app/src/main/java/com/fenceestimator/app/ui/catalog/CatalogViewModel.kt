@@ -44,10 +44,11 @@ class CatalogViewModel(private val repository: Repository) : ViewModel() {
     private val _message = MutableStateFlow<UiMessage?>(null)
     val message: StateFlow<UiMessage?> = _message
 
-    fun saveItem(item: MaterialItem) {
+    /** [opened]: the item as the window showed it, so only what was changed in it is saved. */
+    fun saveItem(item: MaterialItem, opened: MaterialItem = item) {
         viewModelScope.launch {
             runCatching {
-                if (item.id == 0L) repository.saveMaterialItem(item) else repository.updateMaterialItem(item)
+                if (item.id == 0L) repository.saveMaterialItem(item) else repository.updateMaterialItem(item, opened)
             }.onFailure { _message.value = UiMessage(R.string.vm_couldnt_save_catalog_item, listOf(it.message.orEmpty())) }
         }
     }
@@ -140,7 +141,8 @@ class CatalogViewModel(private val repository: Repository) : ViewModel() {
                         existing.copy(
                             unitPrice = match.parsed.rate,
                             sourceDoc = com.fenceestimator.app.data.IMPORTED_UNVERIFIED
-                        )
+                        ),
+                        opened = existing
                     )
                 } else {
                     repository.saveMaterialItem(
@@ -166,7 +168,7 @@ class CatalogViewModel(private val repository: Repository) : ViewModel() {
      */
     fun confirmPrice(item: MaterialItem) {
         viewModelScope.launch {
-            repository.updateMaterialItem(item.copy(sourceDoc = com.fenceestimator.app.data.CONFIRMED))
+            repository.updateMaterialItem(item.copy(sourceDoc = com.fenceestimator.app.data.CONFIRMED), opened = item)
         }
     }
 }

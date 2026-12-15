@@ -151,14 +151,14 @@ internal fun employeePushRows(rows: List<CloudEmployee>): List<JsonObject> = row
 /**
  * Field changes. A decided one names both halves of the decision, so an
  * approval never leaves an older refusal standing beside it; an undecided one
- * names neither, so it cannot blank an answer the office has given.
+ * names none of it, so it cannot blank an answer the office has given. That
+ * includes who answered and what they wrote: an old undecided copy used to send
+ * those two as empty text, which wiped the reason off a refusal.
  */
 internal fun fieldChangePushRows(rows: List<CloudFieldChange>): List<JsonObject> = rows.map { change ->
-    naming(
-        SyncJson.encodeToJsonElement(CloudFieldChange.serializer(), change).jsonObject,
-        if (change.approvedAt != null || change.rejectedAt != null) listOf("approved_at", "rejected_at")
-        else emptyList()
-    )
+    val row = SyncJson.encodeToJsonElement(CloudFieldChange.serializer(), change).jsonObject
+    if (change.approvedAt != null || change.rejectedAt != null) naming(row, listOf("approved_at", "rejected_at"))
+    else JsonObject(row - "decided_by" - "decision_note")
 }
 
 private fun naming(row: JsonObject, columns: List<String>): JsonObject = buildJsonObject {

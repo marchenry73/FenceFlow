@@ -28,6 +28,30 @@ class DurationEstimatorTest {
             gatesEncoded = FenceCodec.encodeGates(gates)
         )
 
+    /** The app's own words for one language, read from its strings.xml. */
+    private fun words(folder: String): (Int, List<Any>) -> String {
+        val xml = java.io.File("src/main/res/$folder/strings.xml").readText()
+        val names = com.fenceestimator.app.R.string::class.java.fields.associate { it.getInt(null) to it.name }
+        return { res, args ->
+            val text = Regex("<string name=\"${names.getValue(res)}\">(.*?)</string>").find(xml)!!.groupValues[1]
+            String.format(java.util.Locale.US, text, *args.toTypedArray())
+        }
+    }
+
+    @Test
+    fun `the line under the hours is in the app's language`() {
+        val b = DurationEstimator.Breakdown(
+            totalHours = 14.0, feet = 120.0, corners = 1, gates = 2, fenceHours = 0.0, cornerHours = 0.0,
+            gateHours = 0.0, teardownHours = 1.0, trees = 1, obstacles = 3, installHoursPerDay = 7.0
+        )
+        val dot = { s: String -> s.replace("14,00", "14.00").replace("2,0", "2.0") }
+        assertEquals("14.00 hrs (~2.0 days) — 120 ft, 1 corner, 2 gates, 1 tree, 3 obstacles, teardown", dot(b.summary(words("values"))))
+        assertEquals("14.00 h (~2.0 días) — 120 pies, 1 esquina, 2 portones, 1 árbol, 3 obstáculos, retiro", dot(b.summary(words("values-es"))))
+        assertEquals("14.00 h (~2.0 jours) — 120 pi, 1 angle, 2 portails, 1 arbre, 3 obstacles, démolition", dot(b.summary(words("values-fr"))))
+        val short = b.copy(totalHours = 6.0, corners = 0, gates = 0, trees = 0, obstacles = 0, teardownHours = 0.0)
+        assertEquals("6.00 hrs — 120 ft", short.summary(words("values")).replace("6,00", "6.00"))
+    }
+
     @Test
     fun `breaks come out of the working day`() {
         val rates = DurationEstimator.Rates(workdayHours = 8.0, breakHoursPerDay = 1.0)

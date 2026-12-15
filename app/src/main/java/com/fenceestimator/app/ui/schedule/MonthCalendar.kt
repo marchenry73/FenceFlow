@@ -31,10 +31,10 @@ import androidx.compose.ui.unit.dp
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.estimate.JobSchedule
-import java.text.SimpleDateFormat
+import com.fenceestimator.app.ui.components.DayText
+import com.fenceestimator.app.ui.components.rememberDayText
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 
 /**
  * A month at a glance.
@@ -58,7 +58,7 @@ fun MonthCalendar(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit
 ) {
-    val monthFormat = remember { SimpleDateFormat("MMMM yyyy", Locale.US) }
+    val monthFormat = rememberDayText(DayText.MONTH)
     val cal = remember(monthStart) { Calendar.getInstance().apply { timeInMillis = monthStart } }
 
     // Which days each job occupies, so a job spanning a week colours the week.
@@ -85,7 +85,7 @@ fun MonthCalendar(
                 Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.misc_calendar_previous_month))
             }
             Text(
-                monthFormat.format(Date(monthStart)),
+                monthFormat.format(Date(monthStart)).replaceFirstChar { it.uppercase() },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )

@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
         PaymentRecord::class, BuildTemplate::class, JobPayShare::class, PendingResurrection::class,
         EnquiryCapture::class, EnquiryCapturePhoto::class, RunJoin::class
     ],
-    version = 60,
+    version = 61,
     /* true since 24 Nov 2026. This flag is the reason no migration in this
      * file has ever been executed by a test: a migration test needs a database
      * built at the OLD version to migrate from, Room's MigrationTestHelper
@@ -857,13 +857,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_60_61 = object : Migration(60, 61) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                SchemaV61.MIGRATION_60_61_STATEMENTS.forEach { db.execSQL(it) }
+            }
+        }
+
         fun getInstance(context: Context, scope: CoroutineScope): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     DB_NAME
-                ).addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49, MIGRATION_49_50, MIGRATION_50_51, MIGRATION_51_52, MIGRATION_52_53, MIGRATION_53_54, MIGRATION_54_55, MIGRATION_55_56, MIGRATION_56_57, MIGRATION_57_58, MIGRATION_58_59, MIGRATION_59_60)
+                ).addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49, MIGRATION_49_50, MIGRATION_50_51, MIGRATION_51_52, MIGRATION_52_53, MIGRATION_53_54, MIGRATION_54_55, MIGRATION_55_56, MIGRATION_56_57, MIGRATION_57_58, MIGRATION_58_59, MIGRATION_59_60, MIGRATION_60_61)
                 // Destructive ONLY from the pre-release versions that predate the
                 // migration chain (it starts at 4). Blanket
                 // fallbackToDestructiveMigration() was a standing offer to wipe a
@@ -1150,6 +1156,37 @@ internal object SchemaV50 {
     val MIGRATION_49_50_STATEMENTS: List<String> = listOf(
         "ALTER TABLE `fence_runs` ADD COLUMN `startJoint` TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE `fence_runs` ADD COLUMN `endJoint` TEXT NOT NULL DEFAULT ''"
+    )
+}
+
+internal object SchemaV61 {
+    /**
+     * Employee.cloudBase: the crew record as the cloud last had it, so the sync
+     * sends only what was changed here. Null for everybody already on the
+     * phone: "cannot tell", and then the cloud's copy wins.
+     *
+     * tickOwed on the checklists and the punch list: a tick set here that the
+     * cloud has not taken. Null for the rows already there: not known, and the
+     * first fetch settles it.
+     *
+     * Manufacturer.cloudBase: the supplier as the phone and the cloud last both
+     * had it. Null for the ones already there, until the next sync.
+     *
+     * MaterialItem.cloudBase / PricingTier.cloudBase: the catalog item and the
+     * tier as the phone and the cloud last both had them, so only the columns
+     * changed here go up. Null for the ones already there, until the next sync.
+     *
+     * TimeEntry.uploadOwed: a shift clocked here that the cloud does not have.
+     * Null for the ones already there: not known.
+     */
+    val MIGRATION_60_61_STATEMENTS: List<String> = listOf(
+        "ALTER TABLE `time_entries` ADD COLUMN `uploadOwed` INTEGER",
+        "ALTER TABLE `employees` ADD COLUMN `cloudBase` TEXT",
+        "ALTER TABLE `job_steps` ADD COLUMN `tickOwed` INTEGER",
+        "ALTER TABLE `punch_list_items` ADD COLUMN `tickOwed` INTEGER",
+        "ALTER TABLE `manufacturers` ADD COLUMN `cloudBase` TEXT",
+        "ALTER TABLE `material_items` ADD COLUMN `cloudBase` TEXT",
+        "ALTER TABLE `pricing_tiers` ADD COLUMN `cloudBase` TEXT"
     )
 }
 

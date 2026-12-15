@@ -31,7 +31,6 @@ import com.fenceestimator.app.ui.components.IntentHelpers
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 
 /**
  * The utility locate, and whether anyone may dig yet.
@@ -48,7 +47,7 @@ import java.util.Locale
 @Composable
 fun LocateSection(job: Job, viewModel: JobDetailViewModel) {
     val context = LocalContext.current
-    val dateFormat = remember { SimpleDateFormat("EEE, MMM d", Locale.US) }
+    val dateFormat = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.SHORT)
     val state = LocateTicket.stateOf(job)
 
     // Only the states that need attention are coloured. Making "clear" green

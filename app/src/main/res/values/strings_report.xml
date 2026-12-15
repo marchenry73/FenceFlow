@@ -20,4 +20,19 @@
     <string name="rep_kp_costs">Costs come to %1$s on contracts worth %2$s.</string>
     <string name="rep_kp_won">%1$d of %2$d quotes won</string>
     <string name="rep_kp_won_body">That is %1$s of the quotes in this period.</string>
+    <string name="rep_jobs_profit">Profit by job</string>
+    <string name="rep_jobs_profit_sub">Least profitable first. Tap a job to see why.</string>
+    <string name="rep_jobs_profit_how">What the customer agreed to pay, less materials, approved labor and other expenses.</string>
+    <string name="rep_jobs_all">See all %1$d jobs</string>
+    <string name="rep_job_margin">Margin %1$s</string>
+    <string name="rep_job_no_contract">No contract price</string>
+    <string name="rep_job_no_materials">No materials are costed on this job, so the profit reads too high. Check that the material list is still there.</string>
+    <string name="rep_job_sell_prices">No supplier prices on this job yet. Its material costs are your own catalog prices, so the profit may be off.</string>
+    <string name="rep_job_pending">%1$s hours are still waiting for approval and are not in the labor cost.</string>
+    <string name="rep_job_unrated">%1$s approved hours have no hourly rate, so they cost nothing here and the profit reads too high.</string>
+    <string name="rep_owed_since">Days are counted from the final sign-off, or else the scheduled day, or else the day the job was made.</string>
+    <plurals name="rep_owed_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
 </resources>

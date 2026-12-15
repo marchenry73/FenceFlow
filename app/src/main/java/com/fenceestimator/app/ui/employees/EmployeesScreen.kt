@@ -51,6 +51,7 @@ import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.resolve
 import com.fenceestimator.app.ui.theme.Space
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +63,9 @@ fun EmployeesScreen(onBack: () -> Unit) {
 
     var editing by remember { mutableStateOf<Employee?>(null) }
     var showNew by remember { mutableStateOf(false) }
+    // Saveable: picking where the file goes leaves the app for a moment.
+    var showPayroll by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     // Whether invite-crew is even worth trying right now -- checked here
     // rather than just letting the call fail offline, because a failed
@@ -100,6 +104,11 @@ fun EmployeesScreen(onBack: () -> Unit) {
                 contentPadding = PaddingValues(Space.screen),
                 verticalArrangement = Arrangement.spacedBy(Space.sm)
             ) {
+                item(key = "payroll") {
+                    OutlinedButton(onClick = { showPayroll = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.payroll_title))
+                    }
+                }
                 // People still here first, then people who have left. Former
                 // crew stay visible rather than vanishing: you need to find
                 // them to check an old timesheet, or to put somebody back on.
@@ -136,7 +145,7 @@ fun EmployeesScreen(onBack: () -> Unit) {
     editing?.let { e ->
         EditEmployeeDialog(
             employee = e,
-            onSave = { viewModel.save(it); editing = null },
+            onSave = { viewModel.save(it, opened = e); editing = null },
             onRemoveFromCrew = { editing = null; removing = e },
             onPutBackOnCrew = { viewModel.putBack(e, app.session.state.value); editing = null },
             onLeavingChecklist = { editing = null; removing = e },
@@ -163,6 +172,13 @@ fun EmployeesScreen(onBack: () -> Unit) {
     }
 
     inviteOutcome?.let { outcome -> InviteOutcomeDialog(outcome) { inviteOutcome = null } }
+
+    if (showPayroll) {
+        PayrollDialog(
+            onMessage = { text -> scope.launch { snackbarHostState.showSnackbar(text) } },
+            onDismiss = { showPayroll = false },
+        )
+    }
 }
 
 /**

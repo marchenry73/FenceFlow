@@ -78,7 +78,7 @@ not erase a supplier the phone has (a choice made before the phone could upload 
 apart from "the office cleared it"), so a supplier cleared on the website does not reach a phone,
 and a supplier the phone chose before this build uploads the next time that item is saved there.
 
-### F2. A supplier edit could be undone by the pass meant to carry it. PARTLY FIXED
+### F2. A supplier edit could be undone by the pass meant to carry it. FIXED
 
 `Manufacturer` carries no edit clock and no "changed here, not yet taken" mark, and both halves
 were unconditional: `pushManufacturers` sent every supplier on every pass, and `pullManufacturers`
@@ -99,7 +99,12 @@ or this phone changed it since they last agreed; the pull never writes over one 
 and the cloud has not taken, nor over one a failed push tried to send. A refused push (not a fault)
 forgets its mark so a crew phone keeps receiving the office's changes.
 
-**What it does not cover, and the test pins it as a KNOWN LIMIT:** it lives in memory. After the app
+**Closed 14 December 2026:** what the two last agreed on is now kept in `Manufacturer.cloudBase`, and
+the ledger takes it up when the app starts (`SupplierAfterRestartTest`). The limit below holds only
+for a supplier with nothing written down yet: the first sync after the update. B1, B2 (the windows
+save only what was changed) and the save half of B3 are done with it.
+
+**What it did not cover, and the test pins it as a KNOWN LIMIT:** it lives in memory. After the app
 is killed it knows nothing, and a phone whose copy differs from the cloud's sends its own, as every
 pass did before. So a supplier edited on the website while the app was closed is still put back by
 the first sync after launch, and an offline edit made before a restart is still at the mercy of
@@ -109,18 +114,23 @@ that first pull. The lasting fix is persisted (Blocked, B1).
 
 Looked for after F2, as asked. The same "no mark, cloud overwrites" pull exists in:
 
-- **employees**: unconditional push, and the pull overwrites every row (`pullEmployees`). A crew
+- **employees**: FIXED 14 December 2026 with a saved snapshot (`Employee.cloudBase`,
+  `CrewListSync.kt`). As it was: unconditional push, and the pull overwrites every row (`pullEmployees`). A crew
   record edited on the website is undone by a phone that has not pulled it; an edit on the phone
   while a pass runs is overwritten. Not changed: the pay fields, the roster rows and the
   promotion pass (which deliberately pulls before it pushes) make the in-memory approach riskier
   here than for suppliers, and nothing was reported against employees.
-- **expenses, punch list, job steps, site markers**: the pull overwrites existing rows; the push is
+- **expenses, punch list, job steps, site markers**: FIXED. Markers have had their own mark since
+  version 52; the others since 14 December 2026 (`tickOwed`, `TickSync.kt`; expenses are insert-only).
+  As it was: the pull overwrites existing rows; the push is
   gated by the job clock (`mayPushJobChildren`: held back when the cloud's job row is newer than the
   phone's). A job the office touches between the job sync and the children's clock read holds that
   job's children back for a pass, and the pull of the same pass then overwrites the phone's
   unsent ticks with the cloud's copy. A narrow window, not reproduced, not changed.
-- Fine, and why: fence runs, pricing tiers and catalog rows (per-row clock compared with the cloud's
-  `updated_at`), line items and change orders (a `pendingPush` mark), payments (insert-only), field
+- **catalog rows and pricing tiers**: FIXED 15 December 2026 with a saved snapshot (`cloudBase`,
+  `CatalogBase.kt`): only the columns changed on the phone go up. As it was: whole rows by the clock,
+  so a price changed on one side and a name on the other could not both stand.
+- Fine, and why: fence runs (per-row clock compared with the cloud's `updated_at`), line items and change orders (a `pendingPush` mark), payments (insert-only), field
   changes (insert, then an update only for phones allowed to answer).
 
 ### F4. Where a failed save goes, and where it goes nowhere
@@ -142,7 +152,11 @@ Looked for after F2, as asked. The same "no mark, cloud overwrites" pull exists 
   nothing. `ManufacturersViewModel.save` has no failure handling at all (`CatalogViewModel.saveItem`
   does, with a `UiMessage`).
 
-### F5. Shifts: noisy, not lossy. NOT CHANGED
+### F5. Shifts: noisy, not lossy. FIXED 2026-12-14 on night-shift-2026-12-14, NOT LIVE (needs an app build)
+
+A phone known to lack APPROVE_TIME now sends its shifts without the decision columns
+(`sendsDecisionOnInsert`, ApprovedShiftResendTest), which the trigger lets through. The rest of this
+section is the finding as it was written.
 
 The field log shows `push time_entries: N of N rows rejected` many times (v1.501 to 1.562, last
 today at 21:23 UTC from a 1.562 phone). In the recent ones (v1.532 and v1.562) the cause is the

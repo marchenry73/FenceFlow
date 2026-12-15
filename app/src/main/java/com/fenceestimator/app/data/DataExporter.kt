@@ -96,21 +96,10 @@ object DataExporter {
                 }
 
                 zip.put("hours.csv") {
-                    row("Customer", "Person", "Started", "Ended", "Hours", "Rate", "Pay", "Approved", "Notes")
+                    row(*HOURS_HEADER.toTypedArray())
                     bundle.timeEntries.sortedByDescending { it.startedAt }.forEach { t ->
-                        val hours = t.endedAt?.let { (it - t.startedAt) / 3_600_000.0 }
-                        row(jobLabel(t.jobId),
-                            employeesById[t.employeeId]?.name.orEmpty(),
-                            stamp(t.startedAt), stampOrBlank(t.endedAt),
-                            hours?.let { String.format(Locale.US, "%.2f", it) }.orEmpty(),
-                            payOrHidden(t.hourlyRate),
-                            // Blank stays blank when there is no rate to hide
-                            // behind -- only an actual figure gets replaced.
-                            hours?.let { payCell(it * t.hourlyRate, maySeePay, hiddenPay) }.orEmpty(),
-                            // Blank rather than "false": an unapproved shift is
-                            // awaiting a decision, not one that was refused.
-                            if (t.approvedAt != null) "Yes" else if (t.rejectedAt != null) "Rejected" else "",
-                            t.notes)
+                        row(*hoursRow(t, jobLabel(t.jobId), employeesById[t.employeeId]?.name.orEmpty(),
+                            maySeePay, hiddenPay).toTypedArray())
                     }
                 }
 
@@ -143,6 +132,36 @@ object DataExporter {
             }
         } ?: error("Could not open the file to write to.")
         Unit
+    }
+
+    internal val HOURS_HEADER = listOf(
+        "Customer", "Person", "Started", "Ended", "Hours", "Break", "Paid hours", "Rate", "Pay", "Approved", "Notes"
+    )
+
+    /**
+     * One shift. "Hours" is the clock; pay is for "Paid hours", which leaves
+     * out the unpaid break, as everywhere else in the app and the office
+     * ([TimeEntry.claimedCost]). This file paid for the clock and for shifts
+     * that had been sent back.
+     */
+    internal fun hoursRow(t: TimeEntry, customer: String, person: String, maySeePay: Boolean, hiddenPay: String): List<String> {
+        // A shift still running has no hours yet, and so no pay.
+        fun figure(value: Double) = if (t.isRunning) "" else String.format(Locale.US, "%.2f", value)
+        return listOf(
+            customer, person, stamp(t.startedAt), stampOrBlank(t.endedAt),
+            figure(t.hours),
+            // Blank is "nobody recorded one", which is not a break of nothing.
+            if (t.hasRecordedBreak) figure(t.breakHours) else "",
+            figure(t.paidHours),
+            payCell(t.hourlyRate, maySeePay, hiddenPay),
+            // Blank stays blank when there is no rate to hide
+            // behind -- only an actual figure gets replaced.
+            if (t.isRunning) "" else payCell(t.claimedCost, maySeePay, hiddenPay),
+            // Blank rather than "false": an unapproved shift is
+            // awaiting a decision, not one that was refused.
+            if (t.isApproved) "Yes" else if (t.isRejected) "Rejected" else "",
+            t.notes
+        )
     }
 
     // ---- writing ----

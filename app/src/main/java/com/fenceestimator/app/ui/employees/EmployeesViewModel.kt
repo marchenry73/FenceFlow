@@ -26,9 +26,10 @@ class EmployeesViewModel(private val repository: Repository) : ViewModel() {
     private val _message = MutableStateFlow<UiMessage?>(null)
     val message: StateFlow<UiMessage?> = _message
 
-    fun save(employee: Employee) {
+    /** @param opened the record as it was when the dialog opened. */
+    fun save(employee: Employee, opened: Employee) {
         viewModelScope.launch {
-            runCatching { repository.saveEmployee(employee) }
+            runCatching { repository.saveEmployee(employee, opened) }
                 .onFailure { _message.value = UiMessage(R.string.vm_couldnt_save_employee, listOf(it.message.orEmpty())) }
         }
     }

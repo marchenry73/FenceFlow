@@ -337,9 +337,16 @@ test("the transcription is of the Kotlin that is actually in the tree", () => {
   // owedAgainst(): what a balance is measured against once a job is cancelled
   // (the kept amount). It calls none of the functions transcribed above and
   // none of them calls it. All were re-read against the Kotlin and still match.
+  //
+  // ProjectStatus moved 15 Dec 2026, 1ccd57a4590503be -> a688a94835d554f5. The
+  // diff is inside asMessage() only: the installation day is written in the
+  // language of the message (a `locale` parameter, DayText) and the import it
+  // replaced is gone. stages(), which holds the one line this file leans on
+  // (depositReceived = JobMoney.depositSettled(job, billableTotal)), is not in
+  // the diff and was re-read.
   const pins = {
     [JOB_MONEY]: "bb28cc492f38afe5",
-    [PROJECT_STATUS]: "1ccd57a4590503be",
+    [PROJECT_STATUS]: "a688a94835d554f5",
   };
   for (const [path, want] of Object.entries(pins)) {
     const got = fingerprint(path);

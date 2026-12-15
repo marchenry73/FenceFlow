@@ -293,6 +293,9 @@
   .keep-link{display:inline-block;min-height:44px;margin-top:16px;background:none;
         border:1px solid var(--line);color:var(--text);padding:10px 16px;
         border-radius:9px;font:600 14px/1 "IBM Plex Sans",sans-serif;cursor:pointer}
+  #downloadBtn{margin-right:8px}
+  #reachRow{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  #reachRow a{display:inline-flex;align-items:center;margin-top:0;text-decoration:none}
   .keep-link:hover{border-color:var(--cta);color:var(--cta)}
   #cancelAsk label,#declineAsk label{display:block;font-size:13.5px;color:var(--muted);margin:12px 0 4px}
   #cancelAsk input,#cancelAsk textarea,#declineAsk input,#declineAsk textarea{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;
@@ -444,6 +447,11 @@ const L = {
     cancelNowDone: 'You cancelled this job on %s. The price on this quote no longer applies. %s has been told and will contact you about any amount to pay or refund.',
     cancelAskError: 'We could not send your request. Please try again, or call your contractor.',
     cancelAskNotHere: 'This job can’t be cancelled from this page. Please contact your contractor.',
+    reachHead: 'Questions, or want something changed?',
+    reachLead: 'Get in touch with %s directly.',
+    reachCall: 'Call', reachSms: 'Text', reachMail: 'Email',
+    reachSubject: 'Fence quote for %s',
+    reachBody: 'Hello, about the fence quote for %s: ',
     declineOpen: 'Not going ahead?',
     declineLead: 'Tell %s you don’t want this fence, and they will stop asking. It costs nothing, and you can still approve the quote later if you change your mind.',
     declineReason: 'Why not? (optional)',
@@ -486,6 +494,7 @@ const L = {
     viewDetails: 'View full breakdown',
     hideDetails: 'Hide full breakdown',
     downloadCopy: 'Download a copy',
+    printCopy: 'Print or save as PDF',
     downloadTitle: 'Fence quote for %s',
     scopeHeading: 'Scope of work',
     totalsHeading: 'Pricing',
@@ -601,6 +610,11 @@ const L = {
     cancelNowDone: 'Usted canceló este trabajo el %s. El precio de este presupuesto ya no se aplica. Hemos avisado a %s, que se comunicará con usted sobre cualquier cantidad por pagar o reembolsar.',
     cancelAskError: 'No pudimos enviar su solicitud. Inténtelo de nuevo o llame a su contratista.',
     cancelAskNotHere: 'Este trabajo no se puede cancelar desde esta página. Comuníquese con su contratista.',
+    reachHead: '¿Tiene preguntas o quiere cambiar algo?',
+    reachLead: 'Comuníquese directamente con %s.',
+    reachCall: 'Llamar', reachSms: 'Mensaje de texto', reachMail: 'Correo electrónico',
+    reachSubject: 'Presupuesto de cerca para %s',
+    reachBody: 'Hola, sobre el presupuesto de la cerca para %s: ',
     declineOpen: '¿No va a seguir adelante?',
     declineLead: 'Dígale a %s que no quiere esta cerca y dejarán de preguntarle. No le cuesta nada, y podrá aprobar el presupuesto más adelante si cambia de opinión.',
     declineReason: '¿Por qué no? (opcional)',
@@ -643,6 +657,7 @@ const L = {
     viewDetails: 'Ver el detalle completo',
     hideDetails: 'Ocultar el detalle completo',
     downloadCopy: 'Descargar una copia',
+    printCopy: 'Imprimir o guardar como PDF',
     downloadTitle: 'Presupuesto de cerca para %s',
     scopeHeading: 'Alcance del trabajo',
     totalsHeading: 'Precio',
@@ -741,6 +756,11 @@ const L = {
     cancelNowDone: 'Vous avez annulé ces travaux le %s. Le prix de ce devis ne s’applique plus. %s en a été informé et vous contactera au sujet de tout montant à payer ou à rembourser.',
     cancelAskError: 'Nous n’avons pas pu envoyer votre demande. Réessayez ou appelez votre entrepreneur.',
     cancelAskNotHere: 'Ces travaux ne peuvent pas être annulés depuis cette page. Contactez votre entrepreneur.',
+    reachHead: 'Une question, ou quelque chose à modifier ?',
+    reachLead: 'Contactez directement %s.',
+    reachCall: 'Appeler', reachSms: 'SMS', reachMail: 'Courriel',
+    reachSubject: 'Devis de clôture pour %s',
+    reachBody: 'Bonjour, au sujet du devis de clôture pour %s : ',
     declineOpen: 'Vous ne donnez pas suite ?',
     declineLead: 'Dites à %s que vous ne voulez pas de cette clôture, et vous ne serez plus relancé. Cela ne coûte rien, et vous pourrez toujours approuver le devis plus tard si vous changez d’avis.',
     declineReason: 'Pourquoi ? (facultatif)',
@@ -783,6 +803,7 @@ const L = {
     viewDetails: 'Voir le détail complet',
     hideDetails: 'Masquer le détail complet',
     downloadCopy: 'Télécharger une copie',
+    printCopy: 'Imprimer ou enregistrer en PDF',
     downloadTitle: 'Devis de clôture pour %s',
     scopeHeading: 'Étendue des travaux',
     totalsHeading: 'Tarification',
@@ -926,6 +947,8 @@ function setLang(code) {
            server has refused this price (approvalBlocked). -->
       <button type="button" id="downloadBtn" class="keep-link" style="display:none"
               data-t="downloadCopy">Download a copy</button>
+      <button type="button" id="printBtn" class="keep-link" style="display:none"
+              data-t="printCopy">Print or save as PDF</button>
     </div>
 
     <!-- Shown when the contractor has typed at least one way of paying, and
@@ -1025,6 +1048,13 @@ function setLang(code) {
         <button type="button" class="btn" id="cancelAskBtn" data-t="cancelAskSend">Ask to cancel this job</button>
         <div class="err" id="cancelAskErr" role="alert"></div>
       </div>
+    </div>
+
+    <!-- Asking, rather than only yes or no. Filled by renderReach. -->
+    <div class="panel" id="reach" style="display:none;margin-top:22px">
+      <h2 data-t="reachHead">Questions, or want something changed?</h2>
+      <p id="reachLead" style="font-size:15px;margin:0"></p>
+      <div id="reachRow"></div>
     </div>
 
     <!-- Saying no to a quote nobody has approved. Shown only when quote-view
@@ -1432,6 +1462,7 @@ function render(){
   // every state passes through it: a re-render must never leave a button
   // standing that the current state would not offer.
   $('downloadBtn').style.display=canDownloadCopy(q)?'':'none';
+  $('printBtn').style.display=$('downloadBtn').style.display;
 
   if(q.cancelledAt){
     // Ahead of the approved branch: an approved job can be cancelled too, and
@@ -2068,6 +2099,7 @@ function markApproved(name){
   // case. Asked rather than assumed, so this path and render() can never
   // disagree about who may keep a copy.
   $('downloadBtn').style.display=canDownloadCopy(quote)?'':'none';
+  $('printBtn').style.display=$('downloadBtn').style.display;
   renderApprovedSignature();
 }
 
@@ -2304,7 +2336,9 @@ function payDocModel(methods, asOf){
    customer asks for it, never from a server round trip -- there is nothing
    past what quote-view already sent this page to fetch (the signature image
    itself is the one exception -- see signatureForDownload() above). */
-async function downloadQuoteCopy(){
+async function downloadQuoteCopy(deliver){
+  // Given a function (printQuoteCopy), the finished document goes to it
+  // instead of into a file, so the two can never say different things.
   if(!quote) return;
   // Both images are fetched together: each is independent, each answers null
   // on failure, and neither can hold the download up for longer than the
@@ -2331,6 +2365,7 @@ async function downloadQuoteCopy(){
     logoDataUrl,
     pay: payDocModel(payList, new Date().toLocaleDateString(LANG)),
   });
+  if(typeof deliver==='function') return deliver(doc);
   const fileBase=(quote.customerName||'fence-quote').toLowerCase()
     .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'fence-quote';
   try{
@@ -2349,6 +2384,24 @@ async function downloadQuoteCopy(){
   }
 }
 $('downloadBtn').addEventListener('click', downloadQuoteCopy);
+
+/* The same document in the browser's own print window, where "Save as PDF" is
+   one of the printers on phones and computers alike. The tab is opened inside
+   the click, before anything is awaited: a browser blocks one opened later. It
+   is a tab and not a hidden frame because an iPhone prints the page around a
+   frame, not the frame. No tab at all leaves her the plain copy. */
+async function printQuoteCopy(){
+  const w=window.open('', '_blank');
+  if(!w) return downloadQuoteCopy();
+  await downloadQuoteCopy(doc=>{
+    w.document.open(); w.document.write(doc); w.document.close();
+    // The logo and signature are inside the document, but still take a moment to draw.
+    const print=()=>{ try{ w.focus(); w.print(); }catch(e){ /* the copy is on screen */ } };
+    if(w.document.readyState==='complete') print();
+    else w.addEventListener('load', print, {once:true});
+  });
+}
+$('printBtn').addEventListener('click', printQuoteCopy);
 
 async function openPaymentPage(){
   const r=await fetch(API+'/create-payment-link',{
@@ -2548,6 +2601,7 @@ function renderCancelAsk(){
   $('totals').style.display='none';
   $('approvedBox').style.display='none';
   $('downloadBtn').style.display=canDownloadCopy(quote)?'':'none';
+  $('printBtn').style.display=$('downloadBtn').style.display;
 }
 
 async function askToCancel(){
@@ -2580,6 +2634,38 @@ $('cancelAskOpen').addEventListener('click', ()=>{
   $('cancelAskOpen').setAttribute('aria-expanded', String(open));
 });
 $('cancelAskBtn').addEventListener('click', askToCancel);
+
+/* ===================== reaching the contractor ===========================
+   Only the ways the company gave, with a message that already names the job. */
+function reachLinks(q){
+  const c=q.company||{}, where=String(q.address||q.customerName||'').trim();
+  // "555-0100 ext 12" dials 555-0100; the extension is not part of the number.
+  // Of two numbers in the box, the first: both at once reached nobody. The same
+  // rule as firstPhone in js/lib/customer-page.mjs (a664 compares them).
+  const digitsIn=s=>s.replace(/\D/g,'').length;
+  const run=(String(c.phone||'').match(/\+?\(?\d[\d\s().-]{5,}\d/)||[''])[0];
+  const one=digitsIn(run)>11&& !/^\+(?!1)/.test(run)
+    ? (run.match(/^\+?(?:1[\s.-]*)?\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}(?!\d)/)||run.match(/^\d{3}[\s.-]*\d{4}(?!\d)/)||[run])[0] : run;
+  const tel=digitsIn(one)<=15? one.replace(/[^\d+]/g,'') : '';
+  const mail=String(c.email||'').trim();
+  const body=where?encodeURIComponent(tr('reachBody', where)):'';
+  const out=[];
+  if(tel.replace('+','').length>=7){
+    out.push({key:'reachCall', href:'tel:'+tel});
+    out.push({key:'reachSms', href:'sms:'+tel+(body?'?&body='+body:'')});
+  }
+  if(/^[^\s@]+@[^\s@]+$/.test(mail))
+    out.push({key:'reachMail', href:'mailto:'+encodeURIComponent(mail).replace('%40','@')
+      +(body?'?subject='+encodeURIComponent(tr('reachSubject', where))+'&body='+body:'')});
+  return out;
+}
+function renderReach(){
+  const links=quote ? reachLinks(quote) : [];
+  $('reach').style.display=links.length?'':'none';
+  if(!links.length) return;
+  $('reachLead').textContent=tr('reachLead', (quote.company && quote.company.name)||tr('yourContractor'));
+  $('reachRow').innerHTML=links.map(l=>'<a class="keep-link" href="'+esc(l.href)+'">'+esc(tr(l.key))+'</a>').join('');
+}
 
 /* ===================== saying no to a quote ==============================
    quote-view sends decline only on a quote nobody has approved. The approve box
@@ -4375,7 +4461,7 @@ function build3D(runs,attempt){
   });
 }
 
-load();
+load().then(renderReach);
 </script>
 </body>
 </html>

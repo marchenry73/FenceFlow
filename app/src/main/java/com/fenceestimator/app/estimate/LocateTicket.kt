@@ -67,9 +67,13 @@ object LocateTicket {
         else -> State.CLEAR
     }
 
-    /** Whole days until expiry; negative once past. Null when there is no expiry. */
+    /**
+     * Days on the calendar until the expiry date; negative once past. Null when
+     * there is no expiry. The date is kept as its midnight, so counting 24 hours
+     * at a time said "expires today" all through the day before.
+     */
     fun daysUntilExpiry(job: Job, now: Long = System.currentTimeMillis()): Int? =
-        job.locateExpiresAt?.let { ((it - now) / 86_400_000L).toInt() }
+        job.locateExpiresAt?.let { JobSchedule.daysBetween(JobSchedule.startOfDay(now), JobSchedule.startOfDay(it)) }
 
     /**
      * True when the ticket is still valid but not for much longer.
@@ -78,8 +82,10 @@ object LocateTicket {
      */
     fun expiringSoon(job: Job, now: Long = System.currentTimeMillis()): Boolean {
         if (stateOf(job, now) != State.CLEAR) return false
-        val days = daysUntilExpiry(job, now) ?: return false
-        return days <= EXPIRY_WARNING_DAYS
+        val expires = job.locateExpiresAt ?: return false
+        // Less than one day more than the limit, so the morning four days
+        // before already warns. Never a shorter warning than it has been.
+        return expires - now < (EXPIRY_WARNING_DAYS + 1) * 86_400_000L
     }
 
     /** One localizable message: a string resource and its positional arguments. */
@@ -101,12 +107,10 @@ object LocateTicket {
             State.CLEAR -> {
                 val days = daysUntilExpiry(job, now)
                 when {
-                    days == null -> Message(R.string.eng2_locate_msg_clear)
+                    days == null || !expiringSoon(job, now) -> Message(R.string.eng2_locate_msg_clear)
                     days <= 0 -> Message(R.string.eng2_locate_msg_expires_today)
                     days == 1 -> Message(R.string.eng2_locate_msg_expires_in_one)
-                    days <= EXPIRY_WARNING_DAYS ->
-                        Message(R.string.eng2_locate_msg_expires_in_many, listOf(days))
-                    else -> Message(R.string.eng2_locate_msg_clear)
+                    else -> Message(R.string.eng2_locate_msg_expires_in_many, listOf(days))
                 }
             }
         }

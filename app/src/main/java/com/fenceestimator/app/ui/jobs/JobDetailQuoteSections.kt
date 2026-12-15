@@ -802,10 +802,11 @@ internal fun ProjectProgressSection(
     // resolved right here, through the context, at the moment it is built.
     val resolve: (Int, List<Any>) -> String =
         { res, args -> context.getString(res, *args.toTypedArray()) }
+    val words = context.resources.configuration.locales[0]
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(
             onClick = {
-                IntentHelpers.openSmsDraft(context, job.phone, ProjectStatus.asMessage(job, jobComplete, profile.businessName, billableTotal, resolve))
+                IntentHelpers.openSmsDraft(context, job.phone, ProjectStatus.asMessage(job, jobComplete, profile.businessName, billableTotal, words, resolve))
             },
             enabled = job.phone.isNotBlank(),
             modifier = Modifier.weight(1f)
@@ -815,7 +816,7 @@ internal fun ProjectProgressSection(
         // is all that can be done for a text.
         OutlinedButton(
             onClick = {
-                updateLetter = ProjectStatus.asMessage(job, jobComplete, profile.businessName, billableTotal, resolve)
+                updateLetter = ProjectStatus.asMessage(job, jobComplete, profile.businessName, billableTotal, words, resolve)
             },
             enabled = job.email.isNotBlank(),
             modifier = Modifier.weight(1f)

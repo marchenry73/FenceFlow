@@ -44,14 +44,21 @@
 //     rather than "sent twice", the safer direction for a sales nudge.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 import {
+  BALANCE_EVERY_DAYS,
+  CHANGE_ORDER_COLUMNS,
+  CHANGE_ORDER_COLUMNS_BEFORE_ACCEPTANCE_FLAG,
   DEFAULT_SETTINGS,
   FollowUpJob,
   FollowUpSettings,
   approximateUtcOffsetHours,
+  balanceWrittenLately,
   buildJobEmail,
+  changeOrderInputs,
+  depositFigures,
   dueFollowUp,
   isQuietHour,
   jobEmailRefusal,
+  missingAcceptanceFlag,
   quoteExpiryOf,
 } from "../_shared/follow-up-logic.ts";
 import { customerReplyTo } from "../_shared/mail/customer-reply.ts";
@@ -252,6 +259,46 @@ function textLetterHtml(text: string, url: string, companyName: string, logoUrl:
   const inner = text.split(/\n{2,}/).map((p) =>
     `<p>${escapeHtml(p).replace(/\n/g, "<br>").replace(link, () => `<a href="${link}">${link}</a>`)}</p>`).join("");
   return letterHtml(inner, companyName, logoUrl);
+}
+
+/**
+ * "Your fence is finished and not paid in full." No figure: a check that came
+ * this morning may not be written down yet, and the quote page works out what is
+ * left when it is opened.
+ */
+function balanceLetter(
+  lang: "en" | "es" | "fr", customerName: string | null | undefined, companyName: string, url: string,
+): { subject: string; text: string } {
+  const name = (customerName || "").trim().split(" ")[0];
+  const company = companyName.trim();
+  if (lang === "es") {
+    return {
+      subject: "Queda un pago pendiente por su cerca",
+      text: `Hola${name ? ` ${name}` : ""},\n\n` +
+        `Su cerca${company ? ` de ${company}` : ""} está terminada y, según nuestros registros, aún no está pagada por completo. ` +
+        `Aquí puede ver cuánto queda por pagar:\n${url}\n\n` +
+        `Si ya pagó, o si algo no está bien, responda a este correo y díganoslo.\n\n` +
+        `Si prefiere no recibir estos recordatorios, responda y avísenos.`,
+    };
+  }
+  if (lang === "fr") {
+    return {
+      subject: "Un paiement reste à faire pour votre clôture",
+      text: `Bonjour${name ? ` ${name}` : ""},\n\n` +
+        `Votre clôture${company ? ` par ${company}` : ""} est terminée et, d'après nos comptes, elle n'est pas encore entièrement payée. ` +
+        `Vous pouvez voir ici ce qu'il reste à payer :\n${url}\n\n` +
+        `Si vous avez déjà payé, ou si quelque chose ne va pas, répondez à ce courriel et dites-le-nous.\n\n` +
+        `Si vous préférez ne plus recevoir ces rappels, répondez pour nous le dire.`,
+    };
+  }
+  return {
+    subject: "A payment is still open for your fence",
+    text: `Hi ${name || "there"},\n\n` +
+      `Your fence${company ? ` from ${company}` : ""} is finished, and our records show it is not paid in full yet. ` +
+      `You can see what is left to pay here:\n${url}\n\n` +
+      `If you have already paid, or something is not right, just reply and tell us.\n\n` +
+      `If you'd rather not receive these, just reply and let us know.`,
+  };
 }
 
 /** A moment as a date in the customer's language, on the company's calendar. */
@@ -550,7 +597,9 @@ Deno.serve(async (req) => {
           // r47/r49: the review request reads these three.
           "completed_at, review_email_sent_at, cancelled_at, " +
           // A yes that was not given online, and what quoteExpiryOf reads.
-          "signed_at, reapproval_required_at, accepted_total, signed_contract_total, updated_at" + more,
+          "signed_at, reapproval_required_at, accepted_total, signed_contract_total, updated_at" +
+          // What is left to pay on a finished job.
+          (settings.balance_unpaid_enabled ? ", contract_total, refunded_amount, dispute_amount" : "") + more,
         )
         .eq("company_id", companyId)
         .eq("is_test_fixture", false)
@@ -607,6 +656,58 @@ Deno.serve(async (req) => {
         untold = new Set(changes.map((c) => c.job_sync_id));
       }
 
+      // What is left to pay on each finished job, by the rule the quote page and
+      // the payment link bill by. A disputed card payment is left out: the bank
+      // is already asking the customer about that money.
+      let owed: Map<string, number> | null = null;
+      if (settings.balance_unpaid_enabled) {
+        type OrderRow = { job_sync_id: string } & NonNullable<Parameters<typeof changeOrderInputs>[0]>[number];
+        const readOrders = (columns: string) => pagedRows<OrderRow>(() => db
+          .from("change_orders")
+          .select("job_sync_id, " + columns)
+          .eq("company_id", companyId));
+        let { data: orders, error: ordersErr } = await readOrders(CHANGE_ORDER_COLUMNS);
+        if (ordersErr && missingAcceptanceFlag(ordersErr)) {
+          ({ data: orders, error: ordersErr } = await readOrders(CHANGE_ORDER_COLUMNS_BEFORE_ACCEPTANCE_FLAG));
+        }
+        if (ordersErr) {
+          console.error("send-follow-ups: read change orders", companyId, ordersErr.message ?? String(ordersErr));
+          results.push({ company_id: companyId, skipped: "could not read change orders" });
+          continue;
+        }
+        const { data: letters, error: lettersErr } = await pagedRows<{ job_sync_id: string; kind: string; sent_at: string }>(() => db
+          .from("follow_up_log")
+          .select("job_sync_id, kind, sent_at")
+          .eq("company_id", companyId)
+          .eq("kind", "balance_unpaid")
+          .gte("sent_at", new Date(now.getTime() - BALANCE_EVERY_DAYS * 86_400_000).toISOString()));
+        if (lettersErr) {
+          console.error("send-follow-ups: read earlier reminders", companyId, lettersErr.message ?? String(lettersErr));
+          results.push({ company_id: companyId, skipped: "could not read earlier reminders" });
+          continue;
+        }
+        const lately = balanceWrittenLately(letters, now);
+        const ordersOf = new Map<string, OrderRow[]>();
+        for (const o of orders) ordersOf.set(o.job_sync_id, [...(ordersOf.get(o.job_sync_id) ?? []), o]);
+        owed = new Map();
+        for (const j of jobs) {
+          // deno-lint-ignore no-explicit-any
+          const m = j as any;
+          if (j.status !== "COMPLETED" || Number(m.dispute_amount) > 0 || lately.has(j.sync_id)) continue;
+          owed.set(j.sync_id, depositFigures({
+            depositAmount: j.deposit_amount,
+            contractTotal: m.contract_total,
+            amountPaid: j.amount_paid,
+            refundedAmount: m.refunded_amount,
+            acceptedTotal: m.accepted_total,
+            signedAt: j.signed_at,
+            quoteApprovedAt: j.quote_approved_at,
+            reapprovalRequiredAt: j.reapproval_required_at,
+            changeOrders: changeOrderInputs(ordersOf.get(j.sync_id)),
+          }).balance);
+        }
+      }
+
       for (const j of jobs) {
         if (mailErrors.length) break;
         if (askedToCancel.has(j.sync_id)) continue;
@@ -615,7 +716,7 @@ Deno.serve(async (req) => {
         // review letter is lost.
         const facts = j as unknown as Record<string, unknown>;
         if (quoteExpiryOf(facts, facts, now.getTime()).expired) continue;
-        const due = dueFollowUp(j, settings, now, untold);
+        const due = dueFollowUp(j, settings, now, untold, owed);
         if (!due) continue;
         const isChange = due.kind === "drawing_changed";
         if (!isChange && remaining <= 0) continue;
@@ -682,6 +783,10 @@ Deno.serve(async (req) => {
             runLabel: lines.length === 1 ? lines[0] : "",
             paymentTaken: (j.amount_paid ?? 0) > 0.005,
           }, lang));
+          html = textLetterHtml(text, quoteUrl ?? "", company?.name ?? "", companyLogoUrl);
+        } else if (due.kind === "balance_unpaid") {
+          const lang = await customerLang(db, companyId, j.sync_id);
+          ({ subject, text } = balanceLetter(lang, j.customer_name, company?.name ?? "", quoteUrl ?? ""));
           html = textLetterHtml(text, quoteUrl ?? "", company?.name ?? "", companyLogoUrl);
         } else {
           ({ subject, html, text } = buildEmail(

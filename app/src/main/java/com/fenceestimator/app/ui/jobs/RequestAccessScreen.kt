@@ -55,8 +55,10 @@ import com.fenceestimator.app.cloud.AccessRefusal
 import com.fenceestimator.app.cloud.AccessRequestStatus
 import com.fenceestimator.app.cloud.JobAccess
 import com.fenceestimator.app.cloud.RequestableJob
+import com.fenceestimator.app.ui.components.DayText
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.currentApp
+import com.fenceestimator.app.ui.components.rememberDayText
 import com.fenceestimator.app.ui.components.resolve
 import com.fenceestimator.app.ui.theme.Space
 import java.text.SimpleDateFormat
@@ -93,7 +95,7 @@ fun RequestAccessScreen(onBack: () -> Unit) {
 
     var query by remember { mutableStateOf("") }
     var asking by remember { mutableStateOf<RequestableJob?>(null) }
-    val dateFormat = remember { SimpleDateFormat("EEE, MMM d", Locale.getDefault()) }
+    val dateFormat = rememberDayText(DayText.SHORT)
 
     Scaffold(
         topBar = {

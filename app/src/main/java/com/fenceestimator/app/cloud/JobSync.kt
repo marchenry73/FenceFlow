@@ -1090,7 +1090,13 @@ object JobSync {
                     .mapTo(HashSet()) { it.lowercase() }
                 val candidates = keptNow.filter { it.syncId.lowercase() in deletedInCloud }
                 if (candidates.isNotEmpty()) {
-                    val shiftsByJob = candidates.associate { it.id to repository.getTimeEntries(it.id) }
+                    val crew = repository.getAllEmployees()
+                    val shiftsByJob = candidates.associate {
+                        it.id to shiftsThatKeepADeletedJob(
+                            repository.getTimeEntries(it.id), crew, scoped = true,
+                            SupabaseModule.currentUserId(), SupabaseModule.currentUserEmail()
+                        )
+                    }
                     val finished = shiftsByJob.values.flatten().filter { !it.isRunning }.map { it.syncId }
                     val shiftsInCloud = if (finished.isEmpty()) emptySet()
                         else runCatching { crewDoorShiftSyncIds(companyId, finished) }.getOrNull()
@@ -1118,6 +1124,31 @@ object JobSync {
                 it.syncId !in forgotten && com.fenceestimator.app.data.jobHoldsUnpushedEdit(it)
             }
 
+            // The same rule for a job still on screen when the office deletes
+            // it: deleting it here took a running clock, or a shift finished
+            // with no signal, before the shift push further down this pass had
+            // sent it. It stays until the cloud shows every one of its shifts,
+            // normally the next pass. Asked at the moment of deleting, so a
+            // clock-in made during this pass counts too.
+            val stillHoldsHours = HashSet<String>()
+            suspend fun removeDeletedJob(job: com.fenceestimator.app.data.Job): Boolean {
+                if (job.syncId in stillHoldsHours) return false
+                val shifts = shiftsThatKeepADeletedJob(
+                    repository.getTimeEntries(job.id), repository.getAllEmployees(), access is JobScope.Scoped,
+                    SupabaseModule.currentUserId(), SupabaseModule.currentUserEmail()
+                )
+                val finished = shifts.filter { !it.isRunning }.map { it.syncId }
+                val inCloud = if (finished.isEmpty()) emptySet()
+                    else runCatching { crewDoorShiftSyncIds(companyId, finished) }.getOrNull()
+                if (keptJobsToForget(listOf(job), setOf(job.syncId), mapOf(job.id to shifts), inCloud).isEmpty()) {
+                    stillHoldsHours += job.syncId
+                    android.util.Log.i("JobSync", "a deleted job stays here until its hours are in the cloud")
+                    return false
+                }
+                repository.deleteJobLocallyOnly(job)
+                return true
+            }
+
             for (job in localJobs) {
                 if (job.syncId in neverPushSyncIds) continue
                 // Nothing is pushed for a kept job (see keptNow): it waits on
@@ -1138,8 +1169,7 @@ object JobSync {
                 // deleted. Nothing is pushed for a deleted row -- it is removed
                 // here instead, and stays recoverable from the cloud trash.
                 if (cloudJob?.deletedAt != null) {
-                    repository.deleteJobLocallyOnly(job)
-                    downloaded++
+                    if (removeDeletedJob(job)) downloaded++
                     continue
                 }
 
@@ -1606,7 +1636,7 @@ object JobSync {
                 // half of the loop: the pull used to treat a tombstoned row as
                 // simply "a job this phone is missing".
                 if (cloudJob.deletedAt != null) {
-                    local?.let { repository.deleteJobLocallyOnly(it); downloaded++ }
+                    local?.let { if (removeDeletedJob(it)) downloaded++ }
                     continue
                 }
 
@@ -1817,6 +1847,29 @@ internal fun keptJobsToForget(
         job.syncId.lowercase() in deleted && shiftsByJob[job.id].orEmpty().all { shift ->
             !shift.isRunning && sent != null && shift.syncId.lowercase() in sent
         }
+    }
+}
+
+/**
+ * The shifts of a deleted job that may exist only on this phone.
+ *
+ * Somebody who sees only their own jobs ([scoped]) is not shown a colleague's
+ * shift and may not send one, so waiting for it would keep the job for ever.
+ * A colleague's is here only because the cloud once sent it. One whose worker
+ * this phone cannot name still counts: the Time screen asks who worked it. So
+ * does one clocked on this phone and not sent ([isColleaguesShiftToInsert]).
+ */
+internal fun shiftsThatKeepADeletedJob(
+    shifts: List<com.fenceestimator.app.data.TimeEntry>,
+    employees: List<com.fenceestimator.app.data.Employee>,
+    scoped: Boolean,
+    signedInProfileId: String?,
+    signedInEmail: String?
+): List<com.fenceestimator.app.data.TimeEntry> {
+    if (!scoped) return shifts
+    val known = employees.mapTo(HashSet()) { it.id }
+    return shifts.filter {
+        it.uploadOwed == true || it.employeeId !in known || isOwnShiftToPush(it, employees, signedInProfileId, signedInEmail)
     }
 }
 
@@ -2127,9 +2180,9 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     // server, a narrowed select) cannot quietly bring a cancelled job back to
     // life on this phone.
     // His own field, so the cloud's copy wins when it has one and the local
-    // value stands when it does not -- the same shape as every other typed
-    // field here, not the never-un-happens rule completedAt needs.
-    jobType = (jobType ?: "").ifBlank { local.jobType },
+    // value stands when the row has no such column (null). Blank is an answer:
+    // "Not set", picked in the office, used to come back as the old type.
+    jobType = jobType ?: local.jobType,
     // A safety decision somebody made, so the cloud's answer stands when it
     // has one and the local value stands when it does not -- the same shape
     // as every other typed field here.
@@ -2151,8 +2204,11 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     // Both can go back to nothing: a cancellation undone, an order taken back.
     cancellationRetained = if (keepMoney) local.cancellationRetained else cancellationRetained,
     materialsOrderedAt = if (keepMoney) local.materialsOrderedAt else CloudTime.parseMillis(materialsOrderedAt),
-    quoteApprovedAt = CloudTime.parseMillis(quoteApprovedAt) ?: local.quoteApprovedAt,
-    quoteApprovedName = quoteApprovedName.ifBlank { local.quoteApprovedName },
+    // The server's alone: only it writes an approval, and it takes one away when
+    // the approved drawing changes. Keeping the old one here left the phone
+    // saying "approved online" for a design nobody had agreed to.
+    quoteApprovedAt = CloudTime.parseMillis(quoteApprovedAt),
+    quoteApprovedName = quoteApprovedName,
     reapprovalRequiredAt = CloudTime.parseMillis(reapprovalRequiredAt),
     reapprovalReason = reapprovalReason,
     reapprovalCount = reapprovalCount,
@@ -2162,8 +2218,11 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     customerNotifiedAt = CloudTime.parseMillis(customerNotifiedAt) ?: local.customerNotifiedAt,
     materialPricesConfirmedAt = CloudTime.parseMillis(materialPricesConfirmedAt) ?: local.materialPricesConfirmedAt,
     locateCalledAt = CloudTime.parseMillis(locateCalledAt) ?: local.locateCalledAt,
-    locateDigAfter = CloudTime.parseMillis(locateDigAfter) ?: local.locateDigAfter,
-    locateExpiresAt = CloudTime.parseMillis(locateExpiresAt) ?: local.locateExpiresAt,
+    // Taken even when empty, like the ticket number above: the office can clear
+    // them, and a new ticket kept the old one's expiry here and read as
+    // expired to the crew. Both doors (jobs, jobs_crew) carry these columns.
+    locateDigAfter = CloudTime.parseMillis(locateDigAfter),
+    locateExpiresAt = CloudTime.parseMillis(locateExpiresAt),
     refundReason = if (keepMoney) local.refundReason else refundReason.ifBlank { local.refundReason },
     // Latches on. Once a processor has reported money, hand-editing the figure
     // stays shut off even if an older row says otherwise. keepMoney holds the

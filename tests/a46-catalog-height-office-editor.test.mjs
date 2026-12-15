@@ -84,7 +84,7 @@ const FUNCS = [
   "setT",
 ];
 const PAGE_CODE = [
-  grabConst(SRC, "MATERIAL_CATEGORIES"), grabLine(SRC, "esc"), grabLine(SRC, "money"), grabLine(SRC, "num"),
+  grabConst(SRC, "MATERIAL_CATEGORIES"), grabLine(SRC, "esc"), grabLine(SRC, "money"), grabLine(SRC, "num"), grabLine(SRC, "notSavedWhy"),
   ...FUNCS.map((n) => grabFn(SRC, n)),
 ].join("\n\n");
 
@@ -116,7 +116,17 @@ function makeEnv() {
     env: {
       $: (id) => (els[id] ||= mkEl()), tr, canEdit: () => true, profile: { company_id: "co-1" },
       refreshCatalog: async () => {}, crypto: { randomUUID: () => "new-uuid" },
-      db: { from: (t) => ({ upsert: async (row, opts) => { upserts.push({ table: t, row, opts }); return { error: null }; } }) },
+      // An existing item is saved as an update of the boxes changed (a661); it is recorded
+      // here beside the upserts, with the row it was aimed at, so these checks read either.
+      db: { from: (t) => ({
+        upsert: async (row, opts) => { upserts.push({ table: t, row, opts }); return { error: null }; },
+        update: (row) => {
+          const w = { table: t, row, update: true, eq: {} };
+          const chain = { eq(k, v) { w.eq[k] = v; return chain; }, is() { return chain; },
+            select: async () => { upserts.push(w); return { data: [{ sync_id: w.eq.sync_id }], error: null }; } };
+          return chain;
+        },
+      }) },
       msg: (el, text, kind) => msgs.push({ el, text, kind }),
     },
   };
@@ -286,8 +296,10 @@ const saveCases = async (mk) => {
     const u = await editAndSave(mk(), unset, { ci_height: "6" });
     assert.equal(u[0].row.height_ft, 6);
     assert.equal(u[0].table, "material_items");
-    assert.equal(u[0].opts.onConflict, "company_id,sync_id", "the page's one save path, not a second one");
-    assert.equal(u[0].row.sync_id, unset.sync_id, "the write targets the row that was opened");
+    // An existing item is an update of what was changed (a661), aimed at the row that was opened.
+    assert.equal(u[0].update, true, "an existing item is updated, not upserted whole");
+    assert.deepEqual(u[0].eq, { company_id: "co-1", sync_id: unset.sync_id }, "the write targets the row that was opened");
+    assert.deepEqual(Object.keys(u[0].row), ["height_ft"], "and only the box that was changed");
   }
   // c. height cleared to blank on a row that had one -> null, and it is sent
   {
@@ -305,15 +317,17 @@ const saveCases = async (mk) => {
   }
   // e. text the number box swallowed
   {
-    const u = await editAndSave(mk(), unset, {}, { badInput: true });
+    // With a price edit beside it, so it is the refusal that stops the write and not "nothing changed".
+    const u = await editAndSave(mk(), unset, { ci_price: "61" }, { badInput: true });
     assert.equal(u.length, 0, "a box holding text is not an empty box");
   }
   // f. a role the engines read no height on: the box is hidden and a stale value in it is not sent
   {
     const m = mk();
     const post = byName("Post with a stray height");
-    const u = await editAndSave(m, post, { ci_height: "9" });
+    const u = await editAndSave(m, post, { ci_height: "9", ci_price: "19.5" });
     assert.equal(m.E.els.ci_height_wrap.style.display, "none", "no box on a post");
+    assert.equal(u.length, 1, "control: the price edit was written");
     assert.equal("height_ft" in u[0].row, false, "and nothing about height is written for it");
   }
   // g. the same row, role switched to PANEL in the dialog -> the box appears and its value is read
@@ -346,8 +360,12 @@ const saveCases = async (mk) => {
     const m = mk();
     const u = await editAndSave(m, b, {});
     assert.equal(m.E.els.ci_price.value, "54.99875", "the box shows the exact price");
-    assert.strictEqual(u[0].row.unit_price, 54.99875, "an unchanged save writes the exact price back, not 55");
-    assert.equal("height_ft" in u[0].row, false, "and nothing else about the row moved");
+    // Since a661 an unchanged save writes nothing at all, so the price cannot come back rounded.
+    assert.equal(u.length, 0, "an unchanged save writes nothing, so the exact price stays");
+    // And one that changed only the name leaves the price out of the write.
+    const m2 = mk();
+    const u2 = await editAndSave(m2, b, { ci_name: "B 6x6 White panel" });
+    assert.deepEqual(u2.map((w) => w.row), [{ name: "B 6x6 White panel" }], "only the name is written");
   }
   // j. the box shows what the row holds, for every row that has a height
   for (const c of CATALOG.filter((x) => x.height_ft != null)) {
@@ -365,7 +383,9 @@ const saveCases = async (mk) => {
     assert.equal(m.H.catalogHasHeight(), false);
     assert.equal(m.E.els.ci_height_wrap.style.display, "none", "no column, no box");
     m.E.els.ci_height.value = "4";
+    m.E.els.ci_price.value = "62";
     await m.H.saveCatItemDialog();
+    assert.equal(m.E.upserts.length, 1, "control: the price edit was written");
     assert.equal("height_ft" in m.E.upserts[0].row, false, "a write that named a missing column would be refused as a whole");
   }
   // l. an empty catalog cannot show the column either way

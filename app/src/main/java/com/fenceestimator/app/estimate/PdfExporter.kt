@@ -12,6 +12,7 @@ import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.ChangeOrder
 import com.fenceestimator.app.data.EstimateLineItem
 import com.fenceestimator.app.data.FenceRun
+import com.fenceestimator.app.data.FenceType
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.ui.components.label
 import java.io.File
@@ -125,6 +126,35 @@ private class PdfLabels(language: AppLanguage) {
         "Gates (" + feet + " ft)",
         "Portones (" + feet + " pies)",
         "Portails (" + feet + " pi)"
+    )
+    /** The unit on its own, for the figures written on the plan. */
+    val feetUnit = pick("ft", "pies", "pi")
+    fun sideLength(feet: Float) = pick("${displayFeet(feet)} linear ft", "${displayFeet(feet)} pies lineales", "${displayFeet(feet)} pi linéaires")
+    /** Takes the height already formatted ([displayMeasure]). */
+    fun feetHigh(height: String) = pick("$height ft high", "$height pies de alto", "$height pi de haut")
+    fun oldFenceOut(type: String) = pick(
+        "Existing fence to be removed ($type)",
+        "Cerca existente que se retira ($type)",
+        "Clôture existante à déposer ($type)"
+    )
+    /** The same words the app's own screens use (enum_fence_* in strings.xml). */
+    fun fenceType(type: FenceType) = when (type) {
+        FenceType.VINYL -> pick("Vinyl", "Vinilo", "Vinyle")
+        FenceType.WOOD -> pick("Wood", "Madera", "Bois")
+        FenceType.CHAIN_LINK -> pick("Chain Link", "Malla ciclónica", "Grillage")
+        FenceType.ALUMINUM -> pick("Aluminum", "Aluminio", "Aluminium")
+        FenceType.ORNAMENTAL_IRON -> pick("Ornamental Iron", "Hierro ornamental", "Fer ornemental")
+        FenceType.SPLIT_RAIL -> pick("Split Rail", "Rieles partidos", "Lisses fendues")
+        FenceType.COMPOSITE -> pick("Composite", "Compuesto", "Composite")
+        FenceType.UNIVERSAL -> type.label
+    }
+    val keyNewFence = pick("New fence", "Cerca nueva", "Clôture neuve")
+    val keyOldFence = pick("Existing fence, to be removed", "Cerca existente, se retira", "Clôture existante, à déposer")
+    val keyGate = pick("Gate and its width", "Portón y su ancho", "Portail et sa largeur")
+    val lengthsApproximate = pick(
+        "Lengths are approximate: the scale was not measured on the picture.",
+        "Las medidas son aproximadas: la escala no se midió sobre la imagen.",
+        "Les longueurs sont approximatives : l'échelle n'a pas été mesurée sur l'image."
     )
     val approvedExtraWork = pick(
         "Approved extra work",
@@ -475,15 +505,20 @@ object PdfExporter {
             y += 20f
             runs.forEach { run ->
                 newPageIfNeeded(30f)
-                val feet = EstimateEngine.linearFeet(job, listOf(run))
-                val heading = run.label.ifBlank { run.fenceType.label }
+                // The old fence coming out is on this list too, and it used to
+                // read like one more fence being built, with no length.
+                val feet = if (run.isTeardown) EstimateEngine.teardownLinearFeet(job, listOf(run))
+                    else EstimateEngine.linearFeet(job, listOf(run))
+                val type = labels.fenceType(run.fenceType)
+                val heading = run.label.ifBlank { type }
                 canvas.drawText(heading, MARGIN, y, boldPaint)
                 y += 14f
                 val spec = buildList {
-                    add(run.fenceType.label)
+                    add(if (run.isTeardown) labels.oldFenceOut(type) else type)
                     if (run.colorOrFinish.isNotBlank()) add(run.colorOrFinish)
-                    if (run.panelHeightFt > 0f) add("${"%.0f".format(run.panelHeightFt)} ft high")
-                    if (feet > 0f) add("${displayFeet(feet)} linear ft")
+                    val high = displayMeasure(run.shownHeightFt)
+                    if (high.isNotEmpty()) add(labels.feetHigh(high))
+                    if (feet > 0f) add(labels.sideLength(feet))
                 }.joinToString(" · ")
                 canvas.drawText(spec, MARGIN + 12f, y, bodyPaint)
                 y += 20f
@@ -635,11 +670,11 @@ object PdfExporter {
             // same figure as always. See PlannedPlan.reserveH.
             val planned = planPlan(job, runs, rightX - MARGIN, PLAN_PHOTO_MAX_H, PLAN_DRAWN_MAX_H)
             if (planned != null) {
-                newPageIfNeeded(planned.reserveH + 40f)
+                newPageIfNeeded(planned.reserveH + 40f + PLAN_KEY_H)
                 canvas.drawText(labels.thePlan, MARGIN, y, sectionPaint)
                 y += 14f
-                drawPlanned(canvas, planned, MARGIN, y)
-                y += planned.drawnH + 18f
+                drawPlanned(canvas, planned, MARGIN, y, labels)
+                y += planned.drawnH + PLAN_KEY_H + 18f
             }
         }
 
@@ -755,6 +790,13 @@ object PdfExporter {
     private const val PLAN_PHOTO_MAX_H = 260f
     private const val PLAN_DRAWN_MAX_H = 220f
 
+    /** The least ground a drawn plan is given, so a measurement fits beside a single straight side. */
+    private const val PLAN_MIN_W = 120f
+    private const val PLAN_MIN_H = 48f
+
+    /** Room under a plan for its colour key and the note about its scale. */
+    private const val PLAN_KEY_H = 32f
+
     /**
      * A job's plan, measured but not yet drawn.
      *
@@ -780,6 +822,10 @@ object PdfExporter {
         val drawnW: Float,
         val drawnH: Float,
         val reserveH: Float,
+        /** The measurements written on it. See [PlanLabels]. */
+        val figures: List<PlanLabels.Label>,
+        /** True when the lengths come from a scale nobody measured on the photo ([ScaleBasis.UNMEASURED]). */
+        val approximate: Boolean,
     )
 
     /**
@@ -801,6 +847,8 @@ object PdfExporter {
         // level where it was placed, the way the drawing screen lays it.
         // Empty on every plan whose gates all sit on a fence line.
         val standaloneGates = PlanExtent.standaloneGateSpans(drawableRuns, DrawingScale.of(job))
+        val figures = PlanLabels.of(drawableRuns, DrawingScale.of(job))
+        val approximate = figures.any { !it.isGate } && DrawingScale.basisOf(job) == ScaleBasis.UNMEASURED
 
         if (photo != null && photo.width > 0 && photo.height > 0) {
             val scale = minOf(maxW / photo.width, photoMaxH / photo.height)
@@ -808,6 +856,7 @@ object PdfExporter {
             return PlannedPlan(
                 photo = photo, runs = drawableRuns, gates = standaloneGates, fit = null,
                 drawnW = photo.width * scale, drawnH = h, reserveH = h,
+                figures = figures, approximate = approximate,
             )
         }
 
@@ -825,21 +874,27 @@ object PdfExporter {
             standalone = standaloneGates.map { it.second },
             maxW = maxW,
             maxH = planMaxH,
-        ) ?: return null
+        )?.atLeast(PLAN_MIN_W, PLAN_MIN_H) ?: return null
 
         return PlannedPlan(
             photo = null, runs = drawableRuns, gates = standaloneGates, fit = fit,
             drawnW = fit.drawnW, drawnH = fit.drawnH, reserveH = planMaxH,
+            figures = figures, approximate = approximate,
         )
     }
 
-    /** Puts a [PlannedPlan] on the page with its top-left corner at [left], [top]. */
+    /**
+     * Puts a [PlannedPlan] on the page with its top-left corner at [left],
+     * [top], its measurements on it and its key under it ([PLAN_KEY_H]).
+     */
     private fun drawPlanned(
         canvas: android.graphics.Canvas,
         planned: PlannedPlan,
         left: Float,
         top: Float,
+        labels: PdfLabels,
     ) {
+        drawPlanKey(canvas, planned, left, top + planned.drawnH + 14f, labels)
         val photo = planned.photo
         if (photo != null) {
             canvas.drawBitmap(
@@ -851,6 +906,8 @@ object PdfExporter {
             // scale that placed the photo places the fence on it.
             val scale = planned.drawnW / photo.width
             drawRunGeometry(canvas, planned.runs, planned.gates,
+                { left + it * scale }, { top + it * scale })
+            drawFigures(canvas, planned, left, top, labels,
                 { left + it * scale }, { top + it * scale })
             return
         }
@@ -864,6 +921,92 @@ object PdfExporter {
         canvas.drawRect(left, top, left + fit.drawnW, top + fit.drawnH, border)
         drawRunGeometry(canvas, planned.runs, planned.gates,
             { left + (it - fit.minX) * fit.scale }, { top + (it - fit.minY) * fit.scale })
+        drawFigures(canvas, planned, left, top, labels,
+            { left + (it - fit.minX) * fit.scale }, { top + (it - fit.minY) * fit.scale })
+    }
+
+    /** Each side's length and each gate's width, where [PlanLabels.place] found room for them. */
+    private fun drawFigures(
+        canvas: android.graphics.Canvas,
+        planned: PlannedPlan,
+        left: Float,
+        top: Float,
+        labels: PdfLabels,
+        mapX: (Float) -> Float,
+        mapY: (Float) -> Float,
+    ) {
+        val ink = Paint().apply {
+            textSize = 8.5f; typeface = Typeface.DEFAULT_BOLD; color = PLAN_LINE; isAntiAlias = true
+        }
+        // Darker than the gate's ring: the ring's orange is too pale to read as text.
+        val gateInk = Paint(ink).apply { color = PLAN_GATE_TEXT }
+        // Solid enough to read over a photo, where the text has no other ground.
+        val plate = Paint().apply { color = 0xE6FFFFFF.toInt() }
+        val textHeight = ink.descent() - ink.ascent()
+        fun words(label: PlanLabels.Label) = "${label.figure} ${labels.feetUnit}"
+
+        val lines = planned.runs.flatMap { run ->
+            val pts = com.fenceestimator.app.geometry.FenceCodec.decodePoints(run.pointsEncoded)
+            com.fenceestimator.app.geometry.GateGeometry.fencePieces(pts, run.closedLoop, emptyList())
+        }
+        PlanLabels.place(
+            labels = planned.figures,
+            lines = lines,
+            box = PlanLabels.Box(left, top, left + planned.drawnW, top + planned.drawnH),
+            toPage = { com.fenceestimator.app.geometry.FencePoint(mapX(it.x), mapY(it.y)) },
+            sizeOf = { ink.measureText(words(it)) + 4f to textHeight + 1f },
+        ).forEach { spot ->
+            canvas.drawRect(spot.left, spot.top, spot.right, spot.bottom, plate)
+            canvas.drawText(
+                words(spot.label), spot.left + 2f, spot.top - ink.ascent() + 0.5f,
+                if (spot.label.isGate) gateInk else ink
+            )
+        }
+    }
+
+    /** What the lines and rings on the plan mean, for what is on this one, and the note about its scale. */
+    private fun drawPlanKey(
+        canvas: android.graphics.Canvas,
+        planned: PlannedPlan,
+        left: Float,
+        baseline: Float,
+        labels: PdfLabels,
+    ) {
+        val text = Paint().apply { textSize = 9f; color = 0xFF444444.toInt(); isAntiAlias = true }
+        var x = left
+        fun entry(words: String, mark: (Float, Float) -> Unit) {
+            mark(x, baseline - 3f)
+            canvas.drawText(words, x + 24f, baseline, text)
+            x += 24f + text.measureText(words) + 18f
+        }
+        val lined = planned.runs.filter {
+            com.fenceestimator.app.geometry.FenceCodec.decodePoints(it.pointsEncoded).size >= 2
+        }
+        if (lined.any { !it.isTeardown })
+            entry(labels.keyNewFence) { at, mid -> canvas.drawLine(at, mid, at + 18f, mid, planLine(teardown = false)) }
+        if (lined.any { it.isTeardown })
+            entry(labels.keyOldFence) { at, mid -> canvas.drawLine(at, mid, at + 18f, mid, planLine(teardown = true)) }
+        if (planned.runs.any { com.fenceestimator.app.geometry.FenceCodec.decodeGates(it.gatesEncoded).isNotEmpty() })
+            entry(labels.keyGate) { at, mid -> canvas.drawCircle(at + 9f, mid, 5f, planGate()) }
+        if (planned.approximate) canvas.drawText(labels.lengthsApproximate, left, baseline + 13f, text)
+    }
+
+    private const val PLAN_LINE = 0xFF1E2A3D.toInt()
+    private const val PLAN_GATE_TEXT = 0xFFB23800.toInt()
+
+    /**
+     * The fence line's paint. The old fence is grey AND dashed: these sheets
+     * get printed and copied in black and white, where a colour alone is gone.
+     */
+    private fun planLine(teardown: Boolean) = Paint().apply {
+        color = if (teardown) 0xFF8A93A3.toInt() else PLAN_LINE
+        strokeWidth = 3f; style = Paint.Style.STROKE; isAntiAlias = true
+        if (teardown) pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f, 4f), 0f)
+    }
+
+    private fun planGate() = Paint().apply {
+        color = 0xFFFF5A1F.toInt(); strokeWidth = 3f
+        style = Paint.Style.STROKE; isAntiAlias = true
     }
 
     /**
@@ -928,9 +1071,9 @@ object PdfExporter {
         // purpose of the sheet -- the contract's 220 would waste two thirds of
         // it.
         val maxW = PAGE_WIDTH - 2 * MARGIN
-        val maxH = PAGE_HEIGHT - MARGIN - y
+        val maxH = PAGE_HEIGHT - MARGIN - y - PLAN_KEY_H
         val planned = planPlan(job, runs, maxW, maxH, maxH)
-        if (planned != null) drawPlanned(canvas, planned, MARGIN, y)
+        if (planned != null) drawPlanned(canvas, planned, MARGIN, y, labels)
         else canvas.drawText(labels.thePlan, MARGIN, y, labelPaint)
 
         document.finishPage(page)
@@ -1047,15 +1190,9 @@ object PdfExporter {
         mapX: (Float) -> Float,
         mapY: (Float) -> Float
     ) {
-        val line = Paint().apply {
-            color = 0xFF1E2A3D.toInt(); strokeWidth = 3f
-            style = Paint.Style.STROKE; isAntiAlias = true
-        }
-        val gate = Paint().apply {
-            color = 0xFFFF5A1F.toInt(); strokeWidth = 3f
-            style = Paint.Style.STROKE; isAntiAlias = true
-        }
+        val gate = planGate()
         runs.forEach { run ->
+            val line = planLine(run.isTeardown)
             val pts = com.fenceestimator.app.geometry.FenceCodec.decodePoints(run.pointsEncoded)
             if (pts.size >= 2) {
                 val path = android.graphics.Path()

@@ -141,6 +141,18 @@ data class ChatCache(
         )
     }
 
+    /**
+     * A page that came back full says nothing about what is older than its
+     * last line, so whatever was already loaded from further back stays.
+     */
+    fun withFullPage(chat: String, page: List<ChatMessage>): ChatCache {
+        val oldest = page.minOfOrNull { CloudTime.parseMillis(it.sentAt) ?: 0L } ?: return this
+        val ids = page.mapTo(HashSet()) { it.id }
+        val further = messages[chat].orEmpty()
+            .filter { it.id !in ids && (CloudTime.parseMillis(it.sentAt) ?: 0L) <= oldest }
+        return withChat(chat, further + page)
+    }
+
     /** The server took [sent]: it stops being outgoing and joins its chat, once. */
     fun withSent(sent: ChatMessage): ChatCache {
         val chat = sent.jobSyncId ?: CrewChat.TEAM
@@ -212,12 +224,24 @@ internal fun classifySendFailure(error: Throwable): SendFailure {
 }
 
 /**
- * 400 is a message the server will never take, and 403 a chat this person is
- * not in. Everything else -- no signal, an expired sign-in, a busy server,
- * "too many at once" -- is a message that is still worth sending later.
+ * 400 is a message the server will never take, 403 a chat this person is not
+ * in, 413 and 415 a file it finds too big or of the wrong kind. Everything
+ * else -- no signal, an expired sign-in, a busy server, "too many at once" --
+ * is a message that is still worth sending later.
  */
 internal fun sendFailureForStatus(status: Int?): SendFailure =
-    if (status == 400 || status == 403) SendFailure.REFUSED else SendFailure.KEEP_TRYING
+    if (status in setOf(400, 403, 413, 415)) SendFailure.REFUSED else SendFailure.KEEP_TRYING
+
+/** The oldest message still to try in this pass; [tried] are the ones that already failed in it. */
+internal fun nextToSend(outbox: List<OutgoingMessage>, tried: Set<String>): OutgoingMessage? =
+    outbox.firstOrNull { !it.refused && it.id !in tried }
+
+/**
+ * Whether the rest of the outbox still gets its turn after [failed] could not
+ * go. A big file can fail on a connection that carries words perfectly well;
+ * when plain words fail, nothing else will go either.
+ */
+internal fun othersMayStillGo(failed: OutgoingMessage): Boolean = failed.files.isNotEmpty()
 
 /**
  * Crew chat: the team chat, one chat per job (supabase_r90_crew_chat.sql) and
@@ -260,6 +284,13 @@ class CrewChat(
     /** Picked for a chat and not sent yet, by chat. */
     val drafts = MutableStateFlow<Map<String, List<OutgoingFile>>>(emptyMap())
 
+    /** Typed and not sent yet, by chat, so leaving a chat does not lose it. */
+    private val words = ConcurrentHashMap<String, String>()
+    fun wordsFor(chat: String): String = words[chat].orEmpty()
+    fun keepWords(chat: String, text: String) {
+        if (text.isBlank()) words.remove(chat) else words[chat] = text
+    }
+
     /** In the open chat: how far the others have read, and until when each counts as typing. */
     val seen = MutableStateFlow<List<ChatSeen>>(emptyList())
     val typing = MutableStateFlow<Map<String, Long>>(emptyMap())
@@ -289,6 +320,7 @@ class CrewChat(
                     markedRead.clear()
                     since.clear()
                     drafts.value = emptyMap()
+                    words.clear()
                     _cache.value = who?.let { read(it) } ?: ChatCache()
                     if (who != null) withContext(Dispatchers.IO) {
                         runCatching { ChatFiles.tidy(context, waitingAnywhere()) }
@@ -397,7 +429,9 @@ class CrewChat(
         val newest = rows(who, chat, if (from == null) PAGE else LONGEST_PAGE) {
             if (from != null) filter("sent_at", FilterOperator.GTE, from)
         } ?: return
-        change(who) { it.withChat(chat, newest) }
+        change(who) {
+            if (from != null && newest.size >= LONGEST_PAGE) it.withFullPage(chat, newest) else it.withChat(chat, newest)
+        }
         // Deleted is deleted: the files leave this phone too.
         withContext(Dispatchers.IO) {
             newest.filter { it.deletedAt != null }.forEach { forgetFiles(who, chat, it) }
@@ -681,6 +715,7 @@ class CrewChat(
         val picked = drafts.value[chat].orEmpty()
         if (said.isEmpty() && picked.isEmpty()) return false
         drafts.value -= chat
+        words.remove(chat)
         val id = UUID.randomUUID().toString()
         scope.launch {
             val files = if (picked.isEmpty()) picked else withContext(Dispatchers.IO) {
@@ -720,11 +755,16 @@ class CrewChat(
         }
     }
 
-    /** Sends what is waiting, in the order it was written. Stops at the first one that could not go. */
+    /**
+     * Sends what is waiting, in the order it was written. A message with files
+     * that could not go waits for the next pass and lets the others past;
+     * plain words that could not go end this one.
+     */
     private suspend fun flush() = sending.withLock {
         val who = owner ?: return@withLock
+        val tried = mutableSetOf<String>()
         while (owner == who) {
-            val next = _cache.value.outbox.firstOrNull { !it.refused } ?: return@withLock
+            val next = nextToSend(_cache.value.outbox, tried) ?: return@withLock
             try {
                 val saved = withContext(Dispatchers.IO) {
                     val files = next.files.mapIndexed { i, f -> upload(serverPath(who, next.chat, next.id, i, f.name), f) }
@@ -743,7 +783,11 @@ class CrewChat(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (classifySendFailure(e) == SendFailure.KEEP_TRYING) return@withLock
+                if (classifySendFailure(e) == SendFailure.KEEP_TRYING) {
+                    if (!othersMayStillGo(next)) return@withLock
+                    tried += next.id
+                    continue
+                }
                 change(who) { c ->
                     c.copy(outbox = c.outbox.map { if (it.id == next.id) it.copy(refused = true) else it })
                 }

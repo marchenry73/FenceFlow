@@ -360,6 +360,9 @@
     <string name="draw_clear_title">Clear this drawing?</string>
     <string name="draw_clear_text">Every point and gate on this run comes off -- the takeoff, post count, material order and price all come from this drawing. This can’t be undone.</string>
     <string name="draw_to_estimate">To Estimate</string>
+    <string name="draw_price_now">Price now: %1$s</string>
+    <string name="draw_price_agreed">agreed: %1$s</string>
+    <string name="draw_price_no_materials">A side has no materials priced yet.</string>
     <string name="draw_remove_gate_title">Remove this gate?</string>
     <string name="draw_remove">Remove</string>
     <string name="draw_keep">Keep</string>
@@ -770,7 +773,10 @@
     <string name="jd_no_crew_yet">No crew added yet -- see Employees in Settings</string>
     <string name="jd_no_manufacturer">No manufacturer selected</string>
     <string name="jd_order_from">Order from</string>
-    <string name="jd_see_attached_estimate">See attached estimate</string>
+    <string name="jd_order_ask_price">please reply with your price</string>
+    <string name="jd_order_high">%1$s ft high</string>
+    <string name="jd_order_no_materials">No materials are worked out for this job yet, so the email will only name the fences.</string>
+    <string name="jd_order_missing">Not in the email, no materials worked out yet: %1$s</string>
     <string name="jd_order_subject">New Order -- %1$s, %2$s</string>
     <string name="jd_add_manufacturer_first">Add a manufacturer first</string>
     <string name="jd_email_order_to">Email Order to %1$s</string>
@@ -895,6 +901,7 @@
     <string name="jd_delete_punch_item_title">Delete this punch-list item?</string>
     <string name="jd_delete_punch_item_body">Deletes “%1$s”. You can bring it back from Deleted Items in Account settings.</string>
     <string name="jd_new_callback_item">New callback item</string>
+    <string name="jd_review_no_link">This message has no review link in it. Paste one here, or save yours on the website under Automation, Review link.</string>
     <string name="jd_review_send_when">Send once the job is finished and the customer is happy.</string>
     <string name="jd_which_message">Which message?</string>
     <string name="jd_message">Message</string>
@@ -1025,6 +1032,33 @@
     <string name="emp_hours_still_tracked">Hours are still tracked so you can see how the rate is working out.</string>
     <string name="emp_take_off_crew">Take off crew</string>
     <string name="emp_put_back_on">Put back on</string>
+    <string name="payroll_title">Payroll file</string>
+    <string name="payroll_last_week">Last week</string>
+    <string name="payroll_last_two">Last 2 weeks</string>
+    <string name="payroll_last_four">Last 4 weeks</string>
+    <string name="payroll_this_week">This week</string>
+    <string name="payroll_dates">%1$s to %2$s</string>
+    <string name="payroll_adding_up">Adding up the hours…</string>
+    <string name="payroll_not_read">The hours could not be read: %1$s</string>
+    <string name="payroll_nothing">No approved hours in these weeks, so there is nothing to pay yet.</string>
+    <string name="payroll_sum">%1$d people, %2$s paid hours, %3$s estimated pay</string>
+    <string name="payroll_waiting">%1$d finished shift(s) left out: not approved yet.</string>
+    <string name="payroll_nobody">%1$d approved shift(s) left out: nobody is set as the worker.</string>
+    <string name="payroll_no_rate">Somebody has no rate. Their rate and pay are blank in the file, not $0.00.</string>
+    <string name="payroll_week_not_over">This week is not over, so the hours can still change.</string>
+    <string name="payroll_note">One line per person per week, Sunday to Saturday. Unpaid breaks are taken off and overtime follows your company\'s rule. Per-foot pay is for finished jobs. These are estimates: nobody is paid from this file.</string>
+    <string name="payroll_save">Save file</string>
+    <string name="payroll_saved">Payroll file saved</string>
+    <string name="payroll_overlapping">%1$d approved shift(s) overlap another shift of the same person, so those hours are counted twice in this file.</string>
+    <string name="time_overlaps_other">Overlaps another shift of theirs: %1$s. Approving both counts those hours twice.</string>
+    <string name="time_approve_all">Approve %1$d with nothing flagged</string>
+    <string name="time_approving_all">Approving…</string>
+    <string name="time_approve_all_body">Finished shifts of 14 hours or less that overlap nothing, were not corrected and that nobody disputes. Your own are not in here. The rest stay below for you to look at.</string>
+    <string name="time_approve_all_person">%1$s: %2$d shift(s), %3$s hours</string>
+    <string name="vm_time_all_approved">%1$d shift(s) approved.</string>
+    <string name="vm_time_all_changed">%1$d of %2$d approved. The rest changed in the meantime and are still waiting.</string>
+    <string name="vm_time_all_refused">%1$d of %2$d approved. The rest are still waiting: %3$s</string>
+    <string name="vm_time_all_offline">%1$d of %2$d approved. The rest could not be sent: no connection. They are still waiting.</string>
     <string name="mfr_title">Manufacturers &amp; Suppliers</string>
     <string name="mfr_add_manufacturer">Add manufacturer</string>
     <string name="mfr_find_supply_stores">Find Fence Supply Stores Nearby</string>
@@ -1423,19 +1457,19 @@
          the first tap when this phone still holds work the cloud has never
          seen; signing out from here used to skip that check entirely. -->
     <string name="onb_sign_out_anyway">Sign out anyway and lose it</string>
-    <string name="onb_sign_out_unsynced_warning">This phone still holds work that hasn\'t reached the cloud yet: %1$d job(s), %2$d photo(s). Signing out now deletes it for good -- tap Sign out anyway only if that\'s what you want.</string>
+    <string name="onb_sign_out_unsynced_warning">This phone still holds work that hasn\'t reached the cloud yet: %1$d job(s), %2$d photo(s), %3$d shift(s). Signing out now deletes it for good -- tap Sign out anyway only if that\'s what you want.</string>
     <string name="onb_sign_out_could_not_check_warning">I couldn’t check whether this phone holds work that hasn’t reached the cloud yet. If it does, signing out now deletes it for good -- tap Sign out anyway only if that’s what you want.</string>
     <!-- Shown alongside the sign-out warning (or alone, when nothing else is
          unsynced) when this phone holds shifts the server will never accept
          as they stand. These never block sign-out, since a retry can't fix
          them, but leaving without a word about them would hide the same
          problem a different way. -->
-    <string name="sync_blocked_shifts_sign_out_note">%1$d shift(s) cannot be uploaded and will stay on this phone. Fix them from the Time screen.</string>
+    <string name="sync_blocked_shifts_sign_out_note">%1$d shift(s) cannot be uploaded as they are, and signing out removes them from this phone. Fix them on the Time screen first.</string>
     <!-- Shown when a wipe was refused because the phone still holds work
          the cloud never got, most often someone taken off the crew before
          a signature or photo taken with no signal ever had a chance to
          upload. %1$s is the company the work belongs to. -->
-    <string name="data_ownership_held_work">This phone still holds work that never reached %1$s: %2$d job(s), %3$d photo(s). Ask the owner to put you back on the crew, then sync. Nothing is deleted until it has.</string>
+    <string name="data_ownership_held_work">This phone still holds work that never reached %1$s: %2$d job(s), %3$d photo(s), %4$d shift(s). Ask the owner to put you back on the crew, then sync. Nothing is deleted until it has.</string>
     <string name="onb_update_needed">Update needed</string>
     <string name="onb_new_version_available">New version available</string>
     <string name="onb_version_label">Version %1$s</string>
@@ -1478,6 +1512,27 @@
     <string name="misc_feedback_send_to_office">Send to the Office</string>
     <string name="misc_feedback_opens_email">This opens your email app with the message ready -- you tap send yourself.</string>
     <string name="misc_feedback_anon_heads_up">Heads up: your email address will still be visible to whoever receives it, since it\'s sent from your own email app.</string>
+    <string name="dur_hours">%1$s hrs</string>
+    <string name="dur_hours_days">%1$s hrs (~%2$s days)</string>
+    <string name="dur_feet">%1$s ft</string>
+    <string name="dur_corner_one">%1$d corner</string>
+    <string name="dur_corner_many">%1$d corners</string>
+    <string name="dur_gate_one">%1$d gate</string>
+    <string name="dur_gate_many">%1$d gates</string>
+    <string name="dur_tree_one">%1$d tree</string>
+    <string name="dur_tree_many">%1$d trees</string>
+    <string name="dur_obstacle_one">%1$d obstacle</string>
+    <string name="dur_obstacle_many">%1$d obstacles</string>
+    <string name="dur_teardown">teardown</string>
+    <string name="sched_plan_one_day">One day of work.</string>
+    <string name="sched_plan_one_day_today">One day. Expected to finish today.</string>
+    <string name="sched_plan_many_days">%1$d days of work.</string>
+    <string name="sched_plan_last_day_today">Day %1$d of %2$d -- expected to finish today.</string>
+    <string name="sched_plan_middle_day_today">Day %1$d of %2$d -- not expected to finish today.</string>
+    <string name="sched_plan_day_of">Day %1$d of %2$d</string>
+    <string name="widget_title">Today\'s jobs</string>
+    <string name="widget_title_count">Today\'s jobs (%1$d)</string>
+    <string name="widget_none">No jobs scheduled today</string>
     <string name="misc_schedule_title">Schedule</string>
     <string name="misc_schedule_view_list">List</string>
     <string name="misc_schedule_view_month">Month</string>
@@ -1522,8 +1577,8 @@
     <string name="misc_crew_untitled_run">Untitled run</string>
     <string name="misc_crew_nothing_measured">Nothing measured for this run yet — check with the office.</string>
     <string name="misc_feet_value">%1$s ft</string>
-    <string name="misc_crew_feet_tall">%1$d ft tall</string>
-    <string name="misc_crew_run_details">%1$d corners · %2$d gate(s) · posts %3$d ft apart</string>
+    <string name="misc_crew_feet_tall">%1$s ft tall</string>
+    <string name="misc_crew_run_details">%1$d corners · %2$d gate(s) · posts %3$s ft apart</string>
     <string name="misc_crew_hours_awaiting">%1$s more hrs waiting to be approved -- not counted yet.</string>
     <string name="misc_crew_works_out_hourly">Works out to $%1$s/hr</string>
     <string name="crew_per_foot_pending_completion">Paid once the job is marked completed. The footage can still change until then.</string>
@@ -1638,7 +1693,7 @@
     <string name="held_work_sign_out_keep">Sign out and keep it on this phone</string>
     <string name="held_work_discard">Discard it and continue</string>
     <string name="held_work_discard_confirm">Discard for good</string>
-    <string name="held_work_discard_warning">This removes the unsynced jobs and photos from this phone. Nothing in the cloud is touched, but this work is not in the cloud. There is no undo.</string>
+    <string name="held_work_discard_warning">This removes the unsynced jobs, photos and hours from this phone. Nothing in the cloud is touched, but this work is not in the cloud. There is no undo.</string>
     <string name="plan_crew">Crew</string>
     <string name="plan_pro">Pro</string>
     <string name="plan_locked_body">Part of the %1$s plan. Upgrade in the office at fenceflowapp.com under Billing, and it switches on here at the next sync.</string>
@@ -1651,6 +1706,7 @@
     <string name="home_see_schedule">See schedule</string>
     <string name="home_last_month">last month %1$s</string>
     <string name="home_jobs">Jobs</string>
+    <string name="home_search_all">Name, address, phone or email</string>
     <string name="home_search_jobs">Search by customer or address</string>
     <string name="home_filter_all">All</string>
     <string name="home_no_matches">No jobs match.</string>

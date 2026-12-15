@@ -283,6 +283,34 @@ class TimeEntrySyncRejectionTest {
         assertNull(workerChangeToSend(fixed, "   "))
     }
 
+    // ---- whose shift it is when the cloud's copy comes back ----
+
+    @Test
+    fun `a shift the office moved to somebody else moves here too`() {
+        assertEquals(9L, workerFromCloud(shift(employeeId = 3L), cloudWorker = 9L))
+        assertEquals("kept as nobody's when it came before the crew list", 9L,
+            workerFromCloud(shift(employeeId = null), cloudWorker = 9L))
+    }
+
+    @Test
+    fun `a cloud that names nobody this phone knows does not take the worker away`() {
+        assertEquals(3L, workerFromCloud(shift(employeeId = 3L), cloudWorker = null))
+    }
+
+    @Test
+    fun `a pick made here and not sent yet stands`() {
+        assertEquals(3L, workerFromCloud(shift(employeeId = 3L).copy(workerChangedAt = now), cloudWorker = 9L))
+    }
+
+    @Test
+    fun `the pull asks for the worker, and only once the crew list is in`() {
+        val sync = java.io.File("src/main/java/com/fenceestimator/app/cloud/EntitySync.kt").readText()
+        assertTrue(sync.contains("employeeId = workerFromCloud(existing, employeeIdBySyncId[row.employeeSyncId])"))
+        val children = sync.substringAfter("val childrenPull = async {").substringBefore("pullJobChildren(")
+        assertTrue("waits for the crew, and not while holding a permit",
+            children.indexOf("crewPull.join()") in 0 until children.indexOf("netGate.withPermit"))
+    }
+
     // ---- the worker PATCH's own refusal rule ----
 
     @Test

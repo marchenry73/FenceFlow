@@ -547,9 +547,7 @@ fun JobDetailScreen(
             // used to be invisible on the handset entirely.
             currentJob.cancelledAt?.let { cancelledAt ->
                 item(key = "cancelled-banner") {
-                    val dateFmt = androidx.compose.runtime.remember {
-                        java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US)
-                    }
+                    val dateFmt = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.DATE)
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
@@ -608,9 +606,8 @@ fun JobDetailScreen(
             customerCancelAsk?.let { asked ->
                 item(key = "cancel-asked-banner") {
                     val onCard = MaterialTheme.colorScheme.onErrorContainer
-                    val day = com.fenceestimator.app.cloud.CloudTime.parseMillis(asked.askedAt)?.let {
-                        java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US).format(java.util.Date(it))
-                    }.orEmpty()
+                    val dateFmt = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.DATE)
+                    val day = com.fenceestimator.app.cloud.CloudTime.parseMillis(asked.askedAt)?.let { dateFmt.format(java.util.Date(it)) }.orEmpty()
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
@@ -638,9 +635,7 @@ fun JobDetailScreen(
 
             if (com.fenceestimator.app.reapproval.needsReapproval(currentJob.reapprovalRequiredAt)) {
                 item(key = "reapproval-banner") {
-                    val dateFmt = androidx.compose.runtime.remember {
-                        java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US)
-                    }
+                    val dateFmt = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.DATE)
                     val dateText = currentJob.reapprovalRequiredAt?.let { dateFmt.format(java.util.Date(it)) } ?: ""
                     Card(
                         modifier = Modifier.fillMaxWidth(),

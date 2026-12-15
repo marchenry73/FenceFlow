@@ -1,5 +1,6 @@
 package com.fenceestimator.app.estimate
 
+import com.fenceestimator.app.R
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.JobStatus
 import org.junit.Assert.assertEquals
@@ -92,7 +93,89 @@ class JobScheduleTest {
         assertFalse(JobSchedule.hasOverrun(done, workday, day(2026, 8, 30)))
     }
 
+    @Test
+    fun `work nobody is going to do is never overrunning`() {
+        assertFalse(JobSchedule.hasOverrun(job(8.0, day(2026, 8, 20), JobStatus.DECLINED), workday, day(2026, 8, 30)))
+        assertFalse(JobSchedule.hasOverrun(job(8.0, day(2026, 8, 20)).copy(cancelledAt = 1L), workday, day(2026, 8, 30)))
+    }
+
+    @Test
+    fun `the short day the clocks go forward is still a day`() {
+        val before = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"))
+            // 14 March 2027 has 23 hours.
+            val long = job(24.0, day(2027, 3, 13))
+            assertEquals(2, JobSchedule.plan(long, workday, day(2027, 3, 14)).dayNumber)
+            assertEquals(3, JobSchedule.plan(long, workday, day(2027, 3, 15)).dayNumber)
+            assertEquals(1, JobSchedule.daysOverrun(job(8.0, day(2027, 3, 14)), workday, day(2027, 3, 15)))
+        } finally {
+            java.util.TimeZone.setDefault(before)
+        }
+    }
+
+    @Test
+    fun `the coming week starts with today`() {
+        val now = day(2026, 8, 20) // nine in the morning
+        fun at(d: Int) = job(8.0, JobSchedule.startOfDay(day(2026, 8, d)))
+        assertFalse(JobSchedule.isInComingWeek(at(19), now))
+        assertTrue(JobSchedule.isInComingWeek(at(20), now))
+        assertTrue(JobSchedule.isInComingWeek(at(26), now))
+        assertFalse(JobSchedule.isInComingWeek(at(27), now))
+        assertFalse(JobSchedule.isInComingWeek(job(8.0, null), now))
+    }
+
+    // ---- what the screens say ----
+
+    @Test
+    fun `the crew is told about today, and only on one of the job's days`() {
+        fun said(hours: Double, on: Int) = JobSchedule.plan(job(hours, day(2026, 8, 20)), workday, day(2026, 8, on)).crewMessage()
+        assertEquals(LocateTicket.Message(R.string.sched_plan_one_day_today), said(6.0, 20))
+        // The day before, and the day after, it is not "expected to finish today".
+        assertEquals(LocateTicket.Message(R.string.sched_plan_one_day), said(6.0, 19))
+        assertEquals(LocateTicket.Message(R.string.sched_plan_one_day), said(6.0, 21))
+        assertEquals(LocateTicket.Message(R.string.sched_plan_many_days, listOf(3)), said(24.0, 19))
+        assertEquals(LocateTicket.Message(R.string.sched_plan_middle_day_today, listOf(2, 3)), said(24.0, 21))
+        assertEquals(LocateTicket.Message(R.string.sched_plan_last_day_today, listOf(3, 3)), said(24.0, 22))
+    }
+
+    @Test
+    fun `a day on the calendar is not called today`() {
+        fun said(hours: Double, on: Int) = JobSchedule.plan(job(hours, day(2026, 8, 20)), workday, day(2026, 8, on)).calendarMessage()
+        assertEquals(LocateTicket.Message(R.string.sched_plan_one_day), said(6.0, 20))
+        assertEquals(LocateTicket.Message(R.string.sched_plan_day_of, listOf(3, 3)), said(24.0, 22))
+    }
+
+    @Test
+    fun `you are back tomorrow only between the first day and the last`() {
+        fun back(on: Int) = JobSchedule.plan(job(24.0, day(2026, 8, 20)), workday, day(2026, 8, on)).crewComesBack
+        assertEquals(listOf(false, true, true, false, false), listOf(19, 20, 21, 22, 23).map(::back))
+        assertFalse(JobSchedule.plan(job(24.0, null), workday).crewComesBack)
+    }
+
+    @Test
+    fun `a day set in the office has no start time, and goes in the calendar at eight`() {
+        val midnight = JobSchedule.startOfDay(day(2026, 8, 20))
+        assertFalse(JobSchedule.hasStartTime(midnight))
+        assertEquals(8, Calendar.getInstance().apply { timeInMillis = JobSchedule.calendarStart(midnight) }.get(Calendar.HOUR_OF_DAY))
+        assertEquals(midnight, JobSchedule.startOfDay(JobSchedule.calendarStart(midnight)))
+        val nine = day(2026, 8, 20)
+        assertTrue(JobSchedule.hasStartTime(nine))
+        assertEquals(nine, JobSchedule.calendarStart(nine))
+    }
+
     // ---- who gets pushed ----
+
+    @Test
+    fun `a customer who said no is not told about a delay`() {
+        val running = job(24.0, day(2026, 8, 20))
+        val all = listOf(
+            running,
+            job(8.0, day(2026, 8, 23), JobStatus.DECLINED).copy(id = 2, customerName = "Said no"),
+            job(8.0, day(2026, 8, 24)).copy(id = 3, customerName = "Real next")
+        )
+        assertEquals("Real next", JobSchedule.nextAffected(running, all, workday)?.customerName)
+    }
 
     @Test
     fun `the next scheduled job is the one affected`() {

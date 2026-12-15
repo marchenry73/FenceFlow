@@ -134,14 +134,15 @@ test('HOA, permit, materials and 811 are independent parallel checks, not steps 
   assert.equal(materials.fix, '#panelMaterials');
 });
 
-test('811 locate has no fix target -- the office has no field for it', () => {
+test('811 locate jumps to the panel that has the ticket number and its dates', () => {
+  assert.match(src, /id="panelHoa"[\s\S]*?id="j_locate_ticket_no"[\s\S]*?id="hoaMsg"/);
   const j = { ...readyJob(), locate_called_at: '2026-08-01T00:00:00Z', locate_expires_at: '2026-09-01T00:00:00Z' };
   const m = jobHeaderModel(j, runs, employees);
   const locate = m.parallel.find(p => p.key === 'locate811');
   assert.equal(locate.item.ok, false);
-  assert.equal(locate.fix, null);
+  assert.equal(locate.fix, '#panelHoa');
   const blockedLocate = m.blocked.find(b => b.label === '811 locate valid');
-  assert.equal(blockedLocate.fix, null);
+  assert.equal(blockedLocate.fix, '#panelHoa');
 });
 
 test('production step tracks production_stage only once the job is sold (ACCEPTED/COMPLETED), and reads not-started before a stage is set', () => {

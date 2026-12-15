@@ -62,6 +62,16 @@ class JobDetailViewModel(
     val pricingTiers: StateFlow<List<PricingTier>> = repository.observePricingTiers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** What the supplier is asked for -- see [supplierOrder]. */
+    internal val supplierOrder: StateFlow<SupplierOrder> = combine(
+        repository.observeJob(jobId),
+        repository.observeFenceRuns(jobId),
+        repository.observeLineItems(jobId),
+        repository.observeFullCatalog()
+    ) { currentJob, runs, items, catalog ->
+        supplierOrder(com.fenceestimator.app.ui.crew.pullSheetOf(currentJob, runs, items, catalog))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SupplierOrder(emptyList(), emptyList()))
+
     /**
      * Everything you have to buy before this job can be finished, WITH THE
      * SALES TAX ON IT: the estimate's material lines, the tax charged on the

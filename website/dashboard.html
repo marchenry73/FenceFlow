@@ -1237,6 +1237,10 @@
           border-bottom:1px solid var(--line);font-size:14px;min-width:0}
   .li-row > :first-child{min-width:0;overflow-wrap:anywhere}
   .li-row > :last-child{flex:none;font-variant-numeric:tabular-nums}
+  /* The same row as something to press: a job on the customer page. */
+  .cust-job{width:100%;min-height:48px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;
+            color:var(--text);font-family:inherit;text-align:left;cursor:pointer}
+  .cust-job:hover{background:var(--paper)}
   .li-total{display:flex;justify-content:space-between;gap:12px;margin-top:9px;font-weight:700;
             font-size:14px;font-variant-numeric:tabular-nums}
   @media(max-width:700px){
@@ -2930,7 +2934,7 @@
         </div>
         <div class="msg" id="jobsMsg"></div>
         <div class="jt">
-          <input type="search" id="jobSearch" data-t="jobSearchPh" placeholder="Search a customer or address"
+          <input type="search" id="jobSearch" data-t="jobSearchPh" placeholder="Search a name, address, phone or email"
                  autocomplete="off" aria-label="Search jobs">
           <div class="chips" id="jobStatusChips"></div>
           <span class="jt-count" id="jobsCount"></span>
@@ -3073,7 +3077,10 @@
 
     <div id="tab-materials" style="display:none">
       <div class="panel">
-        <h2 style="margin-bottom:2px" data-t="matBuyHead">What to buy</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin-bottom:2px" data-t="matBuyHead">What to buy</h2>
+          <button class="btn btn-sm" id="matOrderBtn" type="button" style="display:none" data-t="soOpenBtn">Email a supplier</button>
+        </div>
         <!-- The one line that answers "what is this tab even for". Two tabs
              carried the word materials and neither said which was which. -->
         <p class="sub" style="margin:2px 0 6px;font-style:italic" data-t="matNotCatalogLine">Ordering list, not prices.</p>
@@ -3386,11 +3393,10 @@
              could attach one until this field existed. There is deliberately
              no blank option: the server's time_entry_needs_a_person UPDATE
              branch refuses a blank and refuses anybody outside this company,
-             so offering either would be offering a guaranteed error. No pay
-             rate is shown here -- this sheet is reachable by roles the pay
-             gating hides rates from, and the rate is not the office's to
-             restate anyway (stamp_time_entry_rate rewrites it server-side
-             from the employee record on every write). -->
+             so offering either would be offering a guaranteed error. The pay
+             rate has its own row and its own button, shown only to somebody
+             who may see pay and only once the database has r115: it is never
+             part of Save correction. -->
         <label data-t="fixTimeLabelWorker" for="fixTimeWorker">Who worked it</label>
         <select id="fixTimeWorker"></select>
         <p class="sub" id="fixTimeWorkerNote"></p>
@@ -3402,6 +3408,15 @@
         <input id="fixTimeBreak" type="number" min="0" step="1" data-t="fixTimeBreakPh"
           placeholder="Leave blank — no break recorded">
         <p class="sub" id="fixTimeBreakNote"></p>
+        <div id="fixTimeRateBox" style="display:none">
+          <label data-t="fixTimeLabelRate" for="fixTimeRate">Pay per hour for this shift ($)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="fixTimeRate" type="number" step="0.5" min="0" style="flex:1 1 120px;width:auto">
+            <button class="btn btn-grey" id="fixTimeRateSave" type="button" data-t="fixTimeRateSaveBtn">Change the rate</button>
+          </div>
+          <p class="sub" id="fixTimeRateNote"></p>
+          <div class="msg" id="fixTimeRateMsg"></div>
+        </div>
         <label data-t="fixTimeLabelReason" for="fixTimeReason">Why is it being changed?</label>
         <input id="fixTimeReason" data-t="fixTimeReasonPh" placeholder="Forgot to clock in, was on site at 8:30" maxlength="200">
         <p class="sub" data-t="fixTimeBody">The clock's own times are kept. This records what you changed and why,
@@ -3410,6 +3425,33 @@
         <div style="margin-top:12px;display:flex;gap:8px">
           <button class="btn" id="fixTimeSave" data-t="fixTimeSaveBtn">Save correction</button>
           <button class="btn btn-grey" id="fixTimeCancel" data-t="fixTimeCancelBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- A shift nobody clocked. Kept apart from the sheet above: there is no
+         clock here to correct, and it needs a job as well as a person. -->
+    <div class="sheet" id="addTimeSheet" style="display:none">
+      <div class="sheet-head"><h2 data-t="addTimeHead">Add a missed shift</h2>
+        <button class="btn btn-sm btn-ghost" id="addTimeClose" type="button" data-t="fixTimeCloseBtn">Close</button></div>
+      <div class="sheet-body">
+        <p class="sub" data-t="addTimeBody">For hours nobody clocked. It waits for sign-off like any other shift.</p>
+        <div class="row2">
+          <div><label data-t="fixTimeLabelWorker" for="addTimeWho">Who worked it</label><select id="addTimeWho"></select></div>
+          <div><label data-t="timeFilterJob" for="addTimeJob">Job</label><select id="addTimeJob"></select></div>
+        </div>
+        <div class="row2">
+          <div><label data-t="fixTimeLabelStart" for="addTimeStart">Started</label><input type="datetime-local" id="addTimeStart"></div>
+          <div><label data-t="fixTimeLabelEnd" for="addTimeEnd">Ended</label><input type="datetime-local" id="addTimeEnd"></div>
+        </div>
+        <label data-t="fixTimeLabelBreak" for="addTimeBreak">Unpaid break (minutes)</label>
+        <input id="addTimeBreak" type="number" min="0" step="1" data-t="fixTimeBreakPh" placeholder="Leave blank — no break recorded">
+        <label data-t="addTimeLabelReason" for="addTimeReason">Why is it being added?</label>
+        <input id="addTimeReason" data-t="addTimeReasonPh" placeholder="Phone was dead all day" maxlength="200">
+        <div class="msg" id="addTimeMsg"></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="addTimeSave" type="button" data-t="addTimeSaveBtn">Add shift</button>
+          <button class="btn btn-grey" id="addTimeCancel" type="button" data-t="fixTimeCancelBtn">Cancel</button>
         </div>
       </div>
     </div>
@@ -3455,7 +3497,10 @@
       <div class="chips reptabs" id="timeViewTabs"></div>
 
       <div class="panel" data-tview="entries">
-        <h2 data-t="timeHead">Clock In / Out</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 data-t="timeHead">Clock In / Out</h2>
+          <button class="btn btn-sm btn-grey" id="timeAddBtn" type="button" style="display:none" data-t="addTimeHead">Add a missed shift</button>
+        </div>
         <div class="scroll"><table>
           <thead><tr><th data-t="timeColWho">Who</th><th data-t="timeColJob">Job</th><th data-t="timeColStarted">Started</th><th data-t="timeColEnded">Ended</th><th data-t="timeColHours">Hours</th><th data-t="timeColLabor">Labor cost</th><th data-t="timeColState">Signed off</th><th></th></tr></thead>
           <tbody id="timeRows"></tbody></table></div>
@@ -4906,6 +4951,10 @@
       </div>
       <label data-t="jobLabelAddress" for="j_address">Property address</label><input id="j_address" data-t="jobAddressPh" placeholder="Street, City, ST ZIP">
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
+        <button class="btn btn-sm btn-grey" id="j_customer" type="button" data-t="custOpenBtn">All about this customer</button>
+        <a class="btn btn-sm btn-grey" id="j_call" style="display:none;text-decoration:none" data-t="chaseCall">Call</a>
+        <a class="btn btn-sm btn-grey" id="j_text" style="display:none;text-decoration:none" data-t="chaseText">Text</a>
+        <a class="btn btn-sm btn-grey" id="j_directions" style="display:none;text-decoration:none" target="_blank" rel="noopener noreferrer" data-t="jobDirectionsBtn">Directions</a>
         <button class="btn btn-sm btn-grey" id="j_addr_verify" type="button" data-t="jobVerifyAddrBtn">Verify address</button>
         <span class="sub" id="j_addr_result"></span>
       </div>
@@ -4920,6 +4969,7 @@
           <label for="j_opted_out" data-t="jobOptedOut" style="margin:0">Do not send follow-up emails to this customer</label>
         </div>
         <div id="j_opted_out_when" class="muted" style="font-size:12px;margin-top:2px"></div>
+        <div id="j_review_sent_when" class="muted" style="font-size:12px;margin-top:2px"></div>
         <div><label data-t="jobLabelReferral" for="j_referral_source">How they found us</label><select id="j_referral_source"></select>
           <input id="j_referral_other" style="display:none;margin-top:6px" data-t="refOtherPh" placeholder="Where did they hear about you?"></div>
       </div>
@@ -5046,6 +5096,26 @@
           <option value="UNPAID" data-t="jobOptUnpaid">Unpaid</option><option value="DEPOSIT_PAID" data-t="jobOptDepositPaid">Part paid</option>
           <option value="PAID_IN_FULL" data-t="jobOptPaidFull">Paid in full</option></select></div>
       </div>
+      <!-- Money taken by hand. It adds a payment; nothing here types over the
+           total. Card payments arrive by themselves. -->
+      <button class="btn btn-sm btn-grey" id="payRecOpen" type="button" style="display:none;margin-top:10px" data-t="payRecHead">Record a payment</button>
+      <div id="payRecForm" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+        <h3 style="margin:0 0 4px" data-t="payRecHead">Record a payment</h3>
+        <p class="sub" style="margin:0 0 8px" data-t="payRecBody">For cash, a check or a transfer. It is added to what is already paid. Card payments made through the link are added by themselves.</p>
+        <div class="row2">
+          <div><label data-t="payRecAmount" for="payRecAmount">Amount received ($)</label><input id="payRecAmount" type="number" min="0.01" step="0.01" inputmode="decimal"></div>
+          <div><label data-t="payRecMethod" for="payRecMethod">How it was paid</label><select id="payRecMethod">
+            <option value="CASH" data-t="payRecCash">Cash</option><option value="CHECK" data-t="payRecCheck">Check</option>
+            <option value="BANK_TRANSFER" data-t="payRecBank">Bank transfer</option><option value="OTHER" data-t="payRecOther">Other</option></select></div>
+          <div><label data-t="payRecDate" for="payRecDate">Date received</label><input id="payRecDate" type="date"></div>
+          <div><label data-t="payRecRef" for="payRecRef">Check number or note (optional)</label><input id="payRecRef" type="text" maxlength="200" autocomplete="off"></div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="payRecSave" type="button" data-t="payRecSave">Add payment</button>
+          <button class="btn btn-grey" id="payRecCancel" type="button" data-t="fixTimeCancelBtn">Cancel</button>
+        </div>
+      </div>
+      <div class="msg" id="payRecMsg" role="status"></div>
     </div>
 
     <div class="panel" id="panelQuotePage"><h2 data-t="jobSecQuotePage">Customer quote page</h2>
@@ -5244,6 +5314,12 @@
           <option value="NOT_REQUIRED" data-t="jobOptNotRequired">Not required</option><option value="PENDING" data-t="jobOptPending">Pending</option>
           <option value="APPROVED" data-t="jobOptApproved">Approved</option></select></div>
       </div>
+      <div class="row3" style="margin-top:10px">
+        <div><label data-t="jobLabelLocateTicket" for="j_locate_ticket_no">811 ticket number</label><input id="j_locate_ticket_no" autocomplete="off"></div>
+        <div><label data-t="jobLabelLocateDigAfter" for="j_locate_dig_after">Dig on or after</label><input id="j_locate_dig_after" type="date"></div>
+        <div><label data-t="jobLabelLocateExpires" for="j_locate_expires_at">Ticket expires</label><input id="j_locate_expires_at" type="date"></div>
+      </div>
+      <div class="sub" data-t="jobLabelLocateHint">Copy both dates from the ticket: the wait and how long it lasts differ by state. They count once there is a ticket number, and the crew sees them on the phone.</div>
       <div style="margin-top:10px">
         <label style="display:flex;align-items:center;gap:8px;font-weight:400">
           <input type="checkbox" id="j_locate_not_required" style="width:auto">
@@ -5254,6 +5330,7 @@
       </div>
       <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button class="btn btn-sm" id="hoaSendBtn" data-t="hoaSendBtn">Email HOA details to the customer</button>
+        <button class="btn btn-sm btn-grey" id="hoaSendDirectBtn" type="button" data-t="hoaSendDirectBtn">Email the details to the HOA</button>
         <span class="sub" id="hoaSentNote"></span>
       </div>
       <div class="sub" id="hoaMsg"></div>
@@ -5303,6 +5380,42 @@
      wizAddRun below) and, at equal z-index, the later element in the DOM is
      the one that paints on top -- the same trick the job sheet already
      relies on for its own "Measure from satellite" button. -->
+<!-- One customer: every job, the money and the emails. Over the job sheet and
+     under the compose window, so it stands between the two here. It only
+     reads; each job is still changed on its own sheet. a677. -->
+<div class="overlay" id="custOverlay"><div class="sheet" style="max-width:760px">
+  <div class="sheet-head"><strong id="custTitle" style="min-width:0;overflow-wrap:anywhere"></strong>
+    <button class="btn btn-sm btn-ghost" id="custClose" type="button" data-t="jobCloseBtn">Close</button></div>
+  <div class="sheet-body">
+    <div class="panel">
+      <div id="custContact"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <a class="btn btn-sm btn-grey" id="custCall" style="display:none;text-decoration:none" data-t="chaseCall">Call</a>
+        <a class="btn btn-sm btn-grey" id="custText" style="display:none;text-decoration:none" data-t="chaseText">Text</a>
+        <button class="btn btn-sm btn-grey" id="custEmail" type="button" style="display:none" data-t="jobMailEmailBtn">Email customer</button>
+        <button class="btn btn-sm" id="custNew" type="button" style="display:none" data-t="custNewJob">New job for this customer</button>
+      </div>
+    </div>
+    <div class="panel" id="custMoneyPanel"><h2 data-t="custSecMoney">Money</h2>
+      <div id="custMoney"></div>
+      <h3 style="margin:14px 0 0" data-t="custSecPayments">Payments received</h3>
+      <div id="custPayments"></div>
+    </div>
+    <div class="panel"><h2 data-t="matColJobs">Jobs</h2>
+      <div id="custJobs"></div>
+      <p class="sub" style="margin:8px 0 0" data-t="custHow">Jobs are put together by the phone number or email address written on them.</p>
+    </div>
+    <div class="panel" id="custMaybePanel"><h2 data-t="custSecMaybe">Maybe the same customer</h2>
+      <p class="sub" data-t="custMaybeNote">Same name, or the same phone or email under another name. Not counted above.</p>
+      <div id="custMaybe"></div>
+    </div>
+    <div class="panel" id="custMailPanel"><h2 data-t="searchGroupMail">Email</h2>
+      <p class="sub" id="custMailNote" role="status"></p>
+      <div class="mail-threads jm-rows" id="custMail"></div>
+    </div>
+  </div>
+</div></div>
+
 <!-- Compose, reply and forward. Plain text in; mail-send builds the HTML and
      adds the signature. Attachments go to storage first (mail-files, the
      caller's own outgoing folder -- the only thing a client may write there)
@@ -5520,7 +5633,7 @@
       <label data-t="tplFieldDescription" for="tpl_description">Description</label><input id="tpl_description">
       <div class="row3">
         <div><label data-t="tplFieldColor" for="tpl_color">Colour / finish</label><input id="tpl_color"></div>
-        <div><label data-t="tplFieldHeight" for="tpl_panel_h">Height (ft)</label><input id="tpl_panel_h" type="number" step="0.5"></div>
+        <div id="tpl_panel_h_box"><label data-t="tplFieldHeight" for="tpl_panel_h">Height (ft)</label><input id="tpl_panel_h" type="number" step="0.5"></div>
         <div><label data-t="tplFieldPanelWidth" for="tpl_panel_w">Panel width (ft)</label><input id="tpl_panel_w" type="number" step="0.5"></div>
         <div><label data-t="tplFieldSpacing" for="tpl_spacing">Post spacing (ft)</label><input id="tpl_spacing" type="number" step="0.5"></div>
         <div><label data-t="tplFieldBags" for="tpl_bags">Bags of concrete / post</label><input id="tpl_bags" type="number" step="0.5"></div>
@@ -5673,6 +5786,31 @@
   <div class="sheet-foot">
     <button class="btn btn-grey" id="supDialogRetire" type="button" data-t="catRetireBtn">Retire</button>
     <button class="btn" id="supDialogSave" type="button" data-t="ciSaveBtn">Save</button>
+  </div>
+</div></div>
+
+<!-- An order to a supplier, from Materials > What to buy. It only writes the
+     letter: the ordinary compose window opens with it, and that one sends. -->
+<div class="overlay" id="soOverlay"><div class="sheet" style="max-width:620px">
+  <div class="sheet-head"><strong data-t="soTitle">Order from a supplier</strong>
+    <button class="btn btn-sm btn-ghost" id="soClose" type="button" data-t="ciCloseBtn">Close</button></div>
+  <div class="sheet-body"><div class="msg" id="soMsg"></div>
+    <div class="panel">
+      <label data-t="ciLabelSupplier" for="so_supplier">Supplier</label><select id="so_supplier"></select>
+      <p class="sub" id="soSupplierNote" style="margin:4px 0 0"></p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 4px" data-t="matColJobs">Jobs</h3>
+      <div id="soJobs"></div>
+      <p class="sub" id="soPartial" style="margin:6px 0 0"></p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 4px" data-t="soLinesHead">Materials</h3>
+      <div id="soLines"></div>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn" id="soWrite" type="button" data-t="soWriteBtn">Write the email</button>
   </div>
 </div></div>
 
@@ -5961,7 +6099,7 @@ import {
 } from './js/lib/pay.mjs';
 import {
   FOLLOW_UP_KINDS, DEFAULT_SETTINGS as FOLLOW_UP_DEFAULT_SETTINGS, previewDueFollowUps, dueFollowUp, countSentToday,
-  isQuietHour, approximateUtcOffsetHours,
+  isQuietHour, approximateUtcOffsetHours, balanceWrittenLately,
 } from './js/lib/follow-ups.mjs';
 import {
   MAIL_LIMITS, MAIL_ERROR_KEYS, mailSandboxAttr, buildSrcdoc, sanitizeMailHtml, textToHtml, htmlToPlain,
@@ -5983,6 +6121,8 @@ import {
   buildJobEmail, jobEmailRefusal, JOB_EMAIL_REFUSAL_REASON,
 } from './js/lib/job-emails.mjs';
 import { buildPhotosEmail } from './js/lib/photos-email.mjs';
+import { orderJobs, orderLines, soldBy, qtyWord, buildSupplierOrderEmail } from './js/lib/supplier-order.mjs';
+import { jobsOfCustomer, nextJobFor, firstPhone } from './js/lib/customer-page.mjs';
 import { createCrewChat } from './js/lib/crew-chat.mjs';
 import { buildCancelEmail } from './js/lib/cancel-email.mjs';
 import { soldCosts, profitStatement, keyPoints, keyPointsHtml, statementHtml, mastheadHtml, pageRule } from './js/lib/report-face.mjs';
@@ -6352,6 +6492,8 @@ async function setLang(code) {
   // hours, punch list...). Never its inputs. See repaintJobSheetForLang.
   try { repaintJobSheetForLang(); }
   catch (e) { console.error('setLang: could not redraw the job sheet:', e); }
+  try { paintCustomer(); }
+  catch (e) { console.error('setLang: could not redraw the customer page:', e); }
   // The run editor sits over the job sheet; rebuilt from its edited copy.
   try { runEditRepaintForLang(); }
   catch (e) { console.error('setLang: could not redraw the run editor:', e); }
@@ -7710,7 +7852,9 @@ const AUTOMATION_RULE_DEFS = [
     key: 'materials_missing_scheduled_flag',
     labelKey: 'autoRule4Label',
     detailKey: 'autoRule4Detail',
-    // Exactly the materials_missing attention alert's condition.
+    // The materials_missing attention alert's condition, except that it ends
+    // when the day begins: the server (supabase_automation.sql) checks the
+    // same two dates again and refuses a job that is already today's.
     test: j => !!j.scheduled_date && d(j.scheduled_date) >= new Date()
       && d(j.scheduled_date) < new Date(Date.now() + 7 * 864e5)
       && !['RECEIVED', 'NOT_NEEDED'].includes(j.materials_status || 'NOT_ORDERED')
@@ -8041,7 +8185,20 @@ const FOLLOW_UP_KIND_DEFS = [
   { key: 'drawing_changed', enabledField: 'drawing_changed_enabled',
     delayField: 'drawing_changed_hours', delayUnit: 'hours',
     labelKey: 'fuKindDrawingChanged', delayLabelKey: 'fuDelayHours' },
+  // Up to three letters, a week apart: the days are the wait before the first.
+  { key: 'balance_unpaid', enabledField: 'balance_unpaid_enabled',
+    delayField: 'balance_unpaid_days', delayUnit: 'days',
+    labelKey: 'fuKindBalanceUnpaid', delayLabelKey: 'fuDelayDays' },
 ];
+
+/* What is left to pay on each finished job, by the rule the sender uses. A
+   disputed card payment is left out there too, and so is a customer who was
+   reminded less than a week ago. */
+function owedOnFinishedJobs(){
+  const lately = balanceWrittenLately(followUpLog || [], new Date());
+  return new Map((jobs || []).filter(j => j.status === 'COMPLETED' && !(Number(j.dispute_amount) > 0) && !lately.has(j.sync_id))
+    .map(j => [j.sync_id, stillOwed(j, billableTotalOf(j, anchorOrdersOf(j)))]));
+}
 
 /* The jobs whose customer has not been told that the drawing changed. Null when
    that could not be read: then nobody is counted. One told row is enough, as in
@@ -8072,7 +8229,7 @@ async function loadFollowUpLog(){
   followUpLog = [];
   try {
     const { data, error } = await db.from('follow_up_log')
-      .select('job_sync_id,kind,sent_at').order('sent_at', { ascending: false }).limit(100);
+      .select('job_sync_id,kind,stage_key,sent_at').order('sent_at', { ascending: false }).limit(100);
     if (!error) followUpLog = data || [];
   } catch (e) { /* table not there yet */ }
 }
@@ -8122,7 +8279,7 @@ function renderFollowUps(){
   // empty and looks like nobody needs chasing. That is the state this company
   // was actually in, with three opened-and-unanswered quotes on the books.
   const anyKindOn = FOLLOW_UP_KIND_DEFS.some(def => !!s[def.enabledField]);
-  const untold = untoldDrawingChanges();
+  const untold = untoldDrawingChanges(), owed = owedOnFinishedJobs();
   const stateNote = $('fuStateNote');
   if (stateNote) {
     const warn = s.enabled && !anyKindOn;
@@ -8184,12 +8341,14 @@ function renderFollowUps(){
   // Keyed on job and kind, not on the stage: every stage key these five rules
   // use is a fixed timestamp (quote_viewed_at, quote_approved_at, created_at,
   // and completed_at, which r47's trigger writes once and never moves), so a
-  // pairing that has been sent cannot come due again.
+  // pairing that has been sent cannot come due again. The unpaid balance is the
+  // exception: up to three letters per job, so it goes by the stage.
   //
   // followUpLog holds the most recent 100 rows, so on a company that has sent
   // more than that this can only ever OVER-count, never under -- which is the
   // safe direction for a number somebody is deciding to switch sending on by.
-  const alreadySent = new Set((followUpLog || []).map(r => r.job_sync_id + '|' + r.kind));
+  const alreadySent = new Set((followUpLog || []).map(r =>
+    r.job_sync_id + '|' + (r.kind === 'balance_unpaid' ? r.stage_key : r.kind)));
   // The sender passes over a customer whose request to cancel is waiting (r84),
   // and one whose quote has run out (r83).
   const askedToCancel = new Set(cancelAsks.map(c => c.job_sync_id));
@@ -8200,15 +8359,17 @@ function renderFollowUps(){
     let n = 0;
     for (const j of chasedJobs) {
       if (alreadySent.has(j.sync_id + '|' + def.key)) continue;
-      if (dueFollowUp(j, only, nowForPreview, untold)) n++;
+      const due = dueFollowUp(j, only, nowForPreview, untold, owed);
+      if (due && !alreadySent.has(j.sync_id + '|' + due.stageKey)) n++;
     }
     return n;
   };
 
-  // A saved row without the column is a database r86 has not reached. A switch
-  // that springs back after Save is worse than none, so it is left out.
+  // A saved row without the column is a database r86 (or r113, for the balance)
+  // has not reached. A switch that springs back after Save is worse than none,
+  // so it is left out.
   rowsEl.innerHTML = FOLLOW_UP_KIND_DEFS.filter(def =>
-    def.key !== 'drawing_changed' || def.enabledField in s).map(def => {
+    !['drawing_changed', 'balance_unpaid'].includes(def.key) || def.enabledField in s).map(def => {
     const on = !!s[def.enabledField];
     const delay = s[def.delayField];
     const waiting = waitingFor(def);
@@ -8235,7 +8396,7 @@ function renderFollowUps(){
   // send-follow-ups skips, so the preview cannot show a job the real send
   // would refuse to touch.
   const sentToday = countSentToday(followUpLog, s, nowForPreview);
-  const preview = previewDueFollowUps(chasedJobs, s, nowForPreview, sentToday, untold);
+  const preview = previewDueFollowUps(chasedJobs, s, nowForPreview, sentToday, untold, owed, followUpLog);
   const previewEl = $('fuPreviewRows'), previewEmpty = $('fuPreviewEmpty');
   if (previewEl) {
     previewEl.innerHTML = preview.map(p => {
@@ -8299,6 +8460,11 @@ async function saveFollowUpSettings(){
   // A company saving for the first time, on a database without r86.
   if (p.drawing_changed_enabled && !followUpSettingsReadFailed && !followUpSettings.drawing_changed_enabled) {
     msg('fuMsg', tr('fuDrawingChangedNotReady'), 'err');
+    return;
+  }
+  // The same, on a database without r113.
+  if (p.balance_unpaid_enabled && !followUpSettingsReadFailed && !('balance_unpaid_enabled' in followUpSettings)) {
+    msg('fuMsg', tr('fuBalanceUnpaidNotReady'), 'err');
     return;
   }
   msg('fuMsg', tr('fuSavedMsg'), 'ok');
@@ -10090,13 +10256,19 @@ async function ensureItemsForJobs(syncIds){
   const CHUNK = 150;
   const chunks = [];
   for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK));
+  const before = items;
   const results = await Promise.all(chunks.map(c => pagedRows(() =>
     db.from('estimate_line_items').select('*').is('deleted_at', null).in('job_sync_id', c))));
   const byId = new Map(items.map(x => [x.id, x]));
   const failedIds = new Set();
   results.forEach((res, i) => {
-    if (res.error) chunks[i].forEach(id => failedIds.add(id));
-    else (res.data || []).forEach(x => byId.set(x.id, x));
+    if (res.error) { chunks[i].forEach(id => failedIds.add(id)); return; }
+    // A line this page held and the database no longer has is gone: a phone
+    // that works the materials out again deletes the old ones and adds new,
+    // and an office left open counted both. a673.
+    const asked = new Set(chunks[i]);
+    before.forEach(x => { if (asked.has(x.job_sync_id)) byId.delete(x.id); });
+    (res.data || []).forEach(x => byId.set(x.id, x));
   });
   items = [...byId.values()];
   return { failedIds };
@@ -10285,7 +10457,7 @@ const JOB_COLUMNS = [
   'quote_approved_at','quote_approved_name','quote_approved_without_phone_check','signed_at',
   'signed_linear_feet','final_sign_off_at','permit_number',
   'permit_status','locate_ticket_no','locate_called_at',
-  'locate_expires_at','hoa_name','hoa_email','hoa_approval_status',
+  'locate_dig_after','locate_expires_at','hoa_name','hoa_email','hoa_approval_status',
   'materials_status','materials_note','materials_ordered_at',
   'materials_received_at','material_prices_confirmed_at',
   'production_stage','wizard_step','priced_at','priced_by','pricing_engine_version',
@@ -12064,7 +12236,7 @@ function renderDash(){
   // the list directly beneath it still showed them. The owner read "2
   // Scheduled this week" over a list of three.
   const dayStart=new Date(); dayStart.setHours(0,0,0,0);
-  const in7=new Date(dayStart.getTime()+7*864e5);
+  const in7=new Date(dayStart); in7.setDate(in7.getDate()+7);
   const soon=jobs.filter(j=>!j.cancelled_at&&j.scheduled_date&&d(j.scheduled_date)>=dayStart&&d(j.scheduled_date)<in7);
 
   // A tile only offers a click when the tab it opens is actually there.
@@ -12091,7 +12263,7 @@ function renderDash(){
      over. Nobody clocked in on a working morning is a phone call, not a
      report. */
   const startOfToday = new Date(); startOfToday.setHours(0,0,0,0);
-  const endOfToday = new Date(startOfToday.getTime() + 864e5);
+  const endOfToday = new Date(startOfToday); endOfToday.setDate(endOfToday.getDate() + 1);
   const todaysJobs = jobs.filter(j => !j.cancelled_at && j.scheduled_date
     && d(j.scheduled_date) >= startOfToday && d(j.scheduled_date) < endOfToday);
   const onTheClock = times.filter(t => t.started_at && !t.ended_at);
@@ -12194,7 +12366,7 @@ function renderDash(){
   // 811 locate expired on a job that is not finished. A legal/safety deadline
   // that has already passed -- the sharpest kind of urgent this list has, so
   // it gets the top severity, unlike a quote that has merely gone quiet below.
-  jobs.filter(j=>j.locate_expires_at && d(j.locate_expires_at) < new Date() && j.status!=='COMPLETED')
+  jobs.filter(j=>j.locate_expires_at && d(j.locate_expires_at) < new Date() && !['COMPLETED','DECLINED'].includes(j.status))
     .forEach(j=>items.push({ urgent:true, severity:'critical', text:tr('attnLocateExpired', name(j)), id:j.id, key:'locate_expired:'+j.id, fp:j.locate_expires_at }));
   // Hours waiting for approval.
   const pendingShifts = times.filter(t=>t.ended_at && !t.approved_at && !t.rejected_at).length;
@@ -12355,9 +12527,12 @@ function renderDash(){
   // Scheduled, and nothing ordered. This one is why materials got a column:
   // a crew driving to a job with no posts on the truck is a wasted day for two
   // people plus an apology to a customer who took the morning off.
+  // From the start of today in all three rules here that look ahead: a date is
+  // kept as its midnight, so "later than now" went quiet on the morning itself.
   if (alertOn('materials_missing')) jobs.filter(j => j.scheduled_date
-                   && d(j.scheduled_date) >= new Date(nowMs)
+                   && d(j.scheduled_date) >= dayStart
                    && d(j.scheduled_date) < new Date(nowMs + 7*864e5)
+                   && !['COMPLETED','DECLINED'].includes(j.status)
                    && !['RECEIVED','NOT_NEEDED'].includes(j.materials_status || 'NOT_ORDERED'))
     .forEach(j => items.push({ urgent: true, severity:'critical',
       text: tr('alertTxtMaterialsMissing', d(j.scheduled_date).toLocaleDateString(dateLocale()),
@@ -12419,13 +12594,13 @@ function renderDash(){
   // is not "materials missing" -- it is the day itself with nobody booked to
   // show up.
   if (alertOn('unassigned_scheduled')) jobs.filter(j => j.scheduled_date
-                   && d(j.scheduled_date) >= new Date(nowMs)
+                   && d(j.scheduled_date) >= dayStart
                    // The lead is stored by sync id, and extra crew live in
                    // job_assignments. This read assigned_employee_id, a
                    // column nothing writes, so every future job said nobody
                    // was booked on it.
                    && !jobHasCrew(j, jobAssignments, sid => workerBySync(sid)?.is_active === false)
-                   && j.status !== 'DECLINED')
+                   && !['COMPLETED','DECLINED'].includes(j.status))
     .forEach(j => items.push({ urgent:true, severity:'critical',
       text: tr('alertTxtUnassignedScheduled', d(j.scheduled_date).toLocaleDateString(dateLocale()), name(j)),
       id: j.id, key:'unassigned_scheduled:'+j.id, fp:j.scheduled_date }));
@@ -12569,7 +12744,7 @@ function renderDash(){
   // same question: is there anything unready about the job the truck is
   // headed to this week.
   if (alertOn('locate_never_requested')) jobs.filter(j => j.scheduled_date
-                   && d(j.scheduled_date) >= new Date(nowMs)
+                   && d(j.scheduled_date) >= dayStart
                    && d(j.scheduled_date) < new Date(nowMs + 7*864e5)
                    && !j.locate_called_at && !String(j.locate_ticket_no || '').trim()
                    // r57: and nobody has said the job needs no locate.
@@ -12578,7 +12753,7 @@ function renderDash(){
                    // stays on the schedule, and the only way out is muting
                    // the alert for every job at once.
                    && !j.locate_not_required
-                   && j.status !== 'DECLINED')
+                   && !['COMPLETED','DECLINED'].includes(j.status))
     .forEach(j => items.push({ urgent:true, severity:'critical',
       text: tr('alertTxtLocateNeverRequested', d(j.scheduled_date).toLocaleDateString(dateLocale()), name(j)),
       id: j.id, key:'locate_never_requested:'+j.id, fp:j.scheduled_date }));
@@ -12633,10 +12808,10 @@ function renderDash(){
                    && j.production_stage && j.production_stage !== 'DONE'
                    && !['COMPLETED','DECLINED'].includes(j.status))
     .forEach(j => {
-      const spanDays = Math.max(1, Math.ceil(Number(j.estimated_duration_hours) / 8));
-      const dueBy = new Date(d(j.scheduled_date).getTime() + spanDays * 864e5);
-      if (dueBy >= new Date(nowMs)) return;
-      const overDays = Math.floor((nowMs - dueBy.getTime()) / 864e5);
+      // The calendar's own days, which skip Sundays: two days' work begun on a
+      // Saturday ends on Monday, and was called late while the crew was there.
+      const overDays = Math.round((dayStart - jobSiteDays(j, 400).pop()) / 864e5);
+      if (overDays < 1) return;
       items.push({ urgent:true, severity:'warn',
         text: tr('alertTxtJobOverrun', overDays, name(j)),
         id: j.id, key:'job_overrun:'+j.id, fp:j.production_stage+'|'+j.scheduled_date });
@@ -13279,7 +13454,7 @@ async function renderProcurement(){
     // "Needed by Not scheduled".
     const needLabel = r.neededBy ? ` data-label="${esc(tr('matColNeededBy'))}"` : '';
     return `<tr><td class="mb-item">${esc(r.description)}</td><td class="mb-unit">${esc(r.unit)}</td>`
-      + `<td class="mb-qty">${r.qty}</td><td class="mb-need"${needLabel}>${neededByHtml}</td>`
+      + `<td class="mb-qty">${Number(r.qty.toFixed(2))}</td><td class="mb-need"${needLabel}>${neededByHtml}</td>`
       + `<td class="mb-jobs" data-label="${esc(tr('matColJobs'))}">${esc(jobNames.join(', '))}</td></tr>`;
   }).join('');
   if (!rows.length && !noList.length) $('materialsBuyEmpty').style.display = 'block';
@@ -13303,6 +13478,138 @@ async function renderProcurement(){
     return `<tr><td class="mj-name">${esc(name)}</td><td class="mj-date"${dateLabel}>${scheduledHtml}</td>`
       + `<td class="mj-status">${esc(statusLabel)}</td><td class="mj-items">${itemsLabel}</td></tr>`;
   }).join('');
+}
+
+/* ---------- the order to a supplier ----------
+   Only jobs with nothing ordered yet: "What to buy" also lists what is ordered
+   and not here, and asking for that again would buy it twice. Nothing is sent
+   from here, and no job changes until somebody says so after the send. */
+let matOrder = null;   // { jobs: orderJobs() rows, on: Set of job ids, ticks: Map line key -> bool }
+
+function soWhen(j){
+  const when = d(j.scheduled_date), today = new Date(); today.setHours(0, 0, 0, 0);
+  return when && when >= today ? when : null;   // a day that has passed is no date to ask a supplier for
+}
+const soJobName = j => j.customer_name || j.address || tr('matUntitledJob');
+
+async function openSupplierOrder(){
+  if (!canUseMail) return;
+  const btn = $('matOrderBtn');
+  btn.disabled = true;
+  try {
+    const sold = jobs.filter(j => j.status === 'ACCEPTED' && !j.cancelled_at && !askedToCancel(j)
+      && (j.materials_status || 'NOT_ORDERED') === 'NOT_ORDERED');
+    const { failedIds } = await ensureItemsForJobs(sold.map(j => j.sync_id));
+    const unread = sold.filter(j => failedIds.has(j.sync_id));
+    const rows = orderJobs(sold.filter(j => !failedIds.has(j.sync_id)), items, runs, r => Number(r.manual_linear_feet) > 0
+      || decodeRunPoints(r.points_encoded).length >= 2 || decodeRunGates(r.gates_encoded).length > 0)
+      .sort((a, b) => (soWhen(a.job) || Infinity) - (soWhen(b.job) || Infinity) || 0);
+    const unreadText = unread.length ? tr(unread.length === 1 ? 'matCouldNotLoadSing' : 'matCouldNotLoadPlur', unread.length)
+      + tr('matCouldNotLoadSuffix', unread.map(soJobName).join(', ')) : '';
+    if (!rows.length) return msg('materialsMsg', unreadText || tr('soNothing'), unreadText ? 'err' : 'info');
+    // A drawing the customer has not agreed to yet may still change what is bought.
+    matOrder = { jobs: rows, on: new Set(rows.filter(x => !x.changed).map(x => x.job.sync_id)), ticks: new Map() };
+    const live = manufacturers.filter(m => !m.deleted_at);
+    $('so_supplier').innerHTML = `<option value="">${esc(tr('soOtherSupplier'))}</option>`
+      + live.map(m => `<option value="${esc(m.sync_id)}">${esc(m.name)}</option>`).join('');
+    const asked = [...new Set(rows.map(x => x.job.preferred_manufacturer_sync_id || ''))];
+    const pick = asked.length === 1 && live.some(m => m.sync_id === asked[0]) ? asked[0] : live.length === 1 ? live[0].sync_id : '';
+    $('so_supplier').value = pick;
+    msg('soMsg', unreadText, unreadText ? 'err' : '');
+    paintSupplierOrder();
+    $('soOverlay').classList.add('on');
+  } catch (e) {
+    msg('materialsMsg', tr('errNetwork'), 'err');
+  } finally { btn.disabled = false; }
+}
+function closeSupplierOrder(){ $('soOverlay').classList.remove('on'); matOrder = null; }
+
+/* What is on the order right now: the ticked jobs, and every line they need
+   with whether it is ticked. */
+function supplierOrderNow(){
+  const chosen = matOrder.jobs.filter(x => matOrder.on.has(x.job.sync_id));
+  const supplierId = $('so_supplier').value;
+  const lines = orderLines(chosen.map(x => x.job), items, runs, catalog)
+    .map(l => ({ ...l, on: matOrder.ticks.get(l.key) ?? soldBy(l, supplierId) }));
+  return { chosen, lines, supplier: manufacturers.find(m => m.sync_id === supplierId) || null };
+}
+
+function paintSupplierOrder(){
+  const { chosen, lines, supplier } = supplierOrderNow();
+  // A label on this page is small grey capitals; a product's name is read as it is written.
+  const row = (attr, on, text, sub) => `<label style="display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--text)">
+    <input type="checkbox" ${attr} style="width:auto;flex:none"${on ? ' checked' : ''}>
+    <span style="min-width:0;overflow-wrap:anywhere">${esc(text)}${sub ? `<span class="sub" style="display:block;margin:0">${esc(sub)}</span>` : ''}</span></label>`;
+  $('soSupplierNote').textContent = supplier && String(supplier.email || '').trim() ? supplier.email : tr('soNoEmail');
+  $('soJobs').innerHTML = matOrder.jobs.map(x => {
+    const when = soWhen(x.job);
+    return row(`data-so-job="${esc(x.job.sync_id)}"`, matOrder.on.has(x.job.sync_id), soJobName(x.job),
+      [when ? when.toLocaleDateString(dateLocale()) : tr('matNotScheduled'), x.changed ? tr('soChanged') : ''].filter(Boolean).join(' · '));
+  }).join('');
+  const partial = chosen.filter(x => x.partial).map(x => soJobName(x.job));
+  $('soPartial').textContent = partial.length ? tr('soPartial', partial.join(', ')) : '';
+  $('soLines').innerHTML = lines.length ? lines.map(l => {
+    const others = l.on ? [] : l.suppliers.map(manufacturerName).filter(Boolean);
+    return row(`data-so-line="${esc(l.key)}"`, l.on, `${l.name}: ${qtyWord(l.qty)} ${l.unit}`.trim(), others.join(', '));
+  }).join('') : `<div class="empty">${esc(tr('soPickJob'))}</div>`;
+  $('soWrite').disabled = !lines.some(l => l.on);
+}
+
+function tickSupplierOrder(e){
+  const { soJob, soLine } = e.target.dataset;
+  if (!matOrder || (soJob === undefined && soLine === undefined)) return;
+  if (soLine !== undefined) matOrder.ticks.set(soLine, e.target.checked);
+  else if (e.target.checked) matOrder.on.add(soJob);
+  else matOrder.on.delete(soJob);
+  paintSupplierOrder();
+  // The redraw replaced this box; a keyboard stays where it was.
+  const same = soLine !== undefined ? '[data-so-line]' : '[data-so-job]';
+  const box = [...document.querySelectorAll(`#soOverlay ${same}`)]
+    .find(b => soLine !== undefined ? b.dataset.soLine === soLine : b.dataset.soJob === soJob);
+  if (box) box.focus();
+}
+
+async function writeSupplierOrder(){
+  const o = matOrder, btn = $('soWrite');
+  if (!canUseMail || !o || btn.disabled) return;
+  const { chosen, lines, supplier } = supplierOrderNow();
+  const on = lines.filter(l => l.on);
+  if (!on.length) return;
+  btn.disabled = true;
+  try {
+    const facts = await quoteSendCompanyFacts();
+    if (matOrder !== o) return;   // closed while the two rows loaded
+    if (!facts.companyName) return msg('soMsg', tr('jobPhotosNoCompany'), 'err');
+    const words = when => when ? when.toLocaleDateString(dateLocale()) : '';
+    const soonest = chosen.map(x => soWhen(x.job)).filter(Boolean).sort((a, b) => a - b)[0];
+    const email = buildSupplierOrderEmail({ companyName: facts.companyName, companyPhone: facts.companyPhone,
+      template: facts.orderTemplate, lines: on, neededBy: words(soonest),
+      jobs: chosen.map(({ job }) => ({ customerName: job.customer_name, address: job.address, date: words(soWhen(job)) })) }, LANG);
+    closeSupplierOrder();
+    await openCompose({ to: (supplier && supplier.email) || '', subject: email.subject, body: email.text,
+      jobSyncId: chosen.length === 1 ? chosen[0].job.sync_id : null, notice: canEdit() ? tr('soNotice') : '',
+      supplierOrderFor: { ids: chosen.map(x => x.job.sync_id), names: chosen.map(x => soJobName(x.job)).join(', '),
+        left: lines.length - on.length } });
+  } catch (e) {
+    msg(matOrder === o ? 'soMsg' : 'materialsMsg', tr('errNetwork'), 'err');
+  } finally { btn.disabled = false; }
+}
+
+/* Called by composeSent(), so only once the letter is known to have gone. A
+   question and never automatic: a supplier may say no, and "Ordered" counts
+   against a customer who cancels. */
+async function offerMarkOrdered(o){
+  if (!canEdit() || !await ask({ title: tr('soMarkQ'), confirmLabel: tr('soMarkYes'),
+    body: o.names + (o.left ? '\n\n' + tr(o.left === 1 ? 'soMarkLeftOne' : 'soMarkLeft', o.left) : '') })) return;
+  let said = tr('soMarkFailed');
+  try {
+    // Only where it still says so: somebody may have moved it on meanwhile.
+    const { data, error } = await db.from('jobs').update({ materials_status: 'ORDERED' })
+      .eq('company_id', profile.company_id).in('sync_id', o.ids).eq('materials_status', 'NOT_ORDERED').select('sync_id');
+    if (!error && (data || []).length === o.ids.length) said = '';
+    await loadAll();
+  } catch (e) { /* said below */ }
+  msg('materialsMsg', said || tr('soMarked', o.names), said ? 'err' : 'ok');
 }
 
 /* ---------- chase list: rank open sales work by value x time waiting ----
@@ -13556,6 +13863,156 @@ async function renderChase(){
     }));
 }
 
+/* ---------- one customer: every job, the money, the emails ----------
+   Read only, and every figure comes from the functions the job sheet uses, so
+   the two cannot disagree. Which jobs are one customer's: customer-page.mjs. */
+const CUST_MAIL_JOBS = 12;   // one question to the server per job
+let custPage = null;   // { job, mail: rows or null while reading, mailMissed, paid: null | true | false }
+
+const custJobName = j => j.address || j.customer_name || tr('jobUntitled');
+
+async function openCustomer(job){
+  if (!job) return;
+  const page = custPage = { job, mail: null, mailMissed: false, paid: null };
+  paintCustomer();
+  $('custOverlay').classList.add('on');
+  const { sure } = jobsOfCustomer(job, jobs);
+  const reads = [];
+  if (canSeeMoney()) reads.push(ensureFullPayments().catch(() => false).then(ok => { page.paid = ok; }));
+  if (canUseMail) reads.push(loadCustomerMail(page, sure));
+  // Each part is drawn as it arrives; a slow mailbox does not hold up the money.
+  await Promise.all(reads.map(r => r.then(() => { if (custPage === page) paintCustomer(); })));
+}
+function closeCustomer(){ $('custOverlay').classList.remove('on'); custPage = null; }
+
+async function loadCustomerMail(page, sure){
+  const seen = new Map();
+  await Promise.all(sure.filter(j => j.sync_id).slice(0, CUST_MAIL_JOBS).map(async j => {
+    try {
+      const { data, error } = await db.rpc('mail_for_job', { p_job_sync_id: j.sync_id, p_limit: 30 });
+      if (error) page.mailMissed = true;
+      else (data || []).forEach(t => seen.set(t.id, t));
+    } catch (e) { page.mailMissed = true; }
+  }));
+  page.mail = [...seen.values()].sort((a, b) => stampMs(b.last_message_at) - stampMs(a.last_message_at));
+}
+
+/** The customer's money over these jobs. A quote nobody accepted is not owed,
+    and a cancelled job counts for the part that was kept. */
+function customerMoney(list){
+  const sum = (rows, f) => rows.reduce((s, j) => s + (Number(f(j)) || 0), 0);
+  const sold = list.filter(j => j.status === 'ACCEPTED' || j.status === 'COMPLETED');
+  return { sold: sum(sold, owedAgainstOf), paid: sum(list, netPaid),
+    owed: sum(sold, j => stillOwed(j, owedAgainstOf(j))), refund: sum(list, cancelledRefundDueOf),
+    quoted: sum(list.filter(j => j.status === 'SENT' && !j.cancelled_at), contractTotalOf) };
+}
+
+function paintCustomer(){
+  if (!custPage) return;
+  // The row as it is now: a reload behind this sheet makes new ones.
+  const job = custPage.job = jobs.find(j => j.id === custPage.job.id) || custPage.job;
+  const seeMoney = canSeeMoney();
+  const { sure, maybe } = jobsOfCustomer(job, jobs);
+  const who = nextJobFor(job, sure);
+  const distinct = key => [...new Set(sure.map(j => String(j[key] || '').trim()).filter(Boolean))];
+  $('custTitle').textContent = who.customer_name || tr('jobUntitled');
+  $('custContact').innerHTML = [
+    distinct('customer_name').filter(n => n !== who.customer_name).join(' · '),
+    distinct('phone').join(' · '), distinct('email').join(' · '),
+  ].filter(Boolean).map(t => `<div style="overflow-wrap:anywhere">${esc(t)}</div>`).join('')
+    + (who.phone || who.email ? '' : `<div class="sub">${esc(tr('custNoContact'))}</div>`);
+  const tel = firstPhone(who.phone);
+  for (const [id, scheme] of [['custCall', 'tel:'], ['custText', 'sms:']]) {
+    if (tel) $(id).href = scheme + tel; else $(id).removeAttribute('href');
+    $(id).style.display = tel ? '' : 'none';
+  }
+  $('custEmail').style.display = canUseMail && parseAddressList(who.email).ok.length ? '' : 'none';
+  $('custNew').style.display = canEdit() ? '' : 'none';
+
+  const row = (left, sub, right) => `<div class="li-row"><span>${esc(left)}${sub ? `<span class="sub" style="display:block;margin:0">${esc(sub)}</span>` : ''}</span><span>${esc(right)}</span></div>`;
+  $('custMoneyPanel').style.display = seeMoney ? '' : 'none';
+  if (seeMoney) {
+    const m = customerMoney(sure);
+    $('custMoney').innerHTML = row(tr('custSold'), '', money(m.sold)) + row(tr('jobColPaid'), '', money(m.paid))
+      + row(tr('custOwed'), '', money(m.owed))
+      + (m.refund > 0.005 ? row(tr('custRefund'), '', money(m.refund)) : '')
+      + (m.quoted > 0.005 ? row(tr('custQuoted'), '', money(m.quoted)) : '');
+    const bySync = new Map(sure.map(j => [j.sync_id, j]));
+    const how = { CASH: 'payRecCash', CHECK: 'payRecCheck', BANK_TRANSFER: 'payRecBank', OTHER: 'payRecOther' };
+    const got = payments.filter(p => bySync.has(p.job_sync_id)).sort((a, b) => stampMs(b.received_at) - stampMs(a.received_at));
+    $('custPayments').innerHTML = (custPage.paid === false ? `<p class="sub">${esc(tr('custPaymentsMissed'))}</p>` : '')
+      + got.map(p => row(day(p.received_at) + (p.method ? ' · ' + (how[p.method] ? tr(how[p.method]) : bizPretty(p.method)) : ''),
+        [custJobName(bySync.get(p.job_sync_id)), p.reference].filter(Boolean).join(' · '), money(p.amount))).join('')
+      || `<p class="sub">${esc(tr(custPage.paid === null ? 'loadingSection' : 'custNoPayments'))}</p>`;
+  }
+
+  const jobRow = j => {
+    const owed = seeMoney && (j.status === 'ACCEPTED' || j.status === 'COMPLETED') ? stillOwed(j, owedAgainstOf(j)) : 0;
+    const name = String(j.customer_name || '').trim();
+    const sub = [j.address && name !== who.customer_name ? name : '', day(j.scheduled_date || j.created_at),
+      owed > 0.005 ? tr('custJobOwed', money(owed)) : ''].filter(Boolean).join(' · ');
+    return `<button type="button" class="li-row cust-job" data-custjob="${esc(String(j.id))}">`
+      + `<span>${esc(custJobName(j))}<span class="sub" style="display:block;margin:0">${esc(sub)}</span></span>`
+      + `<span style="text-align:right">${seeMoney ? esc(money(contractTotalOf(j) || 0)) + '<br>' : ''}`
+      + `<span class="pill ${j.cancelled_at ? 'no' : esc(j.status)}">${esc(j.cancelled_at ? tr('jobCancelledBadge') : jobStatusLabel(j.status))}</span></span></button>`;
+  };
+  $('custJobs').innerHTML = sure.map(jobRow).join('');
+  $('custMaybePanel').style.display = maybe.length ? '' : 'none';
+  $('custMaybe').innerHTML = maybe.map(jobRow).join('');
+
+  $('custMailPanel').style.display = canUseMail ? '' : 'none';
+  const mail = custPage.mail;
+  $('custMailNote').textContent = [custPage.mailMissed ? tr('custMailMissed') : '',
+    sure.length > CUST_MAIL_JOBS ? tr('custMailSome', CUST_MAIL_JOBS) : ''].filter(Boolean).join(' ');
+  $('custMail').innerHTML = mail && mail.length ? mail.map(jobMailRowHtml).join('')
+    : mail && custPage.mailMissed ? '' : `<div class="empty" style="padding:12px">${esc(tr(mail ? 'custNoMail' : 'loadingSection'))}</div>`;
+}
+
+/* The job sheet underneath has no guard of its own, so leaving it is asked
+   about here. True when the way is free. */
+async function leaveForCustomer(){
+  if ($('jobOverlay').classList.contains('on') && jobSheetEdited() && !await ask({ title: tr('jobMailLeaveQ'),
+    body: tr('custLeaveBody'), confirmLabel: tr('jobMailLeaveBtn'), danger: true })) return false;
+  closeCustomer();
+  $('jobOverlay').classList.remove('on');
+  return true;
+}
+
+async function openCustomerJob(id){
+  if (openJob && String(openJob.id) === String(id) && $('jobOverlay').classList.contains('on')) return closeCustomer();
+  if (await leaveForCustomer()) showJob(id);
+}
+
+async function openCustomerThread(id){
+  if (!canUseMail || !id || !await leaveForCustomer()) return;
+  switchTab('mail');
+  openMailThread(id);
+}
+
+async function newJobForCustomer(){
+  if (!custPage || !canEdit()) return;
+  const next = nextJobFor(custPage.job, jobsOfCustomer(custPage.job, jobs).sure);
+  if (await leaveForCustomer()) openWizard(null, { who: next });
+}
+
+function emailCustomer(){
+  if (!custPage || !canUseMail) return;
+  const to = parseAddressList(nextJobFor(custPage.job, jobsOfCustomer(custPage.job, jobs).sure).email).ok;
+  // Tied to no job: which of several it is about is not known here.
+  if (to.length) openCompose({ to: to.join(', ') });
+}
+
+$('j_customer').addEventListener('click', () => openCustomer(openJob));
+$('custClose').addEventListener('click', closeCustomer);
+$('custOverlay').addEventListener('click', e => {
+  if (e.target.id === 'custOverlay') return closeCustomer();
+  const hit = e.target.closest('[data-custjob]'), thread = e.target.closest('[data-jobthread]');
+  if (hit) openCustomerJob(hit.dataset.custjob);
+  else if (thread) openCustomerThread(thread.dataset.jobthread);
+});
+$('custNew').addEventListener('click', newJobForCustomer);
+$('custEmail').addEventListener('click', emailCustomer);
+
 /* ---------- jobs ---------- */
 /* How the jobs list is being looked at. Sorting defaults to what is coming
    up rather than to the order Postgres happened to return, which was
@@ -13574,7 +14031,7 @@ const JOB_STATUS_KEYS = { DRAFT:'jobStatusDraft', SENT:'jobStatusSent', ACCEPTED
   COMPLETED:'jobStatusCompleted', DECLINED:'jobStatusDeclined' };
 function jobStatusLabel(st){ return JOB_STATUS_KEYS[st] ? tr(JOB_STATUS_KEYS[st]) : st; }
 
-/* The four views, each decided by data the job already carries.
+/* The views, each decided by data the job already carries.
    Status answers "where is this in the sales process". These answer "what am I
    doing this week", which is a different question and the one he opens this
    table to ask. They stack with status rather than replacing it: Blocked AND
@@ -13585,23 +14042,39 @@ function jobStatusLabel(st){ return JOB_STATUS_KEYS[st] ? tr(JOB_STATUS_KEYS[st]
    disagree with the phone's the first time one of them changed. */
 function jobMatchesView(j){
   if (jobView.view === 'ALL') return true;
+  if (jobView.view === 'CANCELLED') return !!j.cancelled_at;
+  // Money, not work: a cancelled job can still owe the part that was kept.
+  if (jobView.view === 'OWED') return jobOwedOf(j) > 0.005;
   // Every other view is work to do, and a cancelled job has none left.
   if (j.cancelled_at) return false;
+  if (jobView.view === 'NOCREW') return jobLacksCrew(j);
   if (jobView.view === 'BLOCKED') return !!j.blocked_at;
   if (jobView.view === 'UNSCHEDULED') return !j.scheduled_date;
   if (!j.scheduled_date) return false;
   const start = new Date(); start.setHours(0,0,0,0);
   const when = d(j.scheduled_date);
   if (jobView.view === 'TODAY') {
-    return when >= start && when < new Date(start.getTime() + 864e5);
+    return when >= start && when < new Date(new Date(start).setDate(start.getDate() + 1));
   }
   if (jobView.view === 'WEEK') {
     // From the start of today, not from now: a job at 9am today is still this
     // week's work at 2pm, and dropping off the list the moment it starts is
     // how a schedule view loses the thing you are standing in front of.
-    return when >= start && when < new Date(start.getTime() + 7 * 864e5);
+    return when >= start && when < new Date(new Date(start).setDate(start.getDate() + 7));
   }
   return true;
+}
+
+/* What is still to come in on one job, by the customer page's own rule: a
+   quote nobody accepted owes nothing. */
+function jobOwedOf(j){ return customerMoney([j]).owed; }
+
+/* On the calendar from today on with nobody booked: the same jobs the "no
+   crew" warning names. */
+function jobLacksCrew(j){
+  if (!j.scheduled_date || j.cancelled_at || ['COMPLETED','DECLINED'].includes(j.status)) return false;
+  return d(j.scheduled_date) >= new Date(new Date().setHours(0,0,0,0))
+    && !jobHasCrew(j, jobAssignments, sid => workerBySync(sid)?.is_active === false);
 }
 
 function jobsMatching(){
@@ -13610,8 +14083,20 @@ function jobsMatching(){
     if (jobView.status !== 'ALL' && j.status !== jobView.status) return false;
     if (!jobMatchesView(j)) return false;
     if (!q) return true;
-    return ((j.customer_name||'') + ' ' + (j.address||'')).toLowerCase().includes(q);
+    return jobHasText(j, q);
   });
+}
+
+/* What the search box looks in. The app's jobMatchesQuery is the same rule.
+   Something typed as a phone number is compared digit by digit, so dashes and
+   a country code do not matter; from four digits on, or a house number would
+   find half the phone book. */
+function jobHasText(j, q){
+  if ([(j.customer_name||'') + ' ' + (j.address||''), j.email, j.notes]
+    .some(t => (t||'').toLowerCase().includes(q))) return true;
+  if (!/^[\d\s().+-]+$/.test(q)) return false;
+  const digits = s => String(s||'').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  return digits(q).length >= 4 && digits(j.phone).includes(digits(q));
 }
 
 function jobsSorted(list){
@@ -13689,23 +14174,28 @@ function renderJobStatusChips(){
   // nothing in it is left out rather than shown as a zero -- an empty chip is
   // a filter you can only use to see nothing.
   const vcount = f => jobs.filter(j => !j.cancelled_at && f(j)).length;
-  const startOfDay = () => { const x = new Date(); x.setHours(0,0,0,0); return x; };
+  // Days, not 24 hours: the day the clocks go forward has 23.
+  const startOfDay = (n) => { const x = new Date(); x.setHours(0,0,0,0); x.setDate(x.getDate() + n); return x; };
+  const inDays = n => j => !!j.scheduled_date && d(j.scheduled_date) >= startOfDay(0) && d(j.scheduled_date) < startOfDay(n);
   const viewCounts = {
-    TODAY: vcount(j => { if (!j.scheduled_date) return false; const s = startOfDay();
-      const w = d(j.scheduled_date); return w >= s && w < new Date(s.getTime() + 864e5); }),
-    WEEK: vcount(j => { if (!j.scheduled_date) return false; const s = startOfDay();
-      const w = d(j.scheduled_date); return w >= s && w < new Date(s.getTime() + 7 * 864e5); }),
+    TODAY: vcount(inDays(1)),
+    WEEK: vcount(inDays(7)),
     UNSCHEDULED: vcount(j => !j.scheduled_date),
     BLOCKED: vcount(j => !!j.blocked_at),
   };
   const vchip = (v, label, n) =>
     '<button class="chip' + (jobView.view === v ? ' on' : '') + '" data-view="' + v + '">' +
     esc(label) + (n != null ? ' <span class="chip-n">' + n + '</span>' : '') + '</button>';
+  const noCrew = vcount(jobLacksCrew), cancelled = jobs.filter(j => j.cancelled_at).length;
+  const owing = canSeeMoney() ? jobs.filter(j => jobOwedOf(j) > 0.005).length : 0;
   const viewChips = vchip('ALL', tr('jobViewAll'), null)
     + (viewCounts.TODAY ? vchip('TODAY', tr('jobViewToday'), viewCounts.TODAY) : '')
     + (viewCounts.WEEK ? vchip('WEEK', tr('jobViewWeek'), viewCounts.WEEK) : '')
     + (viewCounts.UNSCHEDULED ? vchip('UNSCHEDULED', tr('jobViewUnscheduled'), viewCounts.UNSCHEDULED) : '')
-    + (viewCounts.BLOCKED ? vchip('BLOCKED', tr('jobViewBlocked'), viewCounts.BLOCKED) : '');
+    + (viewCounts.BLOCKED ? vchip('BLOCKED', tr('jobViewBlocked'), viewCounts.BLOCKED) : '')
+    + (noCrew ? vchip('NOCREW', tr('jobViewNoCrew'), noCrew) : '')
+    + (owing ? vchip('OWED', tr('custOwed'), owing) : '')
+    + (cancelled ? vchip('CANCELLED', tr('jobCancelledBadge'), cancelled) : '');
   $('jobStatusChips').innerHTML =
     viewChips + '<span class="chip-sep" aria-hidden="true"></span>' +
     chip('ALL',tr('jobStatusAll'),jobs.length) + present.map(st=>chip(st,jobStatusLabel(st),counts[st])).join('');
@@ -13811,9 +14301,17 @@ function toggleJobSort(key){
   renderJobs();
 }
 $('markContacted').addEventListener('click', markContactedNow);
+$('payRecOpen').addEventListener('click', openPayRec);
+$('payRecSave').addEventListener('click', savePayRec);
+$('payRecCancel').addEventListener('click', resetPayRec);
+$('timeAddBtn').addEventListener('click', openAddTime);
+$('addTimeSave').addEventListener('click', saveAddTime);
+$('addTimeClose').addEventListener('click', closeAddTime);
+$('addTimeCancel').addEventListener('click', closeAddTime);
 $('fixTimeClose').addEventListener('click', closeFixTime);
 $('fixTimeCancel').addEventListener('click', closeFixTime);
 $('fixTimeSave').addEventListener('click', saveFixTime);
+$('fixTimeRateSave').addEventListener('click', saveFixTimeRate);
 
 $('jobSelAll').addEventListener('change', e=>{
   // Acts on what is in front of you, not on every job in the company. A
@@ -13826,16 +14324,30 @@ $('jobSelAll').addEventListener('change', e=>{
 });
 $('jobSelClear').addEventListener('click', ()=>{ jobSel.clear(); renderJobs(); });
 
+/* The first five columns stay first and in this order: somebody may have a
+   spreadsheet that reads them by position. Price and what is owed only for a
+   role that sees them on the page. Status stays what it was on a cancelled
+   job, so the day it was cancelled has its own column. */
+function jobsCsv(list, on){
+  const seeMoney = canSeeMoney();
+  return [
+    ['Customer','Address','Status','Scheduled','Paid','Cancelled','Phone','Email','Crew','Created']
+      .concat(seeMoney ? ['Price','Still owed'] : [], 'Notes'),
+    list.map(j => [
+      j.customer_name||'', j.address||'', j.status||'', on(j.scheduled_date), netPaid(j).toFixed(2),
+      on(j.cancelled_at), j.phone||'', j.email||'',
+      jobCrewList(j, jobAssignments, workerBySync).map(e => e.name||'').filter(Boolean).join(', '),
+      on(j.created_at),
+      ...(seeMoney ? [(contractTotalOf(j)||0).toFixed(2), jobOwedOf(j).toFixed(2)] : []),
+      j.notes||''
+    ])
+  ];
+}
 $('jobBatchCsv').addEventListener('click', ()=>{
   const picked = selectedJobs();
   if(!picked.length) return;
   downloadCsv('fenceflow-jobs.csv',
-    ['Customer','Address','Status','Scheduled','Paid'],
-    picked.map(j=>[
-      j.customer_name||'', j.address||'', j.status||'',
-      j.scheduled_date ? d(j.scheduled_date).toLocaleDateString() : '',
-      netPaid(j).toFixed(2)
-    ]));
+    ...jobsCsv(picked, v => v ? d(v).toLocaleDateString() : ''));
   msg('jobsMsg', tr(picked.length===1?'jobExportedSing':'jobExportedPlur', picked.length), 'ok');
 });
 
@@ -14898,12 +15410,12 @@ function renderEmployees(){
    way to say "invited N days ago" or "has never signed in". What actually
    exists is time_entries, so that is all this reads: whether a shift has
    ever been logged for that person, and how long since the last one. */
-function jobSiteDays(j){
+function jobSiteDays(j, most=15){
   if(!j.scheduled_date) return [];
   const start=d(j.scheduled_date); start.setHours(0,0,0,0);
   const spanDays=Math.max(1,Math.ceil((Number(j.estimated_duration_hours)||0)/8));
   const days=[]; let placed=0, cursor=new Date(start);
-  while(placed<spanDays && placed<15){
+  while(placed<spanDays && placed<most){
     if(cursor.getDay()!==0 || placed===0){ days.push(new Date(cursor)); placed++; }
     cursor.setDate(cursor.getDate()+1);
   }
@@ -14913,12 +15425,15 @@ function jobSiteDays(j){
 function renderCrewAvailability(){
   if(!$('crewFreeRows')) return;
   const today=new Date(); today.setHours(0,0,0,0);
-  const weekEnd=new Date(today.getTime()+7*864e5);
+  const weekEnd=new Date(today); weekEnd.setDate(weekEnd.getDate()+7);
   const active=employees.filter(e=>e.is_active!==false);
   const rows=active.map(e=>{
-    // A cancelled job keeps its date and crew but takes nobody's day (renderCal).
-    const onJobs = e.sync_id ? jobs.filter(j=>j.assigned_employee_sync_id===e.sync_id
-      && !j.cancelled_at && jobSiteDays(j).some(dt=>dt>=today && dt<weekEnd)) : [];
+    // The lead or extra crew, as on the calendar: somebody booked as extra crew
+    // was offered as free all week. A cancelled job keeps its date and crew but
+    // takes nobody's day (renderCal).
+    const onJobs = e.sync_id ? jobs.filter(j=>(j.assigned_employee_sync_id===e.sync_id
+        || openAssignmentsFor(jobAssignments, j.sync_id, 'CREW').some(a=>a.employee_sync_id===e.sync_id))
+      && !j.cancelled_at && j.status!=='DECLINED' && jobSiteDays(j).some(dt=>dt>=today && dt<weekEnd)) : [];
     return {e, onJobs};
   }).sort((a,b)=> (a.onJobs.length>0)-(b.onJobs.length>0) || (a.e.name||'').localeCompare(b.e.name||''));
   $('crewFreeEmpty').style.display = active.length ? 'none' : 'block';
@@ -15075,6 +15590,13 @@ function breakHoursOf(t){ return breakRecorded(t) ? Number(t.break_minutes)/60 :
 // break. Floored at zero so a bad manual entry (caught at save time, but a
 // stale row could still exist) can't produce negative "hours".
 function paidHoursOf(t){ return Math.max(0, hoursOf(t) - breakHoursOf(t)); }
+// What a shift counts for in a report, as in the Business report: its paid
+// hours, waiting or signed off, and nothing once the office has refused it.
+function countedHoursOf(t){ return shiftState(t) === 'rejected' ? 0 : paidHoursOf(t); }
+// What it costs by the hour. The one place a report prices a shift: each used
+// to do it alone, most of them with breaks and refused shifts in it. Somebody
+// paid by the foot costs nothing here; their pay is in perFootCredits.
+function shiftHourCost(t){ return isPerFootShift(t) ? 0 : countedHoursOf(t) * Number(t.hourly_rate || 0); }
 function jobBySync(sid){ return jobs.find(j=>j.sync_id===sid); }
 /* A shift shows the corrected time, with the clock's own time underneath when
    the two differ. Hiding the original would make the correction invisible to
@@ -15173,25 +15695,43 @@ function timesInWholeWeeks(){
    Toggl and ServiceTitan both flag this and nothing here did; there is one
    such pair in the live data today. Computed once per render over the
    shifts in view rather than per row, which would be quadratic on every
-   cell. Only ended shifts: a running one has no end to overlap with. */
+   cell. Only ended shifts: a running one has no end to overlap with.
+
+   The people come from `pool`, but their shifts are compared with `all` of
+   theirs: the other half of a pair is usually on ANOTHER job, so a job
+   filter hid it and the one-press sign-off took the shift as clean. And
+   each is compared with whichever earlier one ran longest, not just the one
+   before it, or the second short shift inside a long one was missed. A shift
+   turned down pays nothing, so it overlaps nothing. a675. */
 let timeOverlapIds = new Set();
-function findTimeOverlaps(pool){
+function findTimeOverlaps(pool){ return overlapsAmong(pool, times); }
+function overlapsAmong(pool, all){
   const ids = new Set();
+  const people = new Set(pool.map(t => blankWorkerId(t.employee_sync_id)).filter(Boolean));
   const byWho = new Map();
-  for (const t of pool) {
-    if (!t.ended_at || !t.employee_sync_id) continue;
-    const list = byWho.get(t.employee_sync_id) || [];
+  for (const t of all) {
+    const who = blankWorkerId(t.employee_sync_id);
+    if (!t.ended_at || !people.has(who) || shiftState(t) === 'rejected') continue;
+    const list = byWho.get(who) || [];
     list.push(t);
-    byWho.set(t.employee_sync_id, list);
+    byWho.set(who, list);
   }
   for (const list of byWho.values()) {
     list.sort((a, b) => d(a.started_at) - d(b.started_at));
-    for (let i = 1; i < list.length; i++) {
-      const prev = list[i - 1], cur = list[i];
+    let prev = list[0];
+    for (const cur of list.slice(1)) {
       if (d(cur.started_at) < d(prev.ended_at)) { ids.add(prev.id); ids.add(cur.id); }
+      if (d(cur.ended_at) > d(prev.ended_at)) prev = cur;
     }
   }
   return ids;
+}
+
+/** How many of these payable shifts are paid on top of another one. Both
+    halves of a pair count: nobody here knows which of the two is wrong. */
+function countPaidTwice(shifts){
+  const ids = overlapsAmong(shifts, times.filter(isPayableShift));
+  return shifts.filter(t => ids.has(t.id)).length;
 }
 
 const TIME_FLAGS = [
@@ -15324,6 +15864,16 @@ async function onDecideShift(syncId, approve){
     // the crew member reads it, and it is what settles a dispute.
     note = window.prompt(tr('timeRejectAsk')) || '';
     if (!note.trim()) return;
+  } else {
+    // Only against hours already signed off: choosing which of two waiting
+    // shifts is the right one is the ordinary way to settle a pair.
+    const who = blankWorkerId(t.employee_sync_id);
+    const other = who && t.ended_at && shiftInTheWay({ ...t, employee_sync_id: who },
+      times.filter(x => x !== t && isPayableShift(x)), new Date());
+    if (other && !await ask({ title: tr('addTimeOverlapTitle'),
+      body: tr('timeSignOverlapBody', shiftWhoName(t), d(other.started_at).toLocaleString(dateLocale()),
+        d(other.ended_at).toLocaleString(dateLocale())),
+      confirmLabel: tr('timeSignBtn'), danger: true })) return;
   }
   msg('timeMsg', tr('timeSignWorking'), 'working');
   const r = await decideShift(t, approve, note);
@@ -15399,13 +15949,15 @@ async function renderTime(){
     // "nobody has said."
     const brk = breakRecorded(t)
       ? '<div class="sub">' + tr('timeBreakNote', t.break_minutes) + '</div>' : '';
-    return `<tr><td>${esc(shiftWhoName(t))}${why}</td>
+    const twice = timeOverlapIds.has(t.id)
+      ? `<div><span class="pill no">${esc(tr('timeOverlapTag'))}</span></div>` : '';
+    return `<tr><td>${esc(shiftWhoName(t))}${twice}${why}</td>
       <td>${esc(j?.customer_name)||'—'}</td>
       <td>${d(t.started_at).toLocaleString(dateLocale())}${wasStart}</td>
       <td>${d(t.ended_at).toLocaleString(dateLocale())}${wasEnd}</td>
       <td class="num">${h.toFixed(2)}${brk}</td><td class="num">${isPerFootShift(t)
         ? `<span class="sub" title="${esc(tr('timePerFootCellTitle'))}">${esc(tr('timePerFootCell'))}</span>`
-        : money(paidHoursOf(t)*(t.hourly_rate||0))}</td>
+        : money(shiftHourCost(t))}</td>
       <td>${(() => {
         const st = shiftState(t);
         if (st === 'approved') return `<span class="pill ok">${esc(tr('timeStateApproved'))}</span>`
@@ -15429,6 +15981,8 @@ async function renderTime(){
   document.querySelectorAll('#timeRows .signshift').forEach(b =>
     b.addEventListener('click', () => onDecideShift(b.dataset.sid, b.dataset.yes === '1')));
 
+  const addBtn = $('timeAddBtn');
+  if (addBtn) addBtn.style.display = canCorrectTime() ? '' : 'none';
   // The one-press path, counted from the shifts actually in view.
   const bar = $('timeApproveBar');
   if (bar) {
@@ -15445,7 +15999,7 @@ async function renderTime(){
   // Paid hours, not clock hours -- see the money column above.
   // Per-foot shifts cost nothing by the hour; their crew's pay is the
   // per-foot credit on each completed job instead.
-  const tc=done.reduce((s,t)=>s+(isPerFootShift(t)?0:paidHoursOf(t)*(t.hourly_rate||0)),0)
+  const tc=done.reduce((s,t)=>s+shiftHourCost(t),0)
     + perFootCredits(jobs, times, employees, runs).reduce((s,c)=>s+c.pay,0);
   $('timeTotals').textContent = done.length
     ? tr('timeTotalsLine', th.toFixed(1), money(tc)) : '';
@@ -15508,9 +16062,10 @@ function renderTimesheet(ot){
   const buckets = new Map();
   for(const t of done){
     const who = shiftWhoName(t);
+    const emp = t.employee_sync_id || who;
     const ws  = weekStart(t.started_at);
-    const key = who + '|' + ws.toISOString().slice(0,10);
-    const b = buckets.get(key) || { who, ws, shifts: [] };
+    const key = emp + '|' + ws.toISOString().slice(0,10);
+    const b = buckets.get(key) || { emp, who, ws, shifts: [] };
     b.shifts.push(t);
     buckets.set(key, b);
   }
@@ -15554,14 +16109,14 @@ function renderTimesheet(ot){
           : '')
         + '</div>';
       }).join('');
-    return { who: b.who, ws: b.ws, days: byDay.size, dayList, reg, otHrs, total,
+    return { emp: b.emp, who: b.who, ws: b.ws, days: byDay.size, dayList, reg, otHrs, total,
       breakMinTotal, anyBreakMissing };
   }).sort((a,b) => b.ws - a.ws || a.who.localeCompare(b.who));
 
-  // Footage credited to per-foot crew, in the same who|week buckets.
+  // Footage credited to per-foot crew, in the same person|week buckets.
   const pfWeeks = perFootByWeek(perFootCredits(jobs, times, employees, runs));
   const pfCell = r => {
-    const c = pfWeeks.get(r.who + '|' + r.ws.toISOString().slice(0,10));
+    const c = pfWeeks.get(r.emp + '|' + r.ws.toISOString().slice(0,10));
     return c ? esc(tr('timesheetFeetCell', fmtFeet(c.feet), c.jobs)) : '—';
   };
   $('timesheetEmpty').style.display = rows.length ? 'none' : 'block';
@@ -15633,13 +16188,17 @@ function weekStart(iso){
 function isPerFootShift(t){
   return (employees.find(e => e.sync_id === t.employee_sync_id) || {}).pay_type === 'PER_FOOT';
 }
-/** Credits bucketed the way the timesheet and pay tables bucket shifts. */
+/** Credits bucketed the way the timesheet and pay tables bucket shifts: by the
+    person's crew record, never their name. Two people called Mike are two
+    people; added together they got overtime neither had worked, and an hourly
+    one lost their pay to a per-foot one. */
 function perFootByWeek(credits){
   const m = new Map();
   credits.forEach(c => {
     if (!c.finishedAt) return;
-    const key = c.who + '|' + weekStart(c.finishedAt).toISOString().slice(0,10);
-    const b = m.get(key) || { who: c.who, ws: weekStart(c.finishedAt), feet: 0, pay: 0, rate: c.rate, jobs: 0 };
+    const emp = c.empSyncId || c.who;
+    const key = emp + '|' + weekStart(c.finishedAt).toISOString().slice(0,10);
+    const b = m.get(key) || { emp, who: c.who, ws: weekStart(c.finishedAt), feet: 0, pay: 0, rate: c.rate, jobs: 0 };
     b.feet += c.share; b.pay += c.pay; b.jobs++;
     m.set(key, b);
   });
@@ -15692,9 +16251,10 @@ function payWeekRows(shifts, pfWeeks, ot){
   const buckets = new Map();
   for (const t of shifts || []) {
     const who = shiftWhoName(t);
+    const emp = t.employee_sync_id || who;
     const ws  = weekStart(t.started_at);
-    const key = who + '|' + ws.toISOString().slice(0,10);
-    const b = buckets.get(key) || { who, ws, hours: 0, rate: 0, rated: 0, shifts: 0 };
+    const key = emp + '|' + ws.toISOString().slice(0,10);
+    const b = buckets.get(key) || { emp, who, ws, hours: 0, rate: 0, rated: 0, shifts: 0 };
     // Estimated pay is what an unpaid break shouldn't be counted in --
     // paidHoursOf(), not hoursOf(), is the whole point of this task.
     const h = paidHoursOf(t);
@@ -15714,7 +16274,7 @@ function payWeekRows(shifts, pfWeeks, ot){
   // Per-foot pay lands in the week the worker's last shift on the finished
   // job fell in. A credit with no shift that week still gets its own row.
   (pfWeeks || new Map()).forEach((c, key) => {
-    const b = buckets.get(key) || { who: c.who, ws: c.ws, hours: 0, rate: 0, rated: 0, shifts: 0 };
+    const b = buckets.get(key) || { emp: c.emp, who: c.who, ws: c.ws, hours: 0, rate: 0, rated: 0, shifts: 0 };
     b.perFoot = true; b.pf = c;
     buckets.set(key, b);
   });
@@ -15724,7 +16284,7 @@ function payWeekRows(shifts, pfWeeks, ot){
       const otHrs = Math.max(0, b.hours - ot.otAfter);
       if (b.perFoot) {
         const pf = b.pf || { feet: 0, pay: 0, rate: 0, jobs: 0 };
-        const emp = employees.find(e => e.name === b.who && e.pay_type === 'PER_FOOT');
+        const emp = employees.find(e => e.sync_id === b.emp);
         const ftRate = pf.rate || Number(emp?.per_foot_rate || 0);
         return { ...b, reg, ot: otHrs, rate: ftRate, perFoot: true, feet: pf.feet, pfJobs: pf.jobs, gross: pf.pay };
       }
@@ -15765,7 +16325,9 @@ function renderPay(ot){
   const noRate = rows.filter(r => !r.rate).length;
   const anyPerFoot = rows.some(r => r.perFoot);
   const usingDefault = ot.otAfter === OT_AFTER_HOURS && ot.otMult === OT_MULTIPLIER;
+  const twice = countPaidTwice(done);
   $('payAssumption').innerHTML =
+    (twice ? '<b>' + esc(tr('payOverlapLine', twice)) + '</b> ' : '') +
     tr('payAssumptionMain', ot.otAfter, ot.otMult) +
     (usingDefault
       ? tr('payAssumptionDefaultSuffix')
@@ -15866,9 +16428,8 @@ function crewChoicesForShift(roster, currentSyncId){
    fail our validation over a value nobody touched.
 
    hourly_rate is deliberately never in the patch. stamp_time_entry_rate
-   rewrites it from the employee record on every write, so a rate sent from
-   here would be a number the server throws away -- and on a screen that must
-   not show rates, a number it should never have held. */
+   decides it, so a rate sent from here would be a number the server throws
+   away. A rate is corrected through set_shift_rate(): see setShiftRate. */
 function planWorkerChange(shift, chosen, roster){
   const now  = blankWorkerId(shift && shift.employee_sync_id);
   const want = blankWorkerId(chosen);
@@ -15932,6 +16493,7 @@ function openFixTime(id){
     : tr('fixTimeBreakNoneRecorded');
   $('fixTimeReason').value = '';
   msg('fixTimeMsg','','');
+  showFixTimeRate(t);
   $('fixTimeSheet').style.display = 'block';
   // The sheet is an inline panel, not an overlay, and it sits above the
   // Reports tab in the document. Opened from the orphan-shifts list over
@@ -16012,6 +16574,163 @@ async function saveFixTime(){
   const timeTab = document.querySelector('.tab[data-tab="time"]');
   if (timeTab && timeTab.style.display !== 'none') switchTab('time');
   msg('timeMsg', attached ? tr('fixTimeWorkerSavedMsg') : tr('fixTimeSavedMsg'), 'ok');
+  await loadAll();
+}
+
+/* ---------- what a shift is paid at ---------- */
+
+/* Since supabase_r115 a shift keeps the rate it was worked at, so a raise does
+   not reach back. A rate typed wrong is put right here instead. Before that SQL
+   is applied the server re-prices a shift on every write and this would be
+   undone by the next one, so nothing is offered until the database says it has
+   it: an empty list changes nothing and is the question. */
+async function canSetShiftRate(){
+  if (!canCorrectTime() || !employeesHavePay || !hasPerm('SEE_PAY')) return false;
+  if (!canSetShiftRate.yes) {
+    try { canSetShiftRate.yes = !(await db.rpc('set_shift_rate', { shift_sync_ids: [], new_rate: 1 })).error; }
+    catch (e) { return false; }
+  }
+  return canSetShiftRate.yes;
+}
+
+/** How many were changed, or why none were. */
+async function setShiftRate(shifts, rate){
+  try {
+    const { data, error } = await db.rpc('set_shift_rate',
+      { shift_sync_ids: shifts.map(t => String(t.sync_id)), new_rate: rate });
+    if (error) return { done: 0, why: plainError(error.message) };
+    return Number(data) > 0 ? { done: Number(data), why: '' } : { done: 0, why: tr('fixTimeNothingChangedErr') };
+  } catch (e) { return { done: 0, why: tr('errNetwork') }; }
+}
+
+async function showFixTimeRate(t){
+  const box = $('fixTimeRateBox');
+  box.style.display = 'none';
+  msg('fixTimeRateMsg', '', '');
+  // Somebody paid by the foot has no hourly pay to correct.
+  if (!t.sync_id || shiftNeedsAWorker(t) || isPerFootShift(t)) return;
+  if (!await canSetShiftRate() || fixingShift !== t) return;   // closed, or another shift by now
+  const rate = Number(t.hourly_rate) || 0;
+  const now = Number((employees.find(e => String(e.sync_id) === blankWorkerId(t.employee_sync_id)) || {}).hourly_rate) || 0;
+  $('fixTimeRate').value = rate || '';
+  $('fixTimeRateNote').textContent = now > 0 && now !== rate
+    ? tr('fixTimeRateNowNote', money(now)) : tr('fixTimeRateNote');
+  box.style.display = 'block';
+}
+
+async function saveFixTimeRate(){
+  const t = fixingShift;
+  if (!t) return;
+  const rate = num($('fixTimeRate').value);
+  if (!(rate > 0)) return msg('fixTimeRateMsg', tr('fixTimeRateRequired'), 'err');
+  const btn = $('fixTimeRateSave');
+  btn.disabled = true;
+  let res;
+  try { res = await setShiftRate([t], rate); } finally { btn.disabled = false; }
+  if (!res.why) { t.hourly_rate = rate; await loadAll(); }
+  // The sheet stays open, so this must not land on the next shift's.
+  if (fixingShift === t) msg('fixTimeRateMsg', res.why || tr('fixTimeRateSaved', money(rate)), res.why ? 'err' : 'ok');
+}
+
+/** After somebody's hourly rate changed: hours they already worked keep the old
+    one. Right for a raise, wrong for a typing mistake, so it asks. Only shifts
+    nobody has decided on yet; a signed-off one is corrected by itself. */
+async function offerNewRate(emp, rate){
+  if (!(rate > 0)) return;
+  const waiting = times.filter(t => t.sync_id && blankWorkerId(t.employee_sync_id) === String(emp.sync_id)
+    && !t.approved_at && !t.rejected_at && Number(t.hourly_rate) > 0 && Number(t.hourly_rate) !== rate);
+  if (!waiting.length || isPerFootShift(waiting[0]) || !await canSetShiftRate()) return;
+  if (!await ask({ title: tr('empRateOldShiftsQ'),
+    body: tr('empRateOldShiftsBody', waiting.length, money(rate)),
+    confirmLabel: tr('empRateOldShiftsBtn') })) return;
+  const res = await setShiftRate(waiting, rate);
+  if (!res.why) await loadAll();
+  showCrewInviteNotice(esc(res.why || tr('empRateOldShiftsDone', res.done, money(rate))), res.why ? 'err' : 'ok');
+}
+
+/* ---------- a shift nobody clocked ---------- */
+
+/* What to send for it, or which refusal to show: { row } or { problem: [key,
+   ...args] }. No rate: the database takes it from the crew record. Not signed
+   off either, so the person who typed it in is not also the one who passed it
+   without looking. */
+function missedShiftOf(form, now){
+  const no = (...problem) => ({ problem });
+  if (!form.who) return no('fixTimeWorkerRequired');
+  if (!form.job) return no('addTimeJobRequired');
+  if (!form.start || !form.end) return no('fixTimeTimesRequired');
+  const start = new Date(form.start), end = new Date(form.end);
+  if (!(end > start)) return no('fixTimeEndAfterStart');
+  if (end - start > 20 * 36e5) return no('fixTimeTooLong');
+  if (end > now) return no('addTimeNotYet');
+  const row = { employee_sync_id: form.who, job_sync_id: form.job,
+    started_at: start.toISOString(), ended_at: end.toISOString(), correction_reason: form.reason.trim() };
+  if (form.brk.trim() !== '') {
+    const brk = Number(form.brk), length = (end - start) / 60000;
+    if (!Number.isInteger(brk) || brk < 0) return no('fixTimeBreakWhole');
+    if (brk > length) return no('fixTimeBreakTooLong', brk, length.toFixed(0));
+    row.break_minutes = brk;
+  }
+  if (row.correction_reason.length < 4) return no('addTimeReasonRequired');
+  return { row };
+}
+
+/* The shift this one would be paid on top of: the same person, at the same
+   time. One still running counts up to now. */
+function shiftInTheWay(row, pool, now){
+  return (pool || []).find(t => blankWorkerId(t.employee_sync_id) === row.employee_sync_id && !t.rejected_at
+    && d(t.started_at) < d(row.ended_at) && (t.ended_at ? d(t.ended_at) : now) > d(row.started_at)) || null;
+}
+
+function openAddTime(){
+  if (!canCorrectTime()) return;
+  const pick = (id, options) => {
+    $(id).innerHTML = '<option value="">' + esc(tr('addTimePick')) + '</option>'
+      + options.map(o => `<option value="${esc(o.value)}">${esc(o.name)}</option>`).join('');
+    $(id).value = '';
+  };
+  pick('addTimeWho', crewChoicesForShift(employees, '').map(c => ({ value: c.value,
+    name: (c.name || tr('fixTimeWorkerUnnamed')) + (c.gone ? ' — ' + tr('fixTimeWorkerOffCrew') : '') })));
+  const title = j => [j.customer_name, j.address].filter(Boolean).join(' — ') || tr('attnUntitledJob');
+  pick('addTimeJob', jobs.filter(j => j.sync_id).map(j => ({ value: j.sync_id, name: title(j) }))
+    .sort((a, b) => a.name.localeCompare(b.name)));
+  for (const id of ['addTimeStart', 'addTimeEnd', 'addTimeBreak', 'addTimeReason']) $(id).value = '';
+  // One id for this shift however often Save is pressed, so a lost reply
+  // cannot put the same hours down twice.
+  openAddTime.id = crypto.randomUUID();
+  msg('addTimeMsg', '', '');
+  $('addTimeSheet').style.display = 'block';
+  $('addTimeSheet').scrollIntoView({ block: 'center' });
+}
+function closeAddTime(){ $('addTimeSheet').style.display = 'none'; }
+
+async function saveAddTime(){
+  if (!canCorrectTime()) return;
+  const btn = $('addTimeSave'), id = openAddTime.id, now = new Date();
+  const { row, problem } = missedShiftOf({ who: $('addTimeWho').value, job: $('addTimeJob').value,
+    start: $('addTimeStart').value, end: $('addTimeEnd').value,
+    brk: $('addTimeBreak').value, reason: $('addTimeReason').value }, now);
+  if (problem) return msg('addTimeMsg', tr(...problem), 'err');
+  btn.disabled = true;
+  try {
+    const other = shiftInTheWay(row, times.filter(t => String(t.sync_id) !== id), now);
+    if (other && !await ask({ title: tr('addTimeOverlapTitle'),
+      body: tr('addTimeOverlapBody', shiftWhoName(other), d(other.started_at).toLocaleString(dateLocale()),
+        other.ended_at ? d(other.ended_at).toLocaleString(dateLocale()) : tr('addTimeNow')),
+      confirmLabel: tr('addTimeSaveBtn'), danger: true })) return;
+    // No .select(): someone without SEE_PAY may add a shift and not read it
+    // back, and asking for the row would refuse the whole write.
+    let { error } = await db.from('time_entries')
+      .insert({ ...row, company_id: profile.company_id, sync_id: id });
+    // An earlier press landed after all: make it say what is on screen now.
+    if (error && error.code === '23505')
+      ({ error } = await db.from('time_entries').update(row).eq('company_id', profile.company_id).eq('sync_id', id));
+    if (error) return msg('addTimeMsg', plainError(error.message), 'err');
+  } catch (e) {
+    return msg('addTimeMsg', tr('errNetwork'), 'err');
+  } finally { btn.disabled = false; }
+  closeAddTime();
+  msg('timeMsg', tr('addTimeSaved'), 'ok');
   await loadAll();
 }
 
@@ -17020,6 +17739,20 @@ function openCatItemDialog(existing, forcedType){
   $('ci_sku_wrap').style.display = hasSku ? '' : 'none';
   if(hasSku) $('ci_sku').value = existing?.supplier_sku || '';
   syncCatHeightField();
+  // What every box held when the window opened, by the column it fills, so a save
+  // can send only what was changed (see saveCatItemDialog). Kept on the function,
+  // as saveCatItemDialog.newId is, so the pieces stay together.
+  openCatItemDialog.boxesNow = () => {
+    const ids = { name:'ci_name', fence_type:'ci_fence_type', category:'ci_category', role:'ci_role',
+      color_or_finish:'ci_color', unit:'ci_unit', unit_price:'ci_price', covers_ft:'ci_covers', taxable:'ci_taxable',
+      is_active:'ci_active', manufacturer_sync_id:'ci_manufacturer', supplier_unit_price:'ci_supplier', supplier_sku:'ci_sku' };
+    const now = {};
+    for (const [col, id] of Object.entries(ids)) {
+      now[col] = (col === 'taxable' || col === 'is_active') ? !!$(id).checked : String($(id).value ?? '');
+    }
+    return now;
+  };
+  openCatItemDialog.loaded = existing ? openCatItemDialog.boxesNow() : null;
   $('catItemDialogRetire').style.display = existing ? '' : 'none';
   $('catItemDialogMsg').className='msg'; $('catItemDialogMsg').textContent='';
   $('catItemOverlay').classList.add('on');
@@ -17079,6 +17812,28 @@ async function saveCatItemDialog(){
   const saveBtn = $('catItemDialogSave');
   if (saveBtn) saveBtn.disabled = true;
   try {
+  if (openCatItem && openCatItemDialog.loaded) {
+    // An item that exists: only the boxes changed since the window opened. The
+    // rest of this copy is as old as the page, and a price or supplier changed on
+    // a phone since would be put back by a save that was only about the name.
+    // The height (decided above) and the price flag go when they are in the row.
+    const was = openCatItemDialog.loaded, now = openCatItemDialog.boxesNow();
+    const changed = {};
+    for (const [k, v] of Object.entries(row)) {
+      if (k === 'sync_id') continue;
+      if (k === 'height_ft') { changed[k] = v; continue; }
+      if (k === 'source_doc') { if (v !== String(openCatItem.source_doc || '')) changed[k] = v; continue; }
+      if (k in was && was[k] !== now[k]) changed[k] = v;
+    }
+    if (Object.keys(changed).length) {
+      const why = notSavedWhy(await db.from('material_items').update(changed)
+        .eq('company_id', profile.company_id).eq('sync_id', openCatItem.sync_id).select('sync_id'));
+      if (why) { msg('catItemDialogMsg', why, 'err'); return; }
+    }
+    $('catItemOverlay').classList.remove('on'); msg('catItemDialogMsg', '');
+    await refreshCatalog();
+    return;
+  }
   const { error } = await db.from('material_items')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
   // Postgres gives every refusal a code; without one no answer came back.
@@ -17158,6 +17913,20 @@ async function saveSupplierDialog(){
   const saveBtn = $('supDialogSave');
   if (saveBtn) saveBtn.disabled = true;
   try {
+  if (openSupplier) {
+    // Only the boxes that were changed: this copy is as old as the page, and
+    // the rest may have been corrected on a phone since.
+    const was = openSupplier;
+    const changed = Object.fromEntries(Object.entries(row).filter(([k, v]) => k !== 'sync_id' && v !== (was[k] || '').trim()));
+    if (Object.keys(changed).length) {
+      const why = notSavedWhy(await db.from('manufacturers').update(changed)
+        .eq('company_id', profile.company_id).eq('sync_id', was.sync_id).is('deleted_at', null).select('sync_id'));
+      if (why) { msg('supDialogMsg', why, 'err'); return; }
+    }
+    $('supOverlay').classList.remove('on'); msg('supDialogMsg', '');
+    await refreshManufacturers();
+    return;
+  }
   const { error } = await db.from('manufacturers')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
   if(error){ if(!error.code) saveSupplierDialog.newId = row.sync_id; msg('supDialogMsg', error.message, 'err'); return; }
@@ -18786,12 +19555,13 @@ function crewIndex(timesIn){
       shifts: [], hours: 0, cost: 0, jobs: new Set(), days: new Set(),
       approvedH: 0, pendingH: 0, rejectedH: 0
     });
-    const b = idx.get(key), h = hoursOf(t);
+    const b = idx.get(key), h = paidHoursOf(t);
     b.shifts.push(t);
-    b.hours += h;
+    // Not the refused ones: these hours stand beside the cost they make.
+    b.hours += countedHoursOf(t);
     // A PER_FOOT shift costs nothing by the hour; its pay is added below
     // from perFootCredits, the same helper the timesheet and pay tabs use.
-    if (!isPerFootShift(t)) b.cost += h * (t.hourly_rate || 0);
+    b.cost += shiftHourCost(t);
     b.jobs.add(t.job_sync_id);
     b.days.add(d(t.started_at).toDateString());
     if (t.rejected_at && !t.approved_at) b.rejectedH += h;
@@ -18860,7 +19630,7 @@ function renderPeople(timesIn){
     const monday = new Date(d(t.started_at));
     monday.setHours(0,0,0,0);
     monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-    weeks.set(monday.getTime(), (weeks.get(monday.getTime()) || 0) + hoursOf(t));
+    weeks.set(monday.getTime(), (weeks.get(monday.getTime()) || 0) + countedHoursOf(t));
   });
   colsV('chartCrewWeeks',
     [...weeks.entries()].sort((a,b) => a[0] - b[0]).map(([k,v]) => ({
@@ -18892,10 +19662,12 @@ function renderScorecard(){
   if (!c){ $('scorecardPanel').style.display = 'none'; return; }
   $('scorecardPanel').style.display = '';
 
-  const shiftHours = c.shifts.map(hoursOf);
+  const shiftHours = c.shifts.map(paidHoursOf);
   const longest = shiftHours.length ? Math.max(...shiftHours) : 0;
-  const avg = shiftHours.length ? c.hours / shiftHours.length : 0;
-  const pct = c.hours > 0 ? (c.approvedH / c.hours) * 100 : 0;
+  // Every shift, refused ones too: the sign-off bar shows all three states.
+  const allH = c.approvedH + c.pendingH + c.rejectedH;
+  const avg = shiftHours.length ? allH / shiftHours.length : 0;
+  const pct = allH > 0 ? (c.approvedH / allH) * 100 : 0;
   // Hedge: "not visible" is a permission gate (crew never see money), and
   // must read distinctly from "no rate on file" -- collapsing the two would
   // tell a crew member their own pay is missing rather than hidden.
@@ -18911,9 +19683,9 @@ function renderScorecard(){
   c.shifts.forEach(t => {
     const k = t.job_sync_id;
     if (!byJob.has(k)) byJob.set(k, {job: jobBySync(k), hours:0, cost:0, first:null, last:null, shifts:0});
-    const b = byJob.get(k), h = hoursOf(t), st = d(t.started_at);
-    b.hours += h; b.shifts++;
-    if (!isPerFootShift(t)) b.cost += h * (t.hourly_rate || 0);
+    const b = byJob.get(k), st = d(t.started_at);
+    b.hours += countedHoursOf(t); b.shifts++;
+    b.cost += shiftHourCost(t);
     if (!b.first || st < b.first) b.first = st;
     if (!b.last  || st > b.last)  b.last  = st;
   });
@@ -18932,7 +19704,7 @@ function renderScorecard(){
   // Colour-class names ('pill no'/'pill ok'/'pill wait') stay fixed CSS
   // hooks; only the text inside each pill is translated.
   const shiftRows = c.shifts.map(t => {
-    const j = jobBySync(t.job_sync_id), h = hoursOf(t);
+    const j = jobBySync(t.job_sync_id), h = paidHoursOf(t);
     const state = (t.rejected_at && !t.approved_at) ? '<span class="pill no">' + esc(tr('repRejectedWord')) + '</span>'
       : t.approved_at ? '<span class="pill ok">' + esc(tr('repSignedOffWord')) + '</span>'
                       : '<span class="pill wait">' + esc(tr('repWaitingWord')) + '</span>';
@@ -18942,7 +19714,7 @@ function renderScorecard(){
       + '<td>' + (t.ended_at ? d(t.ended_at).toLocaleTimeString(dateLocale(), {hour:'numeric', minute:'2-digit'}) : '—') + '</td>'
       + '<td class="num">' + h.toFixed(2) + '</td>'
       + '<td class="num">' + (isPerFootShift(t) ? esc(tr('empPayPerFoot')) : money(t.hourly_rate || 0)) + '</td>'
-      + '<td class="num">' + (isPerFootShift(t) ? '—' : money(h * (t.hourly_rate || 0))) + '</td>'
+      + '<td class="num">' + (isPerFootShift(t) ? '—' : money(shiftHourCost(t))) + '</td>'
       + '<td>' + state + '</td>'
       + '<td>' + esc(t.approved_by || '') + '</td>'
       + '<td>' + esc(t.review_note || t.notes || '') + '</td></tr>';
@@ -18970,7 +19742,7 @@ function renderScorecard(){
     ? '<div class="scroll"><table><thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
     : '<div class="no-data">' + esc(empty) + '</div>';
 
-  const pctW = v => (c.hours ? 100 * v / c.hours : 0) + '%';
+  const pctW = v => (allH ? 100 * v / allH : 0) + '%';
 
   $('scorecard').innerHTML =
     '<div class="sc-head"><div><h3>' + esc(c.name) + '</h3>'
@@ -19037,11 +19809,11 @@ function renderScorecard(){
     slug + '-shifts.csv',
     ['Date','Job','Address','In','Out','Hours','Rate','Cost','Sign-off','Approved by','Note'],
     c.shifts.map(t => {
-      const j = jobBySync(t.job_sync_id), h = hoursOf(t);
+      const j = jobBySync(t.job_sync_id), h = paidHoursOf(t);
       return [d(t.started_at).toLocaleDateString(), j?.customer_name || '', j?.address || '',
               d(t.started_at).toLocaleTimeString(),
               t.ended_at ? d(t.ended_at).toLocaleTimeString() : '',
-              h.toFixed(2), (t.hourly_rate || 0).toFixed(2), (h * (t.hourly_rate || 0)).toFixed(2),
+              h.toFixed(2), (t.hourly_rate || 0).toFixed(2), shiftHourCost(t).toFixed(2),
               (t.rejected_at && !t.approved_at) ? 'Rejected' : t.approved_at ? 'Signed off' : 'Waiting',
               t.approved_by || '', t.review_note || t.notes || ''];
     })));
@@ -19352,7 +20124,7 @@ async function renderReports(){
   let material=items.filter(i=>syncIds.has(i.job_sync_id))
     .reduce((s,i)=>s+(i.quantity||0)*(i.unit_price||0),0);
   let other=expenses.filter(e=>syncIds.has(e.job_sync_id)).reduce((s,e)=>s+(e.amount||0),0);
-  let labor=timesIn.reduce((s,t)=>s+hoursOf(t)*(t.hourly_rate||0),0);
+  let labor=timesIn.reduce((s,t)=>s+shiftHourCost(t),0);
   // Ledger again, over the report's own window, so this agrees with the app
   // and with the tile above it.
   const collected=paymentsIn.reduce((s,p)=>s+(p.amount||0),0);
@@ -19692,26 +20464,19 @@ async function renderReports(){
     v=>v===1 ? tr('repTypesRunOne') : tr('repTypesRuns', v));
 
   // Hours by crew
+  // The same people and figures as the cards (crewIndex), so the table, its
+  // file and the cards cannot disagree, and per-foot pay is in all three.
+  // One line per crew record, never per name: two Mikes are two people.
   const byEmp={};
-  timesIn.forEach(t=>{
-    const j=jobBySync(t.job_sync_id);
-    // The entry's own crew member first. Attributing by the job's assignee
-    // credited a second person's hours to whoever the job belonged to, which
-    // is exactly wrong on the two-man jobs where the report matters most.
-    const emp=employees.find(e=>e.sync_id===t.employee_sync_id)
-      || employees.find(e=>e.id===j?.assigned_employee_id);
-    const key=emp?(emp.name||tr('crewUnnamed')):tr('jobBatchUnassigned');
-    byEmp[key]=byEmp[key]||{jobs:new Set(),hours:0,cost:0};
-    byEmp[key].jobs.add(t.job_sync_id);
-    byEmp[key].hours+=hoursOf(t);
-    byEmp[key].cost+=hoursOf(t)*(t.hourly_rate||0);
+  crewIndex(timesIn).forEach(c=>{
+    byEmp[c.key]={name:c.emp?c.name:tr('jobBatchUnassigned'),jobs:c.jobs,hours:c.hours,cost:c.cost};
   });
   // Everything per-person: cards, weekly hours, sign-off mix, scorecard.
   renderPeople(timesIn);
 
   barsH('chartCrew',
     Object.entries(byEmp).sort((a,b)=>b[1].hours-a[1].hours)
-      .map(([k,v])=>({label:k,value:v.hours})),
+      .map(([,v])=>({label:v.name,value:v.hours})),
     v=>`${fmtHrs(v)} h`);
 
   // Expenses by category
@@ -19820,7 +20585,7 @@ function renderDetailTables(byEmp, timesIn){
   const empty = (cols, k) =>
     `<tr><td class="dt-empty" colspan="${cols}" style="color:var(--muted)">${esc(tr(k))}</td></tr>`;
 
-  const crewRows=Object.entries(byEmp);
+  const crewRows=Object.entries(byEmp).map(([k,v])=>[v.name||k,v]);
   $('repCrew').innerHTML = crewRows.length
     ? crewRows.map(([n,v])=>`<tr><td class="dt-name">${esc(n)}</td>
         <td class="num dt-jobs"${lab('crewColJobs')}>${v.jobs.size}</td>
@@ -19852,13 +20617,15 @@ function renderDetailTables(byEmp, timesIn){
   const hm = {hour:'2-digit',minute:'2-digit'};
   $('repTimeRows').innerHTML = timesIn.length
     ? timesIn.sort((a,b)=>d(b.started_at)-d(a.started_at)).map(t=>{
-        const j=jobBySync(t.job_sync_id), h=hoursOf(t);
+        const j=jobBySync(t.job_sync_id), h=paidHoursOf(t);
+        // Why this row has hours and no cost.
+        const refused=shiftState(t)==='rejected'?`<div class="sub">${esc(tr('repRejectedWord'))}</div>`:'';
         return `<tr><td class="dt-date">${esc(d(t.started_at).toLocaleDateString(dateLocale()))}</td>
-          <td class="dt-job">${esc(j?.customer_name)||'—'}</td>
+          <td class="dt-job">${esc(j?.customer_name)||'—'}${refused}</td>
           <td class="dt-in"${lab('repColIn')}>${esc(d(t.started_at).toLocaleTimeString(dateLocale(),hm))}</td>
           <td class="dt-out"${lab('repColOut')}>${esc(d(t.ended_at).toLocaleTimeString(dateLocale(),hm))}</td>
           <td class="num dt-hours"${lab('repColHours')}>${h.toFixed(2)}</td>
-          <td class="num dt-cost"${lab('repColCost')}>${money(h*(t.hourly_rate||0))}</td></tr>`;
+          <td class="num dt-cost"${lab('repColCost')}>${money(shiftHourCost(t))}</td></tr>`;
       }).join('')
     : empty(6, 'repNoClockedTimeMsg');
 
@@ -21219,6 +21986,12 @@ function openTierDialog(existing){
   $('t_markup').value = existing?.markup_percent ?? '';
   $('t_discount').value = existing?.discount_percent ?? 0;
   $('t_sort').value = existing?.sort_order ?? tiers.length;
+  // What every box held when the window opened, by the column it fills, so a save
+  // sends only what was changed (see saveTierDialog).
+  saveTierDialog.boxesNow = () => ({ name: $('t_name').value, labor_rate_per_ft: $('t_labor_rate').value,
+    labor_flat_fee: $('t_labor_flat').value, markup_percent: $('t_markup').value,
+    discount_percent: $('t_discount').value, sort_order: $('t_sort').value });
+  saveTierDialog.loaded = existing ? saveTierDialog.boxesNow() : null;
   $('tierDialogRetire').style.display = existing ? '' : 'none';
   $('tierDialogMsg').className='msg'; $('tierDialogMsg').textContent='';
   $('tierOverlay').classList.add('on');
@@ -21257,6 +22030,21 @@ async function saveTierDialog(){
   const saveBtn = $('tierDialogSave');
   if (saveBtn) saveBtn.disabled = true;
   try {
+  if (openTier && saveTierDialog.loaded) {
+    // A tier that exists: only the boxes changed since the window opened. This
+    // copy is as old as the page; a markup changed on a phone since would be put
+    // back by a save that was only about the name. a661.
+    const was = saveTierDialog.loaded, now = saveTierDialog.boxesNow();
+    const changed = Object.fromEntries(Object.entries(row).filter(([k]) => k in was && was[k] !== now[k]));
+    if (Object.keys(changed).length) {
+      const why = notSavedWhy(await db.from('pricing_tiers').update(changed)
+        .eq('company_id', profile.company_id).eq('sync_id', openTier.sync_id).is('deleted_at', null).select('sync_id'));
+      if (why) { msg('tierDialogMsg', why, 'err'); return; }
+    }
+    $('tierOverlay').classList.remove('on'); msg('tierDialogMsg', '');
+    await refreshTiers();
+    return;
+  }
   // Upsert by (company_id, sync_id): a new tier inserts, an edited one
   // updates in place -- the same unique index the phone's own sync relies on.
   const { error } = await db.from('pricing_tiers')
@@ -21355,7 +22143,9 @@ function tplGroups(templates){
     enough that two VINYL rows read as different templates, short enough
     not to wrap a table cell. Pure. */
 function tplSpecSummary(t){
-  const bits = [t.panel_height_ft + ' ft tall', t.panel_width_ft + ' ft panels',
+  // Chain link keeps its height in its own column; panel_height_ft is never empty.
+  const tall = t.fence_type==='CHAIN_LINK' && t.fabric_height_ft ? t.fabric_height_ft : t.panel_height_ft;
+  const bits = [tall + ' ft tall', t.panel_width_ft + ' ft panels',
     'posts every ' + t.post_spacing_ft + ' ft'];
   if(t.concrete_bags_per_post) bits.push(t.concrete_bags_per_post + (t.concrete_bags_per_post===1?' bag':' bags'));
   if(t.color_or_finish) bits.push(t.color_or_finish);
@@ -21493,6 +22283,8 @@ function openTplDialog(existing, copyFrom){
 
 function tplRefreshTypeBlock(){
   $('tpl_type_block').innerHTML = fenceTypeBlockHtml(tplDraftSpec, 'tpl');
+  // Chain link is as tall as its fabric, which has its own box in the block above.
+  $('tpl_panel_h_box').style.display = tplDraftSpec.fence_type==='CHAIN_LINK' ? 'none' : '';
   const locked = wizLockedSpacing(tplDraftSpec.fence_type);
   $('tpl_spacing').disabled = locked;
   $('tpl_spacing_note').style.display = locked ? '' : 'none';
@@ -21640,7 +22432,7 @@ function vinylDefaultTemplatePayload(existing, fallback, raw){
 }
 
 /* ---------- job detail ---------- */
-const J_TEXT=['customer_name','phone','address','email','referral_source','notes','hoa_name','hoa_email','permit_number','materials_note'];
+const J_TEXT=['customer_name','phone','address','email','referral_source','notes','hoa_name','hoa_email','permit_number','locate_ticket_no','materials_note'];
 const J_NUM=['tax_rate_percent','markup_percent','discount_percent','minimum_job_charge',
              'labor_rate_per_ft','labor_flat_fee','minimum_labor_charge',
              'estimated_duration_hours','deposit_amount'];
@@ -21926,6 +22718,14 @@ function jobReadiness(j, allRuns, billable){
   const paid = netPaid(j);
   const dep  = depositAskedOf(j, billable);
   const runsFor = (allRuns || []).filter(r => r.job_sync_id === j.sync_id && !r.deleted_at);
+  // Where the 811 locate stands, as LocateTicket.stateOf reads it on the phone.
+  // A ticket number IS the call: nothing has ever filled in locate_called_at,
+  // and reading only that showed every ticket as "not called in", expired too.
+  const locate = !(j.locate_called_at || String(j.locate_ticket_no || '').trim())
+      ? (j.locate_not_required ? 'not_required' : 'none')
+    : j.locate_expires_at && d(j.locate_expires_at) <= new Date() ? 'expired'
+    : j.locate_dig_after && d(j.locate_dig_after) > new Date() ? 'waiting'
+    : 'clear';
 
   const items = [
     { label: 'Customer approved the quote',
@@ -21966,10 +22766,14 @@ function jobReadiness(j, allRuns, billable){
           ', not received yet.' + (j.materials_note ? ' ' + j.materials_note : '')
         : 'Not ordered yet.' },
     { label: '811 locate valid',
+      locate,
       // Called and not expired. A locate that ran out is worse than one never
-      // called, because everybody assumes it is still good.
-      ok: !j.locate_called_at || !j.locate_expires_at || d(j.locate_expires_at) > new Date(),
-      why: j.locate_expires_at ? 'Locate expired ' + d(j.locate_expires_at).toLocaleDateString(dateLocale()) + '.' : '' },
+      // called, because everybody assumes it is still good. One still in its
+      // waiting period holds the job up unless the install day is after it.
+      ok: locate !== 'expired' && (locate !== 'waiting'
+        || (!!j.scheduled_date && d(j.scheduled_date) >= d(j.locate_dig_after))),
+      why: locate === 'expired' ? 'Locate expired ' + d(j.locate_expires_at).toLocaleDateString(dateLocale()) + '.'
+        : locate === 'waiting' ? 'No digging before ' + d(j.locate_dig_after).toLocaleDateString(dateLocale()) + '.' : '' },
   ];
 
   return {
@@ -22249,7 +23053,7 @@ const RD_DO_KEY = {
 function readyItemView(item, j){
   const key = RD_KEY_BY_LABEL[item.label] || '';
   const name = RD_NAME_KEY[key] ? tr(RD_NAME_KEY[key]) : item.label;
-  const act = RD_DO_KEY[key] ? tr(RD_DO_KEY[key]) : name;
+  let act = RD_DO_KEY[key] ? tr(RD_DO_KEY[key]) : name;
   const day = s => d(s).toLocaleDateString(dateLocale());
   let state = item.ok ? 'ready' : 'blocked';
   let chip = tr(item.ok ? 'rdChipDone' : 'rdChipMissing');
@@ -22311,8 +23115,13 @@ function readyItemView(item, j){
       break;
     }
     case 'locate811':
-      if (!j.locate_called_at) { state = 'na'; chip = tr('rd811NotCalled'); }
-      else if (!item.ok) { chip = tr('rd811Expired'); why = tr('rdWhy811Expired', day(j.locate_expires_at)); }
+      if (item.locate === 'none') { state = 'na'; chip = tr('rd811NotCalled'); }
+      else if (item.locate === 'not_required') { state = 'na'; chip = tr('jobOptNotRequired'); }
+      else if (item.locate === 'expired') { chip = tr('rd811Expired'); why = tr('rdWhy811Expired', day(j.locate_expires_at)); }
+      else if (item.locate === 'waiting') {
+        state = 'waiting'; chip = tr('rd811Waiting'); act = tr('rdDo811Wait');
+        why = tr('rdWhy811From', day(j.locate_dig_after));
+      }
       else if (j.locate_expires_at) { chip = tr('rd811Valid'); why = tr('rdWhy811Until', day(j.locate_expires_at)); }
       else chip = tr('rd811Called');
       break;
@@ -22392,14 +23201,12 @@ function jobHeaderModel(j, runs, employees, billable){
   ];
 
   // HOA, permit, materials, 811: independent booleans the code lets run
-  // side by side, not steps in a line. 811 has no fix target because the
-  // office has no field for it anywhere on this sheet (only the phone calls
-  // it in) -- confirmed absent, not assumed.
+  // side by side, not steps in a line.
   const parallel = [
     { key:'hoa',       item: byLabel('HOA approval'),      fix: '#panelHoa' },
     { key:'permit',    item: byLabel('Permit'),            fix: '#panelHoa' },
     { key:'materials', item: byLabel('Materials on hand'), fix: '#panelMaterials' },
-    { key:'locate811', item: byLabel('811 locate valid'),  fix: null },
+    { key:'locate811', item: byLabel('811 locate valid'),  fix: '#panelHoa' },
   ];
 
   // Where a checklist item can actually be fixed from this sheet, or null.
@@ -22417,7 +23224,7 @@ function jobHeaderModel(j, runs, employees, billable){
     'Permit': '#panelHoa',
     'HOA approval': '#panelHoa',
     'Materials on hand': '#panelMaterials',
-    '811 locate valid': null,
+    '811 locate valid': '#panelHoa',
   };
   const blockedWithFix = blocked.map(i => ({ label: i.label, why: i.why, fix: FIX_BY_LABEL[i.label] || null }));
 
@@ -24213,30 +25020,38 @@ function officePricingErrorMessage(status, body){
 /** The one place this page calls price-job. Built from the caller's own
     session -- never a service key -- so RLS and company_allowed hold exactly
     as they do for every other request this page makes. */
-/* Emails the HOA details to the CUSTOMER, for them to forward.
+/* Emails the HOA details to the CUSTOMER, for them to forward, or with `toHoa`
+   the same letter to the association's own address on the job (as the phone
+   does). The two are separate buttons, so neither can go out as the other.
    Asks first, because this puts a letter in a customer's inbox: the office
    should never send one by brushing a button. The caller's own session goes
    up, exactly as callPriceJob below -- never a service key -- so the function
    reads the job under this person's row security and refuses anything that is
    not theirs. */
-async function sendHoaLetter(){
+async function sendHoaLetter(toHoa = false){
   if (!openJob || !canEdit()) return;
   const job = openJob;   // the job asked about, whatever is open when it answers
-  const to = (job.email || '').trim();
-  if (!to) { msg('hoaMsg', tr('hoaNoEmailMsg'), 'err'); return; }
+  const to = ((toHoa ? job.hoa_email : job.email) || '').trim();
+  // The server sends to the SAVED address, so an address typed and not saved
+  // yet is said here instead of writing to the old one.
+  if (toHoa && ($('j_hoa_email')?.value || '').trim() !== to) { msg('hoaMsg', tr('hoaSaveFirstMsg'), 'err'); return; }
+  if (!to) { msg('hoaMsg', tr(toHoa ? 'hoaNoHoaEmailMsg' : 'hoaNoEmailMsg'), 'err'); return; }
 
   const ok = await ask({
     title: tr('hoaAskTitle'),
-    body: tr('hoaAskBody', to),
+    body: tr(toHoa ? 'hoaAskDirectBody' : 'hoaAskBody', to),
     confirmLabel: tr('hoaAskSendBtn'),
   });
   if (!ok) return;
 
-  const btn = $('hoaSendBtn');
-  if (btn) btn.disabled = true;
+  // Both: a second letter must not start while the first is still going.
+  const btns = [$('hoaSendBtn'), $('hoaSendDirectBtn')].filter(Boolean);
+  btns.forEach(b => { b.disabled = true; });
   msg('hoaMsg', tr('hoaSendingMsg'), 'working');
+  let asked = false, sent = false;
   try {
     const { data: sess } = await db.auth.getSession();
+    asked = true;
     const res = await fetch(`${SUPA_URL}/functions/v1/hoa-letter`, {
       method:'POST',
       headers:{
@@ -24244,17 +25059,21 @@ async function sendHoaLetter(){
         Authorization:`Bearer ${sess?.session?.access_token}`,
         apikey: window.FENCEFLOW_CONFIG.SUPABASE_KEY,
       },
-      body: JSON.stringify({ job_sync_id: job.sync_id }),
+      body: JSON.stringify({ job_sync_id: job.sync_id, recipient: toHoa ? 'hoa' : 'customer' }),
     });
     const body = await res.json().catch(()=>({}));
     if (!res.ok) {
       // The server's own sentence, not a generic one: it says which of the
       // half-dozen reasons this was refused, and most of them are fixable
-      // on the job itself.
-      msg('hoaMsg', body.error || tr('hoaCouldNotSendMsg'), 'err');
+      // on the job itself. A fault without a reason, or the function giving
+      // up half way (server_error), may come after the letter left.
+      const unsure = body.code === 'server_error' || (res.status >= 500 && !body.error);
+      msg('hoaMsg', unsure ? tr('hoaMaybeSentMsg', to) : (body.error || tr('hoaCouldNotSendMsg')), 'err');
       return;
     }
-    msg('hoaMsg', tr('hoaSentMsg', to), 'ok');
+    sent = true;
+    // Where the server says it went, not where this page meant it to go.
+    msg('hoaMsg', tr('hoaSentMsg', body.to || to), 'ok');
     /* Re-read the stamp so the marker is the SERVER's answer, not this
        page's assumption. The function reports whether it managed to stamp
        (the email goes first, and a failed stamp is logged rather than
@@ -24271,9 +25090,12 @@ async function sendHoaLetter(){
       note.className = at ? 'sub ok' : 'sub';
     }
   } catch (e) {
-    msg('hoaMsg', tr('hoaCouldNotSendMsg'), 'err');
+    // Once it was asked for, no answer is not a no: saying "nothing was
+    // emailed" got the same letter sent twice. And a failed look at the date
+    // afterwards does not take "Sent" back.
+    if (!sent) msg('hoaMsg', asked ? tr('hoaMaybeSentMsg', to) : tr('hoaCouldNotSendMsg'), 'err');
   } finally {
-    if (btn) btn.disabled = !canEdit();
+    btns.forEach(b => { b.disabled = !canEdit(); });
   }
 }
 
@@ -25697,8 +26519,8 @@ async function showJob(id){
   // real lead source with nobody having touched the field.
   fillReferralOptions('j_referral_source', openJob.referral_source);
   J_TEXT.forEach(k=>{const el=$('j_'+k); if(el) el.value=openJob[k]||'';});
-  const hoaBtn = $('hoaSendBtn');
-  if (hoaBtn) hoaBtn.disabled = !canEdit();
+  showContactLinks();
+  for (const id of ['hoaSendBtn', 'hoaSendDirectBtn']) if ($(id)) $(id).disabled = !canEdit();
 
   // A safety answer, so it is a real edit: saved with the sheet, pushed to
   // every device, and never written as a side effect of opening the job.
@@ -25723,6 +26545,7 @@ async function showJob(id){
   paintJobReadouts();
 
   $('j_scheduled_date').value=localDayInput(openJob.scheduled_date);
+  for (const k of ['locate_dig_after', 'locate_expires_at']) if ($('j_' + k)) $('j_' + k).value = localDayInput(openJob[k]);
   // Only people still on the crew can be given new work.
   const sel = $('j_assigned_employee_id');
   // Someone who assigns work is offered the whole crew, not whatever rows the
@@ -25776,9 +26599,10 @@ async function showJob(id){
   const sid=openJob.sync_id;
   loadJobPhotos(sid);
   loadJobPhotoPick(sid);
-  // Every field above is filled by now, which is what renderJobMail()
-  // remembers to tell a later unsaved edit apart from the job as opened.
+  // Every field above is filled by now. What is remembered here is what tells
+  // a later unsaved edit apart from the job as opened (jobSheetEdited).
   rememberJobSheetFill();
+  resetPayRec();
   renderJobMail();
   paintJobRuns();
 
@@ -25839,6 +26663,13 @@ function paintJobReadouts(){
   const optedWhen = $('j_opted_out_when');
   if (optedWhen) optedWhen.textContent = openJob.opted_out_at
     ? tr('jobOptedOutSince', d(openJob.opted_out_at).toLocaleDateString(dateLocale()))
+    : '';
+  // The automatic review request, so nobody asks the same customer twice. The
+  // phone's job page says the same. Nothing is said while none has gone: this
+  // sheet cannot tell whether one is going to.
+  const reviewWhen = $('j_review_sent_when');
+  if (reviewWhen) reviewWhen.textContent = openJob.review_email_sent_at
+    ? tr('jobReviewSentOn', d(openJob.review_email_sent_at).toLocaleDateString(dateLocale()))
     : '';
 
   // Net, and shown as the sum it actually is.
@@ -26076,10 +26907,162 @@ function relabelJobLeadPicker(){
   if (payEl && payEl.disabled) payEl.title = tr('jobPayStatusNeedsPerm');
 }
 
+/* ---------- money taken by hand ----------
+   The phone's "Record payment", with the same rules: it adds a row to the
+   ledger and the database works the job's paid figure out from the rows, so a
+   second payment can never type over the first. */
+
+/* What the database asks of somebody who writes to payment_records. */
+function canRecordPayment(){ return canSeeMoney() && hasPerm('REQUEST_PAYMENT'); }
+
+/* What to write, or which refusal to show: { row } or { problem }. Today is
+   now; another day is its noon, so it is the same day wherever it is read. */
+function handPaymentOf(form, now){
+  const amount = Math.round(Number(form.amount) * 100) / 100;
+  if (!String(form.amount).trim() || !(amount > 0)) return { problem: 'payRecAmountRequired' };
+  const at = form.date === localDayInput(now.toISOString()) ? now : new Date(form.date + 'T12:00');
+  if (!form.date || isNaN(at)) return { problem: 'payRecDateRequired' };
+  if (at > now) return { problem: 'payRecNotYet' };
+  return { row: { amount, method: form.method, received_at: at.toISOString(), reference: form.ref.trim() } };
+}
+
+/* The same amount already written down within three days: most often a card
+   payment that added itself, or somebody else who wrote it down first. */
+function samePaymentAlready(row, ledger){
+  return (ledger || []).find(p => Math.abs(Number(p.amount) - row.amount) < 0.005
+    && Math.abs(d(p.received_at) - d(row.received_at)) < 3 * 864e5) || null;
+}
+
+/* Up only, the ladder of nextPaymentStatus() in _shared/record-payment.ts: a
+   payment can not make a job less paid, whatever somebody set by hand. */
+function statusAfterPayment(net, total, current){
+  const steps = ['UNPAID', 'DEPOSIT_PAID', 'PAID_IN_FULL'];
+  const want = net <= 0.005 ? 0 : total > 0 && net >= total - 0.005 ? 2 : 1;
+  return steps[Math.max(want, steps.indexOf(current))];
+}
+
+/* Back to just the button. A payment typed for one job never waits under
+   another one's name. */
+function resetPayRec(){
+  $('payRecForm').style.display = 'none';
+  $('payRecOpen').style.display = openJob && canRecordPayment() ? '' : 'none';
+  $('payRecMsg').className = 'msg'; $('payRecMsg').textContent = '';
+}
+
+function openPayRec(){
+  if (!openJob || !canRecordPayment()) return;
+  const owed = stillOwed(openJob, owedAgainstOf(openJob));
+  $('payRecAmount').value = owed > 0.005 ? owed.toFixed(2) : '';
+  $('payRecMethod').value = 'CASH';
+  $('payRecRef').value = '';
+  $('payRecDate').value = $('payRecDate').max = localDayInput(new Date().toISOString());
+  // One id for this payment however often Add is pressed, so a lost reply
+  // cannot count the same money twice.
+  openPayRec.id = crypto.randomUUID();
+  $('payRecMsg').className = 'msg'; $('payRecMsg').textContent = '';
+  $('payRecOpen').style.display = 'none';
+  $('payRecForm').style.display = 'block';
+  $('payRecAmount').focus();
+}
+
+async function savePayRec(){
+  const j = openJob, id = openPayRec.id, btn = $('payRecSave');
+  if (!j || !canRecordPayment() || btn.disabled) return;
+  // The sheet can be closed, or on another job, by the time an answer comes.
+  const say = (text, kind) => msg(openJob === j && $('jobOverlay').classList.contains('on') ? 'payRecMsg' : 'jobsMsg', text, kind);
+  const { row, problem } = handPaymentOf({ amount: $('payRecAmount').value, method: $('payRecMethod').value,
+    date: $('payRecDate').value, ref: $('payRecRef').value }, new Date());
+  if (problem) return say(tr(problem), 'err');
+  const mine = qb => qb.eq('company_id', profile.company_id);
+  btn.disabled = true;
+  let left = null;
+  try {
+    // Read now, not from the page: what is being looked for is a payment that
+    // landed since it was opened. Unread is not "none", so then nothing is
+    // written.
+    const led = await mine(db.from('payment_records').select('sync_id, amount, received_at'))
+      .eq('job_sync_id', j.sync_id).is('deleted_at', null);
+    if (led.error) return say(plainError(led.error.message), 'err');
+    const ledger = (led.data || []).filter(p => p.sync_id !== id);
+    const net = ledger.reduce((s, p) => s + Number(p.amount || 0), 0);
+    const owed = Math.max(0, owedAgainstOf(j) - net), twin = samePaymentAlready(row, ledger);
+    if (twin && !await ask({ title: tr('payRecTwinTitle'),
+      body: tr('payRecTwinBody', money(row.amount), d(twin.received_at).toLocaleDateString(dateLocale())),
+      confirmLabel: tr('payRecAnyway'), danger: true })) return;
+    if (!twin && row.amount > owed + 0.005 && !await ask({ title: tr('payRecOverTitle'),
+      body: tr('payRecOverBody', money(owed), money(row.amount)),
+      confirmLabel: tr('payRecAnyway'), danger: true })) return;
+
+    let { error } = await db.from('payment_records').insert({ ...row, sync_id: id, company_id: profile.company_id,
+      job_sync_id: j.sync_id, note: '', recorded_by: profile.full_name || profile.email || '' });
+    // An earlier press landed after all: make it say what is on screen now.
+    if (error && error.code === '23505')
+      ({ error } = await mine(db.from('payment_records').update(row)).eq('sync_id', id));
+    if (error) return say(plainError(error.message), 'err');
+    // From here the money is written down, whatever else goes wrong.
+    left = await followPayment(j);
+  } catch (e) {
+    return say(tr('errNetwork'), 'err');
+  } finally { btn.disabled = false; }
+
+  // Not over the next job's sheet, where another payment may be half typed.
+  if (openJob === j) { resetPayRec(); repaintAfterPayment(); }
+  say(tr('payRecSaved', money(row.amount)) + (left ? ' ' + left : ''), left ? 'info' : 'ok');
+  await loadAll();
+}
+
+/* After a payment: the job's new figures, and its status raised to match. The
+   database does the status itself only for somebody who may not set it. Answers
+   with a sentence when the status could not follow. Never throws: the payment
+   is in, and an error here must not read as if it were not. */
+async function followPayment(j){
+  try {
+    const { data: now, error } = await db.from('jobs').select('amount_paid, refunded_amount, payment_status')
+      .eq('id', j.id).maybeSingle();
+    if (error || !now) return tr('payRecReload');
+    Object.assign(j, now);
+    // A cancelled job's status is about the money that was kept, not this.
+    if (j.cancelled_at) return null;
+    const was = j.payment_status || 'UNPAID', want = statusAfterPayment(netPaid(j), owedAgainstOf(j), was);
+    if (want === was) return null;
+    if (canEdit() && hasPerm('RECORD_MONEY')) {
+      // Only from what was just read: a refund in between must stand.
+      const { data } = await db.from('jobs').update({ payment_status: want })
+        .eq('id', j.id).eq('payment_status', was).select('payment_status');
+      if (data && data[0]) j.payment_status = data[0].payment_status;
+    }
+    return j.payment_status === want ? null : tr('payRecStatusLeft');
+  } catch (e) { return tr('payRecReload'); }
+}
+
+/* Call, Text and Directions follow what is in the boxes, also before a save. */
+function showContactLinks(){
+  const tel = firstPhone($('j_phone').value), where = $('j_address').value.trim();
+  const show = (id, href) => {
+    const a = $(id);
+    if (href) a.href = href; else a.removeAttribute('href');
+    a.style.display = href ? '' : 'none';
+  };
+  show('j_call', tel && 'tel:' + tel);
+  show('j_text', tel && 'sms:' + tel);
+  show('j_directions', where && 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(where));
+}
+
+/* Only what is read-only, and the status box if nobody has touched it: the
+   rest of the sheet may hold edits that are not saved yet. */
+function repaintAfterPayment(){
+  const box = $('j_payment_status');
+  if (box && box.value === box.filledWith) box.filledWith = box.value = openJob.payment_status || 'UNPAID';
+  for (const paint of [paintJobReadouts, renderJobHeader, renderReadiness, paintJobLedger]) {
+    try { paint(); } catch (e) { console.error('repaintAfterPayment:', e); }
+  }
+}
+
 /** Notes on every box saveJob reads what showJob just put in it, as the browser
     holds it, so Save can tell an edit from a value that was only shown. */
 function rememberJobSheetFill(){
-  [...J_TEXT, ...J_NUM, ...J_SEL, 'assigned_employee_id', 'locate_not_required', 'opted_out'].forEach(k => {
+  [...J_TEXT, ...J_NUM, ...J_SEL, 'assigned_employee_id', 'locate_not_required', 'opted_out',
+    'scheduled_date', 'locate_dig_after', 'locate_expires_at'].forEach(k => {
     const el = $('j_' + k);
     if (el) el.filledWith = el.type === 'checkbox' ? el.checked : el.value;
   });
@@ -26130,6 +27113,15 @@ async function saveJob(){
   if (!dateEl.disabled) {
     const sd = scheduledDatePatch(dateEl.value, openJob.scheduled_date);
     if (sd !== undefined) patch.scheduled_date = sd;
+  }
+  // The 811 ticket's two days, at midnight here as the phone stores them. The
+  // stored day left alone is not sent.
+  const LOCATE_DAYS = ['locate_dig_after', 'locate_expires_at'];
+  for (const k of LOCATE_DAYS) {
+    const el = $('j_' + k);
+    if (!el || el.value === localDayInput(openJob[k])) continue;
+    const [y, m, dd] = el.value.split('-').map(Number);
+    patch[k] = el.value ? new Date(y, m - 1, dd).toISOString() : null;
   }
   // By sync id: the old column held the app's local row id, which means
   // nothing on any other device -- dashboard assignments never reached a phone.
@@ -26255,7 +27247,7 @@ async function saveJob(){
     if (!now) return [];
     const same = (k, a, b) => {
       if (k === 'opted_out_at') return !a === !b;   // a tick; the moment does not matter
-      if (k === 'scheduled_date') return (a ? new Date(a).getTime() : 0) === (b ? new Date(b).getTime() : 0);
+      if (k === 'scheduled_date' || LOCATE_DAYS.includes(k)) return (a ? new Date(a).getTime() : 0) === (b ? new Date(b).getTime() : 0);
       if (J_NUM.includes(k)) return Math.abs(num(a) - num(b)) < 0.0001;
       return String(a ?? '') === String(b ?? '');
     };
@@ -26264,7 +27256,7 @@ async function saveJob(){
       && !same(k, now[k], savedJob[k]) && !same(k, now[k], patch[k])).map(k => {
       const id = BOX[k] || 'j_' + k, el = $(id), v = now[k];
       const label = document.querySelector('label[for="' + id + '"]') || el.closest('label') || el.previousElementSibling;
-      const shown = k === 'scheduled_date' && v ? d(v).toLocaleDateString(dateLocale(), { dateStyle: 'medium' })
+      const shown = (k === 'scheduled_date' || LOCATE_DAYS.includes(k)) && v ? d(v).toLocaleDateString(dateLocale(), { dateStyle: 'medium' })
         : el.type === 'checkbox' ? (v ? '✓' : '✗')
         : [...(el.options || [])].find(o => o.value === String(v ?? ''))?.textContent || String(v ?? '');
       const text = shown.trim() || tr('jobClashEmpty');
@@ -26820,6 +27812,7 @@ async function openWizard(jobId, opts){
   const job = jobId ? jobs.find(j=>String(j.id)===String(jobId)) : null;
   wiz = {
     job,
+    who: opts.who || null,            // a customer who has been here before: step 1 starts filled in
     step: opts.step || (job ? (job.wizard_step || 1) : 1),
     revisit: !!opts.revisit,          // opened via a "Change" link from the Send step
     templates: [],                    // my_build_templates(), loaded once per session
@@ -27020,7 +28013,7 @@ async function wizNext(){
 /* ---------- step 1: who ---------- */
 
 function wizStepWhoHtml(){
-  const j = wiz.job || {};
+  const j = wiz.job || wiz.who || {};
   return `
     <div class="panel">
       <label for="wz_customer_name">${esc(tr('jobLabelCustomerName'))} *</label><input id="wz_customer_name" value="${esc(j.customer_name||'')}">
@@ -27294,7 +28287,7 @@ function wizStepBuildHtml(){
           ${WIZ_FENCE_TYPES.map(t=>`<option value="${t}" ${s.fence_type===t?'selected':''}>${esc(wizFenceTypeLabel(t))}</option>`).join('')}
         </select></div>
         <div><label for="wz_color">${esc(tr('tplFieldColor'))}</label><input id="wz_color" value="${esc(s.color_or_finish||'')}"></div>
-        <div><label for="wz_panel_h">${esc(tr('tplFieldHeight'))}</label><input id="wz_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
+        <div${s.fence_type==='CHAIN_LINK'?' style="display:none"':''}><label for="wz_panel_h">${esc(tr('tplFieldHeight'))}</label><input id="wz_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
         <div><label for="wz_panel_w">${esc(tr('tplFieldPanelWidth'))}</label><input id="wz_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
         <div><label for="wz_spacing">${esc(tr('tplFieldSpacing'))}</label>
           <input id="wz_spacing" type="number" step="0.5" value="${s.post_spacing_ft??6}" ${lockedSpacing?'disabled':''}></div>
@@ -27475,6 +28468,8 @@ function wizGateRowsHtml(){
     pieces so a Spanish or French office reads its own language -- the run
     list used to say "6 ft tall · 120 ft typed · 2 gates" in every language. */
 function wizRunSummary(r, gateCount){
+  // Chain link keeps its height in its own column; panel_height_ft is never empty.
+  if(r.fence_type==='CHAIN_LINK' && r.fabric_height_ft) r = { ...r, panel_height_ft:r.fabric_height_ft };
   const parts = [wizFenceTypeLabel(r.fence_type), tr('wizRunFtTall', fmtFeetPart(r.panel_height_ft))];
   if(r.manual_linear_feet) parts.push(tr('wizRunFtTyped', fmtFeet(r.manual_linear_feet)));
   else if(r.points_encoded) parts.push(tr('wizRunMeasuredWord'));
@@ -27589,7 +28584,7 @@ async function openSatelliteForWizard(){
   openJob = wiz.job;
   await openSatellite();
   $('satType').value = wiz.spec.fence_type || 'VINYL';
-  $('satHeight').value = wiz.spec.panel_height_ft ?? 6;
+  $('satHeight').value = wiz.spec.fence_type==='CHAIN_LINK' ? wiz.spec.fabric_height_ft ?? 4 : wiz.spec.panel_height_ft ?? 6;
   $('satSpacing').value = wiz.spec.post_spacing_ft ?? 8;
   [$('satType'),$('satHeight'),$('satSpacing')].forEach(el=>{ el.disabled = true; });
   setSatText($('satSave'), 'satUseTraceBtn');
@@ -28540,7 +29535,7 @@ function swBuildHtml(){
           ${WIZ_FENCE_TYPES.map(t=>`<option value="${t}" ${s.fence_type===t?'selected':''}>${esc(wizFenceTypeLabel(t))}</option>`).join('')}
         </select></div>
         <div><label for="sw_color">${esc(tr('tplFieldColor'))}</label><input id="sw_color" value="${esc(s.color_or_finish||'')}"></div>
-        <div><label for="sw_panel_h">${esc(tr('tplFieldHeight'))}</label><input id="sw_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
+        <div${s.fence_type==='CHAIN_LINK'?' style="display:none"':''}><label for="sw_panel_h">${esc(tr('tplFieldHeight'))}</label><input id="sw_panel_h" type="number" step="0.5" value="${s.panel_height_ft??6}"></div>
         <div><label for="sw_panel_w">${esc(tr('tplFieldPanelWidth'))}</label><input id="sw_panel_w" type="number" step="0.5" value="${s.panel_width_ft??6}"></div>
         <div><label for="sw_spacing">${esc(tr('tplFieldSpacing'))}</label>
           <input id="sw_spacing" type="number" step="0.5" value="${s.post_spacing_ft??6}" ${locked?'disabled':''}></div>
@@ -28816,6 +29811,14 @@ $('supDialogClose').addEventListener('click', () => $('supOverlay').classList.re
 $('supOverlay').addEventListener('click', e => { if(e.target.id==='supOverlay' && !$('supDialogClose').disabled) $('supOverlay').classList.remove('on'); });
 $('supDialogSave').addEventListener('click', whileSaving('supOverlay', saveSupplierDialog));
 $('supDialogRetire').addEventListener('click', retireSupplierDialog);
+
+$('matOrderBtn').addEventListener('click', openSupplierOrder);
+$('soClose').addEventListener('click', closeSupplierOrder);
+$('soOverlay').addEventListener('click', e => { if(e.target.id==='soOverlay') closeSupplierOrder(); });
+$('so_supplier').addEventListener('change', () => { if (matOrder) { matOrder.ticks.clear(); paintSupplierOrder(); } });
+$('soJobs').addEventListener('change', tickSupplierOrder);
+$('soLines').addEventListener('change', tickSupplierOrder);
+$('soWrite').addEventListener('click', writeSupplierOrder);
 
 $('jcAdd').addEventListener('click', addJobCost);
 $('punchAdd').addEventListener('click', addPunchItem);
@@ -30483,7 +31486,8 @@ $('ppClose').addEventListener('click', ppCloseDialog);
 $('ppOverlay').addEventListener('click', e => { if(e.target.id === 'ppOverlay') ppCloseDialog(); });
 $('ppAddSupplier').addEventListener('click', () => { $('ppOverlay').classList.remove('on'); openSupplierDialog(null); });
 $('ppFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if(f) ppOnFile(f); });
-$('hoaSendBtn')?.addEventListener('click', sendHoaLetter);
+$('hoaSendBtn')?.addEventListener('click', () => sendHoaLetter());
+$('hoaSendDirectBtn')?.addEventListener('click', () => sendHoaLetter(true));
 $('ppReadBtn').addEventListener('click', ppOnPaste);
 $('ppSupplier').addEventListener('change', ppRecompute);
 ['ppColName', 'ppColPrice', 'ppColSku', 'ppColUnit', 'ppAssign', 'ppSaveSku'].forEach(id => $(id).addEventListener('change', ppRecompute));
@@ -31777,6 +32781,7 @@ async function saveEmp(){
   if(newEmail && newEmail !== priorEmail){
     await sendCrewInvite({ sync_id: savedSyncId, name: patch.name, email: newEmail, role: patch.role });
   }
+  if (emp && 'hourly_rate' in change) await offerNewRate(emp, patch.hourly_rate);
 }
 async function deleteEmp(){
   if(!openEmp||!canEdit()) return;
@@ -33234,6 +34239,7 @@ async function initMail(isRetry){
   syncNavGroups();
   syncNewMenu();
   $('mailSettingsPanel').style.display = canUseMail ? '' : 'none';
+  $('matOrderBtn').style.display = canUseMail ? '' : 'none';
   clearInterval(mailBadgeTimer);
   if (!canUseMail) {
     const on = document.querySelector('.tab.on');
@@ -34239,6 +35245,9 @@ async function openCompose(opts){
     // a failed, refused or unconfirmed send must not tell the office that the
     // customer has been written to.
     reapprovalTellFor: o.reapprovalTellFor || null,
+    // Set only by writeSupplierOrder(): the jobs to offer to mark as ordered
+    // IF it goes out. Read in composeSent() and nowhere else.
+    supplierOrderFor: o.supplierOrderFor || null,
     busy: false, done: false, unconfirmed: false, initial: '',
     // The draft row this compose owns, once there is one. Null until he has
     // actually written something: opening and closing the window should not
@@ -34963,6 +35972,7 @@ function composeSent(c, body){
   // withdrawn: the record is written here, where the send is confirmed, and
   // nowhere else.
   if (c.reapprovalTellFor) markReapprovalToldAfterEmail(c.reapprovalTellFor, c.sentTo, body.message_id);
+  if (c.supplierOrderFor) offerMarkOrdered(c.supplierOrderFor);
   if (mailTabOpen()) {
     msg('mailMsg', tr('mailSentOk'), 'ok');
     loadMailThreads(true, true).then(() => {
@@ -35566,7 +36576,6 @@ function wireSeatMailToggles(rows){
    re-links at once. Its answer is RLS's and the gate's; this only draws it,
    every stranger-written string through esc(). */
 let jobMailSeq = 0;
-let jobMailBaseline = null;   // the sheet's field values as showJob() filled them
 
 /* The addresses in the sheet's own Email field, not the saved row's, so
    someone who has just typed one can write without saving first. mail-send
@@ -35611,28 +36620,28 @@ function updateJobMailBtn(){
   }
 }
 
-// The fields saveJob() writes, as the page holds them. Read the same way
-// both times, so what a browser does to a value it is given (an <input>
-// drops line breaks) is never mistaken for an edit.
+// The fields saveJob() writes: what each box holds now, and what showJob() put
+// in it (rememberJobSheetFill). This used to compare with a copy made by the
+// Email panel, so for somebody without company mail nothing was ever "edited"
+// and their changes were dropped without a question. a678.
 function jobSheetValues(){
-  return [...J_TEXT, ...J_NUM, ...J_SEL, 'scheduled_date', 'assigned_employee_id']
-    .map(k => { const el = $('j_' + k); return el ? el.value : ''; }).join('\u0001');
+  return [...J_TEXT, ...J_NUM, ...J_SEL, 'scheduled_date', 'assigned_employee_id', 'locate_dig_after', 'locate_expires_at',
+    'locate_not_required', 'opted_out'].map(k => $('j_' + k)).filter(Boolean)
+    .map(el => [el.type === 'checkbox' ? el.checked : el.value, el.filledWith]);
 }
 function jobSheetEdited(){
-  return !!openJob && canEdit() && jobMailBaseline !== null && jobSheetValues() !== jobMailBaseline;
+  return !!openJob && canEdit() && jobSheetValues().some(([now, was]) => was !== undefined && now !== was);
 }
 
 /* Called by showJob() once the fields are filled. */
 function renderJobMail(){
   const j = openJob;
   jobMailSeq++;
-  jobMailBaseline = null;
   if (!canUseMail || !j || !j.sync_id) {
     $('panelMail').style.display = 'none';
     $('jobMailRows').innerHTML = '';
     return;
   }
-  jobMailBaseline = jobSheetValues();
   $('panelMail').style.display = '';
   updateJobMailBtn();
   $('jobMailRows').innerHTML = `<div class="empty" style="padding:12px">${esc(tr('loadingSection'))}</div>`;
@@ -35715,7 +36724,7 @@ async function quoteSendCompanyFacts(){
     const live = String(co?.data?.[col] ?? '').trim();
     return live !== '' ? live : String(s[key] ?? '').trim();
   };
-  return { companyName: pick('name', 'business_name'), companyPhone: pick('phone', 'phone') };
+  return { companyName: pick('name', 'business_name'), companyPhone: pick('phone', 'phone'), orderTemplate: s.order_template || '' };
 }
 
 /* The SAME two gates the job view's Copy link / Preview and the quote
@@ -36006,14 +37015,13 @@ function openSearchResult(i){
   $('osearch').value = '';
   osearchClose();
   if (r.kind === 'job' || r.kind === 'customer') {
-    // A customer row opens their most recent job: there is no standalone
-    // customer screen in this office yet, and sending him to a tab that does
-    // not exist is worse than sending him to the work.
+    // A customer row opens the customer page, which lists the jobs. One with
+    // no job has nothing to show there.
     const job = r.kind === 'job'
       ? jobs.find(j => j.id === r.id)
       : jobs.filter(j => j.customer_id === r.id)
             .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
-    if (job) { switchTab('jobs'); showJob(job.id); return; }
+    if (job) { switchTab('jobs'); if (r.kind === 'customer') openCustomer(job); else showJob(job.id); return; }
     switchTab('jobs');
     return;
   }
@@ -36902,6 +37910,7 @@ $('q_reapproval_resend').addEventListener('click', async ()=>{
 // page uses and offers the canonical form back -- catching "no city, no
 // ZIP" while someone is still typing, instead of as a grass lawn on the
 // customer's link.
+for (const id of ['j_phone', 'j_address']) $(id).addEventListener('input', showContactLinks);
 $('j_addr_verify').addEventListener('click', async ()=>{
   const el=$('j_addr_result');
   const addr=$('j_address').value.trim();
@@ -36921,6 +37930,7 @@ $('j_addr_verify').addEventListener('click', async ()=>{
       if(use) use.addEventListener('click',e=>{
         e.preventDefault();
         $('j_address').value=j.matched;
+        showContactLinks();
         el.textContent=tr('addrUpdated');
       });
     } else {
@@ -37415,6 +38425,8 @@ $('exportPayroll').addEventListener('click',async ()=>{
   const rows = payWeekRows(approved, perFootByWeek(credits), ot);
   const notes = [];
   if (ot.ok === false) notes.push(tr('otRuleUnreadable'));
+  const twice = countPaidTwice(approved);
+  if (twice) notes.push(tr('payOverlapLine', twice));
   if (skipped) notes.push(tr('payrollExcludedLine', skipped));
   if (rows.length) notes.push(tr('payrollWholeWeeks',
     localDayStr(new Date(Math.min(...rows.map(r => +r.ws))))));
@@ -37465,10 +38477,10 @@ $('exportOwed').addEventListener('click',()=>downloadCsv('outstanding.csv',
 $('exportTime').addEventListener('click',()=>downloadCsv('time-detail.csv',
   ['Date','Job','In','Out','Hours','Cost'],
   (window._repExport?.times||[]).map(t=>{
-    const j=jobBySync(t.job_sync_id), h=hoursOf(t);
+    const j=jobBySync(t.job_sync_id), h=paidHoursOf(t);
     return [d(t.started_at).toLocaleDateString(), j?.customer_name||'',
             d(t.started_at).toLocaleTimeString(), d(t.ended_at).toLocaleTimeString(),
-            h.toFixed(2), (h*(t.hourly_rate||0)).toFixed(2)];
+            h.toFixed(2), shiftHourCost(t).toFixed(2)];
   })));
 /* The arrows step by whatever is on screen. Stepping a month while looking
    at a week would jump four weeks and look like the buttons are broken. */

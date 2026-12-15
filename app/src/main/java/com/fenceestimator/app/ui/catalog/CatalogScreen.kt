@@ -377,7 +377,7 @@ fun CatalogScreen(onBack: () -> Unit) {
         EditItemDialog(
             item = item,
             manufacturers = manufacturers,
-            onSave = { viewModel.saveItem(it); editingItem = null },
+            onSave = { viewModel.saveItem(it, opened = item); editingItem = null },
             onDelete = { viewModel.deleteItem(item); editingItem = null },
             onDuplicateForManufacturer = { copy -> viewModel.saveItem(copy); editingItem = null },
             onDismiss = { editingItem = null }
@@ -516,10 +516,9 @@ private fun CatalogRow(
                     Text(
                         stringResource(
                             R.string.cat_price_confirmed_on,
-                            remember(item.lastUpdated) {
-                                java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.getDefault())
-                                    .format(java.util.Date(item.lastUpdated))
-                            }
+                            com.fenceestimator.app.ui.components.rememberDayText(
+                                com.fenceestimator.app.ui.components.DayText.DATE
+                            ).format(java.util.Date(item.lastUpdated))
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -126,7 +126,7 @@ export function syncIdOf(v: unknown): string {
   return typeof v === "string" ? v.trim().toLowerCase() : "";
 }
 
-export type JobPushKind = "INSERT" | "ACCEPTED" | "ASSIGNED" | "CANCELLED" | "RESTORED";
+export type JobPushKind = "INSERT" | "WEBSITE_LEAD" | "ACCEPTED" | "ASSIGNED" | "CANCELLED" | "RESTORED";
 
 export interface JobPushEvent {
   kind: JobPushKind;
@@ -142,6 +142,18 @@ export interface JobPushEvent {
    * including when the lead was taken off, which tells nobody anything.
    */
   newLeadSyncId: string;
+}
+
+/**
+ * A new row that is somebody asking for a fence, as lead-intake writes one:
+ * source "Website", still a draft, nobody on it and no day picked. It used to
+ * be announced as "was added to the schedule", which hid the one new job that
+ * wants a call back today. An office that types such a job itself reads the
+ * same words, and they are true of it too.
+ */
+function isWebsiteLead(rec: Record<string, unknown>): boolean {
+  return rec.referral_source === "Website" && (rec.status ?? "DRAFT") === "DRAFT" &&
+    !syncIdOf(rec.assigned_employee_sync_id) && !rec.scheduled_date;
 }
 
 /**
@@ -177,7 +189,7 @@ export function jobPushEvent(payload: {
   const newLead = lead && (insert || lead !== oldLead) ? lead : "";
 
   let kind: JobPushKind;
-  if (insert) kind = "INSERT";
+  if (insert) kind = isWebsiteLead(rec) ? "WEBSITE_LEAD" : "INSERT";
   else if (rec.cancelled_at && !old.cancelled_at) kind = "CANCELLED";
   else if (!rec.cancelled_at && old.cancelled_at) kind = "RESTORED";
   // Nothing else about a job that is over is worth a phone buzzing.
@@ -234,6 +246,8 @@ export function jobPushMessage(e: JobPushEvent, toNewLead: boolean): { title: st
   switch (e.kind) {
     case "INSERT":
       return { title: "New job added", body: `${who} was added to the schedule.` };
+    case "WEBSITE_LEAD":
+      return { title: "New lead from your website", body: `${e.customer ?? "Somebody"} wants a quote. Call them back soon.` };
     case "ACCEPTED":
       return {
         title: "Quote accepted",
