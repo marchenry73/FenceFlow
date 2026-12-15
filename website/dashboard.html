@@ -4939,6 +4939,9 @@
       </div>
       <label data-t="jobLabelAddress" for="j_address">Property address</label><input id="j_address" data-t="jobAddressPh" placeholder="Street, City, ST ZIP">
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
+        <a class="btn btn-sm btn-grey" id="j_call" style="display:none;text-decoration:none" data-t="chaseCall">Call</a>
+        <a class="btn btn-sm btn-grey" id="j_text" style="display:none;text-decoration:none" data-t="chaseText">Text</a>
+        <a class="btn btn-sm btn-grey" id="j_directions" style="display:none;text-decoration:none" target="_blank" rel="noopener noreferrer" data-t="jobDirectionsBtn">Directions</a>
         <button class="btn btn-sm btn-grey" id="j_addr_verify" type="button" data-t="jobVerifyAddrBtn">Verify address</button>
         <span class="sub" id="j_addr_result"></span>
       </div>
@@ -15446,25 +15449,43 @@ function timesInWholeWeeks(){
    Toggl and ServiceTitan both flag this and nothing here did; there is one
    such pair in the live data today. Computed once per render over the
    shifts in view rather than per row, which would be quadratic on every
-   cell. Only ended shifts: a running one has no end to overlap with. */
+   cell. Only ended shifts: a running one has no end to overlap with.
+
+   The people come from `pool`, but their shifts are compared with `all` of
+   theirs: the other half of a pair is usually on ANOTHER job, so a job
+   filter hid it and the one-press sign-off took the shift as clean. And
+   each is compared with whichever earlier one ran longest, not just the one
+   before it, or the second short shift inside a long one was missed. A shift
+   turned down pays nothing, so it overlaps nothing. a675. */
 let timeOverlapIds = new Set();
-function findTimeOverlaps(pool){
+function findTimeOverlaps(pool){ return overlapsAmong(pool, times); }
+function overlapsAmong(pool, all){
   const ids = new Set();
+  const people = new Set(pool.map(t => blankWorkerId(t.employee_sync_id)).filter(Boolean));
   const byWho = new Map();
-  for (const t of pool) {
-    if (!t.ended_at || !t.employee_sync_id) continue;
-    const list = byWho.get(t.employee_sync_id) || [];
+  for (const t of all) {
+    const who = blankWorkerId(t.employee_sync_id);
+    if (!t.ended_at || !people.has(who) || shiftState(t) === 'rejected') continue;
+    const list = byWho.get(who) || [];
     list.push(t);
-    byWho.set(t.employee_sync_id, list);
+    byWho.set(who, list);
   }
   for (const list of byWho.values()) {
     list.sort((a, b) => d(a.started_at) - d(b.started_at));
-    for (let i = 1; i < list.length; i++) {
-      const prev = list[i - 1], cur = list[i];
+    let prev = list[0];
+    for (const cur of list.slice(1)) {
       if (d(cur.started_at) < d(prev.ended_at)) { ids.add(prev.id); ids.add(cur.id); }
+      if (d(cur.ended_at) > d(prev.ended_at)) prev = cur;
     }
   }
   return ids;
+}
+
+/** How many of these payable shifts are paid on top of another one. Both
+    halves of a pair count: nobody here knows which of the two is wrong. */
+function countPaidTwice(shifts){
+  const ids = overlapsAmong(shifts, times.filter(isPayableShift));
+  return shifts.filter(t => ids.has(t.id)).length;
 }
 
 const TIME_FLAGS = [
@@ -15597,6 +15618,16 @@ async function onDecideShift(syncId, approve){
     // the crew member reads it, and it is what settles a dispute.
     note = window.prompt(tr('timeRejectAsk')) || '';
     if (!note.trim()) return;
+  } else {
+    // Only against hours already signed off: choosing which of two waiting
+    // shifts is the right one is the ordinary way to settle a pair.
+    const who = blankWorkerId(t.employee_sync_id);
+    const other = who && t.ended_at && shiftInTheWay({ ...t, employee_sync_id: who },
+      times.filter(x => x !== t && isPayableShift(x)), new Date());
+    if (other && !await ask({ title: tr('addTimeOverlapTitle'),
+      body: tr('timeSignOverlapBody', shiftWhoName(t), d(other.started_at).toLocaleString(dateLocale()),
+        d(other.ended_at).toLocaleString(dateLocale())),
+      confirmLabel: tr('timeSignBtn'), danger: true })) return;
   }
   msg('timeMsg', tr('timeSignWorking'), 'working');
   const r = await decideShift(t, approve, note);
@@ -15672,7 +15703,9 @@ async function renderTime(){
     // "nobody has said."
     const brk = breakRecorded(t)
       ? '<div class="sub">' + tr('timeBreakNote', t.break_minutes) + '</div>' : '';
-    return `<tr><td>${esc(shiftWhoName(t))}${why}</td>
+    const twice = timeOverlapIds.has(t.id)
+      ? `<div><span class="pill no">${esc(tr('timeOverlapTag'))}</span></div>` : '';
+    return `<tr><td>${esc(shiftWhoName(t))}${twice}${why}</td>
       <td>${esc(j?.customer_name)||'—'}</td>
       <td>${d(t.started_at).toLocaleString(dateLocale())}${wasStart}</td>
       <td>${d(t.ended_at).toLocaleString(dateLocale())}${wasEnd}</td>
@@ -16046,7 +16079,9 @@ function renderPay(ot){
   const noRate = rows.filter(r => !r.rate).length;
   const anyPerFoot = rows.some(r => r.perFoot);
   const usingDefault = ot.otAfter === OT_AFTER_HOURS && ot.otMult === OT_MULTIPLIER;
+  const twice = countPaidTwice(done);
   $('payAssumption').innerHTML =
+    (twice ? '<b>' + esc(tr('payOverlapLine', twice)) + '</b> ' : '') +
     tr('payAssumptionMain', ot.otAfter, ot.otMult) +
     (usingDefault
       ? tr('payAssumptionDefaultSuffix')
@@ -26167,6 +26202,7 @@ async function showJob(id){
   // real lead source with nobody having touched the field.
   fillReferralOptions('j_referral_source', openJob.referral_source);
   J_TEXT.forEach(k=>{const el=$('j_'+k); if(el) el.value=openJob[k]||'';});
+  showContactLinks();
   for (const id of ['hoaSendBtn', 'hoaSendDirectBtn']) if ($(id)) $(id).disabled = !canEdit();
 
   // A safety answer, so it is a real edit: saved with the sheet, pushed to
@@ -26680,6 +26716,26 @@ async function followPayment(j){
     }
     return j.payment_status === want ? null : tr('payRecStatusLeft');
   } catch (e) { return tr('payRecReload'); }
+}
+
+/* The first number in the box, as a phone dials it. Taking every digit out of
+   "555-010-4567 ext 12" or of two numbers in one box dials neither. */
+function dialable(text){
+  const found = (String(text || '').match(/\+?\(?\d[\d\s().-]{5,}\d/) || [''])[0].replace(/[^0-9+]/g, '');
+  return found.replace(/\D/g, '').length >= 7 ? found : '';
+}
+
+/* Call, Text and Directions follow what is in the boxes, also before a save. */
+function showContactLinks(){
+  const tel = dialable($('j_phone').value), where = $('j_address').value.trim();
+  const show = (id, href) => {
+    const a = $(id);
+    if (href) a.href = href; else a.removeAttribute('href');
+    a.style.display = href ? '' : 'none';
+  };
+  show('j_call', tel && 'tel:' + tel);
+  show('j_text', tel && 'sms:' + tel);
+  show('j_directions', where && 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(where));
 }
 
 /* Only what is read-only, and the status box if nobody has touched it: the
@@ -37543,6 +37599,7 @@ $('q_reapproval_resend').addEventListener('click', async ()=>{
 // page uses and offers the canonical form back -- catching "no city, no
 // ZIP" while someone is still typing, instead of as a grass lawn on the
 // customer's link.
+for (const id of ['j_phone', 'j_address']) $(id).addEventListener('input', showContactLinks);
 $('j_addr_verify').addEventListener('click', async ()=>{
   const el=$('j_addr_result');
   const addr=$('j_address').value.trim();
@@ -37562,6 +37619,7 @@ $('j_addr_verify').addEventListener('click', async ()=>{
       if(use) use.addEventListener('click',e=>{
         e.preventDefault();
         $('j_address').value=j.matched;
+        showContactLinks();
         el.textContent=tr('addrUpdated');
       });
     } else {
@@ -38056,6 +38114,8 @@ $('exportPayroll').addEventListener('click',async ()=>{
   const rows = payWeekRows(approved, perFootByWeek(credits), ot);
   const notes = [];
   if (ot.ok === false) notes.push(tr('otRuleUnreadable'));
+  const twice = countPaidTwice(approved);
+  if (twice) notes.push(tr('payOverlapLine', twice));
   if (skipped) notes.push(tr('payrollExcludedLine', skipped));
   if (rows.length) notes.push(tr('payrollWholeWeeks',
     localDayStr(new Date(Math.min(...rows.map(r => +r.ws))))));

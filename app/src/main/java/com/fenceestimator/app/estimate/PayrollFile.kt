@@ -52,6 +52,8 @@ object PayrollFile {
         val waiting: Int,
         /** Approved shifts of these weeks with nobody's name on them. They pay no one. */
         val nobody: Int,
+        /** Paid shifts of these weeks that overlap another paid shift of the same person. */
+        val overlapping: Int = 0,
     ) {
         val hours: Double get() = rows.sumOf { it.hours }
         val pay: Double get() = rows.sumOf { it.pay }
@@ -79,8 +81,10 @@ object PayrollFile {
         val wanted = weeks.toSet()
         val people = employees.associateBy { it.id }
         val inWeeks = shifts.filter { CrewOvertime.weekStart(it.startedAt) in wanted }
-        val payable = inWeeks.filter { it.endedAt != null && it.isApproved && it.rejectedAt == null }
-        val (named, nobody) = payable.partition { people.containsKey(it.employeeId) }
+        fun isPayable(t: TimeEntry) = t.endedAt != null && t.isApproved && t.rejectedAt == null
+        val (named, nobody) = inWeeks.filter(::isPayable).partition { people.containsKey(it.employeeId) }
+        // Against every paid shift, not only these weeks': one can run past Saturday midnight.
+        val twice = ShiftReview.overlaps(shifts.filter(::isPayable))
 
         // By the person, not by their name: two people called Mike are two
         // people, and adding their weeks up invents overtime.
@@ -121,7 +125,10 @@ object PayrollFile {
             )
         }.sortedWith(compareByDescending<Row> { it.weekOf }.thenBy { it.who.lowercase() }.thenBy { it.employeeId })
 
-        return Sheet(rows, waiting = inWeeks.count { it.isAwaitingApproval }, nobody = nobody.size)
+        return Sheet(
+            rows, waiting = inWeeks.count { it.isAwaitingApproval }, nobody = nobody.size,
+            overlapping = named.count { it.syncId in twice },
+        )
     }
 
     private class FootCredit(val employeeId: Long, val earnedAt: Long, val pay: Double)

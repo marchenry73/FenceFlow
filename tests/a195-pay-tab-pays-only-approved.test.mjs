@@ -170,6 +170,8 @@ function renderPayRows(shifts) {
       // than stubbed for the reason every other helper here is: a stub would
       // keep this green while the real figures drifted.
       "payWeekRows",
+      // The warning about hours paid twice (a675), lifted for the same reason.
+      "blankWorkerId", "shiftState", "overlapsAmong", "countPaidTwice",
       "renderOtReadNote", "renderPay"].map(grabFn),
   ].join("\n\n");
   const fn = new Function("times", "employees", "d", "$", "esc", "money", "ot", "tr", "jobs", "runs",

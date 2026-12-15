@@ -1010,6 +1010,16 @@
     <string name="payroll_note">Una línea por persona y semana, de domingo a sábado. Se restan los descansos no pagados y las horas extra siguen la regla de tu empresa. El pago por pie es de trabajos terminados. Son estimados: a nadie se le paga desde este archivo.</string>
     <string name="payroll_save">Guardar archivo</string>
     <string name="payroll_saved">Archivo de nómina guardado</string>
+    <string name="payroll_overlapping">%1$d turno(s) aprobados coinciden con otro turno de la misma persona, así que esas horas se cuentan dos veces en este archivo.</string>
+    <string name="time_overlaps_other">Coincide con otro turno suyo: %1$s. Si aprueba los dos, esas horas se cuentan dos veces.</string>
+    <string name="time_approve_all">Aprobar %1$d sin nada que revisar</string>
+    <string name="time_approving_all">Aprobando…</string>
+    <string name="time_approve_all_body">Turnos terminados de 14 horas o menos que no coinciden con otro, no se corrigieron y nadie disputa. Los suyos no están incluidos. Los demás siguen abajo para que los revise.</string>
+    <string name="time_approve_all_person">%1$s: %2$d turno(s), %3$s horas</string>
+    <string name="vm_time_all_approved">%1$d turno(s) aprobados.</string>
+    <string name="vm_time_all_changed">%1$d de %2$d aprobados. Los demás cambiaron mientras tanto y siguen pendientes.</string>
+    <string name="vm_time_all_refused">%1$d de %2$d aprobados. Los demás siguen pendientes: %3$s</string>
+    <string name="vm_time_all_offline">%1$d de %2$d aprobados. Los demás no se pudieron enviar: sin conexión. Siguen pendientes.</string>
     <string name="mfr_title">Fabricantes y proveedores</string>
     <string name="mfr_add_manufacturer">Agregar fabricante</string>
     <string name="mfr_find_supply_stores">Buscar tiendas de cercas cercanas</string>

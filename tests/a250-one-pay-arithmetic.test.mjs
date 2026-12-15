@@ -64,7 +64,8 @@ function handlerBody(text = src) {
 /* ---- a harness that runs both surfaces over the same shifts ------------- */
 const NAMES = ["payWeekRows", "weekStart", "localDayStr", "isPayableShift",
                "isPerFootShift", "shiftWhoName", "paidHoursOf", "hoursOf",
-               "breakHoursOf", "breakRecorded", "perFootByWeek"];
+               "breakHoursOf", "breakRecorded", "perFootByWeek",
+               "blankWorkerId", "shiftState", "overlapsAmong", "countPaidTwice"];
 
 function harness(opts) {
   const o = Object.assign({ ot: { ok: true, otAfter: 40, otMult: 1.5 } }, opts);

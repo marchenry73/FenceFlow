@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fenceestimator.app.R
+import com.fenceestimator.app.cloud.OwnWork
 import com.fenceestimator.app.cloud.TimeApproval
 import com.fenceestimator.app.cloud.TimeCorrection
 import com.fenceestimator.app.cloud.canBeSentAsWorker
@@ -11,10 +12,14 @@ import com.fenceestimator.app.data.Employee
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.TimeEntry
+import com.fenceestimator.app.estimate.ShiftReview
 import com.fenceestimator.app.ui.components.UiMessage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -161,6 +166,73 @@ class TimeApprovalViewModel(
 
     val jobs: StateFlow<List<Job>> = repository.observeJobs()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /**
+     * Shifts that cover the same time as another one of that person, by sync
+     * id. Null until the shifts have been read: an empty answer would say
+     * "nothing overlaps" before anything was compared.
+     */
+    val overlaps: StateFlow<Map<String, TimeEntry>?> = repository.observeFinishedTimeEntries()
+        .map { ShiftReview.overlaps(it) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /**
+     * What "approve all with nothing flagged" would take. Compared within one
+     * reading of the shifts, not with [overlaps]: that one can be a moment
+     * behind, and a shift that just arrived would pass as clean.
+     */
+    val clean: StateFlow<List<TimeEntry>> =
+        combine(repository.observeFinishedTimeEntries(), employees, jobs) { finished, people, work ->
+            ShiftReview.clean(finished, ShiftReview.overlaps(finished), people, work) {
+                OwnWork.isOwnShift(it, people, signedInEmail, signedInName)
+            }
+        }.flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _approvingAll = MutableStateFlow(false)
+    val approvingAll: StateFlow<Boolean> = _approvingAll
+
+    /**
+     * Signs off the shifts that were on the confirmation, one at a time,
+     * through the same door as a single one. A shift that has changed since it
+     * was shown, or is no longer clean, is left waiting.
+     */
+    fun approveAll(shown: List<TimeEntry>, approvedBy: String) {
+        if (!_approvingAll.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                val list = clean.value.filter { it in shown }
+                var done = 0
+                var refusal: String? = null
+                var offline = false
+                for (entry in list) {
+                    val answer = decideAndStore(
+                        entry, approve = true, note = "",
+                        startedAt = entry.startedAt, endedAt = entry.endedAt,
+                        approvedBy = approvedBy, corrected = false
+                    )
+                    if (answer.landed) done++
+                    // Every later one would wait for the same dead connection.
+                    if (answer.offline) { offline = true; break }
+                    if (!answer.landed && refusal == null) refusal = answer.message.args.joinToString(" ")
+                }
+                _message.value = when {
+                    offline -> UiMessage(R.string.vm_time_all_offline, listOf(done, shown.size))
+                    refusal != null -> UiMessage(R.string.vm_time_all_refused, listOf(done, shown.size, refusal))
+                    done < shown.size -> UiMessage(R.string.vm_time_all_changed, listOf(done, shown.size))
+                    else -> UiMessage(R.string.vm_time_all_approved, listOf(done))
+                }
+            } finally {
+                _approvingAll.value = false
+            }
+        }
+    }
+
+    /** Once shown it is gone, so the same sentence can be shown for the next shift too. */
+    fun messageShown(shown: UiMessage) {
+        _message.compareAndSet(shown, null)
+    }
 
     /**
      * Sign off a shift, optionally correcting what the clock recorded.
@@ -334,6 +406,21 @@ class TimeApprovalViewModel(
         approvedBy: String,
         corrected: Boolean
     ) {
+        _message.value = decideAndStore(entry, approve, note, startedAt, endedAt, approvedBy, corrected).message
+    }
+
+    /** What became of one decision, and the sentence that says so. */
+    private class Answer(val message: UiMessage, val landed: Boolean, val offline: Boolean = false)
+
+    private suspend fun decideAndStore(
+        entry: TimeEntry,
+        approve: Boolean,
+        note: String,
+        startedAt: Long,
+        endedAt: Long?,
+        approvedBy: String,
+        corrected: Boolean
+    ): Answer {
         // One row of message ids per outcome, picked up front so the branches
         // below read as what happened rather than as string bookkeeping.
         @StringRes val savedMessage: Int = when {
@@ -356,13 +443,13 @@ class TimeApprovalViewModel(
 
         // Written down only after the answer comes back, and always from what
         // the answer carried rather than from what was typed.
-        suspend fun store(row: TimeEntry, success: Int) {
-            runCatching { repository.updateTimeEntry(row) }
-                .onSuccess { _message.value = UiMessage(success) }
-                .onFailure { _message.value = UiMessage(failureMessage, listOf(it.message.orEmpty())) }
-        }
+        suspend fun store(row: TimeEntry, success: Int): Answer =
+            runCatching { repository.updateTimeEntry(row) }.fold(
+                { Answer(UiMessage(success), landed = true) },
+                { Answer(UiMessage(failureMessage, listOf(it.message.orEmpty())), landed = false) }
+            )
 
-        when (val sent = TimeApproval.decide(entry.syncId, approve, note)) {
+        return when (val sent = TimeApproval.decide(entry.syncId, approve, note)) {
             is TimeApproval.Outcome.Saved -> store(
                 entry.copy(
                     startedAt = startedAt,
@@ -396,21 +483,25 @@ class TimeApprovalViewModel(
             // the actual rule ("needs APPROVE_TIME", "cannot be signed off by
             // the person being paid for it") and sending someone hunting for
             // an hour instead is the thing to avoid.
-            is TimeApproval.Outcome.Refused ->
-                _message.value = UiMessage(
+            is TimeApproval.Outcome.Refused -> Answer(
+                UiMessage(
                     if (approve) R.string.vm_time_approval_refused
                     else R.string.vm_time_rejection_refused,
                     listOf(sent.detail)
-                )
+                ),
+                landed = false
+            )
 
             // Nothing was saved anywhere. Said plainly, because the shift is
             // still in the queue and the person needs to know to come back to
             // it rather than assume it went through.
-            TimeApproval.Outcome.Unreachable ->
-                _message.value = UiMessage(
+            TimeApproval.Outcome.Unreachable -> Answer(
+                UiMessage(
                     if (approve) R.string.vm_time_approval_unreachable
                     else R.string.vm_time_rejection_unreachable
-                )
+                ),
+                landed = false, offline = true
+            )
         }
     }
 

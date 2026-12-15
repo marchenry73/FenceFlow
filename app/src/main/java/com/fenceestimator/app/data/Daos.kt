@@ -585,6 +585,10 @@ interface TimeEntryDao {
     )
     fun observeAwaitingApproval(): Flow<List<TimeEntry>>
 
+    /** Every shift that has ended: what a waiting one is compared with. */
+    @Query("SELECT * FROM time_entries WHERE endedAt IS NOT NULL")
+    fun observeFinished(): Flow<List<TimeEntry>>
+
     /**
      * Shifts a crew member has objected to, whichever way they were decided.
      *

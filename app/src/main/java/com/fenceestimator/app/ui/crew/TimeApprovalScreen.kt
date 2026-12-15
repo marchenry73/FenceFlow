@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.WarningAmber
@@ -42,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.TimeEntry
+import com.fenceestimator.app.estimate.ShiftReview
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.currentApp
@@ -101,7 +105,20 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
     val message by viewModel.message.collectAsState()
     val messageText = message?.resolve()
-    LaunchedEffect(message) { messageText?.let { snackbarHostState.showSnackbar(it) } }
+    LaunchedEffect(message) {
+        val shown = message ?: return@LaunchedEffect
+        messageText?.let { snackbarHostState.showSnackbar(it) }
+        viewModel.messageShown(shown)
+    }
+    val overlaps by viewModel.overlaps.collectAsState()
+    val clean by viewModel.clean.collectAsState()
+    val approvingAll by viewModel.approvingAll.collectAsState()
+    // The shifts as they were when the question was asked, not as they are later.
+    var approvingShown by remember { mutableStateOf<List<TimeEntry>?>(null) }
+    val shiftLabel: (TimeEntry) -> String = { other ->
+        val job = jobs.firstOrNull { it.id == other.jobId }?.customerName.orEmpty()
+        shiftTimesText(other) + if (job.isNotBlank()) " ($job)" else ""
+    }
 
     Scaffold(
         topBar = {
@@ -197,6 +214,18 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                if (clean.isNotEmpty() || approvingAll) item {
+                    OutlinedButton(
+                        enabled = !approvingAll,
+                        onClick = { approvingShown = clean },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Text(
+                            if (approvingAll) stringResource(R.string.time_approving_all)
+                            else stringResource(R.string.time_approve_all, clean.size)
+                        )
+                    }
+                }
             }
 
             items(pending, key = { it.id }) { entry ->
@@ -205,6 +234,7 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
                     who = employees.firstOrNull { it.id == entry.employeeId }?.name ?: "Unassigned",
                     jobName = jobs.firstOrNull { it.id == entry.jobId }?.customerName.orEmpty(),
                     isOwn = ownShift(entry),
+                    overlapsWith = overlaps?.get(entry.syncId)?.let(shiftLabel),
                     onReview = { reviewing = entry }
                 )
             }
@@ -214,6 +244,7 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
     reviewing?.let { entry ->
         ReviewShiftDialog(
             entry = entry,
+            overlapsWith = overlaps?.get(entry.syncId)?.let(shiftLabel),
             onApprove = { start, end, note ->
                 viewModel.approve(entry, session.email ?: "Manager", start, end, note)
                 reviewing = null
@@ -223,6 +254,43 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
                 reviewing = null
             },
             onDismiss = { reviewing = null }
+        )
+    }
+
+    approvingShown?.let { shown ->
+        AlertDialog(
+            onDismissRequest = { approvingShown = null },
+            title = { Text(stringResource(R.string.time_approve_all, shown.size)) },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm)
+                ) {
+                    Text(stringResource(R.string.time_approve_all_body))
+                    shown.groupBy { it.employeeId }.forEach { (id, theirs) ->
+                        Text(
+                            stringResource(
+                                R.string.time_approve_all_person,
+                                employees.firstOrNull { it.id == id }?.name.orEmpty(),
+                                theirs.size,
+                                "%.2f".format(theirs.sumOf { it.hours })
+                            ),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.approveAll(shown, session.email ?: "Manager")
+                    approvingShown = null
+                }) { Text(stringResource(R.string.time_approve)) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { approvingShown = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
         )
     }
 
@@ -462,20 +530,22 @@ private fun PendingShiftCard(
     jobName: String,
     /** The signed-in person's own shift, which they may not sign off. */
     isOwn: Boolean,
+    /** The other shift of theirs at the same time, or null. */
+    overlapsWith: String?,
     onReview: () -> Unit
 ) {
     val dayFormat = remember { SimpleDateFormat("EEE d MMM", Locale.US) }
     val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.US) }
     // A shift this long is nearly always a clock left running overnight, and
     // it is the single most expensive mistake to wave through.
-    val suspiciouslyLong = entry.hours > LONG_SHIFT_HOURS
+    val suspiciouslyLong = entry.hours > ShiftReview.LONG_SHIFT_HOURS
 
     Card(
         // Not tappable when it is your own: the reason is stated below rather
         // than leaving a card that silently does nothing when pressed.
         onClick = { if (!isOwn) onReview() },
         modifier = Modifier.fillMaxWidth(),
-        colors = if (suspiciouslyLong || entry.hasOpenDispute) {
+        colors = if (suspiciouslyLong || entry.hasOpenDispute || overlapsWith != null) {
             CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
         } else CardDefaults.cardColors()
     ) {
@@ -531,6 +601,20 @@ private fun PendingShiftCard(
                     } else "",
                 style = MaterialTheme.typography.bodyMedium
             )
+            if (overlapsWith != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), modifier = Modifier.padding(top = Space.xs)) {
+                    Icon(
+                        Icons.Filled.WarningAmber,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Text(
+                        stringResource(R.string.time_overlaps_other, overlapsWith),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
             if (suspiciouslyLong) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.xs)) {
                     Icon(
@@ -539,7 +623,7 @@ private fun PendingShiftCard(
                         tint = MaterialTheme.colorScheme.onErrorContainer
                     )
                     Text(
-                        "  Over ${LONG_SHIFT_HOURS.toInt()} hours -- check the clock wasn't left running.",
+                        "  Over ${ShiftReview.LONG_SHIFT_HOURS.toInt()} hours -- check the clock wasn't left running.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
@@ -559,6 +643,7 @@ private fun PendingShiftCard(
 @Composable
 private fun ReviewShiftDialog(
     entry: TimeEntry,
+    overlapsWith: String?,
     onApprove: (Long?, Long?, String) -> Unit,
     onReject: (String) -> Unit,
     onDismiss: () -> Unit
@@ -624,6 +709,13 @@ private fun ReviewShiftDialog(
                             color = MaterialTheme.colorScheme.error
                         )
                     }
+                }
+                if (overlapsWith != null) {
+                    Text(
+                        stringResource(R.string.time_overlaps_other, overlapsWith),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
                 Text(
                     "Correct the times if the clock ran through a break or was left " +
@@ -708,5 +800,9 @@ private fun ReviewShiftDialog(
     )
 }
 
-/** Longer than a legitimate day on a fence line; almost always a clock left running. */
-private const val LONG_SHIFT_HOURS = 14.0
+/** "Tue 8 Dec  7:00 AM - 3:30 PM", as on the cards. */
+private fun shiftTimesText(entry: TimeEntry): String {
+    val time = SimpleDateFormat("h:mm a", Locale.US)
+    return SimpleDateFormat("EEE d MMM", Locale.US).format(Date(entry.startedAt)) + "  " +
+        time.format(Date(entry.startedAt)) + " - " + entry.endedAt?.let { time.format(Date(it)) }.orEmpty()
+}

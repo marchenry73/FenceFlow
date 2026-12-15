@@ -36,6 +36,9 @@
 - Looked at, left: the office alert "811 expired" also fires for a date with no ticket number, while the sheet says "Not called in". a501 expects it, and it errs on the safe side.
 - The company-mailbox item below, read: `can_use_mailbox` and its table are written (`supabase_m2_...`), nothing calls them, and a236 forbids a caller before that SQL is placed. Today's access is the written-down default, so it is a missing choice for the owner, not a hole.
 - [x] (a674) Split rail: the phone has a "Fence height" box and the height chips now, as for the other types. It still starts at 6 ft, but you can see and change it. Needs an app build. By eye: the two boxes side by side, light and dark, 360px, en/es/fr.
+- [x] (a675, ShiftReviewTest) **15 Dec, 7:10, NOT live.** Pay: the same hours could be signed off twice. Office, LIVE fault: "Sign off the N with nothing flagged" missed an overlap when a job was picked in the filter, and the second short shift inside a long one. Phone: it had no overlap check at all. Now both flag it, and the Pay tab, payroll.csv and the phone's payroll window count it. New on the phone: "Approve N with nothing flagged". Needs a website push and an app build. By eye: the red mark in the Time table, the question on "Sign off", the phone's approval screen and its question; light and dark, 360px, en/es/fr.
+- [x] (a676) Office job sheet: Call, Text and Directions under the address. Website only. By eye: that row, light and dark, 360px, en/es/fr.
+- [x] a65 was red since 1b4731ec: it looks for the commit that brought in a function by its name, and the new split rail box uses that name too. It now looks for the function itself. **Next free: test a677, SQL r114.**
 - By eye: the contract and the site plan as PDF (with a photo, without one, en/es/fr); the "Height" box that goes away for chain link in the office's job wizard, setup wizard and template window.
 - By eye, website: "Record a payment" on the job sheet, light and dark, 360px, en/es/fr.
 - By eye on a phone, light and dark, 360px, en/es/fr: "Crew on the clock" and its name picker under the time clock (long names), the sign-out warning with a shift in it, the chat's kept words and editing, the two new warnings (order email, review message), a late-job alert with the app closed.
@@ -62,7 +65,7 @@ Office website
 - [x] 10 (a666) Add a missed shift: Time tab, "Add a missed shift". It waits for sign-off.
 - [ ] 11 More job filters, fuller export. S-M (search by phone, email and notes: done, a665)
 - [ ] 12 Expenses with receipts and overhead; sales tax report; sold by + commission; cost per lead source; inspection dates; call log and to-dos. S-M each
-- [ ] 13 Gate code / dogs / call-first, second phone, Directions link, copy a job. S
+- [ ] 13 Gate code / dogs / call-first, second phone, copy a job. S (Directions, Call and Text: done, a676)
 
 Staff admin
 - [ ] 1 Revenue over time: new, lost, trial-to-paid, cancel reasons. M
@@ -109,7 +112,7 @@ Phone: business side
 - [x] 2 (PayrollFileTest) Payroll export: Crew & Employees, "Payroll file". Last week, 2 or 4 weeks, or this week. Same columns and sums as the office's payroll.csv. Needs an app build. By eye: the window, light and dark, 360px, en/es/fr, and saving the file. Not there: twice-a-month periods (overtime needs whole weeks).
 - [ ] 3 Customer list with search, notes, call/text. M
 - [x] 4 (a671) Push when a website lead arrives. One already went out, but said "was added to the schedule". Needs a deploy of `notify-job-change`.
-- [ ] 5 Approve a week of shifts, who is on the clock, overnight flag. S
+- [ ] 5 Who is on the clock. S (approve all with nothing flagged: done, ShiftReviewTest; the over-14-hours flag was there)
 - [ ] 6 Lead source from a list, close rate per source, decline reasons. S
 - [ ] 7 Crew productivity. M
 - [ ] 8 Search in Settings. S (jobs by phone, email and notes: done, JobScopeUiTest)
@@ -149,7 +152,7 @@ Suggested before, still open (unpaid balance reminders: done, a672): install-dat
 - [x] (HoursOnlyOnThisPhoneTest) NEW, the worst of the night: signing out (or a change of company on the phone) deleted a running shift and hours not yet sent, without a word. `TimeEntry.uploadOwed` (db 61) marks them, and the sign-out warning counts them. Needs an app build. Limit: finished shifts already on the phone when the update lands carry no mark.
 - [x] (HoursOnlyOnThisPhoneTest) Clock on a shared phone: one clock per person now, others listed by name with their own buttons, and "Clock in someone else" for whoever may approve time. Needs an app build.
 - [x] (HoursOnlyOnThisPhoneTest) Found with it: a phone that may not see pay (a foreman's) never sent a colleague's shift it had clocked itself. It goes up as a plain insert now. The server rule was read in the repo's SQL, not tried on the live database.
-- [ ] (r) Two phones can each have the same person on the clock: running shifts are not sent, so neither phone knows. The office sees both once they end.
+- [ ] (r) Two phones can each have the same person on the clock: running shifts are not sent, so neither phone knows. The office sees both once they end, and since a675 both the office and the approving phone flag the pair.
 - [ ] (o) `lintDebug` hung on both earlier tries, so lint has never had a result. Not tried in the evening review either.
 
 **2. Asked for, not finished**

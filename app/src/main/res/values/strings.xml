@@ -1049,6 +1049,16 @@
     <string name="payroll_note">One line per person per week, Sunday to Saturday. Unpaid breaks are taken off and overtime follows your company\'s rule. Per-foot pay is for finished jobs. These are estimates: nobody is paid from this file.</string>
     <string name="payroll_save">Save file</string>
     <string name="payroll_saved">Payroll file saved</string>
+    <string name="payroll_overlapping">%1$d approved shift(s) overlap another shift of the same person, so those hours are counted twice in this file.</string>
+    <string name="time_overlaps_other">Overlaps another shift of theirs: %1$s. Approving both counts those hours twice.</string>
+    <string name="time_approve_all">Approve %1$d with nothing flagged</string>
+    <string name="time_approving_all">Approving…</string>
+    <string name="time_approve_all_body">Finished shifts of 14 hours or less that overlap nothing, were not corrected and that nobody disputes. Your own are not in here. The rest stay below for you to look at.</string>
+    <string name="time_approve_all_person">%1$s: %2$d shift(s), %3$s hours</string>
+    <string name="vm_time_all_approved">%1$d shift(s) approved.</string>
+    <string name="vm_time_all_changed">%1$d of %2$d approved. The rest changed in the meantime and are still waiting.</string>
+    <string name="vm_time_all_refused">%1$d of %2$d approved. The rest are still waiting: %3$s</string>
+    <string name="vm_time_all_offline">%1$d of %2$d approved. The rest could not be sent: no connection. They are still waiting.</string>
     <string name="mfr_title">Manufacturers &amp; Suppliers</string>
     <string name="mfr_add_manufacturer">Add manufacturer</string>
     <string name="mfr_find_supply_stores">Find Fence Supply Stores Nearby</string>

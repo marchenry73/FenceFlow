@@ -130,6 +130,7 @@ internal fun PayrollDialog(onMessage: (String) -> Unit, onDismiss: () -> Unit) {
                     )
                 }
                 if (sheet != null) {
+                    if (sheet.overlapping > 0) Warning(stringResource(R.string.payroll_overlapping, sheet.overlapping))
                     if (sheet.waiting > 0) Warning(stringResource(R.string.payroll_waiting, sheet.waiting))
                     if (sheet.nobody > 0) Warning(stringResource(R.string.payroll_nobody, sheet.nobody))
                     if (sheet.someoneHasNoRate) Warning(stringResource(R.string.payroll_no_rate))

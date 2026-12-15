@@ -3694,4 +3694,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Please try:** after the build, open Reports and check one job you know well. For split rail jobs, open the side and set the height.
   - **Good to know:** days count from the final sign-off, or else the scheduled day, or else the day the job was made. So a sold job that has no date yet can show as late. Profit can differ a little from the office, which picks jobs by the day they were made.
   - **Until the build:** check the height on split rail quotes and contracts. You can change it in the office.
+- **2026-12-15, 7:10: a pay fault fixed, where the same hours could be approved twice. Not live.** If one person has two shifts at the same time, those hours are paid twice. The live office warns about that, but missed some: for example when you had picked one job in the filter. The button "Sign off the … with nothing flagged" could then approve them. The phone had no warning at all. Both now mark these shifts, and the Pay tab and the payroll files tell you when approved shifts overlap. The phone also has a new button to approve every shift with nothing wrong in one go. On the office's job sheet there are now Call, Text and Directions buttons. Tested on the computer only, not on a phone or in a browser.
+  - **You need to:** say yes to a website push and an app build. No database change is needed.
+  - **Until it is live:** before you use that sign-off button, set the Time tab's job filter to all jobs, and look for one long shift with short ones inside it.
+  - **Good to know:** it warns, but you can still approve both if you choose to.
 
