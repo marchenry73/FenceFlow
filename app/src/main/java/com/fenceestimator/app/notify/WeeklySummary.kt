@@ -8,6 +8,7 @@ import com.fenceestimator.app.R
 import com.fenceestimator.app.cloud.SessionManager
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.isWon
+import com.fenceestimator.app.estimate.JobSchedule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -82,7 +83,7 @@ class WeeklySummary(
         val who = settledSession(session) ?: return
         if (!timing.mayRing()) return
 
-        val lastWeekStart = thisWeekStart - WEEK_MS
+        val (lastWeekStart, nextWeekStart) = weeksBeside(thisWeekStart)
         // The visible list: a job kept on this phone after its person was
         // taken off it (Job.accessEndedAt) is not theirs to count.
         val jobs = repository.getVisibleJobs()
@@ -92,7 +93,7 @@ class WeeklySummary(
         val bookedThisWeek = jobs.count {
             if (it.cancelledAt != null) return@count false
             val d = it.scheduledDate ?: return@count false
-            d >= thisWeekStart && d < thisWeekStart + WEEK_MS
+            d >= thisWeekStart && d < nextWeekStart
         }
 
         val canSeeMoney = who.canSeeMoney
@@ -129,7 +130,14 @@ class WeeklySummary(
 
     private companion object {
         const val CHECK_INTERVAL_MS = 60 * 60 * 1000L
-        const val WEEK_MS = 7 * 24 * 60 * 60 * 1000L
         const val WEEKLY_NOTIFICATION_ID = 910_001
     }
 }
+
+/**
+ * The Mondays before and after [monday]. Days, not 168 hours: in the week the
+ * clocks go back "last week" began at one in the morning, and left out every
+ * job booked for that Monday, whose date is kept as its midnight.
+ */
+internal fun weeksBeside(monday: Long): Pair<Long, Long> =
+    JobSchedule.addDays(monday, -7) to JobSchedule.addDays(monday, 7)

@@ -62,6 +62,28 @@ class BackgroundAlertsTest {
     }
 
     @Test
+    fun `the Monday digest counts whole weeks when the clocks change`() {
+        val before = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"))
+            fun midnight(year: Int, month: Int, day: Int) = Calendar.getInstance().apply {
+                clear(); set(year, month, day)
+            }.timeInMillis
+            // Back on 1 November 2026, forward on 14 March 2027.
+            assertEquals(
+                midnight(2026, Calendar.OCTOBER, 26) to midnight(2026, Calendar.NOVEMBER, 9),
+                weeksBeside(midnight(2026, Calendar.NOVEMBER, 2))
+            )
+            assertEquals(
+                midnight(2027, Calendar.MARCH, 1) to midnight(2027, Calendar.MARCH, 15),
+                weeksBeside(midnight(2027, Calendar.MARCH, 8))
+            )
+        } finally {
+            java.util.TimeZone.setDefault(before)
+        }
+    }
+
+    @Test
     fun `nothing rings at night on its own`() {
         assertEquals((7..19).toList(), (0..23).filter(::isDaytime))
     }

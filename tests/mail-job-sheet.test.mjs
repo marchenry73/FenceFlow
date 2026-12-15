@@ -37,6 +37,7 @@ function between(src, a, b) {
 const PANEL_START = "/* ---------- the job sheet's Email panel";
 const WIRING = "/* ---------- wiring (every element here is in the static markup) ---------- */";
 const SECTION = between(PAGE, PANEL_START, WIRING);
+const REMEMBER = between(PAGE, "function rememberJobSheetFill(){", "\nasync function saveJob(){");
 const J_TEXT = eval(PAGE.match(/const J_TEXT=(\[[\s\S]*?\]);/)[1]);
 const J_NUM = eval(PAGE.match(/const J_NUM=(\[[\s\S]*?\]);/)[1]);
 const J_SEL = eval(PAGE.match(/const J_SEL=(\[[\s\S]*?\]);/)[1]);
@@ -88,6 +89,7 @@ function harness({ src = SECTION, canUseMail = true, canEdit = true, rpc = null,
   add("jobOverlay", el("div", { classes: ["on"] }));
   for (const k of J_TEXT) add("j_" + k, el(k === "notes" ? "textarea" : "input"));
   for (const k of [...J_NUM, ...J_SEL, "scheduled_date", "assigned_employee_id", "locate_dig_after", "locate_expires_at"]) add("j_" + k, el("input"));
+  for (const k of ["locate_not_required", "opted_out"]) add("j_" + k, Object.assign(el("input"), { type: "checkbox", checked: false }));
   const calls = { rpc: [], compose: [], ask: [], tab: [], thread: [] };
   const ctx = {
     $: (id) => { const e = els.get(id); if (!e) throw new Error(`no element #${id}`); return e; },
@@ -118,16 +120,18 @@ function harness({ src = SECTION, canUseMail = true, canEdit = true, rpc = null,
     openMailThread: (id) => { calls.thread.push(id); },
   };
   vm.createContext(ctx);
-  vm.runInContext(src, ctx);
+  vm.runInContext(src + "\n" + REMEMBER, ctx);
   return { ctx, els, calls };
 }
 
-/** What showJob() does before it calls renderJobMail(): fill the fields. */
+/** What showJob() does before it calls renderJobMail(): fill the fields, and
+    note what each was filled with. */
 function openJobLike(h, job) {
   h.ctx.openJob = job;
   for (const k of J_TEXT) h.els.get("j_" + k).value = job[k] || "";
   for (const k of J_NUM) h.els.get("j_" + k).value = job[k] ?? 0;
   for (const k of J_SEL) h.els.get("j_" + k).value = job[k] || "NOT_REQUIRED";
+  h.ctx.rememberJobSheetFill();
   h.ctx.renderJobMail();
 }
 

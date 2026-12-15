@@ -6114,7 +6114,7 @@ import {
 } from './js/lib/job-emails.mjs';
 import { buildPhotosEmail } from './js/lib/photos-email.mjs';
 import { orderJobs, orderLines, soldBy, qtyWord, buildSupplierOrderEmail } from './js/lib/supplier-order.mjs';
-import { jobsOfCustomer, nextJobFor } from './js/lib/customer-page.mjs';
+import { jobsOfCustomer, nextJobFor, firstPhone } from './js/lib/customer-page.mjs';
 import { createCrewChat } from './js/lib/crew-chat.mjs';
 import { buildCancelEmail } from './js/lib/cancel-email.mjs';
 import { soldCosts, profitStatement, keyPoints, keyPointsHtml, statementHtml, mastheadHtml, pageRule } from './js/lib/report-face.mjs';
@@ -7844,7 +7844,9 @@ const AUTOMATION_RULE_DEFS = [
     key: 'materials_missing_scheduled_flag',
     labelKey: 'autoRule4Label',
     detailKey: 'autoRule4Detail',
-    // Exactly the materials_missing attention alert's condition.
+    // The materials_missing attention alert's condition, except that it ends
+    // when the day begins: the server (supabase_automation.sql) checks the
+    // same two dates again and refuses a job that is already today's.
     test: j => !!j.scheduled_date && d(j.scheduled_date) >= new Date()
       && d(j.scheduled_date) < new Date(Date.now() + 7 * 864e5)
       && !['RECEIVED', 'NOT_NEEDED'].includes(j.materials_status || 'NOT_ORDERED')
@@ -12226,7 +12228,7 @@ function renderDash(){
   // the list directly beneath it still showed them. The owner read "2
   // Scheduled this week" over a list of three.
   const dayStart=new Date(); dayStart.setHours(0,0,0,0);
-  const in7=new Date(dayStart.getTime()+7*864e5);
+  const in7=new Date(dayStart); in7.setDate(in7.getDate()+7);
   const soon=jobs.filter(j=>!j.cancelled_at&&j.scheduled_date&&d(j.scheduled_date)>=dayStart&&d(j.scheduled_date)<in7);
 
   // A tile only offers a click when the tab it opens is actually there.
@@ -12253,7 +12255,7 @@ function renderDash(){
      over. Nobody clocked in on a working morning is a phone call, not a
      report. */
   const startOfToday = new Date(); startOfToday.setHours(0,0,0,0);
-  const endOfToday = new Date(startOfToday.getTime() + 864e5);
+  const endOfToday = new Date(startOfToday); endOfToday.setDate(endOfToday.getDate() + 1);
   const todaysJobs = jobs.filter(j => !j.cancelled_at && j.scheduled_date
     && d(j.scheduled_date) >= startOfToday && d(j.scheduled_date) < endOfToday);
   const onTheClock = times.filter(t => t.started_at && !t.ended_at);
@@ -12517,9 +12519,12 @@ function renderDash(){
   // Scheduled, and nothing ordered. This one is why materials got a column:
   // a crew driving to a job with no posts on the truck is a wasted day for two
   // people plus an apology to a customer who took the morning off.
+  // From the start of today in all three rules here that look ahead: a date is
+  // kept as its midnight, so "later than now" went quiet on the morning itself.
   if (alertOn('materials_missing')) jobs.filter(j => j.scheduled_date
-                   && d(j.scheduled_date) >= new Date(nowMs)
+                   && d(j.scheduled_date) >= dayStart
                    && d(j.scheduled_date) < new Date(nowMs + 7*864e5)
+                   && !['COMPLETED','DECLINED'].includes(j.status)
                    && !['RECEIVED','NOT_NEEDED'].includes(j.materials_status || 'NOT_ORDERED'))
     .forEach(j => items.push({ urgent: true, severity:'critical',
       text: tr('alertTxtMaterialsMissing', d(j.scheduled_date).toLocaleDateString(dateLocale()),
@@ -12581,13 +12586,13 @@ function renderDash(){
   // is not "materials missing" -- it is the day itself with nobody booked to
   // show up.
   if (alertOn('unassigned_scheduled')) jobs.filter(j => j.scheduled_date
-                   && d(j.scheduled_date) >= new Date(nowMs)
+                   && d(j.scheduled_date) >= dayStart
                    // The lead is stored by sync id, and extra crew live in
                    // job_assignments. This read assigned_employee_id, a
                    // column nothing writes, so every future job said nobody
                    // was booked on it.
                    && !jobHasCrew(j, jobAssignments, sid => workerBySync(sid)?.is_active === false)
-                   && j.status !== 'DECLINED')
+                   && !['COMPLETED','DECLINED'].includes(j.status))
     .forEach(j => items.push({ urgent:true, severity:'critical',
       text: tr('alertTxtUnassignedScheduled', d(j.scheduled_date).toLocaleDateString(dateLocale()), name(j)),
       id: j.id, key:'unassigned_scheduled:'+j.id, fp:j.scheduled_date }));
@@ -12731,7 +12736,7 @@ function renderDash(){
   // same question: is there anything unready about the job the truck is
   // headed to this week.
   if (alertOn('locate_never_requested')) jobs.filter(j => j.scheduled_date
-                   && d(j.scheduled_date) >= new Date(nowMs)
+                   && d(j.scheduled_date) >= dayStart
                    && d(j.scheduled_date) < new Date(nowMs + 7*864e5)
                    && !j.locate_called_at && !String(j.locate_ticket_no || '').trim()
                    // r57: and nobody has said the job needs no locate.
@@ -12740,7 +12745,7 @@ function renderDash(){
                    // stays on the schedule, and the only way out is muting
                    // the alert for every job at once.
                    && !j.locate_not_required
-                   && j.status !== 'DECLINED')
+                   && !['COMPLETED','DECLINED'].includes(j.status))
     .forEach(j => items.push({ urgent:true, severity:'critical',
       text: tr('alertTxtLocateNeverRequested', d(j.scheduled_date).toLocaleDateString(dateLocale()), name(j)),
       id: j.id, key:'locate_never_requested:'+j.id, fp:j.scheduled_date }));
@@ -12795,10 +12800,10 @@ function renderDash(){
                    && j.production_stage && j.production_stage !== 'DONE'
                    && !['COMPLETED','DECLINED'].includes(j.status))
     .forEach(j => {
-      const spanDays = Math.max(1, Math.ceil(Number(j.estimated_duration_hours) / 8));
-      const dueBy = new Date(d(j.scheduled_date).getTime() + spanDays * 864e5);
-      if (dueBy >= new Date(nowMs)) return;
-      const overDays = Math.floor((nowMs - dueBy.getTime()) / 864e5);
+      // The calendar's own days, which skip Sundays: two days' work begun on a
+      // Saturday ends on Monday, and was called late while the crew was there.
+      const overDays = Math.round((dayStart - jobSiteDays(j, 400).pop()) / 864e5);
+      if (overDays < 1) return;
       items.push({ urgent:true, severity:'warn',
         text: tr('alertTxtJobOverrun', overDays, name(j)),
         id: j.id, key:'job_overrun:'+j.id, fp:j.production_stage+'|'+j.scheduled_date });
@@ -13908,7 +13913,7 @@ function paintCustomer(){
     distinct('phone').join(' · '), distinct('email').join(' · '),
   ].filter(Boolean).map(t => `<div style="overflow-wrap:anywhere">${esc(t)}</div>`).join('')
     + (who.phone || who.email ? '' : `<div class="sub">${esc(tr('custNoContact'))}</div>`);
-  const tel = dialable(who.phone);
+  const tel = firstPhone(who.phone);
   for (const [id, scheme] of [['custCall', 'tel:'], ['custText', 'sms:']]) {
     if (tel) $(id).href = scheme + tel; else $(id).removeAttribute('href');
     $(id).style.display = tel ? '' : 'none';
@@ -14037,13 +14042,13 @@ function jobMatchesView(j){
   const start = new Date(); start.setHours(0,0,0,0);
   const when = d(j.scheduled_date);
   if (jobView.view === 'TODAY') {
-    return when >= start && when < new Date(start.getTime() + 864e5);
+    return when >= start && when < new Date(new Date(start).setDate(start.getDate() + 1));
   }
   if (jobView.view === 'WEEK') {
     // From the start of today, not from now: a job at 9am today is still this
     // week's work at 2pm, and dropping off the list the moment it starts is
     // how a schedule view loses the thing you are standing in front of.
-    return when >= start && when < new Date(start.getTime() + 7 * 864e5);
+    return when >= start && when < new Date(new Date(start).setDate(start.getDate() + 7));
   }
   return true;
 }
@@ -14145,12 +14150,12 @@ function renderJobStatusChips(){
   // nothing in it is left out rather than shown as a zero -- an empty chip is
   // a filter you can only use to see nothing.
   const vcount = f => jobs.filter(j => !j.cancelled_at && f(j)).length;
-  const startOfDay = () => { const x = new Date(); x.setHours(0,0,0,0); return x; };
+  // Days, not 24 hours: the day the clocks go forward has 23.
+  const startOfDay = (n) => { const x = new Date(); x.setHours(0,0,0,0); x.setDate(x.getDate() + n); return x; };
+  const inDays = n => j => !!j.scheduled_date && d(j.scheduled_date) >= startOfDay(0) && d(j.scheduled_date) < startOfDay(n);
   const viewCounts = {
-    TODAY: vcount(j => { if (!j.scheduled_date) return false; const s = startOfDay();
-      const w = d(j.scheduled_date); return w >= s && w < new Date(s.getTime() + 864e5); }),
-    WEEK: vcount(j => { if (!j.scheduled_date) return false; const s = startOfDay();
-      const w = d(j.scheduled_date); return w >= s && w < new Date(s.getTime() + 7 * 864e5); }),
+    TODAY: vcount(inDays(1)),
+    WEEK: vcount(inDays(7)),
     UNSCHEDULED: vcount(j => !j.scheduled_date),
     BLOCKED: vcount(j => !!j.blocked_at),
   };
@@ -15361,12 +15366,12 @@ function renderEmployees(){
    way to say "invited N days ago" or "has never signed in". What actually
    exists is time_entries, so that is all this reads: whether a shift has
    ever been logged for that person, and how long since the last one. */
-function jobSiteDays(j){
+function jobSiteDays(j, most=15){
   if(!j.scheduled_date) return [];
   const start=d(j.scheduled_date); start.setHours(0,0,0,0);
   const spanDays=Math.max(1,Math.ceil((Number(j.estimated_duration_hours)||0)/8));
   const days=[]; let placed=0, cursor=new Date(start);
-  while(placed<spanDays && placed<15){
+  while(placed<spanDays && placed<most){
     if(cursor.getDay()!==0 || placed===0){ days.push(new Date(cursor)); placed++; }
     cursor.setDate(cursor.getDate()+1);
   }
@@ -15376,12 +15381,15 @@ function jobSiteDays(j){
 function renderCrewAvailability(){
   if(!$('crewFreeRows')) return;
   const today=new Date(); today.setHours(0,0,0,0);
-  const weekEnd=new Date(today.getTime()+7*864e5);
+  const weekEnd=new Date(today); weekEnd.setDate(weekEnd.getDate()+7);
   const active=employees.filter(e=>e.is_active!==false);
   const rows=active.map(e=>{
-    // A cancelled job keeps its date and crew but takes nobody's day (renderCal).
-    const onJobs = e.sync_id ? jobs.filter(j=>j.assigned_employee_sync_id===e.sync_id
-      && !j.cancelled_at && jobSiteDays(j).some(dt=>dt>=today && dt<weekEnd)) : [];
+    // The lead or extra crew, as on the calendar: somebody booked as extra crew
+    // was offered as free all week. A cancelled job keeps its date and crew but
+    // takes nobody's day (renderCal).
+    const onJobs = e.sync_id ? jobs.filter(j=>(j.assigned_employee_sync_id===e.sync_id
+        || openAssignmentsFor(jobAssignments, j.sync_id, 'CREW').some(a=>a.employee_sync_id===e.sync_id))
+      && !j.cancelled_at && j.status!=='DECLINED' && jobSiteDays(j).some(dt=>dt>=today && dt<weekEnd)) : [];
     return {e, onJobs};
   }).sort((a,b)=> (a.onJobs.length>0)-(b.onJobs.length>0) || (a.e.name||'').localeCompare(b.e.name||''));
   $('crewFreeEmpty').style.display = active.length ? 'none' : 'block';
@@ -26476,8 +26484,8 @@ async function showJob(id){
   const sid=openJob.sync_id;
   loadJobPhotos(sid);
   loadJobPhotoPick(sid);
-  // Every field above is filled by now, which is what renderJobMail()
-  // remembers to tell a later unsaved edit apart from the job as opened.
+  // Every field above is filled by now. What is remembered here is what tells
+  // a later unsaved edit apart from the job as opened (jobSheetEdited).
   rememberJobSheetFill();
   resetPayRec();
   renderJobMail();
@@ -26912,16 +26920,9 @@ async function followPayment(j){
   } catch (e) { return tr('payRecReload'); }
 }
 
-/* The first number in the box, as a phone dials it. Taking every digit out of
-   "555-010-4567 ext 12" or of two numbers in one box dials neither. */
-function dialable(text){
-  const found = (String(text || '').match(/\+?\(?\d[\d\s().-]{5,}\d/) || [''])[0].replace(/[^0-9+]/g, '');
-  return found.replace(/\D/g, '').length >= 7 ? found : '';
-}
-
 /* Call, Text and Directions follow what is in the boxes, also before a save. */
 function showContactLinks(){
-  const tel = dialable($('j_phone').value), where = $('j_address').value.trim();
+  const tel = firstPhone($('j_phone').value), where = $('j_address').value.trim();
   const show = (id, href) => {
     const a = $(id);
     if (href) a.href = href; else a.removeAttribute('href');
@@ -26945,7 +26946,8 @@ function repaintAfterPayment(){
 /** Notes on every box saveJob reads what showJob just put in it, as the browser
     holds it, so Save can tell an edit from a value that was only shown. */
 function rememberJobSheetFill(){
-  [...J_TEXT, ...J_NUM, ...J_SEL, 'assigned_employee_id', 'locate_not_required', 'opted_out'].forEach(k => {
+  [...J_TEXT, ...J_NUM, ...J_SEL, 'assigned_employee_id', 'locate_not_required', 'opted_out',
+    'scheduled_date', 'locate_dig_after', 'locate_expires_at'].forEach(k => {
     const el = $('j_' + k);
     if (el) el.filledWith = el.type === 'checkbox' ? el.checked : el.value;
   });
@@ -36458,7 +36460,6 @@ function wireSeatMailToggles(rows){
    re-links at once. Its answer is RLS's and the gate's; this only draws it,
    every stranger-written string through esc(). */
 let jobMailSeq = 0;
-let jobMailBaseline = null;   // the sheet's field values as showJob() filled them
 
 /* The addresses in the sheet's own Email field, not the saved row's, so
    someone who has just typed one can write without saving first. mail-send
@@ -36503,28 +36504,28 @@ function updateJobMailBtn(){
   }
 }
 
-// The fields saveJob() writes, as the page holds them. Read the same way
-// both times, so what a browser does to a value it is given (an <input>
-// drops line breaks) is never mistaken for an edit.
+// The fields saveJob() writes: what each box holds now, and what showJob() put
+// in it (rememberJobSheetFill). This used to compare with a copy made by the
+// Email panel, so for somebody without company mail nothing was ever "edited"
+// and their changes were dropped without a question. a678.
 function jobSheetValues(){
-  return [...J_TEXT, ...J_NUM, ...J_SEL, 'scheduled_date', 'assigned_employee_id', 'locate_dig_after', 'locate_expires_at']
-    .map(k => { const el = $('j_' + k); return el ? el.value : ''; }).join('\u0001');
+  return [...J_TEXT, ...J_NUM, ...J_SEL, 'scheduled_date', 'assigned_employee_id', 'locate_dig_after', 'locate_expires_at',
+    'locate_not_required', 'opted_out'].map(k => $('j_' + k)).filter(Boolean)
+    .map(el => [el.type === 'checkbox' ? el.checked : el.value, el.filledWith]);
 }
 function jobSheetEdited(){
-  return !!openJob && canEdit() && jobMailBaseline !== null && jobSheetValues() !== jobMailBaseline;
+  return !!openJob && canEdit() && jobSheetValues().some(([now, was]) => was !== undefined && now !== was);
 }
 
 /* Called by showJob() once the fields are filled. */
 function renderJobMail(){
   const j = openJob;
   jobMailSeq++;
-  jobMailBaseline = null;
   if (!canUseMail || !j || !j.sync_id) {
     $('panelMail').style.display = 'none';
     $('jobMailRows').innerHTML = '';
     return;
   }
-  jobMailBaseline = jobSheetValues();
   $('panelMail').style.display = '';
   updateJobMailBtn();
   $('jobMailRows').innerHTML = `<div class="empty" style="padding:12px">${esc(tr('loadingSection'))}</div>`;

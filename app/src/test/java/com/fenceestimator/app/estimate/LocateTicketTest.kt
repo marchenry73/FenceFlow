@@ -145,6 +145,27 @@ class LocateTicketTest {
     }
 
     @Test
+    fun `the days are counted on the calendar, from a date kept as its midnight`() {
+        fun at(date: Int, hour: Int) = java.util.Calendar.getInstance().apply {
+            set(2026, java.util.Calendar.AUGUST, date, hour, 0, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val j = job("A1234", expires = at(28, 0))
+        fun said(date: Int, hour: Int) = LocateTicket.messageRes(j, at(date, hour))
+        // It said "expires today" here, a day early.
+        assertEquals(R.string.eng2_locate_msg_expires_in_one, said(27, 8).textRes)
+        assertEquals(R.string.eng2_locate_msg_expires_in_one, said(27, 23).textRes)
+        assertEquals(listOf<Any>(2), said(26, 8).args)
+        // The warning still starts on the same morning as it always has.
+        assertEquals(listOf<Any>(4), said(24, 8).args)
+        assertTrue(LocateTicket.expiringSoon(j, at(24, 8)))
+        assertFalse(LocateTicket.expiringSoon(j, at(23, 8)))
+        assertEquals(R.string.eng2_locate_msg_clear, said(23, 8).textRes)
+        // And who may dig has not moved.
+        assertEquals(LocateTicket.State.CLEAR, LocateTicket.stateOf(j, at(27, 23)))
+        assertEquals(LocateTicket.State.EXPIRED, LocateTicket.stateOf(j, at(28, 0)))
+    }
+
+    @Test
     fun `a ticket with plenty of time does not nag`() {
         val j = job("A1234", digAfter = now - day, expires = now + 20 * day)
         assertFalse(LocateTicket.expiringSoon(j, now))

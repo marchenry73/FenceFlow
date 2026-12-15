@@ -20,10 +20,31 @@ function nameWords(name){
   return plain(name).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1 && !NOT_A_NAME.has(w) && !/^\d+$/.test(w));
 }
 
-/** The first phone number in the box, as bare digits, or ''. */
+/* Two full names that have only the first name in common: John Smith and John
+   Jones are two people, also when the office typed its own email for both. One
+   word alone ("Ann") says too little to tell. */
+function onlyFirstNameShared(a, b){
+  if (a.length < 2 || b.length < 2 || a[0] !== b[0]) return false;
+  return !a.some((w, i) => b.some((v, k) => w === v && (i > 0 || k > 0)));
+}
+
+/** The first phone number in a box, as a phone dials it, or ''. A box often
+    holds two ("555-010-4567 555-010-9999"), or an extension. With only a space
+    between them both were read as one number of twenty digits. */
+export function firstPhone(text){
+  const run = (String(text ?? '').match(/\+?\(?\d[\d\s().-]{5,}\d/) || [''])[0], digits = s => s.replace(/\D/g, '').length;
+  let found = run;
+  if (digits(run) > 11 && !/^\+(?!1)/.test(run)) {
+    const first = run.match(/^\+?(?:1[\s.-]*)?\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}(?!\d)/) || run.match(/^\d{3}[\s.-]*\d{4}(?!\d)/);
+    found = first ? first[0] : run;
+  }
+  return digits(found) >= 7 && digits(found) <= 15 ? found.replace(/[^0-9+]/g, '') : '';   // 15 is the most a number has
+}
+
+/** The same number as bare digits, to compare two jobs by. */
 export function phoneKey(text){
-  const found = (String(text ?? '').match(/\+?\(?\d[\d\s().-]{5,}\d/) || [''])[0].replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
-  return found.length >= 7 && !/^(\d)\1+$/.test(found) ? found : '';   // 000-000-0000 is nobody's number
+  const found = firstPhone(text).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  return /^(\d)\1+$/.test(found) ? '' : found;   // 000-000-0000 is nobody's number
 }
 
 /** Every address in the email box, lower case. */
@@ -45,7 +66,8 @@ export function jobsOfCustomer(job, all){
       const x = rest[k];
       const named = sure.filter(s => s.words.length);
       // A job without a name may join. It may not be the bridge between two people.
-      const sameName = !x.words.length || !named.length || named.some(s => s.words.some(w => x.words.includes(w)));
+      const sameName = !x.words.length || !named.length || (named.some(s => s.words.some(w => x.words.includes(w)))
+        && !named.some(s => onlyFirstNameShared(s.words, x.words)));
       if ((x.job.customer_id && x.job.customer_id === at.job.customer_id) || (sharesContact(x, at) && sameName)) {
         sure.push(x);
         rest.splice(k, 1);

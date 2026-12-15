@@ -132,7 +132,7 @@ test("the estimate panel's balance and the progress list follow the cancellation
 test("a cancelled job does not make its crew look busy", () => {
   const free = (j) => {
     const { els, $ } = page();
-    load(["jobSiteDays", "renderCrewAvailability"], { $, esc, tr: trFor("en"), d: (v) => new Date(v), dateLocale: () => "en-US",
+    load(["jobSiteDays", "openAssignmentsFor", "renderCrewAvailability"], { $, esc, jobAssignments: [], tr: trFor("en"), d: (v) => new Date(v), dateLocale: () => "en-US",
       employees: [{ name: "Sam", sync_id: "E1" }], jobs: [j] }).renderCrewAvailability();
     return els.crewFreeRows.innerHTML.includes(DICT.en.crewFreeAllWeek);
   };

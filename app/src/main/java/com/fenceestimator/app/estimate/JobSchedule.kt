@@ -85,7 +85,7 @@ object JobSchedule {
     }
 
     /** Between two midnights. The day the clocks go forward is only 23 hours long, and is still a day. */
-    private fun daysBetween(from: Long, to: Long): Int =
+    internal fun daysBetween(from: Long, to: Long): Int =
         Math.round((to - from) / TimeUnit.DAYS.toMillis(1).toDouble()).toInt()
 
     /**

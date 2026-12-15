@@ -6,13 +6,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { load, src, loadTL } from "./a27-pricelist-lib.mjs";
+import { firstPhone } from "../website/js/lib/customer-page.mjs";
 
 function links(phone, address) {
   const els = { j_phone: { value: phone }, j_address: { value: address } };
   for (const id of ["j_call", "j_text", "j_directions"]) {
     els[id] = { href: "old", style: { display: "" }, removeAttribute(k) { delete this[k]; } };
   }
-  load(["dialable", "showContactLinks"], { $: (id) => els[id] }).showContactLinks();
+  load(["showContactLinks"], { $: (id) => els[id], firstPhone }).showContactLinks();
   return ["j_call", "j_text", "j_directions"].map((id) => (els[id].style.display === "none" ? null : els[id].href));
 }
 
@@ -26,6 +27,12 @@ test("the number dialled is the first one in the box, without its extension", ()
   assert.equal(tel("555-010-4567 ext 12"), "tel:5550104567");
   assert.equal(tel("555.010.4567 / 555-010-9999"), "tel:5550104567");
   assert.equal(tel("Cell: +1 (555) 010-4567"), "tel:+15550104567");
+  // Only a space between two numbers: both were dialled as one of twenty digits.
+  assert.equal(tel("555-010-4567 555-010-9999"), "tel:5550104567");
+  assert.equal(tel("+1 555 010 4567 555 010 9999"), "tel:+15550104567");
+  assert.equal(tel("555-0104 555-0105"), "tel:5550104");
+  assert.equal(tel("+44 20 7946 0958"), "tel:+442079460958", "a number from abroad stays whole");
+  assert.equal(tel("12345678901234567890"), null, "that is no phone number");
 });
 
 test("nothing to call or drive to shows no link, and the last job's link is gone", () => {

@@ -2640,7 +2640,13 @@ $('cancelAskBtn').addEventListener('click', askToCancel);
 function reachLinks(q){
   const c=q.company||{}, where=String(q.address||q.customerName||'').trim();
   // "555-0100 ext 12" dials 555-0100; the extension is not part of the number.
-  const tel=String(c.phone||'').replace(/(ext|x|#).*$/i,'').replace(/[^\d+]/g,'').replace(/(?!^)\+/g,'');
+  // Of two numbers in the box, the first: both at once reached nobody. The same
+  // rule as firstPhone in js/lib/customer-page.mjs (a664 compares them).
+  const digitsIn=s=>s.replace(/\D/g,'').length;
+  const run=(String(c.phone||'').match(/\+?\(?\d[\d\s().-]{5,}\d/)||[''])[0];
+  const one=digitsIn(run)>11&& !/^\+(?!1)/.test(run)
+    ? (run.match(/^\+?(?:1[\s.-]*)?\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}(?!\d)/)||run.match(/^\d{3}[\s.-]*\d{4}(?!\d)/)||[run])[0] : run;
+  const tel=digitsIn(one)<=15? one.replace(/[^\d+]/g,'') : '';
   const mail=String(c.email||'').trim();
   const body=where?encodeURIComponent(tr('reachBody', where)):'';
   const out=[];

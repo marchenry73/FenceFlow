@@ -4230,3 +4230,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing tests touched:** a368, a369 and a370 count the windows on the page, 17 to 18. Their rules run on the new one too.
 - **Tests:** 13 in a677. Offline website suite 622/622 of 658 files (35 need the live services, 1 a file that isn't here), page gates 28/28, on the final code. Android not run: no Kotlin changed.
 - **Not checked:** a browser, the live database, a real mailbox. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 8:25, independent review: alerts that went quiet on the day itself (a678-a681, r114)
+- **Fault, office, live:** a job's date is stored as its midnight. "No materials", "no crew booked" and "811 never called" asked for a date later than now, so they vanished on the morning of the job. They count from the start of today now. The server's alert function has the same fault; `supabase_r114_...sql` corrects it.
+- **Also, office:** a two-day job begun on a Saturday was called late on Monday while the crew was there, and "0 days" over could show. The today and week lists counted 24-hour blocks, wrong when the clocks change. Extra crew were offered as free. Without the mailbox, unsaved job edits were dropped without a question.
+- **Mistakes in this branch's own work, fixed:** the customer page joined John Smith and John Jones when they shared an address or phone; two phone numbers in one box were dialled as one (job sheet, customer page, quote page).
+- **Phone:** an 811 ticket said "expires today" all the day before. The weekly digest lost or gained a Monday when the clocks change. Who may dig did not change.
+- **Strongest argument against:** automation rule 4 still stops at midnight, because the server checks the same dates, so for today's job the alert shows but that rule does nothing. Two full names that share only a first name are now never joined, also for one person who changed their last name; they show under "Maybe the same customer".
+- **Existing tests touched:** mail-job-sheet and a507 got more of the page loaded; a664, a676 and a677 got new cases and use `firstPhone`. No expected result was weakened.
+- **Tests, on the final code:** offline website suite 626/626 of 662 files (35 need the live services, 1 a file that isn't here), page gates 28/28, `./gradlew testDebugUnitTest` BUILD SUCCESSFUL. Seen failing first: four tests in a679. NOT seen failing with the old code: a681, the new case in a664, the two new Kotlin tests.
+- **Not checked:** r114 on Postgres (only its rules, in SQLite), a browser, a phone, the live database, lint (not tried).

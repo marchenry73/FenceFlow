@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { jobsOfCustomer, nextJobFor, phoneKey, emailKeys } from "../website/js/lib/customer-page.mjs";
+import { jobsOfCustomer, nextJobFor, phoneKey, emailKeys, firstPhone } from "../website/js/lib/customer-page.mjs";
 import en from "../website/js/i18n/en.mjs";
 import es from "../website/js/i18n/es.mjs";
 import fr from "../website/js/i18n/fr.mjs";
@@ -20,7 +20,7 @@ const between = (from, to) => {
   return html.slice(a, b);
 };
 const CODE = between("\nconst CUST_MAIL_JOBS = ", "\n$('j_customer').addEventListener");
-const MONEY = between("function netPaid(j){", "/** Why a job was cancelled") + between("function dialable(text){", "\n}\n") + "\n}";
+const MONEY = between("function netPaid(j){", "/** Why a job was cancelled");
 
 let n = 0;
 const job = (customer_name, more = {}) => ({ id: `id${++n}`, sync_id: `s${n}`, customer_name, status: "ACCEPTED", created_at: `2026-01-01T00:00:${String(n % 60).padStart(2, "0")}Z`, ...more });
@@ -29,6 +29,7 @@ const ids = (list) => list.map((j) => j.sync_id).sort();
 test("a phone is compared by its digits, an email by its letters, and a made-up number is nobody's", () => {
   assert.equal(phoneKey("+1 (555) 010-4567"), "5550104567");
   assert.equal(phoneKey("555.010.4567 or 555-010-9999"), "5550104567");
+  assert.equal(phoneKey("555-010-4567 555-010-9999"), "5550104567", "two numbers with a space still find the job under the first");
   for (const no of ["", null, "000-000-0000", "ask wife", "12"]) assert.equal(phoneKey(no), "", String(no));
   assert.deepEqual(emailKeys("Ann@Example.test; bob@example.test, none"), ["ann@example.test", "bob@example.test"]);
 });
@@ -53,6 +54,17 @@ test("strangers under one shared address are never added together, only named", 
   assert.equal(twoLlc.sure.length, 1, "LLC is not a name");
 });
 
+test("two people with the same first name under one shared address stay two people", () => {
+  const shared = { email: "office@example.test" };
+  const smith = job("John Smith", shared), jones = job("John Jones", shared), john = job("John", shared);
+  for (const all of [[smith, jones], [smith, john, jones], [jones, john, smith]]) {
+    const r = jobsOfCustomer(smith, all);
+    assert.ok(!r.sure.includes(jones) && r.maybe.includes(jones), "also with a job for just John between them");
+  }
+  const mary = job("Mary Smith", shared), turned = job("SMITH, John", shared), longer = job("John A. Smith Garcia", shared);
+  assert.deepEqual(ids(jobsOfCustomer(smith, [smith, mary, turned, longer]).sure), ids([smith, mary, turned, longer]), "one family, and one name written three ways");
+});
+
 test("the same name with other details is a maybe, and a shared customer record is certain", () => {
   const a = job("José Díaz", { phone: "555-010-4567" }), b = job("Jose Diaz", { phone: "555-010-0001" });
   assert.deepEqual(ids(jobsOfCustomer(a, [a, b]).maybe), ids([b]));
@@ -73,7 +85,7 @@ function office({ jobs, payments = [], openJob = null, sheetOn = false, edited =
   const $ = (id) => (els[id] ??= { id, style: {}, textContent: "", innerHTML: "", removeAttribute(k) { delete this[k]; }, on: false,
     classList: { add: () => { els[id].on = true; }, remove: () => { els[id].on = false; }, contains: () => els[id].on } });
   $("jobOverlay").on = sheetOn;
-  const scope = { $, jobs, payments, openJob, jobsOfCustomer, nextJobFor, canUseMail: mail,
+  const scope = { $, jobs, payments, openJob, jobsOfCustomer, nextJobFor, firstPhone, canUseMail: mail,
     canSeeMoney: () => money, canEdit: () => edit, jobSheetEdited: () => edited, ensureFullPayments: async () => paidOk,
     db: { rpc: async (name, args) => { did.push(["rpc", name, args.p_job_sync_id]); return rpc(args.p_job_sync_id); } },
     tr: (k, ...a) => { assert.ok(k in TL[lang], k); return a.reduce((s, v) => s.replace("%s", v), TL[lang][k]); },

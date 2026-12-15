@@ -8,6 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { firstPhone } from "../website/js/lib/customer-page.mjs";
 
 const PAGE = readFileSync(new URL("../website/quote.html", import.meta.url), "utf8");
 const fn = (name) => {
@@ -47,6 +48,14 @@ test("a number typed with a country code or an extension still dials", () => {
   assert.equal(tel("+1 555 010 0100"), "tel:+15550100100");
   assert.equal(tel("555-010-0100 ext. 12"), "tel:5550100100");
   assert.equal(tel("555.010.0100 x12"), "tel:5550100100");
+});
+
+test("of two numbers in the box the first is dialled, the way the office does it", () => {
+  const tel = (phone) => open({ company: { phone } }).links.reachCall;
+  for (const phone of ["555-010-0100 / 555-010-0199", "555-010-0100 555-010-0199", "555-010-0100, 555-010-0199", "Office (555) 010-0100 or 555-010-0199"])
+    assert.equal(tel(phone), "tel:5550100100", phone);
+  for (const phone of ["+44 20 7946 0958", "+1 (555) 010-0100", "555-0100", "555-010-0100 x12", "12345678901234567890", "call me", "12"])
+    assert.equal(tel(phone), firstPhone(phone) ? "tel:" + firstPhone(phone) : undefined, phone);
 });
 
 test("only what the company gave is offered, and nothing at all hides the panel", () => {

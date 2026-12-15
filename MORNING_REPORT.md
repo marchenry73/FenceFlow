@@ -3702,4 +3702,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to a website push. No app build or database change is needed.
   - **Please try:** open a customer who has had more than one job, and check that the jobs and the amount owed are right.
   - **Good to know:** jobs are put together when the phone or email is the same and the names have a word in common. Less certain ones are listed apart as "Maybe the same customer" and are not counted.
+- **2026-12-15, 8:25: I checked the night's work again and fixed what was wrong. Not live.** The most serious fault is live today: the office warnings "no materials", "no crew" and "811 not called" disappear on the morning of the job, when you need them most. They now stay all day. Also fixed: a person booked as extra crew was shown as free; a job over a weekend was called late too early; changes on a job could be lost without a question; and the phone said an 811 ticket "expires today" one day too soon. Two mistakes were in my own new work: two customers with the same first name could be put together, and two phone numbers in one box were dialled as one. Tested on the computer only, not on a phone or in a browser.
+  - **You need to:** say yes to a website push, an app build, and one database file (`supabase_r114_todays_job_still_alerts.sql`, for the warnings sent to phones). That file has never been run on a real database yet.
+  - **Until it is live:** each morning, open today's jobs yourself and check materials, crew and the 811 ticket.
 
