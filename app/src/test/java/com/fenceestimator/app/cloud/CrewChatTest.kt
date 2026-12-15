@@ -200,6 +200,44 @@ class CrewChatTest {
     }
 
     @Test
+    fun `a file the server finds too big is given back, not tried for ever`() {
+        assertEquals(SendFailure.REFUSED, sendFailureForStatus(413))
+        assertEquals(SendFailure.REFUSED, sendFailureForStatus(415))
+    }
+
+    @Test
+    fun `a file that will not go lets the messages behind it past`() {
+        val big = waiting("big").copy(files = listOf(OutgoingFile("/x/a.mp4", "a.mp4", "video/mp4")))
+        val box = listOf(waiting("no", refused = true), big, waiting("words"))
+        assertEquals("big", nextToSend(box, emptySet())!!.id)
+        assertTrue(othersMayStillGo(big))
+        assertEquals("words", nextToSend(box, setOf("big"))!!.id)
+        assertTrue("no signal: the rest waits", !othersMayStillGo(waiting("words")))
+        assertNull(nextToSend(box, setOf("big", "words")))
+        val flush = source("app/src/main/java/com/fenceestimator/app/cloud/CrewChat.kt").substringAfter("private suspend fun flush()")
+        assertTrue(flush.substringBefore("private suspend fun markRead").contains("if (!othersMayStillGo(next)) return@withLock"))
+    }
+
+    @Test
+    fun `a full page keeps what was already loaded from further back`() {
+        val c = ChatCache().withChat(job, listOf(
+            said("far", "2026-12-12T08:00:00+00:00"), said("gone", "2026-12-12T10:30:00+00:00"), said("b", "2026-12-12T10:00:00+00:00")))
+        val page = listOf(said("c", "2026-12-12T11:00:00+00:00"), said("b", "2026-12-12T10:00:00+00:00"))
+        // Inside the page's reach the server's answer stands; before it, nothing was said.
+        assertEquals(listOf("far", "b", "c"), c.withFullPage(job, page).messages[job]!!.map { it.id })
+        assertEquals(c, c.withFullPage(job, emptyList()))
+    }
+
+    @Test
+    fun `words being written are kept per chat, and the words of an edit are not`() {
+        val screen = source("app/src/main/java/com/fenceestimator/app/ui/chat/ChatScreens.kt")
+        assertTrue(screen.contains("{ mutableStateOf(kept()) }"))
+        assertTrue(screen.contains("if (editing == null) chat.keepWords(chatKey, draft.text)"))
+        val chat = source("app/src/main/java/com/fenceestimator/app/cloud/CrewChat.kt")
+        assertTrue("another person signing in must not see them", chat.contains("drafts.value = emptyMap()\n                    words.clear()"))
+    }
+
+    @Test
     fun `a web address ends where the sentence does`() {
         val text = "see https://a.b/c?d=1. Or (http://x.y)"
         assertEquals(listOf("https://a.b/c?d=1", "http://x.y"), com.fenceestimator.app.ui.chat.linksIn(text).map { text.substring(it) })

@@ -310,10 +310,14 @@ fun ChatScreen(chatKey: String, onBack: () -> Unit) {
     val waiting = cache.outbox.filter { it.chat == chatKey }
     val drafts by chat.drafts.collectAsState()
     val picked = drafts[chatKey].orEmpty()
+    /** What was being written here before, whether that was another visit or the moment before an edit. */
+    fun kept() = chat.wordsFor(chatKey).let { TextFieldValue(it, TextRange(it.length)) }
     // Kept through a rotation, and per chat.
-    var draft by rememberSaveable(chatKey, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    var draft by rememberSaveable(chatKey, stateSaver = TextFieldValue.Saver) { mutableStateOf(kept()) }
     var replyingTo by rememberSaveable(chatKey) { mutableStateOf<String?>(null) }
     var editing by rememberSaveable(chatKey) { mutableStateOf<String?>(null) }
+    // Never while changing a sent message: those words are not a new one.
+    LaunchedEffect(chatKey, draft.text, editing) { if (editing == null) chat.keepWords(chatKey, draft.text) }
     var searching by rememberSaveable(chatKey) { mutableStateOf(false) }
     var cameraFile by rememberSaveable { mutableStateOf<String?>(null) }
     var menuFor by remember { mutableStateOf<ChatMessage?>(null) }
@@ -421,7 +425,7 @@ fun ChatScreen(chatKey: String, onBack: () -> Unit) {
         scope.launch {
             val done = chat.edit(chatKey, m, draft.text)
             busy = false
-            if (done) { editing = null; draft = TextFieldValue("") }
+            if (done) { editing = null; draft = kept() }
             else say(if (canEdit(m, chat.myId)) R.string.chat_change_failed else R.string.chat_edit_late)
         }
     }
@@ -454,7 +458,7 @@ fun ChatScreen(chatKey: String, onBack: () -> Unit) {
             onAct = { act ->
                 menuFor = null
                 when (act) {
-                    ChatAct.REPLY -> { if (editing != null) draft = TextFieldValue(""); editing = null; replyingTo = m.id }
+                    ChatAct.REPLY -> { if (editing != null) draft = kept(); editing = null; replyingTo = m.id }
                     ChatAct.COPY -> clipboard.setText(AnnotatedString(m.body))
                     ChatAct.FORWARD -> forwarding = m
                     ChatAct.EDIT -> { replyingTo = null; editing = m.id; draft = TextFieldValue(m.body, TextRange(m.body.length)) }
@@ -478,7 +482,7 @@ fun ChatScreen(chatKey: String, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     deleting = null
-                    if (editing == m.id) { editing = null; draft = TextFieldValue("") }
+                    if (editing == m.id) { editing = null; draft = kept() }
                     if (replyingTo == m.id) replyingTo = null
                     scope.launch { if (!chat.delete(chatKey, m)) say(R.string.chat_change_failed) }
                 }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
@@ -582,7 +586,7 @@ fun ChatScreen(chatKey: String, onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodyMedium
                     )
                     IconButton(onClick = {
-                        if (editing != null) draft = TextFieldValue("")
+                        if (editing != null) draft = kept()
                         editing = null
                         replyingTo = null
                     }) { Icon(Icons.Filled.Close, stringResource(R.string.action_cancel)) }
