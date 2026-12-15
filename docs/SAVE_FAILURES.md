@@ -150,7 +150,11 @@ Looked for after F2, as asked. The same "no mark, cloud overwrites" pull exists 
   nothing. `ManufacturersViewModel.save` has no failure handling at all (`CatalogViewModel.saveItem`
   does, with a `UiMessage`).
 
-### F5. Shifts: noisy, not lossy. NOT CHANGED
+### F5. Shifts: noisy, not lossy. FIXED 2026-12-14 on night-shift-2026-12-14, NOT LIVE (needs an app build)
+
+A phone known to lack APPROVE_TIME now sends its shifts without the decision columns
+(`sendsDecisionOnInsert`, ApprovedShiftResendTest), which the trigger lets through. The rest of this
+section is the finding as it was written.
 
 The field log shows `push time_entries: N of N rows rejected` many times (v1.501 to 1.562, last
 today at 21:23 UTC from a 1.562 phone). In the recent ones (v1.532 and v1.562) the cause is the

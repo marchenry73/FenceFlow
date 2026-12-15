@@ -89,6 +89,40 @@ fun isOwnShiftToPush(
 }
 
 /**
+ * Whether a shift's sign-off decision (approved_at, approved_by, rejected_at,
+ * review_note) goes up with it on the insert-only pass.
+ *
+ * `guard_time_entry_approval` refuses, 42501, any INSERT that carries a
+ * decision unless the caller holds APPROVE_TIME, and it runs BEFORE
+ * `ON CONFLICT DO NOTHING` is consulted. A crew phone holds decided shifts
+ * only because the pull gave them to it, and the pass re-sends every finished
+ * shift, so every approved shift of its own was refused on every sync and the
+ * pass reported a failure for hours the cloud already held (docs/SAVE_FAILURES.md
+ * F5). Without the decision the same insert is accepted: the row is already
+ * there, so nothing is written, and if it somehow were not there the hours
+ * still arrive, waiting for the office.
+ *
+ * [mayApproveTime] null means "not known yet" (signed in, access not read):
+ * the decision is sent, as before. A manager's offline decision on a shift the
+ * cloud has never held ([TimeApproval.Outcome.NotInCloudYet]) travels only on
+ * this insert, and a question that could not be answered must not throw it
+ * away. Only a known "no" leaves it out.
+ */
+fun sendsDecisionOnInsert(mayApproveTime: Boolean?): Boolean = mayApproveTime != false
+
+/**
+ * What [EntitySync.pushTimeEntries] hands down as [sendsDecisionOnInsert]'s
+ * answer, from the session: null while signed in with access not yet read,
+ * true when signed out (working alone, every permission), otherwise whether
+ * the person holds APPROVE_TIME.
+ */
+fun mayApproveTimeFor(state: SessionState): Boolean? = when {
+    !state.signedIn -> true
+    !state.accessKnown -> null
+    else -> state.canApproveTime
+}
+
+/**
  * Whether the Time screen's Fix picker may offer this person.
  *
  * A shift goes up with its employee's sync id, and the server refuses a blank

@@ -905,13 +905,19 @@ class AutoSync(
             // other pass keeps today's push-then-pull order.
             val pushResult: Result<Int>
             val pullResult: Result<Int>
+            // The session's last known answer (refresh() above runs in the
+            // background, so a change of role lands a pass later). A crew
+            // phone's approved shifts go up without their decision, which the
+            // server would refuse from it (sendsDecisionOnInsert).
+            val mayApproveTime = mayApproveTimeFor(session.state.value)
             if (promoted) {
                 pullResult = EntitySync.pullAll(repository, companyId, scope, employeePayScope)
                 pushResult = EntitySync.pushAll(
-                    repository, companyId, scope, employeePayScope, skipMoneySensitivePushes = true
+                    repository, companyId, scope, employeePayScope, mayApproveTime,
+                    skipMoneySensitivePushes = true
                 )
             } else {
-                pushResult = EntitySync.pushAll(repository, companyId, scope, employeePayScope)
+                pushResult = EntitySync.pushAll(repository, companyId, scope, employeePayScope, mayApproveTime)
                 pullResult = EntitySync.pullAll(repository, companyId, scope, employeePayScope)
             }
 

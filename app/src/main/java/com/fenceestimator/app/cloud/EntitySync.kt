@@ -1689,6 +1689,10 @@ object EntitySync {
         // No default value on purpose -- a default is how a caller that was
         // never updated keeps the old behaviour silently.
         employeePayScope: MoneyScope,
+        // [mayApproveTimeFor] of the session, read once per pass in
+        // AutoSync. Decides whether a shift's decision goes up on its insert
+        // ([sendsDecisionOnInsert]). No default, for the reason above.
+        mayApproveTime: Boolean?,
         // True on the one pass right after a DENIED->ALLOWED promotion: pull
         // has to restore real prices and rates before push runs at all, or
         // this phone's zero-priced local copies -- cached from the money-free
@@ -1772,7 +1776,7 @@ object EntitySync {
             // The crew-door read collectJobChildRows made (null when it failed,
             // or was skipped on the promotion pass, which is ALLOWED anyway).
             step("fence runs")     { pushFenceRuns(repository, companyId, scope, rows?.cloudTouchedAt) }
-            step("time entries")   { pushTimeEntries(repository, companyId, employeePayScope) }
+            step("time entries")   { pushTimeEntries(repository, companyId, employeePayScope, mayApproveTime) }
 
             // A DENIED phone holds zero prices for everything in the catalog
             // and every tier; pushing them would be refused at best (1 + up
@@ -4585,7 +4589,10 @@ object EntitySync {
         // i.e. has_permission('SEE_PAY'). The same answer pullJobChildren uses to
         // choose between time_entries and time_entries_crew, asked once per pass
         // up in AutoSync and handed down rather than re-asked here.
-        payScope: MoneyScope
+        payScope: MoneyScope,
+        // Whether this person may sign off hours -- see [sendsDecisionOnInsert].
+        // Null when the session has not read it yet.
+        mayApproveTime: Boolean?
     ): Int {
         val jobsBySyncId = repository.getAllJobs().associateBy({ it.id }, { it.syncId })
         val allEmployees = repository.getAllEmployees()
@@ -4703,7 +4710,7 @@ object EntitySync {
         // shift" is the cause and anything the PATCH says about the same row
         // would only be its symptom.
         val firstSight = runCatching {
-            pushTimeEntryRows(repository, companyId, sendable, employeeSyncById, rejectedThisPass, now)
+            pushTimeEntryRows(repository, companyId, sendable, employeeSyncById, rejectedThisPass, now, mayApproveTime)
         }
         val workerChanges = runCatching {
             pushWorkerChanges(repository, companyId, sendable, employeeSyncById, rejectedThisPass, now)
@@ -4751,7 +4758,8 @@ object EntitySync {
         // Sync ids this pass marks SERVER_REJECTED, for the worker pass behind
         // it. Added to, never cleared.
         rejectedThisPass: MutableSet<String>,
-        now: Long
+        now: Long,
+        mayApproveTime: Boolean?
     ): Int {
         val due = shifts.filter { (entry, _) -> isDueForPush(entry, now) }
         if (due.isEmpty()) return 0
@@ -4809,9 +4817,12 @@ object EntitySync {
             }
         }
 
+        val withDecision = sendsDecisionOnInsert(mayApproveTime)
         fun rowFor(entry: TimeEntry, jobSyncId: String) =
             // The very value the hold-back in pushTimeEntries tested.
-            entry.toInsertRow(companyId, jobSyncId, resolveEmployeeSyncId(entry, employeeSyncById))
+            entry.toInsertRow(
+                companyId, jobSyncId, resolveEmployeeSyncId(entry, employeeSyncById), withDecision
+            )
 
         fresh.map { (entry, jobSyncId) -> entry to rowFor(entry, jobSyncId) }
             .chunked(200)
@@ -5009,7 +5020,11 @@ private fun FenceRun.toCloud(companyId: String, jobSyncId: String) = CloudFenceR
 internal fun TimeEntry.toInsertRow(
     companyId: String,
     jobSyncId: String,
-    employeeSyncId: String? = null
+    employeeSyncId: String? = null,
+    // [sendsDecisionOnInsert]'s answer. False for a phone known to lack
+    // APPROVE_TIME: the decision it holds came down from the cloud, and the
+    // server refuses any insert that carries one from such a phone (F5).
+    withDecision: Boolean = true
 ): CloudTimeEntryPush = CloudTimeEntryPush(
     companyId = companyId, syncId = syncId, jobSyncId = jobSyncId,
     employeeSyncId = employeeSyncId ?: "",
@@ -5019,10 +5034,10 @@ internal fun TimeEntry.toInsertRow(
     // The decision travels only here, on the shift's first and only insert:
     // on a row the cloud already holds it belongs to `approve_time_entry`,
     // which is the only door a phone without SEE_PAY can get through.
-    approvedAt = approvedAt?.let { CloudTime.format(it) },
-    approvedBy = approvedBy,
-    rejectedAt = rejectedAt?.let { CloudTime.format(it) },
-    reviewNote = reviewNote,
+    approvedAt = if (withDecision) approvedAt?.let { CloudTime.format(it) } else null,
+    approvedBy = if (withDecision) approvedBy else "",
+    rejectedAt = if (withDecision) rejectedAt?.let { CloudTime.format(it) } else null,
+    reviewNote = if (withDecision) reviewNote else "",
     // Recorded once, before the shift is ever pushed (a phone cannot edit it
     // after clocking out -- see Repository.clockOut). Null stays out of the
     // body (explicitNulls = false): "no break recorded", never a break of 0.
