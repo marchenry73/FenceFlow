@@ -34,8 +34,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Row
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.BusinessProfile
-import com.fenceestimator.app.ui.components.IntentHelpers
+import com.fenceestimator.app.ui.components.MailReviewDialog
 import com.fenceestimator.app.ui.components.currentApp
+
+/** A composed letter waiting on its review step. */
+private data class Letter(val subject: String, val body: String)
 
 private enum class FeedbackKind(val labelRes: Int) {
     SUGGESTION(R.string.misc_feedback_kind_suggestion),
@@ -59,6 +62,30 @@ fun FeedbackScreen(onBack: () -> Unit) {
     var anonymous by remember { mutableStateOf(true) }
     var name by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
+    // The composed letter, waiting to be read over. Null until the button is
+    // pressed, and the press sends nothing by itself.
+    var reviewing by remember { mutableStateOf<Letter?>(null) }
+
+    // IT SAYS SENT, THEN GOES BACK -- the whole of what he asked for.
+    //
+    // This one has a previous page to return to, where the four on the job
+    // screen do not: they open from a section of the job he is working on, so
+    // the dialog closing IS the return. [MailReviewDialog] shows the
+    // confirmation as a Toast, which is a system window rather than part of
+    // this screen, so popping the route here does not swallow it.
+    //
+    // ON A FAILURE NOTHING MOVES. The dialog stays open with the message
+    // still in it and says why, so a retry costs a press and not the typing.
+    reviewing?.let { letter ->
+        MailReviewDialog(
+            title = stringResource(R.string.mail_send_title_feedback),
+            to = profile.email,
+            subject = letter.subject,
+            initialBody = letter.body,
+            onDismiss = { reviewing = null },
+            onSent = { reviewing = null; onBack() }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -101,23 +128,21 @@ fun FeedbackScreen(onBack: () -> Unit) {
                             label = { Text(stringResource(R.string.misc_feedback_message_label)) },
                             minLines = 6, modifier = Modifier.fillMaxWidth()
                         )
-                        val emailDraftFailed = stringResource(R.string.misc_feedback_email_open_failed)
                         Button(
                             onClick = {
+                                // NOTHING LEAVES ON THIS PRESS. It composes the
+                                // letter and opens the review step; the mail app
+                                // used to be that step, and taking it away
+                                // without putting one back would make a mistap
+                                // enough to send.
                                 val kindLabel = context.getString(kind.labelRes)
                                 val from = if (anonymous) context.getString(R.string.misc_feedback_anonymous)
                                 else name.ifBlank { context.getString(R.string.misc_feedback_unnamed) }
-                                val body = context.getString(R.string.misc_feedback_type_line, kindLabel) + "\n" +
-                                    context.getString(R.string.misc_feedback_from_line, from) + "\n\n" + message
-                                val opened = IntentHelpers.openEmailDraft(
-                                    context,
-                                    profile.email,
-                                    context.getString(R.string.misc_feedback_subject, kindLabel),
-                                    body
+                                reviewing = Letter(
+                                    subject = context.getString(R.string.misc_feedback_subject, kindLabel),
+                                    body = context.getString(R.string.misc_feedback_type_line, kindLabel) + "\n" +
+                                        context.getString(R.string.misc_feedback_from_line, from) + "\n\n" + message
                                 )
-                                if (!opened) {
-                                    android.widget.Toast.makeText(context, emailDraftFailed, android.widget.Toast.LENGTH_SHORT).show()
-                                }
                             },
                             // Not loaded yet keeps the button disabled the same as a genuinely
                             // blank email would, but without claiming the email is missing.
@@ -135,7 +160,7 @@ fun FeedbackScreen(onBack: () -> Unit) {
                             )
                         }
                         Text(
-                            stringResource(R.string.misc_feedback_opens_email) + " " +
+                            stringResource(R.string.mail_send_feedback_note) + " " +
                                 if (anonymous) stringResource(R.string.misc_feedback_anon_heads_up) else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

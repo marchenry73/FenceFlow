@@ -141,6 +141,7 @@ import com.fenceestimator.app.ui.components.DraftTextField
 import com.fenceestimator.app.ui.components.EmptyState
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.IntentHelpers
+import com.fenceestimator.app.ui.components.MailReviewDialog
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.NewPhotoTarget
 import com.fenceestimator.app.ui.components.PhotoFiles
@@ -659,14 +660,16 @@ internal fun OrderFields(
         job.customerName.ifBlank { stringResource(R.string.jd_customer_fallback) },
         job.address
     )
+    // The order, composed and waiting to be read over. Null until the button
+    // is pressed; the press itself sends nothing.
+    var orderLetter by remember { mutableStateOf<String?>(null) }
     Button(
         onClick = {
-            val to = selected?.email.orEmpty()
             val runSummary = runs.joinToString("\n") {
                 val typeName = context.getString(it.fenceType.labelRes())
                 "- ${it.label.ifBlank { typeName }}: $typeName"
             }
-            val body = TemplateFiller.fillOrderTemplate(
+            orderLetter = TemplateFiller.fillOrderTemplate(
                 template = profile.orderEmailTemplate,
                 customerName = job.customerName,
                 address = job.address,
@@ -674,12 +677,28 @@ internal fun OrderFields(
                 total = seeAttachedEstimate,
                 businessName = profile.businessName
             )
-            IntentHelpers.openEmailDraft(context, to, orderSubject, body)
         },
         enabled = selected != null,
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(if (selected == null) stringResource(R.string.jd_add_manufacturer_first) else stringResource(R.string.jd_email_order_to, selected.name))
+    }
+    // SENT BY FENCEFLOW, from the company's own address, so the supplier's
+    // reply and their order confirmation come back to the business rather
+    // than to whichever phone placed the order.
+    orderLetter?.let { composed ->
+        MailReviewDialog(
+            title = stringResource(R.string.mail_send_title_order),
+            to = selected?.email.orEmpty(),
+            subject = orderSubject,
+            initialBody = composed,
+            jobSyncId = job.syncId,
+            onDismiss = { orderLetter = null },
+            // Nothing on the job records a material order, so there is
+            // nothing to stamp -- only the dialog to close, back onto the
+            // job screen it opened from.
+            onSent = { orderLetter = null }
+        )
     }
 }
 
@@ -789,31 +808,54 @@ internal fun HoaFields(job: Job, runs: List<FenceRun>, profile: BusinessProfile,
     // the SERVER reports it used, never from what this screen assumed.
     var hoaSending by remember { mutableStateOf(false) }
     var hoaResult by remember { mutableStateOf<String?>(null) }
+    // IT ASKS FIRST, like every other letter FenceFlow sends from this app.
+    // This button used to send on the tap -- which was the one shape the
+    // mail-app handoff never had, because the draft was the review. There is
+    // no body to edit here: hoa-letter composes the packet and attaches the
+    // drawing, so what this step can honestly show is the address, what goes
+    // with it, and a Send that has to be pressed.
+    var hoaConfirming by remember { mutableStateOf(false) }
     // Fully qualified, as the other two scopes in this file are: the file does
     // not import androidx.compose.runtime.rememberCoroutineScope.
     val hoaScope = androidx.compose.runtime.rememberCoroutineScope()
-    OutlinedButton(
-        onClick = {
-            hoaResult = null
-            hoaSending = true
-            hoaScope.launch {
-                val r = com.fenceestimator.app.cloud.HoaLetterApi.send(
-                    jobSyncId = job.syncId,
-                    recipient = com.fenceestimator.app.cloud.HoaLetterApi.Recipient.HOA
-                )
-                hoaSending = false
-                hoaResult = when (r) {
-                    is com.fenceestimator.app.cloud.HoaLetterApi.Result.Sent -> {
-                        viewModel.update { j ->
-                            if (j.hoaApprovalStatus == HoaApprovalStatus.NOT_REQUIRED)
-                                j.copy(hoaApprovalStatus = HoaApprovalStatus.PENDING) else j
+    if (hoaConfirming) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { hoaConfirming = false },
+            title = { Text(stringResource(R.string.mail_send_title_hoa)) },
+            text = { Text(stringResource(R.string.mail_send_hoa_confirm, job.hoaEmail.trim())) },
+            confirmButton = {
+                Button(onClick = {
+                    hoaConfirming = false
+                    hoaResult = null
+                    hoaSending = true
+                    hoaScope.launch {
+                        val r = com.fenceestimator.app.cloud.HoaLetterApi.send(
+                            jobSyncId = job.syncId,
+                            recipient = com.fenceestimator.app.cloud.HoaLetterApi.Recipient.HOA
+                        )
+                        hoaSending = false
+                        hoaResult = when (r) {
+                            is com.fenceestimator.app.cloud.HoaLetterApi.Result.Sent -> {
+                                viewModel.update { j ->
+                                    if (j.hoaApprovalStatus == HoaApprovalStatus.NOT_REQUIRED)
+                                        j.copy(hoaApprovalStatus = HoaApprovalStatus.PENDING) else j
+                                }
+                                context.getString(R.string.jd_hoa_sent_to, r.to)
+                            }
+                            is com.fenceestimator.app.cloud.HoaLetterApi.Result.Failed -> r.message
                         }
-                        context.getString(R.string.jd_hoa_sent_to, r.to)
                     }
-                    is com.fenceestimator.app.cloud.HoaLetterApi.Result.Failed -> r.message
+                }) { Text(stringResource(R.string.mail_send_send)) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { hoaConfirming = false }) {
+                    Text(stringResource(R.string.mail_send_cancel))
                 }
             }
-        },
+        )
+    }
+    OutlinedButton(
+        onClick = { hoaConfirming = true },
         enabled = job.hoaEmail.isNotBlank() && !hoaSending,
         modifier = Modifier.fillMaxWidth()
     ) {

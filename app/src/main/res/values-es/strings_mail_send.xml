@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- El paso de revisión -->
+    <string name="mail_send_to">Para: %1$s</string>
+    <string name="mail_send_subject">Asunto: %1$s</string>
+    <string name="mail_send_body_label">Mensaje</string>
+    <string name="mail_send_send">Enviar</string>
+    <string name="mail_send_sending">Enviando…</string>
+    <string name="mail_send_cancel">Cancelar</string>
+    <string name="mail_send_sent">Enviado.</string>
+    <string name="mail_send_not_sent">No se envió.</string>
+    <string name="mail_send_from_note">FenceFlow lo envía con el nombre de su negocio, así que las respuestas le llegan a usted.</string>
+
+    <!-- Por qué se rechazó -->
+    <string name="mail_send_not_one_address">Eso no es una sola dirección de correo. Corrija la dirección en el trabajo antes de enviar.</string>
+    <string name="mail_send_nothing_to_send">No hay nada que enviar: el mensaje está vacío.</string>
+    <string name="mail_send_signed_out">Este teléfono no tiene sesión iniciada en FenceFlowApp, así que no puede enviar por su negocio.</string>
+    <string name="mail_send_no_cloud">La nube no está configurada en esta versión.</string>
+    <string name="mail_send_unconfirmed">No se pudo confirmar que salió. Revise Enviados antes de enviarlo de nuevo.</string>
+    <string name="mail_send_unreachable">No se pudo comunicar con el servicio de correo.</string>
+    <string name="mail_send_open_mail_app">Abrir en mi app de correo</string>
+    <string name="mail_send_mail_app_note">Eso sale de FenceFlow y abre un borrador. FenceFlow no puede saber si lo envió, así que no se registrará nada.</string>
+    <string name="mail_send_no_mail_app">No se pudo abrir una app de correo en este teléfono.</string>
+
+    <!-- Títulos -->
+    <string name="mail_send_title_blocked">Avisar al cliente</string>
+    <string name="mail_send_title_order">Pedido de material</string>
+    <string name="mail_send_title_review">Solicitud de reseña</string>
+    <string name="mail_send_title_update">Actualización del proyecto</string>
+    <string name="mail_send_title_feedback">Mensaje a la oficina</string>
+    <string name="mail_send_title_hoa">Enviar el paquete de la HOA</string>
+    <string name="mail_send_hoa_confirm">FenceFlow enviará el paquete de la HOA a %1$s con el nombre de su negocio, con el plano adjunto. Las respuestas le llegan a usted.</string>
+
+    <string name="mail_send_feedback_note">FenceFlow lo envía al correo de su negocio: usted lo revisa y presiona Enviar.</string>
+
+</resources>

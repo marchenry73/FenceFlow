@@ -141,6 +141,7 @@ import com.fenceestimator.app.ui.components.DraftTextField
 import com.fenceestimator.app.ui.components.EmptyState
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.IntentHelpers
+import com.fenceestimator.app.ui.components.MailReviewDialog
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.NewPhotoTarget
 import com.fenceestimator.app.ui.components.PhotoFiles
@@ -324,6 +325,10 @@ internal fun ReviewRequestFields(job: Job, profile: BusinessProfile, viewModel: 
         )
     }
 
+    // The letter is read over before it leaves. False until the Email
+    // button is pressed, and that press sends nothing by itself.
+    var reviewing by remember(job.id) { mutableStateOf(false) }
+
     /* ALREADY ASKED. The server stamped review_email_sent_at when the
        automatic request left, so this is the marker he asked to be left
        behind -- and the whole composer below is skipped, because the one
@@ -416,18 +421,38 @@ internal fun ReviewRequestFields(job: Job, profile: BusinessProfile, viewModel: 
             enabled = job.phone.isNotBlank(),
             modifier = Modifier.weight(1f)
         ) { Text(stringResource(R.string.jd_text)) }
+        // EMAILED BY FENCEFLOW. The share sheet beside it still hands the
+        // words to whatever the customer actually uses, which is why it keeps
+        // the filled button; this one leaves under the company's name, and
+        // says whether it went.
         OutlinedButton(
-            onClick = {
-                IntentHelpers.openEmailDraft(
-                    context,
-                    job.email,
-                    thanksSubject,
-                    body
-                )
-            },
+            onClick = { reviewing = true },
             enabled = job.email.isNotBlank(),
             modifier = Modifier.weight(1f)
         ) { Text(stringResource(R.string.field_email)) }
+    }
+
+    if (reviewing) {
+        MailReviewDialog(
+            title = stringResource(R.string.mail_send_title_review),
+            to = job.email,
+            subject = thanksSubject,
+            // The wording picked above, carried in and still editable: the
+            // mail app allowed a last change to it and this has to as well.
+            initialBody = body,
+            jobSyncId = job.syncId,
+            onDismiss = { reviewing = false },
+            // NOTHING IS STAMPED HERE, and deliberately. review_email_sent_at
+            // is server bookkeeping -- JobSync's own header says the phone
+            // reads it and never writes it, and r48 keeps it out of
+            // jobs.updated_at so it cannot beat an offline edit. A stamp
+            // written here would never reach the server, so it would read as
+            // "already asked" on this phone alone while send-follow-ups,
+            // which goes by that same column, carried on. Telling the server
+            // a hand-sent request counts is its own change, not this one.
+            // The dialog closes back onto the job.
+            onSent = { reviewing = false }
+        )
     }
 }
 

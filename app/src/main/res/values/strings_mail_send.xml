@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sending the app's letters from FenceFlow instead of handing them to the
+  phone's mail app.
+
+  March, 13 Dec 2026: "I do not want it to close the app after sends an email.
+  I want it to say sent and then go to the previous page."
+
+  Kept in a file of its own, as this app keeps a feature's strings, and held to
+  three-way parity by StringFileParityTest.
+-->
+<resources>
+
+    <!-- THE REVIEW STEP. -->
+
+    <!-- %1$s is the one address the letter goes to. -->
+    <string name="mail_send_to">To: %1$s</string>
+    <!-- %1$s is the subject line, which is not editable here. -->
+    <string name="mail_send_subject">Subject: %1$s</string>
+    <string name="mail_send_body_label">Message</string>
+    <string name="mail_send_send">Send</string>
+    <string name="mail_send_sending">Sending…</string>
+    <string name="mail_send_cancel">Cancel</string>
+    <!-- Said only when the mail service confirmed it took the message. -->
+    <string name="mail_send_sent">Sent.</string>
+    <!-- The reason the server gave follows this, so it ends where a sentence does. -->
+    <string name="mail_send_not_sent">Not sent.</string>
+    <string name="mail_send_from_note">FenceFlow sends this under your business name, so replies come back to you.</string>
+
+    <!-- WHY IT WAS REFUSED, in words that say what to do about it. -->
+
+    <!-- Not one address: a list, a space, or nothing that looks like one. -->
+    <string name="mail_send_not_one_address">That isn’t one email address. Fix the address on the job before sending.</string>
+    <string name="mail_send_nothing_to_send">There’s nothing to send — the message is empty.</string>
+    <string name="mail_send_signed_out">This phone isn’t signed in to FenceFlowApp, so it can’t send for your business.</string>
+    <string name="mail_send_no_cloud">Cloud isn’t set up on this build.</string>
+    <!-- It MAY have gone. Never worded as a failure: a second press could
+         send the same letter twice. -->
+    <string name="mail_send_unconfirmed">Couldn’t confirm it went out. Check Sent before sending it again.</string>
+    <string name="mail_send_unreachable">Couldn’t reach the mail service.</string>
+    <!-- Offered only after a refusal: the mail-app handoff, named, so a
+         crew phone (which mail-send refuses) can still tell a customer
+         something. It claims nothing: FenceFlow cannot see a draft. -->
+    <string name="mail_send_open_mail_app">Open in my email app instead</string>
+    <string name="mail_send_mail_app_note">That leaves FenceFlow and opens a draft. FenceFlow can’t tell whether you sent it, so nothing will be recorded.</string>
+    <string name="mail_send_no_mail_app">Couldn’t open an email app on this phone.</string>
+
+    <!-- WHAT EACH LETTER IS CALLED on its review step. -->
+
+    <string name="mail_send_title_blocked">Tell the customer</string>
+    <string name="mail_send_title_order">Material order</string>
+    <string name="mail_send_title_review">Review request</string>
+    <string name="mail_send_title_update">Project update</string>
+    <string name="mail_send_title_feedback">Message to the office</string>
+    <string name="mail_send_title_hoa">Send the HOA packet</string>
+    <!-- %1$s is the HOA address on the job. The drawing is attached by the
+         server, which is why this says so and the review step for the other
+         letters does not. -->
+    <string name="mail_send_hoa_confirm">FenceFlow will email the HOA packet to %1$s under your business name, with the drawing attached. Replies come back to you.</string>
+
+    <!-- Replaces the old "this opens your email app" note, which stopped
+         being true the moment FenceFlow started sending it. -->
+    <string name="mail_send_feedback_note">FenceFlow sends this to your business email — you read it over and press Send.</string>
+
+</resources>
