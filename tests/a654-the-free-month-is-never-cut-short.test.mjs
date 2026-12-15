@@ -80,8 +80,20 @@ test("a part of a day left counts as a whole one, so the charge is never early",
   assert.equal(await trialDays({ trial_ends_at: inDays(20.2) }), "21");
 });
 
-test("nobody gets less than the 14 days a first subscription has always had", async () => {
-  for (const ends of [inDays(5), inDays(-40), null, "not a date"]) {
+test("a plan picked late in the free month waits only the days left", async () => {
+  assert.equal(await trialDays({ trial_ends_at: inDays(5) }), "5");
+  assert.equal(await trialDays({ trial_ends_at: inDays(0.3) }), "1");
+});
+
+test("a plan picked after the free month is charged at once: no extra 14 days", async () => {
+  for (const ends of [inDays(-1), inDays(-40), new Date().toISOString()]) {
+    const form = await checkoutFor({ trial_ends_at: ends });
+    assert.equal("subscription_data[trial_period_days]" in form, false, String(ends));
+  }
+});
+
+test("a company with no free month on record still gets the 14 days it always had", async () => {
+  for (const ends of [null, "not a date"]) {
     assert.equal(await trialDays({ trial_ends_at: ends }), "14", String(ends));
   }
 });
