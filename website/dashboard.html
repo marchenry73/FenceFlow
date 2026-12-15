@@ -3073,7 +3073,10 @@
 
     <div id="tab-materials" style="display:none">
       <div class="panel">
-        <h2 style="margin-bottom:2px" data-t="matBuyHead">What to buy</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin-bottom:2px" data-t="matBuyHead">What to buy</h2>
+          <button class="btn btn-sm" id="matOrderBtn" type="button" style="display:none" data-t="soOpenBtn">Email a supplier</button>
+        </div>
         <!-- The one line that answers "what is this tab even for". Two tabs
              carried the word materials and neither said which was which. -->
         <p class="sub" style="margin:2px 0 6px;font-style:italic" data-t="matNotCatalogLine">Ordering list, not prices.</p>
@@ -5734,6 +5737,31 @@
   </div>
 </div></div>
 
+<!-- An order to a supplier, from Materials > What to buy. It only writes the
+     letter: the ordinary compose window opens with it, and that one sends. -->
+<div class="overlay" id="soOverlay"><div class="sheet" style="max-width:620px">
+  <div class="sheet-head"><strong data-t="soTitle">Order from a supplier</strong>
+    <button class="btn btn-sm btn-ghost" id="soClose" type="button" data-t="ciCloseBtn">Close</button></div>
+  <div class="sheet-body"><div class="msg" id="soMsg"></div>
+    <div class="panel">
+      <label data-t="ciLabelSupplier" for="so_supplier">Supplier</label><select id="so_supplier"></select>
+      <p class="sub" id="soSupplierNote" style="margin:4px 0 0"></p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 4px" data-t="matColJobs">Jobs</h3>
+      <div id="soJobs"></div>
+      <p class="sub" id="soPartial" style="margin:6px 0 0"></p>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 4px" data-t="soLinesHead">Materials</h3>
+      <div id="soLines"></div>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn" id="soWrite" type="button" data-t="soWriteBtn">Write the email</button>
+  </div>
+</div></div>
+
 <!-- Crew editor -->
 <div class="overlay" id="impOverlay"><div class="sheet" style="max-width:720px">
   <div class="sheet-head">
@@ -6041,6 +6069,7 @@ import {
   buildJobEmail, jobEmailRefusal, JOB_EMAIL_REFUSAL_REASON,
 } from './js/lib/job-emails.mjs';
 import { buildPhotosEmail } from './js/lib/photos-email.mjs';
+import { orderJobs, orderLines, soldBy, qtyWord, buildSupplierOrderEmail } from './js/lib/supplier-order.mjs';
 import { createCrewChat } from './js/lib/crew-chat.mjs';
 import { buildCancelEmail } from './js/lib/cancel-email.mjs';
 import { soldCosts, profitStatement, keyPoints, keyPointsHtml, statementHtml, mastheadHtml, pageRule } from './js/lib/report-face.mjs';
@@ -10168,13 +10197,19 @@ async function ensureItemsForJobs(syncIds){
   const CHUNK = 150;
   const chunks = [];
   for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK));
+  const before = items;
   const results = await Promise.all(chunks.map(c => pagedRows(() =>
     db.from('estimate_line_items').select('*').is('deleted_at', null).in('job_sync_id', c))));
   const byId = new Map(items.map(x => [x.id, x]));
   const failedIds = new Set();
   results.forEach((res, i) => {
-    if (res.error) chunks[i].forEach(id => failedIds.add(id));
-    else (res.data || []).forEach(x => byId.set(x.id, x));
+    if (res.error) { chunks[i].forEach(id => failedIds.add(id)); return; }
+    // A line this page held and the database no longer has is gone: a phone
+    // that works the materials out again deletes the old ones and adds new,
+    // and an office left open counted both. a673.
+    const asked = new Set(chunks[i]);
+    before.forEach(x => { if (asked.has(x.job_sync_id)) byId.delete(x.id); });
+    (res.data || []).forEach(x => byId.set(x.id, x));
   });
   items = [...byId.values()];
   return { failedIds };
@@ -13357,7 +13392,7 @@ async function renderProcurement(){
     // "Needed by Not scheduled".
     const needLabel = r.neededBy ? ` data-label="${esc(tr('matColNeededBy'))}"` : '';
     return `<tr><td class="mb-item">${esc(r.description)}</td><td class="mb-unit">${esc(r.unit)}</td>`
-      + `<td class="mb-qty">${r.qty}</td><td class="mb-need"${needLabel}>${neededByHtml}</td>`
+      + `<td class="mb-qty">${Number(r.qty.toFixed(2))}</td><td class="mb-need"${needLabel}>${neededByHtml}</td>`
       + `<td class="mb-jobs" data-label="${esc(tr('matColJobs'))}">${esc(jobNames.join(', '))}</td></tr>`;
   }).join('');
   if (!rows.length && !noList.length) $('materialsBuyEmpty').style.display = 'block';
@@ -13381,6 +13416,138 @@ async function renderProcurement(){
     return `<tr><td class="mj-name">${esc(name)}</td><td class="mj-date"${dateLabel}>${scheduledHtml}</td>`
       + `<td class="mj-status">${esc(statusLabel)}</td><td class="mj-items">${itemsLabel}</td></tr>`;
   }).join('');
+}
+
+/* ---------- the order to a supplier ----------
+   Only jobs with nothing ordered yet: "What to buy" also lists what is ordered
+   and not here, and asking for that again would buy it twice. Nothing is sent
+   from here, and no job changes until somebody says so after the send. */
+let matOrder = null;   // { jobs: orderJobs() rows, on: Set of job ids, ticks: Map line key -> bool }
+
+function soWhen(j){
+  const when = d(j.scheduled_date), today = new Date(); today.setHours(0, 0, 0, 0);
+  return when && when >= today ? when : null;   // a day that has passed is no date to ask a supplier for
+}
+const soJobName = j => j.customer_name || j.address || tr('matUntitledJob');
+
+async function openSupplierOrder(){
+  if (!canUseMail) return;
+  const btn = $('matOrderBtn');
+  btn.disabled = true;
+  try {
+    const sold = jobs.filter(j => j.status === 'ACCEPTED' && !j.cancelled_at && !askedToCancel(j)
+      && (j.materials_status || 'NOT_ORDERED') === 'NOT_ORDERED');
+    const { failedIds } = await ensureItemsForJobs(sold.map(j => j.sync_id));
+    const unread = sold.filter(j => failedIds.has(j.sync_id));
+    const rows = orderJobs(sold.filter(j => !failedIds.has(j.sync_id)), items, runs, r => Number(r.manual_linear_feet) > 0
+      || decodeRunPoints(r.points_encoded).length >= 2 || decodeRunGates(r.gates_encoded).length > 0)
+      .sort((a, b) => (soWhen(a.job) || Infinity) - (soWhen(b.job) || Infinity) || 0);
+    const unreadText = unread.length ? tr(unread.length === 1 ? 'matCouldNotLoadSing' : 'matCouldNotLoadPlur', unread.length)
+      + tr('matCouldNotLoadSuffix', unread.map(soJobName).join(', ')) : '';
+    if (!rows.length) return msg('materialsMsg', unreadText || tr('soNothing'), unreadText ? 'err' : 'info');
+    // A drawing the customer has not agreed to yet may still change what is bought.
+    matOrder = { jobs: rows, on: new Set(rows.filter(x => !x.changed).map(x => x.job.sync_id)), ticks: new Map() };
+    const live = manufacturers.filter(m => !m.deleted_at);
+    $('so_supplier').innerHTML = `<option value="">${esc(tr('soOtherSupplier'))}</option>`
+      + live.map(m => `<option value="${esc(m.sync_id)}">${esc(m.name)}</option>`).join('');
+    const asked = [...new Set(rows.map(x => x.job.preferred_manufacturer_sync_id || ''))];
+    const pick = asked.length === 1 && live.some(m => m.sync_id === asked[0]) ? asked[0] : live.length === 1 ? live[0].sync_id : '';
+    $('so_supplier').value = pick;
+    msg('soMsg', unreadText, unreadText ? 'err' : '');
+    paintSupplierOrder();
+    $('soOverlay').classList.add('on');
+  } catch (e) {
+    msg('materialsMsg', tr('errNetwork'), 'err');
+  } finally { btn.disabled = false; }
+}
+function closeSupplierOrder(){ $('soOverlay').classList.remove('on'); matOrder = null; }
+
+/* What is on the order right now: the ticked jobs, and every line they need
+   with whether it is ticked. */
+function supplierOrderNow(){
+  const chosen = matOrder.jobs.filter(x => matOrder.on.has(x.job.sync_id));
+  const supplierId = $('so_supplier').value;
+  const lines = orderLines(chosen.map(x => x.job), items, runs, catalog)
+    .map(l => ({ ...l, on: matOrder.ticks.get(l.key) ?? soldBy(l, supplierId) }));
+  return { chosen, lines, supplier: manufacturers.find(m => m.sync_id === supplierId) || null };
+}
+
+function paintSupplierOrder(){
+  const { chosen, lines, supplier } = supplierOrderNow();
+  // A label on this page is small grey capitals; a product's name is read as it is written.
+  const row = (attr, on, text, sub) => `<label style="display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--text)">
+    <input type="checkbox" ${attr} style="width:auto;flex:none"${on ? ' checked' : ''}>
+    <span style="min-width:0;overflow-wrap:anywhere">${esc(text)}${sub ? `<span class="sub" style="display:block;margin:0">${esc(sub)}</span>` : ''}</span></label>`;
+  $('soSupplierNote').textContent = supplier && String(supplier.email || '').trim() ? supplier.email : tr('soNoEmail');
+  $('soJobs').innerHTML = matOrder.jobs.map(x => {
+    const when = soWhen(x.job);
+    return row(`data-so-job="${esc(x.job.sync_id)}"`, matOrder.on.has(x.job.sync_id), soJobName(x.job),
+      [when ? when.toLocaleDateString(dateLocale()) : tr('matNotScheduled'), x.changed ? tr('soChanged') : ''].filter(Boolean).join(' · '));
+  }).join('');
+  const partial = chosen.filter(x => x.partial).map(x => soJobName(x.job));
+  $('soPartial').textContent = partial.length ? tr('soPartial', partial.join(', ')) : '';
+  $('soLines').innerHTML = lines.length ? lines.map(l => {
+    const others = l.on ? [] : l.suppliers.map(manufacturerName).filter(Boolean);
+    return row(`data-so-line="${esc(l.key)}"`, l.on, `${l.name}: ${qtyWord(l.qty)} ${l.unit}`.trim(), others.join(', '));
+  }).join('') : `<div class="empty">${esc(tr('soPickJob'))}</div>`;
+  $('soWrite').disabled = !lines.some(l => l.on);
+}
+
+function tickSupplierOrder(e){
+  const { soJob, soLine } = e.target.dataset;
+  if (!matOrder || (soJob === undefined && soLine === undefined)) return;
+  if (soLine !== undefined) matOrder.ticks.set(soLine, e.target.checked);
+  else if (e.target.checked) matOrder.on.add(soJob);
+  else matOrder.on.delete(soJob);
+  paintSupplierOrder();
+  // The redraw replaced this box; a keyboard stays where it was.
+  const same = soLine !== undefined ? '[data-so-line]' : '[data-so-job]';
+  const box = [...document.querySelectorAll(`#soOverlay ${same}`)]
+    .find(b => soLine !== undefined ? b.dataset.soLine === soLine : b.dataset.soJob === soJob);
+  if (box) box.focus();
+}
+
+async function writeSupplierOrder(){
+  const o = matOrder, btn = $('soWrite');
+  if (!canUseMail || !o || btn.disabled) return;
+  const { chosen, lines, supplier } = supplierOrderNow();
+  const on = lines.filter(l => l.on);
+  if (!on.length) return;
+  btn.disabled = true;
+  try {
+    const facts = await quoteSendCompanyFacts();
+    if (matOrder !== o) return;   // closed while the two rows loaded
+    if (!facts.companyName) return msg('soMsg', tr('jobPhotosNoCompany'), 'err');
+    const words = when => when ? when.toLocaleDateString(dateLocale()) : '';
+    const soonest = chosen.map(x => soWhen(x.job)).filter(Boolean).sort((a, b) => a - b)[0];
+    const email = buildSupplierOrderEmail({ companyName: facts.companyName, companyPhone: facts.companyPhone,
+      template: facts.orderTemplate, lines: on, neededBy: words(soonest),
+      jobs: chosen.map(({ job }) => ({ customerName: job.customer_name, address: job.address, date: words(soWhen(job)) })) }, LANG);
+    closeSupplierOrder();
+    await openCompose({ to: (supplier && supplier.email) || '', subject: email.subject, body: email.text,
+      jobSyncId: chosen.length === 1 ? chosen[0].job.sync_id : null, notice: canEdit() ? tr('soNotice') : '',
+      supplierOrderFor: { ids: chosen.map(x => x.job.sync_id), names: chosen.map(x => soJobName(x.job)).join(', '),
+        left: lines.length - on.length } });
+  } catch (e) {
+    msg(matOrder === o ? 'soMsg' : 'materialsMsg', tr('errNetwork'), 'err');
+  } finally { btn.disabled = false; }
+}
+
+/* Called by composeSent(), so only once the letter is known to have gone. A
+   question and never automatic: a supplier may say no, and "Ordered" counts
+   against a customer who cancels. */
+async function offerMarkOrdered(o){
+  if (!canEdit() || !await ask({ title: tr('soMarkQ'), confirmLabel: tr('soMarkYes'),
+    body: o.names + (o.left ? '\n\n' + tr(o.left === 1 ? 'soMarkLeftOne' : 'soMarkLeft', o.left) : '') })) return;
+  let said = tr('soMarkFailed');
+  try {
+    // Only where it still says so: somebody may have moved it on meanwhile.
+    const { data, error } = await db.from('jobs').update({ materials_status: 'ORDERED' })
+      .eq('company_id', profile.company_id).in('sync_id', o.ids).eq('materials_status', 'NOT_ORDERED').select('sync_id');
+    if (!error && (data || []).length === o.ids.length) said = '';
+    await loadAll();
+  } catch (e) { /* said below */ }
+  msg('materialsMsg', said || tr('soMarked', o.names), said ? 'err' : 'ok');
 }
 
 /* ---------- chase list: rank open sales work by value x time waiting ----
@@ -29275,6 +29442,14 @@ $('supOverlay').addEventListener('click', e => { if(e.target.id==='supOverlay' &
 $('supDialogSave').addEventListener('click', whileSaving('supOverlay', saveSupplierDialog));
 $('supDialogRetire').addEventListener('click', retireSupplierDialog);
 
+$('matOrderBtn').addEventListener('click', openSupplierOrder);
+$('soClose').addEventListener('click', closeSupplierOrder);
+$('soOverlay').addEventListener('click', e => { if(e.target.id==='soOverlay') closeSupplierOrder(); });
+$('so_supplier').addEventListener('change', () => { if (matOrder) { matOrder.ticks.clear(); paintSupplierOrder(); } });
+$('soJobs').addEventListener('change', tickSupplierOrder);
+$('soLines').addEventListener('change', tickSupplierOrder);
+$('soWrite').addEventListener('click', writeSupplierOrder);
+
 $('jcAdd').addEventListener('click', addJobCost);
 $('punchAdd').addEventListener('click', addPunchItem);
 $('punchNew').addEventListener('keydown', e => { if (e.key === 'Enter') addPunchItem(); });
@@ -33693,6 +33868,7 @@ async function initMail(isRetry){
   syncNavGroups();
   syncNewMenu();
   $('mailSettingsPanel').style.display = canUseMail ? '' : 'none';
+  $('matOrderBtn').style.display = canUseMail ? '' : 'none';
   clearInterval(mailBadgeTimer);
   if (!canUseMail) {
     const on = document.querySelector('.tab.on');
@@ -34698,6 +34874,9 @@ async function openCompose(opts){
     // a failed, refused or unconfirmed send must not tell the office that the
     // customer has been written to.
     reapprovalTellFor: o.reapprovalTellFor || null,
+    // Set only by writeSupplierOrder(): the jobs to offer to mark as ordered
+    // IF it goes out. Read in composeSent() and nowhere else.
+    supplierOrderFor: o.supplierOrderFor || null,
     busy: false, done: false, unconfirmed: false, initial: '',
     // The draft row this compose owns, once there is one. Null until he has
     // actually written something: opening and closing the window should not
@@ -35422,6 +35601,7 @@ function composeSent(c, body){
   // withdrawn: the record is written here, where the send is confirmed, and
   // nowhere else.
   if (c.reapprovalTellFor) markReapprovalToldAfterEmail(c.reapprovalTellFor, c.sentTo, body.message_id);
+  if (c.supplierOrderFor) offerMarkOrdered(c.supplierOrderFor);
   if (mailTabOpen()) {
     msg('mailMsg', tr('mailSentOk'), 'ok');
     loadMailThreads(true, true).then(() => {
@@ -36174,7 +36354,7 @@ async function quoteSendCompanyFacts(){
     const live = String(co?.data?.[col] ?? '').trim();
     return live !== '' ? live : String(s[key] ?? '').trim();
   };
-  return { companyName: pick('name', 'business_name'), companyPhone: pick('phone', 'phone') };
+  return { companyName: pick('name', 'business_name'), companyPhone: pick('phone', 'phone'), orderTemplate: s.order_template || '' };
 }
 
 /* The SAME two gates the job view's Copy link / Preview and the quote

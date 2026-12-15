@@ -4178,3 +4178,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** 5 in a671, 12 in a672, 8 in RunningPriceTest. Offline website suite 617/617 of 653 files (35 need the live services, 1 a file that isn't here), page gates 28/28, `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, all on the final code.
 - **Refused:** the offline half of `tests/notify-job-change.test.mjs`, so it was not run.
 - **Not checked:** any SQL, the live trigger behind the push (assumed to fire on new rows, as in the repo), lint, a phone, a browser. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 6:00, work cycle: an order to a supplier from the office (a673)
+- **What:** "Email a supplier" on Materials > What to buy. Choose the supplier, the jobs and the lines; the normal compose window opens with the letter. No price in it. Only sold jobs with nothing ordered yet. A job whose changed drawing is not approved starts unticked; fence coming down is left out; a job with a gap in its materials is named. One job uses the company's own order template (as on the phone), several use a letter of their own with addresses and dates, no customer names.
+- **After the send:** it asks whether to mark the jobs as ordered. Never by itself: "Ordered" counts against a customer who cancels.
+- **Fault found with it:** `ensureItemsForJobs` added fresh lines to the old ones and never dropped a deleted one. An office page left open while a phone worked the materials out again could count both. Found by reading; the test fails without the fix. It also feeds Reports and the job sheet.
+- **Strongest argument against:** nothing records which lines went to which supplier. Somebody who buys one job from two places has to remember it, and a letter sent with Send later, or from a reopened draft, does not ask about "ordered" at all. The window says so for Send later.
+- **Existing tests touched:** a368, a369 and a370 count the sheets on the page, 16 to 17. Their rules run on the new one too.
+- **Tests:** 10 in a673. All of `tests/*.test.mjs` through the no-network sandbox: exit 0. Page gates 28/28. Android not run: no Kotlin changed.
+- **Not checked:** a browser, a real send, the live database. No native speaker has read the new Spanish and French.

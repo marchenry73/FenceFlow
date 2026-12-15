@@ -3681,4 +3681,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** run `supabase_r113_remind_about_an_unpaid_balance.sql` (it has never been run, so try it on a test copy first if you can), and say yes to two server functions (`send-follow-ups`, `notify-job-change`), a website push and an app build. Then tick "Finished job not paid in full" in the office's Automation tab.
   - **Before you switch it on:** write down any cash or check payments on finished jobs. Otherwise somebody who already paid could get a reminder.
   - **Please try:** after the build, draw a fence and compare the price there with the Estimate screen. They should match once you stop drawing for a second.
+- **2026-12-15, 6:00: order materials from the office by email. Not live.** Materials > What to buy has a new button, "Email a supplier". Choose the supplier, the jobs and the items, and the email is written for you to read and send. It has no prices. Jobs already ordered are left out, and after sending it asks whether to mark the jobs as ordered. I also fixed a fault: if a phone worked out a job's materials again while the office page was open, What to buy could count them twice. Tested on the computer only, not in a browser, and no email was sent.
+  - **You need to:** say yes to a website push. Nothing else.
+  - **Good to know:** it does not remember which items went to which supplier. If you buy one job from two suppliers, mark it as ordered after the second one.
+  - **Until it is live:** reload the office page before you order from What to buy.
 
