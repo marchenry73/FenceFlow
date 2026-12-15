@@ -2469,7 +2469,36 @@ object EntitySync {
             catalogIdentity(it.name, it.role, it.fenceType, it.colorOrFinish, it.manufacturerSyncId)
         }
 
-        val rows = local.filter { item ->
+        // An item the cloud holds and this phone has a mark for goes up as a
+        // PATCH of the columns changed here, and not at all when there are
+        // none, whatever the clocks say (CatalogBase.kt). The rest as before.
+        val (marked, unmarked) = local.partition { item ->
+            item.syncId in cloudBySyncId && catalogChangedHere(item, supplierSyncById) != null
+        }
+        var pushed = 0
+        var firstFailure: Throwable? = null
+        for (item in marked) {
+            val patch = patchOf(catalogSnapshot(item, supplierSyncById), catalogChangedHere(item, supplierSyncById)) ?: continue
+            val error = sendColumns("material_items", companyId, item.syncId, patch) { outcome ->
+                when (outcome) {
+                    CrewSend.TAKEN -> {
+                        repository.updateMaterialItemFromCloud(item.syncId) { now ->
+                            now.copy(cloudBase = baseAfterSending(now.cloudBase, patch))
+                        }
+                        pushed++
+                    }
+                    // Unknown again: the next fetch's clock decides, as before the mark.
+                    CrewSend.NOT_OURS -> repository.updateMaterialItemFromCloud(item.syncId) { it.copy(cloudBase = null) }
+                    CrewSend.OWED -> Unit
+                }
+            }
+            if (error != null) {
+                if (firstFailure == null) firstFailure = error
+                if (SyncFailure.neverReachedServer(error)) break
+            }
+        }
+
+        val rows = unmarked.filter { item ->
             val supplier = item.manufacturerId?.let { id -> supplierSyncById[id] }
             val held = cloudBySyncId[item.syncId]
             val heldUnderAnotherId = held == null && cloudByIdentity[
@@ -2478,14 +2507,7 @@ object EntitySync {
             // See catalogRowIsOwed for the rule, and for why it asks about this
             // row's own sync id first.
             catalogRowIsOwed(item.lastUpdated, held != null, held?.updatedAtMillis() ?: 0L, heldUnderAnotherId)
-        }.map {
-            CloudMaterialItem(
-                companyId, it.syncId, it.name, it.category.name, it.role.name,
-                it.fenceType.name, it.colorOrFinish, it.unit, it.unitPrice,
-                it.taxable, it.coversFt, it.isActive, it.sourceDoc,
-                heightFt = it.heightFt
-            ).copy(manufacturerSyncId = it.manufacturerId?.let { id -> supplierSyncById[id] })
-        }
+        }.map { it.toCloudItem(companyId, it.manufacturerId?.let { id -> supplierSyncById[id] }) }
 
         // The rows whose person chose "no supplier" over one the cloud names and
         // this phone holds: the only ones that say null out loud.
@@ -2499,8 +2521,6 @@ object EntitySync {
         // Batches that name the same columns (catalogPushBatches), every one
         // attempted whatever the one before it did; the first failure is the one
         // reported, after everything that could go up has gone up.
-        var pushed = 0
-        var firstFailure: Throwable? = null
         catalogPushBatches(rows, clears).forEach { batch ->
             val result = runCatching { upsert("material_items", batch) }
             result.onSuccess { pushed += it }
@@ -2534,14 +2554,41 @@ object EntitySync {
         // Paged: same push-side-compare risk as the catalog above -- a tier
         // name past the first thousand rows would read as unclaimed and get
         // re-created under a fresh id every sync.
-        val cloudByName = pagedList<CloudPricingTier>("pricing_tiers") {
+        val cloudTiers = pagedList<CloudPricingTier>("pricing_tiers") {
             // sees-tombstones: a name held by a deleted row must stay taken, or
             // this phone re-creates it and emptying the trash never sticks.
             eq("company_id", companyId)
         }
-            .associateBy { it.name.trim().lowercase() }
+        val cloudByName = cloudTiers.associateBy { it.name.trim().lowercase() }
+        val cloudIds = cloudTiers.mapTo(HashSet()) { it.syncId }
 
-        val rows = local.filter { tier ->
+        // A tier the cloud holds and this phone has a mark for: a PATCH of the
+        // columns changed here, renamed or not, and nothing when there are none
+        // (CatalogBase.kt). The rest as before.
+        val (marked, unmarked) = local.partition { it.syncId in cloudIds && tierChangedHere(it) != null }
+        var pushed = 0
+        var firstFailure: Throwable? = null
+        for (tier in marked) {
+            val patch = patchOf(tierSnapshot(tier), tierChangedHere(tier)) ?: continue
+            val error = sendColumns("pricing_tiers", companyId, tier.syncId, patch) { outcome ->
+                when (outcome) {
+                    CrewSend.TAKEN -> {
+                        repository.updatePricingTierFromCloud(tier.syncId) { now ->
+                            now.copy(cloudBase = baseAfterSending(now.cloudBase, patch))
+                        }
+                        pushed++
+                    }
+                    CrewSend.NOT_OURS -> repository.updatePricingTierFromCloud(tier.syncId) { it.copy(cloudBase = null) }
+                    CrewSend.OWED -> Unit
+                }
+            }
+            if (error != null) {
+                if (firstFailure == null) firstFailure = error
+                if (SyncFailure.neverReachedServer(error)) break
+            }
+        }
+
+        val rows = unmarked.filter { tier ->
             val claimed = cloudByName[tier.name.trim().lowercase()]
             // Push it when the cloud has no tier by that name -- a duplicate of
             // somebody else's copy is the only thing excluded here, not
@@ -2550,13 +2597,12 @@ object EntitySync {
             // only pulled the tier re-pushes its now-stale copy every sync and
             // clobbers a rate changed in the office in between.
             claimed == null || (claimed.syncId == tier.syncId && tier.updatedAt > claimed.updatedAtMillis())
-        }.map {
-            CloudPricingTier(
-                companyId, it.syncId, it.name, it.laborRatePerFt,
-                it.laborFlatFee, it.markupPercent, it.discountPercent, it.sortOrder
-            )
-        }
-        return upsert("pricing_tiers", rows)
+        }.map { it.toCloudTier(companyId) }
+        val sent = runCatching { upsert("pricing_tiers", rows) }
+        sent.onSuccess { pushed += it }
+        // The whole-row fault first: it is the one this step always reported.
+        (sent.exceptionOrNull() ?: firstFailure)?.let { throw it }
+        return pushed
     }
 
     /**
@@ -2863,20 +2909,27 @@ object EntitySync {
                 // stamps this phone's clock to the cloud's, not to "now" --
                 // otherwise the very next push would see its own just-pulled
                 // copy as newer and send it straight back up.
-                if (row.updatedAtMillis() > held.updatedAt) {
-                    repository.savePricingTierFromCloud(
-                        held.copy(
-                            name = row.name,
-                            laborRatePerFt = row.laborRatePerFt,
-                            laborFlatFee = row.laborFlatFee,
-                            markupPercent = row.markupPercent,
-                            discountPercent = row.discountPercent,
-                            sortOrder = row.sortOrder,
-                            updatedAt = row.updatedAtMillis()
-                        )
+                //
+                // With a mark (CatalogBase.kt) the clock is not asked: the
+                // cloud's values arrive except in the columns changed here.
+                // Decided on the row as it is now, not as the list read it.
+                val changed = repository.updatePricingTierFromCloud(row.syncId) { now ->
+                    val theirs = now.copy(
+                        name = row.name,
+                        laborRatePerFt = row.laborRatePerFt,
+                        laborFlatFee = row.laborFlatFee,
+                        markupPercent = row.markupPercent,
+                        discountPercent = row.discountPercent,
+                        sortOrder = row.sortOrder,
+                        updatedAt = row.updatedAtMillis()
                     )
-                    added++
+                    when {
+                        tierChangedHere(now) != null -> tierKeepingEdits(now, theirs, row)
+                        row.updatedAtMillis() > now.updatedAt -> theirs
+                        else -> null
+                    }
                 }
+                if (changed) added++
                 return@forEach
             }
             // Unknown id, but the name-matching above still applies: a tier
@@ -2921,6 +2974,14 @@ object EntitySync {
             )
             added++
         }
+        // Where the two copies are now the same, write that down, so the next
+        // pass sends and takes only what changes from here (CatalogBase.kt).
+        val cloudById = cloud.associateBy { it.syncId }
+        repository.rememberTierBases(
+            repository.getAllPricingTiers().mapNotNull { tier ->
+                cloudById[tier.syncId]?.let { tierBaseIfEqual(tier, it) }?.let { tier.syncId to it }
+            }.toMap()
+        )
         return added
     }
 
@@ -3044,6 +3105,26 @@ object EntitySync {
                 // is here otherwise: a cloud row with none cannot be told apart
                 // from a choice this phone made before it could upload one, and
                 // losing it would detach the item from its supplier.
+                //
+                // With a mark (CatalogBase.kt, money phones only) the clock is
+                // not asked: the cloud's values arrive except in the columns
+                // changed here. Decided on the row as it is now.
+                if (scope == MoneyScope.ALLOWED && catalogChangedHere(existing, supplierSyncById) != null) {
+                    val changed = repository.updateMaterialItemFromCloud(row.syncId) { now ->
+                        val theirs = now.copy(
+                            name = row.name, category = category, role = role, fenceType = fenceType,
+                            colorOrFinish = row.colorOrFinish, unit = row.unit, unitPrice = row.unitPrice,
+                            taxable = row.taxable, coversFt = row.coversFt, heightFt = row.heightFt,
+                            isActive = row.isActive, sourceDoc = row.sourceDoc,
+                            manufacturerId = supplierFromCloud(row.manufacturerSyncId, supplierIdBySync, now.manufacturerId),
+                            lastUpdated = row.updatedAtMillis()
+                        )
+                        if (catalogChangedHere(now, supplierSyncById) == null) null
+                        else catalogKeepingEdits(now, theirs, row, supplierSyncById)
+                    }
+                    if (changed) added++
+                    return@forEach
+                }
                 if (row.updatedAtMillis() > existing.lastUpdated) {
                     repository.updateMaterialItemFromCloud(
                         existing.copy(
@@ -3151,7 +3232,9 @@ object EntitySync {
                         heightFt = row.heightFt,
                         isActive = row.isActive,
                         sourceDoc = row.sourceDoc,
-                        lastUpdated = row.updatedAtMillis()
+                        lastUpdated = row.updatedAtMillis(),
+                        // Its mark was about the row it was; this one starts unknown.
+                        cloudBase = null
                     )
                 )
                 added++
@@ -3187,6 +3270,17 @@ object EntitySync {
                 )
             )
             added++
+        }
+        // Where the two copies are now the same, write that down, so the next
+        // pass sends and takes only what changes from here (CatalogBase.kt).
+        // Money phones only: a crew phone's copy has no prices to agree on.
+        if (scope == MoneyScope.ALLOWED) {
+            val cloudById = cloud.associateBy { it.syncId }
+            repository.rememberCatalogBases(
+                repository.getAllMaterialItems().mapNotNull { item ->
+                    cloudById[item.syncId]?.let { catalogBaseIfEqual(item, it, supplierSyncById) }?.let { item.syncId to it }
+                }.toMap()
+            )
         }
         return added
     }
@@ -4233,6 +4327,35 @@ object EntitySync {
             }
         }
         return added
+    }
+
+    /**
+     * One PATCH of [columns] onto the row [syncId] of [table], asking back which
+     * row it changed, so "no such row" and "refused" are told from "taken"
+     * ([crewSendOutcome]). [onOutcome] is told what became of it; the fault, if
+     * there was one, is returned for the caller to report.
+     */
+    private suspend fun sendColumns(
+        table: String,
+        companyId: String,
+        syncId: String,
+        columns: JsonObject,
+        onOutcome: suspend (CrewSend) -> Unit
+    ): Throwable? {
+        val answer = runCatching {
+            SupabaseModule.client.postgrest.from(table).update(columns) {
+                select(io.github.jan.supabase.postgrest.query.Columns.list("sync_id"))
+                filter {
+                    eq("company_id", companyId)
+                    eq("sync_id", syncId)
+                }
+            }.decodeList<SyncIdOnly>()
+        }
+        val error = answer.exceptionOrNull()
+        val outcome = crewSendOutcome(answer.getOrNull()?.size, error, SupabaseModule.hasLiveSession())
+        if (outcome == CrewSend.NOT_OURS) android.util.Log.i("EntitySync", "push $table: $syncId not taken; the next pull decides")
+        onOutcome(outcome)
+        return error
     }
 
     private suspend fun pushEmployees(repository: Repository, companyId: String, scope: MoneyScope): Int {

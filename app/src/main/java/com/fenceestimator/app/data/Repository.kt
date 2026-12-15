@@ -2,6 +2,7 @@ package com.fenceestimator.app.data
 
 import androidx.room.withTransaction
 import com.fenceestimator.app.cloud.editedFrom
+import com.fenceestimator.app.cloud.savedOver
 import com.fenceestimator.app.guest.GuestMarker
 import com.fenceestimator.app.guest.GuestWriteGuard
 import kotlinx.coroutines.Dispatchers
@@ -1057,11 +1058,36 @@ class Repository(private val db: AppDatabase) {
     fun observeCatalog(): Flow<List<MaterialItem>> = materialDao.observeAllActive()
     fun observeFullCatalog(): Flow<List<MaterialItem>> = materialDao.observeAll()
     suspend fun getByRole(role: MaterialRole): List<MaterialItem> = materialDao.getByRole(role)
+    /** A new item: it has no copy in the cloud to be measured against, so no mark (a copy of another item keeps none). */
     suspend fun saveMaterialItem(item: MaterialItem): Long = guardWrite("saveMaterialItem") {
-        materialDao.insert(item.copy(lastUpdated = System.currentTimeMillis()))
+        materialDao.insert(item.copy(lastUpdated = System.currentTimeMillis(), cloudBase = null))
     }
+    /**
+     * A person's save. Written over the row as it is now ([savedOver]): a price
+     * the office changed while the window was open, and that the person did not
+     * touch, is not put back by the old copy the window held.
+     */
     suspend fun updateMaterialItem(item: MaterialItem) = guardWrite("updateMaterialItem") {
-        materialDao.update(item.copy(lastUpdated = clockAfter(item.lastUpdated)))
+        db.withTransaction {
+            val suppliers = manufacturerDao.getAll().associate { it.id to it.syncId }
+            val row = item.savedOver(materialDao.getById(item.id), suppliers)
+            materialDao.update(row.copy(lastUpdated = clockAfter(item.lastUpdated)))
+        }
+    }
+    /**
+     * What the sync decides about one catalog item, from the row as it is at
+     * that moment: the list the sync read may be older than a save made while
+     * it waited for the cloud. [decide] returns null to leave things alone.
+     */
+    suspend fun updateMaterialItemFromCloud(syncId: String, decide: (MaterialItem) -> MaterialItem?): Boolean =
+        db.withTransaction {
+            val now = materialDao.getBySyncId(syncId) ?: return@withTransaction false
+            val next = decide(now)
+            if (next == null || next == now) false else { materialDao.update(next); true }
+        }
+    /** For the sync: what this phone and the cloud both hold now, by sync id, where nothing was written down yet. */
+    suspend fun rememberCatalogBases(bases: Map<String, String>) {
+        if (bases.isNotEmpty()) db.withTransaction { bases.forEach { (id, base) -> materialDao.rememberBase(id, base) } }
     }
     /**
      * The pull half of catalog sync. Stores the row exactly as handed in --
@@ -1326,8 +1352,23 @@ class Repository(private val db: AppDatabase) {
     fun observePricingTiers(): Flow<List<PricingTier>> = pricingTierDao.observeAll()
     /** A user edit (including the initial creation of a new tier), so this phone's clock moves. */
     suspend fun savePricingTier(tier: PricingTier): Long = guardWrite("savePricingTier") {
-        val stamped = tier.copy(updatedAt = clockAfter(tier.updatedAt))
-        if (stamped.id == 0L) pricingTierDao.insert(stamped) else { pricingTierDao.update(stamped); stamped.id }
+        db.withTransaction {
+            // Over the row as it is now, as for a catalog item (updateMaterialItem).
+            val row = if (tier.id == 0L) tier.copy(cloudBase = null) else tier.savedOver(pricingTierDao.getById(tier.id))
+            val stamped = row.copy(updatedAt = clockAfter(tier.updatedAt))
+            if (stamped.id == 0L) pricingTierDao.insert(stamped) else { pricingTierDao.update(stamped); stamped.id }
+        }
+    }
+    /** As [updateMaterialItemFromCloud], for a tier. */
+    suspend fun updatePricingTierFromCloud(syncId: String, decide: (PricingTier) -> PricingTier?): Boolean =
+        db.withTransaction {
+            val now = pricingTierDao.getBySyncId(syncId) ?: return@withTransaction false
+            val next = decide(now)
+            if (next == null || next == now) false else { pricingTierDao.update(next); true }
+        }
+    /** As [rememberCatalogBases], for tiers. */
+    suspend fun rememberTierBases(bases: Map<String, String>) {
+        if (bases.isNotEmpty()) db.withTransaction { bases.forEach { (id, base) -> pricingTierDao.rememberBase(id, base) } }
     }
     /**
      * The pull half of pricing-tier sync. Stores the row exactly as handed in

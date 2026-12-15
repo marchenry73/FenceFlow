@@ -178,6 +178,13 @@ interface MaterialItemDao {
     @Query("SELECT * FROM material_items WHERE id = :id")
     suspend fun getById(id: Long): MaterialItem?
 
+    @Query("SELECT * FROM material_items WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): MaterialItem?
+
+    /** One column and nothing else, so an item being saved at this moment keeps what was typed. */
+    @Query("UPDATE material_items SET cloudBase = :base WHERE syncId = :syncId AND cloudBase IS NULL")
+    suspend fun rememberBase(syncId: String, base: String): Int
+
     @Query("SELECT * FROM material_items WHERE role = :role AND isActive = 1 ORDER BY coversFt ASC")
     suspend fun getByRole(role: MaterialRole): List<MaterialItem>
 
@@ -208,8 +215,13 @@ interface MaterialItemDao {
     @Delete
     suspend fun delete(item: MaterialItem)
 
-    /** See [JobDao.scrubMoney] -- same reasoning, does not touch lastUpdated. */
-    @Query("UPDATE material_items SET unitPrice = 0.0")
+    /**
+     * See [JobDao.scrubMoney] -- same reasoning, does not touch lastUpdated.
+     *
+     * cloudBase goes too: it holds the same prices, and beside it the zeros
+     * would read as a change made here and be sent.
+     */
+    @Query("UPDATE material_items SET unitPrice = 0.0, cloudBase = NULL")
     suspend fun scrubMoney(): Int
 }
 
@@ -393,6 +405,16 @@ interface PricingTierDao {
 
     @Query("SELECT COUNT(*) FROM pricing_tiers")
     suspend fun count(): Int
+
+    @Query("SELECT * FROM pricing_tiers WHERE id = :id")
+    suspend fun getById(id: Long): PricingTier?
+
+    @Query("SELECT * FROM pricing_tiers WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): PricingTier?
+
+    /** As [MaterialItemDao.rememberBase]. */
+    @Query("UPDATE pricing_tiers SET cloudBase = :base WHERE syncId = :syncId AND cloudBase IS NULL")
+    suspend fun rememberBase(syncId: String, base: String): Int
 
     /** Removes duplicate tiers left behind by the old double-seeding bug, keeping the original of each name. */
     @Query("DELETE FROM pricing_tiers WHERE id NOT IN (SELECT MIN(id) FROM pricing_tiers GROUP BY name)")

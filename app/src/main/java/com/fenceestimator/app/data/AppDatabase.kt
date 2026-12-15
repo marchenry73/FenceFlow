@@ -1171,12 +1171,18 @@ internal object SchemaV61 {
      *
      * Manufacturer.cloudBase: the supplier as the phone and the cloud last both
      * had it. Null for the ones already there, until the next sync.
+     *
+     * MaterialItem.cloudBase / PricingTier.cloudBase: the catalog item and the
+     * tier as the phone and the cloud last both had them, so only the columns
+     * changed here go up. Null for the ones already there, until the next sync.
      */
     val MIGRATION_60_61_STATEMENTS: List<String> = listOf(
         "ALTER TABLE `employees` ADD COLUMN `cloudBase` TEXT",
         "ALTER TABLE `job_steps` ADD COLUMN `tickOwed` INTEGER",
         "ALTER TABLE `punch_list_items` ADD COLUMN `tickOwed` INTEGER",
-        "ALTER TABLE `manufacturers` ADD COLUMN `cloudBase` TEXT"
+        "ALTER TABLE `manufacturers` ADD COLUMN `cloudBase` TEXT",
+        "ALTER TABLE `material_items` ADD COLUMN `cloudBase` TEXT",
+        "ALTER TABLE `pricing_tiers` ADD COLUMN `cloudBase` TEXT"
     )
 }
 
