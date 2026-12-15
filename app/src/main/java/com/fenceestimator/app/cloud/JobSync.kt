@@ -2180,9 +2180,9 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     // server, a narrowed select) cannot quietly bring a cancelled job back to
     // life on this phone.
     // His own field, so the cloud's copy wins when it has one and the local
-    // value stands when it does not -- the same shape as every other typed
-    // field here, not the never-un-happens rule completedAt needs.
-    jobType = (jobType ?: "").ifBlank { local.jobType },
+    // value stands when the row has no such column (null). Blank is an answer:
+    // "Not set", picked in the office, used to come back as the old type.
+    jobType = jobType ?: local.jobType,
     // A safety decision somebody made, so the cloud's answer stands when it
     // has one and the local value stands when it does not -- the same shape
     // as every other typed field here.
@@ -2204,8 +2204,11 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     // Both can go back to nothing: a cancellation undone, an order taken back.
     cancellationRetained = if (keepMoney) local.cancellationRetained else cancellationRetained,
     materialsOrderedAt = if (keepMoney) local.materialsOrderedAt else CloudTime.parseMillis(materialsOrderedAt),
-    quoteApprovedAt = CloudTime.parseMillis(quoteApprovedAt) ?: local.quoteApprovedAt,
-    quoteApprovedName = quoteApprovedName.ifBlank { local.quoteApprovedName },
+    // The server's alone: only it writes an approval, and it takes one away when
+    // the approved drawing changes. Keeping the old one here left the phone
+    // saying "approved online" for a design nobody had agreed to.
+    quoteApprovedAt = CloudTime.parseMillis(quoteApprovedAt),
+    quoteApprovedName = quoteApprovedName,
     reapprovalRequiredAt = CloudTime.parseMillis(reapprovalRequiredAt),
     reapprovalReason = reapprovalReason,
     reapprovalCount = reapprovalCount,
@@ -2215,8 +2218,11 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     customerNotifiedAt = CloudTime.parseMillis(customerNotifiedAt) ?: local.customerNotifiedAt,
     materialPricesConfirmedAt = CloudTime.parseMillis(materialPricesConfirmedAt) ?: local.materialPricesConfirmedAt,
     locateCalledAt = CloudTime.parseMillis(locateCalledAt) ?: local.locateCalledAt,
-    locateDigAfter = CloudTime.parseMillis(locateDigAfter) ?: local.locateDigAfter,
-    locateExpiresAt = CloudTime.parseMillis(locateExpiresAt) ?: local.locateExpiresAt,
+    // Taken even when empty, like the ticket number above: the office can clear
+    // them, and a new ticket kept the old one's expiry here and read as
+    // expired to the crew. Both doors (jobs, jobs_crew) carry these columns.
+    locateDigAfter = CloudTime.parseMillis(locateDigAfter),
+    locateExpiresAt = CloudTime.parseMillis(locateExpiresAt),
     refundReason = if (keepMoney) local.refundReason else refundReason.ifBlank { local.refundReason },
     // Latches on. Once a processor has reported money, hand-editing the figure
     // stays shut off even if an older row says otherwise. keepMoney holds the

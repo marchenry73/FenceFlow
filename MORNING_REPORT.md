@@ -3671,4 +3671,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to a website push, three server functions (`quote-view`, `quote-approval-email`, `hoa-letter`) and an app build. Until then, check the height in any HOA letter or supplier order for chain link before you send it.
   - **Please try:** after the build, make the contract for a job with a gate and look at the plan: are the numbers readable and in the right place?
   - **Good to know:** on a crowded plan, a number that has no room is left out. The crew's ticks on chain link pull sheets reset once.
+- **2026-12-15, review of the night's work: the phone no longer holds on to things that were taken away. Not live.** When a drawing changed after the customer approved it, the phone could still say "Approved online" although a new approval was needed. 811 dates cleared in the office also stayed on the phone, so a new ticket could look expired, and a job type set back to "Not set" came back. All three are fixed and tested; not seen on a phone.
+  - **You need to:** include it in the next app build. Until then, if a drawing changed after approval, check in the office whether the customer has approved again.
 

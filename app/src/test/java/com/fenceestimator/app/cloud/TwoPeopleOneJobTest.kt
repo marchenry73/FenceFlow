@@ -3,6 +3,7 @@ package com.fenceestimator.app.cloud
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.jobHoldsUnpushedEdit
+import com.fenceestimator.app.estimate.JobMoney
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -205,6 +206,66 @@ class TwoPeopleOneJobTest {
         assertNull(held.scheduledDate)
         assertNull(held.assignedEmployeeId)
         assertEquals("dog bites", held.notes)
+    }
+
+    @Test
+    fun `an 811 date the office cleared stays cleared`() {
+        val ticket = before.copy(
+            locateTicketNo = "TX-1", locateDigAfter = "2026-12-10T05:00:00Z", locateExpiresAt = "2026-12-12T05:00:00Z"
+        )
+        val here = refs(ticket, ticket.toLocalJob()).let { it.copy(id = 7, crewBase = encodeSnapshot(snap(it))) }
+        // Called in again: a new number, and the new dates are not known yet.
+        val office = ticket.copy(locateTicketNo = "TX-2", locateDigAfter = null, locateExpiresAt = null, updatedAt = t1)
+        for (held in listOf(pull(office, here), pull(office, here.edited { copy(notes = "dog bites") }), pull(office, here, keepMoney = true))) {
+            assertEquals("TX-2", held.locateTicketNo)
+            assertNull("the old ticket's expiry on the new number", held.locateExpiresAt)
+            assertNull(held.locateDigAfter)
+        }
+        // Nor does a phone that has not pulled yet send the old dates back up.
+        val phone = here.edited { copy(notes = "dog bites") }
+        val payload = ticket.copy(notes = phone.notes)
+        val sent = ownerRowToPush(payload, phone, snap(phone), decodeSnapshot(phone.crewBase), snap(refs(office, office.mergeOnto(phone))))
+        assertEquals(JsonPrimitive("dog bites"), sent["notes"])
+        listOf("locate_ticket_no", "locate_dig_after", "locate_expires_at").forEach { assertFalse(it, it in sent) }
+        // A date set here with no signal is still kept and still goes up.
+        val set = pull(before.copy(notes = "gate code 2", updatedAt = t1), inStep.edited { copy(locateTicketNo = "TX-9", locateExpiresAt = ms(t1)) })
+        assertEquals(ms(t1), set.locateExpiresAt)
+        assertEquals("TX-9", set.locateTicketNo)
+    }
+
+    @Test
+    fun `a job type the office set back to not set stays that way`() {
+        val shop = before.copy(jobType = "COMMERCIAL")
+        val here = refs(shop, shop.toLocalJob()).let { it.copy(id = 7, crewBase = encodeSnapshot(snap(it))) }
+        val office = shop.copy(jobType = "", updatedAt = t1)
+        assertEquals("", pull(office, here).jobType)
+        val phone = here.edited { copy(notes = "dog bites") }
+        val sent = ownerRowToPush(shop.copy(notes = phone.notes), phone, snap(phone), decodeSnapshot(phone.crewBase), snap(refs(office, office.mergeOnto(phone))))
+        assertFalse("job_type" in sent)
+        // A row with no such column says nothing about it.
+        assertEquals("COMMERCIAL", pull(shop.copy(jobType = null, updatedAt = t1), here).jobType)
+    }
+
+    @Test
+    fun `an approval the server withdrew is gone from the phone too`() {
+        val agreed = before.copy(status = "ACCEPTED", quoteApprovedAt = t0, quoteApprovedName = "Ann", acceptedTotal = 5400.0)
+        val here = refs(agreed, agreed.toLocalJob()).let { it.copy(id = 7, crewBase = encodeSnapshot(snap(it))) }
+        assertTrue(JobMoney.isAccepted(here))
+        // The drawing changed: the server takes the approval away and says why.
+        val withdrawn = agreed.copy(quoteApprovedAt = null, quoteApprovedName = "", reapprovalRequiredAt = t1, reapprovalReason = "drawing", updatedAt = t1)
+        for (money in listOf(false, true)) {
+            val held = pull(withdrawn, here, keepMoney = money)
+            assertNull("still reads as approved online", held.quoteApprovedAt)
+            assertEquals("", held.quoteApprovedName)
+            assertFalse(JobMoney.isAccepted(held))
+            assertEquals(ms(t1), held.reapprovalRequiredAt)
+        }
+        // A drawn signature is not the server's to take away, and is still kept.
+        val signed = here.copy(signedAt = ms(t0))
+        assertEquals(ms(t0), pull(withdrawn, signed).signedAt)
+        // Approved again, or the drawing put back: the new date arrives.
+        val again = withdrawn.copy(quoteApprovedAt = "2026-12-13T10:00:00+00:00", quoteApprovedName = "Ann", reapprovalRequiredAt = null, updatedAt = "2026-12-13T10:00:00+00:00")
+        assertTrue(JobMoney.isAccepted(pull(again, pull(withdrawn, here))))
     }
 
     @Test

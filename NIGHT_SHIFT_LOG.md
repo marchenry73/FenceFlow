@@ -4149,3 +4149,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** a669 failed 6 of 6 before the fix. Offline website suite 614/614 of 650 files (35 need the live services, 1 a file that isn't here), page gates 28/28, `./gradlew testDebugUnitTest` BUILD SUCCESSFUL. No existing test changed. The app's old fault was read in the code, not reproduced.
 - **Refused:** `sed -i`.
 - **Not checked:** a real PDF by eye (the placing of the figures is tested, the drawing is not), lint, a phone, a browser, the live services. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, independent review: what the office or server empties is now emptied on the phone (TwoPeopleOneJobTest)
+- **What:** `mergeOnto` filled an empty cloud value from the phone's old one. Right for a column the row may lack, wrong for these: `quote_approved_at`/`_name` (the server takes an approval back when the drawing changes), `locate_dig_after`/`locate_expires_at` (the office can clear them since a663), and `job_type` (blank is "Not set").
+- **Why it is safe:** both doors, `jobs` and `jobs_crew`, carry the approval and 811 columns in the repo's SQL; the phone never writes an approval; its own unsent 811 dates are still kept (tested). A withdrawal moves `updated_at`, so the merge runs.
+- **Strongest argument against:** if a door ever stops carrying one of these columns, the phone reads that as "emptied". The old rule hid that case, at the price of showing approvals that were gone.
+- **Looked at, left alone:** the other columns with the old rule. Nothing found empties them in normal use (a one-off SQL file once did for payment links).
+- **Tests:** each of the three new tests seen failing without its fix. `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, offline website suite 614/614, page gates 28/28. No existing test changed.
+- **Not checked:** lint (not tried this cycle, it hung before), a phone, a browser, the live database (so also not whether the live view matches the repo's SQL).
