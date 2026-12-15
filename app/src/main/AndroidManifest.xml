@@ -13,6 +13,10 @@
          out the heartbeat while a crew stands in a yard with no bars. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Voice messages in the crew chat. Android asks the person the first time
+         they press the microphone, and only then. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- Android 11+ hides other apps unless asked about them by name. Without
          this, resolveActivity for a maps intent answers null even with Maps

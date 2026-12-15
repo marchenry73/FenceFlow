@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { crewMessageData, crewMessageRecipients, KIND } from '../supabase/functions/_shared/crew-message.ts';
+import { crewMessageData, crewMessageRecipients, filesLabel, KIND } from '../supabase/functions/_shared/crew-message.ts';
 
 const CO = 'co', JOB = '00000000-0000-4000-8000-000000000501';
 const CAL = '00000000-0000-4000-8000-000000000111', DEE = '00000000-0000-4000-8000-000000000112',
@@ -91,4 +91,19 @@ test('the function has no login check at the gateway, so it must ask its own doo
   const src = readFileSync('supabase/functions/notify-crew-message/index.ts', 'utf8');
   assert.match(readFileSync('supabase/config.toml', 'utf8'), /\[functions\.notify-crew-message\]\r?\nverify_jwt = false/);
   assert.ok(src.indexOf('crew_message_push_ok') > 0 && src.indexOf('"crew_message_push_ok"') < src.indexOf('req.json()'));
+});
+
+test('a message with only files says what they are', () => {
+  assert.equal(filesLabel([{ type: 'image/jpeg' }, { type: 'image/png' }]), '📷 2');
+  assert.equal(filesLabel([{ type: 'audio/mp4' }]), '🎤');
+  assert.equal(filesLabel([{ type: 'application/pdf', name: 'Plan.pdf' }, { type: 'image/png' }]), '📎 Plan.pdf +1');
+  assert.equal(filesLabel(null), '');
+  const m = { id: '1', company_id: 'c', job_sync_id: null, sender_id: 'a', sender_name: 'Cal', sent_at: '2026-12-14T10:00:00Z' };
+  assert.equal(crewMessageData({ ...m, body: '', files: [{ type: 'image/jpeg' }] }, {}).body, '📷');
+  assert.equal(crewMessageData({ ...m, body: 'look', files: [{ type: 'image/jpeg' }] }, {}).body, 'look');
+});
+test('a deleted message rings nobody, and a muted chat rings only for who is named', () => {
+  const fn = readFileSync(new URL('../supabase/functions/notify-crew-message/index.ts', import.meta.url), 'utf8');
+  assert.match(fn, /if \(m\.deleted_at\) return/);
+  assert.match(fn, /!muted\.has\(id\) \|\| \(m\.tagged \?\? \[\]\)\.includes\(id\)/);
 });
