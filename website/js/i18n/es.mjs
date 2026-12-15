@@ -58,6 +58,7 @@ export default {
     chatStartFailed:'No se pudo abrir el chat. Revisa tu conexión e inténtalo de nuevo.',
     chatSendBtn:'Enviar',
     chatSendFailed:'No enviado. Revisa tu conexión y pulsa Enviar otra vez.',
+    chatSendFailedIn:'Tu mensaje en «%s» no se envió. Abre ese chat y pulsa Enviar otra vez.',
     chatNotIn:'No enviado. Ya no estás en este chat.',
     chatReadFailed:'No se pudieron cargar los mensajes. Inténtalo de nuevo en un momento.',
     chatMuted:'Silenciado',

@@ -74,6 +74,8 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
   let failedText = '', sending = false, loadSeq = 0;
   let team = [], people = [];  // everybody else here; everybody else in the open chat
   let pending = [], failedFiles = '', uploaded = [];  // picked and not sent; what went up for a message that did not
+  const unsent = new Map();    // chat -> a message that failed after that chat was left, for when it is opened again
+  let visit = 0;               // moves every time another chat is opened
   let about = null;            // { kind: 'reply' | 'edit', m }
   let menu = null;             // { id, kind: 'react' | 'more' }: the one message whose buttons are open
   let since = null;            // how far back this chat was opened up; null is the newest PAGE
@@ -373,7 +375,8 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
     const { data, error } = await q.order('sent_at', { ascending: false }).limit(since ? 1000 : PAGE);
     if (turn !== loadSeq || key !== open) return; // another chat was opened meanwhile
     if (error) { note(tr('chatReadFailed')); return; }
-    note('');
+    // Only its own complaint: "not sent" has to outlive the next look.
+    if ($('chatMsg').textContent === tr('chatReadFailed')) note('');
     messages = data.reverse();
     paintThread();
     if (toEnd) $('chatLines').scrollTop = $('chatLines').scrollHeight;
@@ -392,6 +395,8 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
 
   async function openChat(key) {
     if (key !== open) {
+      visit++;
+      note('');
       open = key; messages = []; people = []; failedId = null; since = null; all = false; seen = []; markedRead = '';
       about = null; menu = null; typing = new Map();
       forget();
@@ -400,6 +405,7 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
       listen(key);
       peopleIn(key).then(list => { if (key === open) { people = list; paintThread(); } });
       $('chatText').value = '';
+      putBack(key);
     }
     paintList();
     paintThread();
@@ -505,17 +511,29 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
   }
 
   /** The files of one message, put where the server will look for them. Throws when one did not go. */
-  async function upload(id, key, list) {
+  async function upload(id, key, list, went) {
     const out = [];
     for (const [i, p] of list.entries()) {
       const path = [company(), key, me(), id, pathName(i, p.name)].join('/');
       const { error } = await db.storage.from(BUCKET).upload(path, p.blob, { contentType: p.type, upsert: false });
       // Already there: an earlier try put it there and lost the answer.
       if (error && !/exists|duplicate/i.test(error.message || '')) throw error;
-      if (!uploaded.includes(path)) uploaded.push(path);
+      if (!went.includes(path)) went.push(path);
       out.push({ path, name: p.name, ...(p.w ? { w: p.w, h: p.h } : {}), ...(p.ms ? { ms: Math.round(p.ms) } : {}) });
     }
     return out;
+  }
+
+  /** A message that failed while another chat was open goes back in its own box, ready to send again. */
+  function putBack(key) {
+    const u = unsent.get(key);
+    if (!u) return;
+    unsent.delete(key);
+    $('chatText').value = u.text;
+    about = u.about;
+    u.list.forEach(pick);
+    failedId = u.id; failedText = u.text; failedFiles = pending.map(p => p.n).join();
+    uploaded = u.went;
   }
 
   async function send() {
@@ -524,18 +542,22 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
     if (!open || sending) return;
     if (about?.kind === 'edit') { await saveEdit(text); return; }
     if (!text && !pending.length) return;
-    const key = open, list = [...pending], picked = list.map(p => p.n).join(), answers = about?.m.id;
+    const key = open, as = me(), here = visit, list = [...pending], picked = list.map(p => p.n).join(), answering = about, answers = about?.m.id;
     sending = true;
     $('chatSend').disabled = true;
     if (list.length) note(tr('chatUploading'), true);
     // The same words and files again after a lost answer are the same message.
     const again = failedId && failedText === text && failedFiles === picked;
     if (!again) dropUploaded();
+    // This message's own files from here on: leaving the chat while it is on its
+    // way must not take them away from under it.
+    const went = uploaded;
+    uploaded = [];
     const id = again ? failedId : crypto.randomUUID();
     const tags = tagsIn(text, people);
     let error;
     try {
-      const files = await upload(id, key, list);
+      const files = await upload(id, key, list, went);
       ({ error } = await db.rpc('send_crew_message',
         { p_id: id, p_job_sync_id: key === TEAM ? null : key, p_body: text.slice(0, MAX),
           // Left out when empty, so a server without them still takes the message.
@@ -545,12 +567,20 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
     } catch (e) { error = e; }
     sending = false;
     $('chatSend').disabled = false;
+    if (error && here !== visit) {
+      if (!open || me() !== as) return; // signed out meanwhile
+      unsent.set(key, { id, text, list, went, about: answering });
+      // Back in that chat already, with nothing else begun: straight into the box.
+      if (key === open && !$('chatText').value.trim() && !pending.length) { putBack(key); paintThread(); }
+      note(tr('chatSendFailedIn', nameOf(key)));
+      return;
+    }
     if (error) {
-      failedId = id; failedText = text; failedFiles = picked;
-      if (key === open) note(tr(error.code === '42501' ? 'chatNotIn' : 'chatSendFailed'));
+      failedId = id; failedText = text; failedFiles = picked; uploaded = went;
+      note(tr(error.code === '42501' ? 'chatNotIn' : 'chatSendFailed'));
       return; // the words and the files stay where they are
     }
-    failedId = null;
+    if (here === visit) failedId = null;
     if (key === open) {
       $('chatTags').style.display = 'none';
       note('');
@@ -558,7 +588,6 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
       if (about?.m.id === answers) about = null;
       // Something picked while this was on its way is for the next one.
       list.forEach(p => unpick(p.n));
-      uploaded = [];
       await load(key, true);
     }
     await refresh();
@@ -769,6 +798,7 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
     clearInterval(timer);
     clearTimeout(typingTimer);
     forget();
+    unsent.clear(); visit++; // the next person to sign in here sees none of it
     links.clear();
     live = null; liveOk = false; about = null; menu = null; since = null; seen = []; typing = new Map();
     channel = null; chats = []; open = null; messages = []; team = []; people = [];

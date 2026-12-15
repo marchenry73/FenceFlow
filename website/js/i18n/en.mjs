@@ -67,6 +67,7 @@ export default {
     chatStartFailed:'Could not start the chat. Check your connection and try again.',
     chatSendBtn:'Send',
     chatSendFailed:'Not sent. Check your connection and press Send again.',
+    chatSendFailedIn:'Your message in “%s” was not sent. Open that chat and press Send again.',
     chatNotIn:'Not sent. You are no longer in this chat.',
     chatReadFailed:'Could not load the messages. Try again in a moment.',
     chatMuted:'Muted',

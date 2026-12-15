@@ -58,6 +58,7 @@ export default {
     chatStartFailed:'Impossible d’ouvrir la conversation. Vérifiez votre connexion et réessayez.',
     chatSendBtn:'Envoyer',
     chatSendFailed:'Non envoyé. Vérifiez votre connexion et appuyez de nouveau sur Envoyer.',
+    chatSendFailedIn:'Votre message dans « %s » n’a pas été envoyé. Ouvrez cette conversation et appuyez de nouveau sur Envoyer.',
     chatNotIn:'Non envoyé. Vous n’êtes plus dans cette conversation.',
     chatReadFailed:'Impossible de charger les messages. Réessayez dans un instant.',
     chatMuted:'En sourdine',
