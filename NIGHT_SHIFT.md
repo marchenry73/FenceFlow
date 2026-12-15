@@ -13,7 +13,8 @@
 
 **Evening 14 Dec, review cycle (branch night-shift-2026-12-14, NOT live).** The SDK is back: `./gradlew testDebugUnitTest` builds and passes here. Verified tonight: Android unit tests, 605/605 offline website tests, 28/28 page gates. Not run: lint (hung every time before), a phone, a browser, the live database. Commits 32d2641f, b3d28c39, d763d2df, 19e1b2d2 (see the log). `create-checkout-session` is LIVE already: do not list its deploy as open, and never deploy it from main before this branch is merged.
 - [ ] (r) NEW: two phones opening the same job's checklist before either synced made two sets of steps. New jobs now get one set (fixed ids). Jobs that already have two keep them, and a phone still on the old version can make a second set until everybody updates.
-- [ ] (r) NEW: the office's catalog item and pricing tier windows save every box from the copy loaded with the page, so a price changed on a phone since is put back by a save that was only about the name. The supplier window had the same fault (fixed in 19e1b2d2).
+- [x] (71af028d, 858d6a10, a661) The office's catalog item and pricing tier windows saved every box from the copy loaded with the page, so a price changed on a phone since was put back by a save that was only about the name. Now only the changed boxes go. Website only, NOT LIVE. Not seen in a browser.
+- [ ] (r) Still open, smaller: the phone sends a catalog item or tier whole when its copy is newer than the cloud's (by clock). An office change to another box of the same item in between is lost. Fix: the same "changed here" mark as suppliers (db 61 can still take a column).
 
 (r) = the code was read today and the fault is there; nobody has seen it happen. (a) = a second reader found it in the code today and it was not read again. (o) = carried over from older notes.
 
