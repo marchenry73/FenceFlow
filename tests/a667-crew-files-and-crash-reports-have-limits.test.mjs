@@ -1,5 +1,5 @@
 // supabase_r111 (crew open only their own jobs' files) and supabase_r112 (a ceiling on crash reports, one
-// job per quote link) are NOT APPLIED. This reads their text for the promises a later edit breaks most
+// job per quote link) are APPLIED (2026-12-15). This reads their text for the promises a later edit breaks most
 // easily, and feeds the same checks bad copies. The behaviour itself is in scripts/test-job-files-sql.mjs,
 // which needs an in-memory Postgres.
 import test from "node:test";
@@ -77,7 +77,7 @@ test("r112 looks for shared quote links before it forbids them, all or nothing",
   assert.ok(at("create unique index if not exists jobs_quote_token_one_job") < at("\ncommit;"));
 });
 
-test("both files say they are not applied", () => {
+test("both files say when they were applied", () => {
   for (const f of ["supabase_r111_crew_open_only_their_jobs_files.sql", "supabase_r112_crash_report_cap_and_one_job_per_quote_link.sql"])
-    assert.match(read(f), /^-- NOT APPLIED\./m);
+    assert.match(read(f), /^-- APPLIED live 2026-12-15\./m);
 });

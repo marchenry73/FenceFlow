@@ -1,6 +1,6 @@
 -- r114: a job that is today still alerts, and "no locate needed" is believed.
 --
--- NOT APPLIED. Written on the night shift of 2026-12-14 and tested on 2026-12-15
+-- APPLIED live 2026-12-15. Written on the night shift of 2026-12-14 and tested on 2026-12-15
 -- on a throwaway copy of the live structure. Run in: Supabase -> SQL Editor -> New query -> Run (safe to re-run)
 -- Run supabase_r82_cancelled_jobs_are_over.sql first; this file refuses if it
 -- has not been.

@@ -4,7 +4,7 @@
 -- Run in: Supabase -> SQL Editor -> New query -> Run  (safe to re-run)
 -- Needs: r47, r49, r50, r81 and r86 already applied.
 --
--- NOT APPLIED. Written 15 December 2026 and tested that day on a throwaway copy
+-- APPLIED live 2026-12-15. Written 15 December 2026 and tested that day on a throwaway copy
 -- of the live structure. Nothing
 -- changes until it has run AND a company ticks "Finished job not paid in full"
 -- in Automation. The order of this file, the send-follow-ups deploy and the

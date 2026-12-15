@@ -2,7 +2,7 @@
 -- FenceFlow -- a ceiling on crash reports, and one job per quote link
 -- Run in: Supabase -> SQL Editor -> New query -> Run  (safe to re-run)
 --
--- NOT APPLIED. Written 2026-12-15 on the night branch. Tested 2026-12-15 on a throwaway copy of the live
+-- APPLIED live 2026-12-15. Written 2026-12-15 on the night branch. Tested 2026-12-15 on a throwaway copy of the live
 -- structure with made-up people (scripts/test-job-files-sql.mjs and a wider trial).
 --
 -- 1. CRASH REPORTS. Any signed-in login may add rows to app_errors without

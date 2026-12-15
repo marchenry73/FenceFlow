@@ -2,7 +2,7 @@
 -- FenceFlow -- crew open the photos and signatures of their own jobs only
 -- Run in: Supabase -> SQL Editor -> New query -> Run  (safe to re-run)
 --
--- NOT APPLIED. Written 2026-12-15 on the night branch. Tested 2026-12-15 on a throwaway copy of the live
+-- APPLIED live 2026-12-15. Written 2026-12-15 on the night branch. Tested 2026-12-15 on a throwaway copy of the live
 -- structure with made-up people (scripts/test-job-files-sql.mjs and a wider trial).
 -- Needs supabase_storage_patch.sql and supabase_crew_job_scope.sql, both live.
 --

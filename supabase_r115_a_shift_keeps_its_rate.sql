@@ -1,6 +1,6 @@
 -- r115: a shift keeps the pay rate it was worked at.
 --
--- NOT APPLIED. Written on the night shift of 2026-12-14 and tested on 2026-12-15
+-- APPLIED live 2026-12-15. Written on the night shift of 2026-12-14 and tested on 2026-12-15
 -- on a throwaway copy of the live structure. Run in: Supabase -> SQL Editor -> New query -> Run (safe to re-run)
 --
 -- WHAT WAS WRONG
