@@ -523,24 +523,13 @@ fun CrewJobScreen(
                     )
                     else -> null
                 }
+                // One clock per PERSON. It was one per job, so on a phone passed
+                // round the crew the second person could not start, and their
+                // Clock Out ended the first one's shift. Everybody else's
+                // running shift is listed under the card, by name.
+                val myClock = com.fenceestimator.app.cloud.ClockInIdentity.myClock(entries, clockedFor)
                 TimeClockCard(
-                    // Still the FULL job-scoped list here, not myEntries.
-                    // clockOut/startBreak/endBreak (Repository) all key off
-                    // "the running shift for this job" with no employee
-                    // predicate either -- one shared clock slot per job, by
-                    // the app's own design, which is what lets an owner or
-                    // foreman with no crew record of their own clock a crew
-                    // member in from a shared phone (see ClockInIdentity's
-                    // job-assignment fallback, and CrewJobViewModel.clockIn).
-                    // Filtering this to myEntries would make that Clock In
-                    // button a silent no-op the moment someone else's shift
-                    // was already running -- a control that looks live and
-                    // does nothing is worse than not having it.
-                    entries = entries,
-                    // The finished-shift history and its total, though, are
-                    // exactly the rows the filter above exists for: not a
-                    // live shared clock, but a personal record of hours and
-                    // their approval state.
+                    running = myClock,
                     myEntries = myEntries,
                     historyNote = historyNote,
                     // A running shift on a kept job still ends here; a new
@@ -551,9 +540,23 @@ fun CrewJobScreen(
                     offerClockIn = offerClock,
                     editable = editable,
                     onClockIn = { viewModel.clockIn() },
-                    onClockOut = { viewModel.clockOut() },
-                    onStartBreak = { viewModel.startBreak() },
-                    onEndBreak = { viewModel.endBreak() }
+                    onClockOut = { myClock?.let { viewModel.clockOut(it.id) } },
+                    onStartBreak = { myClock?.let { viewModel.startBreak(it.id) } },
+                    onEndBreak = { myClock?.let { viewModel.endBreak(it.id) } }
+                )
+                CrewClockCard(
+                    running = com.fenceestimator.app.cloud.ClockInIdentity.othersOnTheClock(entries, myClock),
+                    nameOf = { id -> crew.firstOrNull { it.id == id }?.name.orEmpty() },
+                    // Starting a clock for somebody is a foreman's job; ending
+                    // one that runs on this phone is anybody's, as it was.
+                    canStart = if (editable && !kept && session.canApproveTime) {
+                        com.fenceestimator.app.cloud.ClockInIdentity.canBeClockedIn(crew, entries, clockedFor)
+                    } else emptyList(),
+                    editable = editable,
+                    onClockIn = { viewModel.clockInFor(it) },
+                    onClockOut = { viewModel.clockOut(it) },
+                    onStartBreak = { viewModel.startBreak(it) },
+                    onEndBreak = { viewModel.endBreak(it) }
                 )
                 val perFootCrew by viewModel.perFootCrewCount.collectAsState()
                 // The signed-in person's own record first: on a shared job the
@@ -779,8 +782,8 @@ fun CrewJobScreen(
 
 @Composable
 private fun TimeClockCard(
-    /** Every shift on this job, whoever worked it -- only for the running/break state. See the call site's note. */
-    entries: List<com.fenceestimator.app.data.TimeEntry>,
+    /** The shift these buttons act on ([com.fenceestimator.app.cloud.ClockInIdentity.myClock]), or null when they are off the clock. */
+    running: com.fenceestimator.app.data.TimeEntry?,
     /**
      * The shifts the finished-shift history and its total are built from: the
      * viewer's own, or -- on a shared phone with no crew record for this login
@@ -820,7 +823,6 @@ private fun TimeClockCard(
     onStartBreak: () -> Unit,
     onEndBreak: () -> Unit
 ) {
-    val running = entries.firstOrNull { it.isRunning }
     val timeFormat = remember { java.text.SimpleDateFormat("h:mm a", java.util.Locale.US) }
     val totalHours = myEntries.filter { !it.isRunning }.sumOf { it.hours }
 
@@ -1059,6 +1061,96 @@ private fun TimeClockCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * The rest of the crew's clocks on this phone: who is on the clock, each with
+ * their own buttons, and "Clock in someone else" for whoever may start one
+ * ([canStart] is empty for everybody else). Draws nothing when there is nothing
+ * to say, which is every phone that is used by one person.
+ */
+@Composable
+private fun CrewClockCard(
+    running: List<com.fenceestimator.app.data.TimeEntry>,
+    nameOf: (Long?) -> String,
+    canStart: List<com.fenceestimator.app.data.Employee>,
+    editable: Boolean,
+    onClockIn: (Long) -> Unit,
+    onClockOut: (Long) -> Unit,
+    onStartBreak: (Long) -> Unit,
+    onEndBreak: (Long) -> Unit
+) {
+    if (running.isEmpty() && canStart.isEmpty()) return
+    val timeFormat = remember { java.text.SimpleDateFormat("h:mm a", java.util.Locale.US) }
+    var picking by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth().padding(top = Space.section)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.row)) {
+            Text(stringResource(R.string.crew_clock_others_title), style = MaterialTheme.typography.titleMedium)
+            running.forEach { shift ->
+                val name = nameOf(shift.employeeId).ifBlank { stringResource(R.string.crew_clock_others_no_name) }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        stringResource(R.string.misc_crew_on_clock_since, timeFormat.format(java.util.Date(shift.startedAt))),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (shift.isOnBreak) {
+                        Text(
+                            stringResource(R.string.crew_on_break_since, timeFormat.format(java.util.Date(shift.breakStartedAt!!))),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (editable) {
+                        // The name is on the button: this ends somebody else's day.
+                        OutlinedButton(onClick = { onClockOut(shift.id) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.crew_clock_out_person, name))
+                        }
+                        if (shift.isOnBreak) {
+                            TextButton(onClick = { onEndBreak(shift.id) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.crew_end_break))
+                            }
+                        } else if (!shift.hasRecordedBreak) {
+                            TextButton(onClick = { onStartBreak(shift.id) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.crew_start_break))
+                            }
+                        }
+                    }
+                }
+            }
+            if (canStart.isNotEmpty()) {
+                OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.crew_clock_in_other))
+                }
+            }
+        }
+    }
+    if (picking) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text(stringResource(R.string.crew_clock_in_other)) },
+            text = {
+                LazyColumn {
+                    items(canStart.size, key = { canStart[it].id }) { at ->
+                        val person = canStart[at]
+                        TextButton(
+                            onClick = { picking = false; onClockIn(person.id) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                person.name.ifBlank { stringResource(R.string.crew_clock_others_no_name) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { picking = false }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
     }
 }
 

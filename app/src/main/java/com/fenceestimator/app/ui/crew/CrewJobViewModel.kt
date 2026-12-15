@@ -173,15 +173,29 @@ class CrewJobViewModel(
         }
     }
 
-    fun clockOut() {
-        if (session.state.value.isGuestDemo) return
-        viewModelScope.launch { repository.clockOut(jobId) }
+    /**
+     * Clocks in somebody else by name: a foreman starting the crew's day from
+     * one phone. Needs the right to sign off hours, the same as changing them.
+     */
+    fun clockInFor(employeeId: Long) {
+        val now = session.state.value
+        if (now.isGuestDemo || !now.canApproveTime) return
+        viewModelScope.launch {
+            val person = employees.value.firstOrNull { it.id == employeeId } ?: return@launch
+            repository.clockIn(jobId, person.id, person.hourlyRate)
+        }
     }
 
-    /** Starts the unpaid break on the shift currently running for this job. */
-    fun startBreak() {
+    /** Ends shift [entryId] -- the one shown beside the button, never "whichever runs on this job". */
+    fun clockOut(entryId: Long) {
         if (session.state.value.isGuestDemo) return
-        viewModelScope.launch { repository.startBreak(jobId) }
+        viewModelScope.launch { repository.clockOut(entryId) }
+    }
+
+    /** Starts the unpaid break on the running shift [entryId]. */
+    fun startBreak(entryId: Long) {
+        if (session.state.value.isGuestDemo) return
+        viewModelScope.launch { repository.startBreak(entryId) }
     }
 
     /**
@@ -189,10 +203,10 @@ class CrewJobViewModel(
      * these are local writes, so there is no network failure to report, but
      * a break the database would reject anyway must not read as saved.
      */
-    fun endBreak() {
+    fun endBreak(entryId: Long) {
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
-            when (repository.endBreak(jobId)) {
+            when (repository.endBreak(entryId)) {
                 is com.fenceestimator.app.data.BreakResult.TooLong ->
                     _message.tryEmit(UiMessage(R.string.crew_break_too_long))
                 else -> Unit
@@ -308,7 +322,7 @@ class CrewJobViewModel(
     fun markJobComplete() {
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
-            repository.clockOut(jobId)
+            repository.clockOutEveryone(jobId)
             val current = job.value ?: return@launch
             repository.updateJob(current.copy(status = JobStatus.COMPLETED))
         }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The other clocks running on this phone, and starting one for somebody else. -->
+<resources>
+    <string name="crew_clock_others_title">Crew on the clock</string>
+    <!-- A shift whose person is no longer on this phone's crew list. -->
+    <string name="crew_clock_others_no_name">No name</string>
+    <!-- %1$s is the crew member whose shift this ends. -->
+    <string name="crew_clock_out_person">Clock out %1$s</string>
+    <string name="crew_clock_in_other">Clock in someone else</string>
+</resources>

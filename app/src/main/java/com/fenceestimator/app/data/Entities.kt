@@ -1543,9 +1543,23 @@ data class TimeEntry(
      */
     val correctionSeenAt: Long? = null,
     val correctionDisputedAt: Long? = null,
-    val disputeNote: String = ""
+    val disputeNote: String = "",
+    /**
+     * Clocked on this phone and not in the cloud yet, so this is the only copy
+     * of somebody's hours. Set by clocking in; cleared when the cloud takes the
+     * shift or sends it back. Null on a shift from before this column, and on
+     * one that came from the cloud. A bookkeeping mark, never sent.
+     */
+    val uploadOwed: Boolean? = null
 ) {
     val isRunning: Boolean get() = endedAt == null
+
+    /**
+     * Signing out now would lose these hours. A running shift always counts: no
+     * running shift is ever sent. One the server refuses as it stands does not,
+     * or nobody could sign out until somebody fixed it (see [UnsyncedSummary]).
+     */
+    val isOnlyOnThisPhone: Boolean get() = !isSyncBlocked && (isRunning || uploadOwed == true)
 
     /** True once a permanent rejection has been recorded and not yet cleared. */
     val isSyncBlocked: Boolean get() = syncBlockedReason != null

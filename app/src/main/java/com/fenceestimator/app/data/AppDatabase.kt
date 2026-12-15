@@ -1175,8 +1175,12 @@ internal object SchemaV61 {
      * MaterialItem.cloudBase / PricingTier.cloudBase: the catalog item and the
      * tier as the phone and the cloud last both had them, so only the columns
      * changed here go up. Null for the ones already there, until the next sync.
+     *
+     * TimeEntry.uploadOwed: a shift clocked here that the cloud does not have.
+     * Null for the ones already there: not known.
      */
     val MIGRATION_60_61_STATEMENTS: List<String> = listOf(
+        "ALTER TABLE `time_entries` ADD COLUMN `uploadOwed` INTEGER",
         "ALTER TABLE `employees` ADD COLUMN `cloudBase` TEXT",
         "ALTER TABLE `job_steps` ADD COLUMN `tickOwed` INTEGER",
         "ALTER TABLE `punch_list_items` ADD COLUMN `tickOwed` INTEGER",

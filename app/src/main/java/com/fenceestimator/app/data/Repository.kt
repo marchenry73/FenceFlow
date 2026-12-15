@@ -31,9 +31,11 @@ data class UnsyncedSummary(
      * sign-out dialog) can, without conflating "waiting to upload" with
      * "will never upload."
      */
-    val blockedTimeEntries: Int = 0
+    val blockedTimeEntries: Int = 0,
+    /** Shifts only this phone holds, a running clock included (see [TimeEntry.isOnlyOnThisPhone]). */
+    val shifts: Int = 0
 ) {
-    val isEmpty: Boolean get() = jobs == 0 && files == 0
+    val isEmpty: Boolean get() = jobs == 0 && files == 0 && shifts == 0
 }
 
 /**
@@ -629,10 +631,13 @@ class Repository(private val db: AppDatabase) {
      * upload one: a local path with no storage path yet, on a signature, a
      * survey, a final sign-off, a change-order signature, or a photo.
      *
-     * Time entries, fence runs, employees and the rest carry no per-row sync
-     * flag -- [EntitySync] pushes those tables in full on every pass rather
-     * than tracking what changed -- so there is no local signal to check them
-     * against and they are deliberately left out rather than guessed at.
+     * Shifts are counted by [TimeEntry.isOnlyOnThisPhone]. They used to be left
+     * out for want of a mark, so signing out with the clock running, or after a
+     * day with no signal, deleted the hours without a word.
+     *
+     * Fence runs, employees and the rest carry no per-row sync flag, so there
+     * is no local signal to check them against and they are deliberately left
+     * out rather than guessed at.
      */
     suspend fun unsyncedSummary(): UnsyncedSummary {
         val jobs = jobDao.getAll()
@@ -675,7 +680,8 @@ class Repository(private val db: AppDatabase) {
         return UnsyncedSummary(
             jobs = unsyncedJobIds.size + enquiryCaptureDao.countUnsent(),
             files = files + enquiryCaptureDao.countPhotosNotUploaded(),
-            blockedTimeEntries = timeEntryDao.getSyncBlocked().size
+            blockedTimeEntries = timeEntryDao.getSyncBlocked().size,
+            shifts = timeEntryDao.getAll().count { it.isOnlyOnThisPhone }
         )
     }
 
@@ -1644,6 +1650,11 @@ class Repository(private val db: AppDatabase) {
 
     suspend fun clearTimeEntrySyncBlock(entryId: Long) = timeEntryDao.clearSyncBlock(entryId)
 
+    /** The cloud holds these shifts: they are no longer only on this phone. */
+    suspend fun markShiftsInCloud(entries: List<TimeEntry>) {
+        entries.filter { it.uploadOwed == true }.map { it.id }.chunked(500).forEach { timeEntryDao.markInCloud(it) }
+    }
+
     /**
      * The cloud confirmed [entry]'s worker change. Returns 0, and clears
      * nothing, when [entry]'s stamp is stale -- a newer Fix is still owed.
@@ -1653,18 +1664,28 @@ class Repository(private val db: AppDatabase) {
 
     /**
      * Starts the clock for [employeeId] on this job. Returns the existing entry
-     * untouched if a shift is already running -- double-tapping Clock In must
-     * never create two overlapping spans and double-bill the labor.
+     * untouched if THEIR shift is already running -- double-tapping Clock In
+     * must never create two overlapping spans and double-bill the labor.
+     *
+     * Somebody else's running shift is no reason not to start this one. It used
+     * to be: one clock per job, so on a phone passed round the crew the second
+     * person got no shift at all, and their Clock Out ended the first one's.
      */
     suspend fun clockIn(jobId: Long, employeeId: Long?, hourlyRate: Double): TimeEntry = guardWrite("clockIn") {
-        timeEntryDao.runningForJob(jobId)?.let { return@guardWrite it }
-        val entry = TimeEntry(jobId = jobId, employeeId = employeeId, hourlyRate = hourlyRate)
-        val id = timeEntryDao.insert(entry)
-        entry.copy(id = id)
+        db.withTransaction {
+            timeEntryDao.runningForJob(jobId).firstOrNull { it.employeeId == employeeId }?.let { return@withTransaction it }
+            val entry = TimeEntry(jobId = jobId, employeeId = employeeId, hourlyRate = hourlyRate, uploadOwed = true)
+            entry.copy(id = timeEntryDao.insert(entry))
+        }
+    }
+
+    /** Ends every shift still running on a job: the fence is built, so nobody is on the clock there. */
+    suspend fun clockOutEveryone(jobId: Long) = guardWrite("clockOutEveryone") {
+        timeEntryDao.runningForJob(jobId).forEach { clockOut(it.id) }
     }
 
     /**
-     * Ends the shift and puts it in the queue rather than straight onto the
+     * Ends shift [entryId] and puts it in the queue rather than straight onto the
      * books. Clocking out is a claim about hours worked; approving it is what
      * turns that into pay and into job cost.
      *
@@ -1675,8 +1696,8 @@ class Repository(private val db: AppDatabase) {
      * at the clock-out instant is the same rule [markJobComplete] already
      * applies to a shift left running.
      */
-    suspend fun clockOut(jobId: Long) = guardWrite("clockOut") {
-        val running = timeEntryDao.runningForJob(jobId) ?: return@guardWrite
+    suspend fun clockOut(entryId: Long) = guardWrite("clockOut") {
+        val running = timeEntryDao.getRunning(entryId) ?: return@guardWrite
         val now = System.currentTimeMillis()
         val withBreakClosed = if (running.isOnBreak) {
             val minutes = ((now - running.breakStartedAt!!) / 60_000L).coerceAtLeast(0L)
@@ -1688,7 +1709,7 @@ class Repository(private val db: AppDatabase) {
     }
 
     /**
-     * Starts the unpaid break on the shift running for [jobId].
+     * Starts the unpaid break on the running shift [entryId].
      *
      * Idempotent like [clockIn]: double-tapping Start Break must not restart
      * the clock and quietly shrink the break already in progress. Returns
@@ -1696,8 +1717,8 @@ class Repository(private val db: AppDatabase) {
      * can say why nothing happened instead of the button silently doing
      * nothing.
      */
-    suspend fun startBreak(jobId: Long): TimeEntry? = guardWrite("startBreak") {
-        val running = timeEntryDao.runningForJob(jobId) ?: return@guardWrite null
+    suspend fun startBreak(entryId: Long): TimeEntry? = guardWrite("startBreak") {
+        val running = timeEntryDao.getRunning(entryId) ?: return@guardWrite null
         if (running.isOnBreak) return@guardWrite running
         val updated = running.copy(breakStartedAt = System.currentTimeMillis())
         timeEntryDao.update(updated)
@@ -1718,8 +1739,8 @@ class Repository(private val db: AppDatabase) {
      * clamping would silently record a number the crew member never agreed
      * to.
      */
-    suspend fun endBreak(jobId: Long): BreakResult = guardWrite("endBreak") {
-        val running = timeEntryDao.runningForJob(jobId) ?: return@guardWrite BreakResult.NoRunningShift
+    suspend fun endBreak(entryId: Long): BreakResult = guardWrite("endBreak") {
+        val running = timeEntryDao.getRunning(entryId) ?: return@guardWrite BreakResult.NoRunningShift
         val start = running.breakStartedAt ?: return@guardWrite BreakResult.NoBreakRunning
         if (running.breakEndedAt != null) return@guardWrite BreakResult.Ended(running)
         val now = System.currentTimeMillis()

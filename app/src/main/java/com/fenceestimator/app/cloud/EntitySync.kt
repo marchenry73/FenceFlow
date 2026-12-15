@@ -3863,7 +3863,9 @@ object EntitySync {
                     breakStartedAt = CloudTime.parseMillis(row.breakStartedAt)
                         ?: existing.breakStartedAt,
                     breakEndedAt = CloudTime.parseMillis(row.breakEndedAt)
-                        ?: existing.breakEndedAt
+                        ?: existing.breakEndedAt,
+                    // It came from the cloud, so the cloud has it.
+                    uploadOwed = if (existing.uploadOwed == true) false else existing.uploadOwed
                 )
                 if (merged != existing) {
                     skipIfOrphaned { repository.updateTimeEntry(merged) } ?: return@forEach
@@ -4757,12 +4759,20 @@ object EntitySync {
         // ALLOWED -- "could not ask" must never buy write access, and own
         // shifts (the phone's actual field work) still go up either way, so
         // nothing of this phone's own is held back by being careful.
+        //
+        // Except one this phone clocked itself and the cloud has not got: that
+        // one it IS the author of, and it goes up by a different request (see
+        // [isColleaguesShiftToInsert]).
         val mineOnly = payScope != MoneyScope.ALLOWED
+        val plainInsert = HashSet<String>()
         val finished = if (!mineOnly) everyFinished else {
             val uid = SupabaseModule.currentUserId()
             val email = SupabaseModule.currentUserEmail()
+            everyFinished.forEach { (entry, _) ->
+                if (isColleaguesShiftToInsert(entry, allEmployees, uid, email)) plainInsert += entry.syncId
+            }
             val kept = everyFinished.filter { (entry, _) ->
-                isOwnShiftToPush(entry, allEmployees, uid, email)
+                isOwnShiftToPush(entry, allEmployees, uid, email) || entry.syncId in plainInsert
             }
             if (kept.size < everyFinished.size) {
                 android.util.Log.i(
@@ -4835,7 +4845,7 @@ object EntitySync {
         // shift" is the cause and anything the PATCH says about the same row
         // would only be its symptom.
         val firstSight = runCatching {
-            pushTimeEntryRows(repository, companyId, sendable, employeeSyncById, rejectedThisPass, now, mayApproveTime)
+            pushTimeEntryRows(repository, companyId, sendable, employeeSyncById, rejectedThisPass, now, mayApproveTime, plainInsert)
         }
         val workerChanges = runCatching {
             pushWorkerChanges(repository, companyId, sendable, employeeSyncById, rejectedThisPass, now)
@@ -4884,11 +4894,13 @@ object EntitySync {
         // it. Added to, never cleared.
         rejectedThisPass: MutableSet<String>,
         now: Long,
-        mayApproveTime: Boolean?
+        mayApproveTime: Boolean?,
+        // Sync ids that go up alone, as a plain insert ([isColleaguesShiftToInsert]).
+        plainInsert: Set<String>
     ): Int {
         val due = shifts.filter { (entry, _) -> isDueForPush(entry, now) }
         if (due.isEmpty()) return 0
-        val (retrying, fresh) = due.partition { (entry, _) -> entry.isSyncBlocked }
+        val (retrying, fresh) = due.partition { (entry, _) -> entry.isSyncBlocked || entry.syncId in plainInsert }
 
         var pushed = 0
         var firstRowFailure: Throwable? = null
@@ -4896,15 +4908,18 @@ object EntitySync {
 
         // One row, on its own, with its outcome written against that shift.
         suspend fun sendOne(entry: TimeEntry, row: CloudTimeEntryPush) {
+            val table = SupabaseModule.client.postgrest.from("time_entries")
             val single = runCatching {
-                SupabaseModule.client.postgrest.from("time_entries")
-                    .upsert(listOf(row)) {
-                        onConflict = "company_id,sync_id"
-                        ignoreDuplicates = true
-                    }
+                if (entry.syncId in plainInsert) {
+                    runCatching { table.insert(row) }.onFailure { if (!isAlreadyInCloud(it)) throw it }
+                } else table.upsert(listOf(row)) {
+                    onConflict = "company_id,sync_id"
+                    ignoreDuplicates = true
+                }
             }
             if (single.isSuccess) {
                 pushed++
+                runCatching { repository.markShiftsInCloud(listOf(entry)) }
                 // A row that goes through clean after previously being marked
                 // (its employee got fixed, or the mark was a wrong guess that
                 // has now expired) is no longer blocked -- clear it rather than
@@ -4961,6 +4976,7 @@ object EntitySync {
                 }
                 if (whole.isSuccess) {
                     pushed += chunk.size
+                    runCatching { repository.markShiftsInCloud(chunk.map { it.first }) }
                 } else {
                     // Offline: see upsert. Every row would fail the same way --
                     // but only when the request never left the phone; a

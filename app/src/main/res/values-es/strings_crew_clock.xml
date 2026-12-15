@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish: the other clocks running on this phone. -->
+<resources>
+    <string name="crew_clock_others_title">Cuadrilla en turno</string>
+    <string name="crew_clock_others_no_name">Sin nombre</string>
+    <string name="crew_clock_out_person">Marcar salida de %1$s</string>
+    <string name="crew_clock_in_other">Marcar entrada de otra persona</string>
+</resources>

@@ -223,7 +223,8 @@ fun ServiceBlockedScreen(
             else stringResource(
                 R.string.onb_sign_out_unsynced_warning,
                 unsynced?.jobs ?: 0,
-                unsynced?.files ?: 0
+                unsynced?.files ?: 0,
+                unsynced?.shifts ?: 0
             )
             Text(
                 if (blockedShifts > 0) {

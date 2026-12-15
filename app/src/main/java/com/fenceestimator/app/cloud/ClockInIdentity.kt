@@ -1,6 +1,7 @@
 package com.fenceestimator.app.cloud
 
 import com.fenceestimator.app.data.Employee
+import com.fenceestimator.app.data.TimeEntry
 
 /**
  * Who a clock-in actually belongs to.
@@ -104,5 +105,33 @@ object ClockInIdentity {
         } else {
             Result.NoIdentity
         }
+    }
+
+    /**
+     * The running shift the big clock buttons act on: the one of the person a
+     * clock-in here would be for. A shift with nobody on it counts as theirs, so
+     * it can still be ended. Somebody else's never does -- see [othersOnTheClock].
+     */
+    fun myClock(entries: List<TimeEntry>, clockedFor: Result.Resolved?): TimeEntry? {
+        val running = entries.filter { it.isRunning }
+        return running.firstOrNull { clockedFor != null && it.employeeId == clockedFor.employeeId }
+            ?: running.firstOrNull { it.employeeId == null }
+    }
+
+    /** Everybody else's running shifts, shown by name with their own buttons, first in first. */
+    fun othersOnTheClock(entries: List<TimeEntry>, mine: TimeEntry?): List<TimeEntry> =
+        entries.filter { it.isRunning && it.id != mine?.id }.sortedBy { it.startedAt }
+
+    /**
+     * Who may be clocked in by name from this phone: still on the crew, not
+     * switched off ([Employee.canClockIn]), not already on the clock here, and
+     * able to be sent ([canBeSentAsWorker]). Not [clockedFor], who has the big
+     * button.
+     */
+    fun canBeClockedIn(employees: List<Employee>, entries: List<TimeEntry>, clockedFor: Result.Resolved?): List<Employee> {
+        val on = entries.filter { it.isRunning }.mapNotNull { it.employeeId }.toSet()
+        return employees.filter {
+            it.isActive && it.canClockIn && canBeSentAsWorker(it) && it.id !in on && it.id != clockedFor?.employeeId
+        }.sortedBy { it.name.lowercase() }
     }
 }

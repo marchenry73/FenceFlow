@@ -1384,10 +1384,10 @@
     <string name="onb_sign_out">Se déconnecter</string>
     <string name="onb_signing_out">Déconnexion…</string>
     <string name="onb_sign_out_anyway">Se déconnecter quand même et le perdre</string>
-    <string name="onb_sign_out_unsynced_warning">Ce téléphone contient encore du travail qui n\'a pas atteint le cloud : %1$d chantier(s), %2$d photo(s). Se déconnecter maintenant le supprime pour de bon -- touchez Se déconnecter quand même seulement si c\'est ce que vous voulez.</string>
+    <string name="onb_sign_out_unsynced_warning">Ce téléphone contient encore du travail qui n\'a pas atteint le cloud : %1$d chantier(s), %2$d photo(s), %3$d quart(s). Se déconnecter maintenant le supprime pour de bon -- touchez Se déconnecter quand même seulement si c\'est ce que vous voulez.</string>
     <string name="onb_sign_out_could_not_check_warning">Je n’ai pas pu vérifier si ce téléphone contient du travail qui n’a pas atteint le cloud. Si c’est le cas, se déconnecter maintenant le supprime pour de bon -- touchez Se déconnecter quand même seulement si c’est ce que vous voulez.</string>
-    <string name="sync_blocked_shifts_sign_out_note">%1$d quart(s) ne peuvent pas être téléversés et resteront sur ce téléphone. Corrigez-les depuis l\'écran Heures.</string>
-    <string name="data_ownership_held_work">Ce téléphone contient encore du travail qui n\'a jamais atteint %1$s : %2$d chantier(s), %3$d photo(s). Demandez au propriétaire de vous remettre dans l\'équipe, puis synchronisez. Rien n\'est supprimé tant que ce n\'est pas fait.</string>
+    <string name="sync_blocked_shifts_sign_out_note">%1$d quart(s) ne peuvent pas être téléversés tels quels, et la déconnexion les supprime de ce téléphone. Corrigez-les d\'abord dans l\'écran Heures.</string>
+    <string name="data_ownership_held_work">Ce téléphone contient encore du travail qui n\'a jamais atteint %1$s : %2$d chantier(s), %3$d photo(s), %4$d quart(s). Demandez au propriétaire de vous remettre dans l\'équipe, puis synchronisez. Rien n\'est supprimé tant que ce n\'est pas fait.</string>
     <string name="onb_update_needed">Mise à jour requise</string>
     <string name="onb_new_version_available">Nouvelle version disponible</string>
     <string name="onb_version_label">Version %1$s</string>
@@ -1585,7 +1585,7 @@
     <string name="held_work_sign_out_keep">Se déconnecter et le conserver sur ce téléphone</string>
     <string name="held_work_discard">L\'abandonner et continuer</string>
     <string name="held_work_discard_confirm">Abandonner pour de bon</string>
-    <string name="held_work_discard_warning">Ceci supprime de ce téléphone les chantiers et photos non synchronisés. Rien n\'est touché dans le cloud, mais ce travail ne s\'y trouve pas. Cette action est irréversible.</string>
+    <string name="held_work_discard_warning">Ceci supprime de ce téléphone les chantiers, photos et heures non synchronisés. Rien n\'est touché dans le cloud, mais ce travail ne s\'y trouve pas. Cette action est irréversible.</string>
     <string name="plan_crew">Crew</string>
     <string name="plan_pro">Pro</string>
     <string name="plan_locked_body">Fait partie de la formule %1$s. Passez à une formule supérieure depuis le bureau sur fenceflowapp.com, sous Facturation, et cela s\'activera ici à la prochaine synchronisation.</string>

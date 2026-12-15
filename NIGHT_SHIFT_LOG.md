@@ -4122,6 +4122,19 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Left open:** the rows of `job_photos` (caption and path, no picture) are still readable by the whole crew; the reason is in r111.
 - **Assumption:** the rules on `payment_records`, `jobs` and Storage were read in the repo's SQL, not on the live database.
 - **Wording changed:** "Recorded in the app" under Amount paid now says "From the recorded payments".
-- **Refused:** `npm i` of pglite into a temp folder, `node --check`, and starting `scripts/test-job-files-sql.mjs`. Not even that script's syntax is checked.
+- **Refused (this cycle):** `npm i` of pglite into a temp folder, `node --check`, and starting `scripts/test-job-files-sql.mjs`. Not even that script's syntax is checked.
 - **Tests:** 6 in a667, 15 in a668. Offline website suite: 613 of 649 files run, 613 pass, 0 fail; 35 need the live services, 1 a file that isn't here. Page gates 28/28. Android not run: no Kotlin changed.
 - **Not checked:** a browser, light and dark, 360px, the live database. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, early morning, work cycle: hours that were lost on the phone (HoursOnlyOnThisPhoneTest)
+- **What:** signing out counts a running shift and hours not yet sent (`TimeEntry.uploadOwed`, db 61) and warns; before, it deleted them. One clock per person instead of one per job, others listed by name, "Clock in someone else" for whoever may approve time. A colleague's shift clocked on a phone that may not see pay is sent, as a plain insert.
+- **Why:** started as the shared-phone clock on the list. Reading what a sign-out wipes showed the worse fault: `unsyncedSummary` left shifts out on purpose, for want of a mark.
+- **Strongest argument against:** a shift that cannot go up for a reason that keeps being retried (a 403) now stops an ordinary sign-out. Answer: the dialog's "Sign out anyway" still works, and it says what is lost. Shifts marked as refused do not stop it, as before.
+- **Wording changed:** the note about refused shifts said they "will stay on this phone". Signing out deletes them, so it says that.
+- **Choice:** the next fault on the list, an old shift taking a new pay rate, was left: it needs SQL that cannot be run here, and the owner's answer first.
+- **Assumption:** that the plain insert is allowed was read in the repo's SQL (`time_entries_insert` asks only for the same company), not tried live.
+- **Limit:** finished shifts already on a phone when it updates carry no mark.
+- **Old faults:** read in the code, not reproduced on a device. The new tests were not run against the old code.
+- **Existing tests touched:** none changed; one added to TimeEntryPushDecisionTest, and a comment in a33's version register.
+- **Tests:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL (the run before it: 2,344 run, one failure, in a new test that looked for the wrong spelling; the test was corrected). Offline website suite 613/613, page gates 28/28.
+- **Not checked:** lint, a phone, two phones, the live database, the new card by eye. No native speaker has read the new Spanish and French.

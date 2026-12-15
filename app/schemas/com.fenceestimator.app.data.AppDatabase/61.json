@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 61,
-    "identityHash": "f207fe025fd524803c0b2afcca6a3ddb",
+    "identityHash": "044e83f58fa541c0e6d10d3a1bd9564d",
     "entities": [
       {
         "tableName": "jobs",
@@ -2028,7 +2028,7 @@
       },
       {
         "tableName": "time_entries",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `jobId` INTEGER NOT NULL, `employeeId` INTEGER, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER, `hourlyRate` REAL NOT NULL, `notes` TEXT NOT NULL, `approvedAt` INTEGER, `approvedBy` TEXT NOT NULL, `rejectedAt` INTEGER, `reviewNote` TEXT NOT NULL, `originalStartedAt` INTEGER, `originalEndedAt` INTEGER, `correctedAt` INTEGER, `correctionReason` TEXT NOT NULL, `breakMinutes` INTEGER, `breakStartedAt` INTEGER, `breakEndedAt` INTEGER, `syncBlockedReason` TEXT, `syncBlockedAt` INTEGER, `syncBlockedDetail` TEXT, `workerChangedAt` INTEGER, `correctionSeenAt` INTEGER, `correctionDisputedAt` INTEGER, `disputeNote` TEXT NOT NULL, FOREIGN KEY(`jobId`) REFERENCES `jobs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `jobId` INTEGER NOT NULL, `employeeId` INTEGER, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER, `hourlyRate` REAL NOT NULL, `notes` TEXT NOT NULL, `approvedAt` INTEGER, `approvedBy` TEXT NOT NULL, `rejectedAt` INTEGER, `reviewNote` TEXT NOT NULL, `originalStartedAt` INTEGER, `originalEndedAt` INTEGER, `correctedAt` INTEGER, `correctionReason` TEXT NOT NULL, `breakMinutes` INTEGER, `breakStartedAt` INTEGER, `breakEndedAt` INTEGER, `syncBlockedReason` TEXT, `syncBlockedAt` INTEGER, `syncBlockedDetail` TEXT, `workerChangedAt` INTEGER, `correctionSeenAt` INTEGER, `correctionDisputedAt` INTEGER, `disputeNote` TEXT NOT NULL, `uploadOwed` INTEGER, FOREIGN KEY(`jobId`) REFERENCES `jobs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -2185,6 +2185,12 @@
             "columnName": "disputeNote",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "uploadOwed",
+            "columnName": "uploadOwed",
+            "affinity": "INTEGER",
+            "notNull": false
           }
         ],
         "primaryKey": {
@@ -3009,7 +3015,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f207fe025fd524803c0b2afcca6a3ddb')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '044e83f58fa541c0e6d10d3a1bd9564d')"
     ]
   }
 }

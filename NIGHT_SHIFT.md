@@ -25,7 +25,7 @@
 - [x] (BackgroundAlertsTest, JobScheduleTest) Late-job alerts: a job of several days rang at 4 in the morning of day two, an American evening rang twice, and "this week" on the home screen left out today's jobs.
 - **After that (work cycle, a667, a668), NOT live.** Next free: test a669, SQL r113. Two SQL files are written and have NEVER RUN anywhere: r111 (crew open only their jobs' photos and signatures) and r112 (crash report ceiling, one job per quote link). Their trial, `scripts/test-job-files-sql.mjs`, has not run either: installing its package and starting it were both refused. Run it first, then apply.
 - By eye, website: "Record a payment" on the job sheet, light and dark, 360px, en/es/fr.
-- By eye on a phone, light and dark, 360px, en/es/fr: the chat's kept words and editing, the two new warnings (order email, review message), a late-job alert with the app closed.
+- By eye on a phone, light and dark, 360px, en/es/fr: "Crew on the clock" and its name picker under the time clock (long names), the sign-out warning with a shift in it, the chat's kept words and editing, the two new warnings (order email, review message), a late-job alert with the app closed.
 
 **Owner's ideas list** (checked against the code 14 Dec; order: broken first, then by value, small first. SKIP = the owner decides or pays.)
 
@@ -86,7 +86,7 @@ Phone: drawing and estimating
 - [ ] 11 Extra charges for rock, core drilling, surface-mount plates. S
 - [ ] 12 Draw on photos and pin them to the plan. M
 - [ ] 13 Company checklists, proof photo per step, who ticked it. M
-- [ ] 14 Foreman clocks in the crew; shop time; "still clocked in" reminder. M
+- [ ] 14 Foreman clocks in the crew (done, HoursOnlyOnThisPhoneTest); still open: shop time; "still clocked in" reminder. M
 - [ ] 15 PDF survey; tape measure; parallel line; wider satellite reach. S-M
 - [ ] 16 Send a quote later when there is no signal. S
 - SKIP 17 Tap-to-pay.
@@ -133,7 +133,10 @@ Suggested before, still open: unpaid final balance reminders (top pick), install
 - [ ] (a) A manager can open and send from every company mailbox, billing included. SQL first, then the function, then the screen; the other order takes mail down.
 - [ ] (r) OWNER: `quote-map` accepts the public key alone. Read again: that is a written-down choice, and it can only cost money if a Google or Mapbox key is set. If one is, put a spending limit on it at Google or Mapbox.
 - [ ] (a) Any signed-in user can fill `app_errors` without limit. `jobs.quote_token` is not unique in the database. SQL for both written, `supabase_r112_...`, NOT APPLIED, never run. It stops by itself if two jobs already share a link.
-- [ ] (r) Clock on a shared phone: one clock per job, not per person. With somebody already clocked in, a second person cannot start, and Clock out or a break is put on the first person's shift. Written down in the code as a choice, but it loses hours when one phone is passed round.
+- [x] (HoursOnlyOnThisPhoneTest) NEW, the worst of the night: signing out (or a change of company on the phone) deleted a running shift and hours not yet sent, without a word. `TimeEntry.uploadOwed` (db 61) marks them, and the sign-out warning counts them. Needs an app build. Limit: finished shifts already on the phone when the update lands carry no mark.
+- [x] (HoursOnlyOnThisPhoneTest) Clock on a shared phone: one clock per person now, others listed by name with their own buttons, and "Clock in someone else" for whoever may approve time. Needs an app build.
+- [x] (HoursOnlyOnThisPhoneTest) Found with it: a phone that may not see pay (a foreman's) never sent a colleague's shift it had clocked itself. It goes up as a plain insert now. The server rule was read in the repo's SQL, not tried on the live database.
+- [ ] (r) Two phones can each have the same person on the clock: running shifts are not sent, so neither phone knows. The office sees both once they end.
 - [ ] (o) `lintDebug` hung on both earlier tries, so lint has never had a result. Not tried in the evening review either.
 
 **2. Asked for, not finished**

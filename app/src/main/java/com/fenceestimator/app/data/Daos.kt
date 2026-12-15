@@ -606,8 +606,12 @@ interface TimeEntryDao {
     )
     fun observeDisputed(): Flow<List<TimeEntry>>
 
-    @Query("SELECT * FROM time_entries WHERE jobId = :jobId AND endedAt IS NULL LIMIT 1")
-    suspend fun runningForJob(jobId: Long): TimeEntry?
+    /** One per person, not one per job: a phone can be passed round the crew. */
+    @Query("SELECT * FROM time_entries WHERE jobId = :jobId AND endedAt IS NULL")
+    suspend fun runningForJob(jobId: Long): List<TimeEntry>
+
+    @Query("SELECT * FROM time_entries WHERE id = :id AND endedAt IS NULL")
+    suspend fun getRunning(id: Long): TimeEntry?
 
     @Query("SELECT * FROM time_entries")
     suspend fun getAll(): List<TimeEntry>
@@ -642,6 +646,10 @@ interface TimeEntryDao {
      * snapshot back would undo anything a person did to the shift while the
      * requests were in flight -- a sign-off, or a second Fix.
      */
+
+    /** The cloud holds these shifts now. Callers chunk the list: SQLite caps bind variables. */
+    @Query("UPDATE time_entries SET uploadOwed = 0 WHERE uploadOwed = 1 AND endedAt IS NOT NULL AND id IN (:ids)")
+    suspend fun markInCloud(ids: List<Long>): Int
 
     /** Records the server's refusal of one shift, and when (see [TimeEntry.syncBlockedAt]). */
     @Query(

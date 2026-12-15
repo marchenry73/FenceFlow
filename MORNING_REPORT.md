@@ -3663,4 +3663,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to a website push for the payments. For the two database files, let a daytime session run `scripts/test-job-files-sql.mjs` first, then apply them.
   - **Please try:** record $1 in cash on a test job and check that the paid amount goes up by $1, in the office and on your phone.
   - **Good to know:** the office cannot take a wrong payment back yet. Use "Record a refund" on the phone for that.
+- **2026-12-15, early morning: signing out no longer deletes hours, and each person has their own clock. Needs an app build; not live.** If somebody signed out of the app while clocked in, or before their hours had uploaded, those hours were deleted without a warning. The app now stops and says how many shifts would be lost. On a phone shared by the crew there was one clock per job, so a second person could not clock in, and their "Clock Out" ended the first person's shift. Now each person has their own, listed by name. Anyone who may approve time can also press "Clock in someone else". App and website tests pass; not tried on a phone.
+  - **Until it is live:** tell the crew to clock out, and let the app sync, before they sign out.
+  - **Please try:** on your phone, open a job, press "Clock in someone else" and pick a name. Then try to sign out: it should warn you about 1 shift. Cancel, and clock that person out.
+  - **Also fixed:** a foreman's phone never sent the hours it had clocked for somebody else. It should now. That depends on a rule in the live database that was read in the code, not tried.
 

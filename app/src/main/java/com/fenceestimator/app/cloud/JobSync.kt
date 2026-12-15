@@ -1856,7 +1856,8 @@ internal fun keptJobsToForget(
  * Somebody who sees only their own jobs ([scoped]) is not shown a colleague's
  * shift and may not send one, so waiting for it would keep the job for ever.
  * A colleague's is here only because the cloud once sent it. One whose worker
- * this phone cannot name still counts: the Time screen asks who worked it.
+ * this phone cannot name still counts: the Time screen asks who worked it. So
+ * does one clocked on this phone and not sent ([isColleaguesShiftToInsert]).
  */
 internal fun shiftsThatKeepADeletedJob(
     shifts: List<com.fenceestimator.app.data.TimeEntry>,
@@ -1868,7 +1869,7 @@ internal fun shiftsThatKeepADeletedJob(
     if (!scoped) return shifts
     val known = employees.mapTo(HashSet()) { it.id }
     return shifts.filter {
-        it.employeeId !in known || isOwnShiftToPush(it, employees, signedInProfileId, signedInEmail)
+        it.uploadOwed == true || it.employeeId !in known || isOwnShiftToPush(it, employees, signedInProfileId, signedInEmail)
     }
 }
 

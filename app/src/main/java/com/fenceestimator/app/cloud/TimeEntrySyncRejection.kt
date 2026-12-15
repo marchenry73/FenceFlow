@@ -89,6 +89,33 @@ fun isOwnShiftToPush(
 }
 
 /**
+ * A colleague's shift that was clocked HERE and the cloud has not got: a
+ * foreman's phone starting the clock for somebody on the crew. [isOwnShiftToPush]
+ * says no to it, and it used to stay on the phone for ever with nothing said.
+ *
+ * It goes up as a plain INSERT. The usual insert-only upsert is refused to
+ * somebody without SEE_PAY on a colleague's shift, because ON CONFLICT reads the
+ * row already there; an insert that asks for nothing back reads nothing, and
+ * `time_entries_insert` asks only for the same company.
+ */
+fun isColleaguesShiftToInsert(
+    entry: TimeEntry,
+    employees: List<Employee>,
+    signedInProfileId: String?,
+    signedInEmail: String?
+): Boolean = !entry.isRunning && entry.uploadOwed == true &&
+    !isOwnShiftToPush(entry, employees, signedInProfileId, signedInEmail)
+
+/**
+ * The plain insert of [isColleaguesShiftToInsert] was refused because the shift
+ * is already there: an earlier pass landed and only its answer was lost.
+ */
+fun isAlreadyInCloud(cause: Throwable): Boolean =
+    generateSequence(cause) { it.cause }.filterIsInstance<RestException>().any {
+        it.statusCode == 409 && "duplicate key" in (it.error + " " + it.message.orEmpty())
+    }
+
+/**
  * Whether a shift's sign-off decision (approved_at, approved_by, rejected_at,
  * review_note) goes up with it on the insert-only pass.
  *

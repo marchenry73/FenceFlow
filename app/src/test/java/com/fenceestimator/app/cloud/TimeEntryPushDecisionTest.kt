@@ -163,6 +163,16 @@ class TimeEntryPushDecisionTest {
         assertTrue(classifyRowRejection(error) is RowRejection.Permanent)
     }
 
+    /** A colleague's shift goes up as a plain insert: told "duplicate", an earlier pass already landed. */
+    @Test
+    fun `only a duplicate means the shift is already there`() {
+        fun refusal(words: String, status: HttpStatusCode) = UnknownRestException(words, response(status), "details")
+        assertTrue(isAlreadyInCloud(refusal("duplicate key value violates unique constraint \"x\"", HttpStatusCode.Conflict)))
+        assertFalse(isAlreadyInCloud(refusal("insert or update violates foreign key constraint", HttpStatusCode.Conflict)))
+        assertFalse(isAlreadyInCloud(refusal("new row violates row-level security policy", HttpStatusCode.Forbidden)))
+        assertFalse(isAlreadyInCloud(java.io.IOException("no signal")))
+    }
+
     /**
      * The 23502 the update pass earned on every shift from 1.470: a real 400,
      * so it WAS marked -- and before 2026-09-21 that mark was for ever. The

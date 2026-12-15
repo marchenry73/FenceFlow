@@ -1427,19 +1427,19 @@
          the first tap when this phone still holds work the cloud has never
          seen; signing out from here used to skip that check entirely. -->
     <string name="onb_sign_out_anyway">Sign out anyway and lose it</string>
-    <string name="onb_sign_out_unsynced_warning">This phone still holds work that hasn\'t reached the cloud yet: %1$d job(s), %2$d photo(s). Signing out now deletes it for good -- tap Sign out anyway only if that\'s what you want.</string>
+    <string name="onb_sign_out_unsynced_warning">This phone still holds work that hasn\'t reached the cloud yet: %1$d job(s), %2$d photo(s), %3$d shift(s). Signing out now deletes it for good -- tap Sign out anyway only if that\'s what you want.</string>
     <string name="onb_sign_out_could_not_check_warning">I couldn’t check whether this phone holds work that hasn’t reached the cloud yet. If it does, signing out now deletes it for good -- tap Sign out anyway only if that’s what you want.</string>
     <!-- Shown alongside the sign-out warning (or alone, when nothing else is
          unsynced) when this phone holds shifts the server will never accept
          as they stand. These never block sign-out, since a retry can't fix
          them, but leaving without a word about them would hide the same
          problem a different way. -->
-    <string name="sync_blocked_shifts_sign_out_note">%1$d shift(s) cannot be uploaded and will stay on this phone. Fix them from the Time screen.</string>
+    <string name="sync_blocked_shifts_sign_out_note">%1$d shift(s) cannot be uploaded as they are, and signing out removes them from this phone. Fix them on the Time screen first.</string>
     <!-- Shown when a wipe was refused because the phone still holds work
          the cloud never got, most often someone taken off the crew before
          a signature or photo taken with no signal ever had a chance to
          upload. %1$s is the company the work belongs to. -->
-    <string name="data_ownership_held_work">This phone still holds work that never reached %1$s: %2$d job(s), %3$d photo(s). Ask the owner to put you back on the crew, then sync. Nothing is deleted until it has.</string>
+    <string name="data_ownership_held_work">This phone still holds work that never reached %1$s: %2$d job(s), %3$d photo(s), %4$d shift(s). Ask the owner to put you back on the crew, then sync. Nothing is deleted until it has.</string>
     <string name="onb_update_needed">Update needed</string>
     <string name="onb_new_version_available">New version available</string>
     <string name="onb_version_label">Version %1$s</string>
@@ -1642,7 +1642,7 @@
     <string name="held_work_sign_out_keep">Sign out and keep it on this phone</string>
     <string name="held_work_discard">Discard it and continue</string>
     <string name="held_work_discard_confirm">Discard for good</string>
-    <string name="held_work_discard_warning">This removes the unsynced jobs and photos from this phone. Nothing in the cloud is touched, but this work is not in the cloud. There is no undo.</string>
+    <string name="held_work_discard_warning">This removes the unsynced jobs, photos and hours from this phone. Nothing in the cloud is touched, but this work is not in the cloud. There is no undo.</string>
     <string name="plan_crew">Crew</string>
     <string name="plan_pro">Pro</string>
     <string name="plan_locked_body">Part of the %1$s plan. Upgrade in the office at fenceflowapp.com under Billing, and it switches on here at the next sync.</string>

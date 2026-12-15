@@ -75,7 +75,8 @@ fun HeldWorkScreen(
                 R.string.data_ownership_held_work,
                 stringResource(R.string.held_work_previous_business),
                 held.summary.jobs,
-                held.summary.files
+                held.summary.files,
+                held.summary.shifts
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant

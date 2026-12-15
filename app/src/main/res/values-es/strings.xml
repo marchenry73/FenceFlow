@@ -1384,10 +1384,10 @@
     <string name="onb_sign_out">Cerrar sesión</string>
     <string name="onb_signing_out">Cerrando sesión…</string>
     <string name="onb_sign_out_anyway">Cerrar sesión de todos modos y perderlo</string>
-    <string name="onb_sign_out_unsynced_warning">Este teléfono todavía tiene trabajo que no ha llegado a la nube: %1$d trabajo(s), %2$d foto(s). Cerrar sesión ahora lo elimina para siempre -- toca Cerrar sesión de todos modos solo si eso es lo que quieres.</string>
+    <string name="onb_sign_out_unsynced_warning">Este teléfono todavía tiene trabajo que no ha llegado a la nube: %1$d trabajo(s), %2$d foto(s), %3$d turno(s). Cerrar sesión ahora lo elimina para siempre -- toca Cerrar sesión de todos modos solo si eso es lo que quieres.</string>
     <string name="onb_sign_out_could_not_check_warning">No pude comprobar si este teléfono tiene trabajo que no ha llegado a la nube. Si lo tiene, cerrar sesión ahora lo elimina para siempre -- toca Cerrar sesión de todos modos solo si eso es lo que quieres.</string>
-    <string name="sync_blocked_shifts_sign_out_note">%1$d turno(s) no se pueden subir y se quedarán en este teléfono. Corrígelos desde la pantalla de Horas.</string>
-    <string name="data_ownership_held_work">Este teléfono todavía tiene trabajo que nunca llegó a %1$s: %2$d trabajo(s), %3$d foto(s). Pídele al dueño que te vuelva a poner en la cuadrilla, luego sincroniza. Nada se elimina hasta que eso pase.</string>
+    <string name="sync_blocked_shifts_sign_out_note">%1$d turno(s) no se pueden subir como están, y cerrar sesión los borra de este teléfono. Corrígelos primero en la pantalla de Horas.</string>
+    <string name="data_ownership_held_work">Este teléfono todavía tiene trabajo que nunca llegó a %1$s: %2$d trabajo(s), %3$d foto(s), %4$d turno(s). Pídele al dueño que te vuelva a poner en la cuadrilla, luego sincroniza. Nada se elimina hasta que eso pase.</string>
     <string name="onb_update_needed">Actualización necesaria</string>
     <string name="onb_new_version_available">Nueva versión disponible</string>
     <string name="onb_version_label">Versión %1$s</string>
@@ -1585,7 +1585,7 @@
     <string name="held_work_sign_out_keep">Cerrar sesión y conservarlo en este teléfono</string>
     <string name="held_work_discard">Descartarlo y continuar</string>
     <string name="held_work_discard_confirm">Descartar para siempre</string>
-    <string name="held_work_discard_warning">Esto elimina de este teléfono los trabajos y fotos que no se sincronizaron. No se toca nada en la nube, pero este trabajo no está en la nube. No se puede deshacer.</string>
+    <string name="held_work_discard_warning">Esto elimina de este teléfono los trabajos, las fotos y las horas que no se sincronizaron. No se toca nada en la nube, pero este trabajo no está en la nube. No se puede deshacer.</string>
     <string name="plan_crew">Crew</string>
     <string name="plan_pro">Pro</string>
     <string name="plan_locked_body">Parte del plan %1$s. Mejora tu plan desde la oficina en fenceflowapp.com, en Facturación, y se activará aquí en la próxima sincronización.</string>

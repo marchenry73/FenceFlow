@@ -224,6 +224,7 @@ function freshDb(statements) {
  *       manufacturers.cloudBase -- the supplier as phone and cloud last both had it. Null until the
  *       next sync. material_items.cloudBase / pricing_tiers.cloudBase -- the same for a catalog
  *       item and a tier.
+ *       time_entries.uploadOwed -- a shift clocked here that the cloud does not have. Null: not known.
  * Bump this line, and nothing else here, when a 62 lands.
  *
  * NOTE for whoever lands the owed DROP TABLE mentioned below: it was written expecting to be
