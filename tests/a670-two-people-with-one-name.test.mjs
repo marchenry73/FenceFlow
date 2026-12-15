@@ -8,6 +8,7 @@
 //   node --test tests/a670-two-people-with-one-name.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { grab, grabConstLine } from "./a27-pricelist-lib.mjs";
 import { perFootCredits } from "../website/js/lib/pay.mjs";
 
@@ -58,6 +59,22 @@ test("an hourly Mike beside a per-foot Mike keeps their hourly pay, and only one
 test("a per-foot person with no finished job still shows their own rate", () => {
   const p = page([{ ...perFoot, sync_id: "other", per_foot_rate: 3 }, perFoot], [shift("pf", 1, 10, 0)]);
   assert.deepEqual(p.pay().map((r) => [r.rate, r.gross]), [[8, 0]]);
+});
+
+test("Reports: the crew table and crew-report.csv keep two Mikes on two lines", () => {
+  const page = readFileSync(new URL("../website/dashboard.html", import.meta.url), "utf8");
+  const at = page.indexOf("  // Hours by crew\n");
+  const block = page.slice(at, page.indexOf("  // Everything per-person", at));
+  assert.ok(at > 0 && block.includes("byEmp"), "the block this test runs has moved");
+  const group = (key, hours) => ({ key, emp: key === "__none__" ? null : { sync_id: key }, name: key === "__none__" ? "" : "Mike",
+    hours, cost: hours * 20, jobs: new Set(["J"]) });
+  const els = {};
+  const scope = { tr: String, esc: String, money: (n) => "$" + n, fmtHrs: String, arAging: [], dateLocale: () => "en-US",
+    $: (id) => (els[id] ??= {}), crewIndex: () => [group("a", 30), group("b", 12), group("__none__", 2)], timesIn: [] };
+  const rows = new Function(...Object.keys(scope), `${grab("renderDetailTables")}\n${block}\nreturn renderDetailTables(byEmp, []).crew;`)(
+    ...Object.values(scope));
+  assert.deepEqual(rows.map(([n, v]) => [n, v.hours, v.cost]), [["Mike", 30, 600], ["Mike", 12, 240], ["jobBatchUnassigned", 2, 40]]);
+  assert.equal(els.repCrew.innerHTML.match(/>Mike</g).length, 2);
 });
 
 test("one person's week is still one line, and shifts with nobody on them stay together", () => {

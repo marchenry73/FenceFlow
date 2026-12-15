@@ -19925,20 +19925,17 @@ async function renderReports(){
   // Hours by crew
   // The same people and figures as the cards (crewIndex), so the table, its
   // file and the cards cannot disagree, and per-foot pay is in all three.
+  // One line per crew record, never per name: two Mikes are two people.
   const byEmp={};
   crewIndex(timesIn).forEach(c=>{
-    const key=c.emp?c.name:tr('jobBatchUnassigned');
-    const b=byEmp[key]=byEmp[key]||{jobs:new Set(),hours:0,cost:0};
-    c.jobs.forEach(j=>b.jobs.add(j));
-    b.hours+=c.hours;
-    b.cost+=c.cost;
+    byEmp[c.key]={name:c.emp?c.name:tr('jobBatchUnassigned'),jobs:c.jobs,hours:c.hours,cost:c.cost};
   });
   // Everything per-person: cards, weekly hours, sign-off mix, scorecard.
   renderPeople(timesIn);
 
   barsH('chartCrew',
     Object.entries(byEmp).sort((a,b)=>b[1].hours-a[1].hours)
-      .map(([k,v])=>({label:k,value:v.hours})),
+      .map(([,v])=>({label:v.name,value:v.hours})),
     v=>`${fmtHrs(v)} h`);
 
   // Expenses by category
@@ -20047,7 +20044,7 @@ function renderDetailTables(byEmp, timesIn){
   const empty = (cols, k) =>
     `<tr><td class="dt-empty" colspan="${cols}" style="color:var(--muted)">${esc(tr(k))}</td></tr>`;
 
-  const crewRows=Object.entries(byEmp);
+  const crewRows=Object.entries(byEmp).map(([k,v])=>[v.name||k,v]);
   $('repCrew').innerHTML = crewRows.length
     ? crewRows.map(([n,v])=>`<tr><td class="dt-name">${esc(n)}</td>
         <td class="num dt-jobs"${lab('crewColJobs')}>${v.jobs.size}</td>
