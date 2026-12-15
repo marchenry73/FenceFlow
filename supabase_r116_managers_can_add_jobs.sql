@@ -1,6 +1,6 @@
 -- r116: a manager or a salesperson can add a job again.
 --
--- NOT APPLIED. Written and tested 2026-12-15 on a throwaway copy of the live
+-- APPLIED live 2026-12-15. Written and tested that day on a throwaway copy of the live
 -- structure. Run in: Supabase -> SQL Editor -> New query -> Run (safe to re-run)
 --
 -- WHAT WAS WRONG. hold_money_columns() empties the received-money columns of a
