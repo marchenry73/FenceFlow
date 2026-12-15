@@ -92,6 +92,38 @@ class JobScheduleTest {
         assertFalse(JobSchedule.hasOverrun(done, workday, day(2026, 8, 30)))
     }
 
+    @Test
+    fun `work nobody is going to do is never overrunning`() {
+        assertFalse(JobSchedule.hasOverrun(job(8.0, day(2026, 8, 20), JobStatus.DECLINED), workday, day(2026, 8, 30)))
+        assertFalse(JobSchedule.hasOverrun(job(8.0, day(2026, 8, 20)).copy(cancelledAt = 1L), workday, day(2026, 8, 30)))
+    }
+
+    @Test
+    fun `the short day the clocks go forward is still a day`() {
+        val before = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"))
+            // 14 March 2027 has 23 hours.
+            val long = job(24.0, day(2027, 3, 13))
+            assertEquals(2, JobSchedule.plan(long, workday, day(2027, 3, 14)).dayNumber)
+            assertEquals(3, JobSchedule.plan(long, workday, day(2027, 3, 15)).dayNumber)
+            assertEquals(1, JobSchedule.daysOverrun(job(8.0, day(2027, 3, 14)), workday, day(2027, 3, 15)))
+        } finally {
+            java.util.TimeZone.setDefault(before)
+        }
+    }
+
+    @Test
+    fun `the coming week starts with today`() {
+        val now = day(2026, 8, 20) // nine in the morning
+        fun at(d: Int) = job(8.0, JobSchedule.startOfDay(day(2026, 8, d)))
+        assertFalse(JobSchedule.isInComingWeek(at(19), now))
+        assertTrue(JobSchedule.isInComingWeek(at(20), now))
+        assertTrue(JobSchedule.isInComingWeek(at(26), now))
+        assertFalse(JobSchedule.isInComingWeek(at(27), now))
+        assertFalse(JobSchedule.isInComingWeek(job(8.0, null), now))
+    }
+
     // ---- who gets pushed ----
 
     @Test

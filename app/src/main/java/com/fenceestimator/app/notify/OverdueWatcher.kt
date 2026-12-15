@@ -4,16 +4,16 @@ import android.content.Context
 import com.fenceestimator.app.R
 import com.fenceestimator.app.cloud.SessionManager
 import com.fenceestimator.app.cloud.SessionState
-import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.isWon
+import com.fenceestimator.app.estimate.JobSchedule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Tells you when a job has run past the time it was supposed to take.
@@ -35,8 +35,13 @@ class OverdueWatcher(
     private val scope: CoroutineScope,
     private val repository: Repository,
     private val session: SessionManager,
-    private val context: Context
+    private val context: Context,
+    /** The company's own working day, less breaks. */
+    private val workdayHours: suspend () -> Double,
+    private val timing: AlertTiming
 ) {
+    /** The hourly loop and [AlertCheckService] may arrive together; one job rings once. */
+    private val checking = Mutex()
 
     /**
      * jobId -> the day (epoch-day) we last warned about it. On disk, not in
@@ -66,6 +71,10 @@ class OverdueWatcher(
 
     /** Exposed so the app can check immediately on launch rather than waiting an hour. */
     suspend fun checkOnce() {
+        checking.withLock { check() }
+    }
+
+    private suspend fun check() {
         if (!Notifications.hasPermission(context)) return
         // §28: the office can mute this exact condition from the web
         // dashboard (see AlertPrefs) -- checked once per pass rather than
@@ -78,9 +87,11 @@ class OverdueWatcher(
         // about every late job in the company once per launch.
         val who = settledSession() ?: return
         if (!overrunAlertsFor(who)) return
+        if (!timing.mayRing()) return
 
         val now = System.currentTimeMillis()
-        val today = now / DAY_MS
+        val today = localDay(now)
+        val perDay = workdayHours()
 
         // Forget jobs warned about long ago, so the file tracks live work
         // rather than every job this phone has ever seen.
@@ -95,8 +106,9 @@ class OverdueWatcher(
         // kept on the phone (Job.accessEndedAt) but is nobody's to chase from
         // here. For anyone who sees every job the two are the same.
         repository.getVisibleJobs().forEach { job ->
-            val due = overdueSince(job, now) ?: return@forEach
-            if (lastWarnedDay(job.id) == today) return@forEach
+            val due = overdueSince(job, now, perDay) ?: return@forEach
+            // Not "==": an older version wrote London's day, which can be tomorrow's.
+            if (lastWarnedDay(job.id) >= today) return@forEach
             warnedOn.edit().putLong(job.id.toString(), today).apply()
 
             val hoursOver = ((now - due) / 3_600_000.0)
@@ -123,48 +135,41 @@ class OverdueWatcher(
         }
     }
 
-    /**
-     * Who is signed in, once the app has actually established it; null when
-     * it has not within [SESSION_WAIT_MS], and this pass simply waits for the
-     * next. A build with no cloud configured never resolves -- there is
-     * nobody to ask -- and its default (working alone) is the answer.
-     */
-    private suspend fun settledSession(): SessionState? =
-        if (!SupabaseModule.isConfigured) session.state.value
-        else withTimeoutOrNull(SESSION_WAIT_MS) { session.state.first { it.resolved } }
-
-    /**
-     * When this job should have been done, or null if it isn't late.
-     *
-     * Only scheduled, accepted work counts. A draft estimate with a date on it
-     * isn't late -- nobody promised to build it yet -- and a job already marked
-     * complete obviously isn't either.
-     */
-    private fun overdueSince(job: Job, now: Long): Long? {
-        if (job.status == JobStatus.COMPLETED) return null
-        if (!job.isWon) return null
-        val scheduled = job.scheduledDate ?: return null
-
-        val allowedMs = (job.estimatedDurationHours.coerceAtLeast(1.0) * 3_600_000L).toLong()
-        // Measure from the start of the scheduled day. The date carries no time
-        // of day, and assuming midnight would call every job late by breakfast.
-        val startOfWork = scheduled + WORKDAY_START_MS
-        val due = startOfWork + allowedMs
-        return if (now > due) due else null
-    }
+    /** Null when nobody is established yet, and this pass simply waits for the next. */
+    private suspend fun settledSession(): SessionState? = settledSession(session)
 
     private companion object {
         const val CHECK_INTERVAL_MS = 60 * 60 * 1000L
-        const val DAY_MS = 24 * 60 * 60 * 1000L
-        /** Assume work starts at 8am on the scheduled day. */
-        const val WORKDAY_START_MS = 8 * 60 * 60 * 1000L
         /** Offset so overdue alerts can't collide with other notification ids. */
         const val OVERDUE_NOTIFICATION_BASE = 900_000
         /** How long a remembered warning is kept before it is pruned. */
         const val FORGET_AFTER_DAYS = 60L
-        /** How long a pass waits for the session to say who is signed in. */
-        const val SESSION_WAIT_MS = 30_000L
     }
+}
+
+/** Assume work starts at 8am. */
+private const val WORKDAY_START_HOUR = 8
+
+/**
+ * When this job should have been done, or null if it isn't late.
+ *
+ * Only scheduled, accepted work counts. A draft estimate with a date on it
+ * isn't late -- nobody promised to build it yet -- and a job already marked
+ * complete obviously isn't either.
+ *
+ * The days are the schedule's own ([JobSchedule.plan]): a twenty-hour job is
+ * three days' work, not one that should be done by four the next morning.
+ * Only the hours left for its last day are counted on that day.
+ */
+internal fun overdueSince(job: Job, now: Long, workdayHours: Double): Long? {
+    if (job.status == JobStatus.COMPLETED) return null
+    if (!job.isWon) return null
+    val perDay = workdayHours.coerceAtLeast(1.0)
+    val plan = JobSchedule.plan(job, perDay, now)
+    val lastDay = plan.expectedFinish ?: return null
+    val left = (job.estimatedDurationHours - perDay * (plan.totalDays - 1)).coerceIn(1.0, 24.0)
+    val due = lastDay + ((WORKDAY_START_HOUR + left) * 3_600_000L).toLong()
+    return if (now > due) due else null
 }
 
 /**

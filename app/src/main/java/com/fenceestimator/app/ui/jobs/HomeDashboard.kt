@@ -283,9 +283,7 @@ private fun MoneyHero(
 /** The same card for someone who cannot see money: the week, and what is next. */
 @Composable
 private fun ScheduleHero(jobs: List<Job>, onClick: () -> Unit) {
-    val now = System.currentTimeMillis()
-    val weekEnd = now + 7L * 24 * 60 * 60 * 1000
-    val booked = jobs.count { it.scheduledDate != null && it.scheduledDate in now..weekEnd }
+    val booked = jobs.count { JobSchedule.isInComingWeek(it) }
     val next = jobs.filter { (it.scheduledDate ?: 0L) >= startOfToday() }.minByOrNull { it.scheduledDate ?: Long.MAX_VALUE }
     Box(
         Modifier
@@ -560,14 +558,13 @@ private fun StatTiles(
     onOpenTimeApproval: () -> Unit
 ) {
     val now = System.currentTimeMillis()
-    val weekEnd = now + 7L * 24 * 60 * 60 * 1000
     val wonThisMonth = jobs.count { it.status.isWon && (it.scheduledDate ?: it.createdAt) >= monthStart }
     val wonLastMonth = jobs.count {
         it.status.isWon && (it.scheduledDate ?: it.createdAt).let { d -> d >= lastMonthStart && d < monthStart }
     }
 
     fun valueFor(card: HomeCard): String = when (card) {
-        HomeCard.SCHEDULED_THIS_WEEK -> jobs.count { it.scheduledDate != null && it.scheduledDate in now..weekEnd }.toString()
+        HomeCard.SCHEDULED_THIS_WEEK -> jobs.count { JobSchedule.isInComingWeek(it, now) }.toString()
         HomeCard.WON_THIS_MONTH -> wonThisMonth.toString()
         HomeCard.COLLECTED_THIS_MONTH -> Money.short(collectedThisMonth)
         // A dash, not a zero, when it has not been worked out yet -- the same

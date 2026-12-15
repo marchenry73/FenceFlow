@@ -50,7 +50,7 @@ object JobSchedule {
 
         val startDay = startOfDay(start)
         val todayDay = startOfDay(today)
-        val elapsed = TimeUnit.MILLISECONDS.toDays(todayDay - startDay).toInt()
+        val elapsed = daysBetween(startDay, todayDay)
         val dayNumber = if (elapsed in 0 until totalDays) elapsed + 1 else 0
 
         return Plan(
@@ -70,7 +70,10 @@ object JobSchedule {
      * turn up.
      */
     fun hasOverrun(job: Job, workdayHours: Double, today: Long = System.currentTimeMillis()): Boolean {
-        if (job.status == com.fenceestimator.app.data.JobStatus.COMPLETED) return false
+        // Nor is work nobody is going to do: the customer said no, or it was called off.
+        if (job.status == com.fenceestimator.app.data.JobStatus.COMPLETED ||
+            job.status == com.fenceestimator.app.data.JobStatus.DECLINED || job.cancelledAt != null
+        ) return false
         val finish = plan(job, workdayHours, today).expectedFinish ?: return false
         return startOfDay(today) > finish
     }
@@ -78,9 +81,12 @@ object JobSchedule {
     /** Days past the expected finish, for wording the message to the next customer. */
     fun daysOverrun(job: Job, workdayHours: Double, today: Long = System.currentTimeMillis()): Int {
         val finish = plan(job, workdayHours, today).expectedFinish ?: return 0
-        val over = TimeUnit.MILLISECONDS.toDays(startOfDay(today) - finish).toInt()
-        return over.coerceAtLeast(0)
+        return daysBetween(finish, startOfDay(today)).coerceAtLeast(0)
     }
+
+    /** Between two midnights. The day the clocks go forward is only 23 hours long, and is still a day. */
+    private fun daysBetween(from: Long, to: Long): Int =
+        Math.round((to - from) / TimeUnit.DAYS.toMillis(1).toDouble()).toInt()
 
     /**
      * The next job that would be hit by this one running long.
@@ -96,6 +102,13 @@ object JobSchedule {
             .filter { it.status != com.fenceestimator.app.data.JobStatus.COMPLETED }
             .filter { (it.scheduledDate ?: Long.MAX_VALUE) > finish }
             .minByOrNull { it.scheduledDate ?: Long.MAX_VALUE }
+    }
+
+    /** Booked for today or one of the six days after it. A date is kept as its midnight, so today's is already past. */
+    fun isInComingWeek(job: Job, now: Long = System.currentTimeMillis()): Boolean {
+        val today = startOfDay(now)
+        val date = job.scheduledDate ?: return false
+        return date >= today && date < addDays(today, 7)
     }
 
     fun startOfDay(millis: Long): Long = Calendar.getInstance().apply {

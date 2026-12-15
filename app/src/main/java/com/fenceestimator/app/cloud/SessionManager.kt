@@ -163,6 +163,10 @@ fun jobsEmptyKind(listIsEmpty: Boolean, notice: LoginNotice): JobsEmpty {
 }
 // ===== LOGIN-HEALTH:END =====
 
+/** [lostSignIn] for a whole session, so nothing outside the sign-in's own files picks the verdict apart. */
+fun lostSignIn(session: SessionState): Boolean =
+    lostSignIn(session.login, session.hadAccount, session.guestDemo)
+
 /**
  * The auth plugin's status as one of the cases [judgeLogin] understands.
  *

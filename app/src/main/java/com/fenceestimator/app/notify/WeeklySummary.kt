@@ -12,6 +12,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
@@ -27,15 +29,17 @@ private val Context.weeklyStore by preferencesDataStore(name = "weekly_summary")
  *
  * Quiet by design: once a week, only after 7am, only once per week even if
  * the app restarts, and only the money line for someone allowed to see money.
- * Piggybacks on the same hourly tick the overdue watcher uses, so there is no
- * second scheduler to go wrong.
+ * Runs on the same hourly ticks as the overdue watcher: one while the app is
+ * alive, and [AlertCheckService] when it is not.
  */
 class WeeklySummary(
     private val scope: CoroutineScope,
     private val repository: Repository,
     private val session: SessionManager,
-    private val context: Context
+    private val context: Context,
+    private val timing: AlertTiming
 ) {
+    private val checking = Mutex()
     private val lastSentKey = longPreferencesKey("last_sent_week_start")
 
     fun start() {
@@ -48,6 +52,10 @@ class WeeklySummary(
     }
 
     suspend fun checkOnce() {
+        checking.withLock { check() }
+    }
+
+    private suspend fun check() {
         if (!Notifications.hasPermission(context)) return
         // The Monday digest is Pro's morning read. Judged from the last
         // remembered plan so an offline Monday still behaves; a phone that
@@ -70,6 +78,9 @@ class WeeklySummary(
         val thisWeekStart = startOfWeek(cal)
         val prefs = context.weeklyStore.data.first()
         if (prefs[lastSentKey] == thisWeekStart) return
+        // Asked of a settled answer: until then everybody may see money.
+        val who = settledSession(session) ?: return
+        if (!timing.mayRing()) return
 
         val lastWeekStart = thisWeekStart - WEEK_MS
         // The visible list: a job kept on this phone after its person was
@@ -84,7 +95,7 @@ class WeeklySummary(
             d >= thisWeekStart && d < thisWeekStart + WEEK_MS
         }
 
-        val canSeeMoney = session.state.value.canSeeMoney
+        val canSeeMoney = who.canSeeMoney
         val body = buildString {
             if (canSeeMoney) {
                 val collected = repository.getAllPayments()
