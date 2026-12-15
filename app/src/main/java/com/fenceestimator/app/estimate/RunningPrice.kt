@@ -4,6 +4,7 @@ import com.fenceestimator.app.data.ChangeOrder
 import com.fenceestimator.app.data.EstimateLineItem
 import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.Job
+import com.fenceestimator.app.geometry.FenceCodec
 
 /**
  * The price of the job as it is drawn right now, for the drawing screen.
@@ -31,7 +32,7 @@ data class RunningPrice(
             changeOrders: List<ChangeOrder>
         ): RunningPrice? {
             if (job.cancelledAt != null) return null
-            val worked = runs.filter { it.usesManualFeet || EstimateEngine.runHasDrawnWork(it) }
+            val worked = runs.filter { it.usesManualFeet || hasDrawnWork(it) }
             if (worked.isEmpty() || EstimateEngine.hasUnmeasurablePhotoWork(job, runs)) return null
 
             val amount = EstimateEngine.computeTotals(
@@ -49,5 +50,11 @@ data class RunningPrice(
                 ?.takeIf { kotlin.math.abs(it - amount) >= 0.01 }
             return RunningPrice(amount, missing, agreed)
         }
+
+        // EstimateEngine.runHasDrawnWork's rule, written out: opening that one up
+        // would change the engine's file, whose version phones compare (a251).
+        private fun hasDrawnWork(run: FenceRun): Boolean =
+            FenceCodec.decodePoints(run.pointsEncoded).size >= 2 ||
+                FenceCodec.decodeGates(run.gatesEncoded).isNotEmpty()
     }
 }

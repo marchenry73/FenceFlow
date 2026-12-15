@@ -2318,7 +2318,7 @@ object EstimateEngine {
      * is never blocked for want of a scale), and [hasFenceWithNoMaterials],
      * which does, adds it on its own.
      */
-    internal fun runHasDrawnWork(run: FenceRun): Boolean =
+    private fun runHasDrawnWork(run: FenceRun): Boolean =
         FenceCodec.decodePoints(run.pointsEncoded).size >= 2 ||
             FenceCodec.decodeGates(run.gatesEncoded).isNotEmpty()
 
