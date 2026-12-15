@@ -293,6 +293,7 @@
   .keep-link{display:inline-block;min-height:44px;margin-top:16px;background:none;
         border:1px solid var(--line);color:var(--text);padding:10px 16px;
         border-radius:9px;font:600 14px/1 "IBM Plex Sans",sans-serif;cursor:pointer}
+  #downloadBtn{margin-right:8px}
   .keep-link:hover{border-color:var(--cta);color:var(--cta)}
   #cancelAsk label,#declineAsk label{display:block;font-size:13.5px;color:var(--muted);margin:12px 0 4px}
   #cancelAsk input,#cancelAsk textarea,#declineAsk input,#declineAsk textarea{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;
@@ -486,6 +487,7 @@ const L = {
     viewDetails: 'View full breakdown',
     hideDetails: 'Hide full breakdown',
     downloadCopy: 'Download a copy',
+    printCopy: 'Print or save as PDF',
     downloadTitle: 'Fence quote for %s',
     scopeHeading: 'Scope of work',
     totalsHeading: 'Pricing',
@@ -643,6 +645,7 @@ const L = {
     viewDetails: 'Ver el detalle completo',
     hideDetails: 'Ocultar el detalle completo',
     downloadCopy: 'Descargar una copia',
+    printCopy: 'Imprimir o guardar como PDF',
     downloadTitle: 'Presupuesto de cerca para %s',
     scopeHeading: 'Alcance del trabajo',
     totalsHeading: 'Precio',
@@ -783,6 +786,7 @@ const L = {
     viewDetails: 'Voir le détail complet',
     hideDetails: 'Masquer le détail complet',
     downloadCopy: 'Télécharger une copie',
+    printCopy: 'Imprimer ou enregistrer en PDF',
     downloadTitle: 'Devis de clôture pour %s',
     scopeHeading: 'Étendue des travaux',
     totalsHeading: 'Tarification',
@@ -926,6 +930,8 @@ function setLang(code) {
            server has refused this price (approvalBlocked). -->
       <button type="button" id="downloadBtn" class="keep-link" style="display:none"
               data-t="downloadCopy">Download a copy</button>
+      <button type="button" id="printBtn" class="keep-link" style="display:none"
+              data-t="printCopy">Print or save as PDF</button>
     </div>
 
     <!-- Shown when the contractor has typed at least one way of paying, and
@@ -1432,6 +1438,7 @@ function render(){
   // every state passes through it: a re-render must never leave a button
   // standing that the current state would not offer.
   $('downloadBtn').style.display=canDownloadCopy(q)?'':'none';
+  $('printBtn').style.display=$('downloadBtn').style.display;
 
   if(q.cancelledAt){
     // Ahead of the approved branch: an approved job can be cancelled too, and
@@ -2068,6 +2075,7 @@ function markApproved(name){
   // case. Asked rather than assumed, so this path and render() can never
   // disagree about who may keep a copy.
   $('downloadBtn').style.display=canDownloadCopy(quote)?'':'none';
+  $('printBtn').style.display=$('downloadBtn').style.display;
   renderApprovedSignature();
 }
 
@@ -2304,7 +2312,9 @@ function payDocModel(methods, asOf){
    customer asks for it, never from a server round trip -- there is nothing
    past what quote-view already sent this page to fetch (the signature image
    itself is the one exception -- see signatureForDownload() above). */
-async function downloadQuoteCopy(){
+async function downloadQuoteCopy(deliver){
+  // Given a function (printQuoteCopy), the finished document goes to it
+  // instead of into a file, so the two can never say different things.
   if(!quote) return;
   // Both images are fetched together: each is independent, each answers null
   // on failure, and neither can hold the download up for longer than the
@@ -2331,6 +2341,7 @@ async function downloadQuoteCopy(){
     logoDataUrl,
     pay: payDocModel(payList, new Date().toLocaleDateString(LANG)),
   });
+  if(typeof deliver==='function') return deliver(doc);
   const fileBase=(quote.customerName||'fence-quote').toLowerCase()
     .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'fence-quote';
   try{
@@ -2349,6 +2360,24 @@ async function downloadQuoteCopy(){
   }
 }
 $('downloadBtn').addEventListener('click', downloadQuoteCopy);
+
+/* The same document in the browser's own print window, where "Save as PDF" is
+   one of the printers on phones and computers alike. The tab is opened inside
+   the click, before anything is awaited: a browser blocks one opened later. It
+   is a tab and not a hidden frame because an iPhone prints the page around a
+   frame, not the frame. No tab at all leaves her the plain copy. */
+async function printQuoteCopy(){
+  const w=window.open('', '_blank');
+  if(!w) return downloadQuoteCopy();
+  await downloadQuoteCopy(doc=>{
+    w.document.open(); w.document.write(doc); w.document.close();
+    // The logo and signature are inside the document, but still take a moment to draw.
+    const print=()=>{ try{ w.focus(); w.print(); }catch(e){ /* the copy is on screen */ } };
+    if(w.document.readyState==='complete') print();
+    else w.addEventListener('load', print, {once:true});
+  });
+}
+$('printBtn').addEventListener('click', printQuoteCopy);
 
 async function openPaymentPage(){
   const r=await fetch(API+'/create-payment-link',{
@@ -2548,6 +2577,7 @@ function renderCancelAsk(){
   $('totals').style.display='none';
   $('approvedBox').style.display='none';
   $('downloadBtn').style.display=canDownloadCopy(quote)?'':'none';
+  $('printBtn').style.display=$('downloadBtn').style.display;
 }
 
 async function askToCancel(){
