@@ -219,6 +219,66 @@ test('a message that fails after its chat was left says so, waits there, and is 
   await p.open('team'); await p.open(JOB);
   assert.equal(p.$('chatText').value, '', 'it is put back once');
 });
+test('what is half written in a chat is there again when that chat is opened again', async t => {
+  const p = page(t); await p.chat.start(); await p.open(JOB);
+  await p.press('1', { act: 'reply' });
+  await p.pick(doc('a.pdf'));
+  p.$('chatText').value = 'bring the long ';
+  await p.open('team');
+  assert.equal(p.$('chatText').value, '', 'it does not follow into another chat');
+  assert.equal(p.$('chatPending').style.display, 'none');
+  await p.open(JOB);
+  assert.equal(p.$('chatText').value, 'bring the long ');
+  await p.send('bring the long auger');
+  assert.equal(p.sends().length, 1);
+  assert.equal(p.sends()[0].p_job_sync_id, JOB);
+  assert.equal(p.sends()[0].p_reply_to, '1');
+  assert.equal(p.sends()[0].p_files.length, 1);
+  await p.open('team'); await p.open(JOB);
+  assert.equal(p.$('chatText').value, '');
+});
+test('a message that failed and was left unsent is still there, and is still the same message', async t => {
+  const p = page(t); await p.chat.start(); await p.open(JOB);
+  p.server.fail = { message: 'network' };
+  await p.pick(doc('a.pdf'));
+  await p.send('gate code 12');
+  await p.open('team'); await p.open(JOB); await p.open('team'); await p.open(JOB);
+  assert.equal(p.$('chatText').value, 'gate code 12');
+  p.server.fail = null;
+  await p.send('gate code 12');
+  assert.equal(p.sends()[1].p_id, p.sends()[0].p_id, 'the first may have arrived with only its answer lost');
+  assert.deepEqual(p.sends()[1].p_files, p.sends()[0].p_files);
+  assert.equal(p.server.up.length, 2, 'the file that was taken away goes up again');
+});
+test('a failed message and one begun after it in the same chat are both kept', async t => {
+  const p = page(t); await p.chat.start(); await p.open(JOB);
+  let arrive; p.server.holdSend = new Promise(r => { arrive = r; });
+  p.server.fail = { message: 'network' };
+  await p.send('first');
+  await p.open('team'); await p.open(JOB);
+  assert.equal(p.$('chatText').value, '', 'on its way, so not offered twice');
+  p.$('chatText').value = 'second';
+  arrive(); await tick();
+  assert.equal(p.$('chatText').value, 'second');
+  await p.open('team'); await p.open(JOB);
+  assert.equal(p.$('chatText').value, 'first');
+  p.server.fail = null;
+  await p.send('first');
+  assert.equal(p.sends()[1].p_id, p.sends()[0].p_id);
+  assert.equal(p.$('chatText').value, 'second', 'then the next one');
+  await p.send('second');
+  assert.equal(p.sends()[2].p_body, 'second');
+  assert.notEqual(p.sends()[2].p_id, p.sends()[0].p_id);
+  assert.equal(p.$('chatText').value, '');
+});
+test('words of a message being changed are not left behind as a new message', async t => {
+  const p = page(t);
+  p.server.rows = [{ id: '3', job_sync_id: JOB, sender_id: 'olive', sender_name: 'O', body: 'b', sent_at: new Date().toISOString() }];
+  await p.chat.start(); await p.open(JOB);
+  await p.press('3', { act: 'edit' });
+  await p.open('team'); await p.open(JOB);
+  assert.equal(p.$('chatText').value, '');
+});
 test('a chat opened back past what one answer holds keeps its oldest messages when it looks again', async t => {
   const p = page(t);
   const row = n => ({ id: 'm' + n, job_sync_id: JOB, sender_id: 'cal', sender_name: 'Cal', body: 'said ' + n + '.', sent_at: new Date(Date.UTC(2026, 0, 1) + n * 1000).toISOString() });

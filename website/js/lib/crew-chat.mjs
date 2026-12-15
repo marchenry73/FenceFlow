@@ -75,8 +75,9 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
   let failedText = '', sending = false, loadSeq = 0;
   let team = [], people = [];  // everybody else here; everybody else in the open chat
   let pending = [], failedFiles = '', uploaded = [];  // picked and not sent; what went up for a message that did not
-  const unsent = new Map();    // chat -> a message that failed after that chat was left, for when it is opened again
+  const unsent = new Map();    // chat -> what was written there and never went, for when it is opened again
   let visit = 0;               // moves every time another chat is opened
+  let sendingIn = -1;          // the visit whose box holds the message that is on its way
   let about = null;            // { kind: 'reply' | 'edit', m }
   let menu = null;             // { id, kind: 'react' | 'more' }: the one message whose buttons are open
   let since = null;            // how far back this chat was opened up; null is the newest PAGE
@@ -399,6 +400,7 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
 
   async function openChat(key) {
     if (key !== open) {
+      keepDraft();
       visit++;
       note('');
       open = key; messages = []; people = []; failedId = null; since = null; all = false; seen = []; markedRead = '';
@@ -528,15 +530,25 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
     return out;
   }
 
-  /** A message that failed while another chat was open goes back in its own box, ready to send again. */
+  /** What is in the box of the chat being left, half written or refused, stays with that chat. */
+  function keepDraft() {
+    const text = $('chatText').value;
+    // Words being changed are still in their message; a message on its way speaks for itself (send).
+    if (!open || about?.kind === 'edit' || (sending && sendingIn === visit) || (!text.trim() && !pending.length)) return;
+    // Still the message that failed: the same id, in case it arrived and only the answer was lost.
+    const same = failedId && failedText === text.trim() && failedFiles === pending.map(p => p.n).join();
+    unsent.set(open, [...(unsent.get(open) || []), { id: same ? failedId : null, text, list: [...pending], went: [], about }]);
+  }
+
+  /** The first thing written in a chat that never went goes back in its box, ready to send. */
   function putBack(key) {
-    const u = unsent.get(key);
+    const [u, ...rest] = unsent.get(key) || [];
     if (!u) return;
-    unsent.delete(key);
+    if (rest.length) unsent.set(key, rest); else unsent.delete(key);
     $('chatText').value = u.text;
     about = u.about;
     u.list.forEach(pick);
-    failedId = u.id; failedText = u.text; failedFiles = pending.map(p => p.n).join();
+    failedId = u.id; failedText = u.text.trim(); failedFiles = pending.map(p => p.n).join();
     uploaded = u.went;
   }
 
@@ -548,6 +560,7 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
     if (!text && !pending.length) return;
     const key = open, as = me(), here = visit, list = [...pending], picked = list.map(p => p.n).join(), answering = about, answers = about?.m.id;
     sending = true;
+    sendingIn = here;
     $('chatSend').disabled = true;
     if (list.length) note(tr('chatUploading'), true);
     // The same words and files again after a lost answer are the same message.
@@ -573,7 +586,7 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
     $('chatSend').disabled = false;
     if (error && here !== visit) {
       if (!open || me() !== as) return; // signed out meanwhile
-      unsent.set(key, { id, text, list, went, about: answering });
+      unsent.set(key, [{ id, text, list, went, about: answering }, ...(unsent.get(key) || [])]);
       // Back in that chat already, with nothing else begun: straight into the box.
       if (key === open && !$('chatText').value.trim() && !pending.length) { putBack(key); paintThread(); }
       note(tr('chatSendFailedIn', nameOf(key)));
@@ -592,6 +605,8 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
       if (about?.m.id === answers) about = null;
       // Something picked while this was on its way is for the next one.
       list.forEach(p => unpick(p.n));
+      // Something else written here earlier that never went: its turn.
+      if (!$('chatText').value.trim() && !pending.length && !about) putBack(key);
       await load(key, true);
     }
     await refresh();
