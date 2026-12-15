@@ -4220,3 +4220,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0, 5 new in ShiftReviewTest. Offline website suite 621/621 of 657 files (35 need the live services, 1 a file that isn't here), page gates 28/28. The two overlap tests in a675 were seen failing with the old code put back.
 - **Not tested:** the phone's `approveAll` itself (the loop and its messages); only the choice of shifts has tests.
 - **Not checked:** a phone, a browser, lint (not tried), the live database. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, 7:55, work cycle: one page for one customer in the office (a677)
+- **What:** all jobs, what was sold, paid and is still owed, every payment, and the emails. Opens over the job sheet, or from a customer in the search box (which opened their newest job before). "New job for this customer" starts the wizard with name, phone and email filled in, and the address only when there has been just one.
+- **How jobs are joined** (`customer-page.mjs`): almost no job has a customer record, so by phone or email, and the names must share a word too. Anything weaker is listed under "Maybe the same customer" and not counted.
+- **Money:** the job sheet's own functions. An unanswered quote is not owed; a cancelled job counts for what was kept. Hidden from roles that may not see money.
+- **Strongest argument against:** two people with the same last name under one shared address are added together. If a company types its own email on every job without one, that can happen. The names are shown on the page, but nothing lets you split them.
+- **Limit:** emails are read for the 12 newest jobs, one question to the server each; the page says so.
+- **Existing tests touched:** a368, a369 and a370 count the windows on the page, 17 to 18. Their rules run on the new one too.
+- **Tests:** 13 in a677. Offline website suite 622/622 of 658 files (35 need the live services, 1 a file that isn't here), page gates 28/28, on the final code. Android not run: no Kotlin changed.
+- **Not checked:** a browser, the live database, a real mailbox. No native speaker has read the new Spanish and French.

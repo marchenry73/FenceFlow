@@ -1237,6 +1237,10 @@
           border-bottom:1px solid var(--line);font-size:14px;min-width:0}
   .li-row > :first-child{min-width:0;overflow-wrap:anywhere}
   .li-row > :last-child{flex:none;font-variant-numeric:tabular-nums}
+  /* The same row as something to press: a job on the customer page. */
+  .cust-job{width:100%;min-height:48px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;
+            color:var(--text);font-family:inherit;text-align:left;cursor:pointer}
+  .cust-job:hover{background:var(--paper)}
   .li-total{display:flex;justify-content:space-between;gap:12px;margin-top:9px;font-weight:700;
             font-size:14px;font-variant-numeric:tabular-nums}
   @media(max-width:700px){
@@ -4939,6 +4943,7 @@
       </div>
       <label data-t="jobLabelAddress" for="j_address">Property address</label><input id="j_address" data-t="jobAddressPh" placeholder="Street, City, ST ZIP">
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
+        <button class="btn btn-sm btn-grey" id="j_customer" type="button" data-t="custOpenBtn">All about this customer</button>
         <a class="btn btn-sm btn-grey" id="j_call" style="display:none;text-decoration:none" data-t="chaseCall">Call</a>
         <a class="btn btn-sm btn-grey" id="j_text" style="display:none;text-decoration:none" data-t="chaseText">Text</a>
         <a class="btn btn-sm btn-grey" id="j_directions" style="display:none;text-decoration:none" target="_blank" rel="noopener noreferrer" data-t="jobDirectionsBtn">Directions</a>
@@ -5367,6 +5372,42 @@
      wizAddRun below) and, at equal z-index, the later element in the DOM is
      the one that paints on top -- the same trick the job sheet already
      relies on for its own "Measure from satellite" button. -->
+<!-- One customer: every job, the money and the emails. Over the job sheet and
+     under the compose window, so it stands between the two here. It only
+     reads; each job is still changed on its own sheet. a677. -->
+<div class="overlay" id="custOverlay"><div class="sheet" style="max-width:760px">
+  <div class="sheet-head"><strong id="custTitle" style="min-width:0;overflow-wrap:anywhere"></strong>
+    <button class="btn btn-sm btn-ghost" id="custClose" type="button" data-t="jobCloseBtn">Close</button></div>
+  <div class="sheet-body">
+    <div class="panel">
+      <div id="custContact"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <a class="btn btn-sm btn-grey" id="custCall" style="display:none;text-decoration:none" data-t="chaseCall">Call</a>
+        <a class="btn btn-sm btn-grey" id="custText" style="display:none;text-decoration:none" data-t="chaseText">Text</a>
+        <button class="btn btn-sm btn-grey" id="custEmail" type="button" style="display:none" data-t="jobMailEmailBtn">Email customer</button>
+        <button class="btn btn-sm" id="custNew" type="button" style="display:none" data-t="custNewJob">New job for this customer</button>
+      </div>
+    </div>
+    <div class="panel" id="custMoneyPanel"><h2 data-t="custSecMoney">Money</h2>
+      <div id="custMoney"></div>
+      <h3 style="margin:14px 0 0" data-t="custSecPayments">Payments received</h3>
+      <div id="custPayments"></div>
+    </div>
+    <div class="panel"><h2 data-t="matColJobs">Jobs</h2>
+      <div id="custJobs"></div>
+      <p class="sub" style="margin:8px 0 0" data-t="custHow">Jobs are put together by the phone number or email address written on them.</p>
+    </div>
+    <div class="panel" id="custMaybePanel"><h2 data-t="custSecMaybe">Maybe the same customer</h2>
+      <p class="sub" data-t="custMaybeNote">Same name, or the same phone or email under another name. Not counted above.</p>
+      <div id="custMaybe"></div>
+    </div>
+    <div class="panel" id="custMailPanel"><h2 data-t="searchGroupMail">Email</h2>
+      <p class="sub" id="custMailNote" role="status"></p>
+      <div class="mail-threads jm-rows" id="custMail"></div>
+    </div>
+  </div>
+</div></div>
+
 <!-- Compose, reply and forward. Plain text in; mail-send builds the HTML and
      adds the signature. Attachments go to storage first (mail-files, the
      caller's own outgoing folder -- the only thing a client may write there)
@@ -6073,6 +6114,7 @@ import {
 } from './js/lib/job-emails.mjs';
 import { buildPhotosEmail } from './js/lib/photos-email.mjs';
 import { orderJobs, orderLines, soldBy, qtyWord, buildSupplierOrderEmail } from './js/lib/supplier-order.mjs';
+import { jobsOfCustomer, nextJobFor } from './js/lib/customer-page.mjs';
 import { createCrewChat } from './js/lib/crew-chat.mjs';
 import { buildCancelEmail } from './js/lib/cancel-email.mjs';
 import { soldCosts, profitStatement, keyPoints, keyPointsHtml, statementHtml, mastheadHtml, pageRule } from './js/lib/report-face.mjs';
@@ -6442,6 +6484,8 @@ async function setLang(code) {
   // hours, punch list...). Never its inputs. See repaintJobSheetForLang.
   try { repaintJobSheetForLang(); }
   catch (e) { console.error('setLang: could not redraw the job sheet:', e); }
+  try { paintCustomer(); }
+  catch (e) { console.error('setLang: could not redraw the customer page:', e); }
   // The run editor sits over the job sheet; rebuilt from its edited copy.
   try { runEditRepaintForLang(); }
   catch (e) { console.error('setLang: could not redraw the run editor:', e); }
@@ -13805,6 +13849,156 @@ async function renderChase(){
       renderDash();
     }));
 }
+
+/* ---------- one customer: every job, the money, the emails ----------
+   Read only, and every figure comes from the functions the job sheet uses, so
+   the two cannot disagree. Which jobs are one customer's: customer-page.mjs. */
+const CUST_MAIL_JOBS = 12;   // one question to the server per job
+let custPage = null;   // { job, mail: rows or null while reading, mailMissed, paid: null | true | false }
+
+const custJobName = j => j.address || j.customer_name || tr('jobUntitled');
+
+async function openCustomer(job){
+  if (!job) return;
+  const page = custPage = { job, mail: null, mailMissed: false, paid: null };
+  paintCustomer();
+  $('custOverlay').classList.add('on');
+  const { sure } = jobsOfCustomer(job, jobs);
+  const reads = [];
+  if (canSeeMoney()) reads.push(ensureFullPayments().catch(() => false).then(ok => { page.paid = ok; }));
+  if (canUseMail) reads.push(loadCustomerMail(page, sure));
+  // Each part is drawn as it arrives; a slow mailbox does not hold up the money.
+  await Promise.all(reads.map(r => r.then(() => { if (custPage === page) paintCustomer(); })));
+}
+function closeCustomer(){ $('custOverlay').classList.remove('on'); custPage = null; }
+
+async function loadCustomerMail(page, sure){
+  const seen = new Map();
+  await Promise.all(sure.filter(j => j.sync_id).slice(0, CUST_MAIL_JOBS).map(async j => {
+    try {
+      const { data, error } = await db.rpc('mail_for_job', { p_job_sync_id: j.sync_id, p_limit: 30 });
+      if (error) page.mailMissed = true;
+      else (data || []).forEach(t => seen.set(t.id, t));
+    } catch (e) { page.mailMissed = true; }
+  }));
+  page.mail = [...seen.values()].sort((a, b) => stampMs(b.last_message_at) - stampMs(a.last_message_at));
+}
+
+/** The customer's money over these jobs. A quote nobody accepted is not owed,
+    and a cancelled job counts for the part that was kept. */
+function customerMoney(list){
+  const sum = (rows, f) => rows.reduce((s, j) => s + (Number(f(j)) || 0), 0);
+  const sold = list.filter(j => j.status === 'ACCEPTED' || j.status === 'COMPLETED');
+  return { sold: sum(sold, owedAgainstOf), paid: sum(list, netPaid),
+    owed: sum(sold, j => stillOwed(j, owedAgainstOf(j))), refund: sum(list, cancelledRefundDueOf),
+    quoted: sum(list.filter(j => j.status === 'SENT' && !j.cancelled_at), contractTotalOf) };
+}
+
+function paintCustomer(){
+  if (!custPage) return;
+  // The row as it is now: a reload behind this sheet makes new ones.
+  const job = custPage.job = jobs.find(j => j.id === custPage.job.id) || custPage.job;
+  const seeMoney = canSeeMoney();
+  const { sure, maybe } = jobsOfCustomer(job, jobs);
+  const who = nextJobFor(job, sure);
+  const distinct = key => [...new Set(sure.map(j => String(j[key] || '').trim()).filter(Boolean))];
+  $('custTitle').textContent = who.customer_name || tr('jobUntitled');
+  $('custContact').innerHTML = [
+    distinct('customer_name').filter(n => n !== who.customer_name).join(' · '),
+    distinct('phone').join(' · '), distinct('email').join(' · '),
+  ].filter(Boolean).map(t => `<div style="overflow-wrap:anywhere">${esc(t)}</div>`).join('')
+    + (who.phone || who.email ? '' : `<div class="sub">${esc(tr('custNoContact'))}</div>`);
+  const tel = dialable(who.phone);
+  for (const [id, scheme] of [['custCall', 'tel:'], ['custText', 'sms:']]) {
+    if (tel) $(id).href = scheme + tel; else $(id).removeAttribute('href');
+    $(id).style.display = tel ? '' : 'none';
+  }
+  $('custEmail').style.display = canUseMail && parseAddressList(who.email).ok.length ? '' : 'none';
+  $('custNew').style.display = canEdit() ? '' : 'none';
+
+  const row = (left, sub, right) => `<div class="li-row"><span>${esc(left)}${sub ? `<span class="sub" style="display:block;margin:0">${esc(sub)}</span>` : ''}</span><span>${esc(right)}</span></div>`;
+  $('custMoneyPanel').style.display = seeMoney ? '' : 'none';
+  if (seeMoney) {
+    const m = customerMoney(sure);
+    $('custMoney').innerHTML = row(tr('custSold'), '', money(m.sold)) + row(tr('jobColPaid'), '', money(m.paid))
+      + row(tr('custOwed'), '', money(m.owed))
+      + (m.refund > 0.005 ? row(tr('custRefund'), '', money(m.refund)) : '')
+      + (m.quoted > 0.005 ? row(tr('custQuoted'), '', money(m.quoted)) : '');
+    const bySync = new Map(sure.map(j => [j.sync_id, j]));
+    const how = { CASH: 'payRecCash', CHECK: 'payRecCheck', BANK_TRANSFER: 'payRecBank', OTHER: 'payRecOther' };
+    const got = payments.filter(p => bySync.has(p.job_sync_id)).sort((a, b) => stampMs(b.received_at) - stampMs(a.received_at));
+    $('custPayments').innerHTML = (custPage.paid === false ? `<p class="sub">${esc(tr('custPaymentsMissed'))}</p>` : '')
+      + got.map(p => row(day(p.received_at) + (p.method ? ' · ' + (how[p.method] ? tr(how[p.method]) : bizPretty(p.method)) : ''),
+        [custJobName(bySync.get(p.job_sync_id)), p.reference].filter(Boolean).join(' · '), money(p.amount))).join('')
+      || `<p class="sub">${esc(tr(custPage.paid === null ? 'loadingSection' : 'custNoPayments'))}</p>`;
+  }
+
+  const jobRow = j => {
+    const owed = seeMoney && (j.status === 'ACCEPTED' || j.status === 'COMPLETED') ? stillOwed(j, owedAgainstOf(j)) : 0;
+    const name = String(j.customer_name || '').trim();
+    const sub = [j.address && name !== who.customer_name ? name : '', day(j.scheduled_date || j.created_at),
+      owed > 0.005 ? tr('custJobOwed', money(owed)) : ''].filter(Boolean).join(' · ');
+    return `<button type="button" class="li-row cust-job" data-custjob="${esc(String(j.id))}">`
+      + `<span>${esc(custJobName(j))}<span class="sub" style="display:block;margin:0">${esc(sub)}</span></span>`
+      + `<span style="text-align:right">${seeMoney ? esc(money(contractTotalOf(j) || 0)) + '<br>' : ''}`
+      + `<span class="pill ${j.cancelled_at ? 'no' : esc(j.status)}">${esc(j.cancelled_at ? tr('jobCancelledBadge') : jobStatusLabel(j.status))}</span></span></button>`;
+  };
+  $('custJobs').innerHTML = sure.map(jobRow).join('');
+  $('custMaybePanel').style.display = maybe.length ? '' : 'none';
+  $('custMaybe').innerHTML = maybe.map(jobRow).join('');
+
+  $('custMailPanel').style.display = canUseMail ? '' : 'none';
+  const mail = custPage.mail;
+  $('custMailNote').textContent = [custPage.mailMissed ? tr('custMailMissed') : '',
+    sure.length > CUST_MAIL_JOBS ? tr('custMailSome', CUST_MAIL_JOBS) : ''].filter(Boolean).join(' ');
+  $('custMail').innerHTML = mail && mail.length ? mail.map(jobMailRowHtml).join('')
+    : mail && custPage.mailMissed ? '' : `<div class="empty" style="padding:12px">${esc(tr(mail ? 'custNoMail' : 'loadingSection'))}</div>`;
+}
+
+/* The job sheet underneath has no guard of its own, so leaving it is asked
+   about here. True when the way is free. */
+async function leaveForCustomer(){
+  if ($('jobOverlay').classList.contains('on') && jobSheetEdited() && !await ask({ title: tr('jobMailLeaveQ'),
+    body: tr('custLeaveBody'), confirmLabel: tr('jobMailLeaveBtn'), danger: true })) return false;
+  closeCustomer();
+  $('jobOverlay').classList.remove('on');
+  return true;
+}
+
+async function openCustomerJob(id){
+  if (openJob && String(openJob.id) === String(id) && $('jobOverlay').classList.contains('on')) return closeCustomer();
+  if (await leaveForCustomer()) showJob(id);
+}
+
+async function openCustomerThread(id){
+  if (!canUseMail || !id || !await leaveForCustomer()) return;
+  switchTab('mail');
+  openMailThread(id);
+}
+
+async function newJobForCustomer(){
+  if (!custPage || !canEdit()) return;
+  const next = nextJobFor(custPage.job, jobsOfCustomer(custPage.job, jobs).sure);
+  if (await leaveForCustomer()) openWizard(null, { who: next });
+}
+
+function emailCustomer(){
+  if (!custPage || !canUseMail) return;
+  const to = parseAddressList(nextJobFor(custPage.job, jobsOfCustomer(custPage.job, jobs).sure).email).ok;
+  // Tied to no job: which of several it is about is not known here.
+  if (to.length) openCompose({ to: to.join(', ') });
+}
+
+$('j_customer').addEventListener('click', () => openCustomer(openJob));
+$('custClose').addEventListener('click', closeCustomer);
+$('custOverlay').addEventListener('click', e => {
+  if (e.target.id === 'custOverlay') return closeCustomer();
+  const hit = e.target.closest('[data-custjob]'), thread = e.target.closest('[data-jobthread]');
+  if (hit) openCustomerJob(hit.dataset.custjob);
+  else if (thread) openCustomerThread(thread.dataset.jobthread);
+});
+$('custNew').addEventListener('click', newJobForCustomer);
+$('custEmail').addEventListener('click', emailCustomer);
 
 /* ---------- jobs ---------- */
 /* How the jobs list is being looked at. Sorting defaults to what is coming
@@ -27501,6 +27695,7 @@ async function openWizard(jobId, opts){
   const job = jobId ? jobs.find(j=>String(j.id)===String(jobId)) : null;
   wiz = {
     job,
+    who: opts.who || null,            // a customer who has been here before: step 1 starts filled in
     step: opts.step || (job ? (job.wizard_step || 1) : 1),
     revisit: !!opts.revisit,          // opened via a "Change" link from the Send step
     templates: [],                    // my_build_templates(), loaded once per session
@@ -27701,7 +27896,7 @@ async function wizNext(){
 /* ---------- step 1: who ---------- */
 
 function wizStepWhoHtml(){
-  const j = wiz.job || {};
+  const j = wiz.job || wiz.who || {};
   return `
     <div class="panel">
       <label for="wz_customer_name">${esc(tr('jobLabelCustomerName'))} *</label><input id="wz_customer_name" value="${esc(j.customer_name||'')}">
@@ -36703,14 +36898,13 @@ function openSearchResult(i){
   $('osearch').value = '';
   osearchClose();
   if (r.kind === 'job' || r.kind === 'customer') {
-    // A customer row opens their most recent job: there is no standalone
-    // customer screen in this office yet, and sending him to a tab that does
-    // not exist is worse than sending him to the work.
+    // A customer row opens the customer page, which lists the jobs. One with
+    // no job has nothing to show there.
     const job = r.kind === 'job'
       ? jobs.find(j => j.id === r.id)
       : jobs.filter(j => j.customer_id === r.id)
             .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
-    if (job) { switchTab('jobs'); showJob(job.id); return; }
+    if (job) { switchTab('jobs'); if (r.kind === 'customer') openCustomer(job); else showJob(job.id); return; }
     switchTab('jobs');
     return;
   }

@@ -38,7 +38,8 @@
 - [x] (a674) Split rail: the phone has a "Fence height" box and the height chips now, as for the other types. It still starts at 6 ft, but you can see and change it. Needs an app build. By eye: the two boxes side by side, light and dark, 360px, en/es/fr.
 - [x] (a675, ShiftReviewTest) **15 Dec, 7:10, NOT live.** Pay: the same hours could be signed off twice. Office, LIVE fault: "Sign off the N with nothing flagged" missed an overlap when a job was picked in the filter, and the second short shift inside a long one. Phone: it had no overlap check at all. Now both flag it, and the Pay tab, payroll.csv and the phone's payroll window count it. New on the phone: "Approve N with nothing flagged". Needs a website push and an app build. By eye: the red mark in the Time table, the question on "Sign off", the phone's approval screen and its question; light and dark, 360px, en/es/fr.
 - [x] (a676) Office job sheet: Call, Text and Directions under the address. Website only. By eye: that row, light and dark, 360px, en/es/fr.
-- [x] a65 was red since 1b4731ec: it looks for the commit that brought in a function by its name, and the new split rail box uses that name too. It now looks for the function itself. **Next free: test a677, SQL r114.**
+- [x] a65 was red since 1b4731ec: it looks for the commit that brought in a function by its name, and the new split rail box uses that name too. It now looks for the function itself.
+- [x] (a677) **15 Dec, 7:55, NOT live.** Office: a page for one customer, with all their jobs, money, payments and emails. From the job sheet ("All about this customer") and from the search box. Website only, no SQL. By eye: that window, light and dark, 360px, en/es/fr, long names and addresses; the compose window opening on top of it. **Next free: test a678, SQL r114.**
 - By eye: the contract and the site plan as PDF (with a photo, without one, en/es/fr); the "Height" box that goes away for chain link in the office's job wizard, setup wizard and template window.
 - By eye, website: "Record a payment" on the job sheet, light and dark, 360px, en/es/fr.
 - By eye on a phone, light and dark, 360px, en/es/fr: "Crew on the clock" and its name picker under the time clock (long names), the sign-out warning with a shift in it, the chat's kept words and editing, the two new warnings (order email, review message), a late-job alert with the app closed.
@@ -54,7 +55,7 @@ Bugs
 
 Office website
 - [x] 1 (a668) Record a cash or check payment: job sheet, Payment, "Record a payment". No SQL. Not there: a list of a job's payments, or taking one back in the office.
-- [ ] 2 A customer page: all jobs, money and emails. L
+- [x] 2 (a677) A customer page: all jobs, money and emails. Not there: a list of all customers, and joining two customers by hand.
 - [ ] 3 Upload files to a job. M
 - [x] 4 (a663) 811 ticket number and dates in the office.
 - [x] 5 (a673) Send the supplier order from "What to buy". Not there: a record of which lines went to which supplier, so a job bought from two suppliers is marked by hand.

@@ -3698,4 +3698,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to a website push and an app build. No database change is needed.
   - **Until it is live:** before you use that sign-off button, set the Time tab's job filter to all jobs, and look for one long shift with short ones inside it.
   - **Good to know:** it warns, but you can still approve both if you choose to.
+- **2026-12-15, 7:55: one page for each customer in the office. Not live.** Open a job and press "All about this customer", or pick a customer in the search box. You see all their jobs, what they bought, paid and still owe, every payment, and your emails with them. "New job for this customer" starts a new job with their details filled in. Tested on the computer only, not in a browser.
+  - **You need to:** say yes to a website push. No app build or database change is needed.
+  - **Please try:** open a customer who has had more than one job, and check that the jobs and the amount owed are right.
+  - **Good to know:** jobs are put together when the phone or email is the same and the names have a word in common. Less certain ones are listed apart as "Maybe the same customer" and are not counted.
 
