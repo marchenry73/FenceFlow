@@ -27,6 +27,7 @@ function page(t) {
       if (name === 'crew_chat_people') return server.noPeople ? { error: { code: 'PGRST202' } }
         : { data: [{ id: 'cal', name: 'Cal Crew' }, { id: 'dee', name: '<i>Dee' }] };
       if (name === 'start_crew_chat') return server.fail ? { error: server.fail } : { data: 'group-1' };
+      if (name === 'send_crew_message') await server.holdSend;
       if (name === 'send_crew_message' && server.fail) return { error: server.fail };
       if (/^(react_to|edit|delete)_crew_message$/.test(name)) {
         if (server.fail) return { error: server.fail };
@@ -37,7 +38,7 @@ function page(t) {
       return { data: {} };
     },
     storage: { from: () => ({
-      upload: async (path, blob, how) => { server.up.push([path, how.contentType]); return { error: server.noUpload || null }; },
+      upload: async (path, blob, how) => { await server.hold; server.up.push([path, how.contentType]); return { error: server.noUpload || null }; },
       copy: async (a, b) => { server.copied.push([a, b]); return { error: server.noUpload || null }; },
       remove: async paths => { server.removed.push(...paths); return {}; },
       createSignedUrls: async paths => ({ data: paths.map(path => ({ path, signedUrl: 'https://s/' + path })) }),
@@ -176,6 +177,47 @@ test('what went up for a message that never went is taken away when the chat is 
   assert.deepEqual(p.server.removed, []);
   await p.open('team');
   assert.deepEqual(p.server.removed, [p.server.up[0][0]]);
+});
+test('opening another chat while a file is on its way does not lose the message', async t => {
+  const p = page(t); await p.chat.start(); await p.open(JOB);
+  let arrive; p.server.holdSend = new Promise(r => { arrive = r; });
+  await p.pick(doc('a.pdf'));
+  await p.send('see this');
+  assert.equal(p.server.up.length, 1, 'the file is up, the message is still on its way');
+  await p.open('team');
+  arrive(); await tick();
+  assert.deepEqual(p.server.removed, [], 'the file was taken away from under the message');
+  assert.equal(p.sends()[0].p_job_sync_id, JOB);
+  assert.equal(p.sends()[0].p_files.length, 1);
+});
+test('a message that fails after its chat was left says so, waits there, and is the same message again', async t => {
+  const p = page(t); await p.chat.start(); await p.open(JOB);
+  let arrive; p.server.hold = new Promise(r => { arrive = r; });
+  p.server.fail = { message: 'network' };
+  await p.pick(doc('a.pdf'));
+  await p.send('ok');
+  await p.open('team');
+  arrive(); await tick();
+  assert.equal(p.$('chatMsg').textContent, 'chatSendFailedIn');
+  p.chat.opened(); await tick(); // the next look at the server does not wipe that
+  assert.equal(p.$('chatMsg').textContent, 'chatSendFailedIn');
+  const { readFileSync } = await import('node:fs');
+  for (const lang of ['en', 'es', 'fr']) {
+    assert.match(readFileSync(new URL(`../website/js/i18n/${lang}.mjs`, import.meta.url), 'utf8'), /chatSendFailedIn:'[^']*%s/, lang + ' names the chat');
+  }
+  p.server.fail = null;
+  await p.send('ok'); // the same word in another chat is another message
+  assert.equal(p.sends()[1].p_job_sync_id, null);
+  assert.notEqual(p.sends()[1].p_id, p.sends()[0].p_id);
+  await p.open(JOB);
+  assert.equal(p.$('chatText').value, 'ok');
+  assert.match(p.$('chatPending').innerHTML, /a\.pdf/);
+  await p.send('ok');
+  assert.equal(p.sends()[2].p_id, p.sends()[0].p_id);
+  assert.deepEqual(p.sends()[2].p_files, p.sends()[0].p_files);
+  assert.deepEqual(p.server.removed, []);
+  await p.open('team'); await p.open(JOB);
+  assert.equal(p.$('chatText').value, '', 'it is put back once');
 });
 test('a program, an empty file and one over 25 MB are refused by name', async t => {
   const p = page(t); await p.chat.start(); await p.open(JOB);
