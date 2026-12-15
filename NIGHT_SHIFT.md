@@ -6,15 +6,19 @@
 - Offline website suite: 598 of 634 files run, 598 pass, 0 fail. 35 need the live services, 1 a file that isn't here.
 - Page gates: 28/28.
 - Android: NOT built, NOT tested, no lint. `./gradlew testDebugUnitTest` stopped twice at "SDK location not found". `sdk.dir` in `local.properties` names `AppData\Local\Android\Sdk`, and Gradle says that folder does not exist. It worked from there on 13 December. Looking outside the project for it was refused.
-- [ ] OWNER: put the Android SDK back (Android Studio > Settings > Android SDK), or correct `sdk.dir`. Until then no app fix can be proved.
+- [x] (back by the evening) OWNER: put the Android SDK back (Android Studio > Settings > Android SDK), or correct `sdk.dir`. Until then no app fix can be proved.
 - Not checked: a browser, a phone or emulator, the live database, real Stripe, Square, QuickBooks or mail.
 - Cycle 2, same evening: the SDK is still missing (tried once more), so only website and server functions were worked on.
-- Next free: test a658, SQL r100, app database version 61.
+- Next free: test a661, SQL r100. App database 61 is NOT released, so its columns can still change (60 is frozen).
+
+**Evening 14 Dec, review cycle (branch night-shift-2026-12-14, NOT live).** The SDK is back: `./gradlew testDebugUnitTest` builds and passes here. Verified tonight: Android unit tests, 605/605 offline website tests, 28/28 page gates. Not run: lint (hung every time before), a phone, a browser, the live database. Commits 32d2641f, b3d28c39, d763d2df, 19e1b2d2 (see the log). `create-checkout-session` is LIVE already: do not list its deploy as open, and never deploy it from main before this branch is merged.
+- [ ] (r) NEW: two phones opening the same job's checklist before either synced made two sets of steps. New jobs now get one set (fixed ids). Jobs that already have two keep them, and a phone still on the old version can make a second set until everybody updates.
+- [ ] (r) NEW: the office's catalog item and pricing tier windows save every box from the copy loaded with the page, so a price changed on a phone since is put back by a save that was only about the name. The supplier window had the same fault (fixed in 19e1b2d2).
 
 (r) = the code was read today and the fault is there; nobody has seen it happen. (a) = a second reader found it in the code today and it was not read again. (o) = carried over from older notes.
 
 **1. Broken**
-- [ ] (r) The phone's crew list. After the app starts, an owner's or manager's phone sends its whole old crew list before it fetches the new one. A pay rate changed in the office, or somebody let go there, while the app was closed is put back. The other way round, a change on the phone that could not be sent is undone by the next fetch. The worst one open. Not started: it needs a change to the app's database, and that is not committed without a build. Do this first once the SDK is back:
+- [x] (f13daa39, OldCrewListStaysHomeTest) The phone's crew list. Needs an app build. Was: after the app starts, an owner's or manager's phone sends its whole old crew list before it fetches the new one. A pay rate changed in the office, or somebody let go there, while the app was closed is put back. The other way round, a change on the phone that could not be sent is undone by the next fetch. The worst one open. Not started: it needs a change to the app's database, and that is not committed without a build. Do this first once the SDK is back:
   - A new column `Employee.cloudBase` (text, may be empty, database version 61; a33's version register moves with it): the row as last taken from or given to the cloud, like `Job.moneyBase`. Empty means "cannot tell", and then the cloud's copy wins. `{}` means "made here, not sent yet".
   - Sending: only the columns that differ from `cloudBase`, as a PATCH that asks back which row it changed. No row changed, or refused: empty the column, so the next fetch corrects the phone. An "empty" row goes up insert-only, a `{}` row whole.
   - Fetching: the cloud's values, except columns changed here. Re-read the row inside the transaction. A crew phone (no pay) keeps today's rule with the column empty.
@@ -22,22 +26,22 @@
   - Keep `pushOwed("employees"` and `existing.copy(` in place: CloudMirrorTest and a218 read them.
 - [ ] (r) A shift keeps the pay rate of the day it was last touched, not the day it was worked. The database trigger `stamp_time_entry_rate` takes the rate from the crew record on every change, so approving or correcting an old shift after a raise pays it at the new rate. Needs SQL, so the owner has to apply it. Also an owner's choice: should an old shift ever follow a new rate?
 - [x] (a654) Free month against Stripe. Signing up gives 30 free days; `create-checkout-session` always told Stripe 14, so somebody who picked a plan on day 1 was charged on day 15. It now gives Stripe the days that are left. No SQL. NOT LIVE.
-  - [ ] OWNER: deploy `create-checkout-session`. Then look in Stripe for subscriptions still in their trial that were started during a free month: their first charge comes too early, and only Stripe can move it.
+  - [x] `create-checkout-session` is live. OWNER, still: look in Stripe for subscriptions still in their trial that were started during a free month: their first charge comes too early, and only Stripe can move it.
   - [ ] OWNER: decide. Somebody who picks a plan late in the month, or after it, still gets 14 free days on top, as today. The website only promises the month. Left as it was, so nobody is charged sooner than now.
   - If an old shift keeps its rate, a rate typed wrong can no longer be put right by approving the shift again, and no screen edits a shift's rate. Build that door together with the SQL. The SQL tests here need `pglite`, which is not installed.
 - [x] (a655) `create-payment-link`: a job that does not exist had no ceiling on the amount, and a deleted job's saved card could be charged. Both are refused now. No SQL. NOT LIVE.
   - [x] (a655) Stripe's lost reply to a saved-card charge was reported as "not charged", and the next press charged again. It now asks once more under the same key, and otherwise says it is not known.
   - [ ] OWNER: deploy `create-payment-link`.
   - [ ] (r) The same on the page: when the function's own answer is lost, `offerCardCharge` says the charge failed and offers the balance letter. a90 pins that answer, so it was left. No screen can save a card today, so nobody is hit yet. Fix it before the saved-card switch is built.
-- [ ] (r) The same fault as the crew list, in job expenses, punch list, checklist steps and answers to crew requests (they go up from the old copy on the first sync after a start), and in suppliers (what was changed here is only remembered until the app closes).
-- [ ] (a) An owner's or manager's phone holding hours not yet sent loses them when another device deletes that job. Crew phones are protected. Needs an app database change.
+- [x] (32d2641f, d763d2df, 19e1b2d2) The same fault as the crew list, in job expenses, punch list, checklist steps, answers to crew requests and suppliers. Needs an app build.
+- [x] (b3d28c39, KeptJobsTest) Hours not yet sent, or a running clock, were deleted with a job another device deleted. On crew phones too: the old note "Crew phones are protected" was wrong. Needs an app build.
 - [x] (a656) Office: a crew member's cost counted breaks and refused shifts on their card, in the crew and clock tables and in three files. One rule now, `shiftHourCost`. Website only, NOT LIVE. Still different on purpose: the Pay tab counts signed-off shifts only and adds overtime.
 - [ ] (a) Crew can read the photos and signed files of every job in their company, not only their own. Needs SQL.
 - [ ] (a) A manager can open and send from every company mailbox, billing included. SQL first, then the function, then the screen; the other order takes mail down.
 - [ ] (r) OWNER: `quote-map` accepts the public key alone. Read again: that is a written-down choice, and it can only cost money if a Google or Mapbox key is set. If one is, put a spending limit on it at Google or Mapbox.
 - [ ] (a) Any signed-in user can fill `app_errors` without limit. `jobs.quote_token` is not unique in the database. Both need SQL.
 - [ ] (r) Clock on a shared phone: one clock per job, not per person. With somebody already clocked in, a second person cannot start, and Clock out or a break is put on the first person's shift. Written down in the code as a choice, but it loses hours when one phone is passed round.
-- [ ] (o) `lintDebug` hung on both earlier tries, so lint has never had a result. Today it could not start (no SDK).
+- [ ] (o) `lintDebug` hung on both earlier tries, so lint has never had a result. Not tried in the evening review either.
 
 **2. Asked for, not finished**
 - [ ] (r) Charging the saved card by itself when a job is finished. The server part is there; no screen can turn it on, the customer is not asked to agree to it on the quote page, and today somebody presses a button.
@@ -47,7 +51,7 @@
 - [ ] (a) Clock-in tied to the place, to the day somebody is booked, or to an approval. Only a yes/no per person exists.
 - [x] (a657) The letter to the homeowners' association: the office can now send it to the association too. No function change. Website only, NOT LIVE.
   - [ ] (a) The app still can't send it to the customer. Needs a build.
-  - [ ] (r) Office: when the answer to that letter is lost, the page says "Nothing was emailed", and it may have gone. Website only, small; take it next.
+  - [x] (d5151207, a658) Office: when the answer to that letter is lost, the page now says it may have gone, not "Nothing was emailed".
 - [ ] (a) Schedule in the app: no week view and no who-is-where-each-day view. The office has both.
 - [ ] (a) App staff console: no special price and no "remove company". The website's has both.
 - [ ] (a) App reports: no feet per hour. The office has it.

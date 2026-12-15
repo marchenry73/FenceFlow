@@ -4079,3 +4079,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
   - **Assumption:** the live `hoa-letter` already knows the association choice, as the repo's does. If it didn't, the letter would go to the customer, and the page would show that address.
   - **Tests:** 7 in a657; no existing test touched. Offline website suite: 602 of 638 files run, 602 pass, 0 fail. Page gates 28/28.
   - **Not checked:** a browser, light and dark, 360px, real mail. No native speaker has read the new Spanish and French.
+
+## 2026-12-14, evening, review cycle: a phone's old copy no longer undoes the office
+- **What:** finished and committed the cut-off tick work (32d2641f). Hours not yet sent are no longer deleted with a job deleted elsewhere (b3d28c39). Two phones make one checklist per job, and an old copy no longer blanks the office's answer to a crew request (d763d2df). Suppliers: the phone remembers across a restart what it last agreed with the cloud (`Manufacturer.cloudBase`, db 61), and both supplier windows save only the boxes changed (19e1b2d2).
+- **Why:** each lost something somebody typed in the office or on another phone, without any message.
+- **Strongest argument against:** a supplier changed on both sides between syncs still goes to the phone's copy, and jobs that already have two checklists keep them. Both are written down in docs/SAVE_FAILURES.md and NIGHT_SHIFT.md.
+- **Tests:** new KeptJobsTest, OneChecklistPerJobTest, SupplierAfterRestartTest, a660, plus additions to CloudMirrorTest, OldTicksStayHomeTest, a33, a659. `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, 605/605 offline website tests, 28/28 page gates. Not run: lint, a phone, a browser.

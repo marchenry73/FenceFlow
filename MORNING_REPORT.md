@@ -3645,4 +3645,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** deploy `create-payment-link`, and publish the website.
   - **Please try:** open Reports, pick a crew member with a break or a refused shift, and compare the hours and cost.
   - **Also new in the office:** a job's HOA section has a second button that emails the fence details to the association itself, and the job sheet shows when the customer was asked for a review. Try the button on a test job with your own address as the HOA email.
+- **2026-12-14, late evening, review: phones no longer undo what the office changed. Needs an app build and a website push; not live.** When the app started, a phone sent its old copy of punch items, checklist ticks, answers to crew requests and suppliers, putting back what was changed in the office while it was closed. That is fixed. Hours not yet sent are no longer lost when somebody deletes the job. Two phones no longer make two checklists for one job (jobs that already have two keep them). The app tests and website tests pass; nothing was tried on a real phone.
+  - **Please try:** after installing the new build, change a supplier's phone number in the office while the app is closed, then open the app. The new number should stay.
 
