@@ -3393,11 +3393,10 @@
              could attach one until this field existed. There is deliberately
              no blank option: the server's time_entry_needs_a_person UPDATE
              branch refuses a blank and refuses anybody outside this company,
-             so offering either would be offering a guaranteed error. No pay
-             rate is shown here -- this sheet is reachable by roles the pay
-             gating hides rates from, and the rate is not the office's to
-             restate anyway (stamp_time_entry_rate rewrites it server-side
-             from the employee record on every write). -->
+             so offering either would be offering a guaranteed error. The pay
+             rate has its own row and its own button, shown only to somebody
+             who may see pay and only once the database has r115: it is never
+             part of Save correction. -->
         <label data-t="fixTimeLabelWorker" for="fixTimeWorker">Who worked it</label>
         <select id="fixTimeWorker"></select>
         <p class="sub" id="fixTimeWorkerNote"></p>
@@ -3409,6 +3408,15 @@
         <input id="fixTimeBreak" type="number" min="0" step="1" data-t="fixTimeBreakPh"
           placeholder="Leave blank — no break recorded">
         <p class="sub" id="fixTimeBreakNote"></p>
+        <div id="fixTimeRateBox" style="display:none">
+          <label data-t="fixTimeLabelRate" for="fixTimeRate">Pay per hour for this shift ($)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="fixTimeRate" type="number" step="0.5" min="0" style="flex:1 1 120px;width:auto">
+            <button class="btn btn-grey" id="fixTimeRateSave" type="button" data-t="fixTimeRateSaveBtn">Change the rate</button>
+          </div>
+          <p class="sub" id="fixTimeRateNote"></p>
+          <div class="msg" id="fixTimeRateMsg"></div>
+        </div>
         <label data-t="fixTimeLabelReason" for="fixTimeReason">Why is it being changed?</label>
         <input id="fixTimeReason" data-t="fixTimeReasonPh" placeholder="Forgot to clock in, was on site at 8:30" maxlength="200">
         <p class="sub" data-t="fixTimeBody">The clock's own times are kept. This records what you changed and why,
@@ -14282,6 +14290,7 @@ $('addTimeCancel').addEventListener('click', closeAddTime);
 $('fixTimeClose').addEventListener('click', closeFixTime);
 $('fixTimeCancel').addEventListener('click', closeFixTime);
 $('fixTimeSave').addEventListener('click', saveFixTime);
+$('fixTimeRateSave').addEventListener('click', saveFixTimeRate);
 
 $('jobSelAll').addEventListener('change', e=>{
   // Acts on what is in front of you, not on every job in the company. A
@@ -16384,9 +16393,8 @@ function crewChoicesForShift(roster, currentSyncId){
    fail our validation over a value nobody touched.
 
    hourly_rate is deliberately never in the patch. stamp_time_entry_rate
-   rewrites it from the employee record on every write, so a rate sent from
-   here would be a number the server throws away -- and on a screen that must
-   not show rates, a number it should never have held. */
+   decides it, so a rate sent from here would be a number the server throws
+   away. A rate is corrected through set_shift_rate(): see setShiftRate. */
 function planWorkerChange(shift, chosen, roster){
   const now  = blankWorkerId(shift && shift.employee_sync_id);
   const want = blankWorkerId(chosen);
@@ -16450,6 +16458,7 @@ function openFixTime(id){
     : tr('fixTimeBreakNoneRecorded');
   $('fixTimeReason').value = '';
   msg('fixTimeMsg','','');
+  showFixTimeRate(t);
   $('fixTimeSheet').style.display = 'block';
   // The sheet is an inline panel, not an overlay, and it sits above the
   // Reports tab in the document. Opened from the orphan-shifts list over
@@ -16531,6 +16540,77 @@ async function saveFixTime(){
   if (timeTab && timeTab.style.display !== 'none') switchTab('time');
   msg('timeMsg', attached ? tr('fixTimeWorkerSavedMsg') : tr('fixTimeSavedMsg'), 'ok');
   await loadAll();
+}
+
+/* ---------- what a shift is paid at ---------- */
+
+/* Since supabase_r115 a shift keeps the rate it was worked at, so a raise does
+   not reach back. A rate typed wrong is put right here instead. Before that SQL
+   is applied the server re-prices a shift on every write and this would be
+   undone by the next one, so nothing is offered until the database says it has
+   it: an empty list changes nothing and is the question. */
+async function canSetShiftRate(){
+  if (!canCorrectTime() || !employeesHavePay || !hasPerm('SEE_PAY')) return false;
+  if (!canSetShiftRate.yes) {
+    try { canSetShiftRate.yes = !(await db.rpc('set_shift_rate', { shift_sync_ids: [], new_rate: 1 })).error; }
+    catch (e) { return false; }
+  }
+  return canSetShiftRate.yes;
+}
+
+/** How many were changed, or why none were. */
+async function setShiftRate(shifts, rate){
+  try {
+    const { data, error } = await db.rpc('set_shift_rate',
+      { shift_sync_ids: shifts.map(t => String(t.sync_id)), new_rate: rate });
+    if (error) return { done: 0, why: plainError(error.message) };
+    return Number(data) > 0 ? { done: Number(data), why: '' } : { done: 0, why: tr('fixTimeNothingChangedErr') };
+  } catch (e) { return { done: 0, why: tr('errNetwork') }; }
+}
+
+async function showFixTimeRate(t){
+  const box = $('fixTimeRateBox');
+  box.style.display = 'none';
+  msg('fixTimeRateMsg', '', '');
+  // Somebody paid by the foot has no hourly pay to correct.
+  if (!t.sync_id || shiftNeedsAWorker(t) || isPerFootShift(t)) return;
+  if (!await canSetShiftRate() || fixingShift !== t) return;   // closed, or another shift by now
+  const rate = Number(t.hourly_rate) || 0;
+  const now = Number((employees.find(e => String(e.sync_id) === blankWorkerId(t.employee_sync_id)) || {}).hourly_rate) || 0;
+  $('fixTimeRate').value = rate || '';
+  $('fixTimeRateNote').textContent = now > 0 && now !== rate
+    ? tr('fixTimeRateNowNote', money(now)) : tr('fixTimeRateNote');
+  box.style.display = 'block';
+}
+
+async function saveFixTimeRate(){
+  const t = fixingShift;
+  if (!t) return;
+  const rate = num($('fixTimeRate').value);
+  if (!(rate > 0)) return msg('fixTimeRateMsg', tr('fixTimeRateRequired'), 'err');
+  const btn = $('fixTimeRateSave');
+  btn.disabled = true;
+  let res;
+  try { res = await setShiftRate([t], rate); } finally { btn.disabled = false; }
+  if (!res.why) { t.hourly_rate = rate; await loadAll(); }
+  // The sheet stays open, so this must not land on the next shift's.
+  if (fixingShift === t) msg('fixTimeRateMsg', res.why || tr('fixTimeRateSaved', money(rate)), res.why ? 'err' : 'ok');
+}
+
+/** After somebody's hourly rate changed: hours they already worked keep the old
+    one. Right for a raise, wrong for a typing mistake, so it asks. Only shifts
+    nobody has decided on yet; a signed-off one is corrected by itself. */
+async function offerNewRate(emp, rate){
+  if (!(rate > 0)) return;
+  const waiting = times.filter(t => t.sync_id && blankWorkerId(t.employee_sync_id) === String(emp.sync_id)
+    && !t.approved_at && !t.rejected_at && Number(t.hourly_rate) > 0 && Number(t.hourly_rate) !== rate);
+  if (!waiting.length || isPerFootShift(waiting[0]) || !await canSetShiftRate()) return;
+  if (!await ask({ title: tr('empRateOldShiftsQ'),
+    body: tr('empRateOldShiftsBody', waiting.length, money(rate)),
+    confirmLabel: tr('empRateOldShiftsBtn') })) return;
+  const res = await setShiftRate(waiting, rate);
+  if (!res.why) await loadAll();
+  showCrewInviteNotice(esc(res.why || tr('empRateOldShiftsDone', res.done, money(rate))), res.why ? 'err' : 'ok');
 }
 
 /* ---------- a shift nobody clocked ---------- */
@@ -32666,6 +32746,7 @@ async function saveEmp(){
   if(newEmail && newEmail !== priorEmail){
     await sendCrewInvite({ sync_id: savedSyncId, name: patch.name, email: newEmail, role: patch.role });
   }
+  if (emp && 'hourly_rate' in change) await offerNewRate(emp, patch.hourly_rate);
 }
 async function deleteEmp(){
   if(!openEmp||!canEdit()) return;
