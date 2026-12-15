@@ -4157,3 +4157,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Looked at, left alone:** the other columns with the old rule. Nothing found empties them in normal use (a one-off SQL file once did for payment links).
 - **Tests:** each of the three new tests seen failing without its fix. `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, offline website suite 614/614, page gates 28/28. No existing test changed.
 - **Not checked:** lint (not tried this cycle, it hung before), a phone, a browser, the live database (so also not whether the live view matches the repo's SQL).
+
+## 2026-12-15, 4:30, work cycle: a payroll file on the phone, and two people with one name (a670, PayrollFileTest)
+- **What, app:** Crew & Employees has "Payroll file": pick whole weeks, see people, hours and pay, save a CSV. `PayrollFile.kt` follows the office's `payWeekRows` and `perFootCredits`; approved shifts only, and what is left out is counted on screen, not in the file.
+- **What, office (live fault):** the Pay tab, payroll.csv and timesheet grouped by name. Now by `employee_sync_id`; a shift with nobody on it still falls back to the word for that.
+- **Strongest argument against:** the file is made from what the phone holds. A phone that has not synced gives a short file, and the window does not say when it last synced. And two people with one name are now two identical-looking lines; nothing but the figures tells them apart.
+- **Choice:** the window is on the crew screen because that one already needs "See what people are paid". The hours screen is open to foremen who may not.
+- **Tests:** a670 seen failing 3 of 4 with the old grouping put back. `./gradlew testDebugUnitTest` exit 0, 11 new in PayrollFileTest. Offline website suite 615/615 of 651 files (35 need the live services, 1 a file that isn't here), page gates 28/28. No existing test changed. That the phone and office agree was checked by hand-worked figures on both sides and by the headings, not by running both on one data set.
+- **Not checked:** the new window by eye, saving the file on a phone, lint, a browser, the live services. No native speaker has read the new Spanish and French.

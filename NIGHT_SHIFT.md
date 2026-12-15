@@ -26,7 +26,10 @@
 - **After that (work cycle, a667, a668), NOT live.** Next free: test a669, SQL r113. Two SQL files are written and have NEVER RUN anywhere: r111 (crew open only their jobs' photos and signatures) and r112 (crash report ceiling, one job per quote link). Their trial, `scripts/test-job-files-sql.mjs`, has not run either: installing its package and starting it were both refused. Run it first, then apply.
 - [x] (a669, FenceHeightOnPaperTest) **15 Dec, 3:00, NOT live.** A chain link fence was called 6 ft high whatever its fabric was: quote page, approval email, contract, HOA letter, supplier order, crew screens, office lists. The words only; prices always used the fabric. Also: 4.5 ft read as 5 (contract) or 4 (crew), and the old fence on the contract read like one more new one. Needs a website push, a deploy of `quote-view`, `quote-approval-email` and `hoa-letter`, and an app build. Next free: test a670, SQL r113.
 - [x] (TwoPeopleOneJobTest) **15 Dec, independent review, NOT live.** Code commits from the afternoon of 14 Dec on re-read, except the two big crew chat ones (09758cb1, a9e55f3b; earlier cycles read those) and the checkpoint 5b1de07b on its own. Commits from before 14:00 that day were not. Found and fixed, all in the app's `mergeOnto` (JobSync.kt): the phone kept an old value when the cloud's was emptied. (1) an approval the server withdrew after a drawing change still read "Approved online" and kept the approval-only buttons open; (2) 811 dates cleared in the office stayed, so a new ticket looked expired; (3) job type "Not set" came back as the old type. Needs an app build. A phone that already holds an old value is put right at that job's next change, not before. Next free: test a670, SQL r113.
-- [ ] Small, seen in the review: the office alert "811 expired" also fires for a date with no ticket number, while the sheet says "Not called in".
+- [x] (a670) **15 Dec, 4:30, NOT live.** LIVE fault in pay: the office's Pay tab, payroll.csv and timesheet added shifts up by the person's name. Two people with the same name became one line, with overtime nobody worked; an hourly one lost their pay to a per-foot one. Now by crew record. Needs a website push. Next free: test a671, SQL r113.
+- [ ] Small: the Reports table "Hours by crew" and crew-report.csv still put two people with the same name on one line. Their sums are right, only not split.
+- Looked at, left: the office alert "811 expired" also fires for a date with no ticket number, while the sheet says "Not called in". a501 expects it, and it errs on the safe side.
+- The company-mailbox item below, read: `can_use_mailbox` and its table are written (`supabase_m2_...`), nothing calls them, and a236 forbids a caller before that SQL is placed. Today's access is the written-down default, so it is a missing choice for the owner, not a hole.
 - [ ] Split rail shows its panel height. The office can type one, the phone cannot, so a phone-made split rail may say 6 ft without anybody having chosen it.
 - By eye: the contract and the site plan as PDF (with a photo, without one, en/es/fr); the "Height" box that goes away for chain link in the office's job wizard, setup wizard and template window.
 - By eye, website: "Record a payment" on the job sheet, light and dark, 360px, en/es/fr.
@@ -98,7 +101,7 @@ Phone: drawing and estimating
 
 Phone: business side
 - [ ] 1 Profit per job, worst jobs, days late on bills. M
-- [ ] 2 Payroll export with breaks, overtime, per-foot pay, per pay period. S-M
+- [x] 2 (PayrollFileTest) Payroll export: Crew & Employees, "Payroll file". Last week, 2 or 4 weeks, or this week. Same columns and sums as the office's payroll.csv. Needs an app build. By eye: the window, light and dark, 360px, en/es/fr, and saving the file. Not there: twice-a-month periods (overtime needs whole weeks).
 - [ ] 3 Customer list with search, notes, call/text. M
 - [ ] 4 Push when a website lead arrives. S
 - [ ] 5 Approve a week of shifts, who is on the clock, overnight flag. S

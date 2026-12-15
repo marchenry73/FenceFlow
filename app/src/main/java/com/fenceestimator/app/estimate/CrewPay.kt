@@ -218,8 +218,7 @@ object CrewPay {
         // doubled their pay on the commonest teardown job there is -- the
         // one that replaces a fence with another the same length -- and
         // paid install rate for work the teardown line already covers.
-        val feet = runs.filterNot { it.isTeardown }
-            .sumOf { run -> builtFeet(run, pixelsPerFoot) }
+        val feet = jobBuiltFeet(runs, pixelsPerFoot)
 
         if (employee == null) {
             return Earnings(PayType.HOURLY, hours, feet, 0.0, 0.0, awaitingApproval)
@@ -289,6 +288,10 @@ object CrewPay {
                 regular * weightedRate + overtime * weightedRate * multiplier
             }
     }
+
+    /** The fence that went in, over all of a job's runs. The old fence coming out is not built. */
+    fun jobBuiltFeet(runs: List<FenceRun>, pixelsPerFoot: Float): Double =
+        runs.filterNot { it.isTeardown }.sumOf { builtFeet(it, pixelsPerFoot) }
 
     /** Linear feet for one run: measured from the drawing, or the manual length when there is no drawing. */
     private fun builtFeet(run: FenceRun, pixelsPerFoot: Float): Double {
