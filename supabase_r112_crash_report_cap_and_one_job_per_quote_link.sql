@@ -2,9 +2,8 @@
 -- FenceFlow -- a ceiling on crash reports, and one job per quote link
 -- Run in: Supabase -> SQL Editor -> New query -> Run  (safe to re-run)
 --
--- NOT APPLIED. Written 2026-12-15 on the night branch. It has not been run
--- against any database: scripts/test-job-files-sql.mjs tries it in an
--- in-memory Postgres and should be run first. tests/a667 checks the text only.
+-- NOT APPLIED. Written 2026-12-15 on the night branch. Tested 2026-12-15 on a throwaway copy of the live
+-- structure with made-up people (scripts/test-job-files-sql.mjs and a wider trial).
 --
 -- 1. CRASH REPORTS. Any signed-in login may add rows to app_errors without
 --    end. One person could fill the database, or bury a real crash. Now 60 an
@@ -23,6 +22,7 @@
 --   drop trigger if exists "01_cap_app_errors" on public.app_errors;
 --   drop function if exists public.cap_app_errors();
 --   drop index if exists public.jobs_quote_token_one_job;
+--   drop index if exists public.app_errors_by_person;
 -- ============================================================
 
 begin;

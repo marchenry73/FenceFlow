@@ -2,8 +2,8 @@
 -- FenceFlow -- crew open the photos and signatures of their own jobs only
 -- Run in: Supabase -> SQL Editor -> New query -> Run  (safe to re-run)
 --
--- NOT APPLIED. Written 2026-12-15 on the night branch. It has not been run
--- against any database, not even a throwaway one: see "NOT PROVEN" below.
+-- NOT APPLIED. Written 2026-12-15 on the night branch. Tested 2026-12-15 on a throwaway copy of the live
+-- structure with made-up people (scripts/test-job-files-sql.mjs and a wider trial).
 -- Needs supabase_storage_patch.sql and supabase_crew_job_scope.sql, both live.
 --
 -- THE FAULT. supabase_crew_job_scope.sql hides a job from crew who are not on
@@ -31,9 +31,7 @@
 -- picture). Narrowing them would make a phone's unsent photo row for a job it
 -- has lost fail on every sync, and that row does not say who made it.
 --
--- NOT PROVEN: scripts/test-job-files-sql.mjs tries every case in an in-memory
--- Postgres, but the package it needs was not available when this was written.
--- Run it first. tests/a667 checks the text only.
+-- NOT PROVEN: a real upload through Storage from a real phone.
 --
 -- ROLLBACK: drop policy job_files_only_visible_jobs_read on storage.objects;
 -- ============================================================

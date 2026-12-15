@@ -4,7 +4,8 @@
 -- Run in: Supabase -> SQL Editor -> New query -> Run  (safe to re-run)
 -- Needs: r47, r49, r50, r81 and r86 already applied.
 --
--- NOT APPLIED, and never run anywhere. Written 15 December 2026. Nothing
+-- NOT APPLIED. Written 15 December 2026 and tested that day on a throwaway copy
+-- of the live structure. Nothing
 -- changes until it has run AND a company ticks "Finished job not paid in full"
 -- in Automation. The order of this file, the send-follow-ups deploy and the
 -- website does not matter: before this file the office hides the switch, and

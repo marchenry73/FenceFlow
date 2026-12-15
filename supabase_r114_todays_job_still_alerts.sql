@@ -1,7 +1,7 @@
 -- r114: a job that is today still alerts, and "no locate needed" is believed.
 --
--- NOT APPLIED. Written on the night shift of 2026-12-14 and never run on
--- Postgres. Run in: Supabase -> SQL Editor -> New query -> Run (safe to re-run)
+-- NOT APPLIED. Written on the night shift of 2026-12-14 and tested on 2026-12-15
+-- on a throwaway copy of the live structure. Run in: Supabase -> SQL Editor -> New query -> Run (safe to re-run)
 -- Run supabase_r82_cancelled_jobs_are_over.sql first; this file refuses if it
 -- has not been.
 --
@@ -21,8 +21,9 @@
 -- where it is expected, the block raises and nothing changes. No row is
 -- written, and no signature, column or grant changes.
 --
--- Re-running supabase_p4_attention_candidates_fn.sql puts the old body back.
--- Run r82 and then this file again after it.
+-- To undo: run supabase_r114_undo.sql. Do NOT undo it with
+-- supabase_p4_attention_candidates_fn.sql and r82: that also loses the rule from
+-- supabase_crew_job_scope.sql that extra crew count as somebody booked.
 --
 -- NOT CHANGED: run_automation_rule() (supabase_automation.sql) has its own
 -- copy of the materials rule and still ends at midnight. The office page
