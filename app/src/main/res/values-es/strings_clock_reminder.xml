@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish: the alert for a shift somebody may have forgotten to end. -->
+<resources>
+    <string name="clock_reminder_title">Sigue en turno: %1$s</string>
+    <string name="clock_reminder_body">%1$s, desde: %2$s. Si el trabajo terminó, abra el trabajo y marque la salida.</string>
+    <string name="clock_reminder_no_job">Un trabajo</string>
+</resources>

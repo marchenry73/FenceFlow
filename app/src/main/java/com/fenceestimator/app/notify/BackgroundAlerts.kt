@@ -29,19 +29,27 @@ import java.util.Calendar
  *
  * Android decides the exact minute and may hold it back to save battery. It
  * needs a connection, because [AlertTiming] will not ring on old figures.
+ *
+ * A forgotten clock ([ClockReminder]) is checked by a second job that needs no
+ * connection: the shift is only on this phone, and a yard may have no signal.
  */
 class AlertCheckService : JobService() {
-    private var running: Job? = null
+    /** By job id: Android may run both at once on this one service. */
+    private val running = mutableMapOf<Int, Job>()
 
     override fun onStartJob(params: JobParameters): Boolean {
         val app = application as? FenceEstimatorApp ?: return false
         // A process that came up in the middle of an update has no database.
         if (!app.started) return false
-        running = app.applicationScope.launch {
+        running[params.jobId] = app.applicationScope.launch {
             try {
                 withTimeoutOrNull(LONGEST_MS) {
-                    runCatching { app.overdueWatcher.checkOnce() }
-                    runCatching { app.weeklySummary.checkOnce() }
+                    if (params.jobId == CLOCK_JOB_ID) {
+                        runCatching { app.clockReminder.checkOnce() }
+                    } else {
+                        runCatching { app.overdueWatcher.checkOnce() }
+                        runCatching { app.weeklySummary.checkOnce() }
+                    }
                 }
             } finally {
                 jobFinished(params, false)
@@ -51,25 +59,31 @@ class AlertCheckService : JobService() {
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        running?.cancel()
+        running.remove(params.jobId)?.cancel()
         return false // It comes round again by itself.
     }
 
     companion object {
         private const val JOB_ID = 7_301
+        private const val CLOCK_JOB_ID = 7_302
         private const val EVERY_MS = 60 * 60 * 1000L
         private const val LONGEST_MS = 4 * 60 * 1000L
 
         fun schedule(context: Context) {
+            scheduleOne(context, JOB_ID, JobInfo.NETWORK_TYPE_ANY)
+            scheduleOne(context, CLOCK_JOB_ID, JobInfo.NETWORK_TYPE_NONE)
+        }
+
+        private fun scheduleOne(context: Context, id: Int, network: Int) {
             // Never the reason the app does not start.
             runCatching {
                 val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
                 // Asking again would start the hour over on every launch.
-                if (scheduler.getPendingJob(JOB_ID) != null) return
+                if (scheduler.getPendingJob(id) != null) return
                 scheduler.schedule(
-                    JobInfo.Builder(JOB_ID, ComponentName(context, AlertCheckService::class.java))
+                    JobInfo.Builder(id, ComponentName(context, AlertCheckService::class.java))
                         .setPeriodic(EVERY_MS)
-                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setRequiredNetworkType(network)
                         .setPersisted(true)
                         .build()
                 )

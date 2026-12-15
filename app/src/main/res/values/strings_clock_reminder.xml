@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The alert for a shift somebody may have forgotten to end. -->
+<resources>
+    <string name="clock_reminder_title">Still on the clock: %1$s</string>
+    <!-- %1$s is the job, %2$s a day and time. -->
+    <string name="clock_reminder_body">%1$s, since %2$s. If the work is done, open the job and clock out.</string>
+    <string name="clock_reminder_no_job">A job</string>
+</resources>

@@ -72,6 +72,11 @@ class FenceEstimatorApp : Application() {
         }, { settingsStore.profile.first().language }, alertTiming)
     }
 
+    /** A shift left running on this phone. */
+    val clockReminder: com.fenceestimator.app.notify.ClockReminder by lazy {
+        com.fenceestimator.app.notify.ClockReminder(applicationScope, repository, this) { settingsStore.profile.first().language }
+    }
+
     /** Ties the data on this phone to an account, not to the phone. */
     val dataOwnership: com.fenceestimator.app.cloud.DataOwnership by lazy {
         com.fenceestimator.app.cloud.DataOwnership(this, repository, settingsStore)
@@ -265,7 +270,8 @@ class FenceEstimatorApp : Application() {
         // flagged on opening the app rather than an hour later.
         overdueWatcher.start()
         weeklySummary.start()
-        // The same two while the app is closed.
+        clockReminder.start()
+        // The same three while the app is closed.
         com.fenceestimator.app.notify.AlertCheckService.schedule(this)
     }
 
