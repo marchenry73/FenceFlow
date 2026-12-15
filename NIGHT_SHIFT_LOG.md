@@ -4108,5 +4108,8 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** Android decides when the hourly check runs, and a phone that saves battery hard may hold it back for hours; a push from the server would be surer, but needs SQL and a deploy. And jobs that showed as ready with an expired ticket now show as blocked. That is the truth, but it will be new to people.
 - **Existing test changed:** job-command-centre pinned "811 has no fix target, the office has no field for it". The office has one now, so it asserts the real panel.
 - **Caught by the suite:** the new alert code read the sign-in verdict directly, which a28 forbids; it goes through `lostSignIn()` now.
+- **Then, from the list:** call / text / email on the quote page (a664); jobs found by phone, email or notes in the office (a665) and the app (`jobMatchesQuery`, the same rule and cases); "Add a missed shift" in the office (a666), an ordinary insert that the database's own checks already allow, with no rate sent and no sign-off.
+- **Against the missed shift:** the same person can add a shift and then sign it off. The permission is the one that already lets them change any shift, and the reason stays on it.
+- **Assumption:** the insert rule on `time_entries` was read in the repo's SQL files, not on the live database.
 - **Refused:** `git cherry-pick` of 53eeaa83; the content was typed in instead.
 - **Not checked:** lint, a phone, a browser, the live database. The new app tests were not run against the old code.

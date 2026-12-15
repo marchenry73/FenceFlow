@@ -3414,6 +3414,33 @@
       </div>
     </div>
 
+    <!-- A shift nobody clocked. Kept apart from the sheet above: there is no
+         clock here to correct, and it needs a job as well as a person. -->
+    <div class="sheet" id="addTimeSheet" style="display:none">
+      <div class="sheet-head"><h2 data-t="addTimeHead">Add a missed shift</h2>
+        <button class="btn btn-sm btn-ghost" id="addTimeClose" type="button" data-t="fixTimeCloseBtn">Close</button></div>
+      <div class="sheet-body">
+        <p class="sub" data-t="addTimeBody">For hours nobody clocked. It waits for sign-off like any other shift.</p>
+        <div class="row2">
+          <div><label data-t="fixTimeLabelWorker" for="addTimeWho">Who worked it</label><select id="addTimeWho"></select></div>
+          <div><label data-t="timeFilterJob" for="addTimeJob">Job</label><select id="addTimeJob"></select></div>
+        </div>
+        <div class="row2">
+          <div><label data-t="fixTimeLabelStart" for="addTimeStart">Started</label><input type="datetime-local" id="addTimeStart"></div>
+          <div><label data-t="fixTimeLabelEnd" for="addTimeEnd">Ended</label><input type="datetime-local" id="addTimeEnd"></div>
+        </div>
+        <label data-t="fixTimeLabelBreak" for="addTimeBreak">Unpaid break (minutes)</label>
+        <input id="addTimeBreak" type="number" min="0" step="1" data-t="fixTimeBreakPh" placeholder="Leave blank — no break recorded">
+        <label data-t="addTimeLabelReason" for="addTimeReason">Why is it being added?</label>
+        <input id="addTimeReason" data-t="addTimeReasonPh" placeholder="Phone was dead all day" maxlength="200">
+        <div class="msg" id="addTimeMsg"></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="addTimeSave" type="button" data-t="addTimeSaveBtn">Add shift</button>
+          <button class="btn btn-grey" id="addTimeCancel" type="button" data-t="fixTimeCancelBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
     <div id="tab-time" style="display:none">
       <!-- ONE FILTER BAR FOR THE WHOLE TAB.
            Until 21 October 2026 this tab had no filter anywhere: it was a
@@ -3455,7 +3482,10 @@
       <div class="chips reptabs" id="timeViewTabs"></div>
 
       <div class="panel" data-tview="entries">
-        <h2 data-t="timeHead">Clock In / Out</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 data-t="timeHead">Clock In / Out</h2>
+          <button class="btn btn-sm btn-grey" id="timeAddBtn" type="button" style="display:none" data-t="addTimeHead">Add a missed shift</button>
+        </div>
         <div class="scroll"><table>
           <thead><tr><th data-t="timeColWho">Who</th><th data-t="timeColJob">Job</th><th data-t="timeColStarted">Started</th><th data-t="timeColEnded">Ended</th><th data-t="timeColHours">Hours</th><th data-t="timeColLabor">Labor cost</th><th data-t="timeColState">Signed off</th><th></th></tr></thead>
           <tbody id="timeRows"></tbody></table></div>
@@ -13831,6 +13861,10 @@ function toggleJobSort(key){
   renderJobs();
 }
 $('markContacted').addEventListener('click', markContactedNow);
+$('timeAddBtn').addEventListener('click', openAddTime);
+$('addTimeSave').addEventListener('click', saveAddTime);
+$('addTimeClose').addEventListener('click', closeAddTime);
+$('addTimeCancel').addEventListener('click', closeAddTime);
 $('fixTimeClose').addEventListener('click', closeFixTime);
 $('fixTimeCancel').addEventListener('click', closeFixTime);
 $('fixTimeSave').addEventListener('click', saveFixTime);
@@ -15456,6 +15490,8 @@ async function renderTime(){
   document.querySelectorAll('#timeRows .signshift').forEach(b =>
     b.addEventListener('click', () => onDecideShift(b.dataset.sid, b.dataset.yes === '1')));
 
+  const addBtn = $('timeAddBtn');
+  if (addBtn) addBtn.style.display = canCorrectTime() ? '' : 'none';
   // The one-press path, counted from the shifts actually in view.
   const bar = $('timeApproveBar');
   if (bar) {
@@ -16039,6 +16075,92 @@ async function saveFixTime(){
   const timeTab = document.querySelector('.tab[data-tab="time"]');
   if (timeTab && timeTab.style.display !== 'none') switchTab('time');
   msg('timeMsg', attached ? tr('fixTimeWorkerSavedMsg') : tr('fixTimeSavedMsg'), 'ok');
+  await loadAll();
+}
+
+/* ---------- a shift nobody clocked ---------- */
+
+/* What to send for it, or which refusal to show: { row } or { problem: [key,
+   ...args] }. No rate: the database takes it from the crew record. Not signed
+   off either, so the person who typed it in is not also the one who passed it
+   without looking. */
+function missedShiftOf(form, now){
+  const no = (...problem) => ({ problem });
+  if (!form.who) return no('fixTimeWorkerRequired');
+  if (!form.job) return no('addTimeJobRequired');
+  if (!form.start || !form.end) return no('fixTimeTimesRequired');
+  const start = new Date(form.start), end = new Date(form.end);
+  if (!(end > start)) return no('fixTimeEndAfterStart');
+  if (end - start > 20 * 36e5) return no('fixTimeTooLong');
+  if (end > now) return no('addTimeNotYet');
+  const row = { employee_sync_id: form.who, job_sync_id: form.job,
+    started_at: start.toISOString(), ended_at: end.toISOString(), correction_reason: form.reason.trim() };
+  if (form.brk.trim() !== '') {
+    const brk = Number(form.brk), length = (end - start) / 60000;
+    if (!Number.isInteger(brk) || brk < 0) return no('fixTimeBreakWhole');
+    if (brk > length) return no('fixTimeBreakTooLong', brk, length.toFixed(0));
+    row.break_minutes = brk;
+  }
+  if (row.correction_reason.length < 4) return no('addTimeReasonRequired');
+  return { row };
+}
+
+/* The shift this one would be paid on top of: the same person, at the same
+   time. One still running counts up to now. */
+function shiftInTheWay(row, pool, now){
+  return (pool || []).find(t => blankWorkerId(t.employee_sync_id) === row.employee_sync_id && !t.rejected_at
+    && d(t.started_at) < d(row.ended_at) && (t.ended_at ? d(t.ended_at) : now) > d(row.started_at)) || null;
+}
+
+function openAddTime(){
+  if (!canCorrectTime()) return;
+  const pick = (id, options) => {
+    $(id).innerHTML = '<option value="">' + esc(tr('addTimePick')) + '</option>'
+      + options.map(o => `<option value="${esc(o.value)}">${esc(o.name)}</option>`).join('');
+    $(id).value = '';
+  };
+  pick('addTimeWho', crewChoicesForShift(employees, '').map(c => ({ value: c.value,
+    name: (c.name || tr('fixTimeWorkerUnnamed')) + (c.gone ? ' — ' + tr('fixTimeWorkerOffCrew') : '') })));
+  const title = j => [j.customer_name, j.address].filter(Boolean).join(' — ') || tr('attnUntitledJob');
+  pick('addTimeJob', jobs.filter(j => j.sync_id).map(j => ({ value: j.sync_id, name: title(j) }))
+    .sort((a, b) => a.name.localeCompare(b.name)));
+  for (const id of ['addTimeStart', 'addTimeEnd', 'addTimeBreak', 'addTimeReason']) $(id).value = '';
+  // One id for this shift however often Save is pressed, so a lost reply
+  // cannot put the same hours down twice.
+  openAddTime.id = crypto.randomUUID();
+  msg('addTimeMsg', '', '');
+  $('addTimeSheet').style.display = 'block';
+  $('addTimeSheet').scrollIntoView({ block: 'center' });
+}
+function closeAddTime(){ $('addTimeSheet').style.display = 'none'; }
+
+async function saveAddTime(){
+  if (!canCorrectTime()) return;
+  const btn = $('addTimeSave'), id = openAddTime.id, now = new Date();
+  const { row, problem } = missedShiftOf({ who: $('addTimeWho').value, job: $('addTimeJob').value,
+    start: $('addTimeStart').value, end: $('addTimeEnd').value,
+    brk: $('addTimeBreak').value, reason: $('addTimeReason').value }, now);
+  if (problem) return msg('addTimeMsg', tr(...problem), 'err');
+  btn.disabled = true;
+  try {
+    const other = shiftInTheWay(row, times.filter(t => String(t.sync_id) !== id), now);
+    if (other && !await ask({ title: tr('addTimeOverlapTitle'),
+      body: tr('addTimeOverlapBody', shiftWhoName(other), d(other.started_at).toLocaleString(dateLocale()),
+        other.ended_at ? d(other.ended_at).toLocaleString(dateLocale()) : tr('addTimeNow')),
+      confirmLabel: tr('addTimeSaveBtn'), danger: true })) return;
+    // No .select(): someone without SEE_PAY may add a shift and not read it
+    // back, and asking for the row would refuse the whole write.
+    let { error } = await db.from('time_entries')
+      .insert({ ...row, company_id: profile.company_id, sync_id: id });
+    // An earlier press landed after all: make it say what is on screen now.
+    if (error && error.code === '23505')
+      ({ error } = await db.from('time_entries').update(row).eq('company_id', profile.company_id).eq('sync_id', id));
+    if (error) return msg('addTimeMsg', plainError(error.message), 'err');
+  } catch (e) {
+    return msg('addTimeMsg', tr('errNetwork'), 'err');
+  } finally { btn.disabled = false; }
+  closeAddTime();
+  msg('timeMsg', tr('addTimeSaved'), 'ok');
   await loadAll();
 }
 

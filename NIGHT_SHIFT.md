@@ -18,7 +18,7 @@
 - [x] (TwoPeopleOneCatalogItemTest, night of 14-15 Dec) The phone sent a catalog item or tier whole when its copy was newer by the clock, so an office change to another box was lost. Only the changed columns go now (`cloudBase`, db 61, `CatalogBase.kt`). Needs an app build. Limits: the first sync after the update still goes by the clock; the same box changed on both sides is still the phone's.
 - [x] (crew-chat-office.test) Office chat, LIVE fault: send a photo and open another chat before it is done, and the message was lost without a word. The phone has its own queue and was never hit. Website only, NOT LIVE. By eye: the "not sent" line with a long chat name, light and dark, at 360px, en/es/fr.
 - Crew chat, read against r110 this cycle, website side only. Nothing else lost or exposed was found. Also fixed: a chat opened back past 1000 messages dropped the oldest again at the next refresh, and "go to" a message that far back did nothing (it now says the message could not be found).
-- Next free: test a664, SQL r111.
+- Next free: test a667, SQL r111.
 
 **Night 14-15 Dec, second review cycle (NOT live).** The owner's ideas list is now below, under "Owner's ideas list": its five bugs are done, work goes on from there.
 - [x] (CrewChatTest) Phone chat, read in full. Half-written words were lost on leaving a chat or changing a sent message; a photo that could not go held back every message behind it; a file the server refuses was retried for ever; a full page dropped older messages.
@@ -44,8 +44,8 @@ Office website
 - [ ] 7 Jobs over several separate days. L
 - [ ] 8 PDFs from the office: work order, quote, contract, invoice. M
 - [ ] 9 Change orders made in the office. M
-- [ ] 10 Add a missed shift. S
-- [ ] 11 More job filters, search by phone/email, fuller export. S-M
+- [x] 10 (a666) Add a missed shift: Time tab, "Add a missed shift". It waits for sign-off.
+- [ ] 11 More job filters, fuller export. S-M (search by phone, email and notes: done, a665)
 - [ ] 12 Expenses with receipts and overhead; sales tax report; sold by + commission; cost per lead source; inspection dates; call log and to-dos. S-M each
 - [ ] 13 Gate code / dogs / call-first, second phone, Directions link, copy a job. S
 
@@ -60,7 +60,7 @@ Staff admin
 
 Homeowner quote page and public pages
 - [ ] 1 Trust block typed in Settings. M (never invent its words; reviews from Google: SKIP)
-- [ ] 2 Tap to call / text / email, and "I'd like a change". S
+- [x] 2 (a664) Tap to call / text / email, for questions and changes. It opens the customer's own mail or messages; nothing is stored.
 - [ ] 3 Written terms before signing. S-M (the owner's own words only)
 - [ ] 4 Real PDF with the drawing; Approve/Pay bar on phones; expected start window. S-M
 - [ ] 5 Photos of past work / colour samples. M
@@ -97,7 +97,7 @@ Phone: business side
 - [ ] 5 Approve a week of shifts, who is on the clock, overnight flag. S
 - [ ] 6 Lead source from a list, close rate per source, decline reasons. S
 - [ ] 7 Crew productivity. M
-- [ ] 8 Search phone/email/notes; search in Settings. S
+- [ ] 8 Search in Settings. S (jobs by phone, email and notes: done, JobScopeUiTest)
 - [ ] 9 Alert settings on the phone; better widget; shortcuts. S-M
 - [ ] 10 Setup checklist on the phone. S-M
 - [ ] 11 Crew and permissions in one place in More. S
