@@ -168,10 +168,26 @@ test("the HOURS the reviewer sees stay raw, so the break is visible as the gap",
   // column is paidHoursOf(t) * rate, with the break minutes printed underneath.
   // Subtracting in both would hide the break in both and a crew member could no
   // longer see what was taken off.
-  assert.match(code(REVIEW), /"%\.2f hours"\.format\(entry\.hours\)/,
+  // 15 Dec 2026: the word "hours" moved to a string resource so the row can be
+  // read in Spanish and French. The figure in it is pinned as before.
+  assert.match(code(REVIEW), /R\.string\.time_hours_amount, "%\.2f"\.format\(entry\.hours\)\)/,
     "the review row no longer shows the raw clock hours: the break is now invisible on both figures");
+  for (const lang of ["values", "values-es", "values-fr"]) {
+    assert.match(read(`app/src/main/res/${lang}/strings_shift_review.xml`),
+      /<string name="time_hours_amount">%1\$s \p{L}+<\/string>/u,
+      `${lang}: the hours line no longer prints the figure it is given`);
+  }
   assert.match(code(REVIEW), /Money\.format\(entry\.claimedCost\)/,
     "the review row no longer shows claimedCost");
+});
+
+test("the review DIALOG prices the shift by the same rule as the row", () => {
+  // It multiplied the corrected clock hours by the rate, so a shift with a
+  // 30 minute break read $187.50 on the card and $200.00 beside Approve.
+  assert.match(code(REVIEW), /Money\.format\(corrected\.claimedCost\)/,
+    "the dialog no longer prices the corrected shift with claimedCost");
+  assert.doesNotMatch(code(REVIEW), /\*\s*entry\.hourlyRate/,
+    "the review screen multiplies by the rate itself: the break is paid for again");
 });
 
 // -------------------------------------------------------------------------

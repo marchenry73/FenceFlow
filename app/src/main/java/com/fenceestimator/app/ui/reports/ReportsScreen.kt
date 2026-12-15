@@ -116,10 +116,10 @@ fun ReportsScreen(onBack: () -> Unit) {
     val company = app.settingsStore.profile.collectAsState(initial = null).value?.businessName.orEmpty()
 
     val currency = remember { NumberFormat.getCurrencyInstance(Locale.US) }
-    val dayFormat = remember { java.text.SimpleDateFormat("d MMM yyyy", Locale.US) }
+    val dateFmt = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.DATE)
+    val dayFormat = dateFmt
     // Which figure the reader has asked to see the working for.
     var showing by remember { mutableStateOf<StatDetail?>(null) }
-    val dateFmt = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
     val timeFmt = remember { SimpleDateFormat("MMM d  h:mm a", Locale.getDefault()) }
 
     var pickingFrom by remember { mutableStateOf(false) }

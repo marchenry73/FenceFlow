@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Signing off the crew's hours, and the question asked before a second clock starts. -->
+<resources>
+    <string name="crew_other_clock_title">Already on the clock</string>
+    <!-- %1$s is the person, %2$s the job their clock runs on, %3$s a day and time. -->
+    <string name="crew_other_clock_body">%1$s is still clocked in at %2$s since %3$s. If you start here, that shift ends now. If the work there finished earlier, tell whoever approves the hours so they can correct it.</string>
+    <string name="crew_other_clock_switch">End it and start here</string>
+    <string name="crew_other_clock_another_job">another job</string>
+
+    <string name="time_no_permission">You don\'t have “Approve crew hours”. Ask an owner if you should.</string>
+    <string name="time_nothing_waiting">Nothing waiting. Hours appear here when the crew clock out.</string>
+    <string name="time_own_shift">Your own shift. Someone else has to sign this one off.</string>
+    <string name="time_still_running">still running</string>
+    <!-- %1$s is a number with two decimals, such as 7.50. -->
+    <string name="time_hours_amount">%1$s hours</string>
+    <string name="time_long_shift">Over %1$d hours. Check that the clock wasn\'t left running.</string>
+    <string name="time_review_help">Correct the times if the clock ran through a break or was left running, then approve. Approving is what makes these hours count.</string>
+    <string name="time_times_invalid">Enter both times as HH:mm, with the end after the start.</string>
+    <string name="time_waiting_card_title">%1$d shift(s) waiting on you</string>
+    <string name="time_waiting_card_body">Crew hours don\'t count towards pay or job cost until approved.</string>
+</resources>

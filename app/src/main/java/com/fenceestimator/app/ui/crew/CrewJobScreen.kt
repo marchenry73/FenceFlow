@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
@@ -216,9 +218,41 @@ fun CrewJobScreen(
         workdayHours = (crewProfile.workdayHours - crewProfile.breakHoursPerDay).coerceAtLeast(1.0)
     )
 
+    val otherClock by viewModel.otherClock.collectAsState()
+    otherClock?.let { asked ->
+        val day = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.SHORT)
+        val since = java.util.Date(asked.since)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewModel.keepOtherClock() },
+            title = { Text(stringResource(R.string.crew_other_clock_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.crew_other_clock_body,
+                        asked.name.ifBlank { stringResource(R.string.crew_clock_others_no_name) },
+                        asked.jobName.ifBlank { stringResource(R.string.crew_other_clock_another_job) },
+                        day.format(since) + "  " +
+                            java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(since)
+                    ),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                )
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.endOtherAndStart() }) {
+                    Text(stringResource(R.string.crew_other_clock_switch))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.keepOtherClock() }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
     Scaffold(
         topBar = topBar,
-        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) }
+        snackbarHost = {androidx.compose.material3.SnackbarHost(snackbarHostState) }
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxWidth().padding(padding),

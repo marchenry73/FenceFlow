@@ -728,12 +728,12 @@ fun JobsListScreen(
                         ) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(
-                                    "${pendingHours.size} shift(s) waiting on you",
+                                    stringResource(R.string.time_waiting_card_title, pendingHours.size),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Text(
-                                    "Crew hours don't count towards pay or job cost until approved.",
+                                    stringResource(R.string.time_waiting_card_body),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )

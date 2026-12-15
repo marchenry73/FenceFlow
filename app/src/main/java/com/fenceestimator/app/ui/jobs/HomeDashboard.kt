@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,11 +50,13 @@ import com.fenceestimator.app.data.HomeCard
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.PaymentRecord
+import com.fenceestimator.app.ui.components.DayText
 import com.fenceestimator.app.ui.components.EmptyState
 import com.fenceestimator.app.ui.components.LocalEntitlements
 import com.fenceestimator.app.ui.components.LockedNote
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.label
+import com.fenceestimator.app.ui.components.rememberDayText
 import com.fenceestimator.app.data.PaymentStatus
 import com.fenceestimator.app.data.isWon
 import com.fenceestimator.app.estimate.JobSchedule
@@ -183,9 +186,9 @@ private fun GreetingRow(ownerName: String) {
         else      -> if (first.isBlank()) stringResource(R.string.home_good_evening)
                      else stringResource(R.string.home_good_evening_named, first)
     }
-    // The device language for the day name, so a Spanish phone reads
-    // "sábado" without the app having to know every weekday in every tongue.
-    val dateLine = remember { SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date()) }
+    // The app's language, as the greeting above it. Not remembered: the screen
+    // can stay open past midnight.
+    val dateLine = rememberDayText(DayText.LONG).format(Date())
     Column {
         Text(greeting, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
@@ -482,7 +485,8 @@ private fun ThisWeek(
             .sortedBy { it.scheduledDate }
             .take(3)
     }
-    val dayFmt = remember { SimpleDateFormat("EEE d", Locale.getDefault()) }
+    val appLocale = LocalContext.current.resources.configuration.locales[0]
+    val dayFmt = remember(appLocale) { SimpleDateFormat("EEE d", appLocale) }
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,

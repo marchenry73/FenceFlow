@@ -123,6 +123,14 @@ object ClockInIdentity {
         entries.filter { it.isRunning && it.id != mine?.id }.sortedBy { it.startedAt }
 
     /**
+     * [employeeId]'s shifts still running on a job other than [jobId], oldest
+     * first. Starting here with one of these open pays the same hours twice.
+     */
+    fun runningElsewhere(entries: List<TimeEntry>, employeeId: Long, jobId: Long): List<TimeEntry> =
+        entries.filter { it.isRunning && it.employeeId == employeeId && it.jobId != jobId }
+            .sortedBy { it.startedAt }
+
+    /**
      * Who may be clocked in by name from this phone: still on the crew, not
      * switched off ([Employee.canClockIn]), not already on the clock here, and
      * able to be sent ([canBeSentAsWorker]). Not [clockedFor], who has the big

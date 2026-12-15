@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 /**
  * Whether the review dialog's times differ from what the clock recorded.
@@ -45,6 +46,54 @@ fun shiftTimesMoved(entry: TimeEntry, newStartedAt: Long?, newEndedAt: Long?): B
     fun minute(value: Long?): Long? = value?.floorDiv(60_000L)
     return minute(newStartedAt) != minute(entry.startedAt) ||
         minute(newEndedAt) != minute(entry.endedAt)
+}
+
+/** "15:30" on the day of [sameDayAs], or null when [text] is not a time of day. */
+fun timeOnDay(text: String, sameDayAs: Long): Long? {
+    val (hour, minute) = hourAndMinute(text) ?: return null
+    return Calendar.getInstance().apply {
+        timeInMillis = sameDayAs
+        set(Calendar.HOUR_OF_DAY, hour)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+}
+
+private fun hourAndMinute(text: String): Pair<Int, Int>? {
+    val parts = text.split(":")
+    if (parts.size != 2) return null
+    val hour = parts[0].trim().toIntOrNull() ?: return null
+    val minute = parts[1].trim().toIntOrNull() ?: return null
+    return if (hour in 0..23 && minute in 0..59) hour to minute else null
+}
+
+/**
+ * The finish the review dialog means by [endText], for a shift starting at
+ * [newStart]. Null when there is none.
+ *
+ * Left as it was, it is the recorded finish, day included. Changed, it is the
+ * first time the clock says that after the start. It used to land on the day of
+ * the recorded finish, so a clock forgotten from Monday 7:00 to Tuesday 8:00 and
+ * corrected to 15:30 became Tuesday 15:30, a longer shift than the wrong one.
+ *
+ * A finish before the start is the next morning only when that is a believable
+ * night's work, or no later than the clock recorded. Otherwise it is a typing
+ * mistake, and 23 hours must not be what it turns into.
+ */
+fun correctedEnd(entry: TimeEntry, newStart: Long?, endText: String): Long? {
+    val recorded = entry.endedAt ?: return null
+    val typed = hourAndMinute(endText) ?: return null
+    val was = Calendar.getInstance().apply { timeInMillis = recorded }
+    if (typed == was.get(Calendar.HOUR_OF_DAY) to was.get(Calendar.MINUTE)) {
+        return recorded - recorded.mod(60_000L)
+    }
+    val start = newStart ?: return timeOnDay(endText, recorded)
+    timeOnDay(endText, start)?.takeIf { it > start }?.let { return it }
+    val nextDay = Calendar.getInstance().apply { timeInMillis = start; add(Calendar.DAY_OF_YEAR, 1) }
+    return timeOnDay(endText, nextDay.timeInMillis)?.takeIf {
+        it <= recorded || it - start <= ShiftReview.LONG_SHIFT_HOURS * 3_600_000
+    }
 }
 
 class TimeApprovalViewModel(

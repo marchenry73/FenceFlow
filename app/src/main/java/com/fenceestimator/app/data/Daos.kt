@@ -614,6 +614,10 @@ interface TimeEntryDao {
     @Query("SELECT * FROM time_entries WHERE jobId = :jobId AND endedAt IS NULL")
     suspend fun runningForJob(jobId: Long): List<TimeEntry>
 
+    /** This person's open shifts, on whichever job. */
+    @Query("SELECT * FROM time_entries WHERE employeeId = :employeeId AND endedAt IS NULL")
+    suspend fun runningForEmployee(employeeId: Long): List<TimeEntry>
+
     @Query("SELECT * FROM time_entries WHERE id = :id AND endedAt IS NULL")
     suspend fun getRunning(id: Long): TimeEntry?
 

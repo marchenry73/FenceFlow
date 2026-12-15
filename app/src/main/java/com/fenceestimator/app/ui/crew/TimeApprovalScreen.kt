@@ -46,9 +46,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.TimeEntry
 import com.fenceestimator.app.estimate.ShiftReview
+import com.fenceestimator.app.ui.components.DayText
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.currentApp
+import com.fenceestimator.app.ui.components.rememberDayText
 import com.fenceestimator.app.ui.components.resolve
 import com.fenceestimator.app.ui.theme.Space
 import java.text.SimpleDateFormat
@@ -115,9 +117,10 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
     val approvingAll by viewModel.approvingAll.collectAsState()
     // The shifts as they were when the question was asked, not as they are later.
     var approvingShown by remember { mutableStateOf<List<TimeEntry>?>(null) }
+    val day = rememberDayText(DayText.SHORT)
     val shiftLabel: (TimeEntry) -> String = { other ->
         val job = jobs.firstOrNull { it.id == other.jobId }?.customerName.orEmpty()
-        shiftTimesText(other) + if (job.isNotBlank()) " ($job)" else ""
+        shiftTimesText(other.startedAt, other.endedAt, day) + if (job.isNotBlank()) " ($job)" else ""
     }
 
     Scaffold(
@@ -125,7 +128,7 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResource(R.string.time_hours_to_approve)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
                 }
             )
         },
@@ -134,7 +137,7 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
         if (!session.canApproveTime) {
             Column(Modifier.fillMaxSize().padding(padding).padding(Space.xl)) {
                 Text(
-                    "You don't have \"Approve crew hours\". Ask an owner if you should.",
+                    stringResource(R.string.time_no_permission),
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
@@ -201,7 +204,7 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
             if (pending.isEmpty()) {
                 item {
                     Text(
-                        "Nothing waiting. Hours appear here when the crew clock out.",
+                        stringResource(R.string.time_nothing_waiting),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -231,7 +234,8 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
             items(pending, key = { it.id }) { entry ->
                 PendingShiftCard(
                     entry = entry,
-                    who = employees.firstOrNull { it.id == entry.employeeId }?.name ?: "Unassigned",
+                    who = employees.firstOrNull { it.id == entry.employeeId }?.name
+                        ?: stringResource(R.string.jd_unassigned),
                     jobName = jobs.firstOrNull { it.id == entry.jobId }?.customerName.orEmpty(),
                     isOwn = ownShift(entry),
                     overlapsWith = overlaps?.get(entry.syncId)?.let(shiftLabel),
@@ -343,7 +347,7 @@ private fun SyncBlockedShiftCard(
     onFix: () -> Unit,
     onDiscard: () -> Unit
 ) {
-    val dayFormat = remember { SimpleDateFormat("EEE d MMM", Locale.US) }
+    val dayFormat = rememberDayText(DayText.SHORT)
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
@@ -391,7 +395,7 @@ private fun DisputedShiftCard(
     who: String?,
     jobName: String
 ) {
-    val dayFormat = remember { SimpleDateFormat("EEE d MMM", Locale.US) }
+    val dayFormat = rememberDayText(DayText.SHORT)
     val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.US) }
     fun at(millis: Long?): String = millis?.let { timeFormat.format(Date(it)) }.orEmpty()
 
@@ -534,8 +538,7 @@ private fun PendingShiftCard(
     overlapsWith: String?,
     onReview: () -> Unit
 ) {
-    val dayFormat = remember { SimpleDateFormat("EEE d MMM", Locale.US) }
-    val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.US) }
+    val dayFormat = rememberDayText(DayText.SHORT)
     // A shift this long is nearly always a clock left running overnight, and
     // it is the single most expensive mistake to wave through.
     val suspiciouslyLong = entry.hours > ShiftReview.LONG_SHIFT_HOURS
@@ -571,7 +574,7 @@ private fun PendingShiftCard(
             }
             if (isOwn) {
                 Text(
-                    "Your own shift. Someone else has to sign this one off.",
+                    stringResource(R.string.time_own_shift),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -584,13 +587,13 @@ private fun PendingShiftCard(
                 )
             }
             Text(
-                dayFormat.format(Date(entry.startedAt)) + "  " +
-                    timeFormat.format(Date(entry.startedAt)) + " - " +
-                    (entry.endedAt?.let { timeFormat.format(Date(it)) } ?: "still running"),
+                shiftTimesText(
+                    entry.startedAt, entry.endedAt, dayFormat, stringResource(R.string.time_still_running)
+                ),
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                "%.2f hours".format(entry.hours) +
+                stringResource(R.string.time_hours_amount, "%.2f".format(entry.hours)) +
                     // No figure at all on a shift that has been sent back --
                     // claimedCost is zero for one (see TimeEntry.claimedCost),
                     // and "8.00 hours  =  $0.00" reads as a pay error rather
@@ -623,7 +626,7 @@ private fun PendingShiftCard(
                         tint = MaterialTheme.colorScheme.onErrorContainer
                     )
                     Text(
-                        "  Over ${ShiftReview.LONG_SHIFT_HOURS.toInt()} hours -- check the clock wasn't left running.",
+                        "  " + stringResource(R.string.time_long_shift, ShiftReview.LONG_SHIFT_HOURS.toInt()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
@@ -648,6 +651,7 @@ private fun ReviewShiftDialog(
     onReject: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val day = rememberDayText(DayText.SHORT)
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.US) }
     var startText by remember { mutableStateOf(timeFormat.format(Date(entry.startedAt))) }
     var endText by remember {
@@ -655,26 +659,12 @@ private fun ReviewShiftDialog(
     }
     var note by remember { mutableStateOf("") }
 
-    fun parsed(text: String, sameDayAs: Long): Long? {
-        val parts = text.split(":")
-        if (parts.size != 2) return null
-        val hour = parts[0].trim().toIntOrNull() ?: return null
-        val minute = parts[1].trim().toIntOrNull() ?: return null
-        if (hour !in 0..23 || minute !in 0..59) return null
-        val cal = java.util.Calendar.getInstance().apply {
-            timeInMillis = sameDayAs
-            set(java.util.Calendar.HOUR_OF_DAY, hour)
-            set(java.util.Calendar.MINUTE, minute)
-            set(java.util.Calendar.SECOND, 0)
-            set(java.util.Calendar.MILLISECOND, 0)
-        }
-        return cal.timeInMillis
-    }
-
-    val newStart = parsed(startText, entry.startedAt)
-    val newEnd = entry.endedAt?.let { parsed(endText, it) }
+    val newStart = timeOnDay(startText, entry.startedAt)
+    val newEnd = correctedEnd(entry, newStart, endText)
     val timesValid = newStart != null && newEnd != null && newEnd > newStart
-    val correctedHours = if (timesValid) (newEnd!! - newStart!!) / 3_600_000.0 else entry.hours
+    // Priced by the shift's own rule, so a recorded break comes off here as it
+    // does on the card and in the pay.
+    val corrected = if (timesValid) entry.copy(startedAt = newStart!!, endedAt = newEnd) else entry
     // A correction is a different act from an approval: it goes to the server
     // through correct_time_entry, it is recorded against the person who made
     // it, and the crew member reads the reason. So the note stops being
@@ -689,7 +679,10 @@ private fun ReviewShiftDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.time_review_shift)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.row)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Space.row)
+            ) {
                 // First thing in the dialog, above the times and well above
                 // the Approve button. Approving anyway is legitimate -- the
                 // office may be right and the crew member wrong -- so this
@@ -718,8 +711,7 @@ private fun ReviewShiftDialog(
                     )
                 }
                 Text(
-                    "Correct the times if the clock ran through a break or was left " +
-                        "running, then approve. Approving is what makes these hours count.",
+                    stringResource(R.string.time_review_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -741,14 +733,19 @@ private fun ReviewShiftDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                // The fields hold no day, so which day the finish falls on is said here.
                 Text(
-                    "%.2f hours".format(correctedHours) +
-                        if (entry.hourlyRate > 0.0) "  =  " + Money.format(correctedHours * entry.hourlyRate) else "",
+                    shiftTimesText(corrected.startedAt, corrected.endedAt, day),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    stringResource(R.string.time_hours_amount, "%.2f".format(corrected.hours)) +
+                        if (entry.hourlyRate > 0.0) "  =  " + Money.format(corrected.claimedCost) else "",
                     style = MaterialTheme.typography.titleMedium
                 )
                 if (!timesValid) {
                     Text(
-                        "Enter both times as HH:mm, with the end after the start.",
+                        stringResource(R.string.time_times_invalid),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -800,9 +797,21 @@ private fun ReviewShiftDialog(
     )
 }
 
-/** "Tue 8 Dec  7:00 AM - 3:30 PM", as on the cards. */
-private fun shiftTimesText(entry: TimeEntry): String {
+/**
+ * "Tue, Dec 8  7:00 AM - 3:30 PM". A finish on another day says which: a clock
+ * left running for 25 hours read "7:00 AM - 8:00 AM".
+ */
+internal fun shiftTimesText(
+    startedAt: Long,
+    endedAt: Long?,
+    day: SimpleDateFormat,
+    stillRunning: String = ""
+): String {
     val time = SimpleDateFormat("h:mm a", Locale.US)
-    return SimpleDateFormat("EEE d MMM", Locale.US).format(Date(entry.startedAt)) + "  " +
-        time.format(Date(entry.startedAt)) + " - " + entry.endedAt?.let { time.format(Date(it)) }.orEmpty()
+    val startDay = day.format(Date(startedAt))
+    val end = endedAt?.let {
+        val endDay = day.format(Date(it))
+        (if (endDay == startDay) "" else "$endDay  ") + time.format(Date(it))
+    } ?: stillRunning
+    return startDay + "  " + time.format(Date(startedAt)) + " - " + end
 }

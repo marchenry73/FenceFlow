@@ -1679,6 +1679,23 @@ class Repository(private val db: AppDatabase) {
         }
     }
 
+    /** [employeeId]'s shifts still running on another job than [jobId]. */
+    suspend fun runningElsewhere(employeeId: Long, jobId: Long): List<TimeEntry> =
+        com.fenceestimator.app.cloud.ClockInIdentity.runningElsewhere(
+            timeEntryDao.runningForEmployee(employeeId), employeeId, jobId
+        )
+
+    /**
+     * Moves [employeeId]'s clock to this job: ends what they have running on
+     * other jobs and starts here, both or neither.
+     */
+    suspend fun switchClock(jobId: Long, employeeId: Long, hourlyRate: Double): TimeEntry = guardWrite("switchClock") {
+        db.withTransaction {
+            runningElsewhere(employeeId, jobId).forEach { clockOut(it.id) }
+            clockIn(jobId, employeeId, hourlyRate)
+        }
+    }
+
     /** Ends every shift still running on a job: the fence is built, so nobody is on the clock there. */
     suspend fun clockOutEveryone(jobId: Long) = guardWrite("clockOutEveryone") {
         timeEntryDao.runningForJob(jobId).forEach { clockOut(it.id) }

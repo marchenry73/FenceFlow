@@ -516,10 +516,9 @@ private fun CatalogRow(
                     Text(
                         stringResource(
                             R.string.cat_price_confirmed_on,
-                            remember(item.lastUpdated) {
-                                java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.getDefault())
-                                    .format(java.util.Date(item.lastUpdated))
-                            }
+                            com.fenceestimator.app.ui.components.rememberDayText(
+                                com.fenceestimator.app.ui.components.DayText.DATE
+                            ).format(java.util.Date(item.lastUpdated))
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

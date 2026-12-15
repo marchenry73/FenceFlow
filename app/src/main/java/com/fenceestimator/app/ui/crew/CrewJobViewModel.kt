@@ -16,6 +16,7 @@ import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.ui.components.UiMessage
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -166,7 +167,7 @@ class CrewJobViewModel(
             )
             when (result) {
                 is ClockInIdentity.Result.Resolved ->
-                    repository.clockIn(jobId, result.employeeId, result.hourlyRate)
+                    startOrAsk(result.employeeId, result.hourlyRate)
                 ClockInIdentity.Result.NoIdentity ->
                     _message.tryEmit(UiMessage(R.string.crew_clock_in_no_identity))
             }
@@ -182,8 +183,57 @@ class CrewJobViewModel(
         if (now.isGuestDemo || !now.canApproveTime) return
         viewModelScope.launch {
             val person = employees.value.firstOrNull { it.id == employeeId } ?: return@launch
-            repository.clockIn(jobId, person.id, person.hourlyRate)
+            startOrAsk(person.id, person.hourlyRate)
         }
+    }
+
+    /** Somebody about to start here whose clock still runs on another job. */
+    data class OtherClock(
+        val employeeId: Long,
+        val hourlyRate: Double,
+        val name: String,
+        /** Blank when that job has no name, or is no longer on this phone. */
+        val jobName: String,
+        val since: Long
+    )
+
+    private val _otherClock = MutableStateFlow<OtherClock?>(null)
+
+    /** Set while the screen must ask before starting a second clock. */
+    val otherClock: StateFlow<OtherClock?> = _otherClock
+
+    /**
+     * Starts the clock, unless this person is still on it at another job. Two
+     * open shifts are the same hours paid twice, so that one is asked about.
+     */
+    private suspend fun startOrAsk(employeeId: Long, hourlyRate: Double) {
+        val elsewhere = repository.runningElsewhere(employeeId, jobId)
+        if (elsewhere.isEmpty()) {
+            repository.clockIn(jobId, employeeId, hourlyRate)
+            return
+        }
+        _otherClock.value = OtherClock(
+            employeeId = employeeId,
+            hourlyRate = hourlyRate,
+            name = employees.value.firstOrNull { it.id == employeeId }?.name.orEmpty(),
+            jobName = elsewhere.map { it.jobId }.distinct()
+                .mapNotNull { repository.getJob(it)?.customerName?.takeIf(String::isNotBlank) }
+                .joinToString(", "),
+            since = elsewhere.first().startedAt
+        )
+    }
+
+    /** The answer "end that one and start here". */
+    fun endOtherAndStart() {
+        val asked = _otherClock.value ?: return
+        _otherClock.value = null
+        if (session.state.value.isGuestDemo) return
+        viewModelScope.launch { repository.switchClock(jobId, asked.employeeId, asked.hourlyRate) }
+    }
+
+    /** The answer "leave it": the other clock keeps running and none starts here. */
+    fun keepOtherClock() {
+        _otherClock.value = null
     }
 
     /** Ends shift [entryId] -- the one shown beside the button, never "whichever runs on this job". */
