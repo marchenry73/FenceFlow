@@ -2507,7 +2507,14 @@ object EntitySync {
             // See catalogRowIsOwed for the rule, and for why it asks about this
             // row's own sync id first.
             catalogRowIsOwed(item.lastUpdated, held != null, held?.updatedAtMillis() ?: 0L, heldUnderAnotherId)
-        }.map { it.toCloudItem(companyId, it.manufacturerId?.let { id -> supplierSyncById[id] }) }
+        }.map {
+            CloudMaterialItem(
+                companyId, it.syncId, it.name, it.category.name, it.role.name,
+                it.fenceType.name, it.colorOrFinish, it.unit, it.unitPrice,
+                it.taxable, it.coversFt, it.isActive, it.sourceDoc,
+                heightFt = it.heightFt
+            ).copy(manufacturerSyncId = it.manufacturerId?.let { id -> supplierSyncById[id] })
+        }
 
         // The rows whose person chose "no supplier" over one the cloud names and
         // this phone holds: the only ones that say null out loud.
@@ -2956,7 +2963,9 @@ object EntitySync {
                         markupPercent = row.markupPercent,
                         discountPercent = row.discountPercent,
                         sortOrder = row.sortOrder,
-                        updatedAt = row.updatedAtMillis()
+                        updatedAt = row.updatedAtMillis(),
+                        // Its mark was about the row it was; this one starts unknown.
+                        cloudBase = null
                     )
                 )
                 added++
@@ -3109,47 +3118,40 @@ object EntitySync {
                 // With a mark (CatalogBase.kt, money phones only) the clock is
                 // not asked: the cloud's values arrive except in the columns
                 // changed here. Decided on the row as it is now.
+                @Suppress("NAME_SHADOWING")
+                fun theirsOver(existing: MaterialItem) = existing.copy(
+                    name = row.name,
+                    category = category,
+                    role = role,
+                    fenceType = fenceType,
+                    colorOrFinish = row.colorOrFinish,
+                    unit = row.unit,
+                    // material_items_crew carries no unit_price column
+                    // at all, so a DENIED pull would otherwise decode
+                    // CloudMaterialItem's bare 0.0 and wipe the real
+                    // price this phone already has cached.
+                    unitPrice = if (scope == MoneyScope.ALLOWED) row.unitPrice else existing.unitPrice,
+                    taxable = row.taxable,
+                    coversFt = row.coversFt,
+                    heightFt = row.heightFt,
+                    isActive = row.isActive,
+                    sourceDoc = row.sourceDoc,
+                    manufacturerId = supplierFromCloud(
+                        row.manufacturerSyncId, supplierIdBySync, existing.manufacturerId
+                    ),
+                    lastUpdated = row.updatedAtMillis()
+                )
                 if (scope == MoneyScope.ALLOWED && catalogChangedHere(existing, supplierSyncById) != null) {
                     val changed = repository.updateMaterialItemFromCloud(row.syncId) { now ->
-                        val theirs = now.copy(
-                            name = row.name, category = category, role = role, fenceType = fenceType,
-                            colorOrFinish = row.colorOrFinish, unit = row.unit, unitPrice = row.unitPrice,
-                            taxable = row.taxable, coversFt = row.coversFt, heightFt = row.heightFt,
-                            isActive = row.isActive, sourceDoc = row.sourceDoc,
-                            manufacturerId = supplierFromCloud(row.manufacturerSyncId, supplierIdBySync, now.manufacturerId),
-                            lastUpdated = row.updatedAtMillis()
-                        )
                         if (catalogChangedHere(now, supplierSyncById) == null) null
-                        else catalogKeepingEdits(now, theirs, row, supplierSyncById)
+                        else catalogKeepingEdits(now, theirsOver(now), row, supplierSyncById)
                     }
                     if (changed) added++
                     return@forEach
                 }
                 if (row.updatedAtMillis() > existing.lastUpdated) {
-                    repository.updateMaterialItemFromCloud(
-                        existing.copy(
-                            name = row.name,
-                            category = category,
-                            role = role,
-                            fenceType = fenceType,
-                            colorOrFinish = row.colorOrFinish,
-                            unit = row.unit,
-                            // material_items_crew carries no unit_price column
-                            // at all, so a DENIED pull would otherwise decode
-                            // CloudMaterialItem's bare 0.0 and wipe the real
-                            // price this phone already has cached.
-                            unitPrice = if (scope == MoneyScope.ALLOWED) row.unitPrice else existing.unitPrice,
-                            taxable = row.taxable,
-                            coversFt = row.coversFt,
-                            heightFt = row.heightFt,
-                            isActive = row.isActive,
-                            sourceDoc = row.sourceDoc,
-                            manufacturerId = supplierFromCloud(
-                                row.manufacturerSyncId, supplierIdBySync, existing.manufacturerId
-                            ),
-                            lastUpdated = row.updatedAtMillis()
-                        )
-                    )
+                    // Any mark still here predates this copy, so it goes.
+                    repository.updateMaterialItemFromCloud(theirsOver(existing).copy(cloudBase = null))
                     added++
                 } else if (existing.lastUpdated == row.updatedAtMillis()) {
                     // Not newer, and nothing typed here since this phone took the

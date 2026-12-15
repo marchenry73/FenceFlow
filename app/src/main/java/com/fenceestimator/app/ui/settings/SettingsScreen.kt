@@ -1257,7 +1257,7 @@ fun SettingsScreen(
     editingTier?.let { tier ->
         EditTierDialog(
             tier = tier,
-            onSave = { viewModel.saveTier(it); editingTier = null },
+            onSave = { viewModel.saveTier(it, opened = tier); editingTier = null },
             onDelete = { viewModel.deleteTier(tier); editingTier = null },
             onDismiss = { editingTier = null }
         )

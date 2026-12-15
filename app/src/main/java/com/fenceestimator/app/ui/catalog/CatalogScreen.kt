@@ -377,7 +377,7 @@ fun CatalogScreen(onBack: () -> Unit) {
         EditItemDialog(
             item = item,
             manufacturers = manufacturers,
-            onSave = { viewModel.saveItem(it); editingItem = null },
+            onSave = { viewModel.saveItem(it, opened = item); editingItem = null },
             onDelete = { viewModel.deleteItem(item); editingItem = null },
             onDuplicateForManufacturer = { copy -> viewModel.saveItem(copy); editingItem = null },
             onDismiss = { editingItem = null }

@@ -150,17 +150,16 @@ internal fun catalogKeepingEdits(
     supplierSyncById: Map<Long, String>
 ): MaterialItem {
     val kept = catalogChangedHere(mine, supplierSyncById).orEmpty()
-    val merged = cloud.takeColumns(mine, kept)
-    // A supplier the cloud names and this phone does not hold yet stays as it
-    // is here, and is written down as agreed: otherwise, once it arrives, the
-    // phone's old one would read as a choice made here and be sent over it.
-    var base = catalogSnapshot(cloudRow)
-    if (cloudRow.manufacturerSyncId != null && cloudRow.manufacturerSyncId !in supplierSyncById.values) {
-        base = JsonObject(base + (SUPPLIER to catalogSnapshot(merged, supplierSyncById).getValue(SUPPLIER)))
-    }
-    return merged.copy(
+    // The two agreed on a supplier before (that is what the mark says), so a
+    // cloud row with none means the office cleared it, not "never uploaded".
+    val theirs = if (cloudRow.manufacturerSyncId == null) cloud.copy(manufacturerId = null) else cloud
+    // The mark is the cloud's row AS THIS PHONE CAN HOLD IT. A category only a
+    // newer version knows is MISC here, and a supplier that has not arrived yet
+    // is still the old one: measured against the raw row, either would read as
+    // a change made here and be sent over the office's.
+    return theirs.takeColumns(mine, kept).copy(
         lastUpdated = if (kept.isEmpty()) cloudRow.updatedAtMillis() else mine.lastUpdated,
-        cloudBase = encodeSnapshot(base)
+        cloudBase = encodeSnapshot(catalogSnapshot(theirs, supplierSyncById))
     )
 }
 
@@ -172,29 +171,31 @@ internal fun tierKeepingEdits(mine: PricingTier, cloud: PricingTier, cloudRow: C
     )
 }
 
+/** The columns a person left as their window showed them. */
+private fun untouched(typed: JsonObject, opened: JsonObject): Set<String> =
+    typed.keys.filterTo(HashSet()) { typed[it] == opened[it] }
+
 /**
- * The columns a person's save should take from [now] rather than from the copy
- * they edited: the ones the cloud moved while the window was open (the mark
- * moved under them) and that the person did not touch. Their copy still holds
- * the old value of those, and saving it would read as a change made here.
+ * A person's save of [this] over [now], the row as it is at that moment. What
+ * they changed since [opened], the copy their window showed, is theirs; the
+ * rest comes from [now], because a sync may have moved it under the window.
+ * The sync's own bookkeeping (id, mark, clock) is always the row's, not the
+ * window's.
+ *
+ * A price and the word on where it came from go together: "Confirmed", ticked
+ * beside a price that has changed since, would vouch for one nobody looked at.
  */
-private fun movedUnderTheWindow(opened: String?, current: String?, mine: JsonObject): Set<String> {
-    val was = baseOf(opened) ?: return emptySet()
-    val isNow = baseOf(current) ?: return emptySet()
-    return isNow.keys.filterTo(HashSet()) { it in was && was[it] != isNow[it] && mine[it] == was[it] }
+internal fun MaterialItem.savedOver(now: MaterialItem?, opened: MaterialItem, supplierSyncById: Map<Long, String>): MaterialItem {
+    if (now == null) return this
+    val left = untouched(catalogSnapshot(this, supplierSyncById), catalogSnapshot(opened, supplierSyncById)).toMutableSet()
+    if ("unit_price" in left && now.unitPrice != opened.unitPrice) left += "source_doc"
+    return takeColumns(now, left).copy(syncId = now.syncId, cloudBase = now.cloudBase, lastUpdated = now.lastUpdated)
 }
 
-/** A person's save of [this] over [now], the row as it is at that moment. See [movedUnderTheWindow]. */
-internal fun MaterialItem.savedOver(now: MaterialItem?, supplierSyncById: Map<Long, String>): MaterialItem {
-    if (now == null || cloudBase == now.cloudBase) return this
-    val moved = movedUnderTheWindow(cloudBase, now.cloudBase, catalogSnapshot(this, supplierSyncById))
-    return takeColumns(now, moved).copy(cloudBase = now.cloudBase)
-}
-
-internal fun PricingTier.savedOver(now: PricingTier?): PricingTier {
-    if (now == null || cloudBase == now.cloudBase) return this
-    val moved = movedUnderTheWindow(cloudBase, now.cloudBase, tierSnapshot(this))
-    return takeColumns(now, moved).copy(cloudBase = now.cloudBase)
+internal fun PricingTier.savedOver(now: PricingTier?, opened: PricingTier): PricingTier {
+    if (now == null) return this
+    return takeColumns(now, untouched(tierSnapshot(this), tierSnapshot(opened)))
+        .copy(syncId = now.syncId, cloudBase = now.cloudBase, updatedAt = now.updatedAt)
 }
 
 /** The mark to write when the phone's copy and the cloud's are found equal; null to leave things alone. */

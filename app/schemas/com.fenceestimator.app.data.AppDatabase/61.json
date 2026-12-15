@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 61,
-    "identityHash": "1debf25ac923e58df1857f3b0ea393bb",
+    "identityHash": "f207fe025fd524803c0b2afcca6a3ddb",
     "entities": [
       {
         "tableName": "jobs",
@@ -860,7 +860,7 @@
       },
       {
         "tableName": "material_items",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `category` TEXT NOT NULL, `role` TEXT NOT NULL, `fenceType` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `unitPrice` REAL NOT NULL, `taxable` INTEGER NOT NULL, `coversFt` REAL, `colorOrFinish` TEXT NOT NULL, `manufacturerId` INTEGER, `isActive` INTEGER NOT NULL, `lastUpdated` INTEGER NOT NULL, `sourceDoc` TEXT NOT NULL, `heightFt` REAL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `category` TEXT NOT NULL, `role` TEXT NOT NULL, `fenceType` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `unitPrice` REAL NOT NULL, `taxable` INTEGER NOT NULL, `coversFt` REAL, `colorOrFinish` TEXT NOT NULL, `manufacturerId` INTEGER, `isActive` INTEGER NOT NULL, `lastUpdated` INTEGER NOT NULL, `sourceDoc` TEXT NOT NULL, `cloudBase` TEXT, `heightFt` REAL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -951,6 +951,12 @@
             "columnName": "sourceDoc",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "cloudBase",
+            "columnName": "cloudBase",
+            "affinity": "TEXT",
+            "notNull": false
           },
           {
             "fieldPath": "heightFt",
@@ -1178,7 +1184,7 @@
       },
       {
         "tableName": "pricing_tiers",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `name` TEXT NOT NULL, `laborRatePerFt` REAL NOT NULL, `laborFlatFee` REAL NOT NULL, `markupPercent` REAL NOT NULL, `discountPercent` REAL NOT NULL, `sortOrder` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `syncId` TEXT NOT NULL, `name` TEXT NOT NULL, `laborRatePerFt` REAL NOT NULL, `laborFlatFee` REAL NOT NULL, `markupPercent` REAL NOT NULL, `discountPercent` REAL NOT NULL, `sortOrder` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `cloudBase` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -1233,6 +1239,12 @@
             "columnName": "updatedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "cloudBase",
+            "columnName": "cloudBase",
+            "affinity": "TEXT",
+            "notNull": false
           }
         ],
         "primaryKey": {
@@ -2997,7 +3009,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1debf25ac923e58df1857f3b0ea393bb')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f207fe025fd524803c0b2afcca6a3ddb')"
     ]
   }
 }

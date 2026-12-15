@@ -1026,6 +1026,14 @@ data class MaterialItem(
     val lastUpdated: Long = System.currentTimeMillis(),
     val sourceDoc: String = "",
     /**
+     * What this phone and the cloud last both held for this item (JSON, the
+     * columns as they are sent; see CatalogBase.kt), so the sync sends only the
+     * columns changed here and the fetch leaves exactly those alone. Null:
+     * cannot tell, and the clock decides as before. A bookkeeping mark, never
+     * sent. Added by the 60 -> 61 migration ([SchemaV61]).
+     */
+    val cloudBase: String? = null,
+    /**
      * How tall this item is, in feet, when the catalog says so. Null = the row
      * does not say, which is every row until somebody fills it in.
      *
@@ -1048,15 +1056,7 @@ data class MaterialItem(
      * Last in the constructor with a default so no positional call moves; added
      * by the 48 -> 49 migration ([SchemaV49]).
      */
-    val heightFt: Float? = null,
-    /**
-     * What this phone and the cloud last both held for this item (JSON, the
-     * columns as they are sent; see CatalogBase.kt), so the sync sends only the
-     * columns changed here and the fetch leaves exactly those alone. Null:
-     * cannot tell, and the clock decides as before. A bookkeeping mark, never
-     * sent. Added by the 60 -> 61 migration ([SchemaV61]).
-     */
-    val cloudBase: String? = null
+    val heightFt: Float? = null
 )
 
 @Entity(

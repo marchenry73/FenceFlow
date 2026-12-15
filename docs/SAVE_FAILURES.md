@@ -127,8 +127,10 @@ Looked for after F2, as asked. The same "no mark, cloud overwrites" pull exists 
   phone's). A job the office touches between the job sync and the children's clock read holds that
   job's children back for a pass, and the pull of the same pass then overwrites the phone's
   unsent ticks with the cloud's copy. A narrow window, not reproduced, not changed.
-- Fine, and why: fence runs, pricing tiers and catalog rows (per-row clock compared with the cloud's
-  `updated_at`), line items and change orders (a `pendingPush` mark), payments (insert-only), field
+- **catalog rows and pricing tiers**: FIXED 15 December 2026 with a saved snapshot (`cloudBase`,
+  `CatalogBase.kt`): only the columns changed on the phone go up. As it was: whole rows by the clock,
+  so a price changed on one side and a name on the other could not both stand.
+- Fine, and why: fence runs (per-row clock compared with the cloud's `updated_at`), line items and change orders (a `pendingPush` mark), payments (insert-only), field
   changes (insert, then an update only for phones allowed to answer).
 
 ### F4. Where a failed save goes, and where it goes nowhere

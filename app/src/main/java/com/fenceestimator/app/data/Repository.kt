@@ -1065,13 +1065,14 @@ class Repository(private val db: AppDatabase) {
     /**
      * A person's save. Written over the row as it is now ([savedOver]): a price
      * the office changed while the window was open, and that the person did not
-     * touch, is not put back by the old copy the window held.
+     * touch, is not put back by the old copy the window held. [opened] is the
+     * item as the person was shown it.
      */
-    suspend fun updateMaterialItem(item: MaterialItem) = guardWrite("updateMaterialItem") {
+    suspend fun updateMaterialItem(typed: MaterialItem, opened: MaterialItem) = guardWrite("updateMaterialItem") {
         db.withTransaction {
             val suppliers = manufacturerDao.getAll().associate { it.id to it.syncId }
-            val row = item.savedOver(materialDao.getById(item.id), suppliers)
-            materialDao.update(row.copy(lastUpdated = clockAfter(item.lastUpdated)))
+            val item = typed.savedOver(materialDao.getById(typed.id), opened, suppliers)
+            materialDao.update(item.copy(lastUpdated = clockAfter(item.lastUpdated)))
         }
     }
     /**
@@ -1350,12 +1351,14 @@ class Repository(private val db: AppDatabase) {
     suspend fun deleteManufacturer(m: Manufacturer) = deleteSynced(m.syncId, "manufacturers") { manufacturerDao.delete(m) }
 
     fun observePricingTiers(): Flow<List<PricingTier>> = pricingTierDao.observeAll()
-    /** A user edit (including the initial creation of a new tier), so this phone's clock moves. */
-    suspend fun savePricingTier(tier: PricingTier): Long = guardWrite("savePricingTier") {
+    /**
+     * A user edit (including the initial creation of a new tier), so this phone's clock moves.
+     * [opened] is the tier as the person was shown it; see [updateMaterialItem].
+     */
+    suspend fun savePricingTier(typed: PricingTier, opened: PricingTier): Long = guardWrite("savePricingTier") {
         db.withTransaction {
-            // Over the row as it is now, as for a catalog item (updateMaterialItem).
-            val row = if (tier.id == 0L) tier.copy(cloudBase = null) else tier.savedOver(pricingTierDao.getById(tier.id))
-            val stamped = row.copy(updatedAt = clockAfter(tier.updatedAt))
+            val tier = if (typed.id == 0L) typed.copy(cloudBase = null) else typed.savedOver(pricingTierDao.getById(typed.id), opened)
+            val stamped = tier.copy(updatedAt = clockAfter(tier.updatedAt))
             if (stamped.id == 0L) pricingTierDao.insert(stamped) else { pricingTierDao.update(stamped); stamped.id }
         }
     }
