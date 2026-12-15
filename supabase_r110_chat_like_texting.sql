@@ -7,7 +7,7 @@
 -- emojis. Do everything that texting would be able to do."
 -- Needs supabase_r90_crew_chat.sql and supabase_r91_chat_people.sql first.
 --
--- NOT APPLIED. The order: this file, then the notify-crew-message edge
+-- APPLIED 2026-12-14. The order was: this file, then the notify-crew-message edge
 -- function, then the website and the app. Phones and pages from before it keep
 -- working: they send with the same names, and where a message is only a file
 -- they read a small sign such as a camera instead of words.
