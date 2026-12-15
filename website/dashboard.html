@@ -16956,6 +16956,20 @@ function openCatItemDialog(existing, forcedType){
   $('ci_sku_wrap').style.display = hasSku ? '' : 'none';
   if(hasSku) $('ci_sku').value = existing?.supplier_sku || '';
   syncCatHeightField();
+  // What every box held when the window opened, by the column it fills, so a save
+  // can send only what was changed (see saveCatItemDialog). Kept on the function,
+  // as saveCatItemDialog.newId is, so the pieces stay together.
+  openCatItemDialog.boxesNow = () => {
+    const ids = { name:'ci_name', fence_type:'ci_fence_type', category:'ci_category', role:'ci_role',
+      color_or_finish:'ci_color', unit:'ci_unit', unit_price:'ci_price', covers_ft:'ci_covers', taxable:'ci_taxable',
+      is_active:'ci_active', manufacturer_sync_id:'ci_manufacturer', supplier_unit_price:'ci_supplier', supplier_sku:'ci_sku' };
+    const now = {};
+    for (const [col, id] of Object.entries(ids)) {
+      now[col] = (col === 'taxable' || col === 'is_active') ? !!$(id).checked : String($(id).value ?? '');
+    }
+    return now;
+  };
+  openCatItemDialog.loaded = existing ? openCatItemDialog.boxesNow() : null;
   $('catItemDialogRetire').style.display = existing ? '' : 'none';
   $('catItemDialogMsg').className='msg'; $('catItemDialogMsg').textContent='';
   $('catItemOverlay').classList.add('on');
@@ -17015,6 +17029,28 @@ async function saveCatItemDialog(){
   const saveBtn = $('catItemDialogSave');
   if (saveBtn) saveBtn.disabled = true;
   try {
+  if (openCatItem && openCatItemDialog.loaded) {
+    // An item that exists: only the boxes changed since the window opened. The
+    // rest of this copy is as old as the page, and a price or supplier changed on
+    // a phone since would be put back by a save that was only about the name.
+    // The height (decided above) and the price flag go when they are in the row.
+    const was = openCatItemDialog.loaded, now = openCatItemDialog.boxesNow();
+    const changed = {};
+    for (const [k, v] of Object.entries(row)) {
+      if (k === 'sync_id') continue;
+      if (k === 'height_ft') { changed[k] = v; continue; }
+      if (k === 'source_doc') { if (v !== String(openCatItem.source_doc || '')) changed[k] = v; continue; }
+      if (k in was && was[k] !== now[k]) changed[k] = v;
+    }
+    if (Object.keys(changed).length) {
+      const why = notSavedWhy(await db.from('material_items').update(changed)
+        .eq('company_id', profile.company_id).eq('sync_id', openCatItem.sync_id).select('sync_id'));
+      if (why) { msg('catItemDialogMsg', why, 'err'); return; }
+    }
+    $('catItemOverlay').classList.remove('on'); msg('catItemDialogMsg', '');
+    await refreshCatalog();
+    return;
+  }
   const { error } = await db.from('material_items')
     .upsert({ ...row, company_id: profile.company_id }, { onConflict: 'company_id,sync_id' });
   // Postgres gives every refusal a code; without one no answer came back.
