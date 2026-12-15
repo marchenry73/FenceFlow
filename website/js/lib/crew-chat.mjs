@@ -18,6 +18,7 @@ import { BUCKET, MAX_FILES, whyNot, pathName, sizeText, lengthText, kindOf, prep
 const TEAM = 'team';
 const MAX = 2000;
 const PAGE = 200;
+const MOST = 1000;               // the server gives no more rows than this in one answer
 const EDIT_MS = 15 * 60000;      // the server's own limit (edit_crew_message)
 const LONGEST_RECORDING = 5 * 60000;
 
@@ -372,12 +373,15 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
       .eq('company_id', company());
     q = key === TEAM ? q.is('job_sync_id', null) : q.eq('job_sync_id', key);
     if (since) q = q.gte('sent_at', since);
-    const { data, error } = await q.order('sent_at', { ascending: false }).limit(since ? 1000 : PAGE);
+    const { data, error } = await q.order('sent_at', { ascending: false }).limit(since ? MOST : PAGE);
     if (turn !== loadSeq || key !== open) return; // another chat was opened meanwhile
     if (error) { note(tr('chatReadFailed')); return; }
     // Only its own complaint: "not sent" has to outlive the next look.
     if ($('chatMsg').textContent === tr('chatReadFailed')) note('');
-    messages = data.reverse();
+    const oldest = data[data.length - 1]?.sent_at;
+    // Opened up further back than one answer holds: what is older stays as it was read.
+    const before = data.length >= MOST ? messages.filter(m => m.sent_at < oldest) : [];
+    messages = [...before, ...data.reverse()];
     paintThread();
     if (toEnd) $('chatLines').scrollTop = $('chatLines').scrollHeight;
     const newest = messages[messages.length - 1];
@@ -728,7 +732,7 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
       await load(key, false);
     }
     const el = [...$('chatLines').children].find(x => x.dataset.id === id);
-    if (!el) return;
+    if (!el) { if (key === open) note(tr('chatGoneFar')); return; }
     el.scrollIntoView({ block: 'center' });
     el.classList.add('found');
     setTimeout(() => el.classList.remove('found'), 2000);

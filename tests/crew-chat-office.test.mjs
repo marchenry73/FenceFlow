@@ -43,7 +43,7 @@ function page(t) {
       remove: async paths => { server.removed.push(...paths); return {}; },
       createSignedUrls: async paths => ({ data: paths.map(path => ({ path, signedUrl: 'https://s/' + path })) }),
     }) },
-    from: () => { const q = { select: () => q, eq: () => q, is: () => q, order: () => q, limit: async () => ({ data: [...server.rows] }) }; return q; },
+    from: () => { const q = { select: () => q, eq: () => q, is: () => q, lt: () => q, gte: () => q, order: () => q, limit: async () => ({ data: [...server.rows] }) }; return q; },
     channel: () => { const c = { on: () => c, subscribe: () => c }; return c; }, removeChannel() {},
   };
   let shown = null;
@@ -218,6 +218,22 @@ test('a message that fails after its chat was left says so, waits there, and is 
   assert.deepEqual(p.server.removed, []);
   await p.open('team'); await p.open(JOB);
   assert.equal(p.$('chatText').value, '', 'it is put back once');
+});
+test('a chat opened back past what one answer holds keeps its oldest messages when it looks again', async t => {
+  const p = page(t);
+  const row = n => ({ id: 'm' + n, job_sync_id: JOB, sender_id: 'cal', sender_name: 'Cal', body: 'said ' + n + '.', sent_at: new Date(Date.UTC(2026, 0, 1) + n * 1000).toISOString() });
+  const rows = (from, to) => Array.from({ length: to - from }, (_, i) => row(to - 1 - i)); // newest first
+  p.server.rows = rows(100, 1100);
+  await p.chat.start(); await p.open(JOB);
+  p.server.rows = rows(50, 100);
+  p.$('chatOlder').on.click(); await tick();
+  assert.match(p.$('chatLines').innerHTML, /said 50\./);
+  p.server.rows = rows(101, 1101);
+  p.chat.opened(); await tick(); await tick();
+  const html = p.$('chatLines').innerHTML;
+  assert.match(html, /said 50\./);
+  assert.match(html, /said 1100\./);
+  assert.equal(html.split('said 100.').length, 2, 'and none twice');
 });
 test('a program, an empty file and one over 25 MB are refused by name', async t => {
   const p = page(t); await p.chat.start(); await p.open(JOB);
