@@ -16,7 +16,7 @@
 - [x] (71af028d, 858d6a10, a661) The office's catalog item and pricing tier windows saved every box from the copy loaded with the page, so a price changed on a phone since was put back by a save that was only about the name. Now only the changed boxes go. Website only, NOT LIVE. Not seen in a browser.
 - [x] (ApprovedShiftResendTest) docs/SAVE_FAILURES.md F5: a crew phone re-sent its own approved shifts with the approval on them, and the server refused every one on every sync. A phone known to lack APPROVE_TIME now sends them without the decision (the insert does nothing, the row is already there). Permissions not read yet: sent as before, so a manager's offline decision is never dropped. Chose this over leaving the shifts out: if the cloud somehow lacks the row, the hours still arrive. A 42501 is a 403, which was retried, not marked, so there is no mark to clear; an old SERVER_REJECTED mark ages out in 6 h. Needs an app build. Not seen on a phone.
 - [x] (TwoPeopleOneCatalogItemTest, night of 14-15 Dec) The phone sent a catalog item or tier whole when its copy was newer by the clock, so an office change to another box was lost. Only the changed columns go now (`cloudBase`, db 61, `CatalogBase.kt`). Needs an app build. Limits: the first sync after the update still goes by the clock; the same box changed on both sides is still the phone's.
-- [x] (crew-chat-office.test) Office chat, LIVE fault: send a photo and open another chat before it is done, and the message was lost without a word. The phone has its own queue and was never hit. Website only, NOT LIVE. By eye: the "not sent" line with a long chat name, light and dark, at 360px, en/es/fr.
+- [x] (crew-chat-office.test) **This fix is LIVE since 15 Dec, 9:30 (543cf2b7).** Office chat: send a photo and open another chat before it is done, and the message was lost without a word. The phone has its own queue and was never hit. Website only. By eye: the "not sent" line with a long chat name, light and dark, at 360px, en/es/fr.
 - Crew chat, read against r110 this cycle, website side only. Nothing else lost or exposed was found. Also fixed: a chat opened back past 1000 messages dropped the oldest again at the next refresh, and "go to" a message that far back did nothing (it now says the message could not be found).
 - Next free: test a667, SQL r111.
 
@@ -32,7 +32,7 @@
 - [x] (a673) **15 Dec, 6:00, NOT live.** Office: "Email a supplier" on Materials > What to buy. Website only, no SQL. Fixed with it: lines deleted on a phone stayed in an office page left open, so What to buy could count a job's materials twice. By eye: the window and the button, light and dark, 360px, en/es/fr, with long product names. The practice office named in the handoff is not in the history folder any more, so nothing was seen in a browser. **Next free: test a675, SQL r114.**
 - [x] (TimeEntrySyncRejectionTest) **15 Dec, independent review, NOT live.** App, pay: a shift the office moved to another person stayed with the first one on every phone that already had it, so the new payroll file paid the wrong person; a shift fetched before the crew list stayed nobody's. Needs an app build. Put right at the next sync, also for shifts already held.
 - [x] (a672) Unpaid balance reminder: switched on late in a letter's week, the second letter followed the first within hours or days. Now never less than a week after the last one. Part of the same `send-follow-ups` deploy and website push as above.
-- [ ] MERGE: `origin/main` is 4 commits ahead (the app's email buttons send through FenceFlow: 85bff2ff, acd6231f, d8709738, 9c4010ca). `git merge` was refused here, so it is not done and not tested together. Both sides changed `JobDetailBuildSections.kt` (supplier order email) and `JobDetailMoreSections.kt` (review message): keep main's sending window AND this branch's material list and review link.
+- [ ] MERGE: `origin/main` is 5 commits ahead (the app's email buttons send through FenceFlow: 85bff2ff, acd6231f, d8709738, 9c4010ca; and 543cf2b7, this branch's own office chat fix e0b82fbd). `git merge` was refused here, again on 15 Dec at about 9:40, so it is not done and not tested together. Both sides changed `JobDetailBuildSections.kt` (supplier order email) and `JobDetailMoreSections.kt` (review message): keep main's sending window AND this branch's material list and review link.
 - Looked at, left: the office alert "811 expired" also fires for a date with no ticket number, while the sheet says "Not called in". a501 expects it, and it errs on the safe side.
 - The company-mailbox item below, read: `can_use_mailbox` and its table are written (`supabase_m2_...`), nothing calls them, and a236 forbids a caller before that SQL is placed. Today's access is the written-down default, so it is a missing choice for the owner, not a hole.
 - [x] (a674) Split rail: the phone has a "Fence height" box and the height chips now, as for the other types. It still starts at 6 ft, but you can see and change it. Needs an app build. By eye: the two boxes side by side, light and dark, 360px, en/es/fr.
@@ -47,7 +47,13 @@
 - Limits: only clocks on the same phone are seen (a running shift is never sent). A shift of more than 24 hours whose right finish is the very minute it was clocked out cannot be corrected on the phone; use the office. A break left running overnight is frozen at its full length, and the server then refuses a shorter shift ("Correct the break first"): the office's Fix time window can, the phone cannot.
 - By eye on a phone, light and dark, 360px, en/es/fr: the "Already on the clock" question, the approval cards and review window, the month calendar, the crew day card, the widget.
 - [ ] Small, still English or in the phone's language: dates in the trash, on "quote emailed", the review email, the email list and drawing changes (JobDetail*); hard-coded English in CrewFencePlanScreen, JobDetailViewModel (note on a restored drawing), SurveyViewModel, EstimateViewModel, SurveyDrawScreen.
-- **Next free: test a682, SQL r115.**
+- [x] (a682, r115) (d59e1089) **15 Dec, 10:05, NOT live.** Pay: a shift keeps the rate it was worked at. Office: the rate can be corrected in "Correct this shift", and changing somebody's hourly rate asks whether the undecided shifts should follow. OWNER: run `supabase_r115_a_shift_keeps_its_rate.sql` (NEVER RUN anywhere), push the website. Both office parts stay hidden until r115 is there. Do not run r59 again afterwards: it undoes this.
+  - Limits: the first rate is still the crew record's on the day the shift reaches the server; shifts already re-priced stay wrong until corrected by hand; a shift moved to somebody else and back takes the first person's rate of today; the phone does not ask about old hours.
+  - `tests/a4-labour.test.mjs` (live only) reports the OLD trigger behaviour in one check. It goes red once r115 is applied; turn it round then.
+- [x] (a683) (4301f8dc) **NOT live.** Get-a-quote page: company name and logo on opening, and a hidden box that stops scripts that fill in everything. Needs a deploy of `lead-intake` and a website push, in any order.
+- [x] (ClockReminderTest) (8435be24) **NOT live.** App: a notification when a clock has run for 10 hours, with the app closed and without a signal. Only on the phone that holds the clock; Android picks the exact minute. Needs an app build.
+- By eye: the rate row in "Correct this shift" and `lead.html` with a long company name and a wide logo, both light and dark, 360px, en/es/fr; the reminder on a phone.
+- **Next free: test a684, SQL r116.**
 - By eye: the contract and the site plan as PDF (with a photo, without one, en/es/fr); the "Height" box that goes away for chain link in the office's job wizard, setup wizard and template window.
 - By eye, website: "Record a payment" on the job sheet, light and dark, 360px, en/es/fr.
 - By eye on a phone, light and dark, 360px, en/es/fr: "Crew on the clock" and its name picker under the time clock (long names), the sign-out warning with a shift in it, the chat's kept words and editing, the two new warnings (order email, review message), a late-job alert with the app closed.
@@ -92,7 +98,7 @@ Homeowner quote page and public pages
 - [ ] 4 Real PDF with the drawing; Approve/Pay bar on phones; expected start window. S-M
 - [ ] 5 Photos of past work / colour samples. M
 - SKIP 6 Financing.
-- [ ] 7 Get-a-quote: company name and logo, bot trap, pick a visit time. S
+- [ ] 7 Get-a-quote: pick a visit time. S (company name and logo, bot trap: done, a683)
 - [ ] 8 Homepage: structured data, FAQ, sitemap, plan comparison. S-M (yearly price: SKIP)
 - SKIP 9 Switching on Google sign-in.
 - SKIP 10 iPhone app.
@@ -111,7 +117,7 @@ Phone: drawing and estimating
 - [ ] 11 Extra charges for rock, core drilling, surface-mount plates. S
 - [ ] 12 Draw on photos and pin them to the plan. M
 - [ ] 13 Company checklists, proof photo per step, who ticked it. M
-- [ ] 14 Foreman clocks in the crew (done, HoursOnlyOnThisPhoneTest); still open: shop time; "still clocked in" reminder. M
+- [ ] 14 Foreman clocks in the crew (done, HoursOnlyOnThisPhoneTest); "still clocked in" reminder (done, ClockReminderTest); still open: shop time. M
 - [ ] 15 PDF survey; tape measure; parallel line; wider satellite reach. S-M
 - [ ] 16 Send a quote later when there is no signal. S
 - SKIP 17 Tap-to-pay.
@@ -142,7 +148,7 @@ Suggested before, still open (unpaid balance reminders: done, a672): install-dat
   - Fetching: the cloud's values, except columns changed here. Re-read the row inside the transaction. A crew phone (no pay) keeps today's rule with the column empty.
   - Clear it in `EmployeeDao.scrubMoneyExcept`: it holds pay. The fetch needs its own insert, or `saveEmployee` would mark fetched people as made here.
   - Keep `pushOwed("employees"` and `existing.copy(` in place: CloudMirrorTest and a218 read them.
-- [ ] (r) A shift keeps the pay rate of the day it was last touched, not the day it was worked. The database trigger `stamp_time_entry_rate` takes the rate from the crew record on every change, so approving or correcting an old shift after a raise pays it at the new rate. Needs SQL, so the owner has to apply it. Also an owner's choice: should an old shift ever follow a new rate?
+- [x] (a682, r115, NOT APPLIED) A shift keeps the pay rate of the day it was last touched, not the day it was worked. The database trigger `stamp_time_entry_rate` takes the rate from the crew record on every change, so approving or correcting an old shift after a raise pays it at the new rate. Still so on the live database until the owner runs r115. An old shift follows a new rate only when the office says so.
 - [x] (a654) Free month against Stripe. Signing up gives 30 free days; `create-checkout-session` always told Stripe 14, so somebody who picked a plan on day 1 was charged on day 15. It now gives Stripe the days that are left. No SQL. NOT LIVE.
   - [x] `create-checkout-session` is live. OWNER, still: look in Stripe for subscriptions still in their trial that were started during a free month: their first charge comes too early, and only Stripe can move it.
   - [x] (c4fa4f4b, a654) Somebody who picks a plan after the free month no longer gets 14 more free days. The same rule as the live function.
