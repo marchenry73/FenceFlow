@@ -3685,4 +3685,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to a website push. Nothing else.
   - **Good to know:** it does not remember which items went to which supplier. If you buy one job from two suppliers, mark it as ordered after the second one.
   - **Until it is live:** reload the office page before you order from What to buy.
+- **2026-12-15, review of the night's work: two faults found and fixed. Not live.** (1) If the office moved a shift from one person to another, a phone that already had the shift kept the first person, so the new payroll file on the phone would have paid the wrong one. (2) The new unpaid-balance reminder could send its second email hours or days after the first; now there is always at least a week between them. Tested on the computer only, not on a phone or in a browser.
+  - **You need to:** nothing new. Both go out with the app build, website push and `send-follow-ups` already asked for above.
+  - **Good to know:** the live version has newer work that this branch does not have yet (the app's email buttons). Joining the two was refused here, so it has to be done, and everything tested again, before any of this goes live.
+  - **Until the app build:** take payroll from the office, not from a phone.
 

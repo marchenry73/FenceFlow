@@ -4187,3 +4187,14 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing tests touched:** a368, a369 and a370 count the sheets on the page, 16 to 17. Their rules run on the new one too.
 - **Tests:** 10 in a673. All of `tests/*.test.mjs` through the no-network sandbox: exit 0. Page gates 28/28. Android not run: no Kotlin changed.
 - **Not checked:** a browser, a real send, the live database. No native speaker has read the new Spanish and French.
+
+## 2026-12-15, independent review: who worked a shift, and reminders too close together (TimeEntrySyncRejectionTest, a672)
+- **Read:** the branch's changes to the office page, quote page, server functions, SQL r111 to r113, sync, chat, payroll, PDF plan and job screens. Not re-read: the tests themselves, the word lists, and the small screen edits outside those.
+- **Fault 1, app, pay:** the phone took a moved shift's times and rate from the cloud but never its worker. The office can move a shift to another person, so the phone's payroll file paid the first one. A shift fetched before the crew list stayed nobody's. Now the cloud's worker is taken, unless a pick made on this phone is still waiting to go up; an unknown or empty worker never blanks one. The shifts are now fetched after the crew list.
+- **Fault 2, server and office:** the unpaid balance reminder chose its letter by the job's age only. Switched on late in a letter's week, two went out within hours or days. Both the sender and the office's list now leave out a customer written to in the last 7 days. If that cannot be read, the company is skipped and the run says so.
+- **Strongest argument against:** fetching shifts after the crew list makes a sync slightly longer. And a phone that already printed a payroll file keeps the wrong file; only a new one is right.
+- **Existing test touched:** one a672 case said letter 2 is due two days after letter 1, which was the fault itself. Its first letter is now eight days old, and the two-day case expects nothing.
+- **Tests:** 4 new in TimeEntrySyncRejectionTest, 1 in a672 (seen failing with the sender's check taken out). The Kotlin ones were only seen not compiling without the new function, not failing by result. `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, offline website suite 618/618 of 654 files, page gates 28/28.
+- **Refused:** `git merge origin/main`. See MERGE in NIGHT_SHIFT.md.
+- **Not checked:** a phone, a browser, a real send, the live database, any SQL.
+- **Lint, no result:** `lintDebug` was tried once with a 20 minute limit. It printed the three analysis steps and then nothing for over ten minutes.

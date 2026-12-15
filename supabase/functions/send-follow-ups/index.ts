@@ -44,12 +44,14 @@
 //     rather than "sent twice", the safer direction for a sales nudge.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 import {
+  BALANCE_EVERY_DAYS,
   CHANGE_ORDER_COLUMNS,
   CHANGE_ORDER_COLUMNS_BEFORE_ACCEPTANCE_FLAG,
   DEFAULT_SETTINGS,
   FollowUpJob,
   FollowUpSettings,
   approximateUtcOffsetHours,
+  balanceWrittenLately,
   buildJobEmail,
   changeOrderInputs,
   depositFigures,
@@ -673,13 +675,25 @@ Deno.serve(async (req) => {
           results.push({ company_id: companyId, skipped: "could not read change orders" });
           continue;
         }
+        const { data: letters, error: lettersErr } = await pagedRows<{ job_sync_id: string; kind: string; sent_at: string }>(() => db
+          .from("follow_up_log")
+          .select("job_sync_id, kind, sent_at")
+          .eq("company_id", companyId)
+          .eq("kind", "balance_unpaid")
+          .gte("sent_at", new Date(now.getTime() - BALANCE_EVERY_DAYS * 86_400_000).toISOString()));
+        if (lettersErr) {
+          console.error("send-follow-ups: read earlier reminders", companyId, lettersErr.message ?? String(lettersErr));
+          results.push({ company_id: companyId, skipped: "could not read earlier reminders" });
+          continue;
+        }
+        const lately = balanceWrittenLately(letters, now);
         const ordersOf = new Map<string, OrderRow[]>();
         for (const o of orders) ordersOf.set(o.job_sync_id, [...(ordersOf.get(o.job_sync_id) ?? []), o]);
         owed = new Map();
         for (const j of jobs) {
           // deno-lint-ignore no-explicit-any
           const m = j as any;
-          if (j.status !== "COMPLETED" || Number(m.dispute_amount) > 0) continue;
+          if (j.status !== "COMPLETED" || Number(m.dispute_amount) > 0 || lately.has(j.sync_id)) continue;
           owed.set(j.sync_id, depositFigures({
             depositAmount: j.deposit_amount,
             contractTotal: m.contract_total,

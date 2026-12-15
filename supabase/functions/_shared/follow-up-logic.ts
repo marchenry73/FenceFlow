@@ -312,6 +312,19 @@ export function dueFollowUp(
 }
 
 /**
+ * Jobs whose last letter about the balance is less than a week old. The stage
+ * says which letter a date is for, not when the one before it went: switched on
+ * six days into a letter's week, the next one would follow a day later. The
+ * caller leaves these out of `owed`.
+ */
+export function balanceWrittenLately(
+  log: readonly { job_sync_id: string; kind: string; sent_at: string }[], now: Date,
+): Set<string> {
+  return new Set(log.filter((r) => r.kind === "balance_unpaid" && daysSince(r.sent_at, now) < BALANCE_EVERY_DAYS)
+    .map((r) => r.job_sync_id));
+}
+
+/**
  * True when `now`, interpreted in `timezoneOffsetHours` (a fixed UTC offset
  * standing in for the company's timezone -- see the caller for why a full
  * IANA conversion is not done here), falls inside [start, end). Handles the

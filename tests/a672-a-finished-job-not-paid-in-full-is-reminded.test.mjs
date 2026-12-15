@@ -152,6 +152,23 @@ test("a letter that was refused for certain is sent next time", async () => {
   assert.equal(w.t.follow_up_log.length, 1);
 });
 
+test("a first letter that went late is not followed by the second within the week", async () => {
+  // Switched on when the job was 13.9 days done: letter 1 went just before the
+  // second one's week began.
+  const a = job("a", { completed_at: days(14.1) });
+  const letter = (ago) => ({ id: "log-1", company_id: CO, job_sync_id: "a", kind: "balance_unpaid", stage_key: a.completed_at + "#1", sent_at: days(ago) });
+  const soon = await send({ jobs: [a, job("other")], log: [letter(0.2)] });
+  assert.deepEqual(soon.sent.map((m) => m.to[0].split("@")[0]), ["other"], "only the customer just written to waits");
+  const later = await send({ jobs: [a], log: [letter(7.1)] });
+  assert.equal(later.sent.length, 1, "a week on, the next one goes");
+  const otherKind = await send({ jobs: [a], log: [{ ...letter(0.2), kind: "job_done_review", stage_key: a.completed_at }] });
+  assert.equal(otherKind.sent.length, 1, "another kind of letter does not count");
+
+  const blind = await send({ jobs: [a], fail: (n, op, c) => n === "follow_up_log" && op === "select" && /sent_at/.test(c) ? "planted failure" : null });
+  assert.deepEqual([blind.sent.length, blind.body.results[0].skipped, blind.t.follow_up_log], [0, "could not read earlier reminders", []]);
+  assert.ok(blind.body.error, "so somebody hears of it");
+});
+
 test("it counts toward the daily cap", async () => {
   const w = await send({ jobs: [job("a"), job("b")], settings: { ...SETTINGS, daily_cap: 1 } });
   assert.equal(w.sent.length, 1);
@@ -200,7 +217,8 @@ function panel({ settings = SETTINGS, jobs = [job("a"), job("paid", { amount_pai
     $: (id) => (els[id] ??= { style: {}, options: { length: 1 }, innerHTML: "" }), cancelAsks: [], runOutQuotes: new Set(), d: (x) => new Date(x),
     followUpSettings: settings, followUpSettingsReadFailed: false, followUpLog: log, FOLLOW_UP_DEFAULT_SETTINGS: office.DEFAULT_SETTINGS,
     canEdit: () => true, esc: String, tr: (k, ...a) => [k, ...a].join(":"), setT() {}, jobBySync: (id) => ({ customer_name: `<${id}>` }),
-    fuKindLabel: (k) => k, dateLocale: () => "en-US", dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps, countSentToday: office.countSentToday };
+    fuKindLabel: (k) => k, dateLocale: () => "en-US", dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps, countSentToday: office.countSentToday,
+    balanceWrittenLately: office.balanceWrittenLately };
   const real = ["netPaid", "balanceOf", "stillOwed", "stampMs", "anchoredTotalOf", "billableTotalOf", "anchorOrdersOf", "owedOnFinishedJobs", "renderFollowUps"];
   new Function(...Object.keys(scope), real.map(fn).join("\n") + "\nrenderFollowUps();")(...Object.values(scope));
   const rows = els.fuRulesRows.innerHTML, mine = rows.indexOf('data-fu-enabled="balance_unpaid"');
@@ -220,10 +238,14 @@ test("the office offers the switch, counts who is waiting, and lists the people 
 
 test("a letter already sent this week is not listed, and last week's does not hide this week's", () => {
   const a = job("a", { completed_at: days(15) });
-  const log = (n) => [{ job_sync_id: "a", kind: "balance_unpaid", stage_key: `${a.completed_at}#${n}`, sent_at: days(2) }];
-  const first = panel({ jobs: [a], log: log(1) }), second = panel({ jobs: [a], log: log(2) });
+  const log = (n, ago) => [{ job_sync_id: "a", kind: "balance_unpaid", stage_key: `${a.completed_at}#${n}`, sent_at: days(ago) }];
+  const first = panel({ jobs: [a], log: log(1, 8) });
   assert.deepEqual([first.listed, /fuRuleWaiting:1/.test(first.mine)], [["a"], true]);
-  assert.deepEqual([second.listed, /fuRuleWaiting:\d/.test(second.mine)], [[], false]);
+  // This week's letter has gone; or last week's went late, two days ago.
+  for (const sent of [log(2, 1), log(1, 2)]) {
+    const none = panel({ jobs: [a], log: sent });
+    assert.deepEqual([none.listed, /fuRuleWaiting:\d/.test(none.mine)], [[], false]);
+  }
   assert.match(page, /from\('follow_up_log'\)\s*\.select\('[^']*\bstage_key\b/, "the stage is read with the rest");
 });
 

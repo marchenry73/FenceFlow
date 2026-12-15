@@ -61,6 +61,13 @@ export const DEFAULT_SETTINGS = {
 const hoursSince = (iso, now) => (now.getTime() - new Date(iso).getTime()) / 3_600_000;
 const daysSince = (iso, now) => hoursSince(iso, now) / 24;
 
+/** Jobs whose last letter about the balance is less than a week old; left out of
+    `owed` below. Same as the server copy, which says why. */
+export function balanceWrittenLately(log, now) {
+  return new Set(log.filter((r) => r.kind === "balance_unpaid" && daysSince(r.sent_at, now) < BALANCE_EVERY_DAYS)
+    .map((r) => r.job_sync_id));
+}
+
 /** Which (if any) follow-up kind is due for this job right now, given the
     company's settings. Returns null when nothing is due -- including when
     the job is opted out, a test fixture, soft-deleted, or the global switch

@@ -6047,7 +6047,7 @@ import {
 } from './js/lib/pay.mjs';
 import {
   FOLLOW_UP_KINDS, DEFAULT_SETTINGS as FOLLOW_UP_DEFAULT_SETTINGS, previewDueFollowUps, dueFollowUp, countSentToday,
-  isQuietHour, approximateUtcOffsetHours,
+  isQuietHour, approximateUtcOffsetHours, balanceWrittenLately,
 } from './js/lib/follow-ups.mjs';
 import {
   MAIL_LIMITS, MAIL_ERROR_KEYS, mailSandboxAttr, buildSrcdoc, sanitizeMailHtml, textToHtml, htmlToPlain,
@@ -8135,9 +8135,11 @@ const FOLLOW_UP_KIND_DEFS = [
 ];
 
 /* What is left to pay on each finished job, by the rule the sender uses. A
-   disputed card payment is left out there too. */
+   disputed card payment is left out there too, and so is a customer who was
+   reminded less than a week ago. */
 function owedOnFinishedJobs(){
-  return new Map((jobs || []).filter(j => j.status === 'COMPLETED' && !(Number(j.dispute_amount) > 0))
+  const lately = balanceWrittenLately(followUpLog || [], new Date());
+  return new Map((jobs || []).filter(j => j.status === 'COMPLETED' && !(Number(j.dispute_amount) > 0) && !lately.has(j.sync_id))
     .map(j => [j.sync_id, stillOwed(j, billableTotalOf(j, anchorOrdersOf(j)))]));
 }
 

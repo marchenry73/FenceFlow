@@ -198,6 +198,7 @@ any order. Off by default.
 - At most three letters per finished job, a week apart, the first
   `balance_unpaid_days` (7) after it was finished; none after 60 days. The
   letter's number is in `stage_key`, so `follow_up_log` stops a second copy.
+  A letter that went late pushes the next one back to a week after it.
 - What is owed comes from `depositFigures` (`_shared/quote-deposit.ts`), the rule
   the quote page and the payment link use. The letter names no figure.
 - Not sent while a card payment is disputed, a changed drawing waits for
