@@ -21206,6 +21206,12 @@ function openTierDialog(existing){
   $('t_markup').value = existing?.markup_percent ?? '';
   $('t_discount').value = existing?.discount_percent ?? 0;
   $('t_sort').value = existing?.sort_order ?? tiers.length;
+  // What every box held when the window opened, by the column it fills, so a save
+  // sends only what was changed (see saveTierDialog).
+  saveTierDialog.boxesNow = () => ({ name: $('t_name').value, labor_rate_per_ft: $('t_labor_rate').value,
+    labor_flat_fee: $('t_labor_flat').value, markup_percent: $('t_markup').value,
+    discount_percent: $('t_discount').value, sort_order: $('t_sort').value });
+  saveTierDialog.loaded = existing ? saveTierDialog.boxesNow() : null;
   $('tierDialogRetire').style.display = existing ? '' : 'none';
   $('tierDialogMsg').className='msg'; $('tierDialogMsg').textContent='';
   $('tierOverlay').classList.add('on');
@@ -21244,6 +21250,21 @@ async function saveTierDialog(){
   const saveBtn = $('tierDialogSave');
   if (saveBtn) saveBtn.disabled = true;
   try {
+  if (openTier && saveTierDialog.loaded) {
+    // A tier that exists: only the boxes changed since the window opened. This
+    // copy is as old as the page; a markup changed on a phone since would be put
+    // back by a save that was only about the name. a661.
+    const was = saveTierDialog.loaded, now = saveTierDialog.boxesNow();
+    const changed = Object.fromEntries(Object.entries(row).filter(([k]) => k in was && was[k] !== now[k]));
+    if (Object.keys(changed).length) {
+      const why = notSavedWhy(await db.from('pricing_tiers').update(changed)
+        .eq('company_id', profile.company_id).eq('sync_id', openTier.sync_id).is('deleted_at', null).select('sync_id'));
+      if (why) { msg('tierDialogMsg', why, 'err'); return; }
+    }
+    $('tierOverlay').classList.remove('on'); msg('tierDialogMsg', '');
+    await refreshTiers();
+    return;
+  }
   // Upsert by (company_id, sync_id): a new tier inserts, an edited one
   // updates in place -- the same unique index the phone's own sync relies on.
   const { error } = await db.from('pricing_tiers')

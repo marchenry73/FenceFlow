@@ -136,6 +136,50 @@ test("a new item is still one whole upsert", async () => {
   assert.equal(h.writes[0].row.unit_price, 4);
 });
 
+// ------------------------------------------------------------------ the pricing tier window, same fault
+const TIER_PAGE = [grabLine("num"), grabLine("notSavedWhy"), grabFn("tierFormPayload"), grabFn("openTierDialog"), grabFn("saveTierDialog")].join("\n\n");
+const TIER_GUARD = "if (openTier && saveTierDialog.loaded) {";
+function tierHarness(mutate = (s) => s) {
+  const h = harness();
+  const T = new Function("env", `
+    const { $, db, tr, canEdit, profile, msg, setT } = env;
+    let tiers = [], openTier = null;
+    const refreshTiers = async () => {};
+    ${mutate(TIER_PAGE)}
+    return { openTierDialog, saveTierDialog };
+  `)(h);
+  return { ...h, T };
+}
+const GOOD = { sync_id: "tier-1", name: "Good", labor_rate_per_ft: 12.5, labor_flat_fee: 150, markup_percent: 35, discount_percent: 0, sort_order: 0 };
+const tierNameOnly = async (mk) => {
+  const h = mk();
+  h.T.openTierDialog(GOOD);
+  h.$("t_name").value = "Good (wood)";
+  await h.T.saveTierDialog();
+  assert.equal(h.writes.length, 1);
+  assert.equal(h.writes[0].kind, "update");
+  assert.deepEqual(h.writes[0].eq, { company_id: "co-1", sync_id: "tier-1" });
+  assert.deepEqual(h.writes[0].row, { name: "Good (wood)" }, "THE FAULT: the old markup and rates must not ride along");
+};
+test("a tier: a name change writes the name and nothing else", () => tierNameOnly(() => tierHarness()));
+test("a tier: an unchanged save writes nothing; a new tier is still one upsert", async () => {
+  const h = tierHarness();
+  h.T.openTierDialog(GOOD);
+  await h.T.saveTierDialog();
+  assert.equal(h.writes.length, 0);
+  h.T.openTierDialog(null);
+  h.$("t_name").value = "Best"; h.$("t_markup").value = "40";
+  await h.T.saveTierDialog();
+  assert.equal(h.writes.length, 1);
+  assert.equal(h.writes[0].kind, "upsert");
+  assert.equal(h.writes[0].row.markup_percent, 40);
+});
+test("TEETH: the old whole-row tier save fails the name-only check", async () => {
+  const mutate = (s) => s.replace(TIER_GUARD, "if (false) {");
+  assert.notEqual(mutate(TIER_PAGE), TIER_PAGE, "the guard text is not in the page");
+  await assert.rejects(() => tierNameOnly(() => tierHarness(mutate)));
+});
+
 test("TEETH: the old whole-row save fails the name-only check", async () => {
   const mutate = (s) => s.replace(SAVE_GUARD, "if (false) {");
   assert.notEqual(mutate(PAGE), PAGE, "the guard text is not in the page");
