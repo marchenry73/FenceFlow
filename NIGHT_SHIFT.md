@@ -17,9 +17,94 @@
 - [x] (ApprovedShiftResendTest) docs/SAVE_FAILURES.md F5: a crew phone re-sent its own approved shifts with the approval on them, and the server refused every one on every sync. A phone known to lack APPROVE_TIME now sends them without the decision (the insert does nothing, the row is already there). Permissions not read yet: sent as before, so a manager's offline decision is never dropped. Chose this over leaving the shifts out: if the cloud somehow lacks the row, the hours still arrive. A 42501 is a 403, which was retried, not marked, so there is no mark to clear; an old SERVER_REJECTED mark ages out in 6 h. Needs an app build. Not seen on a phone.
 - [x] (TwoPeopleOneCatalogItemTest, night of 14-15 Dec) The phone sent a catalog item or tier whole when its copy was newer by the clock, so an office change to another box was lost. Only the changed columns go now (`cloudBase`, db 61, `CatalogBase.kt`). Needs an app build. Limits: the first sync after the update still goes by the clock; the same box changed on both sides is still the phone's.
 - [x] (crew-chat-office.test) Office chat, LIVE fault: send a photo and open another chat before it is done, and the message was lost without a word. The phone has its own queue and was never hit. Website only, NOT LIVE. By eye: the "not sent" line with a long chat name, light and dark, at 360px, en/es/fr.
-- Crew chat, read against r110 this cycle, website side only. Nothing else lost or exposed was found. Also fixed: a chat opened back past 1000 messages dropped the oldest again at the next refresh, and "go to" a message that far back did nothing (it now says the message could not be found). Not read: the phone's chat screens.
-- OWNER: the ideas list in the runner folder could not be opened from this shift (folder not allowed), so the five bugs at its top were not looked at. Copy them into the history folder.
-- Next free: test a662, SQL r111. Next for a fresh session: the open items under "1. Broken" below; most need SQL marked NOT APPLIED.
+- Crew chat, read against r110 this cycle, website side only. Nothing else lost or exposed was found. Also fixed: a chat opened back past 1000 messages dropped the oldest again at the next refresh, and "go to" a message that far back did nothing (it now says the message could not be found).
+- Next free: test a664, SQL r111.
+
+**Night 14-15 Dec, second review cycle (NOT live).** The owner's ideas list is now below, under "Owner's ideas list": its five bugs are done, work goes on from there.
+- [x] (CrewChatTest) Phone chat, read in full. Half-written words were lost on leaving a chat or changing a sent message; a photo that could not go held back every message behind it; a file the server refuses was retried for ever; a full page dropped older messages.
+- [x] (BackgroundAlertsTest, JobScheduleTest) Late-job alerts: a job of several days rang at 4 in the morning of day two, an American evening rang twice, and "this week" on the home screen left out today's jobs.
+- By eye on a phone, light and dark, 360px, en/es/fr: the chat's kept words and editing, the two new warnings (order email, review message), a late-job alert with the app closed.
+
+**Owner's ideas list** (checked against the code 14 Dec; order: broken first, then by value, small first. SKIP = the owner decides or pays.)
+
+Bugs
+- [x] (SupplierOrderTest) Phone: the supplier order email lists the materials with quantities.
+- [x] (ReviewLinkTest) Phone: the review message uses the link saved in the office, and says when there is none.
+- [x] (DataExporterTest) Phone: hours.csv takes breaks and refused shifts off the pay.
+- [x] (BackgroundAlertsTest) Phone: Monday digest and late-job alerts run with the app closed.
+- [x] (a662) Quote page: "Print or save as PDF". The .html download is still there.
+
+Office website
+- [ ] 1 Record a cash or check payment in the office. M
+- [ ] 2 A customer page: all jobs, money and emails. L
+- [ ] 3 Upload files to a job. M
+- [x] 4 (a663) 811 ticket number and dates in the office.
+- [ ] 5 Send the supplier order from "What to buy". S-M
+- [ ] 6 Schedule by crew, start times, estimate appointments. M-L
+- [ ] 7 Jobs over several separate days. L
+- [ ] 8 PDFs from the office: work order, quote, contract, invoice. M
+- [ ] 9 Change orders made in the office. M
+- [ ] 10 Add a missed shift. S
+- [ ] 11 More job filters, search by phone/email, fuller export. S-M
+- [ ] 12 Expenses with receipts and overhead; sales tax report; sold by + commission; cost per lead source; inspection dates; call log and to-dos. S-M each
+- [ ] 13 Gate code / dogs / call-first, second phone, Directions link, copy a job. S
+
+Staff admin
+- [ ] 1 Revenue over time: new, lost, trial-to-paid, cancel reasons. M
+- [ ] 2 Which companies connected payments, and how much was paid through them. M
+- [ ] 3 Read companies' replies inside the admin page. M
+- [ ] 4 Email/push on new sign-up, failed payment, crash spike. S
+- [ ] 5 Pause or pull back a release; crash rate per version. S-M
+- [ ] 6 Company list filters, email groups and templates. S
+- SKIP 7 "View as this company".
+
+Homeowner quote page and public pages
+- [ ] 1 Trust block typed in Settings. M (never invent its words; reviews from Google: SKIP)
+- [ ] 2 Tap to call / text / email, and "I'd like a change". S
+- [ ] 3 Written terms before signing. S-M (the owner's own words only)
+- [ ] 4 Real PDF with the drawing; Approve/Pay bar on phones; expected start window. S-M
+- [ ] 5 Photos of past work / colour samples. M
+- SKIP 6 Financing.
+- [ ] 7 Get-a-quote: company name and logo, bot trap, pick a visit time. S
+- [ ] 8 Homepage: structured data, FAQ, sitemap, plan comparison. S-M (yearly price: SKIP)
+- SKIP 9 Switching on Google sign-in.
+- SKIP 10 iPhone app.
+
+Phone: drawing and estimating
+- [ ] 1 Measurements, gate widths and a colour key on the PDF plan. S
+- [ ] 2 Running price while drawing. S
+- [ ] 3 Better gates: double drive, sliding, drop rod, cane bolt, wheel. M
+- [ ] 4 Company material rules. M
+- [ ] 5 Concrete from hole size; post length; deeper gate posts. S
+- [ ] 6 Save the satellite map for no signal. M
+- [ ] 7 Bluetooth laser measure. M
+- [ ] 8 "You are here" dot, walk the line by GPS. M
+- [ ] 9 Post layout and cut-panel plan. M
+- [ ] 10 Pool fence check. S-M
+- [ ] 11 Extra charges for rock, core drilling, surface-mount plates. S
+- [ ] 12 Draw on photos and pin them to the plan. M
+- [ ] 13 Company checklists, proof photo per step, who ticked it. M
+- [ ] 14 Foreman clocks in the crew; shop time; "still clocked in" reminder. M
+- [ ] 15 PDF survey; tape measure; parallel line; wider satellite reach. S-M
+- [ ] 16 Send a quote later when there is no signal. S
+- SKIP 17 Tap-to-pay.
+
+Phone: business side
+- [ ] 1 Profit per job, worst jobs, days late on bills. M
+- [ ] 2 Payroll export with breaks, overtime, per-foot pay, per pay period. S-M
+- [ ] 3 Customer list with search, notes, call/text. M
+- [ ] 4 Push when a website lead arrives. S
+- [ ] 5 Approve a week of shifts, who is on the clock, overnight flag. S
+- [ ] 6 Lead source from a list, close rate per source, decline reasons. S
+- [ ] 7 Crew productivity. M
+- [ ] 8 Search phone/email/notes; search in Settings. S
+- [ ] 9 Alert settings on the phone; better widget; shortcuts. S-M
+- [ ] 10 Setup checklist on the phone. S-M
+- [ ] 11 Crew and permissions in one place in More. S
+- [ ] 12 Subcontractors: 1099 type, expiry reminders. S-M
+- [ ] 13 Bulk price change in the catalog. S
+
+Suggested before, still open: unpaid final balance reminders (top pick), install-date reminder, customer progress page, options on one quote, slope pricing, rain warnings, location on clock-in, crew days off + double-booking warning, customer photos on get-a-quote, warranty and repair visits. SKIP: two-way texting, QuickBooks sync.
 
 (r) = the code was read today and the fault is there; nobody has seen it happen. (a) = a second reader found it in the code today and it was not read again. (o) = carried over from older notes.
 
@@ -33,7 +118,7 @@
 - [ ] (r) A shift keeps the pay rate of the day it was last touched, not the day it was worked. The database trigger `stamp_time_entry_rate` takes the rate from the crew record on every change, so approving or correcting an old shift after a raise pays it at the new rate. Needs SQL, so the owner has to apply it. Also an owner's choice: should an old shift ever follow a new rate?
 - [x] (a654) Free month against Stripe. Signing up gives 30 free days; `create-checkout-session` always told Stripe 14, so somebody who picked a plan on day 1 was charged on day 15. It now gives Stripe the days that are left. No SQL. NOT LIVE.
   - [x] `create-checkout-session` is live. OWNER, still: look in Stripe for subscriptions still in their trial that were started during a free month: their first charge comes too early, and only Stripe can move it.
-  - [ ] OWNER: decide. Somebody who picks a plan late in the month, or after it, still gets 14 free days on top, as today. The website only promises the month. Left as it was, so nobody is charged sooner than now.
+  - [x] (c4fa4f4b, a654) Somebody who picks a plan after the free month no longer gets 14 more free days. The same rule as the live function.
   - If an old shift keeps its rate, a rate typed wrong can no longer be put right by approving the shift again, and no screen edits a shift's rate. Build that door together with the SQL. The SQL tests here need `pglite`, which is not installed.
 - [x] (a655) `create-payment-link`: a job that does not exist had no ceiling on the amount, and a deleted job's saved card could be charged. Both are refused now. No SQL. NOT LIVE.
   - [x] (a655) Stripe's lost reply to a saved-card charge was reported as "not charged", and the next press charged again. It now asks once more under the same key, and otherwise says it is not known.

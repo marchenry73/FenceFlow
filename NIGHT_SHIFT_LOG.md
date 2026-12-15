@@ -4100,3 +4100,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** TwoPeopleOneCatalogItemTest (12), 3 in crew-chat-office.test, one of them seen failing with the old fault put back; the catalog's old fault was read in the code, not reproduced. One full Android run failed on a pinned spelling (OwnEditsAreNotSomebodyElsesTest); the code was matched to it, no test touched, and the next full run passed.
 - **Not checked:** a phone, two devices, a browser, the live database, lint.
 - **Refused:** listing the runner folder, so the owner's ideas file was not read.
+
+## 2026-12-15, night, second review cycle: the phone's chat, the five bugs on the owner's list, the 811 ticket
+- **What, review:** read the night's commits again. Office chat kept half-written words with the wrong chat (c07b9a08). The checkout rule that is live (53eeaa83) was missing here, so a deploy from this branch would have undone it; same content added (c4fa4f4b). Phone chat: see NIGHT_SHIFT.md.
+- **What, the list's bugs:** supplier order with quantities and no prices (`SupplierOrder.kt`, from the same sheet the crew pulls from); review link from the office's saved setting (`ReviewLink.kt`); hours.csv pays paid hours; `AlertCheckService` runs the two alerts about hourly with the app closed; a print / PDF button on the quote page (a662).
+- **What, 811 (a663):** the office read only `locate_called_at`, which nothing writes, so every job said "Not called in", an expired ticket included. It now reads the ticket number as the phone does, and the number and both dates can be typed on the job sheet.
+- **Strongest argument against:** Android decides when the hourly check runs, and a phone that saves battery hard may hold it back for hours; a push from the server would be surer, but needs SQL and a deploy. And jobs that showed as ready with an expired ticket now show as blocked. That is the truth, but it will be new to people.
+- **Existing test changed:** job-command-centre pinned "811 has no fix target, the office has no field for it". The office has one now, so it asserts the real panel.
+- **Caught by the suite:** the new alert code read the sign-in verdict directly, which a28 forbids; it goes through `lostSignIn()` now.
+- **Refused:** `git cherry-pick` of 53eeaa83; the content was typed in instead.
+- **Not checked:** lint, a phone, a browser, the live database. The new app tests were not run against the old code.

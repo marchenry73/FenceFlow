@@ -87,7 +87,7 @@ function harness({ src = SECTION, canUseMail = true, canEdit = true, rpc = null,
   add("jobQuoteNoPhoneNote", el("span"));
   add("jobOverlay", el("div", { classes: ["on"] }));
   for (const k of J_TEXT) add("j_" + k, el(k === "notes" ? "textarea" : "input"));
-  for (const k of [...J_NUM, ...J_SEL, "scheduled_date", "assigned_employee_id"]) add("j_" + k, el("input"));
+  for (const k of [...J_NUM, ...J_SEL, "scheduled_date", "assigned_employee_id", "locate_dig_after", "locate_expires_at"]) add("j_" + k, el("input"));
   const calls = { rpc: [], compose: [], ask: [], tab: [], thread: [] };
   const ctx = {
     $: (id) => { const e = els.get(id); if (!e) throw new Error(`no element #${id}`); return e; },

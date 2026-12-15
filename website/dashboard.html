@@ -5245,6 +5245,12 @@
           <option value="NOT_REQUIRED" data-t="jobOptNotRequired">Not required</option><option value="PENDING" data-t="jobOptPending">Pending</option>
           <option value="APPROVED" data-t="jobOptApproved">Approved</option></select></div>
       </div>
+      <div class="row3" style="margin-top:10px">
+        <div><label data-t="jobLabelLocateTicket" for="j_locate_ticket_no">811 ticket number</label><input id="j_locate_ticket_no" autocomplete="off"></div>
+        <div><label data-t="jobLabelLocateDigAfter" for="j_locate_dig_after">Dig on or after</label><input id="j_locate_dig_after" type="date"></div>
+        <div><label data-t="jobLabelLocateExpires" for="j_locate_expires_at">Ticket expires</label><input id="j_locate_expires_at" type="date"></div>
+      </div>
+      <div class="sub" data-t="jobLabelLocateHint">Copy both dates from the ticket: the wait and how long it lasts differ by state. They count once there is a ticket number, and the crew sees them on the phone.</div>
       <div style="margin-top:10px">
         <label style="display:flex;align-items:center;gap:8px;font-weight:400">
           <input type="checkbox" id="j_locate_not_required" style="width:auto">
@@ -10287,7 +10293,7 @@ const JOB_COLUMNS = [
   'quote_approved_at','quote_approved_name','quote_approved_without_phone_check','signed_at',
   'signed_linear_feet','final_sign_off_at','permit_number',
   'permit_status','locate_ticket_no','locate_called_at',
-  'locate_expires_at','hoa_name','hoa_email','hoa_approval_status',
+  'locate_dig_after','locate_expires_at','hoa_name','hoa_email','hoa_approval_status',
   'materials_status','materials_note','materials_ordered_at',
   'materials_received_at','material_prices_confirmed_at',
   'production_stage','wizard_step','priced_at','priced_by','pricing_engine_version',
@@ -12196,7 +12202,7 @@ function renderDash(){
   // 811 locate expired on a job that is not finished. A legal/safety deadline
   // that has already passed -- the sharpest kind of urgent this list has, so
   // it gets the top severity, unlike a quote that has merely gone quiet below.
-  jobs.filter(j=>j.locate_expires_at && d(j.locate_expires_at) < new Date() && j.status!=='COMPLETED')
+  jobs.filter(j=>j.locate_expires_at && d(j.locate_expires_at) < new Date() && !['COMPLETED','DECLINED'].includes(j.status))
     .forEach(j=>items.push({ urgent:true, severity:'critical', text:tr('attnLocateExpired', name(j)), id:j.id, key:'locate_expired:'+j.id, fp:j.locate_expires_at }));
   // Hours waiting for approval.
   const pendingShifts = times.filter(t=>t.ended_at && !t.approved_at && !t.rejected_at).length;
@@ -21721,7 +21727,7 @@ function vinylDefaultTemplatePayload(existing, fallback, raw){
 }
 
 /* ---------- job detail ---------- */
-const J_TEXT=['customer_name','phone','address','email','referral_source','notes','hoa_name','hoa_email','permit_number','materials_note'];
+const J_TEXT=['customer_name','phone','address','email','referral_source','notes','hoa_name','hoa_email','permit_number','locate_ticket_no','materials_note'];
 const J_NUM=['tax_rate_percent','markup_percent','discount_percent','minimum_job_charge',
              'labor_rate_per_ft','labor_flat_fee','minimum_labor_charge',
              'estimated_duration_hours','deposit_amount'];
@@ -22007,6 +22013,14 @@ function jobReadiness(j, allRuns, billable){
   const paid = netPaid(j);
   const dep  = depositAskedOf(j, billable);
   const runsFor = (allRuns || []).filter(r => r.job_sync_id === j.sync_id && !r.deleted_at);
+  // Where the 811 locate stands, as LocateTicket.stateOf reads it on the phone.
+  // A ticket number IS the call: nothing has ever filled in locate_called_at,
+  // and reading only that showed every ticket as "not called in", expired too.
+  const locate = !(j.locate_called_at || String(j.locate_ticket_no || '').trim())
+      ? (j.locate_not_required ? 'not_required' : 'none')
+    : j.locate_expires_at && d(j.locate_expires_at) <= new Date() ? 'expired'
+    : j.locate_dig_after && d(j.locate_dig_after) > new Date() ? 'waiting'
+    : 'clear';
 
   const items = [
     { label: 'Customer approved the quote',
@@ -22047,10 +22061,14 @@ function jobReadiness(j, allRuns, billable){
           ', not received yet.' + (j.materials_note ? ' ' + j.materials_note : '')
         : 'Not ordered yet.' },
     { label: '811 locate valid',
+      locate,
       // Called and not expired. A locate that ran out is worse than one never
-      // called, because everybody assumes it is still good.
-      ok: !j.locate_called_at || !j.locate_expires_at || d(j.locate_expires_at) > new Date(),
-      why: j.locate_expires_at ? 'Locate expired ' + d(j.locate_expires_at).toLocaleDateString(dateLocale()) + '.' : '' },
+      // called, because everybody assumes it is still good. One still in its
+      // waiting period holds the job up unless the install day is after it.
+      ok: locate !== 'expired' && (locate !== 'waiting'
+        || (!!j.scheduled_date && d(j.scheduled_date) >= d(j.locate_dig_after))),
+      why: locate === 'expired' ? 'Locate expired ' + d(j.locate_expires_at).toLocaleDateString(dateLocale()) + '.'
+        : locate === 'waiting' ? 'No digging before ' + d(j.locate_dig_after).toLocaleDateString(dateLocale()) + '.' : '' },
   ];
 
   return {
@@ -22330,7 +22348,7 @@ const RD_DO_KEY = {
 function readyItemView(item, j){
   const key = RD_KEY_BY_LABEL[item.label] || '';
   const name = RD_NAME_KEY[key] ? tr(RD_NAME_KEY[key]) : item.label;
-  const act = RD_DO_KEY[key] ? tr(RD_DO_KEY[key]) : name;
+  let act = RD_DO_KEY[key] ? tr(RD_DO_KEY[key]) : name;
   const day = s => d(s).toLocaleDateString(dateLocale());
   let state = item.ok ? 'ready' : 'blocked';
   let chip = tr(item.ok ? 'rdChipDone' : 'rdChipMissing');
@@ -22392,8 +22410,13 @@ function readyItemView(item, j){
       break;
     }
     case 'locate811':
-      if (!j.locate_called_at) { state = 'na'; chip = tr('rd811NotCalled'); }
-      else if (!item.ok) { chip = tr('rd811Expired'); why = tr('rdWhy811Expired', day(j.locate_expires_at)); }
+      if (item.locate === 'none') { state = 'na'; chip = tr('rd811NotCalled'); }
+      else if (item.locate === 'not_required') { state = 'na'; chip = tr('jobOptNotRequired'); }
+      else if (item.locate === 'expired') { chip = tr('rd811Expired'); why = tr('rdWhy811Expired', day(j.locate_expires_at)); }
+      else if (item.locate === 'waiting') {
+        state = 'waiting'; chip = tr('rd811Waiting'); act = tr('rdDo811Wait');
+        why = tr('rdWhy811From', day(j.locate_dig_after));
+      }
       else if (j.locate_expires_at) { chip = tr('rd811Valid'); why = tr('rdWhy811Until', day(j.locate_expires_at)); }
       else chip = tr('rd811Called');
       break;
@@ -22473,14 +22496,12 @@ function jobHeaderModel(j, runs, employees, billable){
   ];
 
   // HOA, permit, materials, 811: independent booleans the code lets run
-  // side by side, not steps in a line. 811 has no fix target because the
-  // office has no field for it anywhere on this sheet (only the phone calls
-  // it in) -- confirmed absent, not assumed.
+  // side by side, not steps in a line.
   const parallel = [
     { key:'hoa',       item: byLabel('HOA approval'),      fix: '#panelHoa' },
     { key:'permit',    item: byLabel('Permit'),            fix: '#panelHoa' },
     { key:'materials', item: byLabel('Materials on hand'), fix: '#panelMaterials' },
-    { key:'locate811', item: byLabel('811 locate valid'),  fix: null },
+    { key:'locate811', item: byLabel('811 locate valid'),  fix: '#panelHoa' },
   ];
 
   // Where a checklist item can actually be fixed from this sheet, or null.
@@ -22498,7 +22519,7 @@ function jobHeaderModel(j, runs, employees, billable){
     'Permit': '#panelHoa',
     'HOA approval': '#panelHoa',
     'Materials on hand': '#panelMaterials',
-    '811 locate valid': null,
+    '811 locate valid': '#panelHoa',
   };
   const blockedWithFix = blocked.map(i => ({ label: i.label, why: i.why, fix: FIX_BY_LABEL[i.label] || null }));
 
@@ -25818,6 +25839,7 @@ async function showJob(id){
   paintJobReadouts();
 
   $('j_scheduled_date').value=localDayInput(openJob.scheduled_date);
+  for (const k of ['locate_dig_after', 'locate_expires_at']) if ($('j_' + k)) $('j_' + k).value = localDayInput(openJob[k]);
   // Only people still on the crew can be given new work.
   const sel = $('j_assigned_employee_id');
   // Someone who assigns work is offered the whole crew, not whatever rows the
@@ -26233,6 +26255,15 @@ async function saveJob(){
     const sd = scheduledDatePatch(dateEl.value, openJob.scheduled_date);
     if (sd !== undefined) patch.scheduled_date = sd;
   }
+  // The 811 ticket's two days, at midnight here as the phone stores them. The
+  // stored day left alone is not sent.
+  const LOCATE_DAYS = ['locate_dig_after', 'locate_expires_at'];
+  for (const k of LOCATE_DAYS) {
+    const el = $('j_' + k);
+    if (!el || el.value === localDayInput(openJob[k])) continue;
+    const [y, m, dd] = el.value.split('-').map(Number);
+    patch[k] = el.value ? new Date(y, m - 1, dd).toISOString() : null;
+  }
   // By sync id: the old column held the app's local row id, which means
   // nothing on any other device -- dashboard assignments never reached a phone.
   if (edited(leadEl)) {
@@ -26357,7 +26388,7 @@ async function saveJob(){
     if (!now) return [];
     const same = (k, a, b) => {
       if (k === 'opted_out_at') return !a === !b;   // a tick; the moment does not matter
-      if (k === 'scheduled_date') return (a ? new Date(a).getTime() : 0) === (b ? new Date(b).getTime() : 0);
+      if (k === 'scheduled_date' || LOCATE_DAYS.includes(k)) return (a ? new Date(a).getTime() : 0) === (b ? new Date(b).getTime() : 0);
       if (J_NUM.includes(k)) return Math.abs(num(a) - num(b)) < 0.0001;
       return String(a ?? '') === String(b ?? '');
     };
@@ -26366,7 +26397,7 @@ async function saveJob(){
       && !same(k, now[k], savedJob[k]) && !same(k, now[k], patch[k])).map(k => {
       const id = BOX[k] || 'j_' + k, el = $(id), v = now[k];
       const label = document.querySelector('label[for="' + id + '"]') || el.closest('label') || el.previousElementSibling;
-      const shown = k === 'scheduled_date' && v ? d(v).toLocaleDateString(dateLocale(), { dateStyle: 'medium' })
+      const shown = (k === 'scheduled_date' || LOCATE_DAYS.includes(k)) && v ? d(v).toLocaleDateString(dateLocale(), { dateStyle: 'medium' })
         : el.type === 'checkbox' ? (v ? '✓' : '✗')
         : [...(el.options || [])].find(o => o.value === String(v ?? ''))?.textContent || String(v ?? '');
       const text = shown.trim() || tr('jobClashEmpty');
@@ -35718,7 +35749,7 @@ function updateJobMailBtn(){
 // both times, so what a browser does to a value it is given (an <input>
 // drops line breaks) is never mistaken for an edit.
 function jobSheetValues(){
-  return [...J_TEXT, ...J_NUM, ...J_SEL, 'scheduled_date', 'assigned_employee_id']
+  return [...J_TEXT, ...J_NUM, ...J_SEL, 'scheduled_date', 'assigned_employee_id', 'locate_dig_after', 'locate_expires_at']
     .map(k => { const el = $('j_' + k); return el ? el.value : ''; }).join('\u0001');
 }
 function jobSheetEdited(){
