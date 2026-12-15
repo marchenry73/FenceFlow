@@ -117,7 +117,7 @@ export default {
     chatFoundNone:'Nothing found',
     chatOlder:'Show older messages',
     tabMail:'Inbox', mailUnreadTitle:'%s unread',
-jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnscheduled:'Unscheduled', jobViewBlocked:'Blocked',
+jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnscheduled:'Unscheduled', jobViewBlocked:'Blocked', jobViewNoCrew:'No crew booked',
     dashGroupToday:'Today', dashGroupSales:'Sales', dashGroupMoney:'Money',
     menuLanguage:'Language', menuAppearance:'Appearance',
     newBtn:'+ New', newJobItem:'Job', newMailItem:'Email', newCrewItem:'Crew member',

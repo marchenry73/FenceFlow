@@ -53,7 +53,8 @@
 - [x] (a683) (4301f8dc) **NOT live.** Get-a-quote page: company name and logo on opening, and a hidden box that stops scripts that fill in everything. Needs a deploy of `lead-intake` and a website push, in any order.
 - [x] (ClockReminderTest) (8435be24) **NOT live.** App: a notification when a clock has run for 10 hours, with the app closed and without a signal. Only on the phone that holds the clock; Android picks the exact minute. Needs an app build.
 - By eye: the rate row in "Correct this shift" and `lead.html` with a long company name and a wide logo, both light and dark, 360px, en/es/fr; the reminder on a phone.
-- **Next free: test a684, SQL r116.**
+- [x] (a684) **NOT live.** Office, Jobs list: filters "No crew booked", "Still owed" and "Cancelled", and a fuller export. Website only, no SQL. By eye: the filter buttons wrapping at 360px, light and dark, en/es/fr.
+- **Next free: test a685, SQL r116.**
 - By eye: the contract and the site plan as PDF (with a photo, without one, en/es/fr); the "Height" box that goes away for chain link in the office's job wizard, setup wizard and template window.
 - By eye, website: "Record a payment" on the job sheet, light and dark, 360px, en/es/fr.
 - By eye on a phone, light and dark, 360px, en/es/fr: "Crew on the clock" and its name picker under the time clock (long names), the sign-out warning with a shift in it, the chat's kept words and editing, the two new warnings (order email, review message), a late-job alert with the app closed.
@@ -78,7 +79,7 @@ Office website
 - [ ] 8 PDFs from the office: work order, quote, contract, invoice. M
 - [ ] 9 Change orders made in the office. M
 - [x] 10 (a666) Add a missed shift: Time tab, "Add a missed shift". It waits for sign-off.
-- [ ] 11 More job filters, fuller export. S-M (search by phone, email and notes: done, a665)
+- [x] 11 (a684, a665) More job filters, fuller export, search by phone, email and notes. Not there: a filter by person or by date range.
 - [ ] 12 Expenses with receipts and overhead; sales tax report; sold by + commission; cost per lead source; inspection dates; call log and to-dos. S-M each
 - [ ] 13 Gate code / dogs / call-first, second phone, copy a job. S (Directions, Call and Text: done, a676)
 

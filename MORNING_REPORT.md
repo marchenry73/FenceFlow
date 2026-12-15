@@ -3709,4 +3709,10 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Please try:** clock in on one job, then on another, and read the question you get.
   - **Until it is live:** correct overnight shifts in the office, not on the phone, and look for people with two shifts at the same time before you approve.
   - **Good to know:** the phone only sees clocks started on that same phone.
+- **2026-12-15, 10:12: a raise no longer changes the pay for hours already worked. Not live.** Today, if you give somebody a raise and then approve last week's hours, those hours are paid at the new rate. After this change they keep the old rate. If a rate was typed wrong, you can correct it on the shift in the office, and when you change somebody's rate the office asks if the hours still waiting should follow. Tested on the computer only; the database file has never been run.
+  - **Also new:** your get-a-quote page shows your company name and logo, and stops simple spam scripts. The phone reminds somebody whose clock has run for 10 hours. In the office, the Jobs list can show jobs with no crew, jobs that still owe money and cancelled jobs, and its export now has phone, email, crew, price and notes.
+  - **You need to:** say yes to one database file (`supabase_r115_a_shift_keeps_its_rate.sql`, on a test copy first), a website push, the `lead-intake` function and an app build.
+  - **Please try:** change a test person's rate, then approve a shift they worked before. The old rate should stay.
+  - **Until it is live:** approve all waiting hours before you enter a raise.
+  - **Good to know:** hours already paid at a wrong rate are not changed by this. The live version has 5 newer changes that still have to be joined with this branch before an app build; I was not allowed to do that here.
 

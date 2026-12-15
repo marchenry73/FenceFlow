@@ -14031,7 +14031,7 @@ const JOB_STATUS_KEYS = { DRAFT:'jobStatusDraft', SENT:'jobStatusSent', ACCEPTED
   COMPLETED:'jobStatusCompleted', DECLINED:'jobStatusDeclined' };
 function jobStatusLabel(st){ return JOB_STATUS_KEYS[st] ? tr(JOB_STATUS_KEYS[st]) : st; }
 
-/* The four views, each decided by data the job already carries.
+/* The views, each decided by data the job already carries.
    Status answers "where is this in the sales process". These answer "what am I
    doing this week", which is a different question and the one he opens this
    table to ask. They stack with status rather than replacing it: Blocked AND
@@ -14042,8 +14042,12 @@ function jobStatusLabel(st){ return JOB_STATUS_KEYS[st] ? tr(JOB_STATUS_KEYS[st]
    disagree with the phone's the first time one of them changed. */
 function jobMatchesView(j){
   if (jobView.view === 'ALL') return true;
+  if (jobView.view === 'CANCELLED') return !!j.cancelled_at;
+  // Money, not work: a cancelled job can still owe the part that was kept.
+  if (jobView.view === 'OWED') return jobOwedOf(j) > 0.005;
   // Every other view is work to do, and a cancelled job has none left.
   if (j.cancelled_at) return false;
+  if (jobView.view === 'NOCREW') return jobLacksCrew(j);
   if (jobView.view === 'BLOCKED') return !!j.blocked_at;
   if (jobView.view === 'UNSCHEDULED') return !j.scheduled_date;
   if (!j.scheduled_date) return false;
@@ -14059,6 +14063,18 @@ function jobMatchesView(j){
     return when >= start && when < new Date(new Date(start).setDate(start.getDate() + 7));
   }
   return true;
+}
+
+/* What is still to come in on one job, by the customer page's own rule: a
+   quote nobody accepted owes nothing. */
+function jobOwedOf(j){ return customerMoney([j]).owed; }
+
+/* On the calendar from today on with nobody booked: the same jobs the "no
+   crew" warning names. */
+function jobLacksCrew(j){
+  if (!j.scheduled_date || j.cancelled_at || ['COMPLETED','DECLINED'].includes(j.status)) return false;
+  return d(j.scheduled_date) >= new Date(new Date().setHours(0,0,0,0))
+    && !jobHasCrew(j, jobAssignments, sid => workerBySync(sid)?.is_active === false);
 }
 
 function jobsMatching(){
@@ -14170,11 +14186,16 @@ function renderJobStatusChips(){
   const vchip = (v, label, n) =>
     '<button class="chip' + (jobView.view === v ? ' on' : '') + '" data-view="' + v + '">' +
     esc(label) + (n != null ? ' <span class="chip-n">' + n + '</span>' : '') + '</button>';
+  const noCrew = vcount(jobLacksCrew), cancelled = jobs.filter(j => j.cancelled_at).length;
+  const owing = canSeeMoney() ? jobs.filter(j => jobOwedOf(j) > 0.005).length : 0;
   const viewChips = vchip('ALL', tr('jobViewAll'), null)
     + (viewCounts.TODAY ? vchip('TODAY', tr('jobViewToday'), viewCounts.TODAY) : '')
     + (viewCounts.WEEK ? vchip('WEEK', tr('jobViewWeek'), viewCounts.WEEK) : '')
     + (viewCounts.UNSCHEDULED ? vchip('UNSCHEDULED', tr('jobViewUnscheduled'), viewCounts.UNSCHEDULED) : '')
-    + (viewCounts.BLOCKED ? vchip('BLOCKED', tr('jobViewBlocked'), viewCounts.BLOCKED) : '');
+    + (viewCounts.BLOCKED ? vchip('BLOCKED', tr('jobViewBlocked'), viewCounts.BLOCKED) : '')
+    + (noCrew ? vchip('NOCREW', tr('jobViewNoCrew'), noCrew) : '')
+    + (owing ? vchip('OWED', tr('custOwed'), owing) : '')
+    + (cancelled ? vchip('CANCELLED', tr('jobCancelledBadge'), cancelled) : '');
   $('jobStatusChips').innerHTML =
     viewChips + '<span class="chip-sep" aria-hidden="true"></span>' +
     chip('ALL',tr('jobStatusAll'),jobs.length) + present.map(st=>chip(st,jobStatusLabel(st),counts[st])).join('');
@@ -14303,16 +14324,30 @@ $('jobSelAll').addEventListener('change', e=>{
 });
 $('jobSelClear').addEventListener('click', ()=>{ jobSel.clear(); renderJobs(); });
 
+/* The first five columns stay first and in this order: somebody may have a
+   spreadsheet that reads them by position. Price and what is owed only for a
+   role that sees them on the page. Status stays what it was on a cancelled
+   job, so the day it was cancelled has its own column. */
+function jobsCsv(list, on){
+  const seeMoney = canSeeMoney();
+  return [
+    ['Customer','Address','Status','Scheduled','Paid','Cancelled','Phone','Email','Crew','Created']
+      .concat(seeMoney ? ['Price','Still owed'] : [], 'Notes'),
+    list.map(j => [
+      j.customer_name||'', j.address||'', j.status||'', on(j.scheduled_date), netPaid(j).toFixed(2),
+      on(j.cancelled_at), j.phone||'', j.email||'',
+      jobCrewList(j, jobAssignments, workerBySync).map(e => e.name||'').filter(Boolean).join(', '),
+      on(j.created_at),
+      ...(seeMoney ? [(contractTotalOf(j)||0).toFixed(2), jobOwedOf(j).toFixed(2)] : []),
+      j.notes||''
+    ])
+  ];
+}
 $('jobBatchCsv').addEventListener('click', ()=>{
   const picked = selectedJobs();
   if(!picked.length) return;
   downloadCsv('fenceflow-jobs.csv',
-    ['Customer','Address','Status','Scheduled','Paid'],
-    picked.map(j=>[
-      j.customer_name||'', j.address||'', j.status||'',
-      j.scheduled_date ? d(j.scheduled_date).toLocaleDateString() : '',
-      netPaid(j).toFixed(2)
-    ]));
+    ...jobsCsv(picked, v => v ? d(v).toLocaleDateString() : ''));
   msg('jobsMsg', tr(picked.length===1?'jobExportedSing':'jobExportedPlur', picked.length), 'ok');
 });
 

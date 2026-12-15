@@ -108,7 +108,7 @@ export default {
     chatFoundNone:'Aucun résultat',
     chatOlder:'Voir les messages plus anciens',
     tabMail:'Boîte', mailUnreadTitle:'%s non lus',
-jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jobViewUnscheduled:'Non planifiés', jobViewBlocked:'Bloqués',
+jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jobViewUnscheduled:'Non planifiés', jobViewBlocked:'Bloqués', jobViewNoCrew:'Sans équipe',
     dashGroupToday:'Aujourd’hui', dashGroupSales:'Ventes', dashGroupMoney:'Argent',
     menuLanguage:'Langue', menuAppearance:'Apparence',
     newBtn:'+ Nouveau', newJobItem:'Chantier', newMailItem:'Courrier', newCrewItem:'Membre de l’équipe',
