@@ -5,7 +5,7 @@
 **State at the start** (0a04b071, the published version)
 - LIVE since 15 Dec: the website, the seven server functions, SQL r111 to r116, and app 1.1543 for the owner's company only. Everyone else is on app 1.1350. Every "NOT live", "NOT APPLIED" and "needs a build/push/deploy" in the sections below is finished, except where this section says otherwise.
 - Phone database 61 is RELEASED: its columns are frozen, the next change is 62. Read tonight: all 7 new columns in the 60 to 61 upgrade match the schema, and the upgrade is registered.
-- **Next free: test a685, SQL r117.**
+- **Next free: test a686, SQL r118.**
 - The unpaid balance reminder is off until the owner ticks it in Automation.
 
 **Measured tonight**
@@ -21,8 +21,10 @@
 
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested` (631d462e, b8ba35ce, ae161ab6). `supabase_r116_...sql` and `supabase_r114_undo.sql` exist only there, and the r111 to r115 files here still say NOT APPLIED. They ARE applied: do not run them again. `git cherry-pick` was refused here tonight.
-- [ ] (r) Two phones can each have the same person on the clock. Running shifts are not sent, so neither phone knows; the overlap is flagged afterwards.
-- [ ] (r) `offerCardCharge` calls a lost answer a failed charge. Nobody can reach it until saved cards are switched on; fix it before that.
+- [x] (LiveClocksTest, a685, r117 NOT APPLIED) Two phones could each have the same person on the clock. Phones now tell the cloud which clocks run on them, and clocking in asks when that person runs on another phone. Office, Time tab: "Working now". OWNER: run `supabase_r117_who_is_on_the_clock.sql` (NEVER RUN anywhere; test copy first), website push, app build, in any order. Until then nothing changes on screen.
+  - Limits: both phones need the new app and a signal; no answer within 2.5 seconds and the clock simply starts. This phone cannot end a clock on another one. A crew member without APPROVE_TIME sees only their own clocks, so a shared phone that clocks in the job's assigned person gets no warning. The phone has no "who is working" list of its own yet.
+  - By eye: "Working now", light and dark, 360px, en/es/fr, long names; on a phone, the question with "Start here anyway".
+- [x] (a90) `offerCardCharge` called a lost answer a failed charge and went on to ask the customer for the same money. It now says it is not known, and stops. Website only.
 - [ ] `tests/a615` crashed in 2 of 3 runs on 15 Dec, then passed every time, tonight too. Cause not found.
 - [ ] OWNER: every company mailbox is open to a manager, billing included. A missing choice, not a hole: see the note below.
 - [ ] OWNER: subscriptions started during a free month before 14 Dec may be charged too early; only Stripe can move them.
@@ -38,7 +40,7 @@
 - [ ] Clock-in tied to the place or the booked day. Only a yes/no per person exists. (o)
 - [ ] Scanned supplier PDFs; replies and attachments sent later; customer signature at the opening walkthrough. (o)
 - [ ] Staff admin on the phone: special price, remove a company. (o)
-- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: the phone's customer list (business 3: a list that opens jobs and starts a new one is there; search, notes, call and text are not), who is on the clock (5), files on a job in the office (office 3), lead source list and close rate (6), gate code and second phone (office 13), bulk price change on the phone (13).
+- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: the phone's customer list (business 3: a list that opens jobs and starts a new one is there; search, notes, call and text are not), files on a job in the office (office 3), lead source list and close rate (6), gate code and second phone (office 13), bulk price change on the phone (13).
 - SKIP until the owner chooses: 1099, W-2 and pay stubs (accountant), QuickBooks, server texts, iPhone app.
 
 **Patched rather than fixed**
@@ -190,7 +192,7 @@ Phone: business side
 - [x] 2 (PayrollFileTest) Payroll export: Crew & Employees, "Payroll file". Last week, 2 or 4 weeks, or this week. Same columns and sums as the office's payroll.csv. Needs an app build. By eye: the window, light and dark, 360px, en/es/fr, and saving the file. Not there: twice-a-month periods (overtime needs whole weeks).
 - [ ] 3 Customer list with search, notes, call/text. M
 - [x] 4 (a671) Push when a website lead arrives. One already went out, but said "was added to the schedule". Needs a deploy of `notify-job-change`.
-- [ ] 5 Who is on the clock. S (approve all with nothing flagged: done, ShiftReviewTest; the over-14-hours flag was there)
+- [ ] 5 Who is on the clock. S (in the office: done, a685, needs r117; still open: the same list on the phone, from `who_is_on_the_clock`; approve all with nothing flagged: done, ShiftReviewTest; the over-14-hours flag was there)
 - [ ] 6 Lead source from a list, close rate per source, decline reasons. S
 - [ ] 7 Crew productivity. M
 - [ ] 8 Search in Settings. S (jobs by phone, email and notes: done, JobScopeUiTest)

@@ -946,6 +946,10 @@ class AutoSync(
                     uploader.downloadMissing()
                 }
             }
+            // After the push: a shift that just ended is in the cloud before
+            // its clock comes off the board.
+            LiveClocks.report(context, repository, companyId)
+
             // A permission refusal is not a failure of the sync.
             //
             // The server refusing a table is it telling this phone that the

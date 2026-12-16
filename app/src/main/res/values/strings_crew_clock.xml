@@ -7,4 +7,7 @@
     <!-- %1$s is the crew member whose shift this ends. -->
     <string name="crew_clock_out_person">Clock out %1$s</string>
     <string name="crew_clock_in_other">Clock in someone else</string>
+    <!-- %1$s the person, %2$s the job, %3$s the day and time that shift started. -->
+    <string name="crew_other_phone_body">%1$s is still clocked in at %2$s since %3$s, on another phone. This phone cannot end that shift. End it on that phone first, or the same hours are counted twice.</string>
+    <string name="crew_other_phone_start">Start here anyway</string>
 </resources>

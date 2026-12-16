@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fenceestimator.app.R
 import com.fenceestimator.app.cloud.ClockInIdentity
+import com.fenceestimator.app.cloud.LiveClocks
 import com.fenceestimator.app.cloud.SessionManager
 import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.data.FenceRun
@@ -42,7 +43,9 @@ internal fun isNotYourJobRefusal(error: Throwable): Boolean =
 class CrewJobViewModel(
     private val repository: Repository,
     private val jobId: Long,
-    private val session: SessionManager
+    private val session: SessionManager,
+    /** A person's clock on another phone, by their sync id. Null is "none, or cannot tell". */
+    private val clockOnAnotherPhone: suspend (String) -> LiveClocks.Remote? = { null }
 ) : ViewModel() {
 
     /** Told to the screen once, not stored -- a Snackbar, not a field that lingers. */
@@ -194,7 +197,9 @@ class CrewJobViewModel(
         val name: String,
         /** Blank when that job has no name, or is no longer on this phone. */
         val jobName: String,
-        val since: Long
+        val since: Long,
+        /** It runs on another phone, so this one cannot end it. */
+        val onAnotherPhone: Boolean = false
     )
 
     private val _otherClock = MutableStateFlow<OtherClock?>(null)
@@ -208,6 +213,19 @@ class CrewJobViewModel(
      */
     private suspend fun startOrAsk(employeeId: Long, hourlyRate: Double) {
         val elsewhere = repository.runningElsewhere(employeeId, jobId)
+        val person = employees.value.firstOrNull { it.id == employeeId }
+        val remote = if (elsewhere.isEmpty() && person != null) clockOnAnotherPhone(person.syncId) else null
+        if (remote != null) {
+            _otherClock.value = OtherClock(
+                employeeId = employeeId,
+                hourlyRate = hourlyRate,
+                name = person?.name.orEmpty(),
+                jobName = remote.jobName.orEmpty(),
+                since = remote.since ?: System.currentTimeMillis(),
+                onAnotherPhone = true
+            )
+            return
+        }
         if (elsewhere.isEmpty()) {
             repository.clockIn(jobId, employeeId, hourlyRate)
             return
@@ -215,7 +233,7 @@ class CrewJobViewModel(
         _otherClock.value = OtherClock(
             employeeId = employeeId,
             hourlyRate = hourlyRate,
-            name = employees.value.firstOrNull { it.id == employeeId }?.name.orEmpty(),
+            name = person?.name.orEmpty(),
             jobName = elsewhere.map { it.jobId }.distinct()
                 .mapNotNull { repository.getJob(it)?.customerName?.takeIf(String::isNotBlank) }
                 .joinToString(", "),
@@ -223,7 +241,7 @@ class CrewJobViewModel(
         )
     }
 
-    /** The answer "end that one and start here". */
+    /** The answer "end that one and start here", or "start anyway" when it runs on another phone. */
     fun endOtherAndStart() {
         val asked = _otherClock.value ?: return
         _otherClock.value = null

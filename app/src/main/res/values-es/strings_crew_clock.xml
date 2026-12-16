@@ -5,4 +5,6 @@
     <string name="crew_clock_others_no_name">Sin nombre</string>
     <string name="crew_clock_out_person">Marcar salida de %1$s</string>
     <string name="crew_clock_in_other">Marcar entrada de otra persona</string>
+    <string name="crew_other_phone_body">%1$s sigue en turno en %2$s desde: %3$s, en otro teléfono. Este teléfono no puede terminar ese turno. Termínelo primero en ese teléfono, o las mismas horas se contarán dos veces.</string>
+    <string name="crew_other_phone_start">Empezar aquí de todos modos</string>
 </resources>

@@ -93,7 +93,11 @@ fun CrewJobScreen(
     val context = LocalContext.current
     val viewModel: CrewJobViewModel = viewModel(
         key = "crew_$jobId",
-        factory = GenericViewModelFactory { CrewJobViewModel(app.repository, jobId, app.session) }
+        factory = GenericViewModelFactory {
+            CrewJobViewModel(app.repository, jobId, app.session) { who ->
+                com.fenceestimator.app.cloud.LiveClocks.elsewhere(app, app.repository, who)
+            }
+        }
     )
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
     LaunchedEffect(Unit) {
@@ -228,7 +232,7 @@ fun CrewJobScreen(
             text = {
                 Text(
                     stringResource(
-                        R.string.crew_other_clock_body,
+                        if (asked.onAnotherPhone) R.string.crew_other_phone_body else R.string.crew_other_clock_body,
                         asked.name.ifBlank { stringResource(R.string.crew_clock_others_no_name) },
                         asked.jobName.ifBlank { stringResource(R.string.crew_other_clock_another_job) },
                         day.format(since) + "  " +
@@ -239,7 +243,9 @@ fun CrewJobScreen(
             },
             confirmButton = {
                 Button(onClick = { viewModel.endOtherAndStart() }) {
-                    Text(stringResource(R.string.crew_other_clock_switch))
+                    Text(stringResource(
+                        if (asked.onAnotherPhone) R.string.crew_other_phone_start else R.string.crew_other_clock_switch
+                    ))
                 }
             },
             dismissButton = {

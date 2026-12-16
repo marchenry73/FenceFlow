@@ -3457,6 +3457,16 @@
     </div>
 
     <div id="tab-time" style="display:none">
+      <!-- Above the filter: this is about right now, whatever range is picked.
+           Hidden until the database can answer (supabase_r117). -->
+      <div class="panel" id="workingNow" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 data-t="workNowHead">Working now</h2>
+          <button class="btn btn-grey" id="workingNowRefresh" type="button" style="min-height:44px" data-t="workNowRefresh">Check again</button>
+        </div>
+        <div id="workingNowRows" aria-live="polite"></div>
+        <p class="sub" style="margin-top:8px" data-t="workNowNote">Only phones with the newest app are listed, and a phone without a signal shows late.</p>
+      </div>
       <!-- ONE FILTER BAR FOR THE WHOLE TAB.
            Until 21 October 2026 this tab had no filter anywhere: it was a
            lifetime worksheet, every shift the company had ever logged, three
@@ -6275,7 +6285,7 @@ function langRepaintersFor(tab){
     case 'prod':       return [renderProduction];
     case 'materials':  return [renderProcurement];
     case 'crew':       return [renderEmployees, renderCrewAvailability, renderAccessRequests];
-    case 'time':       return [renderTime];
+    case 'time':       return [renderTime, loadWorkingNow];
     case 'reports':    return [renderReports, renderCycles, renderCosting, renderAudit, renderAging];
     case 'automation': return [renderAutomation];
     case 'mail':       return [repaintMailForLang];
@@ -11201,7 +11211,7 @@ async function loadAll(){
   // ensureItemsForJobs (inside renderProcurement) has topped up the items
   // this buy list has to total completely.
   renderProcurement();
-  renderTime(); renderCycles(); renderCatalog(); renderReports(); renderTiers(); renderCosting(); renderAudit(); renderAging();
+  renderTime(); loadWorkingNow(); renderCycles(); renderCatalog(); renderReports(); renderTiers(); renderCosting(); renderAudit(); renderAging();
   // Every data tab has just been drawn in the current language, so nothing a
   // language change marked stale still needs repainting (repaintTabForLang).
   dataPainted = true;
@@ -14305,6 +14315,7 @@ $('payRecOpen').addEventListener('click', openPayRec);
 $('payRecSave').addEventListener('click', savePayRec);
 $('payRecCancel').addEventListener('click', resetPayRec);
 $('timeAddBtn').addEventListener('click', openAddTime);
+$('workingNowRefresh').addEventListener('click', loadWorkingNow);
 $('addTimeSave').addEventListener('click', saveAddTime);
 $('addTimeClose').addEventListener('click', closeAddTime);
 $('addTimeCancel').addEventListener('click', closeAddTime);
@@ -15905,6 +15916,37 @@ async function signOffClean(pool){
     ? tr('timeSignPartial', done, list.length) + ' ' + refused.join(' / ')
     : tr('timeSignAllOk', done), refused.length ? 'err' : 'ok');
   renderTime();
+}
+
+/* Who is on the clock right now, on any phone (supabase_r117). A shift itself
+   only reaches the cloud when it ends. No answer hides the list: an old one
+   would say somebody is working who went home. */
+async function loadWorkingNow(){
+  const box = $('workingNow');
+  let rows = null;
+  if (canCorrectTime()) {
+    try {
+      const { data, error } = await db.rpc('who_is_on_the_clock');
+      if (!error) rows = data || [];
+    } catch (e) { /* no signal: hidden, as above */ }
+  }
+  box.style.display = rows ? '' : 'none';
+  if (rows) $('workingNowRows').innerHTML = workingNowHtml(rows, Date.now());
+}
+
+function workingNowHtml(rows, now){
+  if (!rows.length) return `<p class="sub">${esc(tr('workNowEmpty'))}</p>`;
+  const time = v => d(v).toLocaleString(dateLocale(), { weekday:'short', hour:'numeric', minute:'2-digit' });
+  return rows.map(r => {
+    const mins = Math.max(0, Math.floor((now - d(r.started_at).getTime()) / 60000));
+    const pill = text => ` <span class="pill no">${esc(text)}</span>`;
+    const twice = rows.filter(x => x.employee_sync_id === r.employee_sync_id).length > 1;
+    // A phone says its clocks again every half hour; two hours is a silent one.
+    const quiet = now - d(r.seen_at).getTime() > 2 * 3600000;
+    return `<div style="padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere">
+      <div><b>${esc(r.employee_name || '—')}</b> · ${esc(r.job_name || '—')}${twice ? pill(tr('workNowTwice')) : ''}${mins > 14 * 60 ? pill(tr('workNowLong')) : ''}</div>
+      <div class="sub">${esc(time(r.started_at))} · ${esc(tr('workNowFor', Math.floor(mins / 60), mins % 60))}${quiet ? ' · ' + esc(tr('workNowQuiet', time(r.seen_at))) : ''}</div></div>`;
+  }).join('');
 }
 
 async function renderTime(){
@@ -37558,6 +37600,8 @@ function switchTab(name){
   // slice, so it is fetched lazily on open rather than on every loadAll --
   // the same lazy-full-history pattern renderTime() uses for the Time tab.
   if(name==='crew') renderCrewStatus().then(renderCrewProductivity);
+  // Right now is only right when it is asked now.
+  if(name==='time') loadWorkingNow();
   // "the setting option on myoffice is not matching the app... it's not
   // synching" -- the data was always there; loadSettings() just never ran,
   // buried behind three other awaits in loadAll() that any one of could

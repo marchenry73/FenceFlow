@@ -3719,4 +3719,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to an app build. No website push or database change is needed. Also join the local branch `fix/r111-r115-tested` into this one; I was not allowed to. Do not run the database files r111 to r115 again: they are already live.
   - **Until it is live:** if a phone says "Job changes made on this phone are not in the cloud yet" and it does not go away, do not sign out or remove the app on that phone.
   - **Good to know:** that message does not say which job is waiting. The list of what is still open is at the top of `NIGHT_SHIFT.md`.
+- **2026-12-16, 1:15: see who is working right now, and a warning when somebody is already clocked in on another phone. Not live.** Until now, two phones could both have the same person on the clock, and those hours could be paid twice. The app now asks before it starts a second clock. In the office, the Time tab gets a list called "Working now": who, on which job, since when. Also fixed: when the office charges a saved card and the answer gets lost, it no longer says "not charged" and asks the customer again. Nobody could run into that yet, because saved cards are switched off. Tested on the computer only, not on a phone or in a browser.
+  - **You need to:** say yes to one database file (`supabase_r117_who_is_on_the_clock.sql`, on a test copy first; it has never been run), a website push and an app build. The order does not matter.
+  - **Please try:** clock the same person in on two phones and read the question you get. Then look at the Time tab in the office.
+  - **Good to know:** it only warns, and both phones need the new app and a signal. One phone cannot end a clock on the other.
 

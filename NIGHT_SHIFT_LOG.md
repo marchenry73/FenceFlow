@@ -4273,3 +4273,14 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Lint:** no result, stopped after 25 minutes.
 - **Refused:** `git cherry-pick` of the three commits on `fix/r111-r115-tested`. Not worked around.
 - **Not checked:** a phone, a browser, the live database, real Stripe, Square or mail.
+
+## 2026-12-16, 1:15, work cycle: a lost answer to a card charge, and who is on the clock on other phones (44ae10bd; a90, a685, LiveClocksTest, r117)
+- **Saved card, office:** a browser reports a lost answer like a request that never left. The page said "not charged" and went on to ask the customer for the same money. It now says it is not known, and stops. Nobody could reach it yet (saved cards are off).
+- **Two phones, one person:** a shift reaches the cloud only when it ends. Phones now also say which clocks run on them, on every sync when that changes, else every 30 minutes. Clocking in asks first when that person runs on another phone. Office, Time tab: "Working now", with marks for the same person twice, over 14 hours, and a silent phone.
+- **Why a separate table:** running shifts in `time_entries` would reach pay, reports and alerts that all expect a finished shift. `open_clocks` is a notice board; nobody is paid from it.
+- **Strongest argument against:** it only warns. With no signal, an old app or no answer within 2.5 seconds the second clock starts as before, and the overlap is marked afterwards. Clocking in can take up to 2.5 seconds longer on a bad signal.
+- **Existing test touched:** a90 expected a broken connection to count as "not charged". That was the fault itself, so that check is turned round, and cases for a gateway timeout and a cut-off answer were added.
+- **Tests, on the final code:** offline website suite 630/630 of 666 files (35 need the live services, 1 a file that isn't here), page gates 28/28, `./gradlew testDebugUnitTest` BUILD SUCCESSFUL. An earlier Android run failed in the compiler because two builds ran at once; run alone it passed. NOT seen failing with the old code: the new cases in a90, a685, LiveClocksTest.
+- **Checked by reading only:** r117 (no Postgres here), that the sync sends the list, that the clock-in button asks first.
+- **Refused:** `sed` on a file. The Edit tool was used instead, as the shift's rules say.
+- **Not checked:** a phone, a browser, the live database, lint (not tried). No native speaker has read the new Spanish and French.
