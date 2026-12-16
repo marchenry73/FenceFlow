@@ -3723,4 +3723,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to one database file (`supabase_r117_who_is_on_the_clock.sql`, on a test copy first; it has never been run), a website push and an app build. The order does not matter.
   - **Please try:** clock the same person in on two phones and read the question you get. Then look at the Time tab in the office.
   - **Good to know:** it only warns, and both phones need the new app and a signal. One phone cannot end a clock on the other.
+- **2026-12-16, 1:45: jobs started from the phone's Customers screen had no company prices; fixed. That screen is also a real customer list now. Not live.** The "+" next to a customer started a job with 0% markup, no labour, no minimum charge and $20 a foot for gates, whatever your settings say. This is in the app people use today. It now starts with your own prices, like the normal "new job" button. The list also got a search and a call button. Tap a customer to see their numbers, what they still owe, and all their jobs with the notes; you can call, text or start a new job there. Tested on the computer only, not on a phone.
+  - **You need to:** say yes to an app build. No website push or database change is needed.
+  - **Please check:** quotes that were started with that "+" and not sent yet. Look at their markup and labour; the fix does not change jobs that already exist. Until the new app is out, start new jobs with the normal button.
+  - **Good to know:** a tap on a customer used to open their newest job and now opens their page. There is no place yet for a note about the customer themselves.
 

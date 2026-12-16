@@ -18,6 +18,12 @@
 - [x] (OneRefusedJobTest) The worst open fault. App, owner, manager and sales phones: one job the server refused ended the whole job sync. Every job after it was skipped and no job was fetched, on every pass. That happened for real on 14 and 15 Dec, when the server refused each new job a manager made (r116 fixed the server's half). Now only that job waits: it stays on the phone, is tried again, and the sync card says job changes are not in the cloud yet. A refused job, or a job sync that fails, now reaches the crash list too, without the customer's details. Needs an app build. Not seen on a phone.
 - [x] Found on re-reading that fix: the pass now goes on to fetch, and would have put a price just signed on the refused job back to the old one. A job with unsent edits keeps its signed price now.
 - Limit: the sync card does not say WHICH job is waiting. Next step if it happens again: name it.
+- [x] (CustomerBookTest) App, LIVE fault in prices: the "+" on the phone's Customers screen started a job without the company's prices: 0% markup, no labour, no minimum charge, $20 a foot for gates. Every new job now gets its prices in one place, `newPricedJob`. Needs an app build. OWNER: look at unsent quotes started with that button; they keep their old prices.
+- [x] (CustomerBookTest) App, owner's idea "Phone: business side 3": the customer list has a search and a call button, and a tap opens the customer: numbers, emails, Call, Text, new job, what is still owed, and every job with its notes. One customer typed two ways is one row now, by the office's rule. Needs an app build.
+  - Changed: a tap on a customer opens their page, not their newest job. The "+" shows only for people who may edit jobs.
+  - Not there: a note about the customer themselves (there is no customer record on the phone, only the notes on each job), joining two customers by hand, emails sent.
+  - By eye, light and dark, 360px, en/es/fr, long names: the list with both buttons, the customer page, its three buttons wrapping.
+- [x] (CustomerBookTest) App: two phone numbers in one box were handed to the dialler as one number. Every Call and Text button now uses the first one.
 
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested` (631d462e, b8ba35ce, ae161ab6). `supabase_r116_...sql` and `supabase_r114_undo.sql` exist only there, and the r111 to r115 files here still say NOT APPLIED. They ARE applied: do not run them again. `git cherry-pick` was refused here tonight.
@@ -40,7 +46,7 @@
 - [ ] Clock-in tied to the place or the booked day. Only a yes/no per person exists. (o)
 - [ ] Scanned supplier PDFs; replies and attachments sent later; customer signature at the opening walkthrough. (o)
 - [ ] Staff admin on the phone: special price, remove a company. (o)
-- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: the phone's customer list (business 3: a list that opens jobs and starts a new one is there; search, notes, call and text are not), files on a job in the office (office 3), lead source list and close rate (6), gate code and second phone (office 13), bulk price change on the phone (13).
+- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: files on a job in the office (office 3), lead source list and close rate (6), gate code and second phone (office 13), bulk price change on the phone (13).
 - SKIP until the owner chooses: 1099, W-2 and pay stubs (accountant), QuickBooks, server texts, iPhone app.
 
 **Patched rather than fixed**
@@ -190,7 +196,7 @@ Phone: drawing and estimating
 Phone: business side
 - [x] 1 (JobReportTest) Reports: "Profit by job", least profitable first, and how many days each balance has been open (red from 60). Only on the plan with advanced reports, as in the office. Needs an app build. By eye: the card, its detail and "Still owed to you", light and dark, 360px, en/es/fr, long names. Found with it: the phone's "Hours by crew" and crew pay also merged two people with one name; by crew record now.
 - [x] 2 (PayrollFileTest) Payroll export: Crew & Employees, "Payroll file". Last week, 2 or 4 weeks, or this week. Same columns and sums as the office's payroll.csv. Needs an app build. By eye: the window, light and dark, 360px, en/es/fr, and saving the file. Not there: twice-a-month periods (overtime needs whole weeks).
-- [ ] 3 Customer list with search, notes, call/text. M
+- [x] 3 (CustomerBookTest) Customer list with search, job notes, call/text. Not there: a note about the customer themselves.
 - [x] 4 (a671) Push when a website lead arrives. One already went out, but said "was added to the schedule". Needs a deploy of `notify-job-change`.
 - [ ] 5 Who is on the clock. S (in the office: done, a685, needs r117; still open: the same list on the phone, from `who_is_on_the_clock`; approve all with nothing flagged: done, ShiftReviewTest; the over-14-hours flag was there)
 - [ ] 6 Lead source from a list, close rate per source, decline reasons. S

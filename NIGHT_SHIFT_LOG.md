@@ -4284,3 +4284,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Checked by reading only:** r117 (no Postgres here), that the sync sends the list, that the clock-in button asks first.
 - **Refused:** `sed` on a file. The Edit tool was used instead, as the shift's rules say.
 - **Not checked:** a phone, a browser, the live database, lint (not tried). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 1:45, work cycle: new jobs from the customer list are priced, and a customer list worth the name (CustomerBookTest)
+- **Fault, app, live, prices:** the "+" on the Customers screen built a bare `Job()`: 0% markup, no labour, no minimum charge, $20 a foot for gates. Found while reading that screen for the next item. `newPricedJob` is now the one place a job started on the phone gets its prices.
+- **Customer list:** search (the job list's own rule, over all of a customer's jobs), call, and a page per customer with numbers, emails, call, text, new job, still owed, jobs and their notes. Which jobs are one customer's is the office's rule, in Kotlin (`CustomerBook.kt`); what only looks the same is shown apart and not counted. "Still owed" is the home screen's rule and only for who may see money.
+- **Dialling:** two numbers in one box were dialled as one. `dialable` picks the first, for every Call and Text button in the app.
+- **Strongest argument against:** the rule for one customer now exists twice, in JavaScript and in Kotlin, held together only by the same test cases on both sides. Two jobs with the same name, one with a number and one without, are two rows, linked under "Maybe the same customer".
+- **Existing tests touched:** a25, a245 and a252 read the pricing lines inside `createJob`; those lines moved to `newPricedJob`, so the tests look there. No expected result changed.
+- **Tests, on the final code:** 13 in CustomerBookTest; `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 630/630 of 666 files (35 need the live services, 1 a file that isn't here); page gates 28/28. NOT seen failing with the old code: the pricing test calls a function that did not exist before.
+- **Not checked:** a phone, the screen by eye, lint (not tried). No native speaker has read the new Spanish and French.
