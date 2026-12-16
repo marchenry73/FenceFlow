@@ -27432,13 +27432,22 @@ async function offerCardCharge(j, total, owed){
     ? self.crypto.randomUUID()
     : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
 
-  let body = {}, res = null;
+  let token = null;
   try {
     const { data: sess } = await db.auth.getSession();
+    token = sess?.session?.access_token;
+  } catch (e) {
+    // Nothing was asked of the server yet, so no money can have moved.
+    msg('jobsMsg', tr('jobChargeFailMsg', String(e && e.message || e)), 'err');
+    return false;
+  }
+
+  let body = null, res = null;
+  try {
     res = await fetch(`${SUPA_URL}/functions/v1/create-payment-link`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json',
-                 Authorization: `Bearer ${sess?.session?.access_token}` },
+                 Authorization: `Bearer ${token}` },
       body: JSON.stringify({
         jobSyncId: j.sync_id,
         amountCents: Math.round(owed * 100),
@@ -27448,12 +27457,22 @@ async function offerCardCharge(j, total, owed){
         clientChargeId: chargeId,
       }),
     });
-    body = await res.json().catch(() => ({}));
+    body = await res.json().catch(() => null);
   } catch (e) {
-    /* The request never arrived, so no money moved. Falling through to the
-       letter is safe, and is the only honest thing to offer. */
-    msg('jobsMsg', tr('jobChargeFailMsg', String(e && e.message || e)), 'err');
-    return false;
+    console.warn('offerCardCharge: no answer', e);
+  }
+
+  /* No answer is not a "no". A browser reports a request that never left and
+     an answer that got lost on the way back with the same error, and a gateway
+     that gave up waiting (5xx without our own sentence) says nothing about the
+     charge behind it. The card may have been charged, so: no letter asking for
+     the same money, and no "not charged". Not asked again here either: the
+     first try may already be on the books, and the second would then be turned
+     down as "nothing left to pay", which reads like a refusal. */
+  const noAnswer = !res || (res.ok && !body) || (res.status >= 500 && !(body && body.error));
+  if (noAnswer) {
+    msg('jobsMsg', tr('jobChargeNoAnswer'), 'err');
+    return true;
   }
 
   if (res.ok && body && body.charged) {

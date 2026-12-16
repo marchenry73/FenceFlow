@@ -59,7 +59,8 @@ const CHARGE_SRC = grabFn(dashboardSrc, "offerCardCharge");
  */
 function build({ perms = ["REQUEST_PAYMENT"], role = "OWNER", confirm = true,
                  response = { ok: true, body: { charged: true } },
-                 label = "balance", throwOnFetch = false, mutate = null } = {}) {
+                 label = "balance", throwOnFetch = false, throwOnSession = false,
+                 mutate = null } = {}) {
   const calls = { fetches: [], asked: 0, messages: [] };
   let src = CHARGE_SRC;
   if (mutate) {
@@ -76,11 +77,15 @@ function build({ perms = ["REQUEST_PAYMENT"], role = "OWNER", confirm = true,
     nextRequestLabelOf: () => label,
     msg: (_id, text, kind) => calls.messages.push({ text, kind }),
     SUPA_URL: "https://stub.invalid",
-    db: { auth: { getSession: async () => ({ data: { session: { access_token: "tok" } } }) } },
+    db: { auth: { getSession: async () => {
+      if (throwOnSession) throw new Error("no session");
+      return { data: { session: { access_token: "tok" } } };
+    } } },
     fetch: async (url, init) => {
       calls.fetches.push({ url, body: JSON.parse(init.body) });
       if (throwOnFetch) throw new Error("network down");
-      return { ok: response.ok, json: async () => response.body };
+      return { ok: response.ok, status: response.status ?? (response.ok ? 200 : 402),
+        json: async () => { if (response.unreadable) throw new SyntaxError("not JSON"); return response.body; } };
     },
     self: { crypto: { randomUUID: () => "11111111-2222-3333-4444-555555555555" } },
   };
@@ -209,9 +214,38 @@ console.log("\n7. charge_unrecorded must NOT be answered by charging again:");
     (await fn(CARD, 5000, 1000)) === false);
 }
 {
-  const { fn, calls } = build({ throwOnFetch: true });
-  ok("a request that never arrived returns false", (await fn(CARD, 5000, 1000)) === false);
-  ok("and it was attempted exactly once", calls.fetches.length === 1);
+  /* CHANGED 16 Dec 2026. This used to expect false, on the belief that a
+     failed fetch means the request never arrived. A browser gives the same
+     error when the ANSWER is lost after the card was charged, and false sent
+     the customer a letter asking for the same money. */
+  for (const [why, opts] of [
+    ["the connection broke", { throwOnFetch: true }],
+    ["a gateway gave up waiting", { response: { ok: false, status: 504, unreadable: true } }],
+    ["the gateway's own JSON, not our sentence", { response: { ok: false, status: 546, body: { code: "WORKER_LIMIT" } } }],
+    ["a 200 cut off half way", { response: { ok: true, unreadable: true } }],
+  ]) {
+    const { fn, calls } = build(opts);
+    ok(`${why}: returns true, so no letter asks for money that may be taken`,
+      (await fn(CARD, 5000, 1000)) === true);
+    ok(`${why}: attempted exactly once`, calls.fetches.length === 1);
+    ok(`${why}: says it is not known, never "not charged"`,
+      calls.messages.length === 1 && calls.messages[0].text === "jobChargeNoAnswer",
+      JSON.stringify(calls.messages));
+  }
+}
+{
+  // What IS known not to have charged still falls through to the letter.
+  const early = build({ throwOnSession: true });
+  ok("no sign-in to send: returns false", (await early.fn(CARD, 5000, 1000)) === false);
+  ok("and nothing was sent", early.calls.fetches.length === 0);
+  const own = build({ response: { ok: false, status: 500, body: { error: "nothing was charged" } } });
+  ok("our server's own refusal, even a 500, returns false", (await own.fn(CARD, 5000, 1000)) === false);
+  const gate = build({ response: { ok: false, status: 401, body: { message: "Invalid JWT" } } });
+  ok("a sign-in refused at the gate returns false", (await gate.fn(CARD, 5000, 1000)) === false);
+}
+for (const lang of ["en", "es", "fr"]) {
+  ok(`the sentence exists in ${lang}`,
+    /jobChargeNoAnswer:'[^']{60,}'/.test(readFileSync(`website/js/i18n/${lang}.mjs`, "utf8")));
 }
 {
   // ok:true with charged missing is NOT a charge. A truthy response body is
