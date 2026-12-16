@@ -910,7 +910,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     jobFileSignOff:'Final sign-off', jobFileDocument:'Document',
     jobFilesSomeMissing:'Some files could not be loaded just now. Close the job and open it again.',
     jobFilesKind:'Photos show', jobFilesSite:'The site', jobFilesBtn:'Add photos or documents', jobFilesRetry:'Try again (%s)',
-    jobFilesHint:'Photos also reach the phones on their next sync. Documents are shown on this page only.',
+    jobFilesHint:'Photos also reach the phones on their next sync. The crew on this job can open the documents on their phones, so leave out anything with prices they should not see.',
     jobFilesSending:'Adding file %s of %s…', jobFilesPhotosAdded:'Photos added: %s.', jobFilesDocsAdded:'Documents added: %s.',
     jobFilesFailed:'Not added: %s. %s',
     jobPhotoRemove:'Remove', jobPhotoPutBack:'Put back', jobPhotoRemovedHere:'Removed',

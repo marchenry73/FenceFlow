@@ -4328,3 +4328,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing test touched:** BackKeepsYourPlaceTest looked for `monthView`, which is `view` now; it also checks the week. The rule is the same.
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0, with the 16 new tests; offline website suite 631/631 of 667 files. Page gates not run: no website file changed. NOT seen failing with the old code.
 - **Not checked:** a phone, the screen by eye, lint (not tried). That the view model asks the server at the right moments is checked by reading only. No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 3:15, work cycle: the office's documents open on the phones (JobDocumentsTest)
+- **Why:** since 2:25 the office can add a permit or a plan to a job, and the people who need it in the yard could not see it.
+- **How:** the job's folder is listed when the job opens; no row, no SQL. Files are kept under the company and job, wiped when the phone changes hands, and deleted once the office deletes them. "Could not be checked" is said, never shown as "none".
+- **Strongest argument against:** a document with prices in it is now in front of the crew. Nothing with documents has been published yet, so the office is told before the first upload, but it is only a sentence, not a lock.
+- **Changed with it:** the chat's document row takes the fetch as an argument, so both use one row. The office hint no longer says documents show on that page only.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0, with the 6 new tests; offline website suite 631/631 of 667 files; page gates 28/28.
+- **Not checked:** a phone, a real download, opening a file in another app, the storage rules on the live database, lint (not tried). No native speaker has read the new Spanish and French.

@@ -77,13 +77,14 @@ import java.io.File
 /** The files of a message that is on the server: pictures drawn, the rest to tap. */
 @Composable
 internal fun SentFiles(files: List<ChatFile>, onProblem: (Int) -> Unit) {
+    val chat = currentApp().crewChat
     var viewing by remember { mutableStateOf<ChatFile?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         files.forEach { file ->
             when (file.kind) {
                 ChatFiles.Kind.IMAGE -> Picture(file) { viewing = file }
                 ChatFiles.Kind.AUDIO -> Recording(file.ms) { currentFile(file) }
-                else -> DocumentRow(file, onProblem)
+                else -> DocumentRow(file, { chat.fetch(file.path) }, onProblem)
             }
         }
     }
@@ -147,18 +148,17 @@ private fun LargePicture(file: ChatFile, onProblem: (Int) -> Unit, onClose: () -
 }
 
 @Composable
-private fun DocumentRow(file: ChatFile, onProblem: (Int) -> Unit) {
+internal fun DocumentRow(file: ChatFile, fetch: suspend () -> File?, onProblem: (Int) -> Unit) {
     val context = LocalContext.current
-    val chat = currentApp().crewChat
     val scope = rememberCoroutineScope()
     var fetching by remember { mutableStateOf(false) }
     FileLine(
         if (file.kind == ChatFiles.Kind.VIDEO) Icons.Filled.Movie else Icons.Filled.Description,
-        file.name, ChatFiles.sizeText(file.size), fetching,
+        file.name, if (file.size > 0) ChatFiles.sizeText(file.size) else "", fetching,
         Modifier.clickable(enabled = !fetching) {
             fetching = true
             scope.launch {
-                val here = chat.fetch(file.path)
+                val here = fetch()
                 fetching = false
                 if (here == null) onProblem(R.string.chat_file_no_signal)
                 else if (!open(context, here, file)) onProblem(R.string.chat_cannot_open)

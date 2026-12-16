@@ -34,9 +34,11 @@
 **Work cycle, 16 Dec, after 2:15**
 - [x] (a686) Office, job sheet, Photos & documents: add photos (site, before, after) and documents, try again what failed, remove a photo and put it back, delete a document (owner only). Added photos reach the phones that are out now, by the rows they already read. Website only, no SQL. Needs a website push.
 - [x] (a686) Found in the same panel, LIVE: the customer's final sign-off was never shown in the office; a folder that could not be read counted as empty ("Nothing here yet"); files past the first 100 of a kind were left out.
-  - Limits: documents are not shown in the app. The rules let crew on the job open them, so that is only a missing screen. An iPhone HEIC picture that the browser cannot read is kept as a document. Files that failed are kept until the page is closed or reloaded.
+  - Limits: an iPhone HEIC picture that the browser cannot read is kept as a document. Files that failed are kept until the page is closed or reloaded.
   - By eye, light and dark, 360px, en/es/fr: the picker beside its button, the tiles with one or two controls, a long document name, the message line with several names. A real upload has not been tried.
-  - Next step: the job's documents on the phone.
+  - [x] (JobDocumentsTest) Next step, done: the job's documents on the phone, on the crew's screen above "What you're building" and in the photos card of the job. A tap fetches and opens one; opened once, it opens without a signal. No SQL, needs an app build. The office's hint now says the crew can open them, so nothing with prices belongs there: put this website change out no later than the app.
+    - Limits: a document is not fetched by itself, so it has to be opened once while there is a signal. Until r111 is confirmed on the live database the server lets any crew login open any job's files; the handoff says it is applied.
+    - By eye, light and dark, 360px, en/es/fr: the card on the crew screen, a long file name, a real PDF and a HEIC picture opening, the line when there is no signal.
 - [x] (LeadSourcesTest) App: "How did they hear about us?" is the office's list now, with "Something else…" for the rest. Reports: close rate per lead source, with quotes, wins and declines on a tap. One source typed two ways is one row, and "Not recorded" follows the app's language. Needs an app build.
   - Limits: the phone counts a quote by the job's status and the report's dates; the office counts when the quote was delivered, so the two rates can differ. No decline reasons yet. "Something else…" clears a listed answer at once.
   - By eye, light and dark, 360px, en/es/fr: the list and its box on the job, the report rows with long source names.
@@ -159,7 +161,7 @@ Bugs
 Office website
 - [x] 1 (a668) Record a cash or check payment: job sheet, Payment, "Record a payment". No SQL. Not there: a list of a job's payments, or taking one back in the office.
 - [x] 2 (a677) A customer page: all jobs, money and emails. Not there: a list of all customers, and joining two customers by hand.
-- [x] 3 (a686) Upload files to a job. Not there: the documents on the phone.
+- [x] 3 (a686, JobDocumentsTest) Upload files to a job; the documents open on the phone too.
 - [x] 4 (a663) 811 ticket number and dates in the office.
 - [x] 5 (a673) Send the supplier order from "What to buy". Not there: a record of which lines went to which supplier, so a job bought from two suppliers is marked by hand.
 - [ ] 6 Schedule by crew, start times, estimate appointments. M-L

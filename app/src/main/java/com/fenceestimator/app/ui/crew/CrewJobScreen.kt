@@ -187,6 +187,7 @@ fun CrewJobScreen(
     // sit unsent until access came back -- so those are not offered, and the
     // way back in is: ask.
     val kept = currentJob.accessEndedAt != null
+    val documents = com.fenceestimator.app.ui.jobs.rememberJobDocuments(currentJob.syncId)
     val scope by com.fenceestimator.app.cloud.JobAccess.scope.collectAsState()
     // Only a linked, scoped login can ask -- the same rule as the job list's
     // "Other jobs -- request access" row (scopedHome).
@@ -446,6 +447,18 @@ fun CrewJobScreen(
                                 Icon(Icons.Filled.Send, contentDescription = null)
                                 Text("  " + stringResource(R.string.crew_text_on_my_way))
                             }
+                        }
+                    }
+                }
+            }
+
+            // The permit and the plan, from the office: read before the work, so above it.
+            if (!kept && documents.worthShowing) {
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            Text(stringResource(R.string.job_documents_title), style = MaterialTheme.typography.titleMedium)
+                            com.fenceestimator.app.ui.jobs.JobDocumentsList(documents)
                         }
                     }
                 }

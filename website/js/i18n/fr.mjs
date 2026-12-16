@@ -896,7 +896,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     jobFileSignOff:'Signature de fin de travaux', jobFileDocument:'Document',
     jobFilesSomeMissing:'Certains fichiers n’ont pas pu être chargés pour le moment. Fermez le chantier et rouvrez-le.',
     jobFilesKind:'Les photos montrent', jobFilesSite:'Le site', jobFilesBtn:'Ajouter des photos ou des documents', jobFilesRetry:'Réessayer (%s)',
-    jobFilesHint:'Les photos arrivent aussi sur les téléphones à leur prochaine synchronisation. Les documents ne sont visibles que sur cette page.',
+    jobFilesHint:'Les photos arrivent aussi sur les téléphones à leur prochaine synchronisation. L’équipe de ce chantier peut ouvrir les documents sur son téléphone : n’ajoutez rien avec des prix qu’elle ne doit pas voir.',
     jobFilesSending:'Ajout du fichier %s sur %s…', jobFilesPhotosAdded:'Photos ajoutées : %s.', jobFilesDocsAdded:'Documents ajoutés : %s.',
     jobFilesFailed:'Non ajouté : %s. %s',
     jobPhotoRemove:'Retirer', jobPhotoPutBack:'Remettre', jobPhotoRemovedHere:'Retirée',

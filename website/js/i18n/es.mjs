@@ -896,7 +896,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     jobFileSignOff:'Firma de conformidad final', jobFileDocument:'Documento',
     jobFilesSomeMissing:'Algunos archivos no se pudieron cargar en este momento. Cierre el trabajo y ábralo de nuevo.',
     jobFilesKind:'Las fotos muestran', jobFilesSite:'El sitio', jobFilesBtn:'Agregar fotos o documentos', jobFilesRetry:'Intentar de nuevo (%s)',
-    jobFilesHint:'Las fotos también llegan a los teléfonos en su próxima sincronización. Los documentos solo se ven en esta página.',
+    jobFilesHint:'Las fotos también llegan a los teléfonos en su próxima sincronización. La cuadrilla de este trabajo puede abrir los documentos en su teléfono, así que no agregue nada con precios que no deba ver.',
     jobFilesSending:'Agregando archivo %s de %s…', jobFilesPhotosAdded:'Fotos agregadas: %s.', jobFilesDocsAdded:'Documentos agregados: %s.',
     jobFilesFailed:'No se agregó: %s. %s',
     jobPhotoRemove:'Quitar', jobPhotoPutBack:'Restaurar', jobPhotoRemovedHere:'Quitada',
