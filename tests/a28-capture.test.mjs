@@ -600,7 +600,7 @@ test("the premises the SQL header states about the office are true of the code: 
   const intake = readFileSync(join(ROOT, "supabase/functions/lead-intake/index.ts"), "utf8");
   assert.match(intake, /from\("jobs"\)\.insert\(\{[\s\S]*?customer_name: name,[\s\S]*?referral_source: "Website"/);
   // Photos: the office lists {company}/{job}/photo/ -- the folder the app uploads capture photos into.
-  assert.match(dash, /const kinds=\['photo','signature','survey','change-order'\]/);
+  assert.match(dash, /const kinds=\['photo','document','signature','final-sign-off','survey','change-order'\]/);
   assert.match(dash, /root=profile\.company_id\+'\/'\+sid/);
   assert.match(stripKt(read(KT + "cloud/FileSync.kt")), /val remotePath = "\$companyId\/\$jobSyncId\/\$kind\/\$\{file\.name\}"/);
   assert.match(stripKt(read(KT + "ui/crew/EnquiryCaptureSender.kt")), /FileSync\.upload\(companyId, capture\.syncId, "photo", toUpload\)/);

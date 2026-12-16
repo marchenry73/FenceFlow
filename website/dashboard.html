@@ -5023,8 +5023,22 @@
       <div class="msg" id="jobRunsMsg"></div>
       <div id="jobRuns"></div></div>
     <div class="panel"><h2 data-t="jobSecPhotos">Photos &amp; documents</h2>
-      <p class="sub" data-t="jobPhotosBody" style="margin:0 0 8px">What the crew photographed on site, the signed
-        signature, and the survey the fence was drawn on — straight from the phones.</p>
+      <p class="sub" data-t="jobPhotosBody" style="margin:0 0 8px">Photos, signatures and the survey from the phones, and what you add here.</p>
+      <div id="jobFilesAdd" style="display:none;margin:0 0 12px">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+          <div style="flex:1 1 150px;max-width:240px"><label for="jobFilesKind" data-t="jobFilesKind">Photos show</label>
+            <select id="jobFilesKind" style="min-height:44px">
+              <option value="JOBSITE" data-t="jobFilesSite">The site</option>
+              <option value="BEFORE" data-t="jobPhotoBefore">Before</option>
+              <option value="AFTER" data-t="jobPhotoAfter">After</option>
+            </select></div>
+          <button class="btn btn-sm btn-grey" id="jobFilesBtn" type="button" data-t="jobFilesBtn" style="min-height:44px">Add photos or documents</button>
+          <button class="btn btn-sm btn-grey" id="jobFilesRetry" type="button" style="display:none;min-height:44px"></button>
+        </div>
+        <input type="file" id="jobFilesInput" multiple hidden>
+        <p class="sub" data-t="jobFilesHint" style="margin:8px 0 0">Photos also reach the phones on their next sync. Documents are shown on this page only.</p>
+        <div class="msg" id="jobFilesMsg" role="status" style="overflow-wrap:anywhere"></div>
+      </div>
       <div id="jobPhotos" class="empty"><span data-t="jobPhotosLoading">Loading…</span></div>
       <button class="btn btn-sm btn-grey" id="jobPhotosMailBtn" type="button" style="display:none;margin-top:12px;min-height:44px"></button>
       <div class="msg" id="jobPhotosMsg" role="status"></div>
@@ -6138,6 +6152,7 @@ import { buildCancelEmail } from './js/lib/cancel-email.mjs';
 import { soldCosts, profitStatement, keyPoints, keyPointsHtml, statementHtml, mastheadHtml, pageRule } from './js/lib/report-face.mjs';
 import { createLettingGo, endedNoticeHtml } from './js/lib/letting-go.mjs';
 import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
+import { asItems, sendItem, documentName } from './js/lib/job-files.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -24078,15 +24093,18 @@ let jobPhotosSeq = 0;
 
 /* Which photos can be emailed to the customer, and which are ticked:
    {sid, rows: Map(path -> its job_photos row), ticked: Set(path), busy}.
-   Null while that is not known, or for somebody who cannot send mail; the
-   strip then shows no tick boxes. */
+   Null while that is not known, or for somebody who can neither send mail nor
+   change a job's photos. Tick boxes are for mail only. */
 let jobPhotoPick = null;
+
+/* Who may add a photo or a document, and take one off again. */
+const mayChangeFiles = () => hasPerm('EDIT_JOBS');
 
 /* The photos on screen that may be sent. One removed on a phone keeps its file
    in the folder, so it is still in the strip, but it is never offered. */
 function photosToSend(){
   const p = jobPhotoPick;
-  if (!p || !jobPhotos || jobPhotos.state !== 'ok' || p.sid !== jobPhotos.sid) return [];
+  if (!canUseMail || !p || !jobPhotos || jobPhotos.state !== 'ok' || p.sid !== jobPhotos.sid) return [];
   return jobPhotos.files.filter(f => f.kind === 'photo' && !(p.rows.get(f.path) || {}).deleted_at);
 }
 
@@ -24110,15 +24128,34 @@ function paintJobPhotos(){
     return;
   }
   const KIND_LABEL={photo:tr('jobFilePhoto'), signature:tr('jobFileSignature'), survey:tr('jobFileSurvey'),
-                    'change-order':tr('jobFileCoSignature')};
+                    'change-order':tr('jobFileCoSignature'), 'final-sign-off':tr('jobFileSignOff')};
   const PHOTO_LABEL={BEFORE:tr('jobPhotoBefore'), AFTER:tr('jobPhotoAfter')};
   const sendable=new Set(photosToSend().map(f=>f.path));
+  const mayChange=mayChangeFiles();
+  const small=(attr,path,text,name)=>'<button class="btn btn-sm btn-grey" type="button" '+attr+'="'+esc(path)+
+    '" aria-label="'+esc(text+' · '+name)+'" style="min-height:44px;width:100%;margin-top:4px">'+esc(text)+'</button>';
   box.className='';
-  box.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:10px">'+
+  box.innerHTML=(p.missed?'<div class="sub" style="margin:0 0 8px">'+esc(tr('jobFilesSomeMissing'))+'</div>':'')+
+    '<div style="display:flex;flex-wrap:wrap;gap:10px">'+
     p.files.map(f=>{
       const url=esc(f.url);
+      if(f.kind==='document'){
+        const name=documentName(f.path), ext=(/\.(\w{1,5})$/.exec(name)||[,''])[1].toUpperCase();
+        // Only the owner's login may delete a stored file (job_files_delete).
+        return '<div style="width:120px"><a href="'+url+'" target="_blank" rel="noopener" title="'+esc(name)+
+          '" style="display:block;text-decoration:none;color:inherit">'+
+          '<div aria-hidden="true" style="width:120px;height:90px;box-sizing:border-box;display:flex;align-items:center;'+
+          'justify-content:center;font-weight:700;border-radius:8px;border:1px solid var(--line);background:var(--grid)">'+
+          esc(ext||tr('jobFileDocument'))+'</div>'+
+          '<div class="sub" style="font-size:12px;margin-top:3px;overflow-wrap:anywhere">'+esc(name)+'</div></a>'+
+          (mayChange && profile.role==='OWNER' ? small('data-filedelete',f.path,tr('jobFileDelete'),name) : '')+'</div>';
+      }
       const row=(f.kind==='photo' && jobPhotoPick && jobPhotoPick.sid===p.sid && jobPhotoPick.rows.get(f.path))||{};
-      const label=row.deleted_at ? tr('jobPhotoRemoved') : PHOTO_LABEL[row.kind]||KIND_LABEL[f.kind]||f.kind;
+      const label=row.deleted_at ? tr(row.deleted_by?'jobPhotoRemovedHere':'jobPhotoRemoved')
+        : PHOTO_LABEL[row.kind]||KIND_LABEL[f.kind]||f.kind;
+      const change=mayChange && row.sync_id
+        ? small(row.deleted_at?'data-photoback':'data-photoremove',f.path,
+                tr(row.deleted_at?'jobPhotoPutBack':'jobPhotoRemove'),label) : '';
       const tick=sendable.has(f.path)
         ? '<label style="display:flex;align-items:center;gap:8px;min-height:44px;margin:0;cursor:pointer">'+
           '<input type="checkbox" data-photopick="'+esc(f.path)+'" aria-label="'+
@@ -24131,30 +24168,32 @@ function paintJobPhotos(){
         'object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--grid)">'+
         '<div class="sub" style="font-size:11px;margin-top:3px;overflow:hidden;'+
         'text-overflow:ellipsis;white-space:nowrap">'+esc(label)+
-        (f.when?' · '+new Date(f.when).toLocaleDateString(dateLocale()):'')+'</div></a>'+tick+'</div>';
+        (f.when?' · '+new Date(f.when).toLocaleDateString(dateLocale()):'')+'</div></a>'+tick+change+'</div>';
     }).join('')+'</div>';
 }
 
 async function loadJobPhotos(sid){
   const seq=++jobPhotosSeq;
   const current=()=>seq===jobPhotosSeq;
-  const settle=(state,files)=>{ if(!current()) return; jobPhotos={sid,state,files:files||[]}; paintJobPhotos(); };
+  // A folder that could not be read is not an empty one, so it is said.
+  let missed=false;
+  const settle=(state,files)=>{ if(!current()) return; jobPhotos={sid,state,missed,files:files||[]}; paintJobPhotos(); };
   settle('loading');
   try{
     const root=profile.company_id+'/'+sid;
-    const kinds=['photo','signature','survey','change-order'];
+    const kinds=['photo','document','signature','final-sign-off','survey','change-order'];
     const found=[];
     for(const kind of kinds){
-      const {data,error}=await db.storage.from('job-files').list(root+'/'+kind,{limit:100});
+      const {data,error}=await db.storage.from('job-files').list(root+'/'+kind,{limit:1000});
       if(!current()) return;
-      if(error||!data) continue;
+      if(error||!data){ missed=true; continue; }
       for(const f of data){
         if(!f.name||f.name.startsWith('.')) continue;
         found.push({kind, path:root+'/'+kind+'/'+f.name, name:f.name,
                     when:f.created_at||''});
       }
     }
-    if(!found.length){ settle('empty'); return; }
+    if(!found.length){ settle(missed?'err':'empty'); return; }
     const {data:signed,error:sErr}=await db.storage.from('job-files')
       .createSignedUrls(found.map(f=>f.path),3600);
     if(!current()) return;
@@ -24182,13 +24221,13 @@ async function loadJobPhotoPick(sid){
   jobPhotoPick = null;
   clearPhotosMsg();
   paintPhotosMailBtn();
-  if (!canUseMail || !sid) return;
-  const { data, error } = await db.from('job_photos').select('storage_path, kind, deleted_at')
+  if (!(canUseMail || mayChangeFiles()) || !sid) return;
+  const { data, error } = await db.from('job_photos').select('sync_id, storage_path, kind, deleted_at, deleted_by')
     .eq('job_sync_id', sid).order('taken_at', { ascending: false, nullsFirst: false }).limit(1000);
   if (!openJob || openJob.sync_id !== sid) return;
   // A database without the table (r51) has only the files.
   if (error && !['PGRST205', '42P01'].includes(String(error.code || ''))) {
-    msg('jobPhotosMsg', tr('jobPhotosPickErr'), 'err');
+    if (canUseMail) msg('jobPhotosMsg', tr('jobPhotosPickErr'), 'err');
     return;
   }
   const rows = (data || []).filter(r => r.storage_path);
@@ -24252,6 +24291,105 @@ async function jobPhotosMailCompose(){
     p.busy = false;
     if (jobPhotoPick === p) paintPhotosMailBtn();
   }
+}
+
+/* ---------- Adding to a job's files, and taking one off --------------------
+   What was picked is kept per job ({items, at, busy}), so looking at another
+   job meanwhile neither stops it nor loses what could not be sent: the files
+   that failed, and "Try again", are there when this job is opened again. */
+const jobFilesWork = new Map();
+const jobFilesSending = () => [...jobFilesWork.values()].some(w => w.busy);
+
+function paintJobFiles(){
+  if (!openJob) return;
+  $('jobFilesAdd').style.display = mayChangeFiles() ? '' : 'none';
+  const w = jobFilesWork.get(openJob.sync_id) || { items: [] };
+  const failed = w.items.filter(i => i.state === 'failed');
+  $('jobFilesBtn').disabled = !!w.busy;
+  $('jobFilesRetry').style.display = failed.length && !w.busy ? '' : 'none';
+  $('jobFilesRetry').textContent = tr('jobFilesRetry', failed.length);
+  if (w.busy) return msg('jobFilesMsg', tr('jobFilesSending', w.at, w.of), 'working');
+  if (!w.items.length) return msg('jobFilesMsg', '', '');
+  const done = w.items.filter(i => i.state === 'done'), photos = done.filter(i => i.photo).length;
+  const said = [];
+  if (photos) said.push(tr('jobFilesPhotosAdded', photos));
+  if (done.length > photos) said.push(tr('jobFilesDocsAdded', done.length - photos));
+  for (const i of w.items) if (i.state === 'refused') said.push(tr(i.why, i.name));
+  if (failed.length) said.push(tr('jobFilesFailed', failed.map(i => i.name).join(', '), plainError(failed[0].why)));
+  msg('jobFilesMsg', said.join(' '), done.length === w.items.length ? 'ok' : 'err');
+}
+
+/* On opening a job: yesterday's good news goes, what still has to be sent stays. */
+function openJobFiles(){
+  const w = openJob && jobFilesWork.get(openJob.sync_id);
+  if (w && !w.busy && !w.items.some(i => i.state === 'failed')) jobFilesWork.delete(openJob.sync_id);
+  paintJobFiles();
+}
+
+async function sendJobFiles(sid, items){
+  if (!mayChangeFiles() || !items.length || (jobFilesWork.get(sid) || {}).busy) return;
+  // Picking more does not throw away the ones still waiting for another try.
+  const before = ((jobFilesWork.get(sid) || {}).items || []).filter(i => i.state === 'failed' && !items.includes(i));
+  const w = { items: [...before, ...items], at: 0, of: items.length, busy: true };
+  jobFilesWork.set(sid, w);
+  const where = { companyId: profile.company_id, sid };
+  const here = () => openJob && openJob.sync_id === sid;
+  for (const item of items) {
+    w.at++;
+    if (here()) paintJobFiles();
+    await sendItem(db, where, item);
+    const p = jobPhotoPick;
+    if (item.row && p && p.sid === sid) {
+      p.rows.set(item.path, item.row);
+      // A finished photo starts ticked for the customer's email, as they all do.
+      if (item.row.kind === 'AFTER' && p.ticked.size < MAIL_LIMITS.maxAttachments) p.ticked.add(item.path);
+    }
+  }
+  w.busy = false;
+  if (!here()) return;
+  paintJobFiles();
+  if (items.some(i => i.stored)) await loadJobPhotos(sid);
+}
+
+/* A removed photo leaves every phone, and can be put back: the row is stamped,
+   the file stays. */
+async function setPhotoRemoved(path, removed){
+  const p = jobPhotoPick, row = p && p.rows.get(path);
+  if (!mayChangeFiles() || !row || !row.sync_id || row.busy || !openJob || p.sid !== openJob.sync_id) return;
+  row.busy = true;
+  clearPhotosMsg();
+  const stamp = removed ? { deleted_at: new Date().toISOString(), deleted_by: 'office dashboard' }
+    : { deleted_at: null, deleted_by: '' };
+  let why = '';
+  try {
+    const { data, error } = await db.from('job_photos').update(stamp)
+      .eq('sync_id', row.sync_id).eq('job_sync_id', p.sid).select('sync_id');
+    if (error) why = error.message;
+    else if (!data || !data.length) why = tr('jobPhotoNotThere');
+  } catch (e) { why = String((e && e.message) || e); }
+  row.busy = false;
+  if (!why) { Object.assign(row, stamp); if (removed) p.ticked.delete(path); }
+  if (jobPhotoPick !== p) return;
+  if (why) return msg('jobPhotosMsg', tr('jobFileChangeErr', plainError(why)), 'err');
+  paintJobPhotos();
+}
+
+async function deleteJobDocument(path){
+  const sid = openJob && openJob.sync_id;
+  if (!mayChangeFiles() || !sid || !path.startsWith(profile.company_id + '/' + sid + '/document/')) return;
+  if (!await ask({ title: tr('jobFileDeleteTitle', documentName(path)), body: tr('jobFileDeleteBody'),
+    confirmLabel: tr('jobFileDelete'), danger: true })) return;
+  let why = '';
+  try {
+    const { data, error } = await db.storage.from('job-files').remove([path]);
+    // A refused delete comes back as "nothing deleted", not as an error.
+    if (error) why = error.message;
+    else if (!data || !data.length) why = tr('jobFileNotDeleted');
+  } catch (e) { why = String((e && e.message) || e); }
+  if (!openJob || openJob.sync_id !== sid) return;
+  clearPhotosMsg();
+  if (why) return msg('jobPhotosMsg', tr('jobFileChangeErr', plainError(why)), 'err');
+  await loadJobPhotos(sid);
 }
 
 /* ===================== Measuring a fence off a satellite photo ===========
@@ -26641,6 +26779,7 @@ async function showJob(id){
   const sid=openJob.sync_id;
   loadJobPhotos(sid);
   loadJobPhotoPick(sid);
+  openJobFiles();
   // Every field above is filled by now. What is remembered here is what tells
   // a later unsaved edit apart from the job as opened (jobSheetEdited).
   rememberJobSheetFill();
@@ -26918,7 +27057,7 @@ function repaintJobSheetForLang(){
     renderJobHeader, renderReadiness, renderQuoteBlock, paintContactState,
     paintJobReadouts, relabelJobLeadPicker, renderJobCrewAccess, paintJobRuns,
     paintMaterialsWhen, renderJobExtras, paintCancelledNote, paintCancelRequest, paintJobPhotos,
-    paintCancelLinks,
+    paintCancelLinks, paintJobFiles,
   ];
   if (jobLedgerFor === sid) panels.push(paintJobLedger);
   if (jobFieldChangesReadFor === sid) panels.push(renderJobFieldChanges);
@@ -37467,6 +37606,24 @@ $('jobPhotos').addEventListener('change', e => {
   const box = e.target.closest('[data-photopick]');
   if (box) tickJobPhoto(box);
 });
+$('jobPhotos').addEventListener('click', e => {
+  const b = e.target.closest('[data-photoremove],[data-photoback],[data-filedelete]');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.filedelete) deleteJobDocument(d.filedelete);
+  else setPhotoRemoved(d.photoremove || d.photoback, !!d.photoremove);
+});
+$('jobFilesBtn').addEventListener('click', () => $('jobFilesInput').click());
+$('jobFilesInput').addEventListener('change', e => {
+  // Read before it is emptied: emptying is what lets the same file be picked twice.
+  const items = asItems(e.target.files, $('jobFilesKind').value);
+  e.target.value = '';
+  if (openJob) sendJobFiles(openJob.sync_id, items);
+});
+$('jobFilesRetry').addEventListener('click', () => {
+  const w = openJob && jobFilesWork.get(openJob.sync_id);
+  if (w) sendJobFiles(openJob.sync_id, w.items.filter(i => i.state === 'failed'));
+});
 $('jobQuoteMailBtn').addEventListener('click', jobQuoteMailCompose);
 $('j_email').addEventListener('input', () => { if (canUseMail && openJob) updateJobMailBtn(); });
 $('jobMailRows').addEventListener('click', e => {
@@ -38718,6 +38875,7 @@ function settingsDirtyPaint(){
   }
   addEventListener('beforeunload', e => {
     if (canEdit() && (settingsIsDirty() || document.querySelector('[data-typed]'))) e.preventDefault();
+    if (jobFilesSending()) e.preventDefault();
   });
 
   /* The two mirrors. Each writes through the function that already owns the

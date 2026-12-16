@@ -5,7 +5,7 @@
 **State at the start** (0a04b071, the published version)
 - LIVE since 15 Dec: the website, the seven server functions, SQL r111 to r116, and app 1.1543 for the owner's company only. Everyone else is on app 1.1350. Every "NOT live", "NOT APPLIED" and "needs a build/push/deploy" in the sections below is finished, except where this section says otherwise.
 - Phone database 61 is RELEASED: its columns are frozen, the next change is 62. Read tonight: all 7 new columns in the 60 to 61 upgrade match the schema, and the upgrade is registered.
-- **Next free: test a686, SQL r118.**
+- **Next free: test a687, SQL r118.**
 - The unpaid balance reminder is off until the owner ticks it in Automation.
 
 **Measured tonight**
@@ -31,6 +31,13 @@
 - [x] App: a double tap on "new job" in the job list could make two jobs. No test of its own.
 - Read and left as they are: the refused-job sync, the card charge without an answer, the customer list, r117 (read only, still NEVER RUN).
 
+**Work cycle, 16 Dec, after 2:15**
+- [x] (a686) Office, job sheet, Photos & documents: add photos (site, before, after) and documents, try again what failed, remove a photo and put it back, delete a document (owner only). Added photos reach the phones that are out now, by the rows they already read. Website only, no SQL. Needs a website push.
+- [x] (a686) Found in the same panel, LIVE: the customer's final sign-off was never shown in the office; a folder that could not be read counted as empty ("Nothing here yet"); files past the first 100 of a kind were left out.
+  - Limits: documents are not shown in the app. The rules let crew on the job open them, so that is only a missing screen. An iPhone HEIC picture that the browser cannot read is kept as a document. Files that failed are kept until the page is closed or reloaded.
+  - By eye, light and dark, 360px, en/es/fr: the picker beside its button, the tiles with one or two controls, a long document name, the message line with several names. A real upload has not been tried.
+  - Next step: the job's documents on the phone.
+
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested` (631d462e, b8ba35ce, ae161ab6). `supabase_r116_...sql` and `supabase_r114_undo.sql` exist only there, and the r111 to r115 files here still say NOT APPLIED. They ARE applied: do not run them again. `git cherry-pick` was refused here tonight.
 - [x] (LiveClocksTest, a685, r117 NOT APPLIED) Two phones could each have the same person on the clock. Phones now tell the cloud which clocks run on them, and clocking in asks when that person runs on another phone. Office, Time tab: "Working now". OWNER: run `supabase_r117_who_is_on_the_clock.sql` (NEVER RUN anywhere; test copy first), website push, app build, in any order. Until then nothing changes on screen.
@@ -52,7 +59,7 @@
 - [ ] Clock-in tied to the place or the booked day. Only a yes/no per person exists. (o)
 - [ ] Scanned supplier PDFs; replies and attachments sent later; customer signature at the opening walkthrough. (o)
 - [ ] Staff admin on the phone: special price, remove a company. (o)
-- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: files on a job in the office (office 3), lead source list and close rate (6), gate code and second phone (office 13), bulk price change on the phone (13).
+- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: lead source list and close rate (6), gate code and second phone (office 13), bulk price change on the phone (13).
 - SKIP until the owner chooses: 1099, W-2 and pay stubs (accountant), QuickBooks, server texts, iPhone app.
 
 **Patched rather than fixed**
@@ -147,7 +154,7 @@ Bugs
 Office website
 - [x] 1 (a668) Record a cash or check payment: job sheet, Payment, "Record a payment". No SQL. Not there: a list of a job's payments, or taking one back in the office.
 - [x] 2 (a677) A customer page: all jobs, money and emails. Not there: a list of all customers, and joining two customers by hand.
-- [ ] 3 Upload files to a job. M
+- [x] 3 (a686) Upload files to a job. Not there: the documents on the phone.
 - [x] 4 (a663) 811 ticket number and dates in the office.
 - [x] 5 (a673) Send the supplier order from "What to buy". Not there: a record of which lines went to which supplier, so a job bought from two suppliers is marked by hand.
 - [ ] 6 Schedule by crew, start times, estimate appointments. M-L

@@ -4303,3 +4303,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, offline website suite 630/630 of 666 files (35 need the live services, 1 a file that isn't here), page gates 28/28. Seen failing with the fix taken out: the test about leaving the screen. Not seen failing: the other four.
 - **Refused:** `./gradlew :app:lintDebug`, so there is still no lint result.
 - **Not checked:** a phone, the screen by eye, r117 on Postgres. No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 2:25, work cycle: photos and documents added to a job in the office (a686)
+- **Added:** job sheet, Photos & documents. A photo is made smaller, stored, and then gets its `job_photos` row, which is what the phones look for. A second try goes on where the first stopped, under the same id, so a lost answer makes no second copy. Files stay with the job they were picked for when another job is opened. A document has no row, because every phone shows a row as a picture.
+- **Faults found there, live, fixed:** the final sign-off was never listed; a folder that could not be read looked empty; the list stopped at 100 files of a kind.
+- **Strongest argument against:** deleting a document is for good, with only a question before it. The photo kind is picked before the files, so a mixed batch gets one label, and the office cannot change a label afterwards.
+- **Existing tests touched:** a28 pinned the list of folders exactly; it pins the longer list now. a312 and a523 got the page's new helpers, and a312 answers six folders instead of four. No expected result changed.
+- **Tests, on the final code:** offline website suite 631/631 of 667 files (35 need the live services, 1 a file that isn't here), page gates 28/28. Android not run: no Kotlin changed. NOT seen failing with the old code: the three faults.
+- **Not checked:** a browser, a real upload, a phone receiving one, the storage rules (read in the SQL files only). No native speaker has read the new Spanish and French.

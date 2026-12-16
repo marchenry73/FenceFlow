@@ -41,7 +41,7 @@ function office({ rows = [], files = listed(rows), rowsError = null, download, e
       download: async (p) => { downloaded.push(p); return download ? download(p) : { data: new Blob(["picture"]), error: null }; },
     }) },
   };
-  const scope = { $, db, canUseMail, profile: { company_id: "C" }, LANG: lang, MAIL_LIMITS, buildPhotosEmail,
+  const scope = { $, db, canUseMail, hasPerm: () => false, profile: { company_id: "C" }, LANG: lang, MAIL_LIMITS, buildPhotosEmail,
     tr: (k, ...a) => { assert.ok(k in TL[lang], k); return a.reduce((s, v) => s.replace("%s", v), TL[lang][k]); },
     esc: (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"), dateLocale: () => "en-US",
     msg: (id, text, kind) => Object.assign($(id), { textContent: text, className: "msg " + kind }),
