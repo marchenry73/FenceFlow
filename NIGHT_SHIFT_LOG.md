@@ -4293,3 +4293,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing tests touched:** a25, a245 and a252 read the pricing lines inside `createJob`; those lines moved to `newPricedJob`, so the tests look there. No expected result changed.
 - **Tests, on the final code:** 13 in CustomerBookTest; `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 630/630 of 666 files (35 need the live services, 1 a file that isn't here); page gates 28/28. NOT seen failing with the old code: the pricing test calls a function that did not exist before.
 - **Not checked:** a phone, the screen by eye, lint (not tried). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, about 2:15, independent review of the night: no shift is lost to the question about other phones (ClockInGateTest)
+- **Fault, app, pay, from b029ac3b, never released:** Clock In waits up to 2.5 seconds for the other phones' answer. The wait belonged to the screen, so leaving the job in that time cancelled it and no shift was written. A second question also overwrote the first, so a foreman starting two people quickly left one off the clock.
+- **Fix:** `ClockInGate` finishes what was tapped even when the screen closes, queues the questions, and ignores a second tap for the same person. The button says "Clocking in…" while it waits.
+- **Strongest argument against:** somebody who leaves before the answer is never asked, so their hours can still sit on two phones. The office marks that ("On the clock twice"); a lost shift shows nowhere.
+- **Also:** a double tap on "new job" in the job list is one job. No test of its own.
+- **Read, nothing to fix found:** 18fcf19c, 44ae10bd, b38ba882 and the r117 file.
+- **Tests:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, offline website suite 630/630 of 666 files (35 need the live services, 1 a file that isn't here), page gates 28/28. Seen failing with the fix taken out: the test about leaving the screen. Not seen failing: the other four.
+- **Refused:** `./gradlew :app:lintDebug`, so there is still no lint result.
+- **Not checked:** a phone, the screen by eye, r117 on Postgres. No native speaker has read the new Spanish and French.

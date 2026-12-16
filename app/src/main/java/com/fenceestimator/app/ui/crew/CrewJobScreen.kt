@@ -222,8 +222,8 @@ fun CrewJobScreen(
         workdayHours = (crewProfile.workdayHours - crewProfile.breakHoursPerDay).coerceAtLeast(1.0)
     )
 
-    val otherClock by viewModel.otherClock.collectAsState()
-    otherClock?.let { asked ->
+    val otherClocks by viewModel.otherClocks.collectAsState()
+    otherClocks.firstOrNull()?.let { asked ->
         val day = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.SHORT)
         val since = java.util.Date(asked.since)
         androidx.compose.material3.AlertDialog(
@@ -573,8 +573,10 @@ fun CrewJobScreen(
                 // Clock Out ended the first one's shift. Everybody else's
                 // running shift is listed under the card, by name.
                 val myClock = com.fenceestimator.app.cloud.ClockInIdentity.myClock(entries, clockedFor)
+                val startingClock by viewModel.startingClock.collectAsState()
                 TimeClockCard(
                     running = myClock,
+                    starting = clockedFor != null && clockedFor.employeeId in startingClock,
                     myEntries = myEntries,
                     historyNote = historyNote,
                     // A running shift on a kept job still ends here; a new
@@ -596,6 +598,7 @@ fun CrewJobScreen(
                     // one that runs on this phone is anybody's, as it was.
                     canStart = if (editable && !kept && session.canApproveTime) {
                         com.fenceestimator.app.cloud.ClockInIdentity.canBeClockedIn(crew, entries, clockedFor)
+                            .filter { it.id !in startingClock }
                     } else emptyList(),
                     editable = editable,
                     onClockIn = { viewModel.clockInFor(it) },
@@ -829,6 +832,8 @@ fun CrewJobScreen(
 private fun TimeClockCard(
     /** The shift these buttons act on ([com.fenceestimator.app.cloud.ClockInIdentity.myClock]), or null when they are off the clock. */
     running: com.fenceestimator.app.data.TimeEntry?,
+    /** Clock In was tapped and the other phones are being asked; a few seconds at most. */
+    starting: Boolean = false,
     /**
      * The shifts the finished-shift history and its total are built from: the
      * viewer's own, or -- on a shared phone with no crew record for this login
@@ -963,7 +968,9 @@ private fun TimeClockCard(
                     }
                 }
             } else if (allowClockIn && editable && offerClockIn) {
-                Button(onClick = onClockIn, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.crew_clock_in)) }
+                Button(onClick = onClockIn, enabled = !starting, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (starting) R.string.crew_clock_in_starting else R.string.crew_clock_in))
+                }
             } else if (!offerClockIn) {
                 // SWITCHED OFF FOR THIS PERSON (Employee.canClockIn).
                 //

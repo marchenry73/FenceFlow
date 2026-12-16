@@ -3727,4 +3727,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to an app build. No website push or database change is needed.
   - **Please check:** quotes that were started with that "+" and not sent yet. Look at their markup and labour; the fix does not change jobs that already exist. Until the new app is out, start new jobs with the normal button.
   - **Good to know:** a tap on a customer used to open their newest job and now opens their page. There is no place yet for a note about the customer themselves.
+- **2026-12-16, about 2:15: a second look at tonight's work found a fault in the new clock question, now fixed. Not live, and it never was.** Clock In now asks the other phones first, which takes up to 2.5 seconds. Somebody who left the job screen in that time was not clocked in, and nothing said so. Now the clock starts anyway. A foreman who starts two people quickly is asked about both, not only the last. The button says "Clocking in…" while it waits. A double tap on "new job" no longer makes two jobs. Tested on the computer only, not on a phone.
+  - **You need to:** nothing extra. It goes out with the same app build as the items above.
+  - **Please try:** tap Clock In and go back at once. Open the job again: the clock must be running.
 

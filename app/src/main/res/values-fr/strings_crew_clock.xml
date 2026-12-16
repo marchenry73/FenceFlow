@@ -7,4 +7,5 @@
     <string name="crew_clock_in_other">Pointer l’arrivée d’une autre personne</string>
     <string name="crew_other_phone_body">Le quart de %1$s est toujours en cours (%2$s), depuis : %3$s, sur un autre téléphone. Ce téléphone ne peut pas terminer ce quart. Terminez-le d’abord sur cet autre téléphone, sinon les mêmes heures seront comptées deux fois.</string>
     <string name="crew_other_phone_start">Commencer ici quand même</string>
+    <string name="crew_clock_in_starting">Pointage en cours…</string>
 </resources>

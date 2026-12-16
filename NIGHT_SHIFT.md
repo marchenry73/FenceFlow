@@ -25,6 +25,12 @@
   - By eye, light and dark, 360px, en/es/fr, long names: the list with both buttons, the customer page, its three buttons wrapping.
 - [x] (CustomerBookTest) App: two phone numbers in one box were handed to the dialler as one number. Every Call and Text button now uses the first one.
 
+**Independent review, 16 Dec, about 2:00.** The four commits of 16 Dec before it, re-read in full.
+- [x] (ClockInGateTest) App, pay, a fault from tonight's own b029ac3b, never released: Clock In asks the other phones first, up to 2.5 seconds, and leaving the job screen in that time dropped the shift without a word. Now the clock starts anyway. Also: a foreman who started two people quickly lost the first one's question, and that person never started; both are asked now. The button says "Clocking in…" meanwhile. Needs an app build, and must be in the same one as b029ac3b.
+  - By eye: that button, light and dark, 360px, en/es/fr; two questions one after the other.
+- [x] App: a double tap on "new job" in the job list could make two jobs. No test of its own.
+- Read and left as they are: the refused-job sync, the card charge without an answer, the customer list, r117 (read only, still NEVER RUN).
+
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested` (631d462e, b8ba35ce, ae161ab6). `supabase_r116_...sql` and `supabase_r114_undo.sql` exist only there, and the r111 to r115 files here still say NOT APPLIED. They ARE applied: do not run them again. `git cherry-pick` was refused here tonight.
 - [x] (LiveClocksTest, a685, r117 NOT APPLIED) Two phones could each have the same person on the clock. Phones now tell the cloud which clocks run on them, and clocking in asks when that person runs on another phone. Office, Time tab: "Working now". OWNER: run `supabase_r117_who_is_on_the_clock.sql` (NEVER RUN anywhere; test copy first), website push, app build, in any order. Until then nothing changes on screen.

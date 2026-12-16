@@ -273,9 +273,17 @@ class JobsViewModel(
         }
     }
 
+    private var creating = false
+
     fun createJob(defaults: BusinessProfile, onCreated: (Long) -> Unit) {
+        if (creating) return // a second tap before the job has opened is not a second job
+        creating = true
         viewModelScope.launch {
-            onCreated(repository.createJob(newPricedJob(defaults, repository.observePricingTiers().first())))
+            try {
+                onCreated(repository.createJob(newPricedJob(defaults, repository.observePricingTiers().first())))
+            } finally {
+                creating = false
+            }
         }
     }
 

@@ -202,21 +202,26 @@ class CrewJobViewModel(
         val onAnotherPhone: Boolean = false
     )
 
-    private val _otherClock = MutableStateFlow<OtherClock?>(null)
+    private val clockInGate = ClockInGate<OtherClock>(viewModelScope)
 
-    /** Set while the screen must ask before starting a second clock. */
-    val otherClock: StateFlow<OtherClock?> = _otherClock
+    /** What the screen must ask before starting a second clock, the first one first. */
+    val otherClocks: StateFlow<List<OtherClock>> = clockInGate.questions
+
+    /** The people whose clock is being started: the other phones are being asked. */
+    val startingClock: StateFlow<Set<Long>> = clockInGate.busy
 
     /**
      * Starts the clock, unless this person is still on it at another job. Two
      * open shifts are the same hours paid twice, so that one is asked about.
      */
-    private suspend fun startOrAsk(employeeId: Long, hourlyRate: Double) {
+    private suspend fun startOrAsk(employeeId: Long, hourlyRate: Double) = clockInGate.enter(employeeId) { someoneThere ->
         val elsewhere = repository.runningElsewhere(employeeId, jobId)
         val person = employees.value.firstOrNull { it.id == employeeId }
         val remote = if (elsewhere.isEmpty() && person != null) clockOnAnotherPhone(person.syncId) else null
-        if (remote != null) {
-            _otherClock.value = OtherClock(
+        // With nobody left to ask, the clock starts, as it does without a
+        // signal: hours on two phones show in the office, lost ones nowhere.
+        if (remote != null && someoneThere()) {
+            return@enter OtherClock(
                 employeeId = employeeId,
                 hourlyRate = hourlyRate,
                 name = person?.name.orEmpty(),
@@ -224,13 +229,12 @@ class CrewJobViewModel(
                 since = remote.since ?: System.currentTimeMillis(),
                 onAnotherPhone = true
             )
-            return
         }
         if (elsewhere.isEmpty()) {
             repository.clockIn(jobId, employeeId, hourlyRate)
-            return
+            return@enter null
         }
-        _otherClock.value = OtherClock(
+        OtherClock(
             employeeId = employeeId,
             hourlyRate = hourlyRate,
             name = person?.name.orEmpty(),
@@ -243,15 +247,14 @@ class CrewJobViewModel(
 
     /** The answer "end that one and start here", or "start anyway" when it runs on another phone. */
     fun endOtherAndStart() {
-        val asked = _otherClock.value ?: return
-        _otherClock.value = null
+        val asked = clockInGate.answered() ?: return
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch { repository.switchClock(jobId, asked.employeeId, asked.hourlyRate) }
     }
 
     /** The answer "leave it": the other clock keeps running and none starts here. */
     fun keepOtherClock() {
-        _otherClock.value = null
+        clockInGate.answered()
     }
 
     /** Ends shift [entryId] -- the one shown beside the button, never "whichever runs on this job". */
