@@ -4365,3 +4365,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL (2534 tests, 1 skipped); offline website suite 633/633 of 669 files (35 need the live services, 1 a file that isn't here); page gates 28/28. NOT seen failing with the old code: the new tests.
 - **Seen:** a230 fails when the website suite runs while Gradle writes the schema file. Run them one after the other.
 - **Not checked:** r119 on Postgres, a phone, a browser, the two new screens by eye. The report table's drawing is checked by its rules and its source only. No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 5:58, same cycle, second item: who is working now, on the phone (WorkingNowTest)
+- **Why:** asked for (phone, business side 5). The office got this list earlier tonight; a manager in the field had none.
+- **How:** this phone's running clocks plus what r117's `who_is_on_the_clock` says about the others, with the office's flags. An answer that did not come is said as such; "Nobody is on the clock" appears only on a real answer. The hours screen got a permanent row under More, because it could not be opened while nothing was waiting.
+- **Strongest argument against:** nothing about other phones shows until r117 is applied and the crew's phones have the new app, so at first the list will look emptier than the yard is. The note under it says so.
+- **Existing test touched:** JobsBottomNavTest, its "account with everything" now also holds the new gate, as was done for email. No expected result changed.
+- **Tests:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, 8 new tests; offline website suite 633/633 of 669 files (35 need the live services, 1 a file that isn't here). After those, one space was added in TimeApprovalViewModel.kt and the Gradle command was run again, successful. Page gates not run again: no website file changed.
+- **Not checked:** a phone, r117 on Postgres, the card and the new row by eye, the one-minute refresh (its place in the source is tested, not its running).

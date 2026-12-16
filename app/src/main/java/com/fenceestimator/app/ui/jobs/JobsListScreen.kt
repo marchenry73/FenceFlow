@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ViewKanban
 import androidx.compose.material3.AlertDialog
@@ -187,6 +188,7 @@ fun JobsListScreen(
         canDelete = session.canDelete,
         trashWired = onOpenTrash != null,
         canUseMail = com.fenceestimator.app.ui.mail.rememberMayUseMail(),
+        canApproveHours = session.canApproveTime && ent.timeAndCrew,
     )
 
     // Shown once, on the first open. Covers only the things that are not
@@ -572,6 +574,7 @@ fun JobsListScreen(
             JobsMoreSection(
                 entries = JobsBottomNav.moreEntries(moreGates),
                 onOpenCustomers = onOpenCustomers,
+                onOpenHours = onOpenTimeApproval,
                 onOpenPipeline = onOpenPipeline,
                 onOpenReports = onOpenReports,
                 onOpenCatalog = onOpenCatalog,
@@ -1421,6 +1424,7 @@ private fun EmptyJobsMessage(kind: JobsEmpty, canEditJobs: Boolean) {
 private fun JobsMoreSection(
     entries: List<JobsMoreEntry>,
     onOpenCustomers: () -> Unit,
+    onOpenHours: () -> Unit,
     onOpenPipeline: () -> Unit,
     onOpenReports: () -> Unit,
     onOpenCatalog: () -> Unit,
@@ -1448,6 +1452,7 @@ private fun JobsMoreSection(
             val label = when (entry) {
                 JobsMoreEntry.MAIL -> stringResource(R.string.mail_title)
                 JobsMoreEntry.CUSTOMERS -> stringResource(R.string.misc_customers_title)
+                JobsMoreEntry.HOURS -> stringResource(R.string.time_hours_to_approve)
                 JobsMoreEntry.PIPELINE -> stringResource(R.string.misc_pipeline_title)
                 JobsMoreEntry.REPORTS -> stringResource(R.string.reports_title)
                 JobsMoreEntry.CATALOG -> stringResource(R.string.jobs_materials_catalog)
@@ -1457,6 +1462,7 @@ private fun JobsMoreSection(
             val icon = when (entry) {
                 JobsMoreEntry.MAIL -> Icons.Filled.Email
                 JobsMoreEntry.CUSTOMERS -> Icons.Filled.People
+                JobsMoreEntry.HOURS -> Icons.Filled.Schedule
                 JobsMoreEntry.PIPELINE -> Icons.Filled.ViewKanban
                 JobsMoreEntry.REPORTS -> Icons.Filled.BarChart
                 JobsMoreEntry.CATALOG -> Icons.Filled.Handyman
@@ -1471,6 +1477,7 @@ private fun JobsMoreSection(
             val onClick: () -> Unit = when (entry) {
                 JobsMoreEntry.MAIL -> onOpenMail
                 JobsMoreEntry.CUSTOMERS -> onOpenCustomers
+                JobsMoreEntry.HOURS -> onOpenHours
                 JobsMoreEntry.PIPELINE -> onOpenPipeline
                 JobsMoreEntry.REPORTS -> onOpenReports
                 JobsMoreEntry.CATALOG -> onOpenCatalog

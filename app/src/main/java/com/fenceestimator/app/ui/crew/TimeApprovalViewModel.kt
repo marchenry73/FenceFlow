@@ -239,6 +239,10 @@ class TimeApprovalViewModel(
         }.flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** The clocks this phone runs. Null until they have been read. */
+    val running: StateFlow<List<TimeEntry>?> = repository.observeRunningTimers()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     private val _approvingAll = MutableStateFlow(false)
     val approvingAll: StateFlow<Boolean> = _approvingAll
 

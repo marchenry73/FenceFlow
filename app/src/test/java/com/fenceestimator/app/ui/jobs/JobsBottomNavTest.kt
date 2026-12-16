@@ -195,7 +195,8 @@ class JobsBottomNavTest {
         // Pipeline and Reports only for an account that had them before.
         val full = JobsNavGates(
             canSeeCustomerContact = true, canSeeMoney = true, pipelineEntitled = true,
-            canEditCatalogAndSettings = true, canDelete = true, trashWired = true, canUseMail = true
+            canEditCatalogAndSettings = true, canDelete = true, trashWired = true, canUseMail = true,
+            canApproveHours = true
         )
         val entries = JobsBottomNav.moreEntries(full)
         listOf(JobsMoreEntry.CUSTOMERS, JobsMoreEntry.PIPELINE, JobsMoreEntry.REPORTS).forEach {
@@ -245,6 +246,16 @@ class JobsBottomNavTest {
             assertTrue(JobsMoreEntry.MAIL in JobsBottomNav.moreEntries(g.copy(canUseMail = true)))
         }
         assertTrue("canUseMail must be the mail gate's answer", "canUseMail = com.fenceestimator.app.ui.mail.rememberMayUseMail()" in code(screenBody))
+    }
+
+    @Test
+    fun `hours are in More only for a login that may approve them, on a plan that has them`() {
+        allGates().forEach { g ->
+            assertFalse("hours offered under $g", JobsMoreEntry.HOURS in JobsBottomNav.moreEntries(g))
+            assertTrue(JobsMoreEntry.HOURS in JobsBottomNav.moreEntries(g.copy(canApproveHours = true)))
+        }
+        assertEquals("time_approval", JobsMoreEntry.HOURS.route)
+        assertTrue("canApproveHours = session.canApproveTime && ent.timeAndCrew" in code(screenBody))
     }
 
     // ---- measured from the screen, not from the list above ----------------

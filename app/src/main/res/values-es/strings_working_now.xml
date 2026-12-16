@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish: who is on the clock right now. -->
+<resources>
+    <string name="work_now_title">Trabajando ahora</string>
+    <string name="work_now_empty">Nadie está en turno.</string>
+    <string name="work_now_since">%1$s · %2$d h y %3$d min</string>
+    <string name="work_now_twice">En turno dos veces</string>
+    <string name="work_now_long">Más de %1$d horas</string>
+    <string name="work_now_quiet">Última señal del teléfono: %1$s</string>
+    <string name="work_now_note">Solo aparecen los teléfonos con la aplicación más reciente, y un teléfono sin señal aparece tarde.</string>
+    <string name="work_now_no_answer">No se pudieron comprobar los otros teléfonos en este momento. Solo aparecen los relojes de este teléfono.</string>
+    <string name="work_now_this_phone">Solo aparecen los relojes de este teléfono.</string>
+</resources>

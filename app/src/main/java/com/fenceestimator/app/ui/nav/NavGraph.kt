@@ -176,6 +176,8 @@ data class JobsNavGates(
     val trashWired: Boolean,
     /** Company email, which the server decides. Never true for crew. */
     val canUseMail: Boolean = false,
+    /** May sign off hours, on a plan that has them. */
+    val canApproveHours: Boolean = false,
 )
 
 /**
@@ -189,6 +191,7 @@ data class JobsNavGates(
 enum class JobsMoreEntry(val route: String) {
     MAIL(Routes.MAIL),
     CUSTOMERS(Routes.CUSTOMERS),
+    HOURS(Routes.TIME_APPROVAL),
     PIPELINE(Routes.PIPELINE),
     REPORTS(Routes.REPORTS),
     CATALOG(Routes.CATALOG),
@@ -215,6 +218,8 @@ object JobsBottomNav {
     fun moreEntries(gates: JobsNavGates): List<JobsMoreEntry> = buildList {
         if (gates.canUseMail) add(JobsMoreEntry.MAIL)
         if (gates.canSeeCustomerContact) add(JobsMoreEntry.CUSTOMERS)
+        // Also the way to who is working now, so not only while hours wait.
+        if (gates.canApproveHours) add(JobsMoreEntry.HOURS)
         if (gates.canSeeMoney && gates.pipelineEntitled) {
             add(JobsMoreEntry.PIPELINE)
             add(JobsMoreEntry.REPORTS)

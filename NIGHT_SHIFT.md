@@ -58,11 +58,14 @@
 - [x] (a688, LostReasonsTest, r119 NOT APPLIED) Why a quote was lost: a choice beside the status of a declined job, in the office and on the phone, and a count per reason in both reports. The office's report also shows what customers wrote themselves on the quote page. OWNER: run `supabase_r119_why_a_quote_was_lost.sql` (NEVER RUN anywhere; test copy first), website push, app build, in any order. Until r119 is there nothing of it shows and the phones never send it. Part of phone database 62, still not released.
   - Limits: one list, no text of one's own (use the notes). A declined job put in the trash is not counted, and both the office and the phone offer the trash right after "Declined". The phone does not have what customers wrote. The office counts by when the quote was delivered, the phone by its report's dates.
   - By eye, light and dark, 360px, en/es/fr: the choice appearing beside the status, the report table (a card per row on a phone), the choice under the status on a phone, the phone's chart.
+- [x] (WorkingNowTest, JobsBottomNavTest) App: "Working now" on the phone, above the hours to approve: who, on which job, since when, with "On the clock twice", "Over 14 hours" and a phone that went silent. "Hours To Approve" is a row under More now, for whoever may approve hours; before, the screen could be reached only while hours were waiting, or by an optional Home card. No new SQL: it uses r117 (NOT APPLIED). Needs an app build.
+  - Limits: without r117 it lists only this phone's clocks, and stays away when there are none (with no signal it says the other phones could not be checked). Asked on opening and each minute while on screen; no button to ask at once. Breaks are not shown.
+  - By eye, light and dark, 360px, en/es/fr: the card with several people and long names, the new row under More.
 
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested` (631d462e, b8ba35ce, ae161ab6). `supabase_r116_...sql` and `supabase_r114_undo.sql` exist only there, and the r111 to r115 files here still say NOT APPLIED. They ARE applied: do not run them again. `git cherry-pick` was refused here tonight.
 - [x] (LiveClocksTest, a685, r117 NOT APPLIED) Two phones could each have the same person on the clock. Phones now tell the cloud which clocks run on them, and clocking in asks when that person runs on another phone. Office, Time tab: "Working now". OWNER: run `supabase_r117_who_is_on_the_clock.sql` (NEVER RUN anywhere; test copy first), website push, app build, in any order. Until then nothing changes on screen.
-  - Limits: both phones need the new app and a signal; no answer within 2.5 seconds and the clock simply starts. This phone cannot end a clock on another one. A crew member without APPROVE_TIME sees only their own clocks, so a shared phone that clocks in the job's assigned person gets no warning. The phone has no "who is working" list of its own yet.
+  - Limits: both phones need the new app and a signal; no answer within 2.5 seconds and the clock simply starts. This phone cannot end a clock on another one. A crew member without APPROVE_TIME sees only their own clocks, so a shared phone that clocks in the job's assigned person gets no warning.
   - By eye: "Working now", light and dark, 360px, en/es/fr, long names; on a phone, the question with "Start here anyway".
 - [x] (a90) `offerCardCharge` called a lost answer a failed charge and went on to ask the customer for the same money. It now says it is not known, and stops. Website only.
 - [ ] `tests/a615` crashed in 2 of 3 runs on 15 Dec, then passed every time, tonight too. Cause not found.
@@ -82,7 +85,7 @@
 - [ ] Clock-in tied to the place or the booked day. Only a yes/no per person exists. (o)
 - [ ] Scanned supplier PDFs; replies and attachments sent later; customer signature at the opening walkthrough. (o)
 - [ ] Staff admin on the phone: special price, remove a company. (o)
-- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: bulk price change on the phone, copy a job (office 13), who is on the clock on the phone (business side 5).
+- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: bulk price change on the phone, copy a job (office 13).
 - SKIP until the owner chooses: 1099, W-2 and pay stubs (accountant), QuickBooks, server texts, iPhone app.
 
 **Patched rather than fixed**
@@ -234,7 +237,7 @@ Phone: business side
 - [x] 2 (PayrollFileTest) Payroll export: Crew & Employees, "Payroll file". Last week, 2 or 4 weeks, or this week. Same columns and sums as the office's payroll.csv. Needs an app build. By eye: the window, light and dark, 360px, en/es/fr, and saving the file. Not there: twice-a-month periods (overtime needs whole weeks).
 - [x] 3 (CustomerBookTest) Customer list with search, job notes, call/text. Not there: a note about the customer themselves.
 - [x] 4 (a671) Push when a website lead arrives. One already went out, but said "was added to the schedule". Needs a deploy of `notify-job-change`.
-- [ ] 5 Who is on the clock. S (in the office: done, a685, needs r117; still open: the same list on the phone, from `who_is_on_the_clock`; approve all with nothing flagged: done, ShiftReviewTest; the over-14-hours flag was there)
+- [x] 5 Who is on the clock, needs r117 (office: a685; phone: WorkingNowTest; approve all with nothing flagged: ShiftReviewTest; the over-14-hours flag was there)
 - [x] 6 (a688, LostReasonsTest) Decline reasons, needs r119. (Lead source list and close rate per source: LeadSourcesTest.)
 - [ ] 7 Crew productivity. M
 - [ ] 8 Search in Settings. S (jobs by phone, email and notes: done, JobScopeUiTest)

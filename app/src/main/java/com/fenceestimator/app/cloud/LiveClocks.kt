@@ -33,9 +33,22 @@ object LiveClocks {
         @SerialName("shift_sync_id") val shiftSyncId: String = "",
         @SerialName("employee_sync_id") val employeeSyncId: String = "",
         @SerialName("job_name") val jobName: String? = null,
-        @SerialName("started_at") val startedAt: String = ""
+        @SerialName("started_at") val startedAt: String = "",
+        @SerialName("employee_name") val employeeName: String? = null,
+        @SerialName("seen_at") val seenAt: String? = null
     ) {
         val since: Long? get() = CloudTime.parseMillis(startedAt)
+    }
+
+    /** What the server said about the other phones. Not knowing is never "nobody". */
+    sealed interface Others {
+        data class Known(val clocks: List<Remote>) : Others
+
+        /** No signal, or no answer in time. */
+        data object NoAnswer : Others
+
+        /** Signed out, or a server without r117: there is nothing to ask. */
+        data object CannotTell : Others
     }
 
     /** Said again this often while nothing changes: the server forgets a phone that stays silent for days. */
@@ -43,6 +56,9 @@ object LiveClocks {
 
     /** Somebody is standing there with a thumb on the button. */
     private const val ASK_TIMEOUT_MS = 2_500L
+
+    /** Nobody is held up by the list of who is working. */
+    private const val LIST_TIMEOUT_MS = 10_000L
 
     private data class Said(val uid: String?, val companyId: String, val clocks: JsonArray, val at: Long)
 
@@ -115,11 +131,7 @@ object LiveClocks {
         if (notThere || employeeSyncId.isBlank()) return null
         return withTimeoutOrNull(ASK_TIMEOUT_MS) {
             try {
-                val answer = SupabaseModule.client.postgrest.rpc(
-                    "who_is_on_the_clock",
-                    buildJsonObject { put("p_device", JsonPrimitive(ServiceGate.deviceId(context))) }
-                ).decodeList<Remote>()
-                onAnotherPhone(answer, employeeSyncId, repository.getAllTimeEntries().map { it.syncId }.toSet())
+                onAnotherPhone(ask(context), employeeSyncId, heldHere(repository))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -128,4 +140,27 @@ object LiveClocks {
             }
         }
     }
+
+    /** Every clock running on another phone that this login may see. */
+    suspend fun others(context: Context, repository: Repository): Others {
+        if (notThere || SupabaseModule.currentUserId() == null) return Others.CannotTell
+        return withTimeoutOrNull(LIST_TIMEOUT_MS) {
+            try {
+                val held = heldHere(repository)
+                Others.Known(ask(context).filter { it.shiftSyncId !in held })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (isNotDeployedYet(e)) { notThere = true; Others.CannotTell } else Others.NoAnswer
+            }
+        } ?: Others.NoAnswer
+    }
+
+    private suspend fun ask(context: Context): List<Remote> = SupabaseModule.client.postgrest.rpc(
+        "who_is_on_the_clock",
+        buildJsonObject { put("p_device", JsonPrimitive(ServiceGate.deviceId(context))) }
+    ).decodeList()
+
+    private suspend fun heldHere(repository: Repository): Set<String> =
+        repository.getAllTimeEntries().map { it.syncId }.toSet()
 }

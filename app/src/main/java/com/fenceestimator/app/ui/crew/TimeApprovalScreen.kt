@@ -42,8 +42,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fenceestimator.app.R
+import com.fenceestimator.app.cloud.LiveClocks
 import com.fenceestimator.app.data.TimeEntry
 import com.fenceestimator.app.estimate.ShiftReview
 import com.fenceestimator.app.ui.components.DayText
@@ -53,6 +57,7 @@ import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.rememberDayText
 import com.fenceestimator.app.ui.components.resolve
 import com.fenceestimator.app.ui.theme.Space
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -117,6 +122,25 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
     val approvingAll by viewModel.approvingAll.collectAsState()
     // The shifts as they were when the question was asked, not as they are later.
     var approvingShown by remember { mutableStateOf<List<TimeEntry>?>(null) }
+    val running by viewModel.running.collectAsState()
+    var otherPhones by remember { mutableStateOf<LiveClocks.Others?>(null) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Asked again each minute, and only while somebody is looking at it.
+    if (session.canApproveTime) LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                otherPhones = LiveClocks.others(app, app.repository)
+                now = System.currentTimeMillis()
+                delay(60_000)
+            }
+        }
+    }
+    val workingNow = remember(running, otherPhones, employees, jobs, now) {
+        WorkingNow.rows(
+            running.orEmpty(), (otherPhones as? LiveClocks.Others.Known)?.clocks.orEmpty(), employees, jobs, now
+        )
+    }
     val day = rememberDayText(DayText.SHORT)
     val shiftLabel: (TimeEntry) -> String = { other ->
         val job = jobs.firstOrNull { it.id == other.jobId }?.customerName.orEmpty()
@@ -199,6 +223,11 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
                         jobName = jobs.firstOrNull { it.id == entry.jobId }?.customerName.orEmpty()
                     )
                 }
+            }
+
+            // About right now, so above the queue; below what is going wrong.
+            if (running != null && WorkingNow.isShown(otherPhones, workingNow)) {
+                item(key = "working-now") { WorkingNowCard(workingNow, otherPhones) }
             }
 
             if (pending.isEmpty()) {
