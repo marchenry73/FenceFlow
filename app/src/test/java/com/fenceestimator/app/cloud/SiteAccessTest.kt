@@ -148,8 +148,9 @@ class SiteAccessTest {
 
     @Test
     fun `the phone's own upgrade adds both, empty`() {
+        // And the reason a quote was lost (LostReasonsTest), in the same version.
         assertEquals(
-            listOf("siteAccess", "secondPhone").map { "ALTER TABLE `jobs` ADD COLUMN `$it` TEXT" },
+            listOf("siteAccess", "secondPhone", "lostReason").map { "ALTER TABLE `jobs` ADD COLUMN `$it` TEXT" },
             SchemaV62.MIGRATION_61_62_STATEMENTS
         )
     }

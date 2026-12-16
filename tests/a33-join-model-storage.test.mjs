@@ -227,6 +227,7 @@ function freshDb(statements) {
  *       time_entries.uploadOwed -- a shift clocked here that the cloud does not have. Null: not known.
  *   62  jobs.siteAccess / secondPhone -- how to get in (gate code, dogs, call first) and another
  *       number. Null: the server has not said it keeps them (r118), so they are never sent.
+ *       jobs.lostReason -- why a declined quote was lost. The same null (r119).
  * Bump this line, and nothing else here, when a 63 lands.
  *
  * NOTE for whoever lands the owed DROP TABLE mentioned below: it was written expecting to be

@@ -23,5 +23,4 @@
     <string name="rep_lead_quotes">Quotes sent</string>
     <string name="rep_lead_won">Jobs won</string>
     <string name="rep_lead_declined">Declined</string>
-    <string name="rep_lead_none_won">No jobs won in this period yet.</string>
 </resources>

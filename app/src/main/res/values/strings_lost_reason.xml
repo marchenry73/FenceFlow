@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Why a quote was lost. The office's words for the same list (lost… in website/js/i18n). -->
+    <string name="field_lost_reason">Why it was lost</string>
+    <string name="lost_not_recorded">Not recorded</string>
+    <string name="lost_price">Price too high</string>
+    <string name="lost_other">Chose another company</string>
+    <string name="lost_later">Postponed</string>
+    <string name="lost_no_answer">No answer</string>
+    <string name="lost_rules">HOA or permit</string>
+    <string name="lost_us">We turned it down</string>
+    <string name="lost_else">Another reason</string>
+    <string name="rep_chart_lost">Why quotes were lost</string>
+    <string name="rep_lost_how">Declined jobs in this period, by the reason picked on the job under its status. Deleted jobs are not counted.</string>
+    <string name="rep_lost_empty">No declined jobs in this period.</string>
+</resources>

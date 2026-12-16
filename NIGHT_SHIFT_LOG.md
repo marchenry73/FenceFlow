@@ -4355,3 +4355,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0 (2527 tests, 1 skipped); offline website suite 632/632 of 668 files (35 need the live services, 1 a file that isn't here); page gates 28/28. QuickEditsAllStickTest and part of FilesNeverUndoAnEditTest read the source, because Room does not run in these tests. NOT seen failing with the old code: both.
 - **Refused:** one `git grep` and one `grep`. The search tool was used instead.
 - **Not checked:** a phone, a browser, r117 and r118 on Postgres.
+
+## 2026-12-16, 5:45, work cycle: why a quote was lost, and three small leftovers (a688, LostReasonsTest, r119)
+- **Why:** asked for. A customer can write why on the quote page, but most say it on the phone or never answer, and nothing could be counted.
+- **How:** one column on the job, one list in both places, stored in English like the lead source. The office reads the column apart from the job list, and the phone sends it only after the server has sent it first, so neither can be refused a save before r119.
+- **Leftovers from the 4:30 review, fixed:** the phone's report hid every lead source while none had won a job; a document with a name like "Договор.pdf" was stored as "pdf" and no phone could open it; r118 now asks the server to reload its columns.
+- **Strongest argument against:** both the office and the phone offer to put a job in the trash right after it is marked Declined. Who says yes loses that job from the count, and the phone asks before a reason can be picked.
+- **Existing tests touched:** a649 hands the page the new read, SiteAccessTest lists the third column of the 61 to 62 upgrade, crew-chat-office has three more file names. No expected result changed. Two others (the demo's guard, the order of the job screen's sections) went red on my first layouts; the code was changed, not the tests.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL (2534 tests, 1 skipped); offline website suite 633/633 of 669 files (35 need the live services, 1 a file that isn't here); page gates 28/28. NOT seen failing with the old code: the new tests.
+- **Seen:** a230 fails when the website suite runs while Gradle writes the schema file. Run them one after the other.
+- **Not checked:** r119 on Postgres, a phone, a browser, the two new screens by eye. The report table's drawing is checked by its rules and its source only. No native speaker has read the new Spanish and French.

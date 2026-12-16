@@ -69,6 +69,7 @@ import com.fenceestimator.app.data.ExpenseCategory
 import com.fenceestimator.app.data.FenceType
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.LeadSources
+import com.fenceestimator.app.ui.components.LostReasons
 import com.fenceestimator.app.ui.components.LockedNote
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.label
@@ -479,11 +480,41 @@ fun ReportsScreen(onBack: () -> Unit) {
                         },
                         color = SalesGreen,
                         format = { "%.0f".format(it) },
-                        empty = stringResource(
-                            if (data.leadSources.any { it.key.isNotEmpty() }) R.string.rep_lead_none_won
-                            else R.string.rep_empty_no_referral
-                        )
+                        empty = stringResource(R.string.rep_empty_no_referral),
+                        // A source that brought quotes and no work is the news here.
+                        showZeros = true
                     )
+                }
+                data.lostReasons?.let { lost ->
+                    item {
+                        ChartCard(
+                            title = stringResource(R.string.rep_chart_lost),
+                            onPick = { row ->
+                                lost.firstOrNull { it.key == row.key }?.let { r ->
+                                    showing = StatDetail(
+                                        title = row.label,
+                                        value = "${r.jobs.size}",
+                                        howItWorks = context.getString(R.string.rep_lost_how),
+                                        lines = r.jobs.map {
+                                            DetailLine(
+                                                label = it.customerName.ifBlank { context.getString(R.string.rep_untitled) },
+                                                sublabel = it.address
+                                            )
+                                        }
+                                    )
+                                }
+                            },
+                            rows = lost.map { r ->
+                                ChartRow(
+                                    LostReasons.labelRes(r.reason)?.let(context::getString) ?: r.reason,
+                                    r.jobs.size.toDouble(), key = r.key
+                                )
+                            },
+                            color = SalesGreen,
+                            format = { "%.0f".format(it) },
+                            empty = stringResource(R.string.rep_lost_empty)
+                        )
+                    }
                 }
             }
 
@@ -724,14 +755,16 @@ private fun ChartCard(
     color: Color? = null,
     colors: List<Color>? = null,
     /** Given a row, what to show when somebody asks where it came from. */
-    onPick: ((ChartRow) -> Unit)? = null
+    onPick: ((ChartRow) -> Unit)? = null,
+    /** The rows say something even when every figure is nought. */
+    showZeros: Boolean = false
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.row)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             val visible = rows.filter { it.value.isFinite() }
             val max = visible.maxOfOrNull { it.value } ?: 0.0
-            if (visible.isEmpty() || max <= 0.0) {
+            if (visible.isEmpty() || (max <= 0.0 && !showZeros)) {
                 EmptyNote(empty)
             } else {
                 if (onPick != null) TapHint()

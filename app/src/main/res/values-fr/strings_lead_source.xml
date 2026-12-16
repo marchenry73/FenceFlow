@@ -21,5 +21,4 @@
     <string name="rep_lead_quotes">Devis envoyés</string>
     <string name="rep_lead_won">Chantiers gagnés</string>
     <string name="rep_lead_declined">Refusés</string>
-    <string name="rep_lead_none_won">Aucun chantier gagné sur cette période pour le moment.</string>
 </resources>

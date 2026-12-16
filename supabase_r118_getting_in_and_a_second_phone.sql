@@ -83,4 +83,8 @@ end $$;
 
 commit;
 
+-- The server keeps its own list of columns; until it reads them again a save
+-- that names a new one is refused.
+notify pgrst, 'reload schema';
+
 select 'site_access and second_phone added' as done;

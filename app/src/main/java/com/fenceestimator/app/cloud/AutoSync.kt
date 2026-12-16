@@ -1217,6 +1217,7 @@ class AutoSync(
         "site_access" -> context.getString(R.string.field_site_access)
         "second_phone" -> context.getString(R.string.field_second_phone)
         "referral_source" -> context.getString(R.string.field_referral)
+        "lost_reason" -> context.getString(R.string.field_lost_reason)
         "hoa_name" -> context.getString(R.string.jd_hoa_name)
         "hoa_email" -> context.getString(R.string.jd_hoa_email)
         "hoa_approval_status" -> context.getString(R.string.jd_hoa_status)
@@ -1243,6 +1244,7 @@ class AutoSync(
             ?.let { context.getString(it.labelRes()) }
         "scheduled_date" -> CloudTime.parseMillis(raw)
             ?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) } ?: raw
+        "lost_reason" -> com.fenceestimator.app.ui.components.LostReasons.labelRes(raw)?.let { context.getString(it) } ?: raw
         // An id, and codes the screens show as words of their own.
         "assigned_employee_sync_id", "hoa_approval_status", "permit_status" -> null
         else -> raw

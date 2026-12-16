@@ -373,6 +373,10 @@ test('links open in a new tab, end where the address ends, and are never anythin
 test('names, lengths and kinds', () => {
   assert.equal(pathName(2, '../../etc/pass wd'), '2-etc_pass_wd');
   assert.equal(pathName(0, '///'), '0-file');
+  // Nothing of the name fits in a path, but the ending is what opens the file.
+  assert.equal(pathName(0, 'Договор.pdf'), '0-file.pdf');
+  assert.equal(pathName(1, '許可証 2.PDF'), '1-2.PDF');
+  assert.equal(pathName(1, 'a'.repeat(200) + '.docx'), '1-' + 'a'.repeat(75) + '.docx');
   assert.equal(lengthText(65400), '1:05');
   assert.equal(kindOf('image/heic'), 'file');
   assert.equal(saveLink('https://s/x?token=1', 'a b.pdf'), 'https://s/x?token=1&download=a%20b.pdf');

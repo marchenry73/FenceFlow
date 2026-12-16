@@ -3970,6 +3970,13 @@
             <p class="sub" id="bizSourceNote" style="margin:8px 0 0"></p>
           </div>
 
+          <div class="panel" id="bizLostPanel" style="display:none">
+            <div class="biz-head"><h2 data-t="bizLostHead">Why quotes were lost</h2>
+              <button class="btn btn-sm btn-grey" id="bizLostCsv" data-t="repExportCsvBtn">Export CSV</button></div>
+            <p class="sub" data-t="bizLostSub">Quotes delivered in this period whose job is now Declined, by the reason picked beside the job's status. Jobs you deleted are not counted.</p>
+            <div id="bizLostTable"></div>
+          </div>
+
           <div class="panel">
             <div class="biz-head"><h2 data-t="bizTypeHead">Fence types sold</h2>
               <button class="btn btn-sm btn-grey" id="bizTypeCsv" data-t="repExportCsvBtn">Export CSV</button></div>
@@ -5108,6 +5115,8 @@
           <option value="DRAFT" data-t="jobOptDraft">Draft</option><option value="SENT" data-t="jobOptSent">Sent</option>
           <option value="ACCEPTED" data-t="jobOptAccepted">Accepted</option><option value="COMPLETED" data-t="jobOptCompleted">Completed</option>
           <option value="DECLINED" data-t="jobOptDeclined">Declined</option></select></div>
+        <!-- Shown by showLostReason(): on a declined job, once the database keeps it (r119). -->
+        <div id="j_lost_row" style="display:none"><label data-t="jobLabelLostReason" for="j_lost_reason">Why it was lost</label><select id="j_lost_reason"></select></div>
         <div><label data-t="jobLabelScheduledDate" for="j_scheduled_date">Scheduled date</label><input id="j_scheduled_date" type="date"></div>
         <div><label data-t="jobLabelEstHours" for="j_estimated_duration_hours">Estimated hours</label><input id="j_estimated_duration_hours" type="number" step="0.5"></div>
         <div><label data-t="jobLabelAssignedCrew" for="j_assigned_employee_id">Assigned crew</label><select id="j_assigned_employee_id"></select>
@@ -6162,6 +6171,7 @@ import { soldCosts, profitStatement, keyPoints, keyPointsHtml, statementHtml, ma
 import { createLettingGo, endedNoticeHtml } from './js/lib/letting-go.mjs';
 import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
 import { asItems, sendItem, documentName } from './js/lib/job-files.mjs';
+import { LOST_REASONS, lostLabelKey, lostRows } from './js/lib/lost-reasons.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -10776,6 +10786,23 @@ async function loadQuoteDeclines(){
   }
 }
 
+/* Job id -> why it was lost, for the jobs that say so. null until the database
+   keeps it (r119): read apart from the job list, because one column it does not
+   have yet refuses the whole list. After a failed read the last answer stays. */
+let lostReasons = null;
+async function loadLostReasons(){
+  if (!hasPerm('EDIT_JOBS')) return { error: null };
+  try {
+    const res = await pagedRows(() => db.from('jobs').select('id, lost_reason').neq('lost_reason', ''));
+    if (!res.error) lostReasons = new Map((res.data || []).map(r => [String(r.id), r.lost_reason]));
+    return String(res.error?.code) === '42703' ? { error: null } : { error: res.error };
+  } catch (e) {
+    console.warn('loadLostReasons failed:', e);
+    return { error: { message: String(e?.message || e) } };
+  }
+}
+const lostReasonOf = j => (lostReasons && lostReasons.get(String(j.id))) || '';
+
 async function loadAll(){
   const checkoutNote = await settleAfterCheckout();
   const service = await checkService();
@@ -10870,6 +10897,7 @@ async function loadAll(){
   const crewAccessLoad = loadJobCrewAccess();
   const cancelAsksLoad = loadCancelRequests();
   const quoteDeclinesLoad = loadQuoteDeclines();
+  const lostReasonsLoad = loadLostReasons();
 
   const [j,e,r,i,x,p,o,tm,c,ti,mf,se,pay,fc,fjp] = await Promise.all([
     q('jobs', null, JOB_COLUMNS), q('employees'), q('fence_runs'),
@@ -10983,6 +11011,7 @@ async function loadAll(){
   const declinesRead = await quoteDeclinesLoad;
   reportLoadIssue('lwDeclines', declinesRead);
   quoteDeclines = declinesRead.data || [];
+  reportLoadIssue('lwLostReasons', await lostReasonsLoad);
 
   fieldChanges = fc && !fc.error ? (fc.data || []) : [];
   failedJobPayments = fjp && !fjp.error ? (fjp.data || []) : [];
@@ -20932,6 +20961,7 @@ function repBizFilterOptions(){
   $('repBizApply').addEventListener('click', () => renderReports());
   $('repBizCompare').addEventListener('change', () => renderBizReport());
   $('bizSourceCsv').addEventListener('click', () => bizTableCsv('bizSourceTable'));
+  $('bizLostCsv').addEventListener('click', () => bizTableCsv('bizLostTable'));
   $('bizTypeCsv').addEventListener('click', () => bizTableCsv('bizTypeTable'));
   $('bizLabourCsv').addEventListener('click', () => bizTableCsv('bizLabourTable'));
   $('bizProfitCsv').addEventListener('click', () => bizTableCsv('bizProfitTable'));
@@ -21268,6 +21298,29 @@ async function bizRender(seq){
                { label: tr('bizColWon'), value: String(r.won) }, { label: tr('bizColWinRate'), value: bizPct(r.winRate), total: true }],
         rowsTitle: tr('repXpJobsRowsTitle'), rows: bizJobRows(r.jobs, seeMoney ? (j => money(contractOf(j))) : null) }) });
     $('bizSourceNote').textContent = src.leadsTotal ? tr('bizSourceFoot', src.leadsNoSource, src.leadsTotal) : '';
+  }
+
+  // ---- C2. why quotes were lost -------------------------------------------
+  // Not before there is a reason to pick: it would be a table of "Not recorded".
+  $('bizLostPanel').style.display = lostReasons ? '' : 'none';
+  if (lostReasons) {
+    const words = new Map(quoteDeclines.map(c => [String(c.job_sync_id), c.reason || '']));
+    const wordsOf = j => words.get(String(j.sync_id)) || '';
+    const lost = H.delivered.filter(j => j.status === 'DECLINED');
+    const name = r => r.kind === 'none' ? tr('lostNotRecorded') : r.kind === 'customer' ? tr('lostCustomerWords') : lostReasonLabel(r.reason);
+    const share = r => r.jobs.length / lost.length * 100;
+    const value = r => r.jobs.reduce((s, j) => s + Number(contractOf(j) || 0), 0);
+    const cols = [
+      { k: 'why', label: tr('bizColReason'), html: r => esc(name(r)), csv: name, sort: r => name(r).toLowerCase() },
+      { k: 'n', label: tr('bizColLostQuotes'), num: true, html: r => String(r.jobs.length), csv: r => r.jobs.length, sort: r => r.jobs.length },
+      { k: 'share', label: tr('bizColShare'), num: true, html: r => esc(bizPct(share(r))), csv: r => share(r).toFixed(1), sort: share }
+    ];
+    if (seeMoney) cols.push({ k: 'value', label: tr('bizColLostValue'), num: true, html: r => money(value(r)), csv: r => value(r).toFixed(2), sort: value });
+    bizDrawTable('bizLostTable', { cols, rows: lostRows(lost, lostReasonOf, wordsOf), key: 'n', name: 'lost-quotes.csv',
+      empty: tr('bizNone'),
+      onRow: r => showExplain({ title: name(r), value: String(r.jobs.length), how: tr('bizLostXpHow'),
+        rowsTitle: tr('repXpJobsRowsTitle'),
+        rows: bizJobRows(r.jobs, seeMoney ? (j => money(contractOf(j))) : null, j => wordsOf(j) || j.address || '') }) });
   }
 
   // ---- D. fence types -----------------------------------------------------
@@ -22502,7 +22555,30 @@ const J_TEXT=['customer_name','phone','address','email','referral_source','notes
 const J_NUM=['tax_rate_percent','markup_percent','discount_percent','minimum_job_charge',
              'labor_rate_per_ft','labor_flat_fee','minimum_labor_charge',
              'estimated_duration_hours','deposit_amount'];
-const J_SEL=['status','payment_status','hoa_approval_status','permit_status','materials_status','job_type'];
+const J_SEL=['status','payment_status','hoa_approval_status','permit_status','materials_status','job_type','lost_reason'];
+
+/** A stored reason in the office's language; one not on the list as it is. */
+function lostReasonLabel(v){
+  const k = lostLabelKey(v);
+  return k ? tr(k) : String(v || '').trim();
+}
+
+/** Before the boxes are filled: a select answers '' for a value it has no
+    option for, and the next Save would write that over the real one. */
+function fillLostReason(j){
+  const cur = lostReasonOf(j);
+  // Put on the row for J_SEL; the job list does not select it (loadLostReasons).
+  Object.assign(j, { lost_reason: cur });
+  const known = !cur || LOST_REASONS.some(([stored]) => stored === cur);
+  $('j_lost_reason').innerHTML = [['', tr('lostNotRecorded')], ...LOST_REASONS.map(([stored, k]) => [stored, tr(k)]),
+    ...(known ? [] : [[cur, lostReasonLabel(cur)]])]
+    .map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join('');
+}
+
+/** Follows the status box, so the reason can be picked with the no itself. */
+function showLostReason(){
+  $('j_lost_row').style.display = lostReasons && $('j_status').value === 'DECLINED' ? '' : 'none';
+}
 
 /**
  * The lead sources the office offers, as the exact text that gets stored.
@@ -26728,7 +26804,9 @@ async function showJob(id){
   // Closes the free-text box, in case the job open before this one left it up.
   onReferralPick('j_');
   J_NUM.forEach(k=>{const el=$('j_'+k); if(el) el.value=openJob[k]??0;});
+  fillLostReason(openJob);
   J_SEL.forEach(k=>{const el=$('j_'+k); if(el) el.value=openJob[k]||el.options[0].value;});
+  showLostReason();
   // The title, the HOA-sent line, the opted-out date, and the paid / total /
   // priced-by readouts. See paintJobReadouts.
   paintJobReadouts();
@@ -38177,6 +38255,7 @@ $('q_reapproval_resend').addEventListener('click', async ()=>{
 // customer's link.
 for (const id of ['j_phone', 'j_address']) $(id).addEventListener('input', showContactLinks);
 $('j_second_phone').addEventListener('input', showSecondPhoneLink);
+$('j_status').addEventListener('change', showLostReason);
 $('j_addr_verify').addEventListener('click', async ()=>{
   const el=$('j_addr_result');
   const addr=$('j_address').value.trim();

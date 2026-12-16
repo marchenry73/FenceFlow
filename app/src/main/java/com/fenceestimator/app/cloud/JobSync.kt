@@ -134,6 +134,8 @@ data class CloudJob(
     /** r118. Null is a server without these columns; see [Job.siteAccess]. */
     @SerialName("site_access") val siteAccess: String? = null,
     @SerialName("second_phone") val secondPhone: String? = null,
+    /** r119. The same rule: null is a server without it; see [Job.lostReason]. */
+    @SerialName("lost_reason") val lostReason: String? = null,
     /**
      * When the job was first marked COMPLETED (r47's trigger), and when the
      * automatic review request went out (send-follow-ups). Read and never
@@ -2011,6 +2013,7 @@ private fun Job.toCloud(
     locateNotRequired = locateNotRequired,
     siteAccess = siteAccess,
     secondPhone = secondPhone,
+    lostReason = lostReason,
     wastePercent = wastePercent,
     blockedReason = blockedReason,
     overrunReason = overrunReason,
@@ -2207,6 +2210,7 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     // Blank is an answer here too; only a server without the columns says null.
     siteAccess = siteAccess ?: local.siteAccess,
     secondPhone = secondPhone ?: local.secondPhone,
+    lostReason = lostReason ?: local.lostReason,
     // Never-un-happens: a row that arrives
     // without these keeps whatever the phone already knew, so an older
     // build's reply (or a partial select) cannot un-complete a finished job
@@ -2387,6 +2391,7 @@ internal fun CloudJob.toLocalJob(): Job = Job(
     locateNotRequired = locateNotRequired ?: false,
     siteAccess = siteAccess,
     secondPhone = secondPhone,
+    lostReason = lostReason,
     completedAt = CloudTime.parseMillis(completedAt),
     reviewEmailSentAt = CloudTime.parseMillis(reviewEmailSentAt),
     cancelledAt = CloudTime.parseMillis(cancelledAt),
@@ -2813,7 +2818,7 @@ internal fun unsentCrewEdits(
  */
 internal val CLASH_COLUMNS: List<String> = listOf(
     "customer_name", "address", "phone", "second_phone", "email", "site_access", "notes", "referral_source",
-    "status", "scheduled_date", "assigned_employee_sync_id", "estimated_duration_hours",
+    "status", "lost_reason", "scheduled_date", "assigned_employee_sync_id", "estimated_duration_hours",
     "hoa_name", "hoa_email", "hoa_approval_status", "permit_number", "permit_status",
     "markup_percent", "discount_percent", "tax_rate_percent",
     "labor_rate_per_ft", "labor_flat_fee", "minimum_job_charge", "gate_rate_per_ft", "deposit_amount"
@@ -2965,12 +2970,12 @@ internal fun refsToAdopt(local: Job, mapped: Job, cloud: CloudJob): Job? {
  * for the materials order, or null when the phone already has both. No edit
  * clock moves: only the server writes these.
  *
- * And the first word of a server that keeps [Job.siteAccess] (r118): adding the
- * columns moved no job's clock, so nothing else would fetch them.
+ * And the first word of a server that keeps [Job.siteAccess] (r118) or
+ * [Job.lostReason] (r119): adding the columns moved no job's clock, so nothing else would fetch them.
  */
 internal fun officeFactsToAdopt(local: Job, cloud: CloudJob): Job? {
     val ordered = CloudTime.parseMillis(cloud.materialsOrderedAt)
-    val heard = withFirstSiteAccess(local, cloud)
+    val heard = withFirstWord(local, cloud)
     if (heard == local && local.cancellationRetained == cloud.cancellationRetained && local.materialsOrderedAt == ordered) return null
     return heard.copy(cancellationRetained = cloud.cancellationRetained, materialsOrderedAt = ordered)
 }
@@ -2986,25 +2991,27 @@ internal fun officeFactsToAdopt(local: Job, cloud: CloudJob): Job? {
  * @param named [local] with the cloud's person and supplier as this phone's ids.
  */
 internal fun quietFactsToAdopt(local: Job, cloud: CloudJob, scope: MoneyScope, named: () -> Job): Job? {
-    if (scope != MoneyScope.ALLOWED) return withFirstSiteAccess(local, cloud).takeIf { it != local }
+    if (scope != MoneyScope.ALLOWED) return withFirstWord(local, cloud).takeIf { it != local }
     val facts = officeFactsToAdopt(local, cloud)
     return refsToAdopt(facts ?: local, named(), cloud) ?: facts
 }
 
 /**
- * [local] with the cloud's two texts where this phone has never had them. They
- * go into the snapshot too, or what is typed next would read as changed on both
- * sides and the cloud's blank would win.
+ * [local] with the cloud's newer texts (r118, r119) where this phone has never
+ * had them. They go into the snapshot too, or what is typed next would read as
+ * changed on both sides and the cloud's blank would win.
  */
-private fun withFirstSiteAccess(local: Job, cloud: CloudJob): Job {
+private fun withFirstWord(local: Job, cloud: CloudJob): Job {
     val news = buildMap {
         if (local.siteAccess == null) cloud.siteAccess?.let { put("site_access", JsonPrimitive(it)) }
         if (local.secondPhone == null) cloud.secondPhone?.let { put("second_phone", JsonPrimitive(it)) }
+        if (local.lostReason == null) cloud.lostReason?.let { put("lost_reason", JsonPrimitive(it)) }
     }
     if (news.isEmpty()) return local
     return local.copy(
         siteAccess = local.siteAccess ?: cloud.siteAccess,
         secondPhone = local.secondPhone ?: cloud.secondPhone,
+        lostReason = local.lostReason ?: cloud.lostReason,
         crewBase = decodeSnapshot(local.crewBase)?.let { encodeSnapshot(JsonObject(it + news)) } ?: local.crewBase
     )
 }

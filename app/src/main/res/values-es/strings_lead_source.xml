@@ -21,5 +21,4 @@
     <string name="rep_lead_quotes">Presupuestos enviados</string>
     <string name="rep_lead_won">Trabajos ganados</string>
     <string name="rep_lead_declined">Rechazados</string>
-    <string name="rep_lead_none_won">Todavía no se ganó ningún trabajo en este período.</string>
 </resources>

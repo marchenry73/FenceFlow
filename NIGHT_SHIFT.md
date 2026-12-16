@@ -5,7 +5,7 @@
 **State at the start** (0a04b071, the published version)
 - LIVE since 15 Dec: the website, the seven server functions, SQL r111 to r116, and app 1.1543 for the owner's company only. Everyone else is on app 1.1350. Every "NOT live", "NOT APPLIED" and "needs a build/push/deploy" in the sections below is finished, except where this section says otherwise.
 - Phone database 61 is RELEASED: its columns are frozen. 62 is in use on this branch and NOT released, so it can still change. Read tonight: all 7 new columns in the 60 to 61 upgrade match the schema, and the upgrade is registered.
-- **Next free: test a688, SQL r119.**
+- **Next free: test a689, SQL r120.**
 - The unpaid balance reminder is off until the owner ticks it in Automation.
 
 **Measured tonight**
@@ -40,7 +40,7 @@
     - Limits: a document is not fetched by itself, so it has to be opened once while there is a signal. Until r111 is confirmed on the live database the server lets any crew login open any job's files; the handoff says it is applied.
     - By eye, light and dark, 360px, en/es/fr: the card on the crew screen, a long file name, a real PDF and a HEIC picture opening, the line when there is no signal.
 - [x] (LeadSourcesTest) App: "How did they hear about us?" is the office's list now, with "Something else…" for the rest. Reports: close rate per lead source, with quotes, wins and declines on a tap. One source typed two ways is one row, and "Not recorded" follows the app's language. Needs an app build.
-  - Limits: the phone counts a quote by the job's status and the report's dates; the office counts when the quote was delivered, so the two rates can differ. No decline reasons yet. "Something else…" clears a listed answer at once.
+  - Limits: the phone counts a quote by the job's status and the report's dates; the office counts when the quote was delivered, so the two rates can differ. "Something else…" clears a listed answer at once.
   - By eye, light and dark, 360px, en/es/fr: the list and its box on the job, the report rows with long source names.
 - [x] (a687, SiteAccessTest, r118 NOT APPLIED) A job has "Getting in: gate code, dogs, call first" and "Second phone", in the office and on the phone. The crew on the job always see the first; the second follows the "customer's phone" switch. Phone database is 62 now (not released). OWNER: run `supabase_r118_getting_in_and_a_second_phone.sql` (NEVER RUN anywhere; test copy first), website push, app build, in any order. Until r118 is there the boxes stay hidden and the phones never send the two columns.
   - Limits: only who may edit the job can fill them in. The office's job search does not look in the second phone (the phone's does), and the new client wizard does not ask for either. "New job" for a returning customer brings them along on the phone, not in the office. Old codes stay in the notes; nothing is moved.
@@ -52,7 +52,12 @@
   - Limits: a few single-tap writes still use the screen's copy (waste %, scale and grid on the drawing, moving another job's date, the acceptance signature). The gap there is a moment, not a file's journey. Use `Repository.editJob` for new ones.
   - On a phone: type a name, go straight to the phone box and type on, then tap a switch. All three must stay.
 - [x] (SiteAccessTest) App, from tonight's ab5448cb, never released: a gate code typed before the crew's phone was updated never reached it, and somebody taken off the job could still read it.
-- Seen, small, open: Reports hides all quote rows per lead source while no source has won a job; a document with a non-Latin file name can lose its ending in the office; "Working now" waits for a long first download; r118 does not ask the server to reload its columns (r117 does).
+- Seen, small, open: "Working now" waits for a long first download. (Done in the next cycle: lead sources without a win are shown, a document keeps its ending whatever its name, r118 asks the server to reload its columns.)
+
+**Work cycle, 16 Dec, after 5:10**
+- [x] (a688, LostReasonsTest, r119 NOT APPLIED) Why a quote was lost: a choice beside the status of a declined job, in the office and on the phone, and a count per reason in both reports. The office's report also shows what customers wrote themselves on the quote page. OWNER: run `supabase_r119_why_a_quote_was_lost.sql` (NEVER RUN anywhere; test copy first), website push, app build, in any order. Until r119 is there nothing of it shows and the phones never send it. Part of phone database 62, still not released.
+  - Limits: one list, no text of one's own (use the notes). A declined job put in the trash is not counted, and both the office and the phone offer the trash right after "Declined". The phone does not have what customers wrote. The office counts by when the quote was delivered, the phone by its report's dates.
+  - By eye, light and dark, 360px, en/es/fr: the choice appearing beside the status, the report table (a card per row on a phone), the choice under the status on a phone, the phone's chart.
 
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested` (631d462e, b8ba35ce, ae161ab6). `supabase_r116_...sql` and `supabase_r114_undo.sql` exist only there, and the r111 to r115 files here still say NOT APPLIED. They ARE applied: do not run them again. `git cherry-pick` was refused here tonight.
@@ -77,7 +82,7 @@
 - [ ] Clock-in tied to the place or the booked day. Only a yes/no per person exists. (o)
 - [ ] Scanned supplier PDFs; replies and attachments sent later; customer signature at the opening walkthrough. (o)
 - [ ] Staff admin on the phone: special price, remove a company. (o)
-- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: bulk price change on the phone (13), decline reasons (phone, business side 6), copy a job (office 13).
+- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: bulk price change on the phone, copy a job (office 13), who is on the clock on the phone (business side 5).
 - SKIP until the owner chooses: 1099, W-2 and pay stubs (accountant), QuickBooks, server texts, iPhone app.
 
 **Patched rather than fixed**
@@ -230,7 +235,7 @@ Phone: business side
 - [x] 3 (CustomerBookTest) Customer list with search, job notes, call/text. Not there: a note about the customer themselves.
 - [x] 4 (a671) Push when a website lead arrives. One already went out, but said "was added to the schedule". Needs a deploy of `notify-job-change`.
 - [ ] 5 Who is on the clock. S (in the office: done, a685, needs r117; still open: the same list on the phone, from `who_is_on_the_clock`; approve all with nothing flagged: done, ShiftReviewTest; the over-14-hours flag was there)
-- [ ] 6 Decline reasons. S (lead source list and close rate per source: done, LeadSourcesTest)
+- [x] 6 (a688, LostReasonsTest) Decline reasons, needs r119. (Lead source list and close rate per source: LeadSourcesTest.)
 - [ ] 7 Crew productivity. M
 - [ ] 8 Search in Settings. S (jobs by phone, email and notes: done, JobScopeUiTest)
 - [ ] 9 Alert settings on the phone; better widget; shortcuts. S-M

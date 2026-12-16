@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Why a quote was lost. The office's words for the same list (lost… in website/js/i18n). -->
+    <string name="field_lost_reason">Pourquoi il a été perdu</string>
+    <string name="lost_not_recorded">Non renseigné</string>
+    <string name="lost_price">Prix trop élevé</string>
+    <string name="lost_other">A choisi une autre entreprise</string>
+    <string name="lost_later">Reporté</string>
+    <string name="lost_no_answer">Sans réponse</string>
+    <string name="lost_rules">HOA ou permis</string>
+    <string name="lost_us">Nous l’avons refusé</string>
+    <string name="lost_else">Autre raison</string>
+    <string name="rep_chart_lost">Pourquoi les devis ont été perdus</string>
+    <string name="rep_lost_how">Chantiers refusés sur cette période, selon la raison choisie sur le chantier, sous son statut. Les chantiers supprimés ne sont pas comptés.</string>
+    <string name="rep_lost_empty">Aucun chantier refusé sur cette période.</string>
+</resources>

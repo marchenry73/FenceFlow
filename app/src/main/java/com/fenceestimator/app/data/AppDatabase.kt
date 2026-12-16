@@ -1168,12 +1168,14 @@ internal object SchemaV50 {
 internal object SchemaV62 {
     /**
      * Job.siteAccess / secondPhone: how to get in, and another number (r118).
+     * Job.lostReason: why a declined quote was lost (r119).
      * Null for every job already here: not heard from the server yet. The next
      * sync fills them in (JobSync's officeFactsToAdopt, mergeOnto).
      */
     val MIGRATION_61_62_STATEMENTS: List<String> = listOf(
         "ALTER TABLE `jobs` ADD COLUMN `siteAccess` TEXT",
-        "ALTER TABLE `jobs` ADD COLUMN `secondPhone` TEXT"
+        "ALTER TABLE `jobs` ADD COLUMN `secondPhone` TEXT",
+        "ALTER TABLE `jobs` ADD COLUMN `lostReason` TEXT"
     )
 }
 

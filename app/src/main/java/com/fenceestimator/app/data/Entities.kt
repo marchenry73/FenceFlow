@@ -686,7 +686,14 @@ data class Job(
      * unknown column gets the whole job refused. Blank is an answer.
      */
     val siteAccess: String? = null,
-    val secondPhone: String? = null
+    val secondPhone: String? = null,
+
+    /**
+     * Why the customer did not take the quote (LostReasons), or blank. Counts
+     * only while the job is DECLINED. Null as above: the server has not said it
+     * keeps this (r119), so it is neither shown nor sent.
+     */
+    val lostReason: String? = null
 )
 
 /**

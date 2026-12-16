@@ -9,6 +9,7 @@ import com.fenceestimator.app.data.TimeEntry
 import com.fenceestimator.app.data.cancelledAfterOrdering
 import com.fenceestimator.app.data.isWon
 import com.fenceestimator.app.ui.components.LeadSources
+import com.fenceestimator.app.ui.components.LostReasons
 
 /*
  * The parts of the report that go job by job or person by person. Plain
@@ -104,6 +105,22 @@ fun leadSourceRows(jobs: List<Job>): List<LeadSourceRow> =
             )
         }
         .sortedWith(compareByDescending<LeadSourceRow> { it.won }.thenByDescending { it.quotes }.thenBy { it.key })
+
+/** Declined jobs lost for one reason. [reason] is as stored, blank when nothing was picked. */
+data class LostReasonRow(val key: String, val reason: String, val jobs: List<Job>)
+
+/**
+ * Declined jobs by why they were lost, the most common first and the ones
+ * without a reason last. Null while the server does not keep reasons (r119):
+ * then "Not recorded" would blame people for a box they never had.
+ */
+fun lostReasonRows(jobs: List<Job>): List<LostReasonRow>? {
+    if (jobs.all { it.lostReason == null }) return null
+    return jobs.filter { it.status == JobStatus.DECLINED }
+        .groupBy { LostReasons.key(it.lostReason.orEmpty()) }
+        .map { (key, of) -> LostReasonRow(key, of.first().lostReason.orEmpty().trim(), of) }
+        .sortedWith(compareBy<LostReasonRow> { it.key.isEmpty() }.thenByDescending { it.jobs.size }.thenBy { it.key })
+}
 
 /**
  * Whole days a balance has been open: from the sign-off, else the scheduled

@@ -274,23 +274,38 @@ internal fun StatusSelector(job: Job, fullControl: Boolean, editable: Boolean, v
         fullControl -> JobStatus.values().toList()
         else -> listOf(JobStatus.COMPLETED).filter { it != job.status }
     }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it && choices.isNotEmpty() }) {
-        OutlinedTextField(
-            value = statusLabel(job.status), onValueChange = {}, readOnly = true,
-            label = { Text(stringResource(R.string.jd_status)) },
-            trailingIcon = { if (choices.isNotEmpty()) ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor()
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            choices.forEach { status ->
-                DropdownMenuItem(
-                    text = { Text(statusLabel(status)) },
-                    onClick = { viewModel.setStatus(status); expanded = false }
-                )
+    Column(verticalArrangement = Arrangement.spacedBy(Space.row)) {
+        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it && choices.isNotEmpty() }) {
+            OutlinedTextField(
+                value = statusLabel(job.status), onValueChange = {}, readOnly = true,
+                label = { Text(stringResource(R.string.jd_status)) },
+                trailingIcon = { if (choices.isNotEmpty()) ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier.fillMaxWidth().menuAnchor()
+            )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                choices.forEach { status ->
+                    DropdownMenuItem(
+                        text = { Text(statusLabel(status)) },
+                        onClick = { viewModel.setStatus(status); expanded = false }
+                    )
+                }
+            }
+        }
+        if (asksWhyLost(job, mayEdit = fullControl && editable)) {
+            com.fenceestimator.app.ui.components.LostReasonField(job.lostReason.orEmpty()) { picked ->
+                viewModel.update { it.copy(lostReason = picked) }
             }
         }
     }
 }
+
+/**
+ * Whether the choice of why a declined job was lost stands under its status.
+ * Not while the server does not keep it ([Job.lostReason] is null), nor for
+ * somebody who may not edit the job.
+ */
+internal fun asksWhyLost(job: Job, mayEdit: Boolean): Boolean =
+    mayEdit && job.status == JobStatus.DECLINED && job.lostReason != null
 
 
 @Composable
