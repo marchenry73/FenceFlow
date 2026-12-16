@@ -455,6 +455,10 @@ interface JobPhotoDao {
     @Query("SELECT * FROM job_photos WHERE jobId = :jobId AND deletedAt IS NULL")
     suspend fun getForJob(jobId: Long): List<JobPhoto>
 
+    /** One photo as it is now, removed or not. */
+    @Query("SELECT * FROM job_photos WHERE id = :id")
+    suspend fun getById(id: Long): JobPhoto?
+
     /** Every photo on the phone, for the unsynced-work check -- one query beats one per job. */
     @Query("SELECT * FROM job_photos")
     suspend fun getAll(): List<JobPhoto>
@@ -721,6 +725,9 @@ interface SiteMarkerDao {
 
 @Dao
 interface ChangeOrderDao {
+    @Query("SELECT * FROM change_orders WHERE id = :id")
+    suspend fun getById(id: Long): ChangeOrder?
+
     @Query("SELECT * FROM change_orders WHERE jobId = :jobId")
     suspend fun getForJob(jobId: Long): List<ChangeOrder>
 

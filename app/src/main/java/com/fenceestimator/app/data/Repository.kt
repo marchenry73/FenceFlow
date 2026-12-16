@@ -1397,6 +1397,15 @@ class Repository(private val db: AppDatabase) {
     fun observePhotos(jobId: Long): Flow<List<JobPhoto>> = jobPhotoDao.observeForJob(jobId)
     suspend fun getPhotos(jobId: Long): List<JobPhoto> = jobPhotoDao.getForJob(jobId)
     suspend fun updatePhoto(photo: JobPhoto) = guardWrite("updatePhoto") { jobPhotoDao.update(photo) }
+    /**
+     * As [updateJobAtomically], for a photo: [decide] gets the row as it is now.
+     * A file takes a while to travel, and the photo may have been removed since.
+     */
+    suspend fun updatePhotoAtomically(photo: JobPhoto, decide: (JobPhoto) -> JobPhoto?) = guardWrite("updatePhoto") {
+        db.withTransaction {
+            jobPhotoDao.getById(photo.id)?.let(decide)?.let { jobPhotoDao.update(it) }
+        }
+    }
     suspend fun addPhoto(photo: JobPhoto): Long = guardWrite("addPhoto") { jobPhotoDao.insert(photo) }
     /**
      * Takes a photo off the job, on every device.
@@ -1906,8 +1915,8 @@ class Repository(private val db: AppDatabase) {
     /**
      * An edit made HERE, so it is owed an upload ([ChangeOrder.pendingPush]).
      * Everything on this phone that changes an order goes through here or
-     * [saveChangeOrder] -- including JobFileUploader storing the path of a
-     * signature it has just uploaded, which is the whole point of uploading it.
+     * [saveChangeOrder] -- and JobFileUploader storing the path of a signature
+     * it has just uploaded through [updateChangeOrderStoredFile].
      */
     suspend fun updateChangeOrder(order: ChangeOrder) = guardWrite("updateChangeOrder") {
         changeOrderDao.update(order.copy(pendingPush = true))
@@ -1933,7 +1942,24 @@ class Repository(private val db: AppDatabase) {
      * exactly as it was. Marking it would send the order back up for nothing;
      * unmarking it would drop a real edit still waiting to go.
      */
-    suspend fun updateChangeOrderLocalFile(order: ChangeOrder) = changeOrderDao.update(order)
+    suspend fun updateChangeOrderLocalFile(order: ChangeOrder, decide: (ChangeOrder) -> ChangeOrder?) {
+        db.withTransaction {
+            changeOrderDao.getById(order.id)?.let(decide)?.let { changeOrderDao.update(it) }
+        }
+    }
+
+    /**
+     * Where the signature of [order] was stored, on the order as it is now
+     * ([decide]) and owed an upload, as any change made here. The order may have
+     * been repriced while the picture was going up, and the copy it was read
+     * from would bring the old signed price back.
+     */
+    suspend fun updateChangeOrderStoredFile(order: ChangeOrder, decide: (ChangeOrder) -> ChangeOrder?) =
+        guardWrite("updateChangeOrder") {
+            db.withTransaction {
+                changeOrderDao.getById(order.id)?.let(decide)?.let { changeOrderDao.update(it.copy(pendingPush = true)) }
+            }
+        }
 
     private suspend fun saveChangeOrderRow(order: ChangeOrder): Long =
         if (order.id == 0L) {
