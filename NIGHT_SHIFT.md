@@ -55,7 +55,9 @@
 **2. Asked for, not finished** (checked against the code tonight unless marked (o))
 - [ ] Charge the saved card by itself when a job is finished: the server reads the setting, no screen sets it, and the customer is not asked to agree. Needs the owner's consent wording.
 - [ ] App: Google sign-in (the office page has it). Needs the owner's Google set-up.
-- [ ] App: a week view and who is where each day. Only a month calendar and a list exist.
+- [x] (WeekPlanTest) App, Schedule: a week, day by day, with who is on each job, "Nobody is booked", "Not booked: ..." and a warning for somebody given more than fits in a day. List, Week and Month are three buttons at the top now. A job the customer said no to no longer takes a day in the list, week or month. No SQL. Needs an app build.
+  - Limits: extra crew need a signal the first time the screen opens; without it nobody is called free. A crew member sees their own jobs only. Sundays count as work days, as elsewhere on the phone. Nobody's days off are known. The office has no "two jobs in one day" warning.
+  - By eye, light and dark, 360px, en/es/fr: the three buttons ("Semaine" with its tick), long crew lists, the week opening on today.
 - [ ] App: send the association's letter to the customer; email finished photos from the phone. (o)
 - [ ] Five more languages. English, Spanish and French exist.
 - [ ] Change down or cancel a FenceFlow plan yourself. (o)
@@ -266,7 +268,7 @@ Suggested before, still open (unpaid balance reminders: done, a672): install-dat
 - [x] (a657) The letter to the homeowners' association: the office can now send it to the association too. No function change. Website only, NOT LIVE.
   - [ ] (a) The app still can't send it to the customer. Needs a build.
   - [x] (d5151207, a658) Office: when the answer to that letter is lost, the page now says it may have gone, not "Nothing was emailed".
-- [ ] (a) Schedule in the app: no week view and no who-is-where-each-day view. The office has both.
+- [x] (WeekPlanTest) Schedule in the app: no week view and no who-is-where-each-day view. The office has both.
 - [ ] (a) App staff console: no special price and no "remove company". The website's has both.
 - [ ] (a) App reports: no feet per hour. The office has it.
 - [ ] (a) App mail: no templates and no count of what is left for today.

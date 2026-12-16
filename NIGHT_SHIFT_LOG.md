@@ -4319,3 +4319,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing test touched:** a191 pinned the old line that counted wins from the jobs in the chosen dates. It pins the new call with the same jobs. No expected result changed.
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, with the 4 new tests; offline website suite 631/631 of 667 files. Page gates not run again: no website file changed after the last run. NOT seen failing with the old code: the new tests call functions that did not exist.
 - **Not checked:** a phone, the list and the report by eye, lint (not tried). No native speaker has read the new Spanish and French; most of those words are the office's.
+
+## 2026-12-16, 3:00, work cycle: a week on the phone's schedule, with who is where (WeekPlanTest)
+- **Why:** asked for, and the phone had only a list and a month of dots. Neither says who goes where tomorrow.
+- **How:** the rules are in `WeekPlan.kt`, without a screen, so they are tested. Extra crew are only on the server, so the screen says what it does not know: until they are read, no job is called empty and no person free.
+- **Also fixed:** a job the customer declined kept its day in the list and the month.
+- **Strongest argument against:** "More work than fits" goes by the estimated hours, and a job nobody estimated counts as four. With an hour let go, a real clash of two unestimated jobs shows only as "On more than one job".
+- **Existing test touched:** BackKeepsYourPlaceTest looked for `monthView`, which is `view` now; it also checks the week. The rule is the same.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0, with the 16 new tests; offline website suite 631/631 of 667 files. Page gates not run: no website file changed. NOT seen failing with the old code.
+- **Not checked:** a phone, the screen by eye, lint (not tried). That the view model asks the server at the right moments is checked by reading only. No native speaker has read the new Spanish and French.

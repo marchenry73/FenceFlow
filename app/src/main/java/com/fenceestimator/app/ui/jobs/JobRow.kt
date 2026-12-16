@@ -60,6 +60,8 @@ fun JobRow(
     leading: (@Composable () -> Unit)? = null,
     /** A second line under the address -- the schedule's crew summary. */
     caption: String? = null,
+    /** The week view puts names there, and a name cut off is somebody not told where to be. */
+    captionLines: Int = 1,
     /** The jobs list's owner-only delete icon; nothing elsewhere. */
     action: (@Composable () -> Unit)? = null
 ) {
@@ -103,7 +105,7 @@ fun JobRow(
                             caption,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            maxLines = captionLines,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

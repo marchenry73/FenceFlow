@@ -3736,4 +3736,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-16, 2:37: on the phone you pick how a customer found you from a list, and Reports shows which source closes. Not live.** It is the same list as in the office, with "Something else…" for anything that is not on it. In Reports, "Where won jobs came from" now shows for each source how many quotes went out and what share became work. A source that brings quotes but no jobs is listed too, unless nothing at all was won in that period. Tested on the computer only, not on a phone.
   - **You need to:** say yes to an app build. No website push or database change is needed.
   - **Good to know:** the percentages can differ a little from the office's, because the office goes by the day the quote was delivered.
+- **2026-12-16, 3:00: the phone's schedule has a week view that shows who is where each day. Not live.** Every day lists its jobs with the names on them, says when nobody is booked on a job, and names who is not booked anywhere. It warns when somebody has more work than fits in one day. Also fixed: a job the customer said no to no longer fills a day. Tested on the computer only, not on a phone.
+  - **You need to:** say yes to an app build. No website push or database change is needed.
 

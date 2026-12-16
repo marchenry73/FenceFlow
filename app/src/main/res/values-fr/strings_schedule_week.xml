@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The schedule's week: who is where each day. -->
+<resources>
+    <string name="sched_view_week">Semaine</string>
+    <string name="sched_week_previous">Semaine précédente</string>
+    <string name="sched_week_next">Semaine suivante</string>
+    <string name="sched_week_this">Aller à cette semaine</string>
+    <string name="sched_week_today">Aujourd\'hui, %1$s</string>
+    <string name="sched_week_no_jobs">Aucun chantier</string>
+    <string name="sched_week_nobody">Personne n\'est affecté à ce chantier</string>
+    <string name="sched_week_not_booked">Sans affectation : %1$s</string>
+    <string name="sched_week_several">Sur plusieurs chantiers : %1$s</string>
+    <string name="sched_week_too_much">Plus de travail que la journée n\'en contient : %1$s</string>
+    <string name="sched_week_unreadable">Les équipiers supplémentaires n\'ont pas pu être chargés. Seul le responsable de chaque chantier est certain ici.</string>
+    <string name="sched_week_own_only">Vous voyez ici vos propres chantiers. D\'autres personnes du même chantier peuvent manquer.</string>
+</resources>

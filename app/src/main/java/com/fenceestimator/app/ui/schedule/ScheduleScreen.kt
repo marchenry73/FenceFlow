@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,6 +17,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +47,7 @@ import java.util.Locale
 @Composable
 fun ScheduleScreen(onOpenJob: (Long) -> Unit, onBack: () -> Unit) {
     val app = currentApp()
-    val viewModel: ScheduleViewModel = viewModel(factory = GenericViewModelFactory { ScheduleViewModel(app.repository) })
+    val viewModel: ScheduleViewModel = viewModel(factory = GenericViewModelFactory { ScheduleViewModel(app.repository, app.session, app.connectivity.online) })
     val jobs by viewModel.scheduledJobs.collectAsState()
     val dateFormat = rememberDayText(DayText.SHORT_YEAR)
     // Compact date for a row's trailing slot -- the day header above a
@@ -55,10 +59,16 @@ fun ScheduleScreen(onOpenJob: (Long) -> Unit, onBack: () -> Unit) {
         initial = com.fenceestimator.app.data.BusinessProfile()
     )
 
-    // Both views stay. The list answers "what is next"; the month answers "is
-    // the week of the twelfth free", which is the question every time somebody
-    // rings wanting a date. Neither is a worse version of the other.
-    var monthView by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val employees by viewModel.employees.collectAsState()
+    val extraCrew by viewModel.extraCrew.collectAsState()
+
+    // All three stay. The list answers "what is next"; the week "who is where
+    // tomorrow"; the month "is the week of the twelfth free", which is the
+    // question every time somebody rings wanting a date.
+    var view by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ScheduleView.LIST) }
+    var weekStart by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(WeekPlan.startOfWeek(System.currentTimeMillis()))
+    }
     var monthStart by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(
             java.util.Calendar.getInstance().apply {
@@ -76,19 +86,41 @@ fun ScheduleScreen(onOpenJob: (Long) -> Unit, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.misc_schedule_title)) },
-                actions = {
-                    androidx.compose.material3.TextButton(onClick = { monthView = !monthView }) {
-                        Text(stringResource(if (monthView) R.string.misc_schedule_view_list else R.string.misc_schedule_view_month))
-                    }
-                },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) } }
             )
         }
     ) { padding ->
-        if (monthView) {
-            val workday = (profile.workdayHours - profile.breakHoursPerDay).coerceAtLeast(1.0)
+        val workday = (profile.workdayHours - profile.breakHoursPerDay).coerceAtLeast(1.0)
+        Column(Modifier.fillMaxSize().padding(padding)) {
+        SingleChoiceSegmentedButtonRow(
+            Modifier.fillMaxWidth().padding(
+                horizontal = com.fenceestimator.app.ui.theme.Space.screen,
+                vertical = com.fenceestimator.app.ui.theme.Space.xs
+            )
+        ) {
+            ScheduleView.entries.forEachIndexed { index, v ->
+                SegmentedButton(
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    selected = view == v,
+                    onClick = { view = v },
+                    shape = SegmentedButtonDefaults.itemShape(index, ScheduleView.entries.size)
+                ) { Text(stringResource(v.label), maxLines = 1) }
+            }
+        }
+        if (view == ScheduleView.WEEK) {
+            WeekView(
+                weekStart = weekStart,
+                onWeek = { weekStart = it },
+                jobs = jobs,
+                employees = employees,
+                extraCrew = extraCrew,
+                workdayHours = workday,
+                onOpenJob = onOpenJob,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (view == ScheduleView.MONTH) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(com.fenceestimator.app.ui.theme.Space.screen),
                 verticalArrangement = Arrangement.spacedBy(com.fenceestimator.app.ui.theme.Space.section)
             ) {
@@ -160,12 +192,12 @@ fun ScheduleScreen(onOpenJob: (Long) -> Unit, onBack: () -> Unit) {
                 }
             }
         } else if (jobs.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(stringResource(R.string.misc_schedule_empty), modifier = Modifier.padding(24.dp))
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(com.fenceestimator.app.ui.theme.Space.screen),
                 verticalArrangement = Arrangement.spacedBy(com.fenceestimator.app.ui.theme.Space.sm)
             ) {
@@ -206,5 +238,12 @@ fun ScheduleScreen(onOpenJob: (Long) -> Unit, onBack: () -> Unit) {
                 }
             }
         }
+        }
     }
+}
+
+private enum class ScheduleView(@androidx.annotation.StringRes val label: Int) {
+    LIST(R.string.misc_schedule_view_list),
+    WEEK(R.string.sched_view_week),
+    MONTH(R.string.misc_schedule_view_month)
 }
