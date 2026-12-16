@@ -4336,3 +4336,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Changed with it:** the chat's document row takes the fetch as an argument, so both use one row. The office hint no longer says documents show on that page only.
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0, with the 6 new tests; offline website suite 631/631 of 667 files; page gates 28/28.
 - **Not checked:** a phone, a real download, opening a file in another app, the storage rules on the live database, lint (not tried). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 3:45, work cycle: a gate code the crew can read, and a second phone (a687, SiteAccessTest, r118)
+- **Why:** asked for. The code sat in the job's notes, which a company can hide from its crew, so the people at the gate could be the ones who could not read it.
+- **How:** two columns on the job and in the crew's list. A server refuses a whole job that names a column it does not have, so the phone sends them only after the server has sent them first, and the office reads them for the open job alone instead of with the job list.
+- **Strongest argument against:** it needs a database file, a website push and an app build before anybody sees it. Codes already typed into notes stay there. Once the columns are in use they must not be dropped: saves would be refused.
+- **Existing tests touched:** a33 pins the phone database at 62 now. a641 counted four places that obey the crew switches; there are five, and it also checks that the second phone obeys its switch and the gate code obeys none.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0, with the 10 new tests; all of `tests/` in the offline sandbox: 5500 tests, 0 fail, 130 skipped; page gates 28/28. SiteAccessTest shows a typed code being lost when the server's first answer is left out of the snapshot. NOT seen failing with the old code: the rest, because the fields did not exist.
+- **Refused:** running `scripts/run-offline-tests.mjs` with the sandbox preload, and `compileDebugUnitTestKotlin`. The allowed forms were used instead.
+- **Not checked:** r118 on Postgres, the 61 to 62 upgrade on a phone, a browser, the screens by eye, lint (not tried). No native speaker has read the new Spanish and French.

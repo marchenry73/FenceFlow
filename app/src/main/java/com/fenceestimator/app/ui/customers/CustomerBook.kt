@@ -26,6 +26,8 @@ data class CustomerEntry(val jobs: List<Job>) {
     val phone: String get() = first { it.phone }
     val email: String get() = first { it.email }
     val address: String get() = first { it.address }
+    val secondPhone: String get() = first { it.secondPhone.orEmpty() }
+    val siteAccess: String get() = first { it.siteAccess.orEmpty() }
 
     /** Every different spelling on the jobs, the newest first. */
     val phones: List<String> get() = distinct { it.phone }
@@ -132,7 +134,11 @@ fun maybeSameCustomer(entry: CustomerEntry, all: List<Job>): List<Job> {
 
 /** [priced], a new job at the company's prices, filled in with who it is for. */
 internal fun nextJobFor(entry: CustomerEntry, priced: Job): Job = priced.copy(
-    customerName = entry.name, phone = entry.phone, email = entry.email, address = entry.onlyAddress
+    customerName = entry.name, phone = entry.phone, email = entry.email, address = entry.onlyAddress,
+    // Null stays null: that is a server that does not keep them (Job.siteAccess).
+    secondPhone = priced.secondPhone?.let { entry.secondPhone },
+    // A gate code belongs to the address, so it comes along only with one.
+    siteAccess = priced.siteAccess?.let { if (entry.onlyAddress.isEmpty()) "" else entry.siteAccess }
 )
 
 /** The same search as the job list, over every job the customer has. */

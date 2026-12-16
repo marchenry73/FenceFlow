@@ -1214,6 +1214,8 @@ class AutoSync(
         "phone" -> context.getString(R.string.field_phone)
         "email" -> context.getString(R.string.field_email)
         "notes" -> context.getString(R.string.field_notes)
+        "site_access" -> context.getString(R.string.field_site_access)
+        "second_phone" -> context.getString(R.string.field_second_phone)
         "referral_source" -> context.getString(R.string.field_referral)
         "hoa_name" -> context.getString(R.string.jd_hoa_name)
         "hoa_email" -> context.getString(R.string.jd_hoa_email)

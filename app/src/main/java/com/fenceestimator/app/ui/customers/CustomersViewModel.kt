@@ -48,8 +48,9 @@ class CustomersViewModel(
         creating = true
         viewModelScope.launch {
             runCatching {
+                val tiers = repository.observePricingTiers().first()
                 repository.createJob(
-                    nextJobFor(customer, newPricedJob(profile.first(), repository.observePricingTiers().first()))
+                    nextJobFor(customer, newPricedJob(profile.first(), tiers, repository.serverKeepsSiteAccess()))
                 )
             }
                 .onSuccess { onCreated(it) }

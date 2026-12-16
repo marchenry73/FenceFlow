@@ -3740,4 +3740,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to an app build. No website push or database change is needed.
 - **2026-12-16, 3:15: the crew can open a job's documents on their phones. Not live.** A permit or plan you add in the office shows on the crew's job screen. Once opened, it also opens without a signal. The office page now warns that the crew can open documents, so add nothing with prices they should not see. Tested on the computer only, not on a phone and not with a real file.
   - **You need to:** say yes to a website push and an app build, the website first. No database change is needed.
+- **2026-12-16, 3:45: each job has a place for the gate code, dogs and "call first", and one for a second phone number. Not live.** You fill them in on the job, in the office or on the phone. The crew on that job always see how to get in, even when you hide the notes from them. The second number follows your "customer's phone" switch. On the phone, a new job for a returning customer takes both along. Tested on the computer only, not on a phone or in a browser.
+  - **You need to:** say yes to one database file (`supabase_r118_getting_in_and_a_second_phone.sql`, on a test copy first; it has never been run), a website push and an app build. The order does not matter. The boxes stay hidden until the database file has run.
+  - **Please try:** type a gate code on a test job in the office, then open that job on a crew phone after it has synced.
+  - **Good to know:** codes you already wrote in the notes stay there; they are not moved.
 

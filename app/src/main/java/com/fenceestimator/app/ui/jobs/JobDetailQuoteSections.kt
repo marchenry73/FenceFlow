@@ -151,6 +151,7 @@ import com.fenceestimator.app.ui.components.ProjectStatus
 import com.fenceestimator.app.ui.components.TemplateFiller
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.describes
+import com.fenceestimator.app.ui.components.firstPhone
 import com.fenceestimator.app.ui.components.label
 import com.fenceestimator.app.ui.components.labelRes
 import com.fenceestimator.app.ui.runs.FenceRunListViewModel
@@ -261,8 +262,14 @@ internal fun CustomerFields(job: Job, editable: Boolean, showContact: Boolean, s
         ReadOnlyField(stringResource(R.string.field_address), job.address)
         if (showContact) {
             ReadOnlyField(stringResource(R.string.field_phone), job.phone)
+            if (!job.secondPhone.isNullOrBlank()) {
+                ReadOnlyField(stringResource(R.string.field_second_phone), job.secondPhone)
+                CallSecondPhone(job.secondPhone)
+            }
             ReadOnlyField(stringResource(R.string.field_email), job.email)
         }
+        // Not behind the notes setting: whoever may open the job may have to get in.
+        if (!job.siteAccess.isNullOrBlank()) ReadOnlyField(stringResource(R.string.field_site_access), job.siteAccess)
         if (showNotes && job.notes.isNotBlank()) ReadOnlyField(stringResource(R.string.field_notes), job.notes)
         return
     }
@@ -278,10 +285,29 @@ internal fun CustomerFields(job: Job, editable: Boolean, showContact: Boolean, s
         stableKey = job.id, initialValue = job.phone, label = stringResource(R.string.field_phone),
         keyboardType = KeyboardType.Phone, modifier = Modifier.fillMaxWidth()
     ) { viewModel.update { j -> j.copy(phone = it) } }
+    // Text, not the number pad: "Anna (wife) 555-0100" says whose it is.
+    if (job.secondPhone != null) {
+        DraftTextField(
+            stableKey = job.id, initialValue = job.secondPhone, label = stringResource(R.string.field_second_phone),
+            modifier = Modifier.fillMaxWidth()
+        ) { viewModel.update { j -> j.copy(secondPhone = it) } }
+        if (showContact) CallSecondPhone(job.secondPhone)
+    }
     DraftTextField(
         stableKey = job.id, initialValue = job.email, label = stringResource(R.string.field_email),
         keyboardType = KeyboardType.Email, modifier = Modifier.fillMaxWidth()
     ) { viewModel.update { j -> j.copy(email = it) } }
+    if (job.siteAccess != null) {
+        DraftTextField(
+            stableKey = job.id, initialValue = job.siteAccess, label = stringResource(R.string.field_site_access),
+            modifier = Modifier.fillMaxWidth()
+        ) { viewModel.update { j -> j.copy(siteAccess = it) } }
+        Text(
+            stringResource(R.string.field_site_access_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
     DraftTextField(
         stableKey = job.id, initialValue = job.notes, label = stringResource(R.string.field_notes),
         minLines = 2, modifier = Modifier.fillMaxWidth()
@@ -289,6 +315,19 @@ internal fun CustomerFields(job: Job, editable: Boolean, showContact: Boolean, s
     LeadSourceField(stableKey = job.id, value = job.referralSource) {
         viewModel.update { j -> j.copy(referralSource = it) }
     }
+}
+
+/** Only when there is a number in the text: "ask for Anna" cannot be dialled. */
+@Composable
+private fun CallSecondPhone(text: String) {
+    if (firstPhone(text).isEmpty()) return
+    val context = LocalContext.current
+    val noApp = stringResource(R.string.jd_action_no_app)
+    TextButton(onClick = {
+        if (!IntentHelpers.dial(context, text)) {
+            android.widget.Toast.makeText(context, noApp, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }) { Text(stringResource(R.string.field_second_phone_call)) }
 }
 
 

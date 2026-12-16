@@ -48,6 +48,10 @@ interface JobDao {
     @Query("SELECT * FROM jobs")
     suspend fun getAll(): List<Job>
 
+    /** The server keeps [Job.siteAccess]: it has sent it on at least one job. */
+    @Query("SELECT EXISTS(SELECT 1 FROM jobs WHERE siteAccess IS NOT NULL)")
+    suspend fun anySiteAccess(): Boolean
+
     /** Every live job this phone may still see, for readers that act on work (alerts, summaries). */
     @Query("SELECT * FROM jobs WHERE accessEndedAt IS NULL AND cancelledAt IS NULL")
     suspend fun getVisible(): List<Job>

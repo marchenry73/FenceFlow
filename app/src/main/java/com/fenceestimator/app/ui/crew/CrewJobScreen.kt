@@ -408,6 +408,28 @@ fun CrewJobScreen(
                         if (crewProfile.crewSeesPhone && currentJob.phone.isNotBlank()) {
                             Text(currentJob.phone, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
+                        if (crewProfile.crewSeesPhone && !currentJob.secondPhone.isNullOrBlank()) {
+                            Text(
+                                stringResource(R.string.field_second_phone) + ": " + currentJob.secondPhone,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        // Whatever the company hides from its crew, not this: it
+                        // is written for the person standing at the gate.
+                        if (!currentJob.siteAccess.isNullOrBlank()) {
+                            Text(
+                                stringResource(R.string.field_site_access),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(top = Space.sm)
+                            )
+                            Text(
+                                currentJob.siteAccess,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.padding(top = Space.sm)) {
                             if (currentJob.address.isNotBlank()) {
                                 OutlinedButton(onClick = { IntentHelpers.searchNearby(context, currentJob.address) }) {

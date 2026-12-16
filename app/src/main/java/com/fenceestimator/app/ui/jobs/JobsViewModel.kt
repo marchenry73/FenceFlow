@@ -27,8 +27,11 @@ import kotlinx.coroutines.launch
  * starts one goes through here: the one on the customer list built a bare
  * Job() of its own, so a returning customer was quoted at 0% markup, no labour
  * and no minimum charge.
+ *
+ * @param siteAccess the server keeps the gate code and second phone
+ *   (Repository.serverKeepsSiteAccess), so the new job has the two boxes.
  */
-internal fun newPricedJob(defaults: BusinessProfile, tiers: List<PricingTier>): Job {
+internal fun newPricedJob(defaults: BusinessProfile, tiers: List<PricingTier>, siteAccess: Boolean = false): Job {
     // Carry every pricing default across, not just a few -- a new job
     // that quietly starts at 0% markup and no minimum charge is how you
     // send a quote with no profit in it.
@@ -47,7 +50,9 @@ internal fun newPricedJob(defaults: BusinessProfile, tiers: List<PricingTier>): 
         // stored rate: this is the only place the company figure
         // reaches a Job, and it runs once, at creation.
         gateRatePerFt = defaults.defaultGateRatePerFt,
-        preferredManufacturerId = defaults.preferredManufacturerId.takeIf { it != 0L }
+        preferredManufacturerId = defaults.preferredManufacturerId.takeIf { it != 0L },
+        siteAccess = "".takeIf { siteAccess },
+        secondPhone = "".takeIf { siteAccess }
     )
     // Start on the standard residential tier rather than "Custom" -- that's
     // the vast majority of work, and an unset tier means an unpriced job.
@@ -280,7 +285,7 @@ class JobsViewModel(
         creating = true
         viewModelScope.launch {
             try {
-                onCreated(repository.createJob(newPricedJob(defaults, repository.observePricingTiers().first())))
+                onCreated(repository.createJob(newPricedJob(defaults, repository.observePricingTiers().first(), repository.serverKeepsSiteAccess())))
             } finally {
                 creating = false
             }

@@ -677,7 +677,16 @@ data class Job(
      * recompute disagrees. Before this is set, the phone still wins as it
      * always has: nobody has been shown a number yet to contradict.
      */
-    val quoteSentAt: Long? = null
+    val quoteSentAt: Long? = null,
+
+    /**
+     * How to get in (gate code, dogs, call first), and another number for this
+     * customer. Null means the server has not said it keeps these (r118 not
+     * run there): they are not shown, not editable and never sent, because an
+     * unknown column gets the whole job refused. Blank is an answer.
+     */
+    val siteAccess: String? = null,
+    val secondPhone: String? = null
 )
 
 /**

@@ -120,7 +120,7 @@ internal fun jobMatchesQuery(job: Job, query: String): Boolean {
     if (listOf("${job.customerName} ${job.address}", job.email, job.notes).any { it.contains(q, ignoreCase = true) }) return true
     if (!q.all { it in '0'..'9' || it.isWhitespace() || it in "().+-" }) return false
     val asked = phoneDigits(q)
-    return asked.length >= 4 && phoneDigits(job.phone).contains(asked)
+    return asked.length >= 4 && listOfNotNull(job.phone, job.secondPhone).any { phoneDigits(it).contains(asked) }
 }
 
 private fun phoneDigits(s: String): String {

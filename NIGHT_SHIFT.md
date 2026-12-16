@@ -4,8 +4,8 @@
 
 **State at the start** (0a04b071, the published version)
 - LIVE since 15 Dec: the website, the seven server functions, SQL r111 to r116, and app 1.1543 for the owner's company only. Everyone else is on app 1.1350. Every "NOT live", "NOT APPLIED" and "needs a build/push/deploy" in the sections below is finished, except where this section says otherwise.
-- Phone database 61 is RELEASED: its columns are frozen, the next change is 62. Read tonight: all 7 new columns in the 60 to 61 upgrade match the schema, and the upgrade is registered.
-- **Next free: test a687, SQL r118.**
+- Phone database 61 is RELEASED: its columns are frozen. 62 is in use on this branch and NOT released, so it can still change. Read tonight: all 7 new columns in the 60 to 61 upgrade match the schema, and the upgrade is registered.
+- **Next free: test a688, SQL r119.**
 - The unpaid balance reminder is off until the owner ticks it in Automation.
 
 **Measured tonight**
@@ -42,6 +42,9 @@
 - [x] (LeadSourcesTest) App: "How did they hear about us?" is the office's list now, with "Something else…" for the rest. Reports: close rate per lead source, with quotes, wins and declines on a tap. One source typed two ways is one row, and "Not recorded" follows the app's language. Needs an app build.
   - Limits: the phone counts a quote by the job's status and the report's dates; the office counts when the quote was delivered, so the two rates can differ. No decline reasons yet. "Something else…" clears a listed answer at once.
   - By eye, light and dark, 360px, en/es/fr: the list and its box on the job, the report rows with long source names.
+- [x] (a687, SiteAccessTest, r118 NOT APPLIED) A job has "Getting in: gate code, dogs, call first" and "Second phone", in the office and on the phone. The crew on the job always see the first; the second follows the "customer's phone" switch. Phone database is 62 now (not released). OWNER: run `supabase_r118_getting_in_and_a_second_phone.sql` (NEVER RUN anywhere; test copy first), website push, app build, in any order. Until r118 is there the boxes stay hidden and the phones never send the two columns.
+  - Limits: only who may edit the job can fill them in. The office's job search does not look in the second phone (the phone's does), and the new client wizard does not ask for either. "New job" for a returning customer brings them along on the phone, not in the office. Old codes stay in the notes; nothing is moved.
+  - By eye, light and dark, 360px, en/es/fr: the two boxes and the call button under them in the office; the customer card of the job and the crew's job screen on a phone.
 
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested` (631d462e, b8ba35ce, ae161ab6). `supabase_r116_...sql` and `supabase_r114_undo.sql` exist only there, and the r111 to r115 files here still say NOT APPLIED. They ARE applied: do not run them again. `git cherry-pick` was refused here tonight.
@@ -66,7 +69,7 @@
 - [ ] Clock-in tied to the place or the booked day. Only a yes/no per person exists. (o)
 - [ ] Scanned supplier PDFs; replies and attachments sent later; customer signature at the opening walkthrough. (o)
 - [ ] Staff admin on the phone: special price, remove a company. (o)
-- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: gate code and second phone (office 13), bulk price change on the phone (13).
+- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: bulk price change on the phone (13), decline reasons (phone, business side 6), copy a job (office 13).
 - SKIP until the owner chooses: 1099, W-2 and pay stubs (accountant), QuickBooks, server texts, iPhone app.
 
 **Patched rather than fixed**
@@ -171,7 +174,7 @@ Office website
 - [x] 10 (a666) Add a missed shift: Time tab, "Add a missed shift". It waits for sign-off.
 - [x] 11 (a684, a665) More job filters, fuller export, search by phone, email and notes. Not there: a filter by person or by date range.
 - [ ] 12 Expenses with receipts and overhead; sales tax report; sold by + commission; cost per lead source; inspection dates; call log and to-dos. S-M each
-- [ ] 13 Gate code / dogs / call-first, second phone, copy a job. S (Directions, Call and Text: done, a676)
+- [ ] 13 Copy a job. S (Directions, Call and Text: done, a676; gate code and second phone: done, a687, needs r118)
 
 Staff admin
 - [ ] 1 Revenue over time: new, lost, trial-to-paid, cancel reasons. M

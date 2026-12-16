@@ -4983,6 +4983,15 @@
         <div><label data-t="jobLabelReferral" for="j_referral_source">How they found us</label><select id="j_referral_source"></select>
           <input id="j_referral_other" style="display:none;margin-top:6px" data-t="refOtherPh" placeholder="Where did they hear about you?"></div>
       </div>
+      <!-- Shown by loadJobAccess(), once the database has answered that it
+           keeps these two (r118). -->
+      <div class="row2" id="j_access_row" style="display:none">
+        <div><label data-t="jobLabelSiteAccess" for="j_site_access">Getting in: gate code, dogs, call first</label><input id="j_site_access" autocomplete="off" aria-describedby="j_site_access_hint">
+          <p class="sub" id="j_site_access_hint" style="margin:4px 0 0" data-t="jobSiteAccessHint">The crew on this job can always see this.</p></div>
+        <div><label data-t="jobLabelSecondPhone" for="j_second_phone">Second phone</label><input id="j_second_phone" autocomplete="off">
+          <a class="btn btn-sm btn-grey" id="j_call_second" style="display:none;text-decoration:none;margin-top:6px" data-t="jobCallSecondBtn">Call the second phone</a></div>
+      </div>
+      <p class="sub" id="j_access_unread" role="status" style="display:none;margin:6px 0 0" data-t="jobAccessUnread">The gate code and second phone could not be read. Close the job and open it again.</p>
       <label data-t="jobLabelNotes" for="j_notes">Notes</label><textarea id="j_notes"></textarea>
     </div>
 
@@ -22489,7 +22498,7 @@ function vinylDefaultTemplatePayload(existing, fallback, raw){
 }
 
 /* ---------- job detail ---------- */
-const J_TEXT=['customer_name','phone','address','email','referral_source','notes','hoa_name','hoa_email','permit_number','locate_ticket_no','materials_note'];
+const J_TEXT=['customer_name','phone','address','email','referral_source','notes','hoa_name','hoa_email','permit_number','locate_ticket_no','materials_note','site_access','second_phone'];
 const J_NUM=['tax_rate_percent','markup_percent','discount_percent','minimum_job_charge',
              'labor_rate_per_ft','labor_flat_fee','minimum_labor_charge',
              'estimated_duration_hours','deposit_amount'];
@@ -26784,6 +26793,7 @@ async function showJob(id){
   // a later unsaved edit apart from the job as opened (jobSheetEdited).
   rememberJobSheetFill();
   resetPayRec();
+  loadJobAccess();
   renderJobMail();
   paintJobRuns();
 
@@ -27227,6 +27237,41 @@ function showContactLinks(){
   show('j_call', tel && 'tel:' + tel);
   show('j_text', tel && 'sms:' + tel);
   show('j_directions', where && 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(where));
+}
+
+function showSecondPhoneLink(){
+  const a = $('j_call_second'), tel = firstPhone($('j_second_phone').value);
+  if (tel) a.href = 'tel:' + tel; else a.removeAttribute('href');
+  a.style.display = tel ? '' : 'none';
+}
+
+/* The gate code and the second phone (r118), read for the open job alone and
+   not with the job list: one column the database does not have yet refuses the
+   whole list. The boxes stay hidden, so nobody can type in them, until the job
+   has answered. They are in J_TEXT, so saving, the question about unsaved edits
+   and the one about two people on one field all work on them as on any box. */
+let jobAccessSeq = 0;
+async function loadJobAccess(){
+  const j = openJob, seq = ++jobAccessSeq, COLS = ['site_access', 'second_phone'];
+  $('j_access_row').style.display = $('j_access_unread').style.display = 'none';
+  let data = null, error = null;
+  try { ({ data, error } = await db.from('jobs').select(COLS.join(',')).eq('id', j.id).maybeSingle()); }
+  catch (e) { error = e; }
+  // Closed, another job, or opened again since: the later call fills the boxes.
+  if (seq !== jobAccessSeq || openJob !== j) return;
+  if (error || !data) {
+    // 42703: the columns are not there yet, so there is nothing to miss.
+    if (!error || String(error.code) !== '42703') $('j_access_unread').style.display = '';
+    return;
+  }
+  COLS.forEach(k => {
+    const el = $('j_' + k);
+    j[k] = data[k] ?? '';
+    el.value = j[k];
+    el.filledWith = el.value;
+  });
+  $('j_access_row').style.display = '';
+  showSecondPhoneLink();
 }
 
 /* Only what is read-only, and the status box if nobody has touched it: the
@@ -38131,6 +38176,7 @@ $('q_reapproval_resend').addEventListener('click', async ()=>{
 // ZIP" while someone is still typing, instead of as a grass lawn on the
 // customer's link.
 for (const id of ['j_phone', 'j_address']) $(id).addEventListener('input', showContactLinks);
+$('j_second_phone').addEventListener('input', showSecondPhoneLink);
 $('j_addr_verify').addEventListener('click', async ()=>{
   const el=$('j_addr_result');
   const addr=$('j_address').value.trim();

@@ -131,6 +131,9 @@ data class CloudJob(
     @SerialName("job_type") val jobType: String? = null,
     /** Somebody said this job needs no locate. His own field; pushed. */
     @SerialName("locate_not_required") val locateNotRequired: Boolean? = null,
+    /** r118. Null is a server without these columns; see [Job.siteAccess]. */
+    @SerialName("site_access") val siteAccess: String? = null,
+    @SerialName("second_phone") val secondPhone: String? = null,
     /**
      * When the job was first marked COMPLETED (r47's trigger), and when the
      * automatic review request went out (send-follow-ups). Read and never
@@ -2003,6 +2006,8 @@ private fun Job.toCloud(
     minimumLaborCharge = minimumLaborCharge,
     jobType = jobType,
     locateNotRequired = locateNotRequired,
+    siteAccess = siteAccess,
+    secondPhone = secondPhone,
     wastePercent = wastePercent,
     blockedReason = blockedReason,
     overrunReason = overrunReason,
@@ -2196,6 +2201,9 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     // has one and the local value stands when it does not -- the same shape
     // as every other typed field here.
     locateNotRequired = locateNotRequired ?: local.locateNotRequired,
+    // Blank is an answer here too; only a server without the columns says null.
+    siteAccess = siteAccess ?: local.siteAccess,
+    secondPhone = secondPhone ?: local.secondPhone,
     // Never-un-happens: a row that arrives
     // without these keeps whatever the phone already knew, so an older
     // build's reply (or a partial select) cannot un-complete a finished job
@@ -2374,6 +2382,8 @@ internal fun CloudJob.toLocalJob(): Job = Job(
     signedAt = CloudTime.parseMillis(signedAt),
     jobType = jobType ?: "",
     locateNotRequired = locateNotRequired ?: false,
+    siteAccess = siteAccess,
+    secondPhone = secondPhone,
     completedAt = CloudTime.parseMillis(completedAt),
     reviewEmailSentAt = CloudTime.parseMillis(reviewEmailSentAt),
     cancelledAt = CloudTime.parseMillis(cancelledAt),
@@ -2799,7 +2809,7 @@ internal fun unsentCrewEdits(
  * would say nothing to the reader.
  */
 internal val CLASH_COLUMNS: List<String> = listOf(
-    "customer_name", "address", "phone", "email", "notes", "referral_source",
+    "customer_name", "address", "phone", "second_phone", "email", "site_access", "notes", "referral_source",
     "status", "scheduled_date", "assigned_employee_sync_id", "estimated_duration_hours",
     "hoa_name", "hoa_email", "hoa_approval_status", "permit_number", "permit_status",
     "markup_percent", "discount_percent", "tax_rate_percent",
@@ -2951,11 +2961,33 @@ internal fun refsToAdopt(local: Job, mapped: Job, cloud: CloudJob): Job? {
  * [local] with the cloud's figure for what a cancellation kept and its date
  * for the materials order, or null when the phone already has both. No edit
  * clock moves: only the server writes these.
+ *
+ * And the first word of a server that keeps [Job.siteAccess] (r118): adding the
+ * columns moved no job's clock, so nothing else would fetch them.
  */
 internal fun officeFactsToAdopt(local: Job, cloud: CloudJob): Job? {
     val ordered = CloudTime.parseMillis(cloud.materialsOrderedAt)
-    if (local.cancellationRetained == cloud.cancellationRetained && local.materialsOrderedAt == ordered) return null
-    return local.copy(cancellationRetained = cloud.cancellationRetained, materialsOrderedAt = ordered)
+    val heard = withFirstSiteAccess(local, cloud)
+    if (heard == local && local.cancellationRetained == cloud.cancellationRetained && local.materialsOrderedAt == ordered) return null
+    return heard.copy(cancellationRetained = cloud.cancellationRetained, materialsOrderedAt = ordered)
+}
+
+/**
+ * [local] with the cloud's two texts where this phone has never had them. They
+ * go into the snapshot too, or what is typed next would read as changed on both
+ * sides and the cloud's blank would win.
+ */
+private fun withFirstSiteAccess(local: Job, cloud: CloudJob): Job {
+    val news = buildMap {
+        if (local.siteAccess == null) cloud.siteAccess?.let { put("site_access", JsonPrimitive(it)) }
+        if (local.secondPhone == null) cloud.secondPhone?.let { put("second_phone", JsonPrimitive(it)) }
+    }
+    if (news.isEmpty()) return local
+    return local.copy(
+        siteAccess = local.siteAccess ?: cloud.siteAccess,
+        secondPhone = local.secondPhone ?: cloud.secondPhone,
+        crewBase = decodeSnapshot(local.crewBase)?.let { encodeSnapshot(JsonObject(it + news)) } ?: local.crewBase
+    )
 }
 
 /**

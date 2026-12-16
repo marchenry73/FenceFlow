@@ -227,6 +227,9 @@ class Repository(private val db: AppDatabase) {
     /** Every job on the phone, held ones included -- what sync and the sign-out guard must see. */
     suspend fun getAllJobs(): List<Job> = jobDao.getAll()
 
+    /** Whether a job made on this phone may carry [Job.siteAccess] and [Job.secondPhone]. */
+    suspend fun serverKeepsSiteAccess(): Boolean = jobDao.anySiteAccess()
+
     /**
      * Jobs this phone keeps after its person was taken off them
      * ([Job.accessEndedAt]), most recently lost first. Not work any more, so
