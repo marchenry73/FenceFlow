@@ -1,6 +1,68 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## Inventory 2026-12-14 (read this first)
+## Inventory 2026-12-16 (read this first)
+
+**State at the start** (0a04b071, the published version)
+- LIVE since 15 Dec: the website, the seven server functions, SQL r111 to r116, and app 1.1543 for the owner's company only. Everyone else is on app 1.1350. Every "NOT live", "NOT APPLIED" and "needs a build/push/deploy" in the sections below is finished, except where this section says otherwise.
+- Phone database 61 is RELEASED: its columns are frozen, the next change is 62. Read tonight: all 7 new columns in the 60 to 61 upgrade match the schema, and the upgrade is registered.
+- **Next free: test a685, SQL r117.**
+- The unpaid balance reminder is off until the owner ticks it in Automation.
+
+**Measured tonight**
+- Website: 629 of 665 test files run offline, 629 pass, 0 fail. 35 need the live services, 1 a file that isn't here. Page gates 28/28.
+- Android unit tests (`./gradlew testDebugUnitTest`): 2457 tests, 0 fail, 1 ignored.
+- Android lint: NO RESULT. `lintDebug` was stopped after 25 minutes, still in its analysis step, with the test suites running beside it for part of that. It has never finished here.
+- Not checked: a browser, a phone, the live database, real Stripe, Square or mail.
+
+**This cycle**
+- [x] (OneRefusedJobTest) The worst open fault. App, owner, manager and sales phones: one job the server refused ended the whole job sync. Every job after it was skipped and no job was fetched, on every pass. That happened for real on 14 and 15 Dec, when the server refused each new job a manager made (r116 fixed the server's half). Now only that job waits: it stays on the phone, is tried again, and the sync card says job changes are not in the cloud yet. A refused job, or a job sync that fails, now reaches the crash list too, without the customer's details. Needs an app build. Not seen on a phone.
+- [x] Found on re-reading that fix: the pass now goes on to fetch, and would have put a price just signed on the refused job back to the old one. A job with unsent edits keeps its signed price now.
+- Limit: the sync card does not say WHICH job is waiting. Next step if it happens again: name it.
+
+**1. Broken, or a risk**
+- [ ] OWNER: merge the local branch `fix/r111-r115-tested` (631d462e, b8ba35ce, ae161ab6). `supabase_r116_...sql` and `supabase_r114_undo.sql` exist only there, and the r111 to r115 files here still say NOT APPLIED. They ARE applied: do not run them again. `git cherry-pick` was refused here tonight.
+- [ ] (r) Two phones can each have the same person on the clock. Running shifts are not sent, so neither phone knows; the overlap is flagged afterwards.
+- [ ] (r) `offerCardCharge` calls a lost answer a failed charge. Nobody can reach it until saved cards are switched on; fix it before that.
+- [ ] `tests/a615` crashed in 2 of 3 runs on 15 Dec, then passed every time, tonight too. Cause not found.
+- [ ] OWNER: every company mailbox is open to a manager, billing included. A missing choice, not a hole: see the note below.
+- [ ] OWNER: subscriptions started during a free month before 14 Dec may be charged too early; only Stripe can move them.
+- [ ] OWNER: change the passwords typed into old chats.
+
+**2. Asked for, not finished** (checked against the code tonight unless marked (o))
+- [ ] Charge the saved card by itself when a job is finished: the server reads the setting, no screen sets it, and the customer is not asked to agree. Needs the owner's consent wording.
+- [ ] App: Google sign-in (the office page has it). Needs the owner's Google set-up.
+- [ ] App: a week view and who is where each day. Only a month calendar and a list exist.
+- [ ] App: send the association's letter to the customer; email finished photos from the phone. (o)
+- [ ] Five more languages. English, Spanish and French exist.
+- [ ] Change down or cancel a FenceFlow plan yourself. (o)
+- [ ] Clock-in tied to the place or the booked day. Only a yes/no per person exists. (o)
+- [ ] Scanned supplier PDFs; replies and attachments sent later; customer signature at the opening walkthrough. (o)
+- [ ] Staff admin on the phone: special price, remove a company. (o)
+- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: the phone's customer list (business 3: a list that opens jobs and starts a new one is there; search, notes, call and text are not), who is on the clock (5), files on a job in the office (office 3), lead source list and close rate (6), gate code and second phone (office 13), bulk price change on the phone (13).
+- SKIP until the owner chooses: 1099, W-2 and pay stubs (accountant), QuickBooks, server texts, iPhone app.
+
+**Patched rather than fixed**
+- "Cancelled" is a date beside the status, so every list has to remember to check it.
+- Four ways of marking "changed here, not sent yet" on the phone.
+
+**Differs from the original wish**
+- Few steps and short screens were asked for. The job sheet is long and the new client wizard has 7 steps.
+- A notice about the card fee was asked for; the quote page says none is added. The owner's choice.
+
+**3. Reliability and tests**
+- [ ] Nobody has watched the app on a real phone since 1.1476: the upgrade, the live feed, chat uploads.
+- [ ] `JobSync.sync` cannot be run in a test (it talks to the real client directly), so its rules are partly read from its source. A seam for a pretend server would have caught tonight's fault.
+- [ ] Timed jobs run 2 or 3 times a day: `docs/TIMED_JOBS.md`.
+- [ ] Android lint never finishes, so nobody knows what it would say. Find out which check hangs.
+
+**4. Polish**
+- [ ] The quote page, get-a-quote page and home page have no dark mode.
+- [ ] Home page: no structured data and no questions-and-answers. Sitemap and robots file are there.
+- [ ] A little English left in the app's drawing, crew plan and trash screens.
+
+**Closed by reading the code tonight:** the staff second factor lets an account without one through on purpose, with the reason written in `supabase_r7_admin_second_factor.sql`. By that file's check of 23 Sep, the only staff account has one.
+
+## Inventory 2026-12-14 (older)
 
 **State at the start** (460426dd, which is what is live)
 - Offline website suite: 598 of 634 files run, 598 pass, 0 fail. 35 need the live services, 1 a file that isn't here.

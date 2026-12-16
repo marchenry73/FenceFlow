@@ -3715,4 +3715,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **Please try:** change a test person's rate, then approve a shift they worked before. The old rate should stay.
   - **Until it is live:** approve all waiting hours before you enter a raise.
   - **Good to know:** hours already paid at a wrong rate are not changed by this. The live version has 5 newer changes that still have to be joined with this branch before an app build; I was not allowed to do that here.
+- **2026-12-16, 0:45: one job with a problem no longer stops all the others on the phone. Not live.** On owner, manager and sales phones, when the server refused one job, the phone stopped sending the jobs after it and stopped getting new ones. This happened to a manager on 14 and 15 December. The cause on the server was already fixed; now the phone can handle it too. Only the refused job waits, and the phone tries it again. We also get a report with the reason, without the customer's details. Tested on the computer only, not on a phone.
+  - **You need to:** say yes to an app build. No website push or database change is needed. Also join the local branch `fix/r111-r115-tested` into this one; I was not allowed to. Do not run the database files r111 to r115 again: they are already live.
+  - **Until it is live:** if a phone says "Job changes made on this phone are not in the cloud yet" and it does not go away, do not sign out or remove the app on that phone.
+  - **Good to know:** that message does not say which job is waiting. The list of what is still open is at the top of `NIGHT_SHIFT.md`.
 

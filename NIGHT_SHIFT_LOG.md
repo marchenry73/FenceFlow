@@ -4262,3 +4262,14 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests, on the final code:** offline website suite 629/629 of 665 files (35 need the live services, 1 a file that isn't here), page gates 28/28. `./gradlew testDebugUnitTest` exit 0 at 8435be24; no Kotlin changed since. a682 shows the old rule giving 30 and the new one 17 for a shift worked at 17. NOT seen failing with the old code: a683, a684, ClockReminderTest.
 - **Refused:** `git merge` of origin/main. Not worked around.
 - **Not checked:** r115 on Postgres, a browser, a phone, a real notification, the live database, lint (not tried). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 0:45, inventory, and one refused job no longer stops the job sync (OneRefusedJobTest)
+- **Inventory:** at the top of NIGHT_SHIFT.md. Older "NOT live" and "NOT APPLIED" lines are out of date; it says what is live.
+- **Fault, app, owner, manager and sales phones:** one job the server refused threw out of the push loop. Every job after it was skipped and nothing was fetched, on every pass. It happened for real on 14 and 15 Dec (r116 fixed the server's half). `JobRefusals` now holds only that job, for the insert and the update. A lost connection, an expired sign-in, a throttle or a server fault still ends the pass.
+- **Reporting:** a refused job and a failed job sync now reach the crash list. For a server's answer that is the status and its one-line reason only: the full message quotes the customer's row.
+- **Found on re-reading the fix:** the pass now goes on to fetch, and would have put a price just signed on the refused job back to the cloud's old one. The accepted price is left alone while the job has unsent edits.
+- **Strongest argument against:** a job refused for good is retried every pass, and the sync card only says that job changes are waiting, not which job. If every job is refused, each edited one costs a request per pass.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` 2457 tests, 0 fail, 1 ignored; offline website suite 629/629 of 665 files (35 need the live services, 1 a file that isn't here); page gates 28/28. With the old stop-on-refusal put back, 2 of the 7 tests then written fail. NOT seen failing: the eighth, about the signed price. That the sync uses the holder is checked by reading its source, not by running it.
+- **Lint:** no result, stopped after 25 minutes.
+- **Refused:** `git cherry-pick` of the three commits on `fix/r111-r115-tested`. Not worked around.
+- **Not checked:** a phone, a browser, the live database, real Stripe, Square or mail.

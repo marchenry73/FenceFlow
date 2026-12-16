@@ -867,6 +867,11 @@ class AutoSync(
                     role = sessionNow.role.label
                 )
             )
+            // A job the server will not take, or a job sync that failed, said
+            // so on this phone only: nobody at our end heard of either.
+            // CrashReporter keeps one per run and drops a lost connection.
+            (result.getOrNull()?.refusal ?: result.exceptionOrNull()?.let { SyncFailure.toReport(listOf(it)) })
+                ?.let { CrashReporter.report(context, "job-sync", JobRefusals.withoutRowDetails(it)) }
 
             // Everything else. Failures here are swallowed on purpose -- a
             // problem syncing the crew list should not report the whole sync as

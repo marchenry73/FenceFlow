@@ -343,7 +343,7 @@ data class SyncResult(
     val incoming: List<IncomingChange> = emptyList(),
     /**
      * Jobs the server refused to take from this phone (a crew door that said
-     * no). Not failures -- the work stays here and is retried -- but not
+     * no, or [JobRefusals]). Not failures -- the work stays here and is retried -- but not
      * nothing either: "everything is backed up" must not be said while any
      * of these exist. See AutoSync's somethingHeldBack.
      */
@@ -364,7 +364,9 @@ data class SyncResult(
     /** Held jobs that came back this pass: access granted, or put back on the crew. */
     val accessRestored: Int = 0,
     /** Totals not sent because somebody else's newer lines were still to come ([PricesSeen]). */
-    val totalsWaiting: Int = 0
+    val totalsWaiting: Int = 0,
+    /** Why the first of [JobRefusals] was refused, for AutoSync to report. */
+    val refusal: Throwable? = null
 ) {
     val changed: Boolean get() = uploaded > 0 || downloaded > 0
 }
@@ -863,6 +865,7 @@ object JobSync {
             var uploaded = 0
             var downloaded = 0
             var heldBack = 0
+            val refusals = JobRefusals()
 
             // Jobs whose row this pass has just written. cloudJobs was read
             // BEFORE those writes, so for these the snapshot is older than the
@@ -1389,11 +1392,14 @@ object JobSync {
                         // recompute from the moment the signal came back.
                         val insertTotal = JobMoney.anchoredTotal(job, ordersByJob[job.id].orEmpty()) ?: totalFor(job)
                         snapshotOf(job).let { sentRows[job.syncId] = ownSend(it.keys, it) }
-                        val written = SupabaseModule.client.postgrest.from("jobs").insert(job.toCloud(companyId, insertTotal, job.assignedEmployeeId?.let { employeeSyncById[it] }, job.preferredManufacturerId?.let { manufacturerSyncById[it] })) {
-                            // The row as the insert left it, triggers and
-                            // all, from the same statement -- see adoptPushedRow.
-                            select(Columns.ALL)
-                        }.let { result -> runCatching { result.decodeList<CloudJob>().firstOrNull() }.getOrNull() }
+                        val inserted = refusals.sendOrHold {
+                            SupabaseModule.client.postgrest.from("jobs").insert(job.toCloud(companyId, insertTotal, job.assignedEmployeeId?.let { employeeSyncById[it] }, job.preferredManufacturerId?.let { manufacturerSyncById[it] })) {
+                                // The row as the insert left it, triggers and
+                                // all, from the same statement -- see adoptPushedRow.
+                                select(Columns.ALL)
+                            }
+                        } ?: continue
+                        val written = runCatching { inserted.decodeList<CloudJob>().firstOrNull() }.getOrNull()
                         if (adoptPushedRow(repository, job, written, keepMoney = false, ::taken)) {
                             adoptedThisPass += job.syncId
                         }
@@ -1580,15 +1586,18 @@ object JobSync {
                     // somebody else has changed since stays theirs.
                     val rowOut = ownerRow(payload, job, cloudJob)
                     sentRows[job.syncId] = ownSend(rowOut.keys, snapshotOf(job))
-                    val written = SupabaseModule.client.postgrest.from("jobs").update(rowOut) {
-                        // The row as the update left it, triggers and all,
-                        // from the same statement -- see adoptPushedRow.
-                        select(Columns.ALL)
-                        filter {
-                            eq("company_id", companyId)
-                            eq("sync_id", job.syncId)
+                    val updated = refusals.sendOrHold {
+                        SupabaseModule.client.postgrest.from("jobs").update(rowOut) {
+                            // The row as the update left it, triggers and all,
+                            // from the same statement -- see adoptPushedRow.
+                            select(Columns.ALL)
+                            filter {
+                                eq("company_id", companyId)
+                                eq("sync_id", job.syncId)
+                            }
                         }
-                    }.let { result -> runCatching { result.decodeList<CloudJob>().firstOrNull() }.getOrNull() }
+                    } ?: continue
+                    val written = runCatching { updated.decodeList<CloudJob>().firstOrNull() }.getOrNull()
                     // Said whether or not the row came back: by the next pass
                     // the cloud holds this phone's value and nobody could tell.
                     val office = cloudSays(cloudJob, job)
@@ -1704,7 +1713,7 @@ object JobSync {
                         kind = statusKind
                     )
                 } else if (scope == MoneyScope.ALLOWED && cloudJob.syncId !in pushedThisPass &&
-                    acceptedTotalToAdopt(local.acceptedTotal, cloudJob.acceptedTotal) != null
+                    acceptedTotalToAdopt(local, cloudJob) != null
                 ) {
                     // accepted_total is on touch_updated_at's quiet list -- it
                     // is server bookkeeping, and stamping it must never look
@@ -1716,7 +1725,7 @@ object JobSync {
                     // snapshot from BEFORE that push, and a re-signature just
                     // sent would otherwise be rolled back to the old figure.
                     repository.updateJobFromCloud(
-                        local.copy(acceptedTotal = acceptedTotalToAdopt(local.acceptedTotal, cloudJob.acceptedTotal))
+                        local.copy(acceptedTotal = acceptedTotalToAdopt(local, cloudJob))
                     )
                     downloaded++
                 } else if (scope == MoneyScope.ALLOWED && cloudJob.syncId !in pushedThisPass) {
@@ -1747,9 +1756,9 @@ object JobSync {
             }
 
             SyncResult(
-                uploaded, downloaded, incoming, heldBack, deleteRefused,
+                uploaded, downloaded, incoming, heldBack + refusals.count, deleteRefused,
                 accessEnded = holds.hide.size, accessRestored = restored,
-                totalsWaiting = totalsWaiting
+                totalsWaiting = totalsWaiting, refusal = refusals.first
             )
         }
     }
@@ -2900,6 +2909,15 @@ internal fun acceptedTotalToAdopt(local: Double?, cloud: Double?): Double? {
     if (local != null && kotlin.math.abs(local - cloud) <= 0.005) return null
     return cloud
 }
+
+/**
+ * The same for a whole job, and null while [local] holds an edit the cloud has
+ * not got: a price just signed here, on a job the server refused this pass
+ * ([JobRefusals]) or signed while the pass ran, must not go back to the old one.
+ */
+internal fun acceptedTotalToAdopt(local: Job, cloud: CloudJob): Double? =
+    if (com.fenceestimator.app.data.jobHoldsUnpushedEdit(local)) null
+    else acceptedTotalToAdopt(local.acceptedTotal, cloud.acceptedTotal)
 
 /**
  * [says] with the person and supplier the cloud itself names. One this phone
