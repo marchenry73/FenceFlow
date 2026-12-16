@@ -865,15 +865,14 @@ class EstimateViewModel(
             val allPriced = items.all { item ->
                 pricesByItemId.containsKey(item.id) || item.supplierUnitPrice != null
             }
-            val current = job.value ?: return@launch
-            repository.updateJob(
-                current.copy(
+            repository.editJob(jobId) { now ->
+                now.copy(
                     supplierQuoteReference = reference,
                     materialPricesConfirmedAt = if (allPriced && items.isNotEmpty()) {
                         System.currentTimeMillis()
                     } else null
                 )
-            )
+            } ?: return@launch
             _message.tryEmit(
                 if (allPriced && items.isNotEmpty())
                     com.fenceestimator.app.ui.components.UiMessage(R.string.evm_supplier_saved_real)

@@ -265,7 +265,12 @@ class JobDetailViewModel(
                 mayWrite = mayWrite
             )
             durationBaseline = step.baseline
-            step.write?.let { repository.updateJob(current.copy(estimatedDurationHours = it)) }
+            step.write?.let { hoursNow ->
+                repository.editJob(jobId) { now ->
+                    // Hours typed since the read above are somebody's own figure.
+                    if (now.durationManuallySet) null else now.copy(estimatedDurationHours = hoursNow)
+                }
+            }
         }
     }
 
@@ -319,8 +324,8 @@ class JobDetailViewModel(
      */
     fun update(transform: (Job) -> Job) {
         if (session.state.value.isGuestDemo) return
-        val current = job.value ?: return
-        viewModelScope.launch { repository.updateJob(transform(current)) }
+        // Onto the stored row, never onto job.value, which lags: see editJob.
+        viewModelScope.launch { repository.editJob(jobId, transform) }
     }
 
     /**
@@ -576,11 +581,17 @@ class JobDetailViewModel(
         // status untrustworthy.
         val goingBackwards = target.ordinal < current.paymentStatus.ordinal
         if (goingBackwards && current.refundedAmount <= 0.005) return
-        // Written through the job we were handed (the freshly re-read one),
-        // not through update(), which copies job.value -- the Flow this file
-        // documents as lagging inside the same coroutine. Going through it put
-        // the pre-refund totals straight back over the refund just recorded.
-        viewModelScope.launch { repository.updateJob(current.copy(paymentStatus = target)) }
+        // Only the status goes on, and only while the money it was worked out
+        // from is still the money on the job. Writing a whole copy back put the
+        // pre-refund totals straight over the refund just recorded.
+        viewModelScope.launch {
+            repository.editJob(jobId) { now ->
+                now.takeIf {
+                    it.paymentStatus == current.paymentStatus && it.amountPaid == current.amountPaid &&
+                        it.refundedAmount == current.refundedAmount
+                }?.copy(paymentStatus = target)
+            }
+        }
     }
 
     /**
@@ -616,7 +627,8 @@ class JobDetailViewModel(
                     note = note
                 )
             )
-            reconcilePaymentStatus()
+            // With the payment just written: job.value has not caught up here.
+            reconcilePaymentStatus(repository.getJob(jobId))
         }
     }
 
@@ -678,15 +690,14 @@ class JobDetailViewModel(
                 // the figures on screen did not move -- the refund only appeared
                 // later, when a sync recomputed the totals again. Which is exactly
                 // "recording a refund is not working immediately".
-                val fresh = repository.getJob(jobId) ?: return@withLock
-                repository.updateJob(
+                repository.editJob(jobId) { fresh ->
                     fresh.copy(
                         refundedAt = System.currentTimeMillis(),
                         refundReason = listOf(fresh.refundReason, reason)
                             .filter { line -> line.isNotBlank() }
                             .joinToString("; ")
                     )
-                )
+                } ?: return@withLock
                 // The status has to follow the money straight away, or the job sits
                 // at "paid in full" while the customer is holding a refund. Given
                 // the freshly read job for the same reason as above.

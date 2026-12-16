@@ -1642,7 +1642,12 @@ object JobSync {
             val freshBySyncId = repository.getAllJobs().associateBy { it.syncId }
 
             for (cloudJob in cloudJobs) {
-                val local = freshBySyncId[cloudJob.syncId]
+                // As it is now, not as it was before the first job of this
+                // loop: somebody can be typing in one of the later ones.
+                val known = freshBySyncId[cloudJob.syncId]
+                val local = known?.let { repository.getJob(it.id) }
+                // Deleted on this phone a moment ago. Not a job it is missing.
+                if (known != null && local == null) continue
 
                 // Never recreate something that was deleted. This is the other
                 // half of the loop: the pull used to treat a tombstoned row as

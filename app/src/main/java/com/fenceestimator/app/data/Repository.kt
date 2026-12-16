@@ -293,6 +293,17 @@ class Repository(private val db: AppDatabase) {
         guardWrite("updateJob") { jobDao.update(job.copy(updatedAt = editClock(job))) }
 
     /**
+     * An edit made here, put on the job as it is at that moment, in one
+     * transaction. [updateJob] writes the whole row it is handed, and a screen's
+     * copy is always a little behind: a box is saved on every letter, so the
+     * first letter in the next box, or a switch tapped right after, brought the
+     * old text of the last one back. [change] may return null to leave the job.
+     */
+    suspend fun editJob(jobId: Long, change: (Job) -> Job?): Job? = guardWrite("updateJob") {
+        updateJobAtomically(jobId) { now -> change(now)?.let { it.copy(updatedAt = editClock(now)) } }
+    }
+
+    /**
      * Writes a job pulled from the cloud WITHOUT touching updatedAt -- the
      * cloud's timestamp has to survive, otherwise every download would look
      * locally-newer on the next pass and ping-pong back up forever.

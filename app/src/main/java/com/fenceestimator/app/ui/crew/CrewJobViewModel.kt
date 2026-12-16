@@ -307,13 +307,12 @@ class CrewJobViewModel(
     fun captureFinalSignOff(path: String) {
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
-            val current = job.value ?: return@launch
-            repository.updateJob(
-                current.copy(
+            repository.editJob(jobId) { now ->
+                now.copy(
                     finalSignOffImagePath = path,
                     finalSignOffAt = System.currentTimeMillis()
                 )
-            )
+            }
         }
     }
 
@@ -369,7 +368,9 @@ class CrewJobViewModel(
                 // guessed, so mirroring it locally without touching updatedAt
                 // is the same quiet-clock write JobSync's pull uses for this
                 // same column.
-                repository.updateJobFromCloud(current.copy(productionStage = nextStage))
+                // On the row as it is now: the answer can take a while, and
+                // what was typed or signed meanwhile must stay.
+                repository.updateJobAtomically(jobId) { now -> now.copy(productionStage = nextStage) }
             }.onFailure { e ->
                 // One refusal is said in the phone's own words rather than the
                 // server's English: the job is no longer this person's (the
@@ -394,8 +395,7 @@ class CrewJobViewModel(
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
             repository.clockOutEveryone(jobId)
-            val current = job.value ?: return@launch
-            repository.updateJob(current.copy(status = JobStatus.COMPLETED))
+            repository.editJob(jobId) { now -> now.copy(status = JobStatus.COMPLETED) }
         }
     }
 }

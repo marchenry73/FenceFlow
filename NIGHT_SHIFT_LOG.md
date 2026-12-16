@@ -4345,3 +4345,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0, with the 10 new tests; all of `tests/` in the offline sandbox: 5500 tests, 0 fail, 130 skipped; page gates 28/28. SiteAccessTest shows a typed code being lost when the server's first answer is left out of the snapshot. NOT seen failing with the old code: the rest, because the fields did not exist.
 - **Refused:** running `scripts/run-offline-tests.mjs` with the sandbox preload, and `compileDebugUnitTestKotlin`. The allowed forms were used instead.
 - **Not checked:** r118 on Postgres, the 61 to 62 upgrade on a phone, a browser, the screens by eye, lint (not tried). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 4:25, independent review of the night: the phone no longer writes an old copy of a job over a new edit (32accc1e, eb3e2be5; SiteAccessTest, FilesNeverUndoAnEditTest, QuickEditsAllStickTest)
+- **Fault, app, live, lost work:** `JobFileUploader` read all jobs once and wrote such a copy back after each file, edit clock and all. `JobDetailViewModel.update` did the same with the screen's copy on every letter typed.
+- **Fix:** only the changed field goes on, in the transaction that reads the row: `Repository.editJob`, `updateJobAtomically`, and the same for photos and change orders. A path is dropped when the row has another file by now; the file is then sent again.
+- **From tonight, never released:** a crew phone took a gate code only when the job's clock moved, so one typed before its update never came. A kept copy of a job showed the code to somebody taken off it.
+- **Strongest argument against:** nobody has reported either loss, and nothing was reproduced on a phone; both were found by reading. Several single-tap writes still use the screen's copy.
+- **Existing tests touched:** a641 asks for the stricter crew rule. OwnEditsAreNotSomebodyElsesTest counted three routes that stamp the edit clock; there are four, and it names the new one.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0 (2527 tests, 1 skipped); offline website suite 632/632 of 668 files (35 need the live services, 1 a file that isn't here); page gates 28/28. QuickEditsAllStickTest and part of FilesNeverUndoAnEditTest read the source, because Room does not run in these tests. NOT seen failing with the old code: both.
+- **Refused:** one `git grep` and one `grep`. The search tool was used instead.
+- **Not checked:** a phone, a browser, r117 and r118 on Postgres.

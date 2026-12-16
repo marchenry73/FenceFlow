@@ -3744,4 +3744,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to one database file (`supabase_r118_getting_in_and_a_second_phone.sql`, on a test copy first; it has never been run), a website push and an app build. The order does not matter. The boxes stay hidden until the database file has run.
   - **Please try:** type a gate code on a test job in the office, then open that job on a crew phone after it has synced.
   - **Good to know:** codes you already wrote in the notes stay there; they are not moved.
+- **2026-12-16, about 4:30: a second look at the app found two ways it could lose what somebody typed. Both are in the app people use today, and fixed here. Not live.** While a photo, survey or signature was being sent or fetched, the phone could put an older copy of the job back, so a note, a price or a signature from those seconds was lost. On the job screen, typing in one box and going on quickly to the next could undo the first. Now each change is added to the job as it is at that moment. Also fixed, and never released: a gate code typed before a crew phone had the new app did not reach that phone, and somebody taken off a job could still read the code. Tested on the computer only, not on a phone.
+  - **You need to:** say yes to an app build. No website push or database change is needed for this.
+  - **Please try:** on a test job, type a name, go straight to the phone number, then tap a switch. Close the job and open it again: all three must be there.
+  - **Until it is live:** after adding many photos, check that the last things you typed on that job are still there.
 
