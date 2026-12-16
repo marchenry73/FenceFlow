@@ -1731,14 +1731,12 @@ object JobSync {
                         local.copy(acceptedTotal = acceptedTotalToAdopt(local, cloudJob))
                     )
                     downloaded++
-                } else if (scope == MoneyScope.ALLOWED && cloudJob.syncId !in pushedThisPass) {
+                } else if (cloudJob.syncId !in pushedThisPass) {
                     // Jobs cancelled before this phone knew these columns: their
                     // clock already matches, so nothing above would fetch them.
                     // And a person or supplier the office had only just added,
                     // whose row reached this phone after the job did.
-                    val named = withCloudRefs(cloudJob, local)
-                    val facts = officeFactsToAdopt(local, cloudJob)
-                    (refsToAdopt(facts ?: local, named, cloudJob) ?: facts)?.let {
+                    quietFactsToAdopt(local, cloudJob, scope) { withCloudRefs(cloudJob, local) }?.let {
                         repository.updateJobFromCloud(it)
                         downloaded++
                     }
@@ -2970,6 +2968,22 @@ internal fun officeFactsToAdopt(local: Job, cloud: CloudJob): Job? {
     val heard = withFirstSiteAccess(local, cloud)
     if (heard == local && local.cancellationRetained == cloud.cancellationRetained && local.materialsOrderedAt == ordered) return null
     return heard.copy(cancellationRetained = cloud.cancellationRetained, materialsOrderedAt = ordered)
+}
+
+/**
+ * What the cloud says about [local] that moved no clock, or null for nothing new.
+ *
+ * A phone that may not see money reads the crew's view, which has neither what
+ * a cancellation kept nor everybody's references, so from there only the gate
+ * code and second phone are taken. Without that, a code typed in the office
+ * before the crew's phone had this version never reached the people at the gate.
+ *
+ * @param named [local] with the cloud's person and supplier as this phone's ids.
+ */
+internal fun quietFactsToAdopt(local: Job, cloud: CloudJob, scope: MoneyScope, named: () -> Job): Job? {
+    if (scope != MoneyScope.ALLOWED) return withFirstSiteAccess(local, cloud).takeIf { it != local }
+    val facts = officeFactsToAdopt(local, cloud)
+    return refsToAdopt(facts ?: local, named(), cloud) ?: facts
 }
 
 /**

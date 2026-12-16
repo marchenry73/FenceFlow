@@ -69,6 +69,28 @@ class SiteAccessTest {
     }
 
     @Test
+    fun `a crew phone updated after the code was typed still gets it`() {
+        // The old version took the job, clock and all, and knew nothing of the code.
+        val here = inStep(old).copy(cancellationRetained = 50.0)
+        val cloud = known.copy(siteAccess = "4411", secondPhone = "555-0199")
+        for (scope in listOf(MoneyScope.DENIED, MoneyScope.UNKNOWN)) {
+            val heard = quietFactsToAdopt(here, cloud, scope) { error("the crew's view names nobody") }!!
+            assertEquals("4411", heard.siteAccess)
+            assertEquals("555-0199", heard.secondPhone)
+            assertEquals(here.updatedAt, heard.updatedAt)
+            // The crew's view does not carry this, and its silence empties nothing.
+            assertEquals(50.0, heard.cancellationRetained)
+            assertEquals("no edit of this phone's", emptySet<String>(), crewChangedKeys(snap(heard), decodeSnapshot(heard.crewBase)))
+            assertNull("once", quietFactsToAdopt(heard, cloud, scope) { heard })
+            assertNull("a server without them", quietFactsToAdopt(here, old, scope) { here })
+        }
+        assertEquals("4411", quietFactsToAdopt(inStep(old), cloud, MoneyScope.ALLOWED) { inStep(old) }!!.siteAccess)
+        // The pull asks on every phone, not only on one that may see money.
+        val sync = File("src/main/java/com/fenceestimator/app/cloud/JobSync.kt").readText()
+        assertTrue(Regex("""else if \(cloudJob\.syncId !in pushedThisPass\) \{[^}]*quietFactsToAdopt\(local, cloudJob, scope\)""").containsMatchIn(sync))
+    }
+
+    @Test
     fun `typed here it goes up, emptied here it goes up empty`() {
         val here = inStep(known.copy(siteAccess = "1234")).edited { copy(siteAccess = "", secondPhone = "Anna 555-0199") }
         val cloud = known.copy(siteAccess = "1234")
@@ -135,7 +157,10 @@ class SiteAccessTest {
     @Test
     fun `the crew screen shows the code whatever the company hides`() {
         val source = File("src/main/java/com/fenceestimator/app/ui/crew/CrewJobScreen.kt").readText()
-        assertTrue(source.contains("if (!currentJob.siteAccess.isNullOrBlank()) {"))
+        // Except to somebody who is no longer on the job and only keeps a copy of it.
+        assertTrue(source.contains("val kept = currentJob.accessEndedAt != null"))
+        assertTrue(source.contains("if (!kept && !currentJob.siteAccess.isNullOrBlank()) {"))
+        assertEquals("shown in one place", 1, Regex("""siteAccess\.isNullOrBlank""").findAll(source).count())
         assertTrue(source.contains("if (crewProfile.crewSeesPhone && !currentJob.secondPhone.isNullOrBlank())"))
     }
 }

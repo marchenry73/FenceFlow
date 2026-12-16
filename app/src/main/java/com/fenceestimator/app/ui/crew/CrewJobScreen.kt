@@ -415,8 +415,9 @@ fun CrewJobScreen(
                             )
                         }
                         // Whatever the company hides from its crew, not this: it
-                        // is written for the person standing at the gate.
-                        if (!currentJob.siteAccess.isNullOrBlank()) {
+                        // is written for the person standing at the gate. Not for
+                        // somebody taken off the job: it opens a customer's gate.
+                        if (!kept && !currentJob.siteAccess.isNullOrBlank()) {
                             Text(
                                 stringResource(R.string.field_site_access),
                                 style = MaterialTheme.typography.labelLarge,
