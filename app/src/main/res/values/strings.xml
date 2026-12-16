@@ -1218,7 +1218,6 @@
     <string name="rep_how_expense_cat">Everything logged in this category, on a job touched in this period.</string>
     <string name="rep_how_stage">Every job sitting at this stage right now. This one is not limited to the report period — a pipeline is what is open today.</string>
     <string name="rep_how_funnel">How many jobs reached this step. The percentage under each step is how many of the step above made it this far.</string>
-    <string name="rep_how_lead">Jobs won in this period that came from this source.</string>
     <string name="rep_how_crew_hours">Every finished shift this person clocked in the period. A running timer has no end yet, so it is not counted until it is stopped.</string>
     <string name="rep_how_fence_type">How many runs of this type were built on jobs touched in this period.</string>
     <string name="rep_share_of_total">%1$s of the total</string>

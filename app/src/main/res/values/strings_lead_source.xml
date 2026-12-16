@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The office's words for the same list (ref… in website/js/i18n). -->
+    <string name="lead_not_recorded">Not recorded</string>
+    <string name="lead_other">Something else…</string>
+    <string name="lead_other_label">Where did they hear about you?</string>
+    <string name="lead_website">Website</string>
+    <string name="lead_google">Google search</string>
+    <string name="lead_facebook">Facebook</string>
+    <string name="lead_instagram">Instagram</string>
+    <string name="lead_nextdoor">Nextdoor</string>
+    <string name="lead_customer_referral">Customer referral</string>
+    <string name="lead_repeat">Repeat customer</string>
+    <string name="lead_yard_sign">Yard sign</string>
+    <string name="lead_truck">Truck or trailer</string>
+    <string name="lead_service">Lead service (Angi, Thumbtack)</string>
+    <string name="lead_builder">Builder or contractor</string>
+    <string name="lead_realtor">Realtor</string>
+    <string name="lead_hoa">HOA or property manager</string>
+    <string name="lead_imported">Imported</string>
+    <!-- Report: "Yard sign · 38% of 8 quote(s)" -->
+    <string name="rep_lead_row">%1$s · %2$d%% of %3$d quote(s)</string>
+    <string name="rep_lead_quotes">Quotes sent</string>
+    <string name="rep_lead_won">Jobs won</string>
+    <string name="rep_lead_declined">Declined</string>
+    <string name="rep_lead_none_won">No jobs won in this period yet.</string>
+</resources>

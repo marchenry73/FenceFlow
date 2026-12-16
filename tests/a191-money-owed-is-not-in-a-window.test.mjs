@@ -173,7 +173,7 @@ test("the period figures are still period figures", () => {
     [/jobsWon = jobs\.count \{ it\.isWon \}/, "jobs won"],
     [/quotesSent = jobs\.count \{ it\.status != JobStatus\.DRAFT \}/, "quotes sent"],
     [/funnel = funnel\(jobs\)/, "the funnel"],
-    [/leadSources = jobs\.filter \{ it\.isWon \}/, "lead sources"],
+    [/leadSources = leadSourceRows\(jobs\)/, "lead sources"],
     [/hoursByCrew = hoursByCrew\(jobs, times, employees\)/, "hours by crew"],
     [/crewDetail = crewDetail\(jobs, times, employees\)/, "crew detail"],
     [/fenceTypes = fenceTypes\(jobs\)/, "fence types"],

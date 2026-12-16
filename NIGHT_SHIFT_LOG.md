@@ -4311,3 +4311,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing tests touched:** a28 pinned the list of folders exactly; it pins the longer list now. a312 and a523 got the page's new helpers, and a312 answers six folders instead of four. No expected result changed.
 - **Tests, on the final code:** offline website suite 631/631 of 667 files (35 need the live services, 1 a file that isn't here), page gates 28/28. Android not run: no Kotlin changed. NOT seen failing with the old code: the three faults.
 - **Not checked:** a browser, a real upload, a phone receiving one, the storage rules (read in the SQL files only). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 2:37, work cycle: lead sources from a list, and a close rate per source (LeadSourcesTest)
+- **Why:** the phone's lead source was free text while the office has a list, so "yard sign" and "Yard sign" were two sources in the phone's report. That report also showed wins only: a source that brings quotes and no work was not there at all.
+- **How:** the same stored English words as the office, held together by a test that reads the office's list. The report's rows add up to its own "quotes sent" and "jobs won".
+- **Strongest argument against:** the list exists twice, in JavaScript and in Kotlin. The phone's rate and the office's can differ, because they decide differently when a quote went out.
+- **Existing test touched:** a191 pinned the old line that counted wins from the jobs in the chosen dates. It pins the new call with the same jobs. No expected result changed.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, with the 4 new tests; offline website suite 631/631 of 667 files. Page gates not run again: no website file changed after the last run. NOT seen failing with the old code: the new tests call functions that did not exist.
+- **Not checked:** a phone, the list and the report by eye, lint (not tried). No native speaker has read the new Spanish and French; most of those words are the office's.

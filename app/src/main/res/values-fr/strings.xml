@@ -1178,7 +1178,6 @@
     <string name="rep_how_expense_cat">Tout ce qui a été inscrit dans cette catégorie, sur un chantier touché durant cette période.</string>
     <string name="rep_how_stage">Tous les chantiers qui se trouvent à cette étape en ce moment. Celui-ci ne se limite pas à la période du rapport — le pipeline montre ce qui est ouvert aujourd\'hui.</string>
     <string name="rep_how_funnel">Combien de chantiers ont atteint cette étape. Le pourcentage sous chaque étape indique combien de l\'étape précédente sont arrivés jusque-là.</string>
-    <string name="rep_how_lead">Chantiers remportés durant cette période et provenant de cette source.</string>
     <string name="rep_how_crew_hours">Tous les quarts terminés que cette personne a pointés durant la période. Un chronomètre en cours n\'a pas encore de fin, donc il n\'est pas compté tant qu\'il n\'est pas arrêté.</string>
     <string name="rep_how_fence_type">Combien de sections de ce type ont été construites sur des chantiers touchés durant cette période.</string>
     <string name="rep_share_of_total">%1$s du total</string>

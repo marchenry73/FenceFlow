@@ -141,6 +141,7 @@ import com.fenceestimator.app.ui.components.DraftTextField
 import com.fenceestimator.app.ui.components.EmptyState
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.IntentHelpers
+import com.fenceestimator.app.ui.components.LeadSourceField
 import com.fenceestimator.app.ui.components.MailReviewDialog
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.NewPhotoTarget
@@ -285,10 +286,9 @@ internal fun CustomerFields(job: Job, editable: Boolean, showContact: Boolean, s
         stableKey = job.id, initialValue = job.notes, label = stringResource(R.string.field_notes),
         minLines = 2, modifier = Modifier.fillMaxWidth()
     ) { viewModel.update { j -> j.copy(notes = it) } }
-    DraftTextField(
-        stableKey = job.id, initialValue = job.referralSource, label = stringResource(R.string.field_referral),
-        modifier = Modifier.fillMaxWidth()
-    ) { viewModel.update { j -> j.copy(referralSource = it) } }
+    LeadSourceField(stableKey = job.id, value = job.referralSource) {
+        viewModel.update { j -> j.copy(referralSource = it) }
+    }
 }
 
 

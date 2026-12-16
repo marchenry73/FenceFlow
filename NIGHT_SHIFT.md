@@ -37,6 +37,9 @@
   - Limits: documents are not shown in the app. The rules let crew on the job open them, so that is only a missing screen. An iPhone HEIC picture that the browser cannot read is kept as a document. Files that failed are kept until the page is closed or reloaded.
   - By eye, light and dark, 360px, en/es/fr: the picker beside its button, the tiles with one or two controls, a long document name, the message line with several names. A real upload has not been tried.
   - Next step: the job's documents on the phone.
+- [x] (LeadSourcesTest) App: "How did they hear about us?" is the office's list now, with "Something else…" for the rest. Reports: close rate per lead source, with quotes, wins and declines on a tap. One source typed two ways is one row, and "Not recorded" follows the app's language. Needs an app build.
+  - Limits: the phone counts a quote by the job's status and the report's dates; the office counts when the quote was delivered, so the two rates can differ. No decline reasons yet. "Something else…" clears a listed answer at once.
+  - By eye, light and dark, 360px, en/es/fr: the list and its box on the job, the report rows with long source names.
 
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested` (631d462e, b8ba35ce, ae161ab6). `supabase_r116_...sql` and `supabase_r114_undo.sql` exist only there, and the r111 to r115 files here still say NOT APPLIED. They ARE applied: do not run them again. `git cherry-pick` was refused here tonight.
@@ -59,7 +62,7 @@
 - [ ] Clock-in tied to the place or the booked day. Only a yes/no per person exists. (o)
 - [ ] Scanned supplier PDFs; replies and attachments sent later; customer signature at the opening walkthrough. (o)
 - [ ] Staff admin on the phone: special price, remove a company. (o)
-- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: lead source list and close rate (6), gate code and second phone (office 13), bulk price change on the phone (13).
+- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: gate code and second phone (office 13), bulk price change on the phone (13).
 - SKIP until the owner chooses: 1099, W-2 and pay stubs (accountant), QuickBooks, server texts, iPhone app.
 
 **Patched rather than fixed**
@@ -212,7 +215,7 @@ Phone: business side
 - [x] 3 (CustomerBookTest) Customer list with search, job notes, call/text. Not there: a note about the customer themselves.
 - [x] 4 (a671) Push when a website lead arrives. One already went out, but said "was added to the schedule". Needs a deploy of `notify-job-change`.
 - [ ] 5 Who is on the clock. S (in the office: done, a685, needs r117; still open: the same list on the phone, from `who_is_on_the_clock`; approve all with nothing flagged: done, ShiftReviewTest; the over-14-hours flag was there)
-- [ ] 6 Lead source from a list, close rate per source, decline reasons. S
+- [ ] 6 Decline reasons. S (lead source list and close rate per source: done, LeadSourcesTest)
 - [ ] 7 Crew productivity. M
 - [ ] 8 Search in Settings. S (jobs by phone, email and notes: done, JobScopeUiTest)
 - [ ] 9 Alert settings on the phone; better widget; shortcuts. S-M
