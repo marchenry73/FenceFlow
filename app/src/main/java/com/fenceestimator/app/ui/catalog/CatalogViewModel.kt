@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.Manufacturer
 import com.fenceestimator.app.data.MaterialItem
+import com.fenceestimator.app.data.PriceChange
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.estimate.ImportMatch
 import com.fenceestimator.app.estimate.InvoiceParser
@@ -58,6 +59,36 @@ class CatalogViewModel(private val repository: Repository) : ViewModel() {
             runCatching { repository.deleteMaterialItem(item) }
                 .onFailure { _message.value = UiMessage(R.string.vm_couldnt_delete_catalog_item, listOf(it.message.orEmpty())) }
         }
+    }
+
+    /** [written] of the [asked] prices were changed; once [putBack] is set, that many were put back. */
+    data class PricesChanged(val written: List<PriceChange>, val asked: Int, val putBack: Int? = null)
+
+    private val _pricesChanged = MutableStateFlow<PricesChanged?>(null)
+    /** The last change of many prices, kept until it is closed so it can be put back. */
+    val pricesChanged: StateFlow<PricesChanged?> = _pricesChanged
+
+    fun changePrices(changes: List<PriceChange>) {
+        viewModelScope.launch {
+            runCatching { repository.changePrices(changes) }
+                .onSuccess { _pricesChanged.value = PricesChanged(it, changes.size) }
+                .onFailure { _message.value = UiMessage(R.string.price_change_failed, listOf(it.message.orEmpty())) }
+        }
+    }
+
+    /** Puts the old prices back, except where somebody has changed one again since. */
+    fun undoPriceChange() {
+        val last = _pricesChanged.value ?: return
+        if (last.putBack != null) return
+        viewModelScope.launch {
+            runCatching { repository.changePrices(last.written.map { it.reversed() }) }
+                .onSuccess { _pricesChanged.value = last.copy(putBack = it.size) }
+                .onFailure { _message.value = UiMessage(R.string.price_change_failed, listOf(it.message.orEmpty())) }
+        }
+    }
+
+    fun closePriceChange() {
+        _pricesChanged.value = null
     }
 
     private val _isCopyingStartingList = MutableStateFlow(false)

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="price_change_title">Augmenter ou baisser les prix</string>
+    <string name="price_change_scope">Pour les articles affichés dans la liste : %1$d. Pour en changer moins, choisissez d’abord un onglet ou faites une recherche.</string>
+    <string name="price_change_up">Augmenter</string>
+    <string name="price_change_down">Baisser</string>
+    <string name="price_change_percent">Pourcentage</string>
+    <string name="price_change_percent_hint">Un nombre supérieur à 0, comme 8 ou 7,5</string>
+    <string name="price_change_to_cent">Arrondir au cent</string>
+    <string name="price_change_to_dollar">Arrondir au dollar</string>
+    <string name="price_change_count">Prix qui changent : %1$d</string>
+    <string name="price_change_left">Inchangés : %1$d (sans prix, ou identiques après arrondi)</string>
+    <string name="price_change_nothing">Aucun prix ne changerait ici.</string>
+    <string name="price_change_apply">Changer les prix</string>
+    <string name="price_change_done">Prix modifiés : %1$d</string>
+    <string name="price_change_undone">Prix rétablis : %1$d</string>
+    <string name="price_change_others">Laissés tels quels : %1$d. Quelqu’un les a modifiés entre-temps.</string>
+    <string name="price_change_failed">Aucun prix n’a été modifié : %1$s</string>
+</resources>

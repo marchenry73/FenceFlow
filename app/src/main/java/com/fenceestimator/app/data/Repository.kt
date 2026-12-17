@@ -1103,6 +1103,16 @@ class Repository(private val db: AppDatabase) {
             materialDao.update(item.copy(lastUpdated = clockAfter(item.lastUpdated)))
         }
     }
+    /** All of them or, when something fails, none. Returns those that were written; see [repriced] for the others. */
+    suspend fun changePrices(changes: List<PriceChange>): List<PriceChange> = guardWrite("changePrices") {
+        db.withTransaction {
+            changes.filter { change ->
+                val next = materialDao.getById(change.item.id)?.repriced(change)
+                if (next != null) materialDao.update(next)
+                next != null
+            }
+        }
+    }
     /**
      * What the sync decides about one catalog item, from the row as it is at
      * that moment: the list the sync read may be older than a save made while

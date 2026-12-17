@@ -1477,7 +1477,8 @@ class GuestReadOnlyTest {
     //                           themselves internal helpers of a guarded caller --
     //                           not a further gap)
     //   JobsViewModel        -- createJob, deleteJob
-    //   CatalogViewModel     -- saveItem, deleteItem, applyImportSelections, confirmPrice
+    //   CatalogViewModel     -- saveItem, deleteItem, applyImportSelections, confirmPrice,
+    //                           changePrices, undoPriceChange
     //   EmployeesViewModel   -- save, addCrewMember, delete
     //   ManufacturersViewModel -- save, delete
     //   SettingsViewModel    -- save, saveTier, deleteTier

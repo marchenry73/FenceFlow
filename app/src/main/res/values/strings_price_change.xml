@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="price_change_title">Raise or lower prices</string>
+    <string name="price_change_scope">For the items in the list right now: %1$d. Pick a tab or search first to change fewer.</string>
+    <string name="price_change_up">Raise</string>
+    <string name="price_change_down">Lower</string>
+    <string name="price_change_percent">Percent</string>
+    <string name="price_change_percent_hint">A number above 0, like 8 or 7.5</string>
+    <string name="price_change_to_cent">Round to the cent</string>
+    <string name="price_change_to_dollar">Round to the dollar</string>
+    <string name="price_change_count">Prices that change: %1$d</string>
+    <string name="price_change_left">Left as they are: %1$d (no price, or no change after rounding)</string>
+    <string name="price_change_nothing">No price here would change.</string>
+    <string name="price_change_apply">Change prices</string>
+    <string name="price_change_done">Prices changed: %1$d</string>
+    <string name="price_change_undone">Prices put back: %1$d</string>
+    <string name="price_change_others">Left alone: %1$d. Somebody changed those in the meantime.</string>
+    <string name="price_change_failed">No prices were changed: %1$s</string>
+</resources>

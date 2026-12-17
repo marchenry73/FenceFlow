@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="price_change_title">Subir o bajar precios</string>
+    <string name="price_change_scope">Para los artículos que muestra la lista ahora: %1$d. Para cambiar menos, primero elige una pestaña o haz una búsqueda.</string>
+    <string name="price_change_up">Subir</string>
+    <string name="price_change_down">Bajar</string>
+    <string name="price_change_percent">Porcentaje</string>
+    <string name="price_change_percent_hint">Un número mayor que 0, como 8 o 7.5</string>
+    <string name="price_change_to_cent">Redondear al centavo</string>
+    <string name="price_change_to_dollar">Redondear al dólar</string>
+    <string name="price_change_count">Precios que cambian: %1$d</string>
+    <string name="price_change_left">Quedan como están: %1$d (sin precio, o sin cambio tras redondear)</string>
+    <string name="price_change_nothing">Ningún precio de aquí cambiaría.</string>
+    <string name="price_change_apply">Cambiar precios</string>
+    <string name="price_change_done">Precios cambiados: %1$d</string>
+    <string name="price_change_undone">Precios restaurados: %1$d</string>
+    <string name="price_change_others">Sin tocar: %1$d. Alguien los cambió mientras tanto.</string>
+    <string name="price_change_failed">No se cambió ningún precio: %1$s</string>
+</resources>

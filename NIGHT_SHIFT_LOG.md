@@ -4384,7 +4384,7 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 633/633. Page gates not run again: no website file changed.
 - **Not checked:** a phone, the live database. The transaction is checked by reading the source, because Room does not run in these tests.
 
-## 2026-12-17, 1:20, work cycle: an edit made during a sync stays (ChangeOrderEditsTest, CloudWritesTest)
+## 2026-12-17, 1:14, work cycle: an edit made during a sync stays (ChangeOrderEditsTest, CloudWritesTest)
 - **Start:** an earlier cycle was cut off with a test and a stand-in for the fix in the tree. Finished here.
 - **Fault, app, live:** the fetch read all rows, then wrote them back whole one by one; the change order window did the same with the copy it had opened with. Whatever happened to the row in between was gone.
 - **Fix:** the change order's merge is one function, `changeOrderFromCloud`, run on the stored row. For the other tables the write happens only while the row is still the one that was read (`writeUnlessChanged`). The push's "needs a worker" mark sets its own columns instead of the whole shift.
@@ -4393,3 +4393,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Seen failing first:** with the new wiring and the old rule, 5 of the 8 change order tests failed. CloudWritesTest was NOT seen failing.
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 633/633 of 669 files (35 need the live services, 1 a file that isn't here). Page gates not run: no website file changed.
 - **Not checked:** a phone, the live database. The transactions are checked by reading the source.
+
+## 2026-12-17, 1:30, same cycle, second item: raise or lower many prices on the phone (PriceChangesTest)
+- **Why:** asked for (phone, business side 13). The office has it.
+- **How:** the office's sums and its rule of changing what the list shows. Up or down is a choice, because a number keyboard may have no minus. All prices are written in one transaction, and one that somebody changed since it was shown is left alone, on Undo too. Only the price column goes up to the cloud. The note on where a price came from stays, so an unchecked price stays marked unchecked.
+- **Strongest argument against:** one tap can change the whole catalog, and Undo is gone once the screen is closed.
+- **Existing test touched:** one comment in GuestReadOnlyTest, which lists the functions that write.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, 6 new tests; offline website suite 633/633 of 669 files. Page gates not run: no website file changed.
+- **Not checked:** a phone, the window by eye. No native speaker has read the Spanish and French.

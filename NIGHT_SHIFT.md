@@ -20,6 +20,9 @@
 
 - [x] (ChangeOrderEditsTest) App, LIVE, extra work: saving the change order window wrote back the order as it was when the window opened. A signature or new price that arrived meanwhile was lost on that phone, and new terms could end up beside an old signature. Edits and signatures go onto the stored order now. Needs an app build. Not seen on a phone.
 - [x] (CloudWritesTest) App, LIVE: a fetch no longer writes an older copy over a shift, change order, material line, site marker, plan change or photo that was edited, signed off or answered in that moment; such a row waits for the next sync. Suggest Quantities during a fetch can no longer leave the same line twice. Expenses were left alone: nothing on the phone edits one. Needs an app build.
+- [x] (PriceChangesTest) App, Catalog: "Raise or lower prices" by a percentage, for the items the list shows (tab, filter or search), to the cent or the dollar. Every old and new price is shown first, and Undo puts them back. The office's sums. No SQL, needs an app build.
+  - Limits: Undo is gone once the catalog is closed. Rounding to the cent can move a price of a few cents by a lot, as in the office; the list shows it.
+  - By eye, light and dark, 360px, en/es/fr: the window with the keyboard up and a long list, the two pairs of choices wrapping, the card with Undo.
 
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested`. r116 and the undo for r114 exist only there. r111 to r116 ARE applied, whatever the files here say: do not run them again.
@@ -38,7 +41,7 @@
 - [ ] Staff admin on the phone: special price, remove a company. The website has both.
 - [ ] Customer signature at the opening walkthrough. Nothing found.
 - [ ] Five more languages; scanned supplier PDFs; replies and attachments sent later. (o)
-- [ ] Owner's ideas list, below. Next by value and size: bulk price change on the phone (Phone business 13), copy a job (Office 13).
+- [ ] Owner's ideas list, below. Next by value and size: copy a job (Office 13).
 - SKIP until the owner chooses: 1099, W-2 and pay stubs, live QuickBooks, server texts, iPhone app.
 
 **Patched rather than fixed**
@@ -305,7 +308,7 @@ Phone: business side
 - [ ] 10 Setup checklist on the phone. S-M
 - [ ] 11 Crew and permissions in one place in More. S
 - [ ] 12 Subcontractors: 1099 type, expiry reminders. S-M
-- [ ] 13 Bulk price change in the catalog. S
+- [x] 13 (PriceChangesTest) Bulk price change in the catalog.
 
 Suggested before, still open (unpaid balance reminders: done, a672): install-date reminder, customer progress page, options on one quote, slope pricing, rain warnings, location on clock-in, crew days off + double-booking warning, customer photos on get-a-quote, warranty and repair visits. SKIP: two-way texting, QuickBooks sync.
 
