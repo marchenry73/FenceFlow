@@ -133,7 +133,7 @@ private fun Choice(label: Int, selected: Boolean, onClick: () -> Unit) =
 
 /** What the last change did, with the way back. Stays until it is closed. */
 @Composable
-internal fun PricesChangedCard(done: CatalogViewModel.PricesChanged, onUndo: () -> Unit, onClose: () -> Unit) {
+internal fun PricesChangedCard(done: PricesChanged, onUndo: () -> Unit, onClose: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         modifier = Modifier.fillMaxWidth()

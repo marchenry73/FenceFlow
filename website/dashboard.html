@@ -6173,7 +6173,7 @@ import { createLettingGo, endedNoticeHtml } from './js/lib/letting-go.mjs';
 import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
 import { asItems, sendItem, documentName } from './js/lib/job-files.mjs';
 import { LOST_REASONS, lostLabelKey, lostRows } from './js/lib/lost-reasons.mjs';
-import { copiedJobColumns, copyRows } from './js/lib/job-copy.mjs';
+import { copiedBuild, copiedJobColumns, copyRows } from './js/lib/job-copy.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -28512,6 +28512,7 @@ async function wizCopyFence(){
       ]);
       const bad = job.error || sides.error || lines.error;
       if(bad) return failed(bad);
+      started.copyBuild = copiedBuild(sides.data);
       started.copyRows = copyRows({ runs: sides.data, lines: lines.data, scale: jobDrawingScale(job.data || from),
         jobSyncId: started.job.sync_id, companyId: profile.company_id, newId: () => crypto.randomUUID() });
     }
@@ -28545,6 +28546,8 @@ async function wizLoadTemplates(){
     const startFrom = (wiz.templateSyncId && wiz.templates.find(t=>t.sync_id===wiz.templateSyncId))
       || wiz.templates.find(t=>t.is_default) || wiz.templates.find(t=>t.is_shipped) || wiz.templates[0];
     if(startFrom) wizPickTemplateSilently(startFrom.sync_id);
+    // A side added to a copied fence is built like it, whatever the template says.
+    Object.assign(wiz.spec, wiz.copyBuild);
   }
 }
 
@@ -28860,6 +28863,7 @@ function wizRunSummary(r, gateCount){
   if(r.manual_linear_feet) parts.push(tr('wizRunFtTyped', fmtFeet(r.manual_linear_feet)));
   else if(r.points_encoded) parts.push(tr('wizRunMeasuredWord'));
   if(gateCount) parts.push(gateCount===1 ? tr('opRunGateOne') : tr('opRunGates', gateCount));
+  if(r.is_teardown) parts.push(tr('opTeardownWord'));
   return parts.join(' · ');
 }
 
@@ -28883,8 +28887,11 @@ function wizStepRunsHtml(){
     + ` <a href="#" id="wz_run_clear_trace">${esc(tr('wizClearTrace'))}</a></div>` : '';
 
   const left = wiz.copyRows?.unmeasured || 0;
+  // The old fence belongs to the yard it stood in. Here it is charged again.
+  const oldFence = wiz.copyOf && wiz.job?.teardown_enabled;
   return `
     ${wiz.copyOf ? `<div class="msg info">${esc(tr('copyJobCame', wiz.copyOf.customer_name || tr('jobUntitled')))}</div>` : ''}
+    ${oldFence ? `<div class="msg err">${esc(tr('copyJobOldFence'))}</div>` : ''}
     ${left ? `<div class="msg err">${esc(tr('copyJobUnmeasured', left))}</div>` : ''}
     <div class="panel"><h2>${esc(tr('wizRunsHead'))}</h2>${list}</div>
     <div class="panel"><h2>${esc(tr('wizAddRunHead'))}</h2>

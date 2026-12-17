@@ -1457,6 +1457,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     copyJobWho:'Un trabajo nuevo con la cerca de %s. ¿Para quién es?',
     copyJobCame:'Copiado de %s: los tramos de cerca con sus portones, las tarifas y las líneas escritas o cambiadas a mano. Revise las tarifas en el paso siguiente. Los demás materiales toman los precios de hoy del catálogo. No se copian: descuento, depósito, fechas, cuadrilla, notas, fotos ni marcas del dibujo.',
     copyJobUnmeasured:'Tramos no copiados: %s. Están dibujados sobre una foto sin escala, así que no tienen longitud. Agréguelos abajo.',
+    copyJobOldFence:'También se copió el desmontaje de una cerca vieja, y se cobra. ¿Esta vez no hay cerca vieja? Desactívelo en el paso siguiente y quite abajo los tramos marcados «desmontaje».',
     copyJobFailed:'El trabajo nuevo está guardado, pero su cerca todavía no se ha copiado. Pulse Siguiente para intentarlo de nuevo. %s',
     custLeaveBody:'Cambió el trabajo abierto y no lo ha guardado. Si continúa, ese trabajo se cierra y esos cambios se pierden.',
     soOpenBtn:'Escribir a un proveedor', soTitle:'Pedido a un proveedor', soLinesHead:'Materiales', soWriteBtn:'Redactar el correo',

@@ -4411,3 +4411,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing tests touched:** none. job-columns failed once on the new file's name (it read `copy-job.mjs` as a job column), so the file has another name.
 - **Refused:** `mv`. The old name is left as an unused one-line file, not committed.
 - **Not checked:** a browser, the live database, the look in light, dark and at 360px. No native speaker has read the Spanish and French.
+
+## 2026-12-17, 3:00, independent review: the job copy and the price change (a690, PriceChangerTest)
+- **Faults, all from tonight, never released:** a side added to a copied job was built as the company's default fence; the old fence's teardown came along without a word and was charged; a second tap on "Change prices" or "Undo" in the phone's catalog replaced the answer of the first one.
+- **Fix:** the copy keeps the build of the job's first new side and lays it over the template. Old sides are named in the list, and a note shows while teardown is charged. The price change and its undo moved into `PriceChanger`, which ignores the second tap and lets a failed write be tried again. Gates of a typed side from a photo without a scale go to the origin, like those of any typed side.
+- **Decided:** teardown still comes along, because the neighbour may want the same done. Saying it was enough.
+- **Strongest argument against:** a job with two kinds of fence gives an added side the first kind. The form does not show which kind a new side gets, for a copy or for an ordinary client.
+- **Seen failing first:** a690 without the build line gives white vinyl for cedar. PriceChangerTest was NOT seen failing.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 635/635 of 671 files (35 need the live services, 1 a file that isn't here); page gates 28/28. a689 got one name added to its stand-ins, no check changed.
+- **Not checked:** a browser, a phone, the live database. No native speaker has read the Spanish and French.

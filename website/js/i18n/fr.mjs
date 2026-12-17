@@ -1457,6 +1457,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     copyJobWho:'Un nouveau chantier avec la clôture de %s. Pour qui est-il ?',
     copyJobCame:'Copié de %s : les sections de clôture avec leurs portails, les tarifs et les lignes saisies ou modifiées à la main. Vérifiez les tarifs à l’étape suivante. Les autres matériaux prennent les prix du catalogue d’aujourd’hui. Non copiés : rabais, acompte, dates, équipe, notes, photos et repères du dessin.',
     copyJobUnmeasured:'Sections non copiées : %s. Elles sont dessinées sur une photo sans échelle et n’ont donc pas de longueur. Ajoutez-les ci-dessous.',
+    copyJobOldFence:'Le démontage d’une ancienne clôture a aussi été copié, et il est facturé. Pas d’ancienne clôture cette fois ? Désactivez-le à l’étape suivante et retirez ci-dessous les sections marquées « démontage ».',
     copyJobFailed:'Le nouveau chantier est enregistré, mais sa clôture n’est pas encore copiée. Appuyez sur Suivant pour réessayer. %s',
     custLeaveBody:'Vous avez modifié le chantier ouvert sans l’enregistrer. Si vous continuez, ce chantier se ferme et ces changements sont perdus.',
     soOpenBtn:'Écrire à un fournisseur', soTitle:'Commande à un fournisseur', soLinesHead:'Matériaux', soWriteBtn:'Rédiger le courriel',

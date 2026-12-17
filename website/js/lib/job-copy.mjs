@@ -24,6 +24,26 @@ export function copiedJobColumns(job){
     .filter(k => job[k] !== undefined && job[k] !== null).map(k => [k, job[k]]));
 }
 
+/** What a side is built of: the columns buildRunOverrides() sends for a new one. */
+export const BUILD_COLUMNS = [
+  'fence_type', 'color_or_finish', 'panel_width_ft', 'panel_height_ft', 'post_spacing_ft',
+  'concrete_bags_per_post', 'aluminum_style', 'wood_style', 'wood_rail_count', 'picket_width_in', 'picket_gap_in',
+  'fabric_height_ft', 'include_top_rail', 'include_tension_wire', 'include_barbed_wire_arms',
+  'include_privacy_slats', 'split_rail_count',
+];
+
+/**
+ * The build a side added to the copy starts with: that of the job's first new
+ * side, or {} when it has none. Most jobs made on a phone name no template, and
+ * a side added to a copied wood fence came out as the company's default vinyl.
+ */
+export function copiedBuild(runs){
+  const first = runs.filter(r => !r.is_teardown)
+    .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0))[0];
+  return Object.fromEntries(BUILD_COLUMNS
+    .filter(k => first && first[k] !== undefined && first[k] !== null).map(k => [k, first[k]]));
+}
+
 /** "x:y,..." or "x:y:width:MOUNTING:SWING,...": the place is rescaled, the
     rest of each mark is left as it is written. Six decimals: a side of exactly
     eight panels that came out a hair longer would be sold nine. */
@@ -68,8 +88,12 @@ export function copyRows({ runs, lines, scale, jobSyncId, companyId, newId }){
     if (scale === null && !typed) { unmeasured++; continue; }
     const row = bare(run);
     runIds.set(run.sync_id, row.sync_id);
-    if (scale === null) row.points_encoded = '';   // typed feet count; the drawing has no size
-    else {
+    if (scale === null) {
+      // Typed feet count; the drawing has no size. Its gates keep their widths
+      // and go where those of every side without a drawing are.
+      row.points_encoded = '';
+      row.gates_encoded = rescale(run.gates_encoded, 0);
+    } else {
       row.points_encoded = rescale(run.points_encoded, OFFICE_SCALE / scale);
       row.gates_encoded = rescale(run.gates_encoded, OFFICE_SCALE / scale);
     }

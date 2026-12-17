@@ -6,7 +6,7 @@
 - LIVE: the website, the seven server functions, SQL r111 to r116, app 1.1543 for the owner's company and 1.1350 for everyone else. The 15 commits of 16 Dec are NOT live.
 - Waiting for the owner: SQL r117 (who is on the clock), then r118, r119, r120 in that order; one website push; one app build. All four passed on a local copy on 17 Dec (handoff, 1:20). Not applied. r120 exists only on the local branch `fix/r120-stale-phone`. This replaces every "NEVER RUN" for r117 to r119 below.
 - Phone database 61 is released and frozen. 62 is in use here and not released.
-- **Next free: test a690, SQL r121.** r116 and r117 are each used by two different files: go by the full file name.
+- **Next free: test a691, SQL r121.** r116 and r117 are each used by two different files: go by the full file name.
 - `website/js/lib/copy-job.mjs` is a one-line leftover, not committed and not used. Renaming and deleting were not allowed here. Delete it.
 
 **Measured tonight, before any change**
@@ -27,6 +27,14 @@
 - [x] (a689) Office, job sheet: "Copy this job". The new client wizard opens with empty customer boxes (one button fills in the same customer). Next makes a draft with the same sides and gates, rates and hand-typed lines, and goes on to the fence line. Other materials get today's prices. Website only, no SQL. Needs a website push.
   - Limits: the original's rates come along, not today's company rates; the Pricing step shows them. Marks on the drawing are not copied, also not for the same address. A side drawn on a photo without a scale is left out, and the page says so. Closing the window after "its fence is not copied yet" leaves a draft without sides. The phone has no copy button.
   - By eye, light and dark, 360px, en/es/fr: the row of buttons under the address, the blue note and the button above the customer's name, the long note above the fence sides.
+
+**Independent review, 17 Dec, about 2:30 to 3:00.** The four commits of 17 Dec and the last two of 16 Dec (10bd63b0, 9186c3e2), re-read in full. All three faults are from tonight, never released.
+- [x] (a690) Office, "Copy this job", price: a side added to the copy was the company's default fence, not the copied one. Copy a cedar job made on a phone, add a side, and it was white vinyl. The note "not copied, add them below" sends people straight there. It starts with the copied build now.
+- [x] (a690) Same: an old fence to tear down came along and was charged, and its side looked like a new one. The side says "teardown" now and a red note says it is charged. It still comes along. Website push.
+  - By eye, light and dark, 360px, en/es/fr: up to three notes above the fence sides.
+- [x] (PriceChangerTest) App, Catalog: a second tap on "Change prices" took Undo away and said "0 changed, somebody changed those"; a second tap on Undo said "0 put back". A second tap does nothing now. Needs an app build.
+- Read and left: the teardown mark, the edits made during a sync, why a quote was lost, who is working now. A row the fetch skips does come back: every fetch reads all rows.
+- Seen, small, open: a huge percentage in the price change is accepted, on the phone and in the office (the list shows the prices first); the copy takes its rates from the job sheet as loaded, not fresh from the database.
 
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested`. r116 and the undo for r114 exist only there. r111 to r116 ARE applied, whatever the files here say: do not run them again.

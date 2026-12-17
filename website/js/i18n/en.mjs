@@ -1471,6 +1471,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     copyJobWho:'A new job with the fence from %s. Who is it for?',
     copyJobCame:'Copied from %s: the fence sides with their gates, the rates, and the lines typed or changed by hand. Check the rates on the next step. The other materials get today’s catalog prices. Not copied: discount, deposit, dates, crew, notes, photos and marks on the drawing.',
     copyJobUnmeasured:'Sides not copied: %s. They are drawn on a photo without a scale, so they have no length. Add them below.',
+    copyJobOldFence:'Tearing down an old fence was copied too, and it is charged. No old fence this time? Switch it off on the next step, and remove any side marked “teardown” below.',
     copyJobFailed:'The new job is saved, but its fence is not copied yet. Press Next to try again. %s',
     custLeaveBody:'You changed the open job and have not saved it. Going on closes that job, and those changes are lost.',
     soOpenBtn:'Email a supplier', soTitle:'Order from a supplier', soLinesHead:'Materials', soWriteBtn:'Write the email',

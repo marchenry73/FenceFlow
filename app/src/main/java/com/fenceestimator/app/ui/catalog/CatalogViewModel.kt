@@ -61,35 +61,26 @@ class CatalogViewModel(private val repository: Repository) : ViewModel() {
         }
     }
 
-    /** [written] of the [asked] prices were changed; once [putBack] is set, that many were put back. */
-    data class PricesChanged(val written: List<PriceChange>, val asked: Int, val putBack: Int? = null)
+    private val priceChanger = PriceChanger(repository::changePrices)
 
-    private val _pricesChanged = MutableStateFlow<PricesChanged?>(null)
-    /** The last change of many prices, kept until it is closed so it can be put back. */
-    val pricesChanged: StateFlow<PricesChanged?> = _pricesChanged
+    /** The last change of many prices; see [PriceChanger]. */
+    val pricesChanged: StateFlow<PricesChanged?> = priceChanger.last
 
     fun changePrices(changes: List<PriceChange>) {
         viewModelScope.launch {
-            runCatching { repository.changePrices(changes) }
-                .onSuccess { _pricesChanged.value = PricesChanged(it, changes.size) }
+            runCatching { priceChanger.change(changes) }
                 .onFailure { _message.value = UiMessage(R.string.price_change_failed, listOf(it.message.orEmpty())) }
         }
     }
 
-    /** Puts the old prices back, except where somebody has changed one again since. */
     fun undoPriceChange() {
-        val last = _pricesChanged.value ?: return
-        if (last.putBack != null) return
         viewModelScope.launch {
-            runCatching { repository.changePrices(last.written.map { it.reversed() }) }
-                .onSuccess { _pricesChanged.value = last.copy(putBack = it.size) }
+            runCatching { priceChanger.undo() }
                 .onFailure { _message.value = UiMessage(R.string.price_change_failed, listOf(it.message.orEmpty())) }
         }
     }
 
-    fun closePriceChange() {
-        _pricesChanged.value = null
-    }
+    fun closePriceChange() = priceChanger.close()
 
     private val _isCopyingStartingList = MutableStateFlow(false)
     val isCopyingStartingList: StateFlow<Boolean> = _isCopyingStartingList

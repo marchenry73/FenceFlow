@@ -10,7 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { priceJob, PRICING_ENGINE_VERSION } from "../supabase/functions/_shared/pricing/index.ts";
-import { COPIED_JOB_COLUMNS, copiedJobColumns, copyRows } from "../website/js/lib/job-copy.mjs";
+import { COPIED_JOB_COLUMNS, copiedBuild, copiedJobColumns, copyRows } from "../website/js/lib/job-copy.mjs";
 import { decodeRunPoints, runLengthFt } from "../website/js/lib/pay.mjs";
 import en from "../website/js/i18n/en.mjs";
 import es from "../website/js/i18n/es.mjs";
@@ -127,7 +127,7 @@ function office({ source = {}, runs = [run("r1"), run("r2")], lines = [line("l1"
   const env = {
     $: (k) => (els[k] ??= { value: "", disabled: false }), num: Number, numOr: (v, d) => (v === "" ? d : Number(v)),
     tr: (k, ...a) => [k, ...a].join("|"), msg: (_b, text, kind) => said.push([text, kind]), plainError: (s) => s, console: { warn() {} },
-    profile: { company_id: "co" }, jobs: [], crypto: { randomUUID: () => "uuid-" + ++id }, copiedJobColumns, copyRows,
+    profile: { company_id: "co" }, jobs: [], crypto: { randomUUID: () => "uuid-" + ++id }, copiedBuild, copiedJobColumns, copyRows,
     companySettingsRow: async () => ({ ok: true, settings: {} }), settingOr: (_s, _k, d) => d, outOfRange: () => false,
     loadAll: async () => {}, wizRefreshJob() {}, wizClose() {}, wizPatchJob: async () => ({}), wizSaveEdited: async () => true,
     pagedRows: async (build) => build(), wizRenderStep: async () => rendered.push(wiz.step),
