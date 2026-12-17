@@ -304,6 +304,9 @@ interface EstimateLineItemDao {
     @Query("DELETE FROM estimate_line_items WHERE jobId = :jobId")
     suspend fun deleteAllForJob(jobId: Long)
 
+    @Query("SELECT * FROM estimate_line_items WHERE id = :id")
+    suspend fun getById(id: Long): EstimateLineItem?
+
     /** One line by its sync id -- Repository.markLineItemsPushed re-reads it inside a transaction. */
     @Query("SELECT * FROM estimate_line_items WHERE syncId = :syncId LIMIT 1")
     suspend fun getBySyncId(syncId: String): EstimateLineItem?
@@ -629,6 +632,9 @@ interface TimeEntryDao {
     @Query("SELECT * FROM time_entries WHERE id = :id AND endedAt IS NULL")
     suspend fun getRunning(id: Long): TimeEntry?
 
+    @Query("SELECT * FROM time_entries WHERE id = :id")
+    suspend fun getById(id: Long): TimeEntry?
+
     @Query("SELECT * FROM time_entries")
     suspend fun getAll(): List<TimeEntry>
 
@@ -712,6 +718,9 @@ interface SiteMarkerDao {
      */
     @Query("SELECT * FROM site_markers WHERE syncId = :syncId LIMIT 1")
     suspend fun getBySyncId(syncId: String): SiteMarker?
+
+    @Query("SELECT * FROM site_markers WHERE id = :id")
+    suspend fun getById(id: Long): SiteMarker?
 
     @Insert
     suspend fun insert(marker: SiteMarker): Long
@@ -958,6 +967,9 @@ interface FieldChangeDao {
 
     @Query("SELECT * FROM field_changes WHERE jobId = :jobId")
     suspend fun getForJob(jobId: Long): List<FieldChange>
+
+    @Query("SELECT * FROM field_changes WHERE id = :id")
+    suspend fun getById(id: Long): FieldChange?
 
     @Insert
     suspend fun insert(change: FieldChange): Long

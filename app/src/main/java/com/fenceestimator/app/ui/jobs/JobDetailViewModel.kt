@@ -22,6 +22,8 @@ import com.fenceestimator.app.cloud.SessionManager
 import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.FieldChange
+import com.fenceestimator.app.data.signedFor
+import com.fenceestimator.app.data.withTerms
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -477,9 +479,7 @@ class JobDetailViewModel(
         // Same bypass of update(), same guard.
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
-            repository.updateChangeOrder(
-                order.copy(signatureImagePath = signaturePath, signedAt = System.currentTimeMillis())
-            )
+            repository.editChangeOrder(order.id) { now -> now.signedFor(order, signaturePath) }
         }
     }
 
@@ -820,29 +820,10 @@ class JobDetailViewModel(
     ) {
         // Same bypass of update(), same guard.
         if (session.state.value.isGuestDemo) return
-        val termsChanged = additionalCost != order.additionalCost ||
-            additionalFeet != order.additionalFeet ||
-            materialCost != order.materialCost
         viewModelScope.launch {
-            repository.saveChangeOrder(
-                order.copy(
-                    description = description,
-                    additionalFeet = additionalFeet,
-                    additionalCost = additionalCost,
-                    materialCost = materialCost,
-                    signatureImagePath = if (termsChanged) null else order.signatureImagePath,
-                    signatureStoragePath = if (termsChanged) null else order.signatureStoragePath,
-                    signedAt = if (termsChanged) null else order.signedAt,
-                    // Says out loud that this phone cleared it, so the push
-                    // sends the clear instead of leaving the field out and the
-                    // pull putting the old signature back. Only when there was
-                    // one to clear.
-                    signatureClearedAt =
-                        if (termsChanged && (order.signedAt != null || order.signatureStoragePath != null))
-                            System.currentTimeMillis()
-                        else order.signatureClearedAt
-                )
-            )
+            repository.editChangeOrder(order.id) { now ->
+                now.withTerms(order, description, additionalFeet, additionalCost, materialCost)
+            }
         }
     }
 

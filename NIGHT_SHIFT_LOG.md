@@ -4383,3 +4383,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing test touched:** a59 reads the merge where it lives now, and also that the fetch uses it. No expected result changed.
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 633/633. Page gates not run again: no website file changed.
 - **Not checked:** a phone, the live database. The transaction is checked by reading the source, because Room does not run in these tests.
+
+## 2026-12-17, 1:20, work cycle: an edit made during a sync stays (ChangeOrderEditsTest, CloudWritesTest)
+- **Start:** an earlier cycle was cut off with a test and a stand-in for the fix in the tree. Finished here.
+- **Fault, app, live:** the fetch read all rows, then wrote them back whole one by one; the change order window did the same with the copy it had opened with. Whatever happened to the row in between was gone.
+- **Fix:** the change order's merge is one function, `changeOrderFromCloud`, run on the stored row. For the other tables the write happens only while the row is still the one that was read (`writeUnlessChanged`). The push's "needs a worker" mark sets its own columns instead of the whole shift.
+- **Decided:** feet, charge and materials are one agreement, so typing one sends all three. A customer's signature goes in with the terms they were shown, even if the office repriced the order in that moment. The same new price typed here and signed elsewhere keeps the signature.
+- **Strongest argument against:** nobody reported a loss. The window is short for the fetch, longer for an open change order.
+- **Seen failing first:** with the new wiring and the old rule, 5 of the 8 change order tests failed. CloudWritesTest was NOT seen failing.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 633/633 of 669 files (35 need the live services, 1 a file that isn't here). Page gates not run: no website file changed.
+- **Not checked:** a phone, the live database. The transactions are checked by reading the source.

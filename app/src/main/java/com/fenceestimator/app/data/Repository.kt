@@ -1294,7 +1294,7 @@ class Repository(private val db: AppDatabase) {
      * Insert or update, by id. See [saveChangeOrder] for what a bare insert
      * costs. A change made on this phone, so it is marked to go up
      * ([EstimateLineItem.pendingPush]); a pull writes through
-     * [saveLineItemFromCloud] instead.
+     * [updateLineItemFromCloud] instead.
      *
      * No bypass parameter, unlike [createJob] -- and none is needed. Every
      * call GuestSeeder makes to this happens in the same seed pass as its
@@ -1320,9 +1320,19 @@ class Repository(private val db: AppDatabase) {
      * A line as the cloud holds it. Not marked to push -- sending the cloud
      * its own copy back is how two phones kept overwriting each other.
      */
-    suspend fun saveLineItemFromCloud(item: EstimateLineItem): Long {
-        val clean = item.copy(pendingPush = false)
-        return if (clean.id == 0L) lineItemDao.insert(clean) else { lineItemDao.update(clean); clean.id }
+    suspend fun updateLineItemFromCloud(was: EstimateLineItem, next: EstimateLineItem): Boolean = db.withTransaction {
+        writeUnlessChanged(was, next.copy(pendingPush = false), { lineItemDao.getById(was.id) }, { lineItemDao.update(it) })
+    }
+
+    /**
+     * A line this phone did not have when the fetch began. Suggest Quantities
+     * may have made it here since, under the same id (a line's id is its run
+     * and role); a second copy would be billed twice.
+     */
+    suspend fun insertLineItemFromCloud(item: EstimateLineItem): Boolean = db.withTransaction {
+        val isNew = lineItemDao.getBySyncId(item.syncId) == null
+        if (isNew) lineItemDao.insert(item.copy(pendingPush = false))
+        isNew
     }
 
     /**
@@ -1447,7 +1457,9 @@ class Repository(private val db: AppDatabase) {
 
     /** Written by the pull; never queues a push of its own. */
     suspend fun createPhotoFromCloud(photo: JobPhoto): Long = jobPhotoDao.insert(photo)
-    suspend fun updatePhotoFromCloud(photo: JobPhoto) = jobPhotoDao.update(photo)
+    suspend fun updatePhotoFromCloud(was: JobPhoto, next: JobPhoto): Boolean = db.withTransaction {
+        writeUnlessChanged(was, next, { jobPhotoDao.getById(was.id) }, { jobPhotoDao.update(it) })
+    }
 
     fun observeInventory(jobId: Long): Flow<List<InventoryChecklistItem>> = inventoryItemDao.observeForJob(jobId)
     suspend fun getInventory(jobId: Long): List<InventoryChecklistItem> = inventoryItemDao.getForJob(jobId)
@@ -1636,6 +1648,14 @@ class Repository(private val db: AppDatabase) {
     suspend fun getAllTimeEntries(): List<TimeEntry> = timeEntryDao.getAll()
     suspend fun deleteTimeEntry(entry: TimeEntry) = deleteSynced(entry.syncId, "time_entries") { timeEntryDao.delete(entry) }
     suspend fun updateTimeEntry(entry: TimeEntry) = guardWrite("updateTimeEntry") { timeEntryDao.update(entry) }
+
+    /** The fetch's write. A shift signed off or given another worker since it was read waits for the next sync. */
+    suspend fun updateTimeEntryFromCloud(was: TimeEntry, next: TimeEntry): Boolean =
+        guardWrite("updateTimeEntryFromCloud") {
+            db.withTransaction {
+                writeUnlessChanged(was, next, { timeEntryDao.getById(was.id) }, { timeEntryDao.update(it) })
+            }
+        }
 
     /** Shifts the cloud has permanently refused -- see [TimeEntry.isSyncBlocked]. */
     fun observeSyncBlockedTimeEntries(): Flow<List<TimeEntry>> = timeEntryDao.observeSyncBlocked()
@@ -1886,9 +1906,12 @@ class Repository(private val db: AppDatabase) {
     suspend fun addSiteMarkerFromCloud(marker: SiteMarker): Long = guardWrite("addSiteMarkerFromCloud") {
         siteMarkerDao.insert(marker.copy(pendingPush = false))
     }
-    suspend fun updateSiteMarkerFromCloud(marker: SiteMarker) = guardWrite("updateSiteMarkerFromCloud") {
-        siteMarkerDao.update(marker.copy(pendingPush = false))
-    }
+    suspend fun updateSiteMarkerFromCloud(was: SiteMarker, next: SiteMarker): Boolean =
+        guardWrite("updateSiteMarkerFromCloud") {
+            db.withTransaction {
+                writeUnlessChanged(was, next.copy(pendingPush = false), { siteMarkerDao.getById(was.id) }, { siteMarkerDao.update(it) })
+            }
+        }
 
     suspend fun getAllSiteMarkers(): List<SiteMarker> = siteMarkerDao.getAll()
 
@@ -1937,8 +1960,10 @@ class Repository(private val db: AppDatabase) {
      * [saveChangeOrder] -- and JobFileUploader storing the path of a signature
      * it has just uploaded through [updateChangeOrderStoredFile].
      */
-    suspend fun updateChangeOrder(order: ChangeOrder) = guardWrite("updateChangeOrder") {
-        changeOrderDao.update(order.copy(pendingPush = true))
+    suspend fun editChangeOrder(id: Long, edit: (ChangeOrder) -> ChangeOrder) = guardWrite("editChangeOrder") {
+        db.withTransaction {
+            changeOrderDao.getById(id)?.let { changeOrderDao.update(edit(it).copy(pendingPush = true)) }
+        }
     }
 
     /**
@@ -1950,9 +1975,16 @@ class Repository(private val db: AppDatabase) {
     suspend fun saveChangeOrderFromCloud(order: ChangeOrder): Long =
         saveChangeOrderRow(order.copy(pendingPush = false))
 
-    /** See [saveChangeOrderFromCloud]. */
-    suspend fun updateChangeOrderFromCloud(order: ChangeOrder) =
-        changeOrderDao.update(order.copy(pendingPush = false))
+    /**
+     * See [saveChangeOrderFromCloud]. Onto the order as it is at that moment;
+     * [merge] answers null for "leave it". True when something was written.
+     */
+    suspend fun updateChangeOrderFromCloud(id: Long, merge: (ChangeOrder) -> ChangeOrder?): Boolean =
+        db.withTransaction {
+            val next = changeOrderDao.getById(id)?.let(merge)
+            if (next != null) changeOrderDao.update(next.copy(pendingPush = false))
+            next != null
+        }
 
     /**
      * A file this phone has just DOWNLOADED, recorded on the order
@@ -2064,7 +2096,9 @@ class Repository(private val db: AppDatabase) {
     suspend fun getFieldChanges(jobId: Long): List<FieldChange> = fieldChangeDao.getForJob(jobId)
     suspend fun recordFieldChange(change: FieldChange): Long = guardWrite("recordFieldChange") { fieldChangeDao.insert(change) }
     /** For the sync: a cloud copy applied over the local row. */
-    suspend fun updateFieldChangeFromCloud(change: FieldChange) = fieldChangeDao.update(change)
+    suspend fun updateFieldChangeFromCloud(was: FieldChange, next: FieldChange): Boolean = db.withTransaction {
+        writeUnlessChanged(was, next, { fieldChangeDao.getById(was.id) }, { fieldChangeDao.update(it) })
+    }
     /**
      * Records the crew asking for a change rather than making one.
      *

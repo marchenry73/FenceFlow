@@ -3758,4 +3758,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to an app build. No website push or database change is needed for this.
   - **Please check:** open quotes where you ticked an old fence in the office after the side was already on a phone. Is the tick still there, and is the footage right?
   - **Please try:** tick "old fence to tear down" on a side in the office, sync the phone, and look at the feet on the job.
+- **2026-12-17, about 1:20: something you change on the phone while it is syncing now stays. This fault is in the app people use today. Not live.** It could hit extra work and its signature, hours, material lines, marks on the drawing and photos. The worst case: a customer signed extra work on a crew phone while you had the same extra work open on yours. Saving could lose that signature on your phone, or put a new price beside the old signature. Nobody reported this; I found it by reading the code. Tested on the computer only, not on a phone.
+  - **You need to:** say yes to an app build. No website push or database change is needed for this.
 

@@ -18,9 +18,10 @@
 - [x] (TeardownReachesThePhoneTest) App, LIVE, prices: a side marked "old fence to tear down" in the office, or on another phone, stayed a new fence on every phone that already had the side. That phone counted the old fence as fence to build, and its next edit of the side sent the old mark back. The mark arrives now, and a phone that missed it earlier is put right at its next sync. The fetch also looks at the stored side again in the moment it writes, so a side redrawn meanwhile stays. Needs an app build. Not seen on a phone.
   - Limits: the phone's material lines for that side change when the office's lines arrive or somebody opens the drawing, not through this fix. If an old phone already sent its wrong mark to the cloud, nothing can tell; the owner has to look.
 
+- [x] (ChangeOrderEditsTest) App, LIVE, extra work: saving the change order window wrote back the order as it was when the window opened. A signature or new price that arrived meanwhile was lost on that phone, and new terms could end up beside an old signature. Edits and signatures go onto the stored order now. Needs an app build. Not seen on a phone.
+- [x] (CloudWritesTest) App, LIVE: a fetch no longer writes an older copy over a shift, change order, material line, site marker, plan change or photo that was edited, signed off or answered in that moment; such a row waits for the next sync. Suggest Quantities during a fetch can no longer leave the same line twice. Expenses were left alone: nothing on the phone edits one. Needs an app build.
+
 **1. Broken, or a risk**
-- [ ] App: shifts, change orders, material lines, expenses and site markers fetched from the cloud are still compared with a copy read before the loop and then written back whole. An edit made in that moment can be lost. `updatePunchListItemFromCloud` shows the safe way. Read only, not reproduced.
-- [ ] App: `JobDetailViewModel.updateChangeOrder` saves the copy from when the window opened. A customer's signature that arrives while it is open is lost on that phone, and new terms can end up beside an old signature. Read only, not reproduced.
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested`. r116 and the undo for r114 exist only there. r111 to r116 ARE applied, whatever the files here say: do not run them again.
 - [ ] `tests/a615` crashed in 2 of 3 runs on 15 Dec. Cause not found.
 - [ ] OWNER: every company mailbox is open to a manager, billing included. A missing choice, not a hole.
