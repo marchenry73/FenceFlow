@@ -4384,7 +4384,7 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 633/633. Page gates not run again: no website file changed.
 - **Not checked:** a phone, the live database. The transaction is checked by reading the source, because Room does not run in these tests.
 
-## 2026-12-17, 1:20, work cycle: an edit made during a sync stays (ChangeOrderEditsTest, CloudWritesTest)
+## 2026-12-17, 1:14, work cycle: an edit made during a sync stays (ChangeOrderEditsTest, CloudWritesTest)
 - **Start:** an earlier cycle was cut off with a test and a stand-in for the fix in the tree. Finished here.
 - **Fault, app, live:** the fetch read all rows, then wrote them back whole one by one; the change order window did the same with the copy it had opened with. Whatever happened to the row in between was gone.
 - **Fix:** the change order's merge is one function, `changeOrderFromCloud`, run on the stored row. For the other tables the write happens only while the row is still the one that was read (`writeUnlessChanged`). The push's "needs a worker" mark sets its own columns instead of the whole shift.
@@ -4393,3 +4393,42 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Seen failing first:** with the new wiring and the old rule, 5 of the 8 change order tests failed. CloudWritesTest was NOT seen failing.
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 633/633 of 669 files (35 need the live services, 1 a file that isn't here). Page gates not run: no website file changed.
 - **Not checked:** a phone, the live database. The transactions are checked by reading the source.
+
+## 2026-12-17, 1:30, same cycle, second item: raise or lower many prices on the phone (PriceChangesTest)
+- **Why:** asked for (phone, business side 13). The office has it.
+- **How:** the office's sums and its rule of changing what the list shows. Up or down is a choice, because a number keyboard may have no minus. All prices are written in one transaction, and one that somebody changed since it was shown is left alone, on Undo too. Only the price column goes up to the cloud. The note on where a price came from stays, so an unchecked price stays marked unchecked.
+- **Strongest argument against:** one tap can change the whole catalog, and Undo is gone once the screen is closed.
+- **Existing test touched:** one comment in GuestReadOnlyTest, which lists the functions that write.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, 6 new tests; offline website suite 633/633 of 669 files. Page gates not run: no website file changed.
+- **Not checked:** a phone, the window by eye. No native speaker has read the Spanish and French.
+
+## 2026-12-17, 2:10, work cycle: copy a job in the office (a689)
+- **Why:** asked for (office 13). A neighbour who wants the same fence meant drawing it and typing the rates again.
+- **How:** `website/js/lib/job-copy.mjs` says what comes along; the new client wizard does the rest. Sides and lines are read fresh from the database and get new ids, kept until saved, so pressing Next again after a lost reply doubles nothing. The drawing is rescaled to the office's 20 units a foot, which keeps photo drawings the right length.
+- **Decided:** the customer boxes start empty, so a quote cannot go to the last customer by accident. The discount, deposit and marks on the drawing stay behind. Lines changed by hand come along with their old price, like everywhere else.
+- **Strongest argument against:** the original's rates come along. Copying an old job quotes last year's labour rate unless somebody reads the Pricing step; the page asks them to.
+- **Tests, on the final code:** offline website suite 634/634 of 670 files (35 need the live services, 1 a file that isn't here); page gates 28/28. One of the 13 new tests copies every shared pricing case at four drawing scales; the real engine gives the copy the same price as the original worked out afresh. Android not run: no app file changed.
+- **Existing tests touched:** none. job-columns failed once on the new file's name (it read `copy-job.mjs` as a job column), so the file has another name.
+- **Refused:** `mv`. The old name is left as an unused one-line file, not committed.
+- **Not checked:** a browser, the live database, the look in light, dark and at 360px. No native speaker has read the Spanish and French.
+
+## 2026-12-17, 3:00, independent review: the job copy and the price change (a690, PriceChangerTest)
+- **Faults, all from tonight, never released:** a side added to a copied job was built as the company's default fence; the old fence's teardown came along without a word and was charged; a second tap on "Change prices" or "Undo" in the phone's catalog replaced the answer of the first one.
+- **Fix:** the copy keeps the build of the job's first new side and lays it over the template. Old sides are named in the list, and a note shows while teardown is charged. The price change and its undo moved into `PriceChanger`, which ignores the second tap and lets a failed write be tried again. Gates of a typed side from a photo without a scale go to the origin, like those of any typed side.
+- **Decided:** teardown still comes along, because the neighbour may want the same done. Saying it was enough.
+- **Strongest argument against:** a job with two kinds of fence gives an added side the first kind. The form does not show which kind a new side gets, for a copy or for an ordinary client.
+- **Seen failing first:** a690 without the build line gives white vinyl for cedar. PriceChangerTest was NOT seen failing.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 635/635 of 671 files (35 need the live services, 1 a file that isn't here); page gates 28/28. a689 got one name added to its stand-ins, no check changed.
+- **Not checked:** a browser, a phone, the live database. No native speaker has read the Spanish and French.
+
+## 2026-12-17, 9:00, work cycle: change orders in the office (a691)
+- **Why:** asked for (office 9). Extra work agreed by phone or mail could only be written down on a phone.
+- **How:** `website/js/lib/change-orders.mjs` has the rules, the same as the phone's window. Writes go to the database only while the order is unsigned, not inside the accepted price and unchanged since it was read, so a signature that came in on a phone wins. One id per form, so a lost reply adds nothing twice.
+- **Decided:** adding only while an accepted price stands, asked of the database again at Save. At each acceptance the server marks every order on the job as inside the price; one added earlier would then never be billed if the price was worked out without it.
+- **Also:** the list asks the billing rule itself whether an order is on the bill. A signed one said "not in the agreed total" while it was being charged. That is live.
+- **Strongest argument against:** without signing from a link, somebody still has to stand beside the customer with a phone.
+- **Seen failing first:** with the three guards taken out (the second look at the acceptance, the unchanged check, the signature check on Remove), their three tests fail.
+- **Existing tests touched:** none.
+- **Tests, on the final code:** offline website suite 636/636 of 672 files (35 need the live services, 1 a file that isn't here); page gates 28/28. Android not run: no app file changed.
+- **Not checked:** a browser, a phone, the live database, the look in light, dark and at 360px. No native speaker has read the Spanish and French.
+- **Time:** the clock went from 3:37 to 8:45 during this item, so it was finished after 6:30. Nothing new was started.

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.Manufacturer
 import com.fenceestimator.app.data.MaterialItem
+import com.fenceestimator.app.data.PriceChange
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.estimate.ImportMatch
 import com.fenceestimator.app.estimate.InvoiceParser
@@ -59,6 +60,27 @@ class CatalogViewModel(private val repository: Repository) : ViewModel() {
                 .onFailure { _message.value = UiMessage(R.string.vm_couldnt_delete_catalog_item, listOf(it.message.orEmpty())) }
         }
     }
+
+    private val priceChanger = PriceChanger(repository::changePrices)
+
+    /** The last change of many prices; see [PriceChanger]. */
+    val pricesChanged: StateFlow<PricesChanged?> = priceChanger.last
+
+    fun changePrices(changes: List<PriceChange>) {
+        viewModelScope.launch {
+            runCatching { priceChanger.change(changes) }
+                .onFailure { _message.value = UiMessage(R.string.price_change_failed, listOf(it.message.orEmpty())) }
+        }
+    }
+
+    fun undoPriceChange() {
+        viewModelScope.launch {
+            runCatching { priceChanger.undo() }
+                .onFailure { _message.value = UiMessage(R.string.price_change_failed, listOf(it.message.orEmpty())) }
+        }
+    }
+
+    fun closePriceChange() = priceChanger.close()
 
     private val _isCopyingStartingList = MutableStateFlow(false)
     val isCopyingStartingList: StateFlow<Boolean> = _isCopyingStartingList

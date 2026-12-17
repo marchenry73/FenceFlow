@@ -94,6 +94,8 @@ fun CatalogScreen(onBack: () -> Unit) {
     val isImporting by viewModel.isImporting.collectAsState()
     val isCopyingStartingList by viewModel.isCopyingStartingList.collectAsState()
     var showCopyStartingListConfirm by remember { mutableStateOf(false) }
+    val pricesChanged by viewModel.pricesChanged.collectAsState()
+    var showPriceChange by remember { mutableStateOf(false) }
 
     var editingItem by remember { mutableStateOf<MaterialItem?>(null) }
     var showNewDialog by remember { mutableStateOf(false) }
@@ -351,6 +353,20 @@ fun CatalogScreen(onBack: () -> Unit) {
                         )
                     }
                 }
+                pricesChanged?.let { done ->
+                    item {
+                        PricesChangedCard(done, onUndo = viewModel::undoPriceChange, onClose = viewModel::closePriceChange)
+                    }
+                }
+                // Just above the items it is about: those on screen, be it a
+                // tab, a filter or a search.
+                if (visibleItems.any { it.unitPrice > 0.0 }) {
+                    item {
+                        OutlinedButton(onClick = { showPriceChange = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.price_change_title))
+                        }
+                    }
+                }
                 items(visibleItems.groupBy { it.category }.toList(), key = { it.first }) { (category, itemsInCategory) ->
                     Column {
                         Text(
@@ -392,6 +408,14 @@ fun CatalogScreen(onBack: () -> Unit) {
             onDelete = { showNewDialog = false },
             onDuplicateForManufacturer = { copy -> viewModel.saveItem(copy); showNewDialog = false },
             onDismiss = { showNewDialog = false }
+        )
+    }
+
+    if (showPriceChange) {
+        PriceChangeDialog(
+            shown = visibleItems,
+            onApply = { viewModel.changePrices(it); showPriceChange = false },
+            onDismiss = { showPriceChange = false }
         )
     }
 
