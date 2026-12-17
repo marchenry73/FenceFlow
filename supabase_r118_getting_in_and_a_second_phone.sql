@@ -1,7 +1,8 @@
 -- r118: how to get in (gate code, dogs, call first) and a second phone, per job.
 --
--- NOT APPLIED. Written on the night shift of 2026-12-16 and never run on
--- Postgres. Run in: Supabase -> SQL Editor -> New query -> Run (safe to re-run)
+-- APPLIED live 2026-12-17, with the owner's yes. Tested first on
+-- a local copy with made-up data. Written on the night shift of 2026-12-16, then not
+-- run anywhere. Run in: Supabase -> SQL Editor -> New query -> Run (safe to re-run)
 -- Needs: r89 already applied (it is).
 --
 -- WHAT WAS MISSING

@@ -1,6 +1,6 @@
 -- ============================================================
 -- FenceFlow -- an old phone cannot put back an old gate code.
--- NOT APPLIED. Run AFTER supabase_r118 and supabase_r119. Safe to re-run.
+-- APPLIED live 2026-12-17, with the owner's yes. Run AFTER supabase_r118 and supabase_r119. Safe to re-run.
 -- No data changes.
 --
 -- The app sends the whole job. protect_customer_identity() keeps the office's
