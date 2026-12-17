@@ -747,7 +747,15 @@ class Repository(private val db: AppDatabase) {
      * just redrawn it.
      */
     suspend fun createFenceRunFromCloud(run: FenceRun): Long = fenceRunDao.insert(run)
-    suspend fun updateFenceRunFromCloud(run: FenceRun) = fenceRunDao.update(run)
+    /**
+     * The same for a run this phone already has, from the row as it is at that
+     * moment. [merge] answers null for "leave it". True when something was written.
+     */
+    suspend fun updateFenceRunFromCloud(id: Long, merge: (FenceRun) -> FenceRun?): Boolean = db.withTransaction {
+        val next = fenceRunDao.getById(id)?.let(merge)
+        if (next != null) fenceRunDao.update(next)
+        next != null
+    }
     /**
      * Deletes a run, and tombstones the line items that go with it.
      *

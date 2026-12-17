@@ -4373,3 +4373,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing test touched:** JobsBottomNavTest, its "account with everything" now also holds the new gate, as was done for email. No expected result changed.
 - **Tests:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, 8 new tests; offline website suite 633/633 of 669 files (35 need the live services, 1 a file that isn't here). After those, one space was added in TimeApprovalViewModel.kt and the Gradle command was run again, successful. Page gates not run again: no website file changed.
 - **Not checked:** a phone, r117 on Postgres, the card and the new row by eye, the one-minute refresh (its place in the source is tested, not its running).
+
+## 2026-12-17, 0:25, inventory, and the teardown mark that never reached a phone (TeardownReachesThePhoneTest)
+- **Inventory:** at the top of NIGHT_SHIFT.md. Baseline before any change: Android 2542 tests, 0 fail, 1 skipped; offline website suite 633/633 of 669 files; page gates 28/28.
+- **Fault, app, live, prices:** `pullFenceRuns` copied every column onto a run the phone already had, except `isTeardown`, and took the cloud's clock with it. So the phone never noticed, billed old fence as new, and sent the old mark back with its next edit of that side.
+- **Fix:** the merge is one function now, `fenceRunFromCloud`, with the missing column. Equal clocks take the cloud's copy, which repairs phones that missed the mark: an edit made on the phone always moves its clock past the stored one. The write happens in a transaction that asks again on the stored row.
+- **Strongest argument against:** equal clocks used to mean "do nothing". If some write on the phone changed a run without moving its clock, that change would now be undone at the next sync. Every write of a run in Repository.kt was read; all of them move it.
+- **Seen failing first:** with the merge moved but the column still missing, 3 of the 7 new tests failed: the footage, the repair, and the check of every column. The other 4 passed.
+- **Existing test touched:** a59 reads the merge where it lives now, and also that the fetch uses it. No expected result changed.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 633/633. Page gates not run again: no website file changed.
+- **Not checked:** a phone, the live database. The transaction is checked by reading the source, because Room does not run in these tests.

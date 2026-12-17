@@ -1,6 +1,65 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## Inventory 2026-12-16 (read this first)
+## Inventory 2026-12-17 (read this first)
+
+**State at the start** (9186c3e2, 15 commits past 0a04b071, the published version)
+- LIVE: the website, the seven server functions, SQL r111 to r116, app 1.1543 for the owner's company and 1.1350 for everyone else. The 15 commits of 16 Dec are NOT live.
+- Waiting for the owner, in any order: SQL r117, r118, r119 (NEVER RUN anywhere, test copy first), one website push, one app build.
+- Phone database 61 is released and frozen. 62 is in use here and not released.
+- **Next free: test a689, SQL r120.**
+
+**Measured tonight, before any change**
+- Website: 633 of 669 test files run offline, 633 pass, 0 fail. 35 need the live services, 1 a file that isn't here. Page gates 28/28.
+- Android: builds. Unit tests (`./gradlew testDebugUnitTest`): 2542 tests, 0 fail, 1 skipped.
+- Android lint: no result yet, as on every earlier night.
+- Not checked: a browser, a phone, the live database, real Stripe, Square or mail.
+
+**This cycle**
+- [x] (TeardownReachesThePhoneTest) App, LIVE, prices: a side marked "old fence to tear down" in the office, or on another phone, stayed a new fence on every phone that already had the side. That phone counted the old fence as fence to build, and its next edit of the side sent the old mark back. The mark arrives now, and a phone that missed it earlier is put right at its next sync. The fetch also looks at the stored side again in the moment it writes, so a side redrawn meanwhile stays. Needs an app build. Not seen on a phone.
+  - Limits: the phone's material lines for that side change when the office's lines arrive or somebody opens the drawing, not through this fix. If an old phone already sent its wrong mark to the cloud, nothing can tell; the owner has to look.
+
+**1. Broken, or a risk**
+- [ ] App: shifts, change orders, material lines, expenses and site markers fetched from the cloud are still compared with a copy read before the loop and then written back whole. An edit made in that moment can be lost. `updatePunchListItemFromCloud` shows the safe way. Read only, not reproduced.
+- [ ] App: `JobDetailViewModel.updateChangeOrder` saves the copy from when the window opened. A customer's signature that arrives while it is open is lost on that phone, and new terms can end up beside an old signature. Read only, not reproduced.
+- [ ] OWNER: merge the local branch `fix/r111-r115-tested`. r116 and the undo for r114 exist only there. r111 to r116 ARE applied, whatever the files here say: do not run them again.
+- [ ] `tests/a615` crashed in 2 of 3 runs on 15 Dec. Cause not found.
+- [ ] OWNER: every company mailbox is open to a manager, billing included. A missing choice, not a hole.
+- [ ] OWNER: subscriptions started during a free month before 14 Dec may be charged too early; only Stripe can move them.
+- [ ] OWNER: change the passwords typed into old chats.
+
+**2. Asked for, not finished** (searched for in the code tonight unless marked (o), which is carried over)
+- [ ] Charge the saved card by itself when a job is finished. `create-payment-link` reads the setting; no screen sets it and the customer is not asked to agree. Needs the owner's consent wording.
+- [ ] App: Google sign-in. Nothing of it is in the app. Needs the owner's Google set-up.
+- [ ] Change down or cancel a FenceFlow plan yourself. Nothing found.
+- [ ] Clock-in tied to the place. Nothing found. Tied to the booked day (o).
+- [ ] App: email finished photos, and send the homeowner their copy of the association letter. (The letter to the association itself can be sent from the phone.)
+- [ ] App: feet per hour in the reports; mail templates. The office has both.
+- [ ] Staff admin on the phone: special price, remove a company. The website has both.
+- [ ] Customer signature at the opening walkthrough. Nothing found.
+- [ ] Five more languages; scanned supplier PDFs; replies and attachments sent later. (o)
+- [ ] Owner's ideas list, below. Next by value and size: bulk price change on the phone (Phone business 13), copy a job (Office 13).
+- SKIP until the owner chooses: 1099, W-2 and pay stubs, live QuickBooks, server texts, iPhone app.
+
+**Patched rather than fixed**
+- "Cancelled" is a date beside the status, so every list has to remember to check it.
+- Four ways of marking "changed here, not sent yet" on the phone. Fence sides have none: the later clock wins the whole side, so two people changing different things on one side lose one of the changes.
+- The trash is offered right after "Declined", before a lost reason can be picked.
+
+**Differs from the original wish**
+- Few steps and short screens were asked for. The job sheet is long and the new client wizard has 7 steps.
+- A notice about the card fee was asked for; the quote page says none is added. The owner's choice.
+
+**3. Reliability and tests**
+- [ ] Nobody has watched the app on a real phone since 1.1476.
+- [ ] `JobSync.sync` and the fetches in `EntitySync` cannot be run in a test, so their rules are partly read from the source.
+- [ ] Android lint has never finished here.
+- [ ] Timed jobs run 2 or 3 times a day: `docs/TIMED_JOBS.md`.
+
+**4. Polish**
+- [ ] No dark mode on the quote, get-a-quote and home pages; no structured data or questions on the home page.
+- [ ] A little English left in the app's drawing, crew plan and trash screens.
+
+## Inventory 2026-12-16 (older)
 
 **State at the start** (0a04b071, the published version)
 - LIVE since 15 Dec: the website, the seven server functions, SQL r111 to r116, and app 1.1543 for the owner's company only. Everyone else is on app 1.1350. Every "NOT live", "NOT APPLIED" and "needs a build/push/deploy" in the sections below is finished, except where this section says otherwise.

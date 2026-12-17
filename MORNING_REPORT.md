@@ -3754,4 +3754,8 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-16, 5:58: the phone shows who is working right now. Not live.** Open More, then "Hours To Approve". At the top you see each person on the clock, the job, and since when. It marks somebody who is on the clock twice, a clock running over 14 hours, and a phone that has gone silent. Only people who may approve hours see it. "Hours To Approve" is now always under More; before, you could mostly open it only while hours were waiting. Tested on the computer only, not on a phone.
   - **You need to:** say yes to an app build and to the database file from 1:15 (`supabase_r117_who_is_on_the_clock.sql`, test copy first; never run). Without that file the phone lists only its own clocks.
   - **Good to know:** crew phones show up only once they have the new app and a signal.
+- **2026-12-17, about 0:30: "old fence to tear down", ticked in the office, now reaches phones that already have that side. This fault is in the app people use today. Not live.** The phone kept treating the old fence as new fence to build, so its footage and labour were wrong, and changing that side on the phone undid your tick. Phones that missed a tick put themselves right at the next sync with the new app. Tested on the computer only, not on a phone.
+  - **You need to:** say yes to an app build. No website push or database change is needed for this.
+  - **Please check:** open quotes where you ticked an old fence in the office after the side was already on a phone. Is the tick still there, and is the footage right?
+  - **Please try:** tick "old fence to tear down" on a side in the office, sync the phone, and look at the feet on the job.
 

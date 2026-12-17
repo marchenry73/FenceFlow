@@ -309,6 +309,70 @@ data class CloudFenceRun(
 }
 
 /**
+ * The run this phone holds with the cloud's copy taken in, or null when there
+ * is nothing to write: the phone's copy is newer, or the two are the same.
+ *
+ * Redrawing a fence line, or correcting its footage, has to reach the crew --
+ * otherwise they build to an older drawing than the one the customer was
+ * quoted from. Last edit wins: a run redrawn on this phone and not yet pushed
+ * survives a pull landing in between.
+ *
+ * Equal clocks take the cloud's copy. Every edit here moves the clock past the
+ * stored one (clockAfter), so an equal clock means "this came from the cloud",
+ * and where the two still differ an older version of the app left a column out.
+ * That is how a phone that missed [CloudFenceRun.isTeardown] is put right.
+ *
+ * Every column the cloud carries is named. One left out never reaches a phone
+ * that already has the run, and that phone's next edit sends its old value
+ * back up (TeardownReachesThePhoneTest holds every column to this).
+ *
+ * id and jobId stay this phone's own. updatedAt is the cloud's clock, not now,
+ * or the next push would send the just-pulled copy straight back.
+ */
+internal fun fenceRunFromCloud(existing: FenceRun, row: CloudFenceRun): FenceRun? {
+    val cloudClock = row.updatedAtMillis()
+    if (cloudClock <= 0L || cloudClock < existing.updatedAt) return null
+    val merged = existing.copy(
+        label = row.label,
+        fenceType = runCatching { FenceType.valueOf(row.fenceType) }.getOrDefault(FenceType.VINYL),
+        colorOrFinish = row.colorOrFinish,
+        pointsEncoded = row.pointsEncoded,
+        gatesEncoded = row.gatesEncoded,
+        closedLoop = row.closedLoop,
+        isTeardown = row.isTeardown,
+        panelWidthFt = row.panelWidthFt,
+        panelHeightFt = row.panelHeightFt,
+        postSpacingFt = row.postSpacingFt,
+        concreteBagsPerPost = row.concreteBagsPerPost,
+        manualLinearFeet = row.manualLinearFeet,
+        manualCornerCount = row.manualCornerCount,
+        suppressedRolesCsv = row.suppressedRolesCsv,
+        sortOrder = row.sortOrder,
+        aluminumStyle = runCatching { AluminumStyle.valueOf(row.aluminumStyle) }
+            .getOrDefault(AluminumStyle.RACKABLE),
+        woodStyle = runCatching { WoodStyle.valueOf(row.woodStyle) }
+            .getOrDefault(WoodStyle.PRIVACY),
+        woodRailCount = row.woodRailCount,
+        picketWidthIn = row.picketWidthIn,
+        picketGapIn = row.picketGapIn,
+        fabricHeightFt = row.fabricHeightFt,
+        includeTopRail = row.includeTopRail,
+        includeTensionWire = row.includeTensionWire,
+        includeBarbedWireArms = row.includeBarbedWireArms,
+        includePrivacySlats = row.includePrivacySlats,
+        splitRailCount = row.splitRailCount,
+        // The cloud wins on a joint exactly as it does on the points,
+        // INCLUDING when it says '' -- that is another phone having pulled the
+        // two sides apart. `?: existing.*` is only for a server without the
+        // column: no key, which decodes as null, must not erase a joint.
+        startJoint = row.startJoint ?: existing.startJoint,
+        endJoint = row.endJoint ?: existing.endJoint,
+        updatedAt = cloudClock
+    )
+    return merged.takeIf { it != existing }
+}
+
+/**
  * The fence a company usually builds, as data. Pull-only -- see
  * [EntitySync.pullBuildTemplates] -- so this shape is only ever decoded,
  * never encoded, and needs no upsert helper of its own.
@@ -4283,69 +4347,14 @@ object EntitySync {
                     )
                 ) } ?: return@forEach
                 added++
-            } else if (row.updatedAtMillis() > existing.updatedAt) {
-                // Redrawing a fence line, or correcting its footage, has to
-                // reach the crew -- otherwise they build to an older drawing
-                // than the one the customer was quoted from.
-                //
-                // Gated last-edit-wins: a run redrawn on this phone and not
-                // yet pushed must survive a pull landing in between, or the
-                // scope the crew is about to build from reverts under them.
-                //
-                // copy() names only what the cloud carries, which is now the
-                // whole specification. It used to carry the outline and nothing
-                // else, so a run arrived elsewhere with the default spec for its
-                // fence type and the two phones computed different takeoffs.
-                //
-                // jobId is still not named: the run stays attached to the job
-                // this device resolved it to. updatedAt is stamped to the
-                // cloud's own clock, not to now -- otherwise the very next
-                // push would see its own just-pulled copy as newer and send
-                // it straight back up.
-                val merged = existing.copy(
-                    label = row.label,
-                    fenceType = fenceType,
-                    colorOrFinish = row.colorOrFinish,
-                    pointsEncoded = row.pointsEncoded,
-                    gatesEncoded = row.gatesEncoded,
-                    closedLoop = row.closedLoop,
-                    panelWidthFt = row.panelWidthFt,
-                    panelHeightFt = row.panelHeightFt,
-                    postSpacingFt = row.postSpacingFt,
-                    concreteBagsPerPost = row.concreteBagsPerPost,
-                    manualLinearFeet = row.manualLinearFeet,
-                    manualCornerCount = row.manualCornerCount,
-                    suppressedRolesCsv = row.suppressedRolesCsv,
-                    sortOrder = row.sortOrder,
-                    aluminumStyle = runCatching { AluminumStyle.valueOf(row.aluminumStyle) }
-                        .getOrDefault(AluminumStyle.RACKABLE),
-                    woodStyle = runCatching { WoodStyle.valueOf(row.woodStyle) }
-                        .getOrDefault(WoodStyle.PRIVACY),
-                    woodRailCount = row.woodRailCount,
-                    picketWidthIn = row.picketWidthIn,
-                    picketGapIn = row.picketGapIn,
-                    fabricHeightFt = row.fabricHeightFt,
-                    includeTopRail = row.includeTopRail,
-                    includeTensionWire = row.includeTensionWire,
-                    includeBarbedWireArms = row.includeBarbedWireArms,
-                    includePrivacySlats = row.includePrivacySlats,
-                    splitRailCount = row.splitRailCount,
-                    // The cloud wins on a joint exactly as it does on the
-                    // points, INCLUDING when it says '' -- that is another
-                    // phone having pulled the two sides apart, and the whole
-                    // reason the column is text rather than a nullable uuid.
-                    //
-                    // `?: existing.*` is not a fallback for a blank, it is the
-                    // one case where the cloud has not spoken at all: a server
-                    // without the column (supabase_a32_join_runs.sql still
-                    // unapplied) returns no key, that decodes as null, and
-                    // this phone's own joint must survive it rather than be
-                    // erased by a column that does not exist yet.
-                    startJoint = row.startJoint ?: existing.startJoint,
-                    endJoint = row.endJoint ?: existing.endJoint,
-                    updatedAt = row.updatedAtMillis()
-                )
-                if (merged != existing) { skipIfOrphaned { repository.updateFenceRunFromCloud(merged) } ?: return@forEach; added++ }
+            } else if (fenceRunFromCloud(existing, row) != null) {
+                // Asked again on the stored row, in the transaction that writes
+                // it: [existing] was read before the loop, and a side redrawn
+                // since then must not be put back.
+                val written = skipIfOrphaned {
+                    repository.updateFenceRunFromCloud(existing.id) { now -> fenceRunFromCloud(now, row) }
+                }
+                if (written == true) added++
             }
         }
         return added

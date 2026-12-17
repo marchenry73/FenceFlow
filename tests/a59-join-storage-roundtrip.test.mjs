@@ -226,8 +226,13 @@ test("3. the sync carries the joint in BOTH directions, and the pull distinguish
 
   // PULL, both copies. A field in the create and not the merge arrives on a new phone and never
   // updates again -- and the reverse never arrives at all.
-  const pull = bodyOf(SRC.sync, "private suspend fun pullFenceRuns(");
-  assert.ok(pull !== null, "canary: pullFenceRuns was not found");
+  // The merge copy lives in fenceRunFromCloud since 17 Dec 2026, so both bodies are read.
+  const puller = bodyOf(SRC.sync, "private suspend fun pullFenceRuns(");
+  const merge = bodyOf(SRC.sync, "internal fun fenceRunFromCloud(");
+  assert.ok(puller !== null, "canary: pullFenceRuns was not found");
+  assert.ok(merge !== null, "canary: fenceRunFromCloud was not found");
+  assert.match(puller, /fenceRunFromCloud\(now, row\)/, "pullFenceRuns no longer merges through fenceRunFromCloud");
+  const pull = puller + merge;
   assert.match(pull, /startJoint = row\.startJoint\.orEmpty\(\)/,
     "the pull's CREATE copy does not take start_joint");
   assert.match(pull, /endJoint = row\.endJoint\.orEmpty\(\)/,
