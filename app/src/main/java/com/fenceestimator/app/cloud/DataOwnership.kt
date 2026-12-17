@@ -73,6 +73,7 @@ class DataOwnership(
             // string, so this list cannot drift away from the store.
             com.fenceestimator.app.data.DrawingHistoryStore.DIR,
             CrewChat.DIR,
+            JobDocuments.DIR,
         ).forEach { name ->
             runCatching { java.io.File(context.filesDir, name).deleteRecursively() }
         }

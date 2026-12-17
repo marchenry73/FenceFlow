@@ -10,6 +10,7 @@ import com.fenceestimator.app.cloud.JobScope
 import com.fenceestimator.app.cloud.SessionManager
 import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.Job
+import com.fenceestimator.app.data.PricingTier
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.isWon
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,54 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/**
+ * A job started on the phone, at the company's own prices. Every button that
+ * starts one goes through here: the one on the customer list built a bare
+ * Job() of its own, so a returning customer was quoted at 0% markup, no labour
+ * and no minimum charge.
+ *
+ * @param siteAccess the server keeps the gate code and second phone
+ *   (Repository.serverKeepsSiteAccess), so the new job has the two boxes.
+ */
+internal fun newPricedJob(defaults: BusinessProfile, tiers: List<PricingTier>, siteAccess: Boolean = false): Job {
+    // Carry every pricing default across, not just a few -- a new job
+    // that quietly starts at 0% markup and no minimum charge is how you
+    // send a quote with no profit in it.
+    val job = Job(
+        taxRatePercent = defaults.defaultTaxRatePercent,
+        markupPercent = defaults.defaultMarkupPercent,
+        laborRatePerFt = defaults.defaultLaborRatePerFt,
+        minimumJobCharge = defaults.defaultMinimumJobCharge,
+        minimumLaborCharge = defaults.defaultMinimumLaborCharge,
+        // Gates were the one pricing default this function did not
+        // carry, and the comment above already promised "every
+        // pricing default". Without this line a field-started job
+        // charged Job.gateRatePerFt's 20.0 however much the office
+        // had set, so the same 5 ft gate was $100 here and $2,250
+        // from the office. Jobs that already exist keep their own
+        // stored rate: this is the only place the company figure
+        // reaches a Job, and it runs once, at creation.
+        gateRatePerFt = defaults.defaultGateRatePerFt,
+        preferredManufacturerId = defaults.preferredManufacturerId.takeIf { it != 0L },
+        siteAccess = "".takeIf { siteAccess },
+        secondPhone = "".takeIf { siteAccess }
+    )
+    // Start on the standard residential tier rather than "Custom" -- that's
+    // the vast majority of work, and an unset tier means an unpriced job.
+    val residential = tiers.firstOrNull { it.name.equals("Residential", ignoreCase = true) }
+        ?: tiers.firstOrNull()
+
+    return residential?.let {
+        job.copy(
+            pricingTierName = it.name,
+            laborRatePerFt = it.laborRatePerFt,
+            laborFlatFee = it.laborFlatFee,
+            markupPercent = it.markupPercent,
+            discountPercent = it.discountPercent
+        )
+    } ?: job
+}
 
 class JobsViewModel(
     private val repository: Repository,
@@ -229,46 +278,17 @@ class JobsViewModel(
         }
     }
 
+    private var creating = false
+
     fun createJob(defaults: BusinessProfile, onCreated: (Long) -> Unit) {
+        if (creating) return // a second tap before the job has opened is not a second job
+        creating = true
         viewModelScope.launch {
-            // Carry every pricing default across, not just a few -- a new job
-            // that quietly starts at 0% markup and no minimum charge is how you
-            // send a quote with no profit in it.
-            val job = Job(
-                taxRatePercent = defaults.defaultTaxRatePercent,
-                markupPercent = defaults.defaultMarkupPercent,
-                laborRatePerFt = defaults.defaultLaborRatePerFt,
-                minimumJobCharge = defaults.defaultMinimumJobCharge,
-                minimumLaborCharge = defaults.defaultMinimumLaborCharge,
-                // Gates were the one pricing default this function did not
-                // carry, and the comment above already promised "every
-                // pricing default". Without this line a field-started job
-                // charged Job.gateRatePerFt's 20.0 however much the office
-                // had set, so the same 5 ft gate was $100 here and $2,250
-                // from the office. Jobs that already exist keep their own
-                // stored rate: this is the only place the company figure
-                // reaches a Job, and it runs once, at creation.
-                gateRatePerFt = defaults.defaultGateRatePerFt,
-                preferredManufacturerId = defaults.preferredManufacturerId.takeIf { it != 0L }
-            )
-            // Start on the standard residential tier rather than "Custom" -- that's
-            // the vast majority of work, and an unset tier means an unpriced job.
-            val tiers = repository.observePricingTiers().first()
-            val residential = tiers.firstOrNull { it.name.equals("Residential", ignoreCase = true) }
-                ?: tiers.firstOrNull()
-
-            val withTier = residential?.let {
-                job.copy(
-                    pricingTierName = it.name,
-                    laborRatePerFt = it.laborRatePerFt,
-                    laborFlatFee = it.laborFlatFee,
-                    markupPercent = it.markupPercent,
-                    discountPercent = it.discountPercent
-                )
-            } ?: job
-
-            val id = repository.createJob(withTier)
-            onCreated(id)
+            try {
+                onCreated(repository.createJob(newPricedJob(defaults, repository.observePricingTiers().first(), repository.serverKeepsSiteAccess())))
+            } finally {
+                creating = false
+            }
         }
     }
 

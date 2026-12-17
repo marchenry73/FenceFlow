@@ -66,7 +66,12 @@ test("the crew's screen obeys each one, and the safety parts obey none", () => {
   assert.equal((s.match(/currentJob\.phone\.isNotBlank\(\)/g) || []).length, (s.match(/crewSeesPhone && currentJob\.phone\.isNotBlank\(\)/g) || []).length);
   assert.match(s, /crewSeesNotes && currentJob\.notes/);
   assert.match(s, /if \(crewProfile\.crewSeesWalkthrough\) item \{\s*StepSection\(\s*title = stringResource\(R\.string\.crew_walkthrough\)/);
-  assert.equal((s.match(/crewProfile\.crewSees/g) || []).length, 4);
+  // The second phone is a phone. How to get in (a687) is for the crew, and hidden by none of the three,
+  // only from somebody taken off the job.
+  assert.equal((s.match(/currentJob\.secondPhone\.isNullOrBlank\(\)/g) || []).length, 1);
+  assert.match(s, /crewSeesPhone && !currentJob\.secondPhone\.isNullOrBlank\(\)/);
+  assert.match(s, /\n\s+if \(!kept && !currentJob\.siteAccess\.isNullOrBlank\(\)\) \{/);
+  assert.equal((s.match(/crewProfile\.crewSees/g) || []).length, 5);
 });
 test("the job page does not print a phone number for somebody who may not see one", () => {
   const s = read(APP + "ui/jobs/JobDetailScreen.kt");

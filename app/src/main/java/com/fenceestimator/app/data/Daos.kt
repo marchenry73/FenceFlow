@@ -48,6 +48,10 @@ interface JobDao {
     @Query("SELECT * FROM jobs")
     suspend fun getAll(): List<Job>
 
+    /** The server keeps [Job.siteAccess]: it has sent it on at least one job. */
+    @Query("SELECT EXISTS(SELECT 1 FROM jobs WHERE siteAccess IS NOT NULL)")
+    suspend fun anySiteAccess(): Boolean
+
     /** Every live job this phone may still see, for readers that act on work (alerts, summaries). */
     @Query("SELECT * FROM jobs WHERE accessEndedAt IS NULL AND cancelledAt IS NULL")
     suspend fun getVisible(): List<Job>
@@ -300,6 +304,9 @@ interface EstimateLineItemDao {
     @Query("DELETE FROM estimate_line_items WHERE jobId = :jobId")
     suspend fun deleteAllForJob(jobId: Long)
 
+    @Query("SELECT * FROM estimate_line_items WHERE id = :id")
+    suspend fun getById(id: Long): EstimateLineItem?
+
     /** One line by its sync id -- Repository.markLineItemsPushed re-reads it inside a transaction. */
     @Query("SELECT * FROM estimate_line_items WHERE syncId = :syncId LIMIT 1")
     suspend fun getBySyncId(syncId: String): EstimateLineItem?
@@ -450,6 +457,10 @@ interface JobPhotoDao {
 
     @Query("SELECT * FROM job_photos WHERE jobId = :jobId AND deletedAt IS NULL")
     suspend fun getForJob(jobId: Long): List<JobPhoto>
+
+    /** One photo as it is now, removed or not. */
+    @Query("SELECT * FROM job_photos WHERE id = :id")
+    suspend fun getById(id: Long): JobPhoto?
 
     /** Every photo on the phone, for the unsynced-work check -- one query beats one per job. */
     @Query("SELECT * FROM job_photos")
@@ -621,6 +632,9 @@ interface TimeEntryDao {
     @Query("SELECT * FROM time_entries WHERE id = :id AND endedAt IS NULL")
     suspend fun getRunning(id: Long): TimeEntry?
 
+    @Query("SELECT * FROM time_entries WHERE id = :id")
+    suspend fun getById(id: Long): TimeEntry?
+
     @Query("SELECT * FROM time_entries")
     suspend fun getAll(): List<TimeEntry>
 
@@ -705,6 +719,9 @@ interface SiteMarkerDao {
     @Query("SELECT * FROM site_markers WHERE syncId = :syncId LIMIT 1")
     suspend fun getBySyncId(syncId: String): SiteMarker?
 
+    @Query("SELECT * FROM site_markers WHERE id = :id")
+    suspend fun getById(id: Long): SiteMarker?
+
     @Insert
     suspend fun insert(marker: SiteMarker): Long
 
@@ -717,6 +734,9 @@ interface SiteMarkerDao {
 
 @Dao
 interface ChangeOrderDao {
+    @Query("SELECT * FROM change_orders WHERE id = :id")
+    suspend fun getById(id: Long): ChangeOrder?
+
     @Query("SELECT * FROM change_orders WHERE jobId = :jobId")
     suspend fun getForJob(jobId: Long): List<ChangeOrder>
 
@@ -947,6 +967,9 @@ interface FieldChangeDao {
 
     @Query("SELECT * FROM field_changes WHERE jobId = :jobId")
     suspend fun getForJob(jobId: Long): List<FieldChange>
+
+    @Query("SELECT * FROM field_changes WHERE id = :id")
+    suspend fun getById(id: Long): FieldChange?
 
     @Insert
     suspend fun insert(change: FieldChange): Long

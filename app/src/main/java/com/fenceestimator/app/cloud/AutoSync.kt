@@ -867,6 +867,11 @@ class AutoSync(
                     role = sessionNow.role.label
                 )
             )
+            // A job the server will not take, or a job sync that failed, said
+            // so on this phone only: nobody at our end heard of either.
+            // CrashReporter keeps one per run and drops a lost connection.
+            (result.getOrNull()?.refusal ?: result.exceptionOrNull()?.let { SyncFailure.toReport(listOf(it)) })
+                ?.let { CrashReporter.report(context, "job-sync", JobRefusals.withoutRowDetails(it)) }
 
             // Everything else. Failures here are swallowed on purpose -- a
             // problem syncing the crew list should not report the whole sync as
@@ -941,6 +946,10 @@ class AutoSync(
                     uploader.downloadMissing()
                 }
             }
+            // After the push: a shift that just ended is in the cloud before
+            // its clock comes off the board.
+            LiveClocks.report(context, repository, companyId)
+
             // A permission refusal is not a failure of the sync.
             //
             // The server refusing a table is it telling this phone that the
@@ -1205,7 +1214,10 @@ class AutoSync(
         "phone" -> context.getString(R.string.field_phone)
         "email" -> context.getString(R.string.field_email)
         "notes" -> context.getString(R.string.field_notes)
+        "site_access" -> context.getString(R.string.field_site_access)
+        "second_phone" -> context.getString(R.string.field_second_phone)
         "referral_source" -> context.getString(R.string.field_referral)
+        "lost_reason" -> context.getString(R.string.field_lost_reason)
         "hoa_name" -> context.getString(R.string.jd_hoa_name)
         "hoa_email" -> context.getString(R.string.jd_hoa_email)
         "hoa_approval_status" -> context.getString(R.string.jd_hoa_status)
@@ -1232,6 +1244,7 @@ class AutoSync(
             ?.let { context.getString(it.labelRes()) }
         "scheduled_date" -> CloudTime.parseMillis(raw)
             ?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) } ?: raw
+        "lost_reason" -> com.fenceestimator.app.ui.components.LostReasons.labelRes(raw)?.let { context.getString(it) } ?: raw
         // An id, and codes the screens show as words of their own.
         "assigned_employee_sync_id", "hoa_approval_status", "permit_status" -> null
         else -> raw

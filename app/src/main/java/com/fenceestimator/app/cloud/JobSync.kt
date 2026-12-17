@@ -131,6 +131,11 @@ data class CloudJob(
     @SerialName("job_type") val jobType: String? = null,
     /** Somebody said this job needs no locate. His own field; pushed. */
     @SerialName("locate_not_required") val locateNotRequired: Boolean? = null,
+    /** r118. Null is a server without these columns; see [Job.siteAccess]. */
+    @SerialName("site_access") val siteAccess: String? = null,
+    @SerialName("second_phone") val secondPhone: String? = null,
+    /** r119. The same rule: null is a server without it; see [Job.lostReason]. */
+    @SerialName("lost_reason") val lostReason: String? = null,
     /**
      * When the job was first marked COMPLETED (r47's trigger), and when the
      * automatic review request went out (send-follow-ups). Read and never
@@ -343,7 +348,7 @@ data class SyncResult(
     val incoming: List<IncomingChange> = emptyList(),
     /**
      * Jobs the server refused to take from this phone (a crew door that said
-     * no). Not failures -- the work stays here and is retried -- but not
+     * no, or [JobRefusals]). Not failures -- the work stays here and is retried -- but not
      * nothing either: "everything is backed up" must not be said while any
      * of these exist. See AutoSync's somethingHeldBack.
      */
@@ -364,7 +369,9 @@ data class SyncResult(
     /** Held jobs that came back this pass: access granted, or put back on the crew. */
     val accessRestored: Int = 0,
     /** Totals not sent because somebody else's newer lines were still to come ([PricesSeen]). */
-    val totalsWaiting: Int = 0
+    val totalsWaiting: Int = 0,
+    /** Why the first of [JobRefusals] was refused, for AutoSync to report. */
+    val refusal: Throwable? = null
 ) {
     val changed: Boolean get() = uploaded > 0 || downloaded > 0
 }
@@ -863,6 +870,7 @@ object JobSync {
             var uploaded = 0
             var downloaded = 0
             var heldBack = 0
+            val refusals = JobRefusals()
 
             // Jobs whose row this pass has just written. cloudJobs was read
             // BEFORE those writes, so for these the snapshot is older than the
@@ -1389,11 +1397,14 @@ object JobSync {
                         // recompute from the moment the signal came back.
                         val insertTotal = JobMoney.anchoredTotal(job, ordersByJob[job.id].orEmpty()) ?: totalFor(job)
                         snapshotOf(job).let { sentRows[job.syncId] = ownSend(it.keys, it) }
-                        val written = SupabaseModule.client.postgrest.from("jobs").insert(job.toCloud(companyId, insertTotal, job.assignedEmployeeId?.let { employeeSyncById[it] }, job.preferredManufacturerId?.let { manufacturerSyncById[it] })) {
-                            // The row as the insert left it, triggers and
-                            // all, from the same statement -- see adoptPushedRow.
-                            select(Columns.ALL)
-                        }.let { result -> runCatching { result.decodeList<CloudJob>().firstOrNull() }.getOrNull() }
+                        val inserted = refusals.sendOrHold {
+                            SupabaseModule.client.postgrest.from("jobs").insert(job.toCloud(companyId, insertTotal, job.assignedEmployeeId?.let { employeeSyncById[it] }, job.preferredManufacturerId?.let { manufacturerSyncById[it] })) {
+                                // The row as the insert left it, triggers and
+                                // all, from the same statement -- see adoptPushedRow.
+                                select(Columns.ALL)
+                            }
+                        } ?: continue
+                        val written = runCatching { inserted.decodeList<CloudJob>().firstOrNull() }.getOrNull()
                         if (adoptPushedRow(repository, job, written, keepMoney = false, ::taken)) {
                             adoptedThisPass += job.syncId
                         }
@@ -1580,15 +1591,18 @@ object JobSync {
                     // somebody else has changed since stays theirs.
                     val rowOut = ownerRow(payload, job, cloudJob)
                     sentRows[job.syncId] = ownSend(rowOut.keys, snapshotOf(job))
-                    val written = SupabaseModule.client.postgrest.from("jobs").update(rowOut) {
-                        // The row as the update left it, triggers and all,
-                        // from the same statement -- see adoptPushedRow.
-                        select(Columns.ALL)
-                        filter {
-                            eq("company_id", companyId)
-                            eq("sync_id", job.syncId)
+                    val updated = refusals.sendOrHold {
+                        SupabaseModule.client.postgrest.from("jobs").update(rowOut) {
+                            // The row as the update left it, triggers and all,
+                            // from the same statement -- see adoptPushedRow.
+                            select(Columns.ALL)
+                            filter {
+                                eq("company_id", companyId)
+                                eq("sync_id", job.syncId)
+                            }
                         }
-                    }.let { result -> runCatching { result.decodeList<CloudJob>().firstOrNull() }.getOrNull() }
+                    } ?: continue
+                    val written = runCatching { updated.decodeList<CloudJob>().firstOrNull() }.getOrNull()
                     // Said whether or not the row came back: by the next pass
                     // the cloud holds this phone's value and nobody could tell.
                     val office = cloudSays(cloudJob, job)
@@ -1630,7 +1644,12 @@ object JobSync {
             val freshBySyncId = repository.getAllJobs().associateBy { it.syncId }
 
             for (cloudJob in cloudJobs) {
-                val local = freshBySyncId[cloudJob.syncId]
+                // As it is now, not as it was before the first job of this
+                // loop: somebody can be typing in one of the later ones.
+                val known = freshBySyncId[cloudJob.syncId]
+                val local = known?.let { repository.getJob(it.id) }
+                // Deleted on this phone a moment ago. Not a job it is missing.
+                if (known != null && local == null) continue
 
                 // Never recreate something that was deleted. This is the other
                 // half of the loop: the pull used to treat a tombstoned row as
@@ -1704,7 +1723,7 @@ object JobSync {
                         kind = statusKind
                     )
                 } else if (scope == MoneyScope.ALLOWED && cloudJob.syncId !in pushedThisPass &&
-                    acceptedTotalToAdopt(local.acceptedTotal, cloudJob.acceptedTotal) != null
+                    acceptedTotalToAdopt(local, cloudJob) != null
                 ) {
                     // accepted_total is on touch_updated_at's quiet list -- it
                     // is server bookkeeping, and stamping it must never look
@@ -1716,17 +1735,15 @@ object JobSync {
                     // snapshot from BEFORE that push, and a re-signature just
                     // sent would otherwise be rolled back to the old figure.
                     repository.updateJobFromCloud(
-                        local.copy(acceptedTotal = acceptedTotalToAdopt(local.acceptedTotal, cloudJob.acceptedTotal))
+                        local.copy(acceptedTotal = acceptedTotalToAdopt(local, cloudJob))
                     )
                     downloaded++
-                } else if (scope == MoneyScope.ALLOWED && cloudJob.syncId !in pushedThisPass) {
+                } else if (cloudJob.syncId !in pushedThisPass) {
                     // Jobs cancelled before this phone knew these columns: their
                     // clock already matches, so nothing above would fetch them.
                     // And a person or supplier the office had only just added,
                     // whose row reached this phone after the job did.
-                    val named = withCloudRefs(cloudJob, local)
-                    val facts = officeFactsToAdopt(local, cloudJob)
-                    (refsToAdopt(facts ?: local, named, cloudJob) ?: facts)?.let {
+                    quietFactsToAdopt(local, cloudJob, scope) { withCloudRefs(cloudJob, local) }?.let {
                         repository.updateJobFromCloud(it)
                         downloaded++
                     }
@@ -1747,9 +1764,9 @@ object JobSync {
             }
 
             SyncResult(
-                uploaded, downloaded, incoming, heldBack, deleteRefused,
+                uploaded, downloaded, incoming, heldBack + refusals.count, deleteRefused,
                 accessEnded = holds.hide.size, accessRestored = restored,
-                totalsWaiting = totalsWaiting
+                totalsWaiting = totalsWaiting, refusal = refusals.first
             )
         }
     }
@@ -1994,6 +2011,9 @@ private fun Job.toCloud(
     minimumLaborCharge = minimumLaborCharge,
     jobType = jobType,
     locateNotRequired = locateNotRequired,
+    siteAccess = siteAccess,
+    secondPhone = secondPhone,
+    lostReason = lostReason,
     wastePercent = wastePercent,
     blockedReason = blockedReason,
     overrunReason = overrunReason,
@@ -2187,6 +2207,10 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     // has one and the local value stands when it does not -- the same shape
     // as every other typed field here.
     locateNotRequired = locateNotRequired ?: local.locateNotRequired,
+    // Blank is an answer here too; only a server without the columns says null.
+    siteAccess = siteAccess ?: local.siteAccess,
+    secondPhone = secondPhone ?: local.secondPhone,
+    lostReason = lostReason ?: local.lostReason,
     // Never-un-happens: a row that arrives
     // without these keeps whatever the phone already knew, so an older
     // build's reply (or a partial select) cannot un-complete a finished job
@@ -2365,6 +2389,9 @@ internal fun CloudJob.toLocalJob(): Job = Job(
     signedAt = CloudTime.parseMillis(signedAt),
     jobType = jobType ?: "",
     locateNotRequired = locateNotRequired ?: false,
+    siteAccess = siteAccess,
+    secondPhone = secondPhone,
+    lostReason = lostReason,
     completedAt = CloudTime.parseMillis(completedAt),
     reviewEmailSentAt = CloudTime.parseMillis(reviewEmailSentAt),
     cancelledAt = CloudTime.parseMillis(cancelledAt),
@@ -2790,8 +2817,8 @@ internal fun unsentCrewEdits(
  * would say nothing to the reader.
  */
 internal val CLASH_COLUMNS: List<String> = listOf(
-    "customer_name", "address", "phone", "email", "notes", "referral_source",
-    "status", "scheduled_date", "assigned_employee_sync_id", "estimated_duration_hours",
+    "customer_name", "address", "phone", "second_phone", "email", "site_access", "notes", "referral_source",
+    "status", "lost_reason", "scheduled_date", "assigned_employee_sync_id", "estimated_duration_hours",
     "hoa_name", "hoa_email", "hoa_approval_status", "permit_number", "permit_status",
     "markup_percent", "discount_percent", "tax_rate_percent",
     "labor_rate_per_ft", "labor_flat_fee", "minimum_job_charge", "gate_rate_per_ft", "deposit_amount"
@@ -2902,6 +2929,15 @@ internal fun acceptedTotalToAdopt(local: Double?, cloud: Double?): Double? {
 }
 
 /**
+ * The same for a whole job, and null while [local] holds an edit the cloud has
+ * not got: a price just signed here, on a job the server refused this pass
+ * ([JobRefusals]) or signed while the pass ran, must not go back to the old one.
+ */
+internal fun acceptedTotalToAdopt(local: Job, cloud: CloudJob): Double? =
+    if (com.fenceestimator.app.data.jobHoldsUnpushedEdit(local)) null
+    else acceptedTotalToAdopt(local.acceptedTotal, cloud.acceptedTotal)
+
+/**
  * [says] with the person and supplier the cloud itself names. One this phone
  * has not pulled yet maps to nobody here, so the row read as if the office had
  * changed nothing, and the next edit put the old person back on the job.
@@ -2933,11 +2969,51 @@ internal fun refsToAdopt(local: Job, mapped: Job, cloud: CloudJob): Job? {
  * [local] with the cloud's figure for what a cancellation kept and its date
  * for the materials order, or null when the phone already has both. No edit
  * clock moves: only the server writes these.
+ *
+ * And the first word of a server that keeps [Job.siteAccess] (r118) or
+ * [Job.lostReason] (r119): adding the columns moved no job's clock, so nothing else would fetch them.
  */
 internal fun officeFactsToAdopt(local: Job, cloud: CloudJob): Job? {
     val ordered = CloudTime.parseMillis(cloud.materialsOrderedAt)
-    if (local.cancellationRetained == cloud.cancellationRetained && local.materialsOrderedAt == ordered) return null
-    return local.copy(cancellationRetained = cloud.cancellationRetained, materialsOrderedAt = ordered)
+    val heard = withFirstWord(local, cloud)
+    if (heard == local && local.cancellationRetained == cloud.cancellationRetained && local.materialsOrderedAt == ordered) return null
+    return heard.copy(cancellationRetained = cloud.cancellationRetained, materialsOrderedAt = ordered)
+}
+
+/**
+ * What the cloud says about [local] that moved no clock, or null for nothing new.
+ *
+ * A phone that may not see money reads the crew's view, which has neither what
+ * a cancellation kept nor everybody's references, so from there only the gate
+ * code and second phone are taken. Without that, a code typed in the office
+ * before the crew's phone had this version never reached the people at the gate.
+ *
+ * @param named [local] with the cloud's person and supplier as this phone's ids.
+ */
+internal fun quietFactsToAdopt(local: Job, cloud: CloudJob, scope: MoneyScope, named: () -> Job): Job? {
+    if (scope != MoneyScope.ALLOWED) return withFirstWord(local, cloud).takeIf { it != local }
+    val facts = officeFactsToAdopt(local, cloud)
+    return refsToAdopt(facts ?: local, named(), cloud) ?: facts
+}
+
+/**
+ * [local] with the cloud's newer texts (r118, r119) where this phone has never
+ * had them. They go into the snapshot too, or what is typed next would read as
+ * changed on both sides and the cloud's blank would win.
+ */
+private fun withFirstWord(local: Job, cloud: CloudJob): Job {
+    val news = buildMap {
+        if (local.siteAccess == null) cloud.siteAccess?.let { put("site_access", JsonPrimitive(it)) }
+        if (local.secondPhone == null) cloud.secondPhone?.let { put("second_phone", JsonPrimitive(it)) }
+        if (local.lostReason == null) cloud.lostReason?.let { put("lost_reason", JsonPrimitive(it)) }
+    }
+    if (news.isEmpty()) return local
+    return local.copy(
+        siteAccess = local.siteAccess ?: cloud.siteAccess,
+        secondPhone = local.secondPhone ?: cloud.secondPhone,
+        lostReason = local.lostReason ?: cloud.lostReason,
+        crewBase = decodeSnapshot(local.crewBase)?.let { encodeSnapshot(JsonObject(it + news)) } ?: local.crewBase
+    )
 }
 
 /**

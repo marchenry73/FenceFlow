@@ -22,8 +22,12 @@ export function whyNot(file) {
 
 /** A name that is safe in a path, with its ending kept. */
 export function pathName(n, name) {
-  const plain = String(name || 'file').normalize('NFKD').replace(/[^\w.-]+/g, '_').slice(-80).replace(/^[._]+/, '');
-  return n + '-' + (plain || 'file');
+  // The ending first: "Договор.pdf" has nothing else a path can hold, and came
+  // out as "pdf", a file no phone knew how to open.
+  const [, stem, ending] = /^(.*?)(\.[A-Za-z0-9]{1,8})?$/s.exec(String(name || 'file').normalize('NFKD'));
+  const tail = ending || '';
+  const plain = stem.replace(/[^\w.-]+/g, '_').slice(tail.length - 80).replace(/^[._]+/, '');
+  return n + '-' + (plain || 'file') + tail;
 }
 
 export function sizeText(bytes) {

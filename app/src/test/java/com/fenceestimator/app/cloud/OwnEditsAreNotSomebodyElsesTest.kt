@@ -62,7 +62,9 @@ class OwnEditsAreNotSomebodyElsesTest {
     @Test
     fun `every local edit of a job goes through that clock`() {
         val source = File("src/main/java/com/fenceestimator/app/data/Repository.kt").readText()
-        assertEquals(3, Regex("updatedAt = editClock\\(").findAll(source).count())
+        // updateJob, editJob, the signature, and a person's jobs handed to somebody else.
+        assertEquals(4, Regex("updatedAt = editClock\\(").findAll(source).count())
+        assertTrue("change(now)?.let { it.copy(updatedAt = editClock(now)) }" in source)
         // A fence, a tier and a catalog price are judged by the same comparison.
         assertEquals(101L, clockAfter(carried = 100L, now = 5L))
         assertEquals(500L, clockAfter(carried = 100L, now = 500L))

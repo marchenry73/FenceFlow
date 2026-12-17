@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fenceestimator.app.R
 import com.fenceestimator.app.cloud.ClockInIdentity
+import com.fenceestimator.app.cloud.LiveClocks
 import com.fenceestimator.app.cloud.SessionManager
 import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.data.FenceRun
@@ -42,7 +43,9 @@ internal fun isNotYourJobRefusal(error: Throwable): Boolean =
 class CrewJobViewModel(
     private val repository: Repository,
     private val jobId: Long,
-    private val session: SessionManager
+    private val session: SessionManager,
+    /** A person's clock on another phone, by their sync id. Null is "none, or cannot tell". */
+    private val clockOnAnotherPhone: suspend (String) -> LiveClocks.Remote? = { null }
 ) : ViewModel() {
 
     /** Told to the screen once, not stored -- a Snackbar, not a field that lingers. */
@@ -194,28 +197,47 @@ class CrewJobViewModel(
         val name: String,
         /** Blank when that job has no name, or is no longer on this phone. */
         val jobName: String,
-        val since: Long
+        val since: Long,
+        /** It runs on another phone, so this one cannot end it. */
+        val onAnotherPhone: Boolean = false
     )
 
-    private val _otherClock = MutableStateFlow<OtherClock?>(null)
+    private val clockInGate = ClockInGate<OtherClock>(viewModelScope)
 
-    /** Set while the screen must ask before starting a second clock. */
-    val otherClock: StateFlow<OtherClock?> = _otherClock
+    /** What the screen must ask before starting a second clock, the first one first. */
+    val otherClocks: StateFlow<List<OtherClock>> = clockInGate.questions
+
+    /** The people whose clock is being started: the other phones are being asked. */
+    val startingClock: StateFlow<Set<Long>> = clockInGate.busy
 
     /**
      * Starts the clock, unless this person is still on it at another job. Two
      * open shifts are the same hours paid twice, so that one is asked about.
      */
-    private suspend fun startOrAsk(employeeId: Long, hourlyRate: Double) {
+    private suspend fun startOrAsk(employeeId: Long, hourlyRate: Double) = clockInGate.enter(employeeId) { someoneThere ->
         val elsewhere = repository.runningElsewhere(employeeId, jobId)
+        val person = employees.value.firstOrNull { it.id == employeeId }
+        val remote = if (elsewhere.isEmpty() && person != null) clockOnAnotherPhone(person.syncId) else null
+        // With nobody left to ask, the clock starts, as it does without a
+        // signal: hours on two phones show in the office, lost ones nowhere.
+        if (remote != null && someoneThere()) {
+            return@enter OtherClock(
+                employeeId = employeeId,
+                hourlyRate = hourlyRate,
+                name = person?.name.orEmpty(),
+                jobName = remote.jobName.orEmpty(),
+                since = remote.since ?: System.currentTimeMillis(),
+                onAnotherPhone = true
+            )
+        }
         if (elsewhere.isEmpty()) {
             repository.clockIn(jobId, employeeId, hourlyRate)
-            return
+            return@enter null
         }
-        _otherClock.value = OtherClock(
+        OtherClock(
             employeeId = employeeId,
             hourlyRate = hourlyRate,
-            name = employees.value.firstOrNull { it.id == employeeId }?.name.orEmpty(),
+            name = person?.name.orEmpty(),
             jobName = elsewhere.map { it.jobId }.distinct()
                 .mapNotNull { repository.getJob(it)?.customerName?.takeIf(String::isNotBlank) }
                 .joinToString(", "),
@@ -223,17 +245,16 @@ class CrewJobViewModel(
         )
     }
 
-    /** The answer "end that one and start here". */
+    /** The answer "end that one and start here", or "start anyway" when it runs on another phone. */
     fun endOtherAndStart() {
-        val asked = _otherClock.value ?: return
-        _otherClock.value = null
+        val asked = clockInGate.answered() ?: return
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch { repository.switchClock(jobId, asked.employeeId, asked.hourlyRate) }
     }
 
     /** The answer "leave it": the other clock keeps running and none starts here. */
     fun keepOtherClock() {
-        _otherClock.value = null
+        clockInGate.answered()
     }
 
     /** Ends shift [entryId] -- the one shown beside the button, never "whichever runs on this job". */
@@ -286,13 +307,12 @@ class CrewJobViewModel(
     fun captureFinalSignOff(path: String) {
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
-            val current = job.value ?: return@launch
-            repository.updateJob(
-                current.copy(
+            repository.editJob(jobId) { now ->
+                now.copy(
                     finalSignOffImagePath = path,
                     finalSignOffAt = System.currentTimeMillis()
                 )
-            )
+            }
         }
     }
 
@@ -348,7 +368,9 @@ class CrewJobViewModel(
                 // guessed, so mirroring it locally without touching updatedAt
                 // is the same quiet-clock write JobSync's pull uses for this
                 // same column.
-                repository.updateJobFromCloud(current.copy(productionStage = nextStage))
+                // On the row as it is now: the answer can take a while, and
+                // what was typed or signed meanwhile must stay.
+                repository.updateJobAtomically(jobId) { now -> now.copy(productionStage = nextStage) }
             }.onFailure { e ->
                 // One refusal is said in the phone's own words rather than the
                 // server's English: the job is no longer this person's (the
@@ -373,8 +395,7 @@ class CrewJobViewModel(
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
             repository.clockOutEveryone(jobId)
-            val current = job.value ?: return@launch
-            repository.updateJob(current.copy(status = JobStatus.COMPLETED))
+            repository.editJob(jobId) { now -> now.copy(status = JobStatus.COMPLETED) }
         }
     }
 }

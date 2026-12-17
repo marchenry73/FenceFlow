@@ -210,7 +210,7 @@ console.log("\n4b. THE GATE RATE REACHES OFFICE JOBS ONLY, AND THE PAGE SAYS SO"
      the block is brace-matched to its real end now, and the last check in
      here pins that it extends past the window that used to hide line 246. */
   const jobCall = (() => {
-    const at = jobsVm.indexOf("fun createJob(");
+    const at = jobsVm.indexOf("fun newPricedJob(");
     if (at < 0) return null;
     const open = jobsVm.indexOf("val job = Job(", at);
     if (open < 0) return null;
@@ -241,7 +241,7 @@ console.log("\n4b. THE GATE RATE REACHES OFFICE JOBS ONLY, AND THE PAGE SAYS SO"
      window used, lies past where that window stopped. */
   ok("and the block reaches past the 1200-char window that used to hide the gate rate",
      (() => {
-       const at = jobsVm.indexOf("fun createJob(");
+       const at = jobsVm.indexOf("fun newPricedJob(");
        const open = jobsVm.indexOf("val job = Job(", at);
        return (open - at) + jobCall.length > 1200;
      })(),

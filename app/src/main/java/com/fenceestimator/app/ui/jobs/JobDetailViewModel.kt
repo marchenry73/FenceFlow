@@ -22,6 +22,8 @@ import com.fenceestimator.app.cloud.SessionManager
 import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.FieldChange
+import com.fenceestimator.app.data.signedFor
+import com.fenceestimator.app.data.withTerms
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -265,7 +267,12 @@ class JobDetailViewModel(
                 mayWrite = mayWrite
             )
             durationBaseline = step.baseline
-            step.write?.let { repository.updateJob(current.copy(estimatedDurationHours = it)) }
+            step.write?.let { hoursNow ->
+                repository.editJob(jobId) { now ->
+                    // Hours typed since the read above are somebody's own figure.
+                    if (now.durationManuallySet) null else now.copy(estimatedDurationHours = hoursNow)
+                }
+            }
         }
     }
 
@@ -319,8 +326,8 @@ class JobDetailViewModel(
      */
     fun update(transform: (Job) -> Job) {
         if (session.state.value.isGuestDemo) return
-        val current = job.value ?: return
-        viewModelScope.launch { repository.updateJob(transform(current)) }
+        // Onto the stored row, never onto job.value, which lags: see editJob.
+        viewModelScope.launch { repository.editJob(jobId, transform) }
     }
 
     /**
@@ -472,9 +479,7 @@ class JobDetailViewModel(
         // Same bypass of update(), same guard.
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
-            repository.updateChangeOrder(
-                order.copy(signatureImagePath = signaturePath, signedAt = System.currentTimeMillis())
-            )
+            repository.editChangeOrder(order.id) { now -> now.signedFor(order, signaturePath) }
         }
     }
 
@@ -576,11 +581,17 @@ class JobDetailViewModel(
         // status untrustworthy.
         val goingBackwards = target.ordinal < current.paymentStatus.ordinal
         if (goingBackwards && current.refundedAmount <= 0.005) return
-        // Written through the job we were handed (the freshly re-read one),
-        // not through update(), which copies job.value -- the Flow this file
-        // documents as lagging inside the same coroutine. Going through it put
-        // the pre-refund totals straight back over the refund just recorded.
-        viewModelScope.launch { repository.updateJob(current.copy(paymentStatus = target)) }
+        // Only the status goes on, and only while the money it was worked out
+        // from is still the money on the job. Writing a whole copy back put the
+        // pre-refund totals straight over the refund just recorded.
+        viewModelScope.launch {
+            repository.editJob(jobId) { now ->
+                now.takeIf {
+                    it.paymentStatus == current.paymentStatus && it.amountPaid == current.amountPaid &&
+                        it.refundedAmount == current.refundedAmount
+                }?.copy(paymentStatus = target)
+            }
+        }
     }
 
     /**
@@ -616,7 +627,8 @@ class JobDetailViewModel(
                     note = note
                 )
             )
-            reconcilePaymentStatus()
+            // With the payment just written: job.value has not caught up here.
+            reconcilePaymentStatus(repository.getJob(jobId))
         }
     }
 
@@ -678,15 +690,14 @@ class JobDetailViewModel(
                 // the figures on screen did not move -- the refund only appeared
                 // later, when a sync recomputed the totals again. Which is exactly
                 // "recording a refund is not working immediately".
-                val fresh = repository.getJob(jobId) ?: return@withLock
-                repository.updateJob(
+                repository.editJob(jobId) { fresh ->
                     fresh.copy(
                         refundedAt = System.currentTimeMillis(),
                         refundReason = listOf(fresh.refundReason, reason)
                             .filter { line -> line.isNotBlank() }
                             .joinToString("; ")
                     )
-                )
+                } ?: return@withLock
                 // The status has to follow the money straight away, or the job sits
                 // at "paid in full" while the customer is holding a refund. Given
                 // the freshly read job for the same reason as above.
@@ -809,29 +820,10 @@ class JobDetailViewModel(
     ) {
         // Same bypass of update(), same guard.
         if (session.state.value.isGuestDemo) return
-        val termsChanged = additionalCost != order.additionalCost ||
-            additionalFeet != order.additionalFeet ||
-            materialCost != order.materialCost
         viewModelScope.launch {
-            repository.saveChangeOrder(
-                order.copy(
-                    description = description,
-                    additionalFeet = additionalFeet,
-                    additionalCost = additionalCost,
-                    materialCost = materialCost,
-                    signatureImagePath = if (termsChanged) null else order.signatureImagePath,
-                    signatureStoragePath = if (termsChanged) null else order.signatureStoragePath,
-                    signedAt = if (termsChanged) null else order.signedAt,
-                    // Says out loud that this phone cleared it, so the push
-                    // sends the clear instead of leaving the field out and the
-                    // pull putting the old signature back. Only when there was
-                    // one to clear.
-                    signatureClearedAt =
-                        if (termsChanged && (order.signedAt != null || order.signatureStoragePath != null))
-                            System.currentTimeMillis()
-                        else order.signatureClearedAt
-                )
-            )
+            repository.editChangeOrder(order.id) { now ->
+                now.withTerms(order, description, additionalFeet, additionalCost, materialCost)
+            }
         }
     }
 

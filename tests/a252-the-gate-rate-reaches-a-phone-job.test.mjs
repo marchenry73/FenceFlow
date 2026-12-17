@@ -129,7 +129,7 @@ test("the office figure reaches the phone's profile through mergedWith", () => {
 
 test("createJob carries it, so a field-started job gets the company figure", () => {
   const vm = read(F.jobsVm);
-  const create = braceBody(vm, "fun createJob(");
+  const create = braceBody(vm, "fun newPricedJob(");
   assert.match(create, /gateRatePerFt\s*=\s*defaults\.defaultGateRatePerFt/,
     "createJob still carries no gate rate, so a phone job is priced at the entity default");
   // Control: this really is the function that builds a job out of the

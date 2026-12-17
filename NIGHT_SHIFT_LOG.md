@@ -4262,3 +4262,134 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests, on the final code:** offline website suite 629/629 of 665 files (35 need the live services, 1 a file that isn't here), page gates 28/28. `./gradlew testDebugUnitTest` exit 0 at 8435be24; no Kotlin changed since. a682 shows the old rule giving 30 and the new one 17 for a shift worked at 17. NOT seen failing with the old code: a683, a684, ClockReminderTest.
 - **Refused:** `git merge` of origin/main. Not worked around.
 - **Not checked:** r115 on Postgres, a browser, a phone, a real notification, the live database, lint (not tried). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 0:45, inventory, and one refused job no longer stops the job sync (OneRefusedJobTest)
+- **Inventory:** at the top of NIGHT_SHIFT.md. Older "NOT live" and "NOT APPLIED" lines are out of date; it says what is live.
+- **Fault, app, owner, manager and sales phones:** one job the server refused threw out of the push loop. Every job after it was skipped and nothing was fetched, on every pass. It happened for real on 14 and 15 Dec (r116 fixed the server's half). `JobRefusals` now holds only that job, for the insert and the update. A lost connection, an expired sign-in, a throttle or a server fault still ends the pass.
+- **Reporting:** a refused job and a failed job sync now reach the crash list. For a server's answer that is the status and its one-line reason only: the full message quotes the customer's row.
+- **Found on re-reading the fix:** the pass now goes on to fetch, and would have put a price just signed on the refused job back to the cloud's old one. The accepted price is left alone while the job has unsent edits.
+- **Strongest argument against:** a job refused for good is retried every pass, and the sync card only says that job changes are waiting, not which job. If every job is refused, each edited one costs a request per pass.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` 2457 tests, 0 fail, 1 ignored; offline website suite 629/629 of 665 files (35 need the live services, 1 a file that isn't here); page gates 28/28. With the old stop-on-refusal put back, 2 of the 7 tests then written fail. NOT seen failing: the eighth, about the signed price. That the sync uses the holder is checked by reading its source, not by running it.
+- **Lint:** no result, stopped after 25 minutes.
+- **Refused:** `git cherry-pick` of the three commits on `fix/r111-r115-tested`. Not worked around.
+- **Not checked:** a phone, a browser, the live database, real Stripe, Square or mail.
+
+## 2026-12-16, 1:15, work cycle: a lost answer to a card charge, and who is on the clock on other phones (44ae10bd; a90, a685, LiveClocksTest, r117)
+- **Saved card, office:** a browser reports a lost answer like a request that never left. The page said "not charged" and went on to ask the customer for the same money. It now says it is not known, and stops. Nobody could reach it yet (saved cards are off).
+- **Two phones, one person:** a shift reaches the cloud only when it ends. Phones now also say which clocks run on them, on every sync when that changes, else every 30 minutes. Clocking in asks first when that person runs on another phone. Office, Time tab: "Working now", with marks for the same person twice, over 14 hours, and a silent phone.
+- **Why a separate table:** running shifts in `time_entries` would reach pay, reports and alerts that all expect a finished shift. `open_clocks` is a notice board; nobody is paid from it.
+- **Strongest argument against:** it only warns. With no signal, an old app or no answer within 2.5 seconds the second clock starts as before, and the overlap is marked afterwards. Clocking in can take up to 2.5 seconds longer on a bad signal.
+- **Existing test touched:** a90 expected a broken connection to count as "not charged". That was the fault itself, so that check is turned round, and cases for a gateway timeout and a cut-off answer were added.
+- **Tests, on the final code:** offline website suite 630/630 of 666 files (35 need the live services, 1 a file that isn't here), page gates 28/28, `./gradlew testDebugUnitTest` BUILD SUCCESSFUL. An earlier Android run failed in the compiler because two builds ran at once; run alone it passed. NOT seen failing with the old code: the new cases in a90, a685, LiveClocksTest.
+- **Checked by reading only:** r117 (no Postgres here), that the sync sends the list, that the clock-in button asks first.
+- **Refused:** `sed` on a file. The Edit tool was used instead, as the shift's rules say.
+- **Not checked:** a phone, a browser, the live database, lint (not tried). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 1:45, work cycle: new jobs from the customer list are priced, and a customer list worth the name (CustomerBookTest)
+- **Fault, app, live, prices:** the "+" on the Customers screen built a bare `Job()`: 0% markup, no labour, no minimum charge, $20 a foot for gates. Found while reading that screen for the next item. `newPricedJob` is now the one place a job started on the phone gets its prices.
+- **Customer list:** search (the job list's own rule, over all of a customer's jobs), call, and a page per customer with numbers, emails, call, text, new job, still owed, jobs and their notes. Which jobs are one customer's is the office's rule, in Kotlin (`CustomerBook.kt`); what only looks the same is shown apart and not counted. "Still owed" is the home screen's rule and only for who may see money.
+- **Dialling:** two numbers in one box were dialled as one. `dialable` picks the first, for every Call and Text button in the app.
+- **Strongest argument against:** the rule for one customer now exists twice, in JavaScript and in Kotlin, held together only by the same test cases on both sides. Two jobs with the same name, one with a number and one without, are two rows, linked under "Maybe the same customer".
+- **Existing tests touched:** a25, a245 and a252 read the pricing lines inside `createJob`; those lines moved to `newPricedJob`, so the tests look there. No expected result changed.
+- **Tests, on the final code:** 13 in CustomerBookTest; `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 630/630 of 666 files (35 need the live services, 1 a file that isn't here); page gates 28/28. NOT seen failing with the old code: the pricing test calls a function that did not exist before.
+- **Not checked:** a phone, the screen by eye, lint (not tried). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, about 2:15, independent review of the night: no shift is lost to the question about other phones (ClockInGateTest)
+- **Fault, app, pay, from b029ac3b, never released:** Clock In waits up to 2.5 seconds for the other phones' answer. The wait belonged to the screen, so leaving the job in that time cancelled it and no shift was written. A second question also overwrote the first, so a foreman starting two people quickly left one off the clock.
+- **Fix:** `ClockInGate` finishes what was tapped even when the screen closes, queues the questions, and ignores a second tap for the same person. The button says "Clocking in…" while it waits.
+- **Strongest argument against:** somebody who leaves before the answer is never asked, so their hours can still sit on two phones. The office marks that ("On the clock twice"); a lost shift shows nowhere.
+- **Also:** a double tap on "new job" in the job list is one job. No test of its own.
+- **Read, nothing to fix found:** 18fcf19c, 44ae10bd, b38ba882 and the r117 file.
+- **Tests:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, offline website suite 630/630 of 666 files (35 need the live services, 1 a file that isn't here), page gates 28/28. Seen failing with the fix taken out: the test about leaving the screen. Not seen failing: the other four.
+- **Refused:** `./gradlew :app:lintDebug`, so there is still no lint result.
+- **Not checked:** a phone, the screen by eye, r117 on Postgres. No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 2:25, work cycle: photos and documents added to a job in the office (a686)
+- **Added:** job sheet, Photos & documents. A photo is made smaller, stored, and then gets its `job_photos` row, which is what the phones look for. A second try goes on where the first stopped, under the same id, so a lost answer makes no second copy. Files stay with the job they were picked for when another job is opened. A document has no row, because every phone shows a row as a picture.
+- **Faults found there, live, fixed:** the final sign-off was never listed; a folder that could not be read looked empty; the list stopped at 100 files of a kind.
+- **Strongest argument against:** deleting a document is for good, with only a question before it. The photo kind is picked before the files, so a mixed batch gets one label, and the office cannot change a label afterwards.
+- **Existing tests touched:** a28 pinned the list of folders exactly; it pins the longer list now. a312 and a523 got the page's new helpers, and a312 answers six folders instead of four. No expected result changed.
+- **Tests, on the final code:** offline website suite 631/631 of 667 files (35 need the live services, 1 a file that isn't here), page gates 28/28. Android not run: no Kotlin changed. NOT seen failing with the old code: the three faults.
+- **Not checked:** a browser, a real upload, a phone receiving one, the storage rules (read in the SQL files only). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 2:37, work cycle: lead sources from a list, and a close rate per source (LeadSourcesTest)
+- **Why:** the phone's lead source was free text while the office has a list, so "yard sign" and "Yard sign" were two sources in the phone's report. That report also showed wins only: a source that brings quotes and no work was not there at all.
+- **How:** the same stored English words as the office, held together by a test that reads the office's list. The report's rows add up to its own "quotes sent" and "jobs won".
+- **Strongest argument against:** the list exists twice, in JavaScript and in Kotlin. The phone's rate and the office's can differ, because they decide differently when a quote went out.
+- **Existing test touched:** a191 pinned the old line that counted wins from the jobs in the chosen dates. It pins the new call with the same jobs. No expected result changed.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, with the 4 new tests; offline website suite 631/631 of 667 files. Page gates not run again: no website file changed after the last run. NOT seen failing with the old code: the new tests call functions that did not exist.
+- **Not checked:** a phone, the list and the report by eye, lint (not tried). No native speaker has read the new Spanish and French; most of those words are the office's.
+
+## 2026-12-16, 3:00, work cycle: a week on the phone's schedule, with who is where (WeekPlanTest)
+- **Why:** asked for, and the phone had only a list and a month of dots. Neither says who goes where tomorrow.
+- **How:** the rules are in `WeekPlan.kt`, without a screen, so they are tested. Extra crew are only on the server, so the screen says what it does not know: until they are read, no job is called empty and no person free.
+- **Also fixed:** a job the customer declined kept its day in the list and the month.
+- **Strongest argument against:** "More work than fits" goes by the estimated hours, and a job nobody estimated counts as four. With an hour let go, a real clash of two unestimated jobs shows only as "On more than one job".
+- **Existing test touched:** BackKeepsYourPlaceTest looked for `monthView`, which is `view` now; it also checks the week. The rule is the same.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0, with the 16 new tests; offline website suite 631/631 of 667 files. Page gates not run: no website file changed. NOT seen failing with the old code.
+- **Not checked:** a phone, the screen by eye, lint (not tried). That the view model asks the server at the right moments is checked by reading only. No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 3:15, work cycle: the office's documents open on the phones (JobDocumentsTest)
+- **Why:** since 2:25 the office can add a permit or a plan to a job, and the people who need it in the yard could not see it.
+- **How:** the job's folder is listed when the job opens; no row, no SQL. Files are kept under the company and job, wiped when the phone changes hands, and deleted once the office deletes them. "Could not be checked" is said, never shown as "none".
+- **Strongest argument against:** a document with prices in it is now in front of the crew. Nothing with documents has been published yet, so the office is told before the first upload, but it is only a sentence, not a lock.
+- **Changed with it:** the chat's document row takes the fetch as an argument, so both use one row. The office hint no longer says documents show on that page only.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0, with the 6 new tests; offline website suite 631/631 of 667 files; page gates 28/28.
+- **Not checked:** a phone, a real download, opening a file in another app, the storage rules on the live database, lint (not tried). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 3:45, work cycle: a gate code the crew can read, and a second phone (a687, SiteAccessTest, r118)
+- **Why:** asked for. The code sat in the job's notes, which a company can hide from its crew, so the people at the gate could be the ones who could not read it.
+- **How:** two columns on the job and in the crew's list. A server refuses a whole job that names a column it does not have, so the phone sends them only after the server has sent them first, and the office reads them for the open job alone instead of with the job list.
+- **Strongest argument against:** it needs a database file, a website push and an app build before anybody sees it. Codes already typed into notes stay there. Once the columns are in use they must not be dropped: saves would be refused.
+- **Existing tests touched:** a33 pins the phone database at 62 now. a641 counted four places that obey the crew switches; there are five, and it also checks that the second phone obeys its switch and the gate code obeys none.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0, with the 10 new tests; all of `tests/` in the offline sandbox: 5500 tests, 0 fail, 130 skipped; page gates 28/28. SiteAccessTest shows a typed code being lost when the server's first answer is left out of the snapshot. NOT seen failing with the old code: the rest, because the fields did not exist.
+- **Refused:** running `scripts/run-offline-tests.mjs` with the sandbox preload, and `compileDebugUnitTestKotlin`. The allowed forms were used instead.
+- **Not checked:** r118 on Postgres, the 61 to 62 upgrade on a phone, a browser, the screens by eye, lint (not tried). No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 4:25, independent review of the night: the phone no longer writes an old copy of a job over a new edit (32accc1e, eb3e2be5; SiteAccessTest, FilesNeverUndoAnEditTest, QuickEditsAllStickTest)
+- **Fault, app, live, lost work:** `JobFileUploader` read all jobs once and wrote such a copy back after each file, edit clock and all. `JobDetailViewModel.update` did the same with the screen's copy on every letter typed.
+- **Fix:** only the changed field goes on, in the transaction that reads the row: `Repository.editJob`, `updateJobAtomically`, and the same for photos and change orders. A path is dropped when the row has another file by now; the file is then sent again.
+- **From tonight, never released:** a crew phone took a gate code only when the job's clock moved, so one typed before its update never came. A kept copy of a job showed the code to somebody taken off it.
+- **Strongest argument against:** nobody has reported either loss, and nothing was reproduced on a phone; both were found by reading. Several single-tap writes still use the screen's copy.
+- **Existing tests touched:** a641 asks for the stricter crew rule. OwnEditsAreNotSomebodyElsesTest counted three routes that stamp the edit clock; there are four, and it names the new one.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` exit 0 (2527 tests, 1 skipped); offline website suite 632/632 of 668 files (35 need the live services, 1 a file that isn't here); page gates 28/28. QuickEditsAllStickTest and part of FilesNeverUndoAnEditTest read the source, because Room does not run in these tests. NOT seen failing with the old code: both.
+- **Refused:** one `git grep` and one `grep`. The search tool was used instead.
+- **Not checked:** a phone, a browser, r117 and r118 on Postgres.
+
+## 2026-12-16, 5:45, work cycle: why a quote was lost, and three small leftovers (a688, LostReasonsTest, r119)
+- **Why:** asked for. A customer can write why on the quote page, but most say it on the phone or never answer, and nothing could be counted.
+- **How:** one column on the job, one list in both places, stored in English like the lead source. The office reads the column apart from the job list, and the phone sends it only after the server has sent it first, so neither can be refused a save before r119.
+- **Leftovers from the 4:30 review, fixed:** the phone's report hid every lead source while none had won a job; a document with a name like "Договор.pdf" was stored as "pdf" and no phone could open it; r118 now asks the server to reload its columns.
+- **Strongest argument against:** both the office and the phone offer to put a job in the trash right after it is marked Declined. Who says yes loses that job from the count, and the phone asks before a reason can be picked.
+- **Existing tests touched:** a649 hands the page the new read, SiteAccessTest lists the third column of the 61 to 62 upgrade, crew-chat-office has three more file names. No expected result changed. Two others (the demo's guard, the order of the job screen's sections) went red on my first layouts; the code was changed, not the tests.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL (2534 tests, 1 skipped); offline website suite 633/633 of 669 files (35 need the live services, 1 a file that isn't here); page gates 28/28. NOT seen failing with the old code: the new tests.
+- **Seen:** a230 fails when the website suite runs while Gradle writes the schema file. Run them one after the other.
+- **Not checked:** r119 on Postgres, a phone, a browser, the two new screens by eye. The report table's drawing is checked by its rules and its source only. No native speaker has read the new Spanish and French.
+
+## 2026-12-16, 5:58, same cycle, second item: who is working now, on the phone (WorkingNowTest)
+- **Why:** asked for (phone, business side 5). The office got this list earlier tonight; a manager in the field had none.
+- **How:** this phone's running clocks plus what r117's `who_is_on_the_clock` says about the others, with the office's flags. An answer that did not come is said as such; "Nobody is on the clock" appears only on a real answer. The hours screen got a permanent row under More, because it could not be opened while nothing was waiting.
+- **Strongest argument against:** nothing about other phones shows until r117 is applied and the crew's phones have the new app, so at first the list will look emptier than the yard is. The note under it says so.
+- **Existing test touched:** JobsBottomNavTest, its "account with everything" now also holds the new gate, as was done for email. No expected result changed.
+- **Tests:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, 8 new tests; offline website suite 633/633 of 669 files (35 need the live services, 1 a file that isn't here). After those, one space was added in TimeApprovalViewModel.kt and the Gradle command was run again, successful. Page gates not run again: no website file changed.
+- **Not checked:** a phone, r117 on Postgres, the card and the new row by eye, the one-minute refresh (its place in the source is tested, not its running).
+
+## 2026-12-17, 0:25, inventory, and the teardown mark that never reached a phone (TeardownReachesThePhoneTest)
+- **Inventory:** at the top of NIGHT_SHIFT.md. Baseline before any change: Android 2542 tests, 0 fail, 1 skipped; offline website suite 633/633 of 669 files; page gates 28/28.
+- **Fault, app, live, prices:** `pullFenceRuns` copied every column onto a run the phone already had, except `isTeardown`, and took the cloud's clock with it. So the phone never noticed, billed old fence as new, and sent the old mark back with its next edit of that side.
+- **Fix:** the merge is one function now, `fenceRunFromCloud`, with the missing column. Equal clocks take the cloud's copy, which repairs phones that missed the mark: an edit made on the phone always moves its clock past the stored one. The write happens in a transaction that asks again on the stored row.
+- **Strongest argument against:** equal clocks used to mean "do nothing". If some write on the phone changed a run without moving its clock, that change would now be undone at the next sync. Every write of a run in Repository.kt was read; all of them move it.
+- **Seen failing first:** with the merge moved but the column still missing, 3 of the 7 new tests failed: the footage, the repair, and the check of every column. The other 4 passed.
+- **Existing test touched:** a59 reads the merge where it lives now, and also that the fetch uses it. No expected result changed.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 633/633. Page gates not run again: no website file changed.
+- **Not checked:** a phone, the live database. The transaction is checked by reading the source, because Room does not run in these tests.
+
+## 2026-12-17, 1:20, work cycle: an edit made during a sync stays (ChangeOrderEditsTest, CloudWritesTest)
+- **Start:** an earlier cycle was cut off with a test and a stand-in for the fix in the tree. Finished here.
+- **Fault, app, live:** the fetch read all rows, then wrote them back whole one by one; the change order window did the same with the copy it had opened with. Whatever happened to the row in between was gone.
+- **Fix:** the change order's merge is one function, `changeOrderFromCloud`, run on the stored row. For the other tables the write happens only while the row is still the one that was read (`writeUnlessChanged`). The push's "needs a worker" mark sets its own columns instead of the whole shift.
+- **Decided:** feet, charge and materials are one agreement, so typing one sends all three. A customer's signature goes in with the terms they were shown, even if the office repriced the order in that moment. The same new price typed here and signed elsewhere keeps the signature.
+- **Strongest argument against:** nobody reported a loss. The window is short for the fetch, longer for an open change order.
+- **Seen failing first:** with the new wiring and the old rule, 5 of the 8 change order tests failed. CloudWritesTest was NOT seen failing.
+- **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 633/633 of 669 files (35 need the live services, 1 a file that isn't here). Page gates not run: no website file changed.
+- **Not checked:** a phone, the live database. The transactions are checked by reading the source.

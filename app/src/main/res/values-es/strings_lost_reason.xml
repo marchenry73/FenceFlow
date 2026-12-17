@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Why a quote was lost. The office's words for the same list (lost… in website/js/i18n). -->
+    <string name="field_lost_reason">Por qué se perdió</string>
+    <string name="lost_not_recorded">No registrado</string>
+    <string name="lost_price">Precio demasiado alto</string>
+    <string name="lost_other">Eligió otra empresa</string>
+    <string name="lost_later">Lo dejó para más adelante</string>
+    <string name="lost_no_answer">Sin respuesta</string>
+    <string name="lost_rules">HOA o permiso</string>
+    <string name="lost_us">Lo rechazamos nosotros</string>
+    <string name="lost_else">Otro motivo</string>
+    <string name="rep_chart_lost">Por qué se perdieron los presupuestos</string>
+    <string name="rep_lost_how">Trabajos rechazados en este período, según el motivo elegido en el trabajo, debajo de su estado. Los trabajos eliminados no se cuentan.</string>
+    <string name="rep_lost_empty">No hay trabajos rechazados en este período.</string>
+</resources>

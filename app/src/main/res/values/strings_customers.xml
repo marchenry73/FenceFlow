@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The customer list and one customer's page. -->
+<resources>
+    <string name="customers_none_match">No customer matches that.</string>
+    <string name="customers_call_person">Call %1$s</string>
+    <string name="customers_no_contact">No phone number or email yet.</string>
+    <string name="customers_still_owed">Still owed: %1$s</string>
+    <string name="customers_cancelled">Cancelled</string>
+    <string name="customers_maybe">Maybe the same customer</string>
+    <string name="customers_maybe_hint">These jobs share a name, phone or email. They are not counted above.</string>
+</resources>

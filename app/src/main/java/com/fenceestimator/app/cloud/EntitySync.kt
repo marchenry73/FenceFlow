@@ -309,6 +309,70 @@ data class CloudFenceRun(
 }
 
 /**
+ * The run this phone holds with the cloud's copy taken in, or null when there
+ * is nothing to write: the phone's copy is newer, or the two are the same.
+ *
+ * Redrawing a fence line, or correcting its footage, has to reach the crew --
+ * otherwise they build to an older drawing than the one the customer was
+ * quoted from. Last edit wins: a run redrawn on this phone and not yet pushed
+ * survives a pull landing in between.
+ *
+ * Equal clocks take the cloud's copy. Every edit here moves the clock past the
+ * stored one (clockAfter), so an equal clock means "this came from the cloud",
+ * and where the two still differ an older version of the app left a column out.
+ * That is how a phone that missed [CloudFenceRun.isTeardown] is put right.
+ *
+ * Every column the cloud carries is named. One left out never reaches a phone
+ * that already has the run, and that phone's next edit sends its old value
+ * back up (TeardownReachesThePhoneTest holds every column to this).
+ *
+ * id and jobId stay this phone's own. updatedAt is the cloud's clock, not now,
+ * or the next push would send the just-pulled copy straight back.
+ */
+internal fun fenceRunFromCloud(existing: FenceRun, row: CloudFenceRun): FenceRun? {
+    val cloudClock = row.updatedAtMillis()
+    if (cloudClock <= 0L || cloudClock < existing.updatedAt) return null
+    val merged = existing.copy(
+        label = row.label,
+        fenceType = runCatching { FenceType.valueOf(row.fenceType) }.getOrDefault(FenceType.VINYL),
+        colorOrFinish = row.colorOrFinish,
+        pointsEncoded = row.pointsEncoded,
+        gatesEncoded = row.gatesEncoded,
+        closedLoop = row.closedLoop,
+        isTeardown = row.isTeardown,
+        panelWidthFt = row.panelWidthFt,
+        panelHeightFt = row.panelHeightFt,
+        postSpacingFt = row.postSpacingFt,
+        concreteBagsPerPost = row.concreteBagsPerPost,
+        manualLinearFeet = row.manualLinearFeet,
+        manualCornerCount = row.manualCornerCount,
+        suppressedRolesCsv = row.suppressedRolesCsv,
+        sortOrder = row.sortOrder,
+        aluminumStyle = runCatching { AluminumStyle.valueOf(row.aluminumStyle) }
+            .getOrDefault(AluminumStyle.RACKABLE),
+        woodStyle = runCatching { WoodStyle.valueOf(row.woodStyle) }
+            .getOrDefault(WoodStyle.PRIVACY),
+        woodRailCount = row.woodRailCount,
+        picketWidthIn = row.picketWidthIn,
+        picketGapIn = row.picketGapIn,
+        fabricHeightFt = row.fabricHeightFt,
+        includeTopRail = row.includeTopRail,
+        includeTensionWire = row.includeTensionWire,
+        includeBarbedWireArms = row.includeBarbedWireArms,
+        includePrivacySlats = row.includePrivacySlats,
+        splitRailCount = row.splitRailCount,
+        // The cloud wins on a joint exactly as it does on the points,
+        // INCLUDING when it says '' -- that is another phone having pulled the
+        // two sides apart. `?: existing.*` is only for a server without the
+        // column: no key, which decodes as null, must not erase a joint.
+        startJoint = row.startJoint ?: existing.startJoint,
+        endJoint = row.endJoint ?: existing.endJoint,
+        updatedAt = cloudClock
+    )
+    return merged.takeIf { it != existing }
+}
+
+/**
  * The fence a company usually builds, as data. Pull-only -- see
  * [EntitySync.pullBuildTemplates] -- so this shape is only ever decoded,
  * never encoded, and needs no upsert helper of its own.
@@ -727,6 +791,44 @@ internal fun pulledSignatureStoragePath(local: ChangeOrder?, cloud: CloudChangeO
     if (local == null) return theirs
     if (local.signatureImagePath != null || local.signatureStoragePath != null) return local.signatureStoragePath
     return theirs
+}
+
+/**
+ * The cloud's copy of an order onto this phone's, or null when there is nothing
+ * to write: it changed here and has not gone up ([pullMayWriteOrder]), or the
+ * two already agree.
+ *
+ * Amounts change when extra work is repriced, and that has to reach the other
+ * phone or two people quote the same job differently. createdAt and the local
+ * signature file stay, which the cloud does not carry.
+ *
+ * @param seesCosts false for the crew view: it has neither cost column, so the
+ *   zeros in [row] are not an answer.
+ */
+internal fun changeOrderFromCloud(local: ChangeOrder, row: CloudChangeOrder, seesCosts: Boolean): ChangeOrder? {
+    if (!pullMayWriteOrder(local)) return null
+    // The server holds no signature any more and this phone's copy came FROM
+    // the server (it has a storage path): a terms edit on another device voided
+    // it. The image goes too, or ChangeOrder.isSigned keeps saying signed; and
+    // the storage path, or JobFileUploader.downloadMissing fetches it again.
+    // A signature captured here and not yet uploaded has no storage path, and
+    // is never dropped by a pull.
+    val voided = row.signedAt == null &&
+        row.signatureStoragePath.isNullOrBlank() &&
+        local.signatureStoragePath != null
+    return local.copy(
+        description = row.description,
+        additionalFeet = row.additionalFeet,
+        additionalCost = if (seesCosts) row.additionalCost else local.additionalCost,
+        materialCost = if (seesCosts) row.materialCost else local.materialCost,
+        signatureImagePath = if (voided) null else local.signatureImagePath,
+        signatureStoragePath = if (voided) null else pulledSignatureStoragePath(local, row),
+        signedAt = row.signedAt?.let { CloudTime.parseMillis(it) },
+        // Latches, as it does server-side: a null from the crew view, or a
+        // phone's copy from before the mark, never unmarks an order that was
+        // inside an accepted price.
+        inAcceptedTotal = local.inAcceptedTotal || row.inAcceptedTotal == true
+    ).takeIf { it != local }
 }
 
 /**
@@ -3496,7 +3598,7 @@ object EntitySync {
                         return@forEach
                     }
                     // A job (or run) gone mid-pass skips the row: see OrphanRows.
-                    skipIfOrphaned { repository.saveLineItemFromCloud(
+                    val isNew = skipIfOrphaned { repository.insertLineItemFromCloud(
                         EstimateLineItem(
                             syncId = row.syncId, jobId = jobId,
                             fenceRunId = resolvedRun,
@@ -3508,8 +3610,8 @@ object EntitySync {
                             isAutoGenerated = row.autoGenerated,
                             supplierUnitPrice = if (scope == MoneyScope.ALLOWED) row.supplierUnitPrice else 0.0
                         )
-                    ) } ?: return@forEach
-                    added++
+                    ) }
+                    if (isNew == true) added++
                 } else {
                     // Quantities and prices are the estimate. Not applying a change
                     // meant one phone quoting a job at a price the other phone had
@@ -3539,8 +3641,7 @@ object EntitySync {
                         supplierUnitPrice = if (scope == MoneyScope.ALLOWED) row.supplierUnitPrice else existing.supplierUnitPrice
                     )
                     if (merged != existing) {
-                        skipIfOrphaned { repository.saveLineItemFromCloud(merged) } ?: return@forEach
-                        added++
+                        if (skipIfOrphaned { repository.updateLineItemFromCloud(existing, merged) } == true) added++
                     }
                 }
             }
@@ -3631,7 +3732,7 @@ object EntitySync {
         added += mergeFieldChanges(
             cloudChanges, jobIdBySyncId, localChangesBySyncId,
             insert = { repository.recordFieldChange(it) },
-            update = { repository.updateFieldChangeFromCloud(it) }
+            update = { repository.updateFieldChangeFromCloud(localChangesBySyncId.getValue(it.syncId), it) }
         )
 
         // These four were pushed but never pulled back, so switching phones lost
@@ -3684,49 +3785,15 @@ object EntitySync {
                 ) } ?: return@forEach
                 added++
             } else {
-                // Amounts change when extra work is repriced, and that has to
-                // reach the other phone or two people quote the same job
-                // differently. copy() keeps createdAt and the local signature
-                // file path, which the cloud does not carry; the storage path
-                // is taken from the cloud only when this phone has no
-                // signature of its own (pulledSignatureStoragePath).
-                //
-                // Costs are left alone under DENIED: change_orders_crew
-                // carries neither column, so row.additionalCost/materialCost
-                // here are CloudChangeOrder's bare 0.0, not a real answer.
-                // The server holds no signature for this order any more, and
-                // this phone's copy came FROM the server (it has a storage
-                // path): that is a signature voided by a terms edit on another
-                // device, arriving. Both local pointers go with the date, or
-                // ChangeOrder.isSigned -- which reads the image path, not the
-                // date -- keeps saying signed and the old image is shown against
-                // the new terms. The storage path has to go too, or
-                // JobFileUploader.downloadMissing fetches the object again and
-                // puts the image straight back.
-                //
-                // Only when the local path came from the cloud. A signature
-                // captured here and not yet uploaded has no storage path, and is
-                // never dropped by a pull.
-                val voided = row.signedAt == null &&
-                    row.signatureStoragePath.isNullOrBlank() &&
-                    existing.signatureStoragePath != null
-                val merged = existing.copy(
-                    description = row.description,
-                    additionalFeet = row.additionalFeet,
-                    additionalCost = if (scope == MoneyScope.ALLOWED) row.additionalCost else existing.additionalCost,
-                    materialCost = if (scope == MoneyScope.ALLOWED) row.materialCost else existing.materialCost,
-                    signatureImagePath = if (voided) null else existing.signatureImagePath,
-                    signatureStoragePath = if (voided) null else pulledSignatureStoragePath(existing, row),
-                    signedAt = signedAt,
-                    // Latches, as it does server-side: a null from the crew
-                    // view, or a phone's copy from before the mark, never
-                    // unmarks an order that was inside an accepted price.
-                    inAcceptedTotal = existing.inAcceptedTotal || row.inAcceptedTotal == true
-                )
-                if (merged != existing) {
-                    skipIfOrphaned { repository.updateChangeOrderFromCloud(merged) } ?: return@forEach
-                    added++
+                // Onto the order as it is at that moment, and asked again
+                // there: somebody may have signed or repriced it since the
+                // read above.
+                val wrote = skipIfOrphaned {
+                    repository.updateChangeOrderFromCloud(existing.id) { now ->
+                        changeOrderFromCloud(now, row, seesCosts = scope == MoneyScope.ALLOWED)
+                    }
                 }
+                if (wrote == true) added++
             }
         }
         }
@@ -3886,8 +3953,7 @@ object EntitySync {
                     uploadOwed = if (existing.uploadOwed == true) false else existing.uploadOwed
                 )
                 if (merged != existing) {
-                    skipIfOrphaned { repository.updateTimeEntry(merged) } ?: return@forEach
-                    added++
+                    if (skipIfOrphaned { repository.updateTimeEntryFromCloud(existing, merged) } == true) added++
                 }
             }
         }
@@ -3980,7 +4046,7 @@ object EntitySync {
                     widthFt = row.widthFt, heightFt = row.heightFt,
                     rotationDeg = row.rotationDeg
                 )
-                if (merged != existing) { skipIfOrphaned { repository.updateSiteMarkerFromCloud(merged) } ?: return@forEach; added++ }
+                if (merged != existing && skipIfOrphaned { repository.updateSiteMarkerFromCloud(existing, merged) } == true) added++
             }
         }
 
@@ -4283,69 +4349,14 @@ object EntitySync {
                     )
                 ) } ?: return@forEach
                 added++
-            } else if (row.updatedAtMillis() > existing.updatedAt) {
-                // Redrawing a fence line, or correcting its footage, has to
-                // reach the crew -- otherwise they build to an older drawing
-                // than the one the customer was quoted from.
-                //
-                // Gated last-edit-wins: a run redrawn on this phone and not
-                // yet pushed must survive a pull landing in between, or the
-                // scope the crew is about to build from reverts under them.
-                //
-                // copy() names only what the cloud carries, which is now the
-                // whole specification. It used to carry the outline and nothing
-                // else, so a run arrived elsewhere with the default spec for its
-                // fence type and the two phones computed different takeoffs.
-                //
-                // jobId is still not named: the run stays attached to the job
-                // this device resolved it to. updatedAt is stamped to the
-                // cloud's own clock, not to now -- otherwise the very next
-                // push would see its own just-pulled copy as newer and send
-                // it straight back up.
-                val merged = existing.copy(
-                    label = row.label,
-                    fenceType = fenceType,
-                    colorOrFinish = row.colorOrFinish,
-                    pointsEncoded = row.pointsEncoded,
-                    gatesEncoded = row.gatesEncoded,
-                    closedLoop = row.closedLoop,
-                    panelWidthFt = row.panelWidthFt,
-                    panelHeightFt = row.panelHeightFt,
-                    postSpacingFt = row.postSpacingFt,
-                    concreteBagsPerPost = row.concreteBagsPerPost,
-                    manualLinearFeet = row.manualLinearFeet,
-                    manualCornerCount = row.manualCornerCount,
-                    suppressedRolesCsv = row.suppressedRolesCsv,
-                    sortOrder = row.sortOrder,
-                    aluminumStyle = runCatching { AluminumStyle.valueOf(row.aluminumStyle) }
-                        .getOrDefault(AluminumStyle.RACKABLE),
-                    woodStyle = runCatching { WoodStyle.valueOf(row.woodStyle) }
-                        .getOrDefault(WoodStyle.PRIVACY),
-                    woodRailCount = row.woodRailCount,
-                    picketWidthIn = row.picketWidthIn,
-                    picketGapIn = row.picketGapIn,
-                    fabricHeightFt = row.fabricHeightFt,
-                    includeTopRail = row.includeTopRail,
-                    includeTensionWire = row.includeTensionWire,
-                    includeBarbedWireArms = row.includeBarbedWireArms,
-                    includePrivacySlats = row.includePrivacySlats,
-                    splitRailCount = row.splitRailCount,
-                    // The cloud wins on a joint exactly as it does on the
-                    // points, INCLUDING when it says '' -- that is another
-                    // phone having pulled the two sides apart, and the whole
-                    // reason the column is text rather than a nullable uuid.
-                    //
-                    // `?: existing.*` is not a fallback for a blank, it is the
-                    // one case where the cloud has not spoken at all: a server
-                    // without the column (supabase_a32_join_runs.sql still
-                    // unapplied) returns no key, that decodes as null, and
-                    // this phone's own joint must survive it rather than be
-                    // erased by a column that does not exist yet.
-                    startJoint = row.startJoint ?: existing.startJoint,
-                    endJoint = row.endJoint ?: existing.endJoint,
-                    updatedAt = row.updatedAtMillis()
-                )
-                if (merged != existing) { skipIfOrphaned { repository.updateFenceRunFromCloud(merged) } ?: return@forEach; added++ }
+            } else if (fenceRunFromCloud(existing, row) != null) {
+                // Asked again on the stored row, in the transaction that writes
+                // it: [existing] was read before the loop, and a side redrawn
+                // since then must not be put back.
+                val written = skipIfOrphaned {
+                    repository.updateFenceRunFromCloud(existing.id) { now -> fenceRunFromCloud(now, row) }
+                }
+                if (written == true) added++
             }
         }
         return added
@@ -4603,6 +4614,7 @@ object EntitySync {
                 // The cloud is newer, so take its caption and its removal --
                 // but never its file path, which is this device's own.
                 repository.updatePhotoFromCloud(
+                    existing,
                     existing.copy(
                         kind = kind,
                         caption = row.caption,
@@ -4823,12 +4835,9 @@ object EntitySync {
         }
         for ((entry, _) in blockedLocally) {
             if (entry.syncBlockedReason != TimeEntrySyncBlock.NEEDS_WORKER.name) {
-                repository.updateTimeEntry(
-                    entry.copy(
-                        syncBlockedReason = TimeEntrySyncBlock.NEEDS_WORKER.name,
-                        syncBlockedAt = entry.syncBlockedAt ?: System.currentTimeMillis(),
-                        syncBlockedDetail = NEEDS_WORKER_DETAIL
-                    )
+                repository.markTimeEntrySyncBlocked(
+                    entry.id, TimeEntrySyncBlock.NEEDS_WORKER.name,
+                    entry.syncBlockedAt ?: System.currentTimeMillis(), NEEDS_WORKER_DETAIL
                 )
             }
         }
@@ -4840,7 +4849,7 @@ object EntitySync {
                 entry to jobSyncId
             } else {
                 val cleared = entry.copy(syncBlockedReason = null, syncBlockedAt = null, syncBlockedDetail = null)
-                repository.updateTimeEntry(cleared)
+                repository.clearTimeEntrySyncBlock(entry.id)
                 cleared to jobSyncId
             }
         }

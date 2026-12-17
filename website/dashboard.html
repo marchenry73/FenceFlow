@@ -3457,6 +3457,16 @@
     </div>
 
     <div id="tab-time" style="display:none">
+      <!-- Above the filter: this is about right now, whatever range is picked.
+           Hidden until the database can answer (supabase_r117). -->
+      <div class="panel" id="workingNow" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 data-t="workNowHead">Working now</h2>
+          <button class="btn btn-grey" id="workingNowRefresh" type="button" style="min-height:44px" data-t="workNowRefresh">Check again</button>
+        </div>
+        <div id="workingNowRows" aria-live="polite"></div>
+        <p class="sub" style="margin-top:8px" data-t="workNowNote">Only phones with the newest app are listed, and a phone without a signal shows late.</p>
+      </div>
       <!-- ONE FILTER BAR FOR THE WHOLE TAB.
            Until 21 October 2026 this tab had no filter anywhere: it was a
            lifetime worksheet, every shift the company had ever logged, three
@@ -3958,6 +3968,13 @@
             <p class="sub" data-t="bizSourceSub">From "How did they find us?" on each job. Spacing and capitals are ignored, so "Website" and "website" are one source.</p>
             <div id="bizSourceTable"></div>
             <p class="sub" id="bizSourceNote" style="margin:8px 0 0"></p>
+          </div>
+
+          <div class="panel" id="bizLostPanel" style="display:none">
+            <div class="biz-head"><h2 data-t="bizLostHead">Why quotes were lost</h2>
+              <button class="btn btn-sm btn-grey" id="bizLostCsv" data-t="repExportCsvBtn">Export CSV</button></div>
+            <p class="sub" data-t="bizLostSub">Quotes delivered in this period whose job is now Declined, by the reason picked beside the job's status. Jobs you deleted are not counted.</p>
+            <div id="bizLostTable"></div>
           </div>
 
           <div class="panel">
@@ -4973,6 +4990,15 @@
         <div><label data-t="jobLabelReferral" for="j_referral_source">How they found us</label><select id="j_referral_source"></select>
           <input id="j_referral_other" style="display:none;margin-top:6px" data-t="refOtherPh" placeholder="Where did they hear about you?"></div>
       </div>
+      <!-- Shown by loadJobAccess(), once the database has answered that it
+           keeps these two (r118). -->
+      <div class="row2" id="j_access_row" style="display:none">
+        <div><label data-t="jobLabelSiteAccess" for="j_site_access">Getting in: gate code, dogs, call first</label><input id="j_site_access" autocomplete="off" aria-describedby="j_site_access_hint">
+          <p class="sub" id="j_site_access_hint" style="margin:4px 0 0" data-t="jobSiteAccessHint">The crew on this job can always see this.</p></div>
+        <div><label data-t="jobLabelSecondPhone" for="j_second_phone">Second phone</label><input id="j_second_phone" autocomplete="off">
+          <a class="btn btn-sm btn-grey" id="j_call_second" style="display:none;text-decoration:none;margin-top:6px" data-t="jobCallSecondBtn">Call the second phone</a></div>
+      </div>
+      <p class="sub" id="j_access_unread" role="status" style="display:none;margin:6px 0 0" data-t="jobAccessUnread">The gate code and second phone could not be read. Close the job and open it again.</p>
       <label data-t="jobLabelNotes" for="j_notes">Notes</label><textarea id="j_notes"></textarea>
     </div>
 
@@ -5013,8 +5039,22 @@
       <div class="msg" id="jobRunsMsg"></div>
       <div id="jobRuns"></div></div>
     <div class="panel"><h2 data-t="jobSecPhotos">Photos &amp; documents</h2>
-      <p class="sub" data-t="jobPhotosBody" style="margin:0 0 8px">What the crew photographed on site, the signed
-        signature, and the survey the fence was drawn on — straight from the phones.</p>
+      <p class="sub" data-t="jobPhotosBody" style="margin:0 0 8px">Photos, signatures and the survey from the phones, and what you add here.</p>
+      <div id="jobFilesAdd" style="display:none;margin:0 0 12px">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+          <div style="flex:1 1 150px;max-width:240px"><label for="jobFilesKind" data-t="jobFilesKind">Photos show</label>
+            <select id="jobFilesKind" style="min-height:44px">
+              <option value="JOBSITE" data-t="jobFilesSite">The site</option>
+              <option value="BEFORE" data-t="jobPhotoBefore">Before</option>
+              <option value="AFTER" data-t="jobPhotoAfter">After</option>
+            </select></div>
+          <button class="btn btn-sm btn-grey" id="jobFilesBtn" type="button" data-t="jobFilesBtn" style="min-height:44px">Add photos or documents</button>
+          <button class="btn btn-sm btn-grey" id="jobFilesRetry" type="button" style="display:none;min-height:44px"></button>
+        </div>
+        <input type="file" id="jobFilesInput" multiple hidden>
+        <p class="sub" data-t="jobFilesHint" style="margin:8px 0 0">Photos also reach the phones on their next sync. The crew on this job can open the documents on their phones, so leave out anything with prices they should not see.</p>
+        <div class="msg" id="jobFilesMsg" role="status" style="overflow-wrap:anywhere"></div>
+      </div>
       <div id="jobPhotos" class="empty"><span data-t="jobPhotosLoading">Loading…</span></div>
       <button class="btn btn-sm btn-grey" id="jobPhotosMailBtn" type="button" style="display:none;margin-top:12px;min-height:44px"></button>
       <div class="msg" id="jobPhotosMsg" role="status"></div>
@@ -5075,6 +5115,8 @@
           <option value="DRAFT" data-t="jobOptDraft">Draft</option><option value="SENT" data-t="jobOptSent">Sent</option>
           <option value="ACCEPTED" data-t="jobOptAccepted">Accepted</option><option value="COMPLETED" data-t="jobOptCompleted">Completed</option>
           <option value="DECLINED" data-t="jobOptDeclined">Declined</option></select></div>
+        <!-- Shown by showLostReason(): on a declined job, once the database keeps it (r119). -->
+        <div id="j_lost_row" style="display:none"><label data-t="jobLabelLostReason" for="j_lost_reason">Why it was lost</label><select id="j_lost_reason"></select></div>
         <div><label data-t="jobLabelScheduledDate" for="j_scheduled_date">Scheduled date</label><input id="j_scheduled_date" type="date"></div>
         <div><label data-t="jobLabelEstHours" for="j_estimated_duration_hours">Estimated hours</label><input id="j_estimated_duration_hours" type="number" step="0.5"></div>
         <div><label data-t="jobLabelAssignedCrew" for="j_assigned_employee_id">Assigned crew</label><select id="j_assigned_employee_id"></select>
@@ -6128,6 +6170,8 @@ import { buildCancelEmail } from './js/lib/cancel-email.mjs';
 import { soldCosts, profitStatement, keyPoints, keyPointsHtml, statementHtml, mastheadHtml, pageRule } from './js/lib/report-face.mjs';
 import { createLettingGo, endedNoticeHtml } from './js/lib/letting-go.mjs';
 import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
+import { asItems, sendItem, documentName } from './js/lib/job-files.mjs';
+import { LOST_REASONS, lostLabelKey, lostRows } from './js/lib/lost-reasons.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -6275,7 +6319,7 @@ function langRepaintersFor(tab){
     case 'prod':       return [renderProduction];
     case 'materials':  return [renderProcurement];
     case 'crew':       return [renderEmployees, renderCrewAvailability, renderAccessRequests];
-    case 'time':       return [renderTime];
+    case 'time':       return [renderTime, loadWorkingNow];
     case 'reports':    return [renderReports, renderCycles, renderCosting, renderAudit, renderAging];
     case 'automation': return [renderAutomation];
     case 'mail':       return [repaintMailForLang];
@@ -10742,6 +10786,23 @@ async function loadQuoteDeclines(){
   }
 }
 
+/* Job id -> why it was lost, for the jobs that say so. null until the database
+   keeps it (r119): read apart from the job list, because one column it does not
+   have yet refuses the whole list. After a failed read the last answer stays. */
+let lostReasons = null;
+async function loadLostReasons(){
+  if (!hasPerm('EDIT_JOBS')) return { error: null };
+  try {
+    const res = await pagedRows(() => db.from('jobs').select('id, lost_reason').neq('lost_reason', ''));
+    if (!res.error) lostReasons = new Map((res.data || []).map(r => [String(r.id), r.lost_reason]));
+    return String(res.error?.code) === '42703' ? { error: null } : { error: res.error };
+  } catch (e) {
+    console.warn('loadLostReasons failed:', e);
+    return { error: { message: String(e?.message || e) } };
+  }
+}
+const lostReasonOf = j => (lostReasons && lostReasons.get(String(j.id))) || '';
+
 async function loadAll(){
   const checkoutNote = await settleAfterCheckout();
   const service = await checkService();
@@ -10836,6 +10897,7 @@ async function loadAll(){
   const crewAccessLoad = loadJobCrewAccess();
   const cancelAsksLoad = loadCancelRequests();
   const quoteDeclinesLoad = loadQuoteDeclines();
+  const lostReasonsLoad = loadLostReasons();
 
   const [j,e,r,i,x,p,o,tm,c,ti,mf,se,pay,fc,fjp] = await Promise.all([
     q('jobs', null, JOB_COLUMNS), q('employees'), q('fence_runs'),
@@ -10949,6 +11011,7 @@ async function loadAll(){
   const declinesRead = await quoteDeclinesLoad;
   reportLoadIssue('lwDeclines', declinesRead);
   quoteDeclines = declinesRead.data || [];
+  reportLoadIssue('lwLostReasons', await lostReasonsLoad);
 
   fieldChanges = fc && !fc.error ? (fc.data || []) : [];
   failedJobPayments = fjp && !fjp.error ? (fjp.data || []) : [];
@@ -11201,7 +11264,7 @@ async function loadAll(){
   // ensureItemsForJobs (inside renderProcurement) has topped up the items
   // this buy list has to total completely.
   renderProcurement();
-  renderTime(); renderCycles(); renderCatalog(); renderReports(); renderTiers(); renderCosting(); renderAudit(); renderAging();
+  renderTime(); loadWorkingNow(); renderCycles(); renderCatalog(); renderReports(); renderTiers(); renderCosting(); renderAudit(); renderAging();
   // Every data tab has just been drawn in the current language, so nothing a
   // language change marked stale still needs repainting (repaintTabForLang).
   dataPainted = true;
@@ -14305,6 +14368,7 @@ $('payRecOpen').addEventListener('click', openPayRec);
 $('payRecSave').addEventListener('click', savePayRec);
 $('payRecCancel').addEventListener('click', resetPayRec);
 $('timeAddBtn').addEventListener('click', openAddTime);
+$('workingNowRefresh').addEventListener('click', loadWorkingNow);
 $('addTimeSave').addEventListener('click', saveAddTime);
 $('addTimeClose').addEventListener('click', closeAddTime);
 $('addTimeCancel').addEventListener('click', closeAddTime);
@@ -15905,6 +15969,37 @@ async function signOffClean(pool){
     ? tr('timeSignPartial', done, list.length) + ' ' + refused.join(' / ')
     : tr('timeSignAllOk', done), refused.length ? 'err' : 'ok');
   renderTime();
+}
+
+/* Who is on the clock right now, on any phone (supabase_r117). A shift itself
+   only reaches the cloud when it ends. No answer hides the list: an old one
+   would say somebody is working who went home. */
+async function loadWorkingNow(){
+  const box = $('workingNow');
+  let rows = null;
+  if (canCorrectTime()) {
+    try {
+      const { data, error } = await db.rpc('who_is_on_the_clock');
+      if (!error) rows = data || [];
+    } catch (e) { /* no signal: hidden, as above */ }
+  }
+  box.style.display = rows ? '' : 'none';
+  if (rows) $('workingNowRows').innerHTML = workingNowHtml(rows, Date.now());
+}
+
+function workingNowHtml(rows, now){
+  if (!rows.length) return `<p class="sub">${esc(tr('workNowEmpty'))}</p>`;
+  const time = v => d(v).toLocaleString(dateLocale(), { weekday:'short', hour:'numeric', minute:'2-digit' });
+  return rows.map(r => {
+    const mins = Math.max(0, Math.floor((now - d(r.started_at).getTime()) / 60000));
+    const pill = text => ` <span class="pill no">${esc(text)}</span>`;
+    const twice = rows.filter(x => x.employee_sync_id === r.employee_sync_id).length > 1;
+    // A phone says its clocks again every half hour; two hours is a silent one.
+    const quiet = now - d(r.seen_at).getTime() > 2 * 3600000;
+    return `<div style="padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere">
+      <div><b>${esc(r.employee_name || '—')}</b> · ${esc(r.job_name || '—')}${twice ? pill(tr('workNowTwice')) : ''}${mins > 14 * 60 ? pill(tr('workNowLong')) : ''}</div>
+      <div class="sub">${esc(time(r.started_at))} · ${esc(tr('workNowFor', Math.floor(mins / 60), mins % 60))}${quiet ? ' · ' + esc(tr('workNowQuiet', time(r.seen_at))) : ''}</div></div>`;
+  }).join('');
 }
 
 async function renderTime(){
@@ -20866,6 +20961,7 @@ function repBizFilterOptions(){
   $('repBizApply').addEventListener('click', () => renderReports());
   $('repBizCompare').addEventListener('change', () => renderBizReport());
   $('bizSourceCsv').addEventListener('click', () => bizTableCsv('bizSourceTable'));
+  $('bizLostCsv').addEventListener('click', () => bizTableCsv('bizLostTable'));
   $('bizTypeCsv').addEventListener('click', () => bizTableCsv('bizTypeTable'));
   $('bizLabourCsv').addEventListener('click', () => bizTableCsv('bizLabourTable'));
   $('bizProfitCsv').addEventListener('click', () => bizTableCsv('bizProfitTable'));
@@ -21202,6 +21298,29 @@ async function bizRender(seq){
                { label: tr('bizColWon'), value: String(r.won) }, { label: tr('bizColWinRate'), value: bizPct(r.winRate), total: true }],
         rowsTitle: tr('repXpJobsRowsTitle'), rows: bizJobRows(r.jobs, seeMoney ? (j => money(contractOf(j))) : null) }) });
     $('bizSourceNote').textContent = src.leadsTotal ? tr('bizSourceFoot', src.leadsNoSource, src.leadsTotal) : '';
+  }
+
+  // ---- C2. why quotes were lost -------------------------------------------
+  // Not before there is a reason to pick: it would be a table of "Not recorded".
+  $('bizLostPanel').style.display = lostReasons ? '' : 'none';
+  if (lostReasons) {
+    const words = new Map(quoteDeclines.map(c => [String(c.job_sync_id), c.reason || '']));
+    const wordsOf = j => words.get(String(j.sync_id)) || '';
+    const lost = H.delivered.filter(j => j.status === 'DECLINED');
+    const name = r => r.kind === 'none' ? tr('lostNotRecorded') : r.kind === 'customer' ? tr('lostCustomerWords') : lostReasonLabel(r.reason);
+    const share = r => r.jobs.length / lost.length * 100;
+    const value = r => r.jobs.reduce((s, j) => s + Number(contractOf(j) || 0), 0);
+    const cols = [
+      { k: 'why', label: tr('bizColReason'), html: r => esc(name(r)), csv: name, sort: r => name(r).toLowerCase() },
+      { k: 'n', label: tr('bizColLostQuotes'), num: true, html: r => String(r.jobs.length), csv: r => r.jobs.length, sort: r => r.jobs.length },
+      { k: 'share', label: tr('bizColShare'), num: true, html: r => esc(bizPct(share(r))), csv: r => share(r).toFixed(1), sort: share }
+    ];
+    if (seeMoney) cols.push({ k: 'value', label: tr('bizColLostValue'), num: true, html: r => money(value(r)), csv: r => value(r).toFixed(2), sort: value });
+    bizDrawTable('bizLostTable', { cols, rows: lostRows(lost, lostReasonOf, wordsOf), key: 'n', name: 'lost-quotes.csv',
+      empty: tr('bizNone'),
+      onRow: r => showExplain({ title: name(r), value: String(r.jobs.length), how: tr('bizLostXpHow'),
+        rowsTitle: tr('repXpJobsRowsTitle'),
+        rows: bizJobRows(r.jobs, seeMoney ? (j => money(contractOf(j))) : null, j => wordsOf(j) || j.address || '') }) });
   }
 
   // ---- D. fence types -----------------------------------------------------
@@ -22432,11 +22551,34 @@ function vinylDefaultTemplatePayload(existing, fallback, raw){
 }
 
 /* ---------- job detail ---------- */
-const J_TEXT=['customer_name','phone','address','email','referral_source','notes','hoa_name','hoa_email','permit_number','locate_ticket_no','materials_note'];
+const J_TEXT=['customer_name','phone','address','email','referral_source','notes','hoa_name','hoa_email','permit_number','locate_ticket_no','materials_note','site_access','second_phone'];
 const J_NUM=['tax_rate_percent','markup_percent','discount_percent','minimum_job_charge',
              'labor_rate_per_ft','labor_flat_fee','minimum_labor_charge',
              'estimated_duration_hours','deposit_amount'];
-const J_SEL=['status','payment_status','hoa_approval_status','permit_status','materials_status','job_type'];
+const J_SEL=['status','payment_status','hoa_approval_status','permit_status','materials_status','job_type','lost_reason'];
+
+/** A stored reason in the office's language; one not on the list as it is. */
+function lostReasonLabel(v){
+  const k = lostLabelKey(v);
+  return k ? tr(k) : String(v || '').trim();
+}
+
+/** Before the boxes are filled: a select answers '' for a value it has no
+    option for, and the next Save would write that over the real one. */
+function fillLostReason(j){
+  const cur = lostReasonOf(j);
+  // Put on the row for J_SEL; the job list does not select it (loadLostReasons).
+  Object.assign(j, { lost_reason: cur });
+  const known = !cur || LOST_REASONS.some(([stored]) => stored === cur);
+  $('j_lost_reason').innerHTML = [['', tr('lostNotRecorded')], ...LOST_REASONS.map(([stored, k]) => [stored, tr(k)]),
+    ...(known ? [] : [[cur, lostReasonLabel(cur)]])]
+    .map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join('');
+}
+
+/** Follows the status box, so the reason can be picked with the no itself. */
+function showLostReason(){
+  $('j_lost_row').style.display = lostReasons && $('j_status').value === 'DECLINED' ? '' : 'none';
+}
 
 /**
  * The lead sources the office offers, as the exact text that gets stored.
@@ -24036,15 +24178,18 @@ let jobPhotosSeq = 0;
 
 /* Which photos can be emailed to the customer, and which are ticked:
    {sid, rows: Map(path -> its job_photos row), ticked: Set(path), busy}.
-   Null while that is not known, or for somebody who cannot send mail; the
-   strip then shows no tick boxes. */
+   Null while that is not known, or for somebody who can neither send mail nor
+   change a job's photos. Tick boxes are for mail only. */
 let jobPhotoPick = null;
+
+/* Who may add a photo or a document, and take one off again. */
+const mayChangeFiles = () => hasPerm('EDIT_JOBS');
 
 /* The photos on screen that may be sent. One removed on a phone keeps its file
    in the folder, so it is still in the strip, but it is never offered. */
 function photosToSend(){
   const p = jobPhotoPick;
-  if (!p || !jobPhotos || jobPhotos.state !== 'ok' || p.sid !== jobPhotos.sid) return [];
+  if (!canUseMail || !p || !jobPhotos || jobPhotos.state !== 'ok' || p.sid !== jobPhotos.sid) return [];
   return jobPhotos.files.filter(f => f.kind === 'photo' && !(p.rows.get(f.path) || {}).deleted_at);
 }
 
@@ -24068,15 +24213,34 @@ function paintJobPhotos(){
     return;
   }
   const KIND_LABEL={photo:tr('jobFilePhoto'), signature:tr('jobFileSignature'), survey:tr('jobFileSurvey'),
-                    'change-order':tr('jobFileCoSignature')};
+                    'change-order':tr('jobFileCoSignature'), 'final-sign-off':tr('jobFileSignOff')};
   const PHOTO_LABEL={BEFORE:tr('jobPhotoBefore'), AFTER:tr('jobPhotoAfter')};
   const sendable=new Set(photosToSend().map(f=>f.path));
+  const mayChange=mayChangeFiles();
+  const small=(attr,path,text,name)=>'<button class="btn btn-sm btn-grey" type="button" '+attr+'="'+esc(path)+
+    '" aria-label="'+esc(text+' · '+name)+'" style="min-height:44px;width:100%;margin-top:4px">'+esc(text)+'</button>';
   box.className='';
-  box.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:10px">'+
+  box.innerHTML=(p.missed?'<div class="sub" style="margin:0 0 8px">'+esc(tr('jobFilesSomeMissing'))+'</div>':'')+
+    '<div style="display:flex;flex-wrap:wrap;gap:10px">'+
     p.files.map(f=>{
       const url=esc(f.url);
+      if(f.kind==='document'){
+        const name=documentName(f.path), ext=(/\.(\w{1,5})$/.exec(name)||[,''])[1].toUpperCase();
+        // Only the owner's login may delete a stored file (job_files_delete).
+        return '<div style="width:120px"><a href="'+url+'" target="_blank" rel="noopener" title="'+esc(name)+
+          '" style="display:block;text-decoration:none;color:inherit">'+
+          '<div aria-hidden="true" style="width:120px;height:90px;box-sizing:border-box;display:flex;align-items:center;'+
+          'justify-content:center;font-weight:700;border-radius:8px;border:1px solid var(--line);background:var(--grid)">'+
+          esc(ext||tr('jobFileDocument'))+'</div>'+
+          '<div class="sub" style="font-size:12px;margin-top:3px;overflow-wrap:anywhere">'+esc(name)+'</div></a>'+
+          (mayChange && profile.role==='OWNER' ? small('data-filedelete',f.path,tr('jobFileDelete'),name) : '')+'</div>';
+      }
       const row=(f.kind==='photo' && jobPhotoPick && jobPhotoPick.sid===p.sid && jobPhotoPick.rows.get(f.path))||{};
-      const label=row.deleted_at ? tr('jobPhotoRemoved') : PHOTO_LABEL[row.kind]||KIND_LABEL[f.kind]||f.kind;
+      const label=row.deleted_at ? tr(row.deleted_by?'jobPhotoRemovedHere':'jobPhotoRemoved')
+        : PHOTO_LABEL[row.kind]||KIND_LABEL[f.kind]||f.kind;
+      const change=mayChange && row.sync_id
+        ? small(row.deleted_at?'data-photoback':'data-photoremove',f.path,
+                tr(row.deleted_at?'jobPhotoPutBack':'jobPhotoRemove'),label) : '';
       const tick=sendable.has(f.path)
         ? '<label style="display:flex;align-items:center;gap:8px;min-height:44px;margin:0;cursor:pointer">'+
           '<input type="checkbox" data-photopick="'+esc(f.path)+'" aria-label="'+
@@ -24089,30 +24253,32 @@ function paintJobPhotos(){
         'object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--grid)">'+
         '<div class="sub" style="font-size:11px;margin-top:3px;overflow:hidden;'+
         'text-overflow:ellipsis;white-space:nowrap">'+esc(label)+
-        (f.when?' · '+new Date(f.when).toLocaleDateString(dateLocale()):'')+'</div></a>'+tick+'</div>';
+        (f.when?' · '+new Date(f.when).toLocaleDateString(dateLocale()):'')+'</div></a>'+tick+change+'</div>';
     }).join('')+'</div>';
 }
 
 async function loadJobPhotos(sid){
   const seq=++jobPhotosSeq;
   const current=()=>seq===jobPhotosSeq;
-  const settle=(state,files)=>{ if(!current()) return; jobPhotos={sid,state,files:files||[]}; paintJobPhotos(); };
+  // A folder that could not be read is not an empty one, so it is said.
+  let missed=false;
+  const settle=(state,files)=>{ if(!current()) return; jobPhotos={sid,state,missed,files:files||[]}; paintJobPhotos(); };
   settle('loading');
   try{
     const root=profile.company_id+'/'+sid;
-    const kinds=['photo','signature','survey','change-order'];
+    const kinds=['photo','document','signature','final-sign-off','survey','change-order'];
     const found=[];
     for(const kind of kinds){
-      const {data,error}=await db.storage.from('job-files').list(root+'/'+kind,{limit:100});
+      const {data,error}=await db.storage.from('job-files').list(root+'/'+kind,{limit:1000});
       if(!current()) return;
-      if(error||!data) continue;
+      if(error||!data){ missed=true; continue; }
       for(const f of data){
         if(!f.name||f.name.startsWith('.')) continue;
         found.push({kind, path:root+'/'+kind+'/'+f.name, name:f.name,
                     when:f.created_at||''});
       }
     }
-    if(!found.length){ settle('empty'); return; }
+    if(!found.length){ settle(missed?'err':'empty'); return; }
     const {data:signed,error:sErr}=await db.storage.from('job-files')
       .createSignedUrls(found.map(f=>f.path),3600);
     if(!current()) return;
@@ -24140,13 +24306,13 @@ async function loadJobPhotoPick(sid){
   jobPhotoPick = null;
   clearPhotosMsg();
   paintPhotosMailBtn();
-  if (!canUseMail || !sid) return;
-  const { data, error } = await db.from('job_photos').select('storage_path, kind, deleted_at')
+  if (!(canUseMail || mayChangeFiles()) || !sid) return;
+  const { data, error } = await db.from('job_photos').select('sync_id, storage_path, kind, deleted_at, deleted_by')
     .eq('job_sync_id', sid).order('taken_at', { ascending: false, nullsFirst: false }).limit(1000);
   if (!openJob || openJob.sync_id !== sid) return;
   // A database without the table (r51) has only the files.
   if (error && !['PGRST205', '42P01'].includes(String(error.code || ''))) {
-    msg('jobPhotosMsg', tr('jobPhotosPickErr'), 'err');
+    if (canUseMail) msg('jobPhotosMsg', tr('jobPhotosPickErr'), 'err');
     return;
   }
   const rows = (data || []).filter(r => r.storage_path);
@@ -24210,6 +24376,105 @@ async function jobPhotosMailCompose(){
     p.busy = false;
     if (jobPhotoPick === p) paintPhotosMailBtn();
   }
+}
+
+/* ---------- Adding to a job's files, and taking one off --------------------
+   What was picked is kept per job ({items, at, busy}), so looking at another
+   job meanwhile neither stops it nor loses what could not be sent: the files
+   that failed, and "Try again", are there when this job is opened again. */
+const jobFilesWork = new Map();
+const jobFilesSending = () => [...jobFilesWork.values()].some(w => w.busy);
+
+function paintJobFiles(){
+  if (!openJob) return;
+  $('jobFilesAdd').style.display = mayChangeFiles() ? '' : 'none';
+  const w = jobFilesWork.get(openJob.sync_id) || { items: [] };
+  const failed = w.items.filter(i => i.state === 'failed');
+  $('jobFilesBtn').disabled = !!w.busy;
+  $('jobFilesRetry').style.display = failed.length && !w.busy ? '' : 'none';
+  $('jobFilesRetry').textContent = tr('jobFilesRetry', failed.length);
+  if (w.busy) return msg('jobFilesMsg', tr('jobFilesSending', w.at, w.of), 'working');
+  if (!w.items.length) return msg('jobFilesMsg', '', '');
+  const done = w.items.filter(i => i.state === 'done'), photos = done.filter(i => i.photo).length;
+  const said = [];
+  if (photos) said.push(tr('jobFilesPhotosAdded', photos));
+  if (done.length > photos) said.push(tr('jobFilesDocsAdded', done.length - photos));
+  for (const i of w.items) if (i.state === 'refused') said.push(tr(i.why, i.name));
+  if (failed.length) said.push(tr('jobFilesFailed', failed.map(i => i.name).join(', '), plainError(failed[0].why)));
+  msg('jobFilesMsg', said.join(' '), done.length === w.items.length ? 'ok' : 'err');
+}
+
+/* On opening a job: yesterday's good news goes, what still has to be sent stays. */
+function openJobFiles(){
+  const w = openJob && jobFilesWork.get(openJob.sync_id);
+  if (w && !w.busy && !w.items.some(i => i.state === 'failed')) jobFilesWork.delete(openJob.sync_id);
+  paintJobFiles();
+}
+
+async function sendJobFiles(sid, items){
+  if (!mayChangeFiles() || !items.length || (jobFilesWork.get(sid) || {}).busy) return;
+  // Picking more does not throw away the ones still waiting for another try.
+  const before = ((jobFilesWork.get(sid) || {}).items || []).filter(i => i.state === 'failed' && !items.includes(i));
+  const w = { items: [...before, ...items], at: 0, of: items.length, busy: true };
+  jobFilesWork.set(sid, w);
+  const where = { companyId: profile.company_id, sid };
+  const here = () => openJob && openJob.sync_id === sid;
+  for (const item of items) {
+    w.at++;
+    if (here()) paintJobFiles();
+    await sendItem(db, where, item);
+    const p = jobPhotoPick;
+    if (item.row && p && p.sid === sid) {
+      p.rows.set(item.path, item.row);
+      // A finished photo starts ticked for the customer's email, as they all do.
+      if (item.row.kind === 'AFTER' && p.ticked.size < MAIL_LIMITS.maxAttachments) p.ticked.add(item.path);
+    }
+  }
+  w.busy = false;
+  if (!here()) return;
+  paintJobFiles();
+  if (items.some(i => i.stored)) await loadJobPhotos(sid);
+}
+
+/* A removed photo leaves every phone, and can be put back: the row is stamped,
+   the file stays. */
+async function setPhotoRemoved(path, removed){
+  const p = jobPhotoPick, row = p && p.rows.get(path);
+  if (!mayChangeFiles() || !row || !row.sync_id || row.busy || !openJob || p.sid !== openJob.sync_id) return;
+  row.busy = true;
+  clearPhotosMsg();
+  const stamp = removed ? { deleted_at: new Date().toISOString(), deleted_by: 'office dashboard' }
+    : { deleted_at: null, deleted_by: '' };
+  let why = '';
+  try {
+    const { data, error } = await db.from('job_photos').update(stamp)
+      .eq('sync_id', row.sync_id).eq('job_sync_id', p.sid).select('sync_id');
+    if (error) why = error.message;
+    else if (!data || !data.length) why = tr('jobPhotoNotThere');
+  } catch (e) { why = String((e && e.message) || e); }
+  row.busy = false;
+  if (!why) { Object.assign(row, stamp); if (removed) p.ticked.delete(path); }
+  if (jobPhotoPick !== p) return;
+  if (why) return msg('jobPhotosMsg', tr('jobFileChangeErr', plainError(why)), 'err');
+  paintJobPhotos();
+}
+
+async function deleteJobDocument(path){
+  const sid = openJob && openJob.sync_id;
+  if (!mayChangeFiles() || !sid || !path.startsWith(profile.company_id + '/' + sid + '/document/')) return;
+  if (!await ask({ title: tr('jobFileDeleteTitle', documentName(path)), body: tr('jobFileDeleteBody'),
+    confirmLabel: tr('jobFileDelete'), danger: true })) return;
+  let why = '';
+  try {
+    const { data, error } = await db.storage.from('job-files').remove([path]);
+    // A refused delete comes back as "nothing deleted", not as an error.
+    if (error) why = error.message;
+    else if (!data || !data.length) why = tr('jobFileNotDeleted');
+  } catch (e) { why = String((e && e.message) || e); }
+  if (!openJob || openJob.sync_id !== sid) return;
+  clearPhotosMsg();
+  if (why) return msg('jobPhotosMsg', tr('jobFileChangeErr', plainError(why)), 'err');
+  await loadJobPhotos(sid);
 }
 
 /* ===================== Measuring a fence off a satellite photo ===========
@@ -26539,7 +26804,9 @@ async function showJob(id){
   // Closes the free-text box, in case the job open before this one left it up.
   onReferralPick('j_');
   J_NUM.forEach(k=>{const el=$('j_'+k); if(el) el.value=openJob[k]??0;});
+  fillLostReason(openJob);
   J_SEL.forEach(k=>{const el=$('j_'+k); if(el) el.value=openJob[k]||el.options[0].value;});
+  showLostReason();
   // The title, the HOA-sent line, the opted-out date, and the paid / total /
   // priced-by readouts. See paintJobReadouts.
   paintJobReadouts();
@@ -26599,10 +26866,12 @@ async function showJob(id){
   const sid=openJob.sync_id;
   loadJobPhotos(sid);
   loadJobPhotoPick(sid);
+  openJobFiles();
   // Every field above is filled by now. What is remembered here is what tells
   // a later unsaved edit apart from the job as opened (jobSheetEdited).
   rememberJobSheetFill();
   resetPayRec();
+  loadJobAccess();
   renderJobMail();
   paintJobRuns();
 
@@ -26876,7 +27145,7 @@ function repaintJobSheetForLang(){
     renderJobHeader, renderReadiness, renderQuoteBlock, paintContactState,
     paintJobReadouts, relabelJobLeadPicker, renderJobCrewAccess, paintJobRuns,
     paintMaterialsWhen, renderJobExtras, paintCancelledNote, paintCancelRequest, paintJobPhotos,
-    paintCancelLinks,
+    paintCancelLinks, paintJobFiles,
   ];
   if (jobLedgerFor === sid) panels.push(paintJobLedger);
   if (jobFieldChangesReadFor === sid) panels.push(renderJobFieldChanges);
@@ -27046,6 +27315,41 @@ function showContactLinks(){
   show('j_call', tel && 'tel:' + tel);
   show('j_text', tel && 'sms:' + tel);
   show('j_directions', where && 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(where));
+}
+
+function showSecondPhoneLink(){
+  const a = $('j_call_second'), tel = firstPhone($('j_second_phone').value);
+  if (tel) a.href = 'tel:' + tel; else a.removeAttribute('href');
+  a.style.display = tel ? '' : 'none';
+}
+
+/* The gate code and the second phone (r118), read for the open job alone and
+   not with the job list: one column the database does not have yet refuses the
+   whole list. The boxes stay hidden, so nobody can type in them, until the job
+   has answered. They are in J_TEXT, so saving, the question about unsaved edits
+   and the one about two people on one field all work on them as on any box. */
+let jobAccessSeq = 0;
+async function loadJobAccess(){
+  const j = openJob, seq = ++jobAccessSeq, COLS = ['site_access', 'second_phone'];
+  $('j_access_row').style.display = $('j_access_unread').style.display = 'none';
+  let data = null, error = null;
+  try { ({ data, error } = await db.from('jobs').select(COLS.join(',')).eq('id', j.id).maybeSingle()); }
+  catch (e) { error = e; }
+  // Closed, another job, or opened again since: the later call fills the boxes.
+  if (seq !== jobAccessSeq || openJob !== j) return;
+  if (error || !data) {
+    // 42703: the columns are not there yet, so there is nothing to miss.
+    if (!error || String(error.code) !== '42703') $('j_access_unread').style.display = '';
+    return;
+  }
+  COLS.forEach(k => {
+    const el = $('j_' + k);
+    j[k] = data[k] ?? '';
+    el.value = j[k];
+    el.filledWith = el.value;
+  });
+  $('j_access_row').style.display = '';
+  showSecondPhoneLink();
 }
 
 /* Only what is read-only, and the status box if nobody has touched it: the
@@ -27432,13 +27736,22 @@ async function offerCardCharge(j, total, owed){
     ? self.crypto.randomUUID()
     : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
 
-  let body = {}, res = null;
+  let token = null;
   try {
     const { data: sess } = await db.auth.getSession();
+    token = sess?.session?.access_token;
+  } catch (e) {
+    // Nothing was asked of the server yet, so no money can have moved.
+    msg('jobsMsg', tr('jobChargeFailMsg', String(e && e.message || e)), 'err');
+    return false;
+  }
+
+  let body = null, res = null;
+  try {
     res = await fetch(`${SUPA_URL}/functions/v1/create-payment-link`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json',
-                 Authorization: `Bearer ${sess?.session?.access_token}` },
+                 Authorization: `Bearer ${token}` },
       body: JSON.stringify({
         jobSyncId: j.sync_id,
         amountCents: Math.round(owed * 100),
@@ -27448,12 +27761,22 @@ async function offerCardCharge(j, total, owed){
         clientChargeId: chargeId,
       }),
     });
-    body = await res.json().catch(() => ({}));
+    body = await res.json().catch(() => null);
   } catch (e) {
-    /* The request never arrived, so no money moved. Falling through to the
-       letter is safe, and is the only honest thing to offer. */
-    msg('jobsMsg', tr('jobChargeFailMsg', String(e && e.message || e)), 'err');
-    return false;
+    console.warn('offerCardCharge: no answer', e);
+  }
+
+  /* No answer is not a "no". A browser reports a request that never left and
+     an answer that got lost on the way back with the same error, and a gateway
+     that gave up waiting (5xx without our own sentence) says nothing about the
+     charge behind it. The card may have been charged, so: no letter asking for
+     the same money, and no "not charged". Not asked again here either: the
+     first try may already be on the books, and the second would then be turned
+     down as "nothing left to pay", which reads like a refusal. */
+  const noAnswer = !res || (res.ok && !body) || (res.status >= 500 && !(body && body.error));
+  if (noAnswer) {
+    msg('jobsMsg', tr('jobChargeNoAnswer'), 'err');
+    return true;
   }
 
   if (res.ok && body && body.charged) {
@@ -37406,6 +37729,24 @@ $('jobPhotos').addEventListener('change', e => {
   const box = e.target.closest('[data-photopick]');
   if (box) tickJobPhoto(box);
 });
+$('jobPhotos').addEventListener('click', e => {
+  const b = e.target.closest('[data-photoremove],[data-photoback],[data-filedelete]');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.filedelete) deleteJobDocument(d.filedelete);
+  else setPhotoRemoved(d.photoremove || d.photoback, !!d.photoremove);
+});
+$('jobFilesBtn').addEventListener('click', () => $('jobFilesInput').click());
+$('jobFilesInput').addEventListener('change', e => {
+  // Read before it is emptied: emptying is what lets the same file be picked twice.
+  const items = asItems(e.target.files, $('jobFilesKind').value);
+  e.target.value = '';
+  if (openJob) sendJobFiles(openJob.sync_id, items);
+});
+$('jobFilesRetry').addEventListener('click', () => {
+  const w = openJob && jobFilesWork.get(openJob.sync_id);
+  if (w) sendJobFiles(openJob.sync_id, w.items.filter(i => i.state === 'failed'));
+});
 $('jobQuoteMailBtn').addEventListener('click', jobQuoteMailCompose);
 $('j_email').addEventListener('input', () => { if (canUseMail && openJob) updateJobMailBtn(); });
 $('jobMailRows').addEventListener('click', e => {
@@ -37539,6 +37880,8 @@ function switchTab(name){
   // slice, so it is fetched lazily on open rather than on every loadAll --
   // the same lazy-full-history pattern renderTime() uses for the Time tab.
   if(name==='crew') renderCrewStatus().then(renderCrewProductivity);
+  // Right now is only right when it is asked now.
+  if(name==='time') loadWorkingNow();
   // "the setting option on myoffice is not matching the app... it's not
   // synching" -- the data was always there; loadSettings() just never ran,
   // buried behind three other awaits in loadAll() that any one of could
@@ -37911,6 +38254,8 @@ $('q_reapproval_resend').addEventListener('click', async ()=>{
 // ZIP" while someone is still typing, instead of as a grass lawn on the
 // customer's link.
 for (const id of ['j_phone', 'j_address']) $(id).addEventListener('input', showContactLinks);
+$('j_second_phone').addEventListener('input', showSecondPhoneLink);
+$('j_status').addEventListener('change', showLostReason);
 $('j_addr_verify').addEventListener('click', async ()=>{
   const el=$('j_addr_result');
   const addr=$('j_address').value.trim();
@@ -38655,6 +39000,7 @@ function settingsDirtyPaint(){
   }
   addEventListener('beforeunload', e => {
     if (canEdit() && (settingsIsDirty() || document.querySelector('[data-typed]'))) e.preventDefault();
+    if (jobFilesSending()) e.preventDefault();
   });
 
   /* The two mirrors. Each writes through the function that already owns the

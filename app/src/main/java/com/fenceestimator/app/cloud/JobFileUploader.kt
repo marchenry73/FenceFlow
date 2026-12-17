@@ -1,6 +1,8 @@
 package com.fenceestimator.app.cloud
 
 import android.content.Context
+import com.fenceestimator.app.data.ChangeOrder
+import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.Repository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -29,11 +31,7 @@ class JobFileUploader(
     private suspend fun uploadAll(companyId: String) {
         repository.getAllJobs().forEach { job ->
             // 1. Acceptance signature -- the customer agreeing to the price.
-            if (job.signatureStoragePath == null && job.signatureImagePath != null) {
-                FileSync.upload(companyId, job.syncId, "signature", job.signatureImagePath)?.let { remote ->
-                    repository.updateJobFromCloud(job.copy(signatureStoragePath = remote))
-                }
-            }
+            send(companyId, job, JobPicture.SIGNATURE)
 
             // 2. The completion sign-off -- the customer confirming the finished
             //    work, not just the price. As irreplaceable as the acceptance
@@ -42,26 +40,18 @@ class JobFileUploader(
             //    kept its sign-off on whichever phone captured it and nowhere
             //    else -- gone the moment that phone was lost, wiped, or handed
             //    to somebody else.
-            if (job.finalSignOffStoragePath == null && job.finalSignOffImagePath != null) {
-                FileSync.upload(companyId, job.syncId, "final-sign-off", job.finalSignOffImagePath)?.let { remote ->
-                    repository.updateJobFromCloud(job.copy(finalSignOffStoragePath = remote))
-                }
-            }
+            send(companyId, job, JobPicture.FINAL_SIGN_OFF)
 
             // 3. The survey the fence line was traced on. Without it the
             //    drawing still measures correctly but sits on a blank grid,
             //    and nobody can check it against the property.
-            if (job.surveyStoragePath == null && job.surveyImagePath != null) {
-                FileSync.upload(companyId, job.syncId, "survey", job.surveyImagePath)?.let { remote ->
-                    repository.updateJobFromCloud(job.copy(surveyStoragePath = remote))
-                }
-            }
+            send(companyId, job, JobPicture.SURVEY)
 
             // 4. Change order signatures -- the evidence for extra work billed.
             repository.getChangeOrders(job.id).forEach { order ->
                 if (order.signatureStoragePath == null && order.signatureImagePath != null) {
                     FileSync.upload(companyId, job.syncId, "change-order", order.signatureImagePath)?.let { remote ->
-                        repository.updateChangeOrder(order.copy(signatureStoragePath = remote))
+                        repository.updateChangeOrderStoredFile(order) { it.signatureSent(order, remote) }
                     }
                 }
             }
@@ -103,9 +93,9 @@ class JobFileUploader(
                         // stay on this phone and no other device would ever
                         // learn where the picture is -- the same silence the
                         // missing rows caused in the first place.
-                        repository.updatePhoto(
+                        repository.updatePhotoAtomically(photo) { photo ->
                             photo.copy(storagePath = remote, updatedAt = com.fenceestimator.app.data.clockAfter(photo.updatedAt))
-                        )
+                        }
                     }
                     if (toUpload != photo.filePath) {
                         runCatching { java.io.File(toUpload).delete() }
@@ -121,25 +111,11 @@ class JobFileUploader(
      */
     suspend fun downloadMissing() {
         repository.getAllJobs().forEach { job ->
-            job.signatureStoragePath?.let { remote ->
-                if (job.signatureImagePath == null || !java.io.File(job.signatureImagePath).exists()) {
-                    FileSync.ensureLocal(context, remote, "signatures")?.let { local ->
-                        repository.updateJobFromCloud(job.copy(signatureImagePath = local))
-                    }
-                }
-            }
-            job.surveyStoragePath?.let { remote ->
-                if (job.surveyImagePath == null || !java.io.File(job.surveyImagePath).exists()) {
-                    FileSync.ensureLocal(context, remote, "surveys")?.let { local ->
-                        repository.updateJobFromCloud(job.copy(surveyImagePath = local))
-                    }
-                }
-            }
-            job.finalSignOffStoragePath?.let { remote ->
-                if (job.finalSignOffImagePath == null || !java.io.File(job.finalSignOffImagePath).exists()) {
-                    FileSync.ensureLocal(context, remote, "signatures")?.let { local ->
-                        repository.updateJobFromCloud(job.copy(finalSignOffImagePath = local))
-                    }
+            JobPicture.entries.forEach { picture ->
+                val remote = picture.storedOf(job) ?: return@forEach
+                if (picture.localOf(job)?.let { java.io.File(it).exists() } == true) return@forEach
+                FileSync.ensureLocal(context, remote, picture.folder)?.let { local ->
+                    repository.updateJobAtomically(job.id) { now -> picture.fetched(now, job, local) }
                 }
             }
             repository.getChangeOrders(job.id).forEach { order ->
@@ -148,7 +124,9 @@ class JobFileUploader(
                         FileSync.ensureLocal(context, remote, "signatures")?.let { local ->
                             // A downloaded file, not an edit: the push queue is
                             // left as it is (Repository.updateChangeOrderLocalFile).
-                            repository.updateChangeOrderLocalFile(order.copy(signatureImagePath = local))
+                            repository.updateChangeOrderLocalFile(order) { now ->
+                                now.takeIf { it.signatureStoragePath == remote }?.copy(signatureImagePath = local)
+                            }
                         }
                     }
                 }
@@ -162,11 +140,59 @@ class JobFileUploader(
                             // handset is this handset's business; bumping the
                             // clock would push a row whose only change is a
                             // path no other device can use.
-                            repository.updatePhoto(photo.copy(filePath = local))
+                            repository.updatePhotoAtomically(photo) { photo -> photo.copy(filePath = local) }
                         }
                     }
                 }
             }
         }
     }
+
+    private suspend fun send(companyId: String, job: Job, picture: JobPicture) {
+        val file = picture.localOf(job)
+        if (picture.storedOf(job) != null || file == null) return
+        FileSync.upload(companyId, job.syncId, picture.kind, file)?.let { remote ->
+            repository.updateJobAtomically(job.id) { now -> picture.sent(now, job, remote) }
+        }
+    }
 }
+
+/**
+ * The three pictures kept on the job row itself.
+ *
+ * A file takes seconds to minutes to travel, and the jobs are read once, before
+ * the first of them. Writing that copy back put the whole row as it was over
+ * whatever had been typed, signed or fetched since, edit clock and all, so it
+ * was gone without a trace. Only the path goes on now, onto the row as it is at
+ * that moment, and only while the row still has the file the path belongs to.
+ */
+internal enum class JobPicture(
+    /** The folder in the bucket, and the one on this phone. */
+    val kind: String,
+    val folder: String,
+    val localOf: (Job) -> String?,
+    val storedOf: (Job) -> String?,
+    private val withLocal: (Job, String) -> Job,
+    private val withStored: (Job, String) -> Job
+) {
+    SIGNATURE("signature", "signatures", { it.signatureImagePath }, { it.signatureStoragePath },
+        { job, path -> job.copy(signatureImagePath = path) }, { job, path -> job.copy(signatureStoragePath = path) }),
+    FINAL_SIGN_OFF("final-sign-off", "signatures", { it.finalSignOffImagePath }, { it.finalSignOffStoragePath },
+        { job, path -> job.copy(finalSignOffImagePath = path) }, { job, path -> job.copy(finalSignOffStoragePath = path) }),
+    SURVEY("survey", "surveys", { it.surveyImagePath }, { it.surveyStoragePath },
+        { job, path -> job.copy(surveyImagePath = path) }, { job, path -> job.copy(surveyStoragePath = path) });
+
+    /** [now] with the place [was]'s file went up to, or null when it has another file or place by now. */
+    fun sent(now: Job, was: Job, remote: String): Job? =
+        if (localOf(now) == localOf(was) && storedOf(now) == null) withStored(now, remote) else null
+
+    /** [now] with the file just fetched for [was], or null when it belongs to another picture by now. */
+    fun fetched(now: Job, was: Job, local: String): Job? =
+        if (storedOf(now) == storedOf(was) && localOf(now) == localOf(was)) withLocal(now, local) else null
+}
+
+/** This order with the place [was]'s signature went up to; null once it was repriced or signed again. */
+internal fun ChangeOrder.signatureSent(was: ChangeOrder, remote: String): ChangeOrder? =
+    if (signatureImagePath == was.signatureImagePath && signedAt == was.signedAt && signatureStoragePath == null) {
+        copy(signatureStoragePath = remote)
+    } else null

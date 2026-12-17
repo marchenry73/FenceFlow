@@ -93,7 +93,11 @@ fun CrewJobScreen(
     val context = LocalContext.current
     val viewModel: CrewJobViewModel = viewModel(
         key = "crew_$jobId",
-        factory = GenericViewModelFactory { CrewJobViewModel(app.repository, jobId, app.session) }
+        factory = GenericViewModelFactory {
+            CrewJobViewModel(app.repository, jobId, app.session) { who ->
+                com.fenceestimator.app.cloud.LiveClocks.elsewhere(app, app.repository, who)
+            }
+        }
     )
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
     LaunchedEffect(Unit) {
@@ -183,6 +187,7 @@ fun CrewJobScreen(
     // sit unsent until access came back -- so those are not offered, and the
     // way back in is: ask.
     val kept = currentJob.accessEndedAt != null
+    val documents = com.fenceestimator.app.ui.jobs.rememberJobDocuments(currentJob.syncId)
     val scope by com.fenceestimator.app.cloud.JobAccess.scope.collectAsState()
     // Only a linked, scoped login can ask -- the same rule as the job list's
     // "Other jobs -- request access" row (scopedHome).
@@ -218,8 +223,8 @@ fun CrewJobScreen(
         workdayHours = (crewProfile.workdayHours - crewProfile.breakHoursPerDay).coerceAtLeast(1.0)
     )
 
-    val otherClock by viewModel.otherClock.collectAsState()
-    otherClock?.let { asked ->
+    val otherClocks by viewModel.otherClocks.collectAsState()
+    otherClocks.firstOrNull()?.let { asked ->
         val day = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.SHORT)
         val since = java.util.Date(asked.since)
         androidx.compose.material3.AlertDialog(
@@ -228,7 +233,7 @@ fun CrewJobScreen(
             text = {
                 Text(
                     stringResource(
-                        R.string.crew_other_clock_body,
+                        if (asked.onAnotherPhone) R.string.crew_other_phone_body else R.string.crew_other_clock_body,
                         asked.name.ifBlank { stringResource(R.string.crew_clock_others_no_name) },
                         asked.jobName.ifBlank { stringResource(R.string.crew_other_clock_another_job) },
                         day.format(since) + "  " +
@@ -239,7 +244,9 @@ fun CrewJobScreen(
             },
             confirmButton = {
                 Button(onClick = { viewModel.endOtherAndStart() }) {
-                    Text(stringResource(R.string.crew_other_clock_switch))
+                    Text(stringResource(
+                        if (asked.onAnotherPhone) R.string.crew_other_phone_start else R.string.crew_other_clock_switch
+                    ))
                 }
             },
             dismissButton = {
@@ -401,6 +408,29 @@ fun CrewJobScreen(
                         if (crewProfile.crewSeesPhone && currentJob.phone.isNotBlank()) {
                             Text(currentJob.phone, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
+                        if (crewProfile.crewSeesPhone && !currentJob.secondPhone.isNullOrBlank()) {
+                            Text(
+                                stringResource(R.string.field_second_phone) + ": " + currentJob.secondPhone,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        // Whatever the company hides from its crew, not this: it
+                        // is written for the person standing at the gate. Not for
+                        // somebody taken off the job: it opens a customer's gate.
+                        if (!kept && !currentJob.siteAccess.isNullOrBlank()) {
+                            Text(
+                                stringResource(R.string.field_site_access),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(top = Space.sm)
+                            )
+                            Text(
+                                currentJob.siteAccess,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.padding(top = Space.sm)) {
                             if (currentJob.address.isNotBlank()) {
                                 OutlinedButton(onClick = { IntentHelpers.searchNearby(context, currentJob.address) }) {
@@ -440,6 +470,18 @@ fun CrewJobScreen(
                                 Icon(Icons.Filled.Send, contentDescription = null)
                                 Text("  " + stringResource(R.string.crew_text_on_my_way))
                             }
+                        }
+                    }
+                }
+            }
+
+            // The permit and the plan, from the office: read before the work, so above it.
+            if (!kept && documents.worthShowing) {
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            Text(stringResource(R.string.job_documents_title), style = MaterialTheme.typography.titleMedium)
+                            com.fenceestimator.app.ui.jobs.JobDocumentsList(documents)
                         }
                     }
                 }
@@ -567,8 +609,10 @@ fun CrewJobScreen(
                 // Clock Out ended the first one's shift. Everybody else's
                 // running shift is listed under the card, by name.
                 val myClock = com.fenceestimator.app.cloud.ClockInIdentity.myClock(entries, clockedFor)
+                val startingClock by viewModel.startingClock.collectAsState()
                 TimeClockCard(
                     running = myClock,
+                    starting = clockedFor != null && clockedFor.employeeId in startingClock,
                     myEntries = myEntries,
                     historyNote = historyNote,
                     // A running shift on a kept job still ends here; a new
@@ -590,6 +634,7 @@ fun CrewJobScreen(
                     // one that runs on this phone is anybody's, as it was.
                     canStart = if (editable && !kept && session.canApproveTime) {
                         com.fenceestimator.app.cloud.ClockInIdentity.canBeClockedIn(crew, entries, clockedFor)
+                            .filter { it.id !in startingClock }
                     } else emptyList(),
                     editable = editable,
                     onClockIn = { viewModel.clockInFor(it) },
@@ -823,6 +868,8 @@ fun CrewJobScreen(
 private fun TimeClockCard(
     /** The shift these buttons act on ([com.fenceestimator.app.cloud.ClockInIdentity.myClock]), or null when they are off the clock. */
     running: com.fenceestimator.app.data.TimeEntry?,
+    /** Clock In was tapped and the other phones are being asked; a few seconds at most. */
+    starting: Boolean = false,
     /**
      * The shifts the finished-shift history and its total are built from: the
      * viewer's own, or -- on a shared phone with no crew record for this login
@@ -957,7 +1004,9 @@ private fun TimeClockCard(
                     }
                 }
             } else if (allowClockIn && editable && offerClockIn) {
-                Button(onClick = onClockIn, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.crew_clock_in)) }
+                Button(onClick = onClockIn, enabled = !starting, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (starting) R.string.crew_clock_in_starting else R.string.crew_clock_in))
+                }
             } else if (!offerClockIn) {
                 // SWITCHED OFF FOR THIS PERSON (Employee.canClockIn).
                 //

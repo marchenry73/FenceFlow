@@ -888,7 +888,7 @@ test("GAP (pinned): the phone's defaults are literals -- 7% tax, 0 markup, $8/ft
   const job = entities.slice(entities.indexOf("data class Job("));
   assert.match(job.slice(0, matchClose(job, job.indexOf("("))), /val gateRatePerFt:\s*Double\s*=\s*20\.0/);
   const vm = stripKt(read("app/src/main/java/com/fenceestimator/app/ui/jobs/JobsViewModel.kt"));
-  const at = vm.indexOf("fun createJob(");
+  const at = vm.indexOf("fun newPricedJob(");
   const create = vm.slice(at, matchClose(vm, vm.indexOf("{", vm.indexOf(")", at))) + 1);
   assert.match(create, /taxRatePercent\s*=\s*defaults\.defaultTaxRatePercent/, "control: this is the function that builds the job from those defaults");
   assert.match(create, /laborRatePerFt\s*=\s*defaults\.defaultLaborRatePerFt/);

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The schedule's week: who is where each day. -->
+<resources>
+    <string name="sched_view_week">Semana</string>
+    <string name="sched_week_previous">Semana anterior</string>
+    <string name="sched_week_next">Semana siguiente</string>
+    <string name="sched_week_this">Ir a esta semana</string>
+    <string name="sched_week_today">Hoy, %1$s</string>
+    <string name="sched_week_no_jobs">Sin trabajos</string>
+    <string name="sched_week_nobody">Nadie está asignado a este trabajo</string>
+    <string name="sched_week_not_booked">Sin asignar: %1$s</string>
+    <string name="sched_week_several">En más de un trabajo: %1$s</string>
+    <string name="sched_week_too_much">Más trabajo del que cabe en el día: %1$s</string>
+    <string name="sched_week_unreadable">No se pudo cargar el personal adicional. Aquí solo es seguro el responsable de cada trabajo.</string>
+    <string name="sched_week_own_only">Aquí ves tus propios trabajos. Pueden faltar otras personas del mismo trabajo.</string>
+</resources>

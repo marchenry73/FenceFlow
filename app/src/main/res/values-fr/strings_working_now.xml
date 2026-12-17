@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French: who is on the clock right now. -->
+<resources>
+    <string name="work_now_title">Au travail maintenant</string>
+    <string name="work_now_empty">Personne n’est pointé.</string>
+    <string name="work_now_since">%1$s · %2$d h et %3$d min</string>
+    <string name="work_now_twice">Pointé deux fois</string>
+    <string name="work_now_long">Plus de %1$d heures</string>
+    <string name="work_now_quiet">Dernier signal du téléphone : %1$s</string>
+    <string name="work_now_note">Seuls les téléphones avec l’application la plus récente apparaissent, et un téléphone sans réseau apparaît en retard.</string>
+    <string name="work_now_no_answer">Impossible de vérifier les autres téléphones pour le moment. Seuls les pointages de ce téléphone apparaissent.</string>
+    <string name="work_now_this_phone">Seuls les pointages de ce téléphone apparaissent.</string>
+</resources>

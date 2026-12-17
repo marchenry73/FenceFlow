@@ -29,7 +29,7 @@ class BackKeepsYourPlaceTest {
     @Test
     fun `a job keeps its tab and the schedule its month`() {
         kept("ui/jobs/JobDetailScreen.kt", "selectedTab")
-        listOf("monthView", "monthStart", "selectedDay").forEach { kept("ui/schedule/ScheduleScreen.kt", it) }
+        listOf("view", "weekStart", "monthStart", "selectedDay").forEach { kept("ui/schedule/ScheduleScreen.kt", it) }
     }
 
     @Test

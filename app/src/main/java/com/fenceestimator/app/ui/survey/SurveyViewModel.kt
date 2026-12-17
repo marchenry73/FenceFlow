@@ -3514,7 +3514,11 @@ class SurveyViewModel(
         }
         return when (val geocoded = com.fenceestimator.app.cloud.Satellite.geocode(current.address)) {
             is com.fenceestimator.app.cloud.Satellite.GeocodeResult.Ok -> {
-                repository.updateJob(current.copy(siteLat = geocoded.lat, siteLon = geocoded.lon))
+                // Onto the job as it is now, and not when the address changed
+                // while this one was being looked up.
+                repository.editJob(jobId) { now ->
+                    if (now.address == current.address) now.copy(siteLat = geocoded.lat, siteLon = geocoded.lon) else null
+                }
                 SiteLocationResult.Ready(geocoded.lat, geocoded.lon)
             }
             is com.fenceestimator.app.cloud.Satellite.GeocodeResult.Failed ->

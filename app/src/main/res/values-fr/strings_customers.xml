@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French: the customer list and one customer's page. -->
+<resources>
+    <string name="customers_none_match">Aucun client ne correspond.</string>
+    <string name="customers_call_person">Appeler %1$s</string>
+    <string name="customers_no_contact">Pas encore de téléphone ni d’e-mail.</string>
+    <string name="customers_still_owed">Reste à payer : %1$s</string>
+    <string name="customers_cancelled">Annulé</string>
+    <string name="customers_maybe">Peut-être le même client</string>
+    <string name="customers_maybe_hint">Ces chantiers ont en commun un nom, un téléphone ou un e-mail. Ils ne sont pas comptés ci-dessus.</string>
+</resources>

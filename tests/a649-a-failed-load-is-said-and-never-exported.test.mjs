@@ -31,8 +31,8 @@ async function reload(answers, held = {}) {
     ${grab("noteLoad")} ${grab("renderLoadWarnings")}
     return (async () => { ${stretch}
       return { loadWarnings, ${Object.keys(LISTS).join(",")} }; })();`;
-  const out = await new Function("had", "crewAccessLoad", "cancelAsksLoad", "quoteDeclinesLoad", "visibleJobs", "profile",
-    "showTestPref", "$", "tr", ...vars, body)(had, ok, ok, ok, (x) => x, null, () => false, () => strip,
+  const out = await new Function("had", "crewAccessLoad", "cancelAsksLoad", "quoteDeclinesLoad", "lostReasonsLoad", "visibleJobs", "profile",
+    "showTestPref", "$", "tr", ...vars, body)(had, ok, ok, ok, ok, (x) => x, null, () => false, () => strip,
     (k) => DICT.en[k] ?? k, ...vars.map((v) => answers[v] || ok));
   return { ...out, strip };
 }

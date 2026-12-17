@@ -1,6 +1,175 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## Inventory 2026-12-14 (read this first)
+## Inventory 2026-12-17 (read this first)
+
+**State at the start** (9186c3e2, 15 commits past 0a04b071, the published version)
+- LIVE: the website, the seven server functions, SQL r111 to r116, app 1.1543 for the owner's company and 1.1350 for everyone else. The 15 commits of 16 Dec are NOT live.
+- Waiting for the owner, in any order: SQL r117, r118, r119 (NEVER RUN anywhere, test copy first), one website push, one app build.
+- Phone database 61 is released and frozen. 62 is in use here and not released.
+- **Next free: test a689, SQL r120.**
+
+**Measured tonight, before any change**
+- Website: 633 of 669 test files run offline, 633 pass, 0 fail. 35 need the live services, 1 a file that isn't here. Page gates 28/28.
+- Android: builds. Unit tests (`./gradlew testDebugUnitTest`): 2542 tests, 0 fail, 1 skipped.
+- Android lint: no result yet, as on every earlier night.
+- Not checked: a browser, a phone, the live database, real Stripe, Square or mail.
+
+**This cycle**
+- [x] (TeardownReachesThePhoneTest) App, LIVE, prices: a side marked "old fence to tear down" in the office, or on another phone, stayed a new fence on every phone that already had the side. That phone counted the old fence as fence to build, and its next edit of the side sent the old mark back. The mark arrives now, and a phone that missed it earlier is put right at its next sync. The fetch also looks at the stored side again in the moment it writes, so a side redrawn meanwhile stays. Needs an app build. Not seen on a phone.
+  - Limits: the phone's material lines for that side change when the office's lines arrive or somebody opens the drawing, not through this fix. If an old phone already sent its wrong mark to the cloud, nothing can tell; the owner has to look.
+
+- [x] (ChangeOrderEditsTest) App, LIVE, extra work: saving the change order window wrote back the order as it was when the window opened. A signature or new price that arrived meanwhile was lost on that phone, and new terms could end up beside an old signature. Edits and signatures go onto the stored order now. Needs an app build. Not seen on a phone.
+- [x] (CloudWritesTest) App, LIVE: a fetch no longer writes an older copy over a shift, change order, material line, site marker, plan change or photo that was edited, signed off or answered in that moment; such a row waits for the next sync. Suggest Quantities during a fetch can no longer leave the same line twice. Expenses were left alone: nothing on the phone edits one. Needs an app build.
+
+**1. Broken, or a risk**
+- [ ] OWNER: merge the local branch `fix/r111-r115-tested`. r116 and the undo for r114 exist only there. r111 to r116 ARE applied, whatever the files here say: do not run them again.
+- [ ] `tests/a615` crashed in 2 of 3 runs on 15 Dec. Cause not found.
+- [ ] OWNER: every company mailbox is open to a manager, billing included. A missing choice, not a hole.
+- [ ] OWNER: subscriptions started during a free month before 14 Dec may be charged too early; only Stripe can move them.
+- [ ] OWNER: change the passwords typed into old chats.
+
+**2. Asked for, not finished** (searched for in the code tonight unless marked (o), which is carried over)
+- [ ] Charge the saved card by itself when a job is finished. `create-payment-link` reads the setting; no screen sets it and the customer is not asked to agree. Needs the owner's consent wording.
+- [ ] App: Google sign-in. Nothing of it is in the app. Needs the owner's Google set-up.
+- [ ] Change down or cancel a FenceFlow plan yourself. Nothing found.
+- [ ] Clock-in tied to the place. Nothing found. Tied to the booked day (o).
+- [ ] App: email finished photos, and send the homeowner their copy of the association letter. (The letter to the association itself can be sent from the phone.)
+- [ ] App: feet per hour in the reports; mail templates. The office has both.
+- [ ] Staff admin on the phone: special price, remove a company. The website has both.
+- [ ] Customer signature at the opening walkthrough. Nothing found.
+- [ ] Five more languages; scanned supplier PDFs; replies and attachments sent later. (o)
+- [ ] Owner's ideas list, below. Next by value and size: bulk price change on the phone (Phone business 13), copy a job (Office 13).
+- SKIP until the owner chooses: 1099, W-2 and pay stubs, live QuickBooks, server texts, iPhone app.
+
+**Patched rather than fixed**
+- "Cancelled" is a date beside the status, so every list has to remember to check it.
+- Four ways of marking "changed here, not sent yet" on the phone. Fence sides have none: the later clock wins the whole side, so two people changing different things on one side lose one of the changes.
+- The trash is offered right after "Declined", before a lost reason can be picked.
+
+**Differs from the original wish**
+- Few steps and short screens were asked for. The job sheet is long and the new client wizard has 7 steps.
+- A notice about the card fee was asked for; the quote page says none is added. The owner's choice.
+
+**3. Reliability and tests**
+- [ ] Nobody has watched the app on a real phone since 1.1476.
+- [ ] `JobSync.sync` and the fetches in `EntitySync` cannot be run in a test, so their rules are partly read from the source.
+- [ ] Android lint has never finished here.
+- [ ] Timed jobs run 2 or 3 times a day: `docs/TIMED_JOBS.md`.
+
+**4. Polish**
+- [ ] No dark mode on the quote, get-a-quote and home pages; no structured data or questions on the home page.
+- [ ] A little English left in the app's drawing, crew plan and trash screens.
+
+## Inventory 2026-12-16 (older)
+
+**State at the start** (0a04b071, the published version)
+- LIVE since 15 Dec: the website, the seven server functions, SQL r111 to r116, and app 1.1543 for the owner's company only. Everyone else is on app 1.1350. Every "NOT live", "NOT APPLIED" and "needs a build/push/deploy" in the sections below is finished, except where this section says otherwise.
+- Phone database 61 is RELEASED: its columns are frozen. 62 is in use on this branch and NOT released, so it can still change. Read tonight: all 7 new columns in the 60 to 61 upgrade match the schema, and the upgrade is registered.
+- **Next free: test a689, SQL r120.**
+- The unpaid balance reminder is off until the owner ticks it in Automation.
+
+**Measured tonight**
+- Website: 629 of 665 test files run offline, 629 pass, 0 fail. 35 need the live services, 1 a file that isn't here. Page gates 28/28.
+- Android unit tests (`./gradlew testDebugUnitTest`): 2457 tests, 0 fail, 1 ignored.
+- Android lint: NO RESULT. `lintDebug` was stopped after 25 minutes, still in its analysis step, with the test suites running beside it for part of that. It has never finished here.
+- Not checked: a browser, a phone, the live database, real Stripe, Square or mail.
+
+**This cycle**
+- [x] (OneRefusedJobTest) The worst open fault. App, owner, manager and sales phones: one job the server refused ended the whole job sync. Every job after it was skipped and no job was fetched, on every pass. That happened for real on 14 and 15 Dec, when the server refused each new job a manager made (r116 fixed the server's half). Now only that job waits: it stays on the phone, is tried again, and the sync card says job changes are not in the cloud yet. A refused job, or a job sync that fails, now reaches the crash list too, without the customer's details. Needs an app build. Not seen on a phone.
+- [x] Found on re-reading that fix: the pass now goes on to fetch, and would have put a price just signed on the refused job back to the old one. A job with unsent edits keeps its signed price now.
+- Limit: the sync card does not say WHICH job is waiting. Next step if it happens again: name it.
+- [x] (CustomerBookTest) App, LIVE fault in prices: the "+" on the phone's Customers screen started a job without the company's prices: 0% markup, no labour, no minimum charge, $20 a foot for gates. Every new job now gets its prices in one place, `newPricedJob`. Needs an app build. OWNER: look at unsent quotes started with that button; they keep their old prices.
+- [x] (CustomerBookTest) App, owner's idea "Phone: business side 3": the customer list has a search and a call button, and a tap opens the customer: numbers, emails, Call, Text, new job, what is still owed, and every job with its notes. One customer typed two ways is one row now, by the office's rule. Needs an app build.
+  - Changed: a tap on a customer opens their page, not their newest job. The "+" shows only for people who may edit jobs.
+  - Not there: a note about the customer themselves (there is no customer record on the phone, only the notes on each job), joining two customers by hand, emails sent.
+  - By eye, light and dark, 360px, en/es/fr, long names: the list with both buttons, the customer page, its three buttons wrapping.
+- [x] (CustomerBookTest) App: two phone numbers in one box were handed to the dialler as one number. Every Call and Text button now uses the first one.
+
+**Independent review, 16 Dec, about 2:00.** The four commits of 16 Dec before it, re-read in full.
+- [x] (ClockInGateTest) App, pay, a fault from tonight's own b029ac3b, never released: Clock In asks the other phones first, up to 2.5 seconds, and leaving the job screen in that time dropped the shift without a word. Now the clock starts anyway. Also: a foreman who started two people quickly lost the first one's question, and that person never started; both are asked now. The button says "Clocking in…" meanwhile. Needs an app build, and must be in the same one as b029ac3b.
+  - By eye: that button, light and dark, 360px, en/es/fr; two questions one after the other.
+- [x] App: a double tap on "new job" in the job list could make two jobs. No test of its own.
+- Read and left as they are: the refused-job sync, the card charge without an answer, the customer list, r117 (read only, still NEVER RUN).
+
+**Work cycle, 16 Dec, after 2:15**
+- [x] (a686) Office, job sheet, Photos & documents: add photos (site, before, after) and documents, try again what failed, remove a photo and put it back, delete a document (owner only). Added photos reach the phones that are out now, by the rows they already read. Website only, no SQL. Needs a website push.
+- [x] (a686) Found in the same panel, LIVE: the customer's final sign-off was never shown in the office; a folder that could not be read counted as empty ("Nothing here yet"); files past the first 100 of a kind were left out.
+  - Limits: an iPhone HEIC picture that the browser cannot read is kept as a document. Files that failed are kept until the page is closed or reloaded.
+  - By eye, light and dark, 360px, en/es/fr: the picker beside its button, the tiles with one or two controls, a long document name, the message line with several names. A real upload has not been tried.
+  - [x] (JobDocumentsTest) Next step, done: the job's documents on the phone, on the crew's screen above "What you're building" and in the photos card of the job. A tap fetches and opens one; opened once, it opens without a signal. No SQL, needs an app build. The office's hint now says the crew can open them, so nothing with prices belongs there: put this website change out no later than the app.
+    - Limits: a document is not fetched by itself, so it has to be opened once while there is a signal. Until r111 is confirmed on the live database the server lets any crew login open any job's files; the handoff says it is applied.
+    - By eye, light and dark, 360px, en/es/fr: the card on the crew screen, a long file name, a real PDF and a HEIC picture opening, the line when there is no signal.
+- [x] (LeadSourcesTest) App: "How did they hear about us?" is the office's list now, with "Something else…" for the rest. Reports: close rate per lead source, with quotes, wins and declines on a tap. One source typed two ways is one row, and "Not recorded" follows the app's language. Needs an app build.
+  - Limits: the phone counts a quote by the job's status and the report's dates; the office counts when the quote was delivered, so the two rates can differ. "Something else…" clears a listed answer at once.
+  - By eye, light and dark, 360px, en/es/fr: the list and its box on the job, the report rows with long source names.
+- [x] (a687, SiteAccessTest, r118 NOT APPLIED) A job has "Getting in: gate code, dogs, call first" and "Second phone", in the office and on the phone. The crew on the job always see the first; the second follows the "customer's phone" switch. Phone database is 62 now (not released). OWNER: run `supabase_r118_getting_in_and_a_second_phone.sql` (NEVER RUN anywhere; test copy first), website push, app build, in any order. Until r118 is there the boxes stay hidden and the phones never send the two columns.
+  - Limits: only who may edit the job can fill them in. The office's job search does not look in the second phone (the phone's does), and the new client wizard does not ask for either. "New job" for a returning customer brings them along on the phone, not in the office. Old codes stay in the notes; nothing is moved.
+  - By eye, light and dark, 360px, en/es/fr: the two boxes and the call button under them in the office; the customer card of the job and the crew's job screen on a phone.
+
+**Independent review, 16 Dec, about 3:50 to 4:30.** Everything on the branch since 0a04b071, re-read.
+- [x] (FilesNeverUndoAnEditTest) App, LIVE, lost work: while photos, surveys and signatures went up or came down, the phone wrote back the copy of the job it had read before the first file. Anything typed or signed meanwhile was gone, a removed photo could come back, and a repriced change order could get its old signed price back. Now only the file's place goes onto the row as it is. Needs an app build.
+- [x] (QuickEditsAllStickTest) App, LIVE, the same fault on the job screen: every letter typed saved the whole job from a copy that is a moment behind, so going on quickly to the next box or a switch could undo the last one. All edits there now go onto the stored job, as do: moving the build stage, finishing a job, the final sign-off, supplier prices, the address look-up, refunds and the payment status. The sync reads each job again just before it merges it. Needs an app build.
+  - Limits: a few single-tap writes still use the screen's copy (waste %, scale and grid on the drawing, moving another job's date, the acceptance signature). The gap there is a moment, not a file's journey. Use `Repository.editJob` for new ones.
+  - On a phone: type a name, go straight to the phone box and type on, then tap a switch. All three must stay.
+- [x] (SiteAccessTest) App, from tonight's ab5448cb, never released: a gate code typed before the crew's phone was updated never reached it, and somebody taken off the job could still read it.
+- Seen, small, open: "Working now" waits for a long first download. (Done in the next cycle: lead sources without a win are shown, a document keeps its ending whatever its name, r118 asks the server to reload its columns.)
+
+**Work cycle, 16 Dec, after 5:10**
+- [x] (a688, LostReasonsTest, r119 NOT APPLIED) Why a quote was lost: a choice beside the status of a declined job, in the office and on the phone, and a count per reason in both reports. The office's report also shows what customers wrote themselves on the quote page. OWNER: run `supabase_r119_why_a_quote_was_lost.sql` (NEVER RUN anywhere; test copy first), website push, app build, in any order. Until r119 is there nothing of it shows and the phones never send it. Part of phone database 62, still not released.
+  - Limits: one list, no text of one's own (use the notes). A declined job put in the trash is not counted, and both the office and the phone offer the trash right after "Declined". The phone does not have what customers wrote. The office counts by when the quote was delivered, the phone by its report's dates.
+  - By eye, light and dark, 360px, en/es/fr: the choice appearing beside the status, the report table (a card per row on a phone), the choice under the status on a phone, the phone's chart.
+- [x] (WorkingNowTest, JobsBottomNavTest) App: "Working now" on the phone, above the hours to approve: who, on which job, since when, with "On the clock twice", "Over 14 hours" and a phone that went silent. "Hours To Approve" is a row under More now, for whoever may approve hours; before, the screen could be reached only while hours were waiting, or by an optional Home card. No new SQL: it uses r117 (NOT APPLIED). Needs an app build.
+  - Limits: without r117 it lists only this phone's clocks, and stays away when there are none (with no signal it says the other phones could not be checked). Asked on opening and each minute while on screen; no button to ask at once. Breaks are not shown.
+  - By eye, light and dark, 360px, en/es/fr: the card with several people and long names, the new row under More.
+
+**1. Broken, or a risk**
+- [ ] OWNER: merge the local branch `fix/r111-r115-tested` (631d462e, b8ba35ce, ae161ab6). `supabase_r116_...sql` and `supabase_r114_undo.sql` exist only there, and the r111 to r115 files here still say NOT APPLIED. They ARE applied: do not run them again. `git cherry-pick` was refused here tonight.
+- [x] (LiveClocksTest, a685, r117 NOT APPLIED) Two phones could each have the same person on the clock. Phones now tell the cloud which clocks run on them, and clocking in asks when that person runs on another phone. Office, Time tab: "Working now". OWNER: run `supabase_r117_who_is_on_the_clock.sql` (NEVER RUN anywhere; test copy first), website push, app build, in any order. Until then nothing changes on screen.
+  - Limits: both phones need the new app and a signal; no answer within 2.5 seconds and the clock simply starts. This phone cannot end a clock on another one. A crew member without APPROVE_TIME sees only their own clocks, so a shared phone that clocks in the job's assigned person gets no warning.
+  - By eye: "Working now", light and dark, 360px, en/es/fr, long names; on a phone, the question with "Start here anyway".
+- [x] (a90) `offerCardCharge` called a lost answer a failed charge and went on to ask the customer for the same money. It now says it is not known, and stops. Website only.
+- [ ] `tests/a615` crashed in 2 of 3 runs on 15 Dec, then passed every time, tonight too. Cause not found.
+- [ ] OWNER: every company mailbox is open to a manager, billing included. A missing choice, not a hole: see the note below.
+- [ ] OWNER: subscriptions started during a free month before 14 Dec may be charged too early; only Stripe can move them.
+- [ ] OWNER: change the passwords typed into old chats.
+
+**2. Asked for, not finished** (checked against the code tonight unless marked (o))
+- [ ] Charge the saved card by itself when a job is finished: the server reads the setting, no screen sets it, and the customer is not asked to agree. Needs the owner's consent wording.
+- [ ] App: Google sign-in (the office page has it). Needs the owner's Google set-up.
+- [x] (WeekPlanTest) App, Schedule: a week, day by day, with who is on each job, "Nobody is booked", "Not booked: ..." and a warning for somebody given more than fits in a day. List, Week and Month are three buttons at the top now. A job the customer said no to no longer takes a day in the list, week or month. No SQL. Needs an app build.
+  - Limits: extra crew need a signal the first time the screen opens; without it nobody is called free. A crew member sees their own jobs only. Sundays count as work days, as elsewhere on the phone. Nobody's days off are known. The office has no "two jobs in one day" warning.
+  - By eye, light and dark, 360px, en/es/fr: the three buttons ("Semaine" with its tick), long crew lists, the week opening on today.
+- [ ] App: send the association's letter to the customer; email finished photos from the phone. (o)
+- [ ] Five more languages. English, Spanish and French exist.
+- [ ] Change down or cancel a FenceFlow plan yourself. (o)
+- [ ] Clock-in tied to the place or the booked day. Only a yes/no per person exists. (o)
+- [ ] Scanned supplier PDFs; replies and attachments sent later; customer signature at the opening walkthrough. (o)
+- [ ] Staff admin on the phone: special price, remove a company. (o)
+- [ ] Owner's ideas list, below: go on there. Suggested next, by value and size: bulk price change on the phone, copy a job (office 13).
+- SKIP until the owner chooses: 1099, W-2 and pay stubs (accountant), QuickBooks, server texts, iPhone app.
+
+**Patched rather than fixed**
+- "Cancelled" is a date beside the status, so every list has to remember to check it.
+- Four ways of marking "changed here, not sent yet" on the phone.
+
+**Differs from the original wish**
+- Few steps and short screens were asked for. The job sheet is long and the new client wizard has 7 steps.
+- A notice about the card fee was asked for; the quote page says none is added. The owner's choice.
+
+**3. Reliability and tests**
+- [ ] Nobody has watched the app on a real phone since 1.1476: the upgrade, the live feed, chat uploads.
+- [ ] `JobSync.sync` cannot be run in a test (it talks to the real client directly), so its rules are partly read from its source. A seam for a pretend server would have caught tonight's fault.
+- [ ] Timed jobs run 2 or 3 times a day: `docs/TIMED_JOBS.md`.
+- [ ] Android lint never finishes, so nobody knows what it would say. Find out which check hangs.
+
+**4. Polish**
+- [ ] The quote page, get-a-quote page and home page have no dark mode.
+- [ ] Home page: no structured data and no questions-and-answers. Sitemap and robots file are there.
+- [ ] A little English left in the app's drawing, crew plan and trash screens.
+
+**Closed by reading the code tonight:** the staff second factor lets an account without one through on purpose, with the reason written in `supabase_r7_admin_second_factor.sql`. By that file's check of 23 Sep, the only staff account has one.
+
+## Inventory 2026-12-14 (older)
 
 **State at the start** (460426dd, which is what is live)
 - Offline website suite: 598 of 634 files run, 598 pass, 0 fail. 35 need the live services, 1 a file that isn't here.
@@ -71,7 +240,7 @@ Bugs
 Office website
 - [x] 1 (a668) Record a cash or check payment: job sheet, Payment, "Record a payment". No SQL. Not there: a list of a job's payments, or taking one back in the office.
 - [x] 2 (a677) A customer page: all jobs, money and emails. Not there: a list of all customers, and joining two customers by hand.
-- [ ] 3 Upload files to a job. M
+- [x] 3 (a686, JobDocumentsTest) Upload files to a job; the documents open on the phone too.
 - [x] 4 (a663) 811 ticket number and dates in the office.
 - [x] 5 (a673) Send the supplier order from "What to buy". Not there: a record of which lines went to which supplier, so a job bought from two suppliers is marked by hand.
 - [ ] 6 Schedule by crew, start times, estimate appointments. M-L
@@ -81,7 +250,7 @@ Office website
 - [x] 10 (a666) Add a missed shift: Time tab, "Add a missed shift". It waits for sign-off.
 - [x] 11 (a684, a665) More job filters, fuller export, search by phone, email and notes. Not there: a filter by person or by date range.
 - [ ] 12 Expenses with receipts and overhead; sales tax report; sold by + commission; cost per lead source; inspection dates; call log and to-dos. S-M each
-- [ ] 13 Gate code / dogs / call-first, second phone, copy a job. S (Directions, Call and Text: done, a676)
+- [ ] 13 Copy a job. S (Directions, Call and Text: done, a676; gate code and second phone: done, a687, needs r118)
 
 Staff admin
 - [ ] 1 Revenue over time: new, lost, trial-to-paid, cancel reasons. M
@@ -126,10 +295,10 @@ Phone: drawing and estimating
 Phone: business side
 - [x] 1 (JobReportTest) Reports: "Profit by job", least profitable first, and how many days each balance has been open (red from 60). Only on the plan with advanced reports, as in the office. Needs an app build. By eye: the card, its detail and "Still owed to you", light and dark, 360px, en/es/fr, long names. Found with it: the phone's "Hours by crew" and crew pay also merged two people with one name; by crew record now.
 - [x] 2 (PayrollFileTest) Payroll export: Crew & Employees, "Payroll file". Last week, 2 or 4 weeks, or this week. Same columns and sums as the office's payroll.csv. Needs an app build. By eye: the window, light and dark, 360px, en/es/fr, and saving the file. Not there: twice-a-month periods (overtime needs whole weeks).
-- [ ] 3 Customer list with search, notes, call/text. M
+- [x] 3 (CustomerBookTest) Customer list with search, job notes, call/text. Not there: a note about the customer themselves.
 - [x] 4 (a671) Push when a website lead arrives. One already went out, but said "was added to the schedule". Needs a deploy of `notify-job-change`.
-- [ ] 5 Who is on the clock. S (approve all with nothing flagged: done, ShiftReviewTest; the over-14-hours flag was there)
-- [ ] 6 Lead source from a list, close rate per source, decline reasons. S
+- [x] 5 Who is on the clock, needs r117 (office: a685; phone: WorkingNowTest; approve all with nothing flagged: ShiftReviewTest; the over-14-hours flag was there)
+- [x] 6 (a688, LostReasonsTest) Decline reasons, needs r119. (Lead source list and close rate per source: LeadSourcesTest.)
 - [ ] 7 Crew productivity. M
 - [ ] 8 Search in Settings. S (jobs by phone, email and notes: done, JobScopeUiTest)
 - [ ] 9 Alert settings on the phone; better widget; shortcuts. S-M
@@ -180,7 +349,7 @@ Suggested before, still open (unpaid balance reminders: done, a672): install-dat
 - [x] (a657) The letter to the homeowners' association: the office can now send it to the association too. No function change. Website only, NOT LIVE.
   - [ ] (a) The app still can't send it to the customer. Needs a build.
   - [x] (d5151207, a658) Office: when the answer to that letter is lost, the page now says it may have gone, not "Nothing was emailed".
-- [ ] (a) Schedule in the app: no week view and no who-is-where-each-day view. The office has both.
+- [x] (WeekPlanTest) Schedule in the app: no week view and no who-is-where-each-day view. The office has both.
 - [ ] (a) App staff console: no special price and no "remove company". The website's has both.
 - [ ] (a) App reports: no feet per hour. The office has it.
 - [ ] (a) App mail: no templates and no count of what is left for today.

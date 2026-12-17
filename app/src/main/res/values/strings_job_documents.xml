@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Documents the office added to a job. -->
+<resources>
+    <string name="job_documents_title">Documents from the office</string>
+    <string name="job_documents_not_checked">New documents could not be checked. Only those opened on this phone before are listed.</string>
+    <string name="job_documents_again">Try again</string>
+</resources>

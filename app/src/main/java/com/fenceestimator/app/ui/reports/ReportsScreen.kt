@@ -68,6 +68,8 @@ import com.fenceestimator.app.R
 import com.fenceestimator.app.data.ExpenseCategory
 import com.fenceestimator.app.data.FenceType
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
+import com.fenceestimator.app.ui.components.LeadSources
+import com.fenceestimator.app.ui.components.LostReasons
 import com.fenceestimator.app.ui.components.LockedNote
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.label
@@ -455,17 +457,64 @@ fun ReportsScreen(onBack: () -> Unit) {
                     ChartCard(
                         title = stringResource(R.string.rep_chart_lead_sources),
                         onPick = { row ->
-                            showing = StatDetail(
-                                title = row.label,
-                                value = "%.0f".format(row.value),
-                                howItWorks = context.getString(R.string.rep_how_lead)
+                            data.leadSources.firstOrNull { it.key == row.key }?.let { s ->
+                                showing = StatDetail(
+                                    title = leadSourceName(context, s.source),
+                                    value = "${s.closePercent}%",
+                                    howItWorks = context.getString(R.string.rep_close_rate_how, s.quotes, s.won),
+                                    lines = listOf(
+                                        DetailLine(label = context.getString(R.string.rep_lead_quotes), amount = "${s.quotes}"),
+                                        DetailLine(label = context.getString(R.string.rep_lead_won), amount = "${s.won}"),
+                                        DetailLine(label = context.getString(R.string.rep_lead_declined), amount = "${s.declined}")
+                                    )
+                                )
+                            }
+                        },
+                        rows = data.leadSources.map { s ->
+                            ChartRow(
+                                context.getString(
+                                    R.string.rep_lead_row, leadSourceName(context, s.source), s.closePercent, s.quotes
+                                ),
+                                s.won.toDouble(), key = s.key
                             )
                         },
-                        rows = data.leadSources,
                         color = SalesGreen,
                         format = { "%.0f".format(it) },
-                        empty = stringResource(R.string.rep_empty_no_referral)
+                        empty = stringResource(R.string.rep_empty_no_referral),
+                        // A source that brought quotes and no work is the news here.
+                        showZeros = true
                     )
+                }
+                data.lostReasons?.let { lost ->
+                    item {
+                        ChartCard(
+                            title = stringResource(R.string.rep_chart_lost),
+                            onPick = { row ->
+                                lost.firstOrNull { it.key == row.key }?.let { r ->
+                                    showing = StatDetail(
+                                        title = row.label,
+                                        value = "${r.jobs.size}",
+                                        howItWorks = context.getString(R.string.rep_lost_how),
+                                        lines = r.jobs.map {
+                                            DetailLine(
+                                                label = it.customerName.ifBlank { context.getString(R.string.rep_untitled) },
+                                                sublabel = it.address
+                                            )
+                                        }
+                                    )
+                                }
+                            },
+                            rows = lost.map { r ->
+                                ChartRow(
+                                    LostReasons.labelRes(r.reason)?.let(context::getString) ?: r.reason,
+                                    r.jobs.size.toDouble(), key = r.key
+                                )
+                            },
+                            color = SalesGreen,
+                            format = { "%.0f".format(it) },
+                            empty = stringResource(R.string.rep_lost_empty)
+                        )
+                    }
                 }
             }
 
@@ -689,6 +738,10 @@ private fun CategoryHeader(title: String, open: Boolean, onToggle: () -> Unit) {
     }
 }
 
+/** A lead source in the app's language, or as somebody typed it. */
+private fun leadSourceName(context: android.content.Context, stored: String): String =
+    LeadSources.labelRes(stored)?.let(context::getString) ?: stored
+
 /**
  * Horizontal bars. Bars stay thin and every one carries its value in plain text,
  * so the chart is still readable in sunlight, in print, and to colorblind eyes.
@@ -702,14 +755,16 @@ private fun ChartCard(
     color: Color? = null,
     colors: List<Color>? = null,
     /** Given a row, what to show when somebody asks where it came from. */
-    onPick: ((ChartRow) -> Unit)? = null
+    onPick: ((ChartRow) -> Unit)? = null,
+    /** The rows say something even when every figure is nought. */
+    showZeros: Boolean = false
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.row)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             val visible = rows.filter { it.value.isFinite() }
             val max = visible.maxOfOrNull { it.value } ?: 0.0
-            if (visible.isEmpty() || max <= 0.0) {
+            if (visible.isEmpty() || (max <= 0.0 && !showZeros)) {
                 EmptyNote(empty)
             } else {
                 if (onPick != null) TapHint()
@@ -727,7 +782,11 @@ private fun ChartCard(
                         verticalArrangement = Arrangement.spacedBy(Space.xs)
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(row.label, style = MaterialTheme.typography.bodyMedium)
+                            // Weighted, so a long label wraps and never pushes the figure off.
+                            Text(
+                                row.label, style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f).padding(end = Space.sm)
+                            )
                             Text(
                                 format(row.value),
                                 style = MaterialTheme.typography.bodyMedium,

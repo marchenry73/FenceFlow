@@ -1178,7 +1178,6 @@
     <string name="rep_how_expense_cat">Todo lo registrado en esta categoría, en un trabajo con actividad en este período.</string>
     <string name="rep_how_stage">Todo trabajo que está en esta etapa ahora mismo. Este no se limita al período del reporte — el embudo muestra lo que está abierto hoy.</string>
     <string name="rep_how_funnel">Cuántos trabajos llegaron a este paso. El porcentaje debajo de cada paso indica cuántos del paso anterior llegaron hasta aquí.</string>
-    <string name="rep_how_lead">Trabajos ganados en este período que vinieron de esta fuente.</string>
     <string name="rep_how_crew_hours">Todo turno terminado que esta persona marcó en el período. Un cronómetro en marcha todavía no tiene fin, así que no se cuenta hasta que se detiene.</string>
     <string name="rep_how_fence_type">Cuántos tramos de este tipo se construyeron en trabajos con actividad en este período.</string>
     <string name="rep_share_of_total">%1$s del total</string>

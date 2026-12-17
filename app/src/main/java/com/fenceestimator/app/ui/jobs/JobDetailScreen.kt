@@ -264,6 +264,8 @@ fun JobDetailScreen(
         return
     }
     val currentJob = job!!
+    // Up here and not in its card, which is thrown away each time it scrolls off.
+    val documents = rememberJobDocuments(currentJob.syncId)
 
     var showAddRunDialog by remember { mutableStateOf(false) }
     // Two flags, not one, and neither is `signingOrder` (ChangeOrdersSection's
@@ -1650,6 +1652,10 @@ fun JobDetailScreen(
             if (shows("photos")) item(key = "photos") {
                 JobSectionCard(title = stringResource(R.string.section_photos), icon = Icons.Filled.PhotoCamera) {
                     PhotosSection(photos, session.canDelete, !session.isGuestDemo, viewModel)
+                    if (documents.worthShowing) {
+                        Text(stringResource(R.string.job_documents_title), style = MaterialTheme.typography.titleMedium)
+                        JobDocumentsList(documents)
+                    }
                 }
             }
             if (shows("review")) item(key = "review") { JobSectionCard(title = stringResource(R.string.section_review), icon = Icons.Filled.StarRate) { ReviewRequestFields(currentJob, profile, viewModel) } }

@@ -180,7 +180,7 @@ object IntentHelpers {
             context.startActivity(
                 android.content.Intent(
                     android.content.Intent.ACTION_DIAL,
-                    android.net.Uri.parse("tel:" + phone)
+                    android.net.Uri.parse("tel:" + dialable(phone))
                 ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }.isSuccess
@@ -215,7 +215,7 @@ object IntentHelpers {
      * text was sent when no app even opened.
      */
     fun openSmsDraft(context: Context, phone: String, body: String): Boolean {
-        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$phone")).apply {
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + dialable(phone))).apply {
             putExtra("sms_body", body)
         }
         return runCatching { context.startActivity(intent) }.isSuccess

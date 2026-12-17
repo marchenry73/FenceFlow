@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The schedule's week: who is where each day. -->
+<resources>
+    <string name="sched_view_week">Week</string>
+    <string name="sched_week_previous">Previous week</string>
+    <string name="sched_week_next">Next week</string>
+    <string name="sched_week_this">Go to this week</string>
+    <string name="sched_week_today">Today, %1$s</string>
+    <string name="sched_week_no_jobs">No jobs</string>
+    <string name="sched_week_nobody">Nobody is booked on this job</string>
+    <string name="sched_week_not_booked">Not booked: %1$s</string>
+    <string name="sched_week_several">On more than one job: %1$s</string>
+    <string name="sched_week_too_much">More work than fits in the day: %1$s</string>
+    <string name="sched_week_unreadable">Extra crew could not be loaded. Only the lead of each job is certain here.</string>
+    <string name="sched_week_own_only">You see your own jobs here. Others on the same job may be missing.</string>
+</resources>

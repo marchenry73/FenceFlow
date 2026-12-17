@@ -110,7 +110,9 @@ data class ReportData(
     val expensesByCategory: List<ChartRow> = emptyList(),
     val jobsByStage: List<ChartRow> = emptyList(),
     val funnel: List<ChartRow> = emptyList(),
-    val leadSources: List<ChartRow> = emptyList(),
+    val leadSources: List<LeadSourceRow> = emptyList(),
+    /** Null: the server does not keep reasons yet, so there is nothing to show. */
+    val lostReasons: List<LostReasonRow>? = null,
     val hoursByCrew: List<ChartRow> = emptyList(),
     val fenceTypes: List<ChartRow> = emptyList(),
     val crewDetail: List<CrewRow> = emptyList(),
@@ -406,10 +408,8 @@ class ReportsViewModel(
                     StageJobRow(stage = stageOf(j), jobName = j.customerName, address = j.address)
                 },
                 funnel = funnel(jobs),
-                leadSources = jobs.filter { it.isWon }
-                    .groupBy { it.referralSource.ifBlank { "Not recorded" } }
-                    .map { (k, v) -> ChartRow(k, v.size.toDouble()) }
-                    .sortedByDescending { it.value }.take(8),
+                leadSources = leadSourceRows(jobs),
+                lostReasons = lostReasonRows(jobs),
                 hoursByCrew = hoursByCrew(jobs, times, employees),
                 fenceTypes = fenceTypes(jobs),
                 crewDetail = crewDetail(jobs, times, employees),

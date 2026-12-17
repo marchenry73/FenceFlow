@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lead_not_recorded">No registrado</string>
+    <string name="lead_other">Otra cosa…</string>
+    <string name="lead_other_label">¿Dónde oyó hablar de usted?</string>
+    <string name="lead_website">Sitio web</string>
+    <string name="lead_google">Búsqueda en Google</string>
+    <string name="lead_facebook">Facebook</string>
+    <string name="lead_instagram">Instagram</string>
+    <string name="lead_nextdoor">Nextdoor</string>
+    <string name="lead_customer_referral">Recomendación de un cliente</string>
+    <string name="lead_repeat">Cliente que repite</string>
+    <string name="lead_yard_sign">Cartel en el jardín</string>
+    <string name="lead_truck">Camioneta o remolque</string>
+    <string name="lead_service">Servicio de contactos (Angi, Thumbtack)</string>
+    <string name="lead_builder">Constructor o contratista</string>
+    <string name="lead_realtor">Agente inmobiliario</string>
+    <string name="lead_hoa">HOA o administrador de la propiedad</string>
+    <string name="lead_imported">Importado</string>
+    <string name="rep_lead_row">%1$s · %2$d%% de %3$d presupuesto(s)</string>
+    <string name="rep_lead_quotes">Presupuestos enviados</string>
+    <string name="rep_lead_won">Trabajos ganados</string>
+    <string name="rep_lead_declined">Rechazados</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French: how to get in, and a second phone number, on a job. -->
+<resources>
+    <string name="field_site_access">Accès : code, chiens, appeler avant</string>
+    <string name="field_site_access_hint">L’équipe de ce chantier peut toujours voir ceci.</string>
+    <string name="field_second_phone">Deuxième téléphone</string>
+    <string name="field_second_phone_call">Appeler le deuxième téléphone</string>
+</resources>

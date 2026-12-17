@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How to get in, and a second phone number, on a job. The office's words are the same. -->
+<resources>
+    <string name="field_site_access">Getting in: gate code, dogs, call first</string>
+    <string name="field_site_access_hint">The crew on this job can always see this.</string>
+    <string name="field_second_phone">Second phone</string>
+    <string name="field_second_phone_call">Call the second phone</string>
+</resources>

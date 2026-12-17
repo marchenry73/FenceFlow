@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish: the customer list and one customer's page. -->
+<resources>
+    <string name="customers_none_match">Ningún cliente coincide.</string>
+    <string name="customers_call_person">Llamar a %1$s</string>
+    <string name="customers_no_contact">Aún no hay teléfono ni correo.</string>
+    <string name="customers_still_owed">Saldo pendiente: %1$s</string>
+    <string name="customers_cancelled">Cancelado</string>
+    <string name="customers_maybe">Quizás el mismo cliente</string>
+    <string name="customers_maybe_hint">Estos trabajos comparten nombre, teléfono o correo. No se cuentan arriba.</string>
+</resources>

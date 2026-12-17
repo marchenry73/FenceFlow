@@ -109,6 +109,7 @@ function photoHarness() {
   const ctx = {
     console, LANG: "en", tr: trFor("en"), openJob: { sync_id: "A" }, profile: { company_id: "C" },
     db: { storage }, $: id => (id === "jobPhotos" ? box : null),
+    canUseMail: false, hasPerm: () => false, documentName: p => p,
   };
   vm.createContext(ctx);
   vm.runInContext(ESC + region("\nlet jobPhotos = null;", "\nasync function loadJobPhotos(") + asyncFn("loadJobPhotos")
@@ -117,7 +118,7 @@ function photoHarness() {
   // Answers every listing still waiting (each kind folder), in order.
   const flush = () => new Promise(r => setImmediate(r));
   async function answerLists(byKind = {}) {
-    for (let n = 0; n < 4; n++) {
+    for (let n = 0; n < 6; n++) {
       await flush();
       const p = pending.find(x => x.kind === "list");
       if (!p) return;
