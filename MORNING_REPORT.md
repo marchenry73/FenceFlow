@@ -3762,4 +3762,7 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to an app build. No website push or database change is needed for this.
 - **2026-12-17, about 1:30: you can raise or lower many prices at once in the phone's catalog. Not live.** Open Catalog, pick a tab or search, and press "Raise or lower prices". Type a percentage and you see every old and new price before you change anything. Undo puts them back for as long as the catalog stays open. Items without a price are left alone. The sums are the same as in the office. Tested on the computer only, not on a phone.
   - **You need to:** say yes to an app build. No website push or database change is needed for this.
+- **2026-12-17, about 2:10: you can copy a job in the office. Not live.** Open a job and press "Copy this job" under the address. Type the new customer, or press "Same customer again". You get a new draft with the same fence sides, gates, rates and the lines you typed or changed yourself. Other materials get today's catalog prices. The discount, deposit, dates, notes and photos are not copied. Tested by running the page's code on the computer; nobody has looked at it in a browser yet.
+  - **You need to:** say yes to a website push. No app build or database change is needed for this.
+  - **Good to know:** the copy uses the old job's rates, not your rates of today. They are on the Pricing step, so check them when you copy an older job.
 

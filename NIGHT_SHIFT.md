@@ -4,9 +4,10 @@
 
 **State at the start** (9186c3e2, 15 commits past 0a04b071, the published version)
 - LIVE: the website, the seven server functions, SQL r111 to r116, app 1.1543 for the owner's company and 1.1350 for everyone else. The 15 commits of 16 Dec are NOT live.
-- Waiting for the owner, in any order: SQL r117, r118, r119 (NEVER RUN anywhere, test copy first), one website push, one app build.
+- Waiting for the owner: SQL r117 (who is on the clock), then r118, r119, r120 in that order; one website push; one app build. All four passed on a local copy on 17 Dec (handoff, 1:20). Not applied. r120 exists only on the local branch `fix/r120-stale-phone`. This replaces every "NEVER RUN" for r117 to r119 below.
 - Phone database 61 is released and frozen. 62 is in use here and not released.
-- **Next free: test a689, SQL r120.**
+- **Next free: test a690, SQL r121.** r116 and r117 are each used by two different files: go by the full file name.
+- `website/js/lib/copy-job.mjs` is a one-line leftover, not committed and not used. Renaming and deleting were not allowed here. Delete it.
 
 **Measured tonight, before any change**
 - Website: 633 of 669 test files run offline, 633 pass, 0 fail. 35 need the live services, 1 a file that isn't here. Page gates 28/28.
@@ -23,6 +24,9 @@
 - [x] (PriceChangesTest) App, Catalog: "Raise or lower prices" by a percentage, for the items the list shows (tab, filter or search), to the cent or the dollar. Every old and new price is shown first, and Undo puts them back. The office's sums. No SQL, needs an app build.
   - Limits: Undo is gone once the catalog is closed. Rounding to the cent can move a price of a few cents by a lot, as in the office; the list shows it.
   - By eye, light and dark, 360px, en/es/fr: the window with the keyboard up and a long list, the two pairs of choices wrapping, the card with Undo.
+- [x] (a689) Office, job sheet: "Copy this job". The new client wizard opens with empty customer boxes (one button fills in the same customer). Next makes a draft with the same sides and gates, rates and hand-typed lines, and goes on to the fence line. Other materials get today's prices. Website only, no SQL. Needs a website push.
+  - Limits: the original's rates come along, not today's company rates; the Pricing step shows them. Marks on the drawing are not copied, also not for the same address. A side drawn on a photo without a scale is left out, and the page says so. Closing the window after "its fence is not copied yet" leaves a draft without sides. The phone has no copy button.
+  - By eye, light and dark, 360px, en/es/fr: the row of buttons under the address, the blue note and the button above the customer's name, the long note above the fence sides.
 
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested`. r116 and the undo for r114 exist only there. r111 to r116 ARE applied, whatever the files here say: do not run them again.
@@ -41,7 +45,7 @@
 - [ ] Staff admin on the phone: special price, remove a company. The website has both.
 - [ ] Customer signature at the opening walkthrough. Nothing found.
 - [ ] Five more languages; scanned supplier PDFs; replies and attachments sent later. (o)
-- [ ] Owner's ideas list, below. Next by value and size: copy a job (Office 13).
+- [ ] Owner's ideas list, below. Next by value and size: change orders made in the office (Office 9), copy a job on the phone.
 - SKIP until the owner chooses: 1099, W-2 and pay stubs, live QuickBooks, server texts, iPhone app.
 
 **Patched rather than fixed**
@@ -253,7 +257,7 @@ Office website
 - [x] 10 (a666) Add a missed shift: Time tab, "Add a missed shift". It waits for sign-off.
 - [x] 11 (a684, a665) More job filters, fuller export, search by phone, email and notes. Not there: a filter by person or by date range.
 - [ ] 12 Expenses with receipts and overhead; sales tax report; sold by + commission; cost per lead source; inspection dates; call log and to-dos. S-M each
-- [ ] 13 Copy a job. S (Directions, Call and Text: done, a676; gate code and second phone: done, a687, needs r118)
+- [x] 13 Copy a job. S (done, a689; Directions, Call and Text: done, a676; gate code and second phone: done, a687, needs r118)
 
 Staff admin
 - [ ] 1 Revenue over time: new, lost, trial-to-paid, cancel reasons. M

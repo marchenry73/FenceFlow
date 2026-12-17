@@ -4969,6 +4969,7 @@
       <label data-t="jobLabelAddress" for="j_address">Property address</label><input id="j_address" data-t="jobAddressPh" placeholder="Street, City, ST ZIP">
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
         <button class="btn btn-sm btn-grey" id="j_customer" type="button" data-t="custOpenBtn">All about this customer</button>
+        <button class="btn btn-sm btn-grey" id="j_copy" type="button" style="display:none" data-t="copyJobBtn">Copy this job</button>
         <a class="btn btn-sm btn-grey" id="j_call" style="display:none;text-decoration:none" data-t="chaseCall">Call</a>
         <a class="btn btn-sm btn-grey" id="j_text" style="display:none;text-decoration:none" data-t="chaseText">Text</a>
         <a class="btn btn-sm btn-grey" id="j_directions" style="display:none;text-decoration:none" target="_blank" rel="noopener noreferrer" data-t="jobDirectionsBtn">Directions</a>
@@ -6172,6 +6173,7 @@ import { createLettingGo, endedNoticeHtml } from './js/lib/letting-go.mjs';
 import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
 import { asItems, sendItem, documentName } from './js/lib/job-files.mjs';
 import { LOST_REASONS, lostLabelKey, lostRows } from './js/lib/lost-reasons.mjs';
+import { copiedJobColumns, copyRows } from './js/lib/job-copy.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -14058,6 +14060,13 @@ async function newJobForCustomer(){
   if (await leaveForCustomer()) openWizard(null, { who: next });
 }
 
+/* A new draft with this job's fence and rates: js/lib/job-copy.mjs says what
+   comes along. The wizard does the rest, so nothing is made before Next. */
+async function copyThisJob(){
+  const job = openJob;
+  if (job && canEdit() && await leaveForCustomer()) openWizard(null, { copyOf: job });
+}
+
 function emailCustomer(){
   if (!custPage || !canUseMail) return;
   const to = parseAddressList(nextJobFor(custPage.job, jobsOfCustomer(custPage.job, jobs).sure).email).ok;
@@ -14066,6 +14075,7 @@ function emailCustomer(){
 }
 
 $('j_customer').addEventListener('click', () => openCustomer(openJob));
+$('j_copy').addEventListener('click', copyThisJob);
 $('custClose').addEventListener('click', closeCustomer);
 $('custOverlay').addEventListener('click', e => {
   if (e.target.id === 'custOverlay') return closeCustomer();
@@ -26778,6 +26788,7 @@ async function showJob(id){
   // roles never see the button at all, the same gate canEdit() already
   // applies to every other write on this sheet.
   $('repriceOffice').style.display = canEdit() ? '' : 'none';
+  $('j_copy').style.display = canEdit() ? '' : 'none';
   // Options BEFORE the fill on the next line, not after. That line sets this
   // select from the job, and a select with no option for the value it is given
   // answers '' instead -- which the next Save would then write over this job's
@@ -28139,7 +28150,8 @@ async function openWizard(jobId, opts){
     step: opts.step || (job ? (job.wizard_step || 1) : 1),
     revisit: !!opts.revisit,          // opened via a "Change" link from the Send step
     templates: [],                    // my_build_templates(), loaded once per session
-    templateSyncId: job ? (job.build_template_sync_id || null) : null,
+    copyOf: opts.copyOf || null,      // the job this new one gets its fence and rates from
+    templateSyncId: (job || opts.copyOf)?.build_template_sync_id || null,
     spec: {},                         // step 2's chosen/edited build columns
     currentRun: wizBlankRun(),        // step 3's in-progress run
     officePricing: null,              // step 5's dry_run-to-commit handoff
@@ -28310,7 +28322,7 @@ async function wizNext(){
   const btn=$('wizNext'); btn.disabled=true;
   try{
     let ok=true;
-    if(wiz.step===1) ok = await wizSaveWho();
+    if(wiz.step===1) ok = await wizSaveWho() && (!wiz?.copyOf || await wizCopyFence());
     else if(wiz.step===2) ok = await wizSaveBuild();
     else if(wiz.step===3) ok = await wizSaveRunsStep();
     else if(wiz.step===4) ok = !outOfRange(['wz_tax','wz_markup','wz_discount','wz_labor_ft','wz_waste','wz_gate_rate'], 'wizMsg')
@@ -28326,7 +28338,8 @@ async function wizNext(){
       await wizRenderStep(); return;
     }
     if(wiz.step===7){ wizClose(); await loadAll(); return; }
-    wiz.step += 1;
+    // A copy has its build already, so it goes on to the fence line.
+    wiz.step = wiz.step===1 && wiz.copyOf ? 3 : wiz.step + 1;
     await wizRenderStep();
   } finally {
     if(btn) btn.disabled=false;
@@ -28337,8 +28350,13 @@ async function wizNext(){
 
 function wizStepWhoHtml(){
   const j = wiz.job || wiz.who || {};
+  // Empty on purpose: a copy is mostly for somebody else, and a quote that
+  // opens with the last customer's email on it goes to the last customer.
+  const from = wiz.copyOf && !wiz.job ? wiz.copyOf : null;
   return `
     <div class="panel">
+      ${from ? `<div class="msg info">${esc(tr('copyJobWho', from.customer_name || tr('jobUntitled')))}</div>
+      <button class="btn btn-sm btn-grey" id="wz_copy_same" type="button" style="margin:0 0 10px">${esc(tr('copyJobSame'))}</button>` : ''}
       <label for="wz_customer_name">${esc(tr('jobLabelCustomerName'))} *</label><input id="wz_customer_name" value="${esc(j.customer_name||'')}">
       <div class="wiz-row2">
         <div><label for="wz_phone">${esc(tr('jobLabelPhone'))}</label><input id="wz_phone" value="${esc(j.phone||'')}"></div>
@@ -28364,6 +28382,9 @@ function wizWireWho(){
   onReferralPick('wz_');
   $('wz_referral_source').addEventListener('change', () => onReferralPick('wz_'));
   $('wz_referral_other').addEventListener('input', () => onReferralTyped('wz_'));
+  $('wz_copy_same')?.addEventListener('click', () => {
+    for(const k of ['customer_name', 'phone', 'email', 'address']) $('wz_' + k).value = wiz.copyOf[k] || '';
+  });
   $('wz_addr_verify').addEventListener('click', async ()=>{
     const el=$('wz_addr_result');
     const addr=$('wz_address').value.trim();
@@ -28443,6 +28464,7 @@ async function wizSaveWho(){
       gate_rate_per_ft: numOr(gateRate, 20), waste_percent: numOr(waste, 0),
       calibration_pixels_per_foot: 20,
     });
+    if(wiz.copyOf) Object.assign(patch, copiedJobColumns(wiz.copyOf), { wizard_step: 3 });
     const {data,error} = await db.from('jobs').insert(patch).select().maybeSingle();
     if(error && error.code === '23505' && /jobs_company_sync_id/.test(error.message || '')){
       // The first try did make the job. Carry on with it, and write what is in
@@ -28466,6 +28488,47 @@ async function wizSaveWho(){
     customer_name:'wz_customer_name', phone:'wz_phone', email:'wz_email', address:'wz_address',
     referral_source:'wz_referral_source', notes:'wz_notes',
   }, wiz.revisit ? 0 : 2);
+}
+
+/** Puts the sides and the hand-typed lines of the job being copied on the new
+    one. Read from the database, not from this page: the crew may have redrawn
+    a side since it was loaded. Worked out once and kept on `wiz`, so a second
+    Next after a lost reply sends the same ids, and a row that did land is left
+    alone. True once everything is in; until then Next stays on this step. */
+async function wizCopyFence(){
+  const started = wiz, from = wiz.copyOf;
+  if(started.copied) return true;
+  const failed = e => {
+    if(wiz === started) msg('wizMsg', tr('copyJobFailed', plainError(e?.message || '') || tr('errNetwork')), 'err');
+    return false;
+  };
+  try {
+    if(!started.copyRows){
+      // The sheet's copy of the job may be old too, and the scale is on it.
+      const [job, sides, lines] = await Promise.all([
+        db.from('jobs').select('calibration_pixels_per_foot, survey_storage_path, grid_extent_ft').eq('id', from.id).maybeSingle(),
+        pagedRows(() => db.from('fence_runs').select('*').is('deleted_at', null).eq('job_sync_id', from.sync_id)),
+        pagedRows(() => db.from('estimate_line_items').select('*').is('deleted_at', null).eq('job_sync_id', from.sync_id)),
+      ]);
+      const bad = job.error || sides.error || lines.error;
+      if(bad) return failed(bad);
+      started.copyRows = copyRows({ runs: sides.data, lines: lines.data, scale: jobDrawingScale(job.data || from),
+        jobSyncId: started.job.sync_id, companyId: profile.company_id, newId: () => crypto.randomUUID() });
+    }
+    const made = started.copyRows;
+    // The lines last: a line whose side is not there yet is a line of no side.
+    for(const [table, rows] of [['fence_runs', made.runs], ['estimate_line_items', made.lines]]){
+      if(!rows.length) continue;
+      const { error } = await db.from(table).upsert(rows, { onConflict: 'company_id,sync_id', ignoreDuplicates: true });
+      if(error) return failed(error);
+    }
+  } catch(e){ return failed(e); }
+  started.copied = true;
+  // Saved. A reload that fails must not read as a copy that failed.
+  try { await loadAll(); } catch(e){ console.warn('loadAll after copying a job failed:', e); }
+  if(wiz !== started) return false;   // closed meanwhile
+  wizRefreshJob();
+  return true;
 }
 
 /* ---------- step 2: build ---------- */
@@ -28819,7 +28882,10 @@ function wizStepRunsHtml(){
     + esc(tr(cr.closed_loop ? 'wizMeasuredLoop' : 'wizMeasured', fmtFeet(wizRunFeetFromPoints()), cr.points.length))
     + ` <a href="#" id="wz_run_clear_trace">${esc(tr('wizClearTrace'))}</a></div>` : '';
 
+  const left = wiz.copyRows?.unmeasured || 0;
   return `
+    ${wiz.copyOf ? `<div class="msg info">${esc(tr('copyJobCame', wiz.copyOf.customer_name || tr('jobUntitled')))}</div>` : ''}
+    ${left ? `<div class="msg err">${esc(tr('copyJobUnmeasured', left))}</div>` : ''}
     <div class="panel"><h2>${esc(tr('wizRunsHead'))}</h2>${list}</div>
     <div class="panel"><h2>${esc(tr('wizAddRunHead'))}</h2>
       <label for="wz_run_label">${esc(tr('wizRunNameLbl'))}</label><input id="wz_run_label" placeholder="${esc(tr('wizRunNamePh'))}" value="${esc(cr.label)}">

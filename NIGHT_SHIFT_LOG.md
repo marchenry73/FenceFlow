@@ -4401,3 +4401,13 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing test touched:** one comment in GuestReadOnlyTest, which lists the functions that write.
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL, 6 new tests; offline website suite 633/633 of 669 files. Page gates not run: no website file changed.
 - **Not checked:** a phone, the window by eye. No native speaker has read the Spanish and French.
+
+## 2026-12-17, 2:10, work cycle: copy a job in the office (a689)
+- **Why:** asked for (office 13). A neighbour who wants the same fence meant drawing it and typing the rates again.
+- **How:** `website/js/lib/job-copy.mjs` says what comes along; the new client wizard does the rest. Sides and lines are read fresh from the database and get new ids, kept until saved, so pressing Next again after a lost reply doubles nothing. The drawing is rescaled to the office's 20 units a foot, which keeps photo drawings the right length.
+- **Decided:** the customer boxes start empty, so a quote cannot go to the last customer by accident. The discount, deposit and marks on the drawing stay behind. Lines changed by hand come along with their old price, like everywhere else.
+- **Strongest argument against:** the original's rates come along. Copying an old job quotes last year's labour rate unless somebody reads the Pricing step; the page asks them to.
+- **Tests, on the final code:** offline website suite 634/634 of 670 files (35 need the live services, 1 a file that isn't here); page gates 28/28. One of the 13 new tests copies every shared pricing case at four drawing scales; the real engine gives the copy the same price as the original worked out afresh. Android not run: no app file changed.
+- **Existing tests touched:** none. job-columns failed once on the new file's name (it read `copy-job.mjs` as a job column), so the file has another name.
+- **Refused:** `mv`. The old name is left as an unused one-line file, not committed.
+- **Not checked:** a browser, the live database, the look in light, dark and at 360px. No native speaker has read the Spanish and French.
