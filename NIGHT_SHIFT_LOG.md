@@ -4432,3 +4432,14 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Tests, on the final code:** offline website suite 636/636 of 672 files (35 need the live services, 1 a file that isn't here); page gates 28/28. Android not run: no app file changed.
 - **Not checked:** a browser, a phone, the live database, the look in light, dark and at 360px. No native speaker has read the Spanish and French.
 - **Time:** the clock went from 3:37 to 8:45 during this item, so it was finished after 6:30. Nothing new was started.
+
+## 2026-12-17, evening, cloud session: the invoice and the work order from the office (a692)
+- **Why:** asked for (office 8). The office could print reports, nothing for one job.
+- **How:** `website/js/lib/job-paper.mjs` builds each paper; the job sheet has "Invoice (PDF)" (only for whoever may see money) and "Work order (PDF)" under the address. Each opens in its own window and prints there; the browser's "Save as PDF" names the file after the paper. Parsed into the window, not written: the page may not call document.write (tests/mail-render).
+- **Invoice:** the price the page bills (contractTotalOf), and while an accepted price stands, that price plus each signed order the billing rule adds (coIsBilled), so the lines add up to the total. Paid to date is netPaid; an overpayment is "owed back". A cancelled job bills what was kept. No bill: nothing agreed, approval withdrawn by a drawing change, kept amount unknown, no price, change orders unread. Number FF-0000, as the QuickBooks export.
+- **Work order:** no money. Customer, both phones, gate code, date, crew lead, 811 and permit, the sides with length and gates, materials without prices (orderLines), open punch list, a line to sign. The gate code and second phone come from the sheet's own read (they are not on the job list's rows).
+- **Not done, on purpose:** the contract. Its terms are typed on the phones and never reach the cloud; inventing them is worse than no contract. The quote: the quote page prints itself.
+- **Seen failing first:** with the "lines must add up" guard removed, its test fails.
+- **Existing tests touched:** dashboard-undefined-calls (DOMParser added to its list of browser names, with a note). The Spanish uses "código de entrada" (a286).
+- **Tests:** offline suite 634 of 673 files pass; 4 fail here and on the untouched code alike (a42 and a65 need full git history, a271 and a45 the machine's own sandbox); 35 need the live services. Page gates 28/28. Android not run: no app file changed, and no Android SDK in this session.
+- **Seen:** both papers in Chromium, en and es, 820px and 360px, a one-page Letter PDF. Not seen: the real office signed in, a real logo, dark mode (the paper is always light), a native speaker's read of the Spanish and French.

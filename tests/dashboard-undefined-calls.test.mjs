@@ -42,6 +42,10 @@ const PROVIDED = new Set([
   // (decodes a File off the disk without an <img> round trip), and the
   // call site already falls back to Image when it is missing.
   "createImageBitmap",
+  // Added 17 December 2026 with the invoice and work order (a692): the paper is
+  // parsed into its own window, because nothing on the page may call
+  // document.write (tests/mail-render). In every browser the office supports.
+  "DOMParser",
   "atob", "btoa", "crypto", "AbortController", "TextEncoder", "TextDecoder",
   "MutationObserver", "IntersectionObserver", "ResizeObserver", "Event",
   "CustomEvent", "getComputedStyle", "matchMedia", "print", "open", "close",
