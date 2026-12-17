@@ -4420,3 +4420,15 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Seen failing first:** a690 without the build line gives white vinyl for cedar. PriceChangerTest was NOT seen failing.
 - **Tests, on the final code:** `./gradlew testDebugUnitTest` BUILD SUCCESSFUL; offline website suite 635/635 of 671 files (35 need the live services, 1 a file that isn't here); page gates 28/28. a689 got one name added to its stand-ins, no check changed.
 - **Not checked:** a browser, a phone, the live database. No native speaker has read the Spanish and French.
+
+## 2026-12-17, 9:00, work cycle: change orders in the office (a691)
+- **Why:** asked for (office 9). Extra work agreed by phone or mail could only be written down on a phone.
+- **How:** `website/js/lib/change-orders.mjs` has the rules, the same as the phone's window. Writes go to the database only while the order is unsigned, not inside the accepted price and unchanged since it was read, so a signature that came in on a phone wins. One id per form, so a lost reply adds nothing twice.
+- **Decided:** adding only while an accepted price stands, asked of the database again at Save. At each acceptance the server marks every order on the job as inside the price; one added earlier would then never be billed if the price was worked out without it.
+- **Also:** the list asks the billing rule itself whether an order is on the bill. A signed one said "not in the agreed total" while it was being charged. That is live.
+- **Strongest argument against:** without signing from a link, somebody still has to stand beside the customer with a phone.
+- **Seen failing first:** with the three guards taken out (the second look at the acceptance, the unchanged check, the signature check on Remove), their three tests fail.
+- **Existing tests touched:** none.
+- **Tests, on the final code:** offline website suite 636/636 of 672 files (35 need the live services, 1 a file that isn't here); page gates 28/28. Android not run: no app file changed.
+- **Not checked:** a browser, a phone, the live database, the look in light, dark and at 360px. No native speaker has read the Spanish and French.
+- **Time:** the clock went from 3:37 to 8:45 during this item, so it was finished after 6:30. Nothing new was started.

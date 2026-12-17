@@ -6,7 +6,7 @@
 - LIVE: the website, the seven server functions, SQL r111 to r116, app 1.1543 for the owner's company and 1.1350 for everyone else. The 15 commits of 16 Dec are NOT live.
 - Waiting for the owner: SQL r117 (who is on the clock), then r118, r119, r120 in that order; one website push; one app build. All four passed on a local copy on 17 Dec (handoff, 1:20). Not applied. r120 exists only on the local branch `fix/r120-stale-phone`. This replaces every "NEVER RUN" for r117 to r119 below.
 - Phone database 61 is released and frozen. 62 is in use here and not released.
-- **Next free: test a691, SQL r121.** r116 and r117 are each used by two different files: go by the full file name.
+- **Next free: test a692, SQL r121.** r116 and r117 are each used by two different files: go by the full file name.
 - `website/js/lib/copy-job.mjs` is a one-line leftover, not committed and not used. Renaming and deleting were not allowed here. Delete it.
 
 **Measured tonight, before any change**
@@ -36,6 +36,13 @@
 - Read and left: the teardown mark, the edits made during a sync, why a quote was lost, who is working now. A row the fetch skips does come back: every fetch reads all rows.
 - Seen, small, open: a huge percentage in the price change is accepted, on the phone and in the office (the list shows the prices first); the copy takes its rates from the job sheet as loaded, not fresh from the database.
 
+**Work cycle, 17 Dec, finished about 9:00 (past the end of the shift)**
+- [x] (a691) Office, job sheet, "Change orders": add, edit and remove one. The customer still signs on the phone, and the order is on the bill from then on. Website only, no SQL. Needs a website push.
+- [x] (a691) Found in the same list, LIVE: a signed order that was already on the bill was marked "not in the agreed total", which invites adding it by hand. It says "added to what they owe" now. Same push.
+  - Limits: only while an accepted price stands. Earlier, or after a drawing change that asks for a new yes, the panel says to use the estimate: the next acceptance would mark the order as inside a price that may not hold it. A signed order can be changed only on the phone. Removing needs the delete right, which managers do not have by default.
+  - Next step: let the customer sign a change order from a link.
+  - By eye, light and dark, 360px, en/es/fr: the form, the Edit and Remove buttons under a long description, the note when no price is accepted. On a phone: an order added in the office appears and can be signed.
+
 **1. Broken, or a risk**
 - [ ] OWNER: merge the local branch `fix/r111-r115-tested`. r116 and the undo for r114 exist only there. r111 to r116 ARE applied, whatever the files here say: do not run them again.
 - [ ] `tests/a615` crashed in 2 of 3 runs on 15 Dec. Cause not found.
@@ -53,7 +60,7 @@
 - [ ] Staff admin on the phone: special price, remove a company. The website has both.
 - [ ] Customer signature at the opening walkthrough. Nothing found.
 - [ ] Five more languages; scanned supplier PDFs; replies and attachments sent later. (o)
-- [ ] Owner's ideas list, below. Next by value and size: change orders made in the office (Office 9), copy a job on the phone.
+- [ ] Owner's ideas list, below. Next by value and size: copy a job on the phone, a change order signed from a link, PDFs from the office (Office 8).
 - SKIP until the owner chooses: 1099, W-2 and pay stubs, live QuickBooks, server texts, iPhone app.
 
 **Patched rather than fixed**
@@ -261,7 +268,7 @@ Office website
 - [ ] 6 Schedule by crew, start times, estimate appointments. M-L
 - [ ] 7 Jobs over several separate days. L
 - [ ] 8 PDFs from the office: work order, quote, contract, invoice. M
-- [ ] 9 Change orders made in the office. M
+- [x] 9 (a691) Change orders made in the office. Not there: signing one anywhere but on the phone.
 - [x] 10 (a666) Add a missed shift: Time tab, "Add a missed shift". It waits for sign-off.
 - [x] 11 (a684, a665) More job filters, fuller export, search by phone, email and notes. Not there: a filter by person or by date range.
 - [ ] 12 Expenses with receipts and overhead; sales tax report; sold by + commission; cost per lead source; inspection dates; call log and to-dos. S-M each

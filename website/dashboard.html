@@ -5333,10 +5333,26 @@
     </div>
 
     <div class="panel" id="panelChangeOrders"><h2 data-t="jobSecChangeOrders">Change orders</h2>
-      <p class="sub" style="margin-top:0" data-t="jobCoBody">Extra work agreed after the quote was signed. Raised
-        and signed on the phone, in front of the customer — shown here so the office can see what a job
-        has picked up and whether it has been added to what they owe.</p>
+      <p class="sub" style="margin-top:0" data-t="jobCoBody">Extra work agreed after the quote was signed. Add it here or on the phone. The customer signs it on the phone, and from then on it is part of what they owe.</p>
       <div id="coRows"></div>
+      <p class="sub" id="coNote" style="display:none;margin-top:8px"></p>
+      <button class="btn btn-sm btn-grey" id="coOpen" type="button" style="display:none;margin-top:8px" data-t="jobCoAddBtn">Add a change order</button>
+      <div id="coForm" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+        <h3 id="coFormHead" style="margin:0 0 8px" data-t="jobCoAddBtn">Add a change order</h3>
+        <label data-t="jobCoWhat" for="coWhat">What is being added</label>
+        <textarea id="coWhat" rows="2" maxlength="2000"></textarea>
+        <div class="row3" style="margin-top:8px">
+          <div><label data-t="jobCoCharge" for="coCharge">Charged to the customer ($)</label><input id="coCharge" type="number" min="0.01" step="0.01" inputmode="decimal"></div>
+          <div><label data-t="jobCoMaterials" for="coMaterials">Of that, extra materials ($, optional)</label><input id="coMaterials" type="number" min="0" step="0.01" inputmode="decimal"></div>
+          <div><label data-t="jobCoFeet" for="coFeet">Additional feet (optional)</label><input id="coFeet" type="number" min="0" step="any" inputmode="decimal"></div>
+        </div>
+        <p class="sub" style="margin:8px 0 0" data-t="jobCoFormNote">The customer is charged exactly this price, also when there are extra feet. It counts once they have signed it on the phone.</p>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="coSave" type="button" data-t="jobCoSave">Save change order</button>
+          <button class="btn btn-grey" id="coCancel" type="button" data-t="fixTimeCancelBtn">Cancel</button>
+        </div>
+      </div>
+      <div class="msg" id="coMsg" role="status"></div>
     </div>
 
     <div class="panel" id="panelReady"><h2 data-t="jobSecReady">Installation readiness</h2>
@@ -6174,6 +6190,7 @@ import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
 import { asItems, sendItem, documentName } from './js/lib/job-files.mjs';
 import { LOST_REASONS, lostLabelKey, lostRows } from './js/lib/lost-reasons.mjs';
 import { copiedBuild, copiedJobColumns, copyRows } from './js/lib/job-copy.mjs';
+import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/change-orders.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -14377,6 +14394,9 @@ $('markContacted').addEventListener('click', markContactedNow);
 $('payRecOpen').addEventListener('click', openPayRec);
 $('payRecSave').addEventListener('click', savePayRec);
 $('payRecCancel').addEventListener('click', resetPayRec);
+$('coOpen').addEventListener('click', () => openCoForm());
+$('coSave').addEventListener('click', saveCo);
+$('coCancel').addEventListener('click', resetCoForm);
 $('timeAddBtn').addEventListener('click', openAddTime);
 $('workingNowRefresh').addEventListener('click', loadWorkingNow);
 $('addTimeSave').addEventListener('click', saveAddTime);
@@ -26615,7 +26635,7 @@ async function loadJobExtras(sid){
     // account gets an empty list from the server rather than a refusal.
     // The panel is hidden for them anyway; this is the belt to that
     // braces, and the reason an empty list here is not an error.
-    db.from('change_orders').select('sync_id, description, additional_feet, additional_cost, material_cost, signed_at, in_accepted_total, created_at')
+    db.from('change_orders').select('sync_id, description, additional_feet, additional_cost, material_cost, signed_at, in_accepted_total, created_at, updated_at')
       .eq('job_sync_id', sid).is('deleted_at', null).order('created_at', { ascending: true }),
   ]);
   // A job that changed under us while these were in flight must not have
@@ -26667,12 +26687,162 @@ function renderJobExtras(){
           <span>${esc(o.description || tr('jobCoNoDescription'))}
             ${Number(o.additional_feet) ? `<span class="sub"> \u00b7 ${esc(tr('satFt', fmtFeetPart(o.additional_feet)))}</span>` : ''}
             <span class="sub"> \u00b7 ${esc(tr(o.signed_at ? 'jobCoSigned' : 'jobCoUnsigned'))}</span>
-            ${o.in_accepted_total ? '' : `<span class="sub"> \u00b7 ${esc(tr('jobCoNotInTotal'))}</span>`}
+            ${o.in_accepted_total ? '' : `<span class="sub"> \u00b7 ${esc(tr(coIsBilled(o) ? 'jobCoCounted' : 'jobCoNotInTotal'))}</span>`}
+            ${coButtons(o)}
           </span>
           <span>${money(Number(o.additional_cost) || 0)}</span>
-        </div>`).join('') + `<p class="sub" style="margin-top:8px">${esc(tr('jobCoRaiseOnPhone'))}</p>`
+        </div>`).join('')
       : `<p class="sub">${esc(tr(jobExtras.ordersUnread ? 'jobCoUnread' : 'jobCoNone'))}</p>`;
+    coEl.querySelectorAll('[data-co-edit]').forEach(b =>
+      b.addEventListener('click', () => openCoForm(jobExtras.orders.find(o => o.sync_id === b.dataset.coEdit))));
+    coEl.querySelectorAll('[data-co-del]').forEach(b => b.addEventListener('click', () => removeCo(b.dataset.coDel)));
   }
+}
+
+/* ---------- change orders typed in the office ----------
+   The rules are in js/lib/change-orders.mjs. A signed order cannot be changed
+   here, and every write asks the database the same again: the signature may
+   have come in on a phone since this list was read. */
+const canChangeOrders = () => canEdit() && hasPerm('SEE_MONEY');
+
+/* Asked of the one rule that bills (anchoredTotalOf). The list used to say
+   "not in the agreed total" beside a signed order that was already being
+   charged, which reads as: add it by hand. */
+function coIsBilled(o){
+  const without = anchoredTotalOf(openJob, []);
+  return without != null && Math.abs(anchoredTotalOf(openJob, [o]) - without) > 0.004;
+}
+
+function coButtons(o){
+  if (!canChangeOrders() || !orderIsOpen(o)) return '';
+  const btn = (what, key) => `<button class="btn btn-sm btn-grey" type="button" data-co-${what}="${esc(String(o.sync_id))}"
+    aria-label="${esc(tr(key) + ': ' + (o.description || tr('jobCoNoDescription')))}">${esc(tr(key))}</button>`;
+  return `<span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${btn('edit', 'jobCoEditBtn')}${
+    hasPerm('DELETE_RECORDS') ? btn('del', 'jobCostRemoveBtn') : ''}</span>`;
+}
+
+/* { job, id, was }: which job the boxes are for, the order's id, and the row
+   being edited (none for a new one). */
+let coForm = null;
+
+function resetCoForm(){
+  coForm = null;
+  $('coForm').style.display = 'none';
+  $('coMsg').className = 'msg'; $('coMsg').textContent = '';
+  paintCoAdd();
+}
+
+function paintCoAdd(){
+  const may = openJob && canChangeOrders() ? addingOrders(openJob, anchoredTotalOf(openJob, [])) : 'none';
+  $('coOpen').style.display = may === 'add' && !coForm ? '' : 'none';
+  const why = { phone: 'jobCoRaiseOnPhone', notYet: 'jobCoNotYet' }[may];
+  $('coNote').style.display = why ? '' : 'none';
+  if (why) setT($('coNote'), why);
+}
+
+function openCoForm(o){
+  if (!openJob || !canChangeOrders() || $('coSave').disabled) return;
+  if (o && !orderIsOpen(o)) return;
+  // One id however often Save is pressed, so a lost reply adds it once.
+  coForm = { job: openJob.sync_id, id: o ? o.sync_id : crypto.randomUUID(), was: o || null };
+  const n = v => Number(v) > 0 ? String(v) : '';
+  $('coWhat').value = o ? o.description || '' : '';
+  $('coCharge').value = o ? n(o.additional_cost) : '';
+  $('coMaterials').value = o ? n(o.material_cost) : '';
+  $('coFeet').value = o ? n(o.additional_feet) : '';
+  setT($('coFormHead'), o ? 'jobCoEditHead' : 'jobCoAddBtn');
+  $('coMsg').className = 'msg'; $('coMsg').textContent = '';
+  paintCoAdd();
+  $('coForm').style.display = 'block';
+  $('coWhat').focus();
+}
+
+/* The list every total on the page reads follows what the database answered. */
+function keepOrder(id, row){
+  orders = orders.filter(o => o.sync_id !== id);
+  if (row) orders.push(row);
+}
+
+async function saveCo(){
+  const j = openJob, form = coForm, btn = $('coSave');
+  if (!j || !form || form.job !== j.sync_id || !canChangeOrders() || btn.disabled) return;
+  const here = () => openJob === j && $('jobOverlay').classList.contains('on');
+  const say = (text, kind) => msg(here() ? 'coMsg' : 'jobsMsg', text, kind);
+  const { terms, problem } = orderTerms({ what: $('coWhat').value, feet: $('coFeet').value,
+    charge: $('coCharge').value, materials: $('coMaterials').value,
+    unreadable: ['coFeet', 'coCharge', 'coMaterials'].some(k => $(k).validity?.badInput) });
+  if (problem) return say(tr(problem), 'err');
+  btn.disabled = true;
+  try {
+    let row = null;
+    // Only an order nobody has signed, taken in or removed meanwhile.
+    const change = (at) => {
+      let q = db.from('change_orders').update(terms).eq('company_id', profile.company_id).eq('sync_id', form.id)
+        .eq('in_accepted_total', false).is('signed_at', null).is('deleted_at', null);
+      if (at) q = q.eq('updated_at', at);
+      return q.select();
+    };
+    if (form.was) {
+      const { data, error } = await change(form.was.updated_at);
+      if (error) return say(plainError(error.message), 'err');
+      row = (data || [])[0];
+    } else {
+      // Asked now: the acceptance may have been withdrawn since the sheet was
+      // opened, and an order added then would never be billed (addingOrders).
+      const now = await db.from('jobs').select('status, cancelled_at, accepted_total, reapproval_required_at, signed_at, quote_approved_at')
+        .eq('id', j.id).is('deleted_at', null).maybeSingle();
+      if (now.error) return say(plainError(now.error.message), 'err');
+      if (!now.data || addingOrders(now.data, anchoredTotalOf(now.data, [])) !== 'add') return say(tr('jobCoNoLonger'), 'err');
+      let { data, error } = await db.from('change_orders').insert({ ...terms, sync_id: form.id,
+        company_id: profile.company_id, job_sync_id: j.sync_id }).select();
+      // An earlier press landed after all: make it say what is on screen now.
+      if (error && error.code === '23505') ({ data, error } = await change());
+      if (error) return say(plainError(error.message), 'err');
+      row = (data || [])[0];
+    }
+    if (!row) {
+      // Nothing was written. Perhaps because an earlier press already did it.
+      const { data, error } = await db.from('change_orders').select('*').eq('company_id', profile.company_id)
+        .eq('sync_id', form.id).is('deleted_at', null).maybeSingle();
+      if (error) return say(plainError(error.message), 'err');
+      keepOrder(form.id, data);
+      if (sameTerms(data, terms)) row = data;
+    } else keepOrder(form.id, row);
+    // Also with the sheet closed, or the next order typed here would be written
+    // over this one.
+    if (coForm === form) resetCoForm();
+    if (here()) await loadJobExtras(j.sync_id);
+    say(tr(row ? 'jobCoSavedMsg' : 'jobCoMoved'), row ? 'ok' : 'err');
+  } catch (e) {
+    say(tr('errNetwork'), 'err');
+  } finally { btn.disabled = false; }
+}
+
+/* To the trash, where it can be brought back. */
+async function removeCo(id){
+  const j = openJob, o = jobExtras.orders.find(x => x.sync_id === id);
+  if (!j || !o || !canChangeOrders() || !hasPerm('DELETE_RECORDS') || !orderIsOpen(o) || removeCo.busy) return;
+  const here = () => openJob === j && $('jobOverlay').classList.contains('on');
+  const say = (text, kind) => msg(here() ? 'coMsg' : 'jobsMsg', text, kind);
+  removeCo.busy = true;
+  try {
+    if (!await ask({ title: tr('jobCoRemoveQ'), body: tr('jobCoRemoveBody', o.description || tr('jobCoNoDescription'), money(o.additional_cost)),
+      confirmLabel: tr('jobCostRemoveBtn'), danger: true })) return;
+    const { data, error } = await db.from('change_orders')
+      .update({ deleted_at: new Date().toISOString(), deleted_by: 'office dashboard' })
+      .eq('company_id', profile.company_id).eq('sync_id', id)
+      .eq('in_accepted_total', false).is('signed_at', null).is('deleted_at', null).select('sync_id');
+    if (error) return say(plainError(error.message), 'err');
+    const gone = !!(data || []).length;
+    if (gone) keepOrder(id, null);
+    if (here()) {
+      if (coForm && coForm.id === id) resetCoForm();
+      await loadJobExtras(j.sync_id);
+    }
+    say(tr(gone ? 'jobCoRemovedMsg' : 'jobCoMoved'), gone ? 'ok' : 'err');
+  } catch (e) {
+    say(tr('errNetwork'), 'err');
+  } finally { removeCo.busy = false; }
 }
 
 async function addPunchItem(){
@@ -26882,6 +27052,8 @@ async function showJob(id){
   // a later unsaved edit apart from the job as opened (jobSheetEdited).
   rememberJobSheetFill();
   resetPayRec();
+  // A change order half typed for this job stays; one for another job goes.
+  if (!coForm || coForm.job !== openJob.sync_id) resetCoForm(); else paintCoAdd();
   loadJobAccess();
   renderJobMail();
   paintJobRuns();
