@@ -4472,3 +4472,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Seen failing first:** the test did not compile without the function.
 - **Tests:** FeetPerCrewHourTest 4/4; Android `testDebugUnitTest` 2581 tests, 0 failures; the 7 website tests that read the Reports source, 38/38. Not run: website suite (no website file changed), lint.
 - **Not checked:** a phone, by eye.
+
+## 2026-12-18, review cycle: the phone's Reports publish only the newest recompute (LatestOnlyTest)
+- **Reviewed:** f5746304, 20ce2068, 85ecfacb (a693 office and phone, feet per crew hour). Read in full. No fault found in the counting itself: the trashed rows have nothing to open on the phone; the office's profit table only lists won jobs; the feet use `linearFeet` (teardown out); `jobDate` falls back to `createdAt`, which `toLocalJob` keeps.
+- **Found:** `recompute()` launched a new coroutine each time, with many suspending reads inside (contract per won job, runs per signed-off job). The last to FINISH published, not the last started. 20ce2068 made it worse: the first load (no trash) and the one after the trash read run side by side, so the first could land last and drop the declined quotes again until something else moved. Same for quick filter taps (the month's figures under the "Year" chip), and two reads of the trash could land out of order.
+- **What:** `ui/reports/LatestOnly.kt` cancels the run still going when a new one starts; recompute builds the ReportData, calls `ensureActive()`, then publishes. The trash read goes through its own LatestOnly. `computing` is declared above `init`, which calls recompute.
+- **Strongest argument against:** cancelling means a burst of syncs shows nothing new until the last recompute ends; with the 400 ms debounce that is at most one run's time.
+- **Seen failing first:** with the cancel taken out, `only the newest run shows its figures` fails (shows year, then month). Put back, it passes.
+- **Tests:** LatestOnlyTest 3/3, DeclinedAwayTest, FeetPerCrewHourTest; full Android `testDebugUnitTest` exit 0; the 6 website tests that read ReportsViewModel 33/33; full offline website suite exit 0. Not run: lint, a phone.

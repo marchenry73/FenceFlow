@@ -30,6 +30,7 @@
 
 **1. Broken, or a risk**
 - [x] The phone half of a693 (above, DeclinedAwayTest).
+- [x] (LatestOnlyTest, review cycle) The phone's Reports showed whichever recompute finished last, not the newest: quick filter taps, or the first load landing after the trash read, left old figures on screen. Now only the newest publishes. Needs an app build.
 - [ ] `tests/a615` crashed in 2 of 3 runs on 15 Dec. Passed tonight in the full run. Cause not found.
 - [ ] OWNER: every company mailbox is open to a manager, billing included. A missing choice, not a hole.
 - [ ] OWNER: subscriptions started during a free month before 14 Dec may be charged too early; only Stripe can move them.

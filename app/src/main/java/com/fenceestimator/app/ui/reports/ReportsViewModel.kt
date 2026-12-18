@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -236,6 +237,9 @@ class ReportsViewModel(
     /** The last good read of [readDeclinedAway]; kept when a later read fails. */
     private var declinedAway: List<Job> = emptyList()
     private var declinedAwayUnread = false
+    private val readingAway = LatestOnly()
+    /** Only the newest recompute may publish its figures. Above init, which uses it. */
+    private val computing = LatestOnly()
 
     private val _preset = MutableStateFlow(ReportPreset.QUARTER)
     val preset: StateFlow<ReportPreset> = _preset
@@ -266,7 +270,8 @@ class ReportsViewModel(
      */
     private fun refreshDeclinedAway() {
         val read = readDeclinedAway ?: return recompute()
-        viewModelScope.launch {
+        // A newer read replaces one still waiting, whose answer would be older.
+        readingAway.launch(viewModelScope) {
             try {
                 declinedAway = read()
                 declinedAwayUnread = false
@@ -333,7 +338,7 @@ class ReportsViewModel(
     }
 
     fun recompute() {
-        viewModelScope.launch {
+        computing.launch(viewModelScope) {
             val fromMillis = _from.value
             val toMillis = _to.value
             val hours = _hourFilter.value
@@ -430,7 +435,7 @@ class ReportsViewModel(
                 .filter { it.status == JobStatus.SENT && it.updatedAt < fortnightAgo }
                 .map { QuietQuote(it.customerName.ifBlank { untitled }, it.address, it.updatedAt) }
 
-            _data.value = ReportData(
+            val report = ReportData(
                 prev = prev,
                 unapprovedShifts = unapproved,
                 orphanShifts = orphans,
@@ -522,6 +527,9 @@ class ReportsViewModel(
                     )
                 }
             )
+            // A newer recompute started while this one read: it has the answer.
+            ensureActive()
+            _data.value = report
         }
     }
 

@@ -3776,4 +3776,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to an app build. No database change.
 - **2026-12-18: feet per crew hour on the phone. New, not live.** Reports, under "Work & crew", now show how many feet your crews build per hour on the jobs signed off in the period, counted the same way as the office's figure. Tap it to see each job's feet and hours. Unit tests only; nobody has seen it on a phone.
   - **You need to:** nothing extra; it comes with the next app build.
+- **2026-12-18, review: the phone's Reports could show old figures. This fault is in the app today. Not live.** Each filter tap, sync and read of the trash works the report out again, and the one that finished last was shown, not the newest. Tap "Month" then "Year" quickly and the month's figures could sit under "Year"; the first load could also take the declined quotes in the trash out again. Now only the newest one is shown. Unit tests only; nobody has seen it on a phone.
+  - **You need to:** nothing extra; it comes with the next app build.
 
