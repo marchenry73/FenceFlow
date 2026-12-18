@@ -289,6 +289,24 @@ class Repository(private val db: AppDatabase) {
      */
     suspend fun createJob(job: Job): Long =
         guardWrite("createJob", bypass = GuestMarker.isGuestSeeded(job)) { jobDao.insert(job) }
+
+    /**
+     * A copy of a job (ui/jobs/JobCopy): the job, its sides and the lines
+     * somebody typed, all or none, so a failure leaves no half-copied draft.
+     * [lines] pairs each line with the index in [runs] of its side, or null.
+     * Returns the new job's id.
+     */
+    suspend fun createJobCopy(job: Job, runs: List<FenceRun>, lines: List<Pair<EstimateLineItem, Int?>>): Long =
+        guardWrite("createJobCopy") {
+            db.withTransaction {
+                val jobId = jobDao.insert(job)
+                val runIds = runs.map { fenceRunDao.insert(it.copy(jobId = jobId)) }
+                lines.forEach { (item, at) ->
+                    lineItemDao.insert(item.copy(jobId = jobId, fenceRunId = at?.let(runIds::get), pendingPush = true))
+                }
+                jobId
+            }
+        }
     suspend fun updateJob(job: Job) =
         guardWrite("updateJob") { jobDao.update(job.copy(updatedAt = editClock(job))) }
 

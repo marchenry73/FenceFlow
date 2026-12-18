@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Copy this job" on the job screen (ui/jobs/JobCopy.kt), as in the office. -->
+<resources>
+    <string name="jc_button">Copy this job</string>
+    <string name="jc_title">Copy this job?</string>
+    <string name="jc_body">A new draft with the same fence sides, gates, rates and the lines typed by hand. The materials get today\'s prices. The customer, discount, deposit, dates, crew, notes, photos and the marks on the drawing are not copied.</string>
+    <string name="jc_no_money">The prices are your company\'s, as on any job you start.</string>
+    <string name="jc_unmeasured">Sides drawn on a photo with no scale stay behind: %1$d. Add them on the copy.</string>
+    <string name="jc_old_fence">The old fence to tear down comes along and is charged. Turn it off on the copy if this yard has none.</string>
+    <string name="jc_new_customer">New customer</string>
+    <string name="jc_same_customer">Same customer</string>
+    <string name="jc_copying">Copying…</string>
+    <string name="jc_failed">The job was not copied. Nothing was made. %1$s</string>
+</resources>

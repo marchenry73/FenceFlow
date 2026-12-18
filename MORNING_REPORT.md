@@ -3778,4 +3778,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** nothing extra; it comes with the next app build.
 - **2026-12-18, review: the phone's Reports could show old figures. This fault is in the app today. Not live.** Each filter tap, sync and read of the trash works the report out again, and the one that finished last was shown, not the newest. Tap "Month" then "Year" quickly and the month's figures could sit under "Year"; the first load could also take the declined quotes in the trash out again. Now only the newest one is shown. Unit tests only; nobody has seen it on a phone.
   - **You need to:** nothing extra; it comes with the next app build.
+- **2026-12-18: "Copy this job" on the phone. New, not live.** A copy icon at the top of a job asks "New customer" or "Same customer", then opens a new draft with the same sides, gates, rates and hand-typed lines, materials at today's prices. Same rules as the office's copy. Unit tests only; nobody has seen it on a phone.
+  - **You need to:** nothing extra; it comes with the next app build. Please look at the window on a phone.
 

@@ -31,6 +31,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -823,6 +824,53 @@ class JobDetailViewModel(
         viewModelScope.launch {
             repository.editChangeOrder(order.id) { now ->
                 now.withTerms(order, description, additionalFeet, additionalCost, materialCost)
+            }
+        }
+    }
+
+    private var copying = false
+
+    /**
+     * "Copy this job": a new draft with this job's fence, rates and typed
+     * lines ([JobCopy]), customer only when [sameCustomer]. Then the sides are
+     * priced from today's catalog, as a side just drawn is. [onCopied] gets
+     * the new job's id; [onFailed] the reason, and nothing is left behind.
+     */
+    fun copyJob(sameCustomer: Boolean, onCopied: (Long) -> Unit, onFailed: (String) -> Unit) {
+        val source = job.value ?: return
+        val s = session.state.value
+        if (s.isGuestDemo || !s.canEditJobs || copying) return
+        copying = true
+        viewModelScope.launch {
+            try {
+                val plan = JobCopy.plan(
+                    source = source,
+                    runs = repository.getFenceRuns(jobId),
+                    lines = repository.getLineItems(jobId),
+                    fresh = newPricedJob(
+                        profileFlow.first(), repository.observePricingTiers().first(), repository.serverKeepsSiteAccess()
+                    ),
+                    sameCustomer = sameCustomer,
+                    withMoney = s.canSeeMoney,
+                    now = System.currentTimeMillis(),
+                    newId = { java.util.UUID.randomUUID().toString() },
+                )
+                val newId = repository.createJobCopy(plan.job, plan.runs, plan.lines.map { it.item to it.runIndex })
+                // Today's prices for the materials. A failure here leaves the
+                // copy as it is; Suggest Quantities does the same later.
+                val mayReprice = com.fenceestimator.app.estimate.TakeoffRefresher.mayReprice(session.state.value)
+                runCatching { repository.getFenceRuns(newId) }.getOrDefault(emptyList()).forEach { run ->
+                    runCatching {
+                        com.fenceestimator.app.estimate.TakeoffRefresher.refreshRun(repository, run, mayReprice, priceUnpriced = true)
+                    }
+                }
+                onCopied(newId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onFailed(e.message.orEmpty())
+            } finally {
+                copying = false
             }
         }
     }

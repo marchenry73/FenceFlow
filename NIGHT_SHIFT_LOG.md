@@ -4480,3 +4480,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** cancelling means a burst of syncs shows nothing new until the last recompute ends; with the 400 ms debounce that is at most one run's time.
 - **Seen failing first:** with the cancel taken out, `only the newest run shows its figures` fails (shows year, then month). Put back, it passes.
 - **Tests:** LatestOnlyTest 3/3, DeclinedAwayTest, FeetPerCrewHourTest; full Android `testDebugUnitTest` exit 0; the 6 website tests that read ReportsViewModel 33/33; full offline website suite exit 0. Not run: lint, a phone.
+
+## 2026-12-18: copy a job on the phone (JobCopyTest)
+- **What:** `ui/jobs/JobCopy.kt` (pure plan, the office's job-copy.mjs rules), `Repository.createJobCopy` (job, sides, typed lines in one transaction), `JobDetailViewModel.copyJob` (then TakeoffRefresher prices each side, priceUnpriced), a copy icon and question window on JobDetailScreen, `onOpenJob` wired in MainActivity. Strings en/es/fr in strings_job_copy.xml.
+- **Why:** open "asked for" item; the office has had it since 17 Dec, the phone had only "duplicate a side".
+- **Choices:** the copy is a grid job; points and gates rescaled by grid scale / source scale (no rescale when equal), so feet stay the same (checked on the engine). Joint ids remapped consistently. Rates and typed lines only when the phone may see money and the row's money was sent (moneyBase != NO_MONEY_HERE). Discount not copied (the office's rule).
+- **Strongest argument against:** a teardown side and the teardown switch come along and are charged on a yard that may have no old fence. Same as the office (a690); the window says so in red before the copy.
+- **Seen failing first:** JobCopyTest does not compile without JobCopy.
+- **Tests:** JobCopyTest 5/5; full Android `testDebugUnitTest` exit 0; the 8 website tests that read JobDetailScreen/ViewModel/MainActivity/Repository (a22, a18, a144, a641, a127, a62, a124, a153) 53/53. Not run: lint, a phone, `createJobCopy` itself (no Room test harness here).

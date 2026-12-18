@@ -28,6 +28,10 @@
   - Limits: the time-of-day filter does not apply to it (said in its text). Feet are the phone's measure of the drawing (`linearFeet`), as the estimate uses them.
   - By eye, light and dark, 360px, en/es/fr: the new card under "Feet built by fence type", and its sheet with a long Spanish "how it works".
 
+- [x] (JobCopyTest) App, job screen: "Copy this job" (copy icon at the top, beside chat), as in the office (a689/a690). Asks first: New customer or Same customer (name, phone, email, address, gate code). The draft gets the sides with gates and joints, the rates, teardown and the lines typed by hand; materials are priced from today's catalog right after. Not copied: discount, deposit, dates, crew, notes, photos, signatures, payments, drawing marks. No SQL, needs an app build.
+  - Limits: the copy is always on the grid (the photo is the other yard); a calibrated photo's sides are rescaled to the same feet, a side drawn only on an uncalibrated photo stays behind (the window counts them). A phone that may not see money copies no rates and no typed lines (company prices instead). The old fence comes along and is charged, as in the office; the window says so in red. Shown only with EDIT_JOBS, never in the guest demo.
+  - By eye, light and dark, 360px, en/es/fr: the copy icon in the top bar beside chat, the window with up to two red notes and the two stacked buttons (long Spanish).
+
 **1. Broken, or a risk**
 - [x] The phone half of a693 (above, DeclinedAwayTest).
 - [x] (LatestOnlyTest, review cycle) The phone's Reports showed whichever recompute finished last, not the newest: quick filter taps, or the first load landing after the trash read, left old figures on screen. Now only the newest publishes. Needs an app build.
@@ -46,7 +50,7 @@
 - [x] App: feet per hour in the reports (18 Dec, FeetPerCrewHourTest).
 - [ ] App: mail templates. Staff admin on the phone: special price, remove a company.
 - [ ] Customer signature at the opening walkthrough; a change order signed from a link (only on the phone today).
-- [ ] Owner's ideas list (below): office 6 (schedule by crew, visit appointments), 7 (jobs over separate days), 12; staff admin 1 to 6; quote page 1, 3, 4, 5, 7, 8; phone drawing 3 to 16; phone business 7 to 12. Next by value and size: copy a job on the phone, a change order signed from a link, contract terms reaching the office (needs the owner's yes and SQL).
+- [ ] Owner's ideas list (below): office 6 (schedule by crew, visit appointments), 7 (jobs over separate days), 12; staff admin 1 to 6; quote page 1, 3, 4, 5, 7, 8; phone drawing 3 to 16; phone business 7 to 12. Next by value and size: a change order signed from a link, contract terms reaching the office (needs the owner's yes and SQL). (Copy a job on the phone: done 18 Dec, JobCopyTest.)
 - [ ] Five more languages; scanned supplier PDFs; replies and attachments sent later. (o)
 - SKIP until the owner chooses: 1099, W-2 and pay stubs, live QuickBooks, server texts, iPhone app.
 

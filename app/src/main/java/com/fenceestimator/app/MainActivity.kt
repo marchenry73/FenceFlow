@@ -974,6 +974,7 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenChat = { key -> navController.navigate(Routes.chat(key)) },
                 onOpenMailThread = { id -> navController.navigate(Routes.mailThread(id)) },
                 onWriteMail = { to, job -> navController.navigate(Routes.mailWrite(to = to, job = job)) },
+                onOpenJob = { id -> navController.navigate(Routes.jobDetail(id)) },
                 onDeleted = { navController.popBackStack(Routes.JOBS, inclusive = false) }
             )
         }

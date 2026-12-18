@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- « Copier ce chantier » sur l'écran du chantier (ui/jobs/JobCopy.kt), comme au bureau. -->
+<resources>
+    <string name="jc_button">Copier ce chantier</string>
+    <string name="jc_title">Copier ce chantier ?</string>
+    <string name="jc_body">Un nouveau brouillon avec les mêmes côtés de clôture, portails, tarifs et les lignes saisies à la main. Les matériaux prennent les prix du jour. Le client, la remise, l’acompte, les dates, l’équipe, les notes, les photos et les repères du dessin ne sont pas copiés.</string>
+    <string name="jc_no_money">Les prix sont ceux de votre entreprise, comme pour tout chantier que vous commencez.</string>
+    <string name="jc_unmeasured">Côtés dessinés sur une photo sans échelle, non copiés : %1$d. Ajoutez-les sur la copie.</string>
+    <string name="jc_old_fence">L’ancienne clôture à démonter est copiée aussi et facturée. Désactivez-la sur la copie si ce terrain n’en a pas.</string>
+    <string name="jc_new_customer">Nouveau client</string>
+    <string name="jc_same_customer">Même client</string>
+    <string name="jc_copying">Copie en cours…</string>
+    <string name="jc_failed">Le chantier n’a pas été copié. Rien n’a été créé. %1$s</string>
+</resources>

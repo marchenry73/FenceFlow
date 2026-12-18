@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -195,6 +196,8 @@ fun JobDetailScreen(
     onOpen3D: (Long) -> Unit,
     /** This job's chat, by the job's sync id. */
     onOpenChat: (String) -> Unit,
+    /** Another job by id: the copy just made of this one. */
+    onOpenJob: (Long) -> Unit,
     onDeleted: () -> Unit
 ) {
     val app = currentApp()
@@ -465,6 +468,11 @@ fun JobDetailScreen(
     var cancelAsk by remember(currentJob.syncId) { mutableStateOf(false) }
     var uncancelAsk by remember(currentJob.syncId) { mutableStateOf(false) }
     var uncancelFailed by remember(currentJob.syncId) { mutableStateOf(false) }
+    // "Copy this job" (JobCopy): the question, the wait, and a failure's reason.
+    var copyAsk by remember(currentJob.syncId) { mutableStateOf(false) }
+    var copyBusy by remember(currentJob.syncId) { mutableStateOf(false) }
+    var copyFailed by remember(currentJob.syncId) { mutableStateOf<String?>(null) }
+    val mayCopy = session.canEditJobs && !session.isGuestDemo
 
     var drawingHistory by remember(currentJob.syncId) {
         mutableStateOf<DrawingHistory>(DrawingHistory.Loading)
@@ -481,6 +489,55 @@ fun JobDetailScreen(
         drawingHistory = fetchDrawingHistory(context, session.signedIn, currentJob.syncId)
     }
 
+    if (copyAsk && mayCopy) {
+        val preview = remember(currentJob, runs) { JobCopy.preview(currentJob, runs) }
+        fun copy(same: Boolean) {
+            copyBusy = true
+            copyFailed = null
+            viewModel.copyJob(
+                sameCustomer = same,
+                onCopied = { id -> copyBusy = false; copyAsk = false; onOpenJob(id) },
+                onFailed = { why -> copyBusy = false; copyFailed = why },
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { if (!copyBusy) { copyAsk = false; copyFailed = null } },
+            title = { Text(stringResource(R.string.jc_title)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm)
+                ) {
+                    Text(stringResource(R.string.jc_body))
+                    if (!session.canSeeMoney) Text(stringResource(R.string.jc_no_money))
+                    if (preview.unmeasured > 0) {
+                        Text(stringResource(R.string.jc_unmeasured, preview.unmeasured), color = MaterialTheme.colorScheme.error)
+                    }
+                    if (preview.oldFence) Text(stringResource(R.string.jc_old_fence), color = MaterialTheme.colorScheme.error)
+                    if (copyBusy) Text(stringResource(R.string.jc_copying))
+                    copyFailed?.let { Text(stringResource(R.string.jc_failed, it), color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { copy(false) }, enabled = !copyBusy, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.jc_new_customer))
+                    }
+                    TextButton(onClick = { copy(true) }, enabled = !copyBusy, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.jc_same_customer))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { copyAsk = false; copyFailed = null },
+                    enabled = !copyBusy,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -489,6 +546,11 @@ fun JobDetailScreen(
                     IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
                 },
                 actions = {
+                    if (mayCopy) {
+                        IconButton(onClick = { copyAsk = true }) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.jc_button))
+                        }
+                    }
                     com.fenceestimator.app.ui.chat.ChatButton(currentJob.syncId) { onOpenChat(currentJob.syncId) }
                 }
             )
