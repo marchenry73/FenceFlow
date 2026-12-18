@@ -6197,6 +6197,7 @@ import { LOST_REASONS, lostLabelKey, lostRows } from './js/lib/lost-reasons.mjs'
 import { copiedBuild, copiedJobColumns, copyRows } from './js/lib/job-copy.mjs';
 import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/change-orders.mjs';
 import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
+import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -10828,6 +10829,22 @@ async function loadLostReasons(){
 }
 const lostReasonOf = j => (lostReasons && lostReasons.get(String(j.id))) || '';
 
+/* Declined quotes that were put in the trash ("hide it" after a decline,
+   offerToHideDeclined here, hideDeclinedJob on the phone). The job list leaves
+   the trash out; the quote figures in Reports count them again through
+   quoteHistoryJobs (js/lib/declined-away.mjs). A read that fails keeps what
+   was there and says so, as the job list does. */
+let declinedAway = [];
+async function loadDeclinedAway(){
+  try {
+    return await pagedRows(() => db.from('jobs').select(JOB_COLUMNS)
+      .not('deleted_at', 'is', null).eq('status', 'DECLINED'));
+  } catch (e) {
+    console.warn('loadDeclinedAway failed:', e);
+    return { data: null, error: { message: String(e?.message || e) } };
+  }
+}
+
 async function loadAll(){
   const checkoutNote = await settleAfterCheckout();
   const service = await checkService();
@@ -10923,6 +10940,7 @@ async function loadAll(){
   const cancelAsksLoad = loadCancelRequests();
   const quoteDeclinesLoad = loadQuoteDeclines();
   const lostReasonsLoad = loadLostReasons();
+  const declinedAwayLoad = loadDeclinedAway();
 
   const [j,e,r,i,x,p,o,tm,c,ti,mf,se,pay,fc,fjp] = await Promise.all([
     q('jobs', null, JOB_COLUMNS), q('employees'), q('fence_runs'),
@@ -11042,6 +11060,7 @@ async function loadAll(){
   failedJobPayments = fjp && !fjp.error ? (fjp.data || []) : [];
   allJobsLoaded = took('lwJobs', j, allJobsLoaded);
   jobs=visibleJobs(allJobsLoaded, profile?.role, showTestPref());
+  declinedAway=visibleJobs(took('lwDeclinedAway', await declinedAwayLoad, declinedAway), profile?.role, showTestPref());
   runs=took('lwRuns', r, runs); items=took('lwItems', i, items);
   expenses=took('lwExpenses', x, expenses); punch=took('lwPunch', p, punch);
   orders=took('lwOrders', o, orders); times=took('lwTimes', tm, times);
@@ -20354,7 +20373,9 @@ async function renderReports(){
   // quotes won. Unfiltered: the hero and the Sales charts speak for everyone.
   const heroCtx = w => ({ from: w.from, to: w.to, runs: [], shifts: [], payments: [],
     contractOf: contractTotalOf, feetOf: () => 0, hoursOf: paidHoursOf, seeMoney: false });
-  const heroH = bizHeadline(jobs, heroCtx({ from: repFrom.getTime(), to: repTo.getTime() }));
+  // With the declined quotes put in the trash: hiding one must not raise the
+  // close rate (js/lib/declined-away.mjs).
+  const heroH = bizHeadline(quoteHistoryJobs(jobs, declinedAway), heroCtx({ from: repFrom.getTime(), to: repTo.getTime() }));
   const won = heroH.won;
   const timesIn=times.filter(t=>t.ended_at&&inPeriod(t.started_at)&&hourFilterOk(d(t.started_at)));
 
@@ -21170,10 +21191,13 @@ async function bizRender(seq){
   const typeJobs = typeId ? new Set(runs.filter(r => r.fence_type === typeId && !r.is_teardown).map(r => r.job_sync_id)) : null;
   // "Worked on it" counts as well as "assigned to it": a two-man job belongs
   // to both of them.
-  const empJobs = empId ? new Set([...jobs.filter(j => j.assigned_employee_sync_id === empId).map(j => j.sync_id),
+  // The declined quotes put in the trash count again here (leads, quotes,
+  // win rate, lead sources, why quotes were lost): js/lib/declined-away.mjs.
+  const quoteJobs = quoteHistoryJobs(jobs, declinedAway);
+  const empJobs = empId ? new Set([...quoteJobs.filter(j => j.assigned_employee_sync_id === empId).map(j => j.sync_id),
                                    ...times.filter(t => t.employee_sync_id === empId).map(t => t.job_sync_id)]) : null;
-  const uni = jobs.filter(j => !j.deleted_at
-    && (!empJobs || empJobs.has(j.sync_id)) && (!typeJobs || typeJobs.has(j.sync_id))
+  const uni = quoteJobs.filter(j =>
+    (!empJobs || empJobs.has(j.sync_id)) && (!typeJobs || typeJobs.has(j.sync_id))
     && (!statusId || j.status === statusId)
     && (!srcId || sourceKey(j.referral_source) === (srcId === '__none__' ? '' : srcId)));
   const ids = new Set(uni.map(j => j.sync_id));
@@ -21724,7 +21748,9 @@ async function bizRender(seq){
 
   // ---- I. data health -----------------------------------------------------
   {
-    const dh = dataHealth(uni, { seePay, seeMoney, shifts: times.filter(t => ids.has(t.job_sync_id)),
+    // Not the declined quotes in the trash: this is a list of things to put
+    // right, and a job in the trash cannot be opened to do it.
+    const dh = dataHealth(uni.filter(j => !j.deleted_at), { seePay, seeMoney, shifts: times.filter(t => ids.has(t.job_sync_id)),
       items, orders, ledger, hoursOf: paidHoursOf, isPerFoot: t => isPerFootShift(t) });
     const thin = (hve ? hve.rows : []).filter(r => r.act < 1).map(r => r.job);
     dh.push({ key: 'thinHours', jobs: thin, n: thin.length });

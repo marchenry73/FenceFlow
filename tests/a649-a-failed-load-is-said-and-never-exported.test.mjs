@@ -20,19 +20,19 @@ const stretch = all.slice(all.indexOf("  loadWarnings = [];"), all.indexOf("  ti
 const LISTS = { jobs: "j", runs: "r", items: "i", expenses: "x", punch: "p", orders: "o", times: "tm",
   catalog: "c", tiers: "ti", payments: "pay" };
 
-async function reload(answers, held = {}) {
+async function reload(answers, held = {}, away = { data: [], error: null }) {
   const ok = { data: [], error: null };
   const strip = { textContent: "", classList: { add() { strip.on = true; }, remove() { strip.on = false; } } };
   const vars = ["e", "mf", "se", "fc", "fjp", ...Object.values(LISTS)];
-  const had = { allJobsLoaded: held.jobs || [], ...Object.fromEntries(Object.keys(LISTS).map((k) => [k, held[k] || []])) };
+  const had = { allJobsLoaded: held.jobs || [], declinedAway: held.declinedAway || [], ...Object.fromEntries(Object.keys(LISTS).map((k) => [k, held[k] || []])) };
   const body = `let loadWarnings = ["lwOldTimes"], fieldChanges, failedJobPayments, manufacturers, stageEvents, cancelAsks, quoteDeclines;
     ${Object.keys(had).map((k) => `let ${k} = had.${k};`).join("\n")}
     ${grabConstLine("readFailed")}
     ${grab("noteLoad")} ${grab("renderLoadWarnings")}
     return (async () => { ${stretch}
-      return { loadWarnings, ${Object.keys(LISTS).join(",")} }; })();`;
-  const out = await new Function("had", "crewAccessLoad", "cancelAsksLoad", "quoteDeclinesLoad", "lostReasonsLoad", "visibleJobs", "profile",
-    "showTestPref", "$", "tr", ...vars, body)(had, ok, ok, ok, ok, (x) => x, null, () => false, () => strip,
+      return { loadWarnings, declinedAway, ${Object.keys(LISTS).join(",")} }; })();`;
+  const out = await new Function("had", "crewAccessLoad", "cancelAsksLoad", "quoteDeclinesLoad", "lostReasonsLoad", "declinedAwayLoad", "visibleJobs", "profile",
+    "showTestPref", "$", "tr", ...vars, body)(had, ok, ok, ok, ok, away, (x) => x, null, () => false, () => strip,
     (k) => DICT.en[k] ?? k, ...vars.map((v) => answers[v] || ok));
   return { ...out, strip };
 }
@@ -45,6 +45,14 @@ test("every main list that fails is named, and keeps what it held", async () => 
     assert.equal(r.strip.on, true, list);
     assert.ok(r.strip.textContent.includes(DICT.en[r.loadWarnings[0]]), list);
   }
+});
+
+test("the declined quotes in the trash (a693): a failed read is named and keeps what it held", async () => {
+  const r = await reload({}, { declinedAway: [{ id: 9 }] }, FAILED);
+  assert.deepEqual([r.declinedAway, r.loadWarnings], [[{ id: 9 }], ["lwDeclinedAway"]]);
+  assert.ok(r.strip.textContent.includes(DICT.en.lwDeclinedAway));
+  const fine = await reload({}, { declinedAway: [{ id: 9 }] }, { data: [{ id: 4 }], error: null });
+  assert.deepEqual([fine.declinedAway, fine.loadWarnings], [[{ id: 4 }], []]);
 });
 
 test("a list that really is empty is empty, and nothing is said", async () => {

@@ -1,6 +1,68 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## Inventory 2026-12-17 (read this first)
+## Inventory 2026-12-18 (read this first)
+
+**State at the start** (e9c652d7 = origin/main 15394613 plus the runner's checkpoint; tree clean)
+- LIVE (handoff, 17 Dec): the website from main (so the night of 17 Dec, the copy of a job, change orders in the office, and a692's invoice and work order are all live); SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1573 for the owner's company (phone database 62 RELEASED, frozen: the next change is 63), 1.1481 for everyone else. The local branch `fix/r111-r115-tested` is in main now: that OWNER item below is done.
+- **Next free: test a694, SQL r121, phone database 63.**
+- `website/js/lib/copy-job.mjs` (a one-line leftover) reached main. `git rm` was refused here tonight. Delete it.
+- This PC runs Node 22.23.3. Its test reporter writes a skip as `# SKIP reason`, which a271 did not expect (fixed tonight, see below).
+
+**Measured tonight, before any change**
+- Website, whole suite under the sandbox (`node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`): 5554 tests, 5421 pass, 1 fail, 130 skipped, 2 todo. The failure was a271, also when run alone: the reporter's format, not the guard (the live test was skipped correctly). Page gates 28/28.
+- Android `./gradlew testDebugUnitTest`: 2572 tests, 0 fail, 1 skipped.
+- Not run: Android lint (never finished here), a browser, a phone, the live database, real Stripe, Square or mail.
+- Read tonight: the owner's history (tail from 2 Dec in full; older parts through earlier inventories), the handoff, a692's code. a692 read and left: no fault found.
+
+**This cycle**
+- [x] (a693) Office, LIVE, sales figures: a declined quote put in the trash ("hide it", which the owner asked for: hidden but kept) left Reports. It was no longer a lead or a delivered quote, its lost reason was not counted, and every "Yes, hide it" raised the close rate (2 won of 4 quotes, one of the two lost ones hidden, read 67% instead of 50%). Reports now read the declined jobs in the trash too: the close rate tile, the business report's tiles, lead sources, the funnel and "Why quotes were lost". Other jobs in the trash stay out, and so do they from the "data health" fix-it list. A failed read is named in the load warnings. Website only, no SQL. Needs a website push.
+  - Limits: only jobs whose status is DECLINED. A job put in the trash without being declined first is not a lost quote here. A trashed job's rows cannot be opened from the report.
+  - [ ] The phone's half: its Reports (close rate per lead source, why quotes were lost) read the phone's jobs, and a job hidden on the phone leaves them the same way. Worse there: `Repository.deleteJob` removes the row itself (`jobDao.delete`), and so does a deletion fetched from the cloud, so nothing of it is left on the phone to count. A fix needs either a read of the cloud's declined jobs in the trash when Reports opens (no signal: say the figure may be high), or a small table of them in phone database 63. The first is smaller and needs no database change.
+  - Also changed: filtered by person, a hidden quote assigned to them still counts as theirs.
+  - By eye: nothing new on screen apart from a load-warning word in en/es/fr.
+- [x] (a649) Its harness hands in the new read; a failed read of the trash is named and keeps what it held.
+- [x] (a271) The guard test now accepts both reporter forms of the skip line (`# live (...)` and `# SKIP live (...)`). Still requires the exact reason, exit 0, no REFUSED and no call out.
+
+**1. Broken, or a risk**
+- [ ] The phone half of a693 (above).
+- [ ] `tests/a615` crashed in 2 of 3 runs on 15 Dec. Passed tonight in the full run. Cause not found.
+- [ ] OWNER: every company mailbox is open to a manager, billing included. A missing choice, not a hole.
+- [ ] OWNER: subscriptions started during a free month before 14 Dec may be charged too early; only Stripe can move them.
+- [ ] OWNER: change the passwords typed into old chats.
+- [x] OWNER: merge `fix/r111-r115-tested`. Done: it is in main (handoff, 17 Dec 10:45).
+
+**2. Asked for, not finished** (unchanged from 17 Dec unless said; checked then)
+- [ ] Charge the saved card by itself when a job is finished: no screen sets it, the customer is not asked. Needs the owner's consent wording.
+- [ ] App: Google sign-in. Needs the owner's Google set-up.
+- [ ] Change down or cancel a FenceFlow plan yourself.
+- [ ] Clock-in tied to the place.
+- [ ] App: email finished photos; send the homeowner their copy of the association letter.
+- [ ] App: feet per hour in the reports; mail templates. Staff admin on the phone: special price, remove a company.
+- [ ] Customer signature at the opening walkthrough; a change order signed from a link (only on the phone today).
+- [ ] Owner's ideas list (below): office 6 (schedule by crew, visit appointments), 7 (jobs over separate days), 12; staff admin 1 to 6; quote page 1, 3, 4, 5, 7, 8; phone drawing 3 to 16; phone business 7 to 12. Next by value and size: copy a job on the phone, a change order signed from a link, contract terms reaching the office (needs the owner's yes and SQL).
+- [ ] Five more languages; scanned supplier PDFs; replies and attachments sent later. (o)
+- SKIP until the owner chooses: 1099, W-2 and pay stubs, live QuickBooks, server texts, iPhone app.
+
+**Patched rather than fixed**
+- "Hidden" for a declined job is the trash. Every list that counts quotes has to remember to read the trash too (a693 does it for the office's Reports). A "hidden" mark of its own would need SQL and an owner's yes.
+- "Cancelled" is a date beside the status, so every list has to remember to check it.
+- Fence sides on the phone have no "changed here, not sent yet" mark: the later clock wins the whole side, so two people changing different things on one side lose one change.
+
+**Differs from the original wish**
+- Few steps and short screens were asked for. The job sheet is long and the new client wizard has 7 steps.
+- A notice about the card fee was asked for; the quote page says none is added. The owner's choice.
+
+**3. Reliability and tests**
+- [ ] Nobody has watched the app on a real phone since 1.1476.
+- [ ] `JobSync.sync` and the fetches in `EntitySync` cannot be run in a test.
+- [ ] Android lint has never finished here.
+- [ ] Timed jobs run 2 or 3 times a day: `docs/TIMED_JOBS.md`.
+
+**4. Polish**
+- [ ] No dark mode on the quote, get-a-quote and home pages; no structured data or questions on the home page.
+- [ ] A little English left in the app's drawing, crew plan and trash screens.
+
+## Inventory 2026-12-17 (older)
 
 **State at the start** (9186c3e2, 15 commits past 0a04b071, the published version)
 - LIVE: the website, the seven server functions, SQL r111 to r116, app 1.1543 for the owner's company and 1.1350 for everyone else. The 15 commits of 16 Dec are NOT live.

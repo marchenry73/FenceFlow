@@ -330,7 +330,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     lwPunch:'punch lists', lwOrders:'change orders', lwTimes:'hours', lwCatalog:'the catalog',
     lwTiers:'pricing tiers', lwPayments:'payments', lwSuppliers:'suppliers', lwHistory:'job history',
     lwFieldChanges:'changes from the field', lwFailedCards:'declined cards', lwCrewOnJobs:'crew on jobs', lwCancelAsks:'cancellation requests',
-    lwDeclines:'declined quotes', lwLostReasons:'why quotes were lost',lwCosting:'profit per job', lwAging:'money owed', lwOldTimes:'older hours',
+    lwDeclines:'declined quotes', lwLostReasons:'why quotes were lost', lwDeclinedAway:'declined quotes in the trash',lwCosting:'profit per job', lwAging:'money owed', lwOldTimes:'older hours',
     lwOldPayments:'older payments',
     errNetwork:'Could not reach FenceFlowApp. Check your internet connection and try again.',
     errSession:'Your sign-in has expired. Reload the page and sign in again.',

@@ -319,7 +319,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     lwPunch:'listes de reprises', lwOrders:'avenants', lwTimes:'heures', lwCatalog:'le catalogue',
     lwTiers:'niveaux de prix', lwPayments:'paiements', lwSuppliers:'fournisseurs', lwHistory:'historique des chantiers',
     lwFieldChanges:'modifications du terrain', lwFailedCards:'cartes refusées', lwCrewOnJobs:'équipe sur les chantiers', lwCancelAsks:'demandes d’annulation',
-    lwDeclines:'devis refusés', lwLostReasons:'raisons des devis perdus',lwCosting:'bénéfice par chantier', lwAging:'montants dus', lwOldTimes:'heures anciennes',
+    lwDeclines:'devis refusés', lwLostReasons:'raisons des devis perdus', lwDeclinedAway:'devis refusés dans la corbeille',lwCosting:'bénéfice par chantier', lwAging:'montants dus', lwOldTimes:'heures anciennes',
     lwOldPayments:'paiements anciens',
     errNetwork:'Impossible de joindre FenceFlowApp. Vérifiez votre connexion internet et réessayez.',
     errSession:'Votre session a expiré. Rechargez la page et reconnectez-vous.',

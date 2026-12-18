@@ -319,7 +319,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     lwPunch:'listas de pendientes', lwOrders:'órdenes de cambio', lwTimes:'horas', lwCatalog:'el catálogo',
     lwTiers:'niveles de precio', lwPayments:'pagos', lwSuppliers:'proveedores', lwHistory:'historial de trabajos',
     lwFieldChanges:'cambios desde el campo', lwFailedCards:'tarjetas rechazadas', lwCrewOnJobs:'cuadrilla en los trabajos', lwCancelAsks:'solicitudes de cancelación',
-    lwDeclines:'cotizaciones rechazadas', lwLostReasons:'por qué se perdieron los presupuestos',lwCosting:'ganancia por trabajo', lwAging:'dinero por cobrar', lwOldTimes:'horas antiguas',
+    lwDeclines:'cotizaciones rechazadas', lwLostReasons:'por qué se perdieron los presupuestos', lwDeclinedAway:'presupuestos rechazados en la papelera',lwCosting:'ganancia por trabajo', lwAging:'dinero por cobrar', lwOldTimes:'horas antiguas',
     lwOldPayments:'pagos antiguos',
     errNetwork:'No se pudo conectar con FenceFlowApp. Revise su conexión a internet e inténtelo de nuevo.',
     errSession:'Su sesión expiró. Recargue la página e inicie sesión de nuevo.',

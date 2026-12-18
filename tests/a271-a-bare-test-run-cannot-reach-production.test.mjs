@@ -113,7 +113,9 @@ function loadThen(file, env, preload = []) {
   // (Run directly, the guard's process.exit cuts off node:test's summary, so
   // only the skip line itself is printed; the --test case below sees the count.)
   ok('inside scripts/sandbox/ without measuring, the guard reports a skipped test and exits 0',
-     r.rc === 0 && /# live \(talks to the production project\): not run inside the sandbox/.test(r.out) &&
+     // "# live (...)" is the spec reporter's skip line, "# SKIP live (...)" the
+     // TAP reporter's; which one node:test picks depends on where it runs.
+     r.rc === 0 && /# (SKIP )?live \(talks to the production project\): not run inside the sandbox/.test(r.out) &&
        !/REFUSED/.test(r.out),
      `rc=${r.rc} ${r.out.slice(0, 400)}`);
   ok('and the rest of the importing file never runs', !/PAST-THE-GUARD/.test(r.out), r.out.slice(0, 400));
@@ -200,7 +202,7 @@ for (const f of PARTLY_LIVE) {
     { cwd: ROOT, encoding: 'utf8', timeout: 60_000, env: cleanEnv() });
   const out = `${r.stdout || ''}${r.stderr || ''}`;
   ok(`${f}: a bare run passes its offline checks and skips the live ones`,
-     r.status === 0 && /# live \(talks to the production project\)/.test(out) &&
+     r.status === 0 && /# (SKIP )?live \(talks to the production project\)/.test(out) &&
        /skipped [1-9]/.test(out) && /fail 0/.test(out) && !/A271-BLOCKED/.test(out),
      `rc=${r.status} ${out.slice(-400)}`);
 }
