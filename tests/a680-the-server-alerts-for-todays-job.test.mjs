@@ -91,8 +91,8 @@ test("a job marked as needing no locate is not called unlocated", () => {
   assert.deepEqual(alerts(after, job), ["materials_missing", "unassigned_scheduled"]);
 });
 
-test("r114 writes no rows, opens no doors, and says it is not applied", () => {
+test("r114 writes no rows, opens no doors, and says when it was applied", () => {
   const code = r114.replace(/^\s*--.*$/gm, "");
   assert.ok(!/\b(insert into|update public|delete from|drop |grant |alter )/i.test(code));
-  assert.match(r114, /NOT APPLIED/);
+  assert.match(r114, /APPLIED live 2026-12-15/);
 });

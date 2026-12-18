@@ -527,9 +527,9 @@ function describesUnconditionalRestamp(source) {
   return branchIdx >= 0 && assign >= 0 && (tgOp < 0 || assign < tgOp);
 }
 
-ok("live stamp_time_entry_rate(): the real_rate branch exists and its assignment " +
-   "comes before any tg_op check (i.e. runs the same way on INSERT and UPDATE)",
-  describesUnconditionalRestamp(liveSrc),
+// Turned round 2026-12-15, when supabase_r115 went live: an update leaves the rate alone.
+ok("live stamp_time_entry_rate(): an update is checked for before the crew record's rate is taken",
+  realRateBranchIdx >= 0 && assignIdx >= 0 && !describesUnconditionalRestamp(liveSrc),
   `real_rate branch at ${realRateBranchIdx}, assignment at ${assignIdx}, tg_op check at ${tgOpCheckIdx}`);
 
 // CANARY: a hand-written, plausibly-fixed version of the same function --
@@ -558,23 +558,7 @@ ok("CANARY: the same detector says a hand-written tg_op-guarded version does NOT
   describesUnconditionalRestamp(hypotheticalFixedSrc) === false,
   `detector returned ${describesUnconditionalRestamp(hypotheticalFixedSrc)}`);
 
-console.log(
-  "\n  REPORTED BEHAVIOUR (not a decision): a corrected shift does NOT keep the rate it was worked at.\n" +
-  "  Worked example, from the verified live logic above: an employee whose employees.hourly_rate is\n" +
-  "  $22/hr today has an old shift stored in time_entries at hourly_rate=$18/hr (the rate in effect when\n" +
-  "  it was actually worked). A manager runs a routine time correction that only touches started_at (an\n" +
-  "  UPDATE). Because the branch above fires on every write whenever the employee still resolves, and it\n" +
-  "  does so before any tg_op test, the trigger re-runs `select e.hourly_rate ... ; new.hourly_rate :=\n" +
-  "  real_rate` and overwrites the stored $18/hr with today's $22/hr -- for 8 worked hours, $144.00\n" +
-  "  becomes $176.00, a $32.00 change caused by a correction that was only ever about the clock-in time.\n" +
-  "  The same thing happens on an APPROVAL (also an UPDATE) or on a crew phone's routine re-push of an\n" +
-  "  unrelated field. supabase_sec_time_entries_write_permission.sql's own comment confirms this is\n" +
-  "  deliberate ('a crew phone re-pushes every shift ... stamp_time_entry_rate legitimately moves\n" +
-  "  hourly_rate on a colleague's row'), so it is working as designed, not an oversight -- but 'as\n" +
-  "  designed' currently means the CURRENT rate, never the rate in effect when the hours were worked,\n" +
-  "  with no distinction between a correction and an unrelated edit. That is the open question resolved\n" +
-  "  to a concrete answer: whichever policy the owner wants, this is the one currently running."
-);
+console.log("\n  A corrected or approved shift keeps the rate it was worked at (r115).");
 
 // ===========================================================================
 console.log("\n4. Crew must never see money -- time_entries and employees, live, with a real CREW account:");

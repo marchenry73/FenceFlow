@@ -83,7 +83,7 @@ test("that function asks all three permissions, stays in the company, and closes
   assert.match(fn, /t\.company_id = public\.current_company_id\(\)/);
   assert.ok(fn.indexOf("'on', true)") < fn.indexOf("update public.time_entries") && fn.indexOf("update public.time_entries") < fn.indexOf("'off', true)"));
   assert.match(r115, /revoke execute on function public\.set_shift_rate\(text\[\], numeric\) from public, anon;/);
-  assert.match(r115, /NOT APPLIED/);
+  assert.match(r115, /APPLIED live 2026-12-15/);
 });
 
 // ---- the page ----------------------------------------------------------------

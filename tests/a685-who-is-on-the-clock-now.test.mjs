@@ -65,7 +65,7 @@ test("the list hides when it may not or cannot be asked, and says so when nobody
 });
 
 test("the database file: table closed, own clock only without APPROVE_TIME, no pay, no phone id handed out", () => {
-  assert.match(r117, /NOT APPLIED/);
+  assert.match(r117, /APPLIED live 2026-12-17/);
   assert.match(r117, /alter table public\.open_clocks enable row level security;/);
   assert.match(r117, /revoke all on public\.open_clocks from public, anon, authenticated;/);
   for (const f of ["report_open_clocks(text, jsonb)", "who_is_on_the_clock(text)"])

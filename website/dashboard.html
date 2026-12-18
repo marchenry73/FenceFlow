@@ -4970,12 +4970,17 @@
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
         <button class="btn btn-sm btn-grey" id="j_customer" type="button" data-t="custOpenBtn">All about this customer</button>
         <button class="btn btn-sm btn-grey" id="j_copy" type="button" style="display:none" data-t="copyJobBtn">Copy this job</button>
+        <!-- Paper from the office: js/lib/job-paper.mjs. The invoice is money,
+             so it shows only to whoever may see it; the work order has none. -->
+        <button class="btn btn-sm btn-grey" id="j_paper_invoice" type="button" style="display:none" data-t="paperInvoiceBtn">Invoice (PDF)</button>
+        <button class="btn btn-sm btn-grey" id="j_paper_work" type="button" data-t="paperWorkBtn">Work order (PDF)</button>
         <a class="btn btn-sm btn-grey" id="j_call" style="display:none;text-decoration:none" data-t="chaseCall">Call</a>
         <a class="btn btn-sm btn-grey" id="j_text" style="display:none;text-decoration:none" data-t="chaseText">Text</a>
         <a class="btn btn-sm btn-grey" id="j_directions" style="display:none;text-decoration:none" target="_blank" rel="noopener noreferrer" data-t="jobDirectionsBtn">Directions</a>
         <button class="btn btn-sm btn-grey" id="j_addr_verify" type="button" data-t="jobVerifyAddrBtn">Verify address</button>
         <span class="sub" id="j_addr_result"></span>
       </div>
+      <div class="msg" id="paperMsg" role="status"></div>
       <div class="row2">
         <div><label data-t="jobLabelEmail" for="j_email">Email</label><input id="j_email"></div>
         <!-- Under the email address on purpose: it is a fact ABOUT that
@@ -6191,6 +6196,7 @@ import { asItems, sendItem, documentName } from './js/lib/job-files.mjs';
 import { LOST_REASONS, lostLabelKey, lostRows } from './js/lib/lost-reasons.mjs';
 import { copiedBuild, copiedJobColumns, copyRows } from './js/lib/job-copy.mjs';
 import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/change-orders.mjs';
+import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -14093,6 +14099,112 @@ function emailCustomer(){
 
 $('j_customer').addEventListener('click', () => openCustomer(openJob));
 $('j_copy').addEventListener('click', copyThisJob);
+
+/* ---------- paper from the office: js/lib/job-paper.mjs ----------
+   The invoice and the work order open in a window of their own and print
+   from there, so none of the office comes along and "Save as PDF" names the
+   file after the paper. They show the job as SAVED: an edit still in the
+   boxes is asked to be saved first. */
+
+/** The day a date box shows (localDayInput), in words. */
+function paperDay(s){
+  const v = localDayInput(s);
+  if (!v) return '';
+  const [y, m, dd] = v.split('-').map(Number);
+  return new Date(y, m - 1, dd).toLocaleDateString(dateLocale());
+}
+
+/** One row per side: its name, what it is, its length and gates. No money. A
+    side drawn on a photo nobody measured has no length here, as on the sheet. */
+function paperSides(j){
+  const scale = jobDrawingScale(j);
+  return runs.filter(r => r.job_sync_id === j.sync_id && !r.deleted_at)
+    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map(r => {
+      const pts = decodeRunPoints(r.points_encoded), gates = decodeRunGates(r.gates_encoded);
+      const ft = pts.length > 1 ? (scale ? runLengthFt(pts, effectiveClosedLoop(pts, r.closed_loop), scale) : null)
+        : (Number(r.manual_linear_feet) > 0 ? Number(r.manual_linear_feet) : null);
+      const type = wizFenceTypeLabel(r.fence_type), colour = String(r.color_or_finish || '').trim();
+      return {
+        name: String(r.label || '').trim() || tr('opUntitledRun'),
+        what: r.is_teardown ? tr('paperOldFence', type) : [type, colour].filter(Boolean).join(' · '),
+        feet: ft != null ? tr('paperFt', fmtFeet(ft)) : '—',
+        gates: gates.length ? (gates.length === 1 ? tr('opRunGateOne') : tr('opRunGates', gates.length)) : '',
+      };
+    });
+}
+
+/** The invoice's figures, by the page's own money rules. The signed orders on
+    top of the accepted price are the ones the billing rule adds (coIsBilled),
+    so the lines add up to the total the job sheet and the pay link use. */
+function jobInvoiceFigures(j){
+  // Change orders are money: a list that could not be read could leave extra
+  // work off the bill.
+  if (loadWarnings.includes('lwOrders') || jobExtras.sid !== j.sync_id || jobExtras.ordersUnread)
+    return { ok: false, why: 'ordersUnread' };
+  const accepted = anchoredTotalOf(j, []);
+  const extras = accepted == null ? [] : jobExtras.orders.filter(o => o.signed_at && coIsBilled(o))
+    .map(o => ({ description: o.description, signed_at: o.signed_at, amount: Number(o.additional_cost) || 0 }));
+  return invoiceFigures({ job: j, total: contractTotalOf(j), kept: cancelledKeptOf(j), accepted, extras, paid: netPaid(j) });
+}
+
+async function printJobPaper(kind){
+  const j = openJob;
+  if (!j) return;
+  const say = key => msg('paperMsg', tr(key), 'err');
+  if (kind === 'invoice' && !canSeeMoney()) return;
+  if (jobSheetEdited()) return say('paperSaveFirst');
+  const fig = kind === 'invoice' ? jobInvoiceFigures(j) : null;
+  if (fig && !fig.ok) return say('paperNot_' + fig.why);
+  // The materials are this job's own lines, read after the sheet opened.
+  if (kind === 'work' && jobLedgerFor !== j.sync_id) return say('paperWait');
+  // Opened in the click itself, or the browser takes it for a pop-up.
+  const w = window.open('', '_blank');
+  if (!w) return say('paperBlocked');
+  $('paperMsg').className = 'msg'; $('paperMsg').textContent = '';
+  try { w.document.body.textContent = tr('paperPreparing'); } catch (e) { /* nothing to show it in yet */ }
+  let company = { name: '', phone: '', logo: null };
+  try {
+    const [facts, logo] = await Promise.all([quoteSendCompanyFacts(), companyLogoUrl()]);
+    company = { name: facts.companyName, phone: facts.companyPhone, logo };
+  } catch (e) { console.warn('paper heading not read', e); }
+  if (w.closed) return;
+  if (openJob !== j) { w.close(); return; }
+  const base = { lang: LANG, company, ref: invoiceNo(j.id), printedOn: new Date().toLocaleDateString(dateLocale()), sides: paperSides(j) };
+  const fx = { t: tr, esc, money, day: paperDay, qty: qtyWord };
+  let html;
+  if (kind === 'invoice') {
+    html = invoiceHtml({ ...base, fig, customer: { name: j.customer_name, address: j.address, phone: j.phone, email: j.email } }, fx);
+  } else {
+    const lead = employees.find(e => e.sync_id === j.assigned_employee_sync_id);
+    const accessRead = $('j_access_row').style.display !== 'none';
+    html = workOrderHtml({ ...base,
+      // The gate code and second phone are read apart from the job list
+      // (loadJobAccess); the boxes hold what was read, and nothing is edited.
+      customer: { name: j.customer_name, address: j.address, phone: j.phone, second: accessRead ? $('j_second_phone').value.trim() : '' },
+      access: accessRead ? $('j_site_access').value.trim() : '',
+      accessUnread: $('j_access_unread').style.display !== 'none',
+      when: paperDay(j.scheduled_date), lead: lead ? lead.name : '',
+      locate: { ticket: j.locate_ticket_no, digAfter: paperDay(j.locate_dig_after), expires: paperDay(j.locate_expires_at),
+        notRequired: !!j.locate_not_required },
+      permit: j.permit_number,
+      materials: jobLedgerMissed.items ? [] : orderLines([j], items, runs, []),
+      materialsUnread: !!jobLedgerMissed.items,
+      punch: (jobExtras.sid === j.sync_id ? jobExtras.punch : []).filter(p => !p.resolved)
+        .map(p => String(p.description || '').trim()).filter(Boolean),
+    }, fx);
+  }
+  // Parsed, not written: nothing on this page writes markup into a document
+  // (tests/mail-render). Scripts in parsed markup never run, and there are none.
+  const paper = new DOMParser().parseFromString(html, 'text/html');
+  w.document.replaceChild(w.document.importNode(paper.documentElement, true), w.document.documentElement);
+  // The logo first, or the PDF is made without it. Three seconds at most.
+  const waits = [...w.document.images].filter(im => !im.complete)
+    .map(im => new Promise(res => { im.onload = im.onerror = res; }));
+  await Promise.race([Promise.all(waits), new Promise(res => setTimeout(res, 3000))]);
+  if (!w.closed) { w.focus(); w.print(); }
+}
+$('j_paper_invoice').addEventListener('click', () => printJobPaper('invoice'));
+$('j_paper_work').addEventListener('click', () => printJobPaper('work'));
 $('custClose').addEventListener('click', closeCustomer);
 $('custOverlay').addEventListener('click', e => {
   if (e.target.id === 'custOverlay') return closeCustomer();
@@ -26959,6 +27071,8 @@ async function showJob(id){
   // applies to every other write on this sheet.
   $('repriceOffice').style.display = canEdit() ? '' : 'none';
   $('j_copy').style.display = canEdit() ? '' : 'none';
+  $('j_paper_invoice').style.display = canSeeMoney() ? '' : 'none';
+  $('paperMsg').className = 'msg'; $('paperMsg').textContent = '';
   // Options BEFORE the fill on the next line, not after. That line sets this
   // select from the job, and a select with no option for the value it is given
   // answers '' instead -- which the next Save would then write over this job's

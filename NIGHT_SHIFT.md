@@ -6,7 +6,7 @@
 - LIVE: the website, the seven server functions, SQL r111 to r116, app 1.1543 for the owner's company and 1.1350 for everyone else. The 15 commits of 16 Dec are NOT live.
 - Waiting for the owner: SQL r117 (who is on the clock), then r118, r119, r120 in that order; one website push; one app build. All four passed on a local copy on 17 Dec (handoff, 1:20). Not applied. r120 exists only on the local branch `fix/r120-stale-phone`. This replaces every "NEVER RUN" for r117 to r119 below.
 - Phone database 61 is released and frozen. 62 is in use here and not released.
-- **Next free: test a692, SQL r121.** r116 and r117 are each used by two different files: go by the full file name.
+- **Next free: test a693, SQL r121.** (a692 used 17 Dec, cloud session: the office's invoice and work order.) r116 and r117 are each used by two different files: go by the full file name.
 - `website/js/lib/copy-job.mjs` is a one-line leftover, not committed and not used. Renaming and deleting were not allowed here. Delete it.
 
 **Measured tonight, before any change**
@@ -60,7 +60,7 @@
 - [ ] Staff admin on the phone: special price, remove a company. The website has both.
 - [ ] Customer signature at the opening walkthrough. Nothing found.
 - [ ] Five more languages; scanned supplier PDFs; replies and attachments sent later. (o)
-- [ ] Owner's ideas list, below. Next by value and size: copy a job on the phone, a change order signed from a link, PDFs from the office (Office 8).
+- [ ] Owner's ideas list, below. Next by value and size: copy a job on the phone, a change order signed from a link. (Office 8: invoice and work order done, a692.)
 - SKIP until the owner chooses: 1099, W-2 and pay stubs, live QuickBooks, server texts, iPhone app.
 
 **Patched rather than fixed**
@@ -267,7 +267,7 @@ Office website
 - [x] 5 (a673) Send the supplier order from "What to buy". Not there: a record of which lines went to which supplier, so a job bought from two suppliers is marked by hand.
 - [ ] 6 Schedule by crew, start times, estimate appointments. M-L
 - [ ] 7 Jobs over several separate days. L
-- [ ] 8 PDFs from the office: work order, quote, contract, invoice. M
+- [~] 8 PDFs from the office: (a692) invoice and work order done, website only. The quote prints from the customer's quote page (q_open, a662). Contract NOT done: the company's contract terms live only on the phones and never reach the cloud; OWNER decides whether they should (needs SQL).
 - [x] 9 (a691) Change orders made in the office. Not there: signing one anywhere but on the phone.
 - [x] 10 (a666) Add a missed shift: Time tab, "Add a missed shift". It waits for sign-off.
 - [x] 11 (a684, a665) More job filters, fuller export, search by phone, email and notes. Not there: a filter by person or by date range.

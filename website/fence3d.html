@@ -658,7 +658,7 @@ async function askForStart() {
     });
     if (!r.ok) return { allowed: false, why: 'unreachable' };
     const d = await r.json();
-    return d && d.allowed === true ? { allowed: true } : { allowed: false, why: 'cap' };
+    return d && d.allowed === true ? { allowed: true } : { allowed: false, why: d && d.reason === 'busy' ? 'busy' : 'cap' };
   } catch (_) {
     return { allowed: false, why: 'unreachable' };
   }
@@ -670,7 +670,11 @@ function showPaused(why) {
   }
   document.querySelector('.shell').innerHTML =
     '<div class="setup">' +
-    (why === 'cap'
+    (why === 'busy'
+      ? '<h1>3D view resting on this connection</h1>' +
+        '<div class="warn">This connection has opened the 3D view many times in the last 24 hours, so it is paused here to protect everyone\u2019s monthly allowance.</div>' +
+        '<p>Try again later today or tomorrow. Nothing was requested from Google on this page load.</p>'
+      : why === 'cap'
       ? '<h1>3D view paused until the 1st</h1>' +
         '<div class="warn">This month’s free 3D views from Google are used up, so the 3D view is off to keep it free.</div>' +
         '<p>It switches back on by itself on the 1st of next month (Pacific time). Nothing was requested from Google on this page load.</p>'
