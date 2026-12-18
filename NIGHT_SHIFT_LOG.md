@@ -4464,3 +4464,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Existing test touched:** a191 pinned `funnel(jobs)` and `leadSourceRows(jobs)` as text. They read the windowed `quoteJobs` now; a191 pins that list's window and the three calls plus lost reasons and the quotes-sent figure. Same strictness, one more figure pinned.
 - **Tests:** DeclinedAwayTest 5/5; Android `testDebugUnitTest` 2577 tests, 0 fail; website tests that read the Reports source (a191, a66, a110, a603, a324, a81, downstream-deposit-balance) pass; full website suite under the sandbox (dot reporter) exit 0, no failure listed.
 - **Not checked:** a phone, the live read (RLS on trashed rows for a sales or crew login: rows it hides read as none, as before the change; only an error shows the red line).
+
+## 2026-12-18: feet per crew hour in the phone's Reports (FeetPerCrewHourTest)
+- **What:** `feetPerCrewHour()` in JobReport.kt, read by ReportsViewModel for the jobs whose final sign-off falls in the period, shown as a card in "Work & crew" that opens job by job feet and hours. Same rules as the office's `hoursVsEstimate()`: finished shifts, refused ones out (refused then approved counts), paid hours (break off), feet without teardown, a job with under an hour clocked left out and counted, no figure ("—") rather than zero.
+- **Why:** an open "asked for" item; the office had the figure, the phone did not.
+- **Strongest argument against:** the phone's figure uses every shift on the phone, and a phone that has not synced all shifts reads fast. The office has the same dependence on what was clocked.
+- **Seen failing first:** the test did not compile without the function.
+- **Tests:** FeetPerCrewHourTest 4/4; Android `testDebugUnitTest` 2581 tests, 0 failures; the 7 website tests that read the Reports source, 38/38. Not run: website suite (no website file changed), lint.
+- **Not checked:** a phone, by eye.

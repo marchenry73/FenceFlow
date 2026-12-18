@@ -115,6 +115,8 @@ data class ReportData(
     val lostReasons: List<LostReasonRow>? = null,
     val hoursByCrew: List<ChartRow> = emptyList(),
     val fenceTypes: List<ChartRow> = emptyList(),
+    /** Feet per crew hour on the jobs signed off in the period. */
+    val feetPerHour: FeetPerHour = FeetPerHour(),
     val crewDetail: List<CrewRow> = emptyList(),
     val outstanding: List<OwedRow> = emptyList(),
     val timeDetail: List<TimeRow> = emptyList(),
@@ -411,6 +413,18 @@ class ReportsViewModel(
             val orphans = allTimes
                 .filter { it.employeeId == null }
                 .sortedByDescending { it.startedAt }.map(::shiftRow)
+            // Feet per crew hour: the jobs signed off in the period, as in the
+            // office, whatever day they were scheduled. Every shift on them
+            // counts, not only those in the time-of-day filter: half a job's
+            // hours would read as a crew twice as fast.
+            val installed = allJobs.filter { it.finalSignOffAt?.let { at -> at in fromMillis..toMillis } == true }
+            val feetPerHour = feetPerCrewHour(
+                installed,
+                installed.associate { job ->
+                    job.id to EstimateEngine.linearFeet(job, repository.getFenceRuns(job.id)).toDouble()
+                },
+                allTimes, untitled
+            )
             val fortnightAgo = System.currentTimeMillis() - 14L * 86_400_000
             val quiet = allJobs
                 .filter { it.status == JobStatus.SENT && it.updatedAt < fortnightAgo }
@@ -459,6 +473,7 @@ class ReportsViewModel(
                 lostReasons = lostReasonRows(quoteJobs),
                 hoursByCrew = hoursByCrew(jobs, times, employees),
                 fenceTypes = fenceTypes(jobs),
+                feetPerHour = feetPerHour,
                 crewDetail = crewDetail(jobs, times, employees),
                 // Only work that was actually won can be owed. A declined quote
                 // with line items on it was being listed as money owed, which

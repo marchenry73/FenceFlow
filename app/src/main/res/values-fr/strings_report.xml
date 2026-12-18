@@ -35,4 +35,16 @@
         <item quantity="one">%1$d jour</item>
         <item quantity="other">%1$d jours</item>
     </plurals>
+    <string name="rep_feet_per_hour">Pieds par heure d\'équipe</string>
+    <string name="rep_feet_per_hour_value">Par heure d\'équipe</string>
+    <string name="rep_feet_per_hour_none">S\'affiche quand un chantier dessiné, avec au moins une heure pointée, est signé sur cette période.</string>
+    <string name="rep_how_feet_per_hour">Pieds construits sur les chantiers signés sur cette période (l\'ancienne clôture démontée n\'est pas comptée), divisés par toutes les heures d\'équipe pointées sur ces mêmes chantiers, pauses déduites et quarts refusés exclus. Le filtre par heure de la journée ne s\'applique pas. Les chantiers sans pieds ou sans heures sont exclus.</string>
+    <plurals name="rep_feet_per_hour_from">
+        <item quantity="one">Sur %1$d chantier signé</item>
+        <item quantity="other">Sur %1$d chantiers signés</item>
+    </plurals>
+    <plurals name="rep_feet_per_hour_thin">
+        <item quantity="one">%1$d chantier avec moins d\'une heure pointée est exclu : son pointage semble incomplet.</item>
+        <item quantity="other">%1$d chantiers avec moins d\'une heure pointée sont exclus : leurs pointages semblent incomplets.</item>
+    </plurals>
 </resources>

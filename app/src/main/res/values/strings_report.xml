@@ -35,4 +35,16 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
+    <string name="rep_feet_per_hour">Feet per crew hour</string>
+    <string name="rep_feet_per_hour_value">Per crew hour</string>
+    <string name="rep_feet_per_hour_none">Shows up once a drawn job with at least an hour on the clock is signed off in this period.</string>
+    <string name="rep_how_feet_per_hour">Feet built on the jobs signed off in this period (old fence torn down not counted), divided by every crew hour clocked on those same jobs, breaks taken off and refused shifts left out. The time-of-day filter does not apply. Jobs with no feet or no hours are left out.</string>
+    <plurals name="rep_feet_per_hour_from">
+        <item quantity="one">From %1$d signed-off job</item>
+        <item quantity="other">From %1$d signed-off jobs</item>
+    </plurals>
+    <plurals name="rep_feet_per_hour_thin">
+        <item quantity="one">%1$d job with under an hour on the clock is left out: its time record looks incomplete.</item>
+        <item quantity="other">%1$d jobs with under an hour on the clock are left out: their time records look incomplete.</item>
+    </plurals>
 </resources>

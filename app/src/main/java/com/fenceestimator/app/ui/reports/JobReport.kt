@@ -147,6 +147,55 @@ fun daysOut(job: Job, now: Long): Int {
     return ((now - since) / 86_400_000L).coerceAtLeast(0L).toInt()
 }
 
+/** One signed-off job behind the feet-per-hour figure. */
+data class FeetPerHourRow(val name: String, val feet: Double, val hours: Double)
+
+/**
+ * [perHour] is null when no job has both feet and an hour on the clock: no
+ * figure, not zero. [jobs] are the ones it is worked out from; [thin] the ones
+ * left out for having under an hour clocked.
+ */
+data class FeetPerHour(
+    val rows: List<FeetPerHourRow> = emptyList(),
+    val perHour: Double? = null,
+    val jobs: Int = 0,
+    val thin: Int = 0
+)
+
+/**
+ * Feet per crew hour, as the office's hoursVsEstimate() counts it: the feet
+ * of the jobs signed off in the period ([installed]; [feetOf] without
+ * teardown) over every finished shift clocked on those same jobs, breaks off,
+ * refused ones out, whenever they were worked. A job with under [minHours]
+ * clocked has an incomplete time record, so it is left out and counted in
+ * [FeetPerHour.thin]: five minutes on a 400 ft job is not a fast crew.
+ */
+fun feetPerCrewHour(
+    installed: List<Job>,
+    feetOf: Map<Long, Double>,
+    times: List<TimeEntry>,
+    untitled: String,
+    minHours: Double = 1.0
+): FeetPerHour {
+    val timesOf = times.filter { it.endedAt != null && !it.isRejected }.groupBy { it.jobId }
+    val rows = installed.map { job ->
+        FeetPerHourRow(
+            name = job.customerName.ifBlank { untitled },
+            feet = feetOf[job.id] ?: 0.0,
+            hours = timesOf[job.id].orEmpty().sumOf { it.paidHours }
+        )
+    }
+    val least = minHours.coerceAtLeast(0.005)
+    val rated = rows.filter { it.feet > 0.5 && it.hours >= least }
+    val hours = rated.sumOf { it.hours }
+    return FeetPerHour(
+        rows = rows,
+        perHour = if (hours > 0.0) rated.sumOf { it.feet } / hours else null,
+        jobs = rated.size,
+        thin = rows.count { it.hours > 0.005 && it.hours < least }
+    )
+}
+
 /** From here on a balance is marked as late, as in the office. */
 const val LATE_AFTER_DAYS = 60
 

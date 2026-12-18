@@ -24,6 +24,9 @@
   - By eye: nothing new on screen apart from a load-warning word in en/es/fr.
 - [x] (a649) Its harness hands in the new read; a failed read of the trash is named and keeps what it held.
 - [x] (a271) The guard test now accepts both reporter forms of the skip line (`# live (...)` and `# SKIP live (...)`). Still requires the exact reason, exit 0, no REFUSED and no call out.
+- [x] (FeetPerCrewHourTest) App, Reports, "Work & crew": a "Feet per crew hour" card, as the office's tile counts it (jobs signed off in the period; every finished, not-refused shift on them, breaks off; teardown out; a job under an hour on the clock left out and named). Tap it for job by job feet and hours. en/es/fr. No SQL, needs an app build.
+  - Limits: the time-of-day filter does not apply to it (said in its text). Feet are the phone's measure of the drawing (`linearFeet`), as the estimate uses them.
+  - By eye, light and dark, 360px, en/es/fr: the new card under "Feet built by fence type", and its sheet with a long Spanish "how it works".
 
 **1. Broken, or a risk**
 - [x] The phone half of a693 (above, DeclinedAwayTest).
@@ -39,7 +42,8 @@
 - [ ] Change down or cancel a FenceFlow plan yourself.
 - [ ] Clock-in tied to the place.
 - [ ] App: email finished photos; send the homeowner their copy of the association letter.
-- [ ] App: feet per hour in the reports; mail templates. Staff admin on the phone: special price, remove a company.
+- [x] App: feet per hour in the reports (18 Dec, FeetPerCrewHourTest).
+- [ ] App: mail templates. Staff admin on the phone: special price, remove a company.
 - [ ] Customer signature at the opening walkthrough; a change order signed from a link (only on the phone today).
 - [ ] Owner's ideas list (below): office 6 (schedule by crew, visit appointments), 7 (jobs over separate days), 12; staff admin 1 to 6; quote page 1, 3, 4, 5, 7, 8; phone drawing 3 to 16; phone business 7 to 12. Next by value and size: copy a job on the phone, a change order signed from a link, contract terms reaching the office (needs the owner's yes and SQL).
 - [ ] Five more languages; scanned supplier PDFs; replies and attachments sent later. (o)

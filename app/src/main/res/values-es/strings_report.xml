@@ -35,4 +35,16 @@
         <item quantity="one">%1$d día</item>
         <item quantity="other">%1$d días</item>
     </plurals>
+    <string name="rep_feet_per_hour">Pies por hora de cuadrilla</string>
+    <string name="rep_feet_per_hour_value">Por hora de cuadrilla</string>
+    <string name="rep_feet_per_hour_none">Aparece cuando se firma en este período un trabajo dibujado con al menos una hora registrada.</string>
+    <string name="rep_how_feet_per_hour">Pies construidos en los trabajos firmados en este período (sin contar la cerca vieja retirada), divididos entre todas las horas de cuadrilla registradas en esos mismos trabajos, sin los descansos y sin los turnos rechazados. El filtro por hora del día no se aplica. Se dejan fuera los trabajos sin pies o sin horas.</string>
+    <plurals name="rep_feet_per_hour_from">
+        <item quantity="one">De %1$d trabajo firmado</item>
+        <item quantity="other">De %1$d trabajos firmados</item>
+    </plurals>
+    <plurals name="rep_feet_per_hour_thin">
+        <item quantity="one">Se deja fuera %1$d trabajo con menos de una hora registrada: su registro de tiempo parece incompleto.</item>
+        <item quantity="other">Se dejan fuera %1$d trabajos con menos de una hora registrada: sus registros de tiempo parecen incompletos.</item>
+    </plurals>
 </resources>

@@ -3774,4 +3774,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to a website push. No app build or database change is needed for this. The phone's reports have the same gap; that is next.
 - **2026-12-18: the same on the phone. This fault is in the app today. Not live.** The phone's Reports now ask the cloud for the declined quotes in the trash when they open, and count them in quotes sent, the close rate, lead sources and "Why quotes were lost". If that question fails (no signal), the Sales part says in red that the close rate may read high. Unit tests only; nobody has seen it on a phone.
   - **You need to:** say yes to an app build. No database change.
+- **2026-12-18: feet per crew hour on the phone. New, not live.** Reports, under "Work & crew", now show how many feet your crews build per hour on the jobs signed off in the period, counted the same way as the office's figure. Tap it to see each job's feet and hours. Unit tests only; nobody has seen it on a phone.
+  - **You need to:** nothing extra; it comes with the next app build.
 

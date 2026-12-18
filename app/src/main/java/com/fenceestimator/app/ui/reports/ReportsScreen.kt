@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -594,6 +595,42 @@ fun ReportsScreen(onBack: () -> Unit) {
                             )
                         }
                     )
+                }
+                item {
+                    // The office's "Feet per crew hour" tile, with its rows.
+                    val fph = data.feetPerHour
+                    val value = fph.perHour?.let { context.getString(R.string.rep_fmt_ft, "%,.1f".format(it)) } ?: "—"
+                    val thinNote = if (fph.thin > 0) {
+                        context.resources.getQuantityString(R.plurals.rep_feet_per_hour_thin, fph.thin, fph.thin)
+                    } else null
+                    Card(
+                        Modifier.fillMaxWidth().clickable {
+                            showing = StatDetail(
+                                title = context.getString(R.string.rep_feet_per_hour),
+                                value = value,
+                                howItWorks = context.getString(R.string.rep_how_feet_per_hour),
+                                lines = fph.rows.map { r ->
+                                    DetailLine(
+                                        label = r.name,
+                                        sublabel = context.getString(R.string.rep_fmt_ft, "%,.0f".format(r.feet)) +
+                                            " · " + context.getString(R.string.rep_fmt_hrs, "%.1f".format(r.hours))
+                                    )
+                                },
+                                caveat = thinNote
+                            )
+                        }
+                    ) {
+                        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(stringResource(R.string.rep_feet_per_hour), style = MaterialTheme.typography.titleMedium)
+                            ReportRow(stringResource(R.string.rep_feet_per_hour_value), value, bold = true)
+                            EmptyNote(
+                                if (fph.jobs > 0) pluralStringResource(R.plurals.rep_feet_per_hour_from, fph.jobs, fph.jobs)
+                                else stringResource(R.string.rep_feet_per_hour_none)
+                            )
+                            thinNote?.let { EmptyNote(it) }
+                            TapHint()
+                        }
+                    }
                 }
             }
 
