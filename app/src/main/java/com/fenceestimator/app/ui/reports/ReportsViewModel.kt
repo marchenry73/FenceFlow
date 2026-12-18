@@ -134,7 +134,12 @@ data class ReportData(
     /** Finished shifts with no crew member attached -- their labour reads as zero. */
     val orphanShifts: List<AttentionShift> = emptyList(),
     /** Quotes sent over a fortnight ago that nobody answered. */
-    val quietQuotes: List<QuietQuote> = emptyList()
+    val quietQuotes: List<QuietQuote> = emptyList(),
+    /**
+     * The declined jobs in the trash could not be read just now, so the quote
+     * figures may leave some out and the close rate may read high.
+     */
+    val declinedAwayUnread: Boolean = false
 )
 
 /**
@@ -217,8 +222,18 @@ class ReportsViewModel(
     /** What an unnamed job is called. Passed in because a ViewModel has no
      *  business reaching for resources, and "Untitled" hardcoded here was
      *  the one English word left in a translated report. */
-    private val untitled: String = "Untitled"
+    private val untitled: String = "Untitled",
+    /**
+     * Reads the declined jobs put away in the cloud's trash (DeclinedAway),
+     * which are no longer on this phone but still count as quotes. Null when
+     * there is no cloud to ask: signed out, or no company yet.
+     */
+    private val readDeclinedAway: (suspend () -> List<Job>)? = null
 ) : ViewModel() {
+
+    /** The last good read of [readDeclinedAway]; kept when a later read fails. */
+    private var declinedAway: List<Job> = emptyList()
+    private var declinedAwayUnread = false
 
     private val _preset = MutableStateFlow(ReportPreset.QUARTER)
     val preset: StateFlow<ReportPreset> = _preset
@@ -238,6 +253,28 @@ class ReportsViewModel(
     init {
         recompute()
         watchForChanges()
+        if (readDeclinedAway != null) refreshDeclinedAway()
+    }
+
+    /**
+     * Reads the trash again, then recomputes. Not on every filter tap: a
+     * filter only re-cuts what is held, and offline each tap would wait for
+     * the read to fail. The figures show first without it and move when it
+     * arrives; a failed read is said on the screen ([ReportData.declinedAwayUnread]).
+     */
+    private fun refreshDeclinedAway() {
+        val read = readDeclinedAway ?: return recompute()
+        viewModelScope.launch {
+            try {
+                declinedAway = read()
+                declinedAwayUnread = false
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                declinedAwayUnread = true
+            }
+            recompute()
+        }
     }
 
     /**
@@ -267,7 +304,8 @@ class ReportsViewModel(
                 .distinctUntilChanged()
                 .debounce(400)
                 .drop(1) // the first emission is the load that init already did
-                .collect { recompute() }
+                // A job hidden meanwhile has just left the phone for the trash.
+                .collect { refreshDeclinedAway() }
         }
     }
 
@@ -312,6 +350,13 @@ class ReportsViewModel(
 
             val allJobs = repository.getAllJobs()
             val jobs = allJobs.filter { jobDate(it) in fromMillis..toMillis }
+            // The quote figures (quotes sent, close rate, funnel, lead sources,
+            // why quotes were lost) also count the declined jobs put away in
+            // the trash. Nothing else does: they are not on this phone, have
+            // no work, and as a rule no money.
+            val quoteHistory = quoteHistoryJobs(allJobs, declinedAway)
+            val quoteJobs = quoteHistory.filter { jobDate(it) in fromMillis..toMillis }
+            val unreadAway = declinedAwayUnread
             val jobIds = jobs.map { it.id }.toSet()
             val employees = repository.getAllEmployees()
             val expenses = repository.getAllExpenses().filter { it.jobId in jobIds }
@@ -333,8 +378,8 @@ class ReportsViewModel(
             val prev = if (!comparable) PrevTotals() else {
                 val pFrom = fromMillis - spanMs - 1
                 val pTo = fromMillis - 1
-                val pJobs = allJobs.filter { jobDate(it) in pFrom..pTo }
-                val pQuotes = pJobs.count { it.status != JobStatus.DRAFT }
+                val pJobs = quoteHistory.filter { jobDate(it) in pFrom..pTo }
+                val pQuotes = quotesSentOf(pJobs)
                 val pWon = pJobs.count { it.isWon }
                 PrevTotals(
                     comparable = true,
@@ -379,8 +424,10 @@ class ReportsViewModel(
                 totals = buildTotals(jobs, expenses, times, materialsByJob, paymentsInPeriod).copy(
                     // The same jobs whose materials are counted: won, or
                     // cancelled after ordering for the part that was kept.
-                    contractValue = jobs.filter { j -> j.isWon || j.cancelledAfterOrdering }.sumOf { contractOf(it) }
+                    contractValue = jobs.filter { j -> j.isWon || j.cancelledAfterOrdering }.sumOf { contractOf(it) },
+                    quotesSent = quotesSentOf(quoteJobs)
                 ),
+                declinedAwayUnread = unreadAway,
                 jobProfits = jobProfitRows(jobs, contractByJob, linesByJob, times, expenses, untitled),
                 revenueByMonth = revenueByMonth(paymentsInPeriod),
                 costBreakdown = costBreakdown(jobs, expenses, times, materialsByJob, paymentsInPeriod),
@@ -407,9 +454,9 @@ class ReportsViewModel(
                 stageDetail = allJobs.map { j ->
                     StageJobRow(stage = stageOf(j), jobName = j.customerName, address = j.address)
                 },
-                funnel = funnel(jobs),
-                leadSources = leadSourceRows(jobs),
-                lostReasons = lostReasonRows(jobs),
+                funnel = funnel(quoteJobs),
+                leadSources = leadSourceRows(quoteJobs),
+                lostReasons = lostReasonRows(quoteJobs),
                 hoursByCrew = hoursByCrew(jobs, times, employees),
                 fenceTypes = fenceTypes(jobs),
                 crewDetail = crewDetail(jobs, times, employees),
@@ -570,7 +617,7 @@ class ReportsViewModel(
 
     private fun funnel(jobs: List<Job>) = listOf(
         ChartRow("All jobs", jobs.size.toDouble()),
-        ChartRow("Quoted", jobs.count { it.status != JobStatus.DRAFT }.toDouble()),
+        ChartRow("Quoted", quotesSentOf(jobs).toDouble()),
         ChartRow("Won", jobs.count { it.isWon }.toDouble()),
         ChartRow("Paid in full", jobs.count { it.paymentStatus == PaymentStatus.PAID_IN_FULL }.toDouble())
     ).filter { it.value > 0 }

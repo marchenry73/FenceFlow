@@ -172,8 +172,13 @@ test("the period figures are still period figures", () => {
     [/materialCost = jobs\.filter \{ it\.isWon \}\.sumOf/, "materials bought"],
     [/jobsWon = jobs\.count \{ it\.isWon \}/, "jobs won"],
     [/quotesSent = jobs\.count \{ it\.status != JobStatus\.DRAFT \}/, "quotes sent"],
-    [/funnel = funnel\(jobs\)/, "the funnel"],
-    [/leadSources = leadSourceRows\(jobs\)/, "lead sources"],
+    // The quote figures read the same window over the phone's jobs plus the
+    // declined ones hidden in the trash (a693's phone half, DeclinedAwayTest).
+    [/val quoteJobs = quoteHistory\.filter \{ jobDate\(it\) in fromMillis\.\.toMillis \}/, "the quote figures' list"],
+    [/quotesSent = quotesSentOf\(quoteJobs\)/, "quotes sent, with the hidden declined quotes"],
+    [/funnel = funnel\(quoteJobs\)/, "the funnel"],
+    [/leadSources = leadSourceRows\(quoteJobs\)/, "lead sources"],
+    [/lostReasons = lostReasonRows\(quoteJobs\)/, "why quotes were lost"],
     [/hoursByCrew = hoursByCrew\(jobs, times, employees\)/, "hours by crew"],
     [/crewDetail = crewDetail\(jobs, times, employees\)/, "crew detail"],
     [/fenceTypes = fenceTypes\(jobs\)/, "fence types"],

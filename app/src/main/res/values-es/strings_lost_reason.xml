@@ -11,6 +11,7 @@
     <string name="lost_us">Lo rechazamos nosotros</string>
     <string name="lost_else">Otro motivo</string>
     <string name="rep_chart_lost">Por qué se perdieron los presupuestos</string>
-    <string name="rep_lost_how">Trabajos rechazados en este período, según el motivo elegido en el trabajo, debajo de su estado. Los trabajos eliminados no se cuentan.</string>
+    <string name="rep_lost_how">Trabajos rechazados en este período, según el motivo elegido en el trabajo, debajo de su estado. Un trabajo rechazado que ocultaste (está en Elementos eliminados) sigue contando.</string>
     <string name="rep_lost_empty">No hay trabajos rechazados en este período.</string>
+    <string name="rep_declined_away_unread">No se pudieron leer ahora los presupuestos rechazados ocultos, así que las cifras de presupuestos pueden dejar algunos fuera y la tasa de cierre puede salir alta. Vuelve a abrir Informes para intentarlo otra vez.</string>
 </resources>

@@ -17,14 +17,16 @@
 **This cycle**
 - [x] (a693) Office, LIVE, sales figures: a declined quote put in the trash ("hide it", which the owner asked for: hidden but kept) left Reports. It was no longer a lead or a delivered quote, its lost reason was not counted, and every "Yes, hide it" raised the close rate (2 won of 4 quotes, one of the two lost ones hidden, read 67% instead of 50%). Reports now read the declined jobs in the trash too: the close rate tile, the business report's tiles, lead sources, the funnel and "Why quotes were lost". Other jobs in the trash stay out, and so do they from the "data health" fix-it list. A failed read is named in the load warnings. Website only, no SQL. Needs a website push.
   - Limits: only jobs whose status is DECLINED. A job put in the trash without being declined first is not a lost quote here. A trashed job's rows cannot be opened from the report.
-  - [ ] The phone's half: its Reports (close rate per lead source, why quotes were lost) read the phone's jobs, and a job hidden on the phone leaves them the same way. Worse there: `Repository.deleteJob` removes the row itself (`jobDao.delete`), and so does a deletion fetched from the cloud, so nothing of it is left on the phone to count. A fix needs either a read of the cloud's declined jobs in the trash when Reports opens (no signal: say the figure may be high), or a small table of them in phone database 63. The first is smaller and needs no database change.
+  - [x] (DeclinedAwayTest) The phone's half. Its Reports read the cloud's declined jobs in the trash when they open and when the phone's jobs change (`cloud/DeclinedAway.kt`, `quoteHistoryJobs` in JobReport.kt), and count them in quotes sent, close rate, funnel, lead sources, why lost. A failed read keeps the last list and says so in red in Sales (en/es/fr). No database change. Needs an app build.
+    - Limits: signed out, nothing to ask. A job hidden on this phone and not yet synced is missing until Reports opens again. If RLS hides trashed rows from a sales or crew login, they read none (as before), with no warning.
+    - By eye, light and dark, 360px, en/es/fr: the red line at the top of Sales (only after a failed read), and the longer "how it works" text under "Why quotes were lost".
   - Also changed: filtered by person, a hidden quote assigned to them still counts as theirs.
   - By eye: nothing new on screen apart from a load-warning word in en/es/fr.
 - [x] (a649) Its harness hands in the new read; a failed read of the trash is named and keeps what it held.
 - [x] (a271) The guard test now accepts both reporter forms of the skip line (`# live (...)` and `# SKIP live (...)`). Still requires the exact reason, exit 0, no REFUSED and no call out.
 
 **1. Broken, or a risk**
-- [ ] The phone half of a693 (above).
+- [x] The phone half of a693 (above, DeclinedAwayTest).
 - [ ] `tests/a615` crashed in 2 of 3 runs on 15 Dec. Passed tonight in the full run. Cause not found.
 - [ ] OWNER: every company mailbox is open to a manager, billing included. A missing choice, not a hole.
 - [ ] OWNER: subscriptions started during a free month before 14 Dec may be charged too early; only Stripe can move them.

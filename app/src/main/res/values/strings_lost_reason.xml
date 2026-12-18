@@ -11,6 +11,7 @@
     <string name="lost_us">We turned it down</string>
     <string name="lost_else">Another reason</string>
     <string name="rep_chart_lost">Why quotes were lost</string>
-    <string name="rep_lost_how">Declined jobs in this period, by the reason picked on the job under its status. Deleted jobs are not counted.</string>
+    <string name="rep_lost_how">Declined jobs in this period, by the reason picked on the job under its status. A declined job you hid (it is in Deleted Items) still counts.</string>
     <string name="rep_lost_empty">No declined jobs in this period.</string>
+    <string name="rep_declined_away_unread">Hidden declined quotes could not be read just now, so the quote figures may leave some out and the close rate may read high. Open Reports again to try once more.</string>
 </resources>

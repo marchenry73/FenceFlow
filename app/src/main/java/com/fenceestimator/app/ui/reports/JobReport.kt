@@ -106,6 +106,22 @@ fun leadSourceRows(jobs: List<Job>): List<LeadSourceRow> =
         }
         .sortedWith(compareByDescending<LeadSourceRow> { it.won }.thenByDescending { it.quotes }.thenBy { it.key })
 
+/** Quotes sent, as the report counts them: every job past a draft. */
+fun quotesSentOf(jobs: List<Job>): Int = jobs.count { it.status != JobStatus.DRAFT }
+
+/**
+ * The jobs the quote figures count: this phone's jobs, plus the declined ones
+ * put away in the trash ([com.fenceestimator.app.cloud.DeclinedAway]), which
+ * are no longer on the phone. A job in both (put back between the two reads)
+ * counts once, as the phone's. Anything in [away] not declined is ignored, as
+ * in the office (website/js/lib/declined-away.mjs).
+ */
+fun quoteHistoryJobs(live: List<Job>, away: List<Job>): List<Job> {
+    val held = live.map { it.syncId }.toSet()
+    val back = away.filter { it.status == JobStatus.DECLINED && it.syncId !in held }.distinctBy { it.syncId }
+    return if (back.isEmpty()) live else live + back
+}
+
 /** Declined jobs lost for one reason. [reason] is as stored, blank when nothing was picked. */
 data class LostReasonRow(val key: String, val reason: String, val jobs: List<Job>)
 

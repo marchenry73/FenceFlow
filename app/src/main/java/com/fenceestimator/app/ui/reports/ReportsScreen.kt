@@ -108,7 +108,17 @@ fun ReportsScreen(onBack: () -> Unit) {
     // Crew sees the operation (collected, sales, hours, crew pay); profit,
     // margin and cost breakdowns are the money intelligence Pro is sold on.
     val ent = com.fenceestimator.app.ui.components.LocalEntitlements.current
-    val viewModel: ReportsViewModel = viewModel(factory = GenericViewModelFactory { ReportsViewModel(app.repository, app.getString(R.string.rep_untitled)) })
+    val viewModel: ReportsViewModel = viewModel(factory = GenericViewModelFactory {
+        val who = app.session.state.value
+        val companyId = who.companyId
+        ReportsViewModel(
+            app.repository, app.getString(R.string.rep_untitled),
+            // Declined quotes put away in the trash still count; only the cloud has them.
+            readDeclinedAway = if (who.signedIn && companyId != null) {
+                { com.fenceestimator.app.cloud.DeclinedAway.read(companyId, who.canSeeMoney) }
+            } else null
+        )
+    })
     val preset by viewModel.preset.collectAsState()
     val from by viewModel.from.collectAsState()
     val to by viewModel.to.collectAsState()
@@ -394,6 +404,15 @@ fun ReportsScreen(onBack: () -> Unit) {
                 CategoryHeader(stringResource(R.string.rep_cat_sales), salesOpen) { salesOpen = !salesOpen }
             }
             if (salesOpen) {
+                if (data.declinedAwayUnread) {
+                    item {
+                        Text(
+                            stringResource(R.string.rep_declined_away_unread),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
                 item {
                     FunnelCard(
                         title = stringResource(R.string.rep_chart_jobs_by_stage),

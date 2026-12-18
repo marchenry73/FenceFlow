@@ -11,6 +11,7 @@
     <string name="lost_us">Nous l’avons refusé</string>
     <string name="lost_else">Autre raison</string>
     <string name="rep_chart_lost">Pourquoi les devis ont été perdus</string>
-    <string name="rep_lost_how">Chantiers refusés sur cette période, selon la raison choisie sur le chantier, sous son statut. Les chantiers supprimés ne sont pas comptés.</string>
+    <string name="rep_lost_how">Chantiers refusés sur cette période, selon la raison choisie sur le chantier, sous son statut. Un chantier refusé que vous avez masqué (il est dans Éléments supprimés) compte toujours.</string>
     <string name="rep_lost_empty">Aucun chantier refusé sur cette période.</string>
+    <string name="rep_declined_away_unread">Les devis refusés masqués n’ont pas pu être lus pour l’instant : les chiffres des devis peuvent en oublier et le taux de conclusion peut paraître élevé. Rouvrez Rapports pour réessayer.</string>
 </resources>

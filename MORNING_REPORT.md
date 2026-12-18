@@ -3772,4 +3772,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** say yes to the same website push. No app build or database change is needed for this.
 - **2026-12-18: a declined quote you hide still counts in Reports. This fault is on the website today. Not live.** When a customer says no, FenceFlow asks whether to hide the job, and hiding puts it in the trash. Reports then forgot it: your close rate looked better than it was, and "Why quotes were lost" missed those reasons. Now Reports count declined quotes in the trash too. Jobs you trashed for other reasons stay out. Tested on the computer only, not in a browser.
   - **You need to:** say yes to a website push. No app build or database change is needed for this. The phone's reports have the same gap; that is next.
+- **2026-12-18: the same on the phone. This fault is in the app today. Not live.** The phone's Reports now ask the cloud for the declined quotes in the trash when they open, and count them in quotes sent, the close rate, lead sources and "Why quotes were lost". If that question fails (no signal), the Sales part says in red that the close rate may read high. Unit tests only; nobody has seen it on a phone.
+  - **You need to:** say yes to an app build. No database change.
 
