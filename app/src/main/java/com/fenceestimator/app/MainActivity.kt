@@ -851,7 +851,7 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
         }
         composable(
             Routes.MAIL_WRITE,
-            arguments = listOf("draft", "message", "kind", "to", "job").map {
+            arguments = listOf("draft", "message", "kind", "to", "job", "photos").map {
                 navArgument(it) { type = NavType.StringType; defaultValue = "" }
             }
         ) { entry ->
@@ -859,7 +859,7 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
             com.fenceestimator.app.ui.mail.MailComposeScreen(
                 start = com.fenceestimator.app.ui.mail.ComposeStart(
                     draftId = part("draft"), messageId = part("message"), kind = part("kind"),
-                    to = part("to"), jobSyncId = part("job")
+                    to = part("to"), jobSyncId = part("job"), photos = part("photos")
                 ),
                 onBack = { navController.popBackStack() }
             )
@@ -974,6 +974,7 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenChat = { key -> navController.navigate(Routes.chat(key)) },
                 onOpenMailThread = { id -> navController.navigate(Routes.mailThread(id)) },
                 onWriteMail = { to, job -> navController.navigate(Routes.mailWrite(to = to, job = job)) },
+                onMailPhotos = { to, job, photos -> navController.navigate(Routes.mailWrite(to = to, job = job, photos = photos)) },
                 onOpenJob = { id -> navController.navigate(Routes.jobDetail(id)) },
                 onDeleted = { navController.popBackStack(Routes.JOBS, inclusive = false) }
             )

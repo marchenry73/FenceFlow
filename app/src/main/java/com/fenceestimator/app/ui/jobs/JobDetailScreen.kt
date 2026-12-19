@@ -180,6 +180,8 @@ fun JobDetailScreen(
     onOpenMailThread: (String) -> Unit,
     /** The customer's address and the job's sync id. */
     onWriteMail: (String, String) -> Unit,
+    /** The customer's address, the job's sync id and the ticked photos (PhotosEmail.encode). */
+    onMailPhotos: (String, String, String) -> Unit,
     /**
      * The crew's pull sheet.
      *
@@ -1714,6 +1716,15 @@ fun JobDetailScreen(
             if (shows("photos")) item(key = "photos") {
                 JobSectionCard(title = stringResource(R.string.section_photos), icon = Icons.Filled.PhotoCamera) {
                     PhotosSection(photos, session.canDelete, !session.isGuestDemo, viewModel)
+                    PhotosMailButton(
+                        photos = photos,
+                        customerEmail = currentJob.email,
+                        jobSyncId = currentJob.syncId,
+                        businessName = profile.businessName,
+                        seesContact = session.canSeeCustomerContact,
+                        guestDemo = session.isGuestDemo,
+                        onWrite = onMailPhotos
+                    )
                     if (documents.worthShowing) {
                         Text(stringResource(R.string.job_documents_title), style = MaterialTheme.typography.titleMedium)
                         JobDocumentsList(documents)

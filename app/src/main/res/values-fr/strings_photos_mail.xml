@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photos_mail_btn">Envoyer les photos au client</string>
+    <string name="photos_mail_title">Quelles photos ?</string>
+    <string name="photos_mail_goes_to">Va à %1$s. Vous voyez le courriel avant qu’il parte.</string>
+    <string name="photos_mail_no_email">Ce chantier n’a pas d’adresse courriel. Ajoutez-en une dans les coordonnées du client.</string>
+    <string name="photos_mail_bad_email">L’adresse courriel de ce chantier n’est pas valide. Vérifiez-la dans les coordonnées du client.</string>
+    <string name="photos_mail_no_company">Ajoutez d’abord le nom de votre entreprise dans Réglages, pour que le courriel n’arrive pas de personne.</string>
+    <string name="photos_mail_count">%1$d sur %2$d cochées (un courriel en porte au plus %2$d)</string>
+    <string name="photos_mail_write">Écrire le courriel</string>
+    <string name="photos_mail_gone">Une photo cochée n’est plus sur le chantier, donc aucune n’a été jointe. Revenez et cochez-les de nouveau.</string>
+    <string name="photos_mail_unreadable">Une photo cochée n’a pas pu être lue ni téléchargée, donc aucune n’a été jointe. Vérifiez la connexion et réessayez.</string>
+    <string name="photos_mail_subject">Photos de votre clôture, par %1$s</string>
+    <string name="photos_mail_intro">Voici les photos de votre clôture au %1$s. Elles sont jointes à ce courriel, vous pouvez donc les garder.</string>
+    <string name="photos_mail_intro_no_address">Voici les photos de votre clôture. Elles sont jointes à ce courriel, vous pouvez donc les garder.</string>
+    <string name="photos_mail_thanks">Merci d’avoir choisi %1$s.</string>
+</resources>

@@ -20,12 +20,19 @@ import com.fenceestimator.app.cloud.MailSenders
 import com.fenceestimator.app.cloud.MailText
 import com.fenceestimator.app.cloud.MailThread
 import com.fenceestimator.app.cloud.MailThreadMeta
+import com.fenceestimator.app.cloud.FileSync
+import com.fenceestimator.app.cloud.ImageCompressor
+import com.fenceestimator.app.cloud.PhotosEmail
+import com.fenceestimator.app.data.JobPhoto
 import com.fenceestimator.app.data.statusOnceQuoteSent
+import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonNull
@@ -209,7 +216,9 @@ data class ComposeStart(
     /** "reply", "replyall" or "forward", with [messageId]. */
     val kind: String = "",
     val to: String = "",
-    val jobSyncId: String = ""
+    val jobSyncId: String = "",
+    /** The job's photos to attach, by sync id (PhotosEmail.encode), with [jobSyncId]. */
+    val photos: String = ""
 )
 
 /** What to say under the letter. The screen owns the words. */
@@ -217,7 +226,8 @@ enum class ComposeNote {
     DRAFT_SAVED, DRAFT_UNSCHEDULED, DRAFT_GONE, DRAFT_NO_FILES, IS_SCHEDULED, EARLIER_WENT,
     LATER_NO_REPLY, LATER_NO_FILES, LATER_PAST, LATER_NO_ANSWER,
     NO_SENDER, NEEDS_COMPANY_EMAIL, BAD_ADDRESS, NEED_RECIPIENT, TOO_MANY, TOO_LONG,
-    FILES_LIMIT, FILE_FAILED, UNFILLED, MAYBE_SENT, NOT_SENT, FAILED
+    FILES_LIMIT, FILE_FAILED, UNFILLED, MAYBE_SENT, NOT_SENT, FAILED,
+    PHOTOS_GONE, PHOTOS_UNREADABLE, PHOTOS_NO_COMPANY
 }
 
 /** [words] goes into the note's sentence, when it has a place for them. */
@@ -246,7 +256,9 @@ class MailComposeViewModel(
     private val app: FenceEstimatorApp,
     private val start: ComposeStart,
     /** Builds what goes below a reply or a forward, in the person's language. */
-    private val original: (MailMessage, String, Boolean) -> String
+    private val original: (MailMessage, String, Boolean) -> String,
+    /** The photos letter's words, in the person's language. Only read with [ComposeStart.photos]. */
+    private val photosWords: PhotosEmail.Words? = null
 ) : ViewModel() {
     var to by mutableStateOf(start.to)
     var cc by mutableStateOf("")
@@ -318,6 +330,8 @@ class MailComposeViewModel(
         from = prefer?.takeIf { it in usable } ?: usable.firstOrNull().orEmpty()
         if (from.isBlank() && cannotOpen == null) {
             says = ComposeSays(if (s?.fenceflow?.needsCompanyEmail == true) ComposeNote.NEEDS_COMPANY_EMAIL else ComposeNote.NO_SENDER, bad = true)
+        } else if (cannotOpen == null && start.draftId.isBlank() && start.messageId.isBlank()) {
+            takePhotos()
         }
         kept = now()
         loading = false
@@ -381,6 +395,53 @@ class MailComposeViewModel(
             )
             to = who.to.joinToString(", ")
             cc = who.cc.joinToString(", ")
+        }
+    }
+
+    /**
+     * The job's ticked photos on a new letter to the customer, with the office's
+     * words. All of them or none: a letter saying "attached" never goes with
+     * one photo missing, so on any trouble the letter stays blank and says why.
+     */
+    private suspend fun takePhotos() {
+        val ids = PhotosEmail.decode(start.photos)
+        val words = photosWords
+        if (ids.isEmpty() || words == null || jobSyncId.isBlank()) return
+        val job = app.repository.getAllJobs().firstOrNull { it.syncId == jobSyncId }
+        if (job == null) { says = ComposeSays(ComposeNote.PHOTOS_GONE, bad = true); return }
+        val profile = app.settingsStore.profile.first()
+        val ready = PhotosEmail.gather(ids, app.repository.getPhotos(job.id), profile.businessName) { readPhoto(it) }
+        says = when (ready) {
+            is PhotosEmail.Ready.Ok -> {
+                files += ready.files.map { OutgoingFile(it.name, it.type, it.bytes) }
+                val letter = PhotosEmail.letter(
+                    words, PhotosEmail.Facts(profile.businessName, profile.phone, job.customerName, job.address)
+                )
+                if (subject.isBlank()) subject = letter.subject
+                if (body.isBlank()) body = letter.body
+                null
+            }
+            PhotosEmail.Ready.Gone -> ComposeSays(ComposeNote.PHOTOS_GONE, bad = true)
+            PhotosEmail.Ready.Unreadable -> ComposeSays(ComposeNote.PHOTOS_UNREADABLE, bad = true)
+            PhotosEmail.Ready.TooBig -> ComposeSays(ComposeNote.FILES_LIMIT, bad = true)
+            PhotosEmail.Ready.NoCompany -> ComposeSays(ComposeNote.PHOTOS_NO_COMPANY, bad = true)
+        }
+    }
+
+    /** The photo as the cloud keeps it (ImageCompressor), fetched first when only the cloud has it. */
+    private suspend fun readPhoto(p: JobPhoto): PhotosEmail.Picture? = withContext(Dispatchers.IO) {
+        val here = p.filePath.takeIf { it.isNotBlank() && File(it).length() > 0L }
+            ?: p.storagePath?.let { FileSync.ensureLocal(app, it, "photos") }
+            ?: return@withContext null
+        // Its own folder: the uploader writes and deletes the same names in cacheDir.
+        val folder = File(app.cacheDir, "photos-email").apply { mkdirs() }
+        val small = ImageCompressor.compressForUpload(here, folder)
+        try {
+            PhotosEmail.Picture(File(small).readBytes(), small)
+        } catch (e: java.io.IOException) {
+            null
+        } finally {
+            if (small != here) File(small).delete()
         }
     }
 

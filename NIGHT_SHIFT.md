@@ -46,6 +46,9 @@
   - By eye, light and dark, 360px, en/es/fr: the row under the plan cards (note + one button, wraps), the confirm dialog's long Spanish/French body, the orange-ish ending line (`--warn-fg`).
 - [x] (HoaLetterSendTest, 19 Dec night) App, job screen, HOA & Permits: "Email it to the customer, to forward" sends the HOA letter and drawing to the customer's email through the existing `hoa-letter` (recipient customer), as the office's first HOA button does. Asks first, naming the address; hidden without SEE_CUSTOMER_CONTACT; off with a note when there is no email; says so when the server's saved address differs from the phone's. HOA status left alone for this copy (as in the office). No SQL, no server change; needs an app build.
   - By eye, light and dark, 360px, en/es/fr: the third button with its hint under "Goes to ...", the window's long Spanish body, the result line with the "went elsewhere" sentence.
+- [x] (PhotosEmailTest, 19 Dec) App, job screen, Photos: "Email photos to the customer", as the office's (a523). A window lists the job's photos (removed ones never), "After" ones ticked, five at most; it names the address, or says why not (no email, bad email, no business name). "Write the email" opens the phone's ordinary compose window with the photos attached (sized as the cloud keeps them, fetched first when only the cloud has them) and the office's words (photos-email.mjs; a test holds en/es/fr word for word). Nothing goes until Send. All or none: a photo removed meanwhile or unreadable attaches none and says so. Only photo ids travel through the route. Shown with company mail, SEE_CUSTOMER_CONTACT, not in the guest demo. No SQL, no server change; needs an app build.
+  - Limits: a letter left without a change is not kept in Drafts (files never are, as before). Not run against mail-send or storage.
+  - By eye, light and dark, 360px, en/es/fr: the button under the photos, the pick window with a long list (scrolls at 320dp) and long Spanish notes, the compose screen with five photos attached.
 - [x] (a286, a41, 19 Dec) The copy-job commit of 18 Dec left the full website suite red (that cycle ran 8 of its tests): its Spanish text said "puertas" for gates (now "portones", as everywhere else), and `JobCopy.plan` is a new writer of a job's scale, now in a41's pinned list and docs/FOOTAGE_DRIFT.md after checking it only sets the new copy's grid, from the copy button, never when a side is added.
 
 **1. Broken, or a risk**
@@ -62,7 +65,7 @@
 - [ ] App: Google sign-in. Needs the owner's Google set-up.
 - [x] Change down or cancel a FenceFlow plan yourself (a694, 19 Dec night; changing down already worked).
 - [ ] Clock-in tied to the place.
-- [ ] App: email finished photos. (The homeowner's copy of the association letter: done 19 Dec night, HoaLetterSendTest.)
+- [x] App: email finished photos (19 Dec, PhotosEmailTest). (The homeowner's copy of the association letter: done 19 Dec night, HoaLetterSendTest.) Still open from the same wish: a reminder when the job is done, and clearing the photos from the cloud afterwards.
 - [x] App: feet per hour in the reports (18 Dec, FeetPerCrewHourTest).
 - [ ] App: mail templates. Staff admin on the phone: special price, remove a company.
 - [ ] Customer signature at the opening walkthrough; a change order signed from a link (only on the phone today).

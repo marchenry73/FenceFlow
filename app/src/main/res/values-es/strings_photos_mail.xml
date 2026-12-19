@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photos_mail_btn">Enviar las fotos al cliente</string>
+    <string name="photos_mail_title">¿Qué fotos?</string>
+    <string name="photos_mail_goes_to">Va a %1$s. Verá el correo antes de que salga.</string>
+    <string name="photos_mail_no_email">Este trabajo no tiene correo electrónico. Agregue uno en los datos del cliente.</string>
+    <string name="photos_mail_bad_email">El correo electrónico de este trabajo no es válido. Revíselo en los datos del cliente.</string>
+    <string name="photos_mail_no_company">Primero agregue el nombre de su empresa en Ajustes, para que el correo no llegue sin remitente.</string>
+    <string name="photos_mail_count">%1$d de %2$d marcadas (un correo lleva hasta %2$d)</string>
+    <string name="photos_mail_write">Escribir el correo</string>
+    <string name="photos_mail_gone">Una foto marcada ya no está en el trabajo, así que no se adjuntó ninguna. Vuelva y márquelas otra vez.</string>
+    <string name="photos_mail_unreadable">No se pudo leer o descargar una foto marcada, así que no se adjuntó ninguna. Revise la conexión e intente de nuevo.</string>
+    <string name="photos_mail_subject">Fotos de su cerca, de %1$s</string>
+    <string name="photos_mail_intro">Aquí tiene las fotos de su cerca en %1$s. Van adjuntas a este correo para que pueda guardarlas.</string>
+    <string name="photos_mail_intro_no_address">Aquí tiene las fotos de su cerca. Van adjuntas a este correo para que pueda guardarlas.</string>
+    <string name="photos_mail_thanks">Gracias por elegir %1$s.</string>
+</resources>

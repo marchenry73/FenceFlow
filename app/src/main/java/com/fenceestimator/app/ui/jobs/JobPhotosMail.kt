@@ -1,0 +1,157 @@
+package com.fenceestimator.app.ui.jobs
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.fenceestimator.app.R
+import com.fenceestimator.app.cloud.MailText
+import com.fenceestimator.app.cloud.PhotosEmail
+import com.fenceestimator.app.data.JobPhoto
+import com.fenceestimator.app.ui.components.label
+import java.text.DateFormat
+import java.util.Date
+
+/**
+ * "Email photos to the customer", under the job's photos: tick them, then the
+ * ordinary compose window opens with them attached and the office's words
+ * (PhotosEmail). Nothing is sent from here.
+ */
+@Composable
+internal fun PhotosMailButton(
+    photos: List<JobPhoto>,
+    customerEmail: String,
+    jobSyncId: String,
+    businessName: String,
+    seesContact: Boolean,
+    guestDemo: Boolean,
+    onWrite: (String, String, String) -> Unit
+) {
+    val mayUseMail = com.fenceestimator.app.ui.mail.rememberMayUseMail()
+    val offered = remember(photos) { PhotosEmail.offered(photos) }
+    if (!PhotosEmail.offer(mayUseMail, seesContact, guestDemo, offered.size) || jobSyncId.isBlank()) return
+    var picking by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Icon(Icons.Filled.Email, contentDescription = null)
+        Text(" " + stringResource(R.string.photos_mail_btn))
+    }
+    if (!picking) return
+
+    var ticked by remember(jobSyncId) { mutableStateOf(PhotosEmail.firstTicked(offered)) }
+    var tooMany by remember { mutableStateOf(false) }
+    val to = PhotosEmail.to(customerEmail)
+    val noCompany = MailText.oneLine(businessName).isBlank()
+    val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+    AlertDialog(
+        onDismissRequest = { picking = false },
+        title = { Text(stringResource(R.string.photos_mail_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val (note, bad) = when {
+                    to is PhotosEmail.To.None -> stringResource(R.string.photos_mail_no_email) to true
+                    to is PhotosEmail.To.Bad -> stringResource(R.string.photos_mail_bad_email) to true
+                    noCompany -> stringResource(R.string.photos_mail_no_company) to true
+                    else -> stringResource(R.string.photos_mail_goes_to, (to as PhotosEmail.To.Ok).address) to false
+                }
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    stringResource(R.string.photos_mail_count, ticked.size, MailText.MAX_FILES),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (tooMany) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(offered, key = { it.syncId }) { photo ->
+                        val on = photo.syncId in ticked
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .toggleable(value = on, role = Role.Checkbox) { want ->
+                                    val next = PhotosEmail.tick(ticked, photo.syncId, want)
+                                    tooMany = next == null
+                                    if (next != null) ticked = next
+                                }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Checkbox(checked = on, onCheckedChange = null)
+                            if (photo.filePath.isBlank()) {
+                                Box(
+                                    Modifier.size(48.dp).clip(RoundedCornerShape(6.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = photo.filePath,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp))
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(photo.kind.label(), style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    listOfNotNull(
+                                        dateFormat.format(Date(photo.takenAt)),
+                                        photo.caption.takeIf { it.isNotBlank() }
+                                    ).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = ticked.isNotEmpty() && to is PhotosEmail.To.Ok && !noCompany,
+                onClick = {
+                    val address = (to as? PhotosEmail.To.Ok)?.address ?: return@Button
+                    picking = false
+                    onWrite(address, jobSyncId, PhotosEmail.encode(ticked))
+                }
+            ) { Text(stringResource(R.string.photos_mail_write)) }
+        },
+        dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.action_cancel)) } }
+    )
+}

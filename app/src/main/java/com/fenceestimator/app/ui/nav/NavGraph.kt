@@ -82,11 +82,14 @@ object Routes {
     const val MAIL = "mail"
     const val MAIL_THREAD = "mail/thread/{threadId}"
     /** Every part is optional: none is a blank letter. Ids and an address only, never the words. */
-    const val MAIL_WRITE = "mail/write?draft={draft}&message={message}&kind={kind}&to={to}&job={job}"
+    const val MAIL_WRITE = "mail/write?draft={draft}&message={message}&kind={kind}&to={to}&job={job}&photos={photos}"
     fun mailThread(threadId: String) = "mail/thread/$threadId"
-    fun mailWrite(draft: String = "", message: String = "", kind: String = "", to: String = "", job: String = ""): String {
+    fun mailWrite(
+        draft: String = "", message: String = "", kind: String = "", to: String = "", job: String = "", photos: String = ""
+    ): String {
         fun safe(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-        return "mail/write?draft=${safe(draft)}&message=${safe(message)}&kind=${safe(kind)}&to=${safe(to)}&job=${safe(job)}"
+        return "mail/write?draft=${safe(draft)}&message=${safe(message)}&kind=${safe(kind)}&to=${safe(to)}&job=${safe(job)}" +
+            "&photos=${safe(photos)}"
     }
 
     /** The team chat and the job chats. */

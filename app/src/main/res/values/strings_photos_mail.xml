@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Job screen, Photos: the job's photos to the customer (PhotosEmail). -->
+    <string name="photos_mail_btn">Email photos to the customer</string>
+    <string name="photos_mail_title">Which photos?</string>
+    <string name="photos_mail_goes_to">Goes to %1$s. You see the email before it goes.</string>
+    <string name="photos_mail_no_email">This job has no email address. Add one in the customer\'s details first.</string>
+    <string name="photos_mail_bad_email">The email address on this job is not a valid address. Check it in the customer\'s details.</string>
+    <string name="photos_mail_no_company">Add your business name in Settings first, so the email does not arrive from nobody.</string>
+    <string name="photos_mail_count">%1$d of %2$d ticked (one email carries up to %2$d)</string>
+    <string name="photos_mail_write">Write the email</string>
+    <string name="photos_mail_gone">A ticked photo is no longer on the job, so none were attached. Go back and tick them again.</string>
+    <string name="photos_mail_unreadable">A ticked photo could not be read or fetched, so none were attached. Check the connection and try again.</string>
+    <!-- The letter: website/js/lib/photos-email.mjs, word for word. %1$s company, or address. -->
+    <string name="photos_mail_subject">Photos of your fence from %1$s</string>
+    <string name="photos_mail_intro">Here are the photos of your fence at %1$s. They are attached to this email, so you can keep them.</string>
+    <string name="photos_mail_intro_no_address">Here are the photos of your fence. They are attached to this email, so you can keep them.</string>
+    <string name="photos_mail_thanks">Thank you for choosing %1$s.</string>
+</resources>

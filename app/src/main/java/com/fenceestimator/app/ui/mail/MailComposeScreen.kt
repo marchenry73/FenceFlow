@@ -77,8 +77,18 @@ fun MailComposeScreen(start: ComposeStart, onBack: () -> Unit) {
     val app = currentApp()
     val context = LocalContext.current
     val original = originalBlock()
+    val photosWords = com.fenceestimator.app.cloud.PhotosEmail.Words(
+        subject = stringResource(R.string.photos_mail_subject),
+        hello = stringResource(R.string.quote_email_hello),
+        helloBlank = stringResource(R.string.quote_email_hello_blank),
+        intro = stringResource(R.string.photos_mail_intro),
+        introNoAddress = stringResource(R.string.photos_mail_intro_no_address),
+        thanks = stringResource(R.string.photos_mail_thanks),
+        questions = stringResource(R.string.quote_email_questions),
+        questionsNoPhone = stringResource(R.string.quote_email_questions_no_phone)
+    )
     val vm: MailComposeViewModel = viewModel(
-        key = start.toString(), factory = GenericViewModelFactory { MailComposeViewModel(app, start, original) }
+        key = start.toString(), factory = GenericViewModelFactory { MailComposeViewModel(app, start, original, photosWords) }
     )
     val scope = rememberCoroutineScope()
     val sent = stringResource(R.string.mail_sent_ok)
@@ -392,4 +402,7 @@ private fun saysText(s: ComposeSays): String = when (s.note) {
     ComposeNote.MAYBE_SENT -> stringResource(R.string.mail_maybe_sent)
     ComposeNote.NOT_SENT -> stringResource(R.string.mail_send_failed) + " " + mailWhy(s.words)
     ComposeNote.FAILED -> mailWhy(s.words)
+    ComposeNote.PHOTOS_GONE -> stringResource(R.string.photos_mail_gone)
+    ComposeNote.PHOTOS_UNREADABLE -> stringResource(R.string.photos_mail_unreadable)
+    ComposeNote.PHOTOS_NO_COMPANY -> stringResource(R.string.photos_mail_no_company)
 }
