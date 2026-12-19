@@ -1,6 +1,7 @@
 package com.fenceestimator.app.cloud
 
 import com.fenceestimator.app.data.JobPhoto
+import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.PhotoKind
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -44,6 +45,22 @@ class PhotosEmailTest {
         assertEquals(five, PhotosEmail.tick(five, "3", true))
         assertEquals(listOf("1", "2", "4", "5"), PhotosEmail.tick(five, "3", false))
         assertEquals(listOf("1", "6"), PhotosEmail.tick(listOf("1"), "6", true))
+    }
+
+    @Test fun `finishing the job reminds once, only on a real move into completed`() {
+        assertTrue(PhotosEmail.remindsOnFinish(JobStatus.ACCEPTED, JobStatus.COMPLETED))
+        assertTrue(PhotosEmail.remindsOnFinish(JobStatus.SENT, JobStatus.COMPLETED))
+        assertFalse(PhotosEmail.remindsOnFinish(JobStatus.COMPLETED, JobStatus.COMPLETED))
+        assertFalse(PhotosEmail.remindsOnFinish(null, JobStatus.COMPLETED))
+        JobStatus.values().filter { it != JobStatus.COMPLETED }.forEach {
+            assertFalse(PhotosEmail.remindsOnFinish(JobStatus.ACCEPTED, it))
+        }
+    }
+
+    @Test fun `the reminder says when no after photo was taken`() {
+        assertTrue(PhotosEmail.noAfterYet(listOf(photo("b", PhotoKind.BEFORE, 1))))
+        assertTrue(PhotosEmail.firstTicked(listOf(photo("b", PhotoKind.BEFORE, 1))).isEmpty())
+        assertFalse(PhotosEmail.noAfterYet(listOf(photo("b", PhotoKind.BEFORE, 1), photo("a", PhotoKind.AFTER, 2))))
     }
 
     @Test fun `only ids travel through the route`() {

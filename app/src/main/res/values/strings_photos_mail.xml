@@ -9,6 +9,10 @@
     <string name="photos_mail_no_company">Add your business name in Settings first, so the email does not arrive from nobody.</string>
     <string name="photos_mail_count">%1$d of %2$d ticked (one email carries up to %2$d)</string>
     <string name="photos_mail_write">Write the email</string>
+    <!-- Opens by itself once, right after the job is set to Completed on this phone. -->
+    <string name="photos_mail_finished">The job is finished. Send the customer their photos now? You can also do it later, under Photos.</string>
+    <string name="photos_mail_finished_no_after">No \"After\" photo on this job yet, so none is ticked. Take them first, or tick others.</string>
+    <string name="photos_mail_later">Later</string>
     <string name="photos_mail_gone">A ticked photo is no longer on the job, so none were attached. Go back and tick them again.</string>
     <string name="photos_mail_unreadable">A ticked photo could not be read or fetched, so none were attached. Check the connection and try again.</string>
     <!-- The letter: website/js/lib/photos-email.mjs, word for word. %1$s company, or address. -->

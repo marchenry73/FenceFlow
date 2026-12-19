@@ -2122,6 +2122,21 @@ fun JobDetailScreen(
         )
     }
 
+    // The reminder that follows finishing a job: the photos card's own picker,
+    // opened once from here because that card may be scrolled out of the list.
+    val remindPhotosMail by viewModel.remindPhotosMail.collectAsState()
+    PhotosMailReminder(
+        remind = remindPhotosMail,
+        photos = photos,
+        customerEmail = currentJob.email,
+        jobSyncId = currentJob.syncId,
+        businessName = profile.businessName,
+        seesContact = session.canSeeCustomerContact,
+        guestDemo = session.isGuestDemo,
+        onDone = { viewModel.photosMailReminded() },
+        onWrite = onMailPhotos
+    )
+
     // The question mayGoWithoutMaterials asks, in the words the estimate uses.
     noMaterialsAsk?.let { ask ->
         AlertDialog(

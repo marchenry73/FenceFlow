@@ -4553,3 +4553,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** owner-asked list, priority 2 ("App: mail templates. The office has both."). Clock-in tied to the place was looked at first and left for the owner: new location permission, SQL and a crew-trust question.
 - **Strongest argument against:** the phone cannot write a template, so a company with none sees nothing new. Writing is an office settings task; using one is what happens in the field.
 - **Tests:** MailTemplatesTest 9 (new code; two cases hold the placeholder list and the three languages to the website's files). Full Android `testDebugUnitTest` exit 0. Website a111, a175, a180 under the sandbox pass (no website change). a615 again 16/16. Not run: lint, a phone, the live table.
+
+## 2026-12-19 evening 2: the reminder to send the finished photos (PhotosEmailTest)
+- **What:** `PhotosEmail.remindsOnFinish` (a real move into COMPLETED) and `noAfterYet`; `JobDetailViewModel.setStatus` raises `remindPhotosMail`; `PhotosMailReminder` at screen level opens the photos picker once (split out of `PhotosMailButton` as `PhotosMailPicker`), with a "job is finished" line, a "no After photo yet" note and "Later". en/es/fr.
+- **Why:** owner-asked, priority 2 (the open half of the finished-photos wish). Clearing photos from the cloud left for the owner (deletes customer data).
+- **Strongest argument against:** a job is often finished by the crew, whose phone cannot send mail, so the office is not reminded then. A Home "photos not sent" line needs a record of the send that only the server has; noted as the next step.
+- **Tests:** PhotosEmailTest +2 (both new functions; cannot compile without the change). Full Android `testDebugUnitTest` exit 0, PhotosEmailTest 12/12. No website change. Not run: lint, a phone.

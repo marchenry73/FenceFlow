@@ -3804,3 +3804,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-19 evening: the phone can use your email templates. Not live.** When writing a company email on the phone, "Use a template" lists the templates made in the office's Settings and fills in the customer's name, address, job date, total and your business name and phone, as the office does. Anything it cannot fill stays visible and is named in red. Unit tests only, not seen on a phone.
   - **You need to:** nothing; it comes with the next app build. Clock-in tied to the place waits for your yes: it needs the phone's location permission and a choice about tracking the crew.
 
+- **2026-12-19 evening: a reminder to send the finished photos. Not live.** When you set a job to Completed on the phone, the "Email photos to the customer" window opens by itself once ("The job is finished. Send the customer their photos now?"), with "Later" to skip. A job finished from a crew phone or in the office does not ask anyone yet. Unit tests only, not seen on a phone.
+  - **You need to:** nothing; it comes with the next app build. Clearing the photos from the cloud after they are sent is not built: it deletes customer photos, so it waits for your yes.
+

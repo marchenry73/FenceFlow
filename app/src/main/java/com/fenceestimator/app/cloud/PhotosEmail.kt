@@ -1,6 +1,7 @@
 package com.fenceestimator.app.cloud
 
 import com.fenceestimator.app.data.JobPhoto
+import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.PhotoKind
 
 /**
@@ -20,6 +21,18 @@ object PhotosEmail {
     /** Who may see the button. The letter names the customer's address. */
     fun offer(mayUseMail: Boolean, seesContact: Boolean, guestDemo: Boolean, photoCount: Int): Boolean =
         mayUseMail && seesContact && !guestDemo && photoCount > 0
+
+    /**
+     * The reminder the owner asked for: finishing a job on this phone opens the
+     * picker once. Only a real move into COMPLETED asks; re-picking it, or a
+     * status read before the job loaded ([was] null), never does. Whether the
+     * picker may open at all is still [offer]'s answer.
+     */
+    fun remindsOnFinish(was: JobStatus?, now: JobStatus): Boolean =
+        was != null && was != JobStatus.COMPLETED && now == JobStatus.COMPLETED
+
+    /** Whether the reminder should say no "After" photo was taken yet (nothing then starts ticked). */
+    fun noAfterYet(offered: List<JobPhoto>): Boolean = offered.none { it.kind == PhotoKind.AFTER }
 
     /** Photos removed from the job are never offered. Newest first, as the office lists them. */
     fun offered(photos: List<JobPhoto>): List<JobPhoto> =

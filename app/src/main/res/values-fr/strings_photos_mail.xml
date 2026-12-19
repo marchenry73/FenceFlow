@@ -8,6 +8,9 @@
     <string name="photos_mail_no_company">Ajoutez d’abord le nom de votre entreprise dans Réglages, pour que le courriel n’arrive pas de personne.</string>
     <string name="photos_mail_count">%1$d sur %2$d cochées (un courriel en porte au plus %2$d)</string>
     <string name="photos_mail_write">Écrire le courriel</string>
+    <string name="photos_mail_finished">Le chantier est terminé. Envoyer les photos au client maintenant ? Vous pouvez aussi le faire plus tard, sous Photos.</string>
+    <string name="photos_mail_finished_no_after">Aucune photo « Après » sur ce chantier pour l’instant, donc aucune n’est cochée. Prenez-les d’abord, ou cochez-en d’autres.</string>
+    <string name="photos_mail_later">Plus tard</string>
     <string name="photos_mail_gone">Une photo cochée n’est plus sur le chantier, donc aucune n’a été jointe. Revenez et cochez-les de nouveau.</string>
     <string name="photos_mail_unreadable">Une photo cochée n’a pas pu être lue ni téléchargée, donc aucune n’a été jointe. Vérifiez la connexion et réessayez.</string>
     <string name="photos_mail_subject">Photos de votre clôture, par %1$s</string>

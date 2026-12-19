@@ -67,18 +67,68 @@ internal fun PhotosMailButton(
         Icon(Icons.Filled.Email, contentDescription = null)
         Text(" " + stringResource(R.string.photos_mail_btn))
     }
-    if (!picking) return
+    if (picking) PhotosMailPicker(offered, customerEmail, jobSyncId, businessName, finished = false,
+        onClose = { picking = false }, onWrite = onWrite)
+}
 
+/**
+ * The reminder: the job was just finished on this phone (JobDetailViewModel
+ * .remindPhotosMail), so the same picker opens by itself, headed by a line
+ * that says why. Whoever may not see the button is never asked, and the flag
+ * is cleared either way, so it asks once.
+ */
+@Composable
+internal fun PhotosMailReminder(
+    remind: Boolean,
+    photos: List<JobPhoto>,
+    customerEmail: String,
+    jobSyncId: String,
+    businessName: String,
+    seesContact: Boolean,
+    guestDemo: Boolean,
+    onDone: () -> Unit,
+    onWrite: (String, String, String) -> Unit
+) {
+    if (!remind) return
+    val mayUseMail = com.fenceestimator.app.ui.mail.rememberMayUseMail()
+    val offered = remember(photos) { PhotosEmail.offered(photos) }
+    if (!PhotosEmail.offer(mayUseMail, seesContact, guestDemo, offered.size) || jobSyncId.isBlank()) {
+        androidx.compose.runtime.LaunchedEffect(Unit) { onDone() }
+        return
+    }
+    PhotosMailPicker(offered, customerEmail, jobSyncId, businessName, finished = true, onClose = onDone, onWrite = onWrite)
+}
+
+@Composable
+private fun PhotosMailPicker(
+    offered: List<JobPhoto>,
+    customerEmail: String,
+    jobSyncId: String,
+    businessName: String,
+    finished: Boolean,
+    onClose: () -> Unit,
+    onWrite: (String, String, String) -> Unit
+) {
     var ticked by remember(jobSyncId) { mutableStateOf(PhotosEmail.firstTicked(offered)) }
     var tooMany by remember { mutableStateOf(false) }
     val to = PhotosEmail.to(customerEmail)
     val noCompany = MailText.oneLine(businessName).isBlank()
     val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
     AlertDialog(
-        onDismissRequest = { picking = false },
+        onDismissRequest = onClose,
         title = { Text(stringResource(R.string.photos_mail_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (finished) {
+                    Text(stringResource(R.string.photos_mail_finished), style = MaterialTheme.typography.bodyMedium)
+                    if (PhotosEmail.noAfterYet(offered)) {
+                        Text(
+                            stringResource(R.string.photos_mail_finished_no_after),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 val (note, bad) = when {
                     to is PhotosEmail.To.None -> stringResource(R.string.photos_mail_no_email) to true
                     to is PhotosEmail.To.Bad -> stringResource(R.string.photos_mail_bad_email) to true
@@ -147,11 +197,15 @@ internal fun PhotosMailButton(
                 enabled = ticked.isNotEmpty() && to is PhotosEmail.To.Ok && !noCompany,
                 onClick = {
                     val address = (to as? PhotosEmail.To.Ok)?.address ?: return@Button
-                    picking = false
+                    onClose()
                     onWrite(address, jobSyncId, PhotosEmail.encode(ticked))
                 }
             ) { Text(stringResource(R.string.photos_mail_write)) }
         },
-        dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.action_cancel)) } }
+        dismissButton = {
+            TextButton(onClick = onClose) {
+                Text(stringResource(if (finished) R.string.photos_mail_later else R.string.action_cancel))
+            }
+        }
     )
 }

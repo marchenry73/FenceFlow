@@ -8,6 +8,9 @@
     <string name="photos_mail_no_company">Primero agregue el nombre de su empresa en Ajustes, para que el correo no llegue sin remitente.</string>
     <string name="photos_mail_count">%1$d de %2$d marcadas (un correo lleva hasta %2$d)</string>
     <string name="photos_mail_write">Escribir el correo</string>
+    <string name="photos_mail_finished">El trabajo está terminado. ¿Enviar las fotos al cliente ahora? También puede hacerlo más tarde, en Fotos.</string>
+    <string name="photos_mail_finished_no_after">Este trabajo aún no tiene fotos de \"Después\", así que no hay ninguna marcada. Tómelas primero o marque otras.</string>
+    <string name="photos_mail_later">Más tarde</string>
     <string name="photos_mail_gone">Una foto marcada ya no está en el trabajo, así que no se adjuntó ninguna. Vuelva y márquelas otra vez.</string>
     <string name="photos_mail_unreadable">No se pudo leer o descargar una foto marcada, así que no se adjuntó ninguna. Revise la conexión e intente de nuevo.</string>
     <string name="photos_mail_subject">Fotos de su cerca, de %1$s</string>

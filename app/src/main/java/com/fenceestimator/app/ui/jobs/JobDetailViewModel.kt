@@ -365,9 +365,24 @@ class JobDetailViewModel(
      */
     fun setStatus(status: JobStatus) {
         if (session.state.value.isGuestDemo) return
-        val wasDeclined = job.value?.status == JobStatus.DECLINED
+        val was = job.value?.status
+        val wasDeclined = was == JobStatus.DECLINED
         update { it.copy(status = status) }
         if (status == JobStatus.DECLINED && !wasDeclined) _offerToHideDeclined.value = true
+        if (com.fenceestimator.app.cloud.PhotosEmail.remindsOnFinish(was, status)) _remindPhotosMail.value = true
+    }
+
+    /**
+     * Set by a real move into COMPLETED: the job screen then opens "Email
+     * photos to the customer" once, if this person may send it (PhotosEmail).
+     * A flag here, like [offerToHideDeclined], so it survives a rotation and
+     * does not hang on the photos card being on screen.
+     */
+    private val _remindPhotosMail = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val remindPhotosMail: StateFlow<Boolean> = _remindPhotosMail
+
+    fun photosMailReminded() {
+        _remindPhotosMail.value = false
     }
 
     /** No: the job stays on the list, declined and visible. */
