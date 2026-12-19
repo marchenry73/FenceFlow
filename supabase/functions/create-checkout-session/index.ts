@@ -255,6 +255,11 @@ Deno.serve(async (req) => {
     if (action.kind === "refuse") return json({ error: action.error }, action.status);
 
     if (action.kind === "unchanged") {
+      if (action.resumeId) {
+        await stripe("POST", `/subscriptions/${encodeURIComponent(action.resumeId)}`, {
+          cancel_at_period_end: "false",
+        });
+      }
       const { error: labelError } = await admin.from("companies")
         .update({ subscription_plan: plan }).eq("id", profile.company_id);
       if (labelError) console.error("create-checkout-session: plan label not repaired", labelError.message);
@@ -270,6 +275,8 @@ Deno.serve(async (req) => {
         // plan's label and the old plan's limits.
         "metadata[plan]": plan,
         proration_behavior: "create_prorations",
+        // Only when it was set to end, so every other swap sends what it always did.
+        ...(action.resume ? { cancel_at_period_end: "false" } : {}),
       });
       const patch: Record<string, string> = { subscription_plan: plan };
       // Repair the pointer when Stripe's answer and the row disagree -- the
@@ -589,8 +596,9 @@ async function leaveOneCheckoutOpen(
  */
 export type SubAction =
   | { kind: "refuse"; status: number; error: string }
-  | { kind: "swap"; subscriptionId: string; itemId: string; repairPointer: boolean }
-  | { kind: "unchanged" }
+  | { kind: "swap"; subscriptionId: string; itemId: string; repairPointer: boolean; resume: boolean }
+  // resumeId: the plan asked for is the one it is on, but it was set to end.
+  | { kind: "unchanged"; resumeId?: string }
   | { kind: "checkout"; trial: boolean };
 
 export function decideSubscriptionAction(input: {
@@ -656,11 +664,19 @@ export function decideSubscriptionAction(input: {
     // Already on the plan being asked for: do nothing rather than POST a
     // proration of zero and, with the card-fee switch on, mint another Price
     // object that lives in the account for ever.
+    //
+    // A plan set to end (a694's "Cancel my plan") and then picked again is the
+    // owner staying: the pick takes the cancel back. Before, the price changed
+    // and the plan still ended on the date, with "You're on Pro now" on screen.
+    // Read here, not through subscriptionState: this function stays pure and
+    // self-contained (a101 lifts it out on its own). Same test as there.
+    const cancelAt = Number(sub?.cancel_at);
+    const ending = sub?.cancel_at_period_end === true || (Number.isFinite(cancelAt) && cancelAt > 0);
     const current = sub?.items?.data?.[0]?.price;
     const currentId = typeof current === "string" ? current : current?.id;
     const currentBase = typeof current === "object" ? current?.metadata?.base_price : undefined;
     if (passCardFee ? currentBase === priceId : currentId === priceId) {
-      return { kind: "unchanged" };
+      return ending ? { kind: "unchanged", resumeId: String(sub.id) } : { kind: "unchanged" };
     }
 
     return {
@@ -671,6 +687,7 @@ export function decideSubscriptionAction(input: {
       // rather than leaving a pointer at a subscription that is not the one
       // being billed.
       repairPointer: Boolean(sub.id) && sub.id !== storedSubId,
+      resume: ending,
     };
   }
 

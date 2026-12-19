@@ -221,6 +221,35 @@ test("control: a plan change without an action still goes to the price swap", as
   assert.deepEqual(w.writes().map((c) => c.form["items[0][price]"]), ["price_pro"]);
 });
 
+// Picking a plan after "Cancel my plan" is staying. The swap used to change the
+// price and leave the cancel on, so the plan still ended on the date while the
+// page said "You're on Pro now".
+test("a plan set to end, then a different plan picked: the price changes and the cancel is taken back", async () => {
+  const w = world({ subscriptions: [sub("sub_1", "active", { cancel_at_period_end: true, cancel_at: PERIOD_END })] });
+  const r = await w.send({ priceId: "price_pro" });
+  assert.equal(r.upgraded, true);
+  assert.deepEqual(w.writes().map((c) => [c.form["items[0][price]"], c.form.cancel_at_period_end]), [["price_pro", "false"]]);
+  assert.equal(w.subscriptions[0].cancel_at_period_end, false);
+});
+
+test("a plan set to end, then the same plan picked: the cancel is taken back, nothing else", async () => {
+  const w = world({ subscriptions: [sub("sub_1", "trialing", { cancel_at_period_end: true, cancel_at: PERIOD_END })] });
+  const r = await w.send({ priceId: "price_crew" });
+  assert.equal(r.unchanged, true);
+  assert.deepEqual(w.writes().map((c) => [c.path, c.form]), [["/subscriptions/sub_1", { cancel_at_period_end: "false" }]]);
+  assert.equal(w.subscriptions[0].cancel_at_period_end, false);
+});
+
+test("control: a plan not set to end is swapped, or left, exactly as before", async () => {
+  const swap = world({ subscriptions: [sub("sub_1", "active")] });
+  await swap.send({ priceId: "price_pro" });
+  assert.equal("cancel_at_period_end" in swap.writes()[0].form, false);
+  const same = world({ subscriptions: [sub("sub_1", "active")] });
+  const r = await same.send({ priceId: "price_crew" });
+  assert.equal(r.unchanged, true);
+  assert.equal(same.writes().length, 0);
+});
+
 // ---- The Billing tab ----
 
 test("the Billing tab has the cancel and keep buttons, asks first, and is in every language", () => {

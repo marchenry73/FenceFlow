@@ -12177,15 +12177,16 @@ async function loadPlanEnd(){
 }
 async function cancelMyPlan(){
   if (planEndBusy) return;
-  const status = billingRow()?.subscription_status;
-  const now = status !== 'active' && status !== 'trialing';
   const yes = await ask({ title: tr('billCancelAskTitle'), body: tr('billCancelAskBody'),
     confirmLabel: tr('billCancelAskYes'), danger: true });
   if (!yes) return;
   planEndBusy = true; paintPlanEnd();
   try {
     planEnd = await billingAction('cancel');
-    if (now || planEnd.status === 'canceled') {
+    // Stripe's answer says whether it ended now, never the stored status: that
+    // row is the webhook's last word and can be stale (a failed payment since
+    // paid reads past_due here, and Stripe only set it to end later).
+    if (planEnd?.status === 'canceled') {
       msg('billMsg', tr('billCancelledNowMsg'), 'ok');
       setTimeout(() => location.reload(), 1500);
     } else {
