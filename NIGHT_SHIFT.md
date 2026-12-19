@@ -44,6 +44,8 @@
   - Assumptions (owner may change): cancelling a failed-payment plan at once forgives its open invoice; the "status" read is one Stripe call per Billing open.
   - Limits: picking another plan after cancelling keeps the end date (Stripe keeps `cancel_at_period_end`); the page still shows "ends on" and Keep. Deno type check not run (deno needs approval here); the function ran under Node's type stripper in a694. Not run against Stripe.
   - By eye, light and dark, 360px, en/es/fr: the row under the plan cards (note + one button, wraps), the confirm dialog's long Spanish/French body, the orange-ish ending line (`--warn-fg`).
+- [x] (HoaLetterSendTest, 19 Dec night) App, job screen, HOA & Permits: "Email it to the customer, to forward" sends the HOA letter and drawing to the customer's email through the existing `hoa-letter` (recipient customer), as the office's first HOA button does. Asks first, naming the address; hidden without SEE_CUSTOMER_CONTACT; off with a note when there is no email; says so when the server's saved address differs from the phone's. HOA status left alone for this copy (as in the office). No SQL, no server change; needs an app build.
+  - By eye, light and dark, 360px, en/es/fr: the third button with its hint under "Goes to ...", the window's long Spanish body, the result line with the "went elsewhere" sentence.
 - [x] (a286, a41, 19 Dec) The copy-job commit of 18 Dec left the full website suite red (that cycle ran 8 of its tests): its Spanish text said "puertas" for gates (now "portones", as everywhere else), and `JobCopy.plan` is a new writer of a job's scale, now in a41's pinned list and docs/FOOTAGE_DRIFT.md after checking it only sets the new copy's grid, from the copy button, never when a side is added.
 
 **1. Broken, or a risk**
@@ -60,7 +62,7 @@
 - [ ] App: Google sign-in. Needs the owner's Google set-up.
 - [x] Change down or cancel a FenceFlow plan yourself (a694, 19 Dec night; changing down already worked).
 - [ ] Clock-in tied to the place.
-- [ ] App: email finished photos; send the homeowner their copy of the association letter.
+- [ ] App: email finished photos. (The homeowner's copy of the association letter: done 19 Dec night, HoaLetterSendTest.)
 - [x] App: feet per hour in the reports (18 Dec, FeetPerCrewHourTest).
 - [ ] App: mail templates. Staff admin on the phone: special price, remove a company.
 - [ ] Customer signature at the opening walkthrough; a change order signed from a link (only on the phone today).

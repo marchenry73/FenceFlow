@@ -123,6 +123,8 @@ import com.fenceestimator.app.data.JobPhoto
 import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.Manufacturer
 import com.fenceestimator.app.cloud.PaymentsApi
+import com.fenceestimator.app.cloud.HoaLetterApi
+import com.fenceestimator.app.cloud.HoaLetterSend
 import com.fenceestimator.app.cloud.UserRole
 import com.fenceestimator.app.ui.components.StageAction
 import com.fenceestimator.app.data.PaymentStatus
@@ -825,7 +827,15 @@ internal fun HoaFields(job: Job, runs: List<FenceRun>, profile: BusinessProfile,
     // THE ADDRESS IS SHOWN BEFORE AND AFTER. Before, under the buttons, so
     // nobody sends a letter to an address they have not read; after, from what
     // the SERVER reports it used, never from what this screen assumed.
-    var hoaSending by remember { mutableStateOf(false) }
+    //
+    // THE CUSTOMER'S COPY goes through the same window and the same call
+    // (recipient CUSTOMER, hoa-letter's default and the office's first button):
+    // the owner asked for the association's wording to reach the customer's
+    // email so they can send it on themselves. One letter at a time, whichever
+    // address it is for; HoaLetterSend holds the rules.
+    val hoaSession by currentApp().session.state.collectAsState()
+    var hoaSendingTo by remember { mutableStateOf<HoaLetterApi.Recipient?>(null) }
+    val hoaSending = hoaSendingTo != null
     var hoaResult by remember { mutableStateOf<String?>(null) }
     // IT ASKS FIRST, like every other letter FenceFlow sends from this app.
     // This button used to send on the tap -- which was the one shape the
@@ -833,53 +843,61 @@ internal fun HoaFields(job: Job, runs: List<FenceRun>, profile: BusinessProfile,
     // no body to edit here: hoa-letter composes the packet and attaches the
     // drawing, so what this step can honestly show is the address, what goes
     // with it, and a Send that has to be pressed.
-    var hoaConfirming by remember { mutableStateOf(false) }
+    var hoaConfirming by remember { mutableStateOf<HoaLetterApi.Recipient?>(null) }
     // Fully qualified, as the other two scopes in this file are: the file does
     // not import androidx.compose.runtime.rememberCoroutineScope.
     val hoaScope = androidx.compose.runtime.rememberCoroutineScope()
-    if (hoaConfirming) {
+    hoaConfirming?.let { who ->
+        val toCustomer = who == HoaLetterApi.Recipient.CUSTOMER
+        val shown = (if (toCustomer) job.email else job.hoaEmail).trim()
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { hoaConfirming = false },
-            title = { Text(stringResource(R.string.mail_send_title_hoa)) },
-            text = { Text(stringResource(R.string.mail_send_hoa_confirm, job.hoaEmail.trim())) },
+            onDismissRequest = { hoaConfirming = null },
+            title = { Text(stringResource(if (toCustomer) R.string.hoa_cust_title else R.string.mail_send_title_hoa)) },
+            text = { Text(stringResource(if (toCustomer) R.string.hoa_cust_confirm else R.string.mail_send_hoa_confirm, shown)) },
             confirmButton = {
                 Button(onClick = {
-                    hoaConfirming = false
+                    hoaConfirming = null
                     hoaResult = null
-                    hoaSending = true
+                    hoaSendingTo = who
                     hoaScope.launch {
-                        val r = com.fenceestimator.app.cloud.HoaLetterApi.send(
-                            jobSyncId = job.syncId,
-                            recipient = com.fenceestimator.app.cloud.HoaLetterApi.Recipient.HOA
-                        )
-                        hoaSending = false
+                        val r = HoaLetterApi.send(jobSyncId = job.syncId, recipient = who)
+                        hoaSendingTo = null
                         hoaResult = when (r) {
-                            is com.fenceestimator.app.cloud.HoaLetterApi.Result.Sent -> {
-                                viewModel.update { j ->
+                            is HoaLetterApi.Result.Sent -> {
+                                // Only the association's own copy starts the
+                                // wait for its answer; the customer's still has
+                                // to be forwarded (the office leaves it too).
+                                if (!toCustomer) viewModel.update { j ->
                                     if (j.hoaApprovalStatus == HoaApprovalStatus.NOT_REQUIRED)
                                         j.copy(hoaApprovalStatus = HoaApprovalStatus.PENDING) else j
                                 }
-                                context.getString(R.string.jd_hoa_sent_to, r.to)
+                                val line = context.getString(
+                                    if (toCustomer) R.string.hoa_cust_sent else R.string.jd_hoa_sent_to,
+                                    HoaLetterSend.sentTo(shown, r.to)
+                                )
+                                if (HoaLetterSend.wentElsewhere(shown, r.to))
+                                    line + " " + context.getString(R.string.hoa_sent_elsewhere, shown)
+                                else line
                             }
-                            is com.fenceestimator.app.cloud.HoaLetterApi.Result.Failed -> r.message
+                            is HoaLetterApi.Result.Failed -> r.message
                         }
                     }
                 }) { Text(stringResource(R.string.mail_send_send)) }
             },
             dismissButton = {
-                OutlinedButton(onClick = { hoaConfirming = false }) {
+                OutlinedButton(onClick = { hoaConfirming = null }) {
                     Text(stringResource(R.string.mail_send_cancel))
                 }
             }
         )
     }
     OutlinedButton(
-        onClick = { hoaConfirming = true },
+        onClick = { hoaConfirming = HoaLetterApi.Recipient.HOA },
         enabled = job.hoaEmail.isNotBlank() && !hoaSending,
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(
-            if (hoaSending) stringResource(R.string.jd_hoa_sending)
+            if (hoaSendingTo == HoaLetterApi.Recipient.HOA) stringResource(R.string.jd_hoa_sending)
             else stringResource(R.string.jd_send_hoa_from_fenceflow)
         )
     }
@@ -889,6 +907,31 @@ internal fun HoaFields(job: Job, runs: List<FenceRun>, profile: BusinessProfile,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+    when (HoaLetterSend.customerButton(job.email, hoaSession.canSeeCustomerContact)) {
+        HoaLetterSend.CustomerButton.HIDDEN -> Unit
+        HoaLetterSend.CustomerButton.NO_ADDRESS -> Text(
+            stringResource(R.string.hoa_cust_no_email),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        HoaLetterSend.CustomerButton.READY -> {
+            OutlinedButton(
+                onClick = { hoaConfirming = HoaLetterApi.Recipient.CUSTOMER },
+                enabled = !hoaSending,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    if (hoaSendingTo == HoaLetterApi.Recipient.CUSTOMER) stringResource(R.string.jd_hoa_sending)
+                    else stringResource(R.string.hoa_cust_button)
+                )
+            }
+            Text(
+                stringResource(R.string.hoa_cust_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
     hoaResult?.let { said ->
         Text(said, style = MaterialTheme.typography.bodySmall)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The homeowner's copy of the HOA letter, under HOA & Permits (JobDetailBuildSections.kt, cloud/HoaLetterSend.kt). -->
+<resources>
+    <string name="hoa_cust_button">Email it to the customer, to forward</string>
+    <string name="hoa_cust_hint">Many associations want the request from the homeowner. FenceFlow emails them the letter and the drawing to send on.</string>
+    <string name="hoa_cust_no_email">Add the customer\'s email to send them their copy.</string>
+    <string name="hoa_cust_title">Send the customer their copy</string>
+    <string name="hoa_cust_confirm">FenceFlow will email the HOA letter to the customer at %1$s under your business name, with the drawing attached, for them to forward to their association. Replies come back to you.</string>
+    <string name="hoa_cust_sent">Sent to the customer at %1$s, to forward to their HOA.</string>
+    <string name="hoa_sent_elsewhere">This phone shows %1$s; it went to the address saved online. Check the address on the job.</string>
+</resources>

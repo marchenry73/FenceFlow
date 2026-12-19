@@ -279,8 +279,13 @@ class MailReviewGateTest {
         val hoa = codeOf(block(src("ui/jobs/JobDetailBuildSections.kt"), "internal fun HoaFields("))
         val sendAt = hoa.indexOf("HoaLetterApi.send(")
         assertTrue("HoaFields must still send the packet", sendAt > 0)
-        val confirmAt = hoa.indexOf("hoaConfirming = true")
-        assertTrue("the button must open a confirmation rather than send", confirmAt > 0)
+        // Two buttons since the customer's copy (HoaLetterSendTest): each one
+        // opens the confirmation for its own address, neither sends.
+        for (who in listOf("HOA", "CUSTOMER")) {
+            val confirmAt = hoa.indexOf("hoaConfirming = HoaLetterApi.Recipient.$who")
+            assertTrue("the $who button must open a confirmation rather than send", confirmAt > 0)
+        }
+        assertEquals("the packet is sent from one place only", 1, Regex("HoaLetterApi\\.send\\(").findAll(hoa).count())
         // The send must sit inside the confirmation's own button, not in the
         // one on the screen.
         val confirm = block(hoa, "confirmButton = {")

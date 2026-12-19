@@ -89,27 +89,7 @@ object HoaLetterApi {
                     contentType(ContentType.Application.Json)
                     setBody(payload.toString())
                 }
-            val body = response.bodyAsText()
-            val obj = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
-
-            val sent = obj?.get("sent")?.jsonPrimitive?.contentOrNull() == "true"
-            if (sent) {
-                Result.Sent(
-                    to = obj?.get("to")?.jsonPrimitive?.contentOrNull().orEmpty(),
-                    recipient = obj?.get("recipient")?.jsonPrimitive?.contentOrNull().orEmpty(),
-                    pdfAttached = obj?.get("pdf_attached")?.jsonPrimitive?.contentOrNull() == "true"
-                )
-            } else {
-                // The server's own sentence, never a status code. hoa-letter
-                // answers {error: "..."} for every refusal it makes -- no
-                // customer email, no HOA email, nothing drawn, a sandbox
-                // company, mail not configured -- and each of those names the
-                // thing to go and fix.
-                Result.Failed(
-                    obj?.get("error")?.jsonPrimitive?.contentOrNull()?.takeIf { it.isNotBlank() }
-                        ?: "The HOA letter could not be sent. Try again in a moment."
-                )
-            }
+            answer(response.bodyAsText())
         } catch (e: Exception) {
             // No signal, or the request never completed. Deliberately NOT
             // reported as "not sent": the letter may already be on its way,
@@ -118,6 +98,30 @@ object HoaLetterApi {
             Result.Failed("Could not reach FenceFlowApp to send it. Check Sent before trying again.")
         } finally {
             http.close()
+        }
+    }
+
+    /** hoa-letter's answer, read out of the body. Internal for HoaLetterSendTest. */
+    internal fun answer(body: String): Result {
+        val obj = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
+
+        val sent = obj?.get("sent")?.jsonPrimitive?.contentOrNull() == "true"
+        return if (sent) {
+            Result.Sent(
+                to = obj?.get("to")?.jsonPrimitive?.contentOrNull().orEmpty(),
+                recipient = obj?.get("recipient")?.jsonPrimitive?.contentOrNull().orEmpty(),
+                pdfAttached = obj?.get("pdf_attached")?.jsonPrimitive?.contentOrNull() == "true"
+            )
+        } else {
+            // The server's own sentence, never a status code. hoa-letter
+            // answers {error: "..."} for every refusal it makes -- no
+            // customer email, no HOA email, nothing drawn, a sandbox
+            // company, mail not configured -- and each of those names the
+            // thing to go and fix.
+            Result.Failed(
+                obj?.get("error")?.jsonPrimitive?.contentOrNull()?.takeIf { it.isNotBlank() }
+                    ?: "The HOA letter could not be sent. Try again in a moment."
+            )
         }
     }
 

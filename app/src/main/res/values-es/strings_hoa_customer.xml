@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The homeowner's copy of the HOA letter, under HOA & Permits (JobDetailBuildSections.kt, cloud/HoaLetterSend.kt). -->
+<resources>
+    <string name="hoa_cust_button">Enviarlo al cliente para que lo reenvíe</string>
+    <string name="hoa_cust_hint">Muchas asociaciones quieren la solicitud del dueño de la casa. FenceFlow le envía la carta y el plano para que los reenvíe.</string>
+    <string name="hoa_cust_no_email">Agregue el correo del cliente para enviarle su copia.</string>
+    <string name="hoa_cust_title">Enviar al cliente su copia</string>
+    <string name="hoa_cust_confirm">FenceFlow enviará la carta de la HOA al cliente a %1$s con el nombre de su negocio, con el plano adjunto, para que la reenvíe a su asociación. Las respuestas le llegan a usted.</string>
+    <string name="hoa_cust_sent">Enviado al cliente a %1$s, para que lo reenvíe a su HOA.</string>
+    <string name="hoa_sent_elsewhere">Este teléfono muestra %1$s; se envió a la dirección guardada en línea. Revise la dirección en el trabajo.</string>
+</resources>
