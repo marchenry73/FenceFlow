@@ -3809,4 +3809,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 
 - **2026-12-19 evening: review of the day's work; one fix. Not live.** Sending the HOA letter from the phone, then scrolling or turning the phone at once, lost the answer: the job did not move to "HOA pending", no "sent to" line showed, and the button was ready to send a second letter. The send now carries on whatever the screen does, and a second one cannot start while the first is out. The day's other work (templates, photos reminder, concrete limits, cancel my plan) was read again; no fault found. Unit tests only, not seen on a phone.
   - **You need to:** nothing; it comes with the next app build.
+- **2026-12-19 night: Special and Remove in the phone's staff console. Not live.** Companies → Manage now has "Special…" (they pay $X a month for N months, then back to normal, done by Stripe as on the website) and a red "Remove" (asks first, never your own company, nothing deleted, Restore in Bin). Also fixed on the website's console: an empty or mistyped price in Special was sent as $0, a free month; now it says "That is not an amount" and sends nothing. Tests only; not tried against Stripe or on a phone.
+  - **You need to:** nothing; it comes with the next app build and website push.
 

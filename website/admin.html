@@ -2922,7 +2922,10 @@ async function openSpecial(companyId) {  const c = clients.find(x => x.id === co
     ],
   });
   if (!answer) return;
-  const price = Number(String(answer.sp_price ?? '').replace(/[^0-9.]/g, ''));
+  // Digits with one dot, after a $ and thousands commas. Stripping every other
+  // character read a blank box (or "fifty") as 0, a free month, and "1e5" as 15.
+  const typedPrice = String(answer.sp_price ?? '').trim().replace(/^\$/, '').replace(/,/g, '').trim();
+  const price = /^(\d+\.?\d*|\.\d+)$/.test(typedPrice) ? Number(typedPrice) : NaN;
   const months = Math.round(Number(answer.sp_months ?? 1)) || 1;
   if (!Number.isFinite(price) || price < 0) return msg('msg', tr('specialBadPrice'), 'err');
   try {

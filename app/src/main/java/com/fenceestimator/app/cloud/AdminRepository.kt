@@ -640,6 +640,22 @@ object AdminRepository {
             .decodeList<RemovedCompany>()
     }
 
+    /**
+     * Put a company in the recycle bin, as the console's Remove does.
+     *
+     * REMOVE, never delete: admin_remove_company stamps deleted_at and nothing
+     * else, so every job, payment, drawing and email stays and [restoreCompany]
+     * brings the whole company back. The server refuses your own company and
+     * anyone who is not staff on a second-factor session.
+     */
+    suspend fun removeCompany(companyId: String): Result<Unit> = io {
+        SupabaseModule.client.postgrest.rpc(
+            "admin_remove_company",
+            buildJsonObject { put("target", companyId) }
+        )
+        Unit
+    }
+
     /** Put a removed company back, exactly as it was. */
     suspend fun restoreCompany(companyId: String): Result<Unit> = io {
         SupabaseModule.client.postgrest.rpc(
@@ -761,6 +777,46 @@ object AdminRepository {
                 error((body?.get("error") as? JsonPrimitive)?.contentOrNull ?: "The invitation was not sent.")
             }
             Unit
+        } finally {
+            http.close()
+        }
+    }
+
+    /**
+     * A special on their FenceFlow plan, through `admin-special`, as the
+     * console's Special button. The function checks is_platform_admin() as
+     * the caller and works the discount out from Stripe; see [AdminSpecial].
+     *
+     * A failed Result is only for no answer at all. A refusal is an answer
+     * ([AdminSpecial.Outcome.Refused]) with the function's own sentence.
+     * Pressing again after a lost answer is safe: a special replaces the last.
+     */
+    suspend fun applySpecial(companyId: String, ask: AdminSpecial.Ask): Result<AdminSpecial.Outcome> = io {
+        if (!SupabaseModule.isConfigured) error("Cloud isn't set up on this build.")
+        val token = SupabaseModule.client.auth.currentSessionOrNull()?.accessToken
+            ?: error("This phone isn't signed in to FenceFlowApp.")
+        val http = HttpClient(CIO) {
+            install(HttpTimeout) {
+                // The function waits up to 20 s on each of three Stripe calls.
+                requestTimeoutMillis = 75_000
+                connectTimeoutMillis = 15_000
+                socketTimeoutMillis = 75_000
+            }
+        }
+        try {
+            val response = http.post("${BuildConfig.SUPABASE_URL}/functions/v1/admin-special") {
+                header("Authorization", "Bearer $token")
+                header("apikey", BuildConfig.SUPABASE_KEY)
+                contentType(ContentType.Application.Json)
+                setBody(
+                    buildJsonObject {
+                        put("company_id", companyId)
+                        put("special_price", ask.price)
+                        put("months", ask.months)
+                    }.toString()
+                )
+            }
+            AdminSpecial.read(response.status.value, response.bodyAsText())
         } finally {
             http.close()
         }

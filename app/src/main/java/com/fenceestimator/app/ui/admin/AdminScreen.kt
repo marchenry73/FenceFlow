@@ -54,6 +54,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.fenceestimator.app.cloud.AdminRepository
+import com.fenceestimator.app.cloud.AdminSpecial
 import com.fenceestimator.app.cloud.shownError
 import com.fenceestimator.app.ui.components.EmptyState
 import com.fenceestimator.app.ui.components.currentApp
@@ -486,6 +487,11 @@ private fun CompaniesTab() {
     // open it pre-filled.
     var extendFor by remember { mutableStateOf<AdminRepository.Company?>(null) }
     var extendDays by remember { mutableStateOf("14") }
+    // A special: what they should PAY a month, and for how long.
+    var specialFor by remember { mutableStateOf<AdminRepository.Company?>(null) }
+    var specialPrice by remember { mutableStateOf("50") }
+    var specialMonths by remember { mutableStateOf("1") }
+    var specialError by remember { mutableStateOf<String?>(null) }
 
     suspend fun load() {
         state = AdminRepository.companies()
@@ -764,6 +770,21 @@ private fun CompaniesTab() {
                                 onClick = { actionError = null; managing = null; pending = c to AdminAction.Suspend },
                             ) { Text("Suspend", color = MaterialTheme.colorScheme.error) }
                         }
+                        OutlinedButton(
+                            enabled = !saving && !typed,
+                            onClick = {
+                                actionError = null; done = null; managing = null
+                                specialPrice = "50"; specialMonths = "1"; specialError = null
+                                specialFor = c
+                            },
+                        ) { Text("Special…") }
+                        // Never your own, as Suspend: the server refuses it too,
+                        // and removing it would lock you out of the console that
+                        // is the only way back.
+                        if (c.id != ownCompany) OutlinedButton(
+                            enabled = !saving && !typed,
+                            onClick = { actionError = null; done = null; managing = null; pending = c to AdminAction.Remove },
+                        ) { Text("Remove", color = MaterialTheme.colorScheme.error) }
                     }
                     if (typed) {
                         Text("Save or cancel your changes first.", style = MaterialTheme.typography.bodySmall)
@@ -1012,6 +1033,86 @@ private fun CompaniesTab() {
         )
     }
 
+    specialFor?.let { company ->
+        val name = company.name.ifBlank { "this company" }
+        val typedNow = AdminSpecial.typed(specialPrice, specialMonths)
+        AlertDialog(
+            onDismissRequest = { if (!busy) specialFor = null },
+            title = { Text("A special for $name") },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm)
+                ) {
+                    Text(
+                        "What should they pay a month, and for how long? Stripe takes the difference " +
+                            "off their bill and puts them back on the normal price by itself when the " +
+                            "months are up. Nothing is typed over their real price; Stripe owns that.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = specialPrice,
+                        onValueChange = { specialPrice = it; specialError = null },
+                        label = { Text("They pay, per month ($)") },
+                        singleLine = true,
+                        enabled = !busy,
+                        isError = typedNow == AdminSpecial.Typed.BadPrice,
+                        supportingText = if (typedNow == AdminSpecial.Typed.BadPrice) ({ Text("That is not an amount.") }) else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = specialMonths,
+                        onValueChange = { t -> specialMonths = t.filter { it.isDigit() }.take(2); specialError = null },
+                        label = { Text("For how many months") },
+                        singleLine = true,
+                        enabled = !busy,
+                        isError = typedNow == AdminSpecial.Typed.BadMonths,
+                        supportingText = if (typedNow == AdminSpecial.Typed.BadMonths) ({
+                            Text("From ${AdminSpecial.MONTHS.first} to ${AdminSpecial.MONTHS.last} months.")
+                        }) else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    specialError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy && typedNow is AdminSpecial.Typed.Ok,
+                    onClick = {
+                        val ask = (typedNow as? AdminSpecial.Typed.Ok)?.ask ?: return@TextButton
+                        busy = true
+                        specialError = null
+                        scope.launch {
+                            AdminRepository.applySpecial(company.id, ask)
+                                .onSuccess { outcome ->
+                                    when (outcome) {
+                                        is AdminSpecial.Outcome.Applied -> {
+                                            done = AdminSpecial.doneLine(company.name, outcome)
+                                            specialFor = null
+                                            load()
+                                        }
+                                        // Stays open with what was typed: the
+                                        // function's sentence says what to change.
+                                        is AdminSpecial.Outcome.Refused ->
+                                            specialError = outcome.said ?: "The special did not go through."
+                                    }
+                                }
+                                .onFailure { specialError = shownError(it, "The special did not go through.") }
+                            busy = false
+                        }
+                    }
+                ) { Text(if (busy) "Working…" else "Apply the special") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { specialFor = null }) { Text("Cancel") }
+            }
+        )
+    }
+
     pending?.let { p: Pair<AdminRepository.Company, AdminAction> ->
         val company = p.first
         val action = p.second
@@ -1039,6 +1140,12 @@ private fun CompaniesTab() {
                                 AdminAction.Invite ->
                                     AdminRepository.inviteCompany(company.id, company.inviteAddress(), company.name)
                                         .onSuccess { done = "Invitation sent to ${company.inviteAddress()}." }
+                                AdminAction.Remove ->
+                                    AdminRepository.removeCompany(company.id)
+                                        .onSuccess {
+                                            done = "${company.name.ifBlank { "The company" }} is in the recycle bin. " +
+                                                "Restore it from Bin to bring everything back."
+                                        }
                             }
                             // The server decides; the list is re-read rather
                             // than patched in place, so what is on screen is
@@ -1170,7 +1277,8 @@ private enum class AdminAction(val confirmLabel: String) {
     // pre-filled.
     Suspend("Suspend"),
     Reinstate("Reinstate"),
-    Invite("Send it");
+    Invite("Send it"),
+    Remove("Remove");
 
     fun title(c: AdminRepository.Company): String {
         val name = c.name.ifBlank { "this company" }
@@ -1178,6 +1286,7 @@ private enum class AdminAction(val confirmLabel: String) {
             Suspend -> "Suspend $name?"
             Reinstate -> "Reinstate $name?"
             Invite -> "Invite $name?"
+            Remove -> "Remove $name?"
         }
     }
 
@@ -1192,6 +1301,11 @@ private enum class AdminAction(val confirmLabel: String) {
         Reinstate ->
             "The suspension is lifted. Their plan and billing are left exactly as they are, " +
                 "so if the trial has also run out they will still need more time or a plan."
+        // The console's confirmRemoveBody, word for word.
+        Remove ->
+            "Their office stops opening and they disappear from this list. Nothing of theirs is " +
+                "deleted — every job, payment, drawing and email stays exactly where it is, and " +
+                "you can bring the whole company back from the recycle bin."
     }
 }
 

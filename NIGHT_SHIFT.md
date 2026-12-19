@@ -4,7 +4,7 @@
 
 **State at the start** (e9c652d7 = origin/main 15394613 plus the runner's checkpoint; tree clean)
 - LIVE (handoff, 17 Dec): the website from main (so the night of 17 Dec, the copy of a job, change orders in the office, and a692's invoice and work order are all live); SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1573 for the owner's company (phone database 62 RELEASED, frozen: the next change is 63), 1.1481 for everyone else. The local branch `fix/r111-r115-tested` is in main now: that OWNER item below is done.
-- **Next free: test a696, SQL r121, phone database 64** (a694 used 19 Dec night: cancel your own plan) (63 taken 19 Dec by `FenceRun.cloudBase`, not released).
+- **Next free: test a697, SQL r121, phone database 64** (a696 used 19 Dec night: a blank special) (a694 used 19 Dec night: cancel your own plan) (63 taken 19 Dec by `FenceRun.cloudBase`, not released).
 - `website/js/lib/copy-job.mjs` (a one-line leftover) reached main. `git rm` was refused here tonight. Delete it.
 - This PC runs Node 22.23.3. Its test reporter writes a skip as `# SKIP reason`, which a271 did not expect (fixed tonight, see below).
 
@@ -84,7 +84,9 @@
 - [x] App: email finished photos (19 Dec, PhotosEmailTest). (The homeowner's copy of the association letter: done 19 Dec night, HoaLetterSendTest.) Reminder when the job is done: done 19 Dec evening (on the phone's job screen; see the limits above). Still open: clearing the photos from the cloud afterwards (owner's yes).
 - [x] App: feet per hour in the reports (18 Dec, FeetPerCrewHourTest).
 - [x] App: mail templates (19 Dec evening, MailTemplatesTest; using them; writing them stays in the office).
-- [ ] Staff admin on the phone: special price, remove a company.
+- [x] (AdminSpecialTest, a696, 19 Dec night) Staff admin on the phone: special price, remove a company. In the phone's staff console, Companies → Manage: "Special…" (what they pay a month, 1 to 24 months, through the existing `admin-special`; the function's refusal shown in the window, which stays open; the "note not saved" warning as the console says it) and "Remove" (red, never on your own company, asks first with the console's words, `admin_remove_company`; Bin restores). English only, as the rest of the phone's staff console. Also fixed on the website's console: a blank price box, a word or "1e5" was sent as $0 (a free month) or 15; now "That is not an amount" and nothing sent (a696). No SQL, no function change; needs an app build and a website push.
+  - Limits: not run against Stripe or the server; the HTTP call is the same shape as `inviteCompany`'s.
+  - By eye, light and dark, 360px: the Manage dialog's top row now wraps to two lines (Special…, red Remove); the Special window with two boxes and a red refusal line.
 - [ ] Clock-in tied to the place: needs the owner's yes first (a location permission, a people risk, SQL); see COMPETITIVE_FEATURE_MATRIX.md #6 for the shape (a stamp at clock in and out, a company setting, never a trail).
 - [ ] Customer signature at the opening walkthrough; a change order signed from a link (only on the phone today).
 - [ ] Owner's ideas list (below): office 6 (schedule by crew, visit appointments), 7 (jobs over separate days), 12; staff admin 1 to 6; quote page 1, 3, 4, 5, 7, 8; phone drawing 3 to 16; phone business 7 to 12. Next by value and size: a change order signed from a link, contract terms reaching the office (needs the owner's yes and SQL). (Copy a job on the phone: done 18 Dec, JobCopyTest.)
