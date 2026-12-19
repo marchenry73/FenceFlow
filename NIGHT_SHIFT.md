@@ -35,6 +35,9 @@
 - [x] (TwoPeopleOneFenceSideTest, 19 Dec) App, sync of fence sides: the office and a phone changing different things on one side (teardown there, height here) no longer lose one. The phone keeps a mark of the side as it and the cloud last agreed (`FenceRun.cloudBase`, **phone database 63**, `cloud/FenceRunBase.kt`), sends only the columns changed here (a PATCH), and a fetch keeps exactly those. The drawing (points, gates, loop, joints) and a fence type with its spec move as one. A side with no mark (every side on the phone at upgrade) is decided by the clock as before, until a fetch or a whole send writes the mark. Found in review and fixed: the mark was part of the drawing screen's pricing signature, so a send could re-price over quantities typed on the Estimate screen. No SQL; needs an app build.
   - Limits: the same column changed on both sides, the phone's goes up last and stands (as for the catalog). The website still writes whole sides. Not run against a server: the PATCH path (`sendColumns`) and Room's migration are covered by unit tests, a659 (62 to 63 on the exported schemas) and reading the source, not by a phone.
   - By eye: nothing on screen.
+- [x] (ConcreteFromHoleTest, 19 Dec) App, fence side screen: "Work it out from the hole" proposes Concrete bags/post from hole width, depth, post shape and width, and bag size (ideas list, phone drawing 5). No SQL, no database change; needs an app build.
+  - Limits: no gravel base taken off (a little over, the safe side); gate posts keep the engine's fixed concrete; the post sizes it starts from are typical ones per fence type, not the catalog's.
+  - By eye, light and dark, 360px, en/es/fr: the text button under the two fields, and the window (two fields side by side, chips, long Spanish result line).
 - [x] (a286, a41, 19 Dec) The copy-job commit of 18 Dec left the full website suite red (that cycle ran 8 of its tests): its Spanish text said "puertas" for gates (now "portones", as everywhere else), and `JobCopy.plan` is a new writer of a job's scale, now in a41's pinned list and docs/FOOTAGE_DRIFT.md after checking it only sets the new copy's grid, from the copy button, never when a side is added.
 
 **1. Broken, or a risk**
@@ -378,7 +381,7 @@ Phone: drawing and estimating
 - [x] 2 (RunningPriceTest) Running price while drawing, in the panel under the footage; only for somebody who may see money. Needs an app build. By eye: the panel, light and dark, 360px, en/es/fr (one or two lines taller).
 - [ ] 3 Better gates: double drive, sliding, drop rod, cane bolt, wheel. M
 - [ ] 4 Company material rules. M
-- [ ] 5 Concrete from hole size; post length; deeper gate posts. S
+- [~] 5 (ConcreteFromHoleTest, 19 Dec) Concrete from hole size: fence side screen, "Work it out from the hole" under Concrete bags/post (hole width and depth, round or square post, 40/50/60/80 lb bag; rounded up to a quarter bag; fills the field, writes nothing else). Still open: post length, deeper gate posts (gate concrete is fixed at 1.5 + 1 bags in EstimateEngine).
 - [ ] 6 Save the satellite map for no signal. M
 - [ ] 7 Bluetooth laser measure. M
 - [ ] 8 "You are here" dot, walk the line by GPS. M

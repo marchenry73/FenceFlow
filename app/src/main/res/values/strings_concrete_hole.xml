@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Work it out from the hole" under Concrete bags/post (ui/runs/ConcreteFromHoleDialog.kt). -->
+<resources>
+    <string name="ch_button">Work it out from the hole</string>
+    <string name="ch_title">Concrete from the hole</string>
+    <string name="ch_hole_width">Hole width (in)</string>
+    <string name="ch_hole_depth">Hole depth (in)</string>
+    <string name="ch_post_round">Round post</string>
+    <string name="ch_post_square">Square post</string>
+    <string name="ch_post_width">Post width (in)</string>
+    <string name="ch_bag_size">Bag size</string>
+    <string name="ch_bag_lbs">%1$d lb</string>
+    <string name="ch_result">%1$s bags per post (%2$s cu ft of concrete each)</string>
+    <string name="ch_bad_size">Type the hole and post sizes, larger than zero.</string>
+    <string name="ch_post_fills">The post does not fit in this hole. Make the hole wider.</string>
+    <string name="ch_how">The hole is filled to its full depth, less the post, and rounded up to a quarter bag. Gate posts keep their own concrete.</string>
+    <string name="ch_use">Use %1$s</string>
+</resources>

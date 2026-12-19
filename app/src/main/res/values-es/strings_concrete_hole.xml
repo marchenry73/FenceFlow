@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Work it out from the hole" under Concrete bags/post (ui/runs/ConcreteFromHoleDialog.kt). -->
+<resources>
+    <string name="ch_button">Calcular desde el hoyo</string>
+    <string name="ch_title">Concreto según el hoyo</string>
+    <string name="ch_hole_width">Ancho del hoyo (pulg)</string>
+    <string name="ch_hole_depth">Profundidad del hoyo (pulg)</string>
+    <string name="ch_post_round">Poste redondo</string>
+    <string name="ch_post_square">Poste cuadrado</string>
+    <string name="ch_post_width">Ancho del poste (pulg)</string>
+    <string name="ch_bag_size">Tamaño de la bolsa</string>
+    <string name="ch_bag_lbs">%1$d lb</string>
+    <string name="ch_result">%1$s bolsas por poste (%2$s pies cúbicos de concreto cada uno)</string>
+    <string name="ch_bad_size">Escriba las medidas del hoyo y del poste, mayores que cero.</string>
+    <string name="ch_post_fills">El poste no cabe en este hoyo. Haga el hoyo más ancho.</string>
+    <string name="ch_how">El hoyo se llena hasta el fondo, menos el poste, y se redondea hacia arriba a un cuarto de bolsa. Los postes de los portones llevan su propio concreto.</string>
+    <string name="ch_use">Usar %1$s</string>
+</resources>

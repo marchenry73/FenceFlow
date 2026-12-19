@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -356,6 +357,22 @@ fun RunEditScreen(
                             enabled = editable,
                             modifier = Modifier.weight(1f)
                         ) { viewModel.update { r -> r.copy(concreteBagsPerPost = it) } }
+                    }
+                    if (editable) {
+                        var askHole by remember(currentRun.id) { mutableStateOf(false) }
+                        TextButton(onClick = { askHole = true }) {
+                            Text(stringResource(R.string.ch_button))
+                        }
+                        if (askHole) {
+                            ConcreteFromHoleDialog(
+                                fenceType = currentRun.fenceType,
+                                onUse = { bags ->
+                                    askHole = false
+                                    viewModel.update { r -> r.copy(concreteBagsPerPost = bags) }
+                                },
+                                onDismiss = { askHole = false }
+                            )
+                        }
                     }
                     if (locked) {
                         Text(

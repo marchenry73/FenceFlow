@@ -4503,3 +4503,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Checked before pinning (a41 asks for it):** `JobCopy.plan` is called only from `JobDetailViewModel.copyJob`, and writes `gridExtentFt` on the new job it returns, never on the job being copied; nothing calls it when a side is added.
 - **Strongest argument against:** pinning a new writer is the guard's intended path, but it does widen the list; the check above is by reading, not by a run.
 - **Tests:** a41 + a286 19/19; full website suite under the sandbox exit 0 (dot reporter, no failure); Android `testDebugUnitTest` exit 0.
+
+## 2026-12-19: concrete from the hole (ConcreteFromHoleTest)
+- **Before it:** a615 run 3 times tonight (alone, both files, concurrency 1): passed every time. Still not reproduced; left open.
+- **What:** `estimate/ConcreteFromHole.kt` (hole cylinder minus the post, round or square, / bag yield 0.30/0.375/0.45/0.60 cu ft for 40/50/60/80 lb, up to a quarter bag; refuses bad sizes and a post whose width or diagonal fills the hole), `ui/runs/ConcreteFromHoleDialog.kt`, a text button under Concrete bags/post in RunEditScreen (only when the side is editable). Strings en/es/fr in `strings_concrete_hole.xml`.
+- **Why:** ideas list, phone drawing 5, size S, no SQL. The field was a number the estimator had to know.
+- **Strongest argument against:** quarter-bag rounding per post buys a little extra on every post (3.07 -> 3.25 in the example); the job total was already rounded up to whole bags. Chosen because short is worse than over on site.
+- **Tests:** ConcreteFromHoleTest 8 (new code, so it cannot pass without it); full Android `testDebugUnitTest` exit 0; full website suite under the sandbox exit 0. Not run: lint, a phone.

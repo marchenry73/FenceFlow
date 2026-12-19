@@ -3784,4 +3784,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** nothing extra; it comes with the next app build.
 - **2026-12-19: two test failures left by "Copy this job" fixed. Not live.** The Spanish copy window called gates "puertas"; it now says "portones" like the rest of the app. A footage guard test is told about the new place that sets a copied job's grid.
   - **You need to:** nothing; it comes with the next app build.
+- **2026-12-19: concrete worked out from the hole (your ideas list, phone drawing 5). Not live.** On a fence side, under "Concrete bags/post", the new "Work it out from the hole" asks hole width and depth, the post, and the bag size (40/50/60/80 lb), and fills in the bags per post (10" x 30" hole, 4x4, 50 lb bags: 3.25). Post length and deeper gate posts are not done yet. Unit tests only; nobody has seen the window on a phone.
+  - **You need to:** nothing extra; it comes with the next app build. Please look at the window on a phone, in Spanish too.
 

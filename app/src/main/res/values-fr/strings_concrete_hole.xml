@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Work it out from the hole" under Concrete bags/post (ui/runs/ConcreteFromHoleDialog.kt). -->
+<resources>
+    <string name="ch_button">Calculer d\'après le trou</string>
+    <string name="ch_title">Béton d\'après le trou</string>
+    <string name="ch_hole_width">Largeur du trou (po)</string>
+    <string name="ch_hole_depth">Profondeur du trou (po)</string>
+    <string name="ch_post_round">Poteau rond</string>
+    <string name="ch_post_square">Poteau carré</string>
+    <string name="ch_post_width">Largeur du poteau (po)</string>
+    <string name="ch_bag_size">Taille du sac</string>
+    <string name="ch_bag_lbs">%1$d lb</string>
+    <string name="ch_result">%1$s sacs par poteau (%2$s pi³ de béton chacun)</string>
+    <string name="ch_bad_size">Indiquez les tailles du trou et du poteau, plus grandes que zéro.</string>
+    <string name="ch_post_fills">Le poteau n\'entre pas dans ce trou. Élargissez le trou.</string>
+    <string name="ch_how">Le trou est rempli sur toute sa profondeur, moins le poteau, et arrondi au quart de sac supérieur. Les poteaux des portails gardent leur propre béton.</string>
+    <string name="ch_use">Utiliser %1$s</string>
+</resources>
