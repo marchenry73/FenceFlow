@@ -3798,3 +3798,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-19 night: review of tonight's work, two billing faults in "Cancel my plan" fixed. Not live.** (1) An owner who cancelled and then picked a plan again (same or different) was told "You're on Pro now" while the plan still ended on the date: picking a plan now takes the cancel back. (2) After pressing Cancel the page could say "Your plan has ended" and reload when Stripe had only set it to end later (it trusted an old saved status); it now goes by Stripe's answer. Tested against a stand-in for Stripe. Nothing else found that needed fixing tonight; smaller notes are in NIGHT_SHIFT.md.
   - **You need to:** deploy `create-checkout-session` before the website, as already noted for the cancel button.
 
+- **2026-12-19 night: the phone's "Work it out from the hole" refuses a hole that is not a post hole. Not live.** Typing feet as inches or an extra zero (a 100" hole) proposed hundreds of bags a post; holes wider than 48 in or deeper than 12 ft now get a red "That is not a post hole" line (en/es/fr), and a tiny hole is never proposed as 0 bags. Unit tests only, not seen on a phone.
+  - **You need to:** nothing; it comes with the next app build. Say if 48 in / 12 ft are the wrong limits.
+

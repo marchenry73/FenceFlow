@@ -12,6 +12,7 @@
     <string name="ch_bag_lbs">%1$d lb</string>
     <string name="ch_result">%1$s sacs par poteau (%2$s pi³ de béton chacun)</string>
     <string name="ch_bad_size">Indiquez les tailles du trou et du poteau, plus grandes que zéro.</string>
+    <string name="ch_too_big">Ce n\'est pas un trou de poteau. Vérifiez les tailles : au plus %1$d po de large et %2$d po de profondeur.</string>
     <string name="ch_post_fills">Le poteau n\'entre pas dans ce trou. Élargissez le trou.</string>
     <string name="ch_how">Le trou est rempli sur toute sa profondeur, moins le poteau, et arrondi au quart de sac supérieur. Les poteaux des portails gardent leur propre béton.</string>
     <string name="ch_use">Utiliser %1$s</string>

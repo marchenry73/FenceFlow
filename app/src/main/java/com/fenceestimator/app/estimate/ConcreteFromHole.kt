@@ -52,7 +52,19 @@ object ConcreteFromHole {
         /** The post is as wide as the hole or wider: no room for concrete. */
         object PostFillsHole : Result
         object UnknownBag : Result
+        /**
+         * Wider than [MAX_HOLE_WIDTH_IN] or deeper than [MAX_HOLE_DEPTH_IN]: not
+         * a post hole, almost always a slip (feet typed as inches, an extra 0).
+         * Refused rather than proposing hundreds of bags for every post.
+         */
+        object TooBig : Result
     }
+
+    /** A 4 ft pier. Wider than this is a footing, not a post hole. */
+    const val MAX_HOLE_WIDTH_IN = 48.0
+
+    /** 12 ft, deeper than any frost line in the US. */
+    const val MAX_HOLE_DEPTH_IN = 144.0
 
     fun bagsPerPost(
         holeWidthIn: Double,
@@ -64,6 +76,7 @@ object ConcreteFromHole {
         if (!holeWidthIn.isUsable() || !holeDepthIn.isUsable() || !post.widthIn.isUsable()) {
             return Result.BadSize
         }
+        if (holeWidthIn > MAX_HOLE_WIDTH_IN || holeDepthIn > MAX_HOLE_DEPTH_IN) return Result.TooBig
         val holeArea = PI * (holeWidthIn / 2) * (holeWidthIn / 2)
         val postArea = when (post.shape) {
             PostShape.ROUND -> PI * (post.widthIn / 2) * (post.widthIn / 2)
@@ -80,7 +93,9 @@ object ConcreteFromHole {
         val bags = cuFt / yieldCuFt
         // Up to the next quarter. The small epsilon keeps a value that is a
         // quarter already (a float a hair over it) from jumping a whole step.
-        val quarters = ceil(bags * 4 - 1e-9)
+        // At least one quarter: a hole that takes any concrete at all is never
+        // proposed as 0 bags, which would read as "no concrete on this side".
+        val quarters = maxOf(ceil(bags * 4 - 1e-9), 1.0)
         val perPost = (quarters / 4).toFloat()
         // Twenty-digit sizes overflow the Float the side keeps. The field
         // refuses a value that is not finite; "Use" must not get one past it.

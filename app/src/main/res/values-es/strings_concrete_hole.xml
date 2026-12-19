@@ -12,6 +12,7 @@
     <string name="ch_bag_lbs">%1$d lb</string>
     <string name="ch_result">%1$s bolsas por poste (%2$s pies cúbicos de concreto cada uno)</string>
     <string name="ch_bad_size">Escriba las medidas del hoyo y del poste, mayores que cero.</string>
+    <string name="ch_too_big">Eso no es un hoyo para poste. Revise las medidas: como máximo %1$d pulg de ancho y %2$d pulg de profundidad.</string>
     <string name="ch_post_fills">El poste no cabe en este hoyo. Haga el hoyo más ancho.</string>
     <string name="ch_how">El hoyo se llena hasta el fondo, menos el poste, y se redondea hacia arriba a un cuarto de bolsa. Los postes de los portones llevan su propio concreto.</string>
     <string name="ch_use">Usar %1$s</string>

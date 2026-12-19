@@ -12,6 +12,7 @@
     <string name="ch_bag_lbs">%1$d lb</string>
     <string name="ch_result">%1$s bags per post (%2$s cu ft of concrete each)</string>
     <string name="ch_bad_size">Type the hole and post sizes, larger than zero.</string>
+    <string name="ch_too_big">That is not a post hole. Check the sizes: at most %1$d in wide and %2$d in deep.</string>
     <string name="ch_post_fills">The post does not fit in this hole. Make the hole wider.</string>
     <string name="ch_how">The hole is filled to its full depth, less the post, and rounded up to a quarter bag. Gate posts keep their own concrete.</string>
     <string name="ch_use">Use %1$s</string>

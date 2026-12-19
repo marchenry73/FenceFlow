@@ -116,6 +116,14 @@ internal fun ConcreteFromHoleDialog(
                         stringResource(R.string.ch_post_fills),
                         color = MaterialTheme.colorScheme.error
                     )
+                    ConcreteFromHole.Result.TooBig -> Text(
+                        stringResource(
+                            R.string.ch_too_big,
+                            ConcreteFromHole.MAX_HOLE_WIDTH_IN.toInt(),
+                            ConcreteFromHole.MAX_HOLE_DEPTH_IN.toInt()
+                        ),
+                        color = MaterialTheme.colorScheme.error
+                    )
                     ConcreteFromHole.Result.BadSize,
                     ConcreteFromHole.Result.UnknownBag -> Text(
                         stringResource(R.string.ch_bad_size),

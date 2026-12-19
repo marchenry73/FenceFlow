@@ -66,9 +66,31 @@ class ConcreteFromHoleTest {
         // a Float to Infinity, which the field itself would refuse and which
         // neither the estimate nor the sync's JSON can carry.
         val huge = 1e20f.toDouble()
-        assertEquals(Result.BadSize, ConcreteFromHole.bagsPerPost(huge, huge, fourByFour, 50))
+        assertEquals(Result.TooBig, ConcreteFromHole.bagsPerPost(huge, huge, fourByFour, 50))
         // Large but real still works: a 4 ft wide, 10 ft deep pier.
         assertTrue(ConcreteFromHole.bagsPerPost(48.0, 120.0, fourByFour, 80) is Result.Bags)
+    }
+
+    @Test
+    fun `a hole bigger than any post hole is refused, not turned into hundreds of bags`() {
+        // Feet typed as inches, or an extra zero: 100" wide proposed ~360 bags a post.
+        assertEquals(Result.TooBig, ConcreteFromHole.bagsPerPost(100.0, 30.0, fourByFour, 50))
+        assertEquals(Result.TooBig, ConcreteFromHole.bagsPerPost(10.0, 300.0, fourByFour, 50))
+        assertEquals(Result.TooBig, ConcreteFromHole.bagsPerPost(1e6, 1e6, fourByFour, 50))
+        // The limits themselves are allowed.
+        val w = ConcreteFromHole.MAX_HOLE_WIDTH_IN
+        val d = ConcreteFromHole.MAX_HOLE_DEPTH_IN
+        assertTrue(ConcreteFromHole.bagsPerPost(w, d, fourByFour, 80) is Result.Bags)
+        assertEquals(Result.TooBig, ConcreteFromHole.bagsPerPost(w + 0.01, d, fourByFour, 80))
+        assertEquals(Result.TooBig, ConcreteFromHole.bagsPerPost(w, d + 0.01, fourByFour, 80))
+    }
+
+    @Test
+    fun `a hole that takes any concrete is never proposed as zero bags`() {
+        // A hole a trillionth of an inch deep rounded to 0, which reads as "no
+        // concrete"; the epsilon that keeps exact quarters put pulled it under.
+        assertEquals(0.25f, bags(ConcreteFromHole.bagsPerPost(10.0, 0.001, fourByFour, 80)), 0f)
+        assertEquals(0.25f, bags(ConcreteFromHole.bagsPerPost(10.0, 1e-12, fourByFour, 80)), 0f)
     }
 
     @Test
