@@ -845,7 +845,15 @@ data class FenceRun(
      * stores the cloud's own clock here instead of bumping it, so the next
      * push doesn't mistake a just-downloaded row for a fresh local edit.
      */
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+
+    /**
+     * The side as this phone and the cloud last both held it (JSON of the
+     * cloud columns), so the sync sends and keeps only the columns changed
+     * here: cloud/FenceRunBase.kt. Null: cannot tell, and the clock decides as
+     * before. Kept by every save on the phone; only the sync writes it.
+     */
+    val cloudBase: String? = null
 ) {
     val suppressedRoles: Set<MaterialRole>
         get() = suppressedRolesCsv.split(",")

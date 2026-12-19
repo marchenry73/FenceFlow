@@ -228,7 +228,9 @@ function freshDb(statements) {
  *   62  jobs.siteAccess / secondPhone -- how to get in (gate code, dogs, call first) and another
  *       number. Null: the server has not said it keeps them (r118), so they are never sent.
  *       jobs.lostReason -- why a declined quote was lost. The same null (r119).
- * Bump this line, and nothing else here, when a 63 lands.
+ *   63  fence_runs.cloudBase -- the side as phone and cloud last both had it, so only the columns
+ *       changed here go up and the fetch keeps them. Null for existing sides: "cannot tell".
+ * Bump this line, and nothing else here, when a 64 lands.
  *
  * NOTE for whoever lands the owed DROP TABLE mentioned below: it was written expecting to be
  * SchemaV51. 51 went to the marker sizes and 52 to the marker mark, so that drop is now a 53.
@@ -242,7 +244,7 @@ function freshDb(statements) {
  * RunJoin::class leaves that list, THIS file is replaced by a59-join-storage-roundtrip.test.mjs -- do
  * not retire it before then.
  */
-const DB_VERSION = 62;
+const DB_VERSION = 63;
 
 /** Differences between the RunJoin entity and a SQLite built from the migration's statements, plus the wiring. Empty is good. */
 function schemaViolations(runJoinKt, appDatabaseKt) {

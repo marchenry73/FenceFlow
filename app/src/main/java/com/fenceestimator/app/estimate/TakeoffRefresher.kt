@@ -98,7 +98,9 @@ object TakeoffRefresher {
      * ids it seeds, which follow it anyway); `updatedAt` (the sync clock);
      * the label and sort order (shown, never priced); and the build template
      * it was copied from (provenance: the spec was copied onto the run's own
-     * columns, which ARE compared).
+     * columns, which ARE compared); and `cloudBase`, the sync's mark of what
+     * the cloud holds, which every send and fetch rewrites without the side
+     * changing at all.
      */
     fun pricingSignature(run: FenceRun): String =
         run.copy(
@@ -108,7 +110,8 @@ object TakeoffRefresher {
             label = "",
             sortOrder = 0,
             buildTemplateSyncId = null,
-            updatedAt = 0L
+            updatedAt = 0L,
+            cloudBase = null
         ).toString()
 
     /**

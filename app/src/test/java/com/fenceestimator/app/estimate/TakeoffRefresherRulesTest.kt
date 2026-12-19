@@ -98,7 +98,9 @@ class TakeoffRefresherRulesTest {
      * priced by default would re-price on every sync if it is bookkeeping,
      * and leaving it out would let the takeoff ignore a spec change.
      */
-    private val notPriced = setOf("id", "syncId", "jobId", "label", "sortOrder", "buildTemplateSyncId", "updatedAt")
+    // cloudBase: the sync's mark of what the cloud holds (FenceRunBase.kt),
+    // rewritten by every send and fetch with the side itself unchanged.
+    private val notPriced = setOf("id", "syncId", "jobId", "label", "sortOrder", "buildTemplateSyncId", "updatedAt", "cloudBase")
     private val priced = setOf(
         "fenceType", "pointsEncoded", "gatesEncoded", "closedLoop", "isTeardown", "colorOrFinish",
         "panelWidthFt", "panelHeightFt", "aluminumStyle", "woodStyle", "woodRailCount", "picketWidthIn",

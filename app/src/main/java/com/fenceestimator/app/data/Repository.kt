@@ -300,7 +300,7 @@ class Repository(private val db: AppDatabase) {
         guardWrite("createJobCopy") {
             db.withTransaction {
                 val jobId = jobDao.insert(job)
-                val runIds = runs.map { fenceRunDao.insert(it.copy(jobId = jobId)) }
+                val runIds = runs.map { fenceRunDao.insert(it.copy(jobId = jobId, cloudBase = null)) }
                 lines.forEach { (item, at) ->
                     lineItemDao.insert(item.copy(jobId = jobId, fenceRunId = at?.let(runIds::get), pendingPush = true))
                 }
@@ -746,15 +746,26 @@ class Repository(private val db: AppDatabase) {
         fenceRunDao.getAll().groupBy { it.jobId }
     fun observeFenceRun(id: Long): Flow<FenceRun?> = fenceRunDao.observeById(id)
     suspend fun getFenceRun(id: Long): FenceRun? = fenceRunDao.getById(id)
-    /** A user edit (including the initial creation of a new run), so this phone's clock moves. */
+    /**
+     * A user edit (including the initial creation of a new run), so this phone's
+     * clock moves. A new side has no cloud copy to agree with, also when it was
+     * copied from one that has.
+     */
     suspend fun createFenceRun(run: FenceRun): Long = guardWrite("createFenceRun") {
-        fenceRunDao.insert(run.copy(updatedAt = System.currentTimeMillis()))
+        fenceRunDao.insert(run.copy(updatedAt = System.currentTimeMillis(), cloudBase = null))
     }
-    /** A user edit, so this phone's clock moves. */
+    /**
+     * A user edit, so this phone's clock moves. The mark of what the cloud holds
+     * is the stored one: a screen's copy may be older than a fetch since, and
+     * its mark would make the cloud's newer columns look changed here.
+     */
     suspend fun updateFenceRun(run: FenceRun) = guardWrite("updateFenceRun") {
         // Undo hands back an older copy, so the clock on disk counts too.
-        val stored = fenceRunDao.getById(run.id)?.updatedAt ?: 0L
-        fenceRunDao.update(run.copy(updatedAt = clockAfter(maxOf(run.updatedAt, stored))))
+        val stored = fenceRunDao.getById(run.id)
+        fenceRunDao.update(run.copy(
+            updatedAt = clockAfter(maxOf(run.updatedAt, stored?.updatedAt ?: 0L)),
+            cloudBase = if (stored != null) stored.cloudBase else run.cloudBase
+        ))
     }
     /**
      * The pull half of fence-run sync. Stores the row exactly as handed in --

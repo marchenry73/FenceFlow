@@ -4,7 +4,7 @@
 
 **State at the start** (e9c652d7 = origin/main 15394613 plus the runner's checkpoint; tree clean)
 - LIVE (handoff, 17 Dec): the website from main (so the night of 17 Dec, the copy of a job, change orders in the office, and a692's invoice and work order are all live); SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1573 for the owner's company (phone database 62 RELEASED, frozen: the next change is 63), 1.1481 for everyone else. The local branch `fix/r111-r115-tested` is in main now: that OWNER item below is done.
-- **Next free: test a694, SQL r121, phone database 63.**
+- **Next free: test a694, SQL r121, phone database 64** (63 taken 19 Dec by `FenceRun.cloudBase`, not released).
 - `website/js/lib/copy-job.mjs` (a one-line leftover) reached main. `git rm` was refused here tonight. Delete it.
 - This PC runs Node 22.23.3. Its test reporter writes a skip as `# SKIP reason`, which a271 did not expect (fixed tonight, see below).
 
@@ -32,6 +32,10 @@
   - Limits: the copy is always on the grid (the photo is the other yard); a calibrated photo's sides are rescaled to the same feet, a side drawn only on an uncalibrated photo stays behind (the window counts them). A phone that may not see money copies no rates and no typed lines (company prices instead). The old fence comes along and is charged, as in the office; the window says so in red. Shown only with EDIT_JOBS, never in the guest demo.
   - By eye, light and dark, 360px, en/es/fr: the copy icon in the top bar beside chat, the window with up to two red notes and the two stacked buttons (long Spanish).
 
+- [x] (TwoPeopleOneFenceSideTest, 19 Dec) App, sync of fence sides: the office and a phone changing different things on one side (teardown there, height here) no longer lose one. The phone keeps a mark of the side as it and the cloud last agreed (`FenceRun.cloudBase`, **phone database 63**, `cloud/FenceRunBase.kt`), sends only the columns changed here (a PATCH), and a fetch keeps exactly those. The drawing (points, gates, loop, joints) and a fence type with its spec move as one. A side with no mark (every side on the phone at upgrade) is decided by the clock as before, until a fetch or a whole send writes the mark. Found in review and fixed: the mark was part of the drawing screen's pricing signature, so a send could re-price over quantities typed on the Estimate screen. No SQL; needs an app build.
+  - Limits: the same column changed on both sides, the phone's goes up last and stands (as for the catalog). The website still writes whole sides. Not run against a server: the PATCH path (`sendColumns`) and Room's migration are covered by unit tests, a659 (62 to 63 on the exported schemas) and reading the source, not by a phone.
+  - By eye: nothing on screen.
+
 **1. Broken, or a risk**
 - [x] The phone half of a693 (above, DeclinedAwayTest).
 - [x] (LatestOnlyTest, review cycle) The phone's Reports showed whichever recompute finished last, not the newest: quick filter taps, or the first load landing after the trash read, left old figures on screen. Now only the newest publishes. Needs an app build.
@@ -57,7 +61,7 @@
 **Patched rather than fixed**
 - "Hidden" for a declined job is the trash. Every list that counts quotes has to remember to read the trash too (a693 does it for the office's Reports). A "hidden" mark of its own would need SQL and an owner's yes.
 - "Cancelled" is a date beside the status, so every list has to remember to check it.
-- Fence sides on the phone have no "changed here, not sent yet" mark: the later clock wins the whole side, so two people changing different things on one side lose one change.
+- ~~Fence sides on the phone have no "changed here, not sent yet" mark.~~ Fixed 19 Dec (TwoPeopleOneFenceSideTest, database 63). The website still sends whole sides.
 
 **Differs from the original wish**
 - Few steps and short screens were asked for. The job sheet is long and the new client wizard has 7 steps.

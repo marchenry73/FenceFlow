@@ -328,11 +328,18 @@ data class CloudFenceRun(
  *
  * id and jobId stay this phone's own. updatedAt is the cloud's clock, not now,
  * or the next push would send the just-pulled copy straight back.
+ *
+ * A side with a mark (FenceRun.cloudBase) is not decided by the clock at all:
+ * every column comes from the cloud except the ones changed here and not sent
+ * yet (FenceRunBase.kt). One without a mark gets it here once the two copies
+ * are the same.
  */
 internal fun fenceRunFromCloud(existing: FenceRun, row: CloudFenceRun): FenceRun? {
     val cloudClock = row.updatedAtMillis()
-    if (cloudClock <= 0L || cloudClock < existing.updatedAt) return null
-    val merged = existing.copy(
+    if (cloudClock <= 0L) return null
+    val marked = runChangedHere(existing) != null
+    if (!marked && cloudClock < existing.updatedAt) return null
+    val theirs = existing.copy(
         label = row.label,
         fenceType = runCatching { FenceType.valueOf(row.fenceType) }.getOrDefault(FenceType.VINYL),
         colorOrFinish = row.colorOrFinish,
@@ -369,6 +376,8 @@ internal fun fenceRunFromCloud(existing: FenceRun, row: CloudFenceRun): FenceRun
         endJoint = row.endJoint ?: existing.endJoint,
         updatedAt = cloudClock
     )
+    if (marked) return runKeepingEdits(existing, theirs, cloudClock)
+    val merged = theirs.copy(cloudBase = encodeSnapshot(runSnapshot(theirs)))
     return merged.takeIf { it != existing }
 }
 
@@ -4346,7 +4355,7 @@ object EntitySync {
                         startJoint = row.startJoint.orEmpty(),
                         endJoint = row.endJoint.orEmpty(),
                         updatedAt = row.updatedAtMillis()
-                    )
+                    ).let { it.copy(cloudBase = encodeSnapshot(runSnapshot(it))) }
                 ) } ?: return@forEach
                 added++
             } else if (fenceRunFromCloud(existing, row) != null) {
@@ -4664,11 +4673,51 @@ object EntitySync {
         }
             .associateBy { it.syncId }
 
-        val rows = local.filter { (run, _) ->
+        // A side the cloud holds and this phone has a mark for goes up as a
+        // PATCH of the columns changed here, and not at all when there are
+        // none, whatever the clocks say (FenceRunBase.kt). The rest as before.
+        val (marked, unmarked) = local.partition { (run, _) ->
+            run.syncId in cloudBySyncId && runChangedHere(run) != null
+        }
+        var pushed = 0
+        var firstFailure: Throwable? = null
+        for ((run, _) in marked) {
+            val patch = runPatch(run) ?: continue
+            val error = sendColumns("fence_runs", companyId, run.syncId, patch) { outcome ->
+                when (outcome) {
+                    CrewSend.TAKEN -> {
+                        repository.updateFenceRunFromCloud(run.id) { now ->
+                            now.copy(cloudBase = runBaseAfterSending(now.cloudBase, patch)).takeIf { it != now }
+                        }
+                        pushed++
+                    }
+                    // Unknown again: the next fetch's clock decides, as before the mark.
+                    CrewSend.NOT_OURS -> repository.updateFenceRunFromCloud(run.id) { now ->
+                        now.copy(cloudBase = null).takeIf { it != now }
+                    }
+                    CrewSend.OWED -> Unit
+                }
+            }
+            if (error != null) {
+                if (firstFailure == null) firstFailure = error
+                if (SyncFailure.neverReachedServer(error)) break
+            }
+        }
+
+        val sent = unmarked.filter { (run, _) ->
             val claimed = cloudBySyncId[run.syncId]
             claimed == null || run.updatedAt > claimed.updatedAtMillis()
-        }.map { (run, jobSyncId) -> run.toCloud(companyId, jobSyncId) }
-        return upsert("fence_runs", rows)
+        }.map { (run, jobSyncId) -> run to run.toCloud(companyId, jobSyncId) }
+        val upserted = runCatching { upsert("fence_runs", sent.map { it.second }) }
+        upserted.onSuccess { taken ->
+            pushed += taken
+            // Taken whole: the cloud now holds what was sent, so that is the
+            // mark, and the next change goes up on its own.
+            sent.forEach { (run, row) -> repository.updateFenceRunFromCloud(run.id) { now -> runBaseAfterUpsert(now, row) } }
+        }
+        // The whole-row fault first: it is the one this step always reported.
+        (upserted.exceptionOrNull() ?: firstFailure)?.let { throw it }
+        return pushed
     }
 
     /**
@@ -5170,6 +5219,9 @@ private fun FenceRun.toCloud(companyId: String, jobSyncId: String) = CloudFenceR
     startJoint = if (JOIN_COLUMNS_LIVE) startJoint else null,
     endJoint = if (JOIN_COLUMNS_LIVE) endJoint else null
 )
+
+/** The columns of this phone's side as they are sent (FenceRunBase.kt). */
+internal fun runSnapshot(run: FenceRun): JsonObject = runSnapshot(run.toCloud("", ""))
 
 /**
  * The whole shift, as the insert-only pass sends it -- the ONLY shape a
