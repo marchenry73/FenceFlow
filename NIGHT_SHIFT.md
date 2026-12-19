@@ -4,7 +4,7 @@
 
 **State at the start** (e9c652d7 = origin/main 15394613 plus the runner's checkpoint; tree clean)
 - LIVE (handoff, 17 Dec): the website from main (so the night of 17 Dec, the copy of a job, change orders in the office, and a692's invoice and work order are all live); SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1573 for the owner's company (phone database 62 RELEASED, frozen: the next change is 63), 1.1481 for everyone else. The local branch `fix/r111-r115-tested` is in main now: that OWNER item below is done.
-- **Next free: test a694, SQL r121, phone database 64** (63 taken 19 Dec by `FenceRun.cloudBase`, not released).
+- **Next free: test a695, SQL r121, phone database 64** (a694 used 19 Dec night: cancel your own plan) (63 taken 19 Dec by `FenceRun.cloudBase`, not released).
 - `website/js/lib/copy-job.mjs` (a one-line leftover) reached main. `git rm` was refused here tonight. Delete it.
 - This PC runs Node 22.23.3. Its test reporter writes a skip as `# SKIP reason`, which a271 did not expect (fixed tonight, see below).
 
@@ -40,6 +40,10 @@
   - By eye, light and dark, 360px, en/es/fr: the text button under the two fields, and the window (two fields side by side, chips, long Spanish result line).
 - [x] (Review, 19 Dec) Independent review of everything since 18 Dec 11:00 (copy-job, db 63 fence-side PATCH sync, a286/a41, concrete from the hole). Read against the server's triggers (touch_updated_at moves the clock on a PATCH), tombstones, push/pull order, every FenceRun writer and the promoted pull-first pass: no fault found in the sync or the copy. Fixed: the concrete window could hand "Use" an Infinity (sizes of about 20 digits), skipping the field's own non-finite check; now refused as a bad size (ConcreteFromHoleTest).
   - Left, small: in that window a box holding unreadable text (red) keeps proposing from its last good value, as every DraftNumberField does.
+- [x] (a694, 19 Dec night) Office, Billing: **cancel your own plan**, no email to support. `create-checkout-session` takes `{action:"cancel"|"resume"|"status"}`, owner only. Active or trial: ends when the paid time (or the trial) ends, nothing more charged; "Keep my plan" takes it back until then. past_due, unpaid, incomplete: ends at once (nothing paid to keep; Stripe stops collecting the open invoice). Any other status, or two open subscriptions: refused, nothing touched. The row is written by the existing webhook, not here. Asks first in the page's own dialog. en/es/fr. Changing down already worked (price swap with the seat check). No SQL. **Needs the function deployed AND a website push, function first** (the page calls `action:"status"` on every Billing open; an old function answers "Missing priceId" and the page only logs it, Cancel then shows an error).
+  - Assumptions (owner may change): cancelling a failed-payment plan at once forgives its open invoice; the "status" read is one Stripe call per Billing open.
+  - Limits: picking another plan after cancelling keeps the end date (Stripe keeps `cancel_at_period_end`); the page still shows "ends on" and Keep. Deno type check not run (deno needs approval here); the function ran under Node's type stripper in a694. Not run against Stripe.
+  - By eye, light and dark, 360px, en/es/fr: the row under the plan cards (note + one button, wraps), the confirm dialog's long Spanish/French body, the orange-ish ending line (`--warn-fg`).
 - [x] (a286, a41, 19 Dec) The copy-job commit of 18 Dec left the full website suite red (that cycle ran 8 of its tests): its Spanish text said "puertas" for gates (now "portones", as everywhere else), and `JobCopy.plan` is a new writer of a job's scale, now in a41's pinned list and docs/FOOTAGE_DRIFT.md after checking it only sets the new copy's grid, from the copy button, never when a side is added.
 
 **1. Broken, or a risk**
@@ -54,7 +58,7 @@
 **2. Asked for, not finished** (unchanged from 17 Dec unless said; checked then)
 - [ ] Charge the saved card by itself when a job is finished: no screen sets it, the customer is not asked. Needs the owner's consent wording.
 - [ ] App: Google sign-in. Needs the owner's Google set-up.
-- [ ] Change down or cancel a FenceFlow plan yourself.
+- [x] Change down or cancel a FenceFlow plan yourself (a694, 19 Dec night; changing down already worked).
 - [ ] Clock-in tied to the place.
 - [ ] App: email finished photos; send the homeowner their copy of the association letter.
 - [x] App: feet per hour in the reports (18 Dec, FeetPerCrewHourTest).

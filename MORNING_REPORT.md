@@ -3788,4 +3788,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** nothing extra; it comes with the next app build. Please look at the window on a phone, in Spanish too.
 - **2026-12-19: review of the last day's work. Not live.** Re-read the job copy, the fence-side sync change (database 63) and the concrete window as an outsider. No fault found in the sync or the copy. One fixed: absurdly large hole sizes in the concrete window could put "infinity" bags on a side; now refused. All app and website tests pass.
   - **You need to:** nothing; it comes with the next app build.
+- **2026-12-19 night: an owner can cancel their own FenceFlow plan (you asked for it). Not live.** Office, Billing: "Cancel my plan" under the plan cards. It asks first. A paid plan or trial keeps working until the paid time or trial ends, and nothing more is charged; "Keep my plan" takes the cancel back until then. A plan whose last payment failed ends at once, and its unpaid bill is not collected. Jobs and customers are kept. Tested against a stand-in for Stripe, not the real one.
+  - **You need to:** deploy the `create-checkout-session` function first, then push the website. Check you are happy that a failed-payment plan ends at once. Look at the Billing tab in light and dark, on a phone width, in Spanish and French.
 

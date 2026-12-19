@@ -4909,6 +4909,13 @@
              change -- which is exactly how the owner lost sight of his plan. -->
         <p id="billState" style="font-size:15px;margin:6px 0 16px">Checking your plan…</p>
         <div class="row2" id="planCards"></div>
+        <!-- Leaving, without an email (a694). Written by paintPlanEnd(): no
+             data-t, for the same reason as #billState above. -->
+        <div id="billCancelRow" style="display:none;margin-top:16px;flex-wrap:wrap;gap:10px;align-items:center">
+          <p id="billEndingNote" style="margin:0;flex:1 1 240px;font-size:14px"></p>
+          <button type="button" class="btn btn-ghost" id="billCancelBtn" style="min-height:44px;width:auto"></button>
+          <button type="button" class="btn" id="billKeepBtn" style="min-height:44px;width:auto;display:none"></button>
+        </div>
         <p style="font-size:12px;color:var(--muted);margin-top:14px" data-t="billHandledNote">
           Billing is handled here on the web rather than in the Android app, so none of it
           goes through Play Store billing. Card details are entered on Stripe's own checkout
@@ -11578,6 +11585,8 @@ async function purgeTrashRow(i, btn){
 async function loadBilling(){
   billingAnswer = await db.rpc('my_billing_status');
   renderBilling();
+  // Not awaited: Stripe's answer must not hold up the rest of the tab.
+  loadPlanEnd().catch(e => console.error('loadPlanEnd threw:', e));
   await loadJobPayments();
   await loadSeats();
   await loadDeviceKeys();
@@ -11688,6 +11697,8 @@ function renderBilling(){
 
   document.querySelectorAll('#planCards button[data-plan]').forEach(b=>
     b.addEventListener('click',()=>startCheckout(PLANS[+b.dataset.plan])));
+  // Its words too, on a language change (renderBilling is the repainter).
+  paintPlanEnd();
 }
 
 /* Who holds a login, and the one control that gives a seat back.
@@ -12113,6 +12124,89 @@ async function startCheckout(plan){
     msg('billMsg', String(e.message || e), 'err');
   }
 }
+
+/* CANCEL YOUR OWN PLAN (a694). Leaving used to mean an email to support: the
+   plans could be changed here, never ended. A paid or trial plan ends when what
+   was paid for ends (a trial is never charged), and "Keep my plan" takes that
+   back until then. A plan whose payment failed ends at once. Nothing in
+   FenceFlow is deleted. Only the owner sees the row; the function checks too.
+
+   planEnd: the function's last answer for this plan ({ending, endsAt}), null
+   before it is known. A failed read leaves the Cancel button: cancelling a plan
+   already set to end changes nothing. */
+let planEnd = null, planEndBusy = false;
+function billingRow(){ const d = billingAnswer?.data; return Array.isArray(d) ? d[0] : d; }
+function planCanEnd(){
+  const row = billingRow();
+  return profile?.role === 'OWNER' && !billingAnswer?.error && !!row?.has_subscription &&
+    ['active','trialing','past_due','unpaid','incomplete'].includes(row?.subscription_status);
+}
+async function billingAction(action){
+  const { data: sess } = await db.auth.getSession();
+  const res = await fetch(`${SUPA_URL}/functions/v1/create-checkout-session`, {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${sess?.session?.access_token}` },
+    body: JSON.stringify({ action })
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body.error) throw new Error(body.error || tr('billCancelFailedMsg'));
+  return body;
+}
+function paintPlanEnd(){
+  const row = $('billCancelRow');
+  if (!row) return;
+  if (!planCanEnd()) { row.style.display = 'none'; return; }
+  row.style.display = 'flex';
+  const ending = planEnd?.ending === true;
+  const when = ending && planEnd.endsAt ? new Date(planEnd.endsAt * 1000).toLocaleDateString(dateLocale()) : '';
+  $('billEndingNote').textContent = ending ? tr('billEndingLine', when || '—') : '';
+  $('billEndingNote').style.color = ending ? 'var(--warn-fg)' : '';
+  $('billCancelBtn').textContent = tr('billCancelBtn');
+  $('billKeepBtn').textContent = tr('billKeepBtn');
+  $('billCancelBtn').style.display = ending ? 'none' : '';
+  $('billKeepBtn').style.display = ending ? '' : 'none';
+  $('billCancelBtn').disabled = $('billKeepBtn').disabled = planEndBusy;
+}
+async function loadPlanEnd(){
+  planEnd = null;
+  paintPlanEnd();
+  if (!planCanEnd()) return;
+  try { planEnd = await billingAction('status'); }
+  catch (e) { console.error('Plan end could not be read:', e); }
+  paintPlanEnd();
+}
+async function cancelMyPlan(){
+  if (planEndBusy) return;
+  const status = billingRow()?.subscription_status;
+  const now = status !== 'active' && status !== 'trialing';
+  const yes = await ask({ title: tr('billCancelAskTitle'), body: tr('billCancelAskBody'),
+    confirmLabel: tr('billCancelAskYes'), danger: true });
+  if (!yes) return;
+  planEndBusy = true; paintPlanEnd();
+  try {
+    planEnd = await billingAction('cancel');
+    if (now || planEnd.status === 'canceled') {
+      msg('billMsg', tr('billCancelledNowMsg'), 'ok');
+      setTimeout(() => location.reload(), 1500);
+    } else {
+      msg('billMsg', tr('billEndingSetMsg'), 'ok');
+    }
+  } catch (e) {
+    msg('billMsg', String(e.message || e), 'err');
+  } finally { planEndBusy = false; paintPlanEnd(); }
+}
+async function keepMyPlan(){
+  if (planEndBusy) return;
+  planEndBusy = true; paintPlanEnd();
+  try {
+    planEnd = await billingAction('resume');
+    msg('billMsg', tr('billKeptMsg'), 'ok');
+  } catch (e) {
+    msg('billMsg', String(e.message || e), 'err');
+  } finally { planEndBusy = false; paintPlanEnd(); }
+}
+$('billCancelBtn').addEventListener('click', () => cancelMyPlan());
+$('billKeepBtn').addEventListener('click', () => keepMyPlan());
 
 async function loadJobPayments(){
   // PAGED. One row per payment ATTEMPT, not per payment -- a single job being

@@ -118,7 +118,10 @@ Deno.serve(async (req) => {
     // one that tells a new contractor to install the app and sign in with the
     // same email -- and cancelling dropped them into a blocked dashboard
     // rather than back on the plan step they were reading.
-    const { priceId, from } = await req.json();
+    const { priceId, from, action: wanted } = (await req.json()) ?? {};
+    if (wanted === "cancel" || wanted === "resume" || wanted === "status") {
+      return await manageSubscription(admin, profile.company_id, wanted);
+    }
     const back = from === "welcome" ? "welcome.html" : "dashboard.html";
     if (!priceId) return json({ error: "Missing priceId" }, 400);
 
@@ -234,46 +237,9 @@ Deno.serve(async (req) => {
     const storedSubId: string | null = company?.stripe_subscription_id ?? null;
     const knownCustomerId: string | null = company?.stripe_customer_id ?? null;
 
-    // deno-lint-ignore no-explicit-any
-    const live: any[] = [];
-    let customerGone = false;
-
-    if (knownCustomerId) {
-      try {
-        const list = await stripe(
-          "GET", `/subscriptions?customer=${encodeURIComponent(knownCustomerId)}&status=all&limit=100`);
-        // deno-lint-ignore no-explicit-any
-        const page = (list as any);
-        if (page?.has_more === true) {
-          return json({
-            error: "This company has more than 100 subscriptions on file, which should not happen. " +
-              "Nothing has been changed. Please contact support@fenceflowapp.com.",
-          }, 409);
-        }
-        for (const s of page?.data ?? []) live.push(s);
-      } catch (e) {
-        if (e instanceof StripeError && e.missing) {
-          // The customer id points at nothing -- a test-mode id read under a
-          // live key is the realistic case. Fall through to making a new
-          // customer below, and do NOT treat it as "no subscriptions", which
-          // would be true by accident rather than by evidence.
-          customerGone = true;
-        } else {
-          throw e;
-        }
-      }
-    }
-
-    if (storedSubId && !live.some((s) => s?.id === storedSubId)) {
-      try {
-        live.push(await stripe("GET", `/subscriptions/${storedSubId}`));
-      } catch (e) {
-        // Only "there is no such subscription" means it is gone. A 429, a 500
-        // or a timeout means we do not know, and not knowing must never end
-        // with a second subscription being created.
-        if (!(e instanceof StripeError && e.missing)) throw e;
-      }
-    }
+    const found = await subscriptionsOf(knownCustomerId, storedSubId);
+    if ("tooMany" in found) return json({ error: TOO_MANY }, 409);
+    const { live, customerGone } = found;
 
     // The judgement itself is a pure function (below), so it can be driven
     // through every Stripe status without a network, a database or a Deno.
@@ -395,6 +361,160 @@ Deno.serve(async (req) => {
     return json({ error: String(e instanceof Error ? e.message : e) }, 400);
   }
 });
+
+const TOO_MANY = "This company has more than 100 subscriptions on file, which should not happen. " +
+  "Nothing has been changed. Please contact support@fenceflowapp.com.";
+
+/** Every subscription Stripe holds for this company: by customer, plus the
+ *  stored id in case the customer pointer is the stale one. */
+async function subscriptionsOf(
+  knownCustomerId: string | null,
+  storedSubId: string | null,
+  // deno-lint-ignore no-explicit-any
+): Promise<{ live: any[]; customerGone: boolean } | { tooMany: true }> {
+  // deno-lint-ignore no-explicit-any
+  const live: any[] = [];
+  let customerGone = false;
+
+  if (knownCustomerId) {
+    try {
+      const list = await stripe(
+        "GET", `/subscriptions?customer=${encodeURIComponent(knownCustomerId)}&status=all&limit=100`);
+      // deno-lint-ignore no-explicit-any
+      const page = (list as any);
+      if (page?.has_more === true) return { tooMany: true };
+      for (const s of page?.data ?? []) live.push(s);
+    } catch (e) {
+      if (e instanceof StripeError && e.missing) {
+        // The customer id points at nothing -- a test-mode id read under a
+        // live key is the realistic case. Fall through to making a new
+        // customer, and do NOT treat it as "no subscriptions", which would be
+        // true by accident rather than by evidence.
+        customerGone = true;
+      } else {
+        throw e;
+      }
+    }
+  }
+
+  if (storedSubId && !live.some((s) => s?.id === storedSubId)) {
+    try {
+      live.push(await stripe("GET", `/subscriptions/${storedSubId}`));
+    } catch (e) {
+      // Only "there is no such subscription" means it is gone. A 429, a 500
+      // or a timeout means we do not know, and not knowing must never end
+      // with a second subscription being created.
+      if (!(e instanceof StripeError && e.missing)) throw e;
+    }
+  }
+  return { live, customerGone };
+}
+
+/** CANCEL YOUR OWN PLAN, see where it stands, or take the cancel back.
+ *
+ *  Before this the only way out was an email: billing-setup refuses to cancel
+ *  on purpose (its token is the platform's), and nothing else could. A paid or
+ *  trial plan is cancelled at the END of what was paid for, so the owner keeps
+ *  the days already bought and a trial is never charged. A plan whose payment
+ *  failed is cancelled at once: there is nothing paid to keep, and Stripe stops
+ *  collecting its open invoices. Nothing in FenceFlow is deleted. */
+// deno-lint-ignore no-explicit-any
+async function manageSubscription(admin: any, companyId: string, wanted: string): Promise<Response> {
+  const { data: company, error } = await admin.from("companies")
+    .select("stripe_customer_id, stripe_subscription_id").eq("id", companyId).single();
+  if (error || !company) {
+    console.error("create-checkout-session: could not read the company", error?.message ?? "no row");
+    throw new Error(NOTHING_CHANGED);
+  }
+  const found = await subscriptionsOf(company.stripe_customer_id ?? null, company.stripe_subscription_id ?? null);
+  if ("tooMany" in found) return json({ error: TOO_MANY }, 409);
+
+  const step = decideManageAction(found.live, wanted);
+  if (step.kind === "refuse") return json({ error: step.error }, step.status);
+  if (step.kind === "report") return json(step.answer);
+
+  // deno-lint-ignore no-explicit-any
+  const after: any = step.kind === "end_now"
+    ? await stripe("DELETE", `/subscriptions/${encodeURIComponent(step.subscriptionId)}`)
+    : await stripe("POST", `/subscriptions/${encodeURIComponent(step.subscriptionId)}`, {
+      cancel_at_period_end: step.kind === "end_later" ? "true" : "false",
+    });
+  // The webhook writes the company row from Stripe's event, as for every
+  // other change; this only answers the page.
+  return json(subscriptionState(after));
+}
+
+/** What the Billing tab shows about a subscription: its status, whether it
+ *  is set to end, and when (seconds since 1970, or null). */
+// deno-lint-ignore no-explicit-any
+export function subscriptionState(sub: any) {
+  const items = sub?.items?.data;
+  const ends: number[] = Array.isArray(items)
+    // deno-lint-ignore no-explicit-any
+    ? items.map((i: any) => Number(i?.current_period_end)).filter((n: number) => Number.isFinite(n) && n > 0)
+    : [];
+  const legacy = Number(sub?.current_period_end);
+  const periodEnd = ends.length ? Math.max(...ends) : Number.isFinite(legacy) && legacy > 0 ? legacy : null;
+  const cancelAt = Number(sub?.cancel_at);
+  const status = String(sub?.status ?? "none");
+  const ending = status !== "canceled" && (sub?.cancel_at_period_end === true || (Number.isFinite(cancelAt) && cancelAt > 0));
+  return {
+    status,
+    ending,
+    endsAt: ending ? (Number.isFinite(cancelAt) && cancelAt > 0 ? cancelAt : periodEnd) : null,
+    periodEnd,
+  };
+}
+
+export type ManageAction =
+  | { kind: "refuse"; status: number; error: string }
+  | { kind: "report"; answer: ReturnType<typeof subscriptionState> }
+  | { kind: "end_later" | "end_now" | "resume"; subscriptionId: string };
+
+/** Pure, like decideSubscriptionAction: which subscription to touch and how.
+ *  A status this code has never heard of is refused, never cancelled blind. */
+// deno-lint-ignore no-explicit-any
+export function decideManageAction(live: any[], wanted: string): ManageAction {
+  const unfinished = live.filter((s) => !FINISHED.has(String(s?.status ?? "")));
+  if (unfinished.length > 1) {
+    return {
+      kind: "refuse", status: 409,
+      error: "This company has more than one open subscription, so nothing has been changed. " +
+        "Please contact support@fenceflowapp.com and both will be sorted out.",
+    };
+  }
+  const sub = unfinished[0];
+  if (wanted === "status") {
+    return { kind: "report", answer: sub ? subscriptionState(sub) : { status: "none", ending: false, endsAt: null, periodEnd: null } };
+  }
+  if (!sub) {
+    return { kind: "refuse", status: 409, error: "There is no subscription to change. Nothing has been charged." };
+  }
+  const id = String(sub.id ?? "");
+  if (!id) return { kind: "refuse", status: 400, error: "That subscription has no id. Nothing has been changed." };
+  const status = String(sub.status ?? "");
+  const state = subscriptionState(sub);
+
+  if (wanted === "cancel") {
+    if (SWAPPABLE.has(status)) return state.ending ? { kind: "report", answer: state } : { kind: "end_later", subscriptionId: id };
+    // Nothing paid to keep: the last charge failed, or the first never went through.
+    if (status === "past_due" || status === "unpaid" || status === "incomplete") return { kind: "end_now", subscriptionId: id };
+    return {
+      kind: "refuse", status: 409,
+      error: `This subscription is ${status}, so it cannot be cancelled from here. ` +
+        "Nothing has been changed. Please email support@fenceflowapp.com.",
+    };
+  }
+  if (wanted === "resume") {
+    if (!state.ending) return { kind: "report", answer: state };
+    if (SWAPPABLE.has(status)) return { kind: "resume", subscriptionId: id };
+    return {
+      kind: "refuse", status: 409,
+      error: `This subscription is ${status}, so it cannot be kept from here. Please email support@fenceflowapp.com.`,
+    };
+  }
+  return { kind: "refuse", status: 400, error: "Unknown request." };
+}
 
 /** Closes a checkout so it can no longer be paid. One that is already paid or
  *  expired cannot be closed, and that is not a failure. */
