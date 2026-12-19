@@ -385,6 +385,25 @@ class JobDetailViewModel(
         _remindPhotosMail.value = false
     }
 
+    /**
+     * The HOA letter (association's copy or the customer's), sent from here and
+     * not from the HOA card: the card is a LazyColumn item, and its own scope
+     * died with it when scrolled away or rotated (HoaLetterSender).
+     */
+    val hoaLetter = com.fenceestimator.app.cloud.HoaLetterSender(viewModelScope) { syncId, who ->
+        com.fenceestimator.app.cloud.HoaLetterApi.send(jobSyncId = syncId, recipient = who)
+    }
+
+    fun sendHoaLetter(jobSyncId: String, who: com.fenceestimator.app.cloud.HoaLetterApi.Recipient, shown: String): Boolean =
+        hoaLetter.start(jobSyncId, who, shown) {
+            // Only the association's own copy starts the wait for its answer;
+            // the customer's still has to be forwarded (the office leaves it too).
+            if (who == com.fenceestimator.app.cloud.HoaLetterApi.Recipient.HOA) update { j ->
+                if (j.hoaApprovalStatus == com.fenceestimator.app.data.HoaApprovalStatus.NOT_REQUIRED)
+                    j.copy(hoaApprovalStatus = com.fenceestimator.app.data.HoaApprovalStatus.PENDING) else j
+            }
+        }
+
     /** No: the job stays on the list, declined and visible. */
     fun dismissHideDeclined() {
         _offerToHideDeclined.value = false

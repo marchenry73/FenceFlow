@@ -3807,3 +3807,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-19 evening: a reminder to send the finished photos. Not live.** When you set a job to Completed on the phone, the "Email photos to the customer" window opens by itself once ("The job is finished. Send the customer their photos now?"), with "Later" to skip. A job finished from a crew phone or in the office does not ask anyone yet. Unit tests only, not seen on a phone.
   - **You need to:** nothing; it comes with the next app build. Clearing the photos from the cloud after they are sent is not built: it deletes customer photos, so it waits for your yes.
 
+- **2026-12-19 evening: review of the day's work; one fix. Not live.** Sending the HOA letter from the phone, then scrolling or turning the phone at once, lost the answer: the job did not move to "HOA pending", no "sent to" line showed, and the button was ready to send a second letter. The send now carries on whatever the screen does, and a second one cannot start while the first is out. The day's other work (templates, photos reminder, concrete limits, cancel my plan) was read again; no fault found. Unit tests only, not seen on a phone.
+  - **You need to:** nothing; it comes with the next app build.
+

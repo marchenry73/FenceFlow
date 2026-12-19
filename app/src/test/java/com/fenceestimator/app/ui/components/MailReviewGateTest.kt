@@ -276,8 +276,11 @@ class MailReviewGateTest {
         // The from-FenceFlow HOA button predates this work and sent on the
         // press. There is no body to edit -- hoa-letter composes the packet
         // and attaches the drawing -- but the press must still be asked for.
+        // The send itself runs in JobDetailViewModel (HoaLetterSender: the card
+        // is a LazyColumn item and its own scope died with it); HoaFields
+        // starts it through viewModel.sendHoaLetter, and only from there.
         val hoa = codeOf(block(src("ui/jobs/JobDetailBuildSections.kt"), "internal fun HoaFields("))
-        val sendAt = hoa.indexOf("HoaLetterApi.send(")
+        val sendAt = hoa.indexOf("viewModel.sendHoaLetter(")
         assertTrue("HoaFields must still send the packet", sendAt > 0)
         // Two buttons since the customer's copy (HoaLetterSendTest): each one
         // opens the confirmation for its own address, neither sends.
@@ -285,13 +288,25 @@ class MailReviewGateTest {
             val confirmAt = hoa.indexOf("hoaConfirming = HoaLetterApi.Recipient.$who")
             assertTrue("the $who button must open a confirmation rather than send", confirmAt > 0)
         }
-        assertEquals("the packet is sent from one place only", 1, Regex("HoaLetterApi\\.send\\(").findAll(hoa).count())
+        assertEquals("the packet is sent from one place only", 1, Regex("sendHoaLetter\\(").findAll(hoa).count())
+        assertEquals("HoaFields never calls hoa-letter itself", 0, Regex("HoaLetterApi\\.send\\(").findAll(hoa).count())
         // The send must sit inside the confirmation's own button, not in the
         // one on the screen.
         val confirm = block(hoa, "confirmButton = {")
         assertTrue(
             "the HOA send must be behind the confirmation's Send: $confirm",
-            "HoaLetterApi.send(" in codeOf(confirm)
+            "viewModel.sendHoaLetter(" in codeOf(confirm)
+        )
+        // And nothing else in the app reaches hoa-letter or starts a send.
+        val callers = mainSources()
+            .filter { (_, text) -> "HoaLetterApi.send(" in codeOf(text) || "sendHoaLetter(" in codeOf(text) }
+            .map { (path, _) -> path }
+            .sorted()
+        assertEquals(listOf("ui/jobs/JobDetailBuildSections.kt", "ui/jobs/JobDetailViewModel.kt"), callers)
+        assertEquals(
+            "the view model calls hoa-letter once",
+            1,
+            Regex("HoaLetterApi\\.send\\(").findAll(codeOf(src("ui/jobs/JobDetailViewModel.kt"))).count()
         )
     }
 

@@ -156,7 +156,6 @@ import com.fenceestimator.app.ui.components.label
 import com.fenceestimator.app.ui.components.labelRes
 import com.fenceestimator.app.ui.runs.FenceRunListViewModel
 import com.fenceestimator.app.ui.theme.Space
-import kotlinx.coroutines.launch
 import com.fenceestimator.app.cloud.CrashReporter
 import com.fenceestimator.app.cloud.JobMail
 import com.fenceestimator.app.cloud.CloudTime
@@ -834,9 +833,26 @@ internal fun HoaFields(job: Job, runs: List<FenceRun>, profile: BusinessProfile,
     // email so they can send it on themselves. One letter at a time, whichever
     // address it is for; HoaLetterSend holds the rules.
     val hoaSession by currentApp().session.state.collectAsState()
-    var hoaSendingTo by remember { mutableStateOf<HoaLetterApi.Recipient?>(null) }
+    // The send itself lives in the view model (HoaLetterSender): this card is a
+    // LazyColumn item, and a scope of its own died when it scrolled away.
+    val hoaState by viewModel.hoaLetter.state.collectAsState()
+    val hoaSendingTo = hoaState.sendingTo
     val hoaSending = hoaSendingTo != null
-    var hoaResult by remember { mutableStateOf<String?>(null) }
+    val hoaResult: String? = hoaState.done?.let { d ->
+        when (val r = d.result) {
+            is HoaLetterApi.Result.Sent -> {
+                val toCustomer = d.recipient == HoaLetterApi.Recipient.CUSTOMER
+                val line = stringResource(
+                    if (toCustomer) R.string.hoa_cust_sent else R.string.jd_hoa_sent_to,
+                    HoaLetterSend.sentTo(d.shown, r.to)
+                )
+                if (HoaLetterSend.wentElsewhere(d.shown, r.to))
+                    line + " " + stringResource(R.string.hoa_sent_elsewhere, d.shown)
+                else line
+            }
+            is HoaLetterApi.Result.Failed -> r.message
+        }
+    }
     // IT ASKS FIRST, like every other letter FenceFlow sends from this app.
     // This button used to send on the tap -- which was the one shape the
     // mail-app handoff never had, because the draft was the review. There is
@@ -844,9 +860,6 @@ internal fun HoaFields(job: Job, runs: List<FenceRun>, profile: BusinessProfile,
     // drawing, so what this step can honestly show is the address, what goes
     // with it, and a Send that has to be pressed.
     var hoaConfirming by remember { mutableStateOf<HoaLetterApi.Recipient?>(null) }
-    // Fully qualified, as the other two scopes in this file are: the file does
-    // not import androidx.compose.runtime.rememberCoroutineScope.
-    val hoaScope = androidx.compose.runtime.rememberCoroutineScope()
     hoaConfirming?.let { who ->
         val toCustomer = who == HoaLetterApi.Recipient.CUSTOMER
         val shown = (if (toCustomer) job.email else job.hoaEmail).trim()
@@ -857,31 +870,7 @@ internal fun HoaFields(job: Job, runs: List<FenceRun>, profile: BusinessProfile,
             confirmButton = {
                 Button(onClick = {
                     hoaConfirming = null
-                    hoaResult = null
-                    hoaSendingTo = who
-                    hoaScope.launch {
-                        val r = HoaLetterApi.send(jobSyncId = job.syncId, recipient = who)
-                        hoaSendingTo = null
-                        hoaResult = when (r) {
-                            is HoaLetterApi.Result.Sent -> {
-                                // Only the association's own copy starts the
-                                // wait for its answer; the customer's still has
-                                // to be forwarded (the office leaves it too).
-                                if (!toCustomer) viewModel.update { j ->
-                                    if (j.hoaApprovalStatus == HoaApprovalStatus.NOT_REQUIRED)
-                                        j.copy(hoaApprovalStatus = HoaApprovalStatus.PENDING) else j
-                                }
-                                val line = context.getString(
-                                    if (toCustomer) R.string.hoa_cust_sent else R.string.jd_hoa_sent_to,
-                                    HoaLetterSend.sentTo(shown, r.to)
-                                )
-                                if (HoaLetterSend.wentElsewhere(shown, r.to))
-                                    line + " " + context.getString(R.string.hoa_sent_elsewhere, shown)
-                                else line
-                            }
-                            is HoaLetterApi.Result.Failed -> r.message
-                        }
-                    }
+                    viewModel.sendHoaLetter(job.syncId, who, shown)
                 }) { Text(stringResource(R.string.mail_send_send)) }
             },
             dismissButton = {

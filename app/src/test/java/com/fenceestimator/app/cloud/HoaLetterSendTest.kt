@@ -56,7 +56,10 @@ class HoaLetterSendTest {
     fun `the screen sends the customer's copy and every new line is in english, spanish and french`() {
         val screen = source("app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailBuildSections.kt")
         assertTrue(screen.contains("hoaConfirming = HoaLetterApi.Recipient.CUSTOMER"))
-        assertTrue(screen.contains("HoaLetterApi.send(jobSyncId = job.syncId, recipient = who)"))
+        assertTrue(screen.contains("viewModel.sendHoaLetter(job.syncId, who, shown)"))
+        // The send runs in the view model (HoaLetterSenderTest), for whichever address was confirmed.
+        val vm = source("app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailViewModel.kt")
+        assertTrue(vm.contains("HoaLetterApi.send(jobSyncId = syncId, recipient = who)"))
         val names = Regex("""<string name="([a-z_]+)">""")
         val en = source("app/src/main/res/values/strings_hoa_customer.xml")
         val keys = names.findAll(en).map { it.groupValues[1] }.toSet()
