@@ -3786,4 +3786,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** nothing; it comes with the next app build.
 - **2026-12-19: concrete worked out from the hole (your ideas list, phone drawing 5). Not live.** On a fence side, under "Concrete bags/post", the new "Work it out from the hole" asks hole width and depth, the post, and the bag size (40/50/60/80 lb), and fills in the bags per post (10" x 30" hole, 4x4, 50 lb bags: 3.25). Post length and deeper gate posts are not done yet. Unit tests only; nobody has seen the window on a phone.
   - **You need to:** nothing extra; it comes with the next app build. Please look at the window on a phone, in Spanish too.
+- **2026-12-19: review of the last day's work. Not live.** Re-read the job copy, the fence-side sync change (database 63) and the concrete window as an outsider. No fault found in the sync or the copy. One fixed: absurdly large hole sizes in the concrete window could put "infinity" bags on a side; now refused. All app and website tests pass.
+  - **You need to:** nothing; it comes with the next app build.
 

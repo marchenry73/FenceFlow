@@ -81,7 +81,11 @@ object ConcreteFromHole {
         // Up to the next quarter. The small epsilon keeps a value that is a
         // quarter already (a float a hair over it) from jumping a whole step.
         val quarters = ceil(bags * 4 - 1e-9)
-        return Result.Bags((quarters / 4).toFloat(), cuFt)
+        val perPost = (quarters / 4).toFloat()
+        // Twenty-digit sizes overflow the Float the side keeps. The field
+        // refuses a value that is not finite; "Use" must not get one past it.
+        if (!perPost.isFinite() || !cuFt.isFinite()) return Result.BadSize
+        return Result.Bags(perPost, cuFt)
     }
 
     private fun Double.isUsable() = isFinite() && this > 0.0

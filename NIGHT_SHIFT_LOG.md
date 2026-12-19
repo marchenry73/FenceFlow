@@ -4510,3 +4510,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** ideas list, phone drawing 5, size S, no SQL. The field was a number the estimator had to know.
 - **Strongest argument against:** quarter-bag rounding per post buys a little extra on every post (3.07 -> 3.25 in the example); the job total was already rounded up to whole bags. Chosen because short is worse than over on site.
 - **Tests:** ConcreteFromHoleTest 8 (new code, so it cannot pass without it); full Android `testDebugUnitTest` exit 0; full website suite under the sandbox exit 0. Not run: lint, a phone.
+
+## 2026-12-19: independent review of 18-19 Dec (ConcreteFromHoleTest)
+- **Read:** c398122b (copy a job), c30d5378 (db 63, fence sides go up as a PATCH of what changed here), 1117bf70, 585cc3f5. For the sync: the server's BEFORE UPDATE touch trigger moves updated_at on a PATCH, so old phones and the website still see the change; tombstoned rows are in the push's compare as before; push then pull run in a row (pull first only on the promoted pass, which keeps the edits); every FenceRun writer goes through updateFenceRun or a fresh read in a transaction, so no screen can hand back a stale mark; SyncJson encodes defaults, so a column at its default is in the mark. No fault found there or in the copy.
+- **Fixed:** the concrete window's answer overflowed a Float to Infinity with sizes of about 20 digits, and "Use" wrote it straight into the side, past the field's non-finite check (Infinity breaks the estimate and the sync's JSON). Now a bad size.
+- **Strongest argument against:** nobody types 20 digits into a hole width; the fix guards a path rather than a habit. Cheap, and the codebase's rule is that no non-finite number reaches a side.
+- **Left:** a box in that window holding unreadable text keeps proposing from its last good value (it shows red, as every DraftNumberField does).
+- **Tests:** new case shown failing with the check taken out (9 run, 1 failed), passing with it; full Android `testDebugUnitTest` exit 0 before and after; full website suite under the sandbox 5428 pass, 0 fail, 130 skipped. Not run: lint, a phone.

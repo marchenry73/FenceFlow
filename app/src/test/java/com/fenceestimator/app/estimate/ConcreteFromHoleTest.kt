@@ -61,6 +61,17 @@ class ConcreteFromHoleTest {
     }
 
     @Test
+    fun `sizes so large the answer is no longer a number are refused, never handed to the side`() {
+        // 20 digits typed in each box: finite as a size, but the bags overflow
+        // a Float to Infinity, which the field itself would refuse and which
+        // neither the estimate nor the sync's JSON can carry.
+        val huge = 1e20f.toDouble()
+        assertEquals(Result.BadSize, ConcreteFromHole.bagsPerPost(huge, huge, fourByFour, 50))
+        // Large but real still works: a 4 ft wide, 10 ft deep pier.
+        assertTrue(ConcreteFromHole.bagsPerPost(48.0, 120.0, fourByFour, 80) is Result.Bags)
+    }
+
+    @Test
     fun `a post that does not fit the hole is said so`() {
         assertEquals(Result.PostFillsHole, ConcreteFromHole.bagsPerPost(4.0, 30.0, fourByFour, 50))
         // A 4.5 inch square post's corners do not fit a 6 inch hole (diagonal 6.36),

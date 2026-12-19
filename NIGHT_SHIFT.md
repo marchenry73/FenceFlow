@@ -38,6 +38,8 @@
 - [x] (ConcreteFromHoleTest, 19 Dec) App, fence side screen: "Work it out from the hole" proposes Concrete bags/post from hole width, depth, post shape and width, and bag size (ideas list, phone drawing 5). No SQL, no database change; needs an app build.
   - Limits: no gravel base taken off (a little over, the safe side); gate posts keep the engine's fixed concrete; the post sizes it starts from are typical ones per fence type, not the catalog's.
   - By eye, light and dark, 360px, en/es/fr: the text button under the two fields, and the window (two fields side by side, chips, long Spanish result line).
+- [x] (Review, 19 Dec) Independent review of everything since 18 Dec 11:00 (copy-job, db 63 fence-side PATCH sync, a286/a41, concrete from the hole). Read against the server's triggers (touch_updated_at moves the clock on a PATCH), tombstones, push/pull order, every FenceRun writer and the promoted pull-first pass: no fault found in the sync or the copy. Fixed: the concrete window could hand "Use" an Infinity (sizes of about 20 digits), skipping the field's own non-finite check; now refused as a bad size (ConcreteFromHoleTest).
+  - Left, small: in that window a box holding unreadable text (red) keeps proposing from its last good value, as every DraftNumberField does.
 - [x] (a286, a41, 19 Dec) The copy-job commit of 18 Dec left the full website suite red (that cycle ran 8 of its tests): its Spanish text said "puertas" for gates (now "portones", as everywhere else), and `JobCopy.plan` is a new writer of a job's scale, now in a41's pinned list and docs/FOOTAGE_DRIFT.md after checking it only sets the new copy's grid, from the copy button, never when a side is added.
 
 **1. Broken, or a risk**
