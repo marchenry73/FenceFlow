@@ -4495,4 +4495,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Found in review:** `TakeoffRefresher.pricingSignature` is the whole row minus bookkeeping, and the mark was in it, so a send or fetch that moved only the mark looked like a spec change to the drawing screen and re-priced over quantities typed on the Estimate screen. Added `cloudBase = null` there; TakeoffRefresherRulesTest (which exists to force this choice) lists it as not priced.
 - **Strongest argument against:** a schema bump for a sync improvement; two code paths for one table until every side has a mark. The unmarked path is the old one, unchanged.
 - **Seen failing first:** TakeoffRefresherRulesTest failed on the unclassified new column (full run, 1 of 2603). Not run with the signature fix taken out: that the "must not re-price" checks would fail without `cloudBase = null` is from reading `pricingSignature`, not from a run.
-- **Tests:** see the commit; a659 (every exported version migrates to the next, now 62 to 63) 3/3; a33 29 pass, 3 skipped (A33_KOTLIN, as before). Not run: lint, a phone, the PATCH against a server.
+- **Tests:** TwoPeopleOneFenceSideTest 14/14, TakeoffRefresherRulesTest 6/6, full Android `testDebugUnitTest` exit 0; a659 (every exported version migrates to the next, now 62 to 63) 3/3; a33 29 pass, 3 skipped (A33_KOTLIN, as before). The full website suite then had 2 failures, both from 18 Dec's copy-job commit (next entry). Not run: lint, a phone, the PATCH against a server.
+
+## 2026-12-19: the website suite green again after the copy-job commit (a286, a41)
+- **What:** `values-es/strings_job_copy.xml` "puertas" -> "portones" (a286: Spanish says portón for a gate). `ui/jobs/JobCopy.kt#plan` added to a41's pinned list of scale writers, with a paragraph in docs/FOOTAGE_DRIFT.md.
+- **Why:** the full offline suite failed on both; the 18 Dec cycle had run only the 8 tests reading the files it touched.
+- **Checked before pinning (a41 asks for it):** `JobCopy.plan` is called only from `JobDetailViewModel.copyJob`, and writes `gridExtentFt` on the new job it returns, never on the job being copied; nothing calls it when a side is added.
+- **Strongest argument against:** pinning a new writer is the guard's intended path, but it does widen the list; the check above is by reading, not by a run.
+- **Tests:** a41 + a286 19/19; full website suite under the sandbox exit 0 (dot reporter, no failure); Android `testDebugUnitTest` exit 0.

@@ -3,7 +3,7 @@
 <resources>
     <string name="jc_button">Copiar este trabajo</string>
     <string name="jc_title">¿Copiar este trabajo?</string>
-    <string name="jc_body">Un borrador nuevo con los mismos lados de cerca, puertas, tarifas y las líneas escritas a mano. Los materiales toman los precios de hoy. No se copian el cliente, el descuento, el depósito, las fechas, el equipo, las notas, las fotos ni las marcas del dibujo.</string>
+    <string name="jc_body">Un borrador nuevo con los mismos lados de cerca, portones, tarifas y las líneas escritas a mano. Los materiales toman los precios de hoy. No se copian el cliente, el descuento, el depósito, las fechas, el equipo, las notas, las fotos ni las marcas del dibujo.</string>
     <string name="jc_no_money">Los precios son los de su empresa, como en cualquier trabajo que usted empiece.</string>
     <string name="jc_unmeasured">Lados dibujados sobre una foto sin escala que no se copian: %1$d. Agréguelos en la copia.</string>
     <string name="jc_old_fence">La cerca vieja que se quita también se copia y se cobra. Desactívela en la copia si este patio no tiene una.</string>

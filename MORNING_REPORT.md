@@ -3782,4 +3782,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
   - **You need to:** nothing extra; it comes with the next app build. Please look at the window on a phone.
 - **2026-12-19: the office and a phone changing one fence side no longer undo each other. This fault is in the app today. Not live.** If the office ticked "old fence to tear down" on a side while a crew phone changed its height, whichever was saved later by the clock put the other's change back, and the price with it. The phone now sends only what it changed and keeps what the office changed. Phone database 63 (adds one column; nothing is removed). Unit tests only; nobody has seen it on a phone or against the server.
   - **You need to:** nothing extra; it comes with the next app build.
+- **2026-12-19: two test failures left by "Copy this job" fixed. Not live.** The Spanish copy window called gates "puertas"; it now says "portones" like the rest of the app. A footage guard test is told about the new place that sets a copied job's grid.
+  - **You need to:** nothing; it comes with the next app build.
 

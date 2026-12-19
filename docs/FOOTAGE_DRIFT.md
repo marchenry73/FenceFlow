@@ -105,6 +105,10 @@ footage changes together. It is a button, reached from the estimate screen, and 
 added. It is the only place outside the survey screen that rescales a drawing's meaning on purpose, and it is
 in the pinned list (6f).
 
+"Copy this job" (`JobCopy.plan`, 18 Dec) also writes a scale, the grid extent, but only on the NEW job it
+creates, from the copy button (`JobDetailViewModel.copyJob`). It never touches the job being copied, and nothing
+calls it when a side is added. Pinned in 6f too.
+
 ## 4. Three questions that separate A, B and C in a minute
 
 1. Did the number change **while drawing offline**? Yes means it is not A. No means A.

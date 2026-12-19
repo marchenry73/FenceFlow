@@ -1193,6 +1193,8 @@ const WRITERS_ANYWHERE = [
   "estimate/DrawingScale.kt#jobAfter",
   "ui/estimate/EstimateViewModel.kt#recalibrateFromRun",
   "ui/estimate/EstimateViewModel.kt#regenerateInternal",
+  // The grid of the NEW job a copy makes (copy button only); never the job a side is added to.
+  "ui/jobs/JobCopy.kt#plan",
   "ui/survey/SurveyViewModel.kt#applyCalibration",
   "ui/survey/SurveyViewModel.kt#clearSurveyImage",
   "ui/survey/SurveyViewModel.kt#ensureGridCalibration",
