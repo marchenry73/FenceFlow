@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -158,6 +159,7 @@ fun MailComposeScreen(start: ComposeStart, onBack: () -> Unit) {
                     PeopleField(stringResource(R.string.mail_cc_lbl), vm.cc, { vm.cc = it; showCopies = true }, vm.people, on)
                     PeopleField(stringResource(R.string.mail_bcc_lbl), vm.bcc, { vm.bcc = it; showCopies = true }, vm.people, on)
                 } else TextButton(onClick = { showCopies = true }) { Text(stringResource(R.string.mail_show_cc_btn)) }
+                if (vm.templates.isNotEmpty()) TemplatePicker(vm, on)
                 OutlinedTextField(
                     value = vm.subject, onValueChange = { vm.subject = it.take(MailText.MAX_SUBJECT) }, enabled = on,
                     label = { Text(stringResource(R.string.mail_subject_lbl)) }, singleLine = true,
@@ -238,6 +240,39 @@ private fun FromField(vm: MailComposeViewModel, senders: MailSenders, enabled: B
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             choices.forEach { id -> DropdownMenuItem(text = { Text(label(id)) }, onClick = { vm.from = id; open = false }) }
+        }
+    }
+}
+
+/**
+ * The office's templates (Settings → Mail templates there). Shown only when the
+ * company has one: a picker with nothing in it is a button that does nothing.
+ */
+@Composable
+private fun TemplatePicker(vm: MailComposeViewModel, enabled: Boolean) {
+    var open by remember { mutableStateOf(false) }
+    val dates = remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM) }
+    Column {
+        Box {
+            OutlinedButton(
+                onClick = { open = true }, enabled = enabled && !vm.templating,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) { Text(stringResource(R.string.mail_tpl_btn) + "  ▾", maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                vm.templates.forEach { t ->
+                    DropdownMenuItem(
+                        text = { Text(MailText.oneLine(t.name), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        onClick = { open = false; vm.useTemplate(t) { dates.format(java.util.Date(it)) } }
+                    )
+                }
+            }
+        }
+        vm.templateMissing?.let { missing ->
+            Note(
+                if (missing.isEmpty()) stringResource(R.string.mail_tpl_filled)
+                else stringResource(R.string.mail_tpl_missing, missing.joinToString(", ") { "{{$it}}" }),
+                bad = missing.isNotEmpty()
+            )
         }
     }
 }

@@ -56,6 +56,10 @@
 - [x] (ConcreteFromHoleTest, 19 Dec 05:50) Concrete window: a hole wider than 48 in or deeper than 144 in is refused with its own red line ("That is not a post hole", en/es/fr, limits in the text) instead of proposing hundreds of bags; a hole that takes any concrete is proposed as at least a quarter bag, never 0. No SQL; needs an app build.
   - Assumption: 48 in / 12 ft are the limits (a 4 ft pier; deeper than any US frost line). Owner may change the two constants.
   - By eye, light and dark, 360px, en/es/fr: the new red line (long Spanish) in the window.
+- [x] (MailTemplatesTest, 19 Dec evening) App, company email, writing a letter: "Use a template" lists the company's templates (written in the office's Settings → Mail templates) and fills them by the office's rules: the same seven placeholders (a test holds the list to mail-render.mjs), the subject only when none is written, the body above what is typed, an unfilled one left standing and named in red ("Still to fill in: ..."), Send's existing refusal-once over it. Facts: the letter's job on the phone (name, address, booked day), its total as the cloud holds it (`contract_total`, as the office reads it), the business name and phone. Hidden when the company has no template or the read fails. en/es/fr are the office's words (tested). No SQL, no server change; needs an app build.
+  - Limits: templates are written and edited only in the office. A job not yet in the cloud has no {{quote_total}} (named as missing). Unlike the office, a subject that is kept is not checked for gaps it never got.
+  - By eye, light and dark, 360px, en/es/fr: the "Use a template ▾" button between Cc and Subject, its menu with a long name, the red "still to fill in" line.
+- [x] (a615) Ran again 19 Dec 16:10 under the sandbox: 16/16. Still not reproduced.
 - [x] (a286, a41, 19 Dec) The copy-job commit of 18 Dec left the full website suite red (that cycle ran 8 of its tests): its Spanish text said "puertas" for gates (now "portones", as everywhere else), and `JobCopy.plan` is a new writer of a job's scale, now in a41's pinned list and docs/FOOTAGE_DRIFT.md after checking it only sets the new copy's grid, from the copy button, never when a side is added.
 
 **1. Broken, or a risk**
@@ -71,10 +75,11 @@
 - [ ] Charge the saved card by itself when a job is finished: no screen sets it, the customer is not asked. Needs the owner's consent wording.
 - [ ] App: Google sign-in. Needs the owner's Google set-up.
 - [x] Change down or cancel a FenceFlow plan yourself (a694, 19 Dec night; changing down already worked).
-- [ ] Clock-in tied to the place.
 - [x] App: email finished photos (19 Dec, PhotosEmailTest). (The homeowner's copy of the association letter: done 19 Dec night, HoaLetterSendTest.) Still open from the same wish: a reminder when the job is done, and clearing the photos from the cloud afterwards.
 - [x] App: feet per hour in the reports (18 Dec, FeetPerCrewHourTest).
-- [ ] App: mail templates. Staff admin on the phone: special price, remove a company.
+- [x] App: mail templates (19 Dec evening, MailTemplatesTest; using them; writing them stays in the office).
+- [ ] Staff admin on the phone: special price, remove a company.
+- [ ] Clock-in tied to the place: needs the owner's yes first (a location permission, a people risk, SQL); see COMPETITIVE_FEATURE_MATRIX.md #6 for the shape (a stamp at clock in and out, a company setting, never a trail).
 - [ ] Customer signature at the opening walkthrough; a change order signed from a link (only on the phone today).
 - [ ] Owner's ideas list (below): office 6 (schedule by crew, visit appointments), 7 (jobs over separate days), 12; staff admin 1 to 6; quote page 1, 3, 4, 5, 7, 8; phone drawing 3 to 16; phone business 7 to 12. Next by value and size: a change order signed from a link, contract terms reaching the office (needs the owner's yes and SQL). (Copy a job on the phone: done 18 Dec, JobCopyTest.)
 - [ ] Five more languages; scanned supplier PDFs; replies and attachments sent later. (o)

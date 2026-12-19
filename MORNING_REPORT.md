@@ -3801,3 +3801,6 @@ Automated overnight improvements made on branch `night-shift-2026-12-10`.
 - **2026-12-19 night: the phone's "Work it out from the hole" refuses a hole that is not a post hole. Not live.** Typing feet as inches or an extra zero (a 100" hole) proposed hundreds of bags a post; holes wider than 48 in or deeper than 12 ft now get a red "That is not a post hole" line (en/es/fr), and a tiny hole is never proposed as 0 bags. Unit tests only, not seen on a phone.
   - **You need to:** nothing; it comes with the next app build. Say if 48 in / 12 ft are the wrong limits.
 
+- **2026-12-19 evening: the phone can use your email templates. Not live.** When writing a company email on the phone, "Use a template" lists the templates made in the office's Settings and fills in the customer's name, address, job date, total and your business name and phone, as the office does. Anything it cannot fill stays visible and is named in red. Unit tests only, not seen on a phone.
+  - **You need to:** nothing; it comes with the next app build. Clock-in tied to the place waits for your yes: it needs the phone's location permission and a choice about tracking the crew.
+

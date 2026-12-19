@@ -308,6 +308,26 @@ object MailApi {
             .map { MailText.Written(it.toList + it.ccList, it.sentAt.orEmpty()) }
     } as? MailResult.Ok)?.value.orEmpty()
 
+    /**
+     * The company's templates, read fresh for each letter: one edited in the
+     * office is the one the next letter uses. None, or no answer, is no picker.
+     */
+    suspend fun templates(): List<MailTemplate> = (ask {
+        SupabaseModule.client.postgrest.from("mail_templates").select(Columns.raw("id, name, subject, body")) {
+            order("name", Order.ASCENDING)
+        }.decodeList<MailTemplate>()
+    } as? MailResult.Ok)?.value.orEmpty()
+
+    @Serializable
+    private data class JobTotal(@SerialName("contract_total") val contractTotal: Double? = null)
+
+    /** The job's total as the office shows it ({{quote_total}}). Null when there is none or no answer. */
+    suspend fun jobTotal(syncId: String): Double? = (ask {
+        SupabaseModule.client.postgrest.from("jobs").select(Columns.raw("contract_total")) {
+            filter { eq("sync_id", syncId) }
+        }.decodeList<JobTotal>().firstOrNull()?.contractTotal
+    } as? MailResult.Ok)?.value
+
     suspend fun setStarred(thread: String, on: Boolean): MailResult<Unit> = ask {
         SupabaseModule.client.postgrest.rpc("mail_set_starred", buildJsonObject {
             put("p_thread", thread); put("p_starred", on)

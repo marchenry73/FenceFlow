@@ -17,6 +17,8 @@ import com.fenceestimator.app.cloud.MailOpened
 import com.fenceestimator.app.cloud.MailPerson
 import com.fenceestimator.app.cloud.MailResult
 import com.fenceestimator.app.cloud.MailSenders
+import com.fenceestimator.app.cloud.MailTemplate
+import com.fenceestimator.app.cloud.MailTemplates
 import com.fenceestimator.app.cloud.MailText
 import com.fenceestimator.app.cloud.MailThread
 import com.fenceestimator.app.cloud.MailThreadMeta
@@ -25,6 +27,7 @@ import com.fenceestimator.app.cloud.ImageCompressor
 import com.fenceestimator.app.cloud.PhotosEmail
 import com.fenceestimator.app.data.JobPhoto
 import com.fenceestimator.app.data.statusOnceQuoteSent
+import com.fenceestimator.app.ui.components.asMoney
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -280,6 +283,12 @@ class MailComposeViewModel(
     var isReply by mutableStateOf(start.kind.startsWith("reply")); private set
     var isForward by mutableStateOf(start.kind == "forward"); private set
     var jobSyncId by mutableStateOf(start.jobSyncId); private set
+    /** The office's templates. Empty means no picker. */
+    var templates by mutableStateOf<List<MailTemplate>>(emptyList()); private set
+    /** Null before any template; after one, the placeholders still standing (empty: all filled). */
+    var templateMissing by mutableStateOf<List<String>?>(null); private set
+    /** A template is being filled in (the job's total is asked for). */
+    var templating by mutableStateOf(false); private set
 
     private var replyTo: String? = null
     private var forwardOf: String? = null
@@ -337,6 +346,41 @@ class MailComposeViewModel(
         loading = false
         val customers = app.repository.observeJobs().first().map { MailPerson(it.customerName, it.email) }
         people = MailText.addressBook(MailApi.written(), customers, s?.own.orEmpty(), s?.replyDomain)
+        if (cannotOpen == null) templates = MailApi.templates()
+    }
+
+    /**
+     * Puts [t] on the letter, filled from the letter's job and the company.
+     * [dateText] writes the job's day as the person reads dates.
+     */
+    fun useTemplate(t: MailTemplate, dateText: (Long) -> String) {
+        if (sending || loading || templating) return
+        templating = true
+        viewModelScope.launch {
+            try {
+                val job = jobSyncId.takeIf { it.isNotBlank() }
+                    ?.let { id -> app.repository.getAllJobs().firstOrNull { it.syncId == id } }
+                val total = job?.let { MailApi.jobTotal(it.syncId) }
+                val profile = app.settingsStore.profile.first()
+                val facts = MailTemplates.Facts(
+                    customerName = job?.customerName,
+                    companyName = profile.businessName,
+                    companyPhone = profile.phone,
+                    jobAddress = job?.address,
+                    jobDate = job?.scheduledDate?.let(dateText),
+                    quoteTotal = total?.asMoney()
+                )
+                // Send was pressed meanwhile: the letter on its way is the one on screen.
+                if (sending) return@launch
+                // What is on screen now, not at the press: words typed meanwhile stay.
+                val done = MailTemplates.apply(t, facts, subject, body)
+                subject = done.subject
+                body = done.body
+                templateMissing = done.missing
+            } finally {
+                templating = false
+            }
+        }
     }
 
     /** Puts a saved letter back on screen. Answers the sender it was started with. */

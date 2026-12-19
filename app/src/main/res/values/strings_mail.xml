@@ -98,6 +98,9 @@
     <string name="mail_to_lbl">To</string>
     <string name="mail_to_prefix">To:</string>
     <string name="mail_too_large_here">This message is too large to open here. Open it in your mailbox.</string>
+    <string name="mail_tpl_btn">Use a template</string>
+    <string name="mail_tpl_filled">Template filled in.</string>
+    <string name="mail_tpl_missing">Still to fill in: %1$s</string>
     <string name="mail_too_many_recipients">At most %1$s recipients.</string>
     <string name="mail_truncated_note">This message is very long; FenceFlowApp shows the first part.</string>
     <string name="mail_unavailable_disconnected">This mailbox was disconnected before this message was opened, so FenceFlowApp has no copy of it.</string>

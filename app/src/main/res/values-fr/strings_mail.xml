@@ -98,6 +98,9 @@
     <string name="mail_to_lbl">À</string>
     <string name="mail_to_prefix">À :</string>
     <string name="mail_too_large_here">Ce message est trop volumineux pour être ouvert ici. Ouvrez-le dans votre boîte mail.</string>
+    <string name="mail_tpl_btn">Utiliser un modèle</string>
+    <string name="mail_tpl_filled">Modèle complété.</string>
+    <string name="mail_tpl_missing">Reste à compléter : %1$s</string>
     <string name="mail_too_many_recipients">%1$s destinataires au maximum.</string>
     <string name="mail_truncated_note">Ce message est très long ; FenceFlowApp en affiche le début.</string>
     <string name="mail_unavailable_disconnected">Cette boîte a été déconnectée avant l’ouverture de ce message, FenceFlowApp n’en a donc pas de copie.</string>
