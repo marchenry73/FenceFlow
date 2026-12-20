@@ -4615,3 +4615,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** the open priority-1 item from review 5 (a stale phone rewrites signed terms, now ordinary with link signing).
 - **Strongest argument against:** untested SQL on a money table. It is not applied, quiet (never refuses a batch), and only ever puts back the stored values; the owner's session must run the checks first.
 - **Tests:** a698 4/4 (shape only). Not run: the trigger itself, anywhere.
+
+## 2026-12-19 22:25: the phone keeps a signed change order's terms (SignedChangeOrderTermsTest)
+- **What:** EntitySync's table-door change-order push reads the cloud's signed copies of the orders it holds unsigned and sends those with the signed terms (`keepSignedTerms`, `signedInCloud`); orders this phone voided on purpose keep their edit. The office was already guarded (`signed_at is null` on its update).
+- **Why:** the same priority-1 item as r121, closed on the phone without waiting for SQL.
+- **Strongest argument against:** one more read per push pass with pending orders, and a failed read now fails the change-order step (it retries; better than sending unchecked). A signature landing between the read and the upsert still slips through: r121 covers that.
+- **Tests:** SignedChangeOrderTermsTest 6/6 (does not compile without the fix), ChangeOrderPushQueueTest, full `./gradlew testDebugUnitTest` pass. Not run: against a server or on a phone.
