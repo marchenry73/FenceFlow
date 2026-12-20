@@ -31,8 +31,22 @@ The owner said, 20 Dec evening: work mostly on FenceFlow, do extraordinary work,
 - A8 - Warranty certificate attached to the finished-photos email (JobPhotosMail.kt, PdfExporter.kt); check where warranty text lives first.
 - Later, needs the owner (SQL / deploy): A2 trust block on the quote (years, insured, warranty, review link), A3 "What you are agreeing to" before signing, A4 Good/Better/Best (piece 1 page-only against a stand-in payload is allowed tonight), R3 office sidebar 16 -> 13 tabs (Billing, Automation, Trash under Settings), R4 Pipeline and Production as views inside Jobs.
 
-### Do NOT build tonight
-More sync / change-order work; anything with money or an outside service (texting, tap-to-pay, financing, QuickBooks, saved-card charge, weather); location-tied clock-in; clearing cloud photos; phone DB 64; 3D/4K studio, iPhone app, staff-admin extras; changing what live companies see by default without a before/after for the owner.
+### OWNER'S ANSWER, 20 Dec 18:20 (this overrides the "Do NOT build" list and the rules above where they differ)
+He read the plan and said: build ALL of it, every item including the "needs the owner" ones, AND location-tracked clock-in. He wants to SEE each one (emulator / dev website) before anything is deployed.
+- Still nothing goes live: no live SQL, no function deploy, no app release, no push to main. "Needs the owner" items are now built in full on this branch: page + edge function code + SQL file (next rNNN, written and tested locally, NOT run), with tests.
+- Order: the ten above first, then LOCATION CLOCK-IN (below), then A1, A2, A3, A4 (all pieces), R3, R4, S3 pieces 2-3, then P2, P3, S5, A7, A8.
+- Phone database version 64 is now allowed, ONLY for location clock-in, with a Room migration 63->64 and a migration test (fresh 64 must equal upgraded 63; rows kept), like the 62->63 check.
+- Money / outside-service items (texting, tap-to-pay, financing, QuickBooks, saved-card charge, weather) are still last and only as switched-off prototypes with no keys, no accounts created, no live calls; tell the owner what each would need.
+
+### LOCATION CLOCK-IN (owner asked, 20 Dec) - build after item 10
+Goal: the office knows each clock-in/out happened at the job site, without tracking people all day.
+- A location stamp at clock IN and clock OUT only (one fix each, foreground, ACCESS_FINE_LOCATION + COARSE; NO background location, no continuous tracking, nothing between punches). If the fix is refused or unavailable, the punch still saves, marked "no location".
+- Distance from the job site, using the job's own coordinates if the drawing/map has them (check what the job stores first; do NOT send addresses to a new outside geocoder). Over a company-set radius (default 500 ft) = "away from the job" flag.
+- Company setting "Record location at clock in/out", OFF by default; owner/office can turn it on. When on, crew see one plain line before their first punch saying exactly what is recorded and when; the Android permission prompt follows.
+- Office/owner see it in Hours To Approve (phone) and the office hours/timesheet view (website): "at the job", "820 ft away", or "no location", with a map link. Crew can see their own stamps.
+- Data: phone DB 64 (time-entry table gains lat, lng, accuracyM, distanceFt, nullable); SQL file for the cloud columns + company setting (written, not run); sync carries the new fields; old app versions must keep working (nullable columns, ignored when absent).
+- Tests: distance math, radius flag, setting off = no location request, refused permission = punch saved, migration 63->64, sync round-trip. "See it on screen": emulator with a mocked location (adb emu geo fix) near and far from a demo job.
+- Mind the privacy rule: location is personal data. Keep it to the two punches, show it only to the company's owner/office and the crew member, and say it in the privacy page draft (website/privacy.html, not pushed).
 
 ## Inventory 2026-12-20 (read this first)
 
