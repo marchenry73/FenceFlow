@@ -7,7 +7,7 @@
  * nobody schedules a fence install from a calendar widget, they schedule a
  * site visit after a human calls back.
  *
- *   POST ?c=<leads_token>   {name, phone, email, address, notes, fenceType?, feet?}
+ *   POST ?c=<leads_token>   {name, phone, email, address, notes, fenceType?, feet?, visitDay?, visitTime?}
  *   GET  ?c=<leads_token>[&type=WOOD&feet=120]   -> {types, estimate}
  *   GET  ?c=<leads_token>&who=1   -> the same, with company: {name, logoUrl}
  *
@@ -80,6 +80,40 @@ function estimateFor(p: LeadPricing, type: string, feet: number | null): PriceRa
   const step = (v: number) => v < 1_000 ? 50 : v < 10_000 ? 100 : v < 100_000 ? 500 : 1_000;
   const out = { low: Math.floor(low / step(low)) * step(low), high: Math.ceil(high / step(high)) * step(high) };
   return out.low > 0 ? out : null;
+}
+
+// ---------------------------------------------------------------------------
+// WHEN SHE COULD SHOW SOMEBODY THE YARD (owner's ideas list, quote page 7).
+//
+// A wish, not a booking: the company still calls back to set the visit, so it
+// goes into the lead's notes as one line and books nothing. The page offers
+// "any day" or one of the next 14 days (her own calendar), and a part of the
+// day. Anything else is dropped without a word: a lead is never refused over
+// a preference. The window is a little wider than the page's, for her clock
+// against this one.
+// ---------------------------------------------------------------------------
+const VISIT_TIMES: Record<string, string> = { MORNING: "morning", AFTERNOON: "afternoon", EVENING: "evening" };
+const VISIT_DAYS_AHEAD = 21;
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+  "October", "November", "December"];
+
+/** "Best time for a visit: ..." or null when she picked nothing usable. */
+function visitLine(day: unknown, time: unknown, now: number): string | null {
+  const t = Object.hasOwn(VISIT_TIMES, String(time ?? "")) ? VISIT_TIMES[String(time)] : null;
+  let d: string | null = null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day ?? "").trim());
+  if (m) {
+    const at = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    const real = at.getUTCFullYear() === +m[1] && at.getUTCMonth() === +m[2] - 1 && at.getUTCDate() === +m[3];
+    const today = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
+    const ahead = (at.getTime() - today) / 86_400_000;
+    if (real && ahead >= -1 && ahead <= VISIT_DAYS_AHEAD) {
+      d = `${WEEKDAYS[at.getUTCDay()]}, ${MONTHS[at.getUTCMonth()]} ${at.getUTCDate()}`;
+    }
+  }
+  if (!d && !t) return null;
+  return `Best time for a visit: ${d ?? "any day"}, ${t ? "in the " + t : "any time"}.`;
 }
 
 const feetFrom = (v: unknown): number | null => {
@@ -263,7 +297,7 @@ Deno.serve(async (req) => {
   } else if (feet) {
     picked.push(`About ${feet} ft.`);
   }
-  const said = [notes, ...picked].filter(Boolean).join("\n");
+  const said = [notes, ...picked, visitLine(body.visitDay, body.visitTime, Date.now())].filter(Boolean).join("\n");
 
   const { error } = await admin.from("jobs").insert({
     company_id: co.id,

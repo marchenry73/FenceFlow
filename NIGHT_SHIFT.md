@@ -4,7 +4,7 @@
 
 **State at the start** (db3fc011, branch night-shift-2026-12-20, tree clean)
 - LIVE is unchanged since the 18 Dec handoff: website from main, SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`), app 1.1573 (every company since 17 Dec evening; phone database 62 released). Everything from 18 and 19 Dec on this branch is NOT live (office close rate, cancel my plan, change orders signed from the link, phone database 63 and all phone work). Order when the owner says yes: `create-checkout-session`, then `quote-view`, then the website, then an app build.
-- **Next free: test a701, SQL r122, phone database 64.** (a700 used 20 Dec: a signed change order emailed to the customer.)
+- **Next free: test a702, SQL r122, phone database 64.** (a701 used 20 Dec: get-a-quote asks when to visit.) (a700 used 20 Dec: a signed change order emailed to the customer.)
 - The owner's history file still ends at 12 Dec; the requests since then are the ideas list (below, "Owner's ideas list"), which counts as asked for.
 
 **Measured tonight, before any change**
@@ -26,7 +26,9 @@
 - Design question (no change): a phone voiding a signature by editing clears a newer quote-link signature made before it synced; the clear request is the phone's decision and is sent on purpose.
 
 **2. Asked for, not finished** (checked against the code 18 and 19 Dec; unchanged tonight)
-- [ ] Ideas list, open: office 6 (schedule by crew, visit appointments), 7 (jobs over separate days), 12 (expenses, tax report, commission...); staff admin 1 to 6; quote page 1, 3, 4, 5, 7, 8; phone drawing 3, 4, 6 to 13, 15; phone business 7 to 12.
+- [x] (a701, 20 Dec) **Get-a-quote asks when they could visit** (ideas list, quote page 7). Two optional selects on lead.html: "Best day for a visit" (any day, or her next 14 days named in her language) and "Best time of day" (any, morning, afternoon, evening), with "They'll call you to confirm the time." lead-intake checks both again (a real date from yesterday to 21 days ahead on its UTC calendar, a part of the day from its own list) and adds one English line to the new lead's notes: "Best time for a visit: Tuesday, December 22, in the morning." Anything else is dropped silently; a lead is never refused over it. Books nothing (no appointment field exists; office 6). No SQL. **Deploy `lead-intake`, then the website** (an old function ignores the two fields: the wish is lost, the lead is not).
+  - By eye, 360px and desktop, en/es/fr: the two selects and hint between the fence box and "What are you looking for?" (long French day names). The page has no dark mode (already on the polish list).
+- [ ] Ideas list, open: office 6 (schedule by crew, visit appointments), 7 (jobs over separate days), 12 (expenses, tax report, commission...); staff admin 1 to 6; quote page 1, 3, 4, 5, 8; phone drawing 3, 4, 6 to 13, 15; phone business 7 to 12.
 - [x] (a700 + a55 section 10, 20 Dec) **The customer gets a copy by email of a change order signed from the link.** quote-view, on the press that lands the signature, calls `quote-approval-email` with `change_order_id` (same door, same `quote_approval_emails` ledger, same FenceFlowApp mail path, Sent view and office push). Letter: `buildChangeOrderEmail` (en/es/fr; the work, extra feet, the charge, the signed date, the price now and left to pay; never material cost or deposit). Key `changeOrderKey(order, signed_at)`: one copy per signature, a re-signed order gets a new one; the contract's key untouched. Refused 409 `not_signed` for an unsigned, removed, in-price or other job's order. Failures are recorded and pushed in the order's own words ("Change order email NOT sent"). The page now sends its language; the answer carries `copyEmail` (not shown on the page, as the contract's state is not either). No SQL. **Deploy `quote-approval-email` FIRST, then `quote-view`** (an old sender ignores `change_order_id` and would treat the call as the contract, whose total has moved: a second contract email). Not run: Deno type check, a real send.
   - Limits: an order signed on a phone sends no copy (nobody calls it from the phone). The sign request can wait up to 8 s for the mail answer, as an approval does.
 - [ ] Contract terms reaching the office (owner's yes and SQL); clearing photos from the cloud after sending (owner's yes).
@@ -460,7 +462,7 @@ Homeowner quote page and public pages
 - [ ] 4 Real PDF with the drawing; Approve/Pay bar on phones; expected start window. S-M
 - [ ] 5 Photos of past work / colour samples. M
 - SKIP 6 Financing.
-- [ ] 7 Get-a-quote: pick a visit time. S (company name and logo, bot trap: done, a683)
+- [x] 7 (a701) Get-a-quote: pick a visit time (a wish in the lead's notes, not a booking). S (company name and logo, bot trap: done, a683)
 - [ ] 8 Homepage: structured data, FAQ, sitemap, plan comparison. S-M (yearly price: SKIP)
 - SKIP 9 Switching on Google sign-in.
 - SKIP 10 iPhone app.

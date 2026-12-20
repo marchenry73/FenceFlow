@@ -56,6 +56,7 @@
         background:var(--paper);font-size:14px;line-height:1.45}
   .range b{display:block;font-size:20px;margin:2px 0 4px}
   .range[hidden],#fenceBox[hidden],.range b[hidden]{display:none}
+  .hint{font-size:13px;color:var(--muted);margin-top:6px}
   .btn{display:block;width:100%;background:var(--cta);color:var(--on-cta);border:none;
        padding:14px;border-radius:9px;font-weight:700;font-size:16px;cursor:pointer;margin-top:16px}
   .btn:hover{background:var(--cta-hover)}
@@ -100,6 +101,13 @@
         <span id="rangeHead"></span><b id="rangeFigures"></b><span id="rangeNote"></span>
       </div>
     </div>
+    <!-- A wish for the visit, not a booking: it goes into the request's notes
+         and the company still calls to set it (lead-intake's visitLine). -->
+    <label for="f_vday" data-t="visitDay">Best day for a visit</label>
+    <select id="f_vday"></select>
+    <label for="f_vtime" data-t="visitTime">Best time of day</label>
+    <select id="f_vtime"></select>
+    <div class="hint" data-t="visitHint">They'll call you to confirm the time.</div>
     <label data-t="want">What are you looking for?</label>
     <textarea id="f_notes" placeholder="Around 120 ft of wood privacy fence, one gate…" data-t="wantPh"></textarea>
     <!-- For scripts only: off the screen, out of the tab order and hidden from
@@ -132,6 +140,9 @@ const L = {
     rangeNone: 'We can’t give a rough price for this one here. Send your request and you’ll get a real price.',
     type_VINYL: 'Vinyl', type_WOOD: 'Wood', type_CHAIN_LINK: 'Chain link', type_ALUMINUM: 'Aluminum',
     type_ORNAMENTAL_IRON: 'Ornamental iron', type_SPLIT_RAIL: 'Split rail', type_COMPOSITE: 'Composite',
+    visitDay: 'Best day for a visit', visitAnyDay: 'Any day', visitTime: 'Best time of day', visitAnyTime: 'Any time',
+    visit_MORNING: 'Morning', visit_AFTERNOON: 'Afternoon', visit_EVENING: 'Evening',
+    visitHint: 'They’ll call you to confirm the time.',
     submit: 'Request my quote',
     thanks: 'Got it — ',
     thanksTail: ' will call you back to set up your free quote. Thank you!',
@@ -160,6 +171,9 @@ const L = {
     rangeNone: 'Aquí no podemos darle un precio aproximado para esta cerca. Envíe su solicitud y le daremos un precio real.',
     type_VINYL: 'Vinilo', type_WOOD: 'Madera', type_CHAIN_LINK: 'Malla ciclónica', type_ALUMINUM: 'Aluminio',
     type_ORNAMENTAL_IRON: 'Hierro ornamental', type_SPLIT_RAIL: 'Riel partido', type_COMPOSITE: 'Compuesto',
+    visitDay: 'Mejor día para una visita', visitAnyDay: 'Cualquier día', visitTime: 'Mejor hora del día', visitAnyTime: 'Cualquier hora',
+    visit_MORNING: 'Por la mañana', visit_AFTERNOON: 'Por la tarde', visit_EVENING: 'Al anochecer',
+    visitHint: 'Le llamarán para confirmar la hora.',
     submit: 'Pedir mi presupuesto',
     thanks: 'Recibido — ',
     thanksTail: ' le llamará para concretar su presupuesto gratis. ¡Gracias!',
@@ -188,6 +202,9 @@ const L = {
     rangeNone: 'Nous ne pouvons pas donner ici de prix approximatif pour cette clôture. Envoyez votre demande et vous recevrez un vrai prix.',
     type_VINYL: 'Vinyle', type_WOOD: 'Bois', type_CHAIN_LINK: 'Grillage', type_ALUMINUM: 'Aluminium',
     type_ORNAMENTAL_IRON: 'Fer ornemental', type_SPLIT_RAIL: 'Clôture à lisses', type_COMPOSITE: 'Composite',
+    visitDay: 'Meilleur jour pour une visite', visitAnyDay: 'N’importe quel jour', visitTime: 'Meilleur moment de la journée', visitAnyTime: 'N’importe quand',
+    visit_MORNING: 'Le matin', visit_AFTERNOON: 'L’après-midi', visit_EVENING: 'En fin de journée',
+    visitHint: 'On vous appellera pour confirmer l’heure.',
     submit: 'Demander mon devis',
     thanks: 'Bien reçu — ',
     thanksTail: ' vous rappellera pour organiser votre devis gratuit. Merci !',
@@ -352,6 +369,31 @@ function rangeChanged(){
     $('range').hidden=false;
   },400);
 }
+// WHEN SHE COULD SHOW THEM THE YARD. Her own next 14 days, named in her
+// language; the value is her calendar day (YYYY-MM-DD), which lead-intake
+// checks again and writes into the request's notes. Both may stay "any".
+const VISIT_DAYS=14;
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function visitDays(now){
+  const out=[];
+  for(let i=0;i<VISIT_DAYS;i++){
+    const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);
+    let label;
+    try{ label=d.toLocaleDateString(LANG,{weekday:'long',month:'long',day:'numeric'}); }
+    catch(e){ label=ymd(d); }
+    out.push({value:ymd(d),label:label.charAt(0).toUpperCase()+label.slice(1)});
+  }
+  return out;
+}
+function fillVisit(now){
+  const add=(sel,value,text)=>{ const o=document.createElement('option'); o.value=value; o.textContent=text; sel.appendChild(o); };
+  add($('f_vday'),'',tr('visitAnyDay'));
+  visitDays(now).forEach(d=>add($('f_vday'),d.value,d.label));
+  add($('f_vtime'),'',tr('visitAnyTime'));
+  ['MORNING','AFTERNOON','EVENING'].forEach(t=>add($('f_vtime'),t,tr('visit_'+t)));
+}
+fillVisit(new Date());
+
 $('f_type').addEventListener('change',rangeChanged);
 $('f_feet').addEventListener('input',rangeChanged);
 loadFenceTypes();
@@ -369,7 +411,8 @@ $('form').addEventListener('submit', async e=>{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({name:$('f_name').value,phone:$('f_phone').value,
         email:$('f_email').value,address:$('f_addr').value,notes:$('f_notes').value,
-        fenceType:$('f_type').value,feet:$('f_feet').value,extra:$('f_extra').value})});
+        fenceType:$('f_type').value,feet:$('f_feet').value,
+        visitDay:$('f_vday').value,visitTime:$('f_vtime').value,extra:$('f_extra').value})});
     const j=await r.json().catch(()=>({}));
     // Filled in by her browser, not by her: the next press goes through.
     if(j.code==='again') $('f_extra').value='';
