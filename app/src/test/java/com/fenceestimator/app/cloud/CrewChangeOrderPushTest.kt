@@ -1,6 +1,7 @@
 package com.fenceestimator.app.cloud
 
 import com.fenceestimator.app.data.ChangeOrder
+import com.fenceestimator.app.data.signedFor
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -220,9 +221,14 @@ class CrewChangeOrderPushTest {
         // This phone's own signature, not uploaded yet, is never replaced by another device's.
         val mine = "$company/$job/change-order/signature_mine.png"
         assertNull("its own file, not uploaded yet, is kept", pulledSignatureStoragePath(local(signedAt = 1L, image = "/x.png"), signedThere))
-        // The same drawing, or a cloud copy whose new drawing is not up yet: what is here stays.
+        // The same drawing: what is here stays.
         assertEquals(mine, pulledSignatureStoragePath(local(signedAt = 1L, image = "/x.png", path = mine), order(signedAt = "2026-09-22T15:00:00Z", path = mine)))
-        assertEquals(mine, pulledSignatureStoragePath(local(signedAt = 1L, image = "/x.png", path = mine), order(signedAt = "2026-09-22T15:00:00Z")))
+        // The same signature whose path has not landed in the cloud yet: stays.
+        val at = CloudTime.parseMillis("2026-09-22T15:00:00Z")!!
+        assertEquals(mine, pulledSignatureStoragePath(local(signedAt = at, image = "/x.png", path = mine), order(signedAt = "2026-09-22T15:00:00Z")))
+        // Signed again elsewhere, its drawing not up yet: the old drawing is not
+        // this signature's (was kept beside the new date until 20 Dec).
+        assertNull(pulledSignatureStoragePath(local(signedAt = 1L, image = "/x.png", path = mine), order(signedAt = "2026-09-22T15:00:00Z")))
         // An unsigned cloud copy carries no signature to adopt.
         assertNull(pulledSignatureStoragePath(null, order(path = ownFolder)))
     }
@@ -248,6 +254,60 @@ class CrewChangeOrderPushTest {
         // Same drawing both sides: the file stays.
         val same = changeOrderFromCloud(here, order(signedAt = "2026-12-20T03:00:00Z", path = old), seesCosts = true)
         assertEquals("/files/signatures/old.png", (same ?: here).signatureImagePath)
+    }
+
+    @Test
+    fun `a signature taken again here clears the old drawing's path in the cloud`() {
+        // Terms revised and signed again on this phone: signedFor drops the
+        // stored path, the new drawing is still a file here.
+        val old = "$company/$job/change-order/signature_old.png"
+        val reSigned = local(signedAt = 1790000000000, image = "/files/signatures/new.png", path = old)
+            .signedFor(local(), "/files/signatures/new.png", at = 1790000500000)
+            .copy(syncId = "re")
+        val elsewhere = local(signedAt = 1790000000000).copy(syncId = "pulled")  // signed on another device, drawing not fetched
+        val uploaded = local(signedAt = 1790000000000, image = "/x.png", path = ownFolder).copy(syncId = "up")
+        val coming = changeOrdersWithDrawingOnItsWay(listOf(reSigned, elsewhere, uploaded))
+        assertEquals(setOf("re"), coming)
+
+        val rows = listOf(
+            order(syncId = "re", signedAt = "2026-12-20T03:00:00Z"),
+            order(syncId = "pulled", signedAt = "2026-12-20T03:00:00Z"),
+            order(syncId = "up", signedAt = "2026-12-20T03:00:00Z", path = ownFolder),
+            order(syncId = "plain")
+        )
+        val batches = changeOrdersInSameColumnBatches(rows, coming)
+        assertEquals(rows.size, batches.flatten().size)
+        val wire = batches.associate { b -> b.map { it.syncId }.toSet() to changeOrderWireRows(b, coming) }
+        wire.values.forEach { b -> assertEquals("a batch names columns some of its rows do not carry", 1, b.map { it.keys }.toSet().size) }
+        val re = wire.entries.single { "re" in it.key }
+        assertEquals("the re-signed order goes alone", setOf("re"), re.key)
+        assertEquals(kotlinx.serialization.json.JsonNull, re.value.single()["signature_storage_path"])
+        assertEquals(JsonPrimitive("2026-12-20T03:00:00Z"), re.value.single()["signed_at"])
+        // A signed order merely held here without a path never says null: that
+        // would erase the drawing another device has just put up.
+        val pulled = wire.entries.single { "pulled" in it.key }.value.single { it["sync_id"] == JsonPrimitive("pulled") }
+        assertFalse("signature_storage_path" in pulled)
+        assertEquals(JsonPrimitive(ownFolder), wire.entries.single { "up" in it.key }.value.single()["signature_storage_path"])
+        // Planted failure: without the set, the re-signed row leaves the path
+        // out and the cloud keeps the old drawing beside the new date.
+        assertFalse("signature_storage_path" in changeOrderWireRows(listOf(rows[0]), emptySet()).single())
+    }
+
+    @Test
+    fun `another phone drops the old drawing when the order is signed again`() {
+        val old = "$company/$job/change-order/signature_old.png"
+        val here = local(signedAt = CloudTime.parseMillis("2026-12-19T10:00:00Z"), image = "/files/signatures/old.png", path = old)
+        // Signed again on the other phone, its drawing still on the way up.
+        val pulled = changeOrderFromCloud(here, order(signedAt = "2026-12-20T03:00:00Z"), seesCosts = true)!!
+        assertNull(pulled.signatureStoragePath)
+        assertNull("the old file goes, so the new one is fetched when its path lands", pulled.signatureImagePath)
+        assertEquals(CloudTime.parseMillis("2026-12-20T03:00:00Z"), pulled.signedAt)
+        // Next pass: the path is up; this phone takes it.
+        assertEquals(ownFolder, pulledSignatureStoragePath(pulled, order(signedAt = "2026-12-20T03:00:00Z", path = ownFolder)))
+        // The same signature with no path yet: the file here stays.
+        val same = changeOrderFromCloud(here, order(signedAt = "2026-12-19T10:00:00Z"), seesCosts = true)
+        assertEquals("/files/signatures/old.png", (same ?: here).signatureImagePath)
+        assertEquals(old, (same ?: here).signatureStoragePath)
     }
 
     // ---- the office's upsert ----

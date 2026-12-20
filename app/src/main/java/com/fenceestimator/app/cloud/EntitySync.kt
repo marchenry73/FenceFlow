@@ -802,11 +802,20 @@ internal fun changeOrderSignaturePathToSend(order: ChangeOrder, companyId: Strin
  * signature of the new ones, for good, because a phone holding any path never
  * took another. Every pending edit of this phone has already gone up
  * (pullMayWriteOrder), so the cloud's drawing is the one that stands.
+ *
+ * Signed again with its drawing not up yet (the signing phone says so with an
+ * explicit null, [changeOrderWireRows]): another date and no path. The stored
+ * drawing is for the earlier signature, so it goes too -- signed, picture
+ * coming -- rather than standing beside the new date until the path arrives.
+ * The same date with no path is this phone's own drawing whose path has not
+ * landed yet, and stays.
  */
 internal fun pulledSignatureStoragePath(local: ChangeOrder?, cloud: CloudChangeOrder): String? {
     val theirs = cloud.signatureStoragePath?.takeIf { it.isNotBlank() && cloud.signedAt != null }
     if (local == null) return theirs
     if (local.signatureStoragePath == null) return if (local.signatureImagePath != null) null else theirs
+    val cloudSignedAt = CloudTime.parseMillis(cloud.signedAt)
+    if (theirs == null && cloudSignedAt != null && local.signedAt != null && cloudSignedAt != local.signedAt) return null
     return theirs ?: local.signatureStoragePath
 }
 
@@ -865,9 +874,48 @@ internal fun changeOrderFromCloud(local: ChangeOrder, row: CloudChangeOrder, see
  * erased by this phone's next push. Grouped, a row only ever goes up beside
  * rows that say the same things about it.
  */
-internal fun changeOrdersInSameColumnBatches(rows: List<CloudChangeOrder>): List<List<CloudChangeOrder>> =
-    rows.groupBy { Triple(it.signedAt != null, it.signatureStoragePath != null, it.inAcceptedTotal != null) }
-        .values.toList()
+internal fun changeOrdersInSameColumnBatches(
+    rows: List<CloudChangeOrder>,
+    drawingOnItsWay: Set<String> = emptySet()
+): List<List<CloudChangeOrder>> =
+    rows.groupBy {
+        listOf(it.signedAt != null, it.signatureStoragePath != null, it.inAcceptedTotal != null, saysDrawingOnItsWay(it, drawingOnItsWay))
+    }.values.toList()
+
+/**
+ * The orders, among those this phone pushes, signed HERE with a drawing that
+ * has not gone up yet: a signing date, a file on this phone and no storage
+ * path -- the same test JobFileUploader uploads by, so the path follows on the
+ * next pass.
+ */
+internal fun changeOrdersWithDrawingOnItsWay(orders: List<ChangeOrder>): Set<String> =
+    orders.filter { it.signedAt != null && it.signatureImagePath != null && it.signatureStoragePath == null }
+        .map { it.syncId }.toSet()
+
+private fun saysDrawingOnItsWay(row: CloudChangeOrder, drawingOnItsWay: Set<String>): Boolean =
+    row.signedAt != null && row.signatureStoragePath == null && row.syncId in drawingOnItsWay
+
+/**
+ * One batch of [changeOrdersInSameColumnBatches] as it goes up the table door.
+ *
+ * An order signed here whose drawing is still on this phone ([drawingOnItsWay])
+ * says "no drawing yet" out loud: an explicit null path beside its date. Left
+ * out, as the shared Json leaves every null out, the cloud kept the path it
+ * held -- and when the customer signed AGAIN here (the terms were revised), that
+ * was the OLD drawing, made for the old price. Until the new drawing went up a
+ * pass later, the office's "See the signature" and every other phone paired the
+ * new date with the old picture. Only these orders: a signed order this phone
+ * merely holds without a path (signed elsewhere, its drawing not fetched) must
+ * never erase the path another device has just put up.
+ */
+internal fun changeOrderWireRows(batch: List<CloudChangeOrder>, drawingOnItsWay: Set<String>): List<JsonObject> =
+    batch.map { row ->
+        val base = SyncJson.encodeToJsonElement(CloudChangeOrder.serializer(), row).jsonObject
+        buildJsonObject {
+            base.forEach { (key, value) -> put(key, value) }
+            if (saysDrawingOnItsWay(row, drawingOnItsWay)) put("signature_storage_path", JsonNull)
+        }
+    }
 
 /**
  * [rows] in batches whose rows all name the same columns -- the same trap as
@@ -2070,8 +2118,12 @@ object EntitySync {
                             // land (re-upserting a row the cloud already has is
                             // the same row again).
                             val sourceBySyncId = rows.orderSources.associateBy { it.syncId }
+                            // Signed here, drawing not up yet: says so
+                            // (changeOrderWireRows), or the cloud keeps an
+                            // older signature's drawing beside the new date.
+                            val drawingOnItsWay = changeOrdersWithDrawingOnItsWay(rows.orderSources)
                             suspend fun takenByCloud(batch: List<CloudChangeOrder>): Int {
-                                val n = upsert("change_orders", batch)
+                                val n = upsert("change_orders", changeOrderWireRows(batch, drawingOnItsWay))
                                 // By the rows AS READ, not by sync id: an edit
                                 // saved while this request was in flight must
                                 // stay marked (Repository.markChangeOrdersPushed).
@@ -2088,7 +2140,7 @@ object EntitySync {
                             val toSend = keepSignedTerms(rows.orders, signedInCloud(companyId, rows.orders), clearingIds)
                             val (plain, marked) = splitChangeOrdersByAcceptance(toSend)
                             val plainResult = runCatching {
-                                changeOrdersInSameColumnBatches(plain).sumOf { takenByCloud(it) }
+                                changeOrdersInSameColumnBatches(plain, drawingOnItsWay).sumOf { takenByCloud(it) }
                             }
                             // A database the column has not reached yet
                             // refuses the marked batch outright; those orders
@@ -2096,7 +2148,7 @@ object EntitySync {
                             // sync on every pass until the migration lands.
                             // The phone keeps its mark and sends it again.
                             val markedResult = runCatching {
-                                changeOrdersInSameColumnBatches(marked).sumOf { takenByCloud(it) }
+                                changeOrdersInSameColumnBatches(marked, drawingOnItsWay).sumOf { takenByCloud(it) }
                             }.recoverCatching { e ->
                                 if (!failureMentions(e, "in_accepted_total")) throw e
                                 // Sent WITHOUT clearing the mark, unlike every
@@ -2104,8 +2156,8 @@ object EntitySync {
                                 // land, so the order is still owed a push and
                                 // must go again with the column once the server
                                 // has it. The terms and the signature did land.
-                                changeOrdersInSameColumnBatches(marked.map { it.copy(inAcceptedTotal = null) })
-                                    .sumOf { upsert("change_orders", it) }
+                                changeOrdersInSameColumnBatches(marked.map { it.copy(inAcceptedTotal = null) }, drawingOnItsWay)
+                                    .sumOf { upsert("change_orders", changeOrderWireRows(it, drawingOnItsWay)) }
                             }
                             // "The customer's signature is gone from this
                             // order" -- the one push that has to say NULL out
