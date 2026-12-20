@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen's setup list (ui/onboarding/SetupChecklist.kt). The
+     business-name and prices steps reuse the jobs_add_business_name* and
+     jobs_make_prices_yours* strings of the two cards it replaced. -->
+<resources>
+    <string name="setup_title">Get set up: %1$d of %2$d done</string>
+    <string name="setup_done">Done</string>
+    <string name="setup_todo">Still to do</string>
+    <string name="setup_hide">Hide this list</string>
+    <string name="setup_contact_title">Give customers a way to reach you</string>
+    <string name="setup_contact_body">Add your phone number or email in Settings. They print at the top of your quotes.</string>
+    <string name="setup_contact_action">Add phone or email</string>
+    <string name="setup_catalog_title">Add what you buy</string>
+    <string name="setup_catalog_body">Your catalog is empty, so the app cannot work out the materials for a job. Add your panels, posts, rails and concrete with what you pay for them.</string>
+    <string name="setup_catalog_action">Add materials</string>
+    <string name="setup_crew_title">Add your crew</string>
+    <string name="setup_crew_body">Add the people who work for you, so hours and jobs have a name on them. Working alone? Say so and this step is done.</string>
+    <string name="setup_crew_action">Add crew</string>
+    <string name="setup_crew_just_me">It\'s just me</string>
+    <string name="setup_first_job_title">Draw your first job</string>
+    <string name="setup_first_job_body">Measure the yard and draw the fence; the app works out the materials and the price.</string>
+</resources>

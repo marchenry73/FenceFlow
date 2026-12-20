@@ -49,6 +49,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
@@ -139,7 +140,9 @@ fun JobsListScreen(
      * deleted JOB is looked for on the jobs screen. Defaulted so a caller that
      * does not wire it simply shows no entry rather than failing to build.
      */
-    onOpenTrash: (() -> Unit)? = null
+    onOpenTrash: (() -> Unit)? = null,
+    /** Crew & Employees, from the setup list's crew step. Null: that step offers only "It's just me". */
+    onOpenCrew: (() -> Unit)? = null
 ) {
     val app = currentApp()
     val viewModel: JobsViewModel = viewModel(
@@ -167,6 +170,22 @@ fun JobsListScreen(
     var statusFilter by rememberSaveable { mutableStateOf<JobStatus?>(null) }
     val outstanding by viewModel.outstandingTotal.collectAsState()
     var pendingDelete by remember { mutableStateOf<Job?>(null) }
+    // The setup list's facts (SetupChecklist.kt). Null until read, so the
+    // list never flashes "0 of 6"; hidden starts true for the same reason.
+    val catalogCount by remember { app.repository.observeCatalog().map { it.size } }
+        .collectAsState(initial = null)
+    val activeCrewCount by remember { app.repository.observeActiveEmployees().map { it.size } }
+        .collectAsState(initial = null)
+    // Not jobs.size: that list starts empty before the database answers, and
+    // a company with work would see "Draw your first job" for a moment.
+    val jobCount by remember { app.repository.observeJobs().map { it.size } }
+        .collectAsState(initial = null)
+    // `profile` above starts as the defaults (no name, prices not reviewed).
+    val loadedProfile by remember {
+        app.settingsStore.profile.map<com.fenceestimator.app.data.BusinessProfile, com.fenceestimator.app.data.BusinessProfile?> { it }
+    }.collectAsState(initial = null)
+    val setupJustMe by app.settingsStore.setupJustMe.collectAsState(initial = false)
+    val setupHidden by app.settingsStore.setupListHidden.collectAsState(initial = true)
 
     // WHICH OF THE FOUR BOTTOM-BAR TABS IS ON SCREEN.
     //
@@ -756,83 +775,56 @@ fun JobsListScreen(
                 // with the software instead of their own company. Asked for
                 // here, where they already are, rather than left to be
                 // discovered by a customer.
-                if (profile.businessName.isBlank() && session.canEditCatalogAndSettings) {
-                    item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                            )
-                        ) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    stringResource(R.string.jobs_add_business_name),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                                Text(
-                                    stringResource(R.string.jobs_add_business_name_body),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                                Button(onClick = onOpenSettings) {
-                                    Text(stringResource(R.string.jobs_add_business_name_action))
-                                }
-                            }
-                        }
-                    }
+                //
+                // Both now live in the setup list (SetupChecklist.kt), with the
+                // same words and buttons; neither can be hidden until answered.
+                val setup = loadedProfile?.let { p ->
+                    com.fenceestimator.app.ui.onboarding.SetupChecklist.state(
+                        com.fenceestimator.app.ui.onboarding.SetupFacts(
+                            businessName = p.businessName,
+                            phone = p.phone,
+                            email = p.email,
+                            pricesReviewed = p.pricesReviewed,
+                            catalogItems = catalogCount,
+                            activeCrew = activeCrewCount,
+                            justMe = setupJustMe,
+                            jobs = jobCount,
+                            seesCrew = session.canSeePay,
+                        )
+                    )
                 }
-
-                if (!profile.pricesReviewed && session.canEditCatalogAndSettings) {
+                if (setup != null && com.fenceestimator.app.ui.onboarding.SetupChecklist.shows(
+                        setup, session.canEditCatalogAndSettings, session.guestDemo, setupHidden
+                    )
+                ) {
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                            )
-                        ) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    stringResource(R.string.jobs_make_prices_yours),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                                Text(
-                                    stringResource(R.string.jobs_make_prices_yours_body),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(
-                                        onClick = {
-                                            tourScope.launch {
-                                                app.settingsStore.markPricesReviewed()
-                                                // Pushed now rather than at the next settings save,
-                                                // or every other phone keeps asking a question the
-                                                // company already answered.
-                                                runCatching {
-                                                    com.fenceestimator.app.cloud.SettingsSync.push(app.settingsStore)
-                                                }
-                                            }
-                                            onOpenCatalog()
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text(stringResource(R.string.jobs_review_catalog)) }
-                                    OutlinedButton(
-                                        onClick = { tourScope.launch {
-                                                app.settingsStore.markPricesReviewed()
-                                                // Pushed now rather than at the next settings save,
-                                                // or every other phone keeps asking a question the
-                                                // company already answered.
-                                                runCatching {
-                                                    com.fenceestimator.app.cloud.SettingsSync.push(app.settingsStore)
-                                                }
-                                            } },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text(stringResource(R.string.jobs_prices_right)) }
+                        // Pushed now rather than at the next settings save,
+                        // or every other phone keeps asking a question the
+                        // company already answered.
+                        val pricesAnswered: () -> Unit = {
+                            tourScope.launch {
+                                app.settingsStore.markPricesReviewed()
+                                runCatching {
+                                    com.fenceestimator.app.cloud.SettingsSync.push(app.settingsStore)
                                 }
                             }
                         }
+                        com.fenceestimator.app.ui.onboarding.SetupChecklistCard(
+                            state = setup,
+                            actions = com.fenceestimator.app.ui.onboarding.SetupActions(
+                                openSettings = onOpenSettings,
+                                openCatalog = onOpenCatalog,
+                                reviewPrices = { pricesAnswered(); onOpenCatalog() },
+                                pricesAreRight = pricesAnswered,
+                                openCrew = onOpenCrew,
+                                justMe = { tourScope.launch { app.settingsStore.markSetupJustMe() } },
+                                newJob = if (session.canEditJobs) {
+                                    { viewModel.createJob(profile) { id -> onOpenJob(id) } }
+                                } else null,
+                                hide = { tourScope.launch { app.settingsStore.hideSetupList() } },
+                            ),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
                     }
                 }
                 // Crew waiting on an answer, for whoever gives one. A banner

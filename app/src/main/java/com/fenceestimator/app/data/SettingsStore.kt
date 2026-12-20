@@ -447,6 +447,22 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[Keys.SNAP_INTRO_SEEN] = true }
     }
 
+    /**
+     * The home screen's setup list (SetupChecklist.kt): "It's just me" on its
+     * crew step, and "Hide this list". This phone's, never synced, cleared
+     * with everything else at sign-out. Same shape as [markSnapIntroSeen].
+     */
+    val setupJustMe: Flow<Boolean> = context.dataStore.data.map { it[Keys.SETUP_JUST_ME] == true }
+    val setupListHidden: Flow<Boolean> = context.dataStore.data.map { it[Keys.SETUP_HIDDEN] == true }
+
+    suspend fun markSetupJustMe() {
+        context.dataStore.edit { it[Keys.SETUP_JUST_ME] = true }
+    }
+
+    suspend fun hideSetupList() {
+        context.dataStore.edit { it[Keys.SETUP_HIDDEN] = true }
+    }
+
     /** Only ever called after a sign-in that actually got in. */
     suspend fun saveLastSignInEmail(email: String) {
         context.dataStore.edit { it[Keys.LAST_SIGN_IN_EMAIL] = email }
@@ -791,6 +807,8 @@ class SettingsStore(private val context: Context) {
         val SEEN_TOUR = androidx.datastore.preferences.core.booleanPreferencesKey("seen_tour")
         val PRICES_REVIEWED = androidx.datastore.preferences.core.booleanPreferencesKey("prices_reviewed")
         val SNAP_INTRO_SEEN = androidx.datastore.preferences.core.booleanPreferencesKey("snap_intro_seen")
+        val SETUP_JUST_ME = booleanPreferencesKey("setup_just_me")
+        val SETUP_HIDDEN = booleanPreferencesKey("setup_list_hidden")
         val OWNER_CLOCK_IN = androidx.datastore.preferences.core.booleanPreferencesKey("owner_clock_in")
         val UPDATED_AT = androidx.datastore.preferences.core.longPreferencesKey("settings_updated_at")
         /** See [companyBase] and [hasUnsentCompanyEdit]. Both go with the rest in [clearAllPrefs]. */

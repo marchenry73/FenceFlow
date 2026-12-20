@@ -895,7 +895,8 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenCrewJob = { id -> navController.navigate(Routes.crewJob(id)) },
                 onOpenTrash = { navController.navigate(Routes.TRASH) },
                 onOpenChats = { navController.navigate(Routes.CHATS) },
-                onOpenMail = { navController.navigate(Routes.MAIL) }
+                onOpenMail = { navController.navigate(Routes.MAIL) },
+                onOpenCrew = { navController.navigate(Routes.EMPLOYEES) }
             )
         }
         // A scoped crew member asking for a job they are not on. No guard:

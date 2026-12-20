@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_title">Para empezar: %1$d de %2$d listos</string>
+    <string name="setup_done">Listo</string>
+    <string name="setup_todo">Pendiente</string>
+    <string name="setup_hide">Ocultar esta lista</string>
+    <string name="setup_contact_title">Que tus clientes puedan contactarte</string>
+    <string name="setup_contact_body">Añade tu teléfono o tu correo en Ajustes. Se imprimen arriba en tus presupuestos.</string>
+    <string name="setup_contact_action">Añadir teléfono o correo</string>
+    <string name="setup_catalog_title">Añade lo que compras</string>
+    <string name="setup_catalog_body">Tu catálogo está vacío, así que la app no puede calcular los materiales de un trabajo. Añade tus paneles, postes, rieles y concreto con lo que pagas por ellos.</string>
+    <string name="setup_catalog_action">Añadir materiales</string>
+    <string name="setup_crew_title">Añade a tu equipo</string>
+    <string name="setup_crew_body">Añade a las personas que trabajan para ti, para que las horas y los trabajos lleven un nombre. ¿Trabajas solo? Dilo y este paso queda listo.</string>
+    <string name="setup_crew_action">Añadir equipo</string>
+    <string name="setup_crew_just_me">Solo yo</string>
+    <string name="setup_first_job_title">Dibuja tu primer trabajo</string>
+    <string name="setup_first_job_body">Mide el patio y dibuja la cerca; la app calcula los materiales y el precio.</string>
+</resources>

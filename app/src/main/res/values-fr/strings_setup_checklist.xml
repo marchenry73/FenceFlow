@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_title">Pour démarrer : %1$d sur %2$d faits</string>
+    <string name="setup_done">Fait</string>
+    <string name="setup_todo">À faire</string>
+    <string name="setup_hide">Masquer cette liste</string>
+    <string name="setup_contact_title">Dites aux clients comment vous joindre</string>
+    <string name="setup_contact_body">Ajoutez votre téléphone ou votre e-mail dans Paramètres. Ils s\'impriment en haut de vos devis.</string>
+    <string name="setup_contact_action">Ajouter téléphone ou e-mail</string>
+    <string name="setup_catalog_title">Ajoutez ce que vous achetez</string>
+    <string name="setup_catalog_body">Votre catalogue est vide, l\'appli ne peut donc pas calculer les matériaux d\'un chantier. Ajoutez vos panneaux, poteaux, lisses et béton avec ce que vous les payez.</string>
+    <string name="setup_catalog_action">Ajouter des matériaux</string>
+    <string name="setup_crew_title">Ajoutez votre équipe</string>
+    <string name="setup_crew_body">Ajoutez les personnes qui travaillent pour vous, pour que les heures et les chantiers portent un nom. Vous travaillez seul ? Dites-le et cette étape est faite.</string>
+    <string name="setup_crew_action">Ajouter l\'équipe</string>
+    <string name="setup_crew_just_me">Juste moi</string>
+    <string name="setup_first_job_title">Dessinez votre premier chantier</string>
+    <string name="setup_first_job_body">Mesurez le terrain et dessinez la clôture ; l\'appli calcule les matériaux et le prix.</string>
+</resources>
