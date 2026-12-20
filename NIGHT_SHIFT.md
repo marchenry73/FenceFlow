@@ -4,7 +4,7 @@
 
 **State at the start** (db3fc011, branch night-shift-2026-12-20, tree clean)
 - LIVE is unchanged since the 18 Dec handoff: website from main, SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`), app 1.1573 (every company since 17 Dec evening; phone database 62 released). Everything from 18 and 19 Dec on this branch is NOT live (office close rate, cancel my plan, change orders signed from the link, phone database 63 and all phone work). Order when the owner says yes: `create-checkout-session`, then `quote-view`, then the website, then an app build.
-- **Next free: test a703, SQL r122, phone database 64.** (a702 used 20 Dec: office jobs list by person and booked dates.) (a701 used 20 Dec: get-a-quote asks when to visit.) (a700 used 20 Dec: a signed change order emailed to the customer.)
+- **Next free: test a704, SQL r122, phone database 64.** (a703 used 20 Dec: quote page Approve/Pay bar on phones.) (a702 used 20 Dec: office jobs list by person and booked dates.) (a701 used 20 Dec: get-a-quote asks when to visit.) (a700 used 20 Dec: a signed change order emailed to the customer.)
 - The owner's history file still ends at 12 Dec; the requests since then are the ideas list (below, "Owner's ideas list"), which counts as asked for.
 
 **Measured tonight, before any change**
@@ -30,6 +30,9 @@
 - Design question (no change): a phone voiding a signature by editing clears a newer quote-link signature made before it synced; the clear request is the phone's decision and is sent on purpose.
 
 **2. Asked for, not finished** (checked against the code 18 and 19 Dec; unchanged tonight)
+- [x] (a703, 20 Dec) **Quote page: Approve/Pay bar on phones** (ideas list, quote page 4, first part). Under 561px, while the approve panel (or, after approving, the pay button) is off screen and nobody is typing: a fixed navy bar with "Total $X" + "Approve" (scrolls the panel to the centre, focuses the name box; never approves) or "Due now $X" + "Pay now" (presses the real pay button, scrolls to it so a refusal is seen). Read from the page's own state through Mutation/IntersectionObserver, so no second rule for when she may approve or pay; a browser without them gets no bar. Hidden in print. en/es/fr. Website only, no SQL. **Needs a website push.**
+  - By eye, 360px, en/es/fr: the bar's wrap with "Payer maintenant" and a 7-digit total; iPhone home bar (`env(safe-area-inset-bottom)` is 0 without `viewport-fit=cover`, so the bar sits above the home bar, not under it); the stage's touch area is not covered at load (the bar shows only after render). The page has no dark mode.
+  - Still open from quote page 4: a real PDF with the drawing; the expected start window (needs a field the office fills: SQL).
 - [x] (a702, 20 Dec) **Office, Jobs list: filter by person and by booked dates** (ideas list office 11, the part a684 left open). Beside the chips: "Crew" (anyone, or one person: the job's lead or extra crew still on it; people who left listed last, marked, and still find their old jobs) and "Booked from / to" (the scheduled day in the office's time zone, both ends included; one end alone works; no date = outside any range; a back-to-front range is swapped). Stacks with the chips and search; the count says "filtered"; Clear empties all; tick-all then Export takes what is shown. en/es/fr. Website only, no SQL. **Needs a website push.**
   - Assumptions: "person" = crew on the job (no sold-by column exists); the date is the booked day, not created or finished.
   - By eye, light and dark, 360px and desktop, en/es/fr: the three boxes wrapping under the chips (long "Programado desde"), the browser's own date picker in dark mode.
@@ -473,7 +476,7 @@ Homeowner quote page and public pages
 - [ ] 1 Trust block typed in Settings. M (never invent its words; reviews from Google: SKIP)
 - [x] 2 (a664) Tap to call / text / email, for questions and changes. It opens the customer's own mail or messages; nothing is stored.
 - [ ] 3 Written terms before signing. S-M (the owner's own words only)
-- [ ] 4 Real PDF with the drawing; Approve/Pay bar on phones; expected start window. S-M
+- [~] 4 Real PDF with the drawing; Approve/Pay bar on phones (done, a703); expected start window. S-M
 - [ ] 5 Photos of past work / colour samples. M
 - SKIP 6 Financing.
 - [x] 7 (a701) Get-a-quote: pick a visit time (a wish in the lead's notes, not a booking). S (company name and logo, bot trap: done, a683)

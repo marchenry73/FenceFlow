@@ -350,6 +350,29 @@
     #slideBtn{margin-top:0;width:auto;max-width:46vw}
     #stage.has-map #stageBadge{display:none}
   }
+  /* ------- the bar at the bottom of a phone -------
+     On a phone the approve panel sits below the 3D stage, the totals and the
+     breakdown: the one thing she came to do was a long scroll away. The bar
+     carries the figure and one button to it (actionBarState decides when).
+     Phone width only: on a desktop the panel is in view. Literal colours, as
+     the approve panel's dark pair: navy on #FF7A45 7.3:1, white on the pay
+     teal 6.1:1, white on navy. */
+  #actionBar{display:none}
+  @media (max-width:560px){
+    #actionBar:not([hidden]){display:flex;align-items:center;gap:12px;position:fixed;left:0;right:0;bottom:0;
+      z-index:30;padding:10px 13px calc(10px + env(safe-area-inset-bottom,0px));
+      background:#0B1220;color:#FFFFFF;border-top:3px solid var(--orange);box-shadow:0 -6px 22px rgba(11,18,32,.22)}
+    #actionBarSum{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+    #actionBarLabel{font-size:12px;color:#AEBBCC;text-transform:uppercase;letter-spacing:.08em}
+    #actionBarAmount{font:700 24px/1.1 var(--display);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    #actionBarBtn{flex:0 1 auto;max-width:58%;min-height:48px;padding:10px 18px;border:none;border-radius:10px;
+      background:#FF7A45;color:#0B111C;font:600 16px/1.2 "IBM Plex Sans",sans-serif;cursor:pointer}
+    #actionBar.pay #actionBarBtn{background:#0B6E60;color:#FFFFFF}
+    #actionBarBtn:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+    /* So the bar never covers the last thing on the page. */
+    body.has-bar .wrap{padding-bottom:120px}
+  }
+  @media print{#actionBar{display:none!important}}
   @media (prefers-reduced-motion:reduce){
     .btn:hover{transform:none}
   }
@@ -574,6 +597,9 @@ const L = {
     coNotNow: 'Not now',
     coNeedInk: 'Draw your signature first.',
     coDone: 'Thank you. Your signature is saved, and the total above includes it.',
+    barApprove: 'Approve',
+    barPay: 'Pay now',
+    barDueNow: 'Due now',
     coChanged: 'This change was updated after you opened the page. Reload the page to see the current terms.',
     coNotHere: 'This change can no longer be signed here. Contact your contractor.',
     coError: 'We could not save your signature just now. Please try again in a moment.',
@@ -735,6 +761,9 @@ const L = {
     coNotNow: 'Ahora no',
     coNeedInk: 'Primero dibuje su firma.',
     coDone: 'Gracias. Su firma quedó guardada y el total de arriba ya la incluye.',
+    barApprove: 'Aprobar',
+    barPay: 'Pagar ahora',
+    barDueNow: 'A pagar ahora',
     coChanged: 'Este cambio se modificó después de abrir la página. Vuelva a cargarla para ver las condiciones actuales.',
     coNotHere: 'Este cambio ya no se puede firmar aquí. Comuníquese con su contratista.',
     coError: 'No pudimos guardar su firma en este momento. Inténtelo de nuevo en un momento.',
@@ -896,6 +925,9 @@ const L = {
     coNotNow: 'Pas maintenant',
     coNeedInk: 'Dessinez d’abord votre signature.',
     coDone: 'Merci. Votre signature est enregistrée et le total ci-dessus en tient compte.',
+    barApprove: 'Approuver',
+    barPay: 'Payer maintenant',
+    barDueNow: 'À payer maintenant',
     coChanged: 'Cette modification a changé depuis l’ouverture de la page. Rechargez-la pour voir les conditions actuelles.',
     coNotHere: 'Cette modification ne peut plus être signée ici. Contactez votre entreprise.',
     coError: 'Nous n’avons pas pu enregistrer votre signature pour le moment. Réessayez dans un instant.',
@@ -1176,6 +1208,13 @@ function setLang(code) {
     <span>Powered by <b>Fence<span>Flow</span>App</b></span>
     <span id="langPick" style="opacity:.75"></span>
   </p>
+
+  <!-- Phones only (CSS): the figure and one button to the approve panel or the
+       pay button while it is off screen. Filled by syncActionBar. -->
+  <div id="actionBar" hidden>
+    <div id="actionBarSum"><span id="actionBarLabel"></span><span id="actionBarAmount"></span></div>
+    <button type="button" id="actionBarBtn"></button>
+  </div>
 </div>
 
 <script src="config.js"></script>
@@ -2681,6 +2720,72 @@ function revealWaysToPay(){
     // A failure to scroll is never allowed to swallow an approval that
     // already succeeded on the server.
   }
+}
+
+/* ===================== the bar at the bottom of a phone ==================
+   Offers only what the page already offers: the approve panel or the pay
+   button, read from the page itself (never a second rule for when she may
+   approve or pay), and only while that control is off screen and she is not
+   typing (the keyboard would push the bar over the field). "Approve" brings
+   the panel up and puts her in the name box: a name is needed, so it cannot
+   approve by itself. "Pay now" is the pay button's own press, for the amount
+   the bar shows. No IntersectionObserver: no bar, the page as before. */
+const actionBar={seen:{}, typing:false};
+
+function actionBarState(s){
+  if(s.typing) return null;
+  if(s.approveShown) return s.seen.approveBox ? null
+    : {kind:'approve', label:tr('total'), amount:money(s.total), btn:tr('barApprove')};
+  if(s.payShown && !s.payDisabled && s.due>0) return s.seen.payBtn ? null
+    : {kind:'pay', label:tr('barDueNow'), amount:money(s.due), btn:tr('barPay')};
+  return null;
+}
+
+function syncActionBar(){
+  const bar=$('actionBar'), pay=$('payBtn');
+  const st=(quote && typeof IntersectionObserver!=='undefined') ? actionBarState({
+    approveShown:$('approveBox').style.display!=='none',
+    payShown:pay.style.display!=='none', payDisabled:!!pay.disabled,
+    due:dueNow(), total:quote.total, seen:actionBar.seen, typing:actionBar.typing}) : null;
+  bar.hidden=!st;
+  document.body.classList.toggle('has-bar', !!st);
+  if(!st) return;
+  bar.className=st.kind;
+  $('actionBarLabel').textContent=st.label;
+  $('actionBarAmount').textContent=st.amount;
+  $('actionBarBtn').textContent=st.btn;
+}
+
+function actionBarPress(){
+  const approving=$('approveBox').style.display!=='none';
+  const target=approving ? $('approveBox') : $('payBtn');
+  const still=typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try{ target.scrollIntoView({behavior:still?'auto':'smooth', block:'center'}); }catch(e){}
+  if(approving){
+    try{ $('signName').focus({preventScroll:true}); }catch(e){}
+  } else if(!$('payBtn').disabled){
+    $('payBtn').click();
+  }
+}
+
+function wireActionBar(){
+  if(typeof IntersectionObserver==='undefined' || typeof MutationObserver==='undefined') return;
+  const io=new IntersectionObserver(entries=>{
+    entries.forEach(e=>{ actionBar.seen[e.target.id]=e.isIntersecting; });
+    syncActionBar();
+  });
+  io.observe($('approveBox')); io.observe($('payBtn'));
+  // Every path that shows, hides or relabels them (render, an approval, a
+  // cancel request, a failed payment) passes through these attributes.
+  const mo=new MutationObserver(syncActionBar);
+  mo.observe($('approveBox'), {attributes:true, attributeFilter:['style']});
+  mo.observe($('payBtn'), {attributes:true, attributeFilter:['style','disabled'], childList:true, characterData:true, subtree:true});
+  mo.observe($('totals'), {childList:true});
+  const typingIn=el=>!!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+  document.addEventListener('focusin', e=>{ actionBar.typing=typingIn(e.target); syncActionBar(); });
+  // relatedTarget: from one box straight to the next, the bar does not flash.
+  document.addEventListener('focusout', e=>{ actionBar.typing=typingIn(e.relatedTarget); syncActionBar(); });
+  $('actionBarBtn').addEventListener('click', actionBarPress);
 }
 
 /* ===================== asking to cancel ==================================
@@ -4690,6 +4795,7 @@ function build3D(runs,attempt){
   });
 }
 
+wireActionBar();
 load().then(renderReach);
 </script>
 </body>
