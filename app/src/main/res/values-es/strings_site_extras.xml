@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Site extra" under Other items on the estimate (ui/estimate/SiteExtraDialog.kt, estimate/SiteExtras.kt). -->
+<resources>
+    <string name="sx_button">+ Extra del sitio: roca, perforación, placas</string>
+    <string name="sx_title">Extra del sitio</string>
+    <string name="sx_chip_rock">Roca</string>
+    <string name="sx_chip_core">Perforación de concreto</string>
+    <string name="sx_chip_plate">Placas de superficie</string>
+    <string name="sx_rock">Perforación en roca, por hoyo de poste</string>
+    <string name="sx_core">Perforación de concreto, por hoyo de poste</string>
+    <string name="sx_plate">Placa de montaje en superficie para poste</string>
+    <string name="sx_how_many">Cuántos</string>
+    <string name="sx_price_each">Precio por unidad</string>
+    <string name="sx_holes_counted">%1$d hoyos de poste en este presupuesto ahora. Cámbielo si solo algunos están en roca o concreto.</string>
+    <string name="sx_no_holes">Todavía no hay postes contados en este presupuesto. Escriba cuántos.</string>
+    <string name="sx_line_total">Suma %1$s, antes del margen y de cualquier impuesto</string>
+    <string name="sx_bad_qty">Escriba cuántos, más de cero y como máximo %1$d.</string>
+    <string name="sx_bad_price">Escriba el precio por unidad, más de cero y como máximo %1$s.</string>
+    <string name="sx_no_words">Escriba para qué es la línea.</string>
+    <string name="sx_already">Este trabajo ya tiene una línea con estas palabras (%1$s). Agregarla crea una segunda.</string>
+    <string name="sx_plate_concrete">Los postes sobre placas no llevan concreto: quite sus bolsas del lado de la cerca a mano.</string>
+    <string name="sx_add">Agregar al presupuesto</string>
+</resources>

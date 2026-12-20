@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.BusinessProfile
@@ -145,6 +146,7 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
     val mayReprice = editable && TakeoffRefresher.mayReprice(session)
 
     var editingItem by remember { mutableStateOf<EstimateLineItem?>(null) }
+    var addingSiteExtra by remember { mutableStateOf(false) }
     /** The run whose post count is being explained, if somebody asked. */
     var explainingRun by remember { mutableStateOf<FenceRun?>(null) }
     val itemsByRun = remember(lineItems) { lineItems.groupBy { it.fenceRunId } }
@@ -328,6 +330,16 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
                     }
                 }
             }
+            // Rock, core drilling, surface-mount plates: a line counted from
+            // the posts (SiteExtras). Only for somebody who may change the price.
+            if (mayReprice) {
+                item {
+                    androidx.compose.material3.TextButton(
+                        onClick = { addingSiteExtra = true },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text(stringResource(R.string.sx_button)) }
+                }
+            }
             if (unassigned.isEmpty()) {
                 // Header and Add item render regardless, so an empty list used
                 // to leave nothing between them -- indistinguishable from a
@@ -427,6 +439,15 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
         val workings = viewModel.postWorkings(run)
         if (workings == null) explainingRun = null
         else PostWorkingsDialog(workings) { explainingRun = null }
+    }
+
+    if (addingSiteExtra) {
+        SiteExtraDialog(
+            postHoles = viewModel.postHoles(),
+            lines = lineItems,
+            onAdd = { extra, words, qty, price -> viewModel.addSiteExtra(extra, words, qty, price) },
+            onDismiss = { addingSiteExtra = false }
+        )
     }
 
     editingItem?.let { item ->

@@ -829,6 +829,33 @@ class EstimateViewModel(
         }
     }
 
+    /** Post holes on the estimate now, for a site extra's count ([com.fenceestimator.app.estimate.SiteExtras]). */
+    fun postHoles(): Int = com.fenceestimator.app.estimate.SiteExtras.postHoles(
+        lineItems.value,
+        runs.value.filter { it.isTeardown }.map { it.id }.toSet()
+    )
+
+    /**
+     * Rock augering, core drilling or surface-mount plates, as one job-level
+     * line. Behind the same gate as every other control that changes the
+     * price here (an accountant sees the estimate and may not change it).
+     * Returns false when nothing was saved.
+     */
+    fun addSiteExtra(
+        extra: com.fenceestimator.app.estimate.SiteExtras.Extra,
+        description: String,
+        quantity: Double?,
+        priceEach: Double?
+    ): Boolean {
+        if (session.state.value.isGuestDemo) return false
+        if (!TakeoffRefresher.mayReprice(session.state.value)) return false
+        val line = com.fenceestimator.app.estimate.SiteExtras.line(
+            jobId, extra, description, quantity, priceEach, lineItems.value
+        ) ?: return false
+        viewModelScope.launch { repository.saveLineItem(line) }
+        return true
+    }
+
     fun linearFeetFor(run: FenceRun): Float {
         val currentJob = job.value ?: return run.manualLinearFeet ?: 0f
         return feetFor(currentJob, run)

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Site extra" under Other items on the estimate (ui/estimate/SiteExtraDialog.kt, estimate/SiteExtras.kt). -->
+<resources>
+    <string name="sx_button">+ Site extra: rock, core drilling, plates</string>
+    <string name="sx_title">Site extra</string>
+    <string name="sx_chip_rock">Rock</string>
+    <string name="sx_chip_core">Core drilling</string>
+    <string name="sx_chip_plate">Surface-mount plates</string>
+    <string name="sx_rock">Rock augering, per post hole</string>
+    <string name="sx_core">Core drilling through concrete, per post hole</string>
+    <string name="sx_plate">Surface-mount post plate</string>
+    <string name="sx_how_many">How many</string>
+    <string name="sx_price_each">Price each</string>
+    <string name="sx_holes_counted">%1$d post holes on this estimate now. Change it if only some are in rock or concrete.</string>
+    <string name="sx_no_holes">No posts counted on this estimate yet. Type how many.</string>
+    <string name="sx_line_total">Adds %1$s, before markup and any tax</string>
+    <string name="sx_bad_qty">Type how many, more than zero and at most %1$d.</string>
+    <string name="sx_bad_price">Type the price each, more than zero and at most %1$s.</string>
+    <string name="sx_no_words">Write what the line is for.</string>
+    <string name="sx_already">This job already has a line with these words (%1$s). Adding makes a second one.</string>
+    <string name="sx_plate_concrete">Posts on plates need no concrete: take their bags off the fence side by hand.</string>
+    <string name="sx_add">Add to estimate</string>
+</resources>

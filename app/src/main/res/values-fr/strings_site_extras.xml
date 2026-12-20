@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Site extra" under Other items on the estimate (ui/estimate/SiteExtraDialog.kt, estimate/SiteExtras.kt). -->
+<resources>
+    <string name="sx_button">+ Supplément chantier : roche, carottage, platines</string>
+    <string name="sx_title">Supplément chantier</string>
+    <string name="sx_chip_rock">Roche</string>
+    <string name="sx_chip_core">Carottage</string>
+    <string name="sx_chip_plate">Platines à visser</string>
+    <string name="sx_rock">Forage dans la roche, par trou de poteau</string>
+    <string name="sx_core">Carottage du béton, par trou de poteau</string>
+    <string name="sx_plate">Platine de fixation au sol pour poteau</string>
+    <string name="sx_how_many">Combien</string>
+    <string name="sx_price_each">Prix unitaire</string>
+    <string name="sx_holes_counted">%1$d trous de poteau sur ce devis pour l’instant. Changez-le si seuls certains sont dans la roche ou le béton.</string>
+    <string name="sx_no_holes">Aucun poteau compté sur ce devis pour l’instant. Tapez combien.</string>
+    <string name="sx_line_total">Ajoute %1$s, avant la marge et les éventuelles taxes</string>
+    <string name="sx_bad_qty">Tapez combien, plus de zéro et au plus %1$d.</string>
+    <string name="sx_bad_price">Tapez le prix unitaire, plus de zéro et au plus %1$s.</string>
+    <string name="sx_no_words">Écrivez à quoi sert la ligne.</string>
+    <string name="sx_already">Ce chantier a déjà une ligne avec ces mots (%1$s). L’ajouter en crée une seconde.</string>
+    <string name="sx_plate_concrete">Les poteaux sur platine ne prennent pas de béton : retirez leurs sacs du côté de clôture à la main.</string>
+    <string name="sx_add">Ajouter au devis</string>
+</resources>
