@@ -66,6 +66,14 @@ object ConcreteFromHole {
     /** 12 ft, deeper than any frost line in the US. */
     const val MAX_HOLE_DEPTH_IN = 144.0
 
+    /**
+     * What the window proposes. A box holding text that is not a number (red)
+     * keeps its last good value underneath; proposing from that would hand
+     * "Use" a figure the screen no longer shows, so it is a bad size instead.
+     */
+    fun proposal(result: Result, boxesReadable: Boolean): Result =
+        if (boxesReadable) result else Result.BadSize
+
     fun bagsPerPost(
         holeWidthIn: Double,
         holeDepthIn: Double,

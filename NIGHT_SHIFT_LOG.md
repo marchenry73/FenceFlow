@@ -4583,3 +4583,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** priority 1 (customer gets the quote twice), the open limit of the outbox. The phone's `quoteSentAt` is the first send only; r83 (live 12 Dec) stamps every send on the server, so no SQL is needed.
 - **Strongest argument against:** it compares the phone's clock with the server's, and r83 stamps a no-change save of a sent job as a send, so a genuine resend could be dropped. Both fail towards not sending, and the drop is announced.
 - **Tests:** QuoteOutboxTest +2 (rule; read before mail-send and the fallback), would not compile without the change. Full Android `testDebugUnitTest` exit 0. Not run: a phone, a real server read.
+
+## 2026-12-19 late 2: the concrete window proposes nothing from a red box (ConcreteFromHoleTest)
+- **What:** `DraftNumberField(onReadable = ...)` (optional, null elsewhere); `ConcreteFromHole.proposal` turns any unreadable box into BadSize; the dialog tracks its three boxes.
+- **Why:** the review's open small item: "Use" could put a figure the screen no longer showed into the side's concrete.
+- **Strongest argument against:** it touches a shared field. The new parameter defaults to null and is only called, so no other screen changes behaviour.
+- **Tests:** ConcreteFromHoleTest +1 (fails to compile without `proposal`/`onReadable`). Full Android `testDebugUnitTest` exit 0. Not run: a phone.

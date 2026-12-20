@@ -81,6 +81,8 @@ fun DraftNumberField(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** Told whether the box can be read as a number, for a caller that must not use the last good one. */
+    onReadable: ((Boolean) -> Unit)? = null,
     onValueChange: (Float) -> Unit
 ) {
     var text by remember(stableKey) { mutableStateOf(formatFloat(initialValue)) }
@@ -93,12 +95,14 @@ fun DraftNumberField(
         if (!focused && initialValue != lastPushed) {
             text = formatFloat(initialValue)
             lastPushed = initialValue
+            onReadable?.invoke(true)
         }
     }
 
     OutlinedTextField(
         value = text,
         onValueChange = { raw ->
+            onReadable?.invoke(draftNumber(raw) != null)
             // A Spanish or French keyboard offers a comma as the decimal mark.
             // toFloatOrNull only reads a dot, so "8,5" parsed as nothing and
             // the field looked like it accepted the number but never saved it.

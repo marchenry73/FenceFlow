@@ -27,6 +27,22 @@ class ConcreteFromHoleTest {
     }
 
     @Test
+    fun `a box holding text that is not a number proposes nothing, not its last good value`() {
+        val good = ConcreteFromHole.bagsPerPost(10.0, 30.0, fourByFour, 50)
+        assertEquals(good, ConcreteFromHole.proposal(good, boxesReadable = true))
+        assertEquals(Result.BadSize, ConcreteFromHole.proposal(good, boxesReadable = false))
+        // Each of the window's three boxes reports itself, and the field tells on every keystroke.
+        val src = listOf("app/src/main/java", "../app/src/main/java").map { java.io.File(it) }.first { it.exists() }
+        val dialog = java.io.File(src, "com/fenceestimator/app/ui/runs/ConcreteFromHoleDialog.kt").readText()
+        for (key in listOf("ch_hole_width", "ch_hole_depth", "ch_post_width")) {
+            assertTrue(key, dialog.contains("onReadable = readable(\"$key\")"))
+        }
+        assertTrue(dialog.contains("boxesReadable = unreadable.values.none { it }"))
+        val field = java.io.File(src, "com/fenceestimator/app/ui/components/DraftFields.kt").readText()
+        assertTrue(field.contains("onReadable?.invoke(draftNumber(raw) != null)"))
+    }
+
+    @Test
     fun `the bag weight changes the count by its yield`() {
         assertEquals(4.0f, bags(ConcreteFromHole.bagsPerPost(10.0, 30.0, fourByFour, 40)), 0f) // 3.84
         assertEquals(2.75f, bags(ConcreteFromHole.bagsPerPost(10.0, 30.0, fourByFour, 60)), 0f) // 2.56

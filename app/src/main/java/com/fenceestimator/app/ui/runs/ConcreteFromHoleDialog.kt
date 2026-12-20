@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,12 +48,18 @@ internal fun ConcreteFromHoleDialog(
     var shape by remember(fenceType) { mutableStateOf(typical.shape) }
     var postWidth by remember(fenceType) { mutableStateOf(typical.widthIn.toFloat()) }
     var bagLbs by remember { mutableStateOf(50) }
+    // Which boxes hold text that is not a number (red): nothing is proposed then.
+    val unreadable = remember { mutableStateMapOf<String, Boolean>() }
+    fun readable(key: String): (Boolean) -> Unit = { ok -> unreadable[key] = !ok }
 
-    val result = ConcreteFromHole.bagsPerPost(
-        holeWidthIn = holeWidth.toDouble(),
-        holeDepthIn = holeDepth.toDouble(),
-        post = ConcreteFromHole.Post(shape, postWidth.toDouble()),
-        bagLbs = bagLbs
+    val result = ConcreteFromHole.proposal(
+        ConcreteFromHole.bagsPerPost(
+            holeWidthIn = holeWidth.toDouble(),
+            holeDepthIn = holeDepth.toDouble(),
+            post = ConcreteFromHole.Post(shape, postWidth.toDouble()),
+            bagLbs = bagLbs
+        ),
+        boxesReadable = unreadable.values.none { it }
     )
     val bags = (result as? ConcreteFromHole.Result.Bags)
     val bagsText = bags?.let { formatTwo(it.perPost.toDouble()) }
@@ -70,13 +77,15 @@ internal fun ConcreteFromHoleDialog(
                         stableKey = "ch_hole_width",
                         initialValue = holeWidth,
                         label = stringResource(R.string.ch_hole_width),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        onReadable = readable("ch_hole_width")
                     ) { holeWidth = it }
                     DraftNumberField(
                         stableKey = "ch_hole_depth",
                         initialValue = holeDepth,
                         label = stringResource(R.string.ch_hole_depth),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        onReadable = readable("ch_hole_depth")
                     ) { holeDepth = it }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -95,7 +104,8 @@ internal fun ConcreteFromHoleDialog(
                     stableKey = "ch_post_width",
                     initialValue = postWidth,
                     label = stringResource(R.string.ch_post_width),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    onReadable = readable("ch_post_width")
                 ) { postWidth = it }
                 Text(stringResource(R.string.ch_bag_size), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
