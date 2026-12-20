@@ -51,6 +51,21 @@ class QuoteOutboxTest {
     }
 
     @Test
+    fun `another account signed in is told nothing of the letter's customer, whatever its jobs say`() {
+        // Another company's login usually has none of these jobs: that must
+        // not read as "job gone" with the old customer's address in it.
+        assertEquals(Step.Drop(Why.OTHER_ACCOUNT), before(j = null, who = "crew@example.com"))
+        assertEquals(Step.Drop(Why.OTHER_ACCOUNT), before(j = job.copy(cancelledAt = now), company = "c2"))
+        assertEquals(Step.Drop(Why.OTHER_ACCOUNT), before(j = job, at = now + 10 * QuoteOutboxRules.KEEP_FOR_MS, who = "crew@example.com"))
+        assertFalse(QuoteOutboxRules.mayName(Step.Drop(Why.OTHER_ACCOUNT)))
+        assertTrue(QuoteOutboxRules.mayName(Step.Drop(Why.JOB_GONE)))
+        assertTrue(QuoteOutboxRules.mayName(Step.Done))
+        val settle = source("app/src/main/java/com/fenceestimator/app/cloud/QuoteOutbox.kt")
+            .substringAfter("private suspend fun settle(").substringBefore("Notifications.show(")
+        assertTrue(settle.contains("""(if (QuoteOutboxRules.mayName(step)) "${'$'}customer: " else "")"""))
+    }
+
+    @Test
     fun `a quote first sent another way while it waited is not sent again, an older send is a resend and goes`() {
         assertEquals(Step.Drop(Why.ALREADY_SENT), before(j = job.copy(quoteSentAt = q.queuedAt + 5_000)))
         assertEquals(Step.Send, before(j = job.copy(quoteSentAt = q.queuedAt - 86_400_000)))

@@ -91,6 +91,10 @@ internal object QuoteOutboxRules {
      * ordinary end of that.
      */
     fun beforeSending(q: QueuedQuote, job: Job?, signedInAs: String?, companyId: String?, now: Long): Step = when {
+        // First: somebody else on this phone hears nothing of the letter's
+        // customer, and their jobs (or none) say nothing about it.
+        signedInAs != null && companyId != null &&
+            (!sameAddress(signedInAs, q.queuedBy) || companyId != q.companyId) -> Step.Drop(Why.OTHER_ACCOUNT)
         job == null || job.syncId != q.jobSyncId -> Step.Drop(Why.JOB_GONE)
         job.cancelledAt != null -> Step.Drop(Why.CANCELLED)
         !sameAddress(job.email, q.to) -> Step.Drop(Why.EMAIL_CHANGED)
@@ -100,9 +104,11 @@ internal object QuoteOutboxRules {
         // A clock set back gives a negative age: that is not "fresh" either.
         now - q.queuedAt !in 0..KEEP_FOR_MS -> Step.Drop(Why.TOO_OLD)
         signedInAs == null || companyId == null -> Step.Wait
-        !sameAddress(signedInAs, q.queuedBy) || companyId != q.companyId -> Step.Drop(Why.OTHER_ACCOUNT)
         else -> Step.Send
     }
+
+    /** The notification names the customer, except to another account signed in on this phone. */
+    fun mayName(step: Step): Boolean = !(step is Step.Drop && step.why == Why.OTHER_ACCOUNT)
 
     /**
      * Just before sending, from the cloud's own row. [lastSentAt] is
@@ -305,13 +311,15 @@ class QuoteOutbox(
                     words.getString(R.string.quote_outbox_sent_body, customer, q.to)
             is QuoteOutboxRules.Step.Drop ->
                 words.getString(R.string.quote_outbox_not_sent_title) to
-                    customer + ": " + when (step.why) {
+                    (if (QuoteOutboxRules.mayName(step)) "$customer: " else "") + when (step.why) {
                         QuoteOutboxRules.Why.JOB_GONE -> words.getString(R.string.quote_outbox_why_gone)
                         QuoteOutboxRules.Why.EMAIL_CHANGED -> words.getString(R.string.quote_outbox_why_email)
                         QuoteOutboxRules.Why.CANCELLED -> words.getString(R.string.quote_outbox_why_cancelled)
                         QuoteOutboxRules.Why.ALREADY_SENT -> words.getString(R.string.quote_outbox_why_already)
                         QuoteOutboxRules.Why.TOO_OLD -> words.getString(R.string.quote_outbox_why_old)
+                        // Said alone, so it starts the sentence.
                         QuoteOutboxRules.Why.OTHER_ACCOUNT -> words.getString(R.string.quote_outbox_why_account)
+                            .replaceFirstChar { it.titlecase() }
                         QuoteOutboxRules.Why.MAY_HAVE_GONE -> words.getString(R.string.quote_outbox_why_unsure)
                         QuoteOutboxRules.Why.REFUSED ->
                             words.getString(R.string.quote_outbox_why_refused) +

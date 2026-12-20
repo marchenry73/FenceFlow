@@ -4589,6 +4589,7 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** priority 1 (customer emailed twice). SendAttempts gives a letter a new `client_send_id` once mail-send answers, so mail-send's own guard could not catch it, and the cloud's quote_last_sent_at is only stamped after the outbox's send.
 - **Strongest argument against:** a deliberate resend right after the outbox sent it is stopped once. Answer: it is said in a toast, and the second press sends.
 - **Tests:** QuoteOutboxTest +3 (the turn under a real coroutine race; settle matching; both buttons hand over before sending), 17/17. Full Android `testDebugUnitTest` BUILD SUCCESSFUL, 0 failures. Website suite under the sandbox: 5587 tests, 0 fail, 130 skipped. Not run: lint, a phone, a real send.
+- **Second fix, same cycle:** `beforeSending` checks the signed-in account before anything about the job, and `settle` leaves the customer out of the OTHER_ACCOUNT notification (`QuoteOutboxRules.mayName`). Why: a shared phone signed in to another company showed it the old customer's email. Against: none worth weighing; the letter was dropped either way. Tests: QuoteOutboxTest +1 (18/18), full Android `testDebugUnitTest` exit 0, 0 failures.
 
 ## 2026-12-19 late 2: the concrete window proposes nothing from a red box (ConcreteFromHoleTest)
 - **What:** `DraftNumberField(onReadable = ...)` (optional, null elsewhere); `ConcreteFromHole.proposal` turns any unreadable box into BadSize; the dialog tracks its three boxes.
