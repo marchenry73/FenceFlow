@@ -1464,6 +1464,177 @@ async function declineQuote(
   return json({ ok: true, declinedAt });
 }
 
+// ---------------------------------------------------------------------------
+// A CUSTOMER SIGNS A CHANGE ORDER FROM THEIR LINK.
+//
+// Until now only the phone could take the signature, so extra work agreed by
+// phone call waited for somebody to drive out with it. The rules are the
+// office's (website/js/lib/change-orders.mjs): orders count only once signed
+// and only on top of an accepted price, so they are offered only while one
+// stands. The row's own columns are written (signed_at, and the drawing under
+// <company>/<job>/change-order/, the one folder a phone accepts as an order's
+// signature), so every phone, the office and the bill read it as they read one
+// signed on a phone. No SQL.
+//
+// The service role passes every trigger on change_orders, so this checks what
+// crew_push_change_orders checks: the terms she signs are the terms she was
+// shown, and a signature is never written over another.
+// ---------------------------------------------------------------------------
+const ORDER_FOR_CUSTOMER_COLUMNS =
+  "id, description, additional_feet, additional_cost, signed_at, in_accepted_total, deleted_at, created_at";
+
+/** Whether this job's customer may sign extra work now. */
+const customerMaySignOrders = (job: Record<string, unknown>) =>
+  !job.cancelled_at && job.status !== "DECLINED" && job.accepted_total != null &&
+  !job.reapproval_required_at && !!(job.quote_approved_at || job.signed_at);
+
+type OrderRow = {
+  id: string; description: string | null; additional_feet: number | null; additional_cost: number | null;
+  signed_at: string | null; in_accepted_total: boolean | null; deleted_at: string | null; created_at?: string | null;
+};
+const orderOut = (o: OrderRow) => ({
+  id: o.id,
+  description: String(o.description ?? ""),
+  feet: Number(o.additional_feet) || 0,
+  // The charge only. material_cost is the contractor's working, like the lines.
+  cost: Number(o.additional_cost) || 0,
+});
+
+/**
+ * { open, signed } for the page, or null when there is nothing to offer or the
+ * read failed (the total above already holds every signed order either way).
+ * open: not signed, not removed, not inside the accepted price. signed: the
+ * extra work signed on top of it, with the date.
+ */
+async function readOrdersForCustomer(
+  admin: ReturnType<typeof createClient>,
+  job: Record<string, unknown>,
+): Promise<{ open: ReturnType<typeof orderOut>[]; signed: (ReturnType<typeof orderOut> & { signedAt: string })[] } | null> {
+  if (!customerMaySignOrders(job)) return null;
+  try {
+    const { data, error } = await admin.from("change_orders").select(ORDER_FOR_CUSTOMER_COLUMNS)
+      .eq("company_id", job.company_id).eq("job_sync_id", job.sync_id).is("deleted_at", null)
+      .order("created_at");
+    if (error) {
+      console.error("quote-view change orders", error.message);
+      return null;
+    }
+    const rows = ((data ?? []) as OrderRow[]).filter((o) => !o.deleted_at && !o.in_accepted_total);
+    const open = rows.filter((o) => !o.signed_at).map(orderOut);
+    const signed = rows.filter((o) => !!o.signed_at).map((o) => ({ ...orderOut(o), signedAt: String(o.signed_at) }));
+    return open.length || signed.length ? { open, signed } : null;
+  } catch (e) {
+    console.error("quote-view change orders", String((e as Error)?.message ?? e));
+    return null;
+  }
+}
+
+/** The terms on the row are the ones the page showed: words exactly, figures to the cent. */
+const sameOrderTerms = (o: OrderRow, seen: Record<string, unknown>) =>
+  String(o.description ?? "") === String(seen.description ?? "\u0000") &&
+  Number.isFinite(Number(seen.cost)) && Math.abs((Number(o.additional_cost) || 0) - Number(seen.cost)) < 0.005 &&
+  Number.isFinite(Number(seen.feet)) && Math.abs((Number(o.additional_feet) || 0) - Number(seen.feet)) < 0.005;
+
+async function signChangeOrder(
+  admin: ReturnType<typeof createClient>,
+  // deno-lint-ignore no-explicit-any
+  job: any,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const tryAgain = () =>
+    json({ error: "We could not save your signature just now. Please try again in a moment." }, 500);
+  const notHere = () =>
+    json({ code: "cannot_sign_order", error: "This change can't be signed from here. Contact your contractor." }, 409);
+  const changed = () =>
+    json({ code: "order_changed", error: "This change was updated after you opened the page. Reload it to see the current terms, then sign." }, 409);
+  if (job.cancelled_at) return json({ code: "job_cancelled", error: "This job is already cancelled." }, 409);
+  if (!customerMaySignOrders(job)) return notHere();
+  // She asked to cancel and nobody has answered: no new work on top of it.
+  const waiting = canAskToCancel(job) ? await readCancelRequest(admin, job) : null;
+  if (waiting?.askedAt) return notHere();
+  const orderId = String(body.orderId ?? "");
+  if (!/^[0-9a-f-]{36}$/.test(orderId)) return notHere();
+  // A drawing is the signature here: an order has no column for a typed name,
+  // and it is what a phone takes for the same order.
+  if (body.signatureDataUrl == null) {
+    return json({ code: "signature_missing", error: "Draw your signature to sign this change." }, 400);
+  }
+  const decoded = decodeSignaturePng(body.signatureDataUrl);
+  if (!decoded.ok) {
+    return json({
+      code: "signature_invalid",
+      error: decoded.reason === "too_large"
+        ? "That signature is too large to save. Clear it, draw a smaller one and try again."
+        : "That doesn't look like a valid signature. Clear it and draw again.",
+    }, 400);
+  }
+
+  const readOrder = () => admin.from("change_orders").select(ORDER_FOR_CUSTOMER_COLUMNS)
+    .eq("id", orderId).eq("company_id", job.company_id).eq("job_sync_id", job.sync_id).maybeSingle();
+  const { data: found, error: readError } = await readOrder();
+  if (readError) {
+    console.error("quote-view sign order read", readError.message);
+    return tryAgain();
+  }
+  const order = found as OrderRow | null;
+  if (!order || order.deleted_at || order.in_accepted_total) return notHere();
+  // A second tab, or a press that did land: the first signature stands.
+  if (order.signed_at) {
+    return sameOrderTerms(order, body) ? json({ ok: true, signedAt: order.signed_at }) : changed();
+  }
+  // Before the phone check, so a stale page never spends one of the tries.
+  if (!sameOrderTerms(order, body)) return changed();
+
+  const refusal = await refusedByPhone(admin, job, body.phone4);
+  if (refusal) return refusal;
+
+  // The drawing first, so a written row never points at nothing.
+  const path = `${job.company_id}/${job.sync_id}/change-order/web-${orderId}-${Date.now()}.png`;
+  const uploaded = await admin.storage.from("job-files")
+    .upload(path, decoded.bytes, { contentType: "image/png", upsert: false });
+  if (uploaded.error) {
+    console.error("quote-view sign order upload", uploaded.error.message);
+    return tryAgain();
+  }
+  const signedAt = new Date().toISOString();
+  // Only the row as it was read: unsigned, not removed, the same terms.
+  const { data: written, error: writeError } = await admin.from("change_orders")
+    .update({ signed_at: signedAt, signature_storage_path: path })
+    .eq("id", orderId).eq("company_id", job.company_id).eq("job_sync_id", job.sync_id)
+    .is("signed_at", null).is("deleted_at", null)
+    .eq("description", String(order.description ?? ""))
+    .eq("additional_cost", Number(order.additional_cost) || 0)
+    .eq("additional_feet", Number(order.additional_feet) || 0)
+    .select("id");
+  const dropDrawing = async () => {
+    try {
+      await admin.storage.from("job-files").remove([path]);
+    } catch (_e) { /* an orphan drawing costs a few KB, nothing more */ }
+  };
+  if (writeError) {
+    console.error("quote-view sign order", writeError.message);
+    await dropDrawing();
+    return tryAgain();
+  }
+  if (!(written ?? []).length) {
+    await dropDrawing();
+    const { data: now } = await readOrder();
+    const row = now as OrderRow | null;
+    if (row?.signed_at && !row.deleted_at && sameOrderTerms(row, body)) return json({ ok: true, signedAt: row.signed_at });
+    return row && !row.deleted_at && !row.in_accepted_total ? changed() : notHere();
+  }
+
+  const who = String(job.customer_name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "A customer";
+  const what = String(order.description ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  const cost = (Number(order.additional_cost) || 0).toFixed(2);
+  await alarmOffice(admin, job, false, {
+    title: "A customer signed a change order",
+    body: `${who} signed${what ? ` "${what}"` : " a change order"} ($${cost}) from their quote page. ` +
+      "It is now part of what they owe.",
+  });
+  return json({ ok: true, signedAt });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
@@ -1552,6 +1723,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     if (body?.action === "ask_to_cancel") return await askToCancel(admin, job, body, token);
     if (body?.action === "decline") return await declineQuote(admin, job, body, token);
+    if (body?.action === "sign_change_order") return await signChangeOrder(admin, job, body);
     if (body?.action !== "approve") return json({ error: "Unknown action." }, 400);
     const name = String(body?.name ?? "").trim().slice(0, 120);
     if (name.length < 2) return json({ error: "Type your name to approve." }, 400);
@@ -1935,7 +2107,8 @@ Deno.serve(async (req) => {
 
   const [{ data: company, error: companyError }, figures, { data: runs, error: runsError },
          { data: houseMarkers }, { data: conn, error: connError },
-         signatureUrl, paymentMethods, jobPayLink, plan, license, expiryRead, cancelRequest, decline] =
+         signatureUrl, paymentMethods, jobPayLink, plan, license, expiryRead, cancelRequest, decline,
+         changeOrders] =
     await Promise.all([
       admin.from("companies").select("name, phone, email, logo_path").eq("id", job.company_id).single(),
       pageFigures(admin, job),
@@ -1987,6 +2160,7 @@ Deno.serve(async (req) => {
       readQuoteExpiry(admin, job),
       canAskToCancel(job) ? readCancelRequest(admin, job) : Promise.resolve(null),
       readDecline(admin, job),
+      readOrdersForCustomer(admin, job),
     ]);
 
   // A quote with a piece missing looks like a finished one: a total without the
@@ -2195,6 +2369,10 @@ Deno.serve(async (req) => {
     // His own payment link, when it still asks for the right money. See the
     // payLink block above for the rule; absent means "do not draw one".
     ...(payLink ? { payLink } : {}),
+    // Extra work to sign, and extra work signed on top of the accepted price
+    // (readOrdersForCustomer). Absent when there is none, nothing may be signed,
+    // or the job is closed.
+    ...(changeOrders && !closed && !cancelRequest?.askedAt ? { changeOrders } : {}),
     // Teardown runs ride along too. The old fence is half the sales pitch:
     // the customer sees the weathered thing they hate standing in the yard,
     // then removes it with one tap and looks at the new one alone.

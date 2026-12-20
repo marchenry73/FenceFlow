@@ -1,6 +1,7 @@
 /* Change orders typed in the office: the rules, without the page.
 
-   The customer still signs on the phone. Until then an order moves no money:
+   The customer signs on the phone or from the quote link (quote-view,
+   sign_change_order, a697). Until then an order moves no money:
    the office, the phone, the quote page and the card page all add an order to
    an accepted price only once it is signed. */
 

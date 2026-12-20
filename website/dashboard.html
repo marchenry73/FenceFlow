@@ -5345,7 +5345,7 @@
     </div>
 
     <div class="panel" id="panelChangeOrders"><h2 data-t="jobSecChangeOrders">Change orders</h2>
-      <p class="sub" style="margin-top:0" data-t="jobCoBody">Extra work agreed after the quote was signed. Add it here or on the phone. The customer signs it on the phone, and from then on it is part of what they owe.</p>
+      <p class="sub" style="margin-top:0" data-t="jobCoBody">Extra work agreed after the quote was signed. Add it here or on the phone. The customer signs it on the phone or from their quote link, and from then on it is part of what they owe.</p>
       <div id="coRows"></div>
       <p class="sub" id="coNote" style="display:none;margin-top:8px"></p>
       <button class="btn btn-sm btn-grey" id="coOpen" type="button" style="display:none;margin-top:8px" data-t="jobCoAddBtn">Add a change order</button>
@@ -5358,7 +5358,7 @@
           <div><label data-t="jobCoMaterials" for="coMaterials">Of that, extra materials ($, optional)</label><input id="coMaterials" type="number" min="0" step="0.01" inputmode="decimal"></div>
           <div><label data-t="jobCoFeet" for="coFeet">Additional feet (optional)</label><input id="coFeet" type="number" min="0" step="any" inputmode="decimal"></div>
         </div>
-        <p class="sub" style="margin:8px 0 0" data-t="jobCoFormNote">The customer is charged exactly this price, also when there are extra feet. It counts once they have signed it on the phone.</p>
+        <p class="sub" style="margin:8px 0 0" data-t="jobCoFormNote">The customer is charged exactly this price, also when there are extra feet. It counts once they have signed it, on the phone or from their quote link.</p>
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn" id="coSave" type="button" data-t="jobCoSave">Save change order</button>
           <button class="btn btn-grey" id="coCancel" type="button" data-t="fixTimeCancelBtn">Cancel</button>

@@ -273,6 +273,20 @@
   /* ^ A slow first stroke is a long press to iOS: without the last three it
      can pop the image "Save / Copy" callout or a selection over the pad. */
   .sigHint{font-size:12.5px;color:#8593A8;margin:8px 0 0}
+  /* The change order's pad: the same box as the approval's above. */
+  #coSigCanvas{width:100%;max-width:520px;aspect-ratio:600/240;height:auto;display:block;margin-top:8px;
+               background:#fff;border-radius:9px;
+               border:1px solid #3A4A63;touch-action:none;cursor:crosshair;
+               -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .co-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;
+          padding:12px 0;border-top:1px solid #2A3950}
+  .co-row:first-child{border-top:none}
+  .co-what{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+  .co-what small{display:block;color:#8593A8;font-size:13px;margin-top:2px}
+  .co-amt{font-weight:600;white-space:nowrap}
+  .co-row .keep-link{margin-top:0;min-height:44px}
+  .co-done{background:var(--ok-soft);border:1px solid var(--ok-line);color:var(--ok-dk);
+           border-radius:9px;padding:10px 12px;font-size:14px}
 
   .btn{display:block;width:100%;background:var(--cta);color:var(--on-cta);border:none;
        padding:16px;border-radius:10px;font-weight:600;font-size:17px;cursor:pointer;
@@ -548,6 +562,21 @@ const L = {
     pmSkipCard: 'Paying by %s skips the card checkout and goes straight to your contractor.',
     pmNameNote: 'Please put your name in the payment note so we can match it to this quote.',
     dlPayAsOf: 'The amounts above are as of %s. If you have paid since, ask your contractor what is still due.',
+    coHead: 'Extra work',
+    coLead: '%s added work to your job. Nothing is charged for it until you sign it.',
+    coLeadSigned: 'Work you agreed to after the quote. It is in the total above.',
+    coFeet: '+%s ft of fence',
+    coReview: 'Review and sign',
+    coSignedOn: 'Signed on %s',
+    coFormLead: 'By signing, you agree to “%s” for %s. It is added to what you owe.',
+    coSignHint: 'Sign with your finger or mouse, then press Sign. Press Clear to redo it.',
+    coSignBtn: 'Sign this change',
+    coNotNow: 'Not now',
+    coNeedInk: 'Draw your signature first.',
+    coDone: 'Thank you. Your signature is saved, and the total above includes it.',
+    coChanged: 'This change was updated after you opened the page. Reload the page to see the current terms.',
+    coNotHere: 'This change can no longer be signed here. Contact your contractor.',
+    coError: 'We could not save your signature just now. Please try again in a moment.',
   },
   es: {
     loading: 'Abriendo su presupuesto…',
@@ -694,6 +723,21 @@ const L = {
     pmSkipCard: 'Si paga con %s, no pasa por el pago con tarjeta y el dinero va directo a su contratista.',
     pmNameNote: 'Escriba su nombre en la nota del pago para que podamos asociarlo con este presupuesto.',
     dlPayAsOf: 'Los importes de arriba son al %s. Si ya ha pagado desde entonces, pregunte a su contratista cuánto falta.',
+    coHead: 'Trabajo adicional',
+    coLead: '%s agregó trabajo a su obra. No se le cobra nada por él hasta que lo firme.',
+    coLeadSigned: 'Trabajo que aceptó después del presupuesto. Está incluido en el total de arriba.',
+    coFeet: '+%s pies de cerca',
+    coReview: 'Revisar y firmar',
+    coSignedOn: 'Firmado el %s',
+    coFormLead: 'Al firmar, acepta «%s» por %s. Se suma a lo que debe.',
+    coSignHint: 'Firme con el dedo o el ratón y pulse Firmar. Pulse Borrar para repetirlo.',
+    coSignBtn: 'Firmar este cambio',
+    coNotNow: 'Ahora no',
+    coNeedInk: 'Primero dibuje su firma.',
+    coDone: 'Gracias. Su firma quedó guardada y el total de arriba ya la incluye.',
+    coChanged: 'Este cambio se modificó después de abrir la página. Vuelva a cargarla para ver las condiciones actuales.',
+    coNotHere: 'Este cambio ya no se puede firmar aquí. Comuníquese con su contratista.',
+    coError: 'No pudimos guardar su firma en este momento. Inténtelo de nuevo en un momento.',
   },
   fr: {
     loading: 'Ouverture de votre devis…',
@@ -840,6 +884,21 @@ const L = {
     pmSkipCard: 'Payer par %s évite le paiement par carte : l’argent va directement à votre entreprise.',
     pmNameNote: 'Indiquez votre nom dans la note du paiement afin que nous puissions le rattacher à ce devis.',
     dlPayAsOf: 'Les montants ci-dessus sont ceux du %s. Si vous avez déjà payé depuis, demandez à votre entreprise ce qu’il reste à payer.',
+    coHead: 'Travaux ajoutés',
+    coLead: '%s a ajouté des travaux à votre chantier. Rien ne vous est facturé avant que vous les signiez.',
+    coLeadSigned: 'Travaux acceptés après le devis. Ils sont compris dans le total ci-dessus.',
+    coFeet: '+%s pi de clôture',
+    coReview: 'Lire et signer',
+    coSignedOn: 'Signé le %s',
+    coFormLead: 'En signant, vous acceptez « %s » pour %s. Ce montant s’ajoute à ce que vous devez.',
+    coSignHint: 'Signez avec le doigt ou la souris, puis appuyez sur Signer. Appuyez sur Effacer pour recommencer.',
+    coSignBtn: 'Signer cette modification',
+    coNotNow: 'Pas maintenant',
+    coNeedInk: 'Dessinez d’abord votre signature.',
+    coDone: 'Merci. Votre signature est enregistrée et le total ci-dessus en tient compte.',
+    coChanged: 'Cette modification a changé depuis l’ouverture de la page. Rechargez-la pour voir les conditions actuelles.',
+    coNotHere: 'Cette modification ne peut plus être signée ici. Contactez votre entreprise.',
+    coError: 'Nous n’avons pas pu enregistrer votre signature pour le moment. Réessayez dans un instant.',
   },
 };
 
@@ -949,6 +1008,33 @@ function setLang(code) {
               data-t="downloadCopy">Download a copy</button>
       <button type="button" id="printBtn" class="keep-link" style="display:none"
               data-t="printCopy">Print or save as PDF</button>
+    </div>
+
+    <!-- Extra work (change orders). Shown only when quote-view sends
+         changeOrders: the work still to sign, and the work signed on top of
+         the accepted price. Signing is a drawing, as on the phone. Filled by
+         renderChangeOrders. -->
+    <div class="panel" id="coSign" style="display:none">
+      <h2 data-t="coHead">Extra work</h2>
+      <p class="sub" id="coLead"></p>
+      <p id="coDone" class="co-done" role="status" style="display:none" data-t="coDone"></p>
+      <div id="coList"></div>
+      <div id="coForm" style="display:none;margin-top:14px">
+        <p id="coFormLead" style="font-size:15px;margin:0"></p>
+        <p class="sigHint" data-t="coSignHint">Sign with your finger or mouse, then press Sign. Press Clear to redo it.</p>
+        <canvas id="coSigCanvas" width="600" height="240" aria-label="Signature"></canvas>
+        <button type="button" class="btn quiet" id="coClearBtn" style="margin-top:8px;padding:10px"
+                data-t="clearSignature">Clear</button>
+        <div id="coPhoneRow" style="display:none">
+          <label for="coPhone" style="display:block;font-size:12.5px;color:#AEBBCC;margin:10px 0 4px" data-t="phoneLast4Label">Last 4 digits of your phone number on file</label>
+          <input id="coPhone" inputmode="numeric" pattern="[0-9]*" maxlength="4"
+                 placeholder="1234" data-t="phoneLast4Placeholder" autocomplete="off"
+                 style="max-width:110px;letter-spacing:.12em">
+        </div>
+        <button type="button" class="btn" id="coSignBtn" style="margin-top:12px" data-t="coSignBtn">Sign this change</button>
+        <button type="button" class="btn quiet" id="coCancelBtn" data-t="coNotNow">Not now</button>
+        <div class="err" id="coErr" role="alert"></div>
+      </div>
     </div>
 
     <!-- Shown when the contractor has typed at least one way of paying, and
@@ -1140,6 +1226,7 @@ async function load(){
   render();
   renderCancelAsk();
   renderDecline();
+  renderChangeOrders();
 }
 
 /* The fence type in the reader's language: [on its own, after "Cerca de" /
@@ -2592,6 +2679,8 @@ function renderCancelAsk(){
   $('approveBox').style.display='none';
   $('payBtn').style.display='none';
   $('payHow').style.display='none';
+  // Nor sign extra work on top of it.
+  $('coSign').style.display='none';
   // Nor is the next step a deposit and a date for the work.
   $('nextSteps').textContent='';
   if(!quote.cancelledAt) return;
@@ -2634,6 +2723,118 @@ $('cancelAskOpen').addEventListener('click', ()=>{
   $('cancelAskOpen').setAttribute('aria-expanded', String(open));
 });
 $('cancelAskBtn').addEventListener('click', askToCancel);
+
+/* ===================== extra work (change orders) ========================
+   quote-view sends changeOrders only while an accepted price stands:
+   `open` to sign, `signed` already on top of the price. A drawing signs one,
+   as on the phone; the terms shown go back with it, so a change made since
+   the page opened is refused instead of signed blind. After a signature the
+   page loads again, so every figure on it comes from the server. */
+const CO_DONE_KEY='ff_co_signed';
+let coPicked=null;
+function changeOrderRows(co){
+  const row=(o, right)=>'<div class="co-row"><div class="co-what">'+esc(o.description)
+    +(o.feet>0?'<small>'+esc(tr('coFeet', String(Math.round(o.feet*10)/10)))+'</small>':'')
+    +(o.signedAt?'<small>'+esc(tr('coSignedOn', new Date(o.signedAt).toLocaleDateString(LANG)))+'</small>':'')
+    +'</div><span class="co-amt">'+esc(money(o.cost))+'</span>'+(right||'')+'</div>';
+  return (co.open||[]).map(o=>row(o,'<button type="button" class="keep-link" data-co="'+esc(o.id)+'">'+esc(tr('coReview'))+'</button>')).join('')
+    +(co.signed||[]).map(o=>row(o)).join('');
+}
+function renderChangeOrders(){
+  const co=quote && !quote.cancelledAt && quote.changeOrders;
+  $('coSign').style.display=co?'':'none';
+  if(!co) return;
+  const who=(quote.company && quote.company.name)||tr('yourContractor');
+  $('coLead').textContent=(co.open||[]).length ? tr('coLead', who) : tr('coLeadSigned');
+  $('coList').innerHTML=changeOrderRows(co);
+  $('coList').querySelectorAll('button[data-co]').forEach(b=>b.addEventListener('click', ()=>openChangeOrder(b.dataset.co)));
+  let just=false;
+  try{ just=sessionStorage.getItem(CO_DONE_KEY)===token; sessionStorage.removeItem(CO_DONE_KEY); }catch(e){}
+  $('coDone').style.display=just?'':'none';
+}
+function openChangeOrder(id){
+  const o=((quote.changeOrders||{}).open||[]).find(x=>x.id===id);
+  if(!o) return;
+  coPicked=o;
+  $('coFormLead').textContent=tr('coFormLead', o.description, money(o.cost));
+  $('coPhoneRow').style.display=quote.phoneGateRequired?'':'none';
+  $('coErr').style.display='none';
+  coPad.clear();
+  $('coForm').style.display='';
+  $('coForm').scrollIntoView({behavior:'smooth', block:'center'});
+}
+/* One finger draws, as on the approval pad above (a407); its own copy so that
+   pad's tested section stays as it is. */
+function makePad(canvas){
+  const W=Number(canvas.getAttribute('width'))||600, H=Number(canvas.getAttribute('height'))||240;
+  const scale=signatureBufferScale(window.devicePixelRatio);
+  canvas.width=W*scale; canvas.height=H*scale;
+  const ctx=canvas.getContext('2d');
+  ctx.setTransform(scale,0,0,scale,0,0);
+  let pen=null, last=null, ink=false;
+  const blank=()=>{ ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H); ink=false; };
+  blank();
+  const point=e=>{ const r=canvas.getBoundingClientRect(); return {x:(e.clientX-r.left)*(W/r.width), y:(e.clientY-r.top)*(H/r.height)}; };
+  canvas.addEventListener('pointerdown', e=>{
+    e.preventDefault();
+    if(pen!==null && !e.isPrimary) return;
+    pen=e.pointerId; last=point(e);
+    try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  canvas.addEventListener('pointermove', e=>{
+    if(pen===null || e.pointerId!==pen) return;
+    const p=point(e);
+    ctx.strokeStyle='#11151C'; ctx.lineWidth=2.6; ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.beginPath(); ctx.moveTo(last.x,last.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+    last=p; ink=true; e.preventDefault();
+  });
+  const stop=e=>{ if(e.pointerId===pen) pen=null; };
+  ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(t=>canvas.addEventListener(t, stop));
+  return {
+    clear: blank,
+    hasInk: ()=>ink,
+    // The approval pad's size rule: past about 200 KB, the 1x copy.
+    dataUrl(){
+      const url=canvas.toDataURL('image/png');
+      if(url.length<=SIG_SEND_MAX_CHARS || canvas.width<=W) return url;
+      const small=document.createElement('canvas');
+      small.width=W; small.height=H;
+      small.getContext('2d').drawImage(canvas,0,0,W,H);
+      return small.toDataURL('image/png');
+    },
+  };
+}
+const coPad=makePad($('coSigCanvas'));
+async function signChangeOrder(){
+  const err=$('coErr'), btn=$('coSignBtn'); err.style.display='none';
+  const say=(text)=>{ err.textContent=text; err.style.display='block'; };
+  const o=coPicked;
+  if(!o) return;
+  if(!coPad.hasInk()) return say(tr('coNeedInk'));
+  const phone4=$('coPhone').value.replace(/\D/g,'');
+  if(quote.phoneGateRequired && phone4.length!==4) return say(tr('phoneLast4Missing'));
+  btn.disabled=true;
+  try{
+    const r=await fetch(API+'/quote-view?t='+encodeURIComponent(token),{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'sign_change_order',orderId:o.id,description:o.description,
+        cost:o.cost,feet:o.feet,phone4,signatureDataUrl:coPad.dataUrl()})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok && j.signedAt){
+      try{ sessionStorage.setItem(CO_DONE_KEY, token); }catch(e){}
+      location.reload(); return;
+    }
+    say(j.code==='job_cancelled' ? cancelledText()
+      : j.code==='order_changed' ? tr('coChanged')
+      : j.code==='cannot_sign_order' ? tr('coNotHere')
+      : j.code==='phone_mismatch' ? tr('phoneLast4Wrong')
+      : r.status===429 ? tr('phoneLast4Locked') : tr('coError'));
+  }catch(e){ say(tr('connErrorRetry')); }
+  finally{ btn.disabled=false; }
+}
+$('coClearBtn').addEventListener('click', ()=>{ coPad.clear(); $('coErr').style.display='none'; });
+$('coCancelBtn').addEventListener('click', ()=>{ coPicked=null; $('coForm').style.display='none'; });
+$('coSignBtn').addEventListener('click', signChangeOrder);
 
 /* ===================== reaching the contractor ===========================
    Only the ways the company gave, with a message that already names the job. */
