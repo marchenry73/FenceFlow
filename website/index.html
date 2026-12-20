@@ -66,6 +66,20 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="FenceFlowApp — built for fence work, not adapted to it">
 <meta name="twitter:card" content="summary_large_image">
+<!-- WHAT THIS IS, for search engines: the product, the platforms and the three
+     plans at their monthly prices. a704 holds every price and plan name to the
+     cards in #pricing, so a price change on the page that misses this block
+     goes red instead of leaving search results quoting the old price. -->
+<script type="application/ld+json" id="ldApp">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FenceFlowApp","url":"https://fenceflowapp.com/",
+"applicationCategory":"BusinessApplication","operatingSystem":"Android, any web browser","inLanguage":["en","es","fr"],
+"description":"Estimating, crew and payments for fence contractors: draw the fence line, get the material list priced from your own supplier catalog.",
+"offers":[
+{"@type":"Offer","name":"Solo","price":"99.00","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"99.00","priceCurrency":"USD","unitCode":"MON"}},
+{"@type":"Offer","name":"Crew","price":"199.00","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"199.00","priceCurrency":"USD","unitCode":"MON"}},
+{"@type":"Offer","name":"Pro","price":"349.00","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"349.00","priceCurrency":"USD","unitCode":"MON"}}
+]}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@400;500;700&display=swap">
@@ -289,6 +303,21 @@
          border-top:3px solid var(--teal);border-radius:13px}
   .offer h3{font:600 27px/1.2 var(--display);letter-spacing:.005em;margin-bottom:9px}
   .offer p{color:var(--muted);font-size:16.5px;line-height:1.6;margin:0}
+
+  /* QUESTIONS, after the prices. <details> so an answer opens with no script
+     and from the keyboard; the whole question row is the target, 48px high at
+     the least. Every answer is a fact this page already states (a704). */
+  .faq{max-width:760px}
+  .faq details{border-bottom:1px solid var(--line)}
+  .faq details:first-child{border-top:1px solid var(--line)}
+  .faq summary{min-height:48px;padding:13px 40px 13px 0;cursor:pointer;list-style:none;
+               position:relative;font-weight:700;font-size:17.5px;line-height:1.45;color:var(--text)}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary::after{content:"+";position:absolute;right:8px;top:12px;
+                      font:500 22px/1 var(--mono);color:var(--muted)}
+  .faq details[open] summary::after{content:"\2212"}
+  .faq summary:focus-visible{outline:3px solid var(--cta);outline-offset:2px;border-radius:4px}
+  .faq details p{color:var(--muted);font-size:16.5px;line-height:1.6;padding:0 0 18px;max-width:64ch}
 
   footer{background:var(--ink);color:#8B97A9;padding:54px 0 40px;font-size:15px}
   footer .cols{display:flex;justify-content:space-between;gap:30px;flex-wrap:wrap;
@@ -801,6 +830,49 @@
   </div>
 </section>
 
+<!-- ---------------------------------------------------------- questions -- -->
+<!-- The questions a contractor asks before signing up, answered only with
+     what this page already says above (the free month, the data, which phone,
+     per company, the money shield, no signal, cards). A new answer needs its
+     fact on the page first, or in the code a242 ties the claims to.
+     The FAQPage data below is the English table word for word; a704 holds the
+     two together, so the search result and the page never say two things. -->
+<section class="paper" id="faq">
+  <div class="wrap">
+    <div class="rise">
+      <h2 data-t="faqHead">Questions before you start</h2>
+      <p class="sub" data-t="faqSub">If yours is not here, write to support@fenceflowapp.com.</p>
+    </div>
+    <div class="faq rise">
+      <details><summary data-t="faqQ1">Do I need a card to try it?</summary>
+        <p data-t="faqA1">No. Your first month is free, with no card, on the Crew plan: you plus five logins. When the month ends it simply stops and you owe nothing.</p></details>
+      <details><summary data-t="faqQ2">What happens to my data if I never pick a plan?</summary>
+        <p data-t="faqA2">It stays yours and stays put. Customers, jobs and pay records export to CSV whenever you want them.</p></details>
+      <details><summary data-t="faqQ3">Does the app work on an iPhone?</summary>
+        <p data-t="faqA3">Not yet: the phone app is Android for now. The office runs in any browser, so a phone of any kind can reach it.</p></details>
+      <details><summary data-t="faqQ4">Do I pay for each person on my crew?</summary>
+        <p data-t="faqA4">No. The price is per company. Solo is one login, Crew is you plus five crew, Pro has unlimited logins, and every plan has unlimited jobs and estimates.</p></details>
+      <details><summary data-t="faqQ5">Can my crew see what I charge?</summary>
+        <p data-t="faqA5">No. A crew phone shows the job, the materials and the work, and $0 where the money would be. The database itself refuses to hand those prices to a crew login.</p></details>
+      <details><summary data-t="faqQ6">Does it work with no signal?</summary>
+        <p data-t="faqA6">Yes. Everything runs on the phone and syncs when you are back in range.</p></details>
+      <details><summary data-t="faqQ7">Can customers pay me by card?</summary>
+        <p data-t="faqA7">Yes, on the Crew and Pro plans: through your own Stripe or Square account, by a link. The money goes to you. Cash, check, Cash App and Zelle are on every plan.</p></details>
+    </div>
+  </div>
+</section>
+<script type="application/ld+json" id="ldFaq">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Do I need a card to try it?","acceptedAnswer":{"@type":"Answer","text":"No. Your first month is free, with no card, on the Crew plan: you plus five logins. When the month ends it simply stops and you owe nothing."}},
+{"@type":"Question","name":"What happens to my data if I never pick a plan?","acceptedAnswer":{"@type":"Answer","text":"It stays yours and stays put. Customers, jobs and pay records export to CSV whenever you want them."}},
+{"@type":"Question","name":"Does the app work on an iPhone?","acceptedAnswer":{"@type":"Answer","text":"Not yet: the phone app is Android for now. The office runs in any browser, so a phone of any kind can reach it."}},
+{"@type":"Question","name":"Do I pay for each person on my crew?","acceptedAnswer":{"@type":"Answer","text":"No. The price is per company. Solo is one login, Crew is you plus five crew, Pro has unlimited logins, and every plan has unlimited jobs and estimates."}},
+{"@type":"Question","name":"Can my crew see what I charge?","acceptedAnswer":{"@type":"Answer","text":"No. A crew phone shows the job, the materials and the work, and $0 where the money would be. The database itself refuses to hand those prices to a crew login."}},
+{"@type":"Question","name":"Does it work with no signal?","acceptedAnswer":{"@type":"Answer","text":"Yes. Everything runs on the phone and syncs when you are back in range."}},
+{"@type":"Question","name":"Can customers pay me by card?","acceptedAnswer":{"@type":"Answer","text":"Yes, on the Crew and Pro plans: through your own Stripe or Square account, by a link. The money goes to you. Cash, check, Cash App and Zelle are on every plan."}}
+]}
+</script>
+
 <footer>
   <div class="wrap">
     <div class="cols">
@@ -813,6 +885,7 @@
         <a href="#what" data-t="navWhat">What it does</a>
         <a href="#how" data-t="navHow">How a job runs</a>
         <a href="#pricing" data-t="navPricing">Pricing</a>
+        <a href="#faq" data-t="navFaq">Questions</a>
         <a href="dashboard.html" data-t="navSignIn">Sign in</a>
       </div>
     </div>
@@ -937,6 +1010,23 @@ const L = {
     perMonth: '/month',
     footStaff: 'FenceFlowApp staff sign-in',
     footPrivacy: 'Privacy', footTerms: 'Terms',
+    navFaq: 'Questions',
+    faqHead: 'Questions before you start',
+    faqSub: 'If yours is not here, write to support@fenceflowapp.com.',
+    faqQ1: 'Do I need a card to try it?',
+    faqA1: 'No. Your first month is free, with no card, on the Crew plan: you plus five logins. When the month ends it simply stops and you owe nothing.',
+    faqQ2: 'What happens to my data if I never pick a plan?',
+    faqA2: 'It stays yours and stays put. Customers, jobs and pay records export to CSV whenever you want them.',
+    faqQ3: 'Does the app work on an iPhone?',
+    faqA3: 'Not yet: the phone app is Android for now. The office runs in any browser, so a phone of any kind can reach it.',
+    faqQ4: 'Do I pay for each person on my crew?',
+    faqA4: 'No. The price is per company. Solo is one login, Crew is you plus five crew, Pro has unlimited logins, and every plan has unlimited jobs and estimates.',
+    faqQ5: 'Can my crew see what I charge?',
+    faqA5: 'No. A crew phone shows the job, the materials and the work, and $0 where the money would be. The database itself refuses to hand those prices to a crew login.',
+    faqQ6: 'Does it work with no signal?',
+    faqA6: 'Yes. Everything runs on the phone and syncs when you are back in range.',
+    faqQ7: 'Can customers pay me by card?',
+    faqA7: 'Yes, on the Crew and Pro plans: through your own Stripe or Square account, by a link. The money goes to you. Cash, check, Cash App and Zelle are on every plan.',
   },
   es: {
     demoHead: 'Conozca FenceFlowApp en 68 segundos',
@@ -1032,6 +1122,23 @@ const L = {
     perMonth: '/mes',
     footStaff: 'Acceso para el personal de FenceFlowApp',
     footPrivacy: 'Privacidad', footTerms: 'Términos',
+    navFaq: 'Preguntas',
+    faqHead: 'Preguntas antes de empezar',
+    faqSub: 'Si la suya no está aquí, escriba a support@fenceflowapp.com.',
+    faqQ1: '¿Necesito una tarjeta para probarlo?',
+    faqA1: 'No. Su primer mes es gratis, sin tarjeta, con el plan Crew: usted más cinco cuentas. Cuando termina el mes simplemente se detiene y no debe nada.',
+    faqQ2: '¿Qué pasa con mis datos si nunca elijo un plan?',
+    faqA2: 'Siguen siendo suyos y quedan donde están. Clientes, trabajos y registros de pago se exportan a CSV cuando usted quiera.',
+    faqQ3: '¿La app funciona en iPhone?',
+    faqA3: 'Todavía no: la app del teléfono es para Android por ahora. La oficina funciona en cualquier navegador, así que cualquier teléfono puede abrirla.',
+    faqQ4: '¿Pago por cada persona de mi cuadrilla?',
+    faqA4: 'No. El precio es por empresa. Solo es una cuenta, Crew es usted más cinco de la cuadrilla, Pro tiene cuentas ilimitadas, y todos los planes tienen trabajos y presupuestos ilimitados.',
+    faqQ5: '¿Mi cuadrilla puede ver lo que cobro?',
+    faqA5: 'No. El celular de la cuadrilla muestra el trabajo, los materiales y la obra, y $0 donde iría el dinero. La base de datos misma se niega a entregar esos precios a un acceso de cuadrilla.',
+    faqQ6: '¿Funciona sin señal?',
+    faqA6: 'Sí. Todo corre en el teléfono y se sincroniza al volver a tener cobertura.',
+    faqQ7: '¿Mis clientes pueden pagarme con tarjeta?',
+    faqA7: 'Sí, en los planes Crew y Pro: con su propia cuenta de Stripe o Square, por un enlace. El dinero llega a usted. Efectivo, cheque, Cash App y Zelle están en todos los planes.',
   },
   fr: {
     demoHead: 'Découvrez FenceFlowApp en 68 secondes',
@@ -1127,6 +1234,23 @@ const L = {
     perMonth: '/mois',
     footStaff: 'Connexion du personnel FenceFlowApp',
     footPrivacy: 'Confidentialité', footTerms: 'Conditions',
+    navFaq: 'Questions',
+    faqHead: 'Questions avant de commencer',
+    faqSub: 'Si la vôtre n’est pas ici, écrivez à support@fenceflowapp.com.',
+    faqQ1: 'Faut-il une carte pour l’essayer ?',
+    faqA1: 'Non. Votre premier mois est gratuit, sans carte, avec le forfait Crew : vous plus cinq comptes. À la fin du mois, cela s’arrête simplement et vous ne devez rien.',
+    faqQ2: 'Que deviennent mes données si je ne choisis jamais de forfait ?',
+    faqA2: 'Elles restent à vous et restent en place. Clients, chantiers et paiements s’exportent en CSV quand vous le voulez.',
+    faqQ3: 'L’appli fonctionne-t-elle sur iPhone ?',
+    faqA3: 'Pas encore : l’appli mobile est pour Android pour l’instant. Le bureau fonctionne dans n’importe quel navigateur, donc n’importe quel téléphone peut l’ouvrir.',
+    faqQ4: 'Est-ce que je paie pour chaque membre de l’équipe ?',
+    faqA4: 'Non. Le prix est par entreprise. Solo, c’est un compte ; Crew, vous plus cinq membres d’équipe ; Pro, des comptes illimités. Chaque forfait a des chantiers et des devis illimités.',
+    faqQ5: 'Mon équipe peut-elle voir mes prix ?',
+    faqA5: 'Non. Le téléphone de l’équipe montre le chantier, les matériaux et le travail, et 0 $ là où serait l’argent. La base de données elle-même refuse de livrer ces prix à un accès d’équipe.',
+    faqQ6: 'Est-ce que ça marche sans réseau ?',
+    faqA6: 'Oui. Tout tourne sur le téléphone et se synchronise dès que la couverture revient.',
+    faqQ7: 'Mes clients peuvent-ils me payer par carte ?',
+    faqA7: 'Oui, avec les forfaits Crew et Pro : par votre propre compte Stripe ou Square, au moyen d’un lien. L’argent va directement à vous. Espèces, chèque, Cash App et Zelle sont inclus dans chaque forfait.',
   },
 };
 
