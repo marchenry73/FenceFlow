@@ -217,12 +217,37 @@ class CrewChangeOrderPushTest {
         val signedThere = order(signedAt = "2026-09-22T15:00:00Z", path = ownFolder)
         assertEquals("a new phone gets the image's path", ownFolder, pulledSignatureStoragePath(null, signedThere))
         assertEquals("the office phone gets the crew's signature", ownFolder, pulledSignatureStoragePath(local(), signedThere))
-        // This phone's own signature is never replaced by another device's.
+        // This phone's own signature, not uploaded yet, is never replaced by another device's.
         val mine = "$company/$job/change-order/signature_mine.png"
-        assertEquals(mine, pulledSignatureStoragePath(local(signedAt = 1L, image = "/x.png", path = mine), signedThere))
         assertNull("its own file, not uploaded yet, is kept", pulledSignatureStoragePath(local(signedAt = 1L, image = "/x.png"), signedThere))
+        // The same drawing, or a cloud copy whose new drawing is not up yet: what is here stays.
+        assertEquals(mine, pulledSignatureStoragePath(local(signedAt = 1L, image = "/x.png", path = mine), order(signedAt = "2026-09-22T15:00:00Z", path = mine)))
+        assertEquals(mine, pulledSignatureStoragePath(local(signedAt = 1L, image = "/x.png", path = mine), order(signedAt = "2026-09-22T15:00:00Z")))
         // An unsigned cloud copy carries no signature to adopt.
         assertNull(pulledSignatureStoragePath(null, order(path = ownFolder)))
+    }
+
+    @Test
+    fun `a stored drawing gives way to the one the cloud signed with since`() {
+        // The customer revised the extra work and signed again on another
+        // phone (or the quote link) while this phone was away. The old pull
+        // kept this phone's old drawing -- made for the old terms -- for good.
+        val old = "$company/$job/change-order/signature_old.png"
+        val here = local(signedAt = 1L, image = "/files/signatures/old.png", path = old)
+        val signedAgain = order(signedAt = "2026-12-20T03:00:00Z", path = ownFolder)
+        assertEquals(ownFolder, pulledSignatureStoragePath(here, signedAgain))
+        val pulled = changeOrderFromCloud(here, signedAgain, seesCosts = true)!!
+        assertEquals(ownFolder, pulled.signatureStoragePath)
+        assertNull("the old file goes, so the new one is fetched", pulled.signatureImagePath)
+        assertNotEquals(1L, pulled.signedAt)
+        // A drawing this phone captured and has not uploaded keeps its file and waits.
+        val capturedHere = local(signedAt = 5L, image = "/files/signatures/new.png")
+        val kept = changeOrderFromCloud(capturedHere, signedAgain, seesCosts = true)
+        assertEquals("/files/signatures/new.png", (kept ?: capturedHere).signatureImagePath)
+        assertNull((kept ?: capturedHere).signatureStoragePath)
+        // Same drawing both sides: the file stays.
+        val same = changeOrderFromCloud(here, order(signedAt = "2026-12-20T03:00:00Z", path = old), seesCosts = true)
+        assertEquals("/files/signatures/old.png", (same ?: here).signatureImagePath)
     }
 
     // ---- the office's upsert ----

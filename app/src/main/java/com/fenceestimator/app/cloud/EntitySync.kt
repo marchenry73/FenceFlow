@@ -792,14 +792,22 @@ internal fun changeOrderSignaturePathToSend(order: ChangeOrder, companyId: Strin
  * its own -- a crew phone took it, and without the path the office phone
  * (and a new phone) had the date but never the image
  * (JobFileUploader.downloadMissing fetches it from here). A signature this
- * phone captured -- its file, or a path it uploaded -- is never replaced by
- * another device's.
+ * phone captured and has not uploaded yet (a file, no path) is never replaced
+ * by another device's: it is still on its way up.
+ *
+ * A stored drawing is replaced by the cloud's when the cloud holds another
+ * one. The customer revised the extra work and signed again, on another phone
+ * or on the quote link, while this phone was away: the date came down, but
+ * this phone kept the old drawing -- made for the old terms -- as the
+ * signature of the new ones, for good, because a phone holding any path never
+ * took another. Every pending edit of this phone has already gone up
+ * (pullMayWriteOrder), so the cloud's drawing is the one that stands.
  */
 internal fun pulledSignatureStoragePath(local: ChangeOrder?, cloud: CloudChangeOrder): String? {
     val theirs = cloud.signatureStoragePath?.takeIf { it.isNotBlank() && cloud.signedAt != null }
     if (local == null) return theirs
-    if (local.signatureImagePath != null || local.signatureStoragePath != null) return local.signatureStoragePath
-    return theirs
+    if (local.signatureStoragePath == null) return if (local.signatureImagePath != null) null else theirs
+    return theirs ?: local.signatureStoragePath
 }
 
 /**
@@ -825,13 +833,17 @@ internal fun changeOrderFromCloud(local: ChangeOrder, row: CloudChangeOrder, see
     val voided = row.signedAt == null &&
         row.signatureStoragePath.isNullOrBlank() &&
         local.signatureStoragePath != null
+    val storagePath = if (voided) null else pulledSignatureStoragePath(local, row)
+    // Another drawing took this one's place: the file here is the old one, and
+    // has to go so JobFileUploader.downloadMissing fetches the new one.
+    val drawingReplaced = local.signatureStoragePath != null && storagePath != local.signatureStoragePath
     return local.copy(
         description = row.description,
         additionalFeet = row.additionalFeet,
         additionalCost = if (seesCosts) row.additionalCost else local.additionalCost,
         materialCost = if (seesCosts) row.materialCost else local.materialCost,
-        signatureImagePath = if (voided) null else local.signatureImagePath,
-        signatureStoragePath = if (voided) null else pulledSignatureStoragePath(local, row),
+        signatureImagePath = if (drawingReplaced) null else local.signatureImagePath,
+        signatureStoragePath = storagePath,
         signedAt = row.signedAt?.let { CloudTime.parseMillis(it) },
         // Latches, as it does server-side: a null from the crew view, or a
         // phone's copy from before the mark, never unmarks an order that was

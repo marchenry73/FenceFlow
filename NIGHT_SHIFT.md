@@ -1,6 +1,41 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## Inventory 2026-12-18 (read this first)
+## Inventory 2026-12-20 (read this first)
+
+**State at the start** (db3fc011, branch night-shift-2026-12-20, tree clean)
+- LIVE is unchanged since the 18 Dec handoff: website from main, SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`), app 1.1573 (every company since 17 Dec evening; phone database 62 released). Everything from 18 and 19 Dec on this branch is NOT live (office close rate, cancel my plan, change orders signed from the link, phone database 63 and all phone work). Order when the owner says yes: `create-checkout-session`, then `quote-view`, then the website, then an app build.
+- **Next free: test a700, SQL r122, phone database 64.**
+- The owner's history file still ends at 12 Dec; the requests since then are the ideas list (below, "Owner's ideas list"), which counts as asked for.
+
+**Measured tonight, before any change**
+- Website, whole suite under the sandbox: 5612 tests, 5480 pass, 0 fail, 130 skipped, 2 todo. Page gates 28/28.
+- Android `./gradlew testDebugUnitTest`: exit 0; 287 result files, 2676 test cases, 0 failures, 0 errors (counted from the XML with Grep).
+- Refused tonight (not worked around): `npm i` of PGlite into a temp folder (so r121 is still untested), `node scripts/sum-junit.mjs` (a new helper; `node --test` and `run-pages-gates.mjs` do run), `git status` with `-C`.
+- Not run: Android lint, a browser, a phone, any live service.
+- An independent read of 1683d4e4, db3fc011 and the quote page's change-order signing found no severe fault; its two small finds are below.
+
+**1. Broken, or a risk** (worst first)
+- [x] (CrewChangeOrderPushTest, 20 Dec) **A re-signed change order showed the old drawing on the other phones, for good.** A phone holding a stored signature never took another path from the cloud. Customer revises the extra work on phone A while phone B (or the office phone) is away, signs again; phone B pulls the new date and terms but keeps the old drawing, made for the old price, as the signature, and never fetches the new one. Same after a signature from the quote link. Now a stored drawing gives way to the cloud's when the cloud holds another one (the old file is dropped, `downloadMissing` fetches the new one); a drawing captured here and not uploaded yet still waits. No SQL; needs an app build. The existing case "own uploaded signature is never replaced" was changed on purpose: the pull already took the cloud's date, so it paired the cloud's date with this phone's old picture.
+  - Left: phone A's push sends the new signed_at before its drawing is uploaded (files go last in a pass), so for one pass the cloud (and the office's "See the signature") pairs the new date with the old path. Self-heals on A's next pass; other phones now follow it. Fixing the push needs an explicit null in the column-grouped batches.
+  - Left: a phone that edits only the wording of a signed order sends the path it holds; if that is stale it could put an old path back. Rare once phones follow the cloud (above).
+- [ ] r121 (signed order keeps its terms, NOT APPLIED, never run): still the only cover for the milliseconds between the phone's signed-terms read and its upsert, and for phones on the old app. Needs PGlite (install refused here) and the owner's yes.
+- [ ] `tests/a615`: passed again tonight in the full run. Cause of the 15 Dec crashes not found.
+- [ ] OWNER: company mailbox open to managers; early charges for subscriptions started in a free month before 14 Dec; change passwords typed in old chats.
+- Design question (no change): a phone voiding a signature by editing clears a newer quote-link signature made before it synced; the clear request is the phone's decision and is sent on purpose.
+
+**2. Asked for, not finished** (checked against the code 18 and 19 Dec; unchanged tonight)
+- [ ] Ideas list, open: office 6 (schedule by crew, visit appointments), 7 (jobs over separate days), 12 (expenses, tax report, commission...); staff admin 1 to 6; quote page 1, 3, 4, 5, 7, 8; phone drawing 3, 4, 6 to 13, 15; phone business 7 to 12.
+- [ ] An email copy to the customer of a change order signed from the link (about two hours; plan in the 19 Dec section).
+- [ ] Contract terms reaching the office (owner's yes and SQL); clearing photos from the cloud after sending (owner's yes).
+- [ ] Waiting on the owner: saved-card charge on finish (consent wording), Google sign-in, clock-in tied to the place.
+
+**Patched rather than fixed / differs from the wish**: unchanged from 18 Dec below ("hidden" is the trash; "cancelled" is a date beside the status; long job sheet, 7-step wizard).
+
+**3. Reliability and tests**: nobody has watched the app on a phone since 1.1476; `JobSync.sync` and EntitySync's fetches cannot run in a test; Android lint never finished here; timed jobs 2 or 3 times a day.
+
+**4. Polish**: no dark mode on the quote, get-a-quote and home pages; a little English in the phone's drawing, crew plan and trash screens.
+
+## Inventory 2026-12-18 (older)
 
 **State at the start** (e9c652d7 = origin/main 15394613 plus the runner's checkpoint; tree clean)
 - LIVE (handoff, 17 Dec): the website from main (so the night of 17 Dec, the copy of a job, change orders in the office, and a692's invoice and work order are all live); SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1573 for the owner's company (phone database 62 RELEASED, frozen: the next change is 63), 1.1481 for everyone else. The local branch `fix/r111-r115-tested` is in main now: that OWNER item below is done.

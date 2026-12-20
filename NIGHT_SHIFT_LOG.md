@@ -4628,3 +4628,11 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** a697's limit: customers now sign from the link, and the office saw only the word "signed".
 - **Strongest argument against:** one more storage call per job opened that has signed orders. It runs after the list is painted and fails quietly.
 - **Tests:** a699 7/7 (fails without the fix: the helpers do not exist), a691 13/13, full website suite under the sandbox green after the range fix, page gates 28/28. Not run: a browser, real storage.
+
+## 2026-12-20 night: inventory, then a re-signed order's drawing reaches the other phones (CrewChangeOrderPushTest)
+- **Inventory:** at the top of NIGHT_SHIFT.md. Start: website 5480/5612 pass, 0 fail, 130 skipped; page gates 28/28; Android 2676 cases, 0 fail. An independent read of the newest change-order commits found nothing severe.
+- **What:** `pulledSignatureStoragePath` let a phone that held any stored signature path keep it for good. After a revised order was signed again elsewhere (another phone, the quote link), the pull brought the new date and terms but left the old drawing on the phone. Now the cloud's path wins over a stored one (`changeOrderFromCloud` drops the old file so `downloadMissing` fetches the new); a captured, not yet uploaded drawing still waits.
+- **Why:** a signature shown under terms it was not made for is wrong evidence, and it never corrected itself.
+- **Strongest argument against:** the old rule was deliberate ("own signature never replaced"), and a stale push from a phone that only edited the wording can put an old path in the cloud, which phones now follow. But the pull already took the cloud's date, so the old rule paired the cloud's date with a local picture; following the cloud keeps date and picture together.
+- **Tests:** CrewChangeOrderPushTest (new case fails with the old rule, 1 of 14), ChangeOrderEditsTest, full `./gradlew testDebugUnitTest` after the change (2677 cases, 0 fail), full website suite under the sandbox after the change (5612, 5480 pass, 0 fail, 130 skipped). Not run: a phone, a server.
+- **Also committed, never run:** `scripts/sum-junit.mjs` (sums the Android XML results); running it was refused here. Grep counts were used instead.
