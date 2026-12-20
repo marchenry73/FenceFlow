@@ -55,6 +55,32 @@ class QuoteOutboxTest {
     }
 
     @Test
+    fun `a resend from the office while it waited is seen in the cloud's last-sent stamp, and not sent twice`() {
+        // The first-send date stays put on a resend; only quote_last_sent_at (r83) moves.
+        assertEquals(Step.Send, before(j = job.copy(quoteSentAt = q.queuedAt - 86_400_000)))
+        assertEquals(Step.Drop(Why.ALREADY_SENT), QuoteOutboxRules.beforeSendingCloud(q, q.queuedAt + 1_000))
+        assertEquals(Step.Drop(Why.ALREADY_SENT), QuoteOutboxRules.beforeSendingCloud(q, q.queuedAt))
+        // Sent before the letter was queued, never sent, or unreadable: it goes.
+        assertEquals(Step.Send, QuoteOutboxRules.beforeSendingCloud(q, q.queuedAt - 1))
+        assertEquals(Step.Send, QuoteOutboxRules.beforeSendingCloud(q, null))
+        assertEquals(q.queuedAt + 1_000, CloudTime.parseMillis(CloudTime.format(q.queuedAt + 1_000).replace("Z", "+00:00")))
+    }
+
+    @Test
+    fun `the cloud read comes before mail-send, and a server without the column still sends`() {
+        val src = source("app/src/main/java/com/fenceestimator/app/cloud/QuoteOutbox.kt").replace("\r", "")
+        val sendOne = src.substringAfter("private suspend fun sendOne(").substringBefore("/** Out of the queue")
+        val read = sendOne.indexOf("QuoteOutboxRules.beforeSendingCloud(q, CloudTime.parseMillis(row.quoteLastSentAt))")
+        assertTrue(read > 0)
+        assertTrue(read < sendOne.indexOf("QuoteEmailApi.send("))
+        assertTrue(sendOne.contains("""read("quote_token", "quote_last_sent_at")"""))
+        assertTrue(sendOne.contains("""read("quote_token")"""))
+        assertTrue(QuoteOutboxRules.missingLastSent("column jobs.quote_last_sent_at does not exist"))
+        assertFalse(QuoteOutboxRules.missingLastSent("JWT expired"))
+        assertFalse(QuoteOutboxRules.missingLastSent(null))
+    }
+
+    @Test
     fun `sending by hand or scheduling on the server takes the waiting letter back`() {
         val screen = source("app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailScreen.kt")
         assertTrue(Regex("""QuoteEmailApi\.Result\.Sent -> \{\s+//[^\n]*\n\s+//[^\n]*\n\s+app\.quoteOutbox\.remove\(j\.id\)""").containsMatchIn(screen.replace("\r", "")))

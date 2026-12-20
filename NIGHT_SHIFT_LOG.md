@@ -4577,3 +4577,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** owner's ideas list, phone drawing 16 (S); quotes are priced in yards without signal, and both existing ways to send needed one.
 - **Strongest argument against:** a letter that goes hours later, unattended, can surprise the customer or the owner. Answer: it only goes if the job still agrees (same email, not cancelled, not sent meanwhile, same account, under 48 h), never twice, and every outcome is announced.
 - **Tests:** QuoteOutboxTest 12 (cannot compile without the change). One compile round failed on the test file itself (semicolons in names, `$` in a raw string), fixed. Full Android `testDebugUnitTest` exit 0. No website change. Not run: lint, a phone, a real send.
+
+## 2026-12-19 late: a waiting quote email sees an office resend (QuoteOutboxTest)
+- **What:** `QuoteOutbox.sendOne` reads `quote_token, quote_last_sent_at` in one call (falls back to the token alone if PostgREST names the column missing); `QuoteOutboxRules.beforeSendingCloud` drops the letter as ALREADY_SENT when the last send is at or after `queuedAt`.
+- **Why:** priority 1 (customer gets the quote twice), the open limit of the outbox. The phone's `quoteSentAt` is the first send only; r83 (live 12 Dec) stamps every send on the server, so no SQL is needed.
+- **Strongest argument against:** it compares the phone's clock with the server's, and r83 stamps a no-change save of a sent job as a send, so a genuine resend could be dropped. Both fail towards not sending, and the drop is announced.
+- **Tests:** QuoteOutboxTest +2 (rule; read before mail-send and the fallback), would not compile without the change. Full Android `testDebugUnitTest` exit 0. Not run: a phone, a real server read.

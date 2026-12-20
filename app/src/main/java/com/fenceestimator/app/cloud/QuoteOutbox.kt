@@ -59,6 +59,13 @@ data class QueuedQuote(
     val companyId: String,
 )
 
+/** What the outbox reads of the job in the cloud just before it sends. */
+@Serializable
+internal data class OutboxJobRow(
+    @kotlinx.serialization.SerialName("quote_token") val quoteToken: String? = null,
+    @kotlinx.serialization.SerialName("quote_last_sent_at") val quoteLastSentAt: String? = null,
+)
+
 /** What to do with a waiting letter. Pure, so every rule is tested. */
 internal object QuoteOutboxRules {
     /** Stands in for the quote link until there is one to put there. */
@@ -88,7 +95,7 @@ internal object QuoteOutboxRules {
         job.cancelledAt != null -> Step.Drop(Why.CANCELLED)
         !sameAddress(job.email, q.to) -> Step.Drop(Why.EMAIL_CHANGED)
         // Sent from somewhere else meanwhile (the office, this phone by hand).
-        // Only a first send moves the stamp, so a resend is not seen here.
+        // Only a first send moves this stamp; a resend is caught by beforeSendingCloud.
         (job.quoteSentAt ?: Long.MIN_VALUE) >= q.queuedAt -> Step.Drop(Why.ALREADY_SENT)
         // A clock set back gives a negative age: that is not "fresh" either.
         now - q.queuedAt !in 0..KEEP_FOR_MS -> Step.Drop(Why.TOO_OLD)
@@ -96,6 +103,18 @@ internal object QuoteOutboxRules {
         !sameAddress(signedInAs, q.queuedBy) || companyId != q.companyId -> Step.Drop(Why.OTHER_ACCOUNT)
         else -> Step.Send
     }
+
+    /**
+     * Just before sending, from the cloud's own row. [lastSentAt] is
+     * jobs.quote_last_sent_at (r83): the server stamps it on EVERY send, a
+     * resend from the office or its "Send it later" included, which the phone's
+     * first-send date never shows. Null (never sent, or not readable) sends.
+     */
+    fun beforeSendingCloud(q: QueuedQuote, lastSentAt: Long?): Step =
+        if (lastSentAt != null && lastSentAt >= q.queuedAt) Step.Drop(Why.ALREADY_SENT) else Step.Send
+
+    /** PostgREST's refusal of a server without r83's column, as the functions read it. */
+    fun missingLastSent(message: String?): Boolean = message.orEmpty().contains("quote_last_sent_at")
 
     /** mail-send's answer. Only "it never left this phone" may be tried again. */
     fun afterSending(result: QuoteEmailApi.Result): Step = when (result) {
@@ -188,14 +207,14 @@ class QuoteOutbox(
 
     private suspend fun sendOne(q: QueuedQuote, job: Job) {
         // No token yet: the job has not landed. The next pass that gets through tries again.
-        val token = runCatching {
-            SupabaseModule.client.postgrest.from("jobs")
-                .select(io.github.jan.supabase.postgrest.query.Columns.list("quote_token")) {
-                    filter { eq("sync_id", q.jobSyncId) }
-                }
-                .decodeSingleOrNull<com.fenceestimator.app.ui.jobs.QuoteTokenRow>()?.quoteToken
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-            .getOrNull()?.takeIf { it.isNotBlank() } ?: return
+        val row = readCloudRow(q.jobSyncId) ?: return
+        val token = row.quoteToken?.takeIf { it.isNotBlank() } ?: return
+        // Sent again from the office (or its "Send it later") while this waited.
+        val cloudStep = QuoteOutboxRules.beforeSendingCloud(q, CloudTime.parseMillis(row.quoteLastSentAt))
+        if (cloudStep is QuoteOutboxRules.Step.Drop) {
+            settle(q, job, cloudStep)
+            return
+        }
         val body = QuoteOutboxRules.withLink(q.body, QuoteOutboxRules.quoteUrl(token))
         if (body == null) {
             settle(q, job, QuoteOutboxRules.Step.Drop(QuoteOutboxRules.Why.REFUSED))
@@ -213,6 +232,24 @@ class QuoteOutbox(
             }
         }
         if (step != QuoteOutboxRules.Step.Wait) settle(q, job, step)
+    }
+
+    /**
+     * The job's token and last send, or null when it cannot be read (not
+     * landed, no signal). A server without r83's column still gives the token,
+     * as before, rather than never sending.
+     */
+    private suspend fun readCloudRow(syncId: String): OutboxJobRow? {
+        suspend fun read(vararg columns: String) = SupabaseModule.client.postgrest.from("jobs")
+            .select(io.github.jan.supabase.postgrest.query.Columns.list(*columns)) { filter { eq("sync_id", syncId) } }
+            .decodeSingleOrNull<OutboxJobRow>()
+        return runCatching { read("quote_token", "quote_last_sent_at") }
+            .recoverCatching {
+                if (it is kotlinx.coroutines.CancellationException || !QuoteOutboxRules.missingLastSent(it.message)) throw it
+                read("quote_token")
+            }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            .getOrNull()
     }
 
     /** Out of the queue, and said: sent, or not sent and why. */
