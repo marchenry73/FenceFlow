@@ -1,5 +1,39 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
+## Product plan 2026-12-20 (owner asked us to think for him; BUILD THESE after anything broken, in this order)
+
+The owner said, 20 Dec evening: work mostly on FenceFlow, do extraordinary work, decide for him what to add, remove and simplify, and show him each change on the computer (emulator / dev website) before it reaches his phone. This plan came from a read-only product review of the code. Rules on top of the Strict Rules:
+- "Remove" = hide, collapse or move behind a setting. Never delete a working screen a paying company may use.
+- Phone items stay schema-free: NO phone database version 64 tonight, no new sync or change-order work (r121 still untested).
+- Items marked "needs the owner" may be BUILT on this branch (page side against a stand-in payload, SQL file written but not run), never deployed.
+- Do not reorder job-screen sections: SectionOrderMatchesEmissionTest and the scroll-index math depend on emission order. Regroup or hide only.
+- Quick price MUST call EstimateEngine; never a second pricing formula.
+- Every item ends with a "See it on screen" line in MORNING_REPORT.md (screen, what to tap, what to look for) and its tests. Strings in en, es and fr.
+
+### Order for tonight (tick here when done, with the commit)
+- [ ] 1. S2 - A job opens on the tab that fits its stage: draft/sent on Quote, approved/scheduled on Build, finished with a balance on Money. Pure function in ui/jobs/JobDetailTabs.kt, used at JobDetailScreen.kt:~415, unit test. (S)
+- [ ] 2. R1 - Hide the manual Review card (JobDetailScreen.kt:~1837, ReviewRequestFields) when the automatic review email is on; show one line "Review email sent / goes on <date>". (S)
+- [ ] 3. S1 - One "Send quote" button opening one sheet: Email, Text the link, Send later, Preview. Same code paths underneath; extract JobDetailScreen.kt:~840-1547 into ui/jobs/SendQuoteSheet.kt. "Waiting for signal" line must still show. (M)
+- [ ] 4. R2 - More tab: top group of 5 (Customers, Hours To Approve, Crew & Employees, Business Reports, Settings); the rest under a collapsed "Less used" row. NavGraph.kt JobsMoreEntry / JobsMoreSection in JobsListScreen.kt; keep JobsBottomNavTest reachability. (S)
+- [ ] 5. A6 - Long-press app icon shortcuts: New job, Clock in, Today's schedule. res/xml/shortcuts.xml, manifest, MainActivity intent handling. (S)
+- [ ] 6. A5 - Crew "Today" card at the top of crew Home: today's job, address, three big 56dp buttons (Directions, Clock in, On my way). ui/crew/CrewAttentionSection.kt, JobsListScreen.kt:~947; reuse TimeClockCard logic and crew_text_on_my_way. (M)
+- [ ] 7. S4 - Phone "Quick price": long-press the + button (or first row of a new job). Feet, fence type, height, gates -> price from EstimateEngine on one straight side -> Send, or "Draw it properly". New ui/jobs/QuickPrice.kt, JobsViewModel.createJob, FenceTypePicker. Test that the quick price equals the full estimate of the same one-side job. (M)
+- [ ] 8. P1 - Glove mode on the drawing screen: every control at least 52dp, darker scrims, tools in at most two rows (SurveyDrawScreen.kt toolbar). (M)
+- [ ] 9. R5 + P4 - Quote page: rotation slider #rotCtl behind "Adjust the view"; #sigClearBtn 44px; office dashboard "You're offline" strip. (S)
+- [ ] 10. S3 piece 1 - Office new-client wizard: merge pricing + estimate into one "Price" step (7 -> 6 steps), dashboard.html WIZ_STEP_NAMES ~28560. Then pieces 2-3 (Who+Build, Schedule+Send -> 4 steps), one merge per commit, "Save as draft" from step 1. Needs the owner's look before push. (L, split)
+
+### If hours remain
+- A1 - Quote page "What happens next" strip after approval (Approved, Deposit paid, Scheduled <date>, Building, Done): page side only, against a stand-in payload; the quote-view change is written, not deployed (needs the owner).
+- P2 - Dark mode on quote.html (raw colours like #96A2B4 to tokens), then lead.html.
+- P3 - Leftover English in SurveyDrawScreen, CrewFencePlanScreen, TrashScreen (es/fr).
+- S5 - Word diet: helper text on the job screen and Settings cards cut to one line, en/es/fr; run the website suite after (it reads values-es).
+- A7 - Office calendar "By crew" view (dashboard.html tab cal), no schema change.
+- A8 - Warranty certificate attached to the finished-photos email (JobPhotosMail.kt, PdfExporter.kt); check where warranty text lives first.
+- Later, needs the owner (SQL / deploy): A2 trust block on the quote (years, insured, warranty, review link), A3 "What you are agreeing to" before signing, A4 Good/Better/Best (piece 1 page-only against a stand-in payload is allowed tonight), R3 office sidebar 16 -> 13 tabs (Billing, Automation, Trash under Settings), R4 Pipeline and Production as views inside Jobs.
+
+### Do NOT build tonight
+More sync / change-order work; anything with money or an outside service (texting, tap-to-pay, financing, QuickBooks, saved-card charge, weather); location-tied clock-in; clearing cloud photos; phone DB 64; 3D/4K studio, iPhone app, staff-admin extras; changing what live companies see by default without a before/after for the owner.
+
 ## Inventory 2026-12-20 (read this first)
 
 **State at the start** (db3fc011, branch night-shift-2026-12-20, tree clean)
