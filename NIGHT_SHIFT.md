@@ -94,6 +94,7 @@
     - Limit: a press that takes the letter back and then fails (refused, no link) leaves nothing waiting; the failure is said as before.
     - By eye: the new toast (long Spanish), only seen in that race.
     - Also fixed (QuoteOutboxTest): with another account signed in on the phone, a waiting letter was dropped as "job gone" (the new login has none of those jobs) and the notification named the previous company's customer or their email. The account check now comes first, and that notification names nobody.
+    - Also read in review 4, no fault: 633e19c3 (HoaLetterSender in the view model; a new send clears the last answer, the Pending move only for the association's copy, cancellation resets the state).
   - Limits of that fix: phone and server clocks are compared (a few minutes of drift moves the line). r83 also stamps a phone save that changes nothing but the edit clocks on an already-sent quote; that would drop a waiting resend as "already sent" (safe side: no double letter, the notification says so).
   - By eye, light and dark, 360px, en/es/fr: the "Send when online" window (long Spanish), the waiting line with "Don't send" (48dp) under the Email button, the two notifications.
 - [ ] Clock-in tied to the place: needs the owner's yes first (a location permission, a people risk, SQL); see COMPETITIVE_FEATURE_MATRIX.md #6 for the shape (a stamp at clock in and out, a company setting, never a trail).
