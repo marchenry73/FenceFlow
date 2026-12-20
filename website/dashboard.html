@@ -510,6 +510,12 @@
   .jt input[type=search]{width:auto;flex:1 1 240px;min-width:180px;padding:8px 11px}
   .jt .chips{display:flex;flex-wrap:wrap;gap:6px}
   .jt .chip{padding:5px 11px;font-size:12.5px}
+  /* Who and when: a person on the job, and the booked day from/to. Wraps
+     under the chips on a phone; each box keeps a 44px tap height. */
+  .jt-more{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+  .jt-more label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin:0}
+  .jt-more select,.jt-more input[type=date]{width:auto;min-height:44px;padding:6px 9px;font-size:13px}
+  .jt-more select{max-width:200px}
   /* The count is the only proof a filter did anything when the result set
      still looks plausible. Without it, a search that quietly matched nothing
      and a company with no jobs look identical. */
@@ -2937,6 +2943,12 @@
           <input type="search" id="jobSearch" data-t="jobSearchPh" placeholder="Search a name, address, phone or email"
                  autocomplete="off" aria-label="Search jobs">
           <div class="chips" id="jobStatusChips"></div>
+          <div class="jt-more">
+            <label><span data-t="jobFilterWho">Crew</span>
+              <select id="jobWho"><option value="" data-t="jobFilterWhoAny">Anyone</option></select></label>
+            <label><span data-t="jobFilterFrom">Booked from</span> <input type="date" id="jobFrom"></label>
+            <label><span data-t="jobFilterTo">to</span> <input type="date" id="jobTo"></label>
+          </div>
           <span class="jt-count" id="jobsCount"></span>
           <button class="jt-clear" id="jobsClear" data-t="jobsClearBtn" style="display:none">Clear</button>
         </div>
@@ -14336,7 +14348,7 @@ $('custEmail').addEventListener('click', emailCustomer);
    nothing. Unscheduled jobs sort last whichever direction is chosen: they
    have no date, so putting them at either end by pretending they do is a
    lie about the data. */
-const jobView = { q:'', status:'ALL', view:'ALL', sort:'scheduled', dir:'asc' };
+const jobView = { q:'', status:'ALL', view:'ALL', sort:'scheduled', dir:'asc', who:'', from:'', to:'' };
 
 /* The order the pipeline moves in, so sorting by status walks a job's life
    rather than the alphabet. */
@@ -14393,11 +14405,55 @@ function jobLacksCrew(j){
     && !jobHasCrew(j, jobAssignments, sid => workerBySync(sid)?.is_active === false);
 }
 
+/* Who and when, the two questions the chips could not ask ("Ben's jobs in
+   March", then tick all and export). A person is on a job as its lead or as
+   extra crew still on it, as jobCrewList reads them; somebody who has left
+   still finds their old jobs. The days are the booked day the list shows, in
+   the office's own time zone (localDayInput), both ends included; a job with
+   no date is outside any range. A range typed back to front is read the right
+   way round rather than showing nothing. */
+function jobOnPerson(j, sid){
+  if (!sid) return true;
+  if (String(j.assigned_employee_sync_id || '') === sid) return true;
+  return openAssignmentsFor(jobAssignments, j.sync_id, 'CREW').some(a => String(a.employee_sync_id) === sid);
+}
+function jobInDates(j, from, to){
+  if (!from && !to) return true;
+  const day = localDayInput(j.scheduled_date);
+  if (!day) return false;
+  const [a, b] = from && to && from > to ? [to, from] : [from, to];
+  return (!a || day >= a) && (!b || day <= b);
+}
+function jobWhoWhen(j){
+  return jobOnPerson(j, jobView.who || '') && jobInDates(j, jobView.from || '', jobView.to || '');
+}
+
+/* The person picker: everybody with a name, people still working here first.
+   One who has left keeps their place so their old jobs can be found. A person
+   picked and then removed from the list is dropped from the filter rather
+   than left filtering on a name nobody can see -- but not while the list is
+   empty (a reload in progress or a failed read, named elsewhere). Rebuilt
+   only when it changed: a repaint must not close a list somebody has open. */
+function renderJobWhoPicker(){
+  const box = $('jobWho');
+  if (!box) return;
+  const named = (employees || []).filter(e => e && e.sync_id && String(e.name || '').trim());
+  const rank = e => e.is_active === false ? 1 : 0;
+  const people = named.slice().sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)));
+  if (jobView.who && people.length && !people.some(e => e.sync_id === jobView.who)) jobView.who = '';
+  const html = '<option value="">' + esc(tr('jobFilterWhoAny')) + '</option>'
+    + people.map(e => '<option value="' + esc(e.sync_id) + '">' + esc(e.name)
+      + (e.is_active === false ? ' (' + esc(tr('jobFilterWhoLeft')) + ')' : '') + '</option>').join('');
+  if (box.dataset.built !== html) { box.innerHTML = html; box.dataset.built = html; }
+  box.value = jobView.who;
+}
+
 function jobsMatching(){
   const q = jobView.q.trim().toLowerCase();
   return jobs.filter(j=>{
     if (jobView.status !== 'ALL' && j.status !== jobView.status) return false;
     if (!jobMatchesView(j)) return false;
+    if ((jobView.who || jobView.from || jobView.to) && !jobWhoWhen(j)) return false;
     if (!q) return true;
     return jobHasText(j, q);
   });
@@ -14528,10 +14584,12 @@ function renderJobSortHeaders(){
 let jobShown = [];
 
 function renderJobs(){
+  renderJobWhoPicker();
   const matching = jobsMatching();
   const shown = jobsSorted(matching);
   jobShown = shown;
-  const filtering = jobView.q.trim() !== '' || jobView.status !== 'ALL' || jobView.view !== 'ALL';
+  const filtering = jobView.q.trim() !== '' || jobView.status !== 'ALL' || jobView.view !== 'ALL'
+    || !!(jobView.who || jobView.from || jobView.to);
 
   // Three different nothings, said differently. "No jobs yet" in front of a
   // company with forty jobs and a typo in the search box is how somebody
@@ -14608,8 +14666,13 @@ $('jobStatusChips').addEventListener('click', e=>{
   const b = e.target.closest('.chip'); if(!b) return;
   jobView.status = b.dataset.st; renderJobs();
 });
+$('jobWho').addEventListener('change', e=>{ jobView.who = e.target.value; renderJobs(); });
+$('jobFrom').addEventListener('change', e=>{ jobView.from = e.target.value; renderJobs(); });
+$('jobTo').addEventListener('change', e=>{ jobView.to = e.target.value; renderJobs(); });
 $('jobsClear').addEventListener('click', ()=>{
-  jobView.q=''; jobView.status='ALL'; jobView.view='ALL'; $('jobSearch').value=''; renderJobs();
+  jobView.q=''; jobView.status='ALL'; jobView.view='ALL'; $('jobSearch').value='';
+  jobView.who=''; jobView.from=''; jobView.to=''; $('jobFrom').value=''; $('jobTo').value='';
+  renderJobs();
 });
 function toggleJobSort(key){
   if (jobView.sort === key) jobView.dir = (jobView.dir === 'asc' ? 'desc' : 'asc');

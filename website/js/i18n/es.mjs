@@ -623,6 +623,8 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     jobsSetupFirstErr:'Termine la configuración primero: un presupuesto hecho antes de fijar la tarifa de mano de obra, el margen, el cargo mínimo, el impuesto y los precios de proveedor se basa en campos vacíos. Pida a un propietario o gerente que la termine en Ajustes.',
     jobsImportBtn:'Importar sus datos', jobsNewBtn:'+ Nuevo trabajo',
     jobSearchPh:'Buscar nombre, dirección, teléfono o correo', jobsClearBtn:'Borrar',
+    jobFilterWho:'Cuadrilla', jobFilterWhoAny:'Cualquiera', jobFilterWhoLeft:'ya no trabaja aquí',
+    jobFilterFrom:'Programado desde', jobFilterTo:'hasta',
     jobColCustomer:'Cliente', jobColAddress:'Dirección', jobColStatus:'Estado',
     jobColScheduled:'Programado', jobColPaid:'Pagado', jobColTotal:'Total', jobColStage:'Etapa',
     jobsEmptyNone:'Todavía no hay trabajos.',

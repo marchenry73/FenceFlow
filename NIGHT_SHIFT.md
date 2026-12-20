@@ -4,7 +4,7 @@
 
 **State at the start** (db3fc011, branch night-shift-2026-12-20, tree clean)
 - LIVE is unchanged since the 18 Dec handoff: website from main, SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`), app 1.1573 (every company since 17 Dec evening; phone database 62 released). Everything from 18 and 19 Dec on this branch is NOT live (office close rate, cancel my plan, change orders signed from the link, phone database 63 and all phone work). Order when the owner says yes: `create-checkout-session`, then `quote-view`, then the website, then an app build.
-- **Next free: test a702, SQL r122, phone database 64.** (a701 used 20 Dec: get-a-quote asks when to visit.) (a700 used 20 Dec: a signed change order emailed to the customer.)
+- **Next free: test a703, SQL r122, phone database 64.** (a702 used 20 Dec: office jobs list by person and booked dates.) (a701 used 20 Dec: get-a-quote asks when to visit.) (a700 used 20 Dec: a signed change order emailed to the customer.)
 - The owner's history file still ends at 12 Dec; the requests since then are the ideas list (below, "Owner's ideas list"), which counts as asked for.
 
 **Measured tonight, before any change**
@@ -30,6 +30,10 @@
 - Design question (no change): a phone voiding a signature by editing clears a newer quote-link signature made before it synced; the clear request is the phone's decision and is sent on purpose.
 
 **2. Asked for, not finished** (checked against the code 18 and 19 Dec; unchanged tonight)
+- [x] (a702, 20 Dec) **Office, Jobs list: filter by person and by booked dates** (ideas list office 11, the part a684 left open). Beside the chips: "Crew" (anyone, or one person: the job's lead or extra crew still on it; people who left listed last, marked, and still find their old jobs) and "Booked from / to" (the scheduled day in the office's time zone, both ends included; one end alone works; no date = outside any range; a back-to-front range is swapped). Stacks with the chips and search; the count says "filtered"; Clear empties all; tick-all then Export takes what is shown. en/es/fr. Website only, no SQL. **Needs a website push.**
+  - Assumptions: "person" = crew on the job (no sold-by column exists); the date is the booked day, not created or finished.
+  - By eye, light and dark, 360px and desktop, en/es/fr: the three boxes wrapping under the chips (long "Programado desde"), the browser's own date picker in dark mode.
+- [ ] Left, written: `signedLater` (item 1 above) judged low: phone clocks are network-set; fixing needs a server clock the app does not read anywhere. Not started.
 - [x] (a701, 20 Dec) **Get-a-quote asks when they could visit** (ideas list, quote page 7). Two optional selects on lead.html: "Best day for a visit" (any day, or her next 14 days named in her language) and "Best time of day" (any, morning, afternoon, evening), with "They'll call you to confirm the time." lead-intake checks both again (a real date from yesterday to 21 days ahead on its UTC calendar, a part of the day from its own list) and adds one English line to the new lead's notes: "Best time for a visit: Tuesday, December 22, in the morning." Anything else is dropped silently; a lead is never refused over it. Books nothing (no appointment field exists; office 6). No SQL. **Deploy `lead-intake`, then the website** (an old function ignores the two fields: the wish is lost, the lead is not).
   - By eye, 360px and desktop, en/es/fr: the two selects and hint between the fence box and "What are you looking for?" (long French day names). The page has no dark mode (already on the polish list).
 - [x] (SiteExtrasTest, 20 Dec) **Phone, Estimate: extra charges for rock, core drilling and surface-mount plates** (ideas list, phone drawing 11). "+ Site extra: rock, core drilling, plates" under Other items opens a window: three chips, the line's words (in the person's language, may be retyped), How many (starts at the estimate's post holes: line, end, corner and gate posts on the fence sides; blank posts, teardown sides and job-level lines left out), Price each (typed, never guessed). Refused: no words, a count or price of 0, negative, not a number, over 2000 holes or $10,000 each. Says so when the same words are already a line on the job, and for plates that their concrete is taken off by hand. Saves one job-level hand line (unit EA) like "Add item": syncs, prints, takes markup, never rewritten by a takeoff. Drilling takes no sales tax, a plate does (assumption; the flag cannot be changed on the phone). Shown only to somebody who may re-price (as the other price controls), never in the guest demo. en/es/fr. No SQL, no database change; needs an app build.
@@ -452,7 +456,7 @@ Office website
 - [~] 8 PDFs from the office: (a692) invoice and work order done, website only. The quote prints from the customer's quote page (q_open, a662). Contract NOT done: the company's contract terms live only on the phones and never reach the cloud; OWNER decides whether they should (needs SQL).
 - [x] 9 (a691) Change orders made in the office. Not there: signing one anywhere but on the phone.
 - [x] 10 (a666) Add a missed shift: Time tab, "Add a missed shift". It waits for sign-off.
-- [x] 11 (a684, a665) More job filters, fuller export, search by phone, email and notes. Not there: a filter by person or by date range.
+- [x] 11 (a684, a665, a702) More job filters, fuller export, search by phone, email and notes; filter by crew person and booked date range (a702).
 - [ ] 12 Expenses with receipts and overhead; sales tax report; sold by + commission; cost per lead source; inspection dates; call log and to-dos. S-M each
 - [x] 13 Copy a job. S (done, a689; Directions, Call and Text: done, a676; gate code and second phone: done, a687, needs r118)
 

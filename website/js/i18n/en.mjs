@@ -634,6 +634,8 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     jobsSetupFirstErr:'Finish setting up first — a quote built before your labour rate, markup, minimum charge, tax and supplier prices are set is built on blanks. Ask an owner or manager to finish it under Settings.',
     jobsImportBtn:'Import their data', jobsNewBtn:'+ New Job',
     jobSearchPh:'Search a name, address, phone or email', jobsClearBtn:'Clear',
+    jobFilterWho:'Crew', jobFilterWhoAny:'Anyone', jobFilterWhoLeft:'left',
+    jobFilterFrom:'Booked from', jobFilterTo:'to',
     jobColCustomer:'Customer', jobColAddress:'Address', jobColStatus:'Status',
     jobColScheduled:'Scheduled', jobColPaid:'Paid', jobColTotal:'Total', jobColStage:'Stage',
     jobsEmptyNone:'No jobs yet.',

@@ -623,6 +623,8 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     jobsSetupFirstErr:'Terminez d’abord la configuration : un devis établi avant que le taux de main-d’œuvre, la marge, le montant minimum, la taxe et les prix fournisseurs soient saisis repose sur des champs vides. Demandez à un propriétaire ou à un gestionnaire de la terminer dans Paramètres.',
     jobsImportBtn:'Importer leurs données', jobsNewBtn:'+ Nouveau chantier',
     jobSearchPh:'Rechercher un nom, une adresse, un téléphone ou un courriel', jobsClearBtn:'Effacer',
+    jobFilterWho:'Équipe', jobFilterWhoAny:'Tout le monde', jobFilterWhoLeft:'parti',
+    jobFilterFrom:'Prévu du', jobFilterTo:'au',
     jobColCustomer:'Client', jobColAddress:'Adresse', jobColStatus:'Statut',
     jobColScheduled:'Prévu', jobColPaid:'Payé', jobColTotal:'Total', jobColStage:'Étape',
     jobsEmptyNone:'Aucun chantier pour l’instant.',
