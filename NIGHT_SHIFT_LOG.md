@@ -4609,3 +4609,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** hiding $0 orders hides a no-cost scope change the customer might want to sign. Answer: the office's own rule already refuses a charge of zero; those stay for the phone.
 - **Left open (section 1):** a stale phone push can rewrite a signed order's terms; the fix is a trigger (r121), not written without a Postgres to test it.
 - **Tests:** a697 15/15 (the two new cases fail without the fixes), a54/a38/a69/a662/a108/a257/a298 pass. Full website suite under the sandbox exit 0; page gates 28/28.
+
+## 2026-12-19 22:15: r121 written, NOT APPLIED (a698)
+- **What:** `supabase_r121_signed_change_order_keeps_its_terms.sql`, a BEFORE UPDATE trigger holding a signed order's terms while its signature stays the same; service role exempt; undo and local-copy checks in the file. a698 reads its shape and the phone facts it relies on.
+- **Why:** the open priority-1 item from review 5 (a stale phone rewrites signed terms, now ordinary with link signing).
+- **Strongest argument against:** untested SQL on a money table. It is not applied, quiet (never refuses a batch), and only ever puts back the stored values; the owner's session must run the checks first.
+- **Tests:** a698 4/4 (shape only). Not run: the trigger itself, anywhere.
