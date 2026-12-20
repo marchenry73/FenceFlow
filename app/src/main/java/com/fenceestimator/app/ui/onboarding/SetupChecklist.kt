@@ -92,6 +92,14 @@ object SetupChecklist {
     /** Whether the card is drawn at all. */
     fun shows(state: SetupState?, mayEditSettings: Boolean, guestDemo: Boolean, hidden: Boolean): Boolean =
         state != null && mayEditSettings && !guestDemo && !state.allDone && !(hidden && state.mayHide)
+
+    /**
+     * Whether Home draws its centred "No jobs yet" alone, with no list. Never
+     * while the setup list shows: a new company has no jobs, and that is the
+     * owner the list is for.
+     */
+    fun plainEmpty(noJobs: Boolean, nothingToSay: Boolean, setupShows: Boolean): Boolean =
+        noJobs && nothingToSay && !setupShows
 }
 
 /** The buttons each step can offer; a null one is not drawn. */

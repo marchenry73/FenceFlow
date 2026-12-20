@@ -81,6 +81,21 @@ test("never signed in, and quiet or dormant, read the same fields as their pills
   assert.equal(inClientGroup(absent, "not_using", NOW), false, "no counts from the database: not called dormant");
 });
 
+test("a company that left or is on hold is never in a 'come and use it' group (review 20 Dec)", () => {
+  // These two groups are ticked to nudge companies into using the app; a
+  // cancelled company drifts to dormant on its own, and a held one is on hold.
+  const idle = { joined_at: null, active_people_30d: 0, jobs_30d: 0, quotes_30d: 0 };
+  const quiet = { jobs_30d: 0, quotes_30d: 0 };
+  for (const gone of [{ subscription_status: "canceled" }, { suspended: true }, { suspended: true, subscription_status: "trialing" }]) {
+    assert.equal(inClientGroup(row({ ...idle, ...gone }), "not_started", NOW), false, JSON.stringify(gone));
+    assert.equal(inClientGroup(row({ ...quiet, ...gone }), "not_using", NOW), false, JSON.stringify(gone));
+  }
+  assert.equal(inClientGroup(row({ ...idle, subscription_status: "trialing" }), "not_started", NOW), true);
+  assert.equal(inClientGroup(row({ ...quiet, subscription_status: "past_due" }), "not_using", NOW), true);
+  const all = [row({ id: "a", ...quiet }), row({ id: "b", ...quiet, subscription_status: "canceled" })];
+  assert.deepEqual(emGroupTicks(all, new Set(["a", "b"]), "not_using", NOW), { ticked: ["a"], left: 0 });
+});
+
 test("Every company and an unknown key hide nothing; a missing row is in nothing", () => {
   assert.equal(inClientGroup(row({ suspended: true }), "all", NOW), true);
   assert.equal(inClientGroup(row(), "some-future-key", NOW), true);

@@ -4375,11 +4375,15 @@ function compareClients(a, b) {
    One rule for both, read from the same stored values the Status pill and
    the "Using it" pill read, so a group never disagrees with what its rows say.
    A suspended company is only in "Suspended": its pill says Suspended, not
-   Trial or Paying. An unknown key hides nothing. */
+   Trial or Paying. The two use groups ("never signed in", "not using it")
+   leave out suspended and cancelled companies: they are ticked to send a
+   "come and use it" note, which must not reach a company that left or that
+   staff put on hold. An unknown key hides nothing. */
 function inClientGroup(c, key, now) {
   if (!c) return false;
   const st = c.subscription_status;
   const held = !!c.suspended;
+  const gone = held || st === 'canceled';
   switch (key) {
     case 'suspended':   return held;
     case 'trial':       return !held && st === 'trialing';
@@ -4392,9 +4396,12 @@ function inClientGroup(c, key, now) {
     case 'paying':      return !held && st === 'active';
     case 'past_due':    return !held && st === 'past_due';
     case 'cancelled':   return !held && st === 'canceled';
-    case 'not_started': return !c.joined_at;
+    case 'not_started': return !gone && !c.joined_at;
     // healthOf's 'absent' (database without the counts) is in neither.
-    case 'not_using': { const s = healthOf(c).state; return s === 'quiet' || s === 'dormant'; }
+    case 'not_using': {
+      if (gone) return false;
+      const s = healthOf(c).state; return s === 'quiet' || s === 'dormant';
+    }
     default:            return true;
   }
 }

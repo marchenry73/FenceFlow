@@ -83,6 +83,31 @@ class SetupChecklistTest {
         assertFalse(SetupChecklist.shows(SetupChecklist.state(finished), mayEditSettings = true, guestDemo = false, hidden = false))
     }
 
+    @Test
+    fun `a company with no jobs yet still gets the list, not the bare empty message`() {
+        // Review 20 Dec: the card lived only inside the list that Home skips
+        // when there are no jobs, so the brand-new owner it is for never saw it.
+        assertFalse(SetupChecklist.plainEmpty(noJobs = true, nothingToSay = true, setupShows = true))
+        assertTrue(SetupChecklist.plainEmpty(noJobs = true, nothingToSay = true, setupShows = false))
+        assertFalse(SetupChecklist.plainEmpty(noJobs = false, nothingToSay = true, setupShows = false))
+        assertFalse(SetupChecklist.plainEmpty(noJobs = true, nothingToSay = false, setupShows = false))
+    }
+
+    @Test
+    fun `Home decides the list above the empty branch and draws No jobs yet under it`() {
+        val src = file("app/src/main/java/com/fenceestimator/app/ui/jobs/JobsListScreen.kt").readText()
+        val decided = src.indexOf("val setupShows = ")
+        val branch = src.indexOf("SetupChecklist.plainEmpty(")
+        val list = src.indexOf("LazyColumn(", branch)
+        val card = src.indexOf("SetupChecklistCard(", list)
+        assertTrue("setup decided before the empty branch", decided in 0 until branch)
+        assertTrue("the card is inside the list after the branch", card > list)
+        assertTrue("the empty message is drawn in the list too",
+            src.indexOf("EmptyJobsMessage(kind = emptyKind", card) > card)
+        assertTrue("the demo flag read is the signed-out one",
+            src.substring(decided, branch).contains("session.isGuestDemo"))
+    }
+
     // ---- words ----
 
     private fun file(p: String) = listOf(File(p), File("../$p")).first { it.exists() }

@@ -616,7 +616,47 @@ fun JobsListScreen(
         val nothingToSay = scoped.notice == ScopedNotice.NONE && !scoped.offerRequestAccess && !scoped.showKept
         // "No jobs yet" only when nothing about the sign-in says otherwise.
         val emptyKind = jobsEmptyKind(jobs.isEmpty() && nothingToSay, notice)
-        if (jobs.isEmpty() && nothingToSay) {
+        // The review-your-prices moment. The catalog and labor rates
+        // arrive seeded so day one works, but seeded numbers are the
+        // founding company's numbers -- and the one warning used to be
+        // the last line of a skippable tour dialog. This sits where
+        // the eye lands every morning and does not leave until someone
+        // with the catalog permission answers it.
+        // A quote with no business name on it goes out headed
+        // "FenceFlowApp", because that is the PDF's fallback -- so the
+        // first thing a new contractor sends a homeowner is branded
+        // with the software instead of their own company. Asked for
+        // here, where they already are, rather than left to be
+        // discovered by a customer.
+        //
+        // Both now live in the setup list (SetupChecklist.kt), with the
+        // same words and buttons; neither can be hidden until answered.
+        // Decided HERE, above the empty branch: a new company has no jobs,
+        // and the list used to sit only inside the LazyColumn that branch
+        // skips, so the owner it is for never saw it (and its "first job"
+        // step could never be drawn open).
+        val setup = loadedProfile?.let { p ->
+            com.fenceestimator.app.ui.onboarding.SetupChecklist.state(
+                com.fenceestimator.app.ui.onboarding.SetupFacts(
+                    businessName = p.businessName,
+                    phone = p.phone,
+                    email = p.email,
+                    pricesReviewed = p.pricesReviewed,
+                    catalogItems = catalogCount,
+                    activeCrew = activeCrewCount,
+                    justMe = setupJustMe,
+                    jobs = jobCount,
+                    seesCrew = session.canSeePay,
+                )
+            )
+        }
+        val setupShows = com.fenceestimator.app.ui.onboarding.SetupChecklist.shows(
+            setup, session.canEditCatalogAndSettings, session.isGuestDemo, setupHidden
+        )
+        if (com.fenceestimator.app.ui.onboarding.SetupChecklist.plainEmpty(
+                jobs.isEmpty(), nothingToSay, setupShows
+            )
+        ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyJobsMessage(emptyKind, session.canEditJobs)
             }
@@ -763,40 +803,8 @@ fun JobsListScreen(
                         }
                     }
                 }
-                // The review-your-prices moment. The catalog and labor rates
-                // arrive seeded so day one works, but seeded numbers are the
-                // founding company's numbers -- and the one warning used to be
-                // the last line of a skippable tour dialog. This sits where
-                // the eye lands every morning and does not leave until someone
-                // with the catalog permission answers it.
-                // A quote with no business name on it goes out headed
-                // "FenceFlowApp", because that is the PDF's fallback -- so the
-                // first thing a new contractor sends a homeowner is branded
-                // with the software instead of their own company. Asked for
-                // here, where they already are, rather than left to be
-                // discovered by a customer.
-                //
-                // Both now live in the setup list (SetupChecklist.kt), with the
-                // same words and buttons; neither can be hidden until answered.
-                val setup = loadedProfile?.let { p ->
-                    com.fenceestimator.app.ui.onboarding.SetupChecklist.state(
-                        com.fenceestimator.app.ui.onboarding.SetupFacts(
-                            businessName = p.businessName,
-                            phone = p.phone,
-                            email = p.email,
-                            pricesReviewed = p.pricesReviewed,
-                            catalogItems = catalogCount,
-                            activeCrew = activeCrewCount,
-                            justMe = setupJustMe,
-                            jobs = jobCount,
-                            seesCrew = session.canSeePay,
-                        )
-                    )
-                }
-                if (setup != null && com.fenceestimator.app.ui.onboarding.SetupChecklist.shows(
-                        setup, session.canEditCatalogAndSettings, session.guestDemo, setupHidden
-                    )
-                ) {
+                // The setup list (decided above the empty branch).
+                if (setup != null && setupShows) {
                     item {
                         // Pushed now rather than at the next settings save,
                         // or every other phone keeps asking a question the
@@ -825,6 +833,18 @@ fun JobsListScreen(
                             ),
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
+                    }
+                }
+                // No jobs, and the list is drawn only for the setup card: the
+                // same "No jobs yet" the empty branch says, under the card.
+                if (jobs.isEmpty() && nothingToSay) {
+                    item {
+                        Box(
+                            Modifier.fillMaxWidth().padding(top = 24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            EmptyJobsMessage(kind = emptyKind, canEditJobs = session.canEditJobs)
+                        }
                     }
                 }
                 // Crew waiting on an answer, for whoever gives one. A banner
