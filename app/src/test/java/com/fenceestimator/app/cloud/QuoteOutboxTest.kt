@@ -1,0 +1,130 @@
+package com.fenceestimator.app.cloud
+
+import com.fenceestimator.app.cloud.QuoteOutboxRules.Step
+import com.fenceestimator.app.cloud.QuoteOutboxRules.Why
+import com.fenceestimator.app.data.Job
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** A quote email that waits on the phone for signal (owner's ideas list, phone drawing 16). */
+class QuoteOutboxTest {
+
+    private fun source(p: String) = listOf(File(p), File("../$p")).first { it.exists() }.readText()
+
+    private val now = 1_800_000_000_000L
+    private val q = QueuedQuote(
+        jobId = 7, jobSyncId = "s-7", to = "ann@example.com", subject = "Your quote",
+        body = "Open it: ${QuoteOutboxRules.LINK}", queuedAt = now - 60_000,
+        queuedBy = "Owner@Example.com", companyId = "c1",
+    )
+    private val job = Job(id = 7, syncId = "s-7", customerName = "Ann", email = " Ann@Example.com ")
+
+    private fun before(j: Job? = job, who: String? = "owner@example.com", company: String? = "c1", at: Long = now) =
+        QuoteOutboxRules.beforeSending(q, j, who, company, at)
+
+    @Test
+    fun `a letter the job still agrees with goes, under the account that queued it`() {
+        assertEquals(Step.Send, before())
+    }
+
+    @Test
+    fun `signed out it waits, signing back in is the ordinary end of that`() {
+        assertEquals(Step.Wait, before(who = null))
+        assertEquals(Step.Wait, before(company = null))
+    }
+
+    @Test
+    fun `a letter the job no longer agrees with is dropped, never sent`() {
+        assertEquals(Step.Drop(Why.JOB_GONE), before(j = null))
+        assertEquals(Step.Drop(Why.JOB_GONE), before(j = job.copy(syncId = "other")))
+        assertEquals(Step.Drop(Why.CANCELLED), before(j = job.copy(cancelledAt = now)))
+        assertEquals(Step.Drop(Why.EMAIL_CHANGED), before(j = job.copy(email = "bob@example.com")))
+        assertEquals(Step.Drop(Why.EMAIL_CHANGED), before(j = job.copy(email = "")))
+        assertEquals(Step.Drop(Why.OTHER_ACCOUNT), before(who = "crew@example.com"))
+        assertEquals(Step.Drop(Why.OTHER_ACCOUNT), before(company = "c2"))
+    }
+
+    @Test
+    fun `a quote first sent another way while it waited is not sent again, an older send is a resend and goes`() {
+        assertEquals(Step.Drop(Why.ALREADY_SENT), before(j = job.copy(quoteSentAt = q.queuedAt + 5_000)))
+        assertEquals(Step.Send, before(j = job.copy(quoteSentAt = q.queuedAt - 86_400_000)))
+    }
+
+    @Test
+    fun `sending by hand or scheduling on the server takes the waiting letter back`() {
+        val screen = source("app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailScreen.kt")
+        assertTrue(Regex("""QuoteEmailApi\.Result\.Sent -> \{\s+//[^\n]*\n\s+//[^\n]*\n\s+app\.quoteOutbox\.remove\(j\.id\)""").containsMatchIn(screen.replace("\r", "")))
+        assertTrue(screen.contains("scheduledOkMsg.also { app.quoteOutbox.remove(j.id) }"))
+    }
+
+    @Test
+    fun `two days is the longest it waits, and a clock set back is not fresh`() {
+        val queued = q.queuedAt
+        assertEquals(Step.Send, before(at = queued + QuoteOutboxRules.KEEP_FOR_MS))
+        assertEquals(Step.Drop(Why.TOO_OLD), before(at = queued + QuoteOutboxRules.KEEP_FOR_MS + 1))
+        assertEquals(Step.Drop(Why.TOO_OLD), before(at = queued - 1))
+    }
+
+    @Test
+    fun `only an answer proving nothing left keeps it waiting, may-have-gone is never tried again`() {
+        assertEquals(Step.Done, QuoteOutboxRules.afterSending(QuoteEmailApi.Result.Sent("sent")))
+        assertEquals(Step.Wait, QuoteOutboxRules.afterSending(QuoteEmailApi.Result.Failed("x", neverLeft = true)))
+        assertEquals(Step.Drop(Why.MAY_HAVE_GONE), QuoteOutboxRules.afterSending(QuoteEmailApi.Result.Failed("x", unsure = true)))
+        assertEquals(
+            Step.Drop(Why.REFUSED, "20 an hour reached"),
+            QuoteOutboxRules.afterSending(QuoteEmailApi.Result.Failed("20 an hour reached"))
+        )
+    }
+
+    @Test
+    fun `no route to the server is the only exception read as never left`() {
+        assertTrue(QuoteEmailApi.neverReached(java.net.UnknownHostException("no dns")))
+        assertTrue(QuoteEmailApi.neverReached(RuntimeException(java.net.ConnectException("refused"))))
+        assertTrue(QuoteEmailApi.neverReached(java.net.NoRouteToHostException()))
+        assertFalse(QuoteEmailApi.neverReached(java.net.SocketTimeoutException("read")))
+        assertFalse(QuoteEmailApi.neverReached(java.io.IOException("reset by peer")))
+    }
+
+    @Test
+    fun `the link goes where the stand-in is, and a letter without one is not sent linkless`() {
+        assertEquals("Open it: https://fenceflowapp.com/quote.html?t=abc",
+            QuoteOutboxRules.withLink(q.body, QuoteOutboxRules.quoteUrl("abc")))
+        assertNull(QuoteOutboxRules.withLink("no link here", "https://x"))
+        assertNull(QuoteOutboxRules.withLink(q.body, " "))
+    }
+
+    @Test
+    fun `mail-send's unsure answers are marked unsure, so the queue cannot send them twice`() {
+        val api = source("app/src/main/java/com/fenceestimator/app/cloud/QuoteEmailApi.kt")
+        assertTrue(Regex("""Check Sent before sending it again\.",\s+unsure = true""").containsMatchIn(api))
+        assertTrue(api.contains("neverLeft = never, unsure = !never"))
+    }
+
+    @Test
+    fun `the job screen queues with the stand-in and no payment link, and only the job screen queues`() {
+        val screen = source("app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailScreen.kt")
+        assertTrue(screen.contains("body = quoteEmailBody(com.fenceestimator.app.cloud.QuoteOutboxRules.LINK, \"\")"))
+        assertTrue(screen.contains("onClick = { app.quoteOutbox.remove(j.id) }"))
+        val main = File(listOf("app/src/main/java", "../app/src/main/java").first { File(it).exists() })
+        val adders = main.walkTopDown().filter { it.isFile && it.extension == "kt" && it.readText().contains("quoteOutbox.add(") }
+            .map { it.name }.toList()
+        assertEquals(listOf("JobDetailScreen.kt"), adders)
+        // With the app closed, the hourly job with a connection sends it.
+        assertTrue(source("app/src/main/java/com/fenceestimator/app/notify/BackgroundAlerts.kt")
+            .contains("app.quoteOutbox.checkOnce()"))
+    }
+
+    @Test
+    fun `every new line is in english, spanish and french with the same blanks`() {
+        val names = Regex("""<string name="(quote_outbox_[a-z_]+)">([^<]*)<""")
+        fun read(dir: String) = names.findAll(source("app/src/main/res/$dir/strings.xml"))
+            .associate { it.groupValues[1] to Regex("%\\d\\\$s").findAll(it.groupValues[2]).map { m -> m.value }.toSet() }
+        val en = read("values")
+        assertEquals(16, en.size)
+        for (lang in listOf("values-es", "values-fr")) assertEquals(lang, en, read(lang))
+    }
+}

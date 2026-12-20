@@ -1150,17 +1150,39 @@ fun JobDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
                     )
+                    // WAITING FOR SIGNAL. The yard has no bars more often
+                    // than not: the letter waits on this phone and goes on
+                    // the first sync that gets through (QuoteOutbox), said by
+                    // a notification either way. Offered only where waiting
+                    // is the answer -- no signal now, the job not up there
+                    // yet, or a send that proved it never left.
+                    val outboxWaiting by app.quoteOutbox.waiting.collectAsState()
+                    val queuedHere = outboxWaiting.firstOrNull { it.jobId == j.id }
+                    var offerQueue by remember(j.id) { mutableStateOf(false) }
+                    val mayQueue = session.signedIn && session.companyId != null &&
+                        !session.email.isNullOrBlank() && j.email.isNotBlank()
+                    val online by app.connectivity.online.collectAsState()
                     OutlinedButton(
                         onClick = {
                             scope.launch {
                                 if (!mayGoWithoutMaterials(j)) return@launch
                                 if (!mayGoWithoutAPhone(j.phone)) return@launch
+                                // No bars: do not make him wait ten seconds
+                                // for the link to fail before offering.
+                                if (!online && mayQueue) {
+                                    offerQueue = true
+                                    return@launch
+                                }
                                 // The same three-way answer the share button
                                 // gets, so "no signal" is never blamed for a
                                 // job that simply has not reached the cloud.
                                 val link = quoteLinkFor(context, app, session.signedIn, j.syncId)
                                 val url = (link as? QuoteLink.Ready)?.url
-                                if (url == null) {
+                                if (url == null && mayQueue && (link is QuoteLink.NotSyncedYet ||
+                                        (link is QuoteLink.Failed && !app.connectivity.online.value))
+                                ) {
+                                    offerQueue = true
+                                } else if (url == null) {
                                     android.widget.Toast.makeText(
                                         context,
                                         when (link) {
@@ -1221,6 +1243,9 @@ fun JobDetailScreen(
                                     )
                                     when (result) {
                                         is com.fenceestimator.app.cloud.QuoteEmailApi.Result.Sent -> {
+                                            // Sent by hand: the one waiting for
+                                            // signal must not go as well.
+                                            app.quoteOutbox.remove(j.id)
                                             // Only now, and only once: an
                                             // existing stamp is left alone so
                                             // re-sending does not rewrite when
@@ -1256,8 +1281,11 @@ fun JobDetailScreen(
                                             // a mail app instead: he has just
                                             // been told it did not send, and a
                                             // draft appearing would read as it
-                                            // having gone after all.
-                                            android.widget.Toast.makeText(
+                                            // having gone after all. Lost the
+                                            // signal on the way (nothing left):
+                                            // offer to wait for it instead.
+                                            if (result.neverLeft && mayQueue) offerQueue = true
+                                            else android.widget.Toast.makeText(
                                                 context,
                                                 quoteEmailFailed + " " + result.why.take(140),
                                                 android.widget.Toast.LENGTH_LONG
@@ -1271,6 +1299,60 @@ fun JobDetailScreen(
                     ) {
                         Icon(Icons.Filled.Email, contentDescription = null)
                         Text("  " + stringResource(R.string.jd_send_quote_short) + " · " + stringResource(R.string.field_email))
+                    }
+                    if (queuedHere != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(
+                                    R.string.quote_outbox_waiting,
+                                    queuedHere.to,
+                                    remember(queuedHere.queuedAt) {
+                                        java.text.SimpleDateFormat("h:mm a", java.util.Locale.US)
+                                            .format(java.util.Date(queuedHere.queuedAt))
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = { app.quoteOutbox.remove(j.id) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text(stringResource(R.string.quote_outbox_dont_send)) }
+                        }
+                    }
+                    if (offerQueue) {
+                        AlertDialog(
+                            onDismissRequest = { offerQueue = false },
+                            title = { Text(stringResource(R.string.quote_outbox_offer_title)) },
+                            text = { Text(stringResource(R.string.quote_outbox_offer_body, j.email.trim())) },
+                            confirmButton = {
+                                Button(onClick = {
+                                    offerQueue = false
+                                    app.quoteOutbox.add(
+                                        com.fenceestimator.app.cloud.QueuedQuote(
+                                            jobId = j.id,
+                                            jobSyncId = j.syncId,
+                                            to = j.email.trim(),
+                                            subject = qeSubject.format(company),
+                                            // EMPTY ON PURPOSE, as "Send it later":
+                                            // no payment link waits in a queue.
+                                            body = quoteEmailBody(com.fenceestimator.app.cloud.QuoteOutboxRules.LINK, ""),
+                                            queuedAt = System.currentTimeMillis(),
+                                            queuedBy = session.email.orEmpty(),
+                                            companyId = session.companyId.orEmpty(),
+                                        )
+                                    )
+                                    // Back already? Then it goes now.
+                                    app.autoSync.requestSync()
+                                }) { Text(stringResource(R.string.quote_outbox_offer_yes)) }
+                            },
+                            dismissButton = {
+                                OutlinedButton(onClick = { offerQueue = false }) {
+                                    Text(stringResource(R.string.action_cancel))
+                                }
+                            }
+                        )
                     }
 
                     // SEND IT LATER. Three choices rather than a picker: see
@@ -1322,7 +1404,8 @@ fun JobDetailScreen(
                                     context,
                                     when (queued) {
                                         is com.fenceestimator.app.cloud.ScheduledMailApi.Result.Ok ->
-                                            scheduledOkMsg.format(
+                                            // Queued on the server for a set time instead.
+                                            scheduledOkMsg.also { app.quoteOutbox.remove(j.id) }.format(
                                                 whenFmt.format(java.util.Date(queued.sendAtMillis))
                                             )
                                         is com.fenceestimator.app.cloud.ScheduledMailApi.Result.Failed ->

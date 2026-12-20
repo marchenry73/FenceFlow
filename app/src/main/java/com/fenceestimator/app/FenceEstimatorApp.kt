@@ -77,6 +77,13 @@ class FenceEstimatorApp : Application() {
         com.fenceestimator.app.notify.ClockReminder(applicationScope, repository, this) { settingsStore.profile.first().language }
     }
 
+    /** Quote emails waiting for signal, sent by the first sync that gets through. */
+    val quoteOutbox: com.fenceestimator.app.cloud.QuoteOutbox by lazy {
+        com.fenceestimator.app.cloud.QuoteOutbox(applicationScope, repository, session, { autoSync }, this) {
+            settingsStore.profile.first().language
+        }
+    }
+
     /** Ties the data on this phone to an account, not to the phone. */
     val dataOwnership: com.fenceestimator.app.cloud.DataOwnership by lazy {
         com.fenceestimator.app.cloud.DataOwnership(this, repository, settingsStore)
@@ -271,7 +278,8 @@ class FenceEstimatorApp : Application() {
         overdueWatcher.start()
         weeklySummary.start()
         clockReminder.start()
-        // The same three while the app is closed.
+        quoteOutbox.start()
+        // The same while the app is closed.
         com.fenceestimator.app.notify.AlertCheckService.schedule(this)
     }
 

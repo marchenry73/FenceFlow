@@ -53,9 +53,25 @@ object QuoteEmailApi {
     sealed interface Result {
         /** The provider took it. [state] is mail-send's own word for what happened. */
         data class Sent(val state: String) : Result
-        /** Not sent, and this is why, in words worth showing. */
-        data class Failed(val why: String) : Result
+        /**
+         * Not sent, and this is why, in words worth showing.
+         *
+         * [neverLeft]: the server was never reached (no name lookup, no
+         * connection), so nothing can have gone and trying again is safe.
+         * [unsure]: it may have gone; trying again could send it twice.
+         * Neither: the service answered, and the answer was no.
+         */
+        data class Failed(val why: String, val neverLeft: Boolean = false, val unsure: Boolean = false) : Result
     }
+
+    /** Only these prove the letter never left this phone: the server was not reached at all. */
+    internal fun neverReached(e: Throwable): Boolean =
+        generateSequence(e) { it.cause }.take(8).any {
+            it is java.net.UnknownHostException ||
+                it is java.net.ConnectException ||
+                it is java.net.NoRouteToHostException ||
+                it::class.java.simpleName == "ConnectTimeoutException"
+        }
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -145,7 +161,8 @@ object QuoteEmailApi {
             when {
                 state == "sent" -> Result.Sent(state)
                 state == "sending" -> Result.Failed(
-                    "Couldn't confirm it went out. Check Sent before sending it again."
+                    "Couldn't confirm it went out. Check Sent before sending it again.",
+                    unsure = true
                 )
                 why != null -> Result.Failed(why)
                 state != null -> Result.Failed("The mail service answered \"$state\".")
@@ -154,9 +171,14 @@ object QuoteEmailApi {
         } catch (e: HttpRequestTimeoutException) {
             // No answer is NOT a failure to send: it may have gone. Say so
             // rather than inviting a second attempt that could double it.
-            Result.Failed("Timed out waiting for the mail service. It may still have gone out -- check before sending again.")
+            Result.Failed(
+                "Timed out waiting for the mail service. It may still have gone out -- check before sending again.",
+                unsure = true
+            )
         } catch (e: Exception) {
-            Result.Failed(shownError(e, "Couldn't reach the mail service."))
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            val never = neverReached(e)
+            Result.Failed(shownError(e, "Couldn't reach the mail service."), neverLeft = never, unsure = !never)
         } finally {
             client.close()
         }
