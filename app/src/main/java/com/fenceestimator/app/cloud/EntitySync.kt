@@ -1168,6 +1168,53 @@ internal fun changeOrderSignatureClearRows(
         .groupBy { it.keys }
         .values.toList()
 
+/** A change order the cloud holds signed, with the terms that were signed ([keepSignedTerms]). */
+@Serializable
+internal data class CloudSignedTerms(
+    @SerialName("sync_id") val syncId: String = "",
+    val description: String = "",
+    @SerialName("additional_feet") val additionalFeet: Double = 0.0,
+    @SerialName("additional_cost") val additionalCost: Double = 0.0,
+    @SerialName("material_cost") val materialCost: Double = 0.0
+)
+
+/**
+ * [rows] as they may go up, when [signedInCloud] are the orders among them the
+ * cloud already holds signed.
+ *
+ * An order this phone holds UNSIGNED but the cloud holds signed was signed
+ * somewhere this phone has not heard of yet -- the customer's quote link, or
+ * another phone -- and its terms here are older than that signature. The push
+ * leaves signed_at out of an unsigned row, so sending it as it stands wrote
+ * this phone's terms under the customer's signature: $400 signed, $650 billed
+ * as signed everywhere. Such a row goes up with the terms that were signed, so
+ * the signature wins; the pull then brings the order down signed (its
+ * pendingPush is cleared as for any row taken), and this phone's offline edit
+ * is dropped, as r121 drops it server-side.
+ *
+ * [clearing] are the orders whose signature this phone voided by editing them
+ * ([ChangeOrder.signatureClearedAt]): their new terms are meant to replace the
+ * signed ones, and the clear request carries them, so they are left alone.
+ * A row signed here goes as it is (a signature of its own).
+ */
+internal fun keepSignedTerms(
+    rows: List<CloudChangeOrder>,
+    signedInCloud: List<CloudSignedTerms>,
+    clearing: Set<String>
+): List<CloudChangeOrder> {
+    val signed = signedInCloud.associateBy { it.syncId }
+    return rows.map { row ->
+        val theirs = signed[row.syncId]
+        if (theirs == null || row.signedAt != null || row.syncId in clearing) row
+        else row.copy(
+            description = theirs.description,
+            additionalFeet = theirs.additionalFeet,
+            additionalCost = theirs.additionalCost,
+            materialCost = theirs.materialCost
+        )
+    }
+}
+
 /** Which door a phone's change orders go up through. See [changeOrderDoor]. */
 internal enum class ChangeOrderDoor {
     /** The table itself, by upsert: a phone that may see money. */
@@ -1740,6 +1787,33 @@ object EntitySync {
     }
 
     /**
+     * Which of [orders] this phone holds unsigned that the cloud holds signed,
+     * with the terms signed there ([keepSignedTerms]). Asked only for the
+     * unsigned ones, a hundred at a time. Throws on a failed read: the push
+     * must not go up unchecked over a signature.
+     */
+    private suspend fun signedInCloud(companyId: String, orders: List<CloudChangeOrder>): List<CloudSignedTerms> {
+        val ids = orders.filter { it.signedAt == null }.map { it.syncId }.distinct()
+        return ids.chunked(100).flatMap { chunk ->
+            SupabaseModule.client.postgrest.from("change_orders")
+                .select(io.github.jan.supabase.postgrest.query.Columns.list(
+                    "sync_id", "description", "additional_feet", "additional_cost", "material_cost"
+                )) {
+                    filter {
+                        eq("company_id", companyId)
+                        isIn("sync_id", chunk)
+                        filterNot("signed_at", io.github.jan.supabase.postgrest.query.filter.FilterOperator.IS, "null")
+                    }
+                }
+                .decodeList<CloudSignedTerms>()
+        }.also { signed ->
+            if (signed.isNotEmpty()) {
+                android.util.Log.i("EntitySync", "push change orders: ${signed.size} unsigned here are signed in the cloud")
+            }
+        }
+    }
+
+    /**
      * Sends ticks over the cloud's copy, and only those (TickSync.kt). [taken]
      * hears which rows the cloud says it changed; a tick it did not change
      * stays owed, and the pull leaves it alone meanwhile. One refused row
@@ -1990,7 +2064,15 @@ object EntitySync {
                                 repository.markChangeOrdersPushed(batch.mapNotNull { sourceBySyncId[it.syncId] })
                                 return n
                             }
-                            val (plain, marked) = splitChangeOrdersByAcceptance(rows.orders)
+                            // The cloud's signed copies first: an order signed
+                            // there (the quote link, another phone) since this
+                            // phone last pulled goes up with the signed terms
+                            // (keepSignedTerms). A failed read sends nothing.
+                            val clearingIds = rows.orderSources
+                                .filter { it.signatureClearedAt != null && it.signedAt == null && it.signatureStoragePath == null }
+                                .map { it.syncId }.toSet()
+                            val toSend = keepSignedTerms(rows.orders, signedInCloud(companyId, rows.orders), clearingIds)
+                            val (plain, marked) = splitChangeOrdersByAcceptance(toSend)
                             val plainResult = runCatching {
                                 changeOrdersInSameColumnBatches(plain).sumOf { takenByCloud(it) }
                             }
