@@ -4621,3 +4621,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** the same priority-1 item as r121, closed on the phone without waiting for SQL.
 - **Strongest argument against:** one more read per push pass with pending orders, and a failed read now fails the change-order step (it retries; better than sending unchecked). A signature landing between the read and the upsert still slips through: r121 covers that.
 - **Tests:** SignedChangeOrderTermsTest 6/6 (does not compile without the fix), ChangeOrderPushQueueTest, full `./gradlew testDebugUnitTest` pass. Not run: against a server or on a phone.
+- **Mistake, fixed in the next commit:** I committed without the website suite, and `sync-unpaged-reads` (which scans EntitySync.kt) went red on the new read. It now carries `range(0, chunk-1)`, the true bound (100 ids, one row each).
+
+## 2026-12-19 23:00: the office sees a change order's signature (a699)
+- **What:** the job's change-order panel shows a signed order's date and a "See the signature" link (signed URL from `job-files`, an hour), only for a path in the job's own `change-order/` folder. a691's harness gained the two names renderJobExtras now uses (no assertion changed).
+- **Why:** a697's limit: customers now sign from the link, and the office saw only the word "signed".
+- **Strongest argument against:** one more storage call per job opened that has signed orders. It runs after the list is painted and fails quietly.
+- **Tests:** a699 7/7 (fails without the fix: the helpers do not exist), a691 13/13, full website suite under the sandbox green after the range fix, page gates 28/28. Not run: a browser, real storage.

@@ -26868,7 +26868,7 @@ async function loadJobExtras(sid){
     // account gets an empty list from the server rather than a refusal.
     // The panel is hidden for them anyway; this is the belt to that
     // braces, and the reason an empty list here is not an error.
-    db.from('change_orders').select('sync_id, description, additional_feet, additional_cost, material_cost, signed_at, in_accepted_total, created_at, updated_at')
+    db.from('change_orders').select('sync_id, description, additional_feet, additional_cost, material_cost, signed_at, signature_storage_path, in_accepted_total, created_at, updated_at')
       .eq('job_sync_id', sid).is('deleted_at', null).order('created_at', { ascending: true }),
   ]);
   // A job that changed under us while these were in flight must not have
@@ -26884,6 +26884,31 @@ async function loadJobExtras(sid){
   jobExtras.ordersUnread = !!o.error;
   jobExtras.orders = o.error ? [] : (o.data || []);
   renderJobExtras();
+  // The customer's drawings come after: the list never waits for storage.
+  const mine = jobExtras;
+  const urls = await coSignatureUrls(mine.orders, sid);
+  if (jobExtras !== mine || !openJob || openJob.sync_id !== sid || !Object.keys(urls).length) return;
+  mine.sigUrls = urls;
+  renderJobExtras();
+}
+
+/* The customer's signature on each signed order, as a link good for an hour.
+   Only a path in this job's own change-order folder, where the phone and the
+   quote link put it. A failed read shows no link; "signed" still stands. */
+async function coSignatureUrls(orders, sid){
+  const folder = profile.company_id + '/' + sid + '/change-order/';
+  const paths = [...new Set(orders.map(o => o.signed_at ? o.signature_storage_path : null)
+    .filter(p => typeof p === 'string' && p.startsWith(folder) && !p.includes('..')))];
+  if (!paths.length) return {};
+  try {
+    const { data, error } = await db.storage.from('job-files').createSignedUrls(paths, 3600);
+    if (error || !data) return {};
+    const urls = {};
+    data.forEach((d, i) => { if (d && d.signedUrl && !d.error) urls[paths[i]] = d.signedUrl; });
+    return urls;
+  } catch (e) {
+    return {};
+  }
 }
 
 function renderJobExtras(){
@@ -26919,8 +26944,10 @@ function renderJobExtras(){
         <div class="li-row">
           <span>${esc(o.description || tr('jobCoNoDescription'))}
             ${Number(o.additional_feet) ? `<span class="sub"> \u00b7 ${esc(tr('satFt', fmtFeetPart(o.additional_feet)))}</span>` : ''}
-            <span class="sub"> \u00b7 ${esc(tr(o.signed_at ? 'jobCoSigned' : 'jobCoUnsigned'))}</span>
+            <span class="sub"> \u00b7 ${esc(tr(o.signed_at ? 'jobCoSigned' : 'jobCoUnsigned'))}${
+              o.signed_at ? ' ' + esc(new Date(o.signed_at).toLocaleDateString(dateLocale())) : ''}</span>
             ${o.in_accepted_total ? '' : `<span class="sub"> \u00b7 ${esc(tr(coIsBilled(o) ? 'jobCoCounted' : 'jobCoNotInTotal'))}</span>`}
+            ${coSignatureLink(o)}
             ${coButtons(o)}
           </span>
           <span>${money(Number(o.additional_cost) || 0)}</span>
@@ -26944,6 +26971,14 @@ const canChangeOrders = () => canEdit() && hasPerm('SEE_MONEY');
 function coIsBilled(o){
   const without = anchoredTotalOf(openJob, []);
   return without != null && Math.abs(anchoredTotalOf(openJob, [o]) - without) > 0.004;
+}
+
+function coSignatureLink(o){
+  const url = o.signed_at && jobExtras.sigUrls && jobExtras.sigUrls[o.signature_storage_path];
+  if (!url) return '';
+  return `<span style="display:flex;margin-top:6px"><a class="btn btn-sm btn-grey" href="${esc(url)}" target="_blank" rel="noopener"
+    style="display:inline-flex;align-items:center;min-height:44px"
+    aria-label="${esc(tr('jobCoSeeSignature') + ': ' + (o.description || tr('jobCoNoDescription')))}">${esc(tr('jobCoSeeSignature'))}</a></span>`;
 }
 
 function coButtons(o){

@@ -23,7 +23,7 @@ const grab = (name) => {
   // Every function read here closes with a brace in the first column.
   return SRC.slice(start, SRC.indexOf("\n}", i) + 2);
 };
-const FNS = ["stampMs", "anchoredTotalOf", "coIsBilled", "coButtons", "resetCoForm", "paintCoAdd", "openCoForm",
+const FNS = ["stampMs", "anchoredTotalOf", "coIsBilled", "coSignatureLink", "coButtons", "resetCoForm", "paintCoAdd", "openCoForm",
   "keepOrder", "saveCo", "removeCo", "renderJobExtras"];
 
 const SIGNED = "2026-12-01T12:00:00Z", LATER = "2026-12-05T12:00:00Z";
@@ -66,7 +66,7 @@ function office({ job = accepted(), rows = [], perms = [], role = "OWNER", open 
   const env = { $, db: { from }, profile: { company_id: "co" }, canEdit: () => ["OWNER", "MANAGER"].includes(role),
     canSeeMoney: () => true, hasPerm: (p) => role === "OWNER" || perms.includes(p), tr: (k, ...a) => [k, ...a].join("|"),
     setT: (el, k) => { el.textContent = k; }, esc: (s) => String(s ?? ""), money: (v) => "$" + v, fmtFeetPart: String,
-    stateChip: () => "", msg: (box, text, kind) => msgs.push({ box, text, kind }), plainError: (m) => m,
+    stateChip: () => "", dateLocale: () => "en-US", msg: (box, text, kind) => msgs.push({ box, text, kind }), plainError: (m) => m,
     crypto: { randomUUID: () => "page-" + ++uuid }, ask: async (a) => { asked.push(a); return true; },
     addingOrders, orderIsOpen, orderTerms, sameTerms };
   const p = new Function(...Object.keys(env), `

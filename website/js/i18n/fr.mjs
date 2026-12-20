@@ -819,7 +819,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     jobCoNone:'Aucun avenant sur ce chantier.',
     jobCoUnread:'Les avenants de ce chantier n’ont pas pu être lus pour l’instant : cette liste ne prouve donc PAS qu’il n’y en a aucun. Rouvrez le chantier dans un moment avant de le facturer.',
     jobCoNoDescription:'(sans description)',
-    jobCoSigned:'sign\u00e9', jobCoUnsigned:'pas encore sign\u00e9',
+    jobCoSigned:'sign\u00e9', jobCoUnsigned:'pas encore sign\u00e9', jobCoSeeSignature:'Voir la signature',
     jobCoNotInTotal:'pas dans le total convenu',
     jobCoRaiseOnPhone:'Cr\u00e9ez un avenant sur le t\u00e9l\u00e9phone, sur l\u2019\u00e9cran du chantier \u2014 il faut la signature du client.',
     jobSecReady:'Préparation à l’installation', jobSecHoa:'Copropriété et permis',

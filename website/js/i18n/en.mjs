@@ -833,7 +833,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     jobCoNone:'No change orders on this job.',
     jobCoUnread:'The change orders on this job could not be read just now, so this list is NOT proof there are none. Reopen the job in a moment before you invoice it.',
     jobCoNoDescription:'(no description)',
-    jobCoSigned:'signed', jobCoUnsigned:'not signed yet',
+    jobCoSigned:'signed', jobCoUnsigned:'not signed yet', jobCoSeeSignature:'See the signature',
     jobCoNotInTotal:'not in the agreed total',
     jobCoRaiseOnPhone:'Raise a change order on the phone, on the job screen \u2014 it needs the customer\u2019s signature.',
     jobSecReady:'Installation readiness', jobSecHoa:'HOA & permits',

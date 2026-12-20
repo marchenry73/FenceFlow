@@ -1804,6 +1804,8 @@ object EntitySync {
                         isIn("sync_id", chunk)
                         filterNot("signed_at", io.github.jan.supabase.postgrest.query.filter.FilterOperator.IS, "null")
                     }
+                    // One row per sync id at most: the chunk is the bound.
+                    range(0L, chunk.size - 1L)
                 }
                 .decodeList<CloudSignedTerms>()
         }.also { signed ->

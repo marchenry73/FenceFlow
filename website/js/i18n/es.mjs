@@ -819,7 +819,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     jobCoNone:'Sin \u00f3rdenes de cambio en este trabajo.',
     jobCoUnread:'No se pudieron leer las órdenes de cambio de este trabajo ahora mismo, por lo que esta lista NO prueba que no haya ninguna. Vuelva a abrir el trabajo en un momento antes de facturarlo.',
     jobCoNoDescription:'(sin descripci\u00f3n)',
-    jobCoSigned:'firmada', jobCoUnsigned:'sin firmar todav\u00eda',
+    jobCoSigned:'firmada', jobCoUnsigned:'sin firmar todav\u00eda', jobCoSeeSignature:'Ver la firma',
     jobCoNotInTotal:'no incluida en el total acordado',
     jobCoRaiseOnPhone:'Cree una orden de cambio en el tel\u00e9fono, en la pantalla del trabajo \u2014 necesita la firma del cliente.',
     jobSecReady:'Preparación para la instalación', jobSecHoa:'HOA y permisos',
