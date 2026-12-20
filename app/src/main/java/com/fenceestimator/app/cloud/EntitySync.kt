@@ -1235,7 +1235,10 @@ internal data class CloudSignedTerms(
     val description: String = "",
     @SerialName("additional_feet") val additionalFeet: Double = 0.0,
     @SerialName("additional_cost") val additionalCost: Double = 0.0,
-    @SerialName("material_cost") val materialCost: Double = 0.0
+    @SerialName("material_cost") val materialCost: Double = 0.0,
+    /** When it was signed there: a later signature than this phone's stands ([keepSignedTerms]). */
+    @SerialName("signed_at") val signedAt: String? = null,
+    @SerialName("signature_storage_path") val signatureStoragePath: String? = null
 )
 
 /**
@@ -1255,7 +1258,13 @@ internal data class CloudSignedTerms(
  * [clearing] are the orders whose signature this phone voided by editing them
  * ([ChangeOrder.signatureClearedAt]): their new terms are meant to replace the
  * signed ones, and the clear request carries them, so they are left alone.
- * A row signed here goes as it is (a signature of its own).
+ * A row signed here goes as it is (a signature of its own) -- unless the cloud
+ * holds a LATER signature. This phone pulled the order signed, then edited only
+ * its wording while away (which keeps a signature); meanwhile the order was
+ * revised and the customer signed again on the link or another phone. Sent as
+ * it stood, the push put the old date, drawing and price back over the newer
+ * signature. It goes up with the cloud's signature and the terms signed there;
+ * a drawing not up there yet is left out (null), never this phone's old one.
  */
 internal fun keepSignedTerms(
     rows: List<CloudChangeOrder>,
@@ -1265,6 +1274,16 @@ internal fun keepSignedTerms(
     val signed = signedInCloud.associateBy { it.syncId }
     return rows.map { row ->
         val theirs = signed[row.syncId]
+        if (theirs != null && row.signedAt != null && row.syncId !in clearing && signedLater(theirs.signedAt, row.signedAt)) {
+            return@map row.copy(
+                description = theirs.description,
+                additionalFeet = theirs.additionalFeet,
+                additionalCost = theirs.additionalCost,
+                materialCost = theirs.materialCost,
+                signedAt = theirs.signedAt,
+                signatureStoragePath = theirs.signatureStoragePath?.takeIf { it.isNotBlank() }
+            )
+        }
         if (theirs == null || row.signedAt != null || row.syncId in clearing) row
         else row.copy(
             description = theirs.description,
@@ -1273,6 +1292,13 @@ internal fun keepSignedTerms(
             materialCost = theirs.materialCost
         )
     }
+}
+
+/** Whether the cloud's signature [cloud] is a later moment than this phone's [local]; unreadable is not. */
+private fun signedLater(cloud: String?, local: String?): Boolean {
+    val there = CloudTime.parseMillis(cloud) ?: return false
+    val here = CloudTime.parseMillis(local) ?: return false
+    return there > here
 }
 
 /** Which door a phone's change orders go up through. See [changeOrderDoor]. */
@@ -1847,17 +1873,18 @@ object EntitySync {
     }
 
     /**
-     * Which of [orders] this phone holds unsigned that the cloud holds signed,
-     * with the terms signed there ([keepSignedTerms]). Asked only for the
-     * unsigned ones, a hundred at a time. Throws on a failed read: the push
-     * must not go up unchecked over a signature.
+     * Which of [orders] the cloud holds signed, with the terms, the moment and
+     * the drawing signed there ([keepSignedTerms]): an unsigned copy here, or
+     * one signed here earlier than there. A hundred at a time. Throws on a
+     * failed read: the push must not go up unchecked over a signature.
      */
     private suspend fun signedInCloud(companyId: String, orders: List<CloudChangeOrder>): List<CloudSignedTerms> {
-        val ids = orders.filter { it.signedAt == null }.map { it.syncId }.distinct()
+        val ids = orders.map { it.syncId }.distinct()
         return ids.chunked(100).flatMap { chunk ->
             SupabaseModule.client.postgrest.from("change_orders")
                 .select(io.github.jan.supabase.postgrest.query.Columns.list(
-                    "sync_id", "description", "additional_feet", "additional_cost", "material_cost"
+                    "sync_id", "description", "additional_feet", "additional_cost", "material_cost",
+                    "signed_at", "signature_storage_path"
                 )) {
                     filter {
                         eq("company_id", companyId)
@@ -1870,7 +1897,7 @@ object EntitySync {
                 .decodeList<CloudSignedTerms>()
         }.also { signed ->
             if (signed.isNotEmpty()) {
-                android.util.Log.i("EntitySync", "push change orders: ${signed.size} unsigned here are signed in the cloud")
+                android.util.Log.i("EntitySync", "push change orders: ${signed.size} of those going up are signed in the cloud")
             }
         }
     }
@@ -2118,18 +2145,6 @@ object EntitySync {
                             // land (re-upserting a row the cloud already has is
                             // the same row again).
                             val sourceBySyncId = rows.orderSources.associateBy { it.syncId }
-                            // Signed here, drawing not up yet: says so
-                            // (changeOrderWireRows), or the cloud keeps an
-                            // older signature's drawing beside the new date.
-                            val drawingOnItsWay = changeOrdersWithDrawingOnItsWay(rows.orderSources)
-                            suspend fun takenByCloud(batch: List<CloudChangeOrder>): Int {
-                                val n = upsert("change_orders", changeOrderWireRows(batch, drawingOnItsWay))
-                                // By the rows AS READ, not by sync id: an edit
-                                // saved while this request was in flight must
-                                // stay marked (Repository.markChangeOrdersPushed).
-                                repository.markChangeOrdersPushed(batch.mapNotNull { sourceBySyncId[it.syncId] })
-                                return n
-                            }
                             // The cloud's signed copies first: an order signed
                             // there (the quote link, another phone) since this
                             // phone last pulled goes up with the signed terms
@@ -2138,6 +2153,23 @@ object EntitySync {
                                 .filter { it.signatureClearedAt != null && it.signedAt == null && it.signatureStoragePath == null }
                                 .map { it.syncId }.toSet()
                             val toSend = keepSignedTerms(rows.orders, signedInCloud(companyId, rows.orders), clearingIds)
+                            // Signed here, drawing not up yet: says so
+                            // (changeOrderWireRows), or the cloud keeps an
+                            // older signature's drawing beside the new date.
+                            // Not an order that goes up with the cloud's later
+                            // signature instead: its path is the cloud's to give.
+                            val takenFromCloud = toSend.zip(rows.orders)
+                                .filter { (sent, read) -> sent.signedAt != read.signedAt }
+                                .map { it.first.syncId }.toSet()
+                            val drawingOnItsWay = changeOrdersWithDrawingOnItsWay(rows.orderSources) - takenFromCloud
+                            suspend fun takenByCloud(batch: List<CloudChangeOrder>): Int {
+                                val n = upsert("change_orders", changeOrderWireRows(batch, drawingOnItsWay))
+                                // By the rows AS READ, not by sync id: an edit
+                                // saved while this request was in flight must
+                                // stay marked (Repository.markChangeOrdersPushed).
+                                repository.markChangeOrdersPushed(batch.mapNotNull { sourceBySyncId[it.syncId] })
+                                return n
+                            }
                             val (plain, marked) = splitChangeOrdersByAcceptance(toSend)
                             val plainResult = runCatching {
                                 changeOrdersInSameColumnBatches(plain, drawingOnItsWay).sumOf { takenByCloud(it) }

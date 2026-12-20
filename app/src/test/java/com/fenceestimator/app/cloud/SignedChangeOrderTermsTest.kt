@@ -70,6 +70,53 @@ class SignedChangeOrderTermsTest {
         assertEquals(JsonNull, clear["signed_at"])
     }
 
+    /**
+     * This phone holds an older signature (pulled 1 Dec, $400) and edits only
+     * the wording while away. Meanwhile the order was revised and the customer
+     * signed again elsewhere ($650, 10 Dec). Sent as it stood, the push put the
+     * old date, the old drawing and the old price back over the newer
+     * signature. The later signature stands, with its own terms and drawing.
+     */
+    @Test
+    fun `an older signature held here never goes up over a newer one in the cloud`() {
+        val old = row(cost = 400.0, signedAt = "2026-12-01T15:00:00Z").copy(signatureStoragePath = "c/j/change-order/old.png")
+        val newer = CloudSignedTerms(
+            id, "extra 60 ft, revised", 60.0, 650.0, 300.0,
+            signedAt = "2026-12-10T18:30:00.123+00:00", signatureStoragePath = "c/j/change-order/web-new.png"
+        )
+        val sent = keepSignedTerms(listOf(old), listOf(newer), emptySet()).single()
+        assertEquals("2026-12-10T18:30:00.123+00:00", sent.signedAt)
+        assertEquals("c/j/change-order/web-new.png", sent.signatureStoragePath)
+        assertEquals("extra 60 ft, revised", sent.description)
+        assertEquals(650.0, sent.additionalCost, 0.0)
+        assertEquals(300.0, sent.materialCost, 0.0)
+    }
+
+    @Test
+    fun `a signature made here after the cloud's goes up as it is`() {
+        val mine = row(signedAt = "2026-12-12T09:00:00Z").copy(signatureStoragePath = "c/j/change-order/mine.png")
+        val earlier = CloudSignedTerms(
+            id, "extra 40 ft", 40.0, 400.0, 200.0,
+            signedAt = "2026-12-10T18:30:00Z", signatureStoragePath = "c/j/change-order/web-old.png"
+        )
+        assertEquals(listOf(mine), keepSignedTerms(listOf(mine), listOf(earlier), emptySet()))
+        // The same moment (written with other digits) is the same signature.
+        val same = earlier.copy(signedAt = "2026-12-12T09:00:00.000+00:00")
+        assertEquals(listOf(mine), keepSignedTerms(listOf(mine), listOf(same), emptySet()))
+    }
+
+    @Test
+    fun `a newer cloud signature whose drawing is not up yet keeps the date and terms, path left out`() {
+        val old = row(cost = 400.0, signedAt = "2026-12-01T15:00:00Z").copy(signatureStoragePath = "c/j/change-order/old.png")
+        val newer = CloudSignedTerms(id, "extra 60 ft", 60.0, 650.0, 300.0, signedAt = "2026-12-10T18:30:00Z")
+        val sent = keepSignedTerms(listOf(old), listOf(newer), emptySet()).single()
+        assertEquals("2026-12-10T18:30:00Z", sent.signedAt)
+        // Never this phone's old drawing beside the new date; null is left out
+        // of the body, so the cloud's (coming) path stands.
+        assertEquals(null, sent.signatureStoragePath)
+        assertEquals(650.0, sent.additionalCost, 0.0)
+    }
+
     @Test
     fun `only the matching order of several is rewritten`() {
         val other = row(syncId = "44444444-4444-4444-4444-444444444444", cost = 900.0)
