@@ -896,7 +896,8 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenTrash = { navController.navigate(Routes.TRASH) },
                 onOpenChats = { navController.navigate(Routes.CHATS) },
                 onOpenMail = { navController.navigate(Routes.MAIL) },
-                onOpenCrew = { navController.navigate(Routes.EMPLOYEES) }
+                onOpenCrew = { navController.navigate(Routes.EMPLOYEES) },
+                onOpenAccess = { navController.navigate(Routes.ACCESS) }
             )
         }
         // A scoped crew member asking for a job they are not on. No guard:
@@ -1209,7 +1210,15 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
             }
         }
         composable(Routes.ACCESS) {
-            com.fenceestimator.app.ui.account.AccessScreen(onBack = { navController.popBackStack() })
+            // Each of the two team screens links to the other (ideas list,
+            // phone business 11). The link replaces this screen rather than
+            // stacking on it, so going back and forth never piles them up.
+            com.fenceestimator.app.ui.account.AccessScreen(
+                onBack = { navController.popBackStack() },
+                onOpenCrew = {
+                    navController.navigate(Routes.EMPLOYEES) { popUpTo(Routes.ACCESS) { inclusive = true } }
+                }
+            )
         }
         composable(Routes.MANUFACTURERS) {
             ManufacturersScreen(onBack = { navController.popBackStack() })
@@ -1229,7 +1238,12 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 permissionName = "See what people are paid",
                 onLeave = { navController.popBackStack() }
             ) {
-                EmployeesScreen(onBack = { navController.popBackStack() })
+                EmployeesScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenAccess = {
+                        navController.navigate(Routes.ACCESS) { popUpTo(Routes.EMPLOYEES) { inclusive = true } }
+                    }
+                )
             }
         }
         composable(Routes.CUSTOMERS) {

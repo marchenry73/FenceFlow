@@ -36,7 +36,9 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Handyman
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Schedule
@@ -141,8 +143,13 @@ fun JobsListScreen(
      * does not wire it simply shows no entry rather than failing to build.
      */
     onOpenTrash: (() -> Unit)? = null,
-    /** Crew & Employees, from the setup list's crew step. Null: that step offers only "It's just me". */
-    onOpenCrew: (() -> Unit)? = null
+    /**
+     * Crew & Employees, from the setup list's crew step and from More. Null:
+     * that step offers only "It's just me", and More has no Crew row.
+     */
+    onOpenCrew: (() -> Unit)? = null,
+    /** Who Can Do What, from More. Null: no row. */
+    onOpenAccess: (() -> Unit)? = null
 ) {
     val app = currentApp()
     val viewModel: JobsViewModel = viewModel(
@@ -208,6 +215,10 @@ fun JobsListScreen(
         trashWired = onOpenTrash != null,
         canUseMail = com.fenceestimator.app.ui.mail.rememberMayUseMail(),
         canApproveHours = session.canApproveTime && ent.timeAndCrew,
+        canOpenCrew = com.fenceestimator.app.ui.nav.TeamScreens.mayOpenCrew(session.canSeePay, ent.timeAndCrew) &&
+            onOpenCrew != null,
+        canManageAccess = com.fenceestimator.app.ui.nav.TeamScreens.mayOpenAccess(session.canManageAccess, session.signedIn) &&
+            onOpenAccess != null,
     )
 
     // Shown once, on the first open. Covers only the things that are not
@@ -594,6 +605,8 @@ fun JobsListScreen(
                 entries = JobsBottomNav.moreEntries(moreGates),
                 onOpenCustomers = onOpenCustomers,
                 onOpenHours = onOpenTimeApproval,
+                onOpenCrew = onOpenCrew,
+                onOpenAccess = onOpenAccess,
                 onOpenPipeline = onOpenPipeline,
                 onOpenReports = onOpenReports,
                 onOpenCatalog = onOpenCatalog,
@@ -1437,6 +1450,8 @@ private fun JobsMoreSection(
     entries: List<JobsMoreEntry>,
     onOpenCustomers: () -> Unit,
     onOpenHours: () -> Unit,
+    onOpenCrew: (() -> Unit)?,
+    onOpenAccess: (() -> Unit)?,
     onOpenPipeline: () -> Unit,
     onOpenReports: () -> Unit,
     onOpenCatalog: () -> Unit,
@@ -1465,6 +1480,8 @@ private fun JobsMoreSection(
                 JobsMoreEntry.MAIL -> stringResource(R.string.mail_title)
                 JobsMoreEntry.CUSTOMERS -> stringResource(R.string.misc_customers_title)
                 JobsMoreEntry.HOURS -> stringResource(R.string.time_hours_to_approve)
+                JobsMoreEntry.CREW -> stringResource(R.string.emp_title)
+                JobsMoreEntry.ACCESS -> stringResource(R.string.acct_who_can_do_what)
                 JobsMoreEntry.PIPELINE -> stringResource(R.string.misc_pipeline_title)
                 JobsMoreEntry.REPORTS -> stringResource(R.string.reports_title)
                 JobsMoreEntry.CATALOG -> stringResource(R.string.jobs_materials_catalog)
@@ -1475,21 +1492,25 @@ private fun JobsMoreSection(
                 JobsMoreEntry.MAIL -> Icons.Filled.Email
                 JobsMoreEntry.CUSTOMERS -> Icons.Filled.People
                 JobsMoreEntry.HOURS -> Icons.Filled.Schedule
+                JobsMoreEntry.CREW -> Icons.Filled.Groups
+                JobsMoreEntry.ACCESS -> Icons.Filled.ManageAccounts
                 JobsMoreEntry.PIPELINE -> Icons.Filled.ViewKanban
                 JobsMoreEntry.REPORTS -> Icons.Filled.BarChart
                 JobsMoreEntry.CATALOG -> Icons.Filled.Handyman
                 JobsMoreEntry.SETTINGS -> Icons.Filled.Settings
                 JobsMoreEntry.TRASH -> Icons.Filled.Delete
             }
-            // onOpenTrash is the one optional callback. An entry only reaches
-            // this list when it is wired (see JobsBottomNav.moreEntries), so
-            // the elvis is unreachable rather than a silent no-op -- but it
-            // keeps the row from being a tap that does nothing if that ever
-            // stops being true.
+            // Trash, Crew and Access are the optional callbacks. An entry only
+            // reaches this list when it is wired (see the gates built for
+            // JobsBottomNav.moreEntries), so the elvis is unreachable rather
+            // than a silent no-op -- but it keeps the row from being a tap
+            // that does nothing if that ever stops being true.
             val onClick: () -> Unit = when (entry) {
                 JobsMoreEntry.MAIL -> onOpenMail
                 JobsMoreEntry.CUSTOMERS -> onOpenCustomers
                 JobsMoreEntry.HOURS -> onOpenHours
+                JobsMoreEntry.CREW -> onOpenCrew ?: {}
+                JobsMoreEntry.ACCESS -> onOpenAccess ?: {}
                 JobsMoreEntry.PIPELINE -> onOpenPipeline
                 JobsMoreEntry.REPORTS -> onOpenReports
                 JobsMoreEntry.CATALOG -> onOpenCatalog

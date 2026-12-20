@@ -181,6 +181,17 @@ data class JobsNavGates(
     val canUseMail: Boolean = false,
     /** May sign off hours, on a plan that has them. */
     val canApproveHours: Boolean = false,
+    /**
+     * May see pay (the crew roster is pay), on a plan with crew -- the same
+     * two things Settings asks before its "Manage Crew & Employees" button.
+     */
+    val canOpenCrew: Boolean = false,
+    /**
+     * May change who can do what, while signed in. Signed out there is no
+     * team to list (a solo phone holds every permission), which is why
+     * Account offers the screen only in its signed-in card.
+     */
+    val canManageAccess: Boolean = false,
 )
 
 /**
@@ -195,11 +206,29 @@ enum class JobsMoreEntry(val route: String) {
     MAIL(Routes.MAIL),
     CUSTOMERS(Routes.CUSTOMERS),
     HOURS(Routes.TIME_APPROVAL),
+    /** The crew roster, also behind Settings. Beside [ACCESS]: the team in one place. */
+    CREW(Routes.EMPLOYEES),
+    /** Logins and permissions, also behind Account. */
+    ACCESS(Routes.ACCESS),
     PIPELINE(Routes.PIPELINE),
     REPORTS(Routes.REPORTS),
     CATALOG(Routes.CATALOG),
     SETTINGS(Routes.SETTINGS),
     TRASH(Routes.TRASH),
+}
+
+/**
+ * When each of the two team screens is offered: Crew & Employees (the roster,
+ * which is pay) and Who Can Do What (logins and permissions). One rule for the
+ * More rows and for the link each screen carries to the other, so the team
+ * is in one place without either screen offering one that refuses you.
+ */
+object TeamScreens {
+    /** Settings' own test before its crew button: pay, on a plan with crew. */
+    fun mayOpenCrew(canSeePay: Boolean, timeAndCrew: Boolean): Boolean = canSeePay && timeAndCrew
+
+    /** Account's own test: only its signed-in card offers the screen. */
+    fun mayOpenAccess(canManageAccess: Boolean, signedIn: Boolean): Boolean = canManageAccess && signedIn
 }
 
 /** The jobs screen's bottom bar, as data, so a unit test can read it. */
@@ -223,6 +252,10 @@ object JobsBottomNav {
         if (gates.canSeeCustomerContact) add(JobsMoreEntry.CUSTOMERS)
         // Also the way to who is working now, so not only while hours wait.
         if (gates.canApproveHours) add(JobsMoreEntry.HOURS)
+        // The team in one place (owner's ideas list, phone business 11): the
+        // roster lived only in Settings and the permissions only in Account.
+        if (gates.canOpenCrew) add(JobsMoreEntry.CREW)
+        if (gates.canManageAccess) add(JobsMoreEntry.ACCESS)
         if (gates.canSeeMoney && gates.pipelineEntitled) {
             add(JobsMoreEntry.PIPELINE)
             add(JobsMoreEntry.REPORTS)

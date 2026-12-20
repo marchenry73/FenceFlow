@@ -196,7 +196,7 @@ class JobsBottomNavTest {
         val full = JobsNavGates(
             canSeeCustomerContact = true, canSeeMoney = true, pipelineEntitled = true,
             canEditCatalogAndSettings = true, canDelete = true, trashWired = true, canUseMail = true,
-            canApproveHours = true
+            canApproveHours = true, canOpenCrew = true, canManageAccess = true
         )
         val entries = JobsBottomNav.moreEntries(full)
         listOf(JobsMoreEntry.CUSTOMERS, JobsMoreEntry.PIPELINE, JobsMoreEntry.REPORTS).forEach {

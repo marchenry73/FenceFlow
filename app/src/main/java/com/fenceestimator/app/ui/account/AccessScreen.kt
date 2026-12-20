@@ -63,8 +63,9 @@ import com.fenceestimator.app.ui.lock.confirmIdentity
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccessScreen(onBack: () -> Unit) {
+fun AccessScreen(onBack: () -> Unit, onOpenCrew: (() -> Unit)? = null) {
     val app = currentApp()
+    val ent = com.fenceestimator.app.ui.components.LocalEntitlements.current
     val viewModel: AccessViewModel = viewModel(
         factory = GenericViewModelFactory { AccessViewModel(app.session) }
     )
@@ -115,6 +116,18 @@ fun AccessScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            // The other half of the team: the crew roster, pay and payroll
+            // (ideas list, phone business 11). Offered only where it opens.
+            if (onOpenCrew != null &&
+                com.fenceestimator.app.ui.nav.TeamScreens.mayOpenCrew(session.canSeePay, ent.timeAndCrew)
+            ) {
+                item {
+                    OutlinedButton(onClick = onOpenCrew, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.emp_title))
+                    }
+                }
             }
 
             // A failed load must not settle into looking like a team with

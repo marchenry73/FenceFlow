@@ -55,8 +55,9 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EmployeesScreen(onBack: () -> Unit) {
+fun EmployeesScreen(onBack: () -> Unit, onOpenAccess: (() -> Unit)? = null) {
     val app = currentApp()
+    val session by app.session.state.collectAsState()
     val viewModel: EmployeesViewModel = viewModel(factory = GenericViewModelFactory { EmployeesViewModel(app.repository) })
     val employees by viewModel.employees.collectAsState()
     var removing by remember { mutableStateOf<Employee?>(null) }
@@ -94,9 +95,20 @@ fun EmployeesScreen(onBack: () -> Unit) {
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
+        // The other half of the team: their logins and what each may do
+        // (ideas list, phone business 11). Offered only where it opens.
+        val accessLink: (() -> Unit)? = onOpenAccess?.takeIf {
+            com.fenceestimator.app.ui.nav.TeamScreens.mayOpenAccess(session.canManageAccess, session.signedIn)
+        }
         if (employees.isEmpty()) {
             Column(modifier = Modifier.fillMaxSize().padding(padding).padding(Space.xl)) {
                 EmptyState(stringResource(R.string.emp_no_crew_yet))
+                accessLink?.let { open ->
+                    Spacer(Modifier.height(Space.md))
+                    OutlinedButton(onClick = open, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.acct_who_can_do_what))
+                    }
+                }
             }
         } else {
             LazyColumn(
@@ -107,6 +119,13 @@ fun EmployeesScreen(onBack: () -> Unit) {
                 item(key = "payroll") {
                     OutlinedButton(onClick = { showPayroll = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.payroll_title))
+                    }
+                }
+                accessLink?.let { open ->
+                    item(key = "access") {
+                        OutlinedButton(onClick = open, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.acct_who_can_do_what))
+                        }
                     }
                 }
                 // People still here first, then people who have left. Former
