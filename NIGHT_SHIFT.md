@@ -1,5 +1,43 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
+## Inventory 2026-12-20 (evening; read this first, then the product plan under it)
+
+**State at the start** (17269859, branch night-shift-2026-12-20, tree clean, 18:17)
+- LIVE: the website from main; SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1625 (this branch at e3e26003, phone database 63) for the owner's company only since 20 Dec 16:45, 1.1573 for every other company. NOT live: every website change on this branch, r121, and the functions create-checkout-session, quote-approval-email, quote-view, lead-intake as they stand here. The next app must have a version code above 1625.
+- **Next free: test a708, SQL r122, phone database 64.** (a707 used 20 Dec evening: the quote link's phone check.)
+- The owner's history file still ends at 12 Dec. Read in full again tonight by a second reader against the code, with the ideas list; what it found that the older inventories do not hold is marked "new" below.
+
+**Measured tonight, before any change**
+- Website, whole suite under the sandbox: 5667 tests, 5535 pass, 0 fail, 130 skipped, 2 todo (exit 0). (Started on the clean tree; the quote-view fix was edited while it was still running, so see the log for the run after.) Page gates 28/28.
+- Android `./gradlew testDebugUnitTest`: exit 0; 292 result files, 2729 test cases, 0 failures, 0 errors (counted from the XML with Grep).
+- Not run: Android lint (never finished on this PC), a browser, a phone or emulator, Deno's type check, any live service.
+
+**1. Broken, or a risk** (worst first)
+- [x] (a707, new, LIVE fault) **The quote link refused a customer her own phone digits.** quote-view took the last four of every digit in the job's phone box. With an extension ("... ext 12") it wanted "6712"; with two numbers it took only the second. She was refused and locked out on the fifth try: no approve, decline, cancel or change-order signature from the link. Now the last four of each phone number in the box are taken, never an extension; a box that does not read as a phone number keeps the old rule. Function only, no SQL. **Needs `quote-view` deployed** (after `quote-approval-email`, as already listed).
+- [ ] (new, LIVE) **Quote page: if the 3D picture throws, the page loses its lower panels.** `render()` calls `build3D()` last and unguarded (quote.html ~1692); `load()` then never reaches `renderCancelAsk`, `renderDecline`, `renderChangeOrders`, nor the call/text/email row. Happens when three.min.js does not load or the WebGL renderer cannot start although the check passed. Fix: guard the call and fall back to the flat plan. Website only. NEXT.
+- [ ] (new, LIVE on the owner's phone) **Record Payment takes a date in the wrong shape and files the money in the wrong year.** JobDetailMoneySections.kt ~1580/1604: a lenient `SimpleDateFormat("yyyy-MM-dd")` reads "12-20-2026" as year 12. The paid total is right; "collected this month", the weekly summary and the duplicate warning miss it. Fix: strict parse, whole string, a sane year; the box goes red.
+- [ ] (new, LIVE on the phone) **payments.csv writes a refund as text.** DataExporter.escape (~215) puts an apostrophe before anything starting with "-", so "-500.00" is not summed by a spreadsheet and the file overstates money collected. Fix: a plain negative number stays a number.
+- [ ] (new, small) Phone, hours review: a shift that starts and ends in the same minute reads "times invalid" untouched and cannot be approved (TimeApprovalScreen.kt ~691); it can be rejected or retyped.
+- [ ] (new, low) The phone check's lock never grows: 4 guesses per 15 minutes for ever (about 27 days for all 10,000 codes on a 30-day quote), nothing tells the office, and a right guess with a wrong total answers `quote_changed`, which confirms the digits without approving. Fix needs SQL (a growing lock) and the price check moved before the gate. Not started.
+- [ ] (new, known gap not listed before) `map3d_start()` has one shared monthly stop and no per-caller limit, so one anonymous caller can use up the 3D view for everyone. The fix is `supabase_r117_map3d_start_per_connection.sql` (tested on a copy 17 Dec, 10 checks; NOT APPLIED). No money risk. OWNER: say yes to it.
+- Carried, unchanged (details in the morning inventory below): r121 never run and waiting for a yes; `signedLater` compares phone and server clocks; a615's crash of 15 Dec never reproduced; OWNER items (company mailbox open to managers, early charges before 14 Dec, passwords typed in old chats); the staff-address alert on sign-up / failed payment / crash spike not started.
+
+**2. Asked for, not finished**
+- The product plan below (10 items, none started) is the order of work after section 1.
+- [ ] (new) "Emails left today" on the phone: the office shows it (`my_mail_allowance`), the phone never asks. Small, no SQL.
+- [ ] (new) The home page's Solo card says "branded PDF quotes"; the quote page's "Download a copy" still saves an .html file (the real PDF is already open under quote page 4). Either build the PDF or the print path is what the card means: decide when quote page 4 is done.
+- [ ] (new, loosely asked in August) A per-employee report with reviews of that person: no rating of a person exists anywhere. Needs the owner to say what he meant before building.
+- [ ] (new) Ideas file, "suggested before" block, never built and in no inventory: customer photos on get-a-quote, a reminder before the install date, crew days off with a double-booking warning. Suggestions, not requests.
+- Carried: ideas list open items, saved-card charge, Google sign-in, clock-in tied to the place, contract terms reaching the office, clearing cloud photos (all in the morning inventory below).
+
+**Patched rather than fixed / differs from the wish**
+- Carried: "hidden" is the trash; "cancelled" is a date beside the status; the long job sheet and the 7-step wizard (plan items S1 to S3 answer the last two).
+- (new) A staff sign-in spot on the home page was asked for in September and later taken out on purpose as a security choice (index.html ~893). Left out; written here so it is a known difference.
+
+**3. Reliability and tests**: unchanged. Nobody has watched the app on a phone since 1.1476 (the owner now has 1.1625 on his own); `JobSync.sync` and EntitySync's fetches cannot run in a test; Android lint never finished here; `build3D` on the quote page has no test.
+
+**4. Polish**: no dark mode on the quote, get-a-quote and home pages; a little English in the phone's drawing, crew plan and trash screens; no Content-Security-Policy on the pages (the one outside script is hash-checked by hand).
+
 ## Product plan 2026-12-20 (owner asked us to think for him; BUILD THESE after anything broken, in this order)
 
 The owner said, 20 Dec evening: work mostly on FenceFlow, do extraordinary work, decide for him what to add, remove and simplify, and show him each change on the computer (emulator / dev website) before it reaches his phone. This plan came from a read-only product review of the code. Rules on top of the Strict Rules:
@@ -48,7 +86,7 @@ Goal: the office knows each clock-in/out happened at the job site, without track
 - Tests: distance math, radius flag, setting off = no location request, refused permission = punch saved, migration 63->64, sync round-trip. "See it on screen": emulator with a mocked location (adb emu geo fix) near and far from a demo job.
 - Mind the privacy rule: location is personal data. Keep it to the two punches, show it only to the company's owner/office and the crew member, and say it in the privacy page draft (website/privacy.html, not pushed).
 
-## Inventory 2026-12-20 (read this first)
+## Inventory 2026-12-20, morning (older)
 
 **State at the start** (db3fc011, branch night-shift-2026-12-20, tree clean)
 - LIVE is unchanged since the 18 Dec handoff: website from main, SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`), app 1.1573 (every company since 17 Dec evening; phone database 62 released). Everything from 18 and 19 Dec on this branch is NOT live (office close rate, cancel my plan, change orders signed from the link, phone database 63 and all phone work). Order when the owner says yes: `create-checkout-session`, then `quote-view`, then the website, then an app build.

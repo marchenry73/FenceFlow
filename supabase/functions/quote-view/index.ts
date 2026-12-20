@@ -1258,6 +1258,58 @@ async function readCancelRequest(
 }
 
 /**
+ * The answers the phone check takes for what is typed in a job's phone box:
+ * the last four digits of each phone number in it.
+ *
+ * The box often holds more than a number: an extension ("555-010-4567 ext 12")
+ * or two numbers ("555-010-4567 555-010-9999"). Taking the last four of every
+ * digit in the box asked the first customer for "6712", which is nobody's
+ * number: she typed 4567, was refused, and was locked out on the fifth try, so
+ * she could not approve, decline, cancel or sign from her link. An extension
+ * is never an answer; with two numbers either one's last four is.
+ *
+ * A box whose digits do not read as a phone number (under seven, or a long run
+ * in no shape known here) keeps the old rule, the last four of all its digits,
+ * so no job that could be checked before goes unchecked or cannot be passed.
+ * Whether there is a phone to check at all is still decided by the callers
+ * (four digits or more), not here.
+ */
+function phoneLast4s(text: unknown): string[] {
+  const box = String(text ?? "");
+  const only = (s: string) => s.replace(/\D/g, "");
+  const found: string[] = [];
+  for (const run of box.match(/\+?\(?\d[\d\s().-]{5,}\d/g) ?? []) {
+    const n = only(run).length;
+    if (n < 7) continue;
+    // One number: up to 11 digits, or one written with another country's code.
+    if (n <= 11 || /^\+(?!1)/.test(run)) { found.push(only(run).slice(-4)); continue; }
+    // Several in one run (only spaces or dashes between them), or a number
+    // with its extension: read from the start as North American numbers, or
+    // else as local ones. A few digits left over at the end are an extension;
+    // a run that does not read that way keeps the old rule.
+    const split = (one: RegExp): string[] | null => {
+      const parts: string[] = [];
+      let at = 0;
+      for (;;) {
+        one.lastIndex = at;
+        const m = one.exec(run);
+        if (!m) break;
+        parts.push(m[0]);
+        at = one.lastIndex;
+        while (at < run.length && /[\s().-]/.test(run[at])) at++;
+      }
+      return parts.length && only(run.slice(at)).length < 7 ? parts : null;
+    };
+    const parts = split(/(?:\+?1[\s.-]*)?\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}(?!\d)/y) ??
+      split(/\d{3}[\s.-]*\d{4}(?!\d)/y) ?? [run];
+    for (const p of parts) found.push(only(p).slice(-4));
+  }
+  const all = only(box);
+  if (!found.length && all.length >= 4) found.push(all.slice(-4));
+  return [...new Set(found)];
+}
+
+/**
  * The last four digits of the phone on the job, checked exactly as an approval
  * checks them and counted against the same five tries. null when they match or
  * when the job has no phone to check; otherwise the refusal to send.
@@ -1274,7 +1326,8 @@ async function refusedByPhone(
   if (job.quote_phone_locked_until && Date.parse(String(job.quote_phone_locked_until)) > Date.now()) return locked();
   const gate = await admin.rpc("quote_phone_try", { jid: job.id });
   if (gate.error || gate.data !== "OK") return gate.data === "LOCKED" ? locked() : wrong();
-  if (String(phone4 ?? "").replace(/\D/g, "") !== digits.slice(-4)) return wrong();
+  const typed = String(phone4 ?? "").replace(/\D/g, "");
+  if (typed.length !== 4 || !phoneLast4s(job.phone).includes(typed)) return wrong();
   await admin.rpc("quote_phone_clear", { jid: job.id });
   return null;
 }
@@ -1869,8 +1922,7 @@ Deno.serve(async (req) => {
         }
 
         const submitted = String(body?.phone4 ?? "").replace(/\D/g, "");
-        const last4 = phoneDigits.slice(-4);
-        if (submitted.length !== 4 || submitted !== last4) {
+        if (submitted.length !== 4 || !phoneLast4s(job.phone).includes(submitted)) {
           // One sentence for "wrong digits", "no phone on file" (this branch
           // is never reached when there isn't one) and "quote not found"
           // (handled earlier, above). None of them may be told apart by
