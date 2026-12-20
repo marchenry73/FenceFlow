@@ -253,6 +253,8 @@
   #msg:empty{margin:0;min-height:0}
   .sort-sm{display:none;align-items:center;gap:8px;margin:12px 0 0}
   .sort-sm select{width:auto}
+  .group-pick{display:flex;align-items:center;gap:8px;margin:12px 0 0;flex-wrap:wrap}
+  .group-pick select{width:auto;max-width:100%;min-height:44px}
   .content{max-width:1500px;margin:0 auto;padding:20px 26px 48px}
   .vbar{display:flex;gap:2px;margin:0 0 16px;border-bottom:1px solid var(--line)}
   .vbar button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;margin:0 0 -1px;
@@ -576,6 +578,18 @@
             <button id="exportCsv" type="button" data-t="exportCsvBtn">Export CSV</button>
           </div>
         </div>
+        <label class="group-pick"><span data-t="groupShow">Show</span>
+          <select id="groupPick">
+            <option value="all" data-t="grpAll">Every company</option>
+            <option value="trial" data-t="grpTrial">On a trial</option>
+            <option value="trial_ending" data-t="grpTrialEnding">Trial ends within 7 days</option>
+            <option value="paying" data-t="grpPaying">Paying</option>
+            <option value="past_due" data-t="grpPastDue">Payment failed</option>
+            <option value="suspended" data-t="grpSuspended">Suspended</option>
+            <option value="cancelled" data-t="grpCancelled">Cancelled</option>
+            <option value="not_started" data-t="grpNotStarted">Never signed in</option>
+            <option value="not_using" data-t="grpNotUsing">Quiet or dormant (30 days)</option>
+          </select></label>
         <label class="sort-sm"><span data-t="sortBy">Sort by</span>
           <select id="sortPick">
             <option value="name" data-t="colCompany">Company</option>
@@ -621,7 +635,23 @@
         <p class="sub" data-t="emSub">Writes to the companies that use FenceFlowApp, from FenceFlowApp. Each one gets its own email — nobody sees who else it went to.</p>
         <div class="msg" id="emMsg"></div>
 
-        <div class="scroll" style="max-height:260px">
+        <!-- Ticks the mailable companies of one group, by the same rule as the
+             Companies list's "Show" box. The boxes stay editable after. -->
+        <label class="group-pick"><span data-t="emGroupLabel">Tick a group</span>
+          <select id="emGroup">
+            <option value="" data-t="emGroupNone">Choose…</option>
+            <option value="all" data-t="grpAll">Every company</option>
+            <option value="trial" data-t="grpTrial">On a trial</option>
+            <option value="trial_ending" data-t="grpTrialEnding">Trial ends within 7 days</option>
+            <option value="paying" data-t="grpPaying">Paying</option>
+            <option value="past_due" data-t="grpPastDue">Payment failed</option>
+            <option value="suspended" data-t="grpSuspended">Suspended</option>
+            <option value="cancelled" data-t="grpCancelled">Cancelled</option>
+            <option value="not_started" data-t="grpNotStarted">Never signed in</option>
+            <option value="not_using" data-t="grpNotUsing">Quiet or dormant (30 days)</option>
+          </select></label>
+
+        <div class="scroll" style="max-height:260px;margin-top:.6rem">
           <table>
             <thead><tr>
               <th style="width:2.2rem"><input type="checkbox" id="emAll" aria-label="Select all"></th>
@@ -1270,6 +1300,14 @@ const TL = {
     emLogEmpty:'Nothing has been sent to a client from here yet.',
     emNoAddress:'no address on file',
     emCountLine:'%s ticked. %s of %s companies can be emailed \u2014 the rest are test companies or have no address on file.',
+    groupShow:'Show', grpAll:'Every company', grpTrial:'On a trial', grpTrialEnding:'Trial ends within 7 days',
+    grpPaying:'Paying', grpPastDue:'Payment failed', grpSuspended:'Suspended', grpCancelled:'Cancelled',
+    grpNotStarted:'Never signed in', grpNotUsing:'Quiet or dormant (30 days)',
+    companiesEmptyGroup:'No company in \u201c%s\u201d.',
+    emGroupLabel:'Tick a group', emGroupNone:'Choose\u2026',
+    emGroupTicked:'Ticked the %s companies in \u201c%s\u201d that can be emailed.',
+    emGroupSomeLeft:'Ticked %s in \u201c%s\u201d. %s more in it cannot be emailed (test company or no address).',
+    emGroupEmpty:'No company in \u201c%s\u201d can be emailed. Nothing is ticked.',
     emPickSomebody:'Tick at least one client first.',
     emNeedSubject:'Give the email a subject.',
     emNeedBody:'The email is empty.',
@@ -1623,6 +1661,14 @@ const TL = {
     emLogEmpty:'Todav\u00eda no se ha enviado nada a un cliente desde aqu\u00ed.',
     emNoAddress:'sin direcci\u00f3n registrada',
     emCountLine:'%s marcadas. %s de %s empresas pueden recibir correo \u2014 las dem\u00e1s son de prueba o no tienen direcci\u00f3n registrada.',
+    groupShow:'Mostrar', grpAll:'Todas las empresas', grpTrial:'En prueba', grpTrialEnding:'La prueba termina en 7 d\u00edas o menos',
+    grpPaying:'Pagando', grpPastDue:'Pago fallido', grpSuspended:'Suspendidas', grpCancelled:'Canceladas',
+    grpNotStarted:'Nunca han entrado', grpNotUsing:'Poco o nada de uso (30 d\u00edas)',
+    companiesEmptyGroup:'Ninguna empresa en \u201c%s\u201d.',
+    emGroupLabel:'Marcar un grupo', emGroupNone:'Elegir\u2026',
+    emGroupTicked:'Marcadas las %s empresas de \u201c%s\u201d que pueden recibir correo.',
+    emGroupSomeLeft:'Marcadas %s de \u201c%s\u201d. Otras %s del grupo no pueden recibir correo (de prueba o sin direcci\u00f3n).',
+    emGroupEmpty:'Ninguna empresa de \u201c%s\u201d puede recibir correo. No se ha marcado nada.',
     emPickSomebody:'Marca al menos un cliente.',
     emNeedSubject:'Pon un asunto al correo.',
     emNeedBody:'El correo est\u00e1 vac\u00edo.',
@@ -1907,6 +1953,14 @@ const TL = {
     emLogEmpty:'Rien n\u2019a encore \u00e9t\u00e9 envoy\u00e9 \u00e0 un client depuis ici.',
     emNoAddress:'aucune adresse au dossier',
     emCountLine:'%s coch\u00e9e(s). %s entreprises sur %s peuvent recevoir un courriel \u2014 les autres sont des entreprises de test ou n\u2019ont pas d\u2019adresse.',
+    groupShow:'Afficher', grpAll:'Toutes les entreprises', grpTrial:'En essai', grpTrialEnding:'Essai fini dans 7 jours ou moins',
+    grpPaying:'Payantes', grpPastDue:'Paiement \u00e9chou\u00e9', grpSuspended:'Suspendues', grpCancelled:'R\u00e9sili\u00e9es',
+    grpNotStarted:'Jamais connect\u00e9es', grpNotUsing:'Peu ou pas utilis\u00e9 (30 jours)',
+    companiesEmptyGroup:'Aucune entreprise dans \u00ab %s \u00bb.',
+    emGroupLabel:'Cocher un groupe', emGroupNone:'Choisir\u2026',
+    emGroupTicked:'Les %s entreprises de \u00ab %s \u00bb qui peuvent recevoir un courriel sont coch\u00e9es.',
+    emGroupSomeLeft:'%s coch\u00e9e(s) dans \u00ab %s \u00bb. %s autre(s) du groupe ne peuvent pas recevoir de courriel (test ou sans adresse).',
+    emGroupEmpty:'Aucune entreprise de \u00ab %s \u00bb ne peut recevoir de courriel. Rien n\u2019est coch\u00e9.',
     emPickSomebody:'Cochez au moins un client.',
     emNeedSubject:'Donnez un objet au courriel.',
     emNeedBody:'Le courriel est vide.',
@@ -2986,6 +3040,7 @@ function emNewSendId() {
    Opening the view starts with nobody. */
 async function loadEmailClients(keepPicks) {
   const picked = new Set(keepPicks ? emPicked() : []);
+  if (!keepPicks) $('emGroup').value = '';
   msg('emMsg', '', '');
   // clients is the admin_companies list this page already holds. The picker
   // offers every company; which of them can actually be mailed is the
@@ -3022,7 +3077,8 @@ async function loadEmailClients(keepPicks) {
     // would promise a send that cannot happen.
     box.disabled = !canMail;
     box.checked = canMail && picked.has(c.id);
-    box.addEventListener('change', emUpdateCount);
+    // A box changed by hand: the ticks are no longer "that group".
+    box.addEventListener('change', () => { $('emGroup').value = ''; emUpdateCount(); });
     tdPick.appendChild(box);
     const tdName = document.createElement('td');
     tdName.textContent = c.name || '';
@@ -3038,6 +3094,43 @@ async function loadEmailClients(keepPicks) {
 
 function emPicked() {
   return [...document.querySelectorAll('.emPick:checked')].map(b => b.value);
+}
+
+/* The chosen option's words, as the person reads them, for the lines that
+   name a group. */
+function groupLabel(selectId) {
+  const sel = $(selectId);
+  const opt = sel && sel.options[sel.selectedIndex];
+  return opt ? opt.textContent.trim() : '';
+}
+
+/* Which companies a group ticks: those in it that can be mailed. `left` is
+   the rest of the group, named so a short list is not a surprise. Pure, so
+   a test can run it (a705). */
+function emGroupTicks(all, mailable, key, now) {
+  const ticked = [];
+  let left = 0;
+  for (const c of all) {
+    if (!inClientGroup(c, key, now)) continue;
+    if (mailable.has(c.id)) ticked.push(c.id); else left++;
+  }
+  return { ticked, left };
+}
+
+/* Replaces the ticks with one group's. The boxes stay editable after. */
+function emTickGroup(key) {
+  if (!key) return;
+  const boxes = [...document.querySelectorAll('.emPick')];
+  const mailable = new Set(boxes.filter(b => !b.disabled).map(b => b.value));
+  const { ticked, left } = emGroupTicks(clients || [], mailable, key, Date.now());
+  const on = new Set(ticked);
+  boxes.forEach(b => { b.checked = !b.disabled && on.has(b.value); });
+  $('emAll').checked = false;
+  emUpdateCount();
+  const name = groupLabel('emGroup');
+  if (!ticked.length) msg('emMsg', tr('emGroupEmpty', name), 'info');
+  else if (left) msg('emMsg', tr('emGroupSomeLeft', String(ticked.length), name, String(left)), 'info');
+  else msg('emMsg', tr('emGroupTicked', String(ticked.length), name), 'ok');
 }
 
 function emUpdateCount() {
@@ -4278,6 +4371,34 @@ function compareClients(a, b) {
   return 0;
 }
 
+/* GROUPS: the Companies list's "Show" box and the email view's "Tick a group".
+   One rule for both, read from the same stored values the Status pill and
+   the "Using it" pill read, so a group never disagrees with what its rows say.
+   A suspended company is only in "Suspended": its pill says Suspended, not
+   Trial or Paying. An unknown key hides nothing. */
+function inClientGroup(c, key, now) {
+  if (!c) return false;
+  const st = c.subscription_status;
+  const held = !!c.suspended;
+  switch (key) {
+    case 'suspended':   return held;
+    case 'trial':       return !held && st === 'trialing';
+    case 'trial_ending': {
+      if (held || st !== 'trialing' || !c.trial_ends_at) return false;
+      const end = Date.parse(c.trial_ends_at);
+      // Already ended but still marked trialing counts too: it needs the same chase.
+      return Number.isFinite(end) && end - now <= 7 * 86400000;
+    }
+    case 'paying':      return !held && st === 'active';
+    case 'past_due':    return !held && st === 'past_due';
+    case 'cancelled':   return !held && st === 'canceled';
+    case 'not_started': return !c.joined_at;
+    // healthOf's 'absent' (database without the counts) is in neither.
+    case 'not_using': { const s = healthOf(c).state; return s === 'quiet' || s === 'dormant'; }
+    default:            return true;
+  }
+}
+
 /* The new end date is named before it is granted. One function for the row and
    for Manage, which used to hand out fourteen days without asking how many. */
 async function askExtendTrial(id, b, onDone) {
@@ -4316,7 +4437,10 @@ async function askExtendTrial(id, b, onDone) {
 
 function renderCompaniesTable() {
   const q = ($('search').value || '').trim().toLowerCase();
-  const filtered = !q ? clients.slice() : clients.filter(c =>
+  const group = $('groupPick').value || 'all';
+  const now = Date.now();
+  const inGroup = clients.filter(c => inClientGroup(c, group, now));
+  const filtered = !q ? inGroup : inGroup.filter(c =>
     (c.name || '').toLowerCase().includes(q) ||
     (c.email || '').toLowerCase().includes(q) ||
     // The owner's login is searchable for the same reason it is shown: it is
@@ -4332,7 +4456,9 @@ function renderCompaniesTable() {
   // "No companies yet" is a statement about the business. It is only allowed
   // when the platform was actually readable -- see platformBlind in loadAll().
   $('empty').textContent = platformBlind ? platformBlind
-    : q ? tr('companiesEmptyFiltered', $('search').value.trim()) : tr('companiesEmpty');
+    : q ? tr('companiesEmptyFiltered', $('search').value.trim())
+    : group !== 'all' && clients.length ? tr('companiesEmptyGroup', groupLabel('groupPick'))
+    : tr('companiesEmpty');
 
   // c.subscription_plan is rendered raw a few lines down -- the stored plan
   // string itself, not a label -- exactly like c.name and c.email above it.
@@ -5994,8 +6120,11 @@ $('emClear').addEventListener('click', emClearCompose);
 $('emAll').addEventListener('change', () => {
   const on = $('emAll').checked;
   document.querySelectorAll('.emPick:not([disabled])').forEach(b => { b.checked = on; });
+  $('emGroup').value = '';
   emUpdateCount();
 });
+$('emGroup').addEventListener('change', e => emTickGroup(e.target.value));
+$('groupPick').addEventListener('change', renderCompaniesTable);
 
 $('auditApply').addEventListener('click', () => loadAudit(false).then(fillAuditPickers));
 $('auditMore').addEventListener('click', () => loadAudit(true).then(fillAuditPickers));
